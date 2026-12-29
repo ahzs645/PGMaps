@@ -1,0 +1,267 @@
+{
+  "format": "pgmaps-legal-pack/v1",
+  "id": "bc.forest-permits",
+  "version": "1.5.0",
+  "title": "BC cutting and road permits",
+  "description": "Whether a block and its roads can be applied for and harvested: the forest stewardship plan and its forest development unit, the plan's results and strategies the block must achieve, the site plan, the forest operations map and its review, the cutting permit, a forest operations plan in a forest landscape area, and special purpose areas. The minister decides every permit; these rules say what the law requires first, and list the exceptions it makes.",
+  "coverage": {
+    "from": "2026-11-17",
+    "through": "2026-11-27"
+  },
+  "facts": [
+    {
+      "id": "tenure",
+      "label": "Under which agreement will the block be harvested?",
+      "type": "choice",
+      "choices": [
+        "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+        "A woodlot licence",
+        "BC Timber Sales, under a timber sale licence",
+        "Another licence or permit"
+      ]
+    },
+    {
+      "id": "landscape-area",
+      "label": "Is the block or its road in a forest landscape area, one a forest landscape plan specifies now or did before (FRPA §3(0.1))?",
+      "type": "choice",
+      "choices": [
+        "No",
+        "Yes",
+        "Partly"
+      ],
+      "sameAs": "bc.forest-operations:landscape-area"
+    },
+    {
+      "id": "fdu",
+      "label": "Do the cutblock and its roads lie entirely within a forest development unit of an approved forest stewardship plan held by the agreement holder or timber sales manager?",
+      "type": "boolean"
+    },
+    {
+      "id": "wlp",
+      "label": "Does a woodlot licence plan apply to the cutblock and its roads?",
+      "type": "boolean"
+    },
+    {
+      "id": "fdu-feature",
+      "label": "Is the cutblock in an area On this ground maps: a fisheries sensitive watershed, an ungulate winter range, a wildlife habitat area, a scenic area, a community watershed or a legal old growth management area (FPPR §14(3))?",
+      "type": "boolean"
+    },
+    {
+      "id": "fdu-feature-unmapped",
+      "label": "Is the cutblock in an area no public layer maps: a lakeshore management zone, a lake area the minister designated L1, or an area closed to harvest by another enactment (FPPR §14(3))?",
+      "type": "boolean"
+    },
+    {
+      "id": "fdu-feature-shown",
+      "label": "Does the forest stewardship plan identify, for the forest development unit, each such area the cutblock is in (FPPR §14(2))?",
+      "type": "boolean"
+    },
+    {
+      "id": "fsp-standing",
+      "label": "Where does the forest stewardship plan that applies to the block stand? It applies as it read when the cutting or road permit was issued, or the permit was amended to add the area (FRPA §20.23), and its term is at most 5 years unless the minister extends it (§6).",
+      "type": "choice",
+      "choices": [
+        "It is in its term",
+        "It has expired",
+        "The holder has been removed from it (a forest stewardship plan)"
+      ]
+    },
+    {
+      "id": "fsp-soils",
+      "label": "Does the plan give an intended result or strategy for soils (FPPR §5: soil disturbance and permanent access) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-timber",
+      "label": "Does the plan give an intended result or strategy for timber (FPPR §6) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-wildlife",
+      "label": "Does the plan give an intended result or strategy for wildlife, such as an ungulate winter range or wildlife habitat area (FPPR §7) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-water",
+      "label": "Does the plan give an intended result or strategy for water, fish, wildlife and biodiversity in riparian areas, fisheries sensitive watersheds or community watersheds (FPPR §§8–8.2) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-landscape",
+      "label": "Does the plan give an intended result or strategy for landscape level biodiversity, such as cutblock size, adjacency or patch pattern (FPPR §9) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-stand",
+      "label": "Does the plan give an intended result or strategy for stand level biodiversity, such as wildlife tree retention or coarse woody debris (FPPR §9.1) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-visual",
+      "label": "Does the plan give an intended result or strategy for visual quality (FPPR §9.2) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-heritage",
+      "label": "Does the plan give an intended result or strategy for cultural heritage resources (FPPR §10) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-other",
+      "label": "Does the plan give an intended result or strategy for another objective established under the Act for the area, such as a land use order's legal objective (FRPA §5(1)(b)(ii)) that bears on the block, and does the block's design achieve it or carry it out?",
+      "type": "choice",
+      "choices": [
+        "The plan has none that bears on the block",
+        "Yes, and the design achieves it or carries it out",
+        "Yes, and the design falls short of it"
+      ]
+    },
+    {
+      "id": "fsp-replacement",
+      "label": "Does the holder hold another forest stewardship plan or woodlot licence plan, or a forest operations plan, that applies to the same area and that includes a provision identified as replacing the result, strategy or provision concerned (FRPA §20.22(4))?",
+      "type": "boolean"
+    },
+    {
+      "id": "site-plan",
+      "label": "Is there a site plan for the cutblock (and for each road, before harvest for it) that identifies how the forest stewardship plan's results or strategies apply to the site (FRPA §10)?",
+      "type": "boolean"
+    },
+    {
+      "id": "fom-published",
+      "label": "Was a forest operations map showing the cutblock (or road) made public for review and comment, with a notice on a website and at least once in a newspaper, before the permit application (FRPA §15.1(2)(a)–(b); FPPR §34.2(1))?",
+      "type": "boolean"
+    },
+    {
+      "id": "fom-report",
+      "label": "Was a report on the public review and its comments submitted to government (FRPA §15.1(2)(c))?",
+      "type": "boolean"
+    },
+    {
+      "id": "fom-review-days",
+      "label": "Days the map's review and comment period ran, from the date both notices were out (FPPR §34.2(3)–(4))",
+      "type": "number",
+      "min": 0,
+      "unit": "days"
+    },
+    {
+      "id": "fom-years",
+      "label": "Years from the start of the map's review period to the permit application (FPPR §34.5)",
+      "type": "number",
+      "min": 0,
+      "unit": "years"
+    },
+    {
+      "id": "bcts-fom-notice",
+      "label": "Did the timber sales manager make the forest operations map showing this block or road available for review, with notice on a public website and in a newspaper (FRPA §15.2(2); FPPR §34.9(1))?",
+      "type": "boolean"
+    },
+    {
+      "id": "bcts-fom-notice-days",
+      "label": "How many days before the operating period began were both notices published, measured from the later publication date (FPPR §34.9(1))? Enter a negative number if the later notice came out after the operating period began.",
+      "type": "number",
+      "unit": "days"
+    },
+    {
+      "id": "bcts-fom-review-days",
+      "label": "How many days did the BC Timber Sales review and comment period run, from the review start stated in the notices once both notices were published (FPPR §34.9(3)–(4))?",
+      "type": "number",
+      "min": 0,
+      "unit": "days"
+    },
+    {
+      "id": "bcts-fom-after-expiry",
+      "label": "After reconciling the notice and portal dates, does the planned activity relying on this BC Timber Sales map fall after its three-year operating period, counted from the close of review and comment (FRPA §15.2(1), (3); FPPR §34.7)?",
+      "type": "boolean"
+    },
+    {
+      "id": "fom-consistent",
+      "label": "Are the cutting permit area and the road consistent with the approximate locations of cutblocks and roads the forest operations map shows?",
+      "type": "boolean"
+    },
+    {
+      "id": "fop-held",
+      "label": "Does the applicant hold a forest operations plan that applies there, with the block and road consistent with the proposed cutblocks and roads it shows?",
+      "type": "boolean"
+    },
+    {
+      "id": "cutting-permit",
+      "label": "Has a cutting permit been issued whose area takes in the block (Forest Act §52.02)?",
+      "type": "boolean"
+    },
+    {
+      "id": "spa",
+      "label": "Does the block or its road overlap a special purpose area designated under Forest Act Part 15?",
+      "type": "boolean"
+    },
+    {
+      "id": "spa-new-road",
+      "label": "Does the proposal build a new road in the special purpose area?",
+      "type": "boolean"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "fom-review-period",
+      "value": 30,
+      "unit": "days"
+    },
+    {
+      "id": "fom-reliance",
+      "value": 3,
+      "unit": "years"
+    },
+    {
+      "id": "bcts-fom-notice-lead",
+      "value": 30,
+      "unit": "days"
+    }
+  ],
+  "sourceFiles": [
+    "sources/bc/forest-act.json",
+    "sources/bc/frpa.json",
+    "sources/bc/fppr.json"
+  ],
+  "ruleFiles": [
+    "rules/bc/forest-permits.json"
+  ]
+}

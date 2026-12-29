@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { choose } from './styled-select'
 import { readFile } from 'node:fs/promises'
 
 const tool = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -38,13 +39,13 @@ test('a shared map and a file both restore the complete design', async ({ page }
   await click(page, 300, 165)
   await page.locator('.lab-sidebar').getByRole('button', { name: 'Finish path' }).click()
   await button('Add gradient stop').click()
-  await field(page, 'Brush').selectOption('Chalk')
+  await choose(field(page, 'Brush'), 'Chalk')
   await button('Area tool').click()
   await button('Rectangle').click()
   await click(page, 90, 246)
   await click(page, 220, 380)
-  await field(page, 'Pattern').selectOption('Seigaiha')
-  await field(page, 'Material').selectOption('Linen')
+  await choose(field(page, 'Pattern'), 'Seigaiha')
+  await choose(field(page, 'Material'), 'Linen')
   await field(page, 'Label').fill('Depot')
   await button('Theme & colors').click()
   await button('Original').click()

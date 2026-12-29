@@ -1,0 +1,51 @@
+# Run on the simulator in Release as well as development. A frozen native
+# presentation can leave the map visible while the "Sort by Name" check hangs.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/ev?lng=-122.764593&lat=53.909784&z=12"
+- assertVisible: "EV Chargers.*"
+- extendedWaitUntil:
+    visible: "Map table"
+    timeout: 45000
+- repeat:
+    times: 4
+    commands:
+      - tapOn: "Map table"
+      - assertVisible: "Sort by Name"
+      - tapOn:
+          id: "table-row-0"
+      - assertVisible: "Table"
+      - tapOn: "Close"
+      # The selected row returns to the table before the map.
+      - assertVisible: "Sort by Name"
+      - tapOn: "Close"
+      - assertVisible: "Map table"
+- tapOn: "Map table"
+- tapOn: "Visible"
+- waitForAnimationToEnd
+- takeScreenshot: visible
+- swipe:
+    start: 50%,29%
+    end: 50%,14%
+    duration: 520
+- waitForAnimationToEnd
+- takeScreenshot: panned
+- tapOn: "All"
+- tapOn: "Table options"
+- tapOn: "Fit rows on map"
+- waitForAnimationToEnd
+- assertVisible: "Map table"
+- takeScreenshot: fitStations
+- openLink: "pgmaps-field-dev://map/drought?lng=-124&lat=54&z=5.4"
+- assertVisible: "Drought.*"
+- tapOn: "Map table"
+- tapOn:
+    id: "table-row-0"
+- assertVisible: "Table"
+- waitForAnimationToEnd
+- takeScreenshot: basin
+- tapOn: "Close"
+- assertVisible: "Table options"
+- tapOn: "Close"
+- assertVisible: "Map table"

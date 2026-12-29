@@ -73,7 +73,6 @@
   background: hsl(var(--muted) / 0.38);
   padding: 8px 4px;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .lab-rail button {
   font-size: 10.5px;
@@ -82,7 +81,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
+  border-radius: var(--radius);
   gap: 4px;
   min-height: 54px;
   width: 56px;
@@ -183,7 +182,7 @@
 .lab-select,
 .lab-scheme {
   border: 1px solid var(--lab-line);
-  border-radius: 7px;
+  border-radius: max(0px, calc(var(--radius) - 3px));
   font-size: 12px;
   padding: 6px 9px;
   background: hsl(var(--background));
@@ -202,7 +201,7 @@
 }
 .lab-grid button {
   border: 1px solid var(--lab-line);
-  border-radius: 9px;
+  border-radius: var(--radius);
   padding: 9px 2px;
   min-height: 74px;
   display: flex;
@@ -226,7 +225,7 @@
   align-items: center;
   gap: 9px;
   padding: 8px;
-  border-radius: 7px;
+  border-radius: max(0px, calc(var(--radius) - 3px));
   width: 100%;
   text-align: left;
   font-size: 13px;
@@ -236,7 +235,7 @@
   place-items: center;
   min-width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: max(0px, calc(var(--radius) - 3px));
   border: 1px solid var(--lab-line);
   font-size: 11px;
 }
@@ -293,7 +292,7 @@
   left: 14px;
   z-index: 6;
   max-width: min(340px, calc(100% - 80px));
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: 0 3px 15px #09243225;
   background: hsl(var(--background));
   padding: 12px;
@@ -345,7 +344,7 @@
   position: absolute;
   inset: -6px;
   border: 2px solid #287aed;
-  border-radius: 15px;
+  border-radius: var(--radius);
   box-shadow: 0 0 0 2px #fff;
 }
 .lab-map .maplibregl-marker {
@@ -384,7 +383,7 @@
   height: 42px;
   width: 5px;
   background: #8d979e;
-  border-radius: 4px;
+  border-radius: max(0px, calc(var(--radius) - 3px));
   box-shadow: 0 0 0 2px #fff;
 }
 .is-cards .lab-resize {
@@ -411,7 +410,7 @@
 }
 .lab-reader header button {
   padding: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .lab-reader header button:hover {
   background: #82899020;
@@ -435,7 +434,6 @@
   overscroll-behavior: contain;
   flex: 1;
   padding: 12px;
-  scrollbar-width: thin;
   scroll-padding: 12px;
 }
 .is-story .lab-lane article {
@@ -461,7 +459,7 @@
   overflow: auto;
   scroll-snap-align: start;
   border: 1px solid #89909955;
-  border-radius: 13px;
+  border-radius: var(--radius);
 }
 .is-cards .lab-lane article[aria-current='true'] {
   border-color: var(--heading);
@@ -506,7 +504,7 @@
   text-decoration: underline;
 }
 .lab-prose img {
-  border-radius: 8px;
+  border-radius: var(--radius);
   max-width: 100%;
 }
 .lab-number,
@@ -541,7 +539,7 @@
   overflow: auto;
   padding: 18px;
   box-shadow: 0 4px 28px #0002;
-  border-radius: 10px;
+  border-radius: var(--radius);
   z-index: 15;
   font-size: 13px;
 }
@@ -553,7 +551,7 @@
   max-width: 94%;
   width: max-content;
   background: hsl(var(--background));
-  border-radius: 12px;
+  border-radius: var(--radius);
   z-index: 75;
   box-shadow: 0 6px 25px #0002;
 }
@@ -634,7 +632,7 @@
     gap: 2px;
     padding: 2px 6px;
     border-block: 1px solid var(--lab-line);
-    scrollbar-width: none;
+    --overlay-scrollbar: none;
   }
   .lab-rail button {
     min-width: 50px;
@@ -690,7 +688,7 @@
 }
 @media (max-width: 767px) {
   .design-lab:not(.embedded) {
-    padding-top: calc(env(safe-area-inset-top) + 3.5rem);
+    padding-top: var(--pgmaps-toolbar-top);
   }
 }
 @container (max-width:480px) {

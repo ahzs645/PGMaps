@@ -13,8 +13,8 @@ test.describe('Score Builder model stability (desktop)', () => {
 
   test('invalid drafts preserve the model and valid edits use its existing custom palette', async ({ page }) => {
     await expect(page.getByText('Benefit score')).toBeVisible()
-    // Weights are edited in the chip's in-place popover.
-    await page.locator('[data-score-builder-term-label="parkAreaRatio"]').click()
+    // Picking a block of the weight bar puts its controls on the line under it.
+    await page.locator('[data-score-builder-equation-term="parkAreaRatio"]').click()
 
     const parkAreaWeight = page.locator('[data-score-builder-equation-number="parkAreaRatio"]')
     await expect(parkAreaWeight).toHaveValue('28')
@@ -39,8 +39,8 @@ test.describe('Score Builder model stability (desktop)', () => {
 
   test('slider keyboard edits preserve metric membership and use the custom palette', async ({ page }) => {
     await expect(page.getByText('Benefit score')).toBeVisible()
-    // Weights are edited in the chip's in-place popover.
-    await page.locator('[data-score-builder-term-label="parkAreaRatio"]').click()
+    // Picking a block of the weight bar puts its controls on the line under it.
+    await page.locator('[data-score-builder-equation-term="parkAreaRatio"]').click()
 
     const parkAreaWeight = page.locator('[data-score-builder-equation-number="parkAreaRatio"]')
     const parkAreaSlider = page.locator('[data-score-builder-equation-slider="parkAreaRatio"]')

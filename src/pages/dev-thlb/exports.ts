@@ -3,6 +3,27 @@ import type { OutputLayer } from '../dev-avast/gdal'
 import { THLB_SOURCES } from './sources'
 import type { AnalysisResult, Piece, Summary } from './types'
 
+/** Only this plan polygon's own ledger, even when other assessment files were included. */
+export function thlbPlanSummary(result: AnalysisResult, footprint: string): string | null {
+  if (result.settings.demo) return null
+  const row = result.rows[result.areas.findIndex((area) => area.key === footprint)]
+  if (!row) return null
+  const unknownHa = row.uncoveredHa + row.unknownFactorHa
+  if (unknownHa >= row.areaHa - 1e-7) return `THLB unknown across all ${row.areaHa.toFixed(2)} ha.`
+  return [
+    `${row.thlbHa.toFixed(2)} ha known THLB (${row.officialThlbHa.toFixed(2)} official, ${row.proxyThlbHa.toFixed(2)} proxy).`,
+    `${unknownHa.toFixed(2)} ha unknown.`,
+    row.reductionHa !== null
+      ? `${row.reductionHa.toFixed(2)} ha reduction at an assumed ${result.settings.reductionPercent}%.`
+      : '',
+    result.pieces.some((piece) => piece.areaId === row.id && piece.kind === 'proxy')
+      ? 'Proxy estimates are for strategic use only.'
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 export function summaryRecord(row: Summary) {
   return {
     Area_ID: row.id,

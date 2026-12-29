@@ -1,10 +1,16 @@
+import { CartesianChart } from '@/components/CartesianChart'
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
-import { SidebarSection } from '@/components/ui/map-panels'
+import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { StatGroup } from '@/components/ui/stat-group'
 import { ResultRow } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { roofInspections, roofSnapshot, type RoofFeature, type RoofInspection } from './roofInspection'
+import { sha256Hex } from '@/lib/sha256'
+
+const LOADING = 'Loading roof candidates…'
 
 export function RoofInspectionPanel({
   analysisBase,
@@ -20,7 +26,7 @@ export function RoofInspectionPanel({
   const root = useRef<HTMLDivElement>(null)
   const [candidates, setCandidates] = useState<RoofFeature[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [status, setStatus] = useState('Loading roof candidates…')
+  const [status, setStatus] = useState(LOADING)
   const [verified, setVerified] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -33,8 +39,7 @@ export function RoofInspectionPanel({
         const bytes = await response.arrayBuffer()
         const collection = JSON.parse(new TextDecoder().decode(bytes)) as { features: RoofFeature[] }
         if (!Array.isArray(collection.features)) throw Error('Invalid candidate data')
-        const digest = await crypto.subtle.digest('SHA-256', bytes)
-        const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('')
+        const hash = await sha256Hex(bytes)
         if (!mounted) return
         setCandidates(collection.features.slice().sort((a, b) => b.properties.area_m2 - a.properties.area_m2))
         const matches =
@@ -69,9 +74,14 @@ export function RoofInspectionPanel({
           establish that it is a building.
         </p>
         {status && (
-          <p role="status" className="mt-2 text-xs">
-            {status}
-          </p>
+          <div role={candidates.length || status === LOADING ? 'status' : undefined} className="mt-2">
+            <InlineAlert
+              loading={status === LOADING}
+              tone={status === LOADING ? 'info' : candidates.length ? 'warning' : 'error'}
+            >
+              {status}
+            </InlineAlert>
+          </div>
         )}
         {!candidates.length && (
           <Button variant="outline" size="sm" className="mt-2" onClick={() => setAttempt((value) => value + 1)}>
@@ -81,38 +91,28 @@ export function RoofInspectionPanel({
       </SidebarSection>
       {selected && (
         <SidebarSection title={selected.properties.id}>
-          <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
-            <p>
-              <span className="block text-[10px] text-muted-foreground">Plan area</span>
-              {selected.properties.area_m2.toFixed(0)} m²
-            </p>
-            <p>
-              <span className="block text-[10px] text-muted-foreground">Candidate median height</span>
-              {selected.properties.height_m.toFixed(1)} m
-            </p>
-            {record && (
-              <>
-                <p>
-                  <span className="block text-[10px] text-muted-foreground">Height P95 · sampled patch</span>
-                  {record.height_p95_m.toFixed(1)} m
-                </p>
-                <p>
-                  <span className="block text-[10px] text-muted-foreground">Ground-support P95</span>
-                  {record.ground_support_p95_m.toFixed(1)} m
-                </p>
-                <p>
-                  <span className="block text-[10px] text-muted-foreground">Whole-patch plane pitch</span>
-                  {record.plane?.pitch_deg.toFixed(1) ?? 'Unknown'}°
-                </p>
-                <p>
-                  <span className="block text-[10px] text-muted-foreground">Plane fit RMSE</span>
-                  {record.plane?.plane_rmse_m.toFixed(2) ?? 'Unknown'} m
-                </p>
-              </>
-            )}
-          </div>
+          <StatGroup
+            variant="tiles"
+            size="sm"
+            columns={2}
+            items={[
+              { label: 'Plan area', value: `${selected.properties.area_m2.toFixed(0)} m²` },
+              { label: 'Candidate median height', value: `${selected.properties.height_m.toFixed(1)} m` },
+              ...(record
+                ? [
+                    { label: 'Height P95 · sampled patch', value: `${record.height_p95_m.toFixed(1)} m` },
+                    { label: 'Ground-support P95', value: `${record.ground_support_p95_m.toFixed(1)} m` },
+                    {
+                      label: 'Whole-patch plane pitch',
+                      value: `${record.plane?.pitch_deg.toFixed(1) ?? 'Unknown'}°`,
+                    },
+                    { label: 'Plane fit RMSE', value: `${record.plane?.plane_rmse_m.toFixed(2) ?? 'Unknown'} m` },
+                  ]
+                : []),
+            ]}
+          />
           {record?.plane && (
-            <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+            <p className="mt-2 text-3xs leading-4 text-muted-foreground">
               {record.plane.plane_rmse_m > 0.3
                 ? 'Single-plane fit is poor: this may span several roof facets, vegetation or mixed objects. Do not interpret the pitch as a measured roof facet.'
                 : 'This patch is consistent with one plane at this grid resolution. That does not confirm a roof or establish survey accuracy.'}{' '}
@@ -134,55 +134,46 @@ export function RoofInspectionPanel({
           {record && active && (
             <>
               <h3 className="mt-4 text-xs font-medium">Terrain / surface cross-section</h3>
-              <div
-                className="mt-2 h-[165px] w-full min-w-0"
-                role="img"
-                aria-label="Sampled ground and surface elevation across selected roof patch"
+              <FigureMenu
+                build={() =>
+                  plots.lines('Roof cross section', 'Distance (m)', 'Elevation (m)', [
+                    { name: 'Surface', points: record.profile.map((p) => [p.distance_m, p.surface_m]) },
+                    { name: 'Terrain', points: record.profile.map((p) => [p.distance_m, p.terrain_m]) },
+                  ])
+                }
               >
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <LineChart data={record.profile} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-                    <XAxis
-                      dataKey="distance_m"
-                      type="number"
-                      tick={{ fontSize: 9 }}
-                      tickFormatter={(value: number) => `${value.toFixed(0)}m`}
-                    />
-                    <YAxis
-                      domain={['auto', 'auto']}
-                      tick={{ fontSize: 9 }}
-                      tickFormatter={(value: number) => value.toFixed(0)}
-                    />
-                    <Tooltip
-                      formatter={(value) => (typeof value === 'number' ? `${value.toFixed(2)} m` : 'No sample')}
-                      labelFormatter={(value) => `Distance ${Number(value).toFixed(1)} m`}
-                      contentStyle={{
-                        fontSize: 11,
-                        background: 'hsl(var(--background))',
-                        color: 'hsl(var(--foreground))',
-                      }}
-                    />
-                    <Line
-                      dataKey="surface_m"
-                      name="Surface DSM"
-                      stroke="#d97706"
-                      strokeWidth={1.6}
-                      dot={false}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                    />
-                    <Line
-                      dataKey="terrain_m"
-                      name="Ground DTM"
-                      stroke="#059669"
-                      strokeWidth={1.6}
-                      dot={false}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
+                <div className="mt-2 h-[165px] w-full min-w-0">
+                  <CartesianChart
+                    label="Sampled ground and surface elevation across selected roof patch"
+                    fitValues
+                    legend={false}
+                    labels={record.profile.map((p) => 'Distance ' + p.distance_m.toFixed(1) + ' m')}
+                    x={record.profile.map((p) => p.distance_m)}
+                    formatX={(v) => v + 'm'}
+                    formatValue={(v) => v.toFixed(2) + ' m'}
+                    series={[
+                      {
+                        id: 'surface',
+                        label: 'Surface DSM',
+                        kind: 'line',
+                        color: '#d97706',
+                        strokeWidth: 1.6,
+                        values: record.profile.map((p) => p.surface_m),
+                      },
+                      {
+                        id: 'ground',
+                        label: 'Ground DTM',
+                        kind: 'line',
+                        color: '#059669',
+                        strokeWidth: 1.6,
+                        values: record.profile.map((p) => p.terrain_m),
+                      },
+                    ]}
+                  />
+                </div>
+              </FigureMenu>
+
+              <p className="mt-1 text-3xs leading-4 text-muted-foreground">
                 Amber: surface; green: ground. Elevation in metres CGVD2013. Nearest 1 m grid samples along the patch's
                 long axis plus 6 m at each end; nearby trees may appear. Gaps stay missing.
               </p>
@@ -191,7 +182,7 @@ export function RoofInspectionPanel({
         </SidebarSection>
       )}
       <SidebarSection title="All patches · largest first" className="pb-0">
-        <p className="text-[10px] text-muted-foreground">Select a row to inspect its measurements and profile.</p>
+        <p className="text-3xs text-muted-foreground">Select a row to inspect its measurements and profile.</p>
       </SidebarSection>
       <VirtualResultList
         items={candidates}
@@ -205,6 +196,7 @@ export function RoofInspectionPanel({
             subtitle={`${feature.properties.area_m2.toFixed(0)} m² · ${feature.properties.height_m.toFixed(1)} m above ground`}
             selected={selected?.properties.id === feature.properties.id}
             accent="amber"
+            className="theme-tint-amber"
             onClick={() => {
               setSelectedId(feature.properties.id)
               root.current?.closest<HTMLElement>('[data-map-sidebar-scroll]')?.scrollTo({ top: 0 })

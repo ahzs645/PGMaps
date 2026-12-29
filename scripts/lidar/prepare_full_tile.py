@@ -3,7 +3,6 @@
 
 import argparse
 import hashlib
-import itertools
 import json
 import time
 from pathlib import Path
@@ -44,7 +43,9 @@ def prepare(source, output, size=50.0):
     if digest.hexdigest() != SOURCE_SHA:
         raise ValueError("LAZ differs from the previously processed source")
     start = time.monotonic()
-    with laspy.open(source) as reader:
+    # These shards contain integer XYZ and an implicit source-row identity.
+    fields = laspy.DecompressionSelection.base().decompress_z()
+    with laspy.open(source, decompression_selection=fields) as reader:
         header = reader.header
         if header.point_count >= 2**32:
             raise ValueError("Source row dtype must be widened")
@@ -65,7 +66,7 @@ def prepare(source, output, size=50.0):
             for name in ["X", "Y", "Z"]:
                 records[name] = getattr(chunk, name)
             records["row"] = np.arange(row, row + n, dtype=np.uint32)
-            for begin, end in itertools.pairwise(boundaries):
+            for begin, end in zip(boundaries, boundaries[1:]):
                 indices = order[begin:end]
                 tx, ty = int(ix[indices[0]]), int(iy[indices[0]])
                 with (output / f"tile-{tx}-{ty}.bin").open("ab") as stream:

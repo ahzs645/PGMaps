@@ -1,0 +1,409 @@
+{
+ "name": "main",
+ "version": "0.1.0",
+ "source": "reg_qgis_restoration.json + reg_custom.csv",
+ "layers": {
+  "lake": {
+   "type": "polygon",
+   "source_layer": "whse_basemapping.fwa_lakes_poly",
+   "fill": {
+    "color": "#dcecf4",
+    "opacity": 0.7
+   },
+   "stroke": {
+    "color": "#1f78b4",
+    "width": 0.2,
+    "opacity": 0.7
+   },
+   "label": {
+    "field": "gnis_name_1",
+    "font": "Helvetica",
+    "size": 10,
+    "style": "italic",
+    "color": "#1f78b4",
+    "halo": {
+     "color": "#ffffff",
+     "width": 0.3
+    },
+    "placement": "around_point"
+   }
+  },
+  "wetland": {
+   "type": "polygon",
+   "source_layer": "whse_basemapping.fwa_wetlands_poly",
+   "fill": {
+    "color": "#a3cdb9",
+    "opacity": 0.7
+   },
+   "stroke": {
+    "color": "#728584",
+    "width": 0.26,
+    "style": "none"
+   },
+   "note": "symbol layers not modelled: PointPatternFill (the QML from gq_style_qml() carries them)"
+  },
+  "utm_zones": {
+   "type": "polygon",
+   "source_layer": "whse_basemapping.utmg_utm_zones_sp",
+   "fill": {
+    "color": "#8f1a89",
+    "opacity": 0
+   },
+   "stroke": {
+    "color": "#000000",
+    "width": 0.25,
+    "opacity": 0.999
+   }
+  },
+  "land_ownership": {
+   "type": "polygon",
+   "source_layer": "whse_cadastre.pmbc_parcel_fabric_poly_svw",
+   "classification": {
+    "field": "owner_type",
+    "classes": {
+     "Crown Agency": {
+      "color": "#21e087",
+      "outline_width": 0.26
+     },
+     "Crown Provincial": {
+      "color": "#daef8e",
+      "outline_width": 0.26
+     },
+     "Federal": {
+      "color": "#d8273f",
+      "outline_width": 0.26
+     },
+     "Mixed Ownership": {
+      "color": "#b07ddc",
+      "outline_width": 0.26
+     },
+     "Municipal": {
+      "color": "#1931cd",
+      "outline_width": 0.26
+     },
+     "Private": {
+      "color": "#11b0d8",
+      "outline_width": 0.26
+     },
+     "Unclassified": {
+      "color": "#ca760f",
+      "outline_width": 0.26
+     },
+     "Untitled Provincial": {
+      "color": "#5cd94c",
+      "outline_width": 0.26
+     },
+     "__empty__": {
+      "color": "#eb5ace",
+      "outline_width": 0.26
+     }
+    }
+   }
+  },
+  "streams_all": {
+   "type": "line",
+   "source_layer": "bcfishpass.streams_vw",
+   "classification": {
+    "field": "feature_code",
+    "classes": {
+     "WA11410000": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "WA24111110": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "WA24111111": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "WA24111120": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "WA24111130": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "WA24111150": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "WA24111170": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "WA24111180": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "WA24111190": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "GA08800110": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "GA24850000": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "GA24850140": {
+      "color": "#a9e0ff",
+      "width": 0.26,
+      "opacity": 0.65,
+      "label": "Stream"
+     },
+     "GA24850150": {
+      "color": "#a9e0ff",
+      "width": 0.3,
+      "dash": "2.5;3.5",
+      "label": "Stream - intermittent"
+     }
+    }
+   }
+  },
+  "roads_ften": {
+   "type": "line",
+   "source_layer": "whse_forest_tenure.ften_road_section_lines_svw",
+   "classification": {
+    "field": "file_type_description",
+    "classes": {
+     "Forest Service Road": {
+      "color": "#404040",
+      "width": 0.86,
+      "opacity": 0.7
+     },
+     "Road Permit": {
+      "color": "#404040",
+      "width": 0.46,
+      "opacity": 0.7,
+      "label": "Road Permit / Special Use Permit"
+     },
+     "Special Use Permit, Forest": {
+      "color": "#404040",
+      "width": 0.46,
+      "opacity": 0.7,
+      "label": "Road Permit / Special Use Permit"
+     },
+     "Special Use Permit, Non-Forest": {
+      "color": "#404040",
+      "width": 0.46,
+      "opacity": 0.7,
+      "label": "Road Permit / Special Use Permit"
+     }
+    }
+   },
+   "label": {
+    "expression": "title(\"road_section_name\")",
+    "font": "Arial",
+    "size": 8,
+    "color": "#3d3d3d",
+    "placement": "line",
+    "merge_lines": true,
+    "min_feature_size": 5,
+    "note": "rule-based labelling: 2 rules, the first taken"
+   }
+  },
+  "railway": {
+   "type": "line",
+   "source_layer": "whse_basemapping.gba_railway_tracks_sp",
+   "stroke": {
+    "color": "#000000",
+    "width": 0.4
+   },
+   "overlay": {
+    "color": "#000000",
+    "width": 2.4,
+    "dash": "0.2;2.8"
+   }
+  },
+  "moti_major_structures": {
+   "type": "line",
+   "source_layer": "whse_imagery_and_base_maps.mot_road_structure_sp",
+   "stroke": {
+    "color": "#ff6011",
+    "width": 1.46
+   },
+   "casing": {
+    "color": "#000000",
+    "width": 2.06
+   },
+   "label": {
+    "expression": "concat( 'MoTi hwy - ' ,  \"chris_hwy_structure_road_id\" )",
+    "font": "Helvetica",
+    "size": 10,
+    "color": "#323232",
+    "placement": "line"
+   }
+  },
+  "transmission_line": {
+   "type": "line",
+   "source_layer": "whse_basemapping.gba_transmission_lines_sp",
+   "stroke": {
+    "color": "#6d6d6d",
+    "width": 0.46,
+    "dash": "dash dot"
+   }
+  },
+  "crossings_pscis_assessment": {
+   "type": "point",
+   "source_layer": "whse_fish.pscis_assessment_svw",
+   "classification": {
+    "field": "barrier_result_code",
+    "classes": {
+     "BARRIER": {
+      "color": "#ca3c3c",
+      "shape": "circle",
+      "radius": 3
+     },
+     "PASSABLE": {
+      "color": "#33a02c",
+      "shape": "circle",
+      "radius": 3
+     },
+     "POTENTIAL": {
+      "color": "#ff7f00",
+      "shape": "circle",
+      "radius": 3
+     },
+     "UNKNOWN": {
+      "color": "#bf2ac4",
+      "shape": "circle",
+      "radius": 3
+     },
+     "__empty__": {
+      "color": "#c052df",
+      "shape": "circle",
+      "radius": 3
+     }
+    }
+   },
+   "label": {
+    "expression": "concat( 'PSCIS', ' ', \"stream_crossing_id\" )",
+    "font": ".AppleSystemUIFont",
+    "size": 9,
+    "weight": "bold",
+    "color": "#323232",
+    "opacity": 0.997,
+    "halo": {
+     "color": "#fafafa",
+     "width": 0.75
+    },
+    "placement": "ordered"
+   }
+  },
+  "bcfishobs_fiss_fish_observations": {
+   "type": "point",
+   "source_layer": "bcfishobs.observations",
+   "mark": {
+    "color": "#db1e2a",
+    "shape": "triangle",
+    "radius": 2.4
+   },
+   "label": {
+    "field": "species_code",
+    "font": "Courier",
+    "size": 5,
+    "color": "#000000",
+    "placement": "around_point"
+   }
+  },
+  "fiss_obstacles": {
+   "type": "point",
+   "source_layer": "whse_fish.fiss_obstacles_pnt_sp",
+   "mark": {
+    "color": "#000000",
+    "shape": "square",
+    "radius": 2
+   },
+   "label": {
+    "expression": "CASE \n  WHEN \"obstacle_name\" = 'Falls' \n  AND \"height\" IS NOT NULL \n  AND \"height\" NOT IN (0,9999,999,-1000)\n  THEN \"obstacle_name\"||','||\"height\"||'m'\n  ELSE \"obstacle_name\"\n  END",
+    "font": "Courier",
+    "size": 6,
+    "color": "#000000",
+    "placement": "around_point"
+   }
+  },
+  "dam": {
+   "type": "point",
+   "source_layer": "bcfishpass.dams",
+   "mark": {
+    "color": "#c0392b",
+    "shape": "circle",
+    "radius": 7,
+    "stroke_color": "white",
+    "stroke_width": 2
+   },
+   "label": {
+    "color": "#c0392b",
+    "size": 8.25,
+    "font": "Open Sans Bold",
+    "offset_x": 0,
+    "offset_y": 1.5,
+    "halo": {
+     "color": "white",
+     "width": 0.4
+    }
+   }
+  },
+  "habitat_lateral": {
+   "type": "raster",
+   "source_layer": "habitat_lateral.tif",
+   "classification": {
+    "field": "value",
+    "classes": {
+     "1": {
+      "color": "#b2df8a",
+      "opacity": 0.4,
+      "label": "Floodplain"
+     },
+     "2": {
+      "color": "#9f3cca",
+      "opacity": 0.4,
+      "label": "Floodplain Disconnected by Railway"
+     }
+    }
+   }
+  },
+  "crossings_pscis_modelled_dams": {
+   "type": "point",
+   "source_layer": "bcfishpass.crossings_vw",
+   "renderer": "rule_based",
+   "note": "Rule-based renderer - manual review needed",
+   "label": {
+    "field": "stream_crossing_id",
+    "font": "Arial",
+    "size": 10,
+    "weight": "bold",
+    "color": "#000000",
+    "placement": "ordered",
+    "note": "rule-based labelling: 2 rules, the first taken"
+   }
+  }
+ }
+}

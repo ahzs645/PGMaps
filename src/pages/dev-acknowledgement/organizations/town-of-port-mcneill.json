@@ -1,0 +1,21 @@
+{
+  "id": "town-of-port-mcneill",
+  "name": "Town of Port McNeill",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://portmcneill.civicweb.net/document/52012",
+  "sourceDate": "2026-12-08",
+  "retrieved": "2026-12-22",
+  "note": "Printed at the head of the regular council agenda for December 8, 2026.",
+  "statement": "We are privileged to gather on the traditional territory of the Kwakwaka'wakw.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Kwakwaka'wakw"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 50.58939,
+      "longitude": -127.08373,
+      "acknowledges": ["Kwakwaka'wakw"]
+    }
+  ]
+}

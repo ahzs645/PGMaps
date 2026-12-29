@@ -1,0 +1,4 @@
+interface:
+  display_name: "PGMaps LiDAR Roads"
+  short_description: "Rank forest road candidates and check mapped agreement"
+  default_prompt: "Use $pgmaps-lidar-roads to compare forest road evidence using saved terrain and canopy tiles."

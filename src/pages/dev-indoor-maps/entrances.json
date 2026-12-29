@@ -1,0 +1,84 @@
+{
+  "graph": "f68e372aef813427e9cad54ee3e76de118e1bb8a700eb67be4956baaaa156286",
+  "outline": "963f670ffe8f252909be638e09fb96d078785a5850b319ea1baf15476fe6280c",
+  "trails": "979ca7675b1b1b61d01e10757f10b4fd716dc1c94c035f148066547b3c4ba1ab",
+  "candidates": [
+    {
+      "room": "06-201",
+      "floor": "2",
+      "trail": "L11",
+      "target": "e0236",
+      "building": "Conference Centre",
+      "review": "Check the bus loop approach and how it reaches Floor 2.",
+      "level": "2",
+      "height": 4.4,
+      "x": 6.702698243041287,
+      "z": 107.81336146420495,
+      "role": "Vestibule door",
+      "indoorDoor": 1800941,
+      "via": [
+        [
+          9.57,
+          109.48
+        ]
+      ],
+      "sill": 1
+    },
+    {
+      "room": "07-211",
+      "floor": "1",
+      "trail": "L18",
+      "target": "n0313",
+      "building": "Agora Courtyard",
+      "review": "Locate the exterior door. The indoor graph ends at an area stop.",
+      "level": "1",
+      "height": 0,
+      "x": -6.45393197723279,
+      "z": 45.2605400655336,
+      "role": "Added area stop",
+      "indoorDoor": null
+    },
+    {
+      "room": "04-238",
+      "floor": "2",
+      "trail": "L16",
+      "target": "n0303",
+      "building": "Research Laboratory",
+      "review": "Check the entrance separately from the missing 35.7 m stretch on the trail.",
+      "level": "2",
+      "height": 4.4,
+      "x": -37.297046550089995,
+      "z": -17.31361845274428,
+      "role": "Bound source threshold",
+      "indoorDoor": 1607697,
+      "via": [
+        [
+          -38.943,
+          -17.866
+        ]
+      ],
+      "sill": 1
+    },
+    {
+      "room": "10-1314",
+      "floor": "1",
+      "trail": "L04",
+      "target": "n0079",
+      "building": "Teaching and Learning Centre",
+      "review": "Check the north approach and the change of level on Floor 1.",
+      "level": "1.25",
+      "height": 1,
+      "x": 10.3108023800023,
+      "z": -175.16442337011597,
+      "role": "Bound source threshold",
+      "indoorDoor": 1501552,
+      "via": [
+        [
+          10.3,
+          -177.7
+        ]
+      ],
+      "sill": 1
+    }
+  ]
+}

@@ -2,12 +2,18 @@
   "id": "chf-bc",
   "name": "Co-operative Housing Federation of BC",
   "sector": "non-profit",
-  "framing": "regional",
+  "framing": "mixed",
   "sourceUrl": "https://www.chf.bc.ca/indigenous-reconciliation/",
-  "note": "Acknowledges unceded territories and commits to honouring and learning from Indigenous Peoples.",
-  "statement": "We at the Co-operative Housing Federation of BC (CHF BC) acknowledge and pay our respect to the Indigenous keepers of the traditional and unceded lands",
+  "note": "The federation’s acknowledgment covers its offices and housing co-operatives collectively.",
+  "statement": "We at the Co-operative Housing Federation of British Columbia (CHF BC) acknowledge and pay our respect to the Indigenous keepers",
   "statementKind": "exact_excerpt",
-  "acknowledges": [],
+  "acknowledges": [
+    "Musqueam",
+    "Squamish",
+    "Tsleil-Waututh",
+    "W̱SÁNEĆ (Saanich) Peoples",
+    "Lekwungen-speaking Peoples"
+  ],
   "campuses": [
     {
       "name": "Vancouver",

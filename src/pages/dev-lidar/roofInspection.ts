@@ -34,6 +34,12 @@ export function roofCentre(feature: RoofFeature): [number, number] {
   return [(west + east) / 2, (south + north) / 2]
 }
 
-export function sceneOffset(ground: number | null) {
+/**
+ * How far the points (and meshes) are lowered to draw on a flat map: to the local ground, or the
+ * tile's lowest source elevation. On 3D terrain they stay at their own elevations, which is where
+ * the terrain is, so nothing is lowered.
+ */
+export function sceneOffset(ground: number | null, onTerrain = false) {
+  if (onTerrain) return 0
   return -(ground !== null && Number.isFinite(ground) ? ground : SOURCE_MIN_ELEVATION)
 }

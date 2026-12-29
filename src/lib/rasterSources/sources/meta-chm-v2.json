@@ -1,0 +1,24 @@
+{
+  "id": "meta-chm-v2",
+  "label": "Meta CHM v2",
+  "theme": "canopy-height",
+  "detail": "About 0.7 m, modelled from Maxar imagery of 2012–2020 (2026 release)",
+  "page": "https://source.coop/tge-labs/meta-chm-v2",
+  "credit": "Canopy height © Meta Data for Good (CHM v2, CC BY 4.0); cloud-native copy by Taylor Geospatial Engine Labs",
+  "licence": "CC BY 4.0",
+  "checked": "2026-11-19",
+  "access": {
+    "kind": "quadkey-cog",
+    "template": "https://data.source.coop/tge-labs/meta-chm-v2/chm/{quadkey}.tif",
+    "zoom": 10
+  },
+  "values": {
+    "unit": "m",
+    "type": "uint8"
+  },
+  "style": {
+    "kind": "preset",
+    "preset": "block-sheet-canopy"
+  },
+  "minZoom": 12
+}

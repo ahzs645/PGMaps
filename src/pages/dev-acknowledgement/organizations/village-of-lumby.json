@@ -1,0 +1,23 @@
+{
+  "id": "village-of-lumby",
+  "name": "Village of Lumby",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://lumby.civicweb.net/document/8638",
+  "sourceDate": "2026-11",
+  "retrieved": "2026-12-23",
+  "note": "Council minutes of November 16, 2026 (in the December 14 agenda), recording the acknowledgment in reported speech.",
+  "statement": "Acting Mayor Mindnich called the Regular Meeting of Council to order at 6:00 p.m. and acknowledged meeting on the traditional territory of the Secwépemc and Syilx nations.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "minutes",
+  "statementCaveat": "Minutes reporting what was said, not the wording itself.",
+  "acknowledges": ["Secwépemc", "Syilx nations"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.25113,
+      "longitude": -118.96177,
+      "acknowledges": ["Secwépemc", "Syilx nations"]
+    }
+  ]
+}

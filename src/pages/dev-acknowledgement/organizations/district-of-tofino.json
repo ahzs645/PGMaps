@@ -5,20 +5,17 @@
   "framing": "single_specific",
   "pattern": "on_whose_land_we_work",
   "sourceUrl": "https://tofino.ca/",
+  "retrieved": "2026-12-22",
   "note": "Footer acknowledgement names the traditional and unceded territory of ƛaʔuukʷiʔatḥ / Tla-o-qui-aht First Nation.",
-  "statement": "traditional and unceded territory of the ƛaʔuukʷiʔatḥ (Tla-o-qui-aht First Nation)",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "ƛaʔuukʷiʔatḥ (Tla-o-qui-aht First Nation)"
-  ],
+  "statement": "We acknowledge the traditional and unceded territory of the ƛaʔuukʷiʔatḥ (Tla-o-qui-aht First Nation), on whose ancestral lands we work.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["ƛaʔuukʷiʔatḥ (Tla-o-qui-aht First Nation)"],
   "campuses": [
     {
       "name": "Municipal Office",
-      "latitude": 49.1521,
-      "longitude": -125.9066,
-      "acknowledges": [
-        "ƛaʔuukʷiʔatḥ (Tla-o-qui-aht First Nation)"
-      ]
+      "latitude": 49.1531,
+      "longitude": -125.9042,
+      "acknowledges": ["ƛaʔuukʷiʔatḥ (Tla-o-qui-aht First Nation)"]
     }
   ]
 }

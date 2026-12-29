@@ -1,10 +1,12 @@
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
 import { BarChart3, BookOpen, Filter } from 'lucide-react'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
 import { StatGroup } from '@/components/ui/stat-group'
-import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SCORE_PRESETS } from '../constants'
+import { equationSummary, equationTerms, type EquationModel } from '../lib/equationModel'
 import type {
   ScoredBoundaryRegion,
   ScoreBandSummary,
@@ -25,7 +27,7 @@ interface ModelTabProps {
   weights: ScoreMetricWeightMap
   /** Built-ins plus the user's recipe metrics. */
   metrics?: ScoreMetricDefinition[]
-  totalAbsoluteWeight: number
+  equationModel: EquationModel
   scoreFilters: ScoreFilterState
   onToggleScoreFilter: (filter: ScoreFilterKey) => void
   methodSettings: ScoreMethodSettings
@@ -43,7 +45,7 @@ export function ModelTab({
   className,
   weights,
   metrics,
-  totalAbsoluteWeight,
+  equationModel,
   scoreFilters,
   onToggleScoreFilter,
   methodSettings,
@@ -58,7 +60,7 @@ export function ModelTab({
 }: ModelTabProps) {
   const activeFilters = SCORE_FILTER_DEFINITIONS.filter((filter) => scoreFilters[filter.key])
   const maxBandCount = Math.max(...scoreBands.map((band) => band.count), 1)
-  const activeMetricCount = Object.values(weights).filter((weight) => weight !== 0).length
+  const countedMetrics = equationTerms(equationModel).length
   const presetMethodology = activePreset ? getScorePresetMethodology(activePreset) : null
   const deprivationRegions = regions.filter((region) => region.equityAudit.deprivationQuintile !== null)
   const deprivationWeightedAverage = deprivationRegions.length
@@ -88,9 +90,8 @@ export function ModelTab({
             planning triage, not validated exposure, health, or funding eligibility determination.
           </p>
           <p>
-            The final score uses the selected aggregation method after active weights are converted to weight shares.
-            EJI-style mode uses active metric weights only to select indicators; module ranks are weighted equally.
-            Active weights are normalized by total influence, so a useful model can use any total.
+            How the parts make the score here: {equationSummary(equationModel)}. Weights are read against each other, so
+            they can add up to anything.
           </p>
         </div>
         <StatGroup
@@ -100,8 +101,8 @@ export function ModelTab({
           columns={3}
           className="mt-3"
           items={[
-            { label: 'Influence', value: totalAbsoluteWeight.toLocaleString(DEFAULT_LOCALE) },
-            { label: 'Metrics', value: activeMetricCount },
+            { label: 'Metrics counted', value: countedMetrics },
+            { label: 'Not counted', value: equationModel.unused.length },
             { label: 'Average', value: formatScore(scoreSpread.average) },
           ]}
         />
@@ -232,7 +233,34 @@ export function ModelTab({
           <BarChart3 className="h-4 w-4 text-muted-foreground" />
           <div className="text-sm font-semibold text-foreground">Score bands</div>
         </div>
-        <div className="space-y-2">
+        <FigureMenu
+          className="space-y-2"
+          build={() =>
+            plots.bars(
+              'PGMaps-derived score bands',
+              'Regions',
+              scoreBands.map((b) => b.label),
+              [
+                {
+                  name: 'Regions',
+                  values: scoreBands.map((b) => b.count),
+                  colors: scoreBands.map((b) =>
+                    b.key === 'high'
+                      ? '#10b981'
+                      : b.key === 'moderate'
+                        ? '#06b6d4'
+                        : b.key === 'low'
+                          ? '#f59e0b'
+                          : '#f43f5e',
+                  ),
+                },
+              ],
+              false,
+              undefined,
+              true,
+            )
+          }
+        >
           {scoreBands.map((band) => (
             <div key={band.key}>
               <div className="mb-1 flex items-center justify-between text-xs">
@@ -259,7 +287,7 @@ export function ModelTab({
               </div>
             </div>
           ))}
-        </div>
+        </FigureMenu>
       </div>
 
       {scenarioComparison && (
@@ -284,8 +312,10 @@ export function ModelTab({
             </span>
             {scenarioComparison.topChanged ? ' · top region changed' : ' · top region unchanged'}
             <br />
-            Sensitivity: top area held in {(scenarioComparison.stableTopShare * 100).toFixed(0)}% of trials · avg rank
-            shift {scenarioComparison.averageRankShift.toFixed(1)}
+            Sensitivity:{' '}
+            {scenarioComparison.stableTopShare === null || scenarioComparison.averageRankShift === null
+              ? 'not tested'
+              : `top area held in ${(scenarioComparison.stableTopShare * 100).toFixed(0)}% of trials · avg rank shift ${scenarioComparison.averageRankShift.toFixed(1)}`}
           </div>
           <div className="mt-2 grid gap-2 text-xs text-amber-900 dark:text-amber-100 sm:grid-cols-3">
             <div>

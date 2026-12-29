@@ -1,15 +1,12 @@
 import { useClipboardText } from '@/hooks/useClipboardText'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { BookOpen, Check, Copy, Hammer, Plus, Settings as SettingsIcon } from 'lucide-react'
-import { StudyAreaSelector } from '@/components/StudyAreaSelector'
-import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
+import { CollapsibleSection, InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
-import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { getLevelOptionsForSource } from '@/lib/studyArea'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality'
-import { SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS } from '../constants'
 import type {
+  ScoreMethodSettings,
   ScoreMetricDefinition,
   ScoredBoundaryRegion,
   ScoreDataSource,
@@ -19,13 +16,14 @@ import type {
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
 import type { PopulationWeightedEquitySummary } from '../lib/populationSummary'
-import { formatScore, getUnavailableWeightedMetrics } from '../lib/metrics'
-import { getScoreDrivers } from '../lib/scoreDrivers'
+import { formatRegionCount, formatScore, getUnavailableWeightedMetrics } from '../lib/metrics'
+import type { EquationModel } from '../lib/equationModel'
+import type { ScoreDriver } from '../lib/scoreDrivers'
+import { IndexStudyArea } from './IndexStudyArea'
 import { DataSourceToggleList } from './DataSourceToggleList'
-import { WeightDistribution } from './EquationComposer'
+import { EquationTerms } from './EquationTerms'
 import { MetricPickerDialog } from './MetricLibrary'
 import { RegionsTab } from './RegionsTab'
-import { CompactWeightRow } from './WeightRow'
 import { getDefaultMetricWeight } from './scoreBuilderPanelUtils'
 
 interface ScoreBuilderSidebarProps {
@@ -38,10 +36,12 @@ interface ScoreBuilderSidebarProps {
   onBoundarySourceChange: (source: BoundarySource) => void
   selectedRegionLevel: RegionLevel
   onRegionLevelChange: (level: RegionLevel) => void
-  boundaryLevelOptions: Array<{ value: RegionLevel; label: string }>
   /** Built-ins plus the user's recipe metrics. */
   metrics: ScoreMetricDefinition[]
   weights: ScoreMetricWeightMap
+  equationModel: EquationModel
+  methodSettings: ScoreMethodSettings
+  onMethodSettingsChange: (settings: ScoreMethodSettings) => void
   onWeightChange: (metric: ScoreMetricKey, value: number) => void
   onAddMetric: (metric: ScoreMetricKey, value: number) => void
   enabledDataSources: ScoreDataSource[]
@@ -57,6 +57,7 @@ interface ScoreBuilderSidebarProps {
   regions: ScoredBoundaryRegion[]
   filteredRegions: ScoredBoundaryRegion[]
   selectedRegion: ScoredBoundaryRegion | null
+  selectedRegionDrivers: ScoreDriver[]
   searchQuery: string
   onSearchQueryChange: (query: string) => void
   onRegionSelect: (regionId: string) => void
@@ -75,6 +76,8 @@ interface ScoreBuilderSidebarProps {
   onOpenRecipes: () => void
   onOpenSettings: () => void
   onOpenBuild: () => void
+  /** The score's spatial pattern section (Moran's I and its clusters). */
+  spatialPattern?: ReactNode
 }
 
 /**
@@ -93,9 +96,11 @@ export function ScoreBuilderSidebar({
   onBoundarySourceChange,
   selectedRegionLevel,
   onRegionLevelChange,
-  boundaryLevelOptions,
   metrics,
   weights,
+  equationModel,
+  methodSettings,
+  onMethodSettingsChange,
   onWeightChange,
   onAddMetric,
   enabledDataSources,
@@ -111,6 +116,7 @@ export function ScoreBuilderSidebar({
   regions,
   filteredRegions,
   selectedRegion,
+  selectedRegionDrivers,
   searchQuery,
   onSearchQueryChange,
   onRegionSelect,
@@ -129,6 +135,7 @@ export function ScoreBuilderSidebar({
   onOpenRecipes,
   onOpenSettings,
   onOpenBuild,
+  spatialPattern,
 }: ScoreBuilderSidebarProps) {
   const { copy, status: shareStatus } = useClipboardText()
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -138,17 +145,9 @@ export function ScoreBuilderSidebar({
   const displayedBoundarySource = canUseWalkabilitySourceSurface && mapSurface === 'source' ? undefined : boundarySource
 
   const activeTerms = useMemo(() => metrics.filter((metric) => (weights[metric.key] ?? 0) !== 0), [metrics, weights])
-  const totalAbsoluteWeight = useMemo(
-    () => activeTerms.reduce((sum, metric) => sum + Math.abs(weights[metric.key] ?? 0), 0),
-    [activeTerms, weights],
-  )
   const unavailableTerms = useMemo(
-    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
-    [boundarySource, enabledDataSources, metrics, weights],
-  )
-  const selectedRegionDrivers = useMemo(
-    () => (selectedRegion ? getScoreDrivers(selectedRegion, weights, 2) : []),
-    [selectedRegion, weights],
+    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource, selectedRegionLevel),
+    [boundarySource, enabledDataSources, metrics, selectedRegionLevel, weights],
   )
 
   const handleShare = () => {
@@ -159,178 +158,172 @@ export function ScoreBuilderSidebar({
     'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted'
 
   return (
-    <div
-      className={cn('z-10 flex h-full min-h-0 w-full flex-col overflow-hidden bg-background', className)}
+    <MapSidebarShell
+      className={cn('bg-background backdrop-blur-none', className)}
       data-score-builder-mobile-sheet="true"
+      title={activeRecipeLabel}
+      hideTitleOnMobile
+      // The recipe block below is the sheet's visible head, so this strip takes no room.
+      headerClassName="!border-0 !p-0"
     >
-      <div className="flex-1 min-h-0 overflow-y-auto" data-score-builder-scroll="true">
-        {/* Recipe + actions. The navbar already says "Index Lab", so the sheet leads with the recipe. */}
-        <div className="border-b border-border px-4 pb-3 pt-1">
-          <div className="text-base font-semibold leading-tight text-foreground">{activeRecipeLabel}</div>
-          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{activeRecipeDescription}</p>
-          <div className="mt-2 text-xs text-muted-foreground">
-            {regions.length.toLocaleString(DEFAULT_LOCALE)} regions · avg {formatScore(scoreSpread.average)} ·{' '}
-            {enabledDataSources.length} source{enabledDataSources.length === 1 ? '' : 's'}
-          </div>
-          <div className="mt-3 grid grid-cols-[1fr_1fr_auto_auto] gap-2">
-            <button type="button" onClick={onOpenRecipes} className={actionClass} aria-label="Browse recipes">
-              <BookOpen className="h-4 w-4" />
-              Recipes
-            </button>
-            <button type="button" onClick={onOpenBuild} className={actionClass} aria-label="Open build view">
-              <Hammer className="h-4 w-4" />
-              Build
-            </button>
-            {onShareUrl && (
-              <button
-                type="button"
-                data-score-builder-share="true"
-                disabled={shareStatus === 'pending'}
-                onClick={handleShare}
-                className={cn(actionClass, 'min-w-10')}
-                aria-label="Copy share link"
-                title="Copy share link"
-              >
-                {shareStatus === 'copied' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                <span className="sr-only">
-                  {shareStatus === 'pending' ? 'Copying' : shareStatus === 'copied' ? 'Copied' : 'Share'}
-                </span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className={cn(actionClass, 'min-w-10 px-0')}
-              aria-label="Open index settings"
-              title="Index settings"
-            >
-              <SettingsIcon className="h-4 w-4" />
-            </button>
-          </div>
+      {/* Recipe + actions. The navbar already says "Index Lab", so the sheet leads with the recipe. */}
+      <div className="border-b border-border px-4 pb-3 pt-1">
+        <div aria-hidden="true" className="text-base font-semibold leading-tight text-foreground">
+          {activeRecipeLabel}
         </div>
-
-        {dataErrors.length > 0 && (
-          <InlineAlert tone="error" title="Unable to build scores" className="m-4 p-3">
-            {dataErrors.map((err, i) => (
-              <p key={i}>{err}</p>
-            ))}
-          </InlineAlert>
-        )}
-
-        <section className="border-b border-border px-4 py-3" data-score-builder-section="equation">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Equation</h2>
-              <div className="text-xs text-muted-foreground">
-                {activeTerms.length} active · {totalAbsoluteWeight.toLocaleString(DEFAULT_LOCALE)} total influence
-              </div>
-            </div>
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{activeRecipeDescription}</p>
+        <div className="mt-2 text-xs text-muted-foreground">
+          {formatRegionCount(regions.length)} · avg {formatScore(scoreSpread.average)} · {enabledDataSources.length}{' '}
+          source{enabledDataSources.length === 1 ? '' : 's'}
+        </div>
+        <div className="mt-3 grid grid-cols-[1fr_1fr_auto_auto] gap-2">
+          <button type="button" onClick={onOpenRecipes} className={actionClass} aria-label="Browse recipes">
+            <BookOpen className="h-4 w-4" />
+            Recipes
+          </button>
+          <button type="button" onClick={onOpenBuild} className={actionClass} aria-label="Open build view">
+            <Hammer className="h-4 w-4" />
+            Build
+          </button>
+          {onShareUrl && (
             <button
               type="button"
-              onClick={() => setPickerOpen(true)}
-              className="inline-flex min-h-10 items-center gap-1 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:border-cyan-400"
+              data-score-builder-share="true"
+              disabled={shareStatus === 'pending'}
+              onClick={handleShare}
+              className={cn(actionClass, 'min-w-10')}
+              aria-label="Copy share link"
+              title="Copy share link"
             >
-              <Plus className="h-4 w-4" />
-              Add metric
+              {shareStatus === 'copied' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              <span className="sr-only">
+                {shareStatus === 'pending' ? 'Copying' : shareStatus === 'copied' ? 'Copied' : 'Share'}
+              </span>
             </button>
-          </div>
-          <WeightDistribution weights={weights} totalAbsoluteWeight={totalAbsoluteWeight} metrics={metrics} />
-          {activeTerms.length === 0 ? (
-            <EmptyHint className="mt-3 rounded-md p-3">No active terms yet. Add a metric or pick a recipe.</EmptyHint>
-          ) : (
-            <div className="mt-3 space-y-2">
-              {activeTerms.map((metric) => (
-                <CompactWeightRow
-                  key={metric.key}
-                  metric={metric}
-                  value={weights[metric.key]}
-                  totalAbsoluteWeight={totalAbsoluteWeight}
-                  unavailable={unavailableTerms.get(metric.key) ?? null}
-                  onEnableDataSource={onEnableDataSource}
-                  onChange={(value) => onWeightChange(metric.key, value)}
-                  onRemove={() => onWeightChange(metric.key, 0)}
-                />
-              ))}
-            </div>
           )}
-        </section>
-
-        <StudyAreaSelector<BoundarySource, RegionLevel>
-          source={displayedBoundarySource}
-          sourceOptions={SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS}
-          level={selectedRegionLevel}
-          levelOptions={boundaryLevelOptions}
-          levelOptionsForSource={getLevelOptionsForSource}
-          onSourceChange={(source) => {
-            onBoundarySourceChange(source)
-            if (canUseWalkabilitySourceSurface) onMapSurfaceChange('boundary')
-            onClearRegionSelection()
-          }}
-          onSelectedSourceClick={
-            canUseWalkabilitySourceSurface
-              ? () => {
-                  onMapSurfaceChange('source')
-                  onClearRegionSelection()
-                }
-              : undefined
-          }
-          onLevelChange={(level) => {
-            onRegionLevelChange(level)
-            onClearRegionSelection()
-          }}
-          title="Study area"
-          levelSelectId="score-builder-level"
-          dataPrefix="score-builder"
-        />
-
-        <div data-score-builder-section="dataSources">
-          <CollapsibleSection
-            open={sourcesOpen}
-            onOpenChange={setSourcesOpen}
-            label={<span className="text-sm font-semibold">Data sources</span>}
-            summary={`${enabledDataSources.length} on`}
-            className="bg-transparent px-1"
-            contentClassName="px-3 pb-4"
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className={cn(actionClass, 'min-w-10 px-0')}
+            aria-label="Open index settings"
+            title="Index settings"
           >
-            <DataSourceToggleList
-              enabledSources={enabledSourceSet}
-              onToggleDataSource={onToggleDataSource}
-              showPoints={showPoints}
-              onTogglePoints={onTogglePoints}
-              unavailableTerms={unavailableTerms}
-              rowClassName="min-h-11"
-            />
-          </CollapsibleSection>
+            <SettingsIcon className="h-4 w-4" />
+          </button>
         </div>
-
-        <section className="px-4 py-3 pb-6" data-score-builder-section-id="regions">
-          <h2 className="mb-2 text-sm font-semibold text-foreground">Regions</h2>
-          <RegionsTab
-            loading={loading}
-            regions={regions}
-            filteredRegions={filteredRegions}
-            selectedRegion={selectedRegion}
-            selectedRegionDrivers={selectedRegionDrivers}
-            comparisonRegions={comparisonRegions}
-            comparisonSet={comparisonSet}
-            weights={weights}
-            scoreSpread={scoreSpread}
-            populationEquitySummary={populationEquitySummary}
-            searchQuery={searchQuery}
-            onSearchQueryChange={onSearchQueryChange}
-            onRegionSelect={onRegionSelect}
-            onClearRegionSelection={onClearRegionSelection}
-            onOpenRegionInsight={onOpenRegionInsight}
-            onToggleComparison={onToggleComparison}
-            onClearComparison={onClearComparison}
-            onExport={onExport}
-            baseline={baseline}
-            baselineComparison={baselineComparison}
-            onPinBaseline={onPinBaseline}
-            onClearBaseline={onClearBaseline}
-          />
-        </section>
       </div>
+
+      {dataErrors.length > 0 && (
+        <InlineAlert tone="error" title="Unable to build scores" className="m-4 p-3">
+          {dataErrors.map((err, i) => (
+            <p key={i}>{err}</p>
+          ))}
+        </InlineAlert>
+      )}
+
+      <SidebarSection
+        className="px-4 py-3"
+        data-score-builder-section="equation"
+        title="Equation"
+        subtitle={`${activeTerms.length} metric${activeTerms.length === 1 ? '' : 's'}`}
+        actions={
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="inline-flex min-h-10 items-center gap-1 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:border-cyan-400"
+          >
+            <Plus className="h-4 w-4" />
+            Add metric
+          </button>
+        }
+      >
+        {activeTerms.length === 0 ? (
+          <EmptyHint className="rounded-md p-3">No metrics yet. Add a metric or pick a recipe.</EmptyHint>
+        ) : (
+          <EquationTerms
+            compact
+            model={equationModel}
+            methodSettings={methodSettings}
+            onMethodSettingsChange={onMethodSettingsChange}
+            unavailableTerms={unavailableTerms}
+            onEnableDataSource={onEnableDataSource}
+            onWeightChange={onWeightChange}
+          />
+        )}
+      </SidebarSection>
+
+      <IndexStudyArea
+        source={displayedBoundarySource}
+        level={selectedRegionLevel}
+        onSourceChange={(source) => {
+          onBoundarySourceChange(source)
+          if (canUseWalkabilitySourceSurface) onMapSurfaceChange('boundary')
+          onClearRegionSelection()
+        }}
+        onSourceClick={
+          canUseWalkabilitySourceSurface
+            ? () => {
+                onMapSurfaceChange('source')
+                onClearRegionSelection()
+              }
+            : undefined
+        }
+        onLevelChange={(level) => {
+          onRegionLevelChange(level)
+          onClearRegionSelection()
+        }}
+        title="Study area"
+      />
+
+      <div data-score-builder-section="dataSources">
+        <CollapsibleSection
+          open={sourcesOpen}
+          onOpenChange={setSourcesOpen}
+          label={<span className="text-sm font-semibold">Data sources</span>}
+          summary={`${enabledDataSources.length} on`}
+          className="bg-transparent px-1"
+          contentClassName="px-3 pb-4"
+        >
+          <DataSourceToggleList
+            enabledSources={enabledSourceSet}
+            onToggleDataSource={onToggleDataSource}
+            showPoints={showPoints}
+            onTogglePoints={onTogglePoints}
+            unavailableTerms={unavailableTerms}
+            rowClassName="min-h-11"
+          />
+        </CollapsibleSection>
+      </div>
+
+      {spatialPattern}
+
+      <SidebarSection className="border-b-0 px-4 py-3 pb-6" data-score-builder-section-id="regions" title="Regions">
+        <RegionsTab
+          metrics={metrics}
+          loading={loading}
+          regions={regions}
+          filteredRegions={filteredRegions}
+          selectedRegion={selectedRegion}
+          selectedRegionDrivers={selectedRegionDrivers}
+          comparisonRegions={comparisonRegions}
+          comparisonSet={comparisonSet}
+          weights={weights}
+          scoreSpread={scoreSpread}
+          populationEquitySummary={populationEquitySummary}
+          searchQuery={searchQuery}
+          onSearchQueryChange={onSearchQueryChange}
+          onRegionSelect={onRegionSelect}
+          onClearRegionSelection={onClearRegionSelection}
+          onOpenRegionInsight={onOpenRegionInsight}
+          onToggleComparison={onToggleComparison}
+          onClearComparison={onClearComparison}
+          onExport={onExport}
+          baseline={baseline}
+          baselineComparison={baselineComparison}
+          onPinBaseline={onPinBaseline}
+          onClearBaseline={onClearBaseline}
+        />
+      </SidebarSection>
 
       <MetricPickerDialog
         open={pickerOpen}
@@ -338,8 +331,9 @@ export function ScoreBuilderSidebar({
         weights={weights}
         metrics={metrics}
         boundarySource={boundarySource}
+        regionLevel={selectedRegionLevel}
         onPick={(metric) => onAddMetric(metric, getDefaultMetricWeight(metric))}
       />
-    </div>
+    </MapSidebarShell>
   )
 }

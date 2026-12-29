@@ -1,36 +1,149 @@
+import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import sentinelStudy from './dev-sentinel-lab/study.json'
+import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Accessibility,
+  Bike,
+  ClipboardCheck,
+  Trees,
+  Caravan,
+  Waves,
+  RadioTower,
+  UtilityPole,
+  Recycle,
   Beaker,
-  CircleDollarSign,
+  CarFront,
+  Building2,
+  Satellite,
+  CloudRain,
+  CloudSun,
   CircleDot,
+  Drill,
   Clock3,
   Compass,
+  FileText,
   Handshake,
-  Loader2,
   Landmark,
   MapPinned,
-  MousePointerClick,
+  MessageCircleQuestion,
   Palette,
-  RadioTower,
-  ShieldAlert,
-  Table2,
+  PanelsTopLeft,
   TreePine,
   Wind,
+  Footprints,
+  ChartNoAxesGantt,
+  Frame,
   Globe2,
+  MountainSnow,
 } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
+import { ToolPageHeader } from '@/components/ui/tool-page-header'
+import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './forestryLinks'
 
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
   {
+    title: 'Sentinel-2 Lab',
+    description:
+      'Compare satellite imagery and modelled detail around ' +
+      sentinelStudy.place +
+      '. Measure where burn and water estimates differ.',
+    href: '/dev/sentinel-lab',
+    label: '/dev/sentinel-lab',
+    icon: Satellite,
+    color: 'bg-sky-700',
+  },
+  {
+    title: 'Cloudburst',
+    description: 'Make it rain on a 3D relief map and follow runoff downhill in Prince George or around the world.',
+    href: '/dev/cloudburst',
+    label: '/dev/cloudburst',
+    icon: CloudRain,
+    color: 'bg-teal-700',
+  },
+  {
+    title: 'UNBC indoor map',
+    description:
+      'Find a room, explore each floor in 3D and follow indoor directions. Preview walks to the bus shelter and campus trails.',
+    href: INDOOR_PATH,
+    icon: Building2,
+    color: 'bg-sky-700',
+    label: INDOOR_PATH,
+    subpages: [
+      { label: 'Directions', href: INDOOR_PATH + '?view=directions' },
+      { label: 'Try an indoor route', href: INDOOR_PATH + '?from=08-155&to=10-1060&instruction=1' },
+      { label: 'Northern Sport Centre', href: INDOOR_PATH + '?view=nsc' },
+      { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
+      { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
+      { label: 'Walking distances', href: INDOOR_STATS_PATH },
+      { label: 'Live building view (simulated)', href: INDOOR_LIVE_PATH },
+    ],
+  },
+  {
+    title: 'Corridor watch',
+    description:
+      'Watch power lines and pipelines through real B.C. events: replay the 2021 Coldwater flood, the 2023 Shuswap fire and the 2018 Shelley rupture, test what-ifs and plan the response.',
+    href: '/dev/corridor',
+    icon: RadioTower,
+    color: 'bg-slate-800',
+    label: '/dev/corridor',
+    subpages: [
+      { label: 'Bush Creek East fire', href: '/dev/corridor?condition=fire-5l072' },
+      { label: 'Digging near a pipeline', href: '/dev/corridor?condition=digging-dpr2021-243&page=session' },
+      { label: 'Risk register', href: '/dev/corridor?page=risk' },
+      { label: 'Prince George, tower by tower', href: '/dev/corridor?site=beaverley&tower=beaverley:1' },
+      { label: 'LiDAR spans', href: '/dev/corridor?site=mcbride-2021&tower=scanned-line:0' },
+      { label: 'Teare Creek fire', href: '/dev/corridor?condition=fire-teare-creek' },
+    ],
+  },
+  {
+    title: 'Trace',
+    description:
+      'Plan recycling pickups in São Paulo, reconcile manifests and weigh-ins, compare offers and prepare a municipal summary. Includes a guided demo in English and Portuguese.',
+    href: '/dev/trace',
+    icon: Recycle,
+    color: 'bg-teal-700',
+    label: '/dev/trace',
+    subpages: [{ label: 'Demonstração em português', href: '/dev/trace?lang=pt&tour=1' }],
+  },
+  {
+    title: 'Brazil infrastructure',
+    description:
+      'Play a day of scheduled power flow along Brazil’s transmission lines, with every registered power plant, substations, refineries, platforms, ports and mines. In English and Portuguese.',
+    href: '/dev/brazil-infrastructure',
+    icon: UtilityPole,
+    color: 'bg-yellow-700',
+    label: '/dev/brazil-infrastructure',
+    subpages: [
+      { label: 'Em português', href: '/dev/brazil-infrastructure?lang=pt' },
+      { label: 'Oil and gas', href: '/dev/brazil-infrastructure?sector=oil' },
+      { label: 'Rio de Janeiro', href: '/dev/brazil-infrastructure?lng=-43.4109&lat=-22.8027&z=11.13' },
+      { label: 'Belo Monte', href: '/dev/brazil-infrastructure?f=asset:belo-monte' },
+    ],
+  },
+  {
+    title: 'Georeference maps',
+    description:
+      'Match image and map landmarks, preview scale and local warp adjustments, and download editable projects or rectified GeoTIFFs.',
+    href: '/dev/georeference',
+    icon: MapPinned,
+    color: 'bg-sky-700',
+    label: '/dev/georeference',
+  },
+  {
     title: 'Government map catalog',
     description:
-      'B.C. air-monitoring maps, source data streams, tested access limits and options for native PGMaps recreations.',
+      'B.C. air-monitoring maps, their data streams and access limits, each with its native view on the air-quality dashboard.',
     href: '/dev/gov',
     icon: Landmark,
     color: 'bg-sky-700',
     label: '/dev/gov',
+    subpages: [
+      { label: 'Air-quality dashboard', href: '/dev/gov/air' },
+      { label: 'PM2.5 (24 h)', href: '/dev/gov/air?view=pm25-24hr' },
+    ],
   },
   {
     title: 'Mission workbench',
@@ -49,6 +162,7 @@ const devEntries: DevEntry[] = [
     icon: MapPinned,
     color: 'bg-cyan-700',
     label: '/dev/lidar',
+    subpages: surveyLinks,
   },
   {
     title: 'Viewshed',
@@ -76,13 +190,144 @@ const devEntries: DevEntry[] = [
     ],
   },
   {
-    title: 'Water temperature',
+    title: 'Stream explorer',
     description:
-      'UNBC station comparison with linked temperature, seasonality and air/water plots from the reference repository snapshot.',
+      'Follow streams, trace drainage areas and inspect flow gauges in this Cambio-inspired map. Open GeoJSON for other regions.',
+    href: '/dev/cambio',
+    icon: Waves,
+    color: 'bg-teal-700',
+    label: '/dev/cambio',
+  },
+  {
+    title: 'Nechako water, weather and streamflow',
+    description:
+      'Explore UNBC water temperatures and weather observations, and compare daily streamflow with water temperature.',
     href: '/dev/water-temperature',
     icon: CircleDot,
     color: 'bg-sky-600',
     label: '/dev/water-temperature',
+    subpages: [
+      { label: 'Weather stations', href: '/dev/water-temperature?view=weather' },
+      { label: 'Streamflow', href: '/dev/water-temperature?view=flow' },
+    ],
+  },
+  {
+    title: 'Weather radar, lightning and alerts',
+    description:
+      'ECCC radar (rain and snow), lightning, GOES-West satellite and weather alerts, live from MSC GeoMet, with radar colour tables from wxtools.org or your own .pal file.',
+    href: '/dev/weather',
+    icon: CloudSun,
+    color: 'bg-sky-700',
+    label: '/dev/weather',
+  },
+  {
+    title: 'BCER oil and gas wells',
+    description:
+      'The BC Energy Regulator well data viewer: map and search every well, open its production, completions, gas analysis and drilling records, and compare operators, areas and formations.',
+    href: '/dev/bcer',
+    icon: CircleDot,
+    color: 'bg-orange-600',
+    label: '/dev/bcer',
+    subpages: [
+      { label: 'Dashboard', href: '/dev/bcer?view=dashboard' },
+      { label: 'Operators', href: '/dev/bcer?view=operators' },
+      { label: 'Areas', href: '/dev/bcer?view=areas' },
+      { label: 'Formations', href: '/dev/bcer?view=formations' },
+    ],
+  },
+  {
+    title: 'BC drillhole explorer',
+    description:
+      'Open a BC drillhole package to explore geology and assays in 3D, cut sections and check estimates against hidden holes. Includes map views for coal boreholes and reports awaiting digitization.',
+    href: '/dev/drillholes',
+    icon: Drill,
+    color: 'bg-rose-700',
+    label: '/dev/drillholes',
+    subpages: [{ label: 'Interpolation checks', href: '/dev/drillholes?check=1' }],
+  },
+  {
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, who misses out, what would help, which proposed cycle links to build first, and how many ride each bus route.',
+    href: '/dev/access',
+    icon: MapPinned,
+    color: 'bg-blue-700',
+    label: '/dev/access',
+    subpages: [
+      { label: 'Who misses out', href: '/dev/access?view=who' },
+      { label: 'What would help', href: '/dev/access?view=help' },
+      { label: 'Build order', href: '/dev/access?view=build' },
+      { label: 'Jobs', href: '/dev/access?service=jobs' },
+      { label: 'Bus riders', href: '/dev/access?view=bus' },
+    ],
+  },
+  {
+    title: 'Visits',
+    description:
+      'Read the curb and tree visits people bring back from the field, accept or reject each one, and save the list the maps use.',
+    href: '/dev/visits',
+    icon: ClipboardCheck,
+    color: 'bg-emerald-700',
+    label: '/dev/visits',
+  },
+  {
+    title: 'Bike parking',
+    description:
+      'Where secure bike parking would serve the most doors downtown, on two campuses and at the hospital, in stages.',
+    href: '/dev/bike-parking',
+    icon: Bike,
+    color: 'bg-blue-700',
+    label: '/dev/bike-parking',
+  },
+  {
+    title: 'Sidewalks',
+    description:
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, a stroller or a walker, where there is none, and the missing curb ramps and obstacles a 2017 survey found.',
+    href: '/dev/sidewalks',
+    icon: Accessibility,
+    color: 'bg-red-700',
+    label: '/dev/sidewalks',
+  },
+  {
+    title: 'Tree change',
+    description:
+      'Which trees stood, went and came in one Prince George neighbourhood between two LiDAR surveys, each with a number that lasts.',
+    href: '/dev/tree-change',
+    icon: Trees,
+    color: 'bg-green-700',
+    label: '/dev/tree-change',
+  },
+  {
+    title: 'Walking distance',
+    description:
+      'Drag from the blue dot to light up walkable streets, then search for places within that time in San Francisco or Prince George.',
+    href: '/dev/isochrone',
+    icon: Footprints,
+    color: 'bg-amber-600',
+    label: '/dev/isochrone',
+  },
+  {
+    title: 'Trip planner',
+    description:
+      'Watch a camping loop through BC worked out leg by leg on the road network and rated for grades, with 23 open data layers to lay over it, each previewed before it is turned on.',
+    href: '/dev/trip-planner',
+    icon: Caravan,
+    color: 'bg-emerald-600',
+    label: '/dev/trip-planner',
+    subpages: [
+      { label: 'Trip and route search', href: '/dev/trip-planner' },
+      { label: 'Search layers with previews', href: '/dev/trip-planner?open=search' },
+      { label: 'Layers beside the map', href: '/dev/trip-planner?open=layers&layers=temperature&basemap=outlined' },
+    ],
+  },
+  {
+    title: 'Ask the map',
+    description:
+      'Type a question about a drive, parks or places nearby and watch the answer traced, lettered and labelled on a plain map, from live public sources.',
+    href: '/dev/ask-map',
+    icon: MessageCircleQuestion,
+    color: 'bg-amber-600',
+    label: '/dev/ask-map',
   },
   {
     title: 'Flatten',
@@ -98,21 +343,30 @@ const devEntries: DevEntry[] = [
     ],
   },
   {
-    title: 'Colour palettes',
-    description: 'Palette inventory, page usage, light/dark previews and dynamic colour ranges and class breaks.',
-    href: '/dev/color-palettes',
+    title: 'Illustrated map workshop',
+    description:
+      'Rainforest to Rockies vector reconstruction: inspect each element, generate flowing forest hatching, compare the page 8 reference, and export SVGs.',
+    href: '/dev/illustrated-map',
     icon: Palette,
-    color: 'bg-violet-600',
-    label: '/dev/color-palettes',
+    color: 'bg-emerald-700',
+    label: '/dev/illustrated-map',
   },
   {
-    title: 'Climate vulnerability',
+    title: 'City poster',
     description:
-      'MHCCA input explorer, 80-variable source audit, and index reproducibility checks using shared FSA boundaries.',
-    href: '/dev/climate-vulnerability',
-    icon: MapPinned,
-    color: 'bg-teal-700',
-    label: '/dev/climate-vulnerability',
+      'Frame Prince George or any city, style it, add a pin or a route, and save a print, a wallpaper or a social image.',
+    href: '/dev/poster',
+    icon: Frame,
+    color: 'bg-stone-700',
+    label: '/dev/poster',
+  },
+  {
+    title: 'Timelines',
+    description: 'Try seventeen ways to scrub through time, each driving the same map with real records.',
+    href: '/dev/timelines',
+    icon: ChartNoAxesGantt,
+    color: 'bg-amber-700',
+    label: '/dev/timelines',
   },
   ...(import.meta.env.DEV
     ? [
@@ -136,73 +390,21 @@ const devEntries: DevEntry[] = [
     subpages: [{ label: 'Main variant', href: '/dev/aqmap/main' }],
   },
   {
-    title: 'Boundaries',
-    description:
-      'Study-area comparison page for community, school, health, regional, census, watershed, and NR boundaries.',
-    href: '/dev/boundaries',
+    title: 'BCER raw vs optimized',
+    description: 'Compare the original BCER administrative zones with the optimized map geometry.',
+    href: '/dev/boundaries/bcer',
     icon: MapPinned,
     color: 'bg-teal-600',
-    label: '/dev/boundaries',
-    subpages: [{ label: 'BCER raw vs optimized', href: '/dev/boundaries/bcer' }],
+    label: '/dev/boundaries/bcer',
   },
   {
-    title: 'Design Lab',
-    description: 'Local vector-tile design preview for map style, marker, layer, and theme experiments.',
-    href: '/dev/design',
-    icon: Palette,
-    color: 'bg-violet-600',
-    label: '/dev/design',
-  },
-  {
-    title: 'Loading Screen',
-    description: 'Interactive preview for map loading animations, labels, visibility, and timing.',
-    href: '/dev/load',
-    icon: Loader2,
-    color: 'bg-sky-600',
-    label: '/dev/load',
-  },
-  {
-    title: 'Data Table',
+    title: 'Traffic explorer',
     description:
-      'Felt-style bottom data table — resizable pane, All/Visible filter, and a virtualized grid over City of PG layers.',
-    href: '/dev/data',
-    icon: Table2,
-    color: 'bg-amber-600',
-    label: '/dev/data',
-  },
-  {
-    title: 'Interaction Lab',
-    description:
-      'Map interaction prototype for search, measuring, layer visibility, feature popups, and selection flows.',
-    href: '/dev/interact',
-    icon: MousePointerClick,
-    color: 'bg-emerald-600',
-    label: '/dev/interact',
-  },
-  {
-    title: 'Sewage Sites',
-    description: 'Felt-style proportional-circle point layer (PFAS / sewage spill) with a graduated-circle legend.',
-    href: '/dev/interact/sewage',
-    icon: CircleDot,
-    color: 'bg-pink-600',
-    label: '/dev/interact/sewage',
-  },
-  {
-    title: 'ER Wait Times',
-    description: 'ERStat-style emergency wait-time labels with live, predicted, no-data, and closed marker states.',
-    href: '/dev/health/wait',
-    icon: Clock3,
-    color: 'bg-red-600',
-    label: '/dev/health/wait',
-    subpages: [{ label: 'Specialist', href: '/dev/health/wait/specialist' }],
-  },
-  {
-    title: 'MSP Facility Payments',
-    description: 'BC MSP Blue Book payees joined to hospital, clinic, and lab provider locations across BC.',
-    href: '/dev/health/msp',
-    icon: CircleDollarSign,
-    color: 'bg-rose-600',
-    label: '/dev/health/msp',
+      'Explore B.C. traffic history and survey counts for driving, walking and cycling. Compare rush hour and road safety in Prince George.',
+    href: '/dev/traffic',
+    icon: CarFront,
+    color: 'bg-indigo-700',
+    label: '/dev/traffic',
   },
   {
     title: 'Transit Travel Times',
@@ -214,14 +416,6 @@ const devEntries: DevEntry[] = [
     label: '/dev/transit',
   },
   {
-    title: 'Network Coverage',
-    description: 'deck.gl comparison map for local TELUS MVT snapshots and Bell polygonized PNG coverage layers.',
-    href: '/dev/networks',
-    icon: RadioTower,
-    color: 'bg-blue-600',
-    label: '/dev/networks',
-  },
-  {
     title: 'Outdoors Planner',
     description:
       'Hunting/fishing trip planner over the WMU PMTiles layer — waypoints, routes, and closure/hunt areas save as JSON, share as a link, and export/import as files, with a real MU 7-42 sample plan.',
@@ -231,14 +425,47 @@ const devEntries: DevEntry[] = [
     label: '/dev/outdoors',
   },
   {
+    title: 'Ski Hills',
+    description:
+      'Check snow and weather on Otway’s Nordic trails in Prince George, or plan and ride downhill at Troll Resort, Hart Ski Hill and Revelstoke.',
+    href: '/dev/ski-hills',
+    icon: MountainSnow,
+    color: 'bg-sky-700',
+    label: '/dev/ski-hills',
+  },
+  {
+    title: 'Interface',
+    description:
+      'Colour palettes, the map style lab, loading screens, the map data table, map interactions and legends: the shared pieces map pages are built from.',
+    href: '/dev/interface',
+    icon: PanelsTopLeft,
+    color: 'bg-violet-600',
+    label: '/dev/interface',
+    subpages: [
+      { label: 'Colour palettes', href: '/dev/color-palettes' },
+      { label: 'Design lab', href: '/dev/design' },
+      { label: 'Loading screen', href: '/dev/load' },
+      { label: 'Data table', href: '/dev/data' },
+      { label: 'Interaction lab', href: '/dev/interact' },
+      { label: 'Sewage sites', href: '/dev/interact/sewage' },
+    ],
+  },
+  {
     title: 'Forestry tools',
     description:
-      'Castor forest scenarios, drought risk, visual quality viewsheds, AVAST block volume, CCISS suitability and LiDAR forestry views, gathered on one page.',
+      'Explore forest districts and timber sales alongside Castor scenarios, drought risk, visual quality, AVAST block volume, CCISS suitability and LiDAR forestry views.',
     href: '/dev/forestry',
     icon: TreePine,
     color: 'bg-emerald-700',
     label: '/dev/forestry',
+    relatedLink: { label: 'Timber Sale Licences', href: TIMBER_SALE_LICENCES },
     subpages: [
+      { label: 'Cutblock editor', href: '/dev/forestry/cutblock-editor' },
+      { label: 'Standards unit builder', href: '/dev/forestry/standards-unit-builder' },
+      { label: 'Block planning', href: '/dev/forestry/block-planning' },
+      { label: 'Legal rules workbench', href: '/dev/legal-rules' },
+      { label: 'FRESH harvest lab', href: '/dev/forestry/fresh' },
+      { label: 'Watershed ECA', href: '/dev/forestry/eca/' },
       { label: 'Castor scenarios', href: '/dev/forestry/castor' },
       { label: 'Drought risk', href: '/dev/forestry/drought-risk' },
       { label: 'Road restoration', href: '/dev/forestry/road-restoration' },
@@ -246,22 +473,24 @@ const devEntries: DevEntry[] = [
       { label: 'AVAST volume', href: '/dev/forestry/avast-volume' },
       { label: 'THLB impact', href: '/dev/forestry/thlb-impact' },
       { label: 'CCISS suitability', href: '/dev/forestry/cciss-suitability' },
+      { label: 'BC Timber Sales', href: TIMBER_SALES_MAP },
+      { label: 'BCTS sales schedule', href: '/dev/forestry/bcts-sales' },
+      { label: 'Forest district map', href: FOREST_DISTRICT_MAP },
       { label: 'LiDAR forestry', href: '/dev/lidar/forestry/' },
     ],
   },
   {
-    title: 'Fallout Sites',
-    description:
-      'Canadian fallout reporting posts, nuclear shelter references, and communication lines imported from KML.',
-    href: '/dev/fallout',
-    icon: ShieldAlert,
-    color: 'bg-red-700',
-    label: '/dev/fallout',
+    title: 'Contract review',
+    description: 'Find and annotate contract clauses, look up citations, and compare Word amendments in your browser.',
+    href: '/dev/contract-review',
+    icon: FileText,
+    color: 'bg-sky-700',
+    label: '/dev/contract-review',
   },
   {
-    title: 'Acknowledgement Builder',
+    title: 'Acknowledgment Builder',
     description:
-      'Multi-source acknowledgement prototype for comparing territory, consultation, treaty, and verified wording sources.',
+      'See which Nations are named for a place in B.C., who names them, and draft a territorial acknowledgment from it.',
     href: '/dev/acknowledgement',
     icon: Handshake,
     color: 'bg-teal-700',
@@ -272,19 +501,16 @@ const devEntries: DevEntry[] = [
 export default function DevLibrary() {
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
-      <div className="container mx-auto px-4 pb-8 pt-24 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
-        <div className="mb-8 flex flex-col gap-5 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-md border bg-background px-3 py-1 text-sm font-medium text-muted-foreground">
-              <Beaker className="h-4 w-4" />
-              Dev library
-            </div>
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Development Pages</h1>
-            <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
-              Choose a development tool or prototype to open its dedicated subpage.
-            </p>
-          </div>
-        </div>
+      <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
+        <ToolPageHeader
+          size="lg"
+          className="mb-8 sm:mb-10"
+          eyebrow="Dev library"
+          eyebrowIcon={Beaker}
+          eyebrowClassName="text-muted-foreground"
+          title="Development Pages"
+          description="Choose a development tool or prototype to open its dedicated subpage."
+        />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {devEntries.map((entry) => (

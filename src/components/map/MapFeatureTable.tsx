@@ -6,6 +6,8 @@ import {
   CaseSensitive,
   Check,
   ChevronDown,
+  Download,
+  FileText,
   Hash,
   Maximize2,
   Minimize2,
@@ -15,37 +17,134 @@ import {
   Table2,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import type { WordTableOptions } from '@/lib/tableWord/layout'
+import { useWordTable } from '@/components/ui/table-word'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
+import { Button, iconButtonSize, type ButtonProps } from '@/components/ui/button'
+import { useDismissLayer } from '@/components/ui/dismiss-layer'
 import { LayerSwatch, type LayerSwatchShape } from '@/components/ui/layer-list-item'
 import { SearchInput } from '@/components/ui/map-panels'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { downloadBlob, downloadText } from '@/lib/download'
+import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { MOTION_DURATION, MOTION_EASING, useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
+import {
+  INDEX_COLUMN_WIDTH,
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  buildSearchIndex,
+  clampColumnWidth,
+  defaultHiddenColumns,
+  nextSortDirection,
+  searchRows,
+  sortTableRows,
+  tableCsvFileName,
+  tableCsvText,
+  tableExportFields,
+  tableXlsxBytes,
+  tableXlsxFileName,
+  tableGridLayout,
+  type ColumnWidths,
+  type MapFeatureTableColumn,
+  type MapFeatureTableColumnType,
+  type MapFeatureTableSortDirection,
+} from './mapTableModel'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
+
+export type { MapFeatureTableColumn, MapFeatureTableColumnType, MapFeatureTableSortDirection } from './mapTableModel'
 
 /** Row height in px. Fixed so the virtualizer can measure without a layout pass. */
 const ROW_HEIGHT = 32
-const INDEX_COLUMN_WIDTH = 56
-const DEFAULT_COLUMN_WIDTH = 150
+/** Sticky column header height, kept clear when a selected row scrolls into view. */
+const HEADER_HEIGHT = 36
+/** Opaque version of `bg-primary/10`: pinned cells must hide the columns sliding under them. */
+const PINNED_SELECTED_CLASS =
+  'bg-[color-mix(in_srgb,hsl(var(--primary))_10%,hsl(var(--background)))] group-hover/row:bg-[color-mix(in_srgb,hsl(var(--primary))_15%,hsl(var(--background)))]'
 /** Below this row count the grid renders every row, which keeps tests and small tables simple. */
 const VIRTUALIZE_THRESHOLD = 60
+/** One arrow-key press on a column's drag edge. */
+const COLUMN_RESIZE_STEP = 16
+const NO_COLUMN_WIDTHS: ColumnWidths = {}
 
 /**
  * Pane heights are px, not percentages: the docked pane is sized via the layout
  * root's padding-bottom, and percentage padding resolves against *width* in CSS.
  */
 export const DEFAULT_TABLE_PANE_HEIGHT = 320
+
+/** Every word the table adds around a page's own data, for a page in another language. */
+export interface MapFeatureTableLabels {
+  all: string
+  visible: string
+  rows: (count: string) => string
+  shownOf: (shown: string, total: string) => string
+  search: string
+  searchPlaceholder: string
+  options: string
+  downloadCsv: (count: string) => string
+  /** Pages with translated labels opt into each additional format. */
+  exportWord?: (count: string) => string
+  downloadXlsx?: (count: string) => string
+  columns: string
+  sortAscending: string
+  sortDescending: string
+  resetSort: string
+  /** A sortable header's name: pressing it sorts by that column. */
+  sortBy: (column: string) => string
+  /** The drag edge on a column's right. */
+  resizeColumn: (column: string) => string
+  columnStats: string
+  columnOptions: (column: string) => string
+  close: string
+  expand: string
+  collapse: string
+  loading: string
+  loadFailed: string
+  noRows: string
+  noRowsInView: string
+  /** Number format for the counts. Defaults to the application's locale. */
+  locale?: string
+}
+
+export const DEFAULT_TABLE_LABELS: MapFeatureTableLabels = {
+  all: 'All',
+  visible: 'Visible',
+  rows: (count) => `${count} ${count === '1' ? 'row' : 'rows'}`,
+  shownOf: (shown, total) => `${shown} of ${total}`,
+  search: 'Search table',
+  searchPlaceholder: 'Type to search…',
+  options: 'Table options',
+  downloadCsv: (count) => `Download CSV (${count} ${count === '1' ? 'row' : 'rows'})`,
+  exportWord: (count) => `Export to Word (${count} ${count === '1' ? 'row' : 'rows'})…`,
+  downloadXlsx: (count) => `Download Excel (${count} ${count === '1' ? 'row' : 'rows'})`,
+  columns: 'Columns',
+  sortAscending: 'Sort ascending',
+  sortDescending: 'Sort descending',
+  resetSort: 'Reset sort',
+  sortBy: (column) => `Sort by ${column}`,
+  resizeColumn: (column) => `Resize ${column} column`,
+  columnStats: 'Column stats',
+  columnOptions: (column) => `${column} column options`,
+  close: 'Close',
+  expand: 'Expand table pane',
+  collapse: 'Collapse table pane',
+  loading: 'Loading rows…',
+  loadFailed: 'Could not load these rows',
+  noRows: 'No rows',
+  noRowsInView: 'No rows in the current view',
+}
 const MIN_PANEL_HEIGHT = 160
 /** Map kept visible above the pane when it is dragged to the top. Full screen covers it all. */
 const MIN_MAP_HEIGHT = 120
 
-export type MapFeatureTableColumnType = 'text' | 'numeric' | 'datetime'
 export type MapFeatureTableViewMode = 'all' | 'visible'
 
 export interface MapFeatureTableLayer<TLayerId extends string = string> {
@@ -53,22 +152,6 @@ export interface MapFeatureTableLayer<TLayerId extends string = string> {
   label: string
   color: string
   shape?: LayerSwatchShape
-}
-
-export type MapFeatureTableSortDirection = 'asc' | 'desc'
-
-export interface MapFeatureTableColumn<TRow> {
-  id: string
-  header: string
-  /** Drives cell alignment and the header type glyph. Defaults to 'text'. */
-  type?: MapFeatureTableColumnType
-  /** Fixed px width for this column. Defaults to 150px, growing to fill spare width. */
-  width?: number
-  widthClassName?: string
-  getValue: (row: TRow) => ReactNode
-  getSearchValue?: (row: TRow) => string
-  /** Comparable value for `sortable` tables; null sorts last. Defaults to the search value. */
-  getSortValue?: (row: TRow) => number | string | null
 }
 
 interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
@@ -80,6 +163,11 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   onLayerChange: (layer: TLayerId) => void
   onClose: () => void
   onSelect: (row: TRow) => void
+  /**
+   * Fill the parent as a page view of its own (a Map | Table switch) instead of docking under a
+   * map: no resize grip, no phone card, no close or expand buttons. The parent sets the height.
+   */
+  fill?: boolean
   title?: string
   emptyMessage?: string
   showOnlyInView?: boolean
@@ -95,6 +183,8 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   resizable?: boolean
   /** Collapses search to an icon that expands on click, like Felt. */
   collapsibleSearch?: boolean
+  /** Additional filter controls beside search. Allow them to wrap in narrow panels. */
+  toolbarFilters?: ReactNode
   /**
    * Desktop pane height in px. Pass together with `onHeightChange` and feed the
    * same value to MapSectionLayout's `bottomPaneHeight` so the pane docks across
@@ -105,13 +195,23 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   /** Notifies the map host so expensive canvas resizes can be deferred during a drag. */
   onResizeStart?: () => void
   onResizeEnd?: () => void
-  /** Adds Sort ascending/descending to each column header's menu, like Felt's table. */
+  /** A header press sorts by its column (ascending, descending, off); its menu also offers each direction. */
   sortable?: boolean
   /**
    * Adds "Column stats" to each column header's menu. Receives the rows as shown
    * (after search and filters); return null when a column has nothing to show.
    */
   renderColumnStats?: (columnId: string, rows: TRow[]) => ReactNode
+  /** Adds "Download CSV" to the table's options menu. On by default. */
+  exportable?: boolean
+  /** File name for the CSV download. Defaults to the layer's label. */
+  exportFileName?: string
+  /** Layout for Word, or false to hide the option. */
+  word?: WordTableOptions<TRow> | false
+  /** Adds column show/hide to the table's options menu. On by default. */
+  columnPicker?: boolean
+  /** Replaces the table's own words, for a page in another language. */
+  labels?: MapFeatureTableLabels
 }
 
 interface TableSort {
@@ -119,57 +219,41 @@ interface TableSort {
   direction: MapFeatureTableSortDirection
 }
 
-function compareSortValues(a: number | string | null, b: number | string | null): number {
-  if (a === b) return 0
-  if (a === null) return 1
-  if (b === null) return -1
-  if (typeof a === 'number' && typeof b === 'number') return a - b
-  return String(a).localeCompare(String(b), undefined, { numeric: true })
-}
+export type MapTableButtonSize = 'sm' | 'field' | 'xs'
 
+/** The map's "Table" button: labelled from tablet width up, an icon on phones. */
 export function MapTableButton({
   label = 'Open table',
+  text = 'Table',
+  size = 'sm',
+  touchSize,
   className,
-  iconOnly = false,
   onClick,
 }: {
+  /** Accessible name. */
   label?: string
+  /** What the button shows from tablet width up, or null for an icon at every width. */
+  text?: string | null
+  size?: MapTableButtonSize
+  touchSize?: ButtonProps['touchSize']
   className?: string
-  /** Renders a square icon button instead of the full-width labelled row. */
-  iconOnly?: boolean
   onClick: () => void
 }) {
-  if (iconOnly) {
-    return (
-      <button
-        type="button"
-        aria-label={label}
-        title={label}
-        className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted',
-          className,
-        )}
-        onClick={onClick}
-      >
-        <Table2 className="size-5" aria-hidden="true" />
-      </button>
-    )
-  }
-
   return (
-    <div className="relative">
-      <button
-        type="button"
-        className={cn(
-          'flex w-full items-center gap-3 rounded-md border border-border bg-background px-3 py-2 text-left text-sm font-medium shadow-sm transition-colors hover:bg-muted',
-          className,
-        )}
-        onClick={onClick}
-      >
-        <Table2 className="size-4" aria-hidden="true" />
-        <span>{label}</span>
-      </button>
-    </div>
+    <Button
+      type="button"
+      variant="outline"
+      size={text ? size : iconButtonSize[size]}
+      touchSize={touchSize}
+      aria-label={label}
+      title={label}
+      data-map-chrome=""
+      className={cn('shrink-0 text-foreground', text && 'max-md:aspect-square max-md:px-0', className)}
+      onClick={onClick}
+    >
+      <Table2 aria-hidden="true" />
+      {text && <span className="hidden md:inline">{text}</span>}
+    </Button>
   )
 }
 
@@ -182,6 +266,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   onLayerChange,
   onClose,
   onSelect,
+  fill = false,
   title = 'Table',
   emptyMessage = 'No visible rows',
   showOnlyInView = false,
@@ -193,12 +278,18 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   viewModeToggle = false,
   resizable = false,
   collapsibleSearch = false,
+  toolbarFilters,
   height: controlledHeight,
   onHeightChange,
   onResizeStart,
   onResizeEnd,
   sortable = false,
   renderColumnStats,
+  exportable = true,
+  exportFileName,
+  word,
+  columnPicker = true,
+  labels = DEFAULT_TABLE_LABELS,
 }: MapFeatureTablePanelProps<TRow, TLayerId>) {
   const isMobile = useIsMobile()
   const [uncontrolledQuery, setUncontrolledQuery] = useState('')
@@ -217,32 +308,73 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   const setQuery = onQueryChange ?? setUncontrolledQuery
   const activeLayer = layers.find((candidate) => candidate.id === selectedLayer) ?? layers[0]
 
-  const filteredRows = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    if (!normalizedQuery) return rows
-    return rows.filter((row) => {
-      const searchable = columns
-        .map((column) => column.getSearchValue?.(row) ?? String(column.getValue(row) ?? ''))
-        .join(' ')
-        .toLowerCase()
-      return searchable.includes(normalizedQuery)
-    })
-  }, [columns, query, rows])
+  // Hidden columns are remembered per layer; a layer starts from its columns' defaults.
+  const [hiddenByLayer, setHiddenByLayer] = useState<Partial<Record<TLayerId, ReadonlySet<string>>>>({})
+  const hiddenColumns = useMemo(
+    () => hiddenByLayer[selectedLayer] ?? defaultHiddenColumns(columns),
+    [columns, hiddenByLayer, selectedLayer],
+  )
+  const shownColumns = useMemo(
+    () => columns.filter((column) => !hiddenColumns.has(column.id)),
+    [columns, hiddenColumns],
+  )
+  const toggleColumn = useCallback(
+    (columnId: string) => {
+      const next = new Set(hiddenColumns)
+      if (next.has(columnId)) next.delete(columnId)
+      else next.add(columnId)
+      setHiddenByLayer((current) => ({ ...current, [selectedLayer]: next }))
+    },
+    [hiddenColumns, selectedLayer],
+  )
+
+  // Dragged column widths, also per layer; null puts a column back on its flexible track.
+  const [widthsByLayer, setWidthsByLayer] = useState<Partial<Record<TLayerId, ColumnWidths>>>({})
+  const columnWidths = widthsByLayer[selectedLayer] ?? NO_COLUMN_WIDTHS
+  const setColumnWidth = useCallback(
+    (columnId: string, width: number | null) =>
+      setWidthsByLayer((current) => {
+        const next: Record<string, number> = { ...(current[selectedLayer] ?? NO_COLUMN_WIDTHS) }
+        if (width === null) delete next[columnId]
+        else next[columnId] = width
+        return { ...current, [selectedLayer]: next }
+      }),
+    [selectedLayer],
+  )
+
+  // The field stays responsive while a long table catches up with the typing.
+  const deferredQuery = useDeferredValue(query)
+  const searching = deferredQuery.trim().length > 0
+  const searchIndex = useMemo(
+    () => (searching ? buildSearchIndex(rows, shownColumns) : []),
+    [rows, searching, shownColumns],
+  )
+  const filteredRows = useMemo(
+    () => (searching ? searchRows(rows, searchIndex, deferredQuery) : rows),
+    [deferredQuery, rows, searchIndex, searching],
+  )
 
   const sortedRows = useMemo(() => {
-    const column = sort ? columns.find((candidate) => candidate.id === sort.columnId) : undefined
-    if (!sort || !column) return filteredRows
-    const valueOf =
-      column.getSortValue ?? ((row: TRow) => column.getSearchValue?.(row) ?? String(column.getValue(row) ?? ''))
-    const keyed = filteredRows.map((row, index) => ({ row, index, value: valueOf(row) }))
-    keyed.sort((a, b) => {
-      // Empty cells stay at the bottom in both directions.
-      if (a.value === null || b.value === null) return compareSortValues(a.value, b.value) || a.index - b.index
-      const order = compareSortValues(a.value, b.value)
-      return (sort.direction === 'asc' ? order : -order) || a.index - b.index
-    })
-    return keyed.map((entry) => entry.row)
-  }, [columns, filteredRows, sort])
+    const column = sort ? shownColumns.find((candidate) => candidate.id === sort.columnId) : undefined
+    return sort && column ? sortTableRows(filteredRows, column, sort.direction) : filteredRows
+  }, [filteredRows, shownColumns, sort])
+
+  const wordTable = useWordTable()
+  const exportCsv = useCallback(() => {
+    const fileName = tableCsvFileName(exportFileName ?? activeLayer?.label ?? title)
+    downloadText(tableCsvText(sortedRows, shownColumns), fileName, 'text/csv')
+  }, [activeLayer?.label, exportFileName, shownColumns, sortedRows, title])
+
+  /** The same rows and columns as the CSV, as a workbook; exceljs loads only on this click. */
+  const exportXlsx = useCallback(async () => {
+    const label = exportFileName ?? activeLayer?.label ?? title
+    const { default: ExcelJS } = await import('exceljs')
+    const bytes = await tableXlsxBytes(sortedRows, shownColumns, activeLayer?.label ?? title, ExcelJS)
+    downloadBlob(
+      new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      tableXlsxFileName(label),
+    )
+  }, [activeLayer?.label, exportFileName, shownColumns, sortedRows, title])
 
   /**
    * `paneActions` puts expand/close on the toolbar row itself (Felt keeps the whole
@@ -253,7 +385,26 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     <TableBody
       rows={sortedRows}
       totalRowCount={rows.length}
-      columns={columns}
+      columns={shownColumns}
+      allColumns={columns}
+      hiddenColumns={hiddenColumns}
+      columnPicker={columnPicker}
+      exportable={exportable}
+      labels={labels}
+      onToggleColumn={toggleColumn}
+      onExportWord={
+        word === false
+          ? undefined
+          : () =>
+              wordTable.open({
+                title: activeLayer?.label ?? title,
+                rows: sortedRows,
+                fields: tableExportFields(shownColumns),
+                options: word,
+              })
+      }
+      onExportCsv={exportCsv}
+      onExportXlsx={exportXlsx}
       layers={layers}
       activeLayer={activeLayer}
       selectedLayer={selectedLayer}
@@ -266,9 +417,12 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
       selectedRowId={selectedRowId}
       viewModeToggle={viewModeToggle}
       collapsibleSearch={collapsibleSearch}
+      toolbarFilters={toolbarFilters}
       paneActions={paneActions}
       sortable={sortable}
       sort={sort}
+      columnWidths={columnWidths}
+      onColumnWidthChange={setColumnWidth}
       renderColumnStats={renderColumnStats}
       onSortChange={setSort}
       onQueryChange={setQuery}
@@ -279,8 +433,18 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     />
   )
 
+  if (fill) {
+    return (
+      <div role="region" aria-label={title} className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+        {renderBody()}
+        {wordTable.dialog}
+      </div>
+    )
+  }
+
   return (
     <>
+      {wordTable.dialog}
       {mobileCard ? (
         /* Rendered as a MobileFeatureCard so the table joins the same mobile card
            stack as a focused feature, instead of colliding with it. Mounted on
@@ -293,7 +457,9 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
             /* Opening another layer's table from the controls brings this card forward. */
             focusKey={selectedLayer}
             /* No subtitle: the layer picker in the toolbar below already names the layer. */
-            contentClassName="px-0 py-0"
+            /* Constrain the virtualizer to the card's height. In a block wrapper it measures
+               the full spacer (over a million pixels for Monitoring) and mounts every row. */
+            contentClassName="flex flex-col overflow-hidden px-0 py-0"
             collapseOnMapInteraction={false}
             closeOnBlankMapClick={false}
             onClose={onClose}
@@ -305,6 +471,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
         <div
           role="dialog"
           aria-label={title}
+          data-map-chrome=""
           className="absolute inset-x-0 bottom-0 z-50 flex h-[calc(100%-74px)] flex-col overflow-hidden rounded-t-lg border border-b-0 border-border bg-background shadow-[0_-2px_16px_rgba(0,0,0,0.3)] md:hidden"
         >
           <TableHeader title={title} onClose={onClose} />
@@ -438,6 +605,7 @@ function DesktopTablePanel({
     <div
       ref={panelRef}
       data-panel="data-table-panel"
+      data-map-chrome=""
       aria-label={`${title} pane`}
       /* No drop shadow: the pane is docked in the layout rather than floating over
          the map, so the 1px top border is the only separation it needs. */
@@ -507,6 +675,15 @@ function TableBody<TRow, TLayerId extends string>({
   rows,
   totalRowCount,
   columns,
+  allColumns,
+  hiddenColumns,
+  columnPicker,
+  exportable,
+  labels,
+  onToggleColumn,
+  onExportWord,
+  onExportCsv,
+  onExportXlsx,
   layers,
   activeLayer,
   selectedLayer,
@@ -519,9 +696,12 @@ function TableBody<TRow, TLayerId extends string>({
   selectedRowId,
   viewModeToggle,
   collapsibleSearch,
+  toolbarFilters,
   paneActions,
   sortable,
   sort,
+  columnWidths,
+  onColumnWidthChange,
   renderColumnStats,
   onSortChange,
   onQueryChange,
@@ -533,6 +713,15 @@ function TableBody<TRow, TLayerId extends string>({
   rows: TRow[]
   totalRowCount: number
   columns: Array<MapFeatureTableColumn<TRow>>
+  allColumns: Array<MapFeatureTableColumn<TRow>>
+  hiddenColumns: ReadonlySet<string>
+  columnPicker: boolean
+  exportable: boolean
+  labels: MapFeatureTableLabels
+  onToggleColumn: (columnId: string) => void
+  onExportWord?: () => void
+  onExportCsv: () => void
+  onExportXlsx: () => Promise<void>
   layers: Array<MapFeatureTableLayer<TLayerId>>
   activeLayer: MapFeatureTableLayer<TLayerId> | undefined
   selectedLayer: TLayerId
@@ -545,9 +734,12 @@ function TableBody<TRow, TLayerId extends string>({
   selectedRowId: string | null
   viewModeToggle: boolean
   collapsibleSearch: boolean
+  toolbarFilters?: ReactNode
   paneActions?: TablePaneActions
   sortable: boolean
   sort: TableSort | null
+  columnWidths: ColumnWidths
+  onColumnWidthChange: (columnId: string, width: number | null) => void
   renderColumnStats?: (columnId: string, rows: TRow[]) => ReactNode
   onSortChange: (sort: TableSort | null) => void
   onQueryChange: (query: string) => void
@@ -558,23 +750,46 @@ function TableBody<TRow, TLayerId extends string>({
 }) {
   const showViewModeToggle = viewModeToggle && showOnlyInViewEnabled
   const layerPickerAnchorRef = useRef<HTMLButtonElement>(null)
+  /* The picker earns its chevron only when it offers a choice: another layer, or the
+     "only in view" option when no All/Visible toggle sits beside it. Otherwise the layer
+     name is just the pane's heading. */
+  const pickerShowsOnlyInView = showOnlyInViewEnabled && !showViewModeToggle
+  const canPickLayer = layers.length > 1 || pickerShowsOnlyInView
+  const headingClass = cn(
+    'h-9 touch:h-12',
+    paneActions ? 'max-w-[18rem] text-base font-semibold' : 'max-w-[13rem] text-sm font-medium',
+  )
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 border-b border-border px-3 py-2">
-        <div className="flex items-center gap-2">
-          {activeLayer && (
-            <div className="relative" data-layer-picker-root="true">
+      <div
+        className={cn(
+          'shrink-0 border-b border-border px-3 py-2',
+          toolbarFilters && 'px-2 [container-type:inline-size]',
+        )}
+      >
+        <div className={cn('flex items-center', toolbarFilters ? 'flex-wrap gap-1' : 'gap-2 max-sm:flex-wrap')}>
+          {activeLayer && !canPickLayer && (
+            <h2
+              className={cn(
+                'flex min-w-0 items-center gap-2 px-2 max-sm:flex-1',
+                headingClass,
+                toolbarFilters && '[@container(max-width:46rem)]:sr-only',
+              )}
+            >
+              <LayerSwatch color={activeLayer.color} shape={activeLayer.shape ?? 'fill'} />
+              <span className="truncate">{activeLayer.label}</span>
+            </h2>
+          )}
+          {activeLayer && canPickLayer && (
+            <div className="relative min-w-0 max-sm:flex-1" data-layer-picker-root="true">
               {/* Doubles as the pane heading, the way Felt's table titles its layer. */}
               <button
                 ref={layerPickerAnchorRef}
                 type="button"
                 role="heading"
                 aria-level={2}
-                className={cn(
-                  'flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',
-                  paneActions ? 'max-w-[18rem] text-base font-semibold' : 'max-w-[13rem] text-sm font-medium',
-                )}
+                className={cn('flex w-full items-center gap-2 rounded-md px-2 hover:bg-muted', headingClass)}
                 aria-haspopup="listbox"
                 aria-expanded={layerPickerOpen}
                 onClick={() => onLayerPickerOpenChange(!layerPickerOpen)}
@@ -589,7 +804,7 @@ function TableBody<TRow, TLayerId extends string>({
                   layers={layers}
                   selectedLayer={selectedLayer}
                   showOnlyInView={showOnlyInView}
-                  showOnlyInViewEnabled={showOnlyInViewEnabled && !showViewModeToggle}
+                  showOnlyInViewEnabled={pickerShowsOnlyInView}
                   onClose={() => onLayerPickerOpenChange(false)}
                   onLayerChange={(layer) => {
                     onLayerChange(layer)
@@ -603,23 +818,35 @@ function TableBody<TRow, TLayerId extends string>({
 
           {showViewModeToggle && (
             <>
-              <span className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
-              <ViewModeToggle showOnlyInView={showOnlyInView} onShowOnlyInViewChange={onShowOnlyInViewChange} />
+              <span className="hidden h-5 w-px shrink-0 bg-border sm:block" aria-hidden="true" />
+              <ViewModeToggle
+                labels={labels}
+                showOnlyInView={showOnlyInView}
+                onShowOnlyInViewChange={onShowOnlyInViewChange}
+              />
             </>
           )}
 
-          <div className="min-w-0 flex-1" />
+          {!toolbarFilters && <div className="hidden min-w-0 flex-1 sm:block" />}
 
-          <span className="hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:inline">
+          <span
+            className={cn(
+              'hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:inline',
+              toolbarFilters && 'mr-auto [@container(max-width:38rem)]:sr-only',
+            )}
+          >
             {rows.length === totalRowCount
-              ? `${totalRowCount.toLocaleString()} rows`
-              : `${rows.length.toLocaleString()} of ${totalRowCount.toLocaleString()}`}
+              ? labels.rows(totalRowCount.toLocaleString(labels.locale ?? DEFAULT_LOCALE))
+              : labels.shownOf(
+                  rows.length.toLocaleString(labels.locale ?? DEFAULT_LOCALE),
+                  totalRowCount.toLocaleString(labels.locale ?? DEFAULT_LOCALE),
+                )}
           </span>
 
           {showOnlyInViewEnabled && !showViewModeToggle && (
             <button
               type="button"
-              className={cn('rounded-md p-2 hover:bg-muted', showOnlyInView && 'bg-muted')}
+              className={cn(tableIconClass, showOnlyInView && 'bg-muted')}
               aria-label="Show only features in view"
               onClick={() => onShowOnlyInViewChange?.(!showOnlyInView)}
             >
@@ -627,27 +854,73 @@ function TableBody<TRow, TLayerId extends string>({
             </button>
           )}
 
-          <TableSearch query={query} collapsible={collapsibleSearch} onQueryChange={onQueryChange} />
+          {toolbarFilters}
+          <TableSearch labels={labels} query={query} collapsible={collapsibleSearch} onQueryChange={onQueryChange} />
+
+          {(exportable || columnPicker) && (
+            <ActionMenu
+              label={labels.options}
+              triggerClassName={tableIconClass}
+              width={260}
+              items={[
+                exportable && {
+                  id: 'export-csv',
+                  label: labels.downloadCsv(rows.length.toLocaleString(labels.locale ?? DEFAULT_LOCALE)),
+                  icon: <Download className="size-4" />,
+                  disabled: rows.length === 0,
+                  onSelect: onExportCsv,
+                },
+                exportable &&
+                  labels.downloadXlsx && {
+                    id: 'export-xlsx',
+                    label: labels.downloadXlsx(rows.length.toLocaleString(labels.locale ?? DEFAULT_LOCALE)),
+                    icon: <Download className="size-4" />,
+                    disabled: rows.length === 0,
+                    onSelect: () => void onExportXlsx(),
+                  },
+                exportable &&
+                  onExportWord &&
+                  labels.exportWord && {
+                    id: 'export-word',
+                    label: labels.exportWord(rows.length.toLocaleString(labels.locale ?? DEFAULT_LOCALE)),
+                    icon: <FileText className="size-4" />,
+                    disabled: rows.length === 0,
+                    onSelect: onExportWord,
+                  },
+                exportable && columnPicker && { type: 'separator', id: 'columns-separator' },
+                columnPicker && { type: 'label', id: 'columns-label', label: labels.columns },
+                ...(columnPicker
+                  ? allColumns.map((column) => {
+                      const shown = !hiddenColumns.has(column.id)
+                      return {
+                        id: `column-${column.id}`,
+                        label: column.header,
+                        checked: shown,
+                        keepOpen: true,
+                        // A table always keeps one column.
+                        disabled: shown && columns.length === 1,
+                        onSelect: () => onToggleColumn(column.id),
+                      }
+                    })
+                  : []),
+              ]}
+            />
+          )}
 
           {paneActions && (
             <>
               {paneActions.expandable && (
                 <button
                   type="button"
-                  className="shrink-0 rounded-md p-2 hover:bg-muted"
+                  className={tableIconClass}
                   onClick={paneActions.onToggleExpanded}
-                  aria-label={paneActions.expanded ? 'Collapse table pane' : 'Expand table pane'}
+                  aria-label={paneActions.expanded ? labels.collapse : labels.expand}
                   aria-pressed={paneActions.expanded}
                 >
                   {paneActions.expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                 </button>
               )}
-              <button
-                type="button"
-                className="shrink-0 rounded-md p-2 hover:bg-muted"
-                onClick={paneActions.onClose}
-                aria-label="Close"
-              >
+              <button type="button" className={tableIconClass} onClick={paneActions.onClose} aria-label={labels.close}>
                 <X className="size-4" />
               </button>
             </>
@@ -669,6 +942,10 @@ function TableBody<TRow, TLayerId extends string>({
         selectedRowId={selectedRowId}
         sortable={sortable}
         sort={sort}
+        labels={labels}
+        showIndex={Boolean(paneActions)}
+        columnWidths={columnWidths}
+        onColumnWidthChange={onColumnWidthChange}
         renderColumnStats={renderColumnStats}
         onSortChange={onSortChange}
         onSelect={onSelect}
@@ -677,27 +954,32 @@ function TableBody<TRow, TLayerId extends string>({
   )
 }
 
-const VIEW_MODE_OPTIONS = [
-  { value: 'all', label: 'All' },
-  { value: 'visible', label: 'Visible' },
-] as const satisfies ReadonlyArray<{ value: MapFeatureTableViewMode; label: string }>
+// Keep the search trigger, menu and pane actions level with the regular
+// segmented control including its larger touch target on coarse pointers.
+const tableSearchClass = 'h-9 rounded-md border-border py-0 focus:ring-1 touch:h-12'
+const tableIconClass = 'inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted touch:size-12'
 
 /** Felt-style All/Visible segmented control. Maps onto the showOnlyInView flag. */
 function ViewModeToggle({
+  labels,
   showOnlyInView,
   onShowOnlyInViewChange,
 }: {
+  labels: MapFeatureTableLabels
   showOnlyInView: boolean
   onShowOnlyInViewChange?: (enabled: boolean) => void
 }) {
   return (
     <SegmentedControl
       label="View mode"
-      size="sm"
+      size="md"
       fullWidth={false}
       className="shrink-0"
       value={showOnlyInView ? 'visible' : 'all'}
-      options={VIEW_MODE_OPTIONS}
+      options={[
+        { value: 'all', label: labels.all },
+        { value: 'visible', label: labels.visible },
+      ]}
       onChange={(mode) => onShowOnlyInViewChange?.(mode === 'visible')}
     />
   )
@@ -705,44 +987,40 @@ function ViewModeToggle({
 
 /** Search that starts as an icon and expands into an input, matching Felt's toolbar. */
 function TableSearch({
+  labels,
   query,
   collapsible,
   onQueryChange,
 }: {
+  labels: MapFeatureTableLabels
   query: string
   collapsible: boolean
   onQueryChange: (query: string) => void
 }) {
   const [open, setOpen] = useState(false)
-  // SearchInput does not forward a ref, so reach the field through its wrapper.
-  const wrapperRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const expanded = !collapsible || open || query.length > 0
-  const focusInput = () => wrapperRef.current?.querySelector('input')?.focus()
 
   useEffect(() => {
-    if (open) wrapperRef.current?.querySelector('input')?.focus()
+    if (open) inputRef.current?.focus()
   }, [open])
 
   if (!expanded) {
     return (
-      <button
-        type="button"
-        className="shrink-0 rounded-md p-2 hover:bg-muted"
-        aria-label="Search table"
-        onClick={() => setOpen(true)}
-      >
+      <button type="button" className={tableIconClass} aria-label={labels.search} onClick={() => setOpen(true)}>
         <Search className="size-4" />
       </button>
     )
   }
 
   return (
-    <div ref={wrapperRef} className="w-[min(15rem,42vw)] max-w-52 shrink-0">
+    <div className="order-last w-full sm:order-none sm:max-w-52">
       <SearchInput
+        ref={inputRef}
         icon
         onClear={() => {
           onQueryChange('')
-          focusInput()
+          inputRef.current?.focus()
         }}
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
@@ -754,9 +1032,9 @@ function TableSearch({
           onQueryChange('')
           if (collapsible) setOpen(false)
         }}
-        placeholder="Type to search…"
-        aria-label="Search table"
-        className="h-9 rounded-md border-border py-0 focus:ring-1"
+        placeholder={labels.searchPlaceholder}
+        aria-label={labels.search}
+        className={tableSearchClass}
       />
     </div>
   )
@@ -775,6 +1053,10 @@ function TableGrid<TRow>({
   selectedRowId,
   sortable,
   sort,
+  labels,
+  showIndex,
+  columnWidths,
+  onColumnWidthChange,
   renderColumnStats,
   onSortChange,
   onSelect,
@@ -786,6 +1068,11 @@ function TableGrid<TRow>({
   selectedRowId: string | null
   sortable: boolean
   sort: TableSort | null
+  labels: MapFeatureTableLabels
+  /** Row numbers. Phones drop them, so a pinned name and one more column fit. */
+  showIndex: boolean
+  columnWidths: ColumnWidths
+  onColumnWidthChange: (columnId: string, width: number | null) => void
   renderColumnStats?: (columnId: string, rows: TRow[]) => ReactNode
   onSortChange: (sort: TableSort | null) => void
   onSelect: (row: TRow) => void
@@ -794,13 +1081,16 @@ function TableGrid<TRow>({
   const scrollRef = useRef<HTMLDivElement>(null)
   const virtualize = rows.length > VIRTUALIZE_THRESHOLD
 
-  const gridStyle = useMemo<CSSProperties>(() => {
-    const template = columns.map((column) => `minmax(${column.width ?? DEFAULT_COLUMN_WIDTH}px, 1fr)`).join(' ')
-    return {
-      display: 'grid',
-      gridTemplateColumns: `${INDEX_COLUMN_WIDTH}px ${template}`,
-    }
-  }, [columns])
+  const layout = useMemo(() => tableGridLayout(columns, showIndex, columnWidths), [columnWidths, columns, showIndex])
+  const gridStyle = useMemo<CSSProperties>(
+    () => ({ display: 'grid', gridTemplateColumns: layout.template }),
+    [layout.template],
+  )
+  const pinnedLeft = showIndex ? INDEX_COLUMN_WIDTH : 0
+  const selectedIndex = useMemo(
+    () => (selectedRowId == null ? -1 : rows.findIndex((row) => getRowId(row) === selectedRowId)),
+    [getRowId, rows, selectedRowId],
+  )
 
   // TanStack's virtualizer is mutable and deliberately excluded from compiler memoization above.
   // eslint-disable-next-line react-hooks/incompatible-library -- Preserve live virtualizer reads; memoizing its methods can freeze scrolling.
@@ -809,42 +1099,58 @@ function TableGrid<TRow>({
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
+    scrollPaddingStart: HEADER_HEIGHT,
   })
 
   const virtualItems = virtualizer.getVirtualItems()
 
+  // A row picked on the map, or opened from a link, may be far down the table.
+  useEffect(() => {
+    if (selectedIndex < 0) return
+    if (virtualize) virtualizer.scrollToIndex(selectedIndex, { align: 'auto' })
+    else scrollRef.current?.querySelector('[role="row"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [selectedIndex, virtualize, virtualizer])
+
   return (
-    <div ref={scrollRef} aria-label="Data table pane" className="min-h-0 flex-1 overflow-auto">
-      <div className="min-w-max">
+    <div ref={scrollRef} aria-label="Data table pane" className="min-h-0 flex-1 scroll-pt-9 overflow-auto">
+      <div style={{ minWidth: layout.minWidth }}>
         <div role="table" aria-rowcount={rows.length} className="text-sm">
           <div role="rowgroup" className="sticky top-0 z-10 bg-background">
             <div
               role="row"
               style={gridStyle}
-              className="border-b border-border text-left text-xs text-muted-foreground"
+              className="group/headrow border-b border-border text-left text-xs text-muted-foreground"
             >
-              <div role="columnheader" className="flex items-center px-3 py-2 font-medium">
-                #
-              </div>
-              {columns.map((column) => {
+              {showIndex && (
+                <div
+                  role="columnheader"
+                  className="sticky left-0 z-[2] flex items-center bg-background px-3 py-2 font-medium"
+                >
+                  #
+                </div>
+              )}
+              {columns.map((column, columnIndex) => {
                 const direction = sort?.columnId === column.id ? sort.direction : null
                 return (
                   <div
                     key={column.id}
                     role="columnheader"
                     aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined}
+                    style={columnIndex === 0 ? { left: pinnedLeft } : undefined}
                     className={cn(
-                      'flex min-w-0 items-center gap-1.5 px-3 py-2 font-medium',
-                      (sortable || renderColumnStats) && 'px-1.5 py-1',
+                      'group/header relative flex min-w-0 items-center gap-1.5 px-3 py-2 font-medium',
+                      (sortable || renderColumnStats) && 'gap-0.5 px-1.5 py-1',
+                      columnIndex === 0 && 'sticky z-[2] border-r border-border bg-background',
                       column.widthClassName,
                     )}
                   >
                     {sortable || renderColumnStats ? (
-                      <ColumnHeaderMenu
+                      <ColumnHeaderControls
                         column={column}
                         rows={rows}
                         direction={direction}
                         sortable={sortable}
+                        labels={labels}
                         renderColumnStats={renderColumnStats}
                         onSortChange={onSortChange}
                       />
@@ -856,15 +1162,19 @@ function TableGrid<TRow>({
                         </span>
                       </>
                     )}
+                    <ColumnResizeHandle
+                      label={labels.resizeColumn(column.header)}
+                      width={columnWidths[column.id]}
+                      last={columnIndex === columns.length - 1}
+                      onWidthChange={(width) => onColumnWidthChange(column.id, width)}
+                    />
                   </div>
                 )
               })}
             </div>
           </div>
 
-          {rows.length === 0 ? (
-            <div className="px-3 py-8 text-center text-muted-foreground">{emptyMessage}</div>
-          ) : virtualize ? (
+          {virtualize ? (
             <div role="rowgroup" className="relative" style={{ height: virtualizer.getTotalSize() }}>
               {virtualItems.map((virtualRow) => {
                 const row = rows[virtualRow.index]
@@ -875,6 +1185,8 @@ function TableGrid<TRow>({
                     index={virtualRow.index}
                     columns={columns}
                     gridStyle={gridStyle}
+                    showIndex={showIndex}
+                    pinnedLeft={pinnedLeft}
                     selected={getRowId(row) === selectedRowId}
                     style={{
                       position: 'absolute',
@@ -898,6 +1210,8 @@ function TableGrid<TRow>({
                   index={index}
                   columns={columns}
                   gridStyle={gridStyle}
+                  showIndex={showIndex}
+                  pinnedLeft={pinnedLeft}
                   selected={getRowId(row) === selectedRowId}
                   onSelect={onSelect}
                 />
@@ -906,16 +1220,26 @@ function TableGrid<TRow>({
           )}
         </div>
       </div>
+      {/* Centre the message in the visible pane, even when the columns scroll sideways. */}
+      {rows.length === 0 && (
+        <div role="status" className="sticky left-0 px-3 py-8 text-center text-sm text-muted-foreground">
+          {emptyMessage}
+        </div>
+      )}
     </div>
   )
 }
 
-/** Header label that opens Felt's column menu: sort, reset sort, column stats. */
-function ColumnHeaderMenu<TRow>({
+/**
+ * A sortable column's header: the label sorts (ascending, descending, off) and the chevron
+ * beside it opens the column's menu (each sort direction, reset, column stats).
+ */
+function ColumnHeaderControls<TRow>({
   column,
   rows,
   direction,
   sortable,
+  labels,
   renderColumnStats,
   onSortChange,
 }: {
@@ -923,60 +1247,85 @@ function ColumnHeaderMenu<TRow>({
   rows: TRow[]
   direction: MapFeatureTableSortDirection | null
   sortable: boolean
+  labels: MapFeatureTableLabels
   renderColumnStats?: (columnId: string, rows: TRow[]) => ReactNode
   onSortChange: (sort: TableSort | null) => void
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const [statsOpen, setStatsOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const closeStats = useCallback(() => setStatsOpen(false), [])
   const SortIcon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : null
+  const labelContent = (
+    <>
+      <ColumnTypeGlyph type={column.type ?? 'text'} />
+      <span className="block truncate" title={column.header}>
+        {column.header}
+      </span>
+      {SortIcon && (
+        <SortIcon
+          className="size-3.5 shrink-0 text-foreground"
+          aria-label={direction === 'asc' ? 'Sorted ascending' : 'Sorted descending'}
+        />
+      )}
+    </>
+  )
+  const labelClass =
+    'flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
   return (
-    <span ref={anchorRef} className="flex min-w-0 flex-1">
+    <span ref={anchorRef} className="flex min-w-0 flex-1 items-center gap-0.5">
+      {sortable ? (
+        <button
+          type="button"
+          className={cn(labelClass, 'hover:bg-muted hover:text-foreground', direction && 'text-foreground')}
+          aria-label={labels.sortBy(column.header)}
+          onClick={() => {
+            const next = nextSortDirection(direction)
+            onSortChange(next ? { columnId: column.id, direction: next } : null)
+          }}
+        >
+          {labelContent}
+        </button>
+      ) : (
+        <span className={labelClass}>{labelContent}</span>
+      )}
       <ActionMenu
-        label={`${column.header} column options`}
-        align="start"
+        label={labels.columnOptions(column.header)}
+        align="end"
         width={200}
-        triggerClassName="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        trigger={
-          <>
-            <ColumnTypeGlyph type={column.type ?? 'text'} />
-            <span className="block truncate" title={column.header}>
-              {column.header}
-            </span>
-            {SortIcon && (
-              <SortIcon
-                className="size-3.5 shrink-0 text-foreground"
-                aria-label={direction === 'asc' ? 'Sorted ascending' : 'Sorted descending'}
-              />
-            )}
-          </>
-        }
+        onOpenChange={setMenuOpen}
+        /* Shown on hover and focus with a pointer; always on touch, which has no hover. */
+        triggerClassName={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/header:opacity-100 touch:opacity-100',
+          menuOpen ? 'bg-muted text-foreground opacity-100' : 'opacity-0',
+        )}
+        trigger={<ChevronDown className="size-3.5" aria-hidden="true" />}
         items={[
           sortable &&
             direction !== 'asc' && {
               id: 'asc',
-              label: 'Sort ascending',
+              label: labels.sortAscending,
               icon: <ArrowUp className="size-4" />,
               onSelect: () => onSortChange({ columnId: column.id, direction: 'asc' }),
             },
           sortable &&
             direction !== 'desc' && {
               id: 'desc',
-              label: 'Sort descending',
+              label: labels.sortDescending,
               icon: <ArrowDown className="size-4" />,
               onSelect: () => onSortChange({ columnId: column.id, direction: 'desc' }),
             },
           sortable &&
             direction && {
               id: 'reset',
-              label: 'Reset sort',
+              label: labels.resetSort,
               icon: <X className="size-4" />,
               onSelect: () => onSortChange(null),
             },
           renderColumnStats && {
             id: 'stats',
-            label: 'Column stats',
+            label: labels.columnStats,
             icon: <BarChart3 className="size-4" />,
             onSelect: () => setStatsOpen(true),
           },
@@ -998,6 +1347,86 @@ function ColumnHeaderMenu<TRow>({
   )
 }
 
+/**
+ * The drag edge on a header's right. Dragging sets the column's width, arrow keys step it,
+ * and a double-click (or Delete) gives the column back its flexible width. The drag starts
+ * from the width the column is drawn at, which a flexible column may have grown past its own.
+ */
+function ColumnResizeHandle({
+  label,
+  width,
+  last,
+  onWidthChange,
+}: {
+  label: string
+  /** The width a person set, or undefined while the column is flexible. */
+  width: number | undefined
+  /** The last column's grip sits inside its cell: straddling the edge, it widened the table and the pane scrolled. */
+  last: boolean
+  onWidthChange: (width: number | null) => void
+}) {
+  const [dragging, setDragging] = useState(false)
+  const drawnWidth = (handle: HTMLElement) => handle.parentElement?.getBoundingClientRect().width ?? width ?? 0
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={width === undefined ? undefined : Math.round(width)}
+      aria-valuemin={MIN_COLUMN_WIDTH}
+      aria-valuemax={MAX_COLUMN_WIDTH}
+      tabIndex={0}
+      title={label}
+      className={cn(
+        'absolute inset-y-0 z-[3] w-2 cursor-col-resize touch-none select-none outline-none',
+        'after:absolute after:inset-y-1.5 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-transparent after:transition-colors',
+        'group-hover/headrow:after:bg-border hover:after:w-0.5 hover:after:bg-primary/60 focus-visible:after:w-0.5 focus-visible:after:bg-primary',
+        last ? 'right-0' : '-right-1',
+        dragging && 'after:w-0.5 after:bg-primary',
+      )}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => {
+        event.stopPropagation()
+        onWidthChange(null)
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        const handle = event.currentTarget
+        const startX = event.clientX
+        const startWidth = drawnWidth(handle)
+        handle.setPointerCapture(event.pointerId)
+        setDragging(true)
+        const move = (moveEvent: PointerEvent) =>
+          onWidthChange(clampColumnWidth(startWidth + moveEvent.clientX - startX))
+        const finish = () => {
+          setDragging(false)
+          handle.removeEventListener('pointermove', move)
+          handle.removeEventListener('pointerup', finish)
+          handle.removeEventListener('pointercancel', finish)
+          handle.removeEventListener('lostpointercapture', finish)
+        }
+        handle.addEventListener('pointermove', move)
+        handle.addEventListener('pointerup', finish)
+        handle.addEventListener('pointercancel', finish)
+        handle.addEventListener('lostpointercapture', finish)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault()
+          const step = event.key === 'ArrowRight' ? COLUMN_RESIZE_STEP : -COLUMN_RESIZE_STEP
+          onWidthChange(clampColumnWidth(drawnWidth(event.currentTarget) + step))
+        } else if (event.key === 'Delete' || event.key === 'Backspace') {
+          event.preventDefault()
+          onWidthChange(null)
+        }
+      }}
+    />
+  )
+}
+
 function ColumnTypeGlyph({ type }: { type: MapFeatureTableColumnType }) {
   const Icon = type === 'numeric' ? Hash : type === 'datetime' ? CalendarDays : CaseSensitive
   return <Icon className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
@@ -1013,7 +1442,7 @@ function LayerPicker<TLayerId extends string>({
   onLayerChange,
   onShowOnlyInViewChange,
 }: {
-  anchorRef: RefObject<HTMLButtonElement>
+  anchorRef: ReadonlyRef<HTMLButtonElement>
   layers: Array<MapFeatureTableLayer<TLayerId>>
   selectedLayer: TLayerId
   showOnlyInView: boolean
@@ -1076,26 +1505,19 @@ function LayerPicker<TLayerId extends string>({
     }
   }, [anchorRef, showOnlyInViewEnabled])
 
-  useEffect(() => {
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target
-      if (!(target instanceof Element)) return
-      // The panel body renders twice (mobile card + desktop pane), so both pickers
-      // are mounted at once. Ignore clicks inside *either* picker root, otherwise
-      // one instance dismisses the other before its click lands.
-      if (target.closest('[data-layer-picker-root]')) return
-      onClose()
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('pointerdown', handlePointerDown)
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown)
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [onClose])
+  // A press outside either picker root, or Escape, closes it (`dismiss-layer.ts`): a layer opened from inside it keeps
+  // it open. The panel body renders twice (mobile card + desktop pane), so both pickers are mounted at once; a press
+  // inside *either* picker root is inside, otherwise one instance dismisses the other before its click lands. The
+  // Escape is marked handled: the phone card closes itself on an unhandled Escape, so one press would otherwise close
+  // the layer list and the whole card behind it.
+  const pickerRef = useRef<HTMLDivElement>(null)
+  useDismissLayer({
+    open: true,
+    layer: pickerRef,
+    inside: [anchorRef],
+    isInside: (target) => !!target.closest('[data-layer-picker-root]'),
+    onDismiss: onClose,
+  })
 
   const normalized = layerQuery.trim().toLowerCase()
   const visibleLayers = normalized ? layers.filter((item) => item.label.toLowerCase().includes(normalized)) : layers
@@ -1104,6 +1526,8 @@ function LayerPicker<TLayerId extends string>({
 
   return createPortal(
     <div
+      ref={pickerRef}
+      data-floating-layer=""
       data-layer-picker-root="true"
       data-layer-picker-placement={position.placement}
       className="fixed z-[100] flex flex-col overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-xl"
@@ -1116,16 +1540,14 @@ function LayerPicker<TLayerId extends string>({
       }}
     >
       <div className="shrink-0 border-b border-border p-2">
-        <div className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <input
-            value={layerQuery}
-            onChange={(event) => setLayerQuery(event.target.value)}
-            placeholder="Search layers…"
-            aria-label="Search layers"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-          />
-        </div>
+        <SearchInput
+          icon
+          value={layerQuery}
+          onChange={(event) => setLayerQuery(event.target.value)}
+          placeholder="Search layers…"
+          aria-label="Search layers"
+          className={tableSearchClass}
+        />
       </div>
       <div role="listbox" aria-label="Table layer" className="min-h-0 flex-1 overflow-auto py-1">
         {visibleLayers.map((item) => (
@@ -1171,6 +1593,8 @@ function TableRow<TRow>({
   index,
   columns,
   gridStyle,
+  showIndex,
+  pinnedLeft,
   selected,
   style,
   onSelect,
@@ -1179,10 +1603,13 @@ function TableRow<TRow>({
   index: number
   columns: Array<MapFeatureTableColumn<TRow>>
   gridStyle: CSSProperties
+  showIndex: boolean
+  pinnedLeft: number
   selected: boolean
   style?: CSSProperties
   onSelect: (row: TRow) => void
 }) {
+  const pinnedBackground = selected ? PINNED_SELECTED_CLASS : 'bg-background group-hover/row:bg-muted'
   return (
     <div
       role="row"
@@ -1191,7 +1618,7 @@ function TableRow<TRow>({
       tabIndex={0}
       style={{ ...gridStyle, ...style }}
       className={cn(
-        'cursor-pointer border-b border-border/70 outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring',
+        'group/row cursor-pointer border-b border-border/70 outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring',
         selected && 'bg-primary/10 hover:bg-primary/15',
       )}
       onClick={() => onSelect(row)}
@@ -1201,10 +1628,18 @@ function TableRow<TRow>({
         onSelect(row)
       }}
     >
-      <div role="cell" className="flex items-center bg-muted/30 px-3 py-2 text-muted-foreground tabular-nums">
-        {index + 1}
-      </div>
-      {columns.map((column) => {
+      {showIndex && (
+        <div
+          role="cell"
+          className={cn(
+            'sticky left-0 z-[1] flex items-center px-3 text-muted-foreground tabular-nums',
+            pinnedBackground,
+          )}
+        >
+          {index + 1}
+        </div>
+      )}
+      {columns.map((column, columnIndex) => {
         const value = column.getValue(row)
         const isEmpty = value == null || value === ''
         const type = column.type ?? 'text'
@@ -1212,15 +1647,17 @@ function TableRow<TRow>({
           <div
             key={column.id}
             role="cell"
+            style={columnIndex === 0 ? { left: pinnedLeft } : undefined}
             className={cn(
-              'flex min-w-0 items-center px-3 py-2',
+              'flex min-w-0 items-center px-3',
               type === 'numeric' && 'justify-end tabular-nums',
+              columnIndex === 0 && cn('sticky z-[1] border-r border-border', pinnedBackground),
               column.widthClassName,
             )}
           >
             <span
               className={cn('block truncate', isEmpty && 'text-muted-foreground')}
-              title={isEmpty ? undefined : String(value)}
+              title={isEmpty || typeof value === 'object' ? undefined : String(value)}
             >
               {isEmpty ? '—' : value}
             </span>

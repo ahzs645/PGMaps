@@ -1,0 +1,280 @@
+{
+  "093B096443": {
+    "pg-raw": {
+      "all_owned": 116907,
+      "neighbour_owned": 273,
+      "at_least_5m": 116907,
+      "local": {
+        "ref": 55267,
+        "matches_2m": 54517,
+        "f1": 0.63328
+      },
+      "provincial": {
+        "ref": 55226,
+        "matches_2m": 54475,
+        "f1": 0.63294
+      }
+    },
+    "pg-mean": {
+      "all_owned": 55387,
+      "neighbour_owned": 116,
+      "at_least_5m": 55387,
+      "local": {
+        "ref": 55267,
+        "matches_2m": 55214,
+        "f1": 0.99796
+      },
+      "provincial": {
+        "ref": 55226,
+        "matches_2m": 55184,
+        "f1": 0.99779
+      }
+    },
+    "pg-wide": {
+      "all_owned": 39370,
+      "neighbour_owned": 105,
+      "at_least_5m": 39370,
+      "local": {
+        "ref": 55267,
+        "matches_2m": 39284,
+        "f1": 0.8302
+      },
+      "provincial": {
+        "ref": 55226,
+        "matches_2m": 39273,
+        "f1": 0.83033
+      }
+    },
+    "faib-watershed": {
+      "all_owned": 55649,
+      "neighbour_owned": 116,
+      "at_least_5m": 55267,
+      "local": {
+        "ref": 55267,
+        "matches_2m": 55267,
+        "f1": 1.0
+      },
+      "provincial": {
+        "ref": 55226,
+        "matches_2m": 55133,
+        "f1": 0.99795
+      }
+    }
+  },
+  "093B096444": {
+    "pg-raw": {
+      "all_owned": 93852,
+      "neighbour_owned": 239,
+      "at_least_5m": 93852,
+      "local": {
+        "ref": 45217,
+        "matches_2m": 44797,
+        "f1": 0.64424
+      },
+      "provincial": {
+        "ref": 45181,
+        "matches_2m": 44762,
+        "f1": 0.6439
+      }
+    },
+    "pg-mean": {
+      "all_owned": 45357,
+      "neighbour_owned": 104,
+      "at_least_5m": 45357,
+      "local": {
+        "ref": 45217,
+        "matches_2m": 45170,
+        "f1": 0.99742
+      },
+      "provincial": {
+        "ref": 45181,
+        "matches_2m": 45155,
+        "f1": 0.99748
+      }
+    },
+    "pg-wide": {
+      "all_owned": 33544,
+      "neighbour_owned": 95,
+      "at_least_5m": 33544,
+      "local": {
+        "ref": 45217,
+        "matches_2m": 33425,
+        "f1": 0.84877
+      },
+      "provincial": {
+        "ref": 45181,
+        "matches_2m": 33429,
+        "f1": 0.84926
+      }
+    },
+    "faib-watershed": {
+      "all_owned": 46353,
+      "neighbour_owned": 104,
+      "at_least_5m": 45217,
+      "local": {
+        "ref": 45217,
+        "matches_2m": 45217,
+        "f1": 1.0
+      },
+      "provincial": {
+        "ref": 45181,
+        "matches_2m": 45105,
+        "f1": 0.99792
+      }
+    }
+  },
+  "093G086442": {
+    "pg-raw": {
+      "all_owned": 78067,
+      "neighbour_owned": 247,
+      "at_least_5m": 78067,
+      "local": {
+        "ref": 35324,
+        "matches_2m": 34806,
+        "f1": 0.61391
+      },
+      "provincial": null
+    },
+    "pg-mean": {
+      "all_owned": 35450,
+      "neighbour_owned": 109,
+      "at_least_5m": 35450,
+      "local": {
+        "ref": 35324,
+        "matches_2m": 35288,
+        "f1": 0.9972
+      },
+      "provincial": null
+    },
+    "pg-wide": {
+      "all_owned": 25985,
+      "neighbour_owned": 97,
+      "at_least_5m": 25985,
+      "local": {
+        "ref": 35324,
+        "matches_2m": 25914,
+        "f1": 0.84536
+      },
+      "provincial": null
+    },
+    "faib-watershed": {
+      "all_owned": 35472,
+      "neighbour_owned": 111,
+      "at_least_5m": 35324,
+      "local": {
+        "ref": 35324,
+        "matches_2m": 35324,
+        "f1": 1.0
+      },
+      "provincial": null
+    }
+  },
+  "093G086444": {
+    "pg-raw": {
+      "all_owned": 67940,
+      "neighbour_owned": 444,
+      "at_least_5m": 67940,
+      "local": {
+        "ref": 29557,
+        "matches_2m": 28898,
+        "f1": 0.5928
+      },
+      "provincial": null
+    },
+    "pg-mean": {
+      "all_owned": 29661,
+      "neighbour_owned": 320,
+      "at_least_5m": 29661,
+      "local": {
+        "ref": 29557,
+        "matches_2m": 29551,
+        "f1": 0.99804
+      },
+      "provincial": null
+    },
+    "pg-wide": {
+      "all_owned": 21880,
+      "neighbour_owned": 282,
+      "at_least_5m": 21880,
+      "local": {
+        "ref": 29557,
+        "matches_2m": 21829,
+        "f1": 0.84877
+      },
+      "provincial": null
+    },
+    "faib-watershed": {
+      "all_owned": 30074,
+      "neighbour_owned": 329,
+      "at_least_5m": 29557,
+      "local": {
+        "ref": 29557,
+        "matches_2m": 29557,
+        "f1": 1.0
+      },
+      "provincial": null
+    }
+  },
+  "093B096442": {
+    "pg-raw": {
+      "all_owned": 81954,
+      "neighbour_owned": 480,
+      "at_least_5m": 81954,
+      "local": {
+        "ref": 40642,
+        "matches_2m": 40104,
+        "f1": 0.65425
+      },
+      "provincial": {
+        "ref": 40663,
+        "matches_2m": 40125,
+        "f1": 0.65448
+      }
+    },
+    "pg-mean": {
+      "all_owned": 40719,
+      "neighbour_owned": 384,
+      "at_least_5m": 40719,
+      "local": {
+        "ref": 40642,
+        "matches_2m": 40642,
+        "f1": 0.99905
+      },
+      "provincial": {
+        "ref": 40663,
+        "matches_2m": 40658,
+        "f1": 0.99919
+      }
+    },
+    "pg-wide": {
+      "all_owned": 30450,
+      "neighbour_owned": 356,
+      "at_least_5m": 30450,
+      "local": {
+        "ref": 40642,
+        "matches_2m": 30415,
+        "f1": 0.85565
+      },
+      "provincial": {
+        "ref": 40663,
+        "matches_2m": 30429,
+        "f1": 0.85579
+      }
+    },
+    "faib-watershed": {
+      "all_owned": 41310,
+      "neighbour_owned": 385,
+      "at_least_5m": 40642,
+      "local": {
+        "ref": 40642,
+        "matches_2m": 40642,
+        "f1": 1.0
+      },
+      "provincial": {
+        "ref": 40663,
+        "matches_2m": 40628,
+        "f1": 0.9994
+      }
+    }
+  }
+}

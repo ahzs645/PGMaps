@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Middle-earth · Compare the maps</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #f2cc91;
+        --fg: #eae7e0;
+        --line: #635b49;
+        --cut: 50%;
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+      }
+      body {
+        margin: 0;
+        background: #1b201e;
+        color: var(--fg);
+      }
+      main {
+        width: min(1280px, 96vw);
+        margin: 16px auto 22px;
+      }
+      header,
+      nav,
+      footer,
+      section {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      header,
+      footer,
+      section {
+        justify-content: space-between;
+      }
+      header {
+        padding: 0 0 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      a {
+        color: var(--gold);
+        text-underline-offset: 4px;
+      }
+      h1 {
+        font:
+          clamp(25px, 3.2vw, 37px) Georgia,
+          serif;
+        color: var(--gold);
+        margin: 0;
+      }
+      button,
+      select {
+        background: #272e2a;
+        border-radius: 5px;
+        border: 1px solid var(--line);
+        font: inherit;
+        color: var(--fg);
+        padding: 6px 11px;
+        min-height: 38px;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        background: #38423c;
+        border-color: var(--gold);
+      }
+      section {
+        padding: 12px 0;
+      }
+      section button {
+        color: var(--gold);
+        font-size: 14px;
+      }
+      section div {
+        color: #d0ccc2;
+        text-align: center;
+      }
+      figure {
+        display: block;
+        position: relative;
+        isolation: isolate;
+        margin: auto;
+        aspect-ratio: 1280/800;
+        width: min(100%, max(550px, calc((100svh - 214px) * 1.6)));
+        overflow: hidden;
+        box-shadow: 0 4px 20px #0003;
+      }
+      figure.phone {
+        aspect-ratio: 390/844;
+        width: min(100%, max(260px, calc((100svh - 214px) * 0.462)));
+      }
+      img,
+      input {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        user-select: none;
+      }
+      #original {
+        clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+      }
+      input {
+        opacity: 0;
+        cursor: ew-resize;
+        z-index: 3;
+        touch-action: pan-y;
+      }
+      figure:focus-within {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+      i {
+        pointer-events: none;
+        position: absolute;
+        left: var(--cut);
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: #fffbe5;
+        box-shadow: 0 0 4px #301200;
+        transform: translateX(-1px);
+      }
+      i:after {
+        content: '↔';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        background: #1b201e;
+        color: var(--gold);
+        font: 24px system-ui;
+        transform: translate(-50%, -50%);
+        height: 38px;
+        width: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 100%;
+        border: 2px solid #fffbe5;
+      }
+      footer {
+        padding: 12px 0;
+        color: #d6d3cb;
+        gap: 24px;
+        font-size: 14px;
+      }
+      footer p {
+        margin: 0;
+        max-width: 86ch;
+      }
+      footer div {
+        white-space: nowrap;
+        color: #bab5a7;
+      }
+      @media (max-width: 740px) {
+        header,
+        footer {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        nav {
+          width: 100%;
+        }
+        select {
+          flex: 1;
+          min-width: 0;
+        }
+        section div {
+          font-size: 12px;
+        }
+        section button {
+          padding: 5px 8px;
+          white-space: nowrap;
+        }
+        section span {
+          display: none;
+        }
+        footer {
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Middle-earth &nbsp;·&nbsp; Map comparison</h1>
+        <nav aria-label="Reference views">
+          <button aria-label="Previous view" id="prev">‹</button
+          ><select id="choose" aria-label="View"></select
+          ><button id="next" aria-label="Next view">›</button>
+        </nav>
+      </header>
+      <section>
+        <button id="showA">Live reference</button>
+        <div>Drag to compare<span> or use the arrow keys</span></div>
+        <button id="showB">GeoToolkit</button>
+      </section>
+      <figure>
+        <img id="study" /><img id="original" /><i></i
+        ><input type="range" min="0" max="100" value="50" aria-label="Share of live reference" />
+      </figure>
+      <footer>
+        <p id="note" aria-live="polite"></p>
+        <div>
+          <a href="https://joshpuckett.me/middle-earth">Josh Puckett’s map</a> &nbsp;·&nbsp; <span id="size"></span>
+        </div>
+      </footer>
+    </main>
+    <script>
+      const views = __DATA__
+      const el = (s) => document.querySelector(s),
+        choose = el('select'),
+        frame = el('figure'),
+        slider = el('input')
+      views.forEach((v, i) => choose.add(new Option(i + 1 + ' / ' + views.length + '   ·   ' + v.name, i)))
+      function cut(n) {
+        slider.value = n
+        frame.style.setProperty('--cut', n + '%')
+        el('i').hidden = n === 0 || n === 100
+        slider.setAttribute('aria-valuetext', n + '% reference, ' + (100 - n) + '% GeoToolkit')
+      }
+      function load(n) {
+        const i = (n + views.length) % views.length,
+          v = views[i]
+        choose.value = i
+        frame.classList.toggle('phone', v.portrait)
+        el('#original').src = v.a
+        el('#study').src = v.b
+        el('#original').alt = 'Josh Puckett’s live map, ' + v.name
+        el('#study').alt = 'GeoToolkit implementation, ' + v.name
+        el('#note').textContent = v.note
+        el('#size').textContent = v.portrait ? '390 × 844' : '1280 × 800'
+        cut(50)
+      }
+      choose.onchange = () => load(+choose.value)
+      el('#prev').onclick = () => load(+choose.value - 1)
+      el('#next').onclick = () => load(+choose.value + 1)
+      el('#showA').onclick = () => cut(+slider.value === 100 ? 50 : 100)
+      el('#showB').onclick = () => cut(+slider.value === 0 ? 50 : 0)
+      slider.oninput = () => cut(+slider.value)
+      load(0)
+    </script>
+  </body>
+</html>

@@ -1,0 +1,1440 @@
+{
+  "schema": "pgmaps-editorial-v1",
+  "title": "UNBC from the inside",
+  "cover": {
+    "title": "UNBC from the inside",
+    "summary": "Follow one indoor street through the first decade of a northern university.",
+    "byline": "Prince George, British Columbia  ·  1992–2004",
+    "poster": "/data/story-documents/unbc/frames/3470.png"
+  },
+  "categories": [],
+  "maps": {
+    "campus": {
+      "attribution": "OpenIndoorMaps",
+      "layers": [
+        {
+          "id": "floor-1",
+          "data": "/data/story-documents/unbc/floor-1.geojson",
+          "format": "geojson",
+          "geometry": "polygon",
+          "idProperty": "id",
+          "labelProperty": "name",
+          "fillColor": "#faf5e6",
+          "fillOpacity": 1,
+          "lineColor": "#325854",
+          "lineWidth": 0.85,
+          "lineOpacity": 0.94,
+          "category": {
+            "property": "paint",
+            "colors": {
+              "base": "#faf5e6",
+              "rooms": "#96bdb5",
+              "hall": "#fae2a9",
+              "stairs": "#7f96a5"
+            },
+            "fallback": "#faf5e6"
+          },
+          "attribution": "OpenIndoorMaps"
+        },
+        {
+          "id": "floor-2",
+          "data": "/data/story-documents/unbc/floor-2.geojson",
+          "format": "geojson",
+          "geometry": "polygon",
+          "idProperty": "id",
+          "labelProperty": "name",
+          "fillColor": "#faf5e6",
+          "fillOpacity": 1,
+          "lineColor": "#325854",
+          "lineWidth": 0.85,
+          "lineOpacity": 0.94,
+          "category": {
+            "property": "paint",
+            "colors": {
+              "base": "#faf5e6",
+              "rooms": "#96bdb5",
+              "hall": "#fae2a9",
+              "stairs": "#7f96a5"
+            },
+            "fallback": "#faf5e6"
+          },
+          "attribution": "OpenIndoorMaps"
+        },
+        {
+          "id": "reference",
+          "data": "/data/story-documents/unbc/references.geojson",
+          "geometry": "polygon",
+          "format": "geojson",
+          "idProperty": "id",
+          "labelProperty": "name",
+          "fillColor": "#d46538",
+          "lineColor": "#80361c",
+          "fillOpacity": 0.94,
+          "lineOpacity": 1,
+          "lineWidth": 1,
+          "attribution": "OpenIndoorMaps"
+        }
+      ]
+    }
+  },
+  "views": {
+    "whole-1": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1"
+      ],
+      "camera": {
+        "center": [
+          -122.81388,
+          53.89297
+        ],
+        "zoom": 16.52,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ]
+    },
+    "whole-2": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-2"
+      ],
+      "camera": {
+        "center": [
+          -122.81388,
+          53.89297
+        ],
+        "zoom": 16.52,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Floor 2 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ]
+    },
+    "dining": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1",
+        "reference"
+      ],
+      "camera": {
+        "center": [
+          -122.81312026,
+          53.89227309
+        ],
+        "zoom": 18.6,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Reference room 07-301",
+          "color": "#d46538"
+        },
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ],
+      "highlights": [
+        {
+          "layerId": "reference",
+          "property": "id",
+          "values": [
+            "07-301"
+          ],
+          "dimOpacity": 0,
+          "color": "#953a1d"
+        }
+      ]
+    },
+    "bookstore": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1",
+        "reference"
+      ],
+      "camera": {
+        "center": [
+          -122.81370298,
+          53.89207163
+        ],
+        "zoom": 18.9,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Reference room 07-240",
+          "color": "#d46538"
+        },
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ],
+      "highlights": [
+        {
+          "layerId": "reference",
+          "property": "id",
+          "values": [
+            "07-240"
+          ],
+          "dimOpacity": 0,
+          "color": "#953a1d"
+        }
+      ]
+    },
+    "winter-garden": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1"
+      ],
+      "camera": {
+        "center": [
+          -122.81400672,
+          53.8923029
+        ],
+        "zoom": 18.6,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ]
+    },
+    "fees": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1",
+        "reference"
+      ],
+      "camera": {
+        "center": [
+          -122.81394789,
+          53.892545
+        ],
+        "zoom": 18.9,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Reference room 07-204",
+          "color": "#d46538"
+        },
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ],
+      "highlights": [
+        {
+          "layerId": "reference",
+          "property": "id",
+          "values": [
+            "07-204"
+          ],
+          "dimOpacity": 0,
+          "color": "#953a1d"
+        }
+      ]
+    },
+    "library": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1"
+      ],
+      "camera": {
+        "center": [
+          -122.81336489,
+          53.89283672
+        ],
+        "zoom": 18.55,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ]
+    },
+    "senate": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-2",
+        "reference"
+      ],
+      "camera": {
+        "center": [
+          -122.8132996,
+          53.89150107
+        ],
+        "zoom": 18.55,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Reference room 03-1079",
+          "color": "#d46538"
+        },
+        {
+          "label": "Floor 2 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ],
+      "highlights": [
+        {
+          "layerId": "reference",
+          "property": "id",
+          "values": [
+            "03-1079"
+          ],
+          "dimOpacity": 0,
+          "color": "#953a1d"
+        }
+      ]
+    },
+    "lecture": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-2",
+        "reference"
+      ],
+      "camera": {
+        "center": [
+          -122.81428621,
+          53.89182194
+        ],
+        "zoom": 18.85,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Reference room 06-213",
+          "color": "#d46538"
+        },
+        {
+          "label": "Floor 2 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ],
+      "highlights": [
+        {
+          "layerId": "reference",
+          "property": "id",
+          "values": [
+            "06-213"
+          ],
+          "dimOpacity": 0,
+          "color": "#953a1d"
+        }
+      ]
+    },
+    "rotunda": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-2"
+      ],
+      "camera": {
+        "center": [
+          -122.81437712,
+          53.89298818
+        ],
+        "zoom": 18.75,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Floor 2 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ]
+    },
+    "bentley": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1"
+      ],
+      "camera": {
+        "center": [
+          -122.81409862,
+          53.89323343
+        ],
+        "zoom": 18.35,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ]
+    },
+    "teaching": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1",
+        "reference"
+      ],
+      "camera": {
+        "center": [
+          -122.81445498,
+          53.89395855
+        ],
+        "zoom": 18.45,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Reference room 08-164",
+          "color": "#d46538"
+        },
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ],
+      "highlights": [
+        {
+          "layerId": "reference",
+          "property": "id",
+          "values": [
+            "08-164"
+          ],
+          "dimOpacity": 0,
+          "color": "#953a1d"
+        }
+      ]
+    },
+    "medicine": {
+      "mapId": "campus",
+      "visibleLayerIds": [
+        "floor-1"
+      ],
+      "camera": {
+        "center": [
+          -122.81298444,
+          53.89371398
+        ],
+        "zoom": 18.45,
+        "pitch": 0,
+        "bearing": -90
+      },
+      "legend": [
+        {
+          "label": "Floor 1 · Rooms",
+          "color": "#96bdb5"
+        },
+        {
+          "label": "Halls and shared spaces",
+          "color": "#fae2a9"
+        },
+        {
+          "label": "Stairs and ramps",
+          "color": "#7f96a5"
+        }
+      ]
+    }
+  },
+  "diagrams": {},
+  "actions": {
+    "walk": {
+      "type": "go-to-chapter",
+      "chapterId": "indoor-street"
+    },
+    "begin": {
+      "type": "go-to-chapter",
+      "chapterId": "origins"
+    }
+  },
+  "chapters": [
+    {
+      "id": "origins",
+      "title": "Before the doors opened",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "id": "petition",
+          "text": [
+            "In 1988, 16,000 people paid $5 each to sign a petition for a university in northern British Columbia. Six years later the first six students graduated. The Prince George campus was still three months away from opening."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "timing",
+          "text": [
+            "The legislature created UNBC on June 22, 1990. While crews broke ground on Cranbrook Hill in 1992, QuickStart classes brought the university to five communities. The university could begin teaching before it had a single finished building of its own."
+          ]
+        },
+        {
+          "id": "flight",
+          "type": "image",
+          "src": "/data/story-documents/unbc/frames/75.png",
+          "alt": "Four labels identify the laboratory, library, conference centre and administration building on a snowy construction site.",
+          "caption": "Looking north across Cranbrook Hill during construction · 01:15",
+          "credit": "UNBC Office of Communications",
+          "expandable": true
+        },
+        {
+          "type": "paragraph",
+          "id": "orientation",
+          "text": [
+            "Look at the space between the four buildings. That gap became the Agora, a courtyard bordered by an indoor street. How do you keep everyone connected when it is winter outside and the campus keeps growing?"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "how",
+          "text": [
+            {
+              "text": "Start the indoor tour",
+              "actionId": "walk"
+            },
+            " or drag the divider below to compare Floor 1 on the left with Floor 2 on the right. North is to the right. In each tour, scroll or select a number to visit a present-day room or nearby landmark. Each photo shows its own time in the film. The link below it opens the start of that scene."
+          ]
+        },
+        {
+          "id": "compare-floors",
+          "type": "comparison",
+          "mapId": "campus",
+          "leftViewId": "whole-1",
+          "rightViewId": "whole-2",
+          "leftLabel": "Floor 1",
+          "rightLabel": "Floor 2"
+        }
+      ]
+    },
+    {
+      "id": "indoor-street",
+      "title": "The indoor street",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "id": "street-intro",
+          "text": [
+            "Start at the dining hall and follow the shared spaces toward the library. In the construction footage, the guide has to describe what the bare concrete will become. Watch where daylight enters the plan."
+          ]
+        },
+        {
+          "type": "tour",
+          "id": "agora-tour",
+          "mapId": "campus",
+          "stops": [
+            {
+              "id": "dining",
+              "coordinates": [
+                -122.81312026,
+                53.89227309
+              ],
+              "viewId": "dining",
+              "label": "A table by the fire",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/240.png",
+                "alt": "Two people in hard hats sit on a concrete ledge in the future dining hall.",
+                "caption": "The upper level of the cafeteria · 04:00",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "dining-ref",
+                  "text": [
+                    {
+                      "text": "Floor 1  ·  07-301",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 03:40",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=220s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "dining-story",
+                  "text": [
+                    "The guide describes a spiral stair winding around a fireplace chimney. Students would sit on both floors, with food served below. The pin marks the lower dining hall, one level below the spot where the guide is sitting."
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "bookstore",
+              "coordinates": [
+                -122.81370298,
+                53.89207163
+              ],
+              "viewId": "bookstore",
+              "label": "Borrowing daylight",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/285.png",
+                "alt": "Openings above concrete pillars in the unfinished bookstore.",
+                "caption": "Openings for the bookstore’s “sun scoops” · 04:45",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "bookstore-ref",
+                  "text": [
+                    {
+                      "text": "Floor 1  ·  07-240",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 04:29",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=269s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "bookstore-story",
+                  "text": [
+                    "Look up. The bright rectangles in the ceiling were designed to bounce daylight into a store tucked beneath the plaza. Printing and mail were planned behind it. A student could pick up a book and walk to lunch indoors."
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "winter-garden",
+              "coordinates": [
+                -122.81400672,
+                53.8923029
+              ],
+              "viewId": "winter-garden",
+              "label": "A garden under glass",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/420.png",
+                "alt": "The construction guide indicates the future lounge beside the courtyard.",
+                "caption": "The unfinished Winter Garden · 07:00",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "winter-garden-ref",
+                  "text": [
+                    {
+                      "text": "Floor 1  ·  07-216",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 06:35",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=395s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "winter-garden-story",
+                  "text": [
+                    "The tour moves from the conference roof into the Winter Garden. A tall glass roof would shelter a lounge facing the courtyard. The map follows the nearby multipurpose hall, a reference for this shared space."
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "fees",
+              "coordinates": [
+                -122.81394789,
+                53.892545
+              ],
+              "viewId": "fees",
+              "label": "A street with a roof",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/690.png",
+                "alt": "Arches repeat along the unfinished student services corridor.",
+                "caption": "The arches before the skylight · 11:30",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "fees-ref",
+                  "text": [
+                    {
+                      "text": "Floor 1  ·  07-204",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 10:42",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=642s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "fees-story",
+                  "text": [
+                    "At the cashier’s office, follow the corridor along the row of rooms. Under one long skylight, students would be able to register, pay fees and look for co-op work. Today this stretch of the Agora is called Telus Student Street."
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "library",
+              "coordinates": [
+                -122.81336489,
+                53.89283672
+              ],
+              "viewId": "library",
+              "label": "A temporary roof",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/720.png",
+                "alt": "Two people look up at beams in the unfinished library atrium.",
+                "caption": "Inside the future Weller Library · 12:00",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "library-ref",
+                  "text": [
+                    {
+                      "text": "Floor 1  ·  05-136",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 11:53",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=713s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "library-story",
+                  "text": [
+                    "At the Library Services Desk, imagine looking up at a temporary winter roof. The builders planned glass above the atrium and room for 150,000 volumes. By 1998 the library would lead its Maclean’s category for new acquisitions."
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upstairs",
+      "title": "One floor up",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "id": "upper-intro",
+          "text": [
+            "Above the everyday errands of Student Street, three places show how a university makes decisions, teaches a crowd and brings researchers together. The next pins are all on Floor 2 of the indoor map."
+          ]
+        },
+        {
+          "type": "tour",
+          "id": "upper-tour",
+          "mapId": "campus",
+          "stops": [
+            {
+              "id": "senate",
+              "coordinates": [
+                -122.8132996,
+                53.89150107
+              ],
+              "viewId": "senate",
+              "label": "Who decides what gets taught?",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/180.png",
+                "alt": "The guide and interviewer stand on an open concrete deck.",
+                "caption": "The administration block before its upper floors · 03:00",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "senate-ref",
+                  "text": [
+                    {
+                      "text": "Floor 2  ·  03-1079",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 02:17",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=137s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "senate-story",
+                  "text": [
+                    "On the unfinished administration deck, the guide points behind him to the future Senate. By fall 1993, UNBC had enough students and faculty to form one. Today the Senate Chambers are in Charles J. McCaffray Hall."
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "lecture",
+              "coordinates": [
+                -122.81428621,
+                53.89182194
+              ],
+              "viewId": "lecture",
+              "label": "From the speaker’s end",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/390.png",
+                "alt": "Stepped concrete seating rises in front of two men in hard hats.",
+                "caption": "Looking into the future lecture theatre · 06:30",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "lecture-ref",
+                  "text": [
+                    {
+                      "text": "Floor 2  ·  06-213",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 05:16",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=316s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "lecture-story",
+                  "text": [
+                    "From near the proposed podium, you can already read the slope of a 350-seat hall. The guide also describes partitions that would let smaller groups meet next door. This is the Canfor Lecture Theatre, across from the Winter Garden."
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "rotunda",
+              "coordinates": [
+                -122.81437712,
+                53.89298818
+              ],
+              "viewId": "rotunda",
+              "label": "Where two wings meet",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/540.png",
+                "alt": "The speakers stand at a temporary railing in the laboratory.",
+                "caption": "The research laboratory rotunda · 09:00",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "rotunda-ref",
+                  "text": [
+                    {
+                      "text": "Floor 2  ·  04-259",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 08:32",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=512s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "rotunda-story",
+                  "text": [
+                    "One wing would hold offices and shared instruments. The other would supply experimental labs. The rotunda connects them over several levels. Remember this junction when the film returns to build a second laboratory."
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "opening",
+      "title": "Opening day",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "id": "crowd",
+          "text": [
+            {
+              "text": "August 17, 1994. ",
+              "strong": true
+            },
+            "The opening broadcast places the stage in front of the library. About 5,000 people were already gathered around the Agora as Queen Elizabeth II arrived. UNBC counts upwards of 10,000 visitors over the full day and evening."
+          ]
+        },
+        {
+          "id": "ceremony",
+          "type": "carousel",
+          "items": [
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/870.png",
+              "alt": "The Queen descends steps with the university procession.",
+              "caption": "The royal procession enters the Agora · 14:30",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/1060.png",
+              "alt": "Dancers perform on the courtyard stage.",
+              "caption": "Lake Babine dancers on opening day · 17:40",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/1625.png",
+              "alt": "The Queen stands beside a covered commemorative plaque.",
+              "caption": "Unveiling the plaque · 27:05",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "vision",
+          "text": [
+            "Chancellor Iona Campagnolo describes students aged 18 to 74 and imagines teaching reaching across river systems and towns. At ",
+            {
+              "text": "25:44",
+              "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=1544s"
+            },
+            ", the Queen formally opens the campus. About 1,400 students begin full operations three weeks later."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "region",
+      "title": "Beyond the hill",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "id": "jago",
+          "text": [
+            "For Charles Jago’s installation in 1995, the film leaves campus for the Prince George Civic Centre. His question picks up where Campagnolo left off. What could the university offer people who lived hours from this hill?"
+          ]
+        },
+        {
+          "id": "community",
+          "type": "carousel",
+          "items": [
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/1740.png",
+              "alt": "Charles Jago speaks at a lectern wearing academic regalia.",
+              "caption": "1995 · Jago’s installation at the Civic Centre · 29:00",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/2020.png",
+              "alt": "Seth Raymond speaks in a hallway.",
+              "caption": "1996 · Seth Raymond completes the first UNBC master’s degree · 33:40",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/2175.png",
+              "alt": "A reporter stands outdoors on campus.",
+              "caption": "1997 · The first PhD program begins · 36:15",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/2455.png",
+              "alt": "A librarian speaks in front of bookshelves.",
+              "caption": "1998 · Neil Campbell describes the growing collection · 40:55",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/2625.png",
+              "alt": "A basketball game in the College of New Caledonia gym.",
+              "caption": "1999 · The Timberwolves’ varsity debut · 43:45",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "raymond",
+          "text": [
+            "One answer was already taking shape. Prince George counsellor Seth Raymond rented a place in Williams Lake for summer classes in 1994. In 1996 he became the first person to complete a UNBC master’s degree. ",
+            {
+              "text": "Scene · 33:03",
+              "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=1983s"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "growth",
+          "text": [
+            "The first doctoral program began in 1997 in Natural Resources and Environmental Studies. A year later, librarian Neil Campbell described how readers could use databases from home. Even the first varsity basketball games drew the university off the hill, to the College of New Caledonia gym in 1999. ",
+            {
+              "text": "Scene · 41:59",
+              "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=2519s"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "extension",
+      "title": "A longer street",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "id": "seed",
+          "text": [
+            "In March 2000 the I.K. Barber Enhanced Forestry Laboratory opened across Ring Road. Inside the greenhouse, Max Blouw explained how researchers could help foresters decide what and where to plant. The next addition would pose a different problem."
+          ]
+        },
+        {
+          "id": "construction",
+          "type": "carousel",
+          "items": [
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/2780.png",
+              "alt": "Max Blouw stands between benches of young trees.",
+              "caption": "Seedlings in the forestry laboratory · 46:20",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/2885.png",
+              "alt": "Earthworks behind the construction fence.",
+              "caption": "The next laboratory site · 48:05",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/3165.png",
+              "alt": "A group reveals a drawing of the health sciences building.",
+              "caption": "The 2002 design unveiling · 52:45",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/3195.png",
+              "alt": "Workers on a lift beside exposed timber framing.",
+              "caption": "The health sciences building in 2003 · 53:15",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "link-intro",
+          "text": [
+            "Return to Floor 1. At the end of Student Street, the original budget for a new laboratory would have forced students outdoors between buildings. The solution changed the shape of the campus."
+          ]
+        },
+        {
+          "type": "tour",
+          "id": "extension-tour",
+          "mapId": "campus",
+          "stops": [
+            {
+              "id": "bentley",
+              "coordinates": [
+                -122.81409862,
+                53.89323343
+              ],
+              "viewId": "bentley",
+              "label": "The missing connection",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/2980.png",
+                "alt": "Jago presents drawings beside a lectern.",
+                "caption": "The proposed Bentley Science Centre · 49:40",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "bentley-ref",
+                  "text": [
+                    {
+                      "text": "Floor 1  ·  07-180",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 49:28",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=2968s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "bentley-story",
+                  "text": [
+                    "At 49:50 Jago describes extending the indoor street into the lab. The Bentley Centre made that connection. The pin marks a shared hall along the link. The film does not identify the room where he gave the talk."
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "teaching",
+              "coordinates": [
+                -122.81445498,
+                53.89395855
+              ],
+              "viewId": "teaching",
+              "label": "A new place to teach",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/2885.png",
+                "alt": "A fenced construction site lies beside existing buildings.",
+                "caption": "Construction begins on the new lab · 48:05",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "teaching-ref",
+                  "text": [
+                    {
+                      "text": "Floor 1  ·  08-164",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 47:49",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=2869s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "teaching-story",
+                  "text": [
+                    "The pin marks a lecture theatre inside the Teaching Laboratory, Building 8. The film shows its construction site in 2001. The lab was completed in 2002 and expanded again in 2003, a decade after the original rotunda took shape."
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "medicine",
+              "coordinates": [
+                -122.81298444,
+                53.89371398
+              ],
+              "viewId": "medicine",
+              "label": "Training doctors in the North",
+              "media": {
+                "type": "image",
+                "src": "/data/story-documents/unbc/frames/3195.png",
+                "alt": "Timber framing over a brick wall at the construction site.",
+                "caption": "Building the Northern Health Sciences Centre · 53:15",
+                "credit": "UNBC Office of Communications",
+                "expandable": true
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "id": "medicine-ref",
+                  "text": [
+                    {
+                      "text": "Floor 1  ·  09-260",
+                      "strong": true
+                    },
+                    "     /     ",
+                    {
+                      "text": "Scene · 53:03",
+                      "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=3183s"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "id": "medicine-story",
+                  "text": [
+                    "About 6,000 people gathered at the Prince George arena in 2000 over a shortage of health care workers. Four years later the Northern Medical Program had a home here. The pin marks the lobby of today’s Dr. Donald Rix Northern Health Sciences Centre."
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "anniversary",
+      "title": "Ten years on",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "id": "last-day",
+          "text": [
+            {
+              "text": "August 17, 2004. ",
+              "strong": true
+            },
+            "The new health sciences building opened on the tenth anniversary of the campus. Ten founders received honorary degrees. UNBC now counted about 3,700 students and more than 4,200 alumni."
+          ]
+        },
+        {
+          "id": "return",
+          "type": "carousel",
+          "items": [
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/3300.png",
+              "alt": "Jago stands on a lawn beside a glass pyramid.",
+              "caption": "Jago looks back on the first decade · 55:00",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/3350.png",
+              "alt": "A procession crosses the outdoor seating area.",
+              "caption": "The anniversary procession · 55:50",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/3380.png",
+              "alt": "An audience faces a pair of green canopies in the courtyard.",
+              "caption": "Special convocation in the Agora · 56:20",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            },
+            {
+              "type": "image",
+              "src": "/data/story-documents/unbc/frames/3470.png",
+              "alt": "A view down the curved steps toward the crowd and stage.",
+              "caption": "The last wide view of the courtyard · 57:50",
+              "credit": "UNBC Office of Communications",
+              "expandable": true
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "bookend",
+          "text": [
+            "Look down the steps in the last shot. On the snowy aerial at ",
+            {
+              "text": "01:15",
+              "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=75s"
+            },
+            ", the space between the four buildings looked empty. At ",
+            {
+              "text": "57:50",
+              "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=3470s"
+            },
+            ", the procession moves through it. The campus has grown around a place where people can still meet."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "repeat",
+          "text": [
+            {
+              "text": "Return to the aerial",
+              "actionId": "begin"
+            },
+            "     ·     ",
+            {
+              "text": "Browse all 59 film scenes (PDF)",
+              "href": "/data/story-documents/unbc/guide.pdf"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "sources",
+          "text": [
+            {
+              "text": "Sources and map notes. ",
+              "strong": true
+            },
+            "The UNBC Office of Communications created ",
+            {
+              "text": "The First Ten Years",
+              "href": "https://www.youtube.com/watch?v=QAw5yWh65Vk&t=0s"
+            },
+            ". The Northern BC Archives digitized the footage for UNBC’s 25th anniversary. The stills and approximate timecodes follow the 58:17 recording. Additional dates and building names come from ",
+            {
+              "text": "UNBC History",
+              "href": "https://www.unbc.ca/about-unbc/history"
+            },
+            " and the ",
+            {
+              "text": "university’s maps",
+              "href": "https://www.unbc.ca/about-unbc/campus-maps"
+            },
+            "."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "id": "plans",
+          "text": [
+            "The plans simplify OpenIndoorMaps’ current public UNBC drawings. Floor labels follow the indoor viewer. Room markers are present-day references, including nearby halls where the exact filming position is unknown. Use the university’s current maps for directions and access."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type * as MapLibreGL from 'maplibre-gl'
 import type { FeatureCollection, Geometry } from 'geojson'
@@ -16,12 +17,12 @@ import {
   Satellite,
   Search,
   Settings2,
-  Table2,
   Undo2,
   X,
 } from 'lucide-react'
 import { Map, MapControls, MapMarker, MarkerContent } from '@/components/ui/map'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
+import { MapTableBridge, useMapTable, useMapTableState, type MapTableSource } from '@/components/map/useMapTable'
 import { MapSidebarShell, InlineAlert } from '@/components/ui/map-panels'
 import { Button } from '@/components/ui/button'
 import { FileDropTarget } from '@/components/ui/file-drop-target'
@@ -29,10 +30,11 @@ import { ResizableSplit } from '@/components/ui/resizable-split'
 import { downloadBlob, downloadText, toCsv } from '@pgmaps/geo-toolkit/export'
 import { captureMapImage } from '@pgmaps/geo-toolkit/map'
 import { featureCollectionBounds } from '@pgmaps/geo-toolkit/calculations'
-import { readGeoFile, parseGeoJsonText } from '@/lib/geoFileImport'
+import { readGeoFiles, parseGeoJsonText } from '@/lib/geoFileImport'
 import { AddDataDialog } from './dev-data/AddDataDialog'
 import type { CatalogEntry } from './dev-data/catalog'
-import { DataTablePanel } from './dev-data/DataTablePanel'
+import { DataMapLegend } from './dev-data/LayerLegend'
+import { dataLayerTableSource } from './dev-data/layerTableSource'
 import {
   effectiveStyle,
   featureCenter,
@@ -70,10 +72,13 @@ import {
 } from './dev-mmgis/model'
 import { httpUrl, validateCollection } from './dev-mmgis/missionCodec'
 import { useWebMCPTools } from '@/lib/webmcp'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { featureIndex, sourceFeatureKey, prepareMissionLayer } from './dev-mmgis/featureIdentity'
 import { snapCoordinate } from './dev-mmgis/geometryEditing'
+import { DEFAULT_LOCALE } from '@/lib/format'
 import './dev-mmgis/workbench.css'
+import { withBase } from '@/lib/dataUrl'
 
 const PANELS = [
   ['layers', 'Layers', Layers3],
@@ -115,10 +120,11 @@ export default function DevMmgis() {
   }, [])
   const [snapping, setSnapping] = useState(false)
   const [detail, setDetail] = useState<string | null>(null),
-    [table, setTable] = useState<string | null>(null)
-  const [tableHeight, setTableHeight] = useState(260),
-    [inView, setInView] = useState(false),
     [bounds, setBounds] = useState<ViewportBounds | null>(null)
+  const tableState = useMapTableState({ url: false, initialHeight: 260 })
+  const table = tableState.activeId
+  const { open: openTable, close: closeTable } = tableState
+  const setTable = useCallback((id: string | null) => (id ? openTable(id) : closeTable()), [closeTable, openTable])
   const [query, setQuery] = useState(''),
     [filter, setFilter] = useState(false)
   const [library, setLibrary] = useState(false),
@@ -291,7 +297,9 @@ export default function DevMmgis() {
             paintedLayers:
               map
                 ?.getStyle()
-                ?.layers?.filter((l) => /^((fill|line|circle)-layer-|fill-shared-mmgis)/.test(l.id))
+                ?.layers?.filter((l) =>
+                  /^((fill|line|circle|raster)-layer-|mmgis-relief-hillshade$|fill-shared-mmgis)/.test(l.id),
+                )
                 .map((l) => ({ id: l.id, type: l.type, paint: l.paint, visible: l.layout?.visibility !== 'none' })) ??
               [],
           },
@@ -303,13 +311,7 @@ export default function DevMmgis() {
       },
     },
   ])
-  useEffect(() => {
-    const previous = document.title
-    document.title = 'Mission workbench · PGMaps'
-    return () => {
-      document.title = previous
-    }
-  }, [])
+  useDocumentTitle('Mission workbench · PGMaps')
   useEffect(() => {
     if (!map) return
     camera.current = mission.camera
@@ -482,6 +484,22 @@ export default function DevMmgis() {
     },
     [tool, getLayer, map, showPanel, setCandidateList],
   )
+  const tableSources = useMemo<MapTableSource[]>(
+    () => mission.layers.map((layer) => dataLayerTableSource(layer, getLayer(layer.id))),
+    [getLayer, mission.layers],
+  )
+  const mapTable = useMapTable({
+    sources: tableSources,
+    state: tableState,
+    selectedRowId: selectedFeature ? (selected?.id ?? null) : null,
+    // `select` eases the camera to the feature itself.
+    flyOnSelect: false,
+    url: false,
+    inlineButton: true,
+    buttonLabel: 'Open attribute table',
+    defaultSourceId: selectedLayer?.id ?? mission.layers.find((layer) => layer.visible)?.id,
+    onSelectRow: (feature: DataFeature, source) => select(source.id, feature.properties[FEATURE_ID_KEY]),
+  })
   const inspect = useCallback(
     (ids: string[]) => {
       const lookup = new globalThis.Map<string, { layer: string; id: string }>()
@@ -544,16 +562,15 @@ export default function DevMmgis() {
       setBusy(true)
       setError('')
       const errors: string[] = []
-      for (const file of input) {
-        try {
-          if (file.size > 32 * 1024 * 1024) throw new Error('Vector imports are limited to 32 MB.')
-          const result = await readGeoFile(file)
-          addCollection(result.name, result.collection)
-          if (result.skipped) errors.push(`${file.name}: skipped ${result.skipped} features without usable geometry.`)
-        } catch (e) {
-          errors.push(`${file.name}: ${e instanceof Error ? e.message : 'Could not read file.'}`)
-        }
+      const tooLarge = input.filter((file) => file.size > 32 * 1024 * 1024)
+      for (const file of tooLarge) errors.push(`${file.name}: Vector imports are limited to 32 MB.`)
+      // A folder's contents too: a loose shapefile's parts are one layer, ArcGIS's extras passed over.
+      const read = await readGeoFiles(input.filter((file) => !tooLarge.includes(file)))
+      for (const result of read.collections) {
+        addCollection(result.name, result.collection)
+        if (result.skipped) errors.push(`${result.name}: skipped ${result.skipped} features without usable geometry.`)
       }
+      errors.push(...read.failures, ...read.unread.map((file) => `${file.name}: not a vector file this map reads.`))
       setBusy(false)
       setError(errors.join(' '))
       if (!errors.length) setLibrary(false)
@@ -564,7 +581,7 @@ export default function DevMmgis() {
     setBusy(true)
     setError('')
     try {
-      const r = await fetch(entry.path, { signal: AbortSignal.timeout(30000) })
+      const r = await fetch(withBase(entry.path), { signal: AbortSignal.timeout(30000) })
       if (!r.ok) throw new Error(`Data returned ${r.status}.`)
       const layer = addCollection(entry.name, await r.json())
       change((m) => ({
@@ -897,6 +914,8 @@ export default function DevMmgis() {
   )
   const plan = (
     <Map
+      // The workbench prints its own pointer coordinate; a second readout would repeat it.
+      essentials={{ statusBar: false }}
       center={mission.camera.center}
       zoom={mission.camera.zoom}
       bearing={mission.camera.bearing}
@@ -915,13 +934,17 @@ export default function DevMmgis() {
         onFinish={finish}
         tool={tool}
         terrain={mission.terrain}
+        hillshade={mission.hillshade}
       />
       <ViewportTracker onChange={setBounds} />
+      <MapTableBridge table={mapTable} />
+      <DataMapLegend layers={mission.layers} getLayer={getLayer} />
       {overlays}
     </Map>
   )
   const scene = (
     <Map
+      essentials={{ statusBar: false }}
       center={mission.camera.center}
       zoom={mission.camera.zoom}
       pitch={55}
@@ -929,7 +952,12 @@ export default function DevMmgis() {
       fallbackStyles={{ light: FALLBACK, dark: FALLBACK }}
       controls={<MapControls position="top-right" />}
     >
-      <WorkbenchMapEvents tool="inspect" terrain={mission.terrain} onInspect={editing ? undefined : inspect} />
+      <WorkbenchMapEvents
+        tool="inspect"
+        terrain={mission.terrain}
+        hillshade={mission.hillshade}
+        onInspect={editing ? undefined : inspect}
+      />
       <SyncScene source={map} />
       <MissionLayers
         mission={mission}
@@ -940,23 +968,6 @@ export default function DevMmgis() {
       {raster && <RasterOverlay raster={raster} />}
     </Map>
   )
-  const tablePane = tableLayer ? (
-    <DataTablePanel
-      layer={tableLayer}
-      layers={mission.layers}
-      loaded={getLayer(tableLayer.id)}
-      getLayer={getLayer}
-      bounds={bounds}
-      showOnlyInView={inView}
-      selectedFeatureId={selectedFeature ? (selected?.id ?? null) : null}
-      height={tableHeight}
-      onHeightChange={setTableHeight}
-      onShowOnlyInViewChange={setInView}
-      onLayerChange={setTable}
-      onClose={() => setTable(null)}
-      onSelect={(f: DataFeature) => select(tableLayer.id, f.properties[FEATURE_ID_KEY])}
-    />
-  ) : undefined
   return (
     <div className="mm-workbench">
       <header className="mm-mission-header">
@@ -969,24 +980,27 @@ export default function DevMmgis() {
           </span>
           <h1>{mission.name}</h1>
         </div>
-        <div className="mm-header-actions">
-          <Button size="sm" variant="outline" aria-label="Add data" onClick={() => setLibrary(true)}>
-            <Plus size={14} />
-            <span>Add data</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            aria-label="Configure mission"
-            onClick={() => {
-              setPanel('workspace')
-              showPanel('full')
-            }}
-          >
-            <Settings2 size={14} />
-            <span>Configure</span>
-          </Button>
-        </div>
+        <ResponsiveToolbar
+          label="Mission actions"
+          moreLabel="More mission actions"
+          tight
+          className="min-w-0 flex-1 justify-end max-w-xs"
+          actions={[
+            { id: 'add', label: 'Add data', icon: Plus, iconOrder: 2, onSelect: () => setLibrary(true) },
+            {
+              id: 'configure',
+              label: 'Configure',
+              ariaLabel: 'Configure mission',
+              icon: Settings2,
+              iconOrder: 1,
+              menuOrder: 3,
+              onSelect: () => {
+                setPanel('workspace')
+                showPanel('full')
+              },
+            },
+          ]}
+        />
       </header>
       <MapSectionLayout
         className="mm-layout"
@@ -1001,84 +1015,101 @@ export default function DevMmgis() {
         mobilePeekTitle="Mission workbench"
         mobilePeekSubtitle={`${visibleCount} features · ${tool === 'inspect' ? 'Inspect map' : `${tool} tool active`}`}
         mobileScrimEnabled={false}
-        bottomPane={tablePane}
-        bottomPaneHeight={tablePane ? tableHeight : 0}
+        table={mapTable}
       >
         <FileDropTarget onFiles={(f) => void files(f)} className="h-full min-h-0">
           <div className="mm-map-space">
-            <div className="mm-map-toolbar">
-              <div className="mm-toolbar-group">
-                <button
-                  aria-label="Inspect features"
-                  aria-pressed={tool === 'inspect'}
-                  onClick={() => activate('inspect')}
-                >
-                  <MousePointer2 size={16} />
-                  <span>Inspect</span>
-                </button>
-                <button
-                  aria-label="Draw and measure"
-                  aria-pressed={panel === 'draw'}
-                  onClick={() => {
-                    setPanel('draw')
-                    showPanel('full')
-                  }}
-                >
-                  <Pencil size={16} />
-                </button>
-                <button aria-label="Undo mission edit" disabled={!canUndo} onClick={undo}>
-                  <Undo2 size={16} />
-                </button>
-                <button aria-label="Redo mission edit" disabled={!canRedo} onClick={redo}>
-                  <Redo2 size={16} />
-                </button>
-              </div>
-              <div className="mm-toolbar-group" role="group" aria-label="Map views">
-                {(
+            <div className="pgmaps-toolbar-inset flex shrink-0 items-center gap-2 border-b bg-background py-1.5">
+              <ResponsiveToolbar
+                label="Mission map actions"
+                moreLabel="More map actions"
+                tight
+                className="min-w-0 flex-1"
+                actions={[
+                  mapTable.action,
+                  {
+                    id: 'inspect',
+                    label: 'Inspect',
+                    ariaLabel: 'Inspect features',
+                    icon: MousePointer2,
+                    iconOrder: 3,
+                    menuOrder: 7,
+                    pressed: tool === 'inspect',
+                    variant: tool === 'inspect' ? 'secondary' : 'outline',
+                    onSelect: () => activate('inspect'),
+                  },
+                  {
+                    id: 'draw',
+                    label: 'Draw and measure',
+                    icon: Pencil,
+                    iconOrder: 2,
+                    menuOrder: 6,
+                    pressed: panel === 'draw',
+                    variant: panel === 'draw' ? 'secondary' : 'outline',
+                    onSelect: () => {
+                      setPanel('draw')
+                      showPanel('full')
+                    },
+                  },
+                  {
+                    id: 'undo',
+                    label: 'Undo mission edit',
+                    icon: Undo2,
+                    iconOnly: true,
+                    menuOrder: 8,
+                    disabled: !canUndo,
+                    onSelect: undo,
+                  },
+                  {
+                    id: 'redo',
+                    label: 'Redo mission edit',
+                    icon: Redo2,
+                    iconOnly: true,
+                    menuOrder: 5,
+                    disabled: !canRedo,
+                    onSelect: redo,
+                  },
+                  {
+                    id: 'time',
+                    label: 'Toggle time control',
+                    icon: Clock3,
+                    iconOnly: true,
+                    pressed: mission.time.enabled,
+                    variant: mission.time.enabled ? 'secondary' : 'outline',
+                    onSelect: () => change((m) => ({ ...m, time: { ...m.time, enabled: !m.time.enabled } })),
+                  },
+                  {
+                    id: 'png',
+                    label: 'Export map PNG',
+                    icon: Download,
+                    iconOrder: 1,
+                    menuOrder: 4,
+                    disabled: !map,
+                    onSelect: () => void snapshot(),
+                  },
+                ]}
+              />
+              <ResponsiveToolbar
+                label="Map views"
+                moreLabel="More map views"
+                tight
+                className="min-w-[8.75rem] basis-1/4 shrink-0 justify-end"
+                actions={(
                   [
                     ['map', '2D', MapIcon],
                     ['split', 'Split', Layers3],
                     ['globe', 'Globe', Globe2],
                   ] as const
-                ).map(([v, label, Icon]) => (
-                  <button
-                    key={v}
-                    aria-label={label}
-                    aria-pressed={mission.view === v}
-                    onClick={() => change((m) => ({ ...m, view: v }))}
-                  >
-                    <Icon size={15} />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="mm-toolbar-group">
-                <button
-                  aria-label="Toggle time control"
-                  aria-pressed={mission.time.enabled}
-                  onClick={() => change((m) => ({ ...m, time: { ...m.time, enabled: !m.time.enabled } }))}
-                >
-                  <Clock3 size={16} />
-                </button>
-                <button
-                  aria-label="Open attribute table"
-                  disabled={!mission.layers.length}
-                  onClick={() =>
-                    setTable(
-                      table ??
-                        selectedLayer?.id ??
-                        mission.layers.find((l) => l.visible)?.id ??
-                        mission.layers[0]?.id ??
-                        null,
-                    )
-                  }
-                >
-                  <Table2 size={16} />
-                </button>
-                <button aria-label="Export map PNG" disabled={!map} onClick={() => void snapshot()}>
-                  <Download size={16} />
-                </button>
-              </div>
+                ).map(([view, label, icon], index) => ({
+                  id: view,
+                  label,
+                  icon,
+                  iconOrder: mission.view === view ? 4 : index,
+                  pressed: mission.view === view,
+                  variant: mission.view === view ? 'default' : 'outline',
+                  onSelect: () => change((m) => ({ ...m, view })),
+                }))}
+              />
             </div>
             {(tool !== 'inspect' || editing) && (
               <div className="mm-map-tool-actions" role="group" aria-label="Active map tool">
@@ -1143,7 +1174,7 @@ export default function DevMmgis() {
             <footer className="mm-statusbar">
               <span>
                 <i className="mm-live-dot" />
-                {visibleCount.toLocaleString()} visible features
+                {visibleCount.toLocaleString(DEFAULT_LOCALE)} visible features
               </span>
               <span>
                 {pointer

@@ -6,19 +6,36 @@ import { LandformSuggestions } from './LandformSuggestions'
 import { DriveCamera } from './DriveCamera'
 import { createEmptyScene, type ForestryScene } from './scene'
 import type { ForestHistoryData } from './bcForestHistory'
-import type { LoadElevationGridOptions } from './demLoader'
-import type { ElevationSource, Bounds } from './terrain'
+import type { LoadElevationGridOptions } from '@/lib/forestry/terrain/demLoader'
+import type { ElevationSource, Bounds } from '@/lib/forestry/terrain/terrain'
 import type { PolygonGeometry } from './visibility'
-import type { loadVisualInventorySnapshot } from './visualInventorySnapshot'
+import type { VisualInventoryResult } from './visualInventoryQuery'
 
-const loaders = vi.hoisted(() => ({ terrain: vi.fn(), history: vi.fn(), inventory: vi.fn() }))
-vi.mock('./previewTerrainCache', () => ({ loadPreviewTerrain: loaders.terrain }))
+const loaders = vi.hoisted(() => ({
+  terrain: vi.fn(),
+  history: vi.fn(),
+  inventory: vi.fn(),
+  contextTerrain: vi.fn(),
+  openGround: vi.fn(),
+}))
+vi.mock('./previewTerrainCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./previewTerrainCache')>()),
+  loadPreviewTerrain: loaders.terrain,
+  // The background band's own mosaic (`useDriveTerrain`'s `loadForestContext`).
+  createPreviewTerrainLoader: () => loaders.contextTerrain,
+}))
+vi.mock('./bcVegetationInventory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./bcVegetationInventory')>()),
+  fetchOpenGround: loaders.openGround,
+}))
 vi.mock('./bcForestHistory', () => ({ fetchForestHistory: loaders.history }))
-vi.mock('./visualInventorySnapshot', () => ({
-  loadVisualInventorySnapshot: loaders.inventory,
-  VISUAL_INVENTORY_PATH: '/inventory.json',
+vi.mock('./visualInventoryQuery', () => ({
+  queryVisualInventory: loaders.inventory,
+  VISUAL_INVENTORY_SOURCE: 'Test source',
 }))
 vi.mock('@/components/ui/map', () => ({ useMap: () => ({ map: null, isLoaded: false }) }))
+// The road-view bar's (i) reads `window.matchMedia`; this renderer has no DOM, and the tip is not under test.
+vi.mock('@/components/ui/info-tip', () => ({ InfoTip: () => null }))
 
 const views: ReturnType<typeof create>[] = []
 const polygons: PolygonGeometry[] = []
@@ -47,8 +64,16 @@ function mount(element: React.ReactElement) {
   views.push(view)
   return view
 }
-function Terrain({ active = true, points = road }: { active?: boolean; points?: number[][] }) {
-  return <output data-result={useDriveTerrain(active, points, polygons)} />
+function Terrain({
+  active = true,
+  points = road,
+  distantTrees = false,
+}: {
+  active?: boolean
+  points?: number[][]
+  distantTrees?: boolean
+}) {
+  return <output data-result={useDriveTerrain(active, points, polygons, null, distantTrees)} />
 }
 function History({
   active = true,
@@ -141,12 +166,165 @@ describe('fixed preview terrain requests', () => {
   })
 })
 
+describe('the background band’s read (Distant trees)', () => {
+  const contextSource: ElevationSource = { elevationAt: () => 650 }
+  const openGround = {
+    stands: [],
+    complete: [[-123, 53, -122, 54]],
+    tiles: [],
+    read: [],
+    failed: 0,
+    capped: 0,
+  }
+
+  it('keeps the road view’s own ground while loading the background read', async () => {
+    loaders.terrain.mockResolvedValue({ source, missingTileCount: 0 })
+    const contextTask = deferred<{ source: ElevationSource; missingTileCount: number }>()
+    loaders.contextTerrain.mockReturnValue(contextTask.promise)
+    loaders.openGround.mockResolvedValue(openGround)
+    let view!: ReturnType<typeof create>
+    await act(async () => {
+      view = create(<Terrain distantTrees />)
+    })
+    views.push(view)
+    // The core stand can grow at once: its ground is there, the background read is still out.
+    expect(terrainResult(view).source).toBe(source)
+    expect(terrainResult(view).forestContext).toBeNull()
+    expect(terrainResult(view).forestContextLoading).toBe(true)
+    await act(async () => contextTask.resolve({ source: contextSource, missingTileCount: 0 }))
+    const read = terrainResult(view).forestContext
+    expect(read?.source).toBe(contextSource)
+    expect(terrainResult(view).forestContextLoading).toBe(false)
+    expect(terrainResult(view).source).toBe(source)
+  })
+
+  it('hands the same read to a remounted page, as reopening the road view keeps the stand', async () => {
+    loaders.terrain.mockResolvedValue({ source, missingTileCount: 0 })
+    loaders.contextTerrain.mockResolvedValue({ source: contextSource, missingTileCount: 0 })
+    loaders.openGround.mockResolvedValue(openGround)
+    let first!: ReturnType<typeof create>
+    await act(async () => {
+      first = create(<Terrain points={otherRoad} distantTrees />)
+    })
+    const read = terrainResult(first).forestContext
+    expect(read).not.toBeNull()
+    act(() => first.unmount())
+    let second!: ReturnType<typeof create>
+    await act(async () => {
+      second = create(<Terrain points={otherRoad} distantTrees />)
+    })
+    views.push(second)
+    // The very read, by identity: the background band's patches are kept under its key and nothing regrows.
+    expect(terrainResult(second).forestContext).toBe(read)
+    expect(loaders.contextTerrain).toHaveBeenCalledTimes(1)
+    expect(loaders.openGround).toHaveBeenCalledTimes(1)
+  })
+
+  // Each test stands somewhere of its own: whole reads are kept for the module, by request.
+  const roadAt = (lng: number, lat: number) => [
+    [lng, lat],
+    [lng + 0.01, lat + 0.01],
+  ]
+
+  it('reads afresh once on a retry, then keeps that read for a new request over the same ground', async () => {
+    const here = roadAt(-121.6, 52.9)
+    loaders.terrain.mockResolvedValue({ source, missingTileCount: 0 })
+    loaders.contextTerrain.mockResolvedValue({ source: contextSource, missingTileCount: 0 })
+    loaders.openGround.mockResolvedValue(openGround)
+    let view!: ReturnType<typeof create>
+    await act(async () => {
+      view = create(<Terrain points={here} distantTrees />)
+    })
+    views.push(view)
+    const first = terrainResult(view).forestContext
+    expect(first).not.toBeNull()
+    await act(async () => terrainResult(view).retry())
+    const retried = terrainResult(view).forestContext
+    expect(retried).not.toBe(first)
+    expect(loaders.contextTerrain).toHaveBeenCalledTimes(2)
+    // The same ground asked for again (a new extent with the same key) takes the retried read: no third read.
+    await act(async () => view.update(<Terrain points={here.map((point) => [...point])} distantTrees />))
+    expect(terrainResult(view).forestContext).toBe(retried)
+    expect(loaders.contextTerrain).toHaveBeenCalledTimes(2)
+    expect(loaders.openGround).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows a partial read but keeps only a whole one', async () => {
+    const here = roadAt(-120.6, 51.9)
+    loaders.terrain.mockResolvedValue({ source, missingTileCount: 0 })
+    loaders.contextTerrain.mockResolvedValue({ source: contextSource, missingTileCount: 0 })
+    loaders.openGround.mockResolvedValue({ ...openGround, failed: 1 })
+    let first!: ReturnType<typeof create>
+    await act(async () => {
+      first = create(<Terrain points={here} distantTrees />)
+    })
+    const partial = terrainResult(first).forestContext
+    expect(partial?.source).toBe(contextSource)
+    act(() => first.unmount())
+    // A terrain tile missing is partial too.
+    loaders.openGround.mockResolvedValue(openGround)
+    loaders.contextTerrain.mockResolvedValue({ source: contextSource, missingTileCount: 2 })
+    let second!: ReturnType<typeof create>
+    await act(async () => {
+      second = create(<Terrain points={here} distantTrees />)
+    })
+    const missing = terrainResult(second).forestContext
+    expect(missing).not.toBeNull()
+    expect(missing).not.toBe(partial)
+    act(() => second.unmount())
+    loaders.contextTerrain.mockResolvedValue({ source: contextSource, missingTileCount: 0 })
+    let third!: ReturnType<typeof create>
+    await act(async () => {
+      third = create(<Terrain points={here} distantTrees />)
+    })
+    const whole = terrainResult(third).forestContext
+    expect(whole).not.toBe(missing)
+    act(() => third.unmount())
+    let fourth!: ReturnType<typeof create>
+    await act(async () => {
+      fourth = create(<Terrain points={here} distantTrees />)
+    })
+    views.push(fourth)
+    expect(terrainResult(fourth).forestContext).toBe(whole)
+    expect(loaders.contextTerrain).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps the band through a new extent with the same key, before the kept read is handed back', async () => {
+    const here = roadAt(-119.6, 50.9)
+    loaders.terrain.mockResolvedValue({ source, missingTileCount: 0 })
+    loaders.contextTerrain.mockResolvedValue({ source: contextSource, missingTileCount: 0 })
+    loaders.openGround.mockResolvedValue(openGround)
+    let view!: ReturnType<typeof create>
+    await act(async () => {
+      view = create(<Terrain points={here} distantTrees />)
+    })
+    views.push(view)
+    const read = terrainResult(view).forestContext
+    expect(read).not.toBeNull()
+    act(() => view.update(<Terrain points={here.map((point) => [...point])} distantTrees />))
+    expect(terrainResult(view).forestContext).toBe(read)
+    expect(terrainResult(view).forestContextLoading).toBe(false)
+  })
+
+  it('reads nothing while it is off', async () => {
+    loaders.terrain.mockResolvedValue({ source, missingTileCount: 0 })
+    let view!: ReturnType<typeof create>
+    await act(async () => {
+      view = create(<Terrain />)
+    })
+    views.push(view)
+    expect(terrainResult(view)).toMatchObject({ forestContext: null, forestContextLoading: false })
+    expect(loaders.contextTerrain).not.toHaveBeenCalled()
+    expect(loaders.openGround).not.toHaveBeenCalled()
+  })
+})
+
 describe('forest history display snapshots', () => {
   it('holds arriving records during playback, applies them on pause and never carries them to another footprint', async () => {
     const jobs: { bounds: Bounds; signal: AbortSignal; onUpdate: (data: ForestHistoryData) => void }[] = []
     loaders.history.mockImplementation(
-      (bounds: Bounds, signal: AbortSignal, options: { onUpdate: (data: ForestHistoryData) => void }) => {
-        jobs.push({ bounds, signal, onUpdate: options.onUpdate })
+      (cells: Bounds[], signal: AbortSignal, options: { onUpdate: (data: ForestHistoryData) => void }) => {
+        jobs.push({ bounds: cells[0], signal, onUpdate: options.onUpdate })
         return new Promise(() => {})
       },
     )
@@ -193,7 +371,7 @@ describe('forest history display snapshots', () => {
 
 describe('inventory suggestions and restored drive look', () => {
   it('shows only inventory for the latest search footprint', async () => {
-    type Snapshot = Awaited<ReturnType<typeof loadVisualInventorySnapshot>>
+    type Snapshot = VisualInventoryResult
     const jobs: ReturnType<typeof deferred<Snapshot>>[] = []
     loaders.inventory.mockImplementation(() => {
       const job = deferred<Snapshot>()
@@ -205,18 +383,32 @@ describe('inventory suggestions and restored drive look', () => {
     const view = mount(<LandformSuggestions scene={scene} onShow={vi.fn()} onAdopt={vi.fn()} />)
     const moved: ForestryScene = { ...scene, viewpoint: { ...scene.viewpoint, coordinates: [[-123, 55]] } }
     act(() => view.update(<LandformSuggestions scene={moved} onShow={vi.fn()} onAdopt={vi.fn()} />))
+    // Only the unit count differs between the two reads, so the text shows which one is on screen.
     const snapshot = (count: number): Snapshot => ({
-      units: [],
-      manifest: {
-        schemaVersion: 2,
-        retrievedAt: '2026-01-01',
-        featureCount: count,
-        sourceLatestUpdate: 0,
-        gzipBytes: 0,
-        source: 'Test source',
-        simplification: { toleranceMetres: 0 },
-        shards: [],
-      },
+      units: Array.from({ length: count }, (_, index) => ({
+        id: String(index),
+        polygonNumber: String(index),
+        name: `VLI ${index}`,
+        objectiveId: null,
+        recommendedId: null,
+        vac: null,
+        vsc: null,
+        scenicArea: false,
+        rationale: null,
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [-140, 80],
+              [-139.9, 80],
+              [-139.9, 80.1],
+              [-140, 80],
+            ],
+          ],
+        },
+      })),
+      truncated: false,
+      retrievedAt: '2026-01-01T00:00:00Z',
     })
     const paragraphs = () =>
       view.root
@@ -224,9 +416,9 @@ describe('inventory suggestions and restored drive look', () => {
         .map((p) => p.children.filter((child) => typeof child === 'string').join(''))
         .join('\n')
     await act(async () => jobs[0].resolve(snapshot(1)))
-    expect(paragraphs()).not.toContain('1 units')
+    expect(paragraphs()).not.toContain('1 units in the search area')
     await act(async () => jobs[1].resolve(snapshot(2)))
-    expect(paragraphs()).toContain('2 units')
+    expect(paragraphs()).toContain('2 units in the search area')
     expect(
       view.root
         .findAllByType('button')

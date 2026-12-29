@@ -2,26 +2,18 @@
   "id": "carfac-bc",
   "name": "CARFAC BC",
   "sector": "cultural",
-  "framing": "single_specific",
-  "sourceUrl": "https://www.carfacbc.org/",
-  "note": "Musqueam, Squamish, and Tsleil-Waututh Nations.",
-  "statement": "The work of CARFAC BC takes place on the traditional, ancestral, and unceded territories of the xʷməθkʷəy̓əm (Musqueam)",
+  "framing": "regional",
+  "sourceUrl": "https://www.carfacbc.ca/contribute",
+  "note": "The current acknowledgment covers the organization’s work across British Columbia.",
+  "statement": "CARFAC BC works across the traditional and ancestral territories of First Nations throughout what is now known as British Columbia",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Musqueam",
-    "Squamish",
-    "Tsleil-Waututh"
-  ],
+  "acknowledges": [],
   "campuses": [
     {
       "name": "Vancouver",
       "latitude": 49.27,
       "longitude": -123.098,
-      "acknowledges": [
-        "Musqueam",
-        "Squamish",
-        "Tsleil-Waututh"
-      ]
+      "acknowledges": []
     }
   ]
 }

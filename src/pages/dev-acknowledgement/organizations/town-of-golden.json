@@ -1,0 +1,21 @@
+{
+  "id": "town-of-golden",
+  "name": "Town of Golden",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://golden.civicweb.net/document/157048",
+  "sourceDate": "2026-12-15",
+  "retrieved": "2026-12-22",
+  "note": "Printed in the regular council agenda for December 15, 2026; the About Golden web page names the “Métis Nation Columbia River Society” instead of the “Métis Nation”.",
+  "statement": "Golden is located on the traditional unceded territory of the Ktunaxa and Secwépemc peoples, and the chosen home of the Métis Nation and other diverse Indigenous peoples.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Ktunaxa", "Secwépemc", "Métis Nation"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 51.29771,
+      "longitude": -116.96474,
+      "acknowledges": ["Ktunaxa", "Secwépemc", "Métis Nation"]
+    }
+  ]
+}

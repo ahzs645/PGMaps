@@ -10,6 +10,7 @@ import {
   CANUE_SUFFIX_LABELS_BY_DATASET,
   CANUE_V2_PREFERRED_MEASURE_KEYS,
 } from './constants'
+import { readTimelineLink } from '@/lib/mapApps/mapTimelines'
 import type { CanueFile, CanueV2Cadence, CanueYearMode } from './types'
 import { DEFAULT_LOCALE } from '@/lib/format'
 
@@ -112,6 +113,17 @@ export function getCanueV2MonthKey(variable: string): string | null {
 export function getCanueV2SelectionDate(selection: CanueVariableSelection): Date {
   const month = getCanueV2MonthKey(selection.variable)
   return new Date(selection.year, month ? (CANUE_MONTH_BY_KEY.get(month)?.value ?? 1) - 1 : 0, 1)
+}
+
+/** The year and month an address asks for: the open timeline's `date`, or the map's own names. */
+export function readCanuePeriod(params: URLSearchParams) {
+  const date = readTimelineLink('canue', params).date
+  const year = Number(date.slice(0, 4) || params.get('gridYear'))
+  return {
+    open: !!date,
+    year: Number.isFinite(year) && year > 0 ? year : null,
+    month: CANUE_MONTH_BY_VALUE.get(Number(date.slice(5, 7)))?.key ?? params.get('gridMonth'),
+  }
 }
 
 export function getCanueV2TimelineKey(selection: CanueVariableSelection, monthly: boolean): string {

@@ -1,0 +1,749 @@
+{
+  "note": "What the inside of the campus is drawn in when \"Real materials\" is chosen. \"surfaces\" gives a material to each colour of the floor drawings. \"roomFloors\" are the materials of floors that the simple drawing raises into blocks, and \"blockSides\" the colours of the sides of those blocks; the real inside has only walls there. Only the materials whose \"source\" names a photo were seen. A photo number is a row of the photo survey, not a file here.",
+  "materials": {
+    "polished-floor": {
+      "name": "Polished concrete",
+      "light": "#d8d5ce",
+      "dark": "#5a5a57",
+      "pattern": "concrete",
+      "size": [3, 3],
+      "strength": 0.65,
+      "source": "Colour between the pale floor in photo 08 and the grey tiles in photo 03; used for every hallway."
+    },
+    "sealed-floor": {
+      "name": "Sealed concrete",
+      "light": "#c6c6c3",
+      "dark": "#4b4d4e",
+      "pattern": "concrete",
+      "size": [4.5, 4.5],
+      "strength": 0.6,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "plate": {
+      "name": "Bare floor",
+      "light": "#dedcd8",
+      "dark": "#454748",
+      "pattern": "plain",
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "carpet-ochre": {
+      "name": "Ochre carpet tile",
+      "light": "#cbab72",
+      "dark": "#6f5d3a",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 1,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "carpet-violet": {
+      "name": "Grey-violet carpet tile",
+      "light": "#b1a9c2",
+      "dark": "#544e66",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 1,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "vinyl-lilac": {
+      "name": "Pale lilac sheet floor",
+      "light": "#c4bcd9",
+      "dark": "#635a80",
+      "pattern": "panels",
+      "size": [1.8, 3.6],
+      "strength": 0.9,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "carpet-green": {
+      "name": "Green carpet tile",
+      "light": "#8fb09b",
+      "dark": "#41604f",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 1,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "carpet-sand": {
+      "name": "Sand carpet tile",
+      "light": "#dcc28c",
+      "dark": "#7c6a45",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 1,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "quarry-tile": {
+      "name": "Terracotta tile",
+      "light": "#d3a583",
+      "dark": "#7a5641",
+      "pattern": "panels",
+      "size": [0.4, 0.4],
+      "strength": 1,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "plank-rose": {
+      "name": "Rose-brown plank floor",
+      "light": "#c698a6",
+      "dark": "#73525e",
+      "pattern": "boards",
+      "size": [1.8, 0.3],
+      "strength": 0.7,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "carpet-grey": {
+      "name": "Pale grey carpet tile",
+      "light": "#c9c4cf",
+      "dark": "#5b5662",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 1,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "carpet-red": {
+      "name": "Dusty red carpet tile",
+      "light": "#bd8f94",
+      "dark": "#6c4a4f",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 1,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "ceramic-tile": {
+      "name": "Pale blue ceramic tile",
+      "light": "#bcd7da",
+      "dark": "#4b6065",
+      "pattern": "panels",
+      "size": [0.3, 0.3],
+      "strength": 1,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "stair-tread": {
+      "name": "Grey-green stair covering",
+      "light": "#a3b3ab",
+      "dark": "#4f5e57",
+      "pattern": "plain",
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "stair-riser": {
+      "name": "Stair risers",
+      "light": "#7d8f86",
+      "dark": "#37443e",
+      "pattern": "plain",
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "theatre-step": {
+      "name": "Carpeted theatre steps",
+      "light": "#b5965d",
+      "dark": "#645232",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.7,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "plaster": {
+      "name": "Painted wall",
+      "light": "#efece4",
+      "dark": "#8a8883",
+      "pattern": "plain",
+      "source": "White painted walls in photos 03 and 08."
+    },
+    "wall-cut": {
+      "name": "Wall where the drawing cuts it",
+      "light": "#9b9790",
+      "dark": "#aeaba3",
+      "pattern": "plain",
+      "source": "A drawing convention, not a finish."
+    },
+    "indoor-glass": {
+      "name": "Clear glass",
+      "light": "#a5c5ca",
+      "dark": "#4d7178",
+      "pattern": "plain",
+      "source": "Glazed fronts in photos 03, 08 and 21."
+    },
+    "glass-frame": {
+      "name": "Glass frame",
+      "light": "#5d6f76",
+      "dark": "#93a5ab",
+      "pattern": "plain",
+      "source": "Glazed fronts in photos 08 and 21."
+    },
+    "door-wood": {
+      "name": "Wood door",
+      "light": "#a77c50",
+      "dark": "#7d5d3d",
+      "pattern": "plain",
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "door-metal": {
+      "name": "Glazed metal door",
+      "light": "#6f9099",
+      "dark": "#6e929c",
+      "pattern": "plain",
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "threshold": {
+      "name": "Metal threshold",
+      "light": "#a2a39f",
+      "dark": "#75797a",
+      "pattern": "plain",
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "steel-rail": {
+      "name": "Dark steel rail",
+      "light": "#40515a",
+      "dark": "#8ba0a9",
+      "pattern": "plain",
+      "source": "Dark steel posts in photos 03, 08 and 14."
+    },
+    "lower-floor": {
+      "name": "Floor of the storey below",
+      "light": "#a5a6a2",
+      "dark": "#3a3c3c",
+      "pattern": "concrete",
+      "size": [3, 3],
+      "strength": 0.5,
+      "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
+    },
+    "glulam": {
+      "name": "Glued timber",
+      "light": "#c49d67",
+      "dark": "#8a6c45",
+      "pattern": "boards",
+      "size": [5, 0.16],
+      "strength": 0.7,
+      "source": "Photo 03, columns and struts."
+    },
+    "red-glulam": {
+      "name": "Reddish glued timber",
+      "light": "#b98246",
+      "dark": "#7f5a34",
+      "pattern": "boards",
+      "size": [5, 0.16],
+      "strength": 0.7,
+      "source": "Photos 08 and 14."
+    },
+    "hall-tile": {
+      "name": "Large grey tile",
+      "light": "#b3bbb8",
+      "dark": "#50585a",
+      "pattern": "panels",
+      "size": [1.2, 1.2],
+      "strength": 1.3,
+      "source": "Photo 03, floor. The size of a tile was not measured."
+    },
+    "hall-concrete": {
+      "name": "Bare concrete",
+      "light": "#aeb0a8",
+      "dark": "#64665f",
+      "pattern": "concrete",
+      "size": [2.4, 2.4],
+      "strength": 0.8,
+      "source": "Photo 03, gallery edge and column feet."
+    },
+    "white-wall": {
+      "name": "White painted band",
+      "light": "#ecebe5",
+      "dark": "#878681",
+      "pattern": "plain",
+      "source": "Photo 03, over the galleries."
+    },
+    "stair-carpet": {
+      "name": "Blue-grey stair carpet",
+      "light": "#6d787b",
+      "dark": "#465053",
+      "pattern": "plain",
+      "source": "Photo 03, seating stair."
+    },
+    "stair-carpet-riser": {
+      "name": "Stair carpet, upright",
+      "light": "#525d60",
+      "dark": "#333b3d",
+      "pattern": "plain",
+      "source": "Photo 03, seating stair."
+    },
+    "plum-rail": {
+      "name": "Purple-blue steel",
+      "light": "#4a4760",
+      "dark": "#8f8bab",
+      "pattern": "plain",
+      "source": "Photo 03, railings."
+    },
+    "timber-rail": {
+      "name": "Timber handrail",
+      "light": "#b98a52",
+      "dark": "#9c7547",
+      "pattern": "plain",
+      "source": "Photo 03, railings."
+    },
+    "timber-window": {
+      "name": "Glass in timber frames",
+      "light": "#b4cdd0",
+      "dark": "#56737a",
+      "pattern": "plain",
+      "source": "Photo 03, high windows and the entry."
+    },
+    "steel-tie": {
+      "name": "Yellowish steel rod",
+      "light": "#b59d63",
+      "dark": "#9a8655",
+      "pattern": "plain",
+      "source": "Photo 03."
+    },
+    "roof-glass": {
+      "name": "Roof glass",
+      "light": "#cfe4e6",
+      "dark": "#86a6ad",
+      "pattern": "plain",
+      "source": "Photos 03, 08 and 14."
+    },
+    "yellow-panel": {
+      "name": "Yellow wood panel",
+      "light": "#cfa663",
+      "dark": "#8b6d42",
+      "pattern": "panels",
+      "size": [0.8, 1.35],
+      "strength": 1,
+      "source": "Photos 08 and 14. The joints come from one reading."
+    },
+    "pale-base": {
+      "name": "Pale precast base",
+      "light": "#b3b4ae",
+      "dark": "#6a6b67",
+      "pattern": "plain",
+      "source": "Photos 08 and 14, column bases."
+    },
+    "pale-floor": {
+      "name": "Polished pale concrete",
+      "light": "#c6cbc8",
+      "dark": "#5e6361",
+      "pattern": "concrete",
+      "size": [3.5, 3.5],
+      "strength": 0.7,
+      "source": "Photos 08 and 14."
+    },
+    "slate-band": {
+      "name": "Dark slate",
+      "light": "#737f83",
+      "dark": "#363e41",
+      "pattern": "panels",
+      "size": [0.6, 0.6],
+      "strength": 0.8,
+      "source": "Photos 08 and 14."
+    },
+    "teal-rail": {
+      "name": "Teal steel",
+      "light": "#2f6b70",
+      "dark": "#6fa9ae",
+      "pattern": "plain",
+      "source": "Photos 08 and 14, railings."
+    },
+    "teal-window": {
+      "name": "Glass in dark teal frames",
+      "light": "#a9c6c9",
+      "dark": "#4d6c72",
+      "pattern": "glazing",
+      "size": [1.2, 1.6],
+      "strength": 0.5,
+      "source": "Photos 08 and 14."
+    },
+    "white-steel": {
+      "name": "White steel tube",
+      "light": "#eef0ee",
+      "dark": "#b9bebd",
+      "pattern": "plain",
+      "source": "Photos 08 and 14, roof trusses."
+    },
+    "cedar-boards": {
+      "name": "Timber boards",
+      "light": "#cda677",
+      "dark": "#8d6c48",
+      "pattern": "boards",
+      "size": [3.6, 0.14],
+      "strength": 0.7,
+      "source": "Photograph of the Student Commons in Building 09, north wall."
+    },
+    "light-fir": {
+      "name": "Pale timber",
+      "light": "#dcb98a",
+      "dark": "#a3835c",
+      "pattern": "boards",
+      "size": [6, 0.3],
+      "strength": 0.35,
+      "source": "Photograph of the Student Commons in Building 09, struts, posts and beams."
+    },
+    "steel-shoe": {
+      "name": "Dark steel shoe",
+      "light": "#3c342e",
+      "dark": "#6d6259",
+      "pattern": "plain",
+      "source": "Photograph of the Student Commons in Building 09, ends of the struts."
+    },
+    "dark-wood-rail": {
+      "name": "Dark timber handrail",
+      "light": "#6b3527",
+      "dark": "#a2604a",
+      "pattern": "plain",
+      "source": "Photograph of the Student Commons in Building 09, railings of the walkway."
+    },
+    "hall-carpet": {
+      "name": "Dark carpet",
+      "light": "#8b857c",
+      "dark": "#45413d",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photograph of the Student Commons in Building 09, ground floor. Lighter than the photograph, so that names stay easy to read."
+    },
+    "grey-stone": {
+      "name": "Dark grey stone",
+      "light": "#7d766c",
+      "dark": "#4e4a45",
+      "pattern": "panels",
+      "size": [0.9, 0.45],
+      "strength": 0.7,
+      "source": "Photograph of the Student Commons in Building 09, pier beside the east door."
+    },
+    "oxide-steel": {
+      "name": "Dark red steel",
+      "light": "#8c4239",
+      "dark": "#8a4a41",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, columns and beams."
+    },
+    "grey-steel": {
+      "name": "Grey steel",
+      "light": "#6f716c",
+      "dark": "#8f938f",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, railings and floor edges."
+    },
+    "cream-wall": {
+      "name": "Cream painted wall",
+      "light": "#e6e5cc",
+      "dark": "#83836f",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, west wall."
+    },
+    "pale-green-wall": {
+      "name": "Pale green painted band",
+      "light": "#b3c2b6",
+      "dark": "#667a70",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, west wall."
+    },
+    "sand-wall": {
+      "name": "Sand painted band",
+      "light": "#d3cfab",
+      "dark": "#7a775f",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, west wall."
+    },
+    "rubber-tread": {
+      "name": "Dark grey stair covering",
+      "light": "#74787a",
+      "dark": "#4a4e50",
+      "pattern": "plain",
+      "source": "Photographs of stair 07-236."
+    },
+    "rubber-riser": {
+      "name": "Dark grey risers",
+      "light": "#575b5d",
+      "dark": "#34383a",
+      "pattern": "plain",
+      "source": "Photographs of stair 07-236."
+    },
+    "carpet-tread": {
+      "name": "Grey-green stair carpet",
+      "light": "#8d9189",
+      "dark": "#53574f",
+      "pattern": "plain",
+      "source": "Photographs of stair 06-309."
+    },
+    "timber-riser": {
+      "name": "Timber risers",
+      "light": "#b88f5c",
+      "dark": "#7f6240",
+      "pattern": "plain",
+      "source": "Photographs of stair 06-309."
+    },
+    "red-rail": {
+      "name": "Red steel",
+      "light": "#b03c38",
+      "dark": "#c25b55",
+      "pattern": "plain",
+      "source": "Photographs of stair 07-236 and 06-309, railings."
+    },
+    "rubble-stone": {
+      "name": "Pale rubble stone",
+      "light": "#b1aca1",
+      "dark": "#646059",
+      "pattern": "stone",
+      "size": [0.45, 0.3],
+      "strength": 1,
+      "source": "Photographs of the piers in Building 07, Floor 1."
+    },
+    "entrance-carpet": {
+      "name": "Dark entrance carpet",
+      "light": "#96918a",
+      "dark": "#494643",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the east entrance of Building 07. Lighter than they show, so that names stay easy to read."
+    },
+    "lounge-carpet": {
+      "name": "Patterned brown carpet",
+      "light": "#b8a48d",
+      "dark": "#5f5144",
+      "pattern": "stone",
+      "size": [0.4, 0.25],
+      "strength": 0.18,
+      "source": "Photographs of room 07-217."
+    },
+    "corridor-carpet": {
+      "name": "Dark green-grey carpet",
+      "light": "#8f9086",
+      "dark": "#474941",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.25,
+      "source": "Photographs of the hallway of Building 06, Floor 2. Lighter than they show, so that names stay easy to read."
+    },
+    "grey-carpet": {
+      "name": "Grey carpet",
+      "light": "#9d9c94",
+      "dark": "#4f4e4a",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "brown-carpet": {
+      "name": "Brown-grey carpet",
+      "light": "#a89a84",
+      "dark": "#554c40",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "carpet-strip": {
+      "name": "Dark carpet strip",
+      "light": "#6e7072",
+      "dark": "#393b3d",
+      "pattern": "plain",
+      "source": "Photographs of the bend of the hallway of Building 06, Floor 3."
+    },
+    "lobby-lino": {
+      "name": "Orange-pink linoleum",
+      "light": "#cda28d",
+      "dark": "#704f42",
+      "pattern": "concrete",
+      "size": [2, 2],
+      "strength": 0.4,
+      "source": "Photographs of the lobby 06-202."
+    },
+    "lobby-border": {
+      "name": "Grey-blue linoleum",
+      "light": "#9ba5ae",
+      "dark": "#4c545b",
+      "pattern": "concrete",
+      "size": [2, 2],
+      "strength": 0.4,
+      "source": "Photographs of the lobby 06-202."
+    },
+    "blue-wall": {
+      "name": "Bright blue wall",
+      "light": "#2f6bb8",
+      "dark": "#2d5a98",
+      "pattern": "plain",
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "light-slot": {
+      "name": "Slot in the floor",
+      "light": "#6f7670",
+      "dark": "#2f3431",
+      "pattern": "plain",
+      "source": "Photograph of the Student Commons in Building 09, walkway of Floor 2."
+    },
+    "turf": {
+      "name": "Artificial turf",
+      "light": "#6f8a5a",
+      "dark": "#3a4a30",
+      "pattern": "gravel",
+      "size": [1, 1],
+      "strength": 0.35,
+      "source": "Campus photos 015 and 245."
+    },
+    "track-rubber": {
+      "name": "Red rubber track",
+      "light": "#97483d",
+      "dark": "#5c2f29",
+      "pattern": "gravel",
+      "size": [1, 1],
+      "strength": 0.3,
+      "source": "Campus photo 117."
+    },
+    "dark-green-steel": {
+      "name": "Dark green steel",
+      "light": "#24403c",
+      "dark": "#1c312e",
+      "pattern": "plain",
+      "source": "Campus photos 038, 056 and 076."
+    },
+    "plywood-ceiling": {
+      "name": "Plywood ceiling panels",
+      "light": "#c79a5f",
+      "dark": "#6b5231",
+      "pattern": "plain",
+      "source": "Photos 016 and 154 of Building 07's hallways."
+    },
+    "ceiling-tile": {
+      "name": "White ceiling tiles",
+      "light": "#e4e1d9",
+      "dark": "#77756f",
+      "pattern": "panels",
+      "size": [1.2, 0.6],
+      "strength": 0.8,
+      "source": "Photos 353 to 370 and 412 of December 2026, in Buildings 06 and 07."
+    },
+    "birch-panel": {
+      "name": "Birch panels",
+      "light": "#dcbf91",
+      "dark": "#7f6e52",
+      "pattern": "panels",
+      "size": [2.4, 1.2],
+      "strength": 0.8,
+      "source": "Campus photos 015, 038 and 245."
+    },
+    "grey-blue-wall": {
+      "name": "Grey-blue painted wall",
+      "light": "#8e9da3",
+      "dark": "#4a5458",
+      "pattern": "plain",
+      "source": "Campus photos 036 and 120."
+    },
+    "maroon-steel": {
+      "name": "Maroon steel",
+      "light": "#6d2836",
+      "dark": "#4a1d27",
+      "pattern": "plain",
+      "source": "Campus photo 038."
+    },
+    "green-slate": {
+      "name": "Dark green slate",
+      "light": "#66756d",
+      "dark": "#3a4540",
+      "pattern": "panels",
+      "size": [0.4, 0.4],
+      "strength": 0.8,
+      "source": "Campus photos 036, 038 and 215."
+    },
+    "leaf-orange": {
+      "name": "Orange panel",
+      "light": "#c9682f",
+      "dark": "#83451f",
+      "pattern": "plain",
+      "source": "Campus photos 036 and 120."
+    },
+    "pale-fur": {
+      "name": "Cream fur",
+      "light": "#e9dfc4",
+      "dark": "#8d8672",
+      "pattern": "plain",
+      "source": "Campus photos 036 and 120."
+    },
+    "dark-fur": {
+      "name": "Dark brown fur",
+      "light": "#4a382b",
+      "dark": "#30251d",
+      "pattern": "plain",
+      "source": "Campus photo 099."
+    },
+    "calf-fur": {
+      "name": "Brown fur",
+      "light": "#7d5a3e",
+      "dark": "#4e392a",
+      "pattern": "plain",
+      "source": "Campus photo 099."
+    },
+    "mat-blue": {
+      "name": "Blue mats",
+      "light": "#2c3f73",
+      "dark": "#1f2c50",
+      "pattern": "plain",
+      "source": "Campus photo 015."
+    },
+    "dark-table": {
+      "name": "Black table",
+      "light": "#3d4147",
+      "dark": "#2b2e33",
+      "pattern": "plain",
+      "source": "Campus photo of the study bay in Building 07."
+    }
+  },
+  "surfaces": {
+    "polished-floor": ["dcebf2", "d5eef6"],
+    "turf": ["a2d9be"],
+    "track-rubber": ["e5bab0"],
+    "plate": ["f7f7f5"],
+    "sealed-floor": ["f1f2f4", "cecfd0"],
+    "carpet-ochre": ["ffce7c", "ffd28c"],
+    "carpet-violet": ["c9b9ed"],
+    "vinyl-lilac": ["bba9e6"],
+    "carpet-green": ["a1d9bf"],
+    "carpet-sand": ["ffdb95"],
+    "quarry-tile": ["f7cea0"],
+    "plank-rose": ["eab9d4"],
+    "carpet-grey": ["dcd7ed"],
+    "carpet-red": ["dfb6bd"],
+    "ceramic-tile": ["bce7f1", "bde5ef"],
+    "stair-tread": ["c8ded2", "bdd5c9", "bcd7d0", "b3b9b7", "e8e7e2"],
+    "stair-riser": ["a8bbb1", "9fb3a9", "90b6ae", "628d87", "9db6ab", "9aa19f", "c9cac5", "a8bab0"],
+    "theatre-step": ["e0b87c", "b48a55", "d49b50", "d6a661", "d8b070", "dab069"],
+    "plaster": ["a3a3a0", "819ba9", "a7b8be", "8a9da9", "91aab6", "c5baa6", "d9d6d0", "7895a5", "758c9c", "8b9294"],
+    "wall-cut": ["deded9"],
+    "indoor-glass": ["8bbac7", "83b4bf", "89b6bb", "9ccbd2", "b6cfd9", "c3dcdf", "60959e"],
+    "glass-frame": ["557e8c", "527f8d", "355968"],
+    "door-wood": ["84abcb", "85abca"],
+    "door-metal": ["83b9eb", "6e9bc5"],
+    "threshold": ["9ecbf1"],
+    "steel-rail": ["517485", "305465"],
+    "lower-floor": ["aac3ce", "c6dbe1", "c4d9df", "c5dae0", "cce1e7", "cadfe5", "c6d8de", "e7dac3", "f1e7d3"]
+  },
+  "roomFloors": [
+    "sealed-floor",
+    "carpet-ochre",
+    "carpet-violet",
+    "vinyl-lilac",
+    "carpet-green",
+    "carpet-sand",
+    "quarry-tile",
+    "plank-rose",
+    "carpet-grey",
+    "carpet-red",
+    "ceramic-tile"
+  ],
+  "blockSides": [
+    "ab9eca",
+    "cecfd0",
+    "9f90c4",
+    "dab069",
+    "a0c5ce",
+    "bcb7ca",
+    "dabb7e",
+    "d3b088",
+    "89b9a3",
+    "c89eb5",
+    "cdcecf",
+    "ab9dc9",
+    "d2af88",
+    "bbb7c9",
+    "a1c3cc",
+    "a0c4cd",
+    "89b8a2",
+    "d9ba7f",
+    "c79db4",
+    "d9af69"
+  ]
+}

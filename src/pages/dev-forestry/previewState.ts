@@ -1,6 +1,8 @@
+import { readScenario, type ForestScenario } from '@/lib/forestry/forestSimulation'
 import { parseScene, serializeScene, type ForestryScene } from './scene'
 import { sceneFingerprint } from './sceneInput'
 import { lineLengthMeters } from './visibility'
+import { MAX_SAVED_VIEWS } from './viewCapturePlan'
 import type { AnalysisResult } from './types'
 
 export type SavedDriveView = {
@@ -8,17 +10,34 @@ export type SavedDriveView = {
   name: string
   positionMeters: number
   lookAtTargetId: string | null
+  /** A compass bearing faced instead of a block, as an inventory arrow points; absent or null for none. */
+  lookBearing?: number | null
   yaw: number
   tilt: number
   treeHeightMeters: number
   roadClearWidthMeters: number
   harvestPhase: 'before' | 'after'
   existingForest?: boolean
+  forestScenario?: ForestScenario
   projectRecordedHeights?: boolean
   growthMetersPerYear?: number
   regenerationLagYears?: number
+  /**
+   * The saved design alternative the view was taken under (`matchingDesign`),
+   * or absent for an unsaved design. Lets a report pair the same view before
+   * and after a redesign.
+   */
+  designName?: string
+  /** The planned view this was captured for (`viewsOfInterest.ts`), and that view's `viewCaptureKey` then. */
+  plannedViewId?: string
+  plannedKey?: string
 }
 export const PREVIEW_STORAGE_KEY = 'pgmaps.forestry-driving-views.v1'
+/**
+ * Set by a site switch to the fingerprint of the site the record above holds: that record is then the previous site,
+ * offered by *Reopen previous site*, not the open site's saved views. Removed when the record is next written.
+ */
+export const PREVIOUS_SITE_MARKER_KEY = 'pgmaps.forestry-driving-views.previous.v1'
 
 function validPosition(value: unknown): value is [number, number] {
   return (
@@ -108,7 +127,8 @@ export function parsePreview(input: unknown): { scene: ForestryScene; views: Sav
   if (!scene || previewInputError(scene) || !sceneFingerprint(scene))
     throw new Error('This preview does not contain a valid road and cutblock.')
   const length = lineLengthMeters(scene.viewpoint.coordinates)
-  const views = (Array.isArray(raw.views) ? raw.views : []).slice(0, 12).flatMap((entry, index): SavedDriveView[] => {
+  const saved = Array.isArray(raw.views) ? raw.views.slice(0, MAX_SAVED_VIEWS) : []
+  const views = saved.flatMap((entry, index): SavedDriveView[] => {
     if (!entry || typeof entry !== 'object') return []
     const v = entry as SavedDriveView
     if (![v.positionMeters, v.yaw, v.tilt, v.treeHeightMeters, v.roadClearWidthMeters].every(Number.isFinite)) return []
@@ -126,17 +146,29 @@ export function parsePreview(input: unknown): { scene: ForestryScene; views: Sav
     return [
       {
         id: `view-${index}`,
-        name: typeof v.name === 'string' ? v.name.slice(0, 80) : `View ${index + 1}`,
+        // Names are planning-note captions now ("View from Hwy 97 looking west toward CHU_26_1"), not "View 1".
+        name: typeof v.name === 'string' ? v.name.slice(0, 200) : `View ${index + 1}`,
         positionMeters: Math.min(length, v.positionMeters),
         yaw: ((v.yaw % 360) + 360) % 360,
         tilt: v.tilt,
         lookAtTargetId: scene.targets.some((t) => t.role === 'block' && t.id === v.lookAtTargetId)
           ? v.lookAtTargetId
           : null,
+        ...(typeof v.lookBearing === 'number' && Number.isFinite(v.lookBearing)
+          ? { lookBearing: ((v.lookBearing % 360) + 360) % 360 }
+          : {}),
         treeHeightMeters: v.treeHeightMeters,
         roadClearWidthMeters: v.roadClearWidthMeters,
         harvestPhase: v.harvestPhase === 'before' ? 'before' : 'after',
+        ...(v.forestScenario && typeof v.forestScenario === 'object'
+          ? { forestScenario: readScenario(v.forestScenario) }
+          : {}),
         ...(typeof v.existingForest === 'boolean' ? { existingForest: v.existingForest } : {}),
+        ...(typeof v.designName === 'string' && v.designName.trim()
+          ? { designName: v.designName.trim().slice(0, 120) }
+          : {}),
+        ...(typeof v.plannedViewId === 'string' ? { plannedViewId: v.plannedViewId } : {}),
+        ...(typeof v.plannedKey === 'string' ? { plannedKey: v.plannedKey } : {}),
         ...(typeof v.projectRecordedHeights === 'boolean' ? { projectRecordedHeights: v.projectRecordedHeights } : {}),
         ...(Number.isFinite(v.growthMetersPerYear) && v.growthMetersPerYear! >= 0.1 && v.growthMetersPerYear! <= 1
           ? { growthMetersPerYear: v.growthMetersPerYear }

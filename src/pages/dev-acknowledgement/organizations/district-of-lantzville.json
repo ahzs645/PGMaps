@@ -1,0 +1,22 @@
+{
+  "id": "district-of-lantzville",
+  "name": "District of Lantzville",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.lantzville.ca/cms/wpattachments/wpID1160atID7224.pdf",
+  "sourceDate": "2026-03",
+  "retrieved": "2026-12-23",
+  "note": "Active Transportation Plan engagement summary, March 2026; 2025 council minutes say \"the traditional territory of the Snaw-naw-as, the Nanoose First Nation\".",
+  "statement": "The District of Lantzville respectfully acknowledges that the lands to which this Active Transportation Plan applies are on the Unceded Traditional Territory of the Snaw-Naw-As First Nation.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "Written for one plan. 2025 council minutes use slightly different words for the same Nation.",
+  "acknowledges": ["Snaw-Naw-As First Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 49.2508,
+      "longitude": -124.07468,
+      "acknowledges": ["Snaw-Naw-As First Nation"]
+    }
+  ]
+}

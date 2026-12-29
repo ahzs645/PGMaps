@@ -1,0 +1,1698 @@
+{
+  "source": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+  "run": "339279edbc1bb1ea",
+  "draw": "7-25",
+  "leave_one_interior_out": {
+    "sat": [
+      0.7525,
+      0.7532,
+      0.7539,
+      0.7616,
+      0.7555,
+      0.7796,
+      0.7582,
+      0.752,
+      0.7502,
+      0.7659,
+      0.7892,
+      0.7543,
+      0.7896,
+      0.7841,
+      0.8134
+    ],
+    "forainet": [
+      0.4116,
+      0.43,
+      0.4354,
+      0.4344,
+      0.4708,
+      0.4746,
+      0.407,
+      0.406,
+      0.399,
+      0.4695,
+      0.4704,
+      0.4704,
+      0.4291,
+      0.4316,
+      0.4653
+    ],
+    "foresttools-fine": [
+      0.8923,
+      0.9161,
+      0.8881,
+      0.8838,
+      0.8836,
+      0.8881,
+      0.8818,
+      0.8989,
+      0.8824,
+      0.8824,
+      0.8818,
+      0.8904,
+      0.9241,
+      0.8838,
+      0.8818
+    ],
+    "foresttools-base": [
+      0.9028,
+      0.9266,
+      0.8986,
+      0.8943,
+      0.8941,
+      0.8986,
+      0.8923,
+      0.9094,
+      0.8929,
+      0.8928,
+      0.8923,
+      0.8923,
+      0.9346,
+      0.8923,
+      0.8923
+    ],
+    "foresttools-coarse": [
+      0.7875,
+      0.8057,
+      0.7784,
+      0.8045,
+      0.8599,
+      0.8578,
+      0.772,
+      0.8617,
+      0.772,
+      0.772,
+      0.772,
+      0.772,
+      0.772,
+      0.772,
+      0.772
+    ],
+    "fora-fixed": [
+      0.7621,
+      0.7725,
+      0.6924,
+      0.7561,
+      0.7677,
+      0.753,
+      0.675,
+      0.7717,
+      0.692,
+      0.6757,
+      0.675,
+      0.675,
+      0.7007,
+      0.675,
+      0.675
+    ],
+    "fora-variable": [
+      0.4762,
+      0.4718,
+      0.4744,
+      0.4723,
+      0.4721,
+      0.4759,
+      0.4739,
+      0.4778,
+      0.4141,
+      0.4773,
+      0.3971,
+      0.3971,
+      0.3971,
+      0.3971,
+      0.3971
+    ],
+    "pg-raw": [
+      0.9046,
+      0.9385,
+      0.9031,
+      0.9,
+      0.9019,
+      0.9011,
+      0.8993,
+      0.9021,
+      0.8993,
+      0.8994,
+      0.8993,
+      0.908,
+      0.9406,
+      0.8993,
+      0.8993
+    ],
+    "pg-mean": [
+      0.8525,
+      0.8732,
+      0.8456,
+      0.8433,
+      0.8451,
+      0.9407,
+      0.8425,
+      0.9412,
+      0.8425,
+      0.8427,
+      0.8425,
+      0.8425,
+      0.8638,
+      0.8425,
+      0.8425
+    ],
+    "pg-wide": [
+      0.7982,
+      0.799,
+      0.7067,
+      0.7066,
+      0.7853,
+      0.7831,
+      0.704,
+      0.7904,
+      0.704,
+      0.7042,
+      0.704,
+      0.704,
+      0.7208,
+      0.704,
+      0.704
+    ],
+    "faib-watershed": [
+      0.9002,
+      0.9057,
+      0.8975,
+      0.9011,
+      0.9917,
+      0.9881,
+      0.8975,
+      0.8975,
+      0.8975,
+      0.8975,
+      0.8975,
+      0.8975,
+      0.8975,
+      0.8975,
+      0.8975
+    ]
+  },
+  "cores": {
+    "1-19": {
+      "returns": 157614,
+      "cover": 0.976,
+      "timing_ms": {
+        "pg-raw": 0.9986,
+        "pg-mean": 0.9786,
+        "pg-wide": 1.0048,
+        "faib-peaks": 0.3437,
+        "watershed-only": 1.0638
+      }
+    },
+    "4-12": {
+      "returns": 135145,
+      "cover": 0.8844,
+      "timing_ms": {
+        "pg-raw": 1.0595,
+        "pg-mean": 1.044,
+        "pg-wide": 1.0538,
+        "faib-peaks": 0.331,
+        "watershed-only": 1.2494
+      }
+    },
+    "7-25": {
+      "returns": 113727,
+      "cover": 0.9436,
+      "timing_ms": {
+        "pg-raw": 1.1087,
+        "pg-mean": 1.0774,
+        "pg-wide": 1.101,
+        "faib-peaks": 0.3304,
+        "watershed-only": 1.3075
+      }
+    },
+    "11-11": {
+      "returns": 53955,
+      "cover": 0.3508,
+      "timing_ms": {
+        "pg-raw": 0.7177,
+        "pg-mean": 0.7136,
+        "pg-wide": 0.7189,
+        "faib-peaks": 0.3263,
+        "watershed-only": 0.6926
+      }
+    },
+    "13-21": {
+      "returns": 90324,
+      "cover": 0.98,
+      "timing_ms": {
+        "pg-raw": 1.1016,
+        "pg-mean": 1.1426,
+        "pg-wide": 1.103,
+        "faib-peaks": 0.3301,
+        "watershed-only": 1.3025
+      }
+    },
+    "14-6": {
+      "returns": 56064,
+      "cover": 0.4476,
+      "timing_ms": {
+        "pg-raw": 0.7056,
+        "pg-mean": 0.7456,
+        "pg-wide": 0.7105,
+        "faib-peaks": 0.3382,
+        "watershed-only": 0.6777
+      }
+    }
+  },
+  "summary": {
+    "draw": {
+      "sat": {
+        "2": {
+          "matched": 34,
+          "reference": 37,
+          "detections": 128,
+          "f1": 0.4121,
+          "height_mae": 0.266,
+          "distance": 0.827
+        },
+        "5": {
+          "matched": 37,
+          "reference": 37,
+          "detections": 128,
+          "f1": 0.4485,
+          "height_mae": 0.27,
+          "distance": 1.075
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 2738,
+            "resolved": 16,
+            "splits": 3,
+            "merges": 0,
+            "missed": 1,
+            "iou": 0.8164
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1453,
+            "resolved": 9,
+            "splits": 3,
+            "merges": 0,
+            "missed": 1,
+            "iou": 0.7579
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 730,
+            "resolved": 5,
+            "splits": 2,
+            "merges": 0,
+            "missed": 1,
+            "iou": 0.7076
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 336,
+            "resolved": 3,
+            "splits": 1,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.8998
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 4895,
+            "resolved": 12,
+            "splits": 2,
+            "merges": 0,
+            "missed": 1,
+            "iou": 0.7669
+          }
+        }
+      },
+      "forainet": {
+        "2": {
+          "matched": 24,
+          "reference": 37,
+          "detections": 75,
+          "f1": 0.4286,
+          "height_mae": 0.654,
+          "distance": 0.912
+        },
+        "5": {
+          "matched": 33,
+          "reference": 37,
+          "detections": 75,
+          "f1": 0.5893,
+          "height_mae": 1.092,
+          "distance": 1.551
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 1552,
+            "resolved": 9,
+            "splits": 1,
+            "merges": 0,
+            "missed": 6,
+            "iou": 0.475
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 917,
+            "resolved": 6,
+            "splits": 1,
+            "merges": 0,
+            "missed": 3,
+            "iou": 0.5119
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 636,
+            "resolved": 5,
+            "splits": 1,
+            "merges": 0,
+            "missed": 1,
+            "iou": 0.6902
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 312,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9364
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 2757,
+            "resolved": 8,
+            "splits": 2,
+            "merges": 1,
+            "missed": 6,
+            "iou": 0.4391
+          }
+        }
+      },
+      "foresttools-fine": {
+        "2": {
+          "matched": 35,
+          "reference": 37,
+          "detections": 87,
+          "f1": 0.5645,
+          "height_mae": 0.234,
+          "distance": 0.804
+        },
+        "5": {
+          "matched": 35,
+          "reference": 37,
+          "detections": 87,
+          "f1": 0.5645,
+          "height_mae": 0.234,
+          "distance": 0.804
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 17,
+            "splits": 2,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9539
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 10,
+            "splits": 1,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9717
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 1,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9528
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9889
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5721,
+            "resolved": 14,
+            "splits": 3,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.8897
+          }
+        }
+      },
+      "foresttools-base": {
+        "2": {
+          "matched": 35,
+          "reference": 37,
+          "detections": 71,
+          "f1": 0.6481,
+          "height_mae": 0.234,
+          "distance": 0.804
+        },
+        "5": {
+          "matched": 35,
+          "reference": 37,
+          "detections": 71,
+          "f1": 0.6481,
+          "height_mae": 0.234,
+          "distance": 0.804
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 17,
+            "splits": 2,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9539
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 10,
+            "splits": 1,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9717
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 1,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9528
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9889
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5711,
+            "resolved": 14,
+            "splits": 3,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.8995
+          }
+        }
+      },
+      "foresttools-coarse": {
+        "2": {
+          "matched": 26,
+          "reference": 37,
+          "detections": 31,
+          "f1": 0.7647,
+          "height_mae": 0.25,
+          "distance": 0.783
+        },
+        "5": {
+          "matched": 28,
+          "reference": 37,
+          "detections": 31,
+          "f1": 0.8235,
+          "height_mae": 0.265,
+          "distance": 0.999
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 16,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9323
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 9,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.8849
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5721,
+            "resolved": 13,
+            "splits": 2,
+            "merges": 3,
+            "missed": 0,
+            "iou": 0.7872
+          }
+        }
+      },
+      "fora-fixed": {
+        "2": {
+          "matched": 24,
+          "reference": 37,
+          "detections": 31,
+          "f1": 0.7059,
+          "height_mae": 0.536,
+          "distance": 0.759
+        },
+        "5": {
+          "matched": 26,
+          "reference": 37,
+          "detections": 31,
+          "f1": 0.7647,
+          "height_mae": 1.155,
+          "distance": 1.013
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 16,
+            "splits": 1,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9122
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 9,
+            "splits": 1,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.8594
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 1,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9574
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5722,
+            "resolved": 12,
+            "splits": 1,
+            "merges": 3,
+            "missed": 0,
+            "iou": 0.6966
+          }
+        }
+      },
+      "fora-variable": {
+        "2": {
+          "matched": 13,
+          "reference": 37,
+          "detections": 20,
+          "f1": 0.4561,
+          "height_mae": 0.655,
+          "distance": 0.676
+        },
+        "5": {
+          "matched": 16,
+          "reference": 37,
+          "detections": 20,
+          "f1": 0.5614,
+          "height_mae": 1.658,
+          "distance": 1.215
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 9,
+            "splits": 0,
+            "merges": 5,
+            "missed": 0,
+            "iou": 0.4398
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 8,
+            "splits": 0,
+            "merges": 2,
+            "missed": 0,
+            "iou": 0.7386
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5722,
+            "resolved": 6,
+            "splits": 0,
+            "merges": 2,
+            "missed": 0,
+            "iou": 0.4373
+          }
+        }
+      },
+      "pg-raw": {
+        "2": {
+          "matched": 35,
+          "reference": 37,
+          "detections": 90,
+          "f1": 0.5512,
+          "height_mae": 0.224,
+          "distance": 0.788
+        },
+        "5": {
+          "matched": 35,
+          "reference": 37,
+          "detections": 90,
+          "f1": 0.5512,
+          "height_mae": 0.224,
+          "distance": 0.788
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 17,
+            "splits": 2,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9642
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 10,
+            "splits": 1,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9746
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 1,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9583
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5722,
+            "resolved": 14,
+            "splits": 2,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.906
+          }
+        }
+      },
+      "pg-mean": {
+        "2": {
+          "matched": 32,
+          "reference": 37,
+          "detections": 37,
+          "f1": 0.8649,
+          "height_mae": 0.24,
+          "distance": 0.61
+        },
+        "5": {
+          "matched": 33,
+          "reference": 37,
+          "detections": 37,
+          "f1": 0.8919,
+          "height_mae": 0.262,
+          "distance": 0.829
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 16,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9224
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 9,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.8681
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9719
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5722,
+            "resolved": 14,
+            "splits": 2,
+            "merges": 2,
+            "missed": 0,
+            "iou": 0.853
+          }
+        }
+      },
+      "pg-wide": {
+        "2": {
+          "matched": 27,
+          "reference": 37,
+          "detections": 28,
+          "f1": 0.8308,
+          "height_mae": 0.223,
+          "distance": 0.603
+        },
+        "5": {
+          "matched": 27,
+          "reference": 37,
+          "detections": 28,
+          "f1": 0.8308,
+          "height_mae": 0.223,
+          "distance": 0.603
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 16,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9224
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 9,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.8681
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9719
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5722,
+            "resolved": 11,
+            "splits": 1,
+            "merges": 2,
+            "missed": 0,
+            "iou": 0.7237
+          }
+        }
+      },
+      "faib-watershed": {
+        "2": {
+          "matched": 37,
+          "reference": 37,
+          "detections": 37,
+          "f1": 1.0,
+          "height_mae": 0.0,
+          "distance": 0.0
+        },
+        "5": {
+          "matched": 37,
+          "reference": 37,
+          "detections": 37,
+          "f1": 1.0,
+          "height_mae": 0.0,
+          "distance": 0.0
+        },
+        "isolation": {
+          "1": {
+            "marked": 3115,
+            "anchors": 17,
+            "assigned": 3115,
+            "resolved": 17,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "1.5": {
+            "marked": 1742,
+            "anchors": 10,
+            "assigned": 1742,
+            "resolved": 10,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "2": {
+            "marked": 948,
+            "anchors": 6,
+            "assigned": 948,
+            "resolved": 6,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "3": {
+            "marked": 337,
+            "anchors": 3,
+            "assigned": 337,
+            "resolved": 3,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 1.0
+          },
+          "blind": {
+            "marked": 5722,
+            "anchors": 15,
+            "assigned": 5722,
+            "resolved": 14,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9043
+          }
+        }
+      }
+    },
+    "pooled": {
+      "sat": {
+        "2": {
+          "matched": 173,
+          "reference": 185,
+          "detections": 759,
+          "f1": 0.3665,
+          "height_mae": 0.809,
+          "distance": 0.809
+        },
+        "5": {
+          "matched": 183,
+          "reference": 185,
+          "detections": 759,
+          "f1": 0.3877,
+          "height_mae": 0.863,
+          "distance": 0.954
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 15863,
+            "resolved": 100,
+            "splits": 10,
+            "merges": 2,
+            "missed": 2,
+            "iou": 0.8862
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10437,
+            "resolved": 72,
+            "splits": 7,
+            "merges": 1,
+            "missed": 2,
+            "iou": 0.913
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 8744,
+            "resolved": 60,
+            "splits": 6,
+            "merges": 1,
+            "missed": 2,
+            "iou": 0.9153
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6120,
+            "resolved": 44,
+            "splits": 4,
+            "merges": 0,
+            "missed": 1,
+            "iou": 0.9475
+          }
+        }
+      },
+      "forainet": {
+        "2": {
+          "matched": 130,
+          "reference": 185,
+          "detections": 406,
+          "f1": 0.4399,
+          "height_mae": 0.536,
+          "distance": 0.861
+        },
+        "5": {
+          "matched": 158,
+          "reference": 185,
+          "detections": 406,
+          "f1": 0.5347,
+          "height_mae": 0.935,
+          "distance": 1.292
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 11718,
+            "resolved": 72,
+            "splits": 7,
+            "merges": 3,
+            "missed": 28,
+            "iou": 0.6354
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 8109,
+            "resolved": 54,
+            "splits": 6,
+            "merges": 1,
+            "missed": 17,
+            "iou": 0.6846
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 7074,
+            "resolved": 47,
+            "splits": 6,
+            "merges": 1,
+            "missed": 13,
+            "iou": 0.717
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 4916,
+            "resolved": 35,
+            "splits": 3,
+            "merges": 0,
+            "missed": 10,
+            "iou": 0.7467
+          }
+        }
+      },
+      "foresttools-fine": {
+        "2": {
+          "matched": 179,
+          "reference": 185,
+          "detections": 434,
+          "f1": 0.5784,
+          "height_mae": 0.268,
+          "distance": 0.88
+        },
+        "5": {
+          "matched": 181,
+          "reference": 185,
+          "detections": 434,
+          "f1": 0.5848,
+          "height_mae": 0.268,
+          "distance": 0.896
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 16392,
+            "resolved": 104,
+            "splits": 9,
+            "merges": 1,
+            "missed": 1,
+            "iou": 0.9324
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10782,
+            "resolved": 74,
+            "splits": 3,
+            "merges": 0,
+            "missed": 1,
+            "iou": 0.9657
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 9011,
+            "resolved": 63,
+            "splits": 3,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9753
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6133,
+            "resolved": 45,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9902
+          }
+        }
+      },
+      "foresttools-base": {
+        "2": {
+          "matched": 174,
+          "reference": 185,
+          "detections": 359,
+          "f1": 0.6397,
+          "height_mae": 0.269,
+          "distance": 0.871
+        },
+        "5": {
+          "matched": 181,
+          "reference": 185,
+          "detections": 359,
+          "f1": 0.6654,
+          "height_mae": 0.317,
+          "distance": 0.969
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 16392,
+            "resolved": 104,
+            "splits": 6,
+            "merges": 2,
+            "missed": 1,
+            "iou": 0.9291
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10782,
+            "resolved": 74,
+            "splits": 3,
+            "merges": 0,
+            "missed": 1,
+            "iou": 0.9664
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 9011,
+            "resolved": 63,
+            "splits": 3,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9762
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6133,
+            "resolved": 45,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9914
+          }
+        }
+      },
+      "foresttools-coarse": {
+        "2": {
+          "matched": 146,
+          "reference": 185,
+          "detections": 219,
+          "f1": 0.7228,
+          "height_mae": 0.289,
+          "distance": 0.893
+        },
+        "5": {
+          "matched": 155,
+          "reference": 185,
+          "detections": 219,
+          "f1": 0.7673,
+          "height_mae": 0.349,
+          "distance": 1.063
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 16393,
+            "resolved": 90,
+            "splits": 2,
+            "merges": 12,
+            "missed": 1,
+            "iou": 0.7968
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10783,
+            "resolved": 65,
+            "splits": 1,
+            "merges": 7,
+            "missed": 1,
+            "iou": 0.8355
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 9011,
+            "resolved": 57,
+            "splits": 1,
+            "merges": 4,
+            "missed": 0,
+            "iou": 0.8842
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6133,
+            "resolved": 44,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9626
+          }
+        }
+      },
+      "fora-fixed": {
+        "2": {
+          "matched": 98,
+          "reference": 185,
+          "detections": 128,
+          "f1": 0.6262,
+          "height_mae": 0.337,
+          "distance": 0.779
+        },
+        "5": {
+          "matched": 106,
+          "reference": 185,
+          "detections": 128,
+          "f1": 0.6773,
+          "height_mae": 0.676,
+          "distance": 1.047
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 16392,
+            "resolved": 68,
+            "splits": 4,
+            "merges": 21,
+            "missed": 1,
+            "iou": 0.622
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10789,
+            "resolved": 59,
+            "splits": 3,
+            "merges": 11,
+            "missed": 1,
+            "iou": 0.7456
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 9000,
+            "resolved": 53,
+            "splits": 2,
+            "merges": 7,
+            "missed": 1,
+            "iou": 0.7976
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6122,
+            "resolved": 42,
+            "splits": 1,
+            "merges": 2,
+            "missed": 1,
+            "iou": 0.9048
+          }
+        }
+      },
+      "fora-variable": {
+        "2": {
+          "matched": 81,
+          "reference": 185,
+          "detections": 111,
+          "f1": 0.5473,
+          "height_mae": 0.358,
+          "distance": 0.755
+        },
+        "5": {
+          "matched": 88,
+          "reference": 185,
+          "detections": 111,
+          "f1": 0.5946,
+          "height_mae": 0.805,
+          "distance": 1.008
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 16392,
+            "resolved": 50,
+            "splits": 3,
+            "merges": 25,
+            "missed": 1,
+            "iou": 0.4351
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10789,
+            "resolved": 47,
+            "splits": 2,
+            "merges": 9,
+            "missed": 1,
+            "iou": 0.6235
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 9000,
+            "resolved": 44,
+            "splits": 1,
+            "merges": 7,
+            "missed": 1,
+            "iou": 0.6797
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6122,
+            "resolved": 34,
+            "splits": 1,
+            "merges": 5,
+            "missed": 1,
+            "iou": 0.7367
+          }
+        }
+      },
+      "pg-raw": {
+        "2": {
+          "matched": 179,
+          "reference": 185,
+          "detections": 480,
+          "f1": 0.5383,
+          "height_mae": 0.264,
+          "distance": 0.856
+        },
+        "5": {
+          "matched": 181,
+          "reference": 185,
+          "detections": 480,
+          "f1": 0.5444,
+          "height_mae": 0.265,
+          "distance": 0.872
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 16400,
+            "resolved": 107,
+            "splits": 5,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9413
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10787,
+            "resolved": 75,
+            "splits": 2,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9676
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 9011,
+            "resolved": 63,
+            "splits": 2,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9724
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6133,
+            "resolved": 45,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.99
+          }
+        }
+      },
+      "pg-mean": {
+        "2": {
+          "matched": 169,
+          "reference": 185,
+          "detections": 199,
+          "f1": 0.8802,
+          "height_mae": 0.215,
+          "distance": 0.604
+        },
+        "5": {
+          "matched": 171,
+          "reference": 185,
+          "detections": 199,
+          "f1": 0.8906,
+          "height_mae": 0.221,
+          "distance": 0.667
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 16108,
+            "resolved": 89,
+            "splits": 1,
+            "merges": 12,
+            "missed": 4,
+            "iou": 0.7898
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10571,
+            "resolved": 66,
+            "splits": 1,
+            "merges": 6,
+            "missed": 3,
+            "iou": 0.8487
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 9010,
+            "resolved": 61,
+            "splits": 1,
+            "merges": 2,
+            "missed": 0,
+            "iou": 0.952
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6133,
+            "resolved": 44,
+            "splits": 1,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9633
+          }
+        }
+      },
+      "pg-wide": {
+        "2": {
+          "matched": 132,
+          "reference": 185,
+          "detections": 138,
+          "f1": 0.8173,
+          "height_mae": 0.212,
+          "distance": 0.556
+        },
+        "5": {
+          "matched": 134,
+          "reference": 185,
+          "detections": 138,
+          "f1": 0.8297,
+          "height_mae": 0.214,
+          "distance": 0.588
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 15891,
+            "resolved": 81,
+            "splits": 0,
+            "merges": 17,
+            "missed": 5,
+            "iou": 0.7056
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10354,
+            "resolved": 62,
+            "splits": 0,
+            "merges": 9,
+            "missed": 4,
+            "iou": 0.7794
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 8793,
+            "resolved": 58,
+            "splits": 0,
+            "merges": 4,
+            "missed": 1,
+            "iou": 0.8929
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6133,
+            "resolved": 44,
+            "splits": 0,
+            "merges": 1,
+            "missed": 0,
+            "iou": 0.9679
+          }
+        }
+      },
+      "faib-watershed": {
+        "2": {
+          "matched": 185,
+          "reference": 185,
+          "detections": 185,
+          "f1": 1.0,
+          "height_mae": 0.0,
+          "distance": 0.0
+        },
+        "5": {
+          "matched": 185,
+          "reference": 185,
+          "detections": 185,
+          "f1": 1.0,
+          "height_mae": 0.0,
+          "distance": 0.0
+        },
+        "isolation": {
+          "1": {
+            "marked": 16414,
+            "anchors": 107,
+            "assigned": 15993,
+            "resolved": 95,
+            "splits": 0,
+            "merges": 8,
+            "missed": 4,
+            "iou": 0.8552
+          },
+          "1.5": {
+            "marked": 10801,
+            "anchors": 75,
+            "assigned": 10456,
+            "resolved": 69,
+            "splits": 0,
+            "merges": 3,
+            "missed": 3,
+            "iou": 0.9052
+          },
+          "2": {
+            "marked": 9011,
+            "anchors": 63,
+            "assigned": 8793,
+            "resolved": 61,
+            "splits": 0,
+            "merges": 1,
+            "missed": 1,
+            "iou": 0.9623
+          },
+          "3": {
+            "marked": 6133,
+            "anchors": 45,
+            "assigned": 6133,
+            "resolved": 45,
+            "splits": 0,
+            "merges": 0,
+            "missed": 0,
+            "iou": 0.9998
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "village-of-port-alice",
+  "name": "Village of Port Alice",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://portalice.ca/wp-content/uploads/2024/11/Port-Alice-HNR-Bluerock-Oct-20-2024-v1.pdf",
+  "sourceDate": "2024-10",
+  "retrieved": "2026-12-23",
+  "note": "Interim Housing Needs Report, version 1.0, October 20, 2024.",
+  "statement": "The Village of Port Alice acknowledges that it is located within the traditional territory of the Kwakwaka'wakw people, and the Quatsino First Nation centred at the Quattishe Subdivision IR #18, Coal Harbour. According to the known ethnohistoric and ethnographic records for the Neroutsos Inlet, the area including Port Alice was situated within the tribal territories of the Huyalas (Hoyalas) and Gusgimukw (Koskimox) tribal group, the descendants of which are members of the Quatsino First Nation.",
+  "statementKind": "exact_statement",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From a 2024 housing report.",
+  "acknowledges": ["Kwakwaka'wakw people", "Quatsino First Nation"],
+  "territoryOf": ["Quatsino First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.42654,
+      "longitude": -127.48796,
+      "acknowledges": ["Kwakwaka'wakw people", "Quatsino First Nation"]
+    }
+  ]
+}

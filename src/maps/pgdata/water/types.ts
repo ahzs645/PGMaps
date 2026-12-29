@@ -1,3 +1,5 @@
+import type { WaterNoticeKind } from './noticeKinds'
+
 export type WaterBoundarySource = 'bcHealth' | 'regionalDistrict' | 'census' | 'watershed' | 'nrAdmin'
 export type WaterBoundaryLevel =
   | 'healthAuthority'
@@ -18,6 +20,7 @@ export type WaterBoundaryLevel =
 export type WaterLayerMode = 'facilities' | 'samples' | 'notices'
 export type WaterBoundaryMetric = 'facilities' | 'sampleRows' | 'avgSamplesPerFacility' | 'activeNotices'
 export type WaterPointCategory = 'facility' | 'samples' | 'notice'
+export const WATER_POINT_CATEGORIES: WaterPointCategory[] = ['facility', 'samples', 'notice']
 export type WaterSampleKindFilter = 'all' | WaterSampleRow['kind']
 
 export type BoundaryFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon>
@@ -47,6 +50,8 @@ export interface WaterFacility {
   geocodePartialMatch?: boolean
   noticeOnly?: boolean
   noticeIds?: string[]
+  /** One kind for each of the facility's notices, in the same order as `noticeIds`. */
+  noticeKinds?: WaterNoticeKind[]
   primarySource?: string
   mergeBucket?: string
   sourceCount?: number
@@ -69,6 +74,7 @@ export interface WaterNoticeRow {
   facilityId: string
   facilityName: string
   type: string
+  kind: WaterNoticeKind
   status: string
   date: Date | null
   latitude: number | null

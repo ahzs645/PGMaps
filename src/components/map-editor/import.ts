@@ -49,8 +49,9 @@ export async function readData(file: File) {
   if (ext === 'pdf') {
     const pdf = await import('pdfjs-dist')
     pdf.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
-    const reader = await pdf.getDocument({ data: await file.arrayBuffer() }).promise
+    const task = pdf.getDocument({ data: await file.arrayBuffer() })
     try {
+      const reader = await task.promise
       const texts = []
       for (let n = 1; n <= reader.numPages; n++) {
         const page = await reader.getPage(n)
@@ -59,7 +60,7 @@ export async function readData(file: File) {
       }
       return { text: texts.join('\n\n') }
     } finally {
-      await reader.destroy()
+      await task.destroy()
     }
   }
   let text = ''

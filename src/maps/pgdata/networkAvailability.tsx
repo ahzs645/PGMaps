@@ -1,9 +1,13 @@
+import {
+  CRTC_WIRELESS_COVERAGE_GEOJSON_URL,
+  prepareWirelessCoverage,
+  type NetworkAvailabilityFeatureCollection,
+} from '../networks/wirelessCoverage'
 import { useEffect, useState } from 'react'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
 import { fetchJson } from '@/lib/fetchJson'
-import { formatBytes, formatNumber } from '@/lib/format'
+import { formatBytes } from '@/lib/format'
 import { formatDate, useJsonManifest } from './shared'
 import { formatVectorStatus } from './miscDataUtils'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -53,30 +57,13 @@ export interface NetworkAvailabilityManifest {
   carrierFindings: NetworkAvailabilityCarrierFinding[]
 }
 
-export type NetworkAvailabilityProperties = {
-  id?: string | number
-  OBJECTID?: string | number
-  Year?: string | number
-  Speed?: string
-  year?: string | number
-  technology?: string
-  title?: string
-  source?: string
-  sourceLayer?: string
-  category?: string
-}
-
-export type NetworkAvailabilityFeature = GeoJSON.Feature<
-  GeoJSON.Polygon | GeoJSON.MultiPolygon,
-  NetworkAvailabilityProperties
->
-
-export type NetworkAvailabilityFeatureCollection = GeoJSON.FeatureCollection<
-  GeoJSON.Polygon | GeoJSON.MultiPolygon,
-  NetworkAvailabilityProperties
->
-
-const CRTC_WIRELESS_COVERAGE_GEOJSON_URL = '/data/network-availability/crtc-wireless-coverage-current.geojson.gz'
+export {
+  CRTC_WIRELESS_COVERAGE_PATH,
+  NETWORK_AVAILABILITY_MANIFEST_URL,
+  type NetworkAvailabilityProperties,
+  type NetworkAvailabilityFeature,
+  type NetworkAvailabilityFeatureCollection,
+} from '../networks/wirelessCoverage'
 
 export function networkAvailabilityTooltipHtml(properties: Record<string, unknown>): string {
   const technology = String(properties.technology ?? properties.title ?? 'Network coverage')
@@ -103,24 +90,7 @@ export function useNetworkAvailabilityLayer(enabled: boolean, version?: string |
       try {
         setError(null)
         const geojson = await fetchJson<NetworkAvailabilityFeatureCollection>(url, controller.signal)
-        setData({
-          ...geojson,
-          features: geojson.features
-            .map((feature, index) => ({
-              ...feature,
-              properties: {
-                ...(feature.properties ?? {}),
-                id: feature.properties?.id ?? feature.properties?.OBJECTID ?? index,
-              },
-            }))
-            .sort((a, b) => {
-              const order = { LTE: 0, '5G': 1 } as Record<string, number>
-              return (
-                (order[String(a.properties?.technology ?? '')] ?? 2) -
-                (order[String(b.properties?.technology ?? '')] ?? 2)
-              )
-            }),
-        })
+        if (!controller.signal.aborted) setData(prepareWirelessCoverage(geojson))
       } catch (err) {
         if ((err as Error).name === 'AbortError') return
         setError((err as Error).message || 'Unable to load network availability geometry')
@@ -134,19 +104,14 @@ export function useNetworkAvailabilityLayer(enabled: boolean, version?: string |
   return { data, error }
 }
 
-export function NetworkAvailabilitySidebar({
+/** The inventory's recommended use, its map sources and what each carrier's API offers. */
+export function NetworkAvailabilitySources({
   manifest,
-  layer,
 }: {
   manifest: ReturnType<typeof useJsonManifest<NetworkAvailabilityManifest>>
-  layer: ReturnType<typeof useNetworkAvailabilityLayer>
 }) {
   const mapDatasets = manifest.data?.datasets.filter((dataset) => dataset.geometry !== 'table') ?? []
   const carrierFindings = manifest.data?.carrierFindings ?? []
-  const snapshotFeatures = layer.data?.features ?? []
-  const snapshotBytes = manifest.data?.cartovistaResources?.find(
-    (dataset) => dataset.path === 'crtc-wireless-coverage-current.geojson.gz',
-  )?.gzipBytes
 
   return (
     <>
@@ -159,25 +124,6 @@ export function NetworkAvailabilitySidebar({
           )}
         </SidebarSection>
       )}
-      <SidebarSection title="Current Map Layer">
-        {layer.error ? (
-          <InlineAlert tone="error">{layer.error}</InlineAlert>
-        ) : layer.data ? (
-          <StatGroup
-            variant="tiles"
-            size="sm"
-            columns={2}
-            items={[
-              { label: 'Status', value: 'Loaded' },
-              { label: 'Features', value: formatNumber(snapshotFeatures.length) },
-              { label: 'Snapshot', value: formatBytes(snapshotBytes) },
-              { label: 'Year', value: '2024' },
-            ]}
-          />
-        ) : (
-          <InlineAlert loading>Loading CRTC LTE/5G coverage snapshot...</InlineAlert>
-        )}
-      </SidebarSection>
       {manifest.data?.recommendedUse && (
         <SidebarSection title="Recommended Source Strategy">
           <p className="text-xs leading-relaxed text-muted-foreground">{manifest.data.recommendedUse}</p>
@@ -189,7 +135,7 @@ export function NetworkAvailabilitySidebar({
             <article key={dataset.id} className="rounded border border-border bg-card p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-foreground">{dataset.title}</div>
+                  <div className="text-sm font-medium text-foreground">{dataset.title}</div>
                   <div className="text-xs text-muted-foreground">
                     {dataset.source} | {dataset.geometry} | {dataset.formats.join(', ')}
                   </div>

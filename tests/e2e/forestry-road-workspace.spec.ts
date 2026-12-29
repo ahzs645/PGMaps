@@ -1,5 +1,9 @@
+import { openWorkbench, selectWorkbench } from './road-workbench'
 import { inflateSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
+import { choose } from './styled-select'
+import { chooseExport } from './road-files'
+import { forceCanvasTerrainPreview } from './road-terrain-renderer'
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1512, height: 982 }, actionTimeout: 15000 })
 test.setTimeout(120000)
@@ -10,7 +14,7 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors
 }
@@ -45,26 +49,31 @@ test('Save contains project actions and downloads real map and report PDFs', asy
   const errors = await prepare(page)
   await expect(page.getByRole('tab', { name: 'Files', exact: true })).toHaveCount(0)
   const header = page.getByTestId('road-workspace-header')
+  await expect(header.getByRole('img', { name: 'DDC Access' })).toBeVisible()
   await expect(header.getByRole('button', { name: 'Projects', exact: true })).toBeVisible()
-  await expect(header.getByText(/synthetic training project/)).not.toBeVisible()
+  // The header names the open project; its name is a button that renames it.
+  await expect(header.getByTestId('road-project-name')).toContainText('synthetic training project')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Save & export', exact: true })
   await expect(dialog).toBeVisible()
   await dialog.getByLabel('Project name', { exact: true }).fill('Road workspace review')
   const project = await download(page, 'Save project JSON')
   expect(JSON.parse(project.bytes.toString()).name).toBe('Road workspace review')
-  const map = await download(page, 'Map PDF')
+  await chooseExport(page, 'Map PDF')
+  const map = await download(page, 'Download Map PDF')
   expect(map.file.suggestedFilename()).toBe('Road-workspace-review-map.pdf')
   expect(map.bytes.subarray(0, 5).toString()).toBe('%PDF-')
   expect(map.bytes.length).toBeGreaterThan(10000)
+  expect(pdfContents(map.bytes)).toContain('DDC Access | Current plan view')
   await map.file.saveAs(testInfo.outputPath('map.pdf'))
-  await expect(dialog.getByRole('button', { name: 'Report PDF', exact: true })).toBeEnabled()
-  const report = await download(page, 'Report PDF')
+  await expect(await chooseExport(page, 'Report PDF')).toBeEnabled()
+  const report = await download(page, 'Download Report PDF')
   expect(report.file.suggestedFilename()).toBe('Road-workspace-review-report.pdf')
   expect(report.bytes.subarray(0, 5).toString()).toBe('%PDF-')
   expect(report.bytes.length).toBeGreaterThan(10000)
   const contents = pdfContents(report.bytes)
   for (const label of [
+    'DDC Access | Preliminary planning',
     'Source:',
     'Vertical reference:',
     'Sampling interval:',
@@ -77,7 +86,7 @@ test('Save contains project actions and downloads real map and report PDFs', asy
   expect(errors).toEqual([])
 })
 
-test('panels close and restore, and divider drags preserve the map drawing buffer', async ({ page }) => {
+test('panels close and restore, and the map keeps its canvas through a divider drag', async ({ page }) => {
   const errors = await prepare(page)
   const canvas = page.locator('[data-testid="road-plan-view"] canvas.maplibregl-canvas')
   const originalCanvas = await canvas.elementHandle()
@@ -88,9 +97,9 @@ test('panels close and restore, and divider drags preserve the map drawing buffe
   await page.mouse.down()
   await page.mouse.move(box.x + 100, box.y + 20, { steps: 8 })
   await expect.poll(() => canvas.evaluate((el) => el.clientWidth)).not.toBe(before.css)
-  expect(await canvas.evaluate((el) => el.width)).toBe(before.width)
-  await page.mouse.up()
+  // The drawing buffer follows during the drag: scaling the old frame would strand the HTML markers.
   await expect.poll(() => canvas.evaluate((el) => el.width)).not.toBe(before.width)
+  await page.mouse.up()
   const profile = page.getByRole('region', { name: 'Road profile · ground & formation', exact: true })
   const height = (await profile.boundingBox())!.height
   await page.getByRole('button', { name: 'Close detail view panel', exact: true }).click()
@@ -99,7 +108,7 @@ test('panels close and restore, and divider drags preserve the map drawing buffe
   await page.getByRole('button', { name: 'Screen presets & panels', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Show detail view panel', exact: true }).check()
   await page
-    .getByRole('dialog', { name: 'Screen layouts', exact: true })
+    .getByRole('dialog', { name: 'Screen presets & panels', exact: true })
     .getByRole('button', { name: 'Close', exact: true })
     .click()
   await expect(page.getByTestId('road-section-chart')).toBeVisible()
@@ -108,7 +117,7 @@ test('panels close and restore, and divider drags preserve the map drawing buffe
   await page.getByRole('button', { name: 'Screen presets & panels', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Show plan panel', exact: true }).check()
   await page
-    .getByRole('dialog', { name: 'Screen layouts', exact: true })
+    .getByRole('dialog', { name: 'Screen presets & panels', exact: true })
     .getByRole('button', { name: 'Close', exact: true })
     .click()
   await expect(canvas).toBeVisible()
@@ -128,8 +137,7 @@ test('panels close and restore, and divider drags preserve the map drawing buffe
     ['Map only', 'plan', false, false],
     ['Linked overview', 'linked', true, true],
   ] as const) {
-    await page.getByRole('combobox', { name: 'Road view layout', exact: true }).click()
-    await page.getByRole('option', { name: label, exact: true }).click()
+    await choose(page.getByRole('combobox', { name: 'Road view layout', exact: true }), { label: label })
     await expect(page.getByTestId('road-connected-layout')).toHaveAttribute('data-layout', layout)
     expect(await page.locator('[data-pane="profile"]').isVisible()).toBe(profileVisible)
     expect(await page.locator('[data-pane="detail"]').isVisible()).toBe(detailVisible)
@@ -139,21 +147,22 @@ test('panels close and restore, and divider drags preserve the map drawing buffe
 })
 
 test('map settings use styled controls and terrain supports zoom, pan and a compact renderer', async ({ page }) => {
+  // Preserve coverage of Canvas2D paint and the fallback's compact SVG road overlay.
+  await forceCanvasTerrainPreview(page)
   const errors = await prepare(page)
   const fit = (await page.getByRole('button', { name: 'Fit road alignments', exact: true }).boundingBox())!
   const zoom = (await page.getByRole('button', { name: 'Zoom in', exact: true }).boundingBox())!
   expect(fit.y + fit.height).toBeLessThanOrEqual(zoom.y)
-  await page.getByRole('combobox', { name: 'Terrain display', exact: true }).click()
-  await page.getByRole('option', { name: 'Slope', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Terrain display', exact: true }), { label: 'Slope' })
   await page.getByRole('button', { name: 'Expand legend', exact: true }).click()
   await expect(page.getByLabel('Terrain slope in degrees')).toBeVisible()
   await page.getByRole('button', { name: 'Map display settings', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Contours', exact: true }).uncheck()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Map display settings', exact: true })).toHaveCount(0)
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: '3D', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: '3D' })
   const preview = page.getByTestId('road-terrain-preview')
+  await expect(preview).toHaveAttribute('data-renderer', 'canvas')
   const ground = page.getByTestId('road-ground-canvas')
   await expect(ground).toHaveAttribute('data-face-count', /^[1-9][0-9]*$/)
   expect(
@@ -194,16 +203,14 @@ test('map settings use styled controls and terrain supports zoom, pan and a comp
 
 test('engineering settings locate features across the connected views', async ({ page }) => {
   const errors = await prepare(page)
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: 'Pegs', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: 'Pegs' })
   const help = page.getByRole('button', { name: 'About peg measurements', exact: true })
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   await help.focus()
   await expect(page.getByRole('tooltip')).toContainText('HD and grade describe straight peg-to-peg legs')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('tooltip')).toHaveCount(0)
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: 'Section', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: 'Section' })
 
   await page
     .getByRole('tablist', { name: 'Road workflow', exact: true })
@@ -243,11 +250,9 @@ test('engineering settings locate features across the connected views', async ({
       }),
     )
     .toBe(true)
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: 'Mass haul', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: 'Mass haul' })
   await expect(page.getByTestId('road-mass-chart').getByTestId('road-chart-selection')).toBeVisible()
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: '3D', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: '3D' })
   await expect(page.getByTestId('road-terrain-preview').locator('polygon[fill="#e11d48"]')).not.toHaveCount(0)
   await page.getByRole('button', { name: 'Clear selection', exact: true }).click()
   await expect(page.getByTestId('road-chart-selection')).toHaveCount(0)
@@ -303,13 +308,19 @@ test('loading notifications align inline without a dismiss button and errors rem
     .getByRole('tab', { name: 'Terrain', exact: true })
     .click()
   await page.getByRole('button', { name: 'Load BC 1 m LiDAR sample', exact: true }).click()
+  // A sample replaces the open project, so it asks first.
+  await page.getByTestId('road-open-sample').getByRole('button', { name: 'Open as a new project' }).click()
   const toast = page.getByTestId('workspace-toast-loading')
   await expect(toast).toContainText('Reading the published')
+  // Road jobs join the app's one notification stack, in the bottom-right corner.
+  await expect(toast).toHaveAttribute('role', 'status')
   const box = (await toast.boundingBox())!
-  expect(box.y).toBeLessThan(30)
-  await expect(toast.getByRole('button', { name: 'Dismiss loading notification', exact: true })).toHaveCount(0)
+  const viewport = page.viewportSize()!
+  expect(viewport.height - (box.y + box.height)).toBeLessThan(40)
+  expect(viewport.width - (box.x + box.width)).toBeLessThan(40)
+  await expect(toast.getByRole('button', { name: /^Dismiss/ })).toHaveCount(0)
   const icon = (await toast.locator('svg').first().boundingBox())!
-  const message = (await toast.getByRole('status').boundingBox())!
+  const message = (await toast.locator('[data-notification-message]').boundingBox())!
   expect(Math.abs(icon.y + icon.height / 2 - (message.y + message.height / 2))).toBeLessThanOrEqual(1)
   releaseManifest()
   await expect.poll(() => terrainRequested).toBe(true)
@@ -322,5 +333,47 @@ test('loading notifications align inline without a dismiss button and errors rem
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
   await error.getByRole('button', { name: 'Dismiss error notification', exact: true }).click()
   await expect(error).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a preset always shows its own panels, whichever control picks it', async ({ page }) => {
+  const errors = await prepare(page)
+  const picker = page.getByRole('combobox', { name: 'Road view layout', exact: true })
+  const pick = async (label: string) => {
+    await choose(picker, { label })
+  }
+  const openDialog = async () => {
+    await page.getByRole('button', { name: 'Screen presets & panels', exact: true }).click()
+    return page.getByRole('dialog', { name: 'Screen presets & panels', exact: true })
+  }
+  const profile = page.locator('[data-pane="profile"]')
+  const detail = page.locator('[data-pane="detail"]')
+
+  await pick('Map only')
+  await expect(profile).toBeHidden()
+  const dialog = await openDialog()
+  await dialog.getByRole('checkbox', { name: 'Show profile panel', exact: true }).check()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(profile).toBeVisible()
+  await expect(picker).toHaveText('Map only · edited')
+
+  // The picker offers the plain preset while edited, and choosing it restores the preset.
+  await pick('Map only')
+  await expect(profile).toBeHidden()
+  await expect(picker).toHaveText('Map only')
+
+  // The same holds for the dialog's card, and after leaving and returning.
+  const again = await openDialog()
+  await again.getByRole('checkbox', { name: 'Show detail view panel', exact: true }).check()
+  await again.getByRole('button', { name: 'Map only', exact: true }).click()
+  await expect(detail).toBeHidden()
+  await pick('Linked overview')
+  await expect(detail).toBeVisible()
+  await pick('Map only')
+  await expect(detail).toBeHidden()
+  await page.reload()
+  await selectWorkbench(page)
+  await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
+  await expect(page.locator('[data-pane="detail"]')).toBeHidden()
   expect(errors).toEqual([])
 })

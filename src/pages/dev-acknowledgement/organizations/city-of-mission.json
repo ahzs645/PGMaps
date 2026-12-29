@@ -4,20 +4,22 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.mission.ca/council-government/indigenous-relations",
-  "note": "Traditional territory of the Stó:lō.",
-  "statement": "This place is situated on the unceded, ancestral, and shared territory of the Stó:lō people, who have occupied these lands since time immemorial.",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Stó:lō Nation"
+  "retrieved": "2026-12-22",
+  "note": "Names the Stó:lō people and six First Nations.",
+  "statement": "This place is situated on the unceded, ancestral, and shared territory of the Stó:lō people, who have occupied these lands since time immemorial. The City of Mission is located on Leq’á:mel, Semá:th, Kwantlen, Sq’éwlets, Máthxwi, and Katzie traditional territories.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Stó:lō people", "Leq’á:mel", "Semá:th", "Kwantlen", "Sq’éwlets", "Máthxwi", "Katzie"],
+  "territoryOf": ["Leq’á:mel", "Semá:th", "Kwantlen", "Sq’éwlets", "Máthxwi", "Katzie"],
+  "territoryExcerpt": "The City of Mission is located on Leq’á:mel, Semá:th, Kwantlen, Sq’éwlets, Máthxwi, and Katzie traditional territories.",
+  "alsoTerritoryOf": [
+    { "names": ["Stó:lō people"], "excerpt": "the unceded, ancestral, and shared territory of the Stó:lō people" }
   ],
   "campuses": [
     {
       "name": "Municipal Hall",
-      "latitude": 49.133,
-      "longitude": -122.31,
-      "acknowledges": [
-        "Stó:lō Nation"
-      ]
+      "latitude": 49.1591,
+      "longitude": -122.2838,
+      "acknowledges": ["Stó:lō people", "Leq’á:mel", "Semá:th", "Kwantlen", "Sq’éwlets", "Máthxwi", "Katzie"]
     }
   ]
 }

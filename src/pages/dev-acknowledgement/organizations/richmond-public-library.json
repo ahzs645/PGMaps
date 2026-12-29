@@ -3,12 +3,12 @@
   "name": "Richmond Public Library",
   "sector": "library",
   "framing": "single_specific",
-  "sourceUrl": "https://rpl.yourlibrary.ca/wp-content/uploads/2025/06/Board-Meeting-Agenda-May282025.pdf",
-  "note": "hən̓q̓əmin̓əm̓-speaking Musqueam peoples.",
+  "sourceUrl": "https://www.yourlibrary.ca/wp-content/uploads/2025/11/BoardMeetingPackageJuly262023Final.pdf#page=1",
+  "note": "The library board’s acknowledgment recognizes hən̓q̓əmin̓əm̓-speaking Peoples.",
   "statement": "The Richmond Public Library is located on the ancestral territory of the hən̓q̓əmin̓əm̓",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Musqueam"
+    "hən̓q̓əmin̓əm̓-speaking Peoples"
   ],
   "campuses": [
     {
@@ -16,7 +16,7 @@
       "latitude": 49.1705,
       "longitude": -123.1366,
       "acknowledges": [
-        "Musqueam"
+        "hən̓q̓əmin̓əm̓-speaking Peoples"
       ]
     }
   ]

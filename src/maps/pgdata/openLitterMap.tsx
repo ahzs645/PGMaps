@@ -1,9 +1,25 @@
+import { litterClusters } from '@/lib/mapApps/clusters'
+import { litterHexKey, pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { useCallback, useMemo, useState } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { countTimeline, inSpan, timelineRange } from '@/lib/mapApps/mapTimelines'
+import { reportDay } from '@/lib/mapApps/reportRange'
 import { Trash2 } from 'lucide-react'
-import { MapClusterLayer, MapMarker, MapPopup, MarkerContent, useMap } from '@/components/ui/map'
-import { MapFillLayer, MapHeatmapLayer } from '@/components/ui/map-layers'
+import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
+import { defineTableSource } from '@/components/map/useMapTable'
+import { MapMarker, MapPopup, MarkerContent, useMap } from '@/components/ui/map'
+import { DensityLayer } from '@/components/map/DensityLayer'
+import {
+  buildLitterHexes,
+  HEX_LINE,
+  HEX_SIZE_M,
+  hexFillColor,
+  hexLineOpacityForZoom,
+  hexOpacityForZoom,
+  hexSizeForZoom,
+} from './litterHex'
+import { MapFillLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import {
   InlineAlert,
@@ -17,22 +33,31 @@ import {
   ToggleChip,
 } from '@/components/ui/map-panels'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
+import { ListHeader } from '@/components/ui/result-list'
 import { AppSelect } from '@/components/ui/select'
 import { StatGroup } from '@/components/ui/stat-group'
 import { TextButton } from '@/components/ui/text-button'
-import type { TimelineWindowOption } from '@/components/ui/timeline'
 import { useFetchData } from '@/hooks/useFetchData'
 import { formatDate, useJsonManifest } from './shared'
-import { colorForKey, hexToRgba } from '@/lib/color'
+import {
+  ALL_CATEGORIES,
+  ALL_OBJECTS,
+  buildLitterBands as litterBands,
+  formatLitterName,
+  formatLitterNames,
+  getCategories,
+  getCategoryColor,
+  getDrawnCategory,
+  litterDensity,
+  litterIncludes,
+  litterWeight,
+  litterWeightStops,
+} from './litterStyle'
+export { formatLitterName } from './litterStyle'
+export function buildLitterBands(features: OpenLitterPointFeature[]) {
+  return litterBands(features)
+}
 import { formatBytes, formatNumber } from '@/lib/format'
-
-export const OPEN_LITTER_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
-  { value: 1, label: '1 mo' },
-  { value: 3, label: '3 mo' },
-  { value: 6, label: '6 mo' },
-  { value: 12, label: '12 mo' },
-  { value: -1, label: 'Cumul.' },
-]
 
 interface LitterSummaryEntry {
   name: string
@@ -110,277 +135,74 @@ interface OpenLitterMapProperties {
 type OpenLitterPointFeature = GeoJSON.Feature<GeoJSON.Point, OpenLitterMapProperties>
 type OpenLitterPointCollection = GeoJSON.FeatureCollection<GeoJSON.Point, OpenLitterMapProperties>
 
-interface OpenLitterHexProperties {
-  id: string
-  recordCount: number
-  litterCount: number
-  topCategory: string
-  categories: LitterSummaryEntry[]
-  hexSizeM: number
-}
+const MAX_LISTED_CONTRIBUTORS = 6
+const MAX_LEGEND_CATEGORIES = 16
+// These lists sit inside a padded block, so the header takes no bar of its own.
+const INLINE_LIST_HEADER_CLASS = 'mb-1 border-0 bg-transparent p-0 backdrop-blur-none'
 
-type OpenLitterHexCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon, OpenLitterHexProperties>
-
-type OpenLitterPointProperties = OpenLitterMapProperties & {
-  featureKey: string
-  primaryCategory: string
-}
-
-const ALL_CATEGORIES = 'all'
-const ALL_OBJECTS = 'all'
-
-const CATEGORY_COLORS: Record<string, string> = {
-  alcohol: '#7c3aed',
-  art: '#db2777',
-  brands: '#0f766e',
-  coffee: '#92400e',
-  dumping: '#475569',
-  food: '#f97316',
-  industrial: '#64748b',
-  other: '#64748b',
-  plastic: '#2563eb',
-  sanitary: '#be123c',
-  smoking: '#dc2626',
-  softdrinks: '#0891b2',
-  // Pinned to the colour the previous hash gave it, so the switch to colorForKey
-  // did not repaint a category already in the extract.
-  marine: '#ea580c',
-}
-
-/** Hex fill stops, low to high. The layer and its legend both read this so they cannot drift. */
-const HEX_COUNT_RAMP = ['#fef3c7', '#fb923c', '#dc2626'] as const
-
-/** Heatmap density stops above the transparent floor, shared with the legend for the same reason. */
-const HEATMAP_RAMP = ['#fde68a', '#fb923c', '#ef4444', '#7f1d1d'] as const
-
-const FALLBACK_COLORS = ['#0d9488', '#9333ea', '#ca8a04', '#0369a1', '#be185d', '#65a30d', '#ea580c', '#4f46e5']
-
-function getCategoryColor(category: string): string {
-  return colorForKey(category, CATEGORY_COLORS, FALLBACK_COLORS)
-}
-
-function parseLitterDate(feature: OpenLitterPointFeature): Date | null {
-  const value = feature.properties.datetime
-  if (!value) return null
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? null : parsed
-}
+const litterDay = (feature: OpenLitterPointFeature) => reportDay(feature.properties.datetime)
 
 /** An unparseable source date is shown as given rather than hidden behind "Unknown". */
 function formatLitterDate(value: string | null): string {
   return formatDate(value, { fallback: value || 'Unknown' })
 }
 
-// OpenLitterMap ships raw snake_case / lowercase tags (e.g. "beer_can",
-// "softdrinks"). These overrides cover names that a plain title-casing pass
-// would leave awkward; everything else falls through to the generic formatter.
-const LITTER_NAME_OVERRIDES: Record<string, string> = {
-  softdrinks: 'Soft drinks',
-  petfood: 'Pet food',
-  fastfood: 'Fast food',
-  dogpoo: 'Dog waste',
-  dumping: 'Illegal dumping',
-  ppe: 'PPE',
-  sup: 'Single-use plastic',
-  tv: 'TV',
-  diy: 'DIY',
-  bbq: 'BBQ',
-  other: 'Other',
-}
-
-/** Turn a raw litter tag into a human-readable label without losing its identity. */
-export function formatLitterName(name: string | null | undefined): string {
-  if (!name) return 'Unknown'
-  const key = name.trim().toLowerCase()
-  if (LITTER_NAME_OVERRIDES[key]) return LITTER_NAME_OVERRIDES[key]
-  const spaced = name.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
-  if (!spaced) return 'Unknown'
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
-}
-
-/** Join a list of raw litter tags into a display string, formatting each. */
-function formatLitterNames(names: string[] | null | undefined, fallback = 'Unknown'): string {
-  if (!names || names.length === 0) return fallback
-  return names.map((name) => formatLitterName(name)).join(', ')
-}
-
 function getFeatureKey(feature: OpenLitterPointFeature): string {
   return `olm:${feature.properties.sourceId ?? feature.properties.id}`
 }
 
-function getPrimaryCategory(feature: OpenLitterPointFeature): string {
-  return feature.properties.categoryNames?.[0] || 'Unknown'
-}
+const LITTER_RECORD_COLUMNS = [
+  textColumn<OpenLitterPointFeature>('categories', 'Categories', (feature) =>
+    formatLitterNames(feature.properties.categoryNames),
+  ),
+  textColumn<OpenLitterPointFeature>(
+    'objects',
+    'Objects',
+    (feature) => formatLitterNames(feature.properties.objectNames),
+    { width: 240 },
+  ),
+  textColumn<OpenLitterPointFeature>('materials', 'Materials', (feature) =>
+    formatLitterNames(feature.properties.materialNames),
+  ),
+  numberColumn<OpenLitterPointFeature>('litterCount', 'Items', (feature) => feature.properties.litterCount, {
+    format: String,
+    width: 90,
+  }),
+  dateColumn<OpenLitterPointFeature>('observed', 'Observed', (feature) => feature.properties.datetime),
+  textColumn<OpenLitterPointFeature>(
+    'pickedUp',
+    'Picked up',
+    (feature) => (feature.properties.pickedUp ? 'Yes' : 'No'),
+    { width: 100 },
+  ),
+  textColumn<OpenLitterPointFeature>('contributor', 'Contributor', (feature) => feature.properties.name || 'Unknown'),
+  textColumn<OpenLitterPointFeature>('team', 'Team', (feature) => feature.properties.team, { defaultHidden: true }),
+]
 
-function hexSizeForZoom(zoom: number, baseSizeM: number): number {
-  if (zoom < 10) return Math.max(baseSizeM * 2.4, 800)
-  if (zoom < 11) return Math.max(baseSizeM * 1.8, 650)
-  if (zoom < 12) return Math.max(baseSizeM * 1.35, 475)
-  if (zoom < 13) return baseSizeM
-  if (zoom < 14) return Math.max(baseSizeM * 0.65, 225)
-  if (zoom < 15) return Math.max(baseSizeM * 0.34, 120)
-  if (zoom < 16) return Math.max(baseSizeM * 0.22, 75)
-  if (zoom < 17) return Math.max(baseSizeM * 0.16, 55)
-  return Math.max(baseSizeM * 0.12, 40)
-}
-
-function hexOpacityForZoom(zoom: number): number {
-  if (zoom < 11) return 0.84
-  if (zoom < 12.5) return 0.66
-  if (zoom < 13.5) return 0.5
-  if (zoom < 14.5) return 0.32
-  return 0.16
-}
-
-function hexLineOpacityForZoom(zoom: number): number {
-  if (zoom < 12.5) return 0.46
-  if (zoom < 14) return 0.3
-  return 0.16
-}
-
-function hexScaleMax(hexes: OpenLitterHexCollection | null): number {
-  const counts = (hexes?.features ?? [])
-    .map((feature) => feature.properties.litterCount)
-    .filter((count) => count > 0)
-    .sort((a, b) => a - b)
-
-  if (counts.length === 0) return 10
-
-  const percentileIndex = Math.min(counts.length - 1, Math.floor(counts.length * 0.9))
-  return Math.max(10, counts[percentileIndex])
-}
-
-function buildClientHexAggregate(
+export function buildLitterClusterData(
   features: OpenLitterPointFeature[],
-  bounds: [number, number, number, number],
-  sizeM: number,
-): OpenLitterHexCollection {
-  const centerLat = (bounds[1] + bounds[3]) / 2
-  const metersPerLng = 111_320 * Math.cos((centerLat * Math.PI) / 180)
-  const metersPerLat = 110_540
-  const minX = bounds[0] * metersPerLng
-  const maxX = bounds[2] * metersPerLng
-  const minY = bounds[1] * metersPerLat
-  const maxY = bounds[3] * metersPerLat
-  const radius = sizeM
-  const dx = Math.sqrt(3) * radius
-  const dy = 1.5 * radius
-  const hexes: Array<{
-    id: string
-    row: number
-    col: number
-    geometry: GeoJSON.Polygon
-    points: OpenLitterPointFeature[]
-  }> = []
-  const hexByGrid = new Map<string, (typeof hexes)[number]>()
-
-  for (let y = minY - radius, row = 0; y <= maxY + radius; y += dy, row += 1) {
-    const offset = row % 2 === 0 ? 0 : dx / 2
-    for (let x = minX - dx, col = 0; x <= maxX + dx; x += dx, col += 1) {
-      const hex = {
-        id: `hex-${row}-${col}`,
-        row,
-        col,
-        geometry: clientHexPolygon(x + offset, y, radius, metersPerLng, metersPerLat),
-        points: [],
-      }
-      hexes.push(hex)
-      hexByGrid.set(`${row}:${col}`, hex)
-    }
-  }
-
-  for (const feature of features) {
-    const [lng, lat] = feature.geometry.coordinates
-    const projectedX = lng * metersPerLng
-    const projectedY = lat * metersPerLat
-    const approximateRow = Math.round((projectedY - (minY - radius)) / dy)
-    let hex: (typeof hexes)[number] | undefined
-
-    for (let rowDelta = -2; rowDelta <= 2 && !hex; rowDelta += 1) {
-      const row = approximateRow + rowDelta
-      const offset = row % 2 === 0 ? 0 : dx / 2
-      const rowStartX = minX - dx + offset
-      const approximateCol = Math.round((projectedX - rowStartX) / dx)
-
-      for (let colDelta = -2; colDelta <= 2; colDelta += 1) {
-        const candidate = hexByGrid.get(`${row}:${approximateCol + colDelta}`)
-        if (candidate && pointInRing(lng, lat, candidate.geometry.coordinates[0])) {
-          hex = candidate
-          break
-        }
-      }
-    }
-
-    hex?.points.push(feature)
-  }
-
+  categories: string[],
+  selectedCategory: string,
+): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  const bandIndexByCategory = new Map(categories.map((category, index) => [category, index]))
   return {
     type: 'FeatureCollection',
-    features: hexes
-      .filter((hex) => hex.points.length > 0)
-      .map((hex) => {
-        const categories = new Map<string, LitterSummaryEntry>()
-        let litterCount = 0
-        for (const feature of hex.points) {
-          const count = Number(feature.properties.litterCount) || 1
-          litterCount += count
-          for (const category of feature.properties.categoryNames?.length
-            ? feature.properties.categoryNames
-            : ['Unknown']) {
-            const entry = categories.get(category) ?? { name: category, count: 0, litter: 0 }
-            entry.count += 1
-            entry.litter += count
-            categories.set(category, entry)
-          }
-        }
-        const categoryList = Array.from(categories.values()).sort(
-          (a, b) => b.litter - a.litter || b.count - a.count || a.name.localeCompare(b.name),
-        )
-        return {
-          type: 'Feature',
-          geometry: hex.geometry,
-          properties: {
-            id: hex.id,
-            recordCount: hex.points.length,
-            litterCount,
-            topCategory: categoryList[0]?.name ?? 'Unknown',
-            categories: categoryList.slice(0, 12),
-            hexSizeM: sizeM,
-          },
-        }
-      }),
+    features: features.map((feature) => {
+      const category = getDrawnCategory(feature, selectedCategory)
+      const items = Number(feature.properties.litterCount) || 1
+      return {
+        type: 'Feature',
+        geometry: feature.geometry,
+        properties: {
+          featureKey: getFeatureKey(feature),
+          color: getCategoryColor(category),
+          bandIndex: bandIndexByCategory.get(category) ?? 0,
+          spiderTitle: `${formatLitterNames(feature.properties.categoryNames)} · ${formatNumber(items)} item${items === 1 ? '' : 's'}`,
+          spiderSubtitle: formatLitterDate(feature.properties.datetime),
+        },
+      }
+    }),
   }
-}
-
-function clientHexPolygon(
-  centerX: number,
-  centerY: number,
-  radius: number,
-  metersPerLng: number,
-  metersPerLat: number,
-): GeoJSON.Polygon {
-  const coordinates: GeoJSON.Position[] = []
-  for (let index = 0; index < 6; index += 1) {
-    const angle = (Math.PI / 180) * (60 * index - 30)
-    const x = centerX + radius * Math.cos(angle)
-    const y = centerY + radius * Math.sin(angle)
-    coordinates.push([x / metersPerLng, y / metersPerLat])
-  }
-  coordinates.push(coordinates[0])
-  return { type: 'Polygon', coordinates: [coordinates] }
-}
-
-function pointInRing(lng: number, lat: number, ring: GeoJSON.Position[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const xi = ring[i][0]
-    const yi = ring[i][1]
-    const xj = ring[j][0]
-    const yj = ring[j][1]
-    const intersects = yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
-    if (intersects) inside = !inside
-  }
-  return inside
 }
 
 export function useOpenLitterMapData(
@@ -390,6 +212,7 @@ export function useOpenLitterMapData(
   initialShowHeatmap: string | null = null,
   initialShowHexes: string | null = null,
   initialObject: string | null = null,
+  opensWith: URLSearchParams | null = null,
 ) {
   const [selectedCategory, setSelectedCategoryState] = useState(initialCategory || ALL_CATEGORIES)
   const [selectedObject, setSelectedObjectState] = useState(initialObject || ALL_OBJECTS)
@@ -397,15 +220,6 @@ export function useOpenLitterMapData(
   const [showHeatmap, setShowHeatmap] = useState(initialShowHeatmap === '1')
   const [showHexes, setShowHexes] = useState(initialShowHexes === '1')
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
-  } = useTimelineState(3)
 
   const manifest = useJsonManifest<OpenLitterMapManifest>(active ? '/data/open-litter-map/manifest.json' : null)
   const points = useFetchData<OpenLitterPointCollection>(
@@ -427,11 +241,7 @@ export function useOpenLitterMapData(
   }, [])
 
   const categoryFilteredFeatures = useMemo(
-    () =>
-      features.filter((feature) => {
-        if (selectedCategory === ALL_CATEGORIES) return true
-        return feature.properties.categoryNames?.includes(selectedCategory)
-      }),
+    () => features.filter((feature) => litterIncludes(feature, selectedCategory)),
     [features, selectedCategory],
   )
 
@@ -452,80 +262,27 @@ export function useOpenLitterMapData(
 
   const scopedFeatures = useMemo(() => {
     if (selectedObject === ALL_OBJECTS) return categoryFilteredFeatures
-    return categoryFilteredFeatures.filter((feature) => feature.properties.objectNames?.includes(selectedObject))
+    return categoryFilteredFeatures.filter((feature) => litterIncludes(feature, ALL_CATEGORIES, selectedObject))
   }, [categoryFilteredFeatures, selectedObject])
 
-  const dateRange = useMemo(() => {
-    if (features.length === 0) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    let min: Date | null = null
-    let max: Date | null = null
-    for (const feature of features) {
-      const date = parseLitterDate(feature)
-      if (!date) continue
-      if (!min || date < min) min = date
-      if (!max || date > max) max = date
-    }
-    if (!min || !max) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    return { start: min, end: max }
-  }, [features])
+  const timeline = useMapTimeline(
+    'openLitterMap',
+    useMemo(() => timelineRange(features.map(litterDay)), [features]),
+    opensWith,
+  )
+  const { span } = timeline
 
-  const effectiveTimelineDate = useMemo(() => {
-    if (timelineDate) return timelineDate
-    return features.length > 0 ? new Date(dateRange.end.getFullYear(), dateRange.end.getMonth(), 1) : null
-  }, [dateRange.end, features.length, timelineDate])
+  const filteredFeatures = useMemo(
+    () => (span ? scopedFeatures.filter((feature) => inSpan(litterDay(feature), span)) : scopedFeatures),
+    [scopedFeatures, span],
+  )
 
-  const timelineFilterRange = useMemo(() => {
-    if (!timelineEnabled || !effectiveTimelineDate) return null
-    const isCumulative = timelineWindowSize === -1
-    const start = isCumulative
-      ? new Date(dateRange.start.getFullYear(), dateRange.start.getMonth(), 1)
-      : new Date(effectiveTimelineDate.getFullYear(), effectiveTimelineDate.getMonth(), 1)
-    const end = isCumulative
-      ? new Date(effectiveTimelineDate.getFullYear(), effectiveTimelineDate.getMonth() + 1, 0, 23, 59, 59, 999)
-      : new Date(
-          effectiveTimelineDate.getFullYear(),
-          effectiveTimelineDate.getMonth() + timelineWindowSize,
-          0,
-          23,
-          59,
-          59,
-          999,
-        )
-    return { start: start.getTime(), end: end.getTime() }
-  }, [dateRange.start, effectiveTimelineDate, timelineEnabled, timelineWindowSize])
-
-  const filteredFeatures = useMemo(() => {
-    if (!timelineFilterRange) return scopedFeatures
-    return scopedFeatures.filter((feature) => {
-      const date = parseLitterDate(feature)
-      if (!date) return false
-      const time = date.getTime()
-      return time >= timelineFilterRange.start && time <= timelineFilterRange.end
-    })
-  }, [scopedFeatures, timelineFilterRange])
-
-  const bucketCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const feature of scopedFeatures) {
-      const date = parseLitterDate(feature)
-      if (!date) continue
-      const key = `${date.getFullYear()}-${String(date.getMonth()).padStart(2, '0')}`
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-    return counts
-  }, [scopedFeatures])
+  const bucketCounts = useMemo(() => countTimeline('month', scopedFeatures, litterDay), [scopedFeatures])
 
   const categoryBreakdown = useMemo(() => {
     const counts = new Map<string, { name: string; count: number; litter: number; color: string }>()
     for (const feature of filteredFeatures) {
-      const categories = feature.properties.categoryNames?.length ? feature.properties.categoryNames : ['Unknown']
-      for (const category of categories) {
+      for (const category of getCategories(feature)) {
         const entry = counts.get(category) ?? {
           name: category,
           count: 0,
@@ -547,7 +304,7 @@ export function useOpenLitterMapData(
         ...feature,
         properties: {
           ...feature.properties,
-          weight: Math.max(1, Number(feature.properties.litterCount) || 1),
+          weight: litterWeight(feature),
         },
       })),
     }),
@@ -559,6 +316,24 @@ export function useOpenLitterMapData(
     return filteredFeatures.find((feature) => getFeatureKey(feature) === selectedId) ?? null
   }, [filteredFeatures, selectedId])
 
+  const tableSources = useMemo(
+    () => [
+      defineTableSource<OpenLitterPointFeature>({
+        id: 'litter-records',
+        label: 'Litter records',
+        color: getCategoryColor('plastic'),
+        shape: 'point',
+        rows: filteredFeatures,
+        columns: LITTER_RECORD_COLUMNS,
+        getRowId: getFeatureKey,
+        getRowCenter: (feature) => [feature.geometry.coordinates[0], feature.geometry.coordinates[1]],
+        status: points.error || manifest.error ? 'error' : points.data ? 'ready' : 'loading',
+      }),
+    ],
+    [filteredFeatures, manifest.error, points.data, points.error],
+  )
+  const selectTableRow = useCallback((feature: OpenLitterPointFeature) => setSelectedId(getFeatureKey(feature)), [])
+
   const totalLitter = useMemo(
     () => filteredFeatures.reduce((sum, feature) => sum + (Number(feature.properties.litterCount) || 1), 0),
     [filteredFeatures],
@@ -567,7 +342,6 @@ export function useOpenLitterMapData(
   return {
     manifest,
     points,
-    hexes: { data: null as OpenLitterHexCollection | null, error: null as string | null },
     features,
     filteredFeatures,
     heatmapData,
@@ -585,17 +359,13 @@ export function useOpenLitterMapData(
     selectedId,
     setSelectedId,
     selectedFeature,
+    tableSources,
+    selectedTableRowId: selectedId,
+    selectTableRow,
     totalLitter,
     categoryBreakdown,
     bucketCounts,
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate: effectiveTimelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    dateRange,
-    disableTimeline,
+    timeline,
   }
 }
 
@@ -627,9 +397,13 @@ export function OpenLitterMapSidebar({
   showLayerControls?: boolean
 }) {
   const manifest = litter.manifest.data
+  // Short enough for a third-width tile to hold on one line, level with the counts
+  // beside it. "2019–2024" wraps at the dash. The exact dates are in the source notes.
   const dateLabel =
-    manifest?.dateStart && manifest.dateEnd
-      ? `${formatLitterDate(manifest.dateStart)} - ${formatLitterDate(manifest.dateEnd)}`
+    manifest?.yearStart && manifest.yearEnd
+      ? manifest.yearStart === manifest.yearEnd
+        ? String(manifest.yearStart)
+        : `${manifest.yearStart}–${String(manifest.yearEnd).slice(-2)}`
       : 'All dates'
   const objectFilterActive = litter.selectedObject !== ALL_OBJECTS
 
@@ -640,10 +414,7 @@ export function OpenLitterMapSidebar({
         icon={Trash2}
         iconClassName="text-rose-600"
         actions={
-          <ToggleChip
-            active={litter.timelineEnabled}
-            onClick={() => litter.setTimelineEnabled(!litter.timelineEnabled)}
-          >
+          <ToggleChip active={litter.timeline.open} onClick={litter.timeline.toggle}>
             Timeline
           </ToggleChip>
         }
@@ -714,23 +485,29 @@ export function OpenLitterMapSidebar({
             items={[
               { label: 'records', value: formatNumber(litter.filteredFeatures.length) },
               { label: 'items', value: formatNumber(litter.totalLitter) },
-              { label: 'period', value: dateLabel },
+              { label: 'period', value: dateLabel, valueClassName: 'whitespace-nowrap' },
             ]}
           />
 
           {litter.points.error && <InlineAlert tone="error">{litter.points.error}</InlineAlert>}
           {litter.manifest.error && <InlineAlert tone="error">{litter.manifest.error}</InlineAlert>}
           {manifest?.dedication && <InlineAlert tone="info">{manifest.dedication}</InlineAlert>}
-          <InlineAlert>
-            Records are clipped to the Prince George community-boundary union from the OpenLitterMap public map API.
-          </InlineAlert>
         </div>
       </SidebarSection>
 
       {manifest?.contributors?.length ? (
         <SidebarSection title="Top Contributors">
+          {manifest.contributors.length > MAX_LISTED_CONTRIBUTORS && (
+            <ListHeader
+              count={manifest.contributors.length}
+              noun={['contributor', 'contributors']}
+              shown={MAX_LISTED_CONTRIBUTORS}
+              sticky={false}
+              className={INLINE_LIST_HEADER_CLASS}
+            />
+          )}
           <ul className="space-y-1 text-xs text-muted-foreground">
-            {manifest.contributors.slice(0, 6).map((contributor) => (
+            {manifest.contributors.slice(0, MAX_LISTED_CONTRIBUTORS).map((contributor) => (
               <li
                 key={`${contributor.name}-${contributor.team ?? ''}`}
                 className="flex items-start justify-between gap-3"
@@ -774,6 +551,12 @@ export function OpenLitterMapSourceNotes({ litter }: { litter: OpenLitterMapStat
   return (
     <>
       <p>OpenLitterMap extract updated {formatDate(litter.manifest.data?.generatedAt)}.</p>
+      {litter.manifest.data?.dateStart && litter.manifest.data.dateEnd && (
+        <p>
+          Records run from {formatLitterDate(litter.manifest.data.dateStart)} to{' '}
+          {formatLitterDate(litter.manifest.data.dateEnd)}.
+        </p>
+      )}
       {litter.manifest.data?.dedication && <p>{litter.manifest.data.dedication}</p>}
       {litter.manifest.data?.gzipBytes && (
         <p>
@@ -797,119 +580,61 @@ export function OpenLitterMapLayer({ litter }: { litter: OpenLitterMapState }) {
     initial: 'always',
   })
 
-  const collectionsByCategory = useMemo(() => {
-    const grouped = new Map<string, GeoJSON.FeatureCollection<GeoJSON.Point, OpenLitterPointProperties>>()
-
-    litter.filteredFeatures.forEach((feature) => {
-      const category = getPrimaryCategory(feature)
-      if (!grouped.has(category)) {
-        grouped.set(category, { type: 'FeatureCollection', features: [] })
-      }
-      grouped.get(category)?.features.push({
-        ...feature,
-        properties: {
-          ...feature.properties,
-          primaryCategory: category,
-          featureKey: getFeatureKey(feature),
-        },
-      })
-    })
-
-    return Array.from(grouped.entries()).sort((a, b) => a[0].localeCompare(b[0]))
-  }, [litter.filteredFeatures])
+  const bands = useMemo(() => buildLitterBands(litter.features), [litter.features])
+  const clusterData = useMemo(
+    () => buildLitterClusterData(litter.filteredFeatures, bands.categories, litter.selectedCategory),
+    [bands.categories, litter.filteredFeatures, litter.selectedCategory],
+  )
 
   const dynamicHexSizeM = useMemo(
-    () => hexSizeForZoom(hexZoom, litter.manifest.data?.hexSizeM || 350),
+    () => hexSizeForZoom(hexZoom, litter.manifest.data?.hexSizeM || HEX_SIZE_M),
     [hexZoom, litter.manifest.data?.hexSizeM],
   )
 
-  const manifestBbox = litter.manifest.data?.bbox
-  const filteredHexes = useMemo<OpenLitterHexCollection | null>(() => {
-    if (!litter.showHexes || !manifestBbox || litter.filteredFeatures.length === 0) return null
-    return buildClientHexAggregate(litter.filteredFeatures, manifestBbox, dynamicHexSizeM)
-  }, [dynamicHexSizeM, litter.filteredFeatures, manifestBbox, litter.showHexes])
-
-  const maxHexLitter = useMemo(() => hexScaleMax(filteredHexes), [filteredHexes])
-  const hexOpacity = hexOpacityForZoom(hexZoom)
-  const hexLineOpacity = hexLineOpacityForZoom(hexZoom)
+  const filteredHexes = useMemo(
+    () => (litter.showHexes ? buildLitterHexes(litter.filteredFeatures, dynamicHexSizeM) : null),
+    [dynamicHexSizeM, litter.filteredFeatures, litter.showHexes],
+  )
+  const hexFill = useMemo(() => (filteredHexes ? hexFillColor(filteredHexes) : null), [filteredHexes])
 
   return (
     <>
-      {litter.showHexes && filteredHexes && filteredHexes.features.length > 0 && (
+      {filteredHexes && hexFill && filteredHexes.features.length > 0 && (
         <MapFillLayer
           data={filteredHexes}
-          fillColor={[
-            'interpolate',
-            ['linear'],
-            ['coalesce', ['to-number', ['get', 'litterCount']], 0],
-            0,
-            HEX_COUNT_RAMP[0],
-            maxHexLitter * 0.35,
-            HEX_COUNT_RAMP[1],
-            maxHexLitter,
-            HEX_COUNT_RAMP[2],
-          ]}
-          fillOpacity={hexOpacity}
-          lineColor="#991b1b"
-          lineWidth={0.45}
-          lineOpacity={hexLineOpacity}
+          fillColor={hexFill}
+          fillOpacity={hexOpacityForZoom(hexZoom)}
+          lineColor={HEX_LINE.color}
+          lineWidth={HEX_LINE.width}
+          lineOpacity={hexLineOpacityForZoom(hexZoom)}
           idProperty="id"
         />
       )}
 
       {litter.showHeatmap && litter.filteredFeatures.length > 0 && (
-        <MapHeatmapLayer
-          data={litter.heatmapData}
-          weight={['interpolate', ['linear'], ['coalesce', ['get', 'weight'], 1], 1, 0.35, 8, 1]}
-          intensityStops={[
-            [9, 0.75],
-            [12, 1.45],
-            [15, 2.2],
-          ]}
-          radiusStops={[
-            [9, 14],
-            [12, 26],
-            [15, 42],
-          ]}
-          opacity={[
-            [9, 0.56],
-            [15, 0.76],
-          ]}
-          colorRamp={[
-            [0, 'rgba(248, 113, 113, 0)'],
-            [0.2, HEATMAP_RAMP[0]],
-            [0.45, HEATMAP_RAMP[1]],
-            [0.7, HEATMAP_RAMP[2]],
-            [1, HEATMAP_RAMP[3]],
-          ]}
-        />
+        <DensityLayer data={litter.heatmapData} density={litterDensity} weightStops={litterWeightStops} />
       )}
 
-      {litter.showPoints &&
-        collectionsByCategory.map(([category, collection]) => {
-          const color = getCategoryColor(category)
-          return (
-            <MapClusterLayer<OpenLitterPointProperties>
-              key={category}
-              data={collection}
-              pointColor={color}
-              clusterColors={[hexToRgba(color, 0.65), hexToRgba(color, 0.82), color]}
-              clusterMaxZoom={12}
-              clusterRadius={42}
-              clusterThresholds={[50, 250]}
-              onPointClick={(feature) => {
-                const featureKey = feature.properties?.featureKey
-                if (featureKey) litter.setSelectedId(litter.selectedId === featureKey ? null : featureKey)
-              }}
-            />
-          )
-        })}
+      {litter.showPoints && (
+        <MapPieClusterLayer
+          data={clusterData}
+          bandColors={bands.colors}
+          // Dense blocks keep zooming in; only records within about 30 m of
+          // each other open as a spider or list, including exact stacks.
+          {...litterClusters}
+          expandOverlappingPoints
+          onPointClick={(properties) => {
+            const featureKey = String(properties.featureKey ?? '')
+            if (featureKey) litter.setSelectedId(litter.selectedId === featureKey ? null : featureKey)
+          }}
+        />
+      )}
 
       {litter.showPoints &&
         litter.selectedFeature &&
         (() => {
           const [longitude, latitude] = litter.selectedFeature.geometry.coordinates
-          const category = getPrimaryCategory(litter.selectedFeature)
+          const category = getDrawnCategory(litter.selectedFeature, litter.selectedCategory)
           return (
             <MapMarker longitude={longitude} latitude={latitude} onClick={() => litter.setSelectedId(null)}>
               <MarkerContent>
@@ -980,17 +705,32 @@ export function MobileOpenLitterMapFeatureCard({ litter }: { litter: OpenLitterM
   )
 }
 
-export function OpenLitterMapLegend({ litter }: { litter: OpenLitterMapState }) {
+export function litterLegendGroups(litter: OpenLitterMapState) {
+  return [
+    ...(litter.showHeatmap ? [pointDensityKeys.openLitterMap.title] : []),
+    ...(litter.showHexes ? [litterHexKey.title] : []),
+    // The records' own list has no heading.
+    ...(litter.showPoints ? [''] : []),
+  ]
+}
+
+export function OpenLitterMapLegend({ litter, grouped }: { litter: OpenLitterMapState; grouped: boolean }) {
   return (
     <div className="w-full space-y-1.5 text-xs text-muted-foreground">
       {litter.showHeatmap && (
-        <MapLegendSection title="Litter density" className="border-b border-border px-1 pb-2">
-          <MapGradientLegendItem colors={HEATMAP_RAMP} minLabel="Low" maxLabel="High" />
+        <MapLegendSection
+          title={grouped ? pointDensityKeys.openLitterMap.title : undefined}
+          className="border-b border-border px-1 pb-2 last:border-b-0 last:pb-0"
+        >
+          <MapGradientLegendItem {...pointDensityKeys.openLitterMap.gradient} />
         </MapLegendSection>
       )}
       {litter.showHexes && (
-        <MapLegendSection title="Hex item count" className="border-b border-border px-1 pb-2">
-          <MapGradientLegendItem colors={HEX_COUNT_RAMP} minLabel="Low" maxLabel="High" />
+        <MapLegendSection
+          title={grouped ? litterHexKey.title : undefined}
+          className="border-b border-border px-1 pb-2 last:border-b-0 last:pb-0"
+        >
+          <MapGradientLegendItem {...litterHexKey.gradient} />
         </MapLegendSection>
       )}
       {litter.showPoints && (
@@ -998,18 +738,29 @@ export function OpenLitterMapLegend({ litter }: { litter: OpenLitterMapState }) 
           {litter.categoryBreakdown.length === 0 ? (
             <MapLegendNote className="italic">No records in current filter.</MapLegendNote>
           ) : (
-            <ul className="max-h-36 space-y-0.5 overflow-y-auto pr-1 md:max-h-48 md:space-y-1">
-              {litter.categoryBreakdown.slice(0, 16).map((entry) => (
-                <li key={entry.name}>
-                  <LegendItem
-                    color={entry.color}
-                    label={`${formatLitterName(entry.name)} (${formatNumber(entry.litter)})`}
-                    active
-                    className="md:gap-2"
-                  />
-                </li>
-              ))}
-            </ul>
+            <>
+              {litter.categoryBreakdown.length > MAX_LEGEND_CATEGORIES && (
+                <ListHeader
+                  count={litter.categoryBreakdown.length}
+                  noun={['category', 'categories']}
+                  shown={MAX_LEGEND_CATEGORIES}
+                  sticky={false}
+                  className={INLINE_LIST_HEADER_CLASS}
+                />
+              )}
+              <ul className="max-h-36 space-y-0.5 overflow-y-auto pr-1 md:max-h-48 md:space-y-1">
+                {litter.categoryBreakdown.slice(0, MAX_LEGEND_CATEGORIES).map((entry) => (
+                  <li key={entry.name}>
+                    <LegendItem
+                      color={entry.color}
+                      label={`${formatLitterName(entry.name)} (${formatNumber(entry.litter)})`}
+                      active
+                      className="md:gap-2"
+                    />
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </>
       )}

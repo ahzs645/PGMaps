@@ -1,0 +1,73 @@
+name: SmartImposter worker
+
+# Feature-specific source/WASM verification is manual-only under AGENTS.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smartimposter-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PGMAPS_REQUIRED_ENGINES: smartimposter
+    steps:
+      # Use the selected PGMaps revision and its exact gitlinks, never a moving
+      # integration branch or git submodule update --remote.
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vendor/smartimposter-webgpu/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            vendor/smartimposter-webgpu/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read and verify the pinned toolchain
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs'
+          const pin = JSON.parse(readFileSync('vendor/smartimposter-webgpu/toolchain.json', 'utf8'))
+          if (process.versions.node !== pin.node) throw new Error(`Expected Node ${pin.node}; got ${process.versions.node}`)
+          if (!/^\d+\.\d+\.\d+$/.test(pin.rust) || pin.target !== 'wasm32-unknown-unknown') throw new Error('Invalid pinned Rust toolchain')
+          appendFileSync(process.env.GITHUB_ENV, `SMARTIMPOSTER_RUST_PIN=${pin.rust}\nSMARTIMPOSTER_TARGET=${pin.target}\n`)
+          NODE
+      - name: Install the pinned Rust compiler and WASM target
+        run: rustup toolchain install "$SMARTIMPOSTER_RUST_PIN" --profile minimal --target "$SMARTIMPOSTER_TARGET"
+      - name: Install PGMaps dependencies without application build hooks
+        run: npm ci --ignore-scripts
+      - name: Install integration dependencies without build hooks
+        run: npm --prefix vendor/smartimposter-webgpu ci --ignore-scripts
+      - name: Build toolkit exports used by the model generator
+        run: npm run toolkit:build
+      - name: Consumer staging and cache tests
+        run: node --test scripts/build-engines.test.mjs
+      - name: Integration source and artifact tests
+        run: |
+          npm --prefix vendor/smartimposter-webgpu test
+          python3 -m unittest discover -s vendor/smartimposter-webgpu/tests -p 'test_*.py'
+          node --test vendor/smartimposter-webgpu/overlay/pgmaps/scene.test.mjs
+          python3 vendor/smartimposter-webgpu/scripts/compose.py refresh --check
+      - name: Build and stage the required PGMaps worker
+        run: npm run engines:build -- --engine=smartimposter --require=smartimposter
+      - name: Instantiate the real WASM and decode the generated assets
+        # The integration output has no consumer-owned engine.json/license extras.
+        # This verifies the compiled ABI/decoder; it is not a GPU rendering check.
+        run: node vendor/smartimposter-webgpu/scripts/verify-wasm.mjs vendor/smartimposter-webgpu/dist-pgmaps-worker
+      - name: Retain the verified worker
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartimposter-pgmaps-worker-${{ github.sha }}
+          path: public/engines/smartimposter/
+          if-no-files-found: error
+          retention-days: 14

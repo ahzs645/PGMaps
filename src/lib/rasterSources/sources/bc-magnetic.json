@@ -1,0 +1,28 @@
+{
+  "id": "bc-magnetic",
+  "label": "Magnetic field",
+  "theme": "geophysics",
+  "detail": "How far the magnetic field is from what is expected, in cells of about 900 m. Blank blocks have no readings in this grid",
+  "page": "https://doi.org/10.5066/P970GDD5",
+  "credit": "Geophysics: USGS, Geological Survey of Canada",
+  "licence": "USGS data release, credit asked for",
+  "checked": "2026-12-24",
+  "access": {
+    "kind": "cog",
+    "url": "/data/geophysics/bc-magnetic.tif"
+  },
+  "values": {
+    "unit": "nT",
+    "type": "uint16",
+    "scale": 1,
+    "offset": -5000,
+    "nodata": [0]
+  },
+  "style": {
+    "kind": "ramp",
+    "min": -400,
+    "max": 900,
+    "colors": ["#313695", "#ffffbf", "#a50026"]
+  },
+  "minZoom": 0
+}

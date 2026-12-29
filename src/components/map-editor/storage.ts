@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { strFromU8, strToU8, zlibSync, Unzlib } from 'fflate'
 import Dexie from 'dexie'
+import { toBase64Url, fromBase64Url } from '@/lib/bytes'
+import { keepStoragePersistent } from '@/lib/offline/persistentStorage'
 import { downloadText } from '@/lib/download'
 import { type Design, id, legacyDesign, parseDesign, sample, serializeEditorMap } from './document'
 
@@ -14,14 +16,12 @@ export function encodeDesign(doc: Design) {
   if (data.length > MAX_DATA) return null
   const bytes = zlibSync(data, { level: 6 })
   if ((bytes.length * 4) / 3 > MAX_LINK) return null
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return toBase64Url(bytes)
 }
 
 export function decodeDesign(code: string) {
   if (!code || code.length > MAX_LINK) throw Error('Invalid design link')
-  const data = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (v) => v.charCodeAt(0))
+  const data = fromBase64Url(code)
   let size = 0
   const parts: Uint8Array[] = []
   const decoder = new Unzlib((chunk) => {
@@ -159,6 +159,7 @@ export function useDocument() {
       lastRevision.current = revision
       try {
         await snapshots().put({ key, doc, updated: Date.now() })
+        keepStoragePersistent()
       } catch {
         if (current) {
           setSaveFailed(true)

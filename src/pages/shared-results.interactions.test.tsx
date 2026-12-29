@@ -5,10 +5,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ResultRow } from '@/components/ui/result-list'
 import { AppSelect } from '@/components/ui/select'
 import { MapSteppedLegend } from '@/components/ui/map-panels'
+import MspFacilityPayments from '@/maps/project-workspace/MspFacilityPayments'
 import type { CviData } from './climate-vulnerability/data'
-import DevHealthMsp from './DevHealthMsp'
-import DevClimateVulnerability from './DevClimateVulnerability'
+import ClimateVulnerability from '@/maps/project-workspace/ClimateVulnerability'
 import DevEarlyLearning from './DevEarlyLearning'
+// Radix's menu needs a DOM; the double is a plain <select> with the same props.
+vi.mock('@/components/ui/styled-select', async (actual) => ({
+  ...(await actual<typeof import('@/components/ui/styled-select')>()),
+  StyledSelect: (await import('@/components/ui/styledSelectTestDouble')).StyledSelectTestDouble,
+}))
 
 const fixtures = vi.hoisted(() => ({ regions: [] as unknown[] }))
 vi.mock('@/lib/studyArea', () => ({ loadStudyAreaRegions: async () => fixtures.regions }))
@@ -18,6 +23,10 @@ vi.mock('@/components/ui/map', () => ({
   MarkerContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   MapControls: () => null,
   useMap: () => ({ map: null, isLoaded: false }),
+}))
+vi.mock('@/components/map/useMapTable', async (importActual) => ({
+  ...(await importActual<typeof import('@/components/map/useMapTable')>()),
+  MapTableBridge: () => null,
 }))
 vi.mock('@/components/ui/map-layers', () => ({
   MapFillLayer: ({ data, selectedId }: { data: unknown; selectedId: string }) => (
@@ -57,10 +66,10 @@ vi.mock('@/components/ui/map-panels', () => ({
     <div data-legend-bands={bands} data-legend-variant={variant} />
   ),
   MapLegendNote: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  MapGradientLegendItem: () => null,
   FilterChipGroup: () => null,
   KeyValueRows: () => null,
   LegendItem: () => null,
-  StatGrid: () => null,
   InlineAlert: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 vi.mock('@/components/ui/virtual-result-list', () => ({
@@ -126,7 +135,11 @@ describe('shared searchable result integrations', () => {
     )
     let renderer: ReturnType<typeof create>
     await act(async () => {
-      renderer = create(<DevHealthMsp />)
+      renderer = create(
+        <MemoryRouter>
+          <MspFacilityPayments title="MSP Facility Payments" onBack={vi.fn()} />
+        </MemoryRouter>,
+      )
     })
     expect(renderer!.root.findByProps({ 'aria-label': 'MSP facilities' }).props['data-result-count']).toBe(105)
     const last = renderer!.root.findAllByType(ResultRow).find((row) => row.props.title === 'Facility 104')!
@@ -155,8 +168,9 @@ describe('shared searchable result integrations', () => {
       name: `Area ${index}`,
       mapped: true,
       values: { [field]: value },
+      scores: {},
     }))
-    rows.push({ fsa: 'V7X', name: 'No polygon source row', mapped: false, values: { [field]: 80 } })
+    rows.push({ fsa: 'V7X', name: 'No polygon source row', mapped: false, values: { [field]: 80 }, scores: {} })
     const data = {
       variables: [
         {
@@ -171,6 +185,7 @@ describe('shared searchable result integrations', () => {
       ],
       rows,
       summary: { missingSelected: [] },
+      scores: { capturedOn: [], survey: {} },
       cautions: [],
     } as unknown as CviData
     fixtures.regions = rows
@@ -188,14 +203,18 @@ describe('shared searchable result integrations', () => {
     let renderer: ReturnType<typeof create>
     await act(async () => {
       renderer = create(
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <DevClimateVulnerability />
+        <MemoryRouter
+          initialEntries={[`/?variable=${field}`]}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <ClimateVulnerability title="Climate Vulnerability" onBack={vi.fn()} />
         </MemoryRouter>,
       )
     })
     // The original cut convention is [lower, upper), with equality assigned
     // to the next band by the unchanged MapLibre step expression.
-    const legend = renderer!.root.findAllByType(MapSteppedLegend).find((node) => node.props.variant === 'rows')!
+    const legend = renderer!.root.findByType(MapSteppedLegend)
+    expect(legend.props.variant).toBe('rows')
     expect(legend.props.bands.map((band: { label: string }) => band.label)).toEqual([
       '< 0.6',
       '0.6 – < 1',
@@ -216,9 +235,7 @@ describe('shared searchable result integrations', () => {
       1,
     )
     // Filtering the list does not alter the calculation population or legend.
-    expect(
-      renderer!.root.findAllByType(MapSteppedLegend).find((node) => node.props.variant === 'rows')!.props.bands,
-    ).toEqual(legend.props.bands)
+    expect(renderer!.root.findByType(MapSteppedLegend).props.bands).toEqual(legend.props.bands)
     await act(async () => renderer!.unmount())
   })
 
@@ -297,6 +314,54 @@ describe('shared searchable result integrations', () => {
     expect(renderer!.root.findByType(ResultRow).props.title).toBe('New source area')
     expect(renderer!.root.findByType(ResultRow).props.trailing).toBe('Not reported / suppressed')
     expect(fetch.mock.calls[0][0]).toBe(`/__dev_early_learning/releases/${releaseId}.json`)
+    await act(async () => renderer!.unmount())
+  })
+  it('shows unscored district outlines when there is no local EDI release', async () => {
+    vi.stubEnv('DEV', true)
+    const fetch = vi.fn(
+      async (url: string) =>
+        new Response(
+          JSON.stringify(
+            url.endsWith('latest.json')
+              ? { referenceOnly: true }
+              : {
+                  type: 'FeatureCollection',
+                  features: [
+                    {
+                      type: 'Feature',
+                      properties: { regionId: 'GEOSD_57', regionName: 'School district 57' },
+                      geometry: {
+                        type: 'Polygon',
+                        coordinates: [
+                          [
+                            [0, 0],
+                            [1, 0],
+                            [0, 1],
+                            [0, 0],
+                          ],
+                        ],
+                      },
+                    },
+                  ],
+                },
+          ),
+        ),
+    )
+    vi.stubGlobal('fetch', fetch)
+    let renderer: ReturnType<typeof create>
+    await act(async () => {
+      renderer = create(
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <DevEarlyLearning />
+        </MemoryRouter>,
+      )
+    })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/__dev_early_learning/latest.json',
+      '/__dev_early_learning/districts.geojson',
+    ])
+    expect(JSON.stringify(renderer!.toJSON())).toContain('Districts have no scores assigned.')
+    expect(renderer!.root.findAllByType(ResultRow)).toHaveLength(0)
     await act(async () => renderer!.unmount())
   })
   it('does not request or show local EDI data outside development mode', async () => {

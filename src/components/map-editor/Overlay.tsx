@@ -1,3 +1,4 @@
+import { MapSketchDraft } from '@/components/ui/map-sketch'
 import { useEffect, useState, useMemo } from 'react'
 import { PG_CENTER } from '@/components/ui/map-styles'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
@@ -169,13 +170,22 @@ export function Overlay({ ed }: { ed: MapEditorController }) {
     (!ed.selection.length && v.showStory && meta.template !== 'classic' && ed.article?.links.includes(key))
   const handles = editable && selected && 'points' in selected ? selected : null
   const frame = v.focus ? areaOutline({ type: 'rectangle', points: v.focus }) : null
-  const shape =
-    ed.points.length === 2 && drawing === 'areas' && !ed.area.type.startsWith('polygon')
-      ? areaOutline({ ...ed.area, points: ed.points })
-      : ed.points
+  const sketch = drawing === 'areas' || drawing === 'paths' || drawing === 'focus'
+  const polygon = drawing === 'areas' && ed.area.type.startsWith('polygon')
   return (
     <>
-      <MapClickHandler click={ed.click} cursor={drawing ? 'crosshair' : ''} />
+      {sketch ? (
+        <MapSketchDraft
+          shape={polygon ? 'polygon' : drawing === 'areas' && ed.area.type === 'circle' ? 'circle' : 'line'}
+          points={ed.points}
+          onAdd={([x, y]) => ed.click([x < -180 || x > 180 ? ((x + 540) % 360) - 180 : x, y])}
+          onFinish={() => ed.finish()}
+          onRemoveLast={() => ed.setPoints((p) => p.slice(0, -1))}
+          color={drawing === 'areas' ? ed.area.stroke : drawing === 'paths' ? ed.path.fillColors[0] : '#246cbd'}
+        />
+      ) : (
+        <MapClickHandler click={ed.click} cursor={drawing ? 'crosshair' : ''} />
+      )}
       <svg data-overlay="" className="pointer-events-none absolute inset-0 size-full" style={{ overflow: 'hidden' }}>
         {v.showAreas &&
           s.areas.map((a) => {
@@ -227,23 +237,6 @@ export function Overlay({ ed }: { ed: MapEditorController }) {
         {ed.outer.length > 0 && (
           <path d={straight(ed.outer.map(project)) + 'Z'} fill="#36bbac42" stroke={ed.area.stroke} />
         )}
-        {drawing === 'paths' && ed.points.length > 1 ? (
-          <Path
-            p={{ ...ed.path, id: 'drawing', points: ed.points, label: '', note: '', pinned: false }}
-            pts={ed.points.map(project)}
-          />
-        ) : (
-          <path
-            d={straight(shape.map(project))}
-            fill={drawing === 'areas' ? '#379be322' : 'none'}
-            stroke="#1675db"
-            strokeWidth={2}
-            strokeDasharray="5 3"
-          />
-        )}
-        {ed.points.map((p, i) => (
-          <circle key={i} cx={project(p).x} cy={project(p).y} r="5" stroke="white" strokeWidth={2} fill="#1578cd" />
-        ))}
       </svg>
       {v.showSample && (
         <MapMarker

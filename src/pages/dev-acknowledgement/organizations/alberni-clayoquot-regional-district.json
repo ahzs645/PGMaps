@@ -1,0 +1,32 @@
+{
+  "id": "alberni-clayoquot-regional-district",
+  "name": "Alberni-Clayoquot Regional District",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.acrd.bc.ca/dms/documents/finance/2026/2026-2030_draft_financial_plan_presentation.pdf",
+  "sourceDate": "2026",
+  "retrieved": "2026-12-22",
+  "note": "From the 2026–2030 Draft Financial Plan, page 6.",
+  "statement": "The Alberni-Clayoquot Regional District acknowledges with respect that our region is located within the traditional territories of ten First Nations, including the Treaty First Nations of Huu-ay-aht First Nations, Yuułuʔiłʔatḥ Government, Uchucklesaht Tribe Government, and Toquaht Nation, and the non-treaty First Nations of Ahousaht, Ditidaht, Hesquiaht, Hupacasath, Tla-o-qui-aht, and Tseshaht.",
+  "statementKind": "exact_excerpt",
+  "acknowledges": [
+    "Huu-ay-aht First Nations",
+    "Yuułuʔiłʔatḥ Government",
+    "Uchucklesaht Tribe Government",
+    "Toquaht Nation",
+    "Ahousaht",
+    "Ditidaht",
+    "Hesquiaht",
+    "Hupacasath",
+    "Tla-o-qui-aht",
+    "Tseshaht"
+  ],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 49.23377,
+      "longitude": -124.80477,
+      "acknowledges": []
+    }
+  ]
+}

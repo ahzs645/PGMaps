@@ -1,4 +1,6 @@
 import type { AlignmentEngineering, RoadTemplate, SectionComponent, SectionLayer, SitePreparationRange } from './types'
+import { EngineeringInputError, requireStationRange } from './inputErrors'
+import { courseAreaM2, courseStack, STRUCTURE_LIMITS } from './sectionStructures'
 
 const number = (v: unknown, min: number, max: number, name: string): number => {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max)
@@ -78,6 +80,9 @@ export function parseSectionLayers(input: unknown): SectionLayer[] {
       side: r.side as SectionLayer['side'],
       depthM: number(r.depthM, 0, 2, 'Layer depth'),
       ...(r.materialId !== undefined ? { materialId: text(r.materialId, 'Layer material', 100) } : {}),
+      ...(r.sideSlope !== undefined
+        ? { sideSlope: number(r.sideSlope, ...STRUCTURE_LIMITS.courseSideSlope, 'Course side slope') }
+        : {}),
     }
   })
   unique(rows, 'Layer')
@@ -104,6 +109,9 @@ export function parseSitePreparation(input: unknown): SitePreparationRange[] {
       rightInsideM: number(r.rightInsideM, 0, 100, 'Right inside offset'),
       leftOutsideM: number(r.leftOutsideM, 0, 50, 'Left outside offset'),
       rightOutsideM: number(r.rightOutsideM, 0, 50, 'Right outside offset'),
+      ...(r.removeToMaterialId === undefined
+        ? {}
+        : { removeToMaterialId: text(r.removeToMaterialId, 'Stripping removal material', 100) }),
     }
   })
   unique(rows, 'Site preparation')
@@ -137,12 +145,34 @@ export function validateSectionMaterials(t: RoadTemplate, e?: AlignmentEngineeri
 
 export function validatePreparation(e: AlignmentEngineering) {
   if (e.sitePreparation !== undefined) {
+    // The ordering and overlap rules first, attributed to their range; the parser checks the rest.
+    e.sitePreparation.forEach((r, i) => {
+      const owner = `Stripping ${i + 1}`,
+        target = { list: 'sitePreparation' as const, id: r.id }
+      requireStationRange(r.start, r.end, owner, target)
+      for (let j = 0; j < i; j++) {
+        const other = e.sitePreparation![j],
+          from = Math.max(r.start, other.start),
+          to = Math.min(r.end, other.end)
+        if (to > from + 1e-7)
+          throw new EngineeringInputError(
+            `${owner} and stripping ${j + 1} overlap between ${Number(from.toFixed(3))} and ${Number(to.toFixed(3))} m. Stripping ranges cannot overlap; change a start or end station.`,
+            target,
+          )
+      }
+    })
     parseSitePreparation(e.sitePreparation)
-    for (const r of e.sitePreparation) {
+    e.sitePreparation.forEach((r, i) => {
       const material = e.materials.find((m) => m.id === r.materialId)
       if (!material || material.purpose !== 'stripping' || material.reusableFraction !== 0)
         throw Error('Site preparation requires an existing stripping material with zero reusable fraction.')
-    }
+      if (r.removeToMaterialId !== undefined && !e.materials.some((m) => m.id === r.removeToMaterialId))
+        throw new EngineeringInputError(`Stripping ${i + 1}: choose a ground material to remove ground down to.`, {
+          list: 'sitePreparation',
+          id: r.id,
+          field: 'removeToMaterialId',
+        })
+    })
   }
   for (const m of e.materials)
     for (const field of ['cutSlope', 'fillSlope'] as const)
@@ -154,15 +184,29 @@ export function validatePreparation(e: AlignmentEngineering) {
   for (const t of templates) validateSectionMaterials(t, e)
 }
 
-/** Course demands; explicit layers replace rather than add to the old surface depth. */
+/**
+ * Course demands; explicit layers replace rather than add to the old surface depth. A course with
+ * a side slope is a trapezoid narrowing upward from the course below it (`courseStack`).
+ */
 export function surfaceLayerAreas(t: RoadTemplate, leftWidth: number, rightWidth: number) {
   if (t.layers !== undefined) {
     const areas = new Map<string, { id: string; name: string; materialId?: string; areaM2: number }>()
+    const sloped = t.layers.some((l) => (l.sideSlope ?? 0) > 0)
+    const stacks = {
+      left: sloped ? courseStack(t.layers, 'left', leftWidth) : [],
+      right: sloped ? courseStack(t.layers, 'right', rightWidth) : [],
+    }
+    const sideArea = (layer: SectionLayer, side: 'left' | 'right') => {
+      const course = stacks[side].find((c) => c.layer === layer)
+      return course ? courseAreaM2(course) : 0
+    }
     for (const layer of t.layers) {
       const key = `${layer.id}:${layer.materialId ?? ''}`
-      const areaM2 =
-        layer.depthM *
-        (layer.side === 'left' ? leftWidth : layer.side === 'right' ? rightWidth : leftWidth + rightWidth)
+      const areaM2 = sloped
+        ? (layer.side !== 'right' ? sideArea(layer, 'left') : 0) +
+          (layer.side !== 'left' ? sideArea(layer, 'right') : 0)
+        : layer.depthM *
+          (layer.side === 'left' ? leftWidth : layer.side === 'right' ? rightWidth : leftWidth + rightWidth)
       const old = areas.get(key)
       if (old) old.areaM2 += areaM2
       else

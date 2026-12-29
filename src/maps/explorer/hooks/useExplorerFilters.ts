@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useToggleArray } from '@/hooks/useToggleArray'
+import { validRange } from '@/lib/mapApps/reportRange'
 import { stringArrayCodec, useUrlParamSync } from '@/hooks/useUrlState'
 import { EXPLORER_DATASETS } from '../constants'
 import type { ExplorerDatasetId, ExplorerGeometryType, SpatialFilter } from '../types'
@@ -43,10 +44,10 @@ export function useExplorerFilters() {
   const [sortMode, setSortMode] = useState<SortMode>(() => (searchParams.get('sort') === 'name' ? 'name' : 'relevance'))
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [spatialFilter, setSpatialFilter] = useState<SpatialFilter | null>(null)
-  const [dateRange, setDateRange] = useState<ExplorerDateRange>(() => ({
-    from: searchParams.get('from') || '',
-    to: searchParams.get('to') || '',
-  }))
+  const [dateRange, setDateRange] = useState<ExplorerDateRange>(() => {
+    const range = { from: searchParams.get('from') || '', to: searchParams.get('to') || '' }
+    return validRange(range) ? range : { from: '', to: '' }
+  })
   const [showHeatmap, setShowHeatmap] = useState(() => searchParams.get('heatmap') === '1')
 
   useUrlParamSync({

@@ -1,0 +1,121 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "Watershed, scenario and orders in a tabbed ribbon, as in road design; the map and the recovery stay beside them.",
+    "icon": "ribbon",
+    "preset": "map-recovery",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": ["export"],
+      "label": "Watershed ECA ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Watershed",
+      "groups": [
+        {
+          "label": "Watershed",
+          "editor": "watershed",
+          "editorTitle": "Step 1 · Watershed",
+          "sections": [
+            {
+              "label": "Assessment boundary",
+              "items": ["basinPicker"]
+            },
+            {
+              "label": "Around the block",
+              "items": ["findWatersheds"]
+            }
+          ]
+        },
+        {
+          "label": "Scenario",
+          "editor": "scenario",
+          "editorTitle": "Step 2 · Harvest and recovery",
+          "sections": [
+            {
+              "label": "Full recovery",
+              "items": ["recoveryField"]
+            },
+            {
+              "label": "Save",
+              "primary": "export",
+              "items": ["export"]
+            }
+          ]
+        },
+        {
+          "label": "Orders",
+          "editor": "orders",
+          "editorTitle": "Step 3 · Orders",
+          "sections": [
+            {
+              "label": "Review",
+              "items": ["legalReview"]
+            }
+          ]
+        },
+        {
+          "label": "About",
+          "editor": "about",
+          "editorTitle": "Data, assumptions and practice files",
+          "sections": [
+            {
+              "label": "Licence",
+              "items": ["licence"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Open now",
+              "items": ["projectInfo"]
+            },
+            {
+              "label": "Map",
+              "items": ["basemap"]
+            },
+            {
+              "label": "Layout",
+              "items": ["presets"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "Choose a watershed, set the clearing and recovery, and check the orders in the sidebar beside the map.",
+    "icon": "panels",
+    "preset": "map-recovery",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "headerTools": ["controls", "basinPicker", "presets", "export", "interfaceSwitch", "fullscreen"]
+  }
+]

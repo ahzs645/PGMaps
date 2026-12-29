@@ -1,20 +1,23 @@
-import { useRef, useState } from 'react'
-import { FileUp, FolderOpen, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { FormField, NativeSelect } from '@/components/ui/form-field'
+import { FileDropField } from '@/components/ui/file-drop-field'
+import { FormField, StyledSelect } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { filesFromDrop, filesFromInput } from '../dev-avast/gdal'
+import { ExternalLink } from '@/components/ui/text-button'
+import { formatNumber } from '@/lib/format'
 import { THLB_SOURCES } from './sources'
 import type { Fields, InputRole } from './types'
 import type { InputEntry, useInputs } from './useInputs'
 
 type Inputs = ReturnType<typeof useInputs>
-const ROLES: Array<{ role: InputRole; title: string; hint: string }> = [
-  {
-    role: 'areas',
-    title: 'Assessment areas',
-    hint: 'Proposed WHAs or other polygons. Choose a unique area ID; supply all parts of a shapefile together.',
-  },
+type Role = { role: InputRole; title: string; hint: string }
+const AREAS: Role = {
+  role: 'areas',
+  title: 'Assessment areas',
+  hint: 'Proposed WHAs or other polygons. Choose a unique area ID; supply all parts of a shapefile together.',
+}
+const SOURCES: Role[] = [
   {
     role: 'official',
     title: 'Official TSR THLB',
@@ -42,13 +45,15 @@ const ROLES: Array<{ role: InputRole; title: string; hint: string }> = [
   },
 ]
 const ACCEPT = '.shp,.shx,.dbf,.prj,.cpg,.zip,.geojson,.json,.gpkg,.kml,.fgb'
+const ROLES = [AREAS, ...SOURCES]
+const PLAN_ROLES = [...SOURCES, { ...AREAS, title: 'Additional assessment areas (optional)' }]
 
 function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs; disabled: boolean }) {
   const layer = entry.layers.find((item) => item.name === entry.layer)
   const fields = layer?.fields.map((field) => field.name) ?? []
   const select = (field: keyof Fields, label: string, required = false) => (
     <FormField label={label} key={field}>
-      <NativeSelect
+      <StyledSelect
         value={entry.fields[field]}
         disabled={disabled}
         onChange={(event) =>
@@ -61,7 +66,7 @@ function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs;
             {name}
           </option>
         ))}
-      </NativeSelect>
+      </StyledSelect>
     </FormField>
   )
   return (
@@ -69,12 +74,12 @@ function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs;
       <div className="flex items-start justify-between gap-2">
         <p className="break-all text-xs font-medium">{entry.dataset.label}</p>
         <Button
-          size="icon"
+          size="icon-xs"
           variant="ghost"
           disabled={disabled}
           aria-label={`Remove ${entry.dataset.label}`}
           onClick={() => inputs.remove(entry.dataset.id)}
-          className="h-7 w-7 shrink-0"
+          className="shrink-0"
         >
           <Trash2 className="h-4 w-4" />
         </Button>
@@ -84,7 +89,7 @@ function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs;
       {entry.status === 'ready' && (
         <>
           <FormField label="Layer">
-            <NativeSelect
+            <StyledSelect
               value={entry.layer}
               disabled={disabled}
               onChange={(event) => inputs.setLayer(entry, event.target.value)}
@@ -94,10 +99,10 @@ function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs;
                   {item.name}
                 </option>
               ))}
-            </NativeSelect>
+            </StyledSelect>
           </FormField>
           <p className="text-xs text-muted-foreground">
-            {layer?.featureCount.toLocaleString()} features · {layer?.crs || 'CRS checked when reading'}
+            {formatNumber(layer?.featureCount)} features · {layer?.crs || 'CRS checked when reading'}
           </p>
           {entry.role === 'areas' && select('id', 'Assessment ID', true)}
           {(entry.role === 'official' || entry.role === 'proxy') && (
@@ -115,15 +120,7 @@ function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs;
   )
 }
 
-function RoleInput({
-  role,
-  title,
-  hint,
-  inputs,
-  disabled,
-}: (typeof ROLES)[number] & { inputs: Inputs; disabled: boolean }) {
-  const fileRef = useRef<HTMLInputElement>(null)
-  const folderRef = useRef<HTMLInputElement>(null)
+function RoleInput({ role, title, hint, inputs, disabled }: Role & { inputs: Inputs; disabled: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const add: Inputs['add'] = async (target, files) => {
     setError(null)
@@ -135,56 +132,16 @@ function RoleInput({
   }
   return (
     <SidebarSection title={title}>
-      <div
-        className="space-y-3"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault()
-          if (!disabled)
-            void filesFromDrop(event.dataTransfer)
-              .then((files) => add(role, files))
-              .catch((cause) => setError(String(cause)))
-        }}
-      >
+      <div className="space-y-3">
         <p className="text-xs leading-5 text-muted-foreground">{hint}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={disabled} onClick={() => fileRef.current?.click()}>
-            <FileUp className="mr-1 h-4 w-4" />
-            Add files
-          </Button>
-          <Button size="sm" variant="outline" disabled={disabled} onClick={() => folderRef.current?.click()}>
-            <FolderOpen className="mr-1 h-4 w-4" />
-            Add .gdb folder
-          </Button>
-        </div>
-        <input
-          ref={fileRef}
-          type="file"
-          multiple
+        <FileDropField
+          label={title}
           accept={ACCEPT}
-          className="hidden"
-          aria-label={`${title} files`}
-          data-thlb-files={role}
+          folderLabel="Add .gdb folder"
           disabled={disabled}
-          onChange={(event) => {
-            const files = filesFromInput(event.target.files)
-            event.target.value = ''
-            void add(role, files)
-          }}
-        />
-        <input
-          ref={folderRef}
-          type="file"
-          multiple
-          className="hidden"
-          aria-label={`${title} folder`}
-          {...{ webkitdirectory: '', directory: '' }}
-          disabled={disabled}
-          onChange={(event) => {
-            const files = filesFromInput(event.target.files)
-            event.target.value = ''
-            void add(role, files)
-          }}
+          onFiles={(files) => add(role, files)}
+          onError={(cause) => setError(String(cause))}
+          inputProps={{ 'data-thlb-files': role }}
         />
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {inputs.entries
@@ -197,26 +154,32 @@ function RoleInput({
   )
 }
 
-export function InputsPanel({ inputs, disabled }: { inputs: Inputs; disabled: boolean }) {
+export function InputsPanel({
+  inputs,
+  disabled,
+  hasPlanArea,
+}: {
+  inputs: Inputs
+  disabled: boolean
+  hasPlanArea: boolean
+}) {
   return (
     <>
       <SidebarSection title="Public data sources">
         <p className="mb-2 text-xs leading-5 text-muted-foreground">
           Download the data, then add the ZIP or geodatabase below. Files are read locally; nothing is uploaded.
         </p>
-        <div className="flex flex-col gap-2 text-xs">
-          <a className="text-primary underline" href={THLB_SOURCES.official.download} target="_blank" rel="noreferrer">
-            Official THLB: TSA and available TFL downloads ↗
-          </a>
-          <a className="text-primary underline" href={THLB_SOURCES.proxy.download} target="_blank" rel="noreferrer">
-            Download public Proxy THLB (ZIP, about 279 MB) ↗
-          </a>
-          <a className="text-primary underline" href={THLB_SOURCES.proxy.catalogue} target="_blank" rel="noreferrer">
-            Proxy catalogue, use conditions and methodology ↗
-          </a>
+        <div className="flex flex-col items-start gap-2">
+          <ExternalLink href={THLB_SOURCES.official.download}>
+            Official THLB: TSA and available TFL downloads
+          </ExternalLink>
+          <ExternalLink href={THLB_SOURCES.proxy.download}>Download public Proxy THLB (ZIP, about 279 MB)</ExternalLink>
+          <ExternalLink href={THLB_SOURCES.proxy.catalogue}>
+            Proxy catalogue, use conditions and methodology
+          </ExternalLink>
         </div>
       </SidebarSection>
-      {ROLES.map((role) => (
+      {(hasPlanArea ? PLAN_ROLES : ROLES).map((role) => (
         <RoleInput key={role.role} {...role} inputs={inputs} disabled={disabled} />
       ))}
     </>

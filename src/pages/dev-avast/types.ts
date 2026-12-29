@@ -207,3 +207,13 @@ export type RunSummary = {
   totals: { blocks: number; volume: number; avastRawVolume: number; grossHa: number; coveredHa: number }
   qa: string[]
 }
+
+/** Every piece a run kept, by kind. */
+export type RunPieces = {
+  avastPieces: Piece[]
+  avastSlopePieces: Piece[]
+  lidarPieces: Piece[]
+  lidarSlopePieces: Piece[]
+  commonPieces: CommonPiece[]
+  slopeClasses: Map<string, Record<SlopeClass, MultiPolygonCoords>>
+}

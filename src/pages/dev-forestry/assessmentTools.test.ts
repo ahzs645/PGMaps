@@ -4,24 +4,35 @@ import { assessmentAlterationClipper } from './assessmentMaskGeometry'
 import { assessmentMaskSampler, parseMasks } from './assessmentMasks'
 import {
   comparisonScene,
+  earlierToolViews,
   emptyTools,
+  greenUpJobs,
+  greenUpSensitiveOpenings,
+  greenUpSensitivityAges,
   heightAtAge,
+  matchingDesign,
   matrixJobs,
   parseGrowthCurve,
   parseTools,
+  plannedToolViews,
   serializeTools,
   stabilityJobs,
   summarizeRun,
+  validRunGaps,
   timelineScene,
+  withPlannedViews,
+  type ToolView,
 } from './assessmentTools'
-import { localRasterResolution, parseRasters, rasterSampler } from './localRaster'
-import { createEmptyScene, parseScene, serializeScene, type ForestryScene } from './scene'
+import { viewAtPoint } from './viewsOfInterest'
+import { localRasterResolution, parseRasters, rasterSampler } from '@/lib/forestry/terrain/localRaster'
+import { createEmptyScene, createSampleScene, parseScene, serializeScene, type ForestryScene } from './scene'
 import { buildSceneInput, sceneFingerprint } from './sceneInput'
 import { traceSightlineProfile } from './sightlineProfile'
 import { buildEvidenceHtml, evidenceGaps } from './toolEvidence'
 import { pointInPolygon, DEFAULT_SIGHTLINE_OPTIONS, testSightline } from './visibility'
 import { assessVia, partialCutEntries } from './via'
 import type { LocalRaster, AssessmentMask } from './types'
+import { partialCutEquivalentPercent } from './vqo'
 const box = (a: number, b: number, c: number, d: number): GeoJSON.Polygon => ({
   type: 'Polygon',
   coordinates: [
@@ -200,6 +211,17 @@ describe('independent saved assessments', () => {
     expect(stabilityJobs({ ...base, localRasters: [raster] })).toHaveLength(7)
     expect(stabilityJobs(base)[1].scene.settings.sampleBudget).toBe(2400)
   })
+  it("moves a stand's own eye height with the eye variants, which would otherwise change nothing there", () => {
+    const base = scene()
+    base.viewpoint = { ...base.viewpoint, standEyeHeight: { heightMeters: 3, lng: -0.04, lat: 0 } }
+    const eye = (name: string) =>
+      buildSceneInput(stabilityJobs(base).find((job) => job.name === name)!.scene).viewpoint.eyeHeightMeters
+    expect(eye('Baseline')).toBe(3)
+    expect(eye('Eye 0.5 m lower')).toBe(2.5)
+    expect(eye('Eye 0.5 m higher')).toBe(3.5)
+    // Without one the variants move the scene's eye height alone, as before.
+    expect(stabilityJobs(scene()).every((job) => job.scene.viewpoint.standEyeHeight === undefined)).toBe(true)
+  })
   it('schedules harvest and applies supplied height curves without extrapolation', () => {
     const base = scene()
     base.targets[1].plannedHarvestYear = 2030
@@ -222,19 +244,174 @@ describe('independent saved assessments', () => {
         {},
       ),
     ).toThrow('planned')
-    expect(() =>
-      timelineScene(
-        { ...base, targets: base.targets.map((t) => (t.id === 'block' ? { ...t, harvestSystem: 'partial' } : t)) },
-        2040,
-        curve,
-        {},
-      ),
-    ).toThrow('stand model')
     expect(() => parseGrowthCurve('0,\n10,2')).toThrow()
     expect(() => parseGrowthCurve('0,3\n10,2')).toThrow()
     expect(sceneFingerprint(base)).toBe(
       sceneFingerprint({ ...base, targets: base.targets.map((t) => ({ ...t, plannedHarvestYear: 2040 })) }),
     )
+  })
+  it('grows each block on its own loaded curve, else the supplied one', () => {
+    const base = scene()
+    base.targets[1].plannedHarvestYear = 2030
+    const supplied = parseGrowthCurve('0,0\n40,4')
+    const castor = {
+      id: 'castor:7',
+      label: '7',
+      source: 'Castor yield table yields.csv',
+      points: parseGrowthCurve('0,0\n10,6'),
+    }
+    // Ten years on, the supplied curve reads 1 m (not greened up at 4 m); the block's own curve reads 6 m.
+    expect(timelineScene(base, 2040, supplied, { block: 4 }).targets[1].recoveryPercent).toBe(0)
+    const own = timelineScene(base, 2040, supplied, { block: 4 }, { block: castor }).targets[1]
+    expect(own).toMatchObject({ role: 'harvested', recoveryPercent: 100 })
+    expect(own.source).toContain('Castor curve 7')
+  })
+  it('carries an earlier partial cut by its Table 6 figure until its gaps green up', () => {
+    const base = scene()
+    const partial = {
+      ...base,
+      targets: base.targets.map((t) =>
+        t.id === 'block'
+          ? {
+              ...t,
+              plannedHarvestYear: 2030,
+              harvestSystem: 'partial' as const,
+              volumeRemovedPercent: 40,
+              residualHeightMeters: 20,
+            }
+          : t,
+      ),
+    }
+    const curve = parseGrowthCurve('0,0\n10,3\n20,8')
+    const before = timelineScene(partial, 2040, curve, { block: 4 }).targets[1]
+    // Still a partial cut, residual height as recorded: Table 6 rises with residual height, so it is never grown.
+    expect(before).toMatchObject({ role: 'block', harvestSystem: 'partial', residualHeightMeters: 20 })
+    expect(before.source).toContain('not yet greened up')
+    const after = timelineScene(partial, 2050, curve, { block: 4 }).targets[1]
+    expect(after).toMatchObject({ role: 'harvested', recoveryPercent: 100 })
+    expect(after.source).toContain('greened up')
+    // Without a curve, the scene's stated green-up age decides, as for any opening.
+    const age = partial.settings.greenUpAgeYears
+    expect(timelineScene(partial, 2030 + age - 1, [], {}).targets[1].role).toBe('block')
+    expect(timelineScene(partial, 2030 + age, [], {}).targets[1].role).toBe('harvested')
+    // The run reads the carried partial cut as a partial cut: its Table 6 figure, not cleared ground.
+    const carried = timelineScene(partial, 2040, curve, { block: 4 })
+    const via = assessVia({
+      objectiveId: 'partial-retention',
+      result: analyse(carried),
+      review: {},
+      blocks: carried.targets.filter((t) => t.role === 'block'),
+    })
+    expect(via.partialCuts[0]).toMatchObject({ visible: true, equivalentPercent: partialCutEquivalentPercent(40, 20) })
+  })
+  it('compares green-up ages without changing the scene and names the openings that move', () => {
+    const base = scene()
+    expect(() => greenUpJobs(base)).toThrow('green-up age changes nothing')
+    const withOpening: ForestryScene = {
+      ...base,
+      targets: [
+        ...base.targets,
+        {
+          ...base.targets[1],
+          id: 'old',
+          name: 'Old opening',
+          role: 'harvested',
+          harvestYear: 2004,
+          clearcutPercent: 100,
+        },
+        {
+          ...base.targets[1],
+          id: 'older',
+          name: 'Older opening',
+          role: 'harvested',
+          harvestYear: 1980,
+          clearcutPercent: 100,
+        },
+      ],
+    }
+    const jobs = greenUpJobs(withOpening)
+    expect(jobs.map((j) => j.greenUpAgeYears)).toEqual([10, 15, 20, 25, 30])
+    expect(jobs.every((j) => j.kind === 'greenup')).toBe(true)
+    expect(jobs[2].name).toContain('(scene)')
+    expect(withOpening.settings.greenUpAgeYears).toBe(20)
+    expect(greenUpSensitivityAges(5)).toEqual([5, 10, 15])
+    // Harvested 2004, 22 years old in 2026: counted at 25 and 30 years, recovered at 10–20.
+    expect(greenUpSensitiveOpenings(withOpening, [10, 15, 20, 25, 30], 2026).map((o) => o.id)).toEqual(['old'])
+    const field = {
+      ...withOpening,
+      targets: withOpening.targets.map((t) =>
+        t.id === 'old'
+          ? {
+              ...t,
+              fieldGreenUp: {
+                finding: 'no' as const,
+                greenedUpPercent: 0,
+                observedOn: '2026-06-01',
+                observedBy: 'A. B.',
+              },
+            }
+          : t,
+      ),
+    }
+    expect(greenUpSensitiveOpenings(field, [10, 15, 20, 25, 30], 2026)).toEqual([])
+  })
+  it('keeps the objective reading in a run summary and the loaded curves in the workspace', () => {
+    const s = scene()
+    const summary = summarizeRun(s, analyse(s))
+    expect(summary.scales?.map((scale) => scale.basis)).toEqual(['perspective', 'planimetric'])
+    const castor = {
+      id: 'castor:7',
+      label: '7',
+      source: 'yields.csv',
+      points: [
+        { age: 0, height: 0 },
+        { age: 10, height: 6 },
+      ],
+    }
+    const d = {
+      ...emptyTools(),
+      curveLibrary: [castor],
+      blockCurves: { block: 'castor:7', other: 'castor:gone' },
+      runs: [
+        {
+          id: 'r',
+          name: 'R',
+          kind: 'greenup' as const,
+          greenUpAgeYears: 25,
+          scene: s,
+          summary,
+          error: null,
+          generatedAt: new Date().toISOString(),
+        },
+      ],
+    }
+    const parsed = parseTools(JSON.parse(serializeTools(d)))
+    expect(parsed.curveLibrary).toEqual([castor])
+    // An assignment to a curve that is no longer loaded falls back to the supplied curve.
+    expect(parsed.blockCurves).toEqual({ block: 'castor:7' })
+    expect(parsed.runs[0]).toMatchObject({ kind: 'greenup', greenUpAgeYears: 25 })
+    // Workspaces saved before the library still load.
+    const old = JSON.parse(serializeTools(emptyTools()))
+    delete old.curveLibrary
+    delete old.blockCurves
+    expect(parseTools(old)).toMatchObject({ curveLibrary: [], blockCurves: {} })
+    expect(() =>
+      parseTools({
+        ...d,
+        curveLibrary: [
+          {
+            ...castor,
+            points: [
+              { age: 0, height: 5 },
+              { age: 10, height: 2 },
+            ],
+          },
+        ],
+      }),
+    ).toThrow('falls')
+    expect(() =>
+      parseTools({ ...d, runs: [{ ...d.runs[0], summary: { ...summary, scales: [{ basis: 'x' }] } }] }),
+    ).toThrow('objective reading')
   })
   it('round-trips scenes and result records, rejecting corrupt imported summaries', () => {
     const s = { ...scene(), masks: [mask('private')], localRasters: [raster] }
@@ -258,6 +435,42 @@ describe('independent saved assessments', () => {
     expect(() => parseTools({ ...wire, localRasterPool: [] })).toThrow('missing local raster')
     expect(() => parseTools({ ...d, runs: [{ ...run, summary: { quality: {} } }] })).toThrow('summary')
     expect(() => parseTools({ ...d, options: [{ id: 'bad', name: 'Bad', scene: {} }] })).toThrow('scene')
+  })
+
+  it('keeps only the readiness gaps a saved run can print', () => {
+    const s = scene()
+    const summary = summarizeRun(s, analyse(s))
+    const run = { id: 'run', name: 'Scenario', kind: 'matrix' as const, scene: s, error: null }
+    const read = (gaps: unknown) =>
+      parseTools({
+        ...emptyTools(),
+        runs: [
+          {
+            ...run,
+            generatedAt: new Date().toISOString(),
+            summary: { ...summary, quality: { ...summary.quality!, gaps } },
+          },
+        ],
+      }).runs[0].summary?.quality?.gaps
+    expect(
+      read([
+        { id: 'stale', text: 'The scene changed after the run.', editor: 'run' },
+        { id: 'existing-disturbance', text: 'Look up the openings.', editor: 'nowhere', action: 'erase' },
+        { id: 'green-area' },
+        { text: 'No id' },
+        null,
+        'a string',
+        { id: 'blank', text: '  ' },
+      ]),
+    ).toEqual([
+      { id: 'stale', text: 'The scene changed after the run.', editor: 'run' },
+      { id: 'existing-disturbance', text: 'Look up the openings.' },
+    ])
+    expect(read('not a list')).toBeUndefined()
+    expect(read(undefined)).toBeUndefined()
+    expect(validRunGaps([{ id: 'x', text: 'Shown', action: 'lookup-inventory' }])).toEqual([
+      { id: 'x', text: 'Shown', action: 'lookup-inventory' },
+    ])
   })
 })
 describe('sightline and evidence outputs', () => {
@@ -300,5 +513,99 @@ describe('sightline and evidence outputs', () => {
     expect(html).not.toContain('<img src=x')
     expect(html).toContain('matching simulation image missing')
     expect(html).toContain('distinct from the historical FS1252')
+  })
+})
+
+describe('which design a scene shows', () => {
+  it('names the saved alternative whose blocks and retained patches the scene carries', () => {
+    const base = createSampleScene()
+    const moved: ForestryScene = {
+      ...base,
+      targets: base.targets.map((target) =>
+        target.role === 'block' && target.geometry.type === 'Polygon'
+          ? {
+              ...target,
+              geometry: {
+                type: 'Polygon',
+                coordinates: target.geometry.coordinates.map((ring) => ring.map(([lng, lat]) => [lng + 0.001, lat])),
+              },
+            }
+          : target,
+      ),
+    }
+    const options = [
+      { id: 'a', name: 'Original layout', scene: structuredClone(base) },
+      { id: 'b', name: 'Moved east', scene: structuredClone(moved) },
+    ]
+    expect(matchingDesign(base, options)?.name).toBe('Original layout')
+    expect(matchingDesign(comparisonScene(base, moved), options)?.name).toBe('Moved east')
+    // Anything else in the scene — the road, the settings — is not the design.
+    expect(matchingDesign({ ...moved, viewpoint: { ...moved.viewpoint, name: 'Elsewhere' } }, options)?.name).toBe(
+      'Moved east',
+    )
+  })
+
+  it('names none when the blocks have been edited since', () => {
+    const base = createSampleScene()
+    const edited: ForestryScene = {
+      ...base,
+      targets: base.targets.map((target) =>
+        target.role === 'block' ? { ...target, harvestSystem: 'partial' } : target,
+      ),
+    }
+    expect(matchingDesign(edited, [{ id: 'a', name: 'Original layout', scene: base }])).toBeNull()
+  })
+})
+
+describe("the views of interest as the tools' viewpoints", () => {
+  const block = {
+    id: 'block-1',
+    name: 'Block A',
+    geometry: {
+      type: 'Polygon' as const,
+      coordinates: [
+        [
+          [-122.6, 53.9],
+          [-122.59, 53.9],
+          [-122.59, 53.91],
+          [-122.6, 53.91],
+          [-122.6, 53.9],
+        ],
+      ],
+    },
+  }
+  const view = { ...viewAtPoint({ lng: -122.595, lat: 53.896 }, block, []), id: 'voi-a', landformId: 'land-1' }
+
+  it('stands each on its pullout under its own id, with its landform and Table 3 notes; a view without its block goes', () => {
+    const planned = plannedToolViews([view, { ...view, id: 'voi-b', blockId: 'gone' }], [block], {
+      viewpointRecords: { [view.name]: { significance: 'High (5)', reason: ' Boat traffic ' } },
+    })
+    expect(planned).toHaveLength(1)
+    expect(planned[0]).toMatchObject({
+      id: 'voi-a',
+      name: view.name,
+      landformId: 'land-1',
+      notes: 'High (5) — Boat traffic',
+      viewpoint: { id: 'stand-voi-a', mode: 'corridor' },
+    })
+    expect(planned[0].viewpoint.coordinates).toHaveLength(2)
+  })
+
+  it('reads the views of interest first and keeps earlier viewpoints that are not one of them', () => {
+    const planned = plannedToolViews([view], [block], null)
+    const earlier: ToolView = {
+      id: 'tool-view-1',
+      name: 'Turnout',
+      viewpoint: { id: 'vp', name: 'Turnout', mode: 'spot', coordinates: [[-122.62, 53.9]] },
+      landformId: null,
+      notes: '',
+    }
+    const stale = { ...earlier, id: 'voi-a', name: 'Copy' }
+    const d = { ...emptyTools(), views: [earlier, stale] }
+    expect(withPlannedViews(d, planned).views.map((v) => v.id)).toEqual(['voi-a', 'tool-view-1'])
+    expect(earlierToolViews(d, planned).map((v) => v.id)).toEqual(['tool-view-1'])
+    // An exported workspace carries both, and reads back.
+    const read = parseTools(JSON.parse(serializeTools(withPlannedViews(d, planned))))
+    expect(read.views.map((v) => v.id)).toEqual(['voi-a', 'tool-view-1'])
   })
 })

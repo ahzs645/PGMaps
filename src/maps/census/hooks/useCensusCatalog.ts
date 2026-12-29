@@ -1,7 +1,7 @@
 import { useFetchData } from '@/hooks/useFetchData'
 import type { CensusCatalog } from '../types'
 
-const CATALOG_URL = '/data/census/variables/catalog.json'
+import { CENSUS_CATALOG_URL as CATALOG_URL } from '../variables'
 
 export function useCensusCatalog() {
   // Dev servers answer missing files with the SPA index.html and a 200;

@@ -1,0 +1,1737 @@
+{
+  "schemaVersion": "1.0.0",
+  "compiledOn": "2026-11-22",
+  "notes": "An inventory, not a complete transcription or a legal opinion. Current BC Laws consolidations are not point-in-time histories. Fetch section inventory from CiviX and separately verify applicable orders and supersession.",
+  "sources": [
+    {
+      "id": "bc.frpa",
+      "title": "Forest and Range Practices Act, SBC 2002 c. 69",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/02069_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "02069_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/02069_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.fppr",
+      "title": "Forest Planning and Practices Regulation, BC Reg 14/2004",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14_2004",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "14_2004",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14_2004/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.land-act",
+      "title": "Land Act, RSBC 1996 c. 245",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96245_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96245_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96245_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.range-act",
+      "title": "Range Act, SBC 2004 c. 71",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/04071_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "04071_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/04071_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.omineca.ada-sra.2006",
+      "title": "2006 Omineca Agriculture Development Areas and Settlement Reserve Areas Order",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/ftstjames-vanderhoof-princegeorge-mackenzie_lrmps_luor_23nov2006.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG",
+          "DVA",
+          "DMK"
+        ],
+        "basis": "Spatial: the Agricultural Development Areas and Settlement Reserve Areas within 4 Forest Districts - Extent polygons (WHSE_LAND_USE_PLANNING.RMP_PLAN_LEGAL_POLY_SVW), 78305 ha, over the natural resource districts (DPG 71%, DVA 26%, DMK 3%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.4"
+        }
+      ]
+    },
+    {
+      "id": "bc.lwbc.grazing-policy.2004",
+      "title": "LWBC Land Policy: Grazing, effective 15 November 2004",
+      "kind": "guidance",
+      "form": "policy",
+      "issuer": "Land and Water British Columbia",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/grazing_lands_policy_2004.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "binding": false,
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "province",
+        "basis": "The policy applies across the province."
+      },
+      "enabling": [
+        {
+          "text": "A policy of Land and Water British Columbia; not an enactment"
+        }
+      ]
+    },
+    {
+      "id": "bc.rppr",
+      "title": "Range Planning and Practices Regulation, BC Reg 19/2004",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/19_2004",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "19_2004",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/19_2004/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.crown-land.reserves-policy.2021",
+      "title": "Land Use Operational Policy: Reserves, Withdrawals, Notations and Prohibitions",
+      "kind": "guidance",
+      "form": "policy",
+      "issuer": "Assistant Deputy Minister, Reconciliation, Lands and Natural Resource Policy, Ministry of Water, Land and Resource Stewardship",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/reserves.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "binding": false,
+      "areas": {
+        "scope": "province",
+        "basis": "The policy applies across the province."
+      },
+      "enabling": [
+        {
+          "text": "A Crown land operational policy; not an enactment"
+        }
+      ]
+    },
+    {
+      "id": "bc.gar",
+      "title": "Government Actions Regulation, BC Reg 582/2004",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/582_2004",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "582_2004",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/582_2004/xml"
+      },
+      "consolidationCurrentTo": "2026-09-22",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.pgtsa.2004",
+      "title": "Order Establishing Landscape Biodiversity Objectives for the Prince George Timber Supply Area, 20 October 2004",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/princegeorge_tsa_fpc_20oct2004.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2004-10-20",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA",
+          "DPG"
+        ],
+        "basis": "Spatial: the Prince George Timber Supply Area (TSA) Legal Order - Landscape Biodiversity Objective Order - Extent polygons (WHSE_LAND_USE_PLANNING.RMP_PLAN_LEGAL_POLY_SVW), 7948008 ha, over the natural resource districts (DVA 57%, DPG 43%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code of British Columbia Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.pgtsa.policy.2005",
+      "title": "Prince George TSA Landscape Biodiversity Objectives Implementation Policy, revised December 2005",
+      "kind": "guidance",
+      "form": "policy",
+      "issuer": "Ministry of Sustainable Resource Management (published with the 2004 order)",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/princegeorge_tsa_fpc_20oct2004.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "binding": false,
+      "embeddedAfterOrder": true,
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA",
+          "DPG"
+        ],
+        "basis": "Spatial: the Prince George Timber Supply Area (TSA) Legal Order - Landscape Biodiversity Objective Order - Extent polygons (WHSE_LAND_USE_PLANNING.RMP_PLAN_LEGAL_POLY_SVW), 7948008 ha, over the natural resource districts (DVA 57%, DPG 43%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "text": "An implementation policy for the 2004 order; not an enactment"
+        }
+      ]
+    },
+    {
+      "id": "bc.forest-act",
+      "title": "Forest Act, RSBC 1996 c. 157",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96157_00_multi",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96157_00_multi",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96157_00_multi/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.ipma",
+      "title": "Integrated Pest Management Act, SBC 2003 c. 58",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/00_03058_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "00_03058_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/00_03058_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.forestry-revitalization-act",
+      "title": "Forestry Revitalization Act, SBC 2003 c. 17",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/03017_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "03017_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/03017_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.mofr-act",
+      "title": "Ministry of Forests and Range Act, RSBC 1996 c. 300",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96300_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96300_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96300_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.fsmf-act",
+      "title": "Forest Stand Management Fund Act, RSBC 1996 c. 161",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96161_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96161_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96161_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.alc-act",
+      "title": "Agricultural Land Commission Act, SBC 2002 c. 36",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/02036_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "02036_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/02036_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.alr-use-regulation",
+      "title": "Agricultural Land Reserve Use Regulation, BC Reg 30/2019",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/30_2019",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "30_2019",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/30_2019/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.park-act",
+      "title": "Park Act, RSBC 1996 c. 344",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96344_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96344_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96344_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.ecological-reserve-act",
+      "title": "Ecological Reserve Act, RSBC 1996 c. 103",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96103_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96103_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96103_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.elua",
+      "title": "Environment and Land Use Act, RSBC 1996 c. 117",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96117_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96117_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96117_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.water-sustainability-act",
+      "title": "Water Sustainability Act, SBC 2014 c. 15",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14015",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "14015",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14015/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.water-sustainability-regulation",
+      "title": "Water Sustainability Regulation, BC Reg 36/2016",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/36_2016",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "36_2016",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/36_2016/xml"
+      },
+      "consolidationCurrentTo": "2026-11-27",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.mineral-tenure-act",
+      "title": "Mineral Tenure Act, RSBC 1996 c. 292",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96292_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96292_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96292_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-17",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.pmfla",
+      "title": "Private Managed Forest Land Act, SBC 2003 c. 80",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/03080_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "03080_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/03080_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-27",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.pmfl-regulation",
+      "title": "Private Managed Forest Land Regulation, BC Reg 371/2004",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/371_2004",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "371_2004",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/371_2004/xml"
+      },
+      "consolidationCurrentTo": "2026-11-27",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.pmfl-council-regulation",
+      "title": "Private Managed Forest Land Council Regulation, BC Reg 182/2007",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/182_2007",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "182_2007",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/182_2007/xml"
+      },
+      "consolidationCurrentTo": "2026-11-27",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.pmfl-council-matters-regulation",
+      "title": "Private Managed Forest Land Council Matters Regulation, BC Reg 372/2004",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/372_2004",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "372_2004",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/372_2004/xml"
+      },
+      "consolidationCurrentTo": "2026-11-27",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.wlppr",
+      "title": "Woodlot Licence Planning and Practices Regulation, BC Reg 21/2004",
+      "kind": "regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/21_2004",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "21_2004",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/21_2004/xml"
+      },
+      "consolidationCurrentTo": "2026-11-27",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.mines-act",
+      "title": "Mines Act, RSBC 1996 c. 293",
+      "kind": "statute",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96293_01",
+      "civix": {
+        "aspect": "complete",
+        "index": "statreg",
+        "documentId": "96293_01",
+        "xmlUrl": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96293_01/xml"
+      },
+      "consolidationCurrentTo": "2026-11-27",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "ca.sara",
+      "title": "Species at Risk Act, SC 2002 c. 29",
+      "kind": "statute",
+      "url": "https://laws-lois.justice.gc.ca/eng/acts/S-15.3/FullText.html",
+      "consolidationCurrentTo": "2026-10-29",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed"
+    },
+    {
+      "id": "bc.robson-valley.ada.2006",
+      "title": "Order Establishing Land Use Objectives for Agricultural Development Areas within the Headwaters Forest District (Robson Valley), 21 November 2006",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley_lrmp_luor_23nov2006.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2006-11-21",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: the Agricultural Development Areas within 1 Forest District - Extent polygons (WHSE_LAND_USE_PLANNING.RMP_PLAN_LEGAL_POLY_SVW), 1294 ha, over the natural resource districts (DPG 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.4"
+        }
+      ]
+    },
+    {
+      "id": "bc.provincial.non-spatial-old-growth.2004",
+      "title": "Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004",
+      "kind": "provincial_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/biodiv-hab-mngt/bc_non-spatial_old_growth_fpc_30jun2004.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "effective": "2004-06-30",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "RCB",
+          "RKB",
+          "RNO",
+          "ROM",
+          "RSK",
+          "RSC",
+          "RTO",
+          "RWC"
+        ],
+        "districts": [
+          "DCC",
+          "DCK",
+          "DCR",
+          "DCS",
+          "DFN",
+          "DKA",
+          "DKM",
+          "DMH",
+          "DMK",
+          "DND",
+          "DNI",
+          "DOS",
+          "DPC",
+          "DPG",
+          "DQC",
+          "DQU",
+          "DSC",
+          "DSE",
+          "DSI",
+          "DSQ",
+          "DSS",
+          "DVA"
+        ],
+        "basis": "Spatial: the landscape units its Appendix 1, Table 1 lists, by identifier in DataBC's landscape unit layer (WHSE_LAND_USE_PLANNING.RMP_LANDSCAPE_UNIT_SVW, LANDSCAPE_UNIT_PROVID), over the natural resource districts each shrunk 1 km (742 of its 852 units still in the layer; DPG 79, DMK 79, DVA 80); read from DataBC on 28 November 2026. A later order replaces it where it sets old forest objectives (B), as the Prince George TSA, Mackenzie and Robson Valley orders do, so a district here says only that a listed unit lies in it."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.cef.old-growth-protocol.2017",
+      "title": "Interim Assessment Protocol for Old Growth Forest in British Columbia, version 1.1, December 2017",
+      "kind": "guidance",
+      "form": "protocol",
+      "issuer": "Provincial Old Growth Forest Technical Working Group, Ministry of Forests, Lands, Natural Resource Operations and Rural Development (Cumulative Effects Framework)",
+      "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-stewardship/cumulative-effects/interim_old_growth_protocol_v11_jan2018_final.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "binding": false,
+      "areas": {
+        "scope": "province",
+        "basis": "The protocol applies across the province."
+      },
+      "enabling": [
+        {
+          "text": "A Cumulative Effects Framework assessment protocol, interim approval by the natural resource sector assistant deputy ministers; not an enactment"
+        }
+      ]
+    },
+    {
+      "id": "bc.robson-valley.ogma-kinbasket.2005",
+      "title": "Order to Establish the East Kinbasket, West Kinbasket, Hugh Allan, Foster and Dawson Landscape Unit Objectives, 26 May 2005",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/legal_order_to_establish_eastwest_kinbasket_hugh_allan_foster_and_dawson_landscape_unit_objectives.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2005-05-26",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order's landscape units are in the Headwaters Forest District (the Robson Valley), today in the Prince George Natural Resource District; DataBC's landscape unit layer places them in DPG (read 28 November 2026)."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.robson-valley.ogma-north.2006",
+      "title": "Order to Establish the Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench and Goat Landscape Unit Objectives, 30 January 2006",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/order_to_establish_the_crescent_spur_lower_morkillcushing_forgetmenot_upper_morkill_north_trench_and_goat_landscape_unit_objectives.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2006-01-30",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order's landscape units are in the Headwaters Forest District (the Robson Valley), today in the Prince George Natural Resource District; DataBC's landscape unit layer places them in DPG (read 28 November 2026)."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.robson-valley.ogma-kiwa-canoe.2006",
+      "title": "Order to Establish the Kiwa-Tete and Canoe Landscape Unit Objectives, 30 January 2006",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/robsonvalley-lrmp/robsonvalley-srmp/legal_order_to_establish_kiwa-tete__canoe_landscape_unit_objectives.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2006-01-30",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order's landscape units are in the Headwaters Forest District (the Robson Valley), today in the Prince George Natural Resource District; DataBC's landscape unit layer places them in DPG (read 28 November 2026)."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.uwr.u-7-002",
+      "title": "Order, Ungulate winter range U7-002, mule deer, Fort St. James",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/uwr/uwr_u7_002.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2003-06-19",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA"
+        ],
+        "basis": "Spatial: the winter range polygons u-7-002 (WCP_UNGULATE_WINTER_RANGE_SP), 3649 ha, over the natural resource districts (DVA 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.frpa",
+          "provision": "180"
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "181"
+        },
+        {
+          "text": "Operational and Site Planning Regulation s. 69(1)(a), (b)"
+        }
+      ]
+    },
+    {
+      "id": "bc.uwr.u-7-003",
+      "title": "Order, Ungulate winter range U-7-003, mountain caribou, Upper Fraser, Hart Ranges and Mount Robson",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/uwr/u-7-003_order_09Dec09.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2009-12-09",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG",
+          "DVA"
+        ],
+        "basis": "Spatial: the winter range polygons u-7-003 (WCP_UNGULATE_WINTER_RANGE_SP), 818068 ha, over the natural resource districts (DPG 92%, DVA 8%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "12"
+        }
+      ]
+    },
+    {
+      "id": "bc.uwr.u-7-009",
+      "title": "Order, Ungulate winter range U-7-009, northern caribou, Mackenzie TSA",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/uwr/uwr_u7_009.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2005-11-24",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DMK"
+        ],
+        "basis": "Spatial: the winter range polygons u-7-009 (WCP_UNGULATE_WINTER_RANGE_SP), 34540 ha, over the natural resource districts (DMK 99%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "12"
+        }
+      ]
+    },
+    {
+      "id": "bc.uwr.u-7-010",
+      "title": "Order, Ungulate winter range U7-010, mule deer, Robson Valley TSA",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/uwr/uwr_u7_010.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2006-03-30",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: the winter range polygons u-7-010 (WCP_UNGULATE_WINTER_RANGE_SP), 489 ha, over the natural resource districts (DPG 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "12"
+        }
+      ]
+    },
+    {
+      "id": "bc.uwr.u-7-013",
+      "title": "Order, Ungulate winter range U7-013, mule deer, Prince George",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/uwr/uwr_u7_013.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2003-11-26",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: the winter range polygons u-7-013 (WCP_UNGULATE_WINTER_RANGE_SP), 10046 ha, over the natural resource districts (DPG 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.frpa",
+          "provision": "180"
+        },
+        {
+          "source": "bc.frpa",
+          "provision": "181"
+        },
+        {
+          "text": "Operational and Site Planning Regulation s. 69(1)(a), (b)"
+        }
+      ]
+    },
+    {
+      "id": "bc.uwr.u-7-015",
+      "title": "Order, Ungulate winter range U7-015, woodland (northern) caribou, Fort St. James",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/uwr/uwr_u7_015.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2005-12-13",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA"
+        ],
+        "basis": "Spatial: the winter range polygons u-7-015 (WCP_UNGULATE_WINTER_RANGE_SP), 52476 ha, over the natural resource districts (DVA 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "12"
+        }
+      ]
+    },
+    {
+      "id": "bc.uwr.omineca-moose-2022",
+      "title": "Order, Ungulate winter ranges u-7-018, u-7-020, u-7-022, u-7-024 and u-7-027, moose",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/uwr/uwr_u7-018_u7-020_u7-022_u7-024_u7-027.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2022-03-30",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA",
+          "DPG",
+          "DMK"
+        ],
+        "basis": "Spatial: the winter range polygons u-7-018, u-7-020, u-7-022, u-7-024, u-7-027 (WCP_UNGULATE_WINTER_RANGE_SP), 441695 ha, over the natural resource districts (DVA 57%, DPG 40%, DMK 3%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "12"
+        }
+      ]
+    },
+    {
+      "id": "bc.uwr.u-7-019",
+      "title": "Order, Ungulate winter range U-7-019, mountain goat, Fort St. James",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/uwr/u-7-019_Order.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2010-05-25",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA"
+        ],
+        "basis": "Spatial: the winter range polygons u-7-019 (WCP_UNGULATE_WINTER_RANGE_SP), 308865 ha, over the natural resource districts (DVA 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "12"
+        }
+      ]
+    },
+    {
+      "id": "bc.wha.7-001",
+      "title": "Order, Wildlife habitat area 7-001 (Tl'o Ba), grizzly bear",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/wha/URAR_7-001_ord.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2020-12-08",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA"
+        ],
+        "basis": "Spatial: the habitat area polygons 7-001 (WCP_WILDLIFE_HABITAT_AREA_POLY), 6315 ha, over the natural resource districts (DVA 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "10"
+        }
+      ]
+    },
+    {
+      "id": "bc.wha.7-002",
+      "title": "Order, Wildlife habitat area 7-002 (Tl'o Ba), grizzly bear",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/wha/URAR_7-002_ord.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2020-12-08",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA"
+        ],
+        "basis": "Spatial: the habitat area polygons 7-002 (WCP_WILDLIFE_HABITAT_AREA_POLY), 664 ha, over the natural resource districts (DVA 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "10"
+        }
+      ]
+    },
+    {
+      "id": "bc.wha.7-003",
+      "title": "Order, Wildlife habitat area 7-003 (Narrow Lake), mountain caribou",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/wha/RATA_7-003_ord.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2005-12-13",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: the habitat area polygons 7-003 (WCP_WILDLIFE_HABITAT_AREA_POLY), 174 ha, over the natural resource districts (DPG 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "10"
+        }
+      ]
+    },
+    {
+      "id": "bc.wha.caribou-2021-07",
+      "title": "Order, Wildlife habitat areas 7-016, 7-019 to 7-022, 7-024 to 7-044 and 7-061, caribou",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/wha/RATA_7-016_various_to_7-061.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2021-07-21",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA"
+        ],
+        "basis": "Spatial: the habitat area polygons 27 tags (WCP_WILDLIFE_HABITAT_AREA_POLY), 34179 ha, over the natural resource districts (DVA 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "10"
+        }
+      ]
+    },
+    {
+      "id": "bc.wha.caribou-2021-04",
+      "title": "Order, Wildlife habitat areas 7-023, 7-045 to 7-056, 7-059 and 7-060, caribou",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/documents/wha/RATA_7-023_various_to_7-060.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2021-04-20",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA"
+        ],
+        "basis": "Spatial: the habitat area polygons 15 tags (WCP_WILDLIFE_HABITAT_AREA_POLY), 31071 ha, over the natural resource districts (DVA 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "9"
+        },
+        {
+          "source": "bc.gar",
+          "provision": "10"
+        }
+      ]
+    },
+    {
+      "id": "bc.mackenzie.biodiversity.2008",
+      "title": "Ministerial Order: Non-spatial Landscape Biodiversity Objectives in the Mackenzie Forest District, 9 April 2008",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/mackenzie-lrmp/mackenzie-srmp/non-spatial_landscape_biodiversity_obj_mackenzie_forest_district.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2008-04-09",
+      "effectiveOn": "2008-05-01",
+      "commencementEvidence": {
+        "url": "https://www.bclaws.gov.bc.ca/civix/document/id/bcgaz1/bcgaz1/702516302",
+        "basis": "Order section 4.1: publication of the notice in the Gazette, 1 May 2008."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DMK"
+        ],
+        "basis": "Named: the order applies in Mackenzie Forest District; Mackenzie lies in today's Mackenzie Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.4"
+        }
+      ]
+    },
+    {
+      "id": "bc.mackenzie.biodiversity-amendment.2010",
+      "title": "Amendment Order for the Non-spatial Landscape Biodiversity Objectives in the Mackenzie Forest District, 23 September 2010",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/mackenzie-lrmp/mackenzie-srmp/order_min_argirculture_lands_amended.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2010-09-23",
+      "effectiveOn": "2010-10-07",
+      "commencementEvidence": {
+        "url": "https://www.bclaws.gov.bc.ca/civix/document/id/bcgaz1/bcgaz1/1654446825",
+        "basis": "Amendment section 1(c) and Gazette notice: effective on publication, 7 October 2010."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DMK"
+        ],
+        "basis": "Named: the order applies in Mackenzie Forest District; Mackenzie lies in today's Mackenzie Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.4"
+        }
+      ]
+    },
+    {
+      "id": "bc.mackenzie.ogma.2010",
+      "title": "Spatial Land Use Objectives for part of the Mackenzie Forest District, including old growth management areas, 23 September 2010",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/mackenzie-lrmp/mackenzie-srmp/spatial_land_use_obj_ogma.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2010-09-23",
+      "effectiveOn": "2010-10-07",
+      "commencementEvidence": {
+        "url": "https://www.bclaws.gov.bc.ca/civix/document/id/bcgaz1/bcgaz1/1654446825",
+        "basis": "Spatial order section 6 and Gazette notice: effective on publication, 7 October 2010."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DMK"
+        ],
+        "basis": "Named: the order applies in Mackenzie Forest District; Mackenzie lies in today's Mackenzie Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.4"
+        }
+      ]
+    },
+    {
+      "id": "bc.mackenzie.obo-fox.2002",
+      "title": "Order to Establish the Obo River and Fox Landscape Units and Objectives, 2002",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/mackenzie-lrmp/mackenzie-srmp/order_obo_river_fox_landscape_units_objectives.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2002-10-24",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DMK"
+        ],
+        "basis": "Spatial: the Obo River and Fox landscape units (RMP_LANDSCAPE_UNIT_SVW), 408779 ha, over the natural resource districts (DMK 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.mackenzie.mugaha-marsh.2001",
+      "title": "Order to Establish a Sensitive Area and Objectives, Mugaha Marsh, 2001",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/mackenzie-lrmp/mackenzie-srmp/mugahamarsh_order.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2001-10-24",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DMK"
+        ],
+        "basis": "Named: the order applies in the Mackenzie SRMP area (the order names no district); Mackenzie lies in today's Mackenzie Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 5"
+        }
+      ]
+    },
+    {
+      "id": "bc.pg.dome-slim.2002",
+      "title": "Order to Establish the Dome and Slim Landscape Units and Objectives, 31 October 2002",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-lrmp/princegeorge-srmp/legal_order_signed_oct_31_2002.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2002-10-31",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: the Dome and Slim landscape units (RMP_LANDSCAPE_UNIT_SVW), 118067 ha, over the natural resource districts (DPG 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.pg.humbug.2003",
+      "title": "Order to Establish the Humbug Landscape Unit and Objectives, 1 August 2003",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-lrmp/princegeorge-srmp/legal_order_signed_aug_1_2003.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2003-08-01",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: the Humbug landscape unit (RMP_LANDSCAPE_UNIT_SVW), 58347 ha, over the natural resource districts (DPG 100%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.8"
+        },
+        {
+          "text": "Forest Practices Code Act s. 4(1), (2)"
+        }
+      ]
+    },
+    {
+      "id": "bc.pg.ancient-forest-ogma.2009",
+      "title": "Land Use Objectives for the Prince George LRMP Area: Ancient Forest Trail OGMA, 2009",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-lrmp/princegeorge_lrmp_luor_12mar2009.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2009-02-03",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order applies in the Ancient Forest Trail; Ancient Forest/Chun T’oh Whudujut lies in today's Prince George Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.4"
+        }
+      ]
+    },
+    {
+      "id": "bc.pg.scenic-areas.2005",
+      "title": "Order establishing Scenic Areas in the Prince George Forest District, 2005",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-lrmp/princegeorge-srmp/order_scenic_area.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2005-11-09",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order applies in Prince George Forest District; Prince George lies in today's Prince George Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "7"
+        }
+      ]
+    },
+    {
+      "id": "bc.pg.vqo.2005",
+      "title": "Order for the Establishment of Visual Quality Objectives for the Prince George Forest District, 2005",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-policy-legislation/legislation-regulation/gar-ministerial-orders/dpg_vqo.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2005-12-07",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order applies in Prince George Forest District; Prince George lies in today's Prince George Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "7"
+        }
+      ]
+    },
+    {
+      "id": "bc.pg.bobtail-vqo.2006",
+      "title": "Order for the variance of the Visual Quality Objectives for Bobtail Lake, Prince George Forest District, 2006",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-policy-legislation/legislation-regulation/gar-ministerial-orders/dpg_vqo_bobtail.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2006-05-05",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Named: the order applies in Prince George Forest District; Prince George lies in today's Prince George Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "7"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsj.vqo.2005",
+      "title": "Visual Quality Objective Order, Fort St. James Forest District (Notice of Intent), 2005",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-policy-legislation/legislation-regulation/gar-ministerial-orders/signed20vqo20order.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2005-11-02",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA"
+        ],
+        "basis": "Named: the order applies in Fort St. James Forest District; Fort St. James lies in today's Stuart Nechako Natural Resource District."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "7"
+        }
+      ]
+    },
+    {
+      "id": "bc.pgtsa.loe.2022",
+      "title": "District Managers' Letter of Expectations for implementing the Prince George TSA biodiversity order, 21 December 2022",
+      "kind": "guidance",
+      "form": "letter",
+      "issuer": "Prince George and Stuart Nechako district managers, Ministry of Forests",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/district_managers_loe_for_impementation_of_the_pg_tsa_order.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2022-12-21",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DVA",
+          "DPG"
+        ],
+        "basis": "Spatial: the Prince George Timber Supply Area (TSA) Legal Order - Landscape Biodiversity Objective Order - Extent polygons (WHSE_LAND_USE_PLANNING.RMP_PLAN_LEGAL_POLY_SVW), 7948008 ha, over the natural resource districts (DVA 57%, DPG 43%); read from DataBC on 27 November 2026."
+      },
+      "enabling": [
+        {
+          "text": "A letter of expectations from the Prince George and Stuart Nechako district managers; not an enactment"
+        }
+      ],
+      "binding": false
+    },
+    {
+      "id": "bc.fsw.seebach-chehischic.2013",
+      "title": "Fisheries Sensitive Watershed Order, Seebach and Chehischic creeks (F-7-001 and F-7-005), 2013",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7001%20and%20F7005.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2013-03-25",
+      "effectiveOn": "2013-04-19",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.framstead.2013",
+      "title": "Fisheries Sensitive Watershed Order, Framstead Creek (F-7-002), 2013",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7002.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2013-03-25",
+      "effectiveOn": "2013-04-19",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM",
+          "RNO"
+        ],
+        "districts": [
+          "DPG",
+          "DPC"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.milk-goat.2013",
+      "title": "Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7003%20and%20F7004.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2013-03-25",
+      "effectiveOn": "2013-04-19",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM",
+          "RCB"
+        ],
+        "districts": [
+          "DPG",
+          "DQU"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.fort-st-james.2018",
+      "title": "Fisheries Sensitive Watershed Order, Fort St. James (F-7-006–008 and F-7-010–018), 2018",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-006_to_f-7-008_AND_f-7-010_to_f-7-018.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2018-03-12",
+      "effectiveOn": "2018-03-22",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM",
+          "RSK"
+        ],
+        "districts": [
+          "DVA",
+          "DND",
+          "DSS"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.walker.2018",
+      "title": "Fisheries Sensitive Watershed Order, Walker Creek (F-7-019), 2018",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-019.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2018-03-12",
+      "effectiveOn": "2018-03-22",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.four-rivers.2018",
+      "title": "Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-020_to_f-7-023.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2018-03-12",
+      "effectiveOn": "2018-03-22",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM",
+          "RNO"
+        ],
+        "districts": [
+          "DPG",
+          "DMK",
+          "DPC"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.cclup.fish.2010",
+      "title": "Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish)",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/cariboo-region/cariboochilcotin-rlup/legal-direction/cariboochilcotin_rlup_luor_24jun2010.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2010-06-07",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "RCB",
+          "ROM",
+          "RTO"
+        ],
+        "districts": [
+          "DCC",
+          "DCS",
+          "DKA",
+          "DMH",
+          "DPG",
+          "DQU"
+        ],
+        "basis": "Spatial: selected objectives 12–13 only. Positive area intersections of DataBC RMP_PLAN_LEGAL_POLY_SVW (Cariboo Chilcotin Land Use Plan, Critical Habitat for Fish) with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Check district edges against the legal map."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.4"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.horsefly.2018",
+      "title": "Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/fsw_5_001.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2018-06-07",
+      "effectiveOn": "2018-06-21",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Horsefly River effective date in the provincial approved register, also the spatial notice date. See signature on page 8 of the order."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "RCB",
+          "RTO"
+        ],
+        "districts": [
+          "DCC",
+          "DKA",
+          "DMH"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    }
+  ]
+}

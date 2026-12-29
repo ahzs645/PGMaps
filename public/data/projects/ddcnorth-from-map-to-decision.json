@@ -1,0 +1,449 @@
+{
+  "version": 1,
+  "defaultLocale": "en",
+  "slug": "ddcnorth-from-map-to-decision",
+  "kind": "map-story",
+  "title": "From a map to a decision",
+  "region": "Prince George, British Columbia, Canada · Austin area, Texas, USA",
+  "summary": "Follow a crew’s route from a wooded plateau into town. See who could reach a new store in eight minutes, then compare two days of deliveries at a recycling centre.",
+  "sourceNote": "The terrain comes from LidarBC sheet 093G086444, sampled at 1 m and displayed in 3D at 2 m. The route search used a 40 m window to smooth small bumps. The proposed road and costs in Canadian dollars are illustrative. Household counts use the 2021 Census from Statistics Canada. Each area is counted at its centre. Dots are placed for illustration and do not identify homes. Store locations come from municipal business licences. Valhalla estimates driving areas using OpenStreetMap roads. The delivery example uses 102 public Austin Resource Recovery records for May 28–29, 2020. Only the reporting day, receiving centre and weight in pounds are used. We round after converting to metric units. The map shows approximate locations and the 2020 city boundary. The records give no truck routes.",
+  "owner": "DDC North Inc.",
+  "updated": "2026-12-20",
+  "status": "Worked example",
+  "theme": "emerald",
+  "catalogMetrics": [
+    {
+      "label": "Proposed road",
+      "value": "569 m"
+    },
+    {
+      "label": "Census areas",
+      "value": "135"
+    }
+  ],
+  "links": [
+    {
+      "label": "Open Government Licence – British Columbia",
+      "href": "https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc"
+    },
+    {
+      "label": "Statistics Canada · Census of Population",
+      "href": "https://www.statcan.gc.ca/en/census"
+    },
+    {
+      "label": "Municipal open data",
+      "href": "https://data-cityofpg.opendata.arcgis.com/"
+    },
+    {
+      "label": "OpenStreetMap contributors and licence",
+      "href": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "label": "City of Austin · Daily recycling records",
+      "href": "https://data.austintexas.gov/d/mbnu-4wq9"
+    },
+    {
+      "label": "U.S. Census Bureau · 2020 city boundaries",
+      "href": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/25"
+    }
+  ],
+  "details": [
+    "Bring a route, a possible site or a few weeks of records. We can test which assumptions would change your decision and what to check in the field."
+  ],
+  "layers": [
+    {
+      "id": "districts",
+      "label": "Census areas",
+      "type": "boundary",
+      "checked": false
+    },
+    {
+      "id": "times",
+      "label": "Driving times",
+      "type": "boundary",
+      "checked": false
+    },
+    {
+      "id": "existing",
+      "label": "Existing coverage",
+      "type": "boundary",
+      "checked": false
+    },
+    {
+      "id": "candidate",
+      "label": "Proposed coverage",
+      "type": "boundary",
+      "checked": false
+    },
+    {
+      "id": "shops",
+      "label": "Existing stores",
+      "type": "point",
+      "checked": false
+    },
+    {
+      "id": "road",
+      "label": "Proposed road",
+      "type": "boundary",
+      "checked": true
+    },
+    {
+      "id": "city",
+      "label": "City boundary in 2020",
+      "type": "boundary",
+      "checked": false
+    },
+    {
+      "id": "receivers",
+      "label": "Recycling centres",
+      "type": "point",
+      "checked": false
+    },
+    {
+      "id": "work",
+      "label": "Excavation and fill",
+      "type": "point",
+      "checked": false
+    }
+  ],
+  "scenes": [
+    {
+      "id": "land",
+      "label": "Land",
+      "title": "A climb hidden by the trees",
+      "text": "A crew needs to get a truck from an existing track to a wooded plateau 34 metres above it. How steep would the climb be?",
+      "paragraphs": [
+        "The proposed route is 569 metres long. The steepest 40-metre stretch has a grade of 9.3%, below the 12% limit for this road.",
+        "The next step is to walk the route, check the soil and look for places where water collects."
+      ],
+      "visibleLayerIds": [
+        "road"
+      ],
+      "camera": {
+        "center": [
+          -122.8204,
+          53.8971
+        ],
+        "zoom": 15.6
+      },
+      "kicker": "01 · Land",
+      "focus": "Land",
+      "placeIds": []
+    },
+    {
+      "id": "profile",
+      "label": "Road",
+      "title": "Where to dig and where to fill",
+      "text": "At 290 metres from the track, the crew would cut 49 centimetres into the hillside. At the 400-metre mark, they would need 88 centimetres of fill.",
+      "paragraphs": [
+        "The crew would need to dig out about 393 m³ of soil and place 937 m³ of fill. Surfacing is the largest cost. At $40 per cubic metre, it accounts for $34,117 of the $52,684 estimate.",
+        "Before approving the road, the planner needs a local price for surfacing and a clear picture of who the road would serve."
+      ],
+      "visibleLayerIds": [
+        "road",
+        "work"
+      ],
+      "camera": {
+        "center": [
+          -122.8204,
+          53.8971
+        ],
+        "zoom": 15.6
+      },
+      "kicker": "02 · Road",
+      "focus": "Road",
+      "placeIds": []
+    },
+    {
+      "id": "reach",
+      "label": "Reach",
+      "title": "Who could the crew reach?",
+      "text": "From the plateau, the crew could reach an estimated 9,845 households in 15 minutes. That includes 2 minutes on the proposed road down to the junction.",
+      "paragraphs": [
+        "In 20 minutes, the crew could reach 24,200 households, a gain of 14,355. Extending the drive to 25 minutes adds another 3,330.",
+        "A rush-hour drive would help the crew check these estimates. Travel time also matters to residents choosing where to shop."
+      ],
+      "visibleLayerIds": [
+        "districts",
+        "times",
+        "road"
+      ],
+      "camera": {
+        "center": [
+          -122.77,
+          53.92
+        ],
+        "zoom": 10.25
+      },
+      "kicker": "03 · Reach",
+      "focus": "Reach",
+      "placeIds": []
+    },
+    {
+      "id": "market",
+      "label": "Stores",
+      "title": "Where a new store would help",
+      "text": "For 9,285 households, even the closest of the five electronics stores is more than eight minutes away by car. Where would a sixth store help the most?",
+      "paragraphs": [
+        "We compared 135 possible sites, one at the centre of each census area. The best location would bring 4,280 more households within an eight-minute drive. That leaves 5,005 farther away.",
+        "This site is worth a visit. Before signing a lease, a retailer would still need to know how many nearby households would shop there."
+      ],
+      "visibleLayerIds": [
+        "districts",
+        "existing",
+        "candidate",
+        "shops"
+      ],
+      "camera": {
+        "center": [
+          -122.77,
+          53.92
+        ],
+        "zoom": 10.25
+      },
+      "kicker": "04 · Stores",
+      "focus": "Stores",
+      "placeIds": []
+    },
+    {
+      "id": "trace",
+      "label": "Delivery",
+      "title": "Two days, 13 loads each",
+      "text": "At the southern recycling centre, trucks delivered 13 loads on May 28, 2020, and another 13 the next day. Did the sorting crew have the same amount of work both days?",
+      "paragraphs": [
+        "The centre received 66.65 tonnes on May 28 and 51.07 tonnes on May 29. The lightest load on the second day weighed just 145 kg.",
+        "On May 29, the crew handled the same number of deliveries but had 15.58 fewer tonnes to sort. A supervisor could use several weeks of counts and weights to plan staffing for each job.",
+        "Bring a route, a possible site or a few weeks of records. We can test which assumptions would change your decision and what to check in the field."
+      ],
+      "visibleLayerIds": [
+        "city",
+        "receivers"
+      ],
+      "camera": {
+        "center": [
+          -97.76,
+          30.166
+        ],
+        "zoom": 9.52
+      },
+      "kicker": "05 · Delivery",
+      "focus": "Delivery",
+      "placeIds": []
+    }
+  ],
+  "files": [
+    {
+      "label": "From a map to a decision",
+      "detail": "story-map-v1"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "accent": "#0b2b4a",
+    "map": {
+      "center": [
+        -122.8204,
+        53.8971
+      ],
+      "zoom": 15.6,
+      "minZoom": 3,
+      "maxZoom": 21,
+      "basemap": "auto"
+    },
+    "places": [],
+    "options": {
+      "layout": "sidecar",
+      "sidecarVariant": "docked",
+      "storyCover": false,
+      "chapterNavigation": true,
+      "sectionUrl": true,
+      "legendCollapsed": "auto"
+    },
+    "layers": [
+      {
+        "idProperty": "id",
+        "fillOpacity": 0.15,
+        "lineColor": "#0b2b4a",
+        "lineOpacity": 0.27,
+        "lineWidth": 0.7,
+        "id": "districts",
+        "geometry": "polygon",
+        "labelProperty": "label",
+        "fillColor": "#7799a9",
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/districts.geojson"
+      },
+      {
+        "idProperty": "id",
+        "fillOpacity": 0.36,
+        "lineColor": "#0b2b4a",
+        "lineOpacity": 0.65,
+        "lineWidth": 0.7,
+        "id": "times",
+        "geometry": "polygon",
+        "labelProperty": "label",
+        "fillColor": "#168a75",
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/times.geojson"
+      },
+      {
+        "idProperty": "id",
+        "fillOpacity": 0.16,
+        "lineColor": "#0b2b4a",
+        "lineOpacity": 0.65,
+        "lineWidth": 0.7,
+        "id": "existing",
+        "geometry": "polygon",
+        "labelProperty": "label",
+        "fillColor": "#8097aa",
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/existing.geojson"
+      },
+      {
+        "idProperty": "id",
+        "fillOpacity": 0.36,
+        "lineColor": "#0b2b4a",
+        "lineOpacity": 0.65,
+        "lineWidth": 0.7,
+        "id": "candidate",
+        "geometry": "polygon",
+        "labelProperty": "label",
+        "fillColor": "#14917c",
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/candidate.geojson"
+      },
+      {
+        "idProperty": "id",
+        "fillOpacity": 1,
+        "lineColor": "#0b2b4a",
+        "lineOpacity": 0.65,
+        "lineWidth": 0.7,
+        "id": "shops",
+        "geometry": "point",
+        "labelProperty": "label",
+        "fillColor": "#0b2b4a",
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/shops.geojson"
+      },
+      {
+        "idProperty": "id",
+        "fillOpacity": 0,
+        "lineColor": "#c65333",
+        "lineOpacity": 1,
+        "lineWidth": 4,
+        "id": "road",
+        "geometry": "line",
+        "labelProperty": "label",
+        "fillColor": "#c65333",
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/road.geojson"
+      },
+      {
+        "idProperty": "id",
+        "fillOpacity": 0.09,
+        "lineColor": "#308080",
+        "lineOpacity": 0.7,
+        "lineWidth": 1.2,
+        "id": "city",
+        "geometry": "polygon",
+        "labelProperty": "label",
+        "fillColor": "#478e96",
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/city.geojson"
+      },
+      {
+        "idProperty": "id",
+        "fillOpacity": 1,
+        "lineColor": "#ffffff",
+        "lineOpacity": 0.65,
+        "lineWidth": 0.7,
+        "id": "receivers",
+        "geometry": "point",
+        "labelProperty": "label",
+        "fillColor": "#b94328",
+        "circleRadius": 7,
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/receivers.geojson"
+      },
+      {
+        "idProperty": "id",
+        "fillOpacity": 1,
+        "lineColor": "#0b2b4a",
+        "lineOpacity": 0.65,
+        "lineWidth": 0.7,
+        "id": "work",
+        "geometry": "point",
+        "labelProperty": "label",
+        "fillColor": "#113b58",
+        "circleRadius": 6,
+        "data": "https://ddcnorth.com/assets/stories/from-map-to-decision/work.geojson"
+      }
+    ]
+  },
+  "translations": {
+    "fr": {
+      "title": "De la carte à la décision",
+      "region": "Prince George, Colombie-Britannique, Canada · Région d’Austin, Texas, États-Unis",
+      "summary": "Suivez le trajet d’une équipe depuis un plateau boisé jusqu’en ville. Voyez qui pourrait rejoindre un nouveau magasin en huit minutes, puis comparez deux journées de livraison dans un centre de tri.",
+      "sourceNote": "Le terrain provient de la feuille 093G086444 de LidarBC, échantillonnée à 1 m et affichée en 3D à 2 m. La recherche du tracé lisse les petites bosses sur une fenêtre de 40 m. La route proposée et les coûts en dollars canadiens sont indicatifs. Les ménages du Recensement de 2021 de Statistique Canada sont comptés au centre de chaque secteur. Les points sont illustratifs et ne localisent aucun domicile. Les commerces proviennent des permis municipaux. Valhalla estime les zones de trajet à partir des routes d’OpenStreetMap. L’exemple des livraisons repose sur 102 relevés publics d’Austin Resource Recovery des 28 et 29 mai 2020. Nous retenons seulement le jour, le centre de tri et le poids en livres. Les valeurs sont arrondies après conversion en unités métriques. La carte montre les emplacements approximatifs et la limite municipale de 2020. Les relevés ne précisent pas les itinéraires des camions.",
+      "status": "Exemple pratique",
+      "catalogMetrics/0/label": "Route proposée",
+      "catalogMetrics/1/label": "Secteurs de recensement",
+      "links/0/label": "Licence du gouvernement ouvert de la Colombie-Britannique",
+      "links/1/label": "Statistique Canada · Recensement de la population",
+      "links/2/label": "Données ouvertes municipales",
+      "links/3/label": "Contributeurs et licence OpenStreetMap",
+      "links/4/label": "Ville d’Austin · Registre quotidien des livraisons",
+      "links/5/label": "Bureau du recensement des États-Unis · Limites municipales de 2020",
+      "details/0": "Apportez un tracé, un emplacement possible ou quelques semaines de relevés. Nous pourrons vérifier quelles hypothèses changeraient votre décision et quoi valider sur le terrain.",
+      "layers/districts/label": "Secteurs de recensement",
+      "layers/times/label": "Durées de trajet",
+      "layers/existing/label": "Zone actuelle",
+      "layers/candidate/label": "Zone proposée",
+      "layers/shops/label": "Magasins actuels",
+      "layers/road/label": "Route proposée",
+      "layers/city/label": "Limite municipale en 2020",
+      "layers/receivers/label": "Centres de tri",
+      "layers/work/label": "Déblai et remblai",
+      "scenes/land/label": "Terrain",
+      "scenes/land/title": "Une montée sous les arbres",
+      "scenes/land/text": "Une équipe doit amener un camion sur un plateau boisé qui surplombe la piste de 34 mètres. Quelle pente le camion devra-t-il gravir?",
+      "scenes/land/paragraphs/0": "Le tracé proposé s’étend sur 569 mètres à flanc de colline. Sur des tronçons de 40 mètres, la pente la plus forte atteint 9,3 %. La limite prévue est de 12 %.",
+      "scenes/land/paragraphs/1": "La pente respecte la limite prévue. Sur place, l’équipe pourra examiner le sol et repérer les endroits où l’eau s’accumule.",
+      "scenes/land/kicker": "01 · Terrain",
+      "scenes/land/focus": "Terrain",
+      "scenes/profile/label": "Route",
+      "scenes/profile/title": "Où creuser et où remblayer",
+      "scenes/profile/text": "À 290 mètres de la piste, l’équipe devrait creuser sur 49 centimètres. À 400 mètres, il faudrait ajouter 88 centimètres de remblai.",
+      "scenes/profile/paragraphs/0": "D’après les 81 profils en travers, il faudrait excaver 393 m³ de terre et ajouter 937 m³ de remblai. Le revêtement coûte le plus cher. À 40 $ le mètre cube, il représente 34 117 $ sur un total estimé de 52 684 $.",
+      "scenes/profile/paragraphs/1": "Avant d’approuver le projet, il reste à obtenir un devis local pour le revêtement et à déterminer qui la route desservirait.",
+      "scenes/profile/kicker": "02 · Route",
+      "scenes/profile/focus": "Route",
+      "scenes/reach/label": "Trajet",
+      "scenes/reach/title": "Combien de ménages peut-on rejoindre?",
+      "scenes/reach/text": "Depuis le plateau, l’équipe pourrait rejoindre environ 9 845 ménages en 15 minutes. Ce trajet comprend 2 minutes sur la route proposée pour descendre jusqu’au carrefour.",
+      "scenes/reach/paragraphs/0": "En 20 minutes, l’équipe pourrait rejoindre 24 200 ménages, soit 14 355 de plus. En prolongeant le trajet à 25 minutes, elle en rejoindrait 3 330 de plus.",
+      "scenes/reach/paragraphs/1": "Un trajet à l’heure de pointe permettrait de vérifier ces estimations. Le temps de trajet compte aussi pour les résidents qui choisissent où faire leurs achats.",
+      "scenes/reach/kicker": "03 · Trajet",
+      "scenes/reach/focus": "Trajet",
+      "scenes/market/label": "Magasins",
+      "scenes/market/title": "Où ouvrir un commerce",
+      "scenes/market/text": "Pour 9 285 ménages, le plus proche des cinq magasins d’électronique se trouve à plus de huit minutes en voiture. Où un sixième magasin serait-il le plus utile?",
+      "scenes/market/paragraphs/0": "Nous avons comparé 135 emplacements, un au centre de chaque secteur de recensement. Le mieux situé mettrait 4 280 ménages de plus à huit minutes ou moins en voiture. Il en resterait 5 005 au-delà de cette limite.",
+      "scenes/market/paragraphs/1": "Cet emplacement mérite une visite. Avant de signer un bail, le détaillant devrait encore estimer combien de ménages du quartier feraient leurs achats sur place.",
+      "scenes/market/kicker": "04 · Magasins",
+      "scenes/market/focus": "Magasins",
+      "scenes/trace/label": "Livraison",
+      "scenes/trace/title": "Treize livraisons par jour",
+      "scenes/trace/text": "Au centre de tri du sud, les camions ont livré 13 chargements le 28 mai 2020 et autant le lendemain. L’équipe avait-elle autant de matières à trier les deux jours?",
+      "scenes/trace/paragraphs/0": "Le centre a reçu 66,65 tonnes le 28 mai et 51,07 tonnes le 29 mai. Le deuxième jour, le chargement le plus léger pesait à peine 145 kg.",
+      "scenes/trace/paragraphs/1": "Le 29 mai, l’équipe a effectué autant de déchargements, avec 15,58 tonnes de moins à trier. Plusieurs semaines de relevés permettraient de prévoir les effectifs à affecter à chaque tâche.",
+      "scenes/trace/paragraphs/2": "Apportez un tracé, un emplacement possible ou quelques semaines de relevés. Nous pourrons vérifier quelles hypothèses changeraient votre décision et quoi valider sur le terrain.",
+      "scenes/trace/kicker": "05 · Livraison",
+      "scenes/trace/focus": "Livraison",
+      "files/0/label": "De la carte à la décision",
+      "workspace/layers/districts/labelProperty": "labelFr",
+      "workspace/layers/times/labelProperty": "labelFr",
+      "workspace/layers/existing/labelProperty": "labelFr",
+      "workspace/layers/candidate/labelProperty": "labelFr",
+      "workspace/layers/shops/labelProperty": "labelFr",
+      "workspace/layers/road/labelProperty": "labelFr",
+      "workspace/layers/city/labelProperty": "labelFr",
+      "workspace/layers/receivers/labelProperty": "labelFr",
+      "workspace/layers/work/labelProperty": "labelFr"
+    }
+  }
+}

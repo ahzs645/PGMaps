@@ -1,0 +1,39 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.fsw.seebach-chehischic.2013",
+  "title": "Fisheries Sensitive Watershed Order, Seebach and Chehischic creeks (F-7-001 and F-7-005), 2013",
+  "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7001%20and%20F7005.pdf",
+  "madeUnder": "Government Actions Regulation s. 14",
+  "made": "2013-03-25",
+  "transcribedFrom": "Selected excerpts from the published order PDF. Decision date from the provincial register.",
+  "transcribedOn": "2026-12-20",
+  "notes": [
+    "Selected passages only. Verify the mapped unit, all objectives, applicable plans, exceptions and amendments with the district."
+  ],
+  "provisions": [
+    {
+      "id": "Schedule B, Seebach",
+      "heading": "Seebach Creek, objectives 1–5",
+      "page": 4,
+      "quotes": [
+        "25% within the entire Seebach Creek FSW"
+      ]
+    },
+    {
+      "id": "Schedule B, Chehischic",
+      "heading": "Chehischic Creek, objectives 1–4",
+      "page": 4,
+      "quotes": [
+        "less than 25%"
+      ]
+    },
+    {
+      "id": "Clause 5",
+      "heading": "Chehischic Creek woodlot exception to objective 4",
+      "page": 1,
+      "quotes": [
+        "Objective 4 does not apply"
+      ]
+    }
+  ]
+}

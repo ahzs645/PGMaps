@@ -1,0 +1,51 @@
+# Check that a community zoom wins over a sheet change, then the chapter camera resumes.
+appId: com.pgmaps.mobile.dev
+---
+- openLink: "pgmaps-field-dev://map/projects"
+- tapOn: "Where Does Northern.*"
+- assertVisible:
+    id: story-legend
+- swipe:
+    start: 50%,77%
+    end: 50%,55%
+    duration: 720
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,52%
+    end: 50%,15%
+    duration: 650
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: boundary-level
+    direction: DOWN
+    timeout: 36000
+- tapOn:
+    id: boundary-level
+- tapOn: Communities
+- scrollUntilVisible:
+    element: "Find and zoom to an area"
+    direction: DOWN
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn: "Find and zoom to an area"
+- scrollUntilVisible:
+    element:
+      id: pick-0
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: areas
+- tapOn:
+    id: pick-0
+- waitForAnimationToEnd
+- assertVisible:
+    id: next-chapter
+- assertVisible: "Map scale, [1-5] km"
+- takeScreenshot: focus
+- tapOn:
+    id: next-chapter
+- assertVisible: "2 of 9.*"
+- waitForAnimationToEnd
+- assertVisible: "Map scale, [1-5]00 km"
+- takeScreenshot: next
+- tapOn: Close

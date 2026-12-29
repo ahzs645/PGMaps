@@ -86,6 +86,13 @@ export const VRI_PG_SCENARIO: VriVolumeRules = {
   dead: 'shelf',
   minAge: 60,
 }
+/** How AVAST derives CMM_m3ha from VRI: 17.5 cm, live plus all reported dead, stands 60 years and older. */
+export const VRI_AVAST_RULES: VriVolumeRules = {
+  ...VRI_BASELINE_RULES,
+  utilization: 175,
+  dead: 'full',
+  minAge: 60,
+}
 export interface VriDensityResult {
   density: number | null
   complete: boolean

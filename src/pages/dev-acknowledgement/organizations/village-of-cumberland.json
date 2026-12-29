@@ -1,0 +1,20 @@
+{
+  "id": "village-of-cumberland",
+  "name": "Village of Cumberland",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://cumberland.ca/",
+  "retrieved": "2026-12-23",
+  "note": "Website footer.",
+  "statement": "We are honoured to live on the unceded traditional territory of the K’ómoks First Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["K’ómoks First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.61844,
+      "longitude": -125.03242,
+      "acknowledges": ["K’ómoks First Nation"]
+    }
+  ]
+}

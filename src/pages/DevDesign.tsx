@@ -108,13 +108,7 @@ export default function DevDesign() {
   useEffect(() => {
     if (!preview) return
     const title = document.title
-    const icon = document.createElement('link')
     const description = document.createElement('meta')
-    icon.rel = 'icon'
-    if (v.icon) {
-      icon.href = assetURL(s, v.icon)
-      document.head.append(icon)
-    }
     if (v.description) {
       description.name = 'description'
       description.content = v.description
@@ -122,11 +116,10 @@ export default function DevDesign() {
     }
     document.title = v.shareTitle || doc.meta.title
     return () => {
-      icon.remove()
       description.remove()
       document.title = title
     }
-  }, [preview, v.shareTitle, v.icon, v.description, s, doc.meta.title])
+  }, [preview, v.shareTitle, v.description, doc.meta.title])
   const enter = () => {
     ed.cancel()
     ed.setSelection([])

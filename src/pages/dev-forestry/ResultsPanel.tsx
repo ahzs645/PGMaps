@@ -1,10 +1,21 @@
-import { Check, Mountain, TriangleAlert, X } from 'lucide-react'
+import { FigureMenu } from '@/components/FigureMenu'
+import { categories } from '@/lib/plotExport'
+import { Check, Mountain, X } from 'lucide-react'
 
+import { Badge } from '@/components/ui/badge'
+import { DisclosureCard } from '@/components/ui/disclosure'
 import { InlineAlert, KeyValueRows } from '@/components/ui/map-panels'
+import { StackedShareBar } from '@/components/ui/share-bars'
+import { StatGroup } from '@/components/ui/stat-group'
+import { formatMeasure, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { VisibilityProfile } from './VisibilityProfile'
+import { greenUpBasisLine, runGreenUpBasis } from './greenUp'
+import { runExistingBasis } from './existingBasis'
+import { formatHa, formatKm, formatPct } from './measureFormat'
 import { resolvedThresholds, resolveThreshold } from './integrity'
+import { runFigures } from './runFigures'
 import type { AlterationBreakdown, AnalysisResult, TargetPolygon, TargetVisibility } from './types'
 import {
   VIEWING_ZONES,
@@ -25,64 +36,58 @@ type AlterationScale = {
   note: string
 }
 
-function hectares(squareMeters: number): string {
-  return `${(squareMeters / 10000).toLocaleString('en-CA', { maximumFractionDigits: 1 })} ha`
-}
-
-function kilometres(meters: number | null): string {
-  return meters === null ? '—' : `${(meters / 1000).toFixed(2)} km`
-}
-
 function VerdictBadge({ met, label }: { met: boolean; label: string }) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold',
-        met
-          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-          : 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-200',
-      )}
-    >
-      {met ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+    <Badge tone={met ? 'success' : 'danger'} size="sm" className="font-semibold">
+      {met ? <Check className="h-3 w-3" aria-hidden="true" /> : <X className="h-3 w-3" aria-hidden="true" />}
       {label}
-    </span>
+    </Badge>
   )
 }
 
 /** Visible ground split across foreground, middleground, and background. */
-function ZoneBar({ target }: { target: TargetVisibility }) {
-  const total = VIEWING_ZONES.reduce((sum, zone) => sum + (target.visibleAreaByZone[zone.id] ?? 0), 0)
+function ZoneBar({ target, name }: { target: TargetVisibility; name: string }) {
+  const zones = VIEWING_ZONES.map((zone) => ({ ...zone, area: target.visibleAreaByZone[zone.id] ?? 0 })).filter(
+    (zone) => zone.area > 0,
+  )
+  const total = zones.reduce((sum, zone) => sum + zone.area, 0)
   if (total <= 0) return null
 
   return (
-    <div className="mt-2">
-      {/* A 2px surface gap keeps adjacent segments from reading as one block. */}
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-        {VIEWING_ZONES.map((zone) => {
-          const area = target.visibleAreaByZone[zone.id] ?? 0
-          if (area <= 0) return null
-          return (
-            <span
-              key={zone.id}
-              className="h-full"
-              style={{ backgroundColor: zone.color, width: `${(area / total) * 100}%` }}
-            />
-          )
-        })}
+    <FigureMenu
+      className="mt-2"
+      label={'Visible ground by viewing zone · ' + name}
+      build={() =>
+        categories(
+          'Visible ground by viewing zone · ' + name,
+          'Area (ha)',
+          zones.map((z) => z.label),
+          [{ name: 'Visible ground', values: zones.map((z) => z.area / 10000), colors: zones.map((z) => z.color) }],
+          true,
+        )
+      }
+    >
+      {/* The legend below names each segment and its area, so the bar is decoration. */}
+      <StackedShareBar
+        className="h-2 rounded-full"
+        aria-hidden="true"
+        total={total}
+        segments={zones.map((zone) => ({
+          key: zone.id,
+          value: zone.area,
+          color: zone.color,
+          title: `${zone.label} ${formatHa(zone.area)}`,
+        }))}
+      />
+      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
+        {zones.map((zone) => (
+          <span key={zone.id} className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: zone.color }} />
+            {zone.label} {formatHa(zone.area)}
+          </span>
+        ))}
       </div>
-      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-        {VIEWING_ZONES.map((zone) => {
-          const area = target.visibleAreaByZone[zone.id] ?? 0
-          if (area <= 0) return null
-          return (
-            <span key={zone.id} className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: zone.color }} />
-              {zone.label} {hectares(area)}
-            </span>
-          )
-        })}
-      </div>
-    </div>
+    </FigureMenu>
   )
 }
 
@@ -106,10 +111,18 @@ export function ResultsPanel({
   onSeek,
 }: ResultsPanelProps) {
   const targetsById = new Map(targets.map((target) => [target.id, target]))
-  const blocks = result.targets.filter((target) => target.role === 'block')
+  const allBlocks = result.targets.filter((target) => target.role === 'block')
+  // A district plan puts most blocks past the view distance: the assessed ones come first, in their order, and the
+  // rest fold into one row naming them. Display only; the run is unchanged.
+  const blocks = allBlocks.filter((block) => !block.outOfRange && targetsById.has(block.targetId))
+  const beyond = allBlocks.filter((block) => block.outOfRange && targetsById.has(block.targetId))
   const landscape = result.targets.find((target) => target.role === 'landscape')
   const landformTarget = landscape ? targetsById.get(landscape.targetId) : undefined
   const isCorridor = result.stations.length > 1
+  // Which green-up the existing share rests on: a field check or the model.
+  const greenUpLine = greenUpBasisLine(runGreenUpBasis(result))
+  // What line c rests on: the inventory read, or the reviewer's assumption (`runExistingBasis`).
+  const existingLine = runExistingBasis(result)?.label ?? null
 
   // The two scales answer different questions and have different thresholds, so
   // each is judged against its own. Reporting only one of them is how a
@@ -132,18 +145,24 @@ export function ResultsPanel({
       })
     }
 
-    if (result.quality?.numericalReady)
+    // One readiness rule (`runFigures`): a provisional run's figures never print here as the assessment's.
+    const figures = runFigures(result)
+    if (figures.state === 'ready')
       add(
         'perspective',
         'Alteration in perspective view',
-        result.perspectiveAlteration,
-        'Estimated apparent-area screening ratio from the selected assessment station; not a calibrated photographic measurement.',
+        figures.perspective,
+        `Estimated apparent-area screening ratio from the selected assessment station; not a calibrated photographic measurement. ${
+          result.settings.perspectiveDenominator === 'non-treed-out'
+            ? 'Divided by the visible treed landform (the 1998 rule).'
+            : 'Divided by the visible landform net of non-vegetated ground (rock, water, ice), as a VIA nets out rock.'
+        }${result.settings.privateLandOutOfDenominator ? ' Private land is left out of the landform.' : ''}`,
       )
-    if (result.quality?.numericalReady)
+    if (figures.state === 'ready')
       add(
         'planimetric',
         'Planimetric denudation',
-        result.planimetricAlteration,
+        figures.planimetric,
         `Flat map area, visible or not — the scale timber supply analyses model against.${
           landscape?.forestedAreaMeters !== null && landscape?.forestedAreaMeters !== undefined
             ? ' Divided by the landform\u2019s treed area, which is what the procedure asks for.'
@@ -163,56 +182,75 @@ export function ResultsPanel({
 
       {scales.length > 0 ? (
         <div className="space-y-2">
-          {scales.map((scale) => (
-            <div key={scale.basis} className="rounded-lg border border-border bg-muted/20 p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs text-muted-foreground">{scale.title}</p>
-                  <p className="mt-0.5 text-3xl font-bold tabular-nums text-foreground">
-                    {scale.breakdown.cumulativePercent.toFixed(1)}
-                    <span className="text-lg font-semibold">%</span>
-                  </p>
-                </div>
-                <VerdictBadge met={scale.verdict.met} label={scale.verdict.met ? 'Within range' : 'Over range'} />
-              </div>
-              {/* What is already on the ground versus what this proposal adds —
-                  the objective is met or missed by the total, not the increment. */}
-              {scale.breakdown.existingPercent > 0 && (
-                <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
-                  {scale.breakdown.existingPercent.toFixed(1)}% already harvested +{' '}
-                  {scale.breakdown.proposedPercent.toFixed(1)}% proposed
-                </p>
-              )}
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Against <span className="font-medium text-foreground">{landformTarget!.name}</span>, the{' '}
-                {scale.verdict.objective.label.toLowerCase()} range is{' '}
-                {rangeFloorFor(
-                  landformTarget!.objectiveId,
-                  scale.basis,
-                  resolvedThresholds(landformTarget!.objectiveId, scale.basis, thresholds, landformTarget!.vac),
-                )}
-                –{scale.verdict.thresholdPercent}%. This reads as{' '}
-                <span
-                  className="font-medium"
-                  style={{ color: scale.verdict.achieved?.color ?? scale.verdict.objective.color }}
-                >
-                  {scale.verdict.achieved?.label ?? 'beyond maximum modification'}
+          <StatGroup
+            variant="tiles"
+            size="md"
+            aria-label="Landform alteration"
+            // One tile per row: side by side, the scale names truncate in a sidebar.
+            className="grid-cols-1"
+            items={scales.map((scale) => ({
+              key: scale.basis,
+              label: scale.title,
+              value: formatPct(scale.breakdown.cumulativePercent),
+              valueClassName: 'text-2xl workspace-sm:text-3xl',
+              // What is already on the ground versus what this proposal adds —
+              // the objective is met or missed by the total, not the increment.
+              note: (
+                <span className="mt-1 flex flex-col items-start gap-1">
+                  <VerdictBadge met={scale.verdict.met} label={scale.verdict.met ? 'Within range' : 'Over range'} />
+                  {scale.breakdown.existingPercent > 0 && (
+                    <span className="tabular-nums">
+                      {formatPct(scale.breakdown.existingPercent)} already harvested +{' '}
+                      {formatPct(scale.breakdown.proposedPercent)} proposed
+                    </span>
+                  )}
+                  {scale.breakdown.existingPercent > 0 && (
+                    <span className="text-2xs leading-4 text-muted-foreground">{greenUpLine}</span>
+                  )}
+                  {existingLine && (
+                    <span className="text-2xs leading-4 text-muted-foreground">
+                      Existing disturbance: {existingLine}
+                    </span>
+                  )}
                 </span>
-                . {scale.note}
-              </p>
-            </div>
+              ),
+            }))}
+          />
+          {scales.map((scale) => (
+            <p key={scale.basis} className="text-xs leading-5 text-muted-foreground">
+              <span className="font-medium text-foreground">
+                {scale.basis === 'perspective' ? 'Perspective' : 'Planimetric'}:
+              </span>{' '}
+              against <span className="font-medium text-foreground">{landformTarget!.name}</span>, the{' '}
+              {scale.verdict.objective.label.toLowerCase()} range is{' '}
+              {rangeFloorFor(
+                landformTarget!.objectiveId,
+                scale.basis,
+                resolvedThresholds(landformTarget!.objectiveId, scale.basis, thresholds, landformTarget!.vac),
+              )}
+              –{scale.verdict.thresholdPercent}%. This reads as{' '}
+              <span
+                className="font-medium"
+                style={{ color: scale.verdict.achieved?.color ?? scale.verdict.objective.color }}
+              >
+                {scale.verdict.achieved?.label ?? 'beyond maximum modification'}
+              </span>
+              . {scale.note}
+            </p>
           ))}
-          <p className="text-[11px] leading-4 text-muted-foreground">
+          <p className="text-2xs leading-4 text-muted-foreground">
             Numeric range only. The regulation also weighs scale, whether the alteration looks natural, and whether it
             is rectilinear or geometric — a visual design review still decides whether the objective is achieved.
           </p>
         </div>
       ) : (
-        <InlineAlert>
-          {landformTarget
-            ? 'An active landform is present, but the numerical assessment is provisional. Review the evidence and resolution warnings in Assessment & report before exporting numerical fields.'
-            : 'Per-block percentages describe visibility, not landform alteration. Select an active, delineated landform to compute an alteration ratio.'}
-        </InlineAlert>
+        // Provisional with a landform: the Viewpoint summary and the step headline already say so.
+        !landformTarget && (
+          <InlineAlert>
+            Per-block percentages describe visibility, not landform alteration. Select an active, delineated landform to
+            compute an alteration ratio.
+          </InlineAlert>
+        )
       )}
 
       {blocks.map((block) => {
@@ -237,74 +275,101 @@ export function ResultsPanel({
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold text-foreground">{target.name}</span>
                 <span className="text-xs text-muted-foreground">
-                  {hectares(block.areaMeters)} · objective {objective.code}
+                  {formatHa(block.areaMeters)} · objective {objective.code}
                 </span>
               </span>
               <span className="shrink-0 text-right">
                 <span className="block text-2xl font-bold tabular-nums text-foreground">
-                  {block.visiblePercent.toFixed(0)}
+                  {formatNumber(block.visiblePercent)}
                   <span className="text-sm">%</span>
                 </span>
-                <span className="text-[11px] text-muted-foreground">visible</span>
+                <span className="text-2xs text-muted-foreground">visible</span>
               </span>
             </button>
 
-            {block.outOfRange ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Beyond the {(result.settings.maxViewDistanceMeters / 1000).toFixed(0)} km view distance — not assessed.
-              </p>
-            ) : (
-              <>
-                <KeyValueRows
-                  className="mt-2"
-                  rows={[
-                    {
-                      label: isCorridor ? 'Seen from anywhere on the road' : 'Seen from the viewpoint',
-                      value: `${hectares(block.visibleAreaMeters)} of ${hectares(block.areaMeters)}`,
-                    },
-                    {
-                      label: 'Share of its apparent size in view',
-                      value: `${block.apparentVisiblePercent.toFixed(1)}%`,
-                    },
-                    {
-                      label: 'Nearest / furthest visible ground',
-                      value: `${kilometres(block.nearestVisibleDistanceMeters)} / ${kilometres(
-                        block.farthestVisibleDistanceMeters,
-                      )}`,
-                    },
-                    ...(block.meanSlopePercent !== null && block.vegHeightMeters !== null
-                      ? [
-                          {
-                            // Steeper ground shows more of the cut surface, so
-                            // regeneration has to be taller before the opening
-                            // reads as forest again. The height is weighted over
-                            // the block's own slope classes rather than read off
-                            // the mean, which is what the procedure asks for.
-                            label: 'Mean slope · green-up height',
-                            value: `${block.meanSlopePercent.toFixed(0)}% · ${block.vegHeightMeters.toFixed(1)} m`,
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-                <ZoneBar target={block} />
+            <KeyValueRows
+              className="mt-2"
+              rows={[
+                {
+                  label: isCorridor ? 'Seen from anywhere on the road' : 'Seen from the viewpoint',
+                  value: `${formatHa(block.visibleAreaMeters)} of ${formatHa(block.areaMeters)}`,
+                },
+                {
+                  label: 'Share of its apparent size in view',
+                  value: formatPct(block.apparentVisiblePercent),
+                },
+                {
+                  label: 'Nearest / furthest visible ground',
+                  value: `${formatKm(block.nearestVisibleDistanceMeters)} / ${formatKm(
+                    block.farthestVisibleDistanceMeters,
+                  )}`,
+                },
+                ...(block.meanSlopePercent !== null && block.vegHeightMeters !== null
+                  ? [
+                      {
+                        // Steeper ground shows more of the cut surface, so
+                        // regeneration has to be taller before the opening
+                        // reads as forest again. The height is weighted over
+                        // the block's own slope classes rather than read off
+                        // the mean, which is what the procedure asks for.
+                        label: 'Mean slope · green-up height',
+                        value: `${formatPct(block.meanSlopePercent, 0)} · ${formatMeasure(block.vegHeightMeters, 'm', { minimumFractionDigits: 1 })}`,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+            <ZoneBar target={block} name={target.name} />
 
-                {isCorridor && selected && (
-                  <div className="mt-3 border-t border-border pt-3">
-                    <p className="mb-1 text-xs font-medium text-foreground">Visible share along the road</p>
-                    <VisibilityProfile
-                      stations={block.stations}
-                      assessmentIndex={result.assessmentStationIndex}
-                      positionMeters={drivePositionMeters}
-                      onSeek={onSeek}
-                    />
-                  </div>
-                )}
-              </>
+            {isCorridor && selected && (
+              <div className="mt-3 border-t border-border pt-3">
+                <p className="mb-1 text-xs font-medium text-foreground">Visible share along the road</p>
+                <VisibilityProfile
+                  stations={block.stations}
+                  assessmentIndex={result.assessmentStationIndex}
+                  positionMeters={drivePositionMeters}
+                  onSeek={onSeek}
+                />
+              </div>
             )}
           </div>
         )
       })}
+
+      {beyond.length > 0 && (
+        <DisclosureCard
+          title={`${formatNumber(beyond.length)} block${beyond.length === 1 ? '' : 's'} beyond the ${formatKm(
+            result.settings.maxViewDistanceMeters,
+            0,
+          )} view distance`}
+          summary="Not assessed"
+          help="No part of these blocks lies within the run's view distance of the viewpoint, so the run did not assess them. Choose one to select it."
+          toggleProps={{ 'data-forestry-disclosure': 'results-beyond-view-distance' }}
+        >
+          <ul className="flex flex-wrap gap-1" aria-label="Blocks beyond the view distance">
+            {beyond.map((block) => {
+              const selected = selectedTargetId === block.targetId
+              return (
+                <li key={block.targetId}>
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => onSelectTarget(block.targetId)}
+                    className={cn(
+                      'rounded-md border px-1.5 py-0.5 text-2xs transition-colors hover:bg-muted',
+                      selected
+                        ? 'border-primary/60 bg-muted/30 text-foreground'
+                        : 'border-border text-muted-foreground',
+                    )}
+                  >
+                    {targetsById.get(block.targetId)?.name}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </DisclosureCard>
+      )}
 
       {landscape && (
         <div className="rounded-lg border border-border p-3">
@@ -315,7 +380,7 @@ export function ResultsPanel({
           <KeyValueRows
             className="mt-2"
             rows={[
-              { label: 'Landform area', value: hectares(landscape.areaMeters) },
+              { label: 'Landform area', value: formatHa(landscape.areaMeters) },
               {
                 // The denudation denominator. Where the inventory answered, it
                 // is the treed part; otherwise the whole landform, which reads
@@ -323,15 +388,16 @@ export function ResultsPanel({
                 label: 'Forested area (denudation base)',
                 value:
                   landscape.forestedAreaMeters !== null
-                    ? `${hectares(landscape.forestedAreaMeters)} (${(
-                        (landscape.forestedAreaMeters / Math.max(1, landscape.areaMeters)) *
-                        100
-                      ).toFixed(0)}% treed)`
+                    ? `${formatHa(landscape.forestedAreaMeters)} (${formatPct(
+                        (landscape.forestedAreaMeters / Math.max(1, landscape.areaMeters)) * 100,
+                        0,
+                      )} treed)`
                     : 'Whole landform — no inventory',
               },
               {
-                label: 'Visible from the road',
-                value: `${hectares(landscape.visibleAreaMeters)} (${landscape.visiblePercent.toFixed(0)}%)`,
+                // One station is a view or a spot stood at (`stationsAt: 'eye'`), not the road driven.
+                label: isCorridor ? 'Visible from the road' : 'Visible from the viewpoint',
+                value: `${formatHa(landscape.visibleAreaMeters)} (${formatPct(landscape.visiblePercent, 0)})`,
               },
               {
                 label: 'Visual absorption capability',
@@ -348,25 +414,39 @@ export function ResultsPanel({
         <KeyValueRows
           rows={[
             {
+              // One line in place of the old caveat paragraph; the reason is in the tooltip.
+              label: 'Screening',
+              value: (
+                <span
+                  title={
+                    result.canopyCoverageFraction === null
+                      ? 'Standing timber is not modelled, so screened blocks read as visible. Screening figures from sightlines; the handbook rating is made in steps 4 and 5.'
+                      : 'Terrain plus inventory stand height. Understorey, roadside cover and retention inside a block are not modelled.'
+                  }
+                >
+                  {result.canopyCoverageFraction === null ? 'Bare earth only' : 'Terrain + stand height'}
+                </span>
+              ),
+            },
+            {
               label: 'Terrain detail',
-              value: `${result.demResolutionMeters.toFixed(0)} m per sample · ${result.demTileCount} tiles`,
+              value: `${formatMeasure(result.demResolutionMeters, 'm', { maximumFractionDigits: 0 })} per sample · ${result.demTileCount} tiles`,
             },
             {
               label: 'Viewing stations',
               value: isCorridor
-                ? `${result.stations.length} over ${(result.corridorLengthMeters / 1000).toFixed(2)} km`
+                ? `${result.stations.length} over ${formatKm(result.corridorLengthMeters)}`
                 : '1 (spot)',
             },
-            { label: 'Run time', value: `${(result.elapsedMs / 1000).toFixed(1)} s` },
+            {
+              label: 'Run time',
+              value: formatMeasure(result.elapsedMs / 1000, 's', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+              }),
+            },
           ]}
         />
-        <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-4 text-muted-foreground">
-          <TriangleAlert className="mt-px h-3 w-3 shrink-0" />
-          {result.canopyCoverageFraction === null
-            ? 'Bare-earth terrain only — standing timber is not modelled, so screened blocks read as visible.'
-            : 'Terrain plus inventory stand height. Understorey, roadside cover, and retention inside a block are still not modelled.'}{' '}
-          These are screening figures from sightlines; the handbook's rating is made in steps 4 and 5.
-        </p>
       </div>
     </div>
   )

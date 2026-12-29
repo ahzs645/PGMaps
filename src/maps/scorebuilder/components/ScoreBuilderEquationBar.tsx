@@ -1,197 +1,211 @@
-import { useClipboardText } from '@/hooks/useClipboardText'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Info, Plus, X } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import type { BoundarySource } from '@/maps/airquality'
+import { useMemo, useState } from 'react'
+import { ChevronDown, ChevronUp, Info, Plus, X } from 'lucide-react'
+import { CalculationFormula } from '@/components/ui/calculation-results'
+import type { BoundarySource, RegionLevel } from '@/maps/airquality'
 import type {
   ScoreDataSource,
+  ScoredBoundaryRegion,
+  ScoreMethodSettings,
   ScoreMetricDefinition,
   ScoreMetricKey,
   ScoreMetricWeightMap,
-  ScoreMethodSettings,
 } from '../types'
-import { getUnavailableWeightedMetrics, type MetricAvailability } from '../lib/metrics'
+import {
+  equationGroups,
+  equationSummary,
+  equationTerms,
+  findEquationTerm,
+  formatShare,
+  overlapFor,
+  setGroupWeight,
+  termShareText,
+  type EquationGroup,
+  type EquationModel,
+  type EquationTerm,
+} from '../lib/equationModel'
+import { formatScore, getUnavailableWeightedMetrics, type MetricAvailability } from '../lib/metrics'
+import { directedReading } from '../lib/termContributions'
+import { EquationNotes } from './EquationNotes'
 import { MetricPickerDialog } from './MetricLibrary'
-import { CompactWeightRow } from './WeightRow'
-import { getCategoryTone, getDefaultMetricWeight } from './scoreBuilderPanelUtils'
+import { WeightBar } from './WeightBar'
+import { DirectionControl, GroupWeightControl, InactiveTermNotice, WeightControl } from './WeightRow'
+import { getDefaultMetricWeight } from './scoreBuilderPanelUtils'
 
 interface ScoreBuilderEquationBarProps {
+  model: EquationModel
   weights: ScoreMetricWeightMap
   boundarySource: BoundarySource
+  selectedRegionLevel: RegionLevel
   equationPreview: string
   methodSettings: ScoreMethodSettings
+  onMethodSettingsChange: (settings: ScoreMethodSettings) => void
   metrics: ScoreMetricDefinition[]
   enabledDataSources: ScoreDataSource[]
   onEnableDataSource: (source: ScoreDataSource) => void
   onWeightChange: (metric: ScoreMetricKey, value: number) => void
   onAddMetric: (metric: ScoreMetricKey, value: number) => void
+  /** The area picked on the map: the blocks fill by how high it sits on each metric. */
+  region: ScoredBoundaryRegion | null
 }
 
+type Editing = { group: string } | { term: ScoreMetricKey } | null
+
+const actionClass =
+  'inline-flex h-7 items-center gap-1 rounded-md border border-input bg-background px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50'
+
 /**
- * The desktop equation editor floating over the map: one chip per active term.
- * Clicking a chip opens its weight editor, so the equation is tuned in place
- * rather than in a separate panel. Lens, undo/redo, and export live in the header.
+ * The desktop equation editor over the map: a block per metric, as wide as its part of the score
+ * (`WeightBar`), and one line under it that edits whatever is picked. The line is always there, so the map
+ * below keeps its height. Undo, redo and export live in the header.
  */
 export function ScoreBuilderEquationBar({
+  model,
   weights,
   boundarySource,
+  selectedRegionLevel,
   equationPreview,
   methodSettings,
+  onMethodSettingsChange,
   metrics,
   enabledDataSources,
   onEnableDataSource,
   onWeightChange,
   onAddMetric,
+  region,
 }: ScoreBuilderEquationBarProps) {
   const [metricDialogOpen, setMetricDialogOpen] = useState(false)
   const [formulaOpen, setFormulaOpen] = useState(false)
   const [equationOpen, setEquationOpen] = useState(true)
-  const { copy, status: copyStatus } = useClipboardText()
-  const equationCopied = copyStatus === 'copied'
-  const [editingMetricState, setEditingMetric] = useState<ScoreMetricKey | null>(null)
-  // A removed term has no popover to keep open.
-  const editingMetric = editingMetricState && weights[editingMetricState] !== 0 ? editingMetricState : null
+  const [editing, setEditing] = useState<Editing>(null)
+  const [openGroupKey, setOpenGroupKey] = useState<string | null>(null)
 
-  const handleCopyEquation = () => {
-    void copy(equationPreview)
+  const terms = useMemo(() => equationTerms(model), [model])
+  const groups = useMemo(() => equationGroups(model), [model])
+  const unavailableTerms = useMemo(
+    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource, selectedRegionLevel),
+    [boundarySource, enabledDataSources, metrics, selectedRegionLevel, weights],
+  )
+  const openGroup = groups.find((group) => group.key === openGroupKey) ?? null
+  const editedGroup = editing && 'group' in editing && editing.group === openGroup?.key ? openGroup : null
+  const picked = editing && 'term' in editing ? findEquationTerm(model, editing.term) : null
+  // Something is always being edited, so the line does not come and go: the heaviest metric to start with.
+  const heaviest = useMemo(
+    () => terms.reduce<EquationTerm | null>((top, term) => ((term.share ?? 0) > (top?.share ?? -1) ? term : top), null),
+    [terms],
+  )
+  const shown = editedGroup ? null : (picked ?? (heaviest && findEquationTerm(model, heaviest.metric.key)))
+  const empty = terms.length === 0 && model.unused.length === 0
+  const pair = model.layout === 'pair'
+
+  const openAt = (key: string | null) => {
+    setOpenGroupKey(key)
+    setEditing(key ? { group: key } : null)
   }
 
-  const activeTerms = useMemo(() => metrics.filter((metric) => weights[metric.key] !== 0), [metrics, weights])
-  // Terms that are in the equation but contributing nothing — either their data source
-  // is switched off or the metric does not populate on the active study area.
-  const unavailableTerms = useMemo(
-    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
-    [boundarySource, enabledDataSources, metrics, weights],
-  )
-  const totalAbsoluteWeight = useMemo(
-    () => activeTerms.reduce((sum, metric) => sum + Math.abs(weights[metric.key]), 0),
-    [activeTerms, weights],
-  )
-  const isHealthyPlanMode = methodSettings.aggregation === 'healthyPlanPairwisePriority'
-  const healthyPlanDemographicMetric = useMemo(
-    () => metrics.find((metric) => metric.key === methodSettings.healthyPlanPriority.demographicMetric),
-    [methodSettings.healthyPlanPriority.demographicMetric, metrics],
-  )
-  const healthyPlanEnvironmentMetric = useMemo(
-    () => metrics.find((metric) => metric.key === methodSettings.healthyPlanPriority.environmentMetric),
-    [methodSettings.healthyPlanPriority.environmentMetric, metrics],
-  )
-  const formulaText = isHealthyPlanMode
-    ? `// for each region: ${equationPreview} // non-priority areas render transparent`
-    : `// for each region: ${equationPreview} // normalized to 0-100`
-
   return (
-    <div className="shrink-0 border-b border-border bg-background/96 px-4 py-2 shadow-sm backdrop-blur">
-      <div
-        className="rounded-xl border border-border bg-card px-3 py-2 shadow-sm"
-        data-score-builder-results-preview="true"
-      >
-        <div className="flex items-start gap-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <span className="font-mono text-base font-semibold italic text-foreground">Score</span>
-            <span className="font-mono text-sm text-muted-foreground">=</span>
-
-            {!equationOpen && (
-              <span className="text-xs text-muted-foreground">
-                {isHealthyPlanMode
-                  ? 'pairwise priority screen'
-                  : `${activeTerms.length} term${activeTerms.length === 1 ? '' : 's'}`}
-              </span>
-            )}
-
-            {equationOpen && isHealthyPlanMode && (
-              <>
-                <span className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/35 dark:text-amber-100">
-                  vulnerability decile &gt; 5 and environment benefit decile &lt; 6
-                </span>
-                <span className="rounded-md border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
-                  {healthyPlanDemographicMetric?.shortLabel ?? 'Vulnerability metric'} vs{' '}
-                  {healthyPlanEnvironmentMetric?.shortLabel ?? 'environment metric'}
-                </span>
-              </>
-            )}
-
-            {equationOpen && activeTerms.length === 0 && !isHealthyPlanMode && (
-              <span className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-                Add a metric to start scoring.
-              </span>
-            )}
-
-            {equationOpen &&
-              !isHealthyPlanMode &&
-              activeTerms.map((metric, index) => (
-                <EquationChip
-                  key={metric.key}
-                  metric={metric}
-                  weight={weights[metric.key]}
-                  share={totalAbsoluteWeight > 0 ? Math.abs(weights[metric.key]) / totalAbsoluteWeight : 0}
-                  totalAbsoluteWeight={totalAbsoluteWeight}
-                  unavailable={unavailableTerms.get(metric.key) ?? null}
-                  leading={index > 0}
-                  editing={editingMetric === metric.key}
-                  onEdit={() => setEditingMetric((current) => (current === metric.key ? null : metric.key))}
-                  onCloseEdit={() => setEditingMetric(null)}
-                  onWeightChange={(value) => onWeightChange(metric.key, value)}
-                  onRemove={() => onWeightChange(metric.key, 0)}
-                  onEnableDataSource={onEnableDataSource}
-                />
-              ))}
-
-            {equationOpen && !isHealthyPlanMode && (
-              <button
-                type="button"
-                onClick={() => setMetricDialogOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-input bg-background px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-cyan-400 hover:text-foreground"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add metric
-              </button>
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              disabled={!isHealthyPlanMode && activeTerms.length === 0}
-              title={
-                isHealthyPlanMode || activeTerms.length > 0 ? formulaText : 'Add a metric before viewing the formula.'
-              }
-              aria-expanded={formulaOpen}
-              aria-label="Equation details"
-              onClick={() => setFormulaOpen((current) => !current)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Info className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-expanded={equationOpen}
-              aria-label={equationOpen ? 'Hide equation' : 'Show equation'}
-              title={equationOpen ? 'Hide equation' : 'Show equation'}
-              onClick={() => setEquationOpen((current) => !current)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {equationOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </button>
-          </div>
+    <div className="shrink-0 border-b border-border bg-background px-4 py-2" data-score-builder-results-preview="true">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+          <span className="text-sm font-semibold text-foreground">Score</span>
+          {!empty && (
+            <>
+              {': '}
+              {region && equationOpen ? (
+                <>
+                  <span className="font-medium text-foreground">
+                    {region.region.name} scores {formatScore(region.score)}
+                  </span>
+                  {pair || model.layout === 'checklist'
+                    ? `, ${equationSummary(model)}`
+                    : '. Fuller blocks raise it, wider ones count more.'}
+                </>
+              ) : (
+                equationSummary(model)
+              )}
+              {!equationOpen && !pair && `, ${terms.length} metric${terms.length === 1 ? '' : 's'}`}
+            </>
+          )}
         </div>
-
-        {(isHealthyPlanMode || activeTerms.length > 0) && formulaOpen && equationOpen && (
-          <div className="mt-2 flex items-start gap-2 rounded-md bg-muted px-3 py-2">
-            <div className="min-w-0 flex-1 overflow-x-auto font-mono text-xs text-muted-foreground">{formulaText}</div>
-            <button
-              type="button"
-              onClick={handleCopyEquation}
-              disabled={copyStatus === 'pending'}
-              title="Copy equation to clipboard"
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-input bg-background px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {equationCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-              {equationCopied ? 'Copied' : copyStatus === 'failed' ? 'Select formula to copy' : 'Copy'}
-            </button>
-          </div>
+        {equationOpen && !pair && (
+          <button type="button" onClick={() => setMetricDialogOpen(true)} className={actionClass}>
+            <Plus className="h-3.5 w-3.5" />
+            Add metric
+          </button>
         )}
+        <button
+          type="button"
+          disabled={empty}
+          title={empty ? 'Add a metric before viewing the formula.' : 'Show the formula'}
+          aria-expanded={formulaOpen}
+          aria-label="Equation details"
+          onClick={() => setFormulaOpen((current) => !current)}
+          className={actionClass}
+        >
+          <Info className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-expanded={equationOpen}
+          aria-label={equationOpen ? 'Hide equation' : 'Show equation'}
+          title={equationOpen ? 'Hide equation' : 'Show equation'}
+          onClick={() => setEquationOpen((current) => !current)}
+          className={actionClass}
+        >
+          {equationOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </button>
       </div>
+
+      {equationOpen && (
+        <div className="mt-1.5 space-y-1.5">
+          {empty && !pair ? (
+            <p className="py-2 text-xs text-muted-foreground">Add a metric to start scoring.</p>
+          ) : (
+            <>
+              <WeightBar
+                model={model}
+                selectedKey={shown?.term.metric.key ?? null}
+                onSelect={(term) => setEditing({ term })}
+                openGroup={openGroup?.key ?? null}
+                onOpenGroup={openAt}
+                region={region}
+                unavailable={unavailableTerms}
+              />
+              {editedGroup ? (
+                <GroupLine
+                  group={editedGroup}
+                  onChange={(value) =>
+                    onMethodSettingsChange(setGroupWeight(methodSettings, editedGroup.weight!, value))
+                  }
+                  onClose={() => openAt(null)}
+                />
+              ) : (
+                shown &&
+                !pair && (
+                  <TermLine
+                    model={model}
+                    term={shown.term}
+                    group={shown.group}
+                    region={region}
+                    unavailable={unavailableTerms.get(shown.term.metric.key) ?? null}
+                    onEnableDataSource={onEnableDataSource}
+                    onChange={(value) => onWeightChange(shown.term.metric.key, value)}
+                    onCloseGroup={openGroup ? () => openAt(null) : undefined}
+                  />
+                )
+              )}
+              <EquationNotes
+                model={model}
+                unavailable={unavailableTerms}
+                onSelect={(term) => setEditing({ term })}
+                onEnableDataSource={onEnableDataSource}
+              />
+            </>
+          )}
+          {!empty && formulaOpen && (
+            <CalculationFormula expression={`// for each region: ${equationPreview}`} copyText={equationPreview} />
+          )}
+        </div>
+      )}
 
       <MetricPickerDialog
         open={metricDialogOpen}
@@ -199,165 +213,105 @@ export function ScoreBuilderEquationBar({
         weights={weights}
         metrics={metrics}
         boundarySource={boundarySource}
-        description="Choose one metric to add to the top equation."
-        onPick={(metric) => onAddMetric(metric, getDefaultMetricWeight(metric))}
+        regionLevel={selectedRegionLevel}
+        description="Choose one metric to add to the equation."
+        onPick={(metric) => {
+          onAddMetric(metric, getDefaultMetricWeight(metric))
+          setOpenGroupKey(null)
+          setEditing({ term: metric })
+        }}
       />
     </div>
   )
 }
 
-function EquationChip({
-  metric,
-  weight,
-  share,
-  totalAbsoluteWeight,
+function TermLine({
+  model,
+  term,
+  group,
+  region,
   unavailable,
-  leading,
-  editing,
-  onEdit,
-  onCloseEdit,
-  onWeightChange,
-  onRemove,
   onEnableDataSource,
+  onChange,
+  onCloseGroup,
 }: {
-  metric: ScoreMetricDefinition
-  weight: number
-  share: number
-  totalAbsoluteWeight: number
+  model: EquationModel
+  term: EquationTerm
+  group: EquationGroup | null
+  region: ScoredBoundaryRegion | null
   unavailable: MetricAvailability | null
-  leading: boolean
-  editing: boolean
-  onEdit: () => void
-  onCloseEdit: () => void
-  onWeightChange: (value: number) => void
-  onRemove: () => void
   onEnableDataSource: (source: ScoreDataSource) => void
+  onChange: (value: number) => void
+  onCloseGroup?: () => void
 }) {
-  const isNegative = weight < 0
-  const chipRef = useRef<HTMLDivElement>(null)
-
-  // Popover dismissal: outside pointer or Escape.
-  useEffect(() => {
-    if (!editing) return
-    const onPointerDown = (event: PointerEvent) => {
-      if (!chipRef.current?.contains(event.target as Node)) onCloseEdit()
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseEdit()
-    }
-    window.addEventListener('pointerdown', onPointerDown)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [editing, onCloseEdit])
-
+  const { metric, weight, effect } = term
+  const share = termShareText(group, term)
+  const missing = region?.bcEnviroScreen?.missingIndicators.includes(metric.key)
+  const facts = [
+    effect.counted ? share : 'not counted by this method',
+    effect.counted && !effect.usesSign && effect.raises === -1 ? 'lower raises the score' : null,
+    region && effect.counted && model.layout !== 'checklist'
+      ? missing
+        ? 'no data for this area'
+        : `this area reads ${Math.round(directedReading(term, region.normalizedMetrics[metric.key] ?? 0) * 100)} of 100`
+      : null,
+  ].filter(Boolean)
+  const overlap = overlapFor(model, metric.key)
   return (
-    <div ref={chipRef} className="relative flex items-center gap-2">
-      {leading && <span className="text-muted-foreground">+</span>}
-      <div
-        data-score-builder-equation-term={metric.key}
-        data-score-builder-term-inactive={unavailable ? 'true' : undefined}
-        title={
-          unavailable
-            ? `${metric.label} — ${unavailable.message}`
-            : `${metric.label} — ${(share * 100).toFixed(0)}% of total weight · ${metric.directionLabel}`
-        }
-        className={cn(
-          'inline-flex items-stretch overflow-hidden rounded-lg border bg-background text-xs shadow-sm',
-          editing && 'ring-2 ring-cyan-500/60',
-          unavailable
-            ? 'border-dashed border-amber-400 dark:border-amber-800'
-            : isNegative
-              ? 'border-orange-300 dark:border-orange-900/70'
-              : 'border-emerald-300 dark:border-emerald-900/70',
+    <div className="space-y-1" data-score-builder-term-editor={metric.key}>
+      <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1 basis-60">
+          <span className="font-semibold text-foreground">{metric.label}</span>
+          {facts.length > 0 && `, ${facts.join(', ')}`}
+        </span>
+        {effect.counted && effect.usesWeight && (
+          <WeightControl metric={metric} weight={weight} onChange={onChange} className="w-44" />
         )}
-      >
-        <button
-          type="button"
-          title="Flip direction"
-          aria-label={`Flip direction for ${metric.shortLabel}`}
-          onClick={() => onWeightChange(weight === 0 ? getDefaultMetricWeight(metric.key) : -weight)}
-          className={cn(
-            'flex w-7 items-center justify-center font-mono text-base font-bold transition-colors',
-            isNegative
-              ? 'bg-orange-100 text-orange-800 hover:bg-orange-200 dark:bg-orange-950/40 dark:text-orange-200'
-              : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200',
-          )}
-        >
-          {isNegative ? '-' : '+'}
-        </button>
-        <button
-          type="button"
-          data-score-builder-term-label={metric.key}
-          aria-expanded={editing}
-          aria-label={`Edit weight for ${metric.shortLabel}`}
-          onClick={onEdit}
-          className="flex items-center gap-1.5 border-l border-border px-2 py-1.5 text-left transition-colors hover:bg-muted"
-        >
-          <span className={cn('h-2 w-2 rounded-sm', getCategoryTone(metric.category))} />
-          <span
-            className={cn(
-              'max-w-[10rem] truncate font-medium text-foreground',
-              unavailable && 'text-muted-foreground line-through',
-            )}
-          >
-            {metric.shortLabel}
-          </span>
-          <span className="tabular-nums text-muted-foreground">{(share * 100).toFixed(0)}%</span>
-        </button>
-        {unavailable?.source ? (
+        {effect.usesSign && <DirectionControl metric={metric} weight={weight} effect={effect} onChange={onChange} />}
+        {weight !== 0 && (
           <button
             type="button"
-            data-score-builder-enable-source={unavailable.source}
-            title={`${unavailable.message} Click to turn its data source back on.`}
-            aria-label={`Turn on the data source for ${metric.label}`}
-            onClick={() => onEnableDataSource(unavailable.source!)}
-            className="inline-flex items-center gap-1 border-l border-border bg-amber-50 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950/70"
+            onClick={() => onChange(0)}
+            aria-label={`Remove ${metric.shortLabel}`}
+            className={actionClass}
           >
-            <AlertTriangle className="h-3 w-3" />
-            Turn on
+            <X className="h-3 w-3" />
+            Remove
           </button>
-        ) : (
-          unavailable && (
-            <span
-              title={unavailable.message}
-              className="inline-flex items-center border-l border-border bg-amber-50 px-2 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
-            >
-              <AlertTriangle className="h-3 w-3" />
-            </span>
-          )
         )}
-        <button
-          type="button"
-          title="Remove metric"
-          aria-label={`Remove ${metric.shortLabel}`}
-          onClick={onRemove}
-          className="border-l border-border px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <X className="h-3 w-3" />
-        </button>
+        {onCloseGroup && (
+          <button type="button" onClick={onCloseGroup} className={actionClass}>
+            All groups
+          </button>
+        )}
       </div>
-
-      {editing && (
-        <div
-          role="dialog"
-          aria-label={`${metric.shortLabel} weight`}
-          data-score-builder-weight-popover={metric.key}
-          className="absolute left-0 top-full z-40 mt-1.5 w-[22rem] max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-background p-2 shadow-xl"
-        >
-          <div className="mb-1.5 px-1 text-xs text-muted-foreground">{metric.label}</div>
-          <CompactWeightRow
-            metric={metric}
-            value={weight}
-            totalAbsoluteWeight={totalAbsoluteWeight}
-            unavailable={unavailable}
-            onEnableDataSource={onEnableDataSource}
-            onChange={onWeightChange}
-          />
-        </div>
+      {overlap && <p className="text-xs text-muted-foreground">{overlap.note}</p>}
+      {unavailable && (
+        <InactiveTermNotice metric={metric} unavailable={unavailable} onEnableDataSource={onEnableDataSource} />
       )}
+    </div>
+  )
+}
+
+function GroupLine({
+  group,
+  onChange,
+  onClose,
+}: {
+  group: EquationGroup
+  onChange: (value: number) => void
+  onClose: () => void
+}) {
+  return (
+    <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <span className="min-w-0 flex-1 basis-60">
+        <span className="font-semibold text-foreground">{group.description ?? group.label}</span>
+        {group.share !== null && `, ${formatShare(group.share)} of ${group.shareOf}. Shares are now of this group.`}
+      </span>
+      <GroupWeightControl group={group} onChange={onChange} className="w-44" />
+      <button type="button" onClick={onClose} className={actionClass}>
+        All groups
+      </button>
     </div>
   )
 }

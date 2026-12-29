@@ -1,3 +1,24 @@
+import { identifyScenes, readStoryLanguages } from '@pgmaps/geo-toolkit/stories/storyLanguage'
+import { completeLabRecipe } from '@/maps/scorebuilder/lib/recipeCatalogue'
+import type {
+  ProjectKind,
+  ProjectTheme,
+  ProjectLayerDef,
+  ProjectPortalMapDef,
+  ProjectLabRecipe,
+  ProjectExplorerCategoryDef,
+  ExplorerLineOverlay,
+  ProjectExplorerSummaryItemDef,
+  ProjectExplorerFeatureDef,
+  ProjectMapExplorerWorkspaceDef,
+  ProjectWorkspaceDef,
+  ProjectPackage,
+} from './projectTypes'
+import { RESEARCH_MAPS } from './projectTypes'
+export type * from './projectTypes'
+import { normalizeStoryOptions } from './mapApps/storyNavigation'
+import { normalizeGlobeMap } from './mapApps/projectMaps'
+export type { ProjectGlobeMap } from './mapApps/projectMaps'
 import {
   createProjectCodec,
   createProjectCollectionStore,
@@ -7,6 +28,7 @@ import {
   parseProjectJson,
   type ProjectRepository,
 } from '@pgmaps/geo-toolkit/projects'
+import { normalizeAreaExplorerWorkspace } from './projectAreaExplorer'
 import type {
   ProjectSceneHighlightDef,
   ProjectStoryCategoryDef,
@@ -16,7 +38,6 @@ import type {
   ProjectStoryClimateDef,
   ProjectStoryLayerDef,
   ProjectStoryPlaceDef,
-  ProjectStoryOptionsDef,
   ProjectStoryWorkspaceDef,
 } from '@pgmaps/geo-toolkit/projects/storyTypes'
 export type {
@@ -38,213 +59,10 @@ import {
   getScoreDataSourcesForWeights,
 } from '@/maps/scorebuilder/constants'
 import type { ScoreBuilderShareState } from '@/maps/scorebuilder/lib/shareState'
-import {
-  encodeWalkabilitySurfaceTuning,
-  walkabilitySurfaceTuningFor,
-  type WalkabilitySurfaceModel,
-} from '@/maps/scorebuilder/lib/walkabilitySurface'
-import type { ScoreMetricWeightMap, ScoreMethodSettings } from '@/maps/scorebuilder/types'
+import { encodeWalkabilitySurfaceTuning, walkabilitySurfaceTuningFor } from '@/maps/scorebuilder/lib/walkabilitySurface'
+import type { ScoreMetricWeightMap } from '@/maps/scorebuilder/types'
 import { withBase } from './dataUrl'
-
-/**
- * Serializable "project package" shared by the dev projects catalog, the project
- * workspace, and the Index Lab. Static packages live in public/data/projects/*.json;
- * user-imported and lab-exported packages persist in localStorage with `local: true`.
- */
-export type ProjectKind = 'map-story' | 'raster-story' | 'index-preset' | 'research-pack'
-export type ProjectTheme = 'cyan' | 'amber' | 'emerald' | 'blue' | 'slate'
-
-export interface ProjectLayerDef {
-  id: string
-  label: string
-  type: 'raster' | 'boundary' | 'point' | 'line' | 'base'
-  checked: boolean
-  locked?: boolean
-  /** Binds the layer to a real element of the scored lab map instead of a narrative chip. */
-  role?: 'score' | 'points'
-}
-
-export interface ProjectPortalRasterLayerDef {
-  id: string
-  layerName: string
-  mapPath?: string
-  /** Exact numeric grid polygons with a source colour ramp; replaces WMS for this layer. */
-  vectorManifest?: string
-}
-
-export interface ProjectPortalContextLayerDef {
-  id: string
-  layerName: string
-  mapPath?: string
-  /** Local GeoJSON assembled at build time; when set, replaces the portal WMS tile layer. */
-  data?: string
-  /** Optional exact feature match within a shared local GeoJSON collection. */
-  featureProperty?: string
-  featureValue?: string | number
-  idProperty?: string
-  geometry?: 'polygon' | 'point'
-  /** SVG icon used for local point features. */
-  icon?: string
-  labelProperty?: string
-  opacity: number
-  legendColor: string
-  legendLabel: string
-  legendShape?: 'circle' | 'square' | 'line' | 'dashed-line'
-  fillOpacity?: number
-  lineColor?: string
-  lineOpacity?: number
-  lineWidth?: number
-}
-
-export interface ProjectPortalMapDef {
-  endpoint: string
-  defaultMapPath: string
-  bounds: [number, number, number, number]
-  center: [number, number]
-  zoom: number
-  rasterLayers: ProjectPortalRasterLayerDef[]
-  contextLayers: ProjectPortalContextLayerDef[]
-  /** Layer id rendered from the local BCMoH Northern Health boundary. */
-  localBoundaryLayerId?: string
-}
-
-export interface ProjectLabRecipe {
-  /** Optional preset provenance, for display only — weights below are authoritative. */
-  presetKey?: string
-  boundarySource: string
-  boundaryLevel: string
-  weights: Record<string, number>
-  normalization?: string
-  aggregation?: string
-  missingData?: ScoreMethodSettings['missingData']
-  sensitivity?: boolean
-  visualOutput?: ScoreMethodSettings['visualOutput']
-  mapColorScale?: ScoreMethodSettings['mapColorScale']
-  paletteOverride?: string
-  mapSurface?: 'source' | 'boundary'
-  /** `report` opens the walkability source surface on the report-fidelity Mobility Index. */
-  walkabilitySurface?: WalkabilitySurfaceModel
-  selectedNetworks?: string[] | 'all'
-  accessThreshold?: Partial<ScoreMethodSettings['accessThreshold']>
-  healthyPlanPriority?: Partial<ScoreMethodSettings['healthyPlanPriority']>
-  bcEnviroScreenComponentWeights?: Partial<ScoreMethodSettings['bcEnviroScreenComponentWeights']>
-  bcEnviroScreenFormula?: ScoreMethodSettings['bcEnviroScreenFormula']
-}
-
-export interface ProjectExplorerCategoryDef {
-  id: string
-  label: string
-  color: string
-}
-
-export type ProjectExplorerSummaryMetric = 'records' | 'locations' | 'year-range'
-export type ProjectExplorerSummaryIcon = 'book-open' | 'map-pin' | 'calendar'
-export interface ProjectExplorerSummaryItemDef {
-  metric: ProjectExplorerSummaryMetric
-  label: string
-  icon: ProjectExplorerSummaryIcon
-}
-
-export type ProjectExplorerFeatureDef =
-  | {
-      type: 'summary-stats'
-      items: ProjectExplorerSummaryItemDef[]
-    }
-  | {
-      type: 'timeline'
-      title: string
-      granularity: 'decade'
-      showLabel: string
-      hideLabel: string
-    }
-  | { type: 'category-filter'; title: string }
-  | {
-      type: 'aggregate-boundary'
-      title: string
-      data: string
-      idProperty: string
-      featureId: string
-      description: string
-    }
-  | {
-      type: 'aggregate-records'
-      triggerTemplate: string
-      modalTitle: string
-      modalDescription: string
-    }
-  | { type: 'search'; placeholder: string; fields: Array<'title' | 'author' | 'tags'> }
-  | { type: 'ranked-list'; title: string; limit: number }
-  | { type: 'map-legend'; title: string; description: string }
-  | { type: 'location-popup'; maxCategories: number }
-
-export interface ProjectMapExplorerWorkspaceDef {
-  type: 'map-explorer'
-  schema: 'map-explorer-v1'
-  data: {
-    adapter: 'research-records-v1'
-    baseUrl: string
-    files: {
-      overview: string
-      records: string
-      locations: string
-      timeline: string
-    }
-    categories: ProjectExplorerCategoryDef[]
-    aggregateLocationIds: string[]
-  }
-  map: {
-    center: [number, number]
-    zoom: number
-    minZoom: number
-    maxZoom: number
-  }
-  labels: {
-    recordSingular: string
-    recordPlural: string
-    locationSingular: string
-    locationPlural: string
-    yearPlural: string
-    loading: string
-    unavailable: string
-  }
-  features: ProjectExplorerFeatureDef[]
-}
-
-export type ProjectWorkspaceDef = ProjectMapExplorerWorkspaceDef | ProjectStoryWorkspaceDef
-
-export interface ProjectPackage {
-  version: 1
-  slug: string
-  title: string
-  kind: ProjectKind
-  theme: ProjectTheme
-  owner: string
-  created?: string
-  updated: string
-  region: string
-  status: string
-  summary: string
-  sourceNote: string
-  angledLegendLabels?: boolean
-  details?: string[]
-  image?: { src: string; alt: string }
-  links?: Array<{ label: string; href: string }>
-  catalogMetrics: Array<{ label: string; value: string }>
-  layers: ProjectLayerDef[]
-  legend: Array<{ label: string; color: string }>
-  scenes: ProjectSceneDef[]
-  files: Array<{ label: string; detail: string }>
-  lab?: ProjectLabRecipe
-  portalMap?: ProjectPortalMapDef
-  workspace?: ProjectWorkspaceDef
-  /** Runtime flag: package came from this device (import or lab export), not the manifest. */
-  local?: boolean
-  /**
-   * Present on catalog summaries built from index.json metadata, where
-   * `layers`/`scenes` are empty: the real counts for catalog display.
-   */
-  catalogCounts?: { layers: number; scenes: number }
-}
+import { localDayOf } from '@/lib/localDay'
 
 const MANIFEST_URL = '/data/projects/index.json'
 const LOCAL_STORAGE_KEY = 'pgmaps.projects.local'
@@ -362,11 +180,13 @@ function normalizeSceneInteraction(value: unknown): ProjectSceneInteractionDef |
   for (const raw of Array.isArray(block.items) ? block.items : []) {
     if (!raw || typeof raw !== 'object') continue
     const item = raw as Record<string, unknown>
-    if (typeof item.label !== 'string' || typeof item.sceneLabel !== 'string') continue
+    if (typeof item.label !== 'string' || (typeof item.sceneLabel !== 'string' && typeof item.sceneId !== 'string'))
+      continue
     if (block.type === 'bars' && (!isFiniteNumber(item.share) || item.share < 0 || item.share > 1)) continue
     items.push({
       label: item.label,
-      sceneLabel: item.sceneLabel,
+      sceneLabel: asString(item.sceneLabel),
+      sceneId: typeof item.sceneId === 'string' ? item.sceneId : undefined,
       group: typeof item.group === 'string' ? item.group : undefined,
       detail: typeof item.detail === 'string' ? item.detail : undefined,
       share: isFiniteNumber(item.share) && item.share >= 0 && item.share <= 1 ? item.share : undefined,
@@ -385,8 +205,9 @@ function normalizeSceneDef(value: unknown): ProjectSceneDef | null {
   if (!isSceneDef(value)) return null
   const camera = value.camera
   const hasCamera = Boolean(camera && isCoordinatePair(camera.center) && isFiniteNumber(camera.zoom))
-  const sceneLegend = asArray((value as { legend?: unknown }).legend, isLegendItem)
+  const sceneLegend = asArray((value as { legend?: unknown }).legend, isLegendItem).map(normalizeSceneLegendItem)
   return {
+    id: value.id,
     label: value.label,
     title: value.title,
     text: value.text,
@@ -473,37 +294,6 @@ function isCoordinatePair(value: unknown): value is [number, number] {
 
 function isProjectDataUrl(value: unknown): value is string {
   return typeof value === 'string' && ((value.startsWith('/') && !value.startsWith('//')) || isHttpsUrl(value))
-}
-
-function normalizeStoryOptions(value: unknown): ProjectStoryOptionsDef {
-  const raw = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
-  return {
-    layout: raw.layout === 'scrolly' || raw.layout === 'slides' || raw.layout === 'sidecar' ? raw.layout : 'panel',
-    sidecarVariant:
-      raw.sidecarVariant === 'floating' || raw.sidecarVariant === 'slideshow' ? raw.sidecarVariant : 'docked',
-    storyTheme: raw.storyTheme === 'ink' ? 'ink' : 'paper',
-    storyCover: raw.storyCover !== false,
-    chapterNavigation: raw.chapterNavigation !== false,
-    sectionUrl: raw.sectionUrl === true,
-    narrativeSide: raw.narrativeSide === 'right' ? 'right' : 'left',
-    narrativeWidth: raw.narrativeWidth === 'large' ? 'large' : 'medium',
-    sceneTransition: raw.sceneTransition === 'fly' || raw.sceneTransition === 'jump' ? raw.sceneTransition : 'ease',
-    sceneTransitionMs: isFiniteNumber(raw.sceneTransitionMs)
-      ? Math.max(0, Math.min(5000, Math.round(raw.sceneTransitionMs)))
-      : 1150,
-    mobileSheet: raw.mobileSheet === 'collapsed' || raw.mobileSheet === 'full' ? raw.mobileSheet : 'half',
-    mobilePeekSceneText: raw.mobilePeekSceneText === true,
-    mobilePeekTicker: raw.mobilePeekTicker === true,
-    legendCollapsed: raw.legendCollapsed === 'always' || raw.legendCollapsed === 'never' ? raw.legendCollapsed : 'auto',
-    mapControls: raw.mapControls === 'hidden' ? 'hidden' : 'auto',
-    cameraFit: raw.cameraFit === 'off' ? 'off' : 'auto',
-    slidesSwipeHint:
-      raw.slidesSwipeHint === true || raw.slidesSwipeHint === 'fullscreen'
-        ? 'fullscreen'
-        : raw.slidesSwipeHint === 'pane'
-          ? 'pane'
-          : 'off',
-  }
 }
 
 function normalizeStoryWorkspace(value: Record<string, unknown>): ProjectStoryWorkspaceDef | undefined {
@@ -641,6 +431,18 @@ function isLegendItem(item: unknown): item is { label: string; color: string } {
   return typeof candidate?.label === 'string' && typeof candidate?.color === 'string'
 }
 
+/** A scene legend entry keeps the layer it names, so the panel can list it under that layer. */
+function normalizeSceneLegendItem(item: { label: string; color: string }): {
+  label: string
+  color: string
+  layerId?: string
+} {
+  const layerId = (item as { layerId?: unknown }).layerId
+  return typeof layerId === 'string' && layerId
+    ? { label: item.label, color: item.color, layerId }
+    : { label: item.label, color: item.color }
+}
+
 function isFileItem(item: unknown): item is { label: string; detail: string } {
   const candidate = item as { label?: unknown; detail?: unknown }
   return typeof candidate?.label === 'string' && typeof candidate?.detail === 'string'
@@ -664,6 +466,51 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+function isExplorerUrl(value: unknown): value is string {
+  return typeof value === 'string' && (value.startsWith('/data/') || isHttpsUrl(value))
+}
+
+function normalizeExplorerLines(value: unknown): ExplorerLineOverlay[] {
+  if (!Array.isArray(value)) return []
+  const layers: ExplorerLineOverlay[] = []
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') return []
+    const id = asString(entry.id)
+    const label = asString(entry.label).trim()
+    const color = asString(entry.color)
+    const credit = asString(entry.credit).trim()
+    if (
+      !/^[a-z0-9-]+$/.test(id) ||
+      layers.some((layer) => layer.id === id) ||
+      !label ||
+      !credit ||
+      !/^#[0-9a-f]{6}$/i.test(color) ||
+      (entry.visible !== undefined && typeof entry.visible !== 'boolean')
+    )
+      return []
+    const common = { id, label, color, credit, visible: entry.visible !== false }
+    if (entry.format === 'geojson' && isExplorerUrl(entry.data)) {
+      layers.push({ ...common, format: 'geojson', data: entry.data })
+    } else if (
+      entry.format === 'vector' &&
+      isHttpsUrl(entry.tiles) &&
+      ['{z}', '{x}', '{y}'].every((token) => entry.tiles.includes(token)) &&
+      asString(entry.sourceLayer).trim() &&
+      asString(entry.minimum?.field).trim() &&
+      isFiniteNumber(entry.minimum?.value)
+    ) {
+      layers.push({
+        ...common,
+        format: 'vector',
+        tiles: entry.tiles,
+        sourceLayer: entry.sourceLayer,
+        minimum: { field: entry.minimum.field, value: entry.minimum.value },
+      })
+    } else return []
+  }
+  return layers
+}
+
 function normalizeExplorerFeature(value: unknown): ProjectExplorerFeatureDef | null {
   if (typeof value !== 'object' || value === null) return null
   const candidate = value as Record<string, unknown>
@@ -673,9 +520,9 @@ function normalizeExplorerFeature(value: unknown): ProjectExplorerFeatureDef | n
       const items = asArray(candidate.items, (item): item is ProjectExplorerSummaryItemDef => {
         const entry = item as Record<string, unknown>
         return (
-          ['records', 'locations', 'year-range'].includes(asString(entry.metric)) &&
+          ['records', 'locations', 'year-range', 'groups'].includes(asString(entry.metric)) &&
           typeof entry.label === 'string' &&
-          ['book-open', 'map-pin', 'calendar'].includes(asString(entry.icon))
+          ['book-open', 'map-pin', 'calendar', 'globe'].includes(asString(entry.icon))
         )
       })
       return items.length > 0 ? { type: 'summary-stats', items } : null
@@ -690,6 +537,17 @@ function normalizeExplorerFeature(value: unknown): ProjectExplorerFeatureDef | n
       }
     case 'category-filter':
       return { type: 'category-filter', title: asString(candidate.title, 'Categories') }
+    case 'line-overlays': {
+      const layers = normalizeExplorerLines(candidate.layers)
+      return layers.length ? { type: 'line-overlays', title: asString(candidate.title, 'Networks'), layers } : null
+    }
+    case 'point-table':
+      return {
+        type: 'point-table',
+        title: asString(candidate.title, 'Locations'),
+        groupLabel: asString(candidate.groupLabel, 'Group'),
+        limit: isFiniteNumber(candidate.limit) ? Math.min(100, Math.max(1, Math.floor(candidate.limit))) : 20,
+      }
     case 'aggregate-boundary':
       if (!isProjectDataUrl(candidate.data) || !asString(candidate.featureId).trim()) return null
       return {
@@ -743,16 +601,77 @@ function normalizeExplorerFeature(value: unknown): ProjectExplorerFeatureDef | n
   }
 }
 
+function normalizeExplorerData(value: unknown): ProjectMapExplorerWorkspaceDef['data'] | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const data = value as Record<string, unknown>
+  const categories = asArray(data.categories, (item): item is ProjectExplorerCategoryDef => {
+    const entry = item as Partial<ProjectExplorerCategoryDef>
+    return typeof entry?.id === 'string' && typeof entry.label === 'string' && typeof entry.color === 'string'
+  })
+  if (categories.length === 0) return undefined
+  const aggregateLocationIds = asArray(data.aggregateLocationIds, (item): item is string => typeof item === 'string')
+
+  if (data.adapter === 'geojson-points-v1') {
+    const url = data.url
+    if (!(typeof url === 'string' && url.startsWith('/data/')) && !isHttpsUrl(url)) return undefined
+    return { adapter: data.adapter, url, categories, aggregateLocationIds }
+  }
+  const files = data.files as Record<string, unknown> | undefined
+  if (data.adapter === 'iea-hubs-v1') {
+    if (
+      !isExplorerUrl(data.baseUrl) ||
+      typeof files?.records !== 'string' ||
+      !/^[\w-]+\.json(\.gz)?$/.test(files.records)
+    )
+      return undefined
+    return {
+      adapter: data.adapter,
+      baseUrl: data.baseUrl.endsWith('/') ? data.baseUrl : data.baseUrl + '/',
+      files: { records: files.records },
+      categories,
+      aggregateLocationIds,
+    }
+  }
+  if (data.adapter !== 'research-records-v1' || !isHttpsUrl(data.baseUrl)) return undefined
+  return {
+    adapter: data.adapter,
+    baseUrl: data.baseUrl.endsWith('/') ? data.baseUrl : `${data.baseUrl}/`,
+    files: {
+      overview: asString(files?.overview, 'overview.json'),
+      records: asString(files?.records, 'records.json'),
+      locations: asString(files?.locations, 'locations.json'),
+      timeline: asString(files?.timeline, 'timeline.json'),
+    },
+    categories,
+    aggregateLocationIds,
+  }
+}
+
 function normalizeWorkspace(value: unknown): ProjectWorkspaceDef | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const candidate = value as Record<string, unknown>
+  if (candidate.type === 'linked-maps') {
+    const { schema, data, initial } = candidate
+    if (
+      schema !== 'linked-maps-v1' ||
+      typeof data !== 'string' ||
+      !/^\/data\/linked-maps\/[a-z0-9-]+\.json(?:\.gz)?$/.test(data) ||
+      !Array.isArray(initial) ||
+      initial.length === 0 ||
+      initial.length > 16 ||
+      !initial.every((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id)) ||
+      new Set(initial).size !== initial.length
+    )
+      return undefined
+    return { type: 'linked-maps', schema, data, initial }
+  }
   const storyWorkspace = normalizeStoryWorkspace(candidate)
   if (storyWorkspace) return storyWorkspace
+  if (candidate.type === 'area-explorer') return normalizeAreaExplorerWorkspace(candidate)
   if (candidate.type !== 'map-explorer' || candidate.schema !== 'map-explorer-v1') return undefined
 
-  const data = candidate.data as Record<string, unknown> | undefined
-  if (data?.adapter !== 'research-records-v1' || !isHttpsUrl(data.baseUrl)) return undefined
-  const files = data.files as Record<string, unknown> | undefined
+  const data = normalizeExplorerData(candidate.data)
+  if (!data) return undefined
   const map = candidate.map as Record<string, unknown> | undefined
   const labels = candidate.labels as Record<string, unknown> | undefined
   const center = map?.center
@@ -766,32 +685,17 @@ function normalizeWorkspace(value: unknown): ProjectWorkspaceDef | undefined {
     return undefined
   }
 
-  const categories = asArray(data.categories, (item): item is ProjectExplorerCategoryDef => {
-    const entry = item as Partial<ProjectExplorerCategoryDef>
-    return typeof entry?.id === 'string' && typeof entry.label === 'string' && typeof entry.color === 'string'
-  })
   const features = Array.isArray(candidate.features)
     ? candidate.features
         .map(normalizeExplorerFeature)
         .filter((item): item is ProjectExplorerFeatureDef => item !== null)
     : []
-  if (categories.length === 0 || features.length === 0) return undefined
+  if (features.length === 0) return undefined
 
   return {
     type: candidate.type,
     schema: candidate.schema,
-    data: {
-      adapter: data.adapter,
-      baseUrl: data.baseUrl.endsWith('/') ? data.baseUrl : `${data.baseUrl}/`,
-      files: {
-        overview: asString(files?.overview, 'overview.json'),
-        records: asString(files?.records, 'records.json'),
-        locations: asString(files?.locations, 'locations.json'),
-        timeline: asString(files?.timeline, 'timeline.json'),
-      },
-      categories,
-      aggregateLocationIds: asArray(data.aggregateLocationIds, (item): item is string => typeof item === 'string'),
-    },
+    data,
     map: {
       center: [center[0], center[1]],
       zoom: map.zoom,
@@ -813,8 +717,46 @@ function normalizeWorkspace(value: unknown): ProjectWorkspaceDef | undefined {
 
 /** Accepts a parsed JSON value and returns a well-formed package, or null if it isn't one. */
 export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
+  try {
+    return parsePackage(raw, false)
+  } catch {
+    return null
+  }
+}
+
+function validateChapters(candidate: Record<string, unknown>, strict: boolean) {
+  if (typeof candidate.title !== 'string' || !candidate.title.trim()) throw new Error('Invalid title')
+  if (!Array.isArray(candidate.scenes)) throw new Error('Invalid scenes')
+  for (const [index, scene] of candidate.scenes.entries()) {
+    const path = 'scenes[' + index + '].'
+    for (const key of ['label', 'title', 'text', 'focus']) {
+      if (typeof scene?.[key] !== 'string') throw new Error('Invalid ' + path + key)
+    }
+    if (scene.id !== undefined && typeof scene.id !== 'string') throw new Error('Invalid ' + path + 'id')
+    if (!isSceneDef(scene)) throw new Error('Invalid ' + path + 'visibleLayerIds')
+    if (
+      strict &&
+      scene.paragraphs !== undefined &&
+      (!Array.isArray(scene.paragraphs) || scene.paragraphs.some((line) => typeof line !== 'string' || !line.trim()))
+    )
+      throw new Error('Invalid ' + path + 'paragraphs')
+    if (
+      strict &&
+      scene.interaction &&
+      normalizeSceneInteraction(scene.interaction)?.items.length !== scene.interaction.items?.length
+    )
+      throw new Error('Invalid ' + path + 'interaction.items')
+  }
+}
+
+function parsePackage(raw: unknown, importing: boolean): ProjectPackage | null {
   if (typeof raw !== 'object' || raw === null) return null
   const candidate = raw as Record<string, unknown>
+  const story = (candidate.workspace as { type?: unknown } | undefined)?.type === 'story-map'
+  // Existing single-language previews may contain incomplete optional widgets.
+  // A file being imported or a language-aware package must validate all targets.
+  const strict = importing || candidate.defaultLocale !== undefined || candidate.translations !== undefined
+  if (story) validateChapters(candidate, strict)
   const slug = asString(candidate.slug).trim()
   const title = asString(candidate.title).trim()
   if (!slug || !title) return null
@@ -832,6 +774,10 @@ export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
     typeof lab.weights === 'object' &&
     lab.weights !== null
 
+  const researchMap = RESEARCH_MAPS.find((name) => name === candidate.researchMap)
+  if (candidate.researchMap !== undefined && (kind !== 'research-pack' || !researchMap)) return null
+  const globeMap = normalizeGlobeMap(candidate.globeMap)
+  if (candidate.globeMap !== undefined && !globeMap) return null
   const portalMap = candidate.portalMap as ProjectPortalMapDef | undefined
   const hasPortalMap =
     typeof portalMap === 'object' &&
@@ -847,7 +793,7 @@ export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
           (typeof layer.vectorManifest === 'string' && layer.vectorManifest.trim().length > 0)),
     )
 
-  return {
+  const pkg: ProjectPackage = {
     version: 1,
     slug,
     title,
@@ -871,10 +817,30 @@ export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
       ? candidate.scenes.map(normalizeSceneDef).filter((scene): scene is ProjectSceneDef => scene !== null)
       : [],
     files: asArray(candidate.files, isFileItem),
-    lab: hasLab ? lab : undefined,
+    lab: hasLab ? completeLabRecipe(slug, lab) : undefined,
+    researchMap,
+    globeMap,
     portalMap: hasPortalMap ? portalMap : undefined,
     workspace: normalizeWorkspace(candidate.workspace),
     local: candidate.local === true,
+  }
+  if (story) {
+    try {
+      pkg.scenes = identifyScenes(pkg.scenes)
+    } catch (error) {
+      if (
+        strict ||
+        pkg.scenes.some(
+          (scene) => scene.id !== undefined || scene.interaction?.items.some((item) => item.sceneId !== undefined),
+        )
+      )
+        throw error
+      // Only unkeyed legacy previews can still use their original labels.
+    }
+  }
+  return {
+    ...pkg,
+    ...readStoryLanguages(pkg, { defaultLocale: candidate.defaultLocale, translations: candidate.translations }),
   }
 }
 
@@ -979,7 +945,7 @@ export async function loadStaticProjectPackages(): Promise<ProjectPackage[]> {
 /** Schema and legacy storage key stay host-owned; transport/storage behavior is shared. */
 export const projectPackageCodec = createProjectCodec<ProjectPackage>(
   (value) => {
-    const project = normalizeProjectPackage(value)
+    const project = parsePackage(value, true)
     if (!project) throw new Error('The file is not a PGMaps project package.')
     return project
   },
@@ -1119,6 +1085,17 @@ export function buildProjectLabParams(pkg: ProjectPackage): URLSearchParams | nu
       params.set('bcFormula', pkg.lab.bcEnviroScreenFormula.expression)
     }
   }
+  const climateHealth = pkg.lab.climateHealth
+  if (climateHealth?.region) params.set('chRegion', climateHealth.region)
+  if (typeof climateHealth?.categoryWeights?.exposure === 'number') {
+    params.set('chExp', String(climateHealth.categoryWeights.exposure))
+  }
+  if (typeof climateHealth?.categoryWeights?.sensitivity === 'number') {
+    params.set('chSens', String(climateHealth.categoryWeights.sensitivity))
+  }
+  if (typeof climateHealth?.categoryWeights?.adaptiveCapacity === 'number') {
+    params.set('chAc', String(climateHealth.categoryWeights.adaptiveCapacity))
+  }
   params.set('project', pkg.slug)
   return params
 }
@@ -1201,7 +1178,7 @@ export function buildProjectPackageFromShareState(
     kind: 'index-preset',
     theme: 'slate',
     owner: 'Local export',
-    updated: new Date().toISOString().slice(0, 10),
+    updated: localDayOf(),
     region: 'Prince George',
     status: 'Draft',
     summary: description || 'Custom index exported from the PGMaps Index Lab.',
@@ -1259,6 +1236,10 @@ export function buildProjectPackageFromShareState(
       healthyPlanPriority: share.methodSettings?.healthyPlanPriority,
       bcEnviroScreenComponentWeights: share.methodSettings?.bcEnviroScreenComponentWeights,
       bcEnviroScreenFormula: share.methodSettings?.bcEnviroScreenFormula,
+      climateHealth:
+        share.methodSettings?.aggregation === 'climateHealthCategories'
+          ? share.methodSettings.climateHealth
+          : undefined,
     },
   }
 }

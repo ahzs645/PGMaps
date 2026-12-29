@@ -1,54 +1,77 @@
+import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import { mapLink } from '@/components/map/mini-apps/mapPresentation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { handleHorizontalWheelScroll } from '@/components/ui/horizontal-scroll'
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useMatch } from 'react-router-dom'
+import { appAtPath, mapApp } from '@/lib/mapApps/catalogue'
+import { indoorPhoneLink, phoneLink, readCamera, readStoryLocation, storySelection } from '@/lib/mapApps/links'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 import {
+  PackageOpen,
+  Smartphone,
   Map,
-  Layers,
   FlaskConical,
-  Wind,
-  FolderKanban,
-  Trees,
   Sun,
   Moon,
+  HardDrive,
+  Palette,
   ShieldAlert,
-  Building2,
-  UtensilsCrossed,
   Database,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { Button } from '@/components/ui/button'
 import { GlobalSearch } from '@/components/GlobalSearch'
 import { cn } from '@/lib/utils'
 import { MISC_TABS } from '@/maps/pgdata/miscDataTabs'
 import { PG_DATA_TABS } from '@/maps/pgdata/pgDataTabs'
+import { AppearanceDialog } from './AppearanceDialog'
+import { StorageDialog } from '@/components/ui/storage-dialog'
+
+// Story readers replace the live URL while scrolling without a router
+// navigation. Sample it when the user opens the mobile menu, including
+// the active chapter in readers that leave the address bar unchanged.
+function projectSelection() {
+  const { search, hash } = window.location
+  const scene = document.querySelector<HTMLElement>('[data-field-scene]')?.dataset.fieldScene
+  if (scene) return storySelection({ scene, lang: readStoryLocation(search).lang })
+  const article = document.querySelector<HTMLElement>('[data-field-article]')
+  if (!article) return search
+  if (article.dataset.fieldSection == null) return storySelection(readStoryLocation(search, hash))
+  // With URL updates off, the toolkit still marks the active tour stop or
+  // slide in each group. Only the group at the sticky header is on screen.
+  const line = article.getBoundingClientRect().top + (parseFloat(getComputedStyle(article).scrollPaddingTop) || 0)
+  for (const group of article.querySelectorAll<HTMLElement>('[data-active-slide], [data-active-place]')) {
+    const { top, bottom } = group.getBoundingClientRect()
+    if (top > line || bottom <= line) continue
+    const active = Number(group.dataset.activeSlide ?? group.dataset.activePlace)
+    const target = group.querySelectorAll('[data-story-section]')[active]
+    if (target?.id) return storySelection({ section: target.id })
+  }
+  return storySelection({ section: article.dataset.fieldSection })
+}
 
 const navLinks = [
   { path: '/', label: 'Home', icon: Map },
-  { path: '/foodmap', label: 'Food Safety', icon: UtensilsCrossed },
-  { path: '/airquality', label: 'Air Quality', icon: Wind },
-  { path: '/pgdata?tab=parks', label: 'Parks & Trails', icon: Trees },
-  { path: '/projects', label: 'Projects', icon: FolderKanban },
-  { path: '/explorer', label: 'Explorer', icon: Layers },
+  mapLink('explorer'),
+  mapLink('food'),
+  mapLink('air'),
+  mapLink('parks'),
+  mapLink('projects'),
+  { path: '/mini-maps', label: 'Mini maps', icon: PackageOpen },
+  mapLink('monitoring'),
   { path: '/labs', label: 'Labs', icon: FlaskConical },
-  { path: '/bc-assessment', label: 'Assessment', icon: Building2 },
+  mapLink('assessment'),
   { path: '/pgdata', label: 'PG Data', icon: ShieldAlert },
   { path: '/misc', label: 'MISC', icon: Database },
 ]
 
 // Derived from each section's canonical tab list so the mobile submenu never drifts from the desktop tabs.
-const miscTabLinks = MISC_TABS.map(({ id, label, icon }) => ({
-  path: id === 'canue' ? '/misc' : `/misc?tab=${id}`,
-  label,
-  icon,
-}))
-
 const pgDataTabLinks = PG_DATA_TABS.map(({ id, label, icon }) => ({
-  path: id === 'crime' ? '/pgdata' : `/pgdata?tab=${id}`,
+  path: mapApp(id).path,
   label,
   icon,
 }))
@@ -62,24 +85,53 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/density-lab': 'Density Lab',
   '/correlation-lab': 'Correlation Lab',
   '/dev': 'Dev Library',
+  [INDOOR_PATH]: 'UNBC campus map',
+  [INDOOR_STATS_PATH]: 'UNBC walking distances',
+  [INDOOR_LIVE_PATH]: 'UNBC live building view',
+  '/dev/lidar/change': 'LiDAR change',
+  '/dev/lidar/change/': 'LiDAR change',
+  '/dev/lidar/walk': 'LiDAR walk',
+  '/dev/lidar/walk/': 'LiDAR walk',
+  '/dev/cambio': 'Stream explorer',
   '/dev/nechako': 'Nechako Portal',
   '/dev/nechako/portal': 'Nechako Portal',
-  '/dev/boundaries': 'Boundaries',
   '/dev/boundaries/bcer': 'BCER Compare',
+  '/dev/bcer': 'BCER Wells',
+  '/dev/drillholes': 'BC Drillholes',
   '/dev/design': 'Design',
   '/dev/load': 'Map Loader',
+  '/dev/view': 'Map viewer',
   '/dev/mmgis': 'Mission workbench',
+  '/dev/access': 'City access',
+  '/dev/bike-parking': 'Bike parking',
+  '/dev/visits': 'Visits',
+  '/dev/sidewalks': 'Sidewalks',
+  '/dev/tree-change': 'Tree change',
+  '/dev/isochrone': 'Walking distance',
+  '/dev/trip-planner': 'Trip planner',
+  '/dev/ask-map': 'Ask the map',
   '/dev/interact': 'Interact',
   '/dev/interact/sewage': 'Sewage',
-  '/dev/health/wait': 'Wait Times',
-  '/dev/health/wait/specialist': 'Wait Times',
-  '/dev/health/msp': 'MSP',
-  '/dev/fallout': 'Fallout',
-  '/dev/acknowledgement': 'Acknowledgement',
-  '/dev/networks': 'Networks',
+  '/dev/acknowledgement': 'Acknowledgment',
+  '/dev/traffic': 'Traffic explorer',
   '/dev/transit': 'Travel Times',
+  '/dev/ski-hills': 'Ski Hills',
+  '/dev/weather': 'Weather',
+  '/dev/sentinel-lab': 'Sentinel-2 Lab',
+  '/dev/cloudburst': 'Cloudburst',
+  '/dev/relief-lens': 'Relief lens',
   '/dev/viewshed': 'Viewshed',
+  '/dev/illustrated-map': 'Illustrated map',
+  '/dev/poster': 'City poster',
+  '/dev/timelines': 'Timelines',
+  '/dev/trace': 'Trace',
+  '/dev/brazil-infrastructure': 'Brazil infrastructure',
+  '/dev/forestry/cutblock-editor': 'Cutblock editor',
+  '/dev/forestry/standards-unit-builder': 'Standards unit builder',
+  '/dev/forestry/streams': 'Stream evidence',
   '/dev/forestry/road-design': 'Road design',
+  '/dev/forestry/timber-sales': 'BC Timber Sales',
+  '/dev/forestry/bcts-sales': 'BCTS sales schedule',
   '/dev/forestry/roads': 'Road design',
   '/dev/aqmap': 'AQ Map',
   '/dev/aqmap/main': 'AQ Map',
@@ -88,9 +140,13 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
 
 export function Navbar() {
   const location = useLocation()
+  const currentMap = appAtPath(location.pathname, location.search)
   const isHomePage = location.pathname === '/'
   const isRoadDesignPage = ['/dev/forestry/road-design', '/dev/forestry/roads'].includes(location.pathname)
   const { resolvedTheme, setTheme } = useTheme()
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const [storageOpen, setStorageOpen] = useState(false)
+  const appearanceTriggerRef = useRef<HTMLButtonElement>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [mobileSubmenu, setMobileSubmenu] = useState<'pgdata' | 'misc' | null>(null)
   const [mobileToolbarHidden, setMobileToolbarHidden] = useState(false)
@@ -98,14 +154,23 @@ export function Navbar() {
   const [mobileToolbarReturns, setMobileToolbarReturns] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  const primaryNavRef = useRef<HTMLElement>(null)
-  // The desktop nav scrolls sideways between md and xl; these fades say so.
-  const [navOverflow, setNavOverflow] = useState({ left: false, right: false })
   const locationParams = new URLSearchParams(location.search)
   const isProjectPage =
     location.pathname.startsWith('/projects/') || (location.pathname === '/projects' && locationParams.has('project'))
   const projectRoute = useMatch('/projects/:projectSlug')
-  const projectBack = projectCatalogDestination(projectRoute?.params.projectSlug ?? locationParams.get('project'))
+  const projectSlug = projectRoute?.params.projectSlug ?? locationParams.get('project') ?? undefined
+  const projectBack = projectCatalogDestination(projectSlug)
+  // The UNBC map is in Field but not in the shared catalogue of maps.
+  const fieldLink = currentMap
+    ? phoneLink({
+        id: currentMap.id,
+        camera: readCamera(location.search),
+        project: projectSlug,
+        selection: projectSlug ? projectSelection() : location.search,
+      })
+    : location.pathname.replace(/\/$/, '') === INDOOR_PATH
+      ? indoorPhoneLink(location.search)
+      : undefined
   const showProjectBackButton = isProjectPage
   const mobileGlassButtonClass =
     'border-white/70 bg-white/90 text-zinc-950 shadow-lg backdrop-blur hover:bg-white hover:text-zinc-950 dark:border-zinc-700/70 dark:bg-zinc-950/90 dark:text-zinc-50 dark:shadow-black/50 dark:hover:bg-zinc-900 dark:hover:text-zinc-50'
@@ -125,6 +190,7 @@ export function Navbar() {
     if (path === '/misc') {
       return location.pathname === '/misc'
     }
+    if (path === '/mini-maps') return location.pathname.replace(/\/+$/, '') === path
     if (path === '/labs') return LAB_PATHS.has(location.pathname)
     if (path === '/projects') return location.pathname === '/projects' || location.pathname.startsWith('/projects/')
     return location.pathname === path
@@ -189,24 +255,6 @@ export function Navbar() {
   }, [closeMobileMenu, mobileMenuOpen])
 
   useEffect(() => {
-    const nav = primaryNavRef.current
-    if (!nav) return
-    const sync = () => {
-      const left = nav.scrollLeft > 2
-      const right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2
-      setNavOverflow((current) => (current.left === left && current.right === right ? current : { left, right }))
-    }
-    sync()
-    nav.addEventListener('scroll', sync, { passive: true })
-    const observer = new ResizeObserver(sync)
-    observer.observe(nav)
-    return () => {
-      nav.removeEventListener('scroll', sync)
-      observer.disconnect()
-    }
-  }, [])
-
-  useEffect(() => {
     const handleToolbarVisibility = (event: Event) => {
       const hidden = event instanceof CustomEvent && event.detail?.hidden === true
       setMobileToolbarHidden(hidden)
@@ -221,7 +269,7 @@ export function Navbar() {
   }, [closeMobileMenu])
 
   const activeNavLabel =
-    EXTRA_PAGE_LABELS[location.pathname] ??
+    EXTRA_PAGE_LABELS[location.pathname.replace(/\/+$/, '')] ??
     navLinks.find(({ path }) => path !== '/' && isNavActive(path))?.label ??
     null
   const mobileMenuLabel = isProjectPage ? 'Project' : (activeNavLabel ?? 'PGMaps')
@@ -230,7 +278,7 @@ export function Navbar() {
     mobileSubmenu === 'pgdata'
       ? { label: 'PG Data', links: pgDataTabLinks, isActive: isPgDataTabActive }
       : mobileSubmenu === 'misc'
-        ? { label: 'MISC', links: miscTabLinks, isActive: isMiscTabActive }
+        ? { label: 'MISC', links: MISC_TABS, isActive: isMiscTabActive }
         : null
 
   const mobileMenu =
@@ -311,6 +359,15 @@ export function Navbar() {
                     </Link>
                   ),
                 )}
+                {fieldLink && (
+                  <a
+                    href={fieldLink}
+                    onClick={closeMobileMenu}
+                    className="flex items-center gap-3 rounded-md px-4 py-3 text-sm font-medium hover:bg-accent"
+                  >
+                    <Smartphone className="h-5 w-5" /> Open in PGMaps Field
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -323,6 +380,28 @@ export function Navbar() {
                   {resolvedTheme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
                   {resolvedTheme === 'dark' ? 'Light mode' : 'Dark mode'}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobileMenu()
+                    setAppearanceOpen(true)
+                  }}
+                  className="flex w-full items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                  <Palette className="h-5 w-5" />
+                  Appearance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobileMenu()
+                    setStorageOpen(true)
+                  }}
+                  className="flex w-full items-center gap-3 rounded-md px-4 py-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                  <HardDrive className="h-5 w-5" />
+                  Offline and storage
+                </button>
               </nav>
             )}
           </div>,
@@ -334,7 +413,7 @@ export function Navbar() {
     <header className="fixed inset-x-0 top-0 z-[1100] h-0 border-b border-transparent bg-transparent md:relative md:h-14 md:border-border md:bg-background/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-background/60">
       <div
         className={cn(
-          'pointer-events-none flex h-[calc(env(safe-area-inset-top)+3.5rem)] items-center justify-between gap-2 px-[calc(env(safe-area-inset-left)+0.75rem)] pb-1 pr-[calc(env(safe-area-inset-right)+0.75rem)] pt-[calc(env(safe-area-inset-top)+0.25rem)] md:pointer-events-auto md:h-full md:px-4 md:py-0',
+          'pointer-events-none flex h-[calc(env(safe-area-inset-top)+3.5rem)] items-center justify-between gap-2 pgmaps-toolbar-inset pb-1 pt-[calc(env(safe-area-inset-top)+0.25rem)] md:pointer-events-auto md:h-full md:px-4 md:py-0',
           mobileToolbarHidden && !isHomePage && 'hidden md:flex',
           mobileToolbarReturns && 'pgmaps-mobile-toolbar-return',
         )}
@@ -383,48 +462,31 @@ export function Navbar() {
             <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', mobileMenuOpen && 'rotate-180')} />
           </button>
 
-          <div className="relative hidden min-w-0 flex-1 md:block">
-            {navOverflow.left && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-background to-transparent"
-              />
-            )}
-            {navOverflow.right && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-12 items-center justify-end bg-gradient-to-l from-background via-background/80 to-transparent pr-0.5"
-              >
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </div>
-            )}
-            <nav
-              ref={primaryNavRef}
-              onWheel={handleHorizontalWheelScroll}
-              className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              aria-label="Primary navigation"
-            >
-              {navLinks.map(({ path, label, icon: Icon }) => (
-                <Link
-                  key={path}
-                  to={path}
-                  aria-label={label}
-                  aria-current={isNavActive(path) ? 'page' : undefined}
-                  title={label}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    'flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm font-medium transition-colors xl:px-3',
-                    isNavActive(path)
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{label}</span>
-                </Link>
-              ))}
-            </nav>
-          </div>
+          <nav className="hidden min-w-0 flex-1 md:block" aria-label="Primary navigation">
+            <ResponsiveToolbar
+              label="Destinations"
+              moreLabel="More destinations"
+              tight
+              size="default"
+              actions={navLinks.map(({ path, label, icon }, index) => {
+                const current = isNavActive(path)
+                // Keep the main three captions while less common destinations fold into More.
+                // The current destination always stays on the bar.
+                const order = navLinks.length - index
+                return {
+                  id: path,
+                  label,
+                  icon,
+                  to: path,
+                  current,
+                  title: label,
+                  variant: current ? 'secondary' : 'ghost',
+                  iconOrder: current ? 3 * navLinks.length : index < 3 ? 2 * navLinks.length + order : order,
+                  menuOrder: current ? undefined : navLinks.length + order,
+                }
+              })}
+            />
+          </nav>
         </div>
 
         <div className="flex shrink-0 items-center gap-2 md:gap-1">
@@ -436,12 +498,35 @@ export function Navbar() {
           />
           <div id="dataset-info-toolbar-slot" className="contents" />
           <Button
+            ref={appearanceTriggerRef}
+            variant="ghost"
+            size="icon"
+            onClick={() => setAppearanceOpen(true)}
+            aria-label="Appearance"
+            title="Appearance"
+            aria-haspopup="dialog"
+            className="hidden text-muted-foreground md:inline-flex"
+          >
+            <Palette className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setStorageOpen(true)}
+            aria-label="Offline and storage"
+            title="Offline and storage"
+            aria-haspopup="dialog"
+            className="hidden text-muted-foreground md:inline-flex"
+          >
+            <HardDrive className="h-5 w-5" />
+          </Button>
+          <Button
             variant="ghost"
             size="icon"
             onClick={toggleTheme}
             aria-label="Toggle theme"
             // On phones the theme switch lives in the menu so the floating row stays to search + info.
-            className="pointer-events-auto hidden h-10 w-10 rounded-md text-muted-foreground hover:bg-accent md:inline-flex"
+            className="pointer-events-auto hidden rounded-md text-muted-foreground hover:bg-accent md:inline-flex"
           >
             {resolvedTheme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>
@@ -449,6 +534,18 @@ export function Navbar() {
       </div>
 
       {mobileMenu}
+      {/* Mounted only while open: it measures every store when it opens. */}
+      {storageOpen && <StorageDialog open onOpenChange={setStorageOpen} />}
+      {appearanceOpen && (
+        <AppearanceDialog
+          onClose={() => setAppearanceOpen(false)}
+          onRestoreFocus={() => {
+            const desktopTrigger = appearanceTriggerRef.current
+            const trigger = desktopTrigger?.getClientRects().length ? desktopTrigger : menuButtonRef.current
+            trigger?.focus({ preventScroll: true })
+          }}
+        />
+      )}
     </header>
   )
 }

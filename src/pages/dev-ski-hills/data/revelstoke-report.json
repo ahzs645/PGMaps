@@ -1,0 +1,315 @@
+{
+ "source": "https://www.revelstokemountainresort.com/mountain/conditions/lifts-grooming",
+ "reported": "2026-12-16T02:23",
+ "read": "2026-12-16T16:17+00:00",
+ "runs": [
+  {
+   "name": "The Last Spike",
+   "state": "groomed",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Greenhorn",
+   "state": "groomed",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Ripper Connector",
+   "state": "groomed",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Hollywood",
+   "state": "groomed",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Critical Path",
+   "state": "groomed",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Bread & Butter",
+   "state": "marginal",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Snow Rodeo",
+   "state": "marginal",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Pitch Black",
+   "state": "marginal",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Devil's Club",
+   "state": "marginal",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Hot Sauce",
+   "state": "marginal",
+   "section": "Upper",
+   "lowM": 1592,
+   "highM": null
+  },
+  {
+   "name": "Big Bend",
+   "state": "groomed",
+   "section": null,
+   "lowM": 1650,
+   "highM": null
+  },
+  {
+   "name": "Over Easy",
+   "state": "groomed",
+   "section": null,
+   "lowM": 1650,
+   "highM": null
+  },
+  {
+   "name": "Bacon & Eggs",
+   "state": "groomed",
+   "section": null,
+   "lowM": 1650,
+   "highM": null
+  },
+  {
+   "name": "Fowlie's Lap",
+   "state": "marginal",
+   "section": null,
+   "lowM": 1650,
+   "highM": null
+  },
+  {
+   "name": "Practically Pro",
+   "state": "marginal",
+   "section": null,
+   "lowM": 1650,
+   "highM": null
+  },
+  {
+   "name": "Pole Drop",
+   "state": "marginal",
+   "section": null,
+   "lowM": 1650,
+   "highM": null
+  },
+  {
+   "name": "Downtowner",
+   "state": "groomed",
+   "section": null,
+   "lowM": 1434,
+   "highM": null
+  },
+  {
+   "name": "Sally Alley",
+   "state": "marginal",
+   "section": null,
+   "lowM": 1434,
+   "highM": null
+  },
+  {
+   "name": "Burn Down",
+   "state": "groomed",
+   "section": null,
+   "lowM": 1434,
+   "highM": null
+  },
+  {
+   "name": "Coursier Way",
+   "state": "groomed",
+   "section": null,
+   "lowM": 1434,
+   "highM": null
+  },
+  {
+   "name": "Chopper",
+   "state": "marginal",
+   "section": null,
+   "lowM": 1434,
+   "highM": null
+  },
+  {
+   "name": "Denver Dollars",
+   "state": "marginal",
+   "section": null,
+   "lowM": 1434,
+   "highM": null
+  },
+  {
+   "name": "The Last Spike",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Sunshine",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Little Bit",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Snow Rodeo",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Fast Fred's",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Feller Buncher",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Wooley Bully",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Devil's Club",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Short Final",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Lightning Rod",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Pitch Black",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Cannonball",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Hickory Run",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "Short Shot",
+   "state": "closed",
+   "section": "Mid",
+   "lowM": 794,
+   "highM": 1592
+  },
+  {
+   "name": "The Last Spike",
+   "state": "closed",
+   "section": "Lower",
+   "lowM": null,
+   "highM": 794
+  },
+  {
+   "name": "Tickle Trunk",
+   "state": "closed",
+   "section": "Lower",
+   "lowM": null,
+   "highM": 794
+  },
+  {
+   "name": "Home Run",
+   "state": "closed",
+   "section": "Lower",
+   "lowM": null,
+   "highM": 794
+  },
+  {
+   "name": "Locomotion",
+   "state": "closed",
+   "section": "Lower",
+   "lowM": null,
+   "highM": 794
+  },
+  {
+   "name": "Tumbelina",
+   "state": "closed",
+   "section": "Lower",
+   "lowM": null,
+   "highM": 794
+  },
+  {
+   "name": "Snow Rodeo",
+   "state": "closed",
+   "section": "Lower",
+   "lowM": null,
+   "highM": 794
+  },
+  {
+   "name": "Devil's Club",
+   "state": "closed",
+   "section": "Lower",
+   "lowM": null,
+   "highM": 794
+  },
+  {
+   "name": "Follow Me",
+   "state": "closed",
+   "section": "Lower",
+   "lowM": null,
+   "highM": 794
+  }
+ ]
+}

@@ -2,18 +2,33 @@
   "id": "ubc-faculty-of-medicine",
   "name": "UBC Faculty of Medicine",
   "sector": "university",
-  "framing": "regional",
+  "framing": "mixed",
   "sourceUrl": "https://www.med.ubc.ca/about/land-acknowledgement/",
-  "note": "Distributed programs across many traditional, ancestral, and unceded territories around BC.",
-  "statement": "UBC Vancouver-Point Grey academic campus is located on the traditional, ancestral, unceded territory of the xʷməθkʷəy̓əm (Musqueam)",
+  "note": "The source distinguishes the Point Grey and Okanagan campuses from UBC operations in Vancouver and the Interior.",
+  "statement": "UBC Vancouver-Point Grey academic campus is located on the ancestral and unceded territory of the xʷməθkʷəy̓əm (Musqueam)",
   "statementKind": "exact_excerpt",
-  "acknowledges": [],
+  "acknowledges": [
+    "Musqueam",
+    "Squamish",
+    "Tsleil-Waututh",
+    "Syilx Okanagan Nation"
+  ],
   "campuses": [
     {
-      "name": "Vancouver (distributed program hub)",
-      "latitude": 49.2606,
-      "longitude": -123.246,
-      "acknowledges": []
+      "name": "Vancouver–Point Grey",
+      "latitude": 49.2610951,
+      "longitude": -123.2530359,
+      "acknowledges": [
+        "Musqueam"
+      ]
+    },
+    {
+      "name": "Okanagan academic campus",
+      "latitude": 49.9397006,
+      "longitude": -119.3961827,
+      "acknowledges": [
+        "Syilx Okanagan Nation"
+      ]
     }
   ]
 }

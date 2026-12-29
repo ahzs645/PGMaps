@@ -1,6 +1,7 @@
 /** Browser equivalents for roads' public raster and landing helpers. See NOTICE.md. */
 import { getGraph, graphDistances, roadsCellAt, roadsCellCentre, shortestCellPath, validateRoadsGrid } from './graph'
 import type { RoadsGrid } from './types'
+import { seededRandom } from '@/lib/seededRandom'
 
 export type RoadsXY = [number, number]
 export interface RoadsTarget {
@@ -397,17 +398,6 @@ function interiorPoint(polygons: RoadsXY[][][], tick: (amount?: number) => void)
   return best
 }
 
-function randomGenerator(seed: number): () => number {
-  let value = seed >>> 0
-  return () => {
-    value += 0x6d2b79f5
-    let t = value
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 /** R's round-to-even count convention. Random coordinates use a documented different seeded generator. */
 function roundedCount(value: number): number {
   const floor = Math.floor(value)
@@ -468,7 +458,7 @@ export function getLandingsFromTarget(
   if (method !== 'centroid' && !(typeof density === 'number' && Number.isFinite(density) && density > 0))
     throw Error('Provide a positive landing density per hectare.')
   if (options.seed !== undefined && !Number.isSafeInteger(options.seed)) throw Error('Landing seed must be an integer.')
-  const random = randomGenerator(options.seed ?? 1),
+  const random = seededRandom(options.seed ?? 1),
     tick = countOperations()
   const output: RoadsLandingPoint[] = []
   const add = (targetId: string, point: RoadsXY, name?: string) => {

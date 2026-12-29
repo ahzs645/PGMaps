@@ -4,25 +4,26 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.burnaby.ca/our-city/indigenous-peoples-and-reconciliation/indigenous-resources",
+  "retrieved": "2026-12-22",
   "note": "Unceded territories of Musqueam, Squamish, Tsleil-Waututh, and Kwikwetlem.",
-  "statement": "We respectfully acknowledge that the City of Burnaby is located on the unceded territories of the xʷməθkʷəy̓əm (Musqueam), Sḵwx̱wú7mesh (Squamish)",
+  "statement": "We respectfully acknowledge that the City of Burnaby is located on the unceded territories of the xʷməθkʷəy̓əm (Musqueam), Sḵwx̱wú7mesh (Squamish), səlilwətaɬ (Tsleil-Waututh), and kʷikʷəƛ̓əm (Kwikwetlem) Peoples. Each Nation has distinct histories and distinct traditional territories that fully or partially encompass the city.",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Musqueam",
-    "Squamish",
-    "Tsleil-Waututh",
-    "Kwikwetlem"
+    "xʷməθkʷəy̓əm (Musqueam)",
+    "Sḵwx̱wú7mesh (Squamish)",
+    "səlilwətaɬ (Tsleil-Waututh)",
+    "kʷikʷəƛ̓əm (Kwikwetlem)"
   ],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.253,
-      "longitude": -122.981,
+      "latitude": 49.243,
+      "longitude": -122.9726,
       "acknowledges": [
-        "Musqueam",
-        "Squamish",
-        "Tsleil-Waututh",
-        "Kwikwetlem"
+        "xʷməθkʷəy̓əm (Musqueam)",
+        "Sḵwx̱wú7mesh (Squamish)",
+        "səlilwətaɬ (Tsleil-Waututh)",
+        "kʷikʷəƛ̓əm (Kwikwetlem)"
       ]
     }
   ]

@@ -1,0 +1,23 @@
+{
+  "id": "district-of-chetwynd",
+  "name": "District of Chetwynd",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://www.gochetwynd.com/wp-content/uploads/2023/12/Chetwynd-Saulteau-Moberly-Extreme-Heat-Response-Report-Plan-2023.pdf",
+  "sourceDate": "2023",
+  "retrieved": "2026-12-23",
+  "note": "Names the treaty but no Nation; from the 2023 Extreme Heat Response Plan the District made with West Moberly First Nations and Saulteau First Nations. No formal acknowledgment was found.",
+  "statement": "The District is located on Treaty 8 Territory in northeastern BC.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From a 2023 heat response plan. It names the treaty and no Nation.",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 55.69545,
+      "longitude": -121.63944,
+      "acknowledges": []
+    }
+  ]
+}

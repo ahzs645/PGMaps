@@ -1,0 +1,56 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.fsw.seebach-chehischic.2013",
+  "reviewedOn": "2026-12-20",
+  "method": "Machine-assisted reading of selected watershed provisions and tables for spatial screening. Legal review remains outstanding.",
+  "sections": [
+    {
+      "n": "Schedule B, Seebach",
+      "relevance": "block",
+      "bearsOn": "Keep ECA below 25% watershed-wide and below 30% in Units 2 and 3. Check 90% riparian retention, road sediment, channel width, bed roughness and gentle-over-steep terrain.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Schedule B, Chehischic",
+      "relevance": "block",
+      "bearsOn": "Check ECA below 25% across the watershed, clause 5, 90% riparian retention, sediment and crossing design.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Clause 5",
+      "relevance": "block",
+      "bearsOn": "Verify whether primary forest activities on W1724, W1725 or W617 in Chehischic qualify. Other objectives remain relevant.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    }
+  ]
+}

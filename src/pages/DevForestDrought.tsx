@@ -1,51 +1,49 @@
-import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { ArrowLeft, Calculator, Database, Droplets } from 'lucide-react'
+import { ToolPageHeader } from '@/components/ui/tool-page-header'
+import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { Calculator, Database, Droplets } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { TabBar } from '@/components/ui/tab-bar'
 import { PublishedExplorer } from './forest-drought/PublishedExplorer'
 import { CustomCalculator } from './forest-drought/CustomCalculator'
+import { droughtBindings } from './forest-drought/state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 
 type View = 'published' | 'custom'
 
 export default function DevForestDrought() {
+  return (
+    <ToolState initialValues={droughtBindings}>
+      <ForestDroughtPage />
+    </ToolState>
+  )
+}
+
+function ForestDroughtPage() {
   const { search } = useLocation()
   const [view, setView] = useState<View>('published')
-  useEffect(() => {
-    const previous = document.title
-    document.title = 'Forest drought risk · PGMaps'
-    return () => {
-      document.title = previous
-    }
-  }, [])
+  useDocumentTitle('Forest drought risk · PGMaps')
 
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/25">
-      <div className="mx-auto max-w-7xl px-4 pb-12 pt-24 sm:px-6 sm:pt-28 md:pt-12">
-        <Link
-          to="/dev/forestry"
-          className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Forestry tools
-        </Link>
-        <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-3xl">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-              <Droplets className="size-5" aria-hidden="true" />
-              Forest climate &amp; soil water
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Forest drought risk</h1>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">
-              Explore BC’s published drought-risk estimates, or calculate soil water balance from your own daily climate
-              observations. Each view keeps its source and method attached to the results.
-            </p>
-          </div>
-          <Badge tone="success" variant="outline" size="sm" className="self-start">
-            Runs in your browser
-          </Badge>
-        </header>
+      <div className="mx-auto max-w-7xl pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
+        <ToolPageHeader
+          className="theme-tint-emerald"
+          back={<ForestryBackLink />}
+          eyebrow="Forest climate & soil water"
+          eyebrowIcon={Droplets}
+          eyebrowClassName="text-emerald-700 dark:text-emerald-400"
+          title="Forest drought risk"
+          description="Explore BC’s published drought-risk estimates, or calculate soil water balance from your own daily climate observations. Each view keeps its source and method attached to the results."
+          aside={
+            <Badge tone="success" variant="outline" size="sm">
+              Runs in your browser
+            </Badge>
+          }
+        />
 
         <TabBar<View>
           value={view}
@@ -57,7 +55,7 @@ export default function DevForestDrought() {
             { value: 'published', label: 'Published estimates', icon: Database },
             { value: 'custom', label: 'Custom calculation', icon: Calculator },
           ]}
-          className="mb-6 max-w-xl"
+          className="mb-4 max-w-xl"
         />
         <div
           role="tabpanel"

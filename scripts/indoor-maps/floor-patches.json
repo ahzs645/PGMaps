@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "model": "8c294549ee667ed7aba38f1f4f3a53514dae7544af97f0157ee8187dd8702178",
+  "visitor": "b30ba5d5c12a363050e4b5442dcf8c3d447d82c29c62eb4c0b7674247d8ab25d",
+  "finishes": {
+    "1": "198ec75a953fa5d8df409c7c8e1686389380715c5353b45619bf08b6ee78282d",
+    "2": "ecfc285c7e1e45e3c6e854338514a28cbd0da7a3bc9b9c287003d21b7b923cdd",
+    "3": "bbda644aa5ff8d5866205fed0c84a9f20e5f1c0d0d55dfd06cd6da830ee3ae93",
+    "4": "5cddc6d7fca5910f9e188cb44b2ea5f5c37f845a68d88e1556b208e135a422e2"
+  },
+  "walls": [
+    {
+      "id": "agora-curved-steps",
+      "floor": "1",
+      "level": 311,
+      "kind": "stair-front",
+      "elements": [309254],
+      "enabled": true
+    },
+    {
+      "id": "09-continuous-sill",
+      "floor": "2",
+      "level": 694,
+      "kind": "glazed-sill",
+      "elements": [1523075, 1522949, 1521704],
+      "enabled": true
+    }
+  ]
+}

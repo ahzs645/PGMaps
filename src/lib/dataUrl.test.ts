@@ -15,22 +15,29 @@ describe('withBase', () => {
     expect(withBase('data:application/json,{}')).toBe('data:application/json,{}')
   })
 
+  it('sends a folder listed in the data-hosts config to its host', () => {
+    const hosts = [{ name: 'bcdatamapper', baseUrl: 'https://data.example.org/data', folders: ['census'] }]
+    expect(withBase('/data/census/catalog.json', hosts)).toBe('https://data.example.org/data/census/catalog.json')
+    expect(withBase('/data/projects/index.json', hosts)).toBe('/data/projects/index.json')
+  })
+
   it('never rewrites already-relative paths', () => {
     expect(withBase('data/monitors.csv')).toBe('data/monitors.csv')
     expect(withBase('./a.json')).toBe('./a.json')
   })
 })
 
+// `projects` is app-owned, so no data host can take it and these stay local.
 describe('dataUrl', () => {
   it('joins segments under /data', () => {
-    expect(dataUrl('census', 'catalog.json')).toBe('/data/census/catalog.json')
+    expect(dataUrl('projects', 'index.json')).toBe('/data/projects/index.json')
   })
 
   it('tolerates leading and trailing slashes on segments', () => {
-    expect(dataUrl('/census/', '/catalog.json')).toBe('/data/census/catalog.json')
+    expect(dataUrl('/projects/', '/index.json')).toBe('/data/projects/index.json')
   })
 
   it('drops empty segments', () => {
-    expect(dataUrl('census', '', 'catalog.json')).toBe('/data/census/catalog.json')
+    expect(dataUrl('projects', '', 'index.json')).toBe('/data/projects/index.json')
   })
 })

@@ -1,0 +1,87 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.cef.old-growth-protocol.2017",
+  "title": "Interim Assessment Protocol for Old Growth Forest in British Columbia, version 1.1, December 2017",
+  "url": "https://www2.gov.bc.ca/assets/gov/environment/natural-resource-stewardship/cumulative-effects/interim_old_growth_protocol_v11_jan2018_final.pdf",
+  "madeUnder": "None: a Cumulative Effects Framework assessment protocol, prepared by the Provincial Old Growth Forest Technical Working Group and given interim approval by the natural resource sector assistant deputy ministers in January 2017. It binds nobody; it says how the province assesses old forest and OGMA incursions.",
+  "made": "2017-12-01",
+  "transcribedFrom": "published PDF, text layer checked against the pages; only the parts PGMaps reads beside a finding",
+  "transcribedOn": "2026-11-28",
+  "notes": [
+    "Policy, not law: cited only beside a finding, for what an OGMA incursion is (5.4), never as a rule's legal basis.",
+    "The look-up table of each order's incursion limits (5.3, Table A2) was not found published on 28 November 2026: not in the BC Data Catalogue (searched for old growth incursion, OGMA incursion, incursion rule, OGMA order and legal old growth orders) nor on the Cumulative Effects Framework old growth page. The Robson Valley's 2023 current condition report states that area's limits itself."
+  ],
+  "provisions": [
+    {
+      "id": "Title",
+      "heading": "Title, approval and version",
+      "page": 1,
+      "quotes": [
+        "Interim Assessment Protocol for",
+        "Interim Approval by NRS ADMs January 2017"
+      ]
+    },
+    {
+      "id": "2.1",
+      "heading": "Later orders superseded the provincial non-spatial order in much of the province",
+      "page": 8,
+      "quotes": [
+        "Subsequent land use orders have superseded the PNOGO in many parts of the province."
+      ]
+    },
+    {
+      "id": "2.2",
+      "heading": "Approaches to old growth management: legal and non-legal OGMAs",
+      "page": 8,
+      "quotes": [
+        "Legal OGMAs –The boundaries of OGMAs are spatially defined in an Order under the",
+        "Order with respect to incursion limits and requirements for replacement. A number of",
+        "Once tenure holders include non-legal OGMAs in approved"
+      ]
+    },
+    {
+      "id": "5.3",
+      "heading": "Inputs to the assessment of incursions into OGMAs, and the look-up table of limits",
+      "page": 17,
+      "quotes": [
+        "look-up table that reports limits of incursion into OGMAs, as set out in each Order or in"
+      ]
+    },
+    {
+      "id": "5.4",
+      "heading": "What an incursion into an OGMA is, for the assessment",
+      "page": 17,
+      "quotes": [
+        "“Incursions” are defined as alterations to OGMAs caused by permitted activities, such as",
+        "forestry cutblocks and roads, a range of non-forestry-related activities and human use"
+      ]
+    },
+    {
+      "id": "5.4 developments",
+      "heading": "Developments counted as incursions",
+      "page": 18,
+      "quotes": [
+        "Developments or activities included as incursions are those that permanently alter the",
+        "forested landbase or that convert the forest cover to a young seral stage (< 20 years"
+      ]
+    },
+    {
+      "id": "5.5",
+      "heading": "No limit where replacement is always required",
+      "page": 18,
+      "quotes": [
+        "Where there are no limits of incursion because replacement is always required, the",
+        "assessment assumes that any incursion will exceed the limit."
+      ]
+    },
+    {
+      "id": "Table A2",
+      "heading": "Fields of the look-up table of incursion limits",
+      "page": 25,
+      "quotes": [
+        "Table A2. Fields in the look-up table for assessment of incursions into OGMAs",
+        "Incursion limits specified in a legal Order or in regional"
+      ]
+    }
+  ]
+}

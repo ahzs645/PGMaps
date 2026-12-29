@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest'
+import { materials } from './buildingMaterials'
+import {
+  emptyShell,
+  fromPlan,
+  outsideFaces,
+  plainLooks,
+  toPlan,
+  triangles,
+  withOutside,
+  type OutsideGroup,
+} from './outside'
+import { outsideGroups } from './outsideGroups'
+
+const group = (more: Partial<OutsideGroup>): OutsideGroup => ({
+  id: 'test',
+  name: 'Test',
+  building: '02',
+  on: 'site',
+  origin: [10, 20],
+  along: [0.6, 0.8],
+  parts: [],
+  ...more,
+})
+const common = { what: 'Test', look: 'wall', material: 'concrete', source: 'Made up.', sure: 'high' } as const
+const square = [
+  [0, 0],
+  [4, 0],
+  [4, 3],
+  [0, 3],
+]
+const block = { ...common, shape: 'block' as const, ring: square, from: -2, to: 5 }
+const shell = (parts: OutsideGroup['parts'], look: 'simple' | 'real' = 'simple') =>
+  withOutside(emptyShell(), [group({ parts })], look)
+const areaOf = (ring: number[][], three: number[]) => {
+  const [a, b, c] = three.map((k) => ring[k])
+  return Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2
+}
+
+describe('the outside of the buildings', () => {
+  it('goes to the plan and back, with u to the left of t seen from above', () => {
+    const own = group({})
+    expect(fromPlan(own, toPlan(own, [3, -7]))).toEqual([expect.closeTo(3), expect.closeTo(-7)])
+    // Up the plan is away from z, and that is on the left of somebody who faces x.
+    expect(toPlan({ origin: [0, 0], along: [1, 0] }, [0, 1])).toEqual([0, -1])
+  })
+
+  it('cuts a ring with a notch into triangles that cover it once', () => {
+    const notch = [
+      [0, 0],
+      [6, 0],
+      [6, 4],
+      [4, 4],
+      [4, 1],
+      [2, 1],
+      [2, 4],
+      [0, 4],
+    ]
+    for (const ring of [notch, [...notch].reverse()])
+      expect(triangles(ring).reduce((sum, three) => sum + areaOf(ring, three), 0)).toBeCloseTo(18)
+  })
+
+  it('leaves the fine detail to the real materials', () => {
+    const parts = [block, { ...block, only: 'real' as const }]
+    expect(shell(parts, 'real').indices.length).toBe(2 * shell(parts).indices.length)
+  })
+
+  it('lets the ground cover only what stands on it', () => {
+    const own = shell([block, { ...block, ground: true }])
+    expect(own.common).toBe(own.indices.length / 2)
+    expect(own.solidEnd).toBe(own.indices.length)
+  })
+
+  it('takes out what is inside a cut, and nothing else', () => {
+    const before = shell([block])
+    const area = [
+      [2, -1],
+      [9, -1],
+      [9, 9],
+      [2, 9],
+    ]
+    const after = withOutside(before, [group({ cuts: [{ what: 'Half', area, from: 4 }] })], 'simple')
+    const at = [...after.indices].map((k) => {
+      const [t] = fromPlan(group({}), [after.positions[3 * k], after.positions[3 * k + 2]])
+      return [t, after.positions[3 * k + 1]]
+    })
+    expect(at.some(([t, h]) => t > 2.01 && h > 4.01)).toBe(false)
+    expect(at.some(([t, h]) => t > 3.9 && h > 3.9)).toBe(true)
+    expect(at.some(([t, h]) => t < 0.1 && h > 4.9)).toBe(true)
+  })
+
+  it('has panes that stand off the outside of their wall', () => {
+    const [pane] = outsideFaces(
+      {
+        ...common,
+        shape: 'panes',
+        line: [
+          [0, 0],
+          [4, 0],
+        ],
+        panes: [[1, 2, 0, 1]],
+      },
+      'simple',
+    )
+    expect(pane.corners[0]).toEqual([1, expect.closeTo(-0.05), 0])
+  })
+
+  it('names only looks and materials that there are, and says where each thing comes from', () => {
+    const ids = outsideGroups.map(({ id }) => id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const { id, along, parts, cuts = [] } of outsideGroups) {
+      expect(Math.hypot(...along), id).toBeCloseTo(1, 3)
+      for (const part of parts) {
+        const own = [
+          part,
+          ...('roof' in part && part.roof ? [part.roof] : []),
+          ...('bars' in part && typeof part.bars === 'object' ? [part.bars] : []),
+        ]
+        for (const { look, material } of own) {
+          expect(plainLooks, `${id}: ${part.what}`).toHaveProperty(look)
+          expect(materials, `${id}: ${part.what}`).toHaveProperty(material)
+        }
+        expect(part.source, `${id}: ${part.what}`).toBeTruthy()
+        // Panes follow one straight wall. A bent one takes a part for each piece.
+        if (part.shape === 'panes') expect(part.line, `${id}: ${part.what}`).toHaveLength(2)
+        for (const { corners } of outsideFaces(part, part.only ?? 'real'))
+          expect(corners.flat().every(Number.isFinite), `${id}: ${part.what}`).toBe(true)
+      }
+      for (const { area, what } of cuts) expect(area.length, `${id}: ${what}`).toBeGreaterThan(2)
+    }
+  })
+})

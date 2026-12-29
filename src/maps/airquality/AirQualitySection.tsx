@@ -1,3 +1,6 @@
+import { legendHeading } from '@/lib/legendHeading'
+import { monitorNetworks } from '@/lib/mapApps/airLegend'
+import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import area from '@turf/area'
 import bbox from '@turf/bbox'
@@ -6,16 +9,18 @@ import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import convex from '@turf/convex'
 import { featureCollection, point } from '@turf/helpers'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
+import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
-import { HEATMAP_COLOR_RAMPS } from '@/components/ui/map-styles'
 import { SelectAllActions } from '@/components/ui/text-button'
 import { DEFAULT_LOCALE, formatNumber } from '@/lib/format'
 import { AirQualityMap } from './components/AirQualityMap'
 import { AirQualitySidebar } from './components/AirQualitySidebar'
-import { getBoundaryColorRamp, getNetworkColor } from './constants'
+import { getBoundaryColorRamp } from './constants'
 import { useAirQualityData } from './hooks/useAirQualityData'
 import { REGION_LEVEL_LABELS, useAirQualityState } from './hooks/useAirQualityState'
-import { calculateCorrectedPm25, formatPm25 } from './lib/corrections'
+import { calculateCorrectedPm25, formatPm25, PM25_UNIT } from './lib/corrections'
+import { formatObservedDate, monitorEntryKey, parseObservedDate, uniqueParameters } from './lib/monitorPopup'
 import type {
   AirMonitor,
   AirQualityAreaStats,
@@ -25,6 +30,8 @@ import type {
   SensorDensityStats,
 } from './types'
 import type { AirQualityMapBounds } from './components/AirQualityMap'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { monitorBindings } from './state/web'
 
 function normalizeLongitude(lon: number): number {
   return ((lon + 540) % 360) - 180
@@ -46,7 +53,6 @@ function isMonitorInBounds(monitor: AirMonitor, bounds: AirQualityMapBounds | nu
 
 const LOW_COST_NETWORKS = new Set(['PA', 'EGG'])
 /** The heatmap layer's own ramp, minus its transparent zero stop. */
-const HEATMAP_LEGEND_COLORS = HEATMAP_COLOR_RAMPS.air.slice(1).map(([, color]) => color)
 type BoundaryPickerFeature = GeoJSON.Feature<
   GeoJSON.Polygon | GeoJSON.MultiPolygon,
   {
@@ -254,7 +260,40 @@ function formatBoundaryMetricValue(value: number, metric: AirQualityBoundaryColo
   }
 }
 
-export default function AirQualitySection() {
+const pm25Format = (value: number) => formatNumber(value, { maximumFractionDigits: 1 })
+
+/** The corrected column follows the sidebar's correction model. */
+function monitorColumns(correctionModel: AirQualityCorrectionModel) {
+  return [
+    textColumn<AirMonitor>('name', 'Name', (monitor) => monitor.name, { width: 240 }),
+    textColumn<AirMonitor>('network', 'Network', (monitor) => monitor.network, { width: 110 }),
+    textColumn<AirMonitor>('city', 'City', (monitor) => monitor.city),
+    textColumn<AirMonitor>('province', 'Province', (monitor) => monitor.province, { width: 110 }),
+    textColumn<AirMonitor>('status', 'Status', (monitor) => monitor.status, { width: 110 }),
+    numberColumn<AirMonitor>(
+      'rawPm25',
+      `Raw PM2.5 (${PM25_UNIT})`,
+      (monitor) => calculateCorrectedPm25(monitor, correctionModel).rawPm25,
+      { format: pm25Format, width: 150 },
+    ),
+    numberColumn<AirMonitor>(
+      'correctedPm25',
+      `Corrected PM2.5 (${PM25_UNIT})`,
+      (monitor) => calculateCorrectedPm25(monitor, correctionModel).correctedPm25,
+      { format: pm25Format, width: 170 },
+    ),
+    numberColumn<AirMonitor>('aqhi', 'AQHI', (monitor) => monitor.aqhiValue, { width: 90 }),
+    {
+      ...dateColumn<AirMonitor>('observed', 'Observed', (monitor) => parseObservedDate(monitor.dateObserved), {
+        width: 190,
+      }),
+      getValue: (monitor: AirMonitor) => formatObservedDate(monitor.dateObserved),
+    },
+    textColumn<AirMonitor>('parameters', 'Parameters', (monitor) => uniqueParameters(monitor.parameters).join(', ')),
+  ]
+}
+
+function AirQualityPage() {
   const { monitors, loading, error } = useAirQualityData()
   const { state, actions, studyArea } = useAirQualityState(monitors)
   const {
@@ -488,24 +527,21 @@ export default function AirQualitySection() {
 
   const legendNetworkRows = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase()
-    const counts = new Map<string, number>()
-    monitorsInRegionScope
-      .filter((monitor) => monitorMatchesObservationLayers(monitor, observationLayers))
-      .filter((monitor) => !normalizedQuery || getMonitorSearchText(monitor).includes(normalizedQuery))
-      .filter((monitor) => isMonitorInBounds(monitor, mapBounds))
-      .forEach((monitor) => {
-        counts.set(monitor.network, (counts.get(monitor.network) ?? 0) + 1)
-      })
-
-    return Array.from(counts.entries())
-      .map(([network, count]) => ({
-        network,
-        count,
-        active: selectedNetworks.includes(network),
-      }))
-      .sort((a, b) => b.count - a.count || a.network.localeCompare(b.network))
+    return monitorNetworks(
+      monitorsInRegionScope
+        .filter((monitor) => monitorMatchesObservationLayers(monitor, observationLayers))
+        .filter((monitor) => !normalizedQuery || getMonitorSearchText(monitor).includes(normalizedQuery))
+        .filter((monitor) => isMonitorInBounds(monitor, mapBounds))
+        .map((monitor) => monitor.network),
+    ).map((row) => ({ ...row, active: selectedNetworks.includes(row.network) }))
   }, [mapBounds, monitorsInRegionScope, observationLayers, searchQuery, selectedNetworks])
   const showLegend = Boolean(boundaryLegendStats) || showHeatmap || showPoints
+  const areasTitle = `${REGION_LEVEL_LABELS[selectedRegionLevel] ?? 'Study'} areas`
+  const legend = legendHeading('Legend', [
+    ...(boundaryLegendStats ? [areasTitle] : []),
+    ...(showHeatmap ? [pointDensityKeys.air.title] : []),
+    ...(showPoints ? [NETWORKS_TITLE] : []),
+  ])
 
   const selectLegendNetworks = useCallback(() => {
     actions.setNetworks(Array.from(new Set([...selectedNetworks, ...legendNetworkRows.map((row) => row.network)])))
@@ -516,9 +552,49 @@ export default function AirQualitySection() {
     actions.setNetworks(selectedNetworks.filter((network) => !legendNetworks.has(network)))
   }, [actions, legendNetworkRows, selectedNetworks])
 
+  const networkActions =
+    legendNetworkRows.length > 0 ? (
+      <SelectAllActions
+        onAll={selectLegendNetworks}
+        onNone={clearLegendNetworks}
+        allSelected={legendNetworkRows.every((row) => row.active)}
+        noneSelected={legendNetworkRows.every((row) => !row.active)}
+      />
+    ) : null
+
   const handleBoundsChange = useCallback((bounds: AirQualityMapBounds) => {
     setMapBounds(bounds)
   }, [])
+
+  const tableColumns = useMemo(() => monitorColumns(correctionModel), [correctionModel])
+  const tableSources = useMemo(
+    () => [
+      defineTableSource<AirMonitor>({
+        id: 'monitors',
+        label: 'Air quality monitors',
+        color: '#0284c7',
+        shape: 'point',
+        rows: filteredMonitors,
+        columns: tableColumns,
+        getRowId: monitorEntryKey,
+        getRowCenter: (monitor) => [monitor.longitude, monitor.latitude],
+        status: loading ? 'loading' : error ? 'error' : 'ready',
+        emptyMessage: error ?? 'No monitors match the current filters.',
+        exportFileName: 'air-quality-monitors',
+      }),
+    ],
+    [error, filteredMonitors, loading, tableColumns],
+  )
+  const table = useMapTable({
+    sources: tableSources,
+    selectedRowId: selectedMonitor ? monitorEntryKey(selectedMonitor) : null,
+    // selectMonitor toggles, and a table row or a link only ever means "show this one".
+    onSelectRow: (monitor: AirMonitor) => {
+      if (monitor.id !== selectedMonitor?.id) actions.selectMonitor(monitor)
+    },
+    // AirQualityMap flies to the selected monitor, which also covers a click on a point.
+    flyOnSelect: false,
+  })
 
   const handleBrowseBoundaryClick = useCallback(
     (feature: { code: string }) => {
@@ -529,6 +605,7 @@ export default function AirQualitySection() {
 
   return (
     <MapSectionLayout
+      table={table}
       mobilePeekTitle={
         <>
           Air Quality | {sidebarMonitors.length.toLocaleString(DEFAULT_LOCALE)} {sidebarMonitorCountLabel}
@@ -570,6 +647,7 @@ export default function AirQualitySection() {
           basemap={basemap}
           correctionModel={correctionModel}
           loading={loading}
+          table={table}
           onBoundsChange={handleBoundsChange}
           onMonitorClick={actions.selectMonitor}
           onBrowseBoundaryClick={handleBrowseBoundaryClick}
@@ -577,12 +655,19 @@ export default function AirQualitySection() {
         />
 
         {showLegend && (
-          <MapLegendPanel width="sm" title="Legend" collapsible defaultCollapsed="mobile" contentClassName="space-y-3">
+          <MapLegendPanel
+            width="sm"
+            title={legend.title}
+            actions={showPoints && !legend.grouped ? networkActions : undefined}
+            collapsible
+            defaultCollapsed="mobile"
+            contentClassName="space-y-3"
+          >
             <div className="space-y-3">
               {boundaryLegendStats && (
                 <MapLegendSection
-                  title={`${REGION_LEVEL_LABELS[selectedRegionLevel] ?? 'Study'} areas`}
-                  value={boundaryLegendStats.areaCount.toLocaleString(DEFAULT_LOCALE)}
+                  title={legend.grouped ? areasTitle : undefined}
+                  value={legend.grouped ? boundaryLegendStats.areaCount.toLocaleString(DEFAULT_LOCALE) : undefined}
                 >
                   <MapGradientLegendItem
                     colors={getBoundaryColorRamp(boundaryColorMetric)}
@@ -600,25 +685,19 @@ export default function AirQualitySection() {
               )}
 
               {showHeatmap && (
-                <MapLegendSection title="Heatmap" className="border-t border-border pt-3 first:border-t-0 first:pt-0">
-                  <MapGradientLegendItem colors={HEATMAP_LEGEND_COLORS} minLabel="Low" maxLabel="High" />
+                <MapLegendSection
+                  title={legend.grouped ? pointDensityKeys.air.title : undefined}
+                  className="border-t border-border pt-3 first:border-t-0 first:pt-0"
+                >
+                  <MapGradientLegendItem {...pointDensityKeys.air.gradient} />
                 </MapLegendSection>
               )}
 
               {showPoints && (
                 <MapLegendSection
-                  title="Networks in view"
-                  value={legendNetworkRows.length.toLocaleString(DEFAULT_LOCALE)}
-                  actions={
-                    legendNetworkRows.length > 0 ? (
-                      <SelectAllActions
-                        onAll={selectLegendNetworks}
-                        onNone={clearLegendNetworks}
-                        allSelected={legendNetworkRows.every((row) => row.active)}
-                        noneSelected={legendNetworkRows.every((row) => !row.active)}
-                      />
-                    ) : null
-                  }
+                  title={legend.grouped ? NETWORKS_TITLE : undefined}
+                  value={legend.grouped ? legendNetworkRows.length.toLocaleString(DEFAULT_LOCALE) : undefined}
+                  actions={legend.grouped ? networkActions : undefined}
                   className="border-t border-border pt-3 first:border-t-0 first:pt-0"
                 >
                   {legendNetworkRows.length > 0 ? (
@@ -626,7 +705,7 @@ export default function AirQualitySection() {
                       {legendNetworkRows.map((row) => (
                         <LegendItem
                           key={row.network}
-                          color={getNetworkColor(row.network)}
+                          color={row.color}
                           label={row.network}
                           value={row.count.toLocaleString(DEFAULT_LOCALE)}
                           active={row.active}
@@ -644,5 +723,16 @@ export default function AirQualitySection() {
         )}
       </div>
     </MapSectionLayout>
+  )
+}
+
+/** The Air Quality map, in its own registry (`docs/state-atoms.md`, **Registries**). */
+const NETWORKS_TITLE = 'Networks in view'
+
+export default function AirQualitySection() {
+  return (
+    <ToolState initialValues={monitorBindings}>
+      <AirQualityPage />
+    </ToolState>
   )
 }

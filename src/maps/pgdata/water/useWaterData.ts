@@ -1,32 +1,27 @@
-import { useCallback, useMemo, useState } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useAtom, useAtomInitialValues } from '@effect/atom-react'
+import { useCallback, useMemo } from 'react'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { countTimeline, dayOf, inSpan, timelineRange } from '@/lib/mapApps/mapTimelines'
 import { DEFAULT_LOCALE } from '@/lib/format'
-import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
-import { point } from '@turf/helpers'
+import { areaLookup } from '@/lib/geo/areaLookup'
 import { useJsonManifest } from '../shared'
+import type { MapTableSource } from '@/components/map/useMapTable'
 import {
   WATER_BOUNDARY_CONFIG,
   WATER_CENSUS_LEVEL_OPTIONS,
   WATER_HEALTH_LEVEL_OPTIONS,
   WATER_HAZARD_DOT_COLORS,
   WATER_NR_ADMIN_LEVEL_OPTIONS,
-  WATER_POINT_CATEGORIES,
   WATER_POINT_COLORS,
   WATER_REGIONAL_DISTRICT_LEVEL_OPTIONS,
-  WATER_ROOT,
   WATER_WATERSHED_LEVEL_OPTIONS,
 } from './constants'
 import {
-  collectRows,
   findArray,
-  firstString,
   getBoundaryMetricValue,
   getFacilitySampleTotal,
   getInspectionRows,
-  isRecord,
   normalizeFacility,
-  normalizeNotice,
-  normalizeSample,
   orderHazardRatings,
   prepareBoundaries,
   sameFacility,
@@ -36,59 +31,113 @@ import type {
   CombinedWaterNoticesSummary,
   GeocodedLocationsFile,
   WaterBoundaryAggregateProperties,
-  WaterBoundaryLevel,
-  WaterBoundaryMetric,
   WaterBoundarySource,
   WaterFacility,
   WaterFacilityFeatureProperties,
-  WaterLayerMode,
   WaterManifest,
+  WaterNoticeRow,
   WaterPointCategory,
-  WaterSampleKindFilter,
   WaterSampleRow,
 } from './types'
+import { readWaterLink } from '@/lib/mapApps/mapLinks'
+import {
+  WATER_VIEW_METRIC,
+  waterBoundaryLevelAtom,
+  waterBoundaryMetricAtom,
+  waterBoundarySourceAtom,
+  waterFacilityTypesAtom,
+  waterHazardRatingsAtom,
+  waterLayerModeAtom,
+  waterNoticeKindsAtom,
+  waterPointCategoriesAtom,
+  waterSampleKindAtom,
+  waterSampleParameterAtom,
+  waterSelectedBoundaryAtom,
+  waterSelectedFacilityAtom,
+  waterShowBoundariesAtom,
+  waterShowHeatmapAtom,
+  waterShowPointsAtom,
+  waterShowReportAtom,
+} from '../state/water'
+import { buildWaterTableSources, findRowFacility, WATER_FACILITIES_SOURCE } from './waterTable'
+import {
+  latestScrapedAt,
+  mostSevereNoticeKind,
+  noticeKindColor,
+  WATER_NOTICE_KINDS,
+  type WaterNoticeKind,
+} from './noticeKinds'
+import {
+  INTERIOR_HEALTH,
+  INTERIOR_HEALTH_MAP_URL,
+  interiorHealthNotices,
+  mergeInteriorHealthNotices,
+  type InteriorHealthFile,
+} from './noticeMerge'
+
+import { DEFAULT_WATER_AREAS, linkedWaterAreas, misplacedFacility } from './areas'
+import { NOTICE_WEIGHT } from './density'
+import { withFacilityNotices } from './facilityNotices'
+import { WATER_ROOT, waterFiles, waterSamples, waterNotices, waterNoticeDates } from './records'
 
 function useWaterJson<T>(active: boolean, filename: string) {
   return useJsonManifest<T>(active ? `${WATER_ROOT}/${filename}` : null)
 }
 
-export function useWaterData(active: boolean) {
-  const [boundarySource, setBoundarySource] = useState<WaterBoundarySource>('bcHealth')
-  const [boundaryLevel, setBoundaryLevel] = useState<WaterBoundaryLevel>('chsa')
-  const [showBoundaries, setShowBoundaries] = useState(true)
-  const [boundaryMetric, setBoundaryMetric] = useState<WaterBoundaryMetric>('facilities')
-  const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(null)
-  const [layerMode, setLayerMode] = useState<WaterLayerMode>('facilities')
-  const [selectedHazardRatings, setSelectedHazardRatings] = useState<string[] | null>(null)
-  const [selectedFacilityTypes, setSelectedFacilityTypes] = useState<string[] | null>(null)
-  const [sampleKindFilter, setSampleKindFilter] = useState<WaterSampleKindFilter>('all')
-  const [sampleParameterFilter, setSampleParameterFilter] = useState('all')
-  const [showPoints, setShowPoints] = useState(true)
-  const [visiblePointCategories, setVisiblePointCategories] = useState<WaterPointCategory[]>(WATER_POINT_CATEGORIES)
-  const [showHeatmap, setShowHeatmap] = useState(false)
-  const [selectedFacilityId, setSelectedFacilityIdState] = useState<string | null>(null)
-  const [showSelectedFacilityReport, setShowSelectedFacilityReport] = useState(false)
-  const setSelectedFacilityId = useCallback((facilityId: string | null) => {
-    if (facilityId) setSelectedBoundaryId(null)
-    setSelectedFacilityIdState(facilityId)
-    if (!facilityId) setShowSelectedFacilityReport(false)
-  }, [])
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
-  } = useTimelineState(12)
+/** Opens the tab on the view its address names. Only the first address counts; after it, the page writes the address. */
+export function useWaterLink(params: URLSearchParams) {
+  const { heat, areas } = readWaterLink(params)
+  const linked = linkedWaterAreas(areas)
+  const named = params.get('waterView')
+  const view = named === 'notices' || named === 'samples' ? named : 'facilities'
+  useAtomInitialValues([
+    [waterLayerModeAtom, view],
+    [waterBoundaryMetricAtom, WATER_VIEW_METRIC[view]],
+    [waterShowHeatmapAtom, heat],
+    [waterShowBoundariesAtom, linked ? true : DEFAULT_WATER_AREAS.shown],
+    [waterBoundarySourceAtom, linked?.source ?? DEFAULT_WATER_AREAS.source],
+    [waterBoundaryLevelAtom, linked?.level ?? DEFAULT_WATER_AREAS.level],
+  ])
+}
+
+const sampleDay = ({ date }: { date: Date | null }) => date && dayOf(date)
+
+function countHazards(facilities: readonly WaterFacility[]) {
+  const counts: Record<string, number> = {}
+  for (const facility of facilities) {
+    if (facility.noticeOnly) continue
+    const rating = facility.hazardRating || 'Unknown'
+    counts[rating] = (counts[rating] ?? 0) + 1
+  }
+  return counts
+}
+
+export function useWaterData(active: boolean, opensWith: URLSearchParams | null = null) {
+  // The tab's choices are atoms of the page's registry (`state/water.ts`).
+  const [boundarySource, setBoundarySource] = useAtom(waterBoundarySourceAtom)
+  const [boundaryLevel, setBoundaryLevel] = useAtom(waterBoundaryLevelAtom)
+  const [showBoundaries, setShowBoundaries] = useAtom(waterShowBoundariesAtom)
+  const [boundaryMetric, setBoundaryMetric] = useAtom(waterBoundaryMetricAtom)
+  const [selectedBoundaryId, setSelectedBoundaryId] = useAtom(waterSelectedBoundaryAtom)
+  const [layerMode, setLayerMode] = useAtom(waterLayerModeAtom)
+  const [selectedHazardRatings, setSelectedHazardRatings] = useAtom(waterHazardRatingsAtom)
+  const [selectedFacilityTypes, setSelectedFacilityTypes] = useAtom(waterFacilityTypesAtom)
+  const [selectedNoticeKinds, setSelectedNoticeKinds] = useAtom(waterNoticeKindsAtom)
+  const [sampleKindFilter, setSampleKindFilter] = useAtom(waterSampleKindAtom)
+  const [sampleParameterFilter, setSampleParameterFilter] = useAtom(waterSampleParameterAtom)
+  const [showPoints, setShowPoints] = useAtom(waterShowPointsAtom)
+  const [visiblePointCategories, setVisiblePointCategories] = useAtom(waterPointCategoriesAtom)
+  const [showHeatmap, setShowHeatmap] = useAtom(waterShowHeatmapAtom)
+  const [selectedFacilityId, setSelectedFacilityId] = useAtom(waterSelectedFacilityAtom)
+  const [showSelectedFacilityReport, setShowSelectedFacilityReport] = useAtom(waterShowReportAtom)
 
   const manifest = useWaterJson<WaterManifest>(active, 'water_download_manifest.json')
-  const facilitiesJson = useWaterJson<unknown>(active, 'drinking_water_facilities.json')
-  const bacteriologicalJson = useWaterJson<unknown>(active, 'bacteriological_samples.json')
-  const chemicalJson = useWaterJson<unknown>(active, 'chemical_samples.json')
-  const noticesJson = useWaterJson<unknown>(active, 'active_water_notices.json')
-  const combinedNoticesJson = useWaterJson<unknown>(active, 'combined_water_notices.json')
+  const facilitiesJson = useWaterJson<unknown>(active, waterFiles.facilities)
+  const bacteriologicalJson = useWaterJson<unknown>(active, waterFiles.bacteriological)
+  const chemicalJson = useWaterJson<unknown>(active, waterFiles.chemical)
+  const noticesJson = useWaterJson<unknown>(active, waterFiles.active)
+  const combinedNoticesJson = useWaterJson<unknown>(active, waterFiles.combined)
+  const interiorHealthJson = useWaterJson<InteriorHealthFile>(active, waterFiles.interior)
   const combinedNoticesSummary = useWaterJson<CombinedWaterNoticesSummary>(
     active,
     'combined_water_notices_summary.json',
@@ -100,85 +149,27 @@ export function useWaterData(active: boolean) {
   const boundaryConfig = WATER_BOUNDARY_CONFIG[boundaryLevel]
   const boundaryJson = useJsonManifest<BoundaryFeatureCollection>(active && showBoundaries ? boundaryConfig.path : null)
 
-  const samples = useMemo(() => {
-    const bacteriologicalRows: WaterSampleRow[] = []
-    findArray(bacteriologicalJson.data, ['facilities', 'records', 'rows']).forEach((facility, facilityIndex) => {
-      const facilityId = firstString(
-        facility,
-        ['facilityId', 'facility_id', 'details_url', 'id'],
-        `bacteriological-facility-${facilityIndex}`,
-      )
-      const facilityName = firstString(facility, ['facilityName', 'facility_name', 'name'])
-      const rows = Array.isArray(facility.samples) ? facility.samples.filter(isRecord) : []
-      rows.forEach((row, rowIndex) => {
-        bacteriologicalRows.push(
-          normalizeSample(
-            {
-              ...row,
-              facilityId,
-              facilityName,
-            },
-            bacteriologicalRows.length + rowIndex,
-            'bacteriological',
-          ),
-        )
-      })
-    })
-
-    const chemicalRows: WaterSampleRow[] = []
-    findArray(chemicalJson.data, ['facilities', 'records', 'rows']).forEach((facility, facilityIndex) => {
-      const facilityId = firstString(
-        facility,
-        ['facilityId', 'facility_id', 'details_url', 'id'],
-        `chemical-facility-${facilityIndex}`,
-      )
-      const facilityName = firstString(facility, ['facilityName', 'facility_name', 'name'])
-      const packages = Array.isArray(facility.chemical_result_packages)
-        ? facility.chemical_result_packages.filter(isRecord)
-        : []
-      packages.forEach((samplePackage, packageIndex) => {
-        const packageDate = firstString(samplePackage, ['date'])
-        const results = Array.isArray(samplePackage.results) ? samplePackage.results.filter(isRecord) : []
-        results.forEach((result, resultIndex) => {
-          chemicalRows.push(
-            normalizeSample(
-              {
-                ...result,
-                facilityId,
-                facilityName,
-                date: packageDate,
-                sampleId: `${facilityId}-${packageIndex}-${resultIndex}`,
-              },
-              chemicalRows.length + resultIndex,
-              'chemical',
-            ),
-          )
-        })
-      })
-    })
-
-    if (!bacteriologicalRows.length && !chemicalRows.length) {
-      return [
-        ...collectRows(bacteriologicalJson.data, ['sample', 'result']).map((row, index) =>
-          normalizeSample(row, index, 'bacteriological'),
-        ),
-        ...collectRows(chemicalJson.data, ['result']).map((row, index) => normalizeSample(row, index, 'chemical')),
-      ]
-    }
-    return [...bacteriologicalRows, ...chemicalRows]
-  }, [bacteriologicalJson.data, chemicalJson.data])
-
-  const notices = useMemo(
-    () => findArray(combinedNoticesJson.data, ['notices', 'activeNotices', 'records', 'rows']).map(normalizeNotice),
-    [combinedNoticesJson.data],
+  const samples = useMemo(
+    () => [
+      ...waterSamples(bacteriologicalJson.data, 'bacteriological'),
+      ...waterSamples(chemicalJson.data, 'chemical'),
+    ],
+    [bacteriologicalJson.data, chemicalJson.data],
   )
 
-  const fallbackNotices = useMemo(
-    () => findArray(noticesJson.data, ['notices', 'activeNotices', 'records', 'rows']).map(normalizeNotice),
-    [noticesJson.data],
-  )
+  const notices = useMemo(() => waterNotices(combinedNoticesJson.data), [combinedNoticesJson.data])
+  const fallbackNotices = useMemo(() => waterNotices(noticesJson.data), [noticesJson.data])
 
-  const activeNotices = notices.length > 0 ? notices : fallbackNotices
+  // Interior Health's advisories, joined to the same notices WaterToday lists (noticeMerge.ts).
+  const interiorHealthMerge = useMemo(
+    () =>
+      mergeInteriorHealthNotices(
+        notices.length > 0 ? notices : fallbackNotices,
+        interiorHealthNotices(interiorHealthJson.data),
+      ),
+    [fallbackNotices, interiorHealthJson.data, notices],
+  )
+  const activeNotices = interiorHealthMerge.notices
 
   const facilities = useMemo(() => {
     const geocodedByIndex = new Map(
@@ -200,115 +191,39 @@ export function useWaterData(active: boolean) {
         }
       })
       .filter((facility): facility is WaterFacility => Boolean(facility))
-    const mutableFacilities = baseFacilities.map((facility) => ({
-      ...facility,
-      noticeIds: facility.noticeIds ? [...facility.noticeIds] : undefined,
-    }))
-    const byId = new Map<string, WaterFacility>()
-    const byName = new Map<string, WaterFacility>()
-
-    for (const facility of mutableFacilities) {
-      byId.set(facility.id, facility)
-      byName.set(facility.name.toLowerCase(), facility)
-    }
-
-    const facilityUpdates = new Map<
+    const byId = new Map(baseFacilities.map((facility) => [facility.id, facility]))
+    const byName = new Map(baseFacilities.map((facility) => [facility.name.toLowerCase(), facility]))
+    const sampled = new Map<
       string,
-      {
-        bacteriologicalSamples: number
-        chemicalResults: number
-        activeNotices: number
-        lastSampleDate: Date | null
-        noticeIds: string[]
-      }
+      Pick<WaterFacility, 'bacteriologicalSamples' | 'chemicalResults' | 'lastSampleDate'>
     >()
-    const getFacilityUpdate = (facility: WaterFacility) => {
-      const existing = facilityUpdates.get(facility.id)
-      if (existing) return existing
-      const update = {
-        bacteriologicalSamples: facility.bacteriologicalSamples,
-        chemicalResults: facility.chemicalResults,
-        activeNotices: facility.activeNotices,
-        lastSampleDate: facility.lastSampleDate,
-        noticeIds: [...(facility.noticeIds ?? [])],
-      }
-      facilityUpdates.set(facility.id, update)
-      return update
-    }
-
     for (const sample of samples) {
       const facility =
         (sample.facilityId && byId.get(sample.facilityId)) ||
         (sample.facilityName && byName.get(sample.facilityName.toLowerCase()))
       if (!facility) continue
-      const update = getFacilityUpdate(facility)
+      let update = sampled.get(facility.id)
+      if (!update) {
+        const { bacteriologicalSamples, chemicalResults, lastSampleDate } = facility
+        update = { bacteriologicalSamples, chemicalResults, lastSampleDate }
+        sampled.set(facility.id, update)
+      }
       if (sample.kind === 'bacteriological') update.bacteriologicalSamples += 1
       else update.chemicalResults += 1
       if (sample.date && (!update.lastSampleDate || sample.date > update.lastSampleDate))
         update.lastSampleDate = sample.date
     }
-
-    const matchedNoticeIds = new Set<string>()
-
-    for (const notice of activeNotices) {
-      const facility =
-        (notice.facilityId && byId.get(notice.facilityId)) ||
-        (notice.facilityName && byName.get(notice.facilityName.toLowerCase()))
-      if (!facility) continue
-      const update = getFacilityUpdate(facility)
-      update.activeNotices += 1
-      update.noticeIds.push(notice.id)
-      matchedNoticeIds.add(notice.id)
-    }
-
-    for (const notice of activeNotices) {
-      if (matchedNoticeIds.has(notice.id) || notice.latitude == null || notice.longitude == null) continue
-      const id = `notice-point:${notice.id}`
-      byId.set(id, {
-        id,
-        name: notice.facilityName || `Notice ${notice.id}`,
-        operator: '',
-        type: notice.primarySource || 'Notice',
-        status: notice.status,
-        hazardRating: 'Unknown',
-        address: '',
-        community: notice.locationSummary,
-        latitude: notice.latitude,
-        longitude: notice.longitude,
-        bacteriologicalSamples: 0,
-        chemicalResults: 0,
-        activeNotices: 1,
-        lastSampleDate: null,
-        noticeOnly: true,
-        noticeIds: [notice.id],
-        primarySource: notice.primarySource,
-        mergeBucket: notice.mergeBucket,
-        sourceCount: notice.sourceCount,
-        source: notice.source,
-      })
-    }
-
-    return Array.from(byId.values())
-      .map((facility) => {
-        const update = facilityUpdates.get(facility.id)
-        return update ? { ...facility, ...update } : facility
-      })
-      .sort(
-        (left, right) =>
-          right.activeNotices - left.activeNotices ||
-          right.bacteriologicalSamples + right.chemicalResults - left.bacteriologicalSamples - left.chemicalResults,
-      )
+    return withFacilityNotices(
+      baseFacilities.map((facility) => ({ ...facility, ...sampled.get(facility.id) })),
+      activeNotices,
+    ).sort(
+      (left, right) =>
+        right.activeNotices - left.activeNotices ||
+        right.bacteriologicalSamples + right.chemicalResults - left.bacteriologicalSamples - left.chemicalResults,
+    )
   }, [activeNotices, facilitiesJson.data, geocodedLocations.data, samples])
 
-  const hazardCounts = useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const facility of facilities) {
-      if (facility.noticeOnly) continue
-      const rating = facility.hazardRating || 'Unknown'
-      counts[rating] = (counts[rating] ?? 0) + 1
-    }
-    return counts
-  }, [facilities])
+  const hazardCounts = useMemo(() => countHazards(facilities), [facilities])
 
   const hazardOptions = useMemo(() => orderHazardRatings(Object.keys(hazardCounts)), [hazardCounts])
 
@@ -329,6 +244,60 @@ export function useWaterData(active: boolean) {
       ),
     [facilityTypeCounts],
   )
+
+  const noticeKindCounts = useMemo(() => {
+    const counts: Partial<Record<WaterNoticeKind, number>> = {}
+    for (const notice of activeNotices) counts[notice.kind] = (counts[notice.kind] ?? 0) + 1
+    return counts
+  }, [activeNotices])
+
+  const noticeKindOptions = useMemo(
+    () => WATER_NOTICE_KINDS.filter((entry) => (noticeKindCounts[entry.kind] ?? 0) > 0).map((entry) => entry.kind),
+    [noticeKindCounts],
+  )
+
+  // The notice type filter belongs to the Notices view; the other views count every notice.
+  const noticeKindFilter = layerMode === 'notices' ? selectedNoticeKinds : null
+
+  const toggleNoticeKind = useCallback(
+    (kind: WaterNoticeKind) => {
+      const current = selectedNoticeKinds ?? noticeKindOptions
+      setSelectedNoticeKinds(current.includes(kind) ? current.filter((value) => value !== kind) : [...current, kind])
+    },
+    [noticeKindOptions, selectedNoticeKinds, setSelectedNoticeKinds],
+  )
+
+  const shownNotices = useMemo(
+    () => (noticeKindFilter ? activeNotices.filter((notice) => noticeKindFilter.includes(notice.kind)) : activeNotices),
+    [activeNotices, noticeKindFilter],
+  )
+
+  // When each source's notices were read. Interior Health is fetched on its own, so
+  // its date says nothing about the HealthSpace and WaterToday extracts.
+  const noticeSourceDates = useMemo(() => waterNoticeDates(activeNotices), [activeNotices])
+
+  /** When the extracts were read: the facilities and the HealthSpace and WaterToday notices. */
+  const scrapedAt = useMemo(() => {
+    const stamps: unknown[] = []
+    for (const record of findArray(facilitiesJson.data, ['facilities', 'records', 'rows']))
+      stamps.push(record.scraped_at)
+    for (const { source, date } of noticeSourceDates) if (source !== INTERIOR_HEALTH) stamps.push(date.toISOString())
+    return latestScrapedAt(stamps)
+  }, [facilitiesJson.data, noticeSourceDates])
+
+  const interiorHealth = useMemo(() => {
+    const file = interiorHealthJson.data
+    if (!file || !Array.isArray(file.advisories)) return null
+    const scraped = latestScrapedAt([file.scraped_at])
+    return {
+      scrapedAt: scraped,
+      mapUrl: file.map_url || INTERIOR_HEALTH_MAP_URL,
+      systemCount: typeof file.system_count === 'number' ? file.system_count : null,
+      advisoryCount: interiorHealthMerge.joined + interiorHealthMerge.added,
+      joined: interiorHealthMerge.joined,
+      added: interiorHealthMerge.added,
+    }
+  }, [interiorHealthJson.data, interiorHealthMerge])
 
   const sampleKindCounts = useMemo(() => {
     const counts: Record<WaterSampleRow['kind'], number> = {
@@ -369,46 +338,12 @@ export function useWaterData(active: boolean) {
       ? sampleParameterFilter
       : 'all'
 
-  const sampleDateRange = useMemo(() => {
-    let min: Date | null = null
-    let max: Date | null = null
-    for (const sample of samples) {
-      if (!sample.date) continue
-      if (!min || sample.date < min) min = sample.date
-      if (!max || sample.date > max) max = sample.date
-    }
-    const now = new Date()
-    return {
-      start: min ?? new Date(now.getFullYear(), 0, 1),
-      end: max ?? new Date(now.getFullYear(), now.getMonth(), 1),
-    }
-  }, [samples])
-
-  // The scrub defaults to the most recent sample month until the user picks
-  // one explicitly; deriving it avoids a state write when the timeline opens.
-  const effectiveTimelineDate = useMemo(() => {
-    if (timelineDate) return timelineDate
-    return samples.length > 0 ? new Date(sampleDateRange.end.getFullYear(), sampleDateRange.end.getMonth(), 1) : null
-  }, [timelineDate, samples.length, sampleDateRange.end])
-
-  const timelineFilterRange = useMemo(() => {
-    if (!timelineEnabled || !effectiveTimelineDate) return null
-    const timelineDate = effectiveTimelineDate
-    const isCumulative = timelineWindowSize === -1
-    const start = isCumulative
-      ? new Date(sampleDateRange.start.getFullYear(), sampleDateRange.start.getMonth(), 1)
-      : new Date(timelineDate.getFullYear(), timelineDate.getMonth(), 1)
-    const end = new Date(
-      timelineDate.getFullYear(),
-      timelineDate.getMonth() + (isCumulative ? 1 : timelineWindowSize),
-      0,
-      23,
-      59,
-      59,
-      999,
-    )
-    return { start: start.getTime(), end: end.getTime() }
-  }, [sampleDateRange.start, effectiveTimelineDate, timelineEnabled, timelineWindowSize])
+  const timeline = useMapTimeline(
+    'water',
+    useMemo(() => timelineRange(samples.map(sampleDay)), [samples]),
+    opensWith,
+  )
+  const { span } = timeline
 
   const filteredSamples = useMemo(() => {
     return samples.filter((sample) => {
@@ -417,12 +352,9 @@ export function useWaterData(active: boolean) {
         const parameter = sample.parameter || (sample.kind === 'bacteriological' ? 'Bacteriological' : 'Unknown')
         if (parameter !== effectiveSampleParameterFilter) return false
       }
-      if (!timelineFilterRange) return true
-      if (!sample.date) return false
-      const time = sample.date.getTime()
-      return time >= timelineFilterRange.start && time <= timelineFilterRange.end
+      return !span || inSpan(sampleDay(sample), span)
     })
-  }, [sampleKindFilter, effectiveSampleParameterFilter, samples, timelineFilterRange])
+  }, [sampleKindFilter, effectiveSampleParameterFilter, samples, span])
 
   const facilityLookup = useMemo(
     () => ({
@@ -433,8 +365,7 @@ export function useWaterData(active: boolean) {
   )
 
   const activeFacilityIds = useMemo(() => {
-    const sampleFilterActive =
-      timelineFilterRange != null || sampleKindFilter !== 'all' || effectiveSampleParameterFilter !== 'all'
+    const sampleFilterActive = span != null || sampleKindFilter !== 'all' || effectiveSampleParameterFilter !== 'all'
     if (!sampleFilterActive) return null
     const ids = new Set<string>()
     for (const sample of filteredSamples) {
@@ -444,7 +375,7 @@ export function useWaterData(active: boolean) {
       if (facility) ids.add(facility.id)
     }
     return ids
-  }, [facilityLookup, filteredSamples, sampleKindFilter, effectiveSampleParameterFilter, timelineFilterRange])
+  }, [facilityLookup, filteredSamples, sampleKindFilter, effectiveSampleParameterFilter, span])
 
   const facilityFilteredSampleCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -464,7 +395,20 @@ export function useWaterData(active: boolean) {
         return !facility.noticeOnly && facility.bacteriologicalSamples + facility.chemicalResults > 0
       return !facility.noticeOnly
     })
-    const facetFiltered = modeFiltered.filter((facility) => {
+    const kindFiltered = noticeKindFilter
+      ? modeFiltered.flatMap((facility) => {
+          // A facility shows only the notices of the chosen kinds, and only while it has one.
+          const ids: string[] = []
+          const kinds: WaterNoticeKind[] = []
+          ;(facility.noticeKinds ?? []).forEach((kind, index) => {
+            if (!noticeKindFilter.includes(kind)) return
+            kinds.push(kind)
+            ids.push(facility.noticeIds?.[index] ?? '')
+          })
+          return kinds.length ? [{ ...facility, activeNotices: kinds.length, noticeKinds: kinds, noticeIds: ids }] : []
+        })
+      : modeFiltered
+    const facetFiltered = kindFiltered.filter((facility) => {
       if (facility.noticeOnly) return true
       const matchesHazard = !selectedHazardRatings || selectedHazardRatings.includes(facility.hazardRating || 'Unknown')
       const matchesType = !selectedFacilityTypes || selectedFacilityTypes.includes(facility.type || 'Unknown')
@@ -472,11 +416,36 @@ export function useWaterData(active: boolean) {
     })
     if (!activeFacilityIds) return facetFiltered
     return facetFiltered.filter((facility) => activeFacilityIds.has(facility.id))
-  }, [activeFacilityIds, facilities, layerMode, selectedFacilityTypes, selectedHazardRatings])
+  }, [activeFacilityIds, facilities, layerMode, noticeKindFilter, selectedFacilityTypes, selectedHazardRatings])
+
+  /** What the map's legend counts: the facilities the filters and the timeline leave on it. */
+  const shownHazardCounts = useMemo(() => countHazards(visibleFacilities), [visibleFacilities])
 
   const mappedFacilities = useMemo(
     () => visibleFacilities.filter((facility) => facility.latitude != null && facility.longitude != null),
     [visibleFacilities],
+  )
+
+  const tableSources = useMemo(
+    () =>
+      buildWaterTableSources({
+        facilities: visibleFacilities,
+        samples: filteredSamples,
+        notices: shownNotices,
+        lookup: facilityLookup,
+        loading: !facilitiesJson.data && !facilitiesJson.error,
+      }),
+    [shownNotices, facilitiesJson.data, facilitiesJson.error, facilityLookup, filteredSamples, visibleFacilities],
+  )
+  const selectTableRow = useCallback(
+    (row: WaterFacility | WaterSampleRow | WaterNoticeRow, source: MapTableSource) => {
+      setSelectedFacilityId(
+        source.id === WATER_FACILITIES_SOURCE
+          ? row.id
+          : (findRowFacility(row as WaterSampleRow | WaterNoticeRow, facilityLookup)?.id ?? null),
+      )
+    },
+    [facilityLookup, setSelectedFacilityId],
   )
 
   const visibleNoticeCount = useMemo(
@@ -514,15 +483,7 @@ export function useWaterData(active: boolean) {
     [selectedFacility],
   )
 
-  const bucketCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const sample of samples) {
-      if (!sample.date) continue
-      const key = `${sample.date.getFullYear()}-${String(sample.date.getMonth()).padStart(2, '0')}`
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-    return counts
-  }, [samples])
+  const bucketCounts = useMemo(() => countTimeline('month', samples, sampleDay), [samples])
 
   const heatmapData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
@@ -534,7 +495,7 @@ export function useWaterData(active: boolean) {
           id: facility.id,
           weight: Math.max(
             1,
-            facility.activeNotices * 8 +
+            facility.activeNotices * NOTICE_WEIGHT +
               (facilityFilteredSampleCounts.get(facility.id) ?? getFacilitySampleTotal(facility)),
           ),
         },
@@ -551,6 +512,7 @@ export function useWaterData(active: boolean) {
         if (!facility.noticeOnly) categories.push('facility')
         if (!facility.noticeOnly && getFacilitySampleTotal(facility) > 0) categories.push('samples')
         if (facility.activeNotices > 0) categories.push('notice')
+        const noticeKind = mostSevereNoticeKind(facility.noticeKinds ?? [])
         return categories.map((category) => ({
           type: 'Feature' as const,
           geometry: {
@@ -562,10 +524,13 @@ export function useWaterData(active: boolean) {
             name: facility.name,
             category,
             hazardRating: facility.hazardRating || 'Unknown',
+            noticeKind: noticeKind ?? '',
             pointColor:
               category === 'facility'
                 ? (WATER_HAZARD_DOT_COLORS[facility.hazardRating || 'Unknown'] ?? WATER_HAZARD_DOT_COLORS.Unknown)
-                : WATER_POINT_COLORS[category],
+                : category === 'notice' && noticeKind
+                  ? noticeKindColor(noticeKind)
+                  : WATER_POINT_COLORS[category],
           },
         }))
       }),
@@ -573,11 +538,14 @@ export function useWaterData(active: boolean) {
     [mappedFacilities],
   )
 
-  const togglePointCategory = useCallback((category: WaterPointCategory) => {
-    setVisiblePointCategories((current) =>
-      current.includes(category) ? current.filter((item) => item !== category) : [...current, category],
-    )
-  }, [])
+  const togglePointCategory = useCallback(
+    (category: WaterPointCategory) => {
+      setVisiblePointCategories((current) =>
+        current.includes(category) ? current.filter((item) => item !== category) : [...current, category],
+      )
+    },
+    [setVisiblePointCategories],
+  )
 
   const boundaryLevelOptions =
     boundarySource === 'bcHealth'
@@ -595,6 +563,16 @@ export function useWaterData(active: boolean) {
     [boundaryConfig, boundaryJson.data],
   )
 
+  const areasAt = useMemo(() => areaLookup(boundaries.features), [boundaries])
+  const boundaryFacilities = useMemo(() => {
+    const inside: WaterFacility[][] = boundaries.features.map(() => [])
+    for (const facility of mappedFacilities) {
+      if (misplacedFacility(facility.source)) continue
+      for (const area of areasAt(facility.longitude as number, facility.latitude as number)) inside[area].push(facility)
+    }
+    return inside
+  }, [areasAt, boundaries, mappedFacilities])
+
   const boundaryData = useMemo<
     GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, WaterBoundaryAggregateProperties>
   >(
@@ -603,9 +581,7 @@ export function useWaterData(active: boolean) {
       features: boundaries.features.map((feature, index) => {
         const boundaryId = String(feature.properties?.boundaryId ?? feature.id ?? index)
         const boundaryName = String(feature.properties?.boundaryName ?? 'Boundary')
-        const containedFacilities = mappedFacilities.filter((facility) =>
-          booleanPointInPolygon(point([facility.longitude as number, facility.latitude as number]), feature),
-        )
+        const containedFacilities = boundaryFacilities[index]
         const properties: WaterBoundaryAggregateProperties = {
           ...feature.properties,
           boundaryId,
@@ -630,7 +606,7 @@ export function useWaterData(active: boolean) {
         }
       }),
     }),
-    [boundaries, boundaryMetric, facilityFilteredSampleCounts, mappedFacilities],
+    [boundaries, boundaryFacilities, boundaryMetric, facilityFilteredSampleCounts],
   )
 
   const boundaryMaxValue = useMemo(
@@ -646,22 +622,25 @@ export function useWaterData(active: boolean) {
     [boundaryData, selectedBoundaryId],
   )
 
-  const handleBoundarySourceChange = useCallback((source: WaterBoundarySource) => {
-    setBoundarySource(source)
-    setBoundaryLevel(
-      source === 'bcHealth'
-        ? 'chsa'
-        : source === 'regionalDistrict'
-          ? 'regionalDistrict'
-          : source === 'census'
-            ? 'da'
-            : source === 'watershed'
-              ? 'watershedGroup'
-              : 'nrDistrict',
-    )
-    setShowBoundaries(true)
-    setSelectedBoundaryId(null)
-  }, [])
+  const handleBoundarySourceChange = useCallback(
+    (source: WaterBoundarySource) => {
+      setBoundarySource(source)
+      setBoundaryLevel(
+        source === 'bcHealth'
+          ? 'chsa'
+          : source === 'regionalDistrict'
+            ? 'regionalDistrict'
+            : source === 'census'
+              ? 'da'
+              : source === 'watershed'
+                ? 'watershedGroup'
+                : 'nrDistrict',
+      )
+      setShowBoundaries(true)
+      setSelectedBoundaryId(null)
+    },
+    [setBoundaryLevel, setBoundarySource, setSelectedBoundaryId, setShowBoundaries],
+  )
 
   const toggleHazardRating = useCallback(
     (rating: string) => {
@@ -670,7 +649,7 @@ export function useWaterData(active: boolean) {
         current.includes(rating) ? current.filter((value) => value !== rating) : [...current, rating],
       )
     },
-    [hazardOptions, selectedHazardRatings],
+    [hazardOptions, selectedHazardRatings, setSelectedHazardRatings],
   )
 
   const toggleFacilityType = useCallback(
@@ -678,7 +657,7 @@ export function useWaterData(active: boolean) {
       const current = selectedFacilityTypes ?? facilityTypeOptions
       setSelectedFacilityTypes(current.includes(type) ? current.filter((value) => value !== type) : [...current, type])
     },
-    [facilityTypeOptions, selectedFacilityTypes],
+    [facilityTypeOptions, selectedFacilityTypes, setSelectedFacilityTypes],
   )
 
   return {
@@ -707,12 +686,22 @@ export function useWaterData(active: boolean) {
     setLayerMode,
     hazardOptions,
     hazardCounts,
+    shownHazardCounts,
     selectedHazardRatings,
     toggleHazardRating,
     facilityTypeOptions,
     facilityTypeCounts,
     selectedFacilityTypes,
     toggleFacilityType,
+    noticeKindOptions,
+    noticeKindCounts,
+    selectedNoticeKinds,
+    toggleNoticeKind,
+    shownNoticeCount: shownNotices.length,
+    scrapedAt,
+    noticeSourceDates,
+    interiorHealth,
+    interiorHealthJson,
     sampleKindFilter,
     setSampleKindFilter,
     sampleKindCounts,
@@ -740,17 +729,13 @@ export function useWaterData(active: boolean) {
     selectedFacilityInspections,
     selectedFacilityId,
     setSelectedFacilityId,
+    tableSources,
+    selectedTableRowId: selectedFacilityId,
+    selectTableRow,
     showSelectedFacilityReport,
     setShowSelectedFacilityReport,
-    sampleDateRange,
     bucketCounts,
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate: effectiveTimelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
+    timeline,
     heatmapData,
     facilityPointData,
     boundaries,

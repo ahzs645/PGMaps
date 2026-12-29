@@ -1,0 +1,20 @@
+{
+  "id": "city-of-dawson-creek",
+  "name": "City of Dawson Creek",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.dawsoncreek.ca/our-government/council/",
+  "retrieved": "2026-12-22",
+  "note": "City of Dawson Creek Land Acknowledgement on the Council web page; it also names Treaty 8 territory.",
+  "statement": "The City of Dawson Creek acknowledges that we are privileged to live and work on Treaty 8 territory and the traditional home of the Cree, Dane-Zaa, Saulteau, Sikanni and Slavey First Nations. We value the Métis Peoples that live and gather here. We commit to upholding the respectful relationships these Nations have built with the land and we acknowledge our responsibility to carry that forward today and into the future.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Cree", "Dane-Zaa", "Saulteau", "Sikanni", "Slavey", "Métis"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 55.76047,
+      "longitude": -120.23648,
+      "acknowledges": ["Cree", "Dane-Zaa", "Saulteau", "Sikanni", "Slavey", "Métis"]
+    }
+  ]
+}

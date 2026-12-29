@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { DialogContent as ToolkitDialogContent, type DialogContentProps } from '@pgmaps/geo-toolkit/ui/dialog'
 export * from '@pgmaps/geo-toolkit/ui/dialog'
 const toolbarVisibility = (open: boolean) => {

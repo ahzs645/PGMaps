@@ -1,0 +1,21 @@
+{
+  "id": "regional-district-of-bulkley-nechako",
+  "name": "Regional District of Bulkley-Nechako",
+  "sector": "regional-district",
+  "framing": "mixed",
+  "sourceUrl": "https://www.rdbn.bc.ca/application/files/8617/4595/0528/Granisle_Community_Profile_Compressed.pdf",
+  "sourceDate": "2025-04",
+  "retrieved": "2026-12-22",
+  "note": "From the Granisle Community Profile (posted April 2025); the 2022 Annual Report has a near-identical version. Both then list the 14 First Nations within the boundaries.",
+  "statement": "The Regional District of Bulkley-Nechako (RDBN) Board and staff would like to open this report by acknowledging that the RDBN conducts its work on the unceded territories of First Nations across the vast Regional District. The Bulkley-Nechako Region covers an area over 70,000 square kilometers, spanning the traditional territories of the Dakelh, Nedut’en, Tse’khene, and Witsuwit’en speaking peoples. The RDBN respects the distinct cultures of the Indigenous Peoples in the Bulkley-Nechako and honours their longstanding relationship with these lands and waters from time immemorial.",
+  "statementKind": "exact_excerpt",
+  "acknowledges": ["Dakelh", "Nedut’en", "Tse’khene", "Witsuwit’en"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 54.23013,
+      "longitude": -125.7638,
+      "acknowledges": []
+    }
+  ]
+}

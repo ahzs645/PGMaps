@@ -1,4 +1,4 @@
-import type { ProjectStoryClimateDef } from '@/lib/projectPackages'
+import type { ProjectStoryClimateDef } from '@pgmaps/geo-toolkit/projects/storyTypes'
 
 export function climateColor(value: number, style: ProjectStoryClimateDef): [number, number, number, number] {
   const index = style.breaks
@@ -14,7 +14,7 @@ export function climateColor(value: number, style: ProjectStoryClimateDef): [num
   return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16), 255]
 }
 
-export function climateLegend(style: ProjectStoryClimateDef) {
+export function climateLegend(style: Pick<ProjectStoryClimateDef, 'breaks' | 'domain' | 'colors' | 'units'>) {
   const number = (value: number) => new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 }).format(value)
   const edge = (index: number) =>
     number(

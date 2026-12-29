@@ -1,0 +1,79 @@
+{
+  "nanite": {
+    "before": {
+      "luma": 87.33,
+      "drawCalls": 53,
+      "triangles": 434738,
+      "componentDraws": 16
+    },
+    "after": {
+      "luma": 88.01,
+      "drawCalls": 41,
+      "triangles": 856850,
+      "componentDraws": 10
+    },
+    "exposures": {
+      "canopy": 100.17,
+      "ground": 118.6,
+      "reset": 87.96
+    },
+    "response": {
+      "canopy": 54710,
+      "ground": 129752,
+      "both": 5429,
+      "reset": 8814
+    }
+  },
+  "worldgen": {
+    "before": {
+      "luma": 99.74
+    },
+    "after": {
+      "luma": 110.13
+    },
+    "exposures": {
+      "canopy": 118.4,
+      "ground": 140.5,
+      "reset": 110.77
+    },
+    "response": {
+      "canopy": 39962,
+      "ground": 134867,
+      "both": 8661,
+      "reset": 11287
+    }
+  },
+  "smartimposter": {
+    "before": {
+      "luma": 129.11
+    },
+    "after": {
+      "luma": 117.84
+    },
+    "exposures": {
+      "canopy": 129.94,
+      "ground": 147.68,
+      "reset": 118.11
+    },
+    "response": {
+      "canopy": 53301,
+      "ground": 121246,
+      "both": 15424,
+      "reset": 10673
+    }
+  },
+  "native": {
+    "before": {
+      "luma": 85.88
+    },
+    "after": {
+      "luma": 84.84
+    },
+    "exposures": {},
+    "response": {
+      "canopy": 53653,
+      "ground": 139947,
+      "both": 0
+    }
+  }
+}

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { choose } from './styled-select'
+import { fulfillPortalMapImage } from './nechako-portal-map'
 
 // Run against the dedicated Vite instance with:
 // VITE_NECHAKO_GATEWAY_URL=https://fixture-gateway.example/api/nechako-portal
@@ -61,6 +63,8 @@ async function fixtureGateway(page: Page, role: 'admin' | 'member' = 'admin') {
         },
       })
     if (!request.url().startsWith(`${gateway}/`)) {
+      const image = fulfillPortalMapImage(route)
+      if (image) return image
       unexpected.push(request.url())
       return route.abort('internetdisconnected')
     }
@@ -366,7 +370,7 @@ test('hosted admin submission catalogue pages all records and clears on session 
   await expect(admin.getByRole('table', { name: 'Administrator submissions', exact: true })).toContainText(
     'Synthetic admin submission 227',
   )
-  await admin.getByLabel('Submission manager state', { exact: true }).selectOption('DRAFT')
+  await choose(admin.getByLabel('Submission manager state', { exact: true }), 'DRAFT')
   await expect(admin.getByRole('table', { name: 'Administrator submissions', exact: true })).toContainText(
     'Synthetic admin submission 202',
   )

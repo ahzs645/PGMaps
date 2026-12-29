@@ -10,8 +10,21 @@ export type PortalCapability = {
   sourcePath: string
   support: PortalCapabilitySupport
   panel?: InventoryPanel
-  mapPane?: 'tools' | 'layers'
+  /** The portal map's tool or pane that holds it: `PORTAL_MAP_PANE_LABELS` names each. */
+  mapPane?: PortalMapPane
   administrationView?: PortalAdministrationView
+}
+
+/** The portal map's tools that open a pane or card, and Layers (`PortalLayers.tsx`). */
+export type PortalMapPane = 'add' | 'identify' | 'draw' | 'data' | 'process' | 'layers'
+
+export const PORTAL_MAP_PANE_LABELS: Record<PortalMapPane, string> = {
+  add: 'Add layers',
+  identify: 'Identify',
+  draw: 'Draw',
+  data: 'Vector data',
+  process: 'Geometry',
+  layers: 'Layers',
 }
 
 export const PORTAL_SUPPORT_LABELS: Record<PortalCapabilitySupport, string> = {
@@ -111,7 +124,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     support: 'partial',
     sourcePath: 'Map Tools → Project / project-form submissions',
     description:
-      'Browse nine captured public saved maps, original descriptions and retained source definitions; load supported map layers with explicit conversion warnings.',
+      'Browse ten captured public saved maps, original descriptions and retained source definitions; load supported map layers with explicit conversion warnings.',
     panel: 'collections',
   },
   {
@@ -130,7 +143,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     support: 'local',
     sourcePath: 'Map Tools → Add Layer → WMS Service',
     description: 'Choose a service, advertised layer and style, then add it to the persistent map.',
-    mapPane: 'tools',
+    mapPane: 'add',
   },
   {
     id: 'schema-layers',
@@ -169,7 +182,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     support: 'local',
     sourcePath: 'Map Tools → Draw Vectors / Add Layer → Drawable Layer',
     description: 'Draw points, lines and polygons; select features, inspect attributes, edit GeoJSON and measure.',
-    mapPane: 'tools',
+    mapPane: 'draw',
   },
   {
     id: 'identify',
@@ -178,7 +191,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     support: 'local',
     sourcePath: 'Map Tools → Identify Results',
     description: 'Inspect queryable WMS features and local vector attributes with the current map selection.',
-    mapPane: 'layers',
+    mapPane: 'identify',
   },
   {
     id: 'layer-controls',
@@ -198,7 +211,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     sourcePath: 'Map → Stylize → Single / Categorized',
     description:
       'Edit typed equality/comparison/range rules, ordered symbols and numeric color gradients with explicit fallback values. Styles render on the map, export legend and saved workspaces.',
-    mapPane: 'tools',
+    mapPane: 'data',
   },
   {
     id: 'sld',
@@ -208,7 +221,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     sourcePath: 'Map → Stylize → Load / Upload / Download SLD / Save SLD to Portal',
     description:
       'Import, save, apply, export or delete local SLD styles; set schema or geometry defaults. Supported symbolizers and filters are validated, while unsupported originals remain downloadable. Source-account library publication remains in the original portal.',
-    mapPane: 'tools',
+    mapPane: 'data',
   },
   {
     id: 'buffer',
@@ -217,7 +230,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     support: 'local',
     sourcePath: 'Map Tools → Buffer',
     description: 'Create a bounded distance buffer in metres. Outputs remain local, with undo and export.',
-    mapPane: 'tools',
+    mapPane: 'process',
   },
   {
     id: 'clip',
@@ -227,7 +240,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     sourcePath: 'Map Tools → Clip',
     description:
       'Clip supported points, lines or polygons to a polygon boundary. Outputs remain local, with undo and export.',
-    mapPane: 'tools',
+    mapPane: 'process',
   },
   {
     id: 'difference',
@@ -236,7 +249,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     support: 'local',
     sourcePath: 'Map Tools → Difference',
     description: 'Subtract a polygon feature from another polygon. Outputs remain local, with undo and export.',
-    mapPane: 'tools',
+    mapPane: 'process',
   },
   {
     id: 'split',
@@ -246,7 +259,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     sourcePath: 'Map Tools → Split',
     description:
       'Split a line or a topology-noded polygon using supported cutters. Outputs remain local, with undo and export.',
-    mapPane: 'tools',
+    mapPane: 'process',
   },
   {
     id: 'intersection',
@@ -255,7 +268,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     support: 'local',
     sourcePath: 'Map Tools → Intersection',
     description: 'Keep the overlap of two polygon features. Outputs remain local, with undo and export.',
-    mapPane: 'tools',
+    mapPane: 'process',
   },
   {
     id: 'union',
@@ -264,7 +277,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     support: 'local',
     sourcePath: 'Map Tools → Union',
     description: 'Combine two polygon features into a local output. Outputs remain local, with undo and export.',
-    mapPane: 'tools',
+    mapPane: 'process',
   },
   {
     id: 'query',
@@ -504,7 +517,7 @@ export const PORTAL_CAPABILITIES: readonly PortalCapability[] = [
     sourcePath: 'Map Tools → Download',
     description:
       'Export GeoJSON/CSV or convert actual local features to supported native GIS formats using browser GDAL. Field/geometry limitations are reported and originals retained; WMS imagery alone does not contain vector geometry.',
-    mapPane: 'tools',
+    mapPane: 'data',
   },
   {
     id: 'map-export',

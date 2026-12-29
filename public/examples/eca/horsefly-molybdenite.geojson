@@ -1,0 +1,34 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Test footprint - Horsefly - Molybdenite Creek",
+    "description": "Synthetic rectangle for block planning practice only. No proposed or authorised operations."
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -120.901,
+          52.146
+        ],
+        [
+          -120.9,
+          52.146
+        ],
+        [
+          -120.9,
+          52.147
+        ],
+        [
+          -120.901,
+          52.147
+        ],
+        [
+          -120.901,
+          52.146
+        ]
+      ]
+    ]
+  }
+}

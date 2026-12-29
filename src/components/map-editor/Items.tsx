@@ -1,3 +1,4 @@
+import { StyledSelect } from '@/components/ui/styled-select'
 import { useState } from 'react'
 import { Trash2, Copy, LocateFixed } from 'lucide-react'
 import { type MapEditorController } from './use-map-editor'
@@ -125,7 +126,12 @@ export function Index({ ed }: { ed: MapEditorController }) {
   return (
     <div className="lab-stack">
       <Text label="Find on this map" value={find} set={setFind} placeholder="Search names and notes…" />
-      <select aria-label="Filter by style" className="lab-select" value={filter} onChange={(e) => set(e.target.value)}>
+      <StyledSelect
+        aria-label="Filter by style"
+        className="lab-select"
+        value={filter}
+        onChange={(e) => set(e.target.value)}
+      >
         <option value="">All elements ({ed.items.length})</option>
         {[...new Set(ed.items.map((i) => i.type))].map((v) => (
           <option key={v} value={v}>
@@ -137,7 +143,7 @@ export function Index({ ed }: { ed: MapEditorController }) {
             {p.name}
           </option>
         ))}
-      </select>
+      </StyledSelect>
       {list.map((i) => {
         const [x, y] = centerOf(i)
         return (

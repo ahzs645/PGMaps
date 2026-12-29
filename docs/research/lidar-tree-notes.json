@@ -1,0 +1,150 @@
+{
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:23": {
+    "action": "Check grouping",
+    "note": "The buffered crown still has two high lobes. Raw peaks 45 and 46 each take over 2,200 points in the core. Check this pair before using the full width."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:24": {
+    "action": "Use buffer",
+    "note": "The northern buffer completes one narrow high cluster above lower returns. Keep the top and use the full-sheet upper span of 4.76 m."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:28": {
+    "action": "Check grouping",
+    "note": "Both neural models divide this broad dome into substantial groups. Raw peak 54 keeps most points together. Examine the east side together with 29 before assigning stems."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:29": {
+    "action": "Check grouping",
+    "note": "The narrow footprint shares SegmentAnyTree labels 195 and 214 with 28. Compare the two tops together to avoid counting a piece of the same canopy twice."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:34": {
+    "action": "Keep top",
+    "note": "The upper profile is compact in both directions. SegmentAnyTree assigns 789 of 1,002 points to label 164. Keep the top and check the west fringe for width."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:36": {
+    "action": "Check grouping",
+    "note": "The top lies near the south end of a 10.65 m span. SegmentAnyTree separates the west side from the apex. Recheck the shared edge with 34."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:38": {
+    "action": "Use buffer",
+    "note": "The eastern buffer completes a broad dome over marked interior 14. The long upper span increases from 8.68 to 10.91 m. Keep the peak and inspect the eastern shoulder."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:39": {
+    "action": "Check grouping",
+    "note": "A large connected canopy spans nearly 13 m on both axes. Several lobes appear in plan and no single neural label covers 20%. Inspect around marked interior 13."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:41": {
+    "action": "Keep top",
+    "note": "One pointed high crown contains all of marked interior 9. Both neural models overlap it well. Keep the 29.52 m top and exclude low vegetation from width estimates."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:42": {
+    "action": "Check grouping",
+    "note": "The broad canopy extends southwest from the peak. Raw peaks 92, 100 and 98 each hold over 500 points. Check that extension for a second top."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:43": {
+    "action": "Use buffer",
+    "note": "The west buffer adds a sloping side to the clipped profile. The extended cloud supports one central top. Use the full 7.06 m span provisionally."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:44": {
+    "action": "Check grouping",
+    "note": "The top contains marked interior 12, but a broad shoulder extends south. SegmentAnyTree separates labels 148 and 162. Check the southern lobe before assigning area."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:46": {
+    "action": "Use filtered height",
+    "note": "The 39.14 m return is flagged as noise in the source. Use 24.11 m from the filtered full sheet for the canopy maximum. Check the broad southern extension for a second crown."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:47": {
+    "action": "Use filtered height",
+    "note": "The 34.06 m point is flagged as noise. The next highest return, the inventory and the filtered full-sheet maximum all give 27.28 m. Retain that height."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:48": {
+    "action": "Keep top",
+    "note": "A compact upper cluster has similar spans in both directions. SegmentAnyTree supports a central group. No ForAINet candidate shares these points, so keep the top provisional."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:49": {
+    "action": "Use buffer",
+    "note": "The west buffer adds lower returns beside one distinct top containing marked interior 7. Keep the top and use the 4.37 m buffered span."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:51": {
+    "action": "Hold",
+    "note": "Only 26 canopy points form disconnected patches. Most share SegmentAnyTree label 186 with 46. Withhold a separate tree count pending better coverage."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:52": {
+    "action": "Check grouping",
+    "note": "This footprint contains 188 of 195 points from marked interior 5 and all 430 from interior 6. Re-segment these two groups before treating the 15.71 m span as one crown."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:55": {
+    "action": "Keep top",
+    "note": "The upper peak contains marked interior 10. Raw peak 119 takes 1,989 of 2,198 points. Keep the top and inspect the lower eastern branch separately."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:57": {
+    "action": "Use buffer",
+    "note": "The western buffer adds few canopy points. One prominent upper peak contains marked interior 4. Retain that top despite the ForAINet division."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:58": {
+    "action": "Keep top",
+    "note": "The continuous dome contains marked interior 11. Raw peak 125 covers most of the footprint. Keep the top and verify the wide outline before using it to infer diameter."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:59": {
+    "action": "Check grouping",
+    "note": "The profile has a broad high shelf and a separate lower band. Raw peaks 134, 144 and 133 share much of it. Recheck the southern and western portions."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:63": {
+    "action": "Keep top",
+    "note": "All of marked interior 3 falls under this distinct high point. Raw peak 132 takes 1,593 of 1,662 points. Keep the apex and treat the eastern fringe cautiously."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:64": {
+    "action": "Check grouping",
+    "note": "Raw peaks 150 and 140 divide the footprint almost evenly. Both neural models place a main label around the north side. Check the southwest shoulder before fitting a crown."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:66": {
+    "action": "Keep top",
+    "note": "The upper cluster has a single sharp top with all of marked interior 1. Hold it separate from 67 and check the returns along their shared edge."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:67": {
+    "action": "Keep top",
+    "note": "The crown retains 166 of 180 points in marked interior 2. The distinct upper peak supports keeping it separate from 66 despite the ForAINet split. Recheck the southwest tail."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:72": {
+    "action": "Keep top",
+    "note": "Both profiles show a compact upper cluster. Raw peak 159 takes 1,509 of 1,642 points. Keep one top provisionally and inspect the SegmentAnyTree division before splitting."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:77": {
+    "action": "Check grouping",
+    "note": "The upper profile has a lateral lobe and weak overlap with both neural models. Raw peaks 164 and 156 each take nearly 500 points. Compare the adjacent canopy around 82."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:78": {
+    "action": "Hold",
+    "note": "Only 34 canopy points remain, with a large vertical gap. Labels also occur in 84. Withhold a separate count until the area around both tops is re-segmented."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:79": {
+    "action": "Use buffer",
+    "note": "The extended crown reaches the south boundary with little change in span. Keep the peak in marked interior 15 and examine the broad shoulder before assigning area."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:82": {
+    "action": "Check grouping",
+    "note": "The top lies towards one end of an elongated footprint. Raw peaks 175 and 167 each take over 400 points. Inspect the link to 77 before counting them separately."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:83": {
+    "action": "Use buffer",
+    "note": "The west buffer roughly doubles the number of canopy points and restores a compact high cluster. Use the 4.95 m buffered span in place of the clipped width."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:84": {
+    "action": "Check grouping",
+    "note": "A dense low layer sits below a broad upper canopy. The neural labels overlap those of sparse candidate 78. Inspect both together before deciding on a split."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:88": {
+    "action": "Keep top",
+    "note": "The compact high cluster is clear in both profiles. Raw peak 174 contains 1,467 of 1,678 points and both neural models support a central group. Keep the top."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:89": {
+    "action": "Use buffer",
+    "note": "The southern buffer joins the profile around a single high cluster. Keep its top provisionally. The two lower bands still need inspection before inferring stem count."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:91": {
+    "action": "Use buffer",
+    "note": "The southwest buffer expands the cloud from 634 to 2,271 canopy returns. The upper span increases from 4.03 to 7.06 m. Use the extended crown for width."
+  },
+  "339279edbc1bb1ea:7448aa970f005feb:faib-watershed:7-25:92": {
+    "action": "Check grouping",
+    "note": "The buffered profile still shows an eastern lobe below the tall western group. Both neural models divide the core into three substantial groups. Check the eastern lobe separately."
+  }
+}

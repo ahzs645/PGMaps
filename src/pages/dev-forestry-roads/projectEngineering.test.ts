@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { resolvedCableLine } from './cableGeometry'
 import { analyzeRoad, offsetCoordinate } from './engine'
 import { createEngineeringDesign } from './engineeringTypes'
+import { CROSS_DRAIN_COST_DEFAULT } from './culvertCostDefaults'
+import { createMaterialVolumeFactorProvenance, materialCompactionFactorPatch } from './materialFactors'
+import { validateEngineering } from './templates'
 import {
   engineeringCsv,
   importRoadLibrary,
@@ -215,6 +218,65 @@ function readCsv(csv: string): Record<string, string>[] {
 }
 
 describe('engineering project persistence and portable libraries', () => {
+  it('round-trips a provisional culvert source without repricing saved, edited or zero rates', () => {
+    const project = projectFixture()
+    const culvert = project.alignments[0].engineering!.culverts[0]
+    culvert.costDefault = { ...CROSS_DRAIN_COST_DEFAULT }
+    // A later specification/rate edit must retain the observation and still require review.
+    culvert.diameterM = 0.8
+    culvert.unitCost = 500
+    expect(parseProject(serializeProject(project)).alignments[0].engineering!.culverts[0]).toEqual(culvert)
+    culvert.unitCost = 0
+    culvert.fixedCost = 0
+    expect(parseProject(serializeProject(project)).alignments[0].engineering!.culverts[0]).toEqual(culvert)
+    delete culvert.costDefault
+    const restored = parseProject(serializeProject(project)).alignments[0].engineering!.culverts[0]
+    expect(restored).not.toHaveProperty('costDefault')
+    expect(restored.unitCost).toBe(0)
+    expect(restored.fixedCost).toBe(0)
+  })
+
+  it('rejects malformed provisional-price metadata at project load and save', () => {
+    const project = projectFixture()
+    project.alignments[0].engineering!.culverts[0].costDefault = { ...CROSS_DRAIN_COST_DEFAULT, unitCost: -1 }
+    expect(() => parseProject(project)).toThrow(/Culvert provisional cost/)
+    expect(() => serializeProject(project)).toThrow(/Culvert provisional cost/)
+  })
+
+  it('round-trips optional factor convention evidence in projects and reusable material libraries', () => {
+    const project = projectFixture()
+    const material = project.alignments[0].engineering!.materials[1]
+    material.volumeFactorProvenance = createMaterialVolumeFactorProvenance(
+      0.8,
+      'bank-per-compacted',
+      'Entered assumption: tutorial review, cut factor 1',
+    )
+    material.compactionFactor = material.volumeFactorProvenance.canonicalFactor
+    const restored = parseProject(serializeProject(project))
+    expect(restored.alignments[0].engineering!.materials[1]).toEqual(material)
+    const library = serializeRoadLibrary(project.alignments[0])
+    expect(importRoadLibrary(project.alignments[0], library, 'replace').engineering!.materials[1]).toEqual(material)
+    // Files without this optional record keep their previous interpretation.
+    expect(parseProject(serializeProject(projectFixture())).alignments[0].engineering!.materials[1]).not.toHaveProperty(
+      'volumeFactorProvenance',
+    )
+  })
+
+  it('rejects stale factor evidence at import, save and runtime validation, then permits a direct edit', () => {
+    const project = projectFixture()
+    const engineering = project.alignments[0].engineering!
+    const material = engineering.materials[1]
+    material.volumeFactorProvenance = createMaterialVolumeFactorProvenance(0.8, 'bank-per-compacted')
+    expect(() => parseProject(project)).toThrow(/inconsistent/)
+    expect(() => serializeProject(project)).toThrow(/inconsistent/)
+    expect(() => validateEngineering(engineering)).toThrow(/inconsistent/)
+    Object.assign(material, materialCompactionFactorPatch(material, 1))
+    expect(() => serializeProject(project)).not.toThrow()
+    expect(
+      parseProject(serializeProject(project)).alignments[0].engineering!.materials[1].volumeFactorProvenance,
+    ).toBeUndefined()
+  })
+
   it('round-trips every engineering input, independent side setting, cable control and ground-only profile', () => {
     const project = projectFixture()
     const restored = parseProject(serializeProject(project))
@@ -306,13 +368,6 @@ describe('engineering project persistence and portable libraries', () => {
       /overlap/i,
     ],
     [
-      'overlapping horizons',
-      (e: AlignmentEngineering) => {
-        e.strata[1].topDepthM = 0.1
-      },
-      /overlap/i,
-    ],
-    [
       'orphan template',
       (e: AlignmentEngineering) => {
         e.assignments[0].templateId = 'missing'
@@ -331,6 +386,14 @@ describe('engineering project persistence and portable libraries', () => {
     mutate(project.alignments[0].engineering!)
     expect(() => parseProject(project)).toThrow(message)
     expect(() => serializeProject(project)).toThrow(message)
+  })
+
+  it('keeps overlapping horizons as entered: the later one replaces the earlier in the calculation', () => {
+    const project = projectFixture()
+    const strata = project.alignments[0].engineering!.strata
+    strata[1].topDepthM = 0.1
+    const saved = parseProject(serializeProject(project)).alignments[0].engineering!.strata
+    expect(saved).toEqual(strata)
   })
 
   it('accepts touching range boundaries and rejects collapsed offset spans before saving', () => {

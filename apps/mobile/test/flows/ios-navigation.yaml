@@ -1,0 +1,117 @@
+# Run with the development client connected to Metro and a normal map visible.
+# This exercise changes no saved data. It needs the public Food Safety feed.
+appId: com.pgmaps.mobile.dev
+---
+- tapOn:
+    id: map-tab-maps
+- assertVisible: "Search maps"
+- tapOn: "Map options"
+- tapOn: "Settings"
+- assertVisible: "Maps layout"
+- assertVisible: "Map appearance"
+- assertVisible: "System"
+- assertVisible: "Light"
+- assertVisible: "Dark"
+- waitForAnimationToEnd
+- tapOn:
+    id: map-tab-explore
+- assertNotVisible: "Find a map"
+- tapOn:
+    id: map-tab-saved
+- assertVisible: "Favourites"
+- waitForAnimationToEnd
+- tapOn:
+    id: map-tab-explore
+- assertNotVisible: "Favourites"
+- tapOn:
+    id: map-tab-field
+- tapOn:
+    point: 50%,9%
+- assertVisible: "Packs and basemaps"
+- assertVisible: "Map appearance"
+- scrollUntilVisible:
+    element:
+      text: "View local report.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "View local report.*"
+- assertVisible: "Hide local report.*"
+- scrollUntilVisible:
+    element:
+      text: "Component catalogue"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Component catalogue"
+- scrollUntilVisible:
+    element:
+      text: "Sample download.*"
+    direction: DOWN
+    timeout: 20000
+- openLink: "pgmaps-field-dev://map/food?lng=-122.75&lat=53.914&z=13"
+- assertVisible: "Packs and basemaps"
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Food Safety.*"
+    timeout: 15000
+- tapOn:
+    id: map-tab-field
+- assertNotVisible: "Food Safety.*"
+- tapOn:
+    id: map-tab-explore
+- assertVisible: "Food Safety.*"
+- tapOn:
+    point: 50%,9%
+- extendedWaitUntil:
+    visible: "Food spinner.*"
+    timeout: 20000
+- tapOn: "Food spinner.*"
+- extendedWaitUntil:
+    visible: "Options"
+    timeout: 15000
+- tapOn: "Places"
+- waitForAnimationToEnd
+- assertVisible: "Shuffle places.*"
+- tapOn: "Options"
+- waitForAnimationToEnd
+- assertVisible: "Subtle"
+- assertVisible: "Reset filters"
+- tapOn: "8 places, Increment"
+- assertVisible: "9 places"
+- tapOn: "9 places, Decrement"
+- tapOn: "Use all eligible places"
+- assertVisible: "All .* places"
+- tapOn: "Reset filters"
+- assertVisible: "8 places"
+- tapOn: "Wheel"
+- extendedWaitUntil:
+    visible:
+      id: "spin-wheel-centre"
+    timeout: 15000
+- tapOn:
+    id: "spin-wheel-centre"
+- extendedWaitUntil:
+    visible: "Your pick"
+    timeout: 12000
+- assertVisible: "Spin wheel again"
+- assertNotVisible: "Spin again"
+- assertNotVisible: "Save to favourites"
+- assertVisible: "Show on map"
+- assertVisible: ".*[Hh]azard.*"
+- tapOn: "Places"
+- waitForAnimationToEnd
+- tapOn: "Shuffle places.*"
+- tapOn: "Wheel"
+- extendedWaitUntil:
+    visible:
+      id: "spin-wheel-centre"
+    timeout: 15000
+- tapOn:
+    id: "spin-wheel-centre"
+    point: 90%,50%
+- extendedWaitUntil:
+    visible: "Your pick"
+    timeout: 12000
+- tapOn:
+    id: locate-winner
+- assertVisible: "Food Safety.*"
+- assertNotVisible: "Your pick"

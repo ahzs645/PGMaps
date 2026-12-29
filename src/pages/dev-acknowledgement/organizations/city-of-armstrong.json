@@ -1,0 +1,21 @@
+{
+  "id": "city-of-armstrong",
+  "name": "City of Armstrong",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://armstrong.civicweb.net/document/199322/Special%20Council%20-%2006%20Nov%202026.pdf",
+  "sourceDate": "2026-11",
+  "retrieved": "2026-12-23",
+  "note": "Special Council agenda of November 6, 2026; same wording on the October 13, November 2 and December 2, 2026 agendas.",
+  "statement": "We respectfully acknowledge that the land on which we gather is the unceded ancestral territory of the Syilx (Okanagan) Peoples and the Splatsin of the Secwépemc Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Syilx (Okanagan) Peoples", "Splatsin"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 50.44798,
+      "longitude": -119.19747,
+      "acknowledges": ["Syilx (Okanagan) Peoples", "Splatsin"]
+    }
+  ]
+}

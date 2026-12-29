@@ -56,6 +56,7 @@ function compareProjectFiles(left, right, previousOrder) {
 // links) without the heavy layers/scenes/workspace payloads. Embedding these
 // in the index lets the catalog load one file instead of one per project.
 const CATALOG_FIELDS = [
+  'defaultLocale',
   'slug',
   'title',
   'kind',
@@ -79,6 +80,14 @@ function buildCatalogMetadata(project) {
   const catalog = {}
   for (const field of CATALOG_FIELDS) {
     if (project[field] !== undefined) catalog[field] = project[field]
+  }
+  if (project.translations) {
+    catalog.translations = Object.fromEntries(
+      Object.entries(project.translations).map(([locale, fields]) => [
+        locale,
+        Object.fromEntries(Object.entries(fields).filter(([key]) => CATALOG_FIELDS.includes(key.split('/')[0]))),
+      ]),
+    )
   }
   catalog.layerCount = Array.isArray(project.layers) ? project.layers.length : 0
   catalog.sceneCount = Array.isArray(project.scenes) ? project.scenes.length : 0

@@ -4,7 +4,7 @@
   "sector": "university",
   "framing": "mixed",
   "sourceUrl": "https://www.unbc.ca/about-unbc/traditional-territory-acknowledgement",
-  "note": "Broad institution-wide territory acknowledgement; each campus connects to specific Nations.",
+  "note": "UNBC publishes distinct campus wording. Its Prince Rupert acknowledgment describes the satellite as being on or near the listed territories.",
   "statement": "We are committed to building and nurturing relationships with Indigenous peoples and we acknowledge their traditional lands.",
   "statementKind": "exact_excerpt",
   "acknowledges": [
@@ -12,7 +12,7 @@
     "Lhtako Dene Nation",
     "Nazko First Nation",
     "Lhoosk’uz Dené Nation",
-    "?Esdilagh First Nation",
+    "ʔEsdilagh First Nation",
     "Doig River First Nation",
     "Blueberry River First Nations",
     "Halfway River First Nation",
@@ -41,7 +41,7 @@
         "Lhtako Dene Nation",
         "Nazko First Nation",
         "Lhoosk’uz Dené Nation",
-        "?Esdilagh First Nation"
+        "ʔEsdilagh First Nation"
       ]
     },
     {

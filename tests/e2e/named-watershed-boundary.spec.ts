@@ -7,15 +7,12 @@ test('loads the full Nechako named watershed from the compressed stream-order sh
   await page.getByRole('button', { name: 'Stream Order 8', exact: true }).click()
   await page.getByRole('button', { name: /Done/ }).click()
 
-  await expect(
-    page.getByText('Named watersheds · Stream Order 8 · 41'),
-  ).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText(/boundaries overlap by design/i)).toBeVisible()
+  await expect(page.getByText('Named watersheds · Stream Order 8 · 41')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText('Areas of one level overlap, so there is no total.')).toBeVisible()
 
-  await page.getByPlaceholder('Filter selected layers').fill('Nechako River')
-  await expect(
-    page.getByText('Named watersheds · Stream Order 8 · 1'),
-  ).toBeVisible()
+  await page.getByRole('button', { name: 'On the map', exact: true }).click()
+  await page.getByLabel('Filter boundaries on the map').fill('Nechako River')
+  await expect(page.getByText('Named watersheds · Stream Order 8 · 1')).toBeVisible()
   const result = page.getByRole('button').filter({ hasText: 'Nechako River' }).first()
   await expect(result).toContainText('8886')
   await expect(result).toContainText('47,258 km²')

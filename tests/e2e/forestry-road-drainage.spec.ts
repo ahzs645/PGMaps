@@ -1,3 +1,4 @@
+import { openWorkbench } from './road-workbench'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -6,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { initTools, runTool } from 'whitebox-wasm/tools'
 import { lasFile } from './road-fixtures'
 import { expandRoadSection } from './road-sidebar'
+import { openDrainageInputs } from './road-drainage-inputs'
+import { choose } from './styled-select'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 15_000, viewport: { width: 1512, height: 982 } })
 test.setTimeout(180_000)
@@ -16,7 +19,7 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByRole('heading', { name: 'Forest road design', exact: true })).toBeVisible()
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors
@@ -50,8 +53,7 @@ const status = (page: Page) => page.getByTestId('road-workspace-header').getByRo
 
 test('drainage compares flow on the existing and design surfaces and reaches the plan', async ({ page }) => {
   const errors = await prepare(page)
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: 'Drainage', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: 'Drainage' })
   const panel = page.getByTestId('road-drainage')
   await panel.getByLabel('Stream from (ha)', { exact: true }).fill('0.5')
   await panel.getByRole('button', { name: 'Run drainage check', exact: true }).click()
@@ -61,12 +63,13 @@ test('drainage compares flow on the existing and design surfaces and reaches the
   // Both surfaces' streams reach the map.
   await expect.poll(() => drainageRoles(page)).toEqual(expect.arrayContaining(['stream-existing', 'stream-design']))
   // A changed input stales the run and takes it off the plan until it is re-run.
+  await openDrainageInputs(panel)
   await panel.getByLabel('Rainfall (mm/h)', { exact: true }).fill('60')
   await panel.getByLabel('Rainfall (mm/h)', { exact: true }).press('Tab')
-  await expect(panel.getByText('changed since this run')).toBeVisible()
+  await expect(panel.getByText('The road or these inputs changed')).toBeVisible()
   await expect.poll(() => drainageRoles(page)).toEqual([])
   await panel.getByRole('button', { name: 'Re-run drainage', exact: true }).click()
-  await expect(panel.getByText('changed since this run')).toHaveCount(0)
+  await expect(panel.getByText('The road or these inputs changed')).toHaveCount(0)
   await expect.poll(() => drainageRoles(page)).toEqual(expect.arrayContaining(['stream-design']))
   // A run belongs to its road: a new alternative starts without one, and the original keeps its own.
   await page.getByRole('button', { name: 'Duplicate active alignment', exact: true }).click()
@@ -91,12 +94,12 @@ test('LAZ import classifies ground in the browser and builds a TIN with breaklin
   const workflow = page.getByRole('tablist', { name: 'Road workflow', exact: true })
   await workflow.getByRole('tab', { name: 'Terrain' }).click()
   await expandRoadSection(page, 'road-point-cloud-options')
-  await page.getByRole('combobox', { name: 'Point-cloud surface', exact: true }).selectOption('tin')
+  await choose(page.getByRole('combobox', { name: 'Point-cloud surface', exact: true }), 'tin')
   // A draped breakline across the cloud (WGS84, from its UTM 10N corners).
   const utm = proj4('+proj=utm +zone=10 +datum=NAD83 +units=m +no_defs', 'EPSG:4326')
   const line = [utm.forward([515005, 5970020]), utm.forward([515035, 5970020])]
   let chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Add breaklines (GeoJSON)', exact: true }).click()
+  await page.getByRole('button', { name: 'Add breaklines', exact: true }).click()
   await (
     await chooser
   ).setFiles({
@@ -113,7 +116,7 @@ test('LAZ import classifies ground in the browser and builds a TIN with breaklin
 
   await page.getByLabel('Imported DEM vertical datum (metres)', { exact: true }).fill('CGVD2013 / EPSG:6647')
   chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Import GeoTIFF, LAS or LAZ', exact: true }).click()
+  await page.getByRole('button', { name: 'Import GeoTIFF, LAS, LAZ or RoadEng', exact: true }).click()
   await (await chooser).setFiles({ name: 'hill.laz', mimeType: 'application/octet-stream', buffer: laz })
   await expect(status(page)).toContainText(/LAZ 1\.\d: /, { timeout: 120_000 })
   await expect(status(page)).toContainText('classified here')
@@ -126,6 +129,7 @@ test('LAZ import classifies ground in the browser and builds a TIN with breaklin
     .map((n) => Number(n.replace(/,/g, '')))
   expect(ground / total).toBeGreaterThan(0.4)
   expect(ground / total).toBeLessThan(0.6)
-  await expect(page.getByTestId('road-planning-basis')).toContainText('TERRAIN')
+  // Imported LiDAR is not a warning, so the header carries no terrain badge.
+  await expect(page.getByTestId('road-planning-basis')).toHaveCount(0)
   expect(errors).toEqual([])
 })

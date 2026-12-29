@@ -1,0 +1,22 @@
+{
+  "id": "city-of-revelstoke",
+  "name": "City of Revelstoke",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://revelstoke.ca/DocumentCenter/View/11964/2025-2027-Resort-Development-Strategy-PDF?bidId=",
+  "retrieved": "2026-12-23",
+  "note": "Sentence from the City's Resort Development Strategy 2025-2027 (PDF).",
+  "statement": "Revelstoke is located in the traditional, ancestral, unceded territory of the Sinixt, the Ktunaxa, the Secwepemc, and the Syilx peoples.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From the Resort Development Strategy, not a formal acknowledgment.",
+  "acknowledges": ["Sinixt", "Ktunaxa", "Secwepemc", "Syilx"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 50.99822,
+      "longitude": -118.19579,
+      "acknowledges": ["Sinixt", "Ktunaxa", "Secwepemc", "Syilx"]
+    }
+  ]
+}

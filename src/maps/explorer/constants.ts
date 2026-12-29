@@ -1,3 +1,4 @@
+import { explorerLayers } from '@/lib/mapApps/explorer'
 import type { ExplorerDatasetDefinition, ExplorerDatasetId, ExplorerGeometryType } from './types'
 
 export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
@@ -21,7 +22,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'restaurants',
     label: 'Food Inspections',
     geometryType: 'point',
-    color: '#f97316',
+    color: explorerLayers.restaurants.color,
     description: 'Restaurant and food facility locations with inspection history.',
     source: 'Northern Health inspections',
   },
@@ -29,7 +30,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'parkAmenities',
     label: 'Park Amenities',
     geometryType: 'point',
-    color: '#f59e0b',
+    color: explorerLayers.parkAmenities.color,
     description: 'Amenities and facilities within parks and open spaces.',
     source: 'City open data',
   },
@@ -37,7 +38,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'transitStops',
     label: 'Transit Stops',
     geometryType: 'point',
-    color: '#2563eb',
+    color: explorerLayers.transitStops.color,
     description: 'BC Transit bus stops with shelter, accessibility, and service-frequency attributes.',
     source: 'City open data + GTFS',
   },
@@ -61,7 +62,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'trails',
     label: 'Trails',
     geometryType: 'line',
-    color: '#22c55e',
+    color: explorerLayers.trails.color,
     description: 'Named trail corridors with use class and maintenance attributes.',
     source: 'City open data',
   },
@@ -77,7 +78,7 @@ export const EXPLORER_DATASETS: ExplorerDatasetDefinition[] = [
     id: 'parks',
     label: 'Parks',
     geometryType: 'polygon',
-    color: '#15803d',
+    color: explorerLayers.parks.color,
     description: 'Parks and open-space boundaries with classification metadata.',
     source: 'City open data',
   },
@@ -145,3 +146,14 @@ export const LOW_COST_NETWORKS = new Set(['PA', 'EGG'])
 export function datasetById(datasetId: ExplorerDatasetId): ExplorerDatasetDefinition {
   return EXPLORER_DATASETS.find((dataset) => dataset.id === datasetId) || EXPLORER_DATASETS[0]
 }
+
+/** Ordered density stops used by MapLibre GL and Native. */
+export const explorerHeatColors = {
+  airMonitors: ['#bae6fd', '#38bdf8', '#0284c7', '#075985'],
+  restaurants: ['#fed7aa', '#fb923c', '#ea580c', '#9a3412'],
+  crime: ['#fecaca', '#f87171', '#dc2626', '#7f1d1d'],
+  parkAmenities: ['#bbf7d0', '#4ade80', '#16a34a', '#14532d'],
+  transitStops: ['#bfdbfe', '#60a5fa', '#2563eb', '#1e3a8a'],
+  icbcCrashes: ['#fee2e2', '#fca5a5', '#dc2626', '#7f1d1d'],
+  wildlifeAccidents: ['#fef3c7', '#fbbf24', '#a16207', '#713f12'],
+} satisfies Partial<Record<ExplorerDatasetId, [string, string, string, string]>>

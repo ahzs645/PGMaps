@@ -1,54 +1,84 @@
-import type { ReactNode } from 'react'
-import { CircleAlert, LoaderCircle, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Notification } from '@/components/ui/notification'
 
 export type RoadToast = {
   id: string
   message: string
   action?: ReactNode
-} & ({ tone: 'loading' } | { tone: 'error'; onDismiss: () => void })
+} & (
+  | {
+      tone: 'loading'
+      /** The job as a whole, when `message` is its current step. */
+      title?: string
+      /** `text` replaces the "step of total" shown beside the message. */
+      progress?: { step: number; total: number; text?: string }
+    }
+  | { tone: 'error'; onDismiss: () => void }
+)
 
-/** Loading stays visible until the job finishes; errors can be dismissed. */
+/** A job this long gets a clock, so a slow search can be told from a stuck one. */
+const CLOCK_AFTER_S = 10
+/** How long this has been on screen, as minutes and seconds. */
+function Elapsed() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const from = Date.now()
+    const tick = setInterval(() => setSeconds(Math.floor((Date.now() - from) / 1000)), 1000)
+    return () => clearInterval(tick)
+  }, [])
+  if (seconds < CLOCK_AFTER_S) return null
+  return (
+    <span className="tabular-nums" aria-label="Time so far">
+      {' '}
+      · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </span>
+  )
+}
+
+/**
+ * Road jobs and failures in the app's shared notification stack.
+ * Loading stays visible until the job finishes; errors can be dismissed.
+ */
 export function RoadNotifications({ items }: { items: RoadToast[] }) {
   return (
-    <section
-      aria-label="Workspace notifications"
-      className="pointer-events-none fixed inset-x-3 top-4 z-[2200] mx-auto flex max-w-lg flex-col gap-2"
-    >
-      {items.map((item) => (
-        <div
-          key={item.id}
-          data-testid={`workspace-toast-${item.tone}`}
-          className="pointer-events-auto space-y-1 rounded-xl border bg-background p-3 text-sm text-foreground shadow-xl"
-        >
-          <div className="flex items-center gap-3">
-            {item.tone === 'loading' ? (
-              <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-primary" />
-            ) : (
-              <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />
-            )}
-            <p
-              role={item.tone === 'error' ? 'alert' : 'status'}
-              className="min-w-0 flex-1 break-words text-xs leading-5"
-            >
-              {item.message}
-            </p>
-            {item.tone === 'error' && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-7 shrink-0"
-                aria-label="Dismiss error notification"
-                onClick={item.onDismiss}
-              >
-                <X className="size-4" />
-              </Button>
-            )}
-          </div>
-          {item.action && <div className="pl-7">{item.action}</div>}
-        </div>
-      ))}
-    </section>
+    <>
+      {items.map((item) =>
+        item.tone === 'loading' ? (
+          <Notification
+            key={item.id}
+            id={item.id}
+            data-testid="workspace-toast-loading"
+            tone="loading"
+            title={item.title}
+            message={
+              <>
+                {item.message}
+                <Elapsed />
+              </>
+            }
+            action={item.action}
+            progress={
+              item.progress && {
+                value: item.progress.step,
+                max: item.progress.total,
+                label: item.title ?? item.message,
+                ...(item.progress.text === undefined ? {} : { valueText: item.progress.text }),
+              }
+            }
+          />
+        ) : (
+          <Notification
+            key={item.id}
+            id={item.id}
+            data-testid="workspace-toast-error"
+            tone="error"
+            message={item.message}
+            action={item.action}
+            onDismiss={item.onDismiss}
+            dismissLabel="Dismiss error notification"
+          />
+        ),
+      )}
+    </>
   )
 }

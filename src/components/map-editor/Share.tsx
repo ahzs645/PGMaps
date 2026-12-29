@@ -1,3 +1,4 @@
+import { escapeHtml } from '@/lib/escapeHtml'
 import { useState } from 'react'
 import { useClipboardText } from '@/hooks/useClipboardText'
 import { downloadBlob } from '@/lib/download'
@@ -45,7 +46,7 @@ export function Share({
     embed = designURL(doc, 'embed', scale / 100)
   const html = embed
     ? '<iframe title="Interactive map" src="' +
-      embed.replace(/&/g, '&amp;').replace(/"/g, '&quot;') +
+      escapeHtml(embed) +
       '" style="border:0;width:100%;' +
       (aspect === 'Fill container' ? 'height:100%' : 'aspect-ratio:' + aspect) +
       '" loading="lazy" allowfullscreen></iframe>'

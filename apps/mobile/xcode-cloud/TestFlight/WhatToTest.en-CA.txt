@@ -1,0 +1,5 @@
+Open Field → Notes → Trails. Import a GPX file or a PGMaps list from Files, preview it, then save it. Search for a trail and show it on the map.
+
+Try marking a waypoint as a viewpoint, making an out-and-back copy of a one-way route, and exporting GPX. Open the exported file in Library → Trails on the PGMaps website and compare the line and places.
+
+While online, save the trail map for offline use. Reopen it in airplane mode. Use sample locations and leave out private coordinates when sending feedback.

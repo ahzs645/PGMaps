@@ -1,3 +1,4 @@
+import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
 import { useEffect, useMemo, useState } from 'react'
 import type { StyleSpecification, MapStyleImageMissingEvent } from 'maplibre-gl'
 import { Map } from '@/components/ui/map'
@@ -41,7 +42,9 @@ function Textures({ ed }: { ed: MapEditorController }) {
       const s = t.layers[key]?.surface
       if (!s) return
       const tile = textureTile(s, id.slice(-7))
-      map.addImage(id, tile.getContext('2d')!.getImageData(0, 0, tile.width, tile.height), {
+      addSymbolImage(map, {
+        id,
+        image: tile.getContext('2d')!.getImageData(0, 0, tile.width, tile.height),
         pixelRatio: tile.width / (s.scale * (s.material ? 3 : 1)),
       })
     }

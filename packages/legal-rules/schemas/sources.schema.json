@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Legal source catalogue",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "sources"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string"
+    },
+    "compiledOn": {
+      "type": "string"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "url",
+          "sourceStatus"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "statute",
+              "regulation",
+              "regional_order",
+              "provincial_order",
+              "guidance"
+            ],
+            "description": "Acts (statute), regulations, orders (regional_order, provincial_order) and ministry policy and letters (guidance), which bind nobody on their own."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "sourceStatus": {
+            "type": "string"
+          },
+          "civix": {
+            "type": "object"
+          },
+          "areas": {
+            "type": "object",
+            "description": "For an order or policy: the BC natural resource regions and districts it covers, by the codes in catalogue/admin-areas.json, and how they were found.",
+            "required": [
+              "scope",
+              "basis"
+            ],
+            "properties": {
+              "scope": {
+                "enum": [
+                  "province",
+                  "districts"
+                ]
+              },
+              "regions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "districts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "basis": {
+                "type": "string"
+              }
+            }
+          },
+          "enabling": {
+            "type": "array",
+            "description": "For an order: the stored sections it is made under (source and provision), and a text note for an authority PGMaps does not store.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "provision": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "form": {
+            "enum": [
+              "letter",
+              "policy",
+              "protocol",
+              "guidebook"
+            ],
+            "description": "For guidance only: what the policy or letter is."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "For guidance only: the office that issued it, never a person."
+          },
+          "binding": {
+            "type": "boolean",
+            "description": "False for guidance: policy and letters bind nobody on their own."
+          }
+        }
+      }
+    }
+  }
+}

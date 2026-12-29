@@ -5,20 +5,17 @@
   "framing": "single_specific",
   "pattern": "on_whose_land_we_live_work_play",
   "sourceUrl": "https://www.princegeorge.ca/community-culture/indigenous-relations-reconciliation/lheidli-tenneh-first-nation",
+  "retrieved": "2026-12-22",
   "note": "Lheidli T’enneh, on whose ancestral lands the city sits.",
   "statement": "We respectfully acknowledge the unceded ancestral lands of the Lheidli T’enneh, on whose land we live, work and play.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Lheidli T’enneh First Nation"
-  ],
+  "acknowledges": ["Lheidli T’enneh"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 53.9169,
-      "longitude": -122.7494,
-      "acknowledges": [
-        "Lheidli T’enneh First Nation"
-      ]
+      "latitude": 53.9127,
+      "longitude": -122.7452,
+      "acknowledges": ["Lheidli T’enneh"]
     }
   ]
 }

@@ -1,0 +1,42 @@
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/explorer?lng=-122.764593&lat=53.909784&z=12"
+- extendedWaitUntil:
+    visible:
+      id: map-scale
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn:
+    id: map-scale
+- assertVisible: Units
+- assertVisible: Imperial
+- assertVisible: Design
+- waitForAnimationToEnd
+- takeScreenshot: units
+- tapOn: Imperial
+- waitForAnimationToEnd
+- takeScreenshot: imperial
+- longPressOn:
+    id: map-scale
+- tapOn: Alternating blocks
+- waitForAnimationToEnd
+- takeScreenshot: blocks
+- tapOn:
+    id: map-scale
+- tapOn: Metric and imperial
+- waitForAnimationToEnd
+- takeScreenshot: dual
+- tapOn:
+    id: map-scale
+- tapOn: Nautical
+- waitForAnimationToEnd
+- assertVisible: "Map scale, .* nmi"
+- tapOn:
+    id: map-scale
+- tapOn: Metric
+- tapOn:
+    id: map-scale
+- tapOn: Line
+- waitForAnimationToEnd
+- assertVisible: "Map scale, .*m"

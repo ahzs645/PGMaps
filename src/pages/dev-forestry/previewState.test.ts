@@ -32,6 +32,16 @@ describe('driving preview workflow', () => {
     expect(restored.views[0]).toEqual({ ...view, id: 'view-0' })
     expect(restored.scene.settings.greenAreaConfirmed).toBe(false)
   })
+  it('restores a visual scenario without changing the analysis or accepting invalid risks', () => {
+    const scene = parseScene(JSON.parse(serializeScene(createRoadsideDriveScene())))!
+    const forestScenario = { preset: 'westernLarch', mortalityPercent: 2, years: 10, sentinel: true }
+    const saved = JSON.parse(serializePreview(scene, [{ ...view, forestScenario }]))
+    const restored = parsePreview(saved)!
+    expect(restored.views[0].forestScenario).toEqual(forestScenario)
+    expect(buildSceneInput(restored.scene)).toEqual(buildSceneInput(scene))
+    saved.views[0].forestScenario.mortalityPercent = 200
+    expect(parsePreview(saved)!.views[0].forestScenario?.mortalityPercent).toBe(0)
+  })
   it('rejects malformed replay poses and identifies missing geometry', () => {
     const scene = createRoadsideDriveScene()
     const raw = JSON.parse(
@@ -69,5 +79,28 @@ describe('driving preview workflow', () => {
     expect(budget.push(45)).toBe(true)
     const intermittent = new PreviewFrameBudget()
     for (let i = 0; i < 900; i++) expect(intermittent.push(i % 10 ? 16 : 70)).toBe(false)
+  })
+})
+
+describe('block display colour', () => {
+  it('survives a save and never stales the run', () => {
+    const scene = createRoadsideDriveScene()
+    const block = scene.targets.find((target) => target.role === 'block')!
+    const coloured = {
+      ...scene,
+      targets: scene.targets.map((target) => (target === block ? { ...target, displayColor: '#FACC15' } : target)),
+    }
+    expect(sceneFingerprint(coloured)).toBe(sceneFingerprint(scene))
+    const restored = parseScene(JSON.parse(serializeScene(coloured)))!
+    expect(restored.targets.find((target) => target.id === block.id)?.displayColor).toBe('#facc15')
+    const junk = parseScene(
+      JSON.parse(
+        serializeScene({
+          ...scene,
+          targets: scene.targets.map((target) => (target === block ? { ...target, displayColor: 'red' } : target)),
+        }),
+      ),
+    )!
+    expect(junk.targets.find((target) => target.id === block.id)?.displayColor).toBeUndefined()
   })
 })

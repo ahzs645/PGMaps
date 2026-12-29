@@ -1,28 +1,38 @@
 /** Live, per-place DataBC query. No catalogue status is treated as proof of a built, usable road. */
+import { readBoundedText } from '@/lib/boundedText'
+import { BC_ROADS_CATALOGUE, BC_ROADS_SERVICE, FSR_FILE_TYPE_CODE, tenureRoadClass } from '@/lib/forestry/bcForestRoads'
 import { importContextGeoJson } from './project'
-import { unreviewedRoadEvidence } from './existingRoadEvidence'
+import { parseRoadIdentifiers, unreviewedRoadEvidence } from './existingRoadEvidence'
 import type { ContextFeature, Coordinate, ExistingRoadEvidence } from './types'
 
 export type RoadQueryBounds = [number, number, number, number]
-export const BC_ROADS_SERVICE = 'https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/196'
-export const BC_ROADS_CATALOGUE = 'https://catalogue.data.gov.bc.ca/dataset/243c94a1-f275-41dc-bc37-91d8a2b26e10'
 export const MAX_EXISTING_ROADS = 500
 export const MAX_ROAD_QUERY_SPAN = 0.3
 export const MAX_ROAD_RESPONSE_BYTES = 10 * 1024 * 1024
 export const MAX_FSR_QUERY_SPAN = 0.5
-export const FSR_FILE_TYPE_CODE = 'B40'
-export type BcRoadQueryOptions = { fsrOnly?: boolean; activeOnly?: boolean }
+export type BcRoadQueryOptions = {
+  fsrOnly?: boolean
+  activeOnly?: boolean
+  /** Roads whose permit has ended come too, but not ones still applied for. */ ended?: boolean
+}
 
-export function existingRoadQueryBounds(coordinates: Coordinate[]): RoadQueryBounds {
+export function existingRoadQueryBounds(coordinates: Coordinate[], paddingKm = 1): RoadQueryBounds {
   if (!coordinates.length) throw Error('Place a road or select a map extent before loading existing roads.')
   const latitude = coordinates.reduce((sum, c) => sum + c[1], 0) / coordinates.length
-  const longitudePadding = 0.009 / Math.max(0.2, Math.cos((latitude * Math.PI) / 180))
-  return [
-    Math.min(...coordinates.map((c) => c[0])) - longitudePadding,
-    Math.min(...coordinates.map((c) => c[1])) - 0.009,
-    Math.max(...coordinates.map((c) => c[0])) + longitudePadding,
-    Math.max(...coordinates.map((c) => c[1])) + 0.009,
-  ]
+  const padding = paddingKm * 0.009
+  const longitudePadding = padding / Math.max(0.2, Math.cos((latitude * Math.PI) / 180))
+  const west = Math.min(...coordinates.map((c) => c[0])) - longitudePadding,
+    south = Math.min(...coordinates.map((c) => c[1])) - padding,
+    east = Math.max(...coordinates.map((c) => c[0])) + longitudePadding,
+    north = Math.max(...coordinates.map((c) => c[1])) + padding
+  // A wide search stays inside the query limit, centred on the roads.
+  const span = (low: number, high: number): [number, number] => {
+    const half = Math.min(high - low, MAX_ROAD_QUERY_SPAN * 0.98) / 2
+    return paddingKm > 1 ? [(low + high) / 2 - half, (low + high) / 2 + half] : [low, high]
+  }
+  const [w, e] = span(west, east),
+    [s, n] = span(south, north)
+  return [w, s, e, n]
 }
 
 export function buildBcRoadsQuery(bounds: RoadQueryBounds, options: BcRoadQueryOptions = {}): string {
@@ -43,8 +53,12 @@ export function buildBcRoadsQuery(bounds: RoadQueryBounds, options: BcRoadQueryO
   const params = new URLSearchParams({
     f: 'geojson',
     where: [
-      options.fsrOnly ? "FILE_TYPE_CODE='B40'" : '1=1',
-      ...(options.activeOnly ? ["LIFE_CYCLE_STATUS_CODE='ACTIVE'"] : []),
+      options.fsrOnly ? `FILE_TYPE_CODE='${FSR_FILE_TYPE_CODE}'` : '1=1',
+      ...(options.ended
+        ? ["LIFE_CYCLE_STATUS_CODE IN ('ACTIVE','RETIRED')"]
+        : options.activeOnly
+          ? ["LIFE_CYCLE_STATUS_CODE='ACTIVE'"]
+          : []),
     ].join(' AND '),
     geometry: bounds.join(','),
     geometryType: 'esriGeometryEnvelope',
@@ -68,6 +82,24 @@ function recordDate(value: unknown): string | undefined {
 const recordText = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, 200) : undefined
 
+/** Preserve source business identifiers independently of display names and ArcGIS object IDs. */
+export function sourceRoadIdentifiers(properties: Record<string, unknown>): Partial<ExistingRoadEvidence> {
+  const keys = {
+    FOREST_FILE_ID: 'forestFileId',
+    ROAD_SECTION_ID: 'roadSectionId',
+    START_STATION: 'segmentStartStation',
+    END_STATION: 'segmentEndStation',
+    TIMBER_MARK: 'timberMark',
+    CLIENT_NUMBER: 'clientNumber',
+  } as const
+  const values: Record<string, unknown> = {}
+  for (const [sourceKey, key] of Object.entries(keys)) {
+    const value = properties[sourceKey]
+    if (value !== null && value !== undefined && value !== '') values[key] = value
+  }
+  return parseRoadIdentifiers(values)
+}
+
 export function parseBcExistingRoads(raw: unknown, retrievedAt = new Date().toISOString()): ContextFeature[] {
   if (!raw || typeof raw !== 'object') throw Error('The BC roads service returned an invalid response.')
   const response = raw as {
@@ -90,11 +122,8 @@ export function parseBcExistingRoads(raw: unknown, retrievedAt = new Date().toIS
     const p = f?.properties ?? {}
     const evidence: ExistingRoadEvidence = {
       ...unreviewedRoadEvidence('bc-ften'),
-      ...(p.FILE_TYPE_CODE === FSR_FILE_TYPE_CODE
-        ? { roadClass: 'fsr' as const }
-        : p.FILE_TYPE_CODE === 'B01'
-          ? { roadClass: 'permit' as const }
-          : {}),
+      ...sourceRoadIdentifiers(p),
+      ...(tenureRoadClass(p.FILE_TYPE_CODE) ? { roadClass: tenureRoadClass(p.FILE_TYPE_CODE) } : {}),
       ...(recordText(p.FILE_TYPE_CODE) ? { fileTypeCode: recordText(p.FILE_TYPE_CODE) } : {}),
       ...(recordText(p.LIFE_CYCLE_STATUS_CODE) ? { lifecycleStatus: recordText(p.LIFE_CYCLE_STATUS_CODE) } : {}),
       sourceId: String(p.OBJECTID ?? f.id ?? i),
@@ -173,28 +202,11 @@ export async function loadBcFsrsNear(
 async function loadRoadQuery(url: string, signal?: AbortSignal): Promise<ContextFeature[]> {
   const response = await fetch(url, { signal })
   if (!response.ok) throw Error(`BC roads query failed (${response.status}). Try again or import your road linework.`)
-  if (Number(response.headers.get('content-length')) > MAX_ROAD_RESPONSE_BYTES)
-    throw Error('BC roads response is too large. Zoom in.')
-  const reader = response.body?.getReader()
-  if (!reader) throw Error('The BC roads service returned an empty response.')
-  const decoder = new TextDecoder()
-  let bytes = 0
-  let text = ''
-  try {
-    while (true) {
-      const chunk = await reader.read()
-      if (chunk.done) break
-      bytes += chunk.value.byteLength
-      if (bytes > MAX_ROAD_RESPONSE_BYTES) {
-        await reader.cancel()
-        throw Error('BC roads response is too large. Zoom in.')
-      }
-      text += decoder.decode(chunk.value, { stream: true })
-    }
-    text += decoder.decode()
-  } finally {
-    reader.releaseLock()
-  }
+  const text = await readBoundedText(response, {
+    maxBytes: MAX_ROAD_RESPONSE_BYTES,
+    tooLarge: 'BC roads response is too large. Zoom in.',
+    empty: 'The BC roads service returned an empty response.',
+  })
   return parseBcExistingRoads(JSON.parse(text))
 }
 
@@ -217,21 +229,39 @@ export function importExistingRoads(raw: unknown): ContextFeature[] {
         ...f.properties,
         name: typeof f.properties?.name === 'string' ? f.properties.name : `Imported road ${index + 1}`,
         kind: 'existing-road',
-        roadEvidence: f.properties?.roadEvidence ?? {
-          ...unreviewedRoadEvidence(),
-          roadClass:
-            f.properties?.FILE_TYPE_CODE === FSR_FILE_TYPE_CODE
-              ? 'fsr'
-              : f.properties?.FILE_TYPE_CODE === 'B01'
-                ? 'permit'
-                : 'user',
-          ...(recordText(f.properties?.FILE_TYPE_CODE)
-            ? { fileTypeCode: recordText(f.properties?.FILE_TYPE_CODE) }
-            : {}),
-          ...(recordText(f.properties?.LIFE_CYCLE_STATUS_CODE)
-            ? { lifecycleStatus: recordText(f.properties?.LIFE_CYCLE_STATUS_CODE) }
-            : {}),
-        },
+        roadEvidence:
+          f.properties?.roadEvidence != null
+            ? {
+                ...sourceRoadIdentifiers(f.properties ?? {}),
+                ...f.properties.roadEvidence,
+              }
+            : {
+                ...unreviewedRoadEvidence(),
+                ...sourceRoadIdentifiers(f.properties ?? {}),
+                roadClass: tenureRoadClass(f.properties?.FILE_TYPE_CODE) ?? 'user',
+                ...(recordText(f.properties?.FILE_TYPE_CODE)
+                  ? { fileTypeCode: recordText(f.properties?.FILE_TYPE_CODE) }
+                  : {}),
+                ...(recordText(f.properties?.LIFE_CYCLE_STATUS_CODE)
+                  ? { lifecycleStatus: recordText(f.properties?.LIFE_CYCLE_STATUS_CODE) }
+                  : {}),
+                ...(recordText(f.properties?.LIFE_CYCLE_STATUS_CODE) || recordText(f.properties?.FILE_STATUS_CODE)
+                  ? {
+                      status: [
+                        recordText(f.properties?.LIFE_CYCLE_STATUS_CODE),
+                        recordText(f.properties?.FILE_STATUS_CODE),
+                      ]
+                        .filter(Boolean)
+                        .join(' / '),
+                    }
+                  : {}),
+                ...(recordDate(f.properties?.AWARD_DATE) ? { awardDate: recordDate(f.properties?.AWARD_DATE) } : {}),
+                ...(recordDate(f.properties?.RETIREMENT_DATE)
+                  ? { retirementDate: recordDate(f.properties?.RETIREMENT_DATE) }
+                  : {}),
+                // Only an explicitly structured physical event is accepted; administrative fields never fill it.
+                ...(f.properties?.deactivation !== undefined ? { deactivation: f.properties.deactivation } : {}),
+              },
       },
     }
   })

@@ -1,0 +1,87 @@
+# Native tabs keep their action on the first tap, even while compact.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/canue?lng=-122.764593&lat=53.909784&z=12"
+- extendedWaitUntil:
+    visible: "Map table"
+    timeout: 35000
+- tapOn:
+    id: map-tab-explore
+- assertVisible:
+    id: map-tabs-expanded
+- waitForAnimationToEnd
+- takeScreenshot: expanded
+- swipe:
+    start: 34%,43%
+    end: 44%,59%
+    duration: 620
+- assertVisible:
+    id: map-tabs-compact
+- waitForAnimationToEnd
+- assertVisible:
+    id: map-scale
+- takeScreenshot: compact
+- tapOn:
+    id: map-tab-explore
+- assertVisible:
+    id: map-tabs-expanded
+- waitForAnimationToEnd
+- takeScreenshot: expandedAgain
+- swipe:
+    start: 35%,59%
+    end: 35%,42%
+    duration: 500
+- assertVisible:
+    id: map-tabs-compact
+- tapOn:
+    id: map-tab-maps
+- assertVisible: "Search maps"
+- tapOn:
+    id: map-tab-saved
+- assertVisible: "Favourites"
+- assertVisible:
+    id: map-tabs-expanded
+- tapOn:
+    id: map-tab-maps
+- assertVisible: "Search maps"
+- assertNotVisible: "Close"
+- tapOn:
+    id: map-tab-explore
+- assertVisible:
+    id: map-tabs-expanded
+- tapOn:
+    id: map-tab-saved
+- assertVisible: "Favourites"
+- tapOn:
+    id: map-tab-field
+- assertVisible: "Record here"
+- waitForAnimationToEnd
+- swipe:
+    start: 58%,54%
+    end: 32%,42%
+    duration: 650
+- assertVisible:
+    id: map-tabs-compact
+- waitForAnimationToEnd
+- takeScreenshot: fieldMoved
+- tapOn:
+    id: map-tab-explore
+- assertVisible: "CANUE.*"
+- assertNotVisible: "Record here"
+- waitForAnimationToEnd
+- takeScreenshot: exploreRestored
+- tapOn:
+    id: map-tab-field
+- assertVisible: "Record here"
+- waitForAnimationToEnd
+- takeScreenshot: fieldRestored
+- tapOn:
+    id: map-tab-explore
+- assertVisible: "CANUE.*"
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd
+- assertVisible:
+    id: map-tab-saved
+- takeScreenshot: landscape
+- setOrientation: PORTRAIT

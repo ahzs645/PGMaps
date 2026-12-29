@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "slug": "unbc-from-the-inside",
+  "title": "UNBC from the inside",
+  "kind": "map-story",
+  "theme": "emerald",
+  "owner": "PGMaps",
+  "updated": "2026-12-27",
+  "region": "Prince George, British Columbia",
+  "status": "Story prototype",
+  "summary": "Follow UNBC’s indoor street from a concrete shell to a campus of nearly 4,000 students. Explore eleven stops on two floor plans alongside scenes from The First Ten Years.",
+  "image": {
+    "src": "/data/story-documents/unbc/frames/3470.png",
+    "alt": "The anniversary procession crosses the Agora at UNBC."
+  },
+  "sourceNote": "Archival video by the UNBC Office of Communications, digitized by the Northern BC Archives. Campus plans derived from OpenIndoorMaps’ public UNBC drawings. Historical context from UNBC History.",
+  "details": [
+    "Three indoor tours revisit the Agora, original academic buildings and northern expansion between 1992 and 2004.",
+    "Room labels follow the present-day map. The film guide includes off-campus events and locations that could not be identified."
+  ],
+  "links": [
+    {
+      "label": "UNBC History",
+      "href": "https://www.unbc.ca/about-unbc/history"
+    },
+    {
+      "label": "Campus maps",
+      "href": "https://www.unbc.ca/about-unbc/campus-maps"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Indoor stops",
+      "value": "11"
+    },
+    {
+      "label": "Floors",
+      "value": "2"
+    },
+    {
+      "label": "Film scenes",
+      "value": "59"
+    }
+  ],
+  "layers": [
+    {
+      "id": "floor-1",
+      "label": "Campus floor 1",
+      "type": "boundary",
+      "checked": true
+    },
+    {
+      "id": "floor-2",
+      "label": "Campus floor 2",
+      "type": "boundary",
+      "checked": false
+    },
+    {
+      "id": "reference",
+      "label": "Selected room",
+      "type": "boundary",
+      "checked": false
+    }
+  ],
+  "legend": [
+    {
+      "label": "Rooms",
+      "color": "#96bdb5"
+    },
+    {
+      "label": "Halls and shared spaces",
+      "color": "#fae2a9"
+    }
+  ],
+  "scenes": [
+    {
+      "title": "Before the doors opened",
+      "label": "Before the doors opened",
+      "text": "How a petition led to a campus on Cranbrook Hill.",
+      "focus": "Prince George",
+      "visibleLayerIds": [
+        "floor-1",
+        "floor-2"
+      ]
+    },
+    {
+      "title": "The indoor street",
+      "label": "The indoor street",
+      "text": "From the dining hall through the Agora to the library.",
+      "focus": "Prince George",
+      "visibleLayerIds": [
+        "floor-1",
+        "reference"
+      ]
+    },
+    {
+      "title": "One floor up",
+      "label": "One floor up",
+      "text": "Senate Chambers, Canfor Lecture Theatre and the research rotunda.",
+      "focus": "Prince George",
+      "visibleLayerIds": [
+        "floor-2",
+        "reference"
+      ]
+    },
+    {
+      "title": "Opening day",
+      "label": "Opening day",
+      "text": "The August 1994 procession and ceremony.",
+      "focus": "Prince George",
+      "visibleLayerIds": []
+    },
+    {
+      "title": "Beyond the hill",
+      "label": "Beyond the hill",
+      "text": "Regional teaching, research and the Timberwolves.",
+      "focus": "Prince George",
+      "visibleLayerIds": []
+    },
+    {
+      "title": "A longer street",
+      "label": "A longer street",
+      "text": "The Bentley link and two new buildings.",
+      "focus": "Prince George",
+      "visibleLayerIds": [
+        "floor-1",
+        "reference"
+      ]
+    },
+    {
+      "title": "Ten years on",
+      "label": "Ten years on",
+      "text": "The founders return to the Agora in 2004.",
+      "focus": "Prince George",
+      "visibleLayerIds": []
+    }
+  ],
+  "files": [
+    {
+      "label": "Indoor plans",
+      "detail": "Two present-day floors and selected room highlights"
+    },
+    {
+      "label": "Film guide",
+      "detail": "59 timecoded stills with place notes"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "document": {
+      "schema": "pgmaps-editorial-v1",
+      "data": "/data/story-documents/unbc/story.json"
+    },
+    "options": {
+      "sectionUrl": true
+    },
+    "map": {
+      "center": [
+        -122.81388,
+        53.89297
+      ],
+      "zoom": 16.52,
+      "minZoom": 0,
+      "maxZoom": 22,
+      "basemap": "auto"
+    },
+    "layers": [
+      {
+        "id": "floor-1",
+        "data": "/data/story-documents/unbc/floor-1.geojson",
+        "format": "geojson",
+        "geometry": "polygon",
+        "idProperty": "id",
+        "labelProperty": "name",
+        "fillColor": "#faf5e6",
+        "fillOpacity": 1,
+        "lineColor": "#325854",
+        "lineWidth": 0.85,
+        "lineOpacity": 0.94,
+        "category": {
+          "property": "paint",
+          "colors": {
+            "base": "#faf5e6",
+            "rooms": "#96bdb5",
+            "hall": "#fae2a9",
+            "stairs": "#7f96a5"
+          },
+          "fallback": "#faf5e6"
+        },
+        "attribution": "OpenIndoorMaps"
+      },
+      {
+        "id": "floor-2",
+        "data": "/data/story-documents/unbc/floor-2.geojson",
+        "format": "geojson",
+        "geometry": "polygon",
+        "idProperty": "id",
+        "labelProperty": "name",
+        "fillColor": "#faf5e6",
+        "fillOpacity": 1,
+        "lineColor": "#325854",
+        "lineWidth": 0.85,
+        "lineOpacity": 0.94,
+        "category": {
+          "property": "paint",
+          "colors": {
+            "base": "#faf5e6",
+            "rooms": "#96bdb5",
+            "hall": "#fae2a9",
+            "stairs": "#7f96a5"
+          },
+          "fallback": "#faf5e6"
+        },
+        "attribution": "OpenIndoorMaps"
+      },
+      {
+        "id": "reference",
+        "data": "/data/story-documents/unbc/references.geojson",
+        "geometry": "polygon",
+        "format": "geojson",
+        "idProperty": "id",
+        "labelProperty": "name",
+        "fillColor": "#d46538",
+        "lineColor": "#80361c",
+        "fillOpacity": 0.94,
+        "lineOpacity": 1,
+        "lineWidth": 1,
+        "attribution": "OpenIndoorMaps"
+      }
+    ],
+    "places": []
+  }
+}

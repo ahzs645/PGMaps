@@ -1,30 +1,24 @@
 import { useMemo, useCallback, useEffect } from 'react'
 import { SpinnerWheel, useSpinnerWheelState } from '@firstform/spinnerwheel'
-import '@firstform/spinnerwheel/styles'
 import './RouletteWheel.css'
-import type { WheelEntry } from '@firstform/spinnerwheel'
+import { wheelChoices, wheelSound, type WheelSound } from '@/lib/mapApps/wheel'
 import type { RouletteRestaurant } from '../../types'
 
 interface RouletteWheelProps {
+  sound: WheelSound
   restaurants: RouletteRestaurant[]
   onSpinStart: () => void
   onSpinComplete: (winner: RouletteRestaurant) => void
 }
 
-export function RouletteWheel({ restaurants, onSpinStart, onSpinComplete }: RouletteWheelProps) {
-  const initialEntries: WheelEntry[] = useMemo(
-    () =>
-      restaurants.map((r, i) => ({
-        id: r.details_url || `restaurant-${i}`,
-        name: r.name,
-      })),
-    [restaurants],
-  )
+export function RouletteWheel({ restaurants, sound, onSpinStart, onSpinComplete }: RouletteWheelProps) {
+  const volume = wheelSound(sound)
+  const initialEntries = useMemo(() => wheelChoices(restaurants.map((r) => r.name)), [restaurants])
 
   const wheel = useSpinnerWheelState({
     initialEntries,
     onWinnerSelected: (winnerEntry) => {
-      const winner = restaurants.find((r) => r.name === winnerEntry.name)
+      const winner = restaurants[Number(winnerEntry.id)]
       if (winner) onSpinComplete(winner)
     },
   })
@@ -84,7 +78,9 @@ export function RouletteWheel({ restaurants, onSpinStart, onSpinComplete }: Roul
             onSegmentChange={wheel.handleSegmentChange}
             onWinnerPopupClose={wheel.closeWinnerPopup}
             showEntryInput={false}
-            audioEnabled={true}
+            audioEnabled={sound !== 'off'}
+            tickVolume={volume.tick}
+            celebrationVolume={volume.winner}
             confettiEnabled={false}
             tickPath={`${import.meta.env.BASE_URL}media/spinner-wheel-tick.mp3`}
             celebrationPath={`${import.meta.env.BASE_URL}media/spinner-wheel-celebration.mp3`}

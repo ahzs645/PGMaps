@@ -1,13 +1,18 @@
+import { openWorkbench } from './road-workbench'
+import { replaceSavedProjectWhenAsked } from './road-files'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
+import { choose, optionLabels } from './styled-select'
+import { pressChartToggle, profilePanel } from './road-chart-toggles'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 15_000, viewport: { width: 1512, height: 982 } })
 test.setTimeout(180_000)
 
 const EXAMPLE = new URL('../../docs/forestry-road-design/examples/switchback-review.json', import.meta.url)
 
-const roads = (page: Page) => page.getByRole('combobox', { name: 'Active road', exact: true }).locator('option')
+const roads = (page: Page) => page.getByRole('combobox', { name: 'Active road', exact: true })
+const countRoads = async (page: Page) => (await optionLabels(roads(page))).length
 const activeRoad = (page: Page) => page.getByRole('combobox', { name: 'Active road', exact: true })
 
 async function prepare(page: Page) {
@@ -16,7 +21,9 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  // Reopening a saved file meets the project it was saved from: open the file in its place.
+  await replaceSavedProjectWhenAsked(page)
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors
 }
@@ -44,11 +51,10 @@ async function saveProject(page: Page): Promise<RoadProject> {
 }
 
 async function chooseLayout(page: Page, name: string) {
-  await page
-    .getByTestId('road-workspace-header')
-    .getByRole('combobox', { name: 'Road view layout', exact: true })
-    .click()
-  await page.getByRole('option', { name, exact: true }).click()
+  await choose(
+    page.getByTestId('road-workspace-header').getByRole('combobox', { name: 'Road view layout', exact: true }),
+    { label: name },
+  )
 }
 
 async function openSwitchbackTools(page: Page) {
@@ -73,7 +79,7 @@ async function setNumber(tools: Locator, label: string, value: number) {
 
 /** The reference construction in docs/forestry-road-design/switchbacks.md. */
 async function stageReference(tools: Locator, direction: 'Left' | 'Right' = 'Left') {
-  await tools.getByRole('combobox', { name: 'Switchback turn', exact: true }).selectOption(direction.toLowerCase())
+  await choose(tools.getByRole('combobox', { name: 'Switchback turn', exact: true }), direction.toLowerCase())
   await setNumber(tools, 'Switchback radius (m)', 40)
   await setNumber(tools, 'Entry straight (m)', 50)
   await setNumber(tools, 'Middle straight (m)', 10)
@@ -94,7 +100,7 @@ test('a switchback alternative is staged, created, reviewed in linked views, sav
   const original = initial.alignments.find((a) => a.id === initial.activeAlignmentId)!
   const tools = await openSwitchbackTools(page)
   // Active road lives in the Design tab, so count the roads once it is showing.
-  const roadCount = await roads(page).count()
+  const roadCount = await countRoads(page)
   expect(roadCount).toBe(initial.alignments.length)
   const preview = await stageReference(tools)
   const endElevation = Number(
@@ -109,7 +115,7 @@ test('a switchback alternative is staged, created, reviewed in linked views, sav
   await expect(preview).toContainText('Added length265.7 m')
 
   await tools.getByRole('button', { name: 'Create switchback alternative', exact: true }).click()
-  await expect(roads(page)).toHaveCount(roadCount + 1)
+  await expect.poll(() => countRoads(page)).toBe(roadCount + 1)
   await expect(activeRoad(page)).toContainText('left switchback R40')
   await expect(page.getByTestId('road-workspace-header').getByRole('status')).toContainText(
     'Created a left switchback alternative',
@@ -144,16 +150,20 @@ test('a switchback alternative is staged, created, reviewed in linked views, sav
     await expect(row.locator('td').nth(1)).toHaveText('L · 90°')
     await expect(row.locator('td').nth(2)).toHaveText('40')
   }
+  // Review is the table's last column.
   await expect(
     curveRows
       .nth(curveCount - 1)
       .locator('td')
-      .nth(5),
+      .last(),
   ).toHaveText(/^(1 review flag|\d+ review flags)$/)
   await data.getByRole('button', { name: `Review curve ${lastId}`, exact: true }).click()
   const review = data.getByTestId('road-selected-curve-review')
   await expect(review).toBeVisible()
-  await expect(review).toContainText('BC/EC bound the circular curve. No spirals are fitted.')
+  // The method opens from its info button rather than sitting open under the review.
+  await review.getByRole('button', { name: 'How this is calculated', exact: true }).click()
+  await expect(page.getByRole('tooltip')).toContainText('BC/EC bound the circular curve. No spirals are fitted.')
+  await page.keyboard.press('Escape')
   await expect(review).toContainText('Inside formation radius')
   await expect(review).toContainText('Vehicle swept path not checked.')
   const ec = review.getByRole('button', { name: `${lastId} EC station`, exact: true })
@@ -178,13 +188,12 @@ test('a switchback alternative is staged, created, reviewed in linked views, sav
 
   // The horizontal-curve band lies under the profile with the other engineering bands.
   const bands = page.getByTestId('road-engineering-bands')
-  const toggle = bands.getByRole('button', { name: /Grade, curve, template & material bands/ })
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await pressChartToggle(page, profilePanel(page), 'Grade, curve, template & material bands', true)
   await expect(bands.locator('text', { hasText: 'H curve' })).toHaveCount(1)
 
   // Creation is one normal undoable edit.
   await page.getByRole('button', { name: 'Undo road edit', exact: true }).click()
-  await expect(roads(page)).toHaveCount(roadCount)
+  await expect.poll(() => countRoads(page)).toBe(roadCount)
   expect(await saveProject(page)).toEqual(initial)
   expect(errors).toEqual([])
 })
@@ -196,7 +205,7 @@ async function openExample(page: Page) {
     mimeType: 'application/json',
     buffer: readFileSync(EXAMPLE),
   })
-  await expect(page.locator('dl').filter({ hasText: 'Coverage' }).first()).toContainText('1,695 m')
+  await expect(page.locator('#road-summary-measurements')).toContainText('1,695 m')
 }
 
 test('a design vehicle swept path checks the switchback as one turn, frames it, and saves', async ({ page }) => {
@@ -223,6 +232,19 @@ test('a design vehicle swept path checks the switchback as one turn, frames it, 
   await expect(page.getByText('Outer wheel paths', { exact: true })).toBeVisible()
   await expect(page.getByText('Wheels outside formation less clearance', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Legend', exact: true }).click()
+  // Map settings shows or hides the swept path without the Swept path view: off, the legend drops its rows.
+  await page.getByRole('button', { name: 'Map display settings', exact: true }).first().click()
+  const settings = page.getByRole('dialog', { name: 'Map display settings', exact: true })
+  const sweptRow = settings.getByRole('checkbox', { name: 'Vehicle swept path', exact: true })
+  await expect(sweptRow).toBeChecked()
+  await sweptRow.uncheck()
+  await page.getByRole('button', { name: 'Close map settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Legend', exact: true }).click()
+  await expect(page.getByText('Outer wheel paths', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Legend', exact: true }).click()
+  await page.getByRole('button', { name: 'Map display settings', exact: true }).first().click()
+  await settings.getByRole('checkbox', { name: 'Vehicle swept path', exact: true }).check()
+  await page.getByRole('button', { name: 'Close map settings', exact: true }).click()
 
   // The curve review reports the turn a curve belongs to.
   await data.getByRole('tab', { name: 'Horizontal curves', exact: true }).click()
@@ -240,7 +262,10 @@ test('a design vehicle swept path checks the switchback as one turn, frames it, 
   const truck = data.getByRole('spinbutton', { name: 'Truck wheelbase (m)', exact: true })
   await truck.fill('7')
   await truck.press('Tab')
-  await expect(data.getByRole('combobox', { name: 'Design vehicle preset', exact: true })).toHaveValue('custom')
+  await expect(data.getByRole('combobox', { name: 'Design vehicle preset', exact: true })).toHaveAttribute(
+    'data-value',
+    'custom',
+  )
   // A longer truck tracks further inside: the switchback needs widening again at zero clearance.
   await expect(summary).toContainText('1 of 6 turns need wider formation')
   await expect(summary).toContainText('Loaded log truck + pole trailer (edited)')
@@ -275,15 +300,15 @@ test('the documented switchback example opens with three complete alternatives',
     mimeType: 'application/json',
     buffer: Buffer.from(example),
   })
-  await expect(roads(page)).toHaveCount(3)
+  await expect.poll(() => countRoads(page)).toBe(3)
   await expect(activeRoad(page)).toContainText('Left return')
-  const summary = page.locator('dl').filter({ hasText: 'Coverage' }).first()
+  const summary = page.locator('#road-summary-measurements')
   await expect(summary).toContainText('1,695 m')
   await expect(summary).toContainText('100%')
-  await activeRoad(page).selectOption({ label: 'Baseline hillside road · synthetic training' })
+  await choose(activeRoad(page), { label: 'Baseline hillside road · synthetic training' })
   await expect(summary).toContainText('1,429 m')
   await expect(summary).toContainText('100%')
-  await activeRoad(page).selectOption({ label: 'Right return · R40 m / +3% assumptions · synthetic' })
+  await choose(activeRoad(page), { label: 'Right return · R40 m / +3% assumptions · synthetic' })
   await expect(summary).toContainText('1,695 m')
   await expect(summary).toContainText('100%')
   expect(errors).toEqual([])
@@ -305,7 +330,7 @@ for (const viewport of [
     test('switchback tools fit the phone sidebar and create an alternative', async ({ page }, info) => {
       const errors = await prepare(page)
       const tools = await openSwitchbackTools(page)
-      const roadCount = await roads(page).count()
+      const roadCount = await countRoads(page)
       expect(roadCount).toBeGreaterThan(0)
       await stageReference(tools, 'Right')
       const overflow = await tools.evaluate((element) => {
@@ -327,9 +352,9 @@ for (const viewport of [
       await press(create)
       // Phones close the controls after creation so the new road is visible on the map.
       await expect(page.getByRole('button', { name: 'Show road controls', exact: true })).toBeVisible()
-      await expect(page.locator('dl').filter({ hasText: 'Coverage' }).first()).toContainText('1,695 m')
+      await expect(page.locator('#road-summary-measurements')).toContainText('1,695 m')
       await press(page.getByRole('button', { name: 'Show road controls', exact: true }))
-      await expect(roads(page)).toHaveCount(roadCount + 1)
+      await expect.poll(() => countRoads(page)).toBe(roadCount + 1)
       await expect(activeRoad(page)).toContainText('right switchback R40')
       expect(errors).toEqual([])
     })
@@ -361,8 +386,7 @@ for (const viewport of [
       await press(
         page.getByRole('tablist', { name: 'Visible road pane', exact: true }).getByRole('tab', { name: 'Detail' }),
       )
-      await press(page.getByRole('combobox', { name: 'Road detail view', exact: true }))
-      await press(page.getByRole('option', { name: 'Swept path', exact: true }))
+      await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: 'Swept path' })
       const panel = page.getByTestId('road-swept-path')
       await press(panel.getByRole('button', { name: 'Check a design vehicle', exact: true }))
       const turn = panel.getByTestId('road-swept-turn').filter({ hasText: 'switchback' })

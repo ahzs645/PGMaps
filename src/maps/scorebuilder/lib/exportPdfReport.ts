@@ -1,7 +1,8 @@
 import { jsPDF } from 'jspdf'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import type { ScoredBoundaryRegion, ScoreMetricDefinition, ScoreMethodSettings } from '../types'
-import { formatAggregationMethod, formatNormalizationMethod } from '../components/scoreBuilderPanelUtils'
+import { captureMapImage } from '@/lib/mapImageCapture'
+import type { ScoredBoundaryRegion, ScoreMethodSettings } from '../types'
+import { indexReport } from '@/lib/mapApps/labReport'
 
 export interface PdfReportOptions {
   map: MapLibreMap | null
@@ -10,27 +11,12 @@ export interface PdfReportOptions {
   equationPreview: string
   methodSettings: ScoreMethodSettings
   scoredRegions: ScoredBoundaryRegion[]
-  metrics: ScoreMetricDefinition[]
+  /** Metrics carrying weight in the index, not every metric the app knows. */
+  activeMetricCount: number
   scoreSpread: { min: number; max: number; average: number }
 }
 
 const PAGE_MARGIN = 14
-const TOP_REGION_ROWS = 30
-
-/** Captures the map canvas inside a render frame (the GL buffer reads back blank otherwise). */
-function captureMapImage(map: MapLibreMap): Promise<{ dataUrl: string; width: number; height: number } | null> {
-  return new Promise((resolve) => {
-    map.once('render', () => {
-      try {
-        const canvas = map.getCanvas()
-        resolve({ dataUrl: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height })
-      } catch {
-        resolve(null)
-      }
-    })
-    map.triggerRepaint()
-  })
-}
 
 export async function exportPdfReport({
   map,
@@ -39,10 +25,22 @@ export async function exportPdfReport({
   equationPreview,
   methodSettings,
   scoredRegions,
-  metrics,
+  activeMetricCount,
   scoreSpread,
 }: PdfReportOptions): Promise<void> {
+  const report = indexReport(methodSettings, activeMetricCount, scoreSpread, scoredRegions)
+  const { columns } = report
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  // The brand chosen for exports: its faces (with its PDF fonts on) and its table design's head and rules.
+  const [{ brandForExport }, { brandHelvetica, configurePdfBrand }, { exportLook, tableDesign }] = await Promise.all([
+    import('@/branding/store'),
+    import('@/branding/pdf'),
+    import('@/branding/reportLook'),
+  ])
+  const { brand } = await brandForExport()
+  if (brand) brandHelvetica(doc, configurePdfBrand(doc, brand))
+  const look = exportLook(brand)
+  const design = look?.table ? tableDesign(look.table) : null
   const pageWidth = doc.internal.pageSize.getWidth()
   const contentWidth = pageWidth - PAGE_MARGIN * 2
   let cursorY = PAGE_MARGIN
@@ -55,7 +53,7 @@ export async function exportPdfReport({
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(110)
-  doc.text(`PGMaps Index Lab report · ${new Date().toISOString().slice(0, 10)}`, PAGE_MARGIN, cursorY)
+  doc.text(report.stamp, PAGE_MARGIN, cursorY)
   cursorY += 6
   doc.setTextColor(40)
   const descriptionLines = doc.splitTextToSize(description, contentWidth)
@@ -69,17 +67,7 @@ export async function exportPdfReport({
   cursorY += 5
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
-  const activeMetrics = metrics.length
-  const methodLines = doc.splitTextToSize(
-    [
-      `Normalization: ${formatNormalizationMethod(methodSettings.normalization)}`,
-      `Aggregation: ${formatAggregationMethod(methodSettings.aggregation)}`,
-      `Missing data policy: ${methodSettings.missingData}`,
-      `Active metrics: ${activeMetrics}`,
-      `Score spread: ${scoreSpread.min.toFixed(1)} – ${scoreSpread.max.toFixed(1)} (average ${scoreSpread.average.toFixed(1)})`,
-    ].join('\n'),
-    contentWidth,
-  )
+  const methodLines = doc.splitTextToSize(report.method, contentWidth)
   doc.text(methodLines, PAGE_MARGIN, cursorY)
   cursorY += methodLines.length * 4 + 3
 
@@ -96,15 +84,20 @@ export async function exportPdfReport({
   // Map snapshot
   if (map) {
     const image = await captureMapImage(map)
-    if (image) {
-      const imageHeight = Math.min(120, (image.height / image.width) * contentWidth)
-      const pageHeight = doc.internal.pageSize.getHeight()
-      if (cursorY + imageHeight > pageHeight - PAGE_MARGIN) {
-        doc.addPage()
-        cursorY = PAGE_MARGIN
-      }
-      doc.addImage(image.dataUrl, 'PNG', PAGE_MARGIN, cursorY, contentWidth, imageHeight)
-      cursorY += imageHeight + 6
+    const imageHeight = Math.min(120, (image.canvas.height / image.canvas.width) * contentWidth)
+    const pageHeight = doc.internal.pageSize.getHeight()
+    if (cursorY + imageHeight > pageHeight - PAGE_MARGIN) {
+      doc.addPage()
+      cursorY = PAGE_MARGIN
+    }
+    doc.addImage(image.canvas.toDataURL('image/png'), 'PNG', PAGE_MARGIN, cursorY, contentWidth, imageHeight)
+    cursorY += imageHeight + 4
+    if (image.attribution) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(7)
+      doc.setTextColor(110)
+      doc.text(image.attribution, PAGE_MARGIN, cursorY)
+      doc.setTextColor(40)
     }
   }
 
@@ -113,37 +106,34 @@ export async function exportPdfReport({
   cursorY = PAGE_MARGIN
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
-  doc.text(`Top ${Math.min(TOP_REGION_ROWS, scoredRegions.length)} regions`, PAGE_MARGIN, cursorY)
+  doc.text(report.rankingTitle, PAGE_MARGIN, cursorY)
   cursorY += 7
 
-  const columns: Array<{ label: string; width: number; value: (region: ScoredBoundaryRegion) => string }> = [
-    { label: 'Rank', width: 14, value: (region) => `#${region.rank}` },
-    { label: 'Region', width: 74, value: (region) => region.region.name },
-    { label: 'Code', width: 26, value: (region) => region.region.code },
-    { label: 'Score', width: 18, value: (region) => region.score.toFixed(1) },
-    {
-      label: 'Score interval',
-      width: 30,
-      value: (region) => `${region.scoreInterval[0].toFixed(1)}–${region.scoreInterval[1].toFixed(1)}`,
-    },
-    { label: 'Confidence', width: 20, value: (region) => region.rankConfidence },
-  ]
-
-  doc.setFontSize(8)
-  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(design?.header.label ? 7 : 8)
+  doc.setFont('helvetica', design && !design.header.bold ? 'normal' : 'bold')
+  if (design) doc.setTextColor(design.header.colour)
   let columnX = PAGE_MARGIN
   columns.forEach((column) => {
-    doc.text(column.label, columnX, cursorY)
+    // A design that sets its heads as labels prints them in tracked capitals, as the brand's reports do.
+    doc.text(design?.header.label ? column.label.toUpperCase() : column.label, columnX, cursorY, {
+      charSpace: design?.header.label ? design.tracking * 7 * 0.3528 : 0,
+    })
     columnX += column.width
   })
+  doc.setTextColor(40)
   cursorY += 2
-  doc.setDrawColor(180)
+  const headRule = design?.header.rule ?? design?.body.rule
+  if (headRule) {
+    doc.setDrawColor(headRule.colour)
+    doc.setLineWidth(headRule.pt * 0.3528)
+  } else doc.setDrawColor(180)
   doc.line(PAGE_MARGIN, cursorY, pageWidth - PAGE_MARGIN, cursorY)
+  doc.setLineWidth(0.2)
   cursorY += 4
 
   doc.setFont('helvetica', 'normal')
   const pageHeight = doc.internal.pageSize.getHeight()
-  for (const region of scoredRegions.slice(0, TOP_REGION_ROWS)) {
+  for (const region of report.rows) {
     if (cursorY > pageHeight - PAGE_MARGIN) {
       doc.addPage()
       cursorY = PAGE_MARGIN
@@ -164,11 +154,8 @@ export async function exportPdfReport({
   }
   doc.setFontSize(7.5)
   doc.setTextColor(110)
-  const footerLines = doc.splitTextToSize(
-    'Generated by the PGMaps Index Lab. Scores are exploratory composites of public datasets; review the methodology and data caveats before policy use.',
-    contentWidth,
-  )
+  const footerLines = doc.splitTextToSize(report.footer, contentWidth)
   doc.text(footerLines, PAGE_MARGIN, cursorY)
 
-  doc.save('score-builder-report.pdf')
+  doc.save('index-lab-report.pdf')
 }

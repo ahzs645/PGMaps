@@ -1,0 +1,87 @@
+{
+  "local_assets": {
+    "closures-2021-closed": {
+      "features": 6,
+      "bytes": 3920,
+      "sha256": "0a0f5f6c0b74bbc24eede7c85278cf4577cc32e873a65676eaebb451741f49c6"
+    },
+    "closures-2021-conflicting": {
+      "features": 1,
+      "bytes": 924,
+      "sha256": "7d4e743fac8ed6107487f3e21387758cf69f4864ce94564aa59bcbd38c8f53f2"
+    },
+    "closures-2021-restricted": {
+      "features": 2,
+      "bytes": 1376,
+      "sha256": "67afae0542e510dd64f66b35e2bf0ace52251d464a23631e9aa79c86057b526d"
+    },
+    "closures-2021-uncertain": {
+      "features": 1,
+      "bytes": 860,
+      "sha256": "b6823880860ca4bc3b2a3fe6066cfd4dc59b5f93bd82785a0ecaca73b11e90f8"
+    },
+    "ferry": {
+      "features": 56,
+      "bytes": 35072,
+      "sha256": "f1b9cdacea9c13498a7962190dea378e336ec8e0b95910267a9f8f4c31108cfb"
+    },
+    "pipeline": {
+      "features": 25,
+      "bytes": 21544,
+      "sha256": "c76858b0ce7c625bbe950db0740a0b60345bacdd28af9f9e95076d6f0d847985"
+    },
+    "ports": {
+      "features": 43,
+      "bytes": 6083,
+      "sha256": "daea3d450017d502df5088de1074aa6ca3def930503609c3dd79c39f5b01ae0f"
+    },
+    "power": {
+      "features": 50,
+      "bytes": 36957,
+      "sha256": "e2baf1f92a941f77bfe242084bafbe3fe84fea58bf6a8536a903f5c78ba4d4c2"
+    },
+    "rail": {
+      "features": 3943,
+      "bytes": 811008,
+      "sha256": "a329f6d8d8151892164a0cd89655dbcfb29d8553201e2694b5aa10642f9a67cb"
+    },
+    "road-recovery": {
+      "features": 11,
+      "bytes": 55914,
+      "sha256": "7ba4557e86b3c46e5c69c5356d34fa2b2dd9ca3bb9f72aa62e6f69471df28868"
+    },
+    "roads-paved": {
+      "features": 627,
+      "bytes": 176806,
+      "sha256": "d658c9d545a97f7ee1bc8ab8f6224445c1a5e812358ab78a5faaeff0bdf13eac"
+    },
+    "roads-unpaved": {
+      "features": 38,
+      "bytes": 14049,
+      "sha256": "a5e6ee2d87d52e1aedcdd6c70cbf58cb3a374ef5dac8ef80ba56a4c0bb98e67c"
+    },
+    "roads": {
+      "features": 665,
+      "bytes": 190813,
+      "sha256": "e771fcef1d9a00aacfdac7f66e966c2f35d5d1405eeb7eb642b0408380cddd31"
+    },
+    "terminals": {
+      "features": 104,
+      "bytes": 16433,
+      "sha256": "9a5a58389bd81f97636373da6588881d36d7b4bfe066dc6f0363e5064356ce52"
+    }
+  },
+  "external_asset": {
+    "url": "https://services1.arcgis.com/xeMpV7tU1t4KD3Ei/ArcGIS/rest/services/CSM_2021_Flood_Extent_Boundary/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID%2CName&outSR=4326&f=geojson",
+    "validated_features": 3,
+    "bundled": false
+  },
+  "road_and_ferry_input": {
+    "dataset": "https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f",
+    "archive_url": "https://geo.statcan.gc.ca/nrn_rrn/bc/nrn_rrn_bc_GPKG.zip",
+    "archive_sha256": "9ae6fb8069a46c4a745571871bf068bdd9d978da745001fd0f8462bfb3b82842",
+    "english_geopackage": "NRN_BC_14_0_GPKG_en.gpkg",
+    "vintage": "2018 archive package",
+    "licence": "https://open.canada.ca/en/open-government-licence-canada"
+  }
+}

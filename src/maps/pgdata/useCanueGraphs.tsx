@@ -70,7 +70,9 @@ export function useCanueGraphs({
     return activeCanueBoundaryData.data.features.flatMap((feature, index) => {
       const boundaryId = String(feature.properties?.boundaryId ?? feature.id ?? index)
       const boundaryName = String(feature.properties?.boundaryName ?? feature.properties?.name ?? feature.id ?? index)
-      const value = Number(feature.properties?.[activeCanueBoundaryProperty])
+      const raw = feature.properties?.[activeCanueBoundaryProperty]
+      if (raw == null || (typeof raw === 'string' && !raw.trim())) return []
+      const value = Number(raw)
       if (!Number.isFinite(value)) return []
       return [
         {

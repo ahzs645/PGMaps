@@ -1,0 +1,24 @@
+{
+  "id": "district-of-sparwood",
+  "name": "District of Sparwood",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://sparwood.civicweb.net/document/52967",
+  "sourceDate": "2025",
+  "retrieved": "2026-12-23",
+  "note": "Official Community Plan, wording added by Bylaw 1357, 2025; the four groups are a bulleted list there, and the bullets and a margin note are left out here.",
+  "statement": "Sparwood is located in the asserted traditional territory of the Ktunaxa Nation, which is comprised of four member groups: ʔakisq̓nuk First Nation (Windermere); ʔaq̓am - St Mary’s (Cranbrook); Yaq̓it ʔa·knuq‡iʾit - Tobacco Plans Indian Band (Grasmere); and Yaqan Nuʔkiy - Lower Kootenay Indian Band (Creston).",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From the Official Community Plan, which says “asserted”.",
+  "acknowledges": ["Ktunaxa Nation", "ʔakisq̓nuk First Nation", "ʔaq̓am", "Yaq̓it ʔa·knuq‡iʾit", "Yaqan Nuʔkiy"],
+  "territoryOf": ["Ktunaxa Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 49.73333,
+      "longitude": -114.88583,
+      "acknowledges": ["Ktunaxa Nation", "ʔakisq̓nuk First Nation", "ʔaq̓am", "Yaq̓it ʔa·knuq‡iʾit", "Yaqan Nuʔkiy"]
+    }
+  ]
+}

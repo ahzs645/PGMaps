@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AlterationBreakdown, AnalysisResult } from './types'
 import {
   adjustedPercent,
+  alterationDistanceMeters,
   assessVia,
   existingOpeningContribution,
   finalRating,
@@ -16,6 +17,13 @@ import {
   retentionLevelFor,
   table2Class,
   viaStepStatuses,
+  viewpointTypeOf,
+  assessAtCapture,
+  hasStep4,
+  movedStation,
+  reviewAtStation,
+  routeStep4Patch,
+  topLevelStep4,
   type OcularResult,
   type ViaReview,
 } from './via'
@@ -306,6 +314,37 @@ describe('viaStepStatuses', () => {
 })
 
 describe('review storage and FS1252 hand-off', () => {
+  it("keeps each view's 3.2.1 type on its record, and reads the review's own only at the assessment station", () => {
+    const review = parseViaReview({
+      viewpointType: 2,
+      viewpointRecords: { Bay: { significance: 'High (5)', type: 3 }, Dock: { type: 9 }, Ferry: { reason: 'Ferry' } },
+    })!
+    expect(review.viewpointRecords).toEqual({
+      Bay: { significance: 'High (5)', type: 3 },
+      Ferry: { reason: 'Ferry' },
+    })
+    expect(viewpointTypeOf(review, 'Bay', false)).toBe(3)
+    expect(viewpointTypeOf(review, 'Bay', true)).toBe(3)
+    expect(viewpointTypeOf(review, 'Ferry', true)).toBe(2)
+    expect(viewpointTypeOf(review, 'Ferry', false)).toBeNull()
+    expect(viewpointTypeOf(review, null, true)).toBe(2)
+  })
+
+  it('keeps a view’s standing and its earlier viewpoint, and drops values it does not know', () => {
+    const review = parseViaReview({
+      viewpointRecords: {
+        Bay: { standing: 'supplemental', earlierViewpoint: '  VP 3 at the bridge ', sameAsEarlier: 'partly' },
+        Dock: { standing: 'primary', sameAsEarlier: 'maybe', type: 3 },
+      },
+    })!
+    expect(review.viewpointRecords?.Bay).toMatchObject({
+      standing: 'supplemental',
+      sameAsEarlier: 'partly',
+    })
+    expect(review.viewpointRecords?.Bay.earlierViewpoint?.trim()).toBe('VP 3 at the bridge')
+    expect(review.viewpointRecords?.Dock).toEqual({ type: 3 })
+  })
+
   it('drops anything it does not recognise', () => {
     const parsed = parseViaReview({
       ocular: { visibleness: 'glaring', scale: 'small', shape: 'natural', onBoundary: 'yes' },
@@ -323,8 +362,12 @@ describe('review storage and FS1252 hand-off', () => {
       retentionNetted: false,
       viewpointType: 4,
       rationale: '',
+      visualsNote: '',
     })
     expect(parseViaReview('nope')).toBeUndefined()
+    expect(parseViaReview({ visualsNote: 'Block overlaps EVQO Modification.' })?.visualsNote).toBe(
+      'Block overlaps EVQO Modification.',
+    )
   })
 
   it('fills the five FS1252 design rows and leaves number, size and spacing off the form', () => {
@@ -337,6 +380,37 @@ describe('review storage and FS1252 hand-off', () => {
       retentionAlreadyNetted: false,
       notes: 'Opening follows the hollow.',
     })
+  })
+
+  it('says which design rows are the reviewer’s and which the model measured', () => {
+    // No distance in step 4: the row is the model's measurement, with what it was measured to.
+    const assessment = assessVia({ objectiveId: 'partial-retention', result: fakeResult(), review: FULL_REVIEW })
+    const form = fs1252ReviewFromVia(assessment, FULL_REVIEW)
+    expect(form.designSource).toEqual(['reviewer', 'reviewer', 'reviewer', 'modelled', 'reviewer'])
+    expect(form.modelledDistance).toMatchObject({
+      band: '> 1 and < 8 km',
+      measuredTo: 'the centre of the visible proposal, from the assessment station',
+    })
+    expect(form.modelledDistance!.km).toBeCloseTo(alterationDistanceMeters(fakeResult())! / 1000, 9)
+    // The reviewer's own distance: every row theirs.
+    const own: ViaReview = { ...FULL_REVIEW, design: { ...FULL_REVIEW.design, distance: 1 } }
+    const reviewed = fs1252ReviewFromVia(
+      assessVia({ objectiveId: 'partial-retention', result: fakeResult(), review: own }),
+      own,
+    )
+    expect(reviewed.design).toEqual([0, 0, 0, 1, 0])
+    expect(reviewed.designSource).toEqual(['reviewer', 'reviewer', 'reviewer', 'reviewer', 'reviewer'])
+    // No reviewer entries and no run: nothing given, nothing modelled.
+    const empty = fs1252ReviewFromVia(assessVia({ objectiveId: 'partial-retention', result: null, review: {} }), {})
+    expect(empty.design).toEqual([null, null, null, null, null])
+    expect(empty.designSource).toEqual([null, null, null, null, null])
+    expect(empty.modelledDistance).toBeNull()
+    // No reviewer entries with a run: only distance is ever modelled.
+    const modelledOnly = fs1252ReviewFromVia(
+      assessVia({ objectiveId: 'partial-retention', result: fakeResult(), review: {} }),
+      {},
+    )
+    expect(modelledOnly.designSource).toEqual([null, null, null, 'modelled', null])
   })
 
   it('still gives FS1252 a retention row when netting made it irrelevant', () => {
@@ -415,5 +489,80 @@ describe('harvest systems (3.4.3.3 and 3.4.4)', () => {
 
   it('offers no measured retention when no block records any', () => {
     expect(measuredRetention([clearcut], () => 1000)).toBeNull()
+  })
+})
+
+describe('step 4 per group of views of interest', () => {
+  const review: ViaReview = {
+    ocular: { visibleness: 'easy', scale: 'small', shape: 'natural', onBoundary: false },
+    rationale: 'Earlier, ungrouped',
+    visualsNote: 'Kept',
+    stations: { 'voi-a': { roads: 1, rationale: 'From the bay' } },
+  }
+
+  it("reads a group's own step 4 in place of the review's, and nothing for a group with none", () => {
+    const atA = reviewAtStation(review, 'voi-a')
+    expect(atA).toMatchObject({ roads: 1, rationale: 'From the bay', visualsNote: 'Kept' })
+    expect(atA.ocular).toBeUndefined()
+    const atB = reviewAtStation(review, 'voi-b')
+    expect(atB.rationale).toBeUndefined()
+    expect(atB.visualsNote).toBe('Kept')
+    expect(reviewAtStation(review, null)).toBe(review)
+  })
+
+  it("sends step 4's fields to the group's record and the rest to the review", () => {
+    expect(routeStep4Patch(review, 'voi-b', { retention: 'high', visualsNote: 'Edited' })).toEqual({
+      visualsNote: 'Edited',
+      stations: { 'voi-a': { roads: 1, rationale: 'From the bay' }, 'voi-b': { retention: 'high' } },
+    })
+    expect(routeStep4Patch(review, null, { roads: 2 })).toEqual({ roads: 2 })
+  })
+
+  it('takes an earlier step 4 only as its fields, moves a record to a new lead, and reads stored records back', () => {
+    expect(topLevelStep4(review)).toEqual({ ocular: review.ocular, rationale: 'Earlier, ungrouped' })
+    expect(hasStep4(topLevelStep4(review))).toBe(true)
+    expect(hasStep4({ rationale: '  ' })).toBe(false)
+    expect(movedStation(review, 'voi-a', 'voi-c')).toEqual({ stations: { 'voi-c': review.stations!['voi-a'] } })
+    expect(movedStation(review, 'voi-x', 'voi-c')).toBeNull()
+    const read = parseViaReview({ stations: { 'voi-a': { roads: 9, design: { position: 1 }, visualsNote: 'no' } } })
+    expect(read?.stations?.['voi-a']).toMatchObject({ roads: null, design: { position: 1 } })
+    expect(read?.stations?.['voi-a']).not.toHaveProperty('visualsNote')
+  })
+
+  it("rates a group on a captured view's own figure, leaving out what only a run gives", () => {
+    const judgement = {
+      ocular: { visibleness: 'easy' as const, scale: 'small' as const, shape: 'natural' as const, onBoundary: false },
+      design: {
+        'force-lines': 0 as const,
+        'natural-character': 0 as const,
+        'edge-treatment': 0 as const,
+        position: 0 as const,
+        'number-size-spacing': 0 as const,
+      },
+      roads: 0 as const,
+      retention: null,
+      retentionNetted: true,
+    }
+    const rated = assessAtCapture({
+      objectiveId: 'partial-retention',
+      review: judgement,
+      xPercent: 4,
+      distanceMeters: 2400,
+    })
+    // Distance comes from the view: 2.4 km reads Moderate (0).
+    expect(rated.design.distance).toMatchObject({ rating: 0, measured: { rating: 0 } })
+    expect(rated.y).toBe(0)
+    expect(rated.adjusted?.percent).toBe(4)
+    expect(rated.rating).not.toBeNull()
+    // A partial cut in view needs the run's Table 6 figure: no adjusted figure.
+    expect(
+      assessAtCapture({
+        objectiveId: 'partial-retention',
+        review: judgement,
+        xPercent: 4,
+        distanceMeters: 2400,
+        seesPartialCut: true,
+      }).adjusted,
+    ).toBeNull()
   })
 })

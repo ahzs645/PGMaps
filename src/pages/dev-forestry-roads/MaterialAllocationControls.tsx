@@ -1,9 +1,15 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
+import { insetBox } from '@/components/ui/inset-box'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Field, NumberField, OptionalNumberField, roadFieldClass } from './Controls'
+import { Field, NumberField, OptionalNumberField, roadFieldClass, RoadSelect } from './Controls'
 import { RoadSection } from './SidebarParts'
 import type { AlignmentEngineering, FillRequirement, HaulDirectionRange, SidecastRange } from './engineeringTypes'
 import { MAX_FILL_REQUIREMENTS, MAX_HAUL_DIRECTION_RANGES, MAX_SIDECAST_RANGES } from './allocationPolicy'
+import { EntryProblem } from './InputProblem'
+import { freeStationRange, inputMessage, type InvalidInput } from './inputErrors'
+import { stationEntry, type StationEntry } from './stationEntry'
+import { StationField } from './StationFields'
 
 export function MaterialAllocationControls({
   design: e,
@@ -11,12 +17,18 @@ export function MaterialAllocationControls({
   length,
   requirementsOnly = false,
   layerIds = [],
+  problem,
+  stations = stationEntry(undefined, length),
 }: {
   design: AlignmentEngineering
   onChange: (value: AlignmentEngineering) => void
   length: number
+  /** How the range fields show and take stations: the road's station names when it has them. */
+  stations?: StationEntry
   requirementsOnly?: boolean
   layerIds?: string[]
+  /** The current invalid edit, if any; its message is shown at the range it names. */
+  problem?: InvalidInput
 }) {
   const enable = (value: AlignmentEngineering) =>
     onChange({ ...value, haul: { ...value.haul, enabled: true, allocation: 'economic' } })
@@ -51,6 +63,18 @@ export function MaterialAllocationControls({
       ]),
     ]),
   ]
+  // Requirements on one layer cannot overlap, nor can sidecast ranges: a new one takes free road,
+  // on the first layer that still has some.
+  const freeRequirement = knownLayers
+    .map((layer) => ({
+      layer,
+      range: freeStationRange(
+        (e.fillRequirements ?? []).filter((r) => r.layer === layer),
+        end,
+      ),
+    }))
+    .find((candidate) => candidate.range)
+  const freeSidecast = freeStationRange(e.haul.sidecastRanges ?? [], end)
   return (
     <div className="space-y-3" data-testid="road-material-allocation-policy">
       <RoadSection
@@ -60,17 +84,19 @@ export function MaterialAllocationControls({
         <Button
           size="sm"
           variant="outline"
-          disabled={(e.fillRequirements?.length ?? 0) >= MAX_FILL_REQUIREMENTS || !fillMaterials.length}
+          disabled={
+            (e.fillRequirements?.length ?? 0) >= MAX_FILL_REQUIREMENTS || !fillMaterials.length || !freeRequirement
+          }
           onClick={() =>
+            freeRequirement?.range &&
             enable({
               ...e,
               fillRequirements: [
                 ...(e.fillRequirements ?? []),
                 {
                   id: crypto.randomUUID(),
-                  start: 0,
-                  end,
-                  layer: 'subgrade',
+                  ...freeRequirement.range,
+                  layer: freeRequirement.layer,
                   materialId: fillMaterials[0].id,
                   replaceable: false,
                 },
@@ -80,10 +106,31 @@ export function MaterialAllocationControls({
         >
           Add fill requirement
         </Button>
+        {!fillMaterials.length && (
+          <p className="mt-2 text-2xs text-muted-foreground">Add a ground material in Engineering → Ground first.</p>
+        )}
+        {fillMaterials.length > 0 && !freeRequirement && (
+          <p className="mt-2 text-2xs text-muted-foreground">
+            Every layer already has a requirement over the whole road. Shorten one to add another.
+          </p>
+        )}
         {(e.fillRequirements ?? []).map((r, index) => (
-          <div key={r.id} className="mt-2 space-y-2 rounded border p-2">
+          <div key={r.id} className={cn(insetBox(), 'mt-2 space-y-2')}>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium">Requirement {index + 1}</span>
+              <span className="flex items-center gap-1 text-xs font-medium">
+                Requirement {index + 1}
+                {r.layer === 'subgrade' && /^roadeng-/.test(r.materialId ?? '') && (
+                  <span className="font-normal text-muted-foreground" data-testid="road-fill-requirement-roadeng">
+                    · RoadEng fill type {e.materials.find((m) => m.id === r.materialId)?.name.split(' · ')[0]}
+                    <InfoTip label="About the RoadEng fill type">
+                      RoadEng's subgrade fill material by range (Fill Types). Exporting the road as a RoadEng project
+                      writes this range and material back into the design's station ranges; substitution by quality and
+                      requirements on other layers are not written, as RoadEng's row holds only the subgrade fill's
+                      material.
+                    </InfoTip>
+                  </span>
+                )}
+              </span>
               <Button
                 size="sm"
                 variant="ghost"
@@ -94,34 +141,40 @@ export function MaterialAllocationControls({
               </Button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <NumberField
-                label={`Requirement ${index + 1} start (m)`}
+              <StationField
+                entry={stations}
+                label={`Requirement ${index + 1} start`}
                 value={r.start}
+                error={inputMessage(problem, 'fillRequirements', r.id, 'start')}
                 onChange={(start) => patchRequirement(r.id, { start })}
               />
-              <NumberField
-                label={`Requirement ${index + 1} end (m)`}
+              <StationField
+                entry={stations}
+                label={`Requirement ${index + 1} end`}
                 value={r.end}
+                error={inputMessage(problem, 'fillRequirements', r.id, 'end')}
                 onChange={(value) => patchRequirement(r.id, { end: value })}
               />
               <Field label={`Requirement ${index + 1} layer`}>
-                <NativeSelect
+                <RoadSelect
+                  ariaLabel={`Requirement ${index + 1} layer`}
                   className={roadFieldClass}
                   value={r.layer}
-                  onChange={(event) => patchRequirement(r.id, { layer: event.target.value })}
+                  onValueChange={(value) => patchRequirement(r.id, { layer: value })}
                 >
                   {[...new Set([...knownLayers, r.layer])].map((id) => (
                     <option key={id} value={id}>
                       {id === 'subgrade' ? 'Subgrade fill' : id === 'surfacing' ? 'Default surfacing' : id}
                     </option>
                   ))}
-                </NativeSelect>
+                </RoadSelect>
               </Field>
               <Field label={`Requirement ${index + 1} material`}>
-                <NativeSelect
+                <RoadSelect
+                  ariaLabel={`Requirement ${index + 1} material`}
                   className={roadFieldClass}
                   value={r.materialId ?? ''}
-                  onChange={(event) => patchRequirement(r.id, { materialId: event.target.value || undefined })}
+                  onValueChange={(value) => patchRequirement(r.id, { materialId: value || undefined })}
                 >
                   {r.replaceable && <option value="">Minimum quality only</option>}
                   {e.materials
@@ -131,7 +184,7 @@ export function MaterialAllocationControls({
                         {m.name}
                       </option>
                     ))}
-                </NativeSelect>
+                </RoadSelect>
               </Field>
               <OptionalNumberField
                 label={`Requirement ${index + 1} minimum quality`}
@@ -155,6 +208,7 @@ export function MaterialAllocationControls({
               />
               Permit substitution by quality
             </label>
+            <EntryProblem problem={problem} list="fillRequirements" id={r.id} inlineFields={['start', 'end']} />
           </div>
         ))}
       </RoadSection>
@@ -184,31 +238,37 @@ export function MaterialAllocationControls({
               Add direction range
             </Button>
             {(e.haul.directionRanges ?? []).map((r, index) => (
-              <div key={r.id} className="mt-2 space-y-2 rounded border p-2">
+              <div key={r.id} className={cn(insetBox(), 'mt-2 space-y-2')}>
                 <div className="grid grid-cols-2 gap-2">
-                  <NumberField
-                    label={`Direction ${index + 1} start (m)`}
+                  <StationField
+                    entry={stations}
+                    label={`Direction ${index + 1} start`}
                     value={r.start}
+                    error={inputMessage(problem, 'directionRanges', r.id, 'start')}
                     onChange={(start) => patchDirection(r.id, { start })}
                   />
-                  <NumberField
-                    label={`Direction ${index + 1} end (m)`}
+                  <StationField
+                    entry={stations}
+                    label={`Direction ${index + 1} end`}
                     value={r.end}
+                    error={inputMessage(problem, 'directionRanges', r.id, 'end')}
                     onChange={(value) => patchDirection(r.id, { end: value })}
                   />
                 </div>
+                <EntryProblem problem={problem} list="directionRanges" id={r.id} inlineFields={['start', 'end']} />
                 <Field label={`Direction ${index + 1} movement`}>
-                  <NativeSelect
+                  <RoadSelect
+                    ariaLabel={`Direction ${index + 1} movement`}
                     className={roadFieldClass}
                     value={r.direction}
-                    onChange={(event) =>
-                      patchDirection(r.id, { direction: event.target.value as HaulDirectionRange['direction'] })
+                    onValueChange={(value) =>
+                      patchDirection(r.id, { direction: value as HaulDirectionRange['direction'] })
                     }
                   >
                     <option value="forward">Forward only</option>
                     <option value="backward">Backward only</option>
                     <option value="blocked">Blocked</option>
-                  </NativeSelect>
+                  </RoadSelect>
                 </Field>
                 <Button
                   size="sm"
@@ -232,15 +292,16 @@ export function MaterialAllocationControls({
             <Button
               size="sm"
               variant="outline"
-              disabled={(e.haul.sidecastRanges?.length ?? 0) >= MAX_SIDECAST_RANGES}
+              disabled={(e.haul.sidecastRanges?.length ?? 0) >= MAX_SIDECAST_RANGES || !freeSidecast}
               onClick={() =>
+                freeSidecast &&
                 enable({
                   ...e,
                   haul: {
                     ...e.haul,
                     sidecastRanges: [
                       ...(e.haul.sidecastRanges ?? []),
-                      { id: crypto.randomUUID(), start: 0, end, capacityBankM3PerM: 0, unitRate: 0 },
+                      { id: crypto.randomUUID(), ...freeSidecast, capacityBankM3PerM: 0, unitRate: 0 },
                     ],
                   },
                 })
@@ -248,17 +309,26 @@ export function MaterialAllocationControls({
             >
               Add sidecast range
             </Button>
+            {!freeSidecast && (
+              <p className="mt-2 text-2xs text-muted-foreground">
+                The whole road already has a sidecast range. Shorten one to add another.
+              </p>
+            )}
             {(e.haul.sidecastRanges ?? []).map((r, index) => (
-              <div key={r.id} className="mt-2 space-y-2 rounded border p-2">
+              <div key={r.id} className={cn(insetBox(), 'mt-2 space-y-2')}>
                 <div className="grid grid-cols-2 gap-2">
-                  <NumberField
-                    label={`Sidecast ${index + 1} start (m)`}
+                  <StationField
+                    entry={stations}
+                    label={`Sidecast ${index + 1} start`}
                     value={r.start}
+                    error={inputMessage(problem, 'sidecastRanges', r.id, 'start')}
                     onChange={(start) => patchSidecast(r.id, { start })}
                   />
-                  <NumberField
-                    label={`Sidecast ${index + 1} end (m)`}
+                  <StationField
+                    entry={stations}
+                    label={`Sidecast ${index + 1} end`}
                     value={r.end}
+                    error={inputMessage(problem, 'sidecastRanges', r.id, 'end')}
                     onChange={(value) => patchSidecast(r.id, { end: value })}
                   />
                   <NumberField
@@ -274,12 +344,11 @@ export function MaterialAllocationControls({
                   />
                 </div>
                 <Field label={`Sidecast ${index + 1} accepted material`}>
-                  <NativeSelect
+                  <RoadSelect
+                    ariaLabel={`Sidecast ${index + 1} accepted material`}
                     className={roadFieldClass}
                     value={r.materialIds?.length === 1 ? r.materialIds[0] : ''}
-                    onChange={(event) =>
-                      patchSidecast(r.id, { materialIds: event.target.value ? [event.target.value] : undefined })
-                    }
+                    onValueChange={(value) => patchSidecast(r.id, { materialIds: value ? [value] : undefined })}
                   >
                     <option value="">All entered materials</option>
                     {e.materials.map((m) => (
@@ -287,8 +356,9 @@ export function MaterialAllocationControls({
                         {m.name}
                       </option>
                     ))}
-                  </NativeSelect>
+                  </RoadSelect>
                 </Field>
+                <EntryProblem problem={problem} list="sidecastRanges" id={r.id} inlineFields={['start', 'end']} />
                 <Button
                   size="sm"
                   variant="ghost"

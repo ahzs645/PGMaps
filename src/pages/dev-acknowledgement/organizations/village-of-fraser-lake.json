@@ -1,0 +1,20 @@
+{
+  "id": "village-of-fraser-lake",
+  "name": "Village of Fraser Lake",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.fraserlake.ca/",
+  "retrieved": "2026-12-23",
+  "note": "Website footer.",
+  "statement": "The Village of Fraser Lake is located on the traditional and unceded territory of the Nadleh Whut’en and Stellat’en First Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nadleh Whut’en", "Stellat’en First Nations"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 54.06023,
+      "longitude": -124.84405,
+      "acknowledges": ["Nadleh Whut’en", "Stellat’en First Nations"]
+    }
+  ]
+}

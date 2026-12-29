@@ -3,27 +3,11 @@ import {
   computeWinterRangeOverlap,
   processWinterRangeSource,
   type ProcessedWinterRange,
-  type WinterRangeCollection,
-  type WinterRangeCoverage,
-  type WinterRangeLegendEntry,
-  type WinterRangeOverlap,
-  type WinterRangePoint,
   type WinterRangeSource,
 } from './warsWinterRangeCore'
+import type { WinterRangeWorkerRequest, WinterRangeWorkerResponse } from './warsWinterRangeProtocol'
 
-export type WinterRangeWorkerRequest =
-  | { type: 'load'; url: string; mode: 'inline' | 'blob' }
-  | { type: 'overlap'; requestId: number; points: WinterRangePoint[] }
-
-export type WinterRangeWorkerResponse =
-  | {
-      type: 'loaded'
-      data: WinterRangeCollection | string
-      legend: WinterRangeLegendEntry[]
-      coverage: WinterRangeCoverage
-    }
-  | { type: 'overlap'; requestId: number; overlap: WinterRangeOverlap | null }
-  | { type: 'error'; stage: 'load' | 'overlap'; requestId?: number; error: string }
+export type { WinterRangeWorkerRequest, WinterRangeWorkerResponse } from './warsWinterRangeProtocol'
 
 const workerScope = globalThis as unknown as {
   onmessage: ((event: MessageEvent<WinterRangeWorkerRequest>) => void) | null
@@ -80,13 +64,14 @@ workerScope.onmessage = (event) => {
             : null
         workerScope.postMessage({
           type: 'loaded',
+          id: message.id,
           data: objectUrl ?? processed.data,
           legend: processed.legend,
           coverage: processed.coverage,
         })
       })
       .catch((error: unknown) => {
-        workerScope.postMessage({ type: 'error', stage: 'load', error: errorMessage(error) })
+        workerScope.postMessage({ type: 'error', id: message.id, stage: 'load', error: errorMessage(error) })
       })
     return
   }
@@ -96,7 +81,7 @@ workerScope.onmessage = (event) => {
     workerScope.postMessage({
       type: 'error',
       stage: 'overlap',
-      requestId: message.requestId,
+      id: message.id,
       error: 'Winter range data has not loaded',
     })
     return
@@ -104,13 +89,13 @@ workerScope.onmessage = (event) => {
   currentPromise
     .then(({ processed }) => {
       const overlap = computeWinterRangeOverlap(message.points, processed.mooseFootprint)
-      workerScope.postMessage({ type: 'overlap', requestId: message.requestId, overlap })
+      workerScope.postMessage({ type: 'overlap', id: message.id, overlap })
     })
     .catch((error: unknown) => {
       workerScope.postMessage({
         type: 'error',
         stage: 'overlap',
-        requestId: message.requestId,
+        id: message.id,
         error: errorMessage(error),
       })
     })

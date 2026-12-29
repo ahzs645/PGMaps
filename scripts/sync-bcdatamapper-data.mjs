@@ -1,8 +1,8 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { beginDataBuild, createIncrementalCopier } from './lib/incremental-data.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -14,24 +14,80 @@ const clean = process.argv.includes('--clean')
 const copier = createIncrementalCopier(root)
 const includeRestrictedEarlyLearning = process.env.PGMAPS_INCLUDE_RESTRICTED_EARLY_LEARNING === '1'
 
+// Folders src/config/data-hosts.json serves from another host are fetched
+// from there (src/lib/dataHosts.ts), so they stay out of public/data and the
+// Pages build. VITE_DATA_HOSTS_LOCAL=1 copies them anyway, matching the app,
+// which then reads them locally. src/lib/dataHosts.test.ts validates the file.
+const remoteDataFolders =
+  process.env.VITE_DATA_HOSTS_LOCAL === '1'
+    ? []
+    : JSON.parse(readFileSync(join(root, 'src', 'config', 'data-hosts.json'), 'utf8')).hosts.flatMap(
+        (host) => host.folders,
+      )
+const isRemoteDataPath = (targetPath) => {
+  const path = targetPath
+    .split(/[\\/]+/)
+    .filter((part) => part && part !== '.')
+    .join('/')
+  return remoteDataFolders.some((folder) => path === folder || path.startsWith(`${folder}/`))
+}
+
 const appOwnedDataPaths = [
   'projects',
+  // Built from Statistics Canada's CIMD table by scripts/build-cimd-snapshot.mjs.
+  'cimd',
   // Versioned forDRAT reference data owned by the forestry browser tool.
   'forest-drought',
   // Pinned published study tables and story assets, not scraper snapshots.
   'bec-representation',
   // Upstream illustrative Castor database and attribution, owned by the browser model.
   'forestry-castor',
+  'forestry-shrubs',
+  'forestry-units',
   // Public Nechako metadata captured for the app-owned dev showcase.
   'nechako-showcase',
-  'story-documents',
+  // The two prepared comparison squares for /dev/sentinel-lab (scripts/sentinel-lab/build.py).
+  'sentinel-lab',
+  // Story documents committed here. The Prague story is not one: it is served
+  // from its own repository (vendor/pgmaps-story-prague).
+  'story-documents/native-example',
+  'story-documents/bc-rule-of-road',
+  'story-documents/unbc',
   // User-supplied Flatten SF graph and hillshade, owned by this dev page.
   'flatten-sf',
   'flatten-pg',
+  // App-owned USGS repeat surveys for /dev/lidar/change.
+  'lidar/plumas',
+  // One-hectare returns of the same surveys for /dev/lidar/walk (scripts/lidar/plumas_walk.py).
+  'lidar/walk',
   // Stable demo/AQMap fallback snapshots owned by PGMaps.
   'smoke',
-  'walkability/heatmap/factor_masks.json',
+  // The trip planner's road network and highway cameras (docs/trip-planner.md).
+  'trip-planner',
+  // Brazil's power day: a dated snapshot packed by scripts/brazil-infrastructure/build.mjs (docs/brazil-infrastructure.md).
+  'brazil-infrastructure',
+  // BC magnetic and gravity grids (docs/geophysics-rasters.md).
+  'geophysics',
+  // Access to services and the order of cycle links, by scripts/city-access/build.ts (docs/city-access.md).
+  'city-access',
+  // Sites for secure bike parking, by scripts/bike-parking/build.ts (docs/bike-parking.md).
+  'bike-parking',
+  // Slope and width of each sidewalk, by scripts/sidewalks/build.ts (docs/sidewalks.md).
+  'sidewalks',
+  // Trees in two LiDAR surveys, by scripts/trees/build.ts (docs/tree-change.md).
+  'trees',
 ]
+
+// App-owned data is not published by a scraper host, so a remote folder that
+// covers any of it would send the app to a file that host never has.
+for (const path of appOwnedDataPaths) {
+  if (isRemoteDataPath(path)) {
+    console.error(
+      `[data] src/config/data-hosts.json sends app-owned public/data/${path} to another host; list a narrower folder`,
+    )
+    process.exit(1)
+  }
+}
 
 const contentMappings = [
   ['datascrapers/air/output', '.'],
@@ -41,10 +97,21 @@ const contentMappings = [
 
 const pathMappings = [
   ['datascrapers/climate/echoscreen/output', 'echoscreen-climate'],
-  ['datascrapers/bc/cciss/output', 'cciss'],
+  // The project's two context layers, published beside the data they are cut from.
+  [
+    'datascrapers/climate/echoscreen/project-layers/echoscreen_fraser_nechako.geojson',
+    'boundaries/BCFWA/echoscreen_fraser_nechako.geojson',
+  ],
+  [
+    'datascrapers/climate/echoscreen/project-layers/echoscreen-northern-health-hospitals.geojson',
+    'health/echoscreen-northern-health-hospitals.geojson',
+  ],
+  ['datascrapers/bc/ecolens/output', 'ecolens'],
   ['datascrapers/bc/laep/output', 'bc/laep'],
   ['datascrapers/bc/mhcca-cvi/output', 'climate-vulnerability'],
-  ['datascrapers/bc/forest-map-sources/output/visual-inventory', 'forest/visual-inventory'],
+  ['datascrapers/climate/climatedata-ca/bc-climate-areas/output', 'climate-areas'],
+  ['datascrapers/health/climate-health-vulnerability/output', 'climate-health'],
+  ['datascrapers/census/commuting-flows/output', 'commuting'],
   ['datascrapers/manual/output/acknowledgement', 'acknowledgement'],
   ['datascrapers/manual/output/indicators', 'indicators'],
   ['data-sources/healthdata/bc_wait_times/output/bc-wait-specialists.json', 'bc-wait-specialists.json'],
@@ -64,9 +131,7 @@ const pathMappings = [
     'health/msp-facility-geocode-cache.json',
   ],
   ['datascrapers/fallout/output', 'fallout'],
-  ['datascrapers/citypg/output', 'citypg'],
   ['datascrapers/citypg/output-boundaries/CityPG', 'boundaries/CityPG'],
-  ['datascrapers/bc/drought/output', 'drought'],
   ['datascrapers/bc/environmental-reporting/output/manifest.json', 'bc/environmental-reporting/manifest.json'],
   [
     'datascrapers/bc/environmental-reporting/output/regional_district_environmental_indicators.json',
@@ -80,22 +145,17 @@ const pathMappings = [
     'datascrapers/bc/environmental-reporting/output/aquatic_invasive_species_by_edu.geojson',
     'boundaries/BCEcology/ecological_drainage_units_aquatic_invasive_species.geojson',
   ],
+  ['datascrapers/bc/lidar/output/bcts_operating_area_lidar.json', 'bc/lidar/bcts_operating_area_lidar.json'],
   ['datascrapers/bc/snow-survey/output', 'snow-survey'],
   ['datascrapers/bc/assessment/output', 'bc-assessment'],
-  ['datascrapers/census/output', 'census'],
-  ['datascrapers/canada/admin-geographies/output', 'canada-admin'],
   ['datascrapers/bc/outdoors/output', 'bc/outdoors'],
-  [
-    'datascrapers/bc/forest-map-sources/output/bc_bigtree_registry.geojson',
-    'forest/big-trees/bc_bigtree_registry.geojson',
-  ],
-  ['datascrapers/bc/forest-map-sources/output/species-at-risk', 'forest/species-at-risk'],
   ['datascrapers/transit/output', 'transit'],
   ['datascrapers/icbc/output', 'icbc'],
   ['datascrapers/bc/wars/output', 'wars'],
+  ['datascrapers/bc/traffic/output', 'traffic'],
+  ['datascrapers/bc/enmods/output', 'enmods'],
   ['datascrapers/bc/nechako-portal/output', 'nechako-portal'],
   ['datascrapers/ev-charging/output', 'ev-charging'],
-  ['datascrapers/network-availability/output', 'network-availability'],
   ['datascrapers/open-litter-map/output', 'open-litter-map'],
   ['datascrapers/cell-coverage/output', 'cell-coverage'],
   ['datascrapers/healthyplan-pg/output', 'healthyplan-pg'],
@@ -237,6 +297,36 @@ if (includeRestrictedEarlyLearning) {
   pathMappings.push(...restrictedEarlyLearningMappings)
 }
 
+// The folders bcdatamapper publishes on its own Pages site are mapped once,
+// in its pages/site.json. They are copied only when VITE_DATA_HOSTS_LOCAL=1
+// keeps every folder local; otherwise isRemoteDataPath skips them.
+const pagesSiteModule = join(vendorRoot, 'pages', 'site.mjs')
+if (!existsSync(pagesSiteModule)) {
+  console.error(`[data] Missing ${relative(root, pagesSiteModule)}; update the bcdatamapper submodule`)
+  process.exit(1)
+}
+const { readSite } = await import(pathToFileURL(pagesSiteModule).href)
+pathMappings.push(...readSite(vendorRoot).mappings)
+
+// Story documents kept in repositories of their own, each serving them on its
+// own Pages site through the same pages/site.mjs interface. Also copied only
+// when VITE_DATA_HOSTS_LOCAL=1.
+const storyVendorRoots = [join(root, 'vendor', 'pgmaps-story-prague')]
+const storyPathMappings = []
+for (const storyRoot of storyVendorRoots) {
+  const siteModule = join(storyRoot, 'pages', 'site.mjs')
+  if (!existsSync(siteModule)) {
+    console.error(
+      `[data] Missing ${relative(root, siteModule)}; run git submodule update --init ${relative(root, storyRoot)}`,
+    )
+    process.exit(1)
+  }
+  const { readSite: readStorySite } = await import(pathToFileURL(siteModule).href)
+  for (const [source, destination] of readStorySite(storyRoot).mappings) {
+    storyPathMappings.push([source, destination, storyRoot])
+  }
+}
+
 const optionalPathMappings = [
   ['datascrapers/environmental-burden/output/bc-enviro-screen', 'environmental-burden/bc-enviro-screen'],
   ['datascrapers/health/phsa-community-health/output', 'health/phsa-community-health'],
@@ -306,11 +396,15 @@ function copyPath(sourceRelative, targetRelative, sourceRoot = vendorRoot) {
     process.exit(1)
   }
 
+  if (isRemoteDataPath(targetRelative)) return
   mkdirSync(dirname(destination), { recursive: true })
   copier.copy(source, destination, (sourcePath) => {
     const relativeSource = relative(sourceRoot, sourcePath)
-    return !skippedSourcePaths.has(relativeSource)
-      && !skippedSourcePrefixes.some((prefix) => relativeSource.startsWith(prefix))
+    return (
+      !skippedSourcePaths.has(relativeSource) &&
+      !skippedSourcePrefixes.some((prefix) => relativeSource.startsWith(prefix)) &&
+      !isRemoteDataPath(join(targetRelative, relative(source, sourcePath)))
+    )
   })
 }
 
@@ -349,6 +443,10 @@ for (const [sourceRelative, targetRelative] of canadaPathMappings) {
   copyPath(sourceRelative, targetRelative, canadaVendorRoot)
 }
 
+for (const [sourceRelative, targetRelative, storyRoot] of storyPathMappings) {
+  copyPath(sourceRelative, targetRelative, storyRoot)
+}
+
 // The compact tracked release is authoritative for the development fallback.
 // Copy it after the optional ignored working output so a stale local build
 // cannot replace latest.json during PGMaps assembly.
@@ -358,6 +456,15 @@ copyPath(
 )
 
 const copyCounts = copier.complete()
+
+// A folder that moved to another host since the last sync leaves its old copy
+// behind unless the run used --clean.
+for (const folder of remoteDataFolders) {
+  if (existsSync(join(target, folder))) {
+    rmSync(join(target, folder), { recursive: true, force: true })
+    console.log(`[data] removed public/data/${folder}: served from another host (src/config/data-hosts.json)`)
+  }
+}
 console.log(`[data] copied ${copyCounts.copied} files; reused ${copyCounts.skipped} unchanged files`)
 
 if (!includeRestrictedEarlyLearning) {
@@ -414,9 +521,7 @@ if (existsSync(pm25RasterArchive)) {
     tilesBuild.complete()
   }
 }
-for (const staleInput of [
-  'aqmap/modelled-pm25-raster-tiles.tar.gz',
-]) rmSync(join(target, staleInput), { force: true })
+for (const staleInput of ['aqmap/modelled-pm25-raster-tiles.tar.gz']) rmSync(join(target, staleInput), { force: true })
 restorePreservedCleanPaths()
 
 console.log(`[data] assembled bcdatamapper scraper outputs -> ${relative(root, target)}`)

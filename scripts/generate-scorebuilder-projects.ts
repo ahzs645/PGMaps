@@ -1,18 +1,21 @@
+import type { ProjectLabRecipe } from '../src/lib/projectTypes.ts'
+import { recipeSlug as slugify } from '../src/maps/scorebuilder/lib/recipeSlug.ts'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { AREA_MEASURE_LABEL } from '../src/maps/scorebuilder/constants/areaMeasureMetrics.ts'
 import { SCORE_BUILDER_EXAMPLES } from '../src/maps/scorebuilder/constants/examples.ts'
 import { SCORE_METRICS } from '../src/maps/scorebuilder/constants/metrics.ts'
 import { SCORE_PRESETS, getScoreDataSourcesForWeights } from '../src/maps/scorebuilder/constants/presets.ts'
+import { presetStudyArea } from '../src/maps/scorebuilder/lib/presets.ts'
 import type {
   ScoreDataSource,
   ScoreExample,
   ScoreMetricWeightMap,
   ScoreMethodSettings,
-  ScorePreset,
 } from '../src/maps/scorebuilder/types.ts'
-import type { BoundarySource } from '../src/lib/studyArea.ts'
+import type { BoundarySource } from '../src/lib/studyArea/index.ts'
 
 type ProjectTheme = 'cyan' | 'amber' | 'emerald' | 'blue' | 'slate'
 
@@ -50,26 +53,7 @@ interface GeneratedProjectPackage {
     visibleLayerIds: string[]
   }>
   files: Array<{ label: string; detail: string }>
-  lab: {
-    presetKey?: string
-    boundarySource: BoundarySource
-    boundaryLevel: string
-    weights: Record<string, number>
-    normalization?: ScoreMethodSettings['normalization']
-    aggregation?: ScoreMethodSettings['aggregation']
-    missingData?: ScoreMethodSettings['missingData']
-    sensitivity?: boolean
-    visualOutput?: ScoreMethodSettings['visualOutput']
-    mapColorScale?: ScoreMethodSettings['mapColorScale']
-    paletteOverride?: string | null
-    mapSurface?: 'source' | 'boundary'
-    walkabilitySurface?: 'report'
-    selectedNetworks?: string[] | 'all'
-    accessThreshold?: Partial<ScoreMethodSettings['accessThreshold']>
-    healthyPlanPriority?: Partial<ScoreMethodSettings['healthyPlanPriority']>
-    bcEnviroScreenComponentWeights?: Partial<ScoreMethodSettings['bcEnviroScreenComponentWeights']>
-    bcEnviroScreenFormula?: ScoreMethodSettings['bcEnviroScreenFormula']
-  }
+  lab: ProjectLabRecipe
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -79,14 +63,6 @@ const generatedDir = path.join(projectsDir, 'scorebuilder')
 const GENERATED_PREFIX = 'scorebuilder/'
 const OWNER = 'PGMaps Index Lab'
 const UPDATED = 'Generated'
-
-function slugify(value: string): string {
-  return value
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
 
 function nonZeroWeights(weights: ScoreMetricWeightMap): Record<string, number> {
   return Object.fromEntries(
@@ -114,42 +90,11 @@ function sourceLabel(source: ScoreDataSource): string {
     deprivation: 'CIMD',
     healthyPlanPg: 'HealthyPlan',
     bcEnviroScreen: 'BC EnviroScreen',
+    climateHealth: 'Climate & Health',
+    publishedIndex: 'Published indices',
+    areaMeasure: AREA_MEASURE_LABEL,
   }
   return labels[source]
-}
-
-function boundaryDefaultsForPreset(
-  preset: ScorePreset,
-  sources: ScoreDataSource[],
-): {
-  boundarySource: BoundarySource
-  boundaryLevel: string
-} {
-  if (preset.recommendedBoundarySource && preset.recommendedBoundaryLevel) {
-    return {
-      boundarySource: preset.recommendedBoundarySource,
-      boundaryLevel: preset.recommendedBoundaryLevel,
-    }
-  }
-  if (preset.boundarySources?.includes('cityPG')) {
-    return { boundarySource: 'cityPG', boundaryLevel: 'elementarySchoolCatchment' }
-  }
-  if (preset.boundarySources?.includes('cityCommunity')) {
-    return { boundarySource: 'cityCommunity', boundaryLevel: 'communityPolygon' }
-  }
-  const localSources = new Set<ScoreDataSource>([
-    'heatShade',
-    'bcAssessment',
-    'crime',
-    'transit',
-    'walkability',
-    'deprivation',
-    'healthyPlanPg',
-  ])
-  return {
-    boundarySource: 'census',
-    boundaryLevel: sources.some((source) => localSources.has(source)) ? 'da' : 'ct',
-  }
 }
 
 function themeForSources(sources: ScoreDataSource[], method?: Partial<ScoreMethodSettings>): ProjectTheme {
@@ -208,7 +153,7 @@ function labRecipe({
     sensitivity: methodSettings?.sensitivity,
     visualOutput: methodSettings?.visualOutput,
     mapColorScale: methodSettings?.mapColorScale,
-    paletteOverride: methodSettings?.paletteOverride,
+    paletteOverride: methodSettings?.paletteOverride ?? undefined,
     mapSurface: sources.includes('walkability') ? 'source' : 'boundary',
     walkabilitySurface,
     selectedNetworks,
@@ -216,6 +161,7 @@ function labRecipe({
     healthyPlanPriority: methodSettings?.healthyPlanPriority,
     bcEnviroScreenComponentWeights: methodSettings?.bcEnviroScreenComponentWeights,
     bcEnviroScreenFormula: methodSettings?.bcEnviroScreenFormula,
+    climateHealth: methodSettings?.aggregation === 'climateHealthCategories' ? methodSettings.climateHealth : undefined,
   }
 }
 
@@ -358,7 +304,7 @@ function buildProject({
 function presetProjects(): Array<{ file: string; pkg: GeneratedProjectPackage }> {
   return SCORE_PRESETS.map((preset) => {
     const sources = getScoreDataSourcesForWeights(preset.weights)
-    const { boundarySource, boundaryLevel } = boundaryDefaultsForPreset(preset, sources)
+    const { boundarySource, boundaryLevel } = presetStudyArea(preset)
     const keySlug = slugify(preset.key)
     return {
       file: `${GENERATED_PREFIX}preset-${keySlug}.json`,

@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { SimulationResult } from './types'
-
-export function csvCell(value: unknown): string {
-  let text = value == null ? '' : String(value)
-  // Labels may originate in uploaded files or user-entered scenarios.
-  if (typeof value === 'string' && /^[\s]*[=+@-]/.test(text)) text = `'${text}`
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
+import { csvPlain } from '@/lib/csv'
 
 function csv(rows: unknown[][]): string {
-  return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
+  return `${rows.map((row) => row.map(csvPlain).join(',')).join('\r\n')}\r\n`
 }
 
 export function simulationSummaryCsv(result: SimulationResult): string {

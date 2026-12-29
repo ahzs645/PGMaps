@@ -1,0 +1,24 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.fsw.walker.2018",
+  "reviewedOn": "2026-12-20",
+  "method": "Machine-assisted reading of selected watershed provisions and tables for spatial screening. Legal review remains outstanding.",
+  "sections": [
+    {
+      "n": "Schedule 2",
+      "relevance": "block",
+      "bearsOn": "Check 13% watershed ECA maximum, 90% riparian retention, sediment, crossing design, fans, floodplains, road density, lacustrine soils and slope stability.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    }
+  ]
+}

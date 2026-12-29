@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildTerrainDisplay,
+  ninthDecimalKey,
+  RELIEF_FLAT_SHADE,
+  reliefShade,
   TERRAIN_ASPECT_FLAT_COLOR,
   TERRAIN_ASPECT_STOPS,
   terrainAspectFromGradient,
+  terrainDisplaySide,
 } from './terrainDisplay'
 import type { TerrainSource } from './types'
 
@@ -96,13 +100,19 @@ describe('same-source aspect preview', () => {
       },
     }
     const display = buildTerrainDisplay(source, bounds, 32)
-    const aspect = images.get(display.aspect)!
+    // Pictures are drawn only when asked for, once each.
+    expect(images.size).toBe(0)
+    const aspect = images.get(display.image('aspect'))!
     const expected = [...rgb(TERRAIN_ASPECT_STOPS.find((stop) => stop.value === bearing)!.color), 255]
     expect(pixel(aspect, 16, 16)).toEqual(expected)
     expect(pixel(aspect, 0, 0)).toEqual(expected)
     expect(pixel(aspect, aspect.width - 1, aspect.height - 1)).toEqual(expected)
     expect(calls).toBe(aspect.width * aspect.height)
-    expect(images.size).toBe(4)
+    expect(images.size).toBe(1)
+    expect(display.image('aspect')).toBe(display.image('aspect'))
+    expect(images.size).toBe(1)
+    display.image('slope')
+    expect(images.size).toBe(2)
     expect(display.coordinates).toEqual([
       [-0.001, 0.001],
       [0.001, 0.001],
@@ -114,11 +124,11 @@ describe('same-source aspect preview', () => {
   it('renders covered flat terrain in an opaque neutral color, distinct from no-data', () => {
     const images = captureCanvas()
     const flat = buildTerrainDisplay({ elevationAt: () => 500 }, bounds, 32)
-    const flatImage = images.get(flat.aspect)!
+    const flatImage = images.get(flat.image('aspect'))!
     const expected = [...rgb(TERRAIN_ASPECT_FLAT_COLOR), 255]
     for (let i = 0; i < flatImage.pixels.length; i += 4) expect([...flatImage.pixels.slice(i, i + 4)]).toEqual(expected)
     const missing = buildTerrainDisplay({ elevationAt: () => NaN }, bounds, 32)
-    expect(images.get(missing.aspect)!.pixels.every((value) => value === 0)).toBe(true)
+    expect(images.get(missing.image('aspect'))!.pixels.every((value) => value === 0)).toBe(true)
   })
 
   it('keeps actual no-data transparent and retains supported gradients beside a gap', () => {
@@ -134,10 +144,11 @@ describe('same-source aspect preview', () => {
       bounds,
       32,
     )
-    const aspect = images.get(display.aspect)!,
-      elevation = images.get(display.elevation)!
+    const aspect = images.get(display.image('aspect'))!,
+      elevation = images.get(display.image('elevation'))!
     expect(pixel(aspect, 16, 16)[3]).toBe(0)
-    expect(pixel(images.get(display.hillshade)!, 16, 16)[3]).toBe(0)
+    expect(pixel(images.get(display.image('hillshade'))!, 16, 16)[3]).toBe(0)
+    expect(pixel(images.get(display.image('relief'))!, 16, 16)[3]).toBe(0)
     for (const [column, row] of [
       [15, 16],
       [17, 16],
@@ -166,8 +177,87 @@ describe('same-source aspect preview', () => {
       bounds,
       32,
     )
-    expect(pixel(images.get(display.elevation)!, 16, 16)[3]).toBe(255)
-    expect(pixel(images.get(display.aspect)!, 16, 16)[3]).toBe(0)
-    expect(pixel(images.get(display.hillshade)!, 16, 16)[3]).toBe(0)
+    expect(pixel(images.get(display.image('elevation'))!, 16, 16)[3]).toBe(255)
+    expect(pixel(images.get(display.image('aspect'))!, 16, 16)[3]).toBe(0)
+    expect(pixel(images.get(display.image('hillshade'))!, 16, 16)[3]).toBe(0)
+  })
+})
+
+describe('a display over a sparsely covered box', () => {
+  it('sizes its pixels from the covered area, up to the cap', () => {
+    expect(terrainDisplaySide(192)).toBe(192)
+    expect(terrainDisplaySide(192, 1)).toBe(192)
+    // A quarter covered: twice the side, so the covered quarter holds a full display's pixels.
+    expect(terrainDisplaySide(192, 0.25)).toBe(384)
+    // LongRoad's TIN covers 3 % of its box: about 1,100 px rather than 192.
+    expect(terrainDisplaySide(192, 0.03)).toBe(1024)
+    expect(terrainDisplaySide(192, 0)).toBe(1024)
+    expect(terrainDisplaySide(64, 0.001)).toBe(512)
+  })
+
+  it('draws more pixels for a terrain that covers less of its box, and keeps every other display as it was', () => {
+    captureCanvas()
+    const flat: TerrainSource = { elevationAt: () => 100 }
+    expect(buildTerrainDisplay(flat, bounds, 64).resolutionM).toBeCloseTo(
+      buildTerrainDisplay(flat, bounds, 64, { coverShare: 1 }).resolutionM,
+      9,
+    )
+    const sparse = buildTerrainDisplay(flat, bounds, 64, { coverShare: 0.25 })
+    expect(sparse.resolutionM).toBeCloseTo(buildTerrainDisplay(flat, bounds, 128).resolutionM, 9)
+  })
+
+  it("draws the plan's relief with flat ground light and only slopes shaded", () => {
+    expect(reliefShade(Math.SQRT1_2)).toBe(RELIEF_FLAT_SHADE)
+    expect(reliefShade(1)).toBe(255)
+    expect(reliefShade(0)).toBeLessThan(100)
+    const images = captureCanvas()
+    const display = buildTerrainDisplay({ elevationAt: () => 400 }, bounds, 32)
+    expect(pixel(images.get(display.image('relief'))!, 16, 16)).toEqual([
+      RELIEF_FLAT_SHADE,
+      RELIEF_FLAT_SHADE,
+      RELIEF_FLAT_SHADE,
+      255,
+    ])
+    // Exports and sheets keep the grey hillshade.
+    expect(pixel(images.get(display.image('hillshade'))!, 16, 16)[0]).toBeLessThan(RELIEF_FLAT_SHADE)
+  })
+})
+
+describe('joining contour ends', () => {
+  it('keys a coordinate exactly as toFixed(9) prints it, at every rounding edge and sign', () => {
+    const values: number[] = [0, -0, 1e-12, -1e-12, 5e-10, -5e-10, 4.999999999e-10, 180, -180, 85, -85]
+    let seed = 7
+    const random = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296
+    for (let i = 0; i < 20_000; i++) {
+      const whole = (random() - 0.5) * 360,
+        // About half way between two ninth decimals, then nudged a few units of the last place either way.
+        half = (Math.round(whole * 1e9) + 0.5) / 1e9
+      values.push(whole, half)
+      let below = half,
+        above = half
+      for (let step = 0; step < 4; step++) {
+        below -= Math.abs(below) * Number.EPSILON
+        above += Math.abs(above) * Number.EPSILON
+        values.push(below, above)
+      }
+    }
+    // Mismatches are gathered and asserted once: an `expect` per value made 200,000 of them, which took the test
+    // past its time limit on a loaded CI runner. The comparison is `toBe`'s own (`Object.is`, so -0 is not 0).
+    const printed = new Map<string, number>(),
+      keyed = new Map<number, string>(),
+      mismatches: string[] = []
+    for (const value of values) {
+      const text = value.toFixed(9),
+        key = ninthDecimalKey(value)
+      if (!printed.has(text)) printed.set(text, key)
+      else if (!Object.is(printed.get(text), key))
+        mismatches.push(`${value}: ${text} keyed ${key}, earlier ${printed.get(text)}`)
+      if (!keyed.has(key)) keyed.set(key, text)
+      else if (keyed.get(key) !== text)
+        mismatches.push(`${value}: key ${key} prints ${text}, earlier ${keyed.get(key)}`)
+    }
+    expect(mismatches.slice(0, 10)).toEqual([])
+    expect(ninthDecimalKey(-1e-12)).not.toBe(ninthDecimalKey(1e-12))
+    expect(ninthDecimalKey(-0)).toBe(ninthDecimalKey(0))
   })
 })

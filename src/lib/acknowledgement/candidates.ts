@@ -1,4 +1,4 @@
-import { buildNationAliasIndex, candidateId, nationName, normalizeName, resolveNationId } from './engine'
+import { bareNameKey, buildNationAliasIndex, candidateId, nationName, resolveNationId } from './engine'
 import type { RelationshipGraph, SourceKey, SourceMatch } from './engine'
 
 export type Confidence = 'strong' | 'moderate' | 'review_required'
@@ -19,6 +19,8 @@ export type PronunciationInfo = {
 }
 
 export type CandidateNation = {
+  /** Every documented source recognizes this Nation without placing it on the territory. */
+  recognitionOnly?: boolean
   id: string
   name: string
   preferredName: string
@@ -38,7 +40,7 @@ export type BuildCandidatesOptions = {
   graph?: RelationshipGraph | null
 }
 
-const SOURCE_ORDER: SourceKey[] = ['verified', 'local', 'nativeLand', 'treaty', 'reserve', 'cad']
+const SOURCE_ORDER: SourceKey[] = ['verified', 'published', 'local', 'nativeLand', 'treaty', 'reserve', 'cad']
 
 // Lower rank == higher trust. Used to keep the strongest verification level when
 // several curated relationships resolve to the same Nation.
@@ -68,7 +70,9 @@ export function verificationConfidence(status: string | undefined): Confidence {
 }
 
 function sourceConfidence(sources: Partial<Record<SourceKey, string>>): Confidence {
-  const sourceCount = SOURCE_ORDER.filter((source) => sources[source]).length
+  // A consultation contact list names everyone the Province would write to about a 15 km square. It
+  // is never corroboration for whose territory a place is on.
+  const sourceCount = SOURCE_ORDER.filter((source) => source !== 'cad' && sources[source]).length
   if (sourceCount >= 2) return 'strong'
   if (sources.treaty) return 'moderate'
   return 'review_required'
@@ -97,7 +101,7 @@ export function buildCandidates(
       // can, so differently-named matches for one Nation merge into one candidate.
       const nationId = aliasIndex ? resolveNationId(match.name, aliasIndex) : undefined
       const displayName = nationId && graph ? nationName(graph, nationId) : match.name
-      const key = nationId ?? (normalizeName(match.name) || match.name)
+      const key = nationId ?? (bareNameKey(match.name) || match.name)
       const existing = byKey.get(key)
       const nextSources = {
         ...(existing?.sources ?? {}),
@@ -123,6 +127,10 @@ export function buildCandidates(
         pronunciation: existing?.pronunciation ?? findPronunciation?.(displayName),
         reason: `${name} appears in ${sourceLabels.join(', ')} for this location.`,
         sources: nextSources,
+        recognitionOnly:
+          match.source === 'verified'
+            ? Boolean(match.recognitionOnly) && (existing?.sources.verified ? existing.recognitionOnly : true)
+            : existing?.recognitionOnly,
         notes: nextSources.verified
           ? 'Curated relationship facts matched this place. Generated variants still need review before publication.'
           : confidence === 'strong'
@@ -133,6 +141,10 @@ export function buildCandidates(
 
   return Array.from(byKey.values()).sort((left, right) => {
     const rank: Record<Confidence, number> = { strong: 0, moderate: 1, review_required: 2 }
-    return rank[left.confidence] - rank[right.confidence] || left.name.localeCompare(right.name)
+    return (
+      rank[left.confidence] - rank[right.confidence] ||
+      Number(left.recognitionOnly ?? false) - Number(right.recognitionOnly ?? false) ||
+      left.name.localeCompare(right.name)
+    )
   })
 }

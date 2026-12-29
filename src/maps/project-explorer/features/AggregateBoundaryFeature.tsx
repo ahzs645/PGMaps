@@ -1,3 +1,4 @@
+import { RESEARCH_BOUNDARY } from '../adapters/researchMap'
 import { useEffect, useState, type ReactNode } from 'react'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
@@ -7,10 +8,11 @@ import { fetchJson } from '@/lib/fetchJson'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { selectResearchBoundary } from '../adapters/researchBoundary'
 import type { ExplorerFeature } from './featureTypes'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 export function useAggregateBoundary(feature: ExplorerFeature<'aggregate-boundary'> | undefined) {
   const [visible, setVisible] = useState(false)
-  const [opacity, setOpacity] = useState(0.18)
+  const [opacity, setOpacity] = useState<number>(RESEARCH_BOUNDARY.opacity)
   const [boundary, setBoundary] = useState<ReturnType<typeof selectResearchBoundary> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [retryKey, setRetryKey] = useState(0)
@@ -73,9 +75,9 @@ export function AggregateBoundaryFeature({
           <input
             id="regional-boundary-opacity"
             type="range"
-            min={0.05}
-            max={0.6}
-            step={0.01}
+            min={RESEARCH_BOUNDARY.min}
+            max={RESEARCH_BOUNDARY.max}
+            step={RESEARCH_BOUNDARY.step}
             value={state.opacity}
             onChange={(event) => state.setOpacity(Number(event.target.value))}
             className="w-full accent-primary"
@@ -118,11 +120,11 @@ export function AggregateBoundaryMapFeature({
       <MapFillLayer
         data={state.boundary.data}
         sourceKey="research-regional-boundary"
-        fillColor="#3b82f6"
+        fillColor={RESEARCH_BOUNDARY.fillColor}
         fillOpacity={state.opacity}
-        lineColor="#2563eb"
-        lineOpacity={0.85}
-        lineWidth={2}
+        lineColor={RESEARCH_BOUNDARY.lineColor}
+        lineOpacity={RESEARCH_BOUNDARY.lineOpacity}
+        lineWidth={RESEARCH_BOUNDARY.lineWidth}
         layerOrder={10}
       />
       <MapMarker
@@ -137,7 +139,7 @@ export function AggregateBoundaryMapFeature({
             className="rounded-md border border-blue-500/50 bg-background/95 px-3 py-2 text-center text-xs shadow-sm"
           >
             <div className="font-medium">{feature.title}</div>
-            <div className="text-base font-semibold tabular-nums">{count.toLocaleString()}</div>
+            <div className="text-base font-semibold tabular-nums">{count.toLocaleString(DEFAULT_LOCALE)}</div>
             <div className="text-muted-foreground">regional-only publications</div>
           </div>
         </MarkerContent>

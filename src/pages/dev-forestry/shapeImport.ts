@@ -7,12 +7,19 @@
  * visibility run.
  */
 
+import { blockNames, featureName, planningIds, type BlockPlanningIds } from '@/lib/featureNames'
+import { groupShapefileParts, SHAPEFILE_PART, shapefileLayerProblem } from '@/lib/shapefileParts'
 import { polygonAreaMeters, type PolygonGeometry } from './visibility'
+
+// Block names and planning ids are shared (`src/lib/featureNames.ts`); kept here for this page's imports.
+export { featureGroup, featureName, planningIds, type BlockPlanningIds } from '@/lib/featureNames'
 
 export type ImportedPolygon = {
   name: string
   geometry: PolygonGeometry
   areaMeters: number
+  /** Planning identifiers the attributes carried, for the block summary. */
+  planning?: BlockPlanningIds
 }
 
 export type ImportedLine = {
@@ -25,46 +32,6 @@ export type ImportedGeometry = {
   lines: ImportedLine[]
   /** Features that carried no polygon or line geometry. */
   skippedCount: number
-}
-
-/**
- * Attribute names worth showing as a block label, most specific first. Forestry
- * exports rarely use `name`; they use the opening or cut block identifier.
- */
-const NAME_KEYS = [
-  'CUT_BLOCK_ID',
-  'CUTBLOCK_ID',
-  'BLOCK_ID',
-  'BLOCK',
-  'OPENING_ID',
-  'HARVEST_AREA_ID',
-  'LICENCE_ID',
-  'FEATURE_ID',
-  'NAME',
-  'Name',
-  'name',
-  'LABEL',
-  'label',
-  'TITLE',
-  'title',
-  'ID',
-  'id',
-]
-
-/** The most useful label a feature's attributes offer, falling back to its index. */
-export function featureName(
-  properties: Record<string, unknown> | null | undefined,
-  fallbackIndex: number,
-  prefix = 'Polygon',
-): string {
-  if (properties) {
-    for (const key of NAME_KEYS) {
-      const value = properties[key]
-      if (typeof value === 'string' && value.trim()) return value.trim()
-      if (typeof value === 'number' && Number.isFinite(value)) return String(value)
-    }
-  }
-  return `${prefix} ${fallbackIndex + 1}`
 }
 
 function isPosition(value: unknown): value is [number, number] {
@@ -101,6 +68,7 @@ export function toFeatures(input: unknown): GeoJSON.Feature[] {
 export function collectImportedGeometry(input: unknown, namePrefix = 'Polygon'): ImportedGeometry {
   const features = toFeatures(input)
   const polygons: ImportedPolygon[] = []
+  const polygonProperties: Array<Record<string, unknown>> = []
   const lines: ImportedLine[] = []
   let skippedCount = 0
 
@@ -109,10 +77,14 @@ export function collectImportedGeometry(input: unknown, namePrefix = 'Polygon'):
     const properties = (feature.properties ?? {}) as Record<string, unknown>
 
     if (geometry?.type === 'Polygon' || geometry?.type === 'MultiPolygon') {
+      const planning = planningIds(properties)
+      polygonProperties.push(properties)
       polygons.push({
-        name: featureName(properties, polygons.length, namePrefix),
+        // Named once the whole collection is read: an unnamed block is numbered within its area.
+        name: '',
         geometry,
         areaMeters: polygonAreaMeters(geometry),
+        ...(planning ? { planning } : {}),
       })
       return
     }
@@ -133,6 +105,11 @@ export function collectImportedGeometry(input: unknown, namePrefix = 'Polygon'):
     skippedCount += index >= 0 ? 1 : 0
   })
 
+  const names = blockNames(polygonProperties, namePrefix)
+  polygons.forEach((polygon, index) => {
+    polygon.name = names[index]
+  })
+
   return { polygons, lines, skippedCount }
 }
 
@@ -141,19 +118,94 @@ export function collectImportedGeometry(input: unknown, namePrefix = 'Polygon'):
  * the shapefile's `.prj` — BC planning data usually arrives in BC Albers, and
  * without the projection file its coordinates land in the ocean off Africa.
  */
-export async function readShapeFile(file: File): Promise<ImportedGeometry> {
+export const readShapeFile = async (file: File): Promise<ImportedGeometry> =>
+  collectImportedGeometry(await readShapeData(file))
+
+/** The same file with every attribute it carries, for a reader that takes more than names and outlines. */
+async function readShapeData(file: File): Promise<unknown> {
   const lowerName = file.name.toLowerCase()
 
-  if (lowerName.endsWith('.zip') || lowerName.endsWith('.shp')) {
+  if (SHAPEFILE_PART.test(lowerName))
+    throw new Error(
+      `${file.name} is one part of a shapefile. Add its .shp, .dbf and .prj together, or zip them and import the .zip.`,
+    )
+
+  if (lowerName.endsWith('.zip')) {
     // Loaded on demand so the shapefile parser stays out of the page bundle.
     const shp = (await import('shpjs')).default
-    const parsed = await shp(await file.arrayBuffer())
-    return collectImportedGeometry(parsed)
+    return shp(await file.arrayBuffer())
   }
 
   if (lowerName.endsWith('.json') || lowerName.endsWith('.geojson')) {
-    return collectImportedGeometry(JSON.parse(await file.text()))
+    return JSON.parse(await file.text())
   }
 
   throw new Error('Drop a zipped shapefile (.zip) or a GeoJSON file (.geojson)')
+}
+
+/** What a file picker for shapes offers: GeoJSON, a zipped shapefile, or a loose one's parts. */
+export const SHAPE_FILE_ACCEPT = '.zip,.geojson,.json,.shp,.dbf,.prj,.cpg,.shx'
+
+export type ImportedFiles = ImportedGeometry & {
+  /** What the blocks name as their source: the file, the shapefile's .shp, or a count of files. */
+  sourceName: string
+}
+
+/**
+ * Reads files picked or dropped together. A loose shapefile arrives as its parts: the .shp, .dbf,
+ * .prj and .cpg of one layer are joined by name and read as the zip of them would be, and what
+ * ArcGIS keeps beside them (index, spatial index, metadata, lock files) is passed over. A .shp
+ * without its .prj is refused: its coordinates are in a projection nothing names, and read as
+ * longitude and latitude they land nowhere near BC. Zips and GeoJSON in the set are read one by one.
+ */
+export async function readShapeFiles(files: readonly File[]): Promise<ImportedFiles> {
+  const { data, sourceName } = await readShapeSets(files)
+  const read = data.map((set) => collectImportedGeometry(set))
+  return {
+    polygons: read.flatMap((geometry) => geometry.polygons),
+    lines: read.flatMap((geometry) => geometry.lines),
+    skippedCount: read.reduce((sum, geometry) => sum + geometry.skippedCount, 0),
+    sourceName,
+  }
+}
+
+/** The features of files picked together, as `readShapeFiles` reads them, with every attribute kept. */
+export async function readShapeFeatures(files: readonly File[]): Promise<{
+  features: GeoJSON.Feature[]
+  sourceName: string
+}> {
+  const { data, sourceName } = await readShapeSets(files)
+  return { features: data.flatMap(toFeatures), sourceName }
+}
+
+async function readShapeSets(files: readonly File[]): Promise<{ data: unknown[]; sourceName: string }> {
+  // Parts joined into layers by name, ArcGIS's extras passed over (`src/lib/shapefileParts.ts`).
+  const { layers, others } = groupShapefileParts(files)
+
+  const data: unknown[] = []
+  const names: string[] = []
+  for (const parts of layers) {
+    const problem = shapefileLayerProblem(parts)
+    if (problem || !parts.shp || !parts.prj) throw new Error(problem ?? 'A shapefile part is missing.')
+    const shp = (await import('shpjs')).default
+    data.push(
+      await shp({
+        shp: await parts.shp.arrayBuffer(),
+        dbf: parts.dbf ? await parts.dbf.arrayBuffer() : undefined,
+        prj: await parts.prj.text(),
+        cpg: parts.cpg ? await parts.cpg.text() : undefined,
+      }),
+    )
+    names.push(parts.shp.name)
+  }
+  for (const file of others) {
+    data.push(await readShapeData(file))
+    names.push(file.name)
+  }
+
+  if (data.length === 0)
+    throw new Error(
+      'None of these files hold shapes. Add a zipped shapefile, a .shp with its .dbf and .prj, or GeoJSON.',
+    )
+  return { data, sourceName: names.length === 1 ? names[0] : `${names.length} files` }
 }

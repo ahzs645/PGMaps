@@ -7,7 +7,7 @@ import DevTransit from '../DevTransit'
 import type { HeatGridSpec, TransitData, TravelResult } from './types'
 
 vi.mock('@/lib/fetchJson', () => ({ fetchJson: vi.fn() }))
-vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
+vi.mock('@/lib/theme/ThemeProvider', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 vi.mock('@/components/layout/MapSectionLayout', () => ({
   MAP_SIDEBAR_CLASS: '',
   MapSectionLayout: ({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) => (
@@ -25,6 +25,11 @@ vi.mock('@/components/ui/map', () => ({
   MapMarker: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   MarkerContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   MapScaleBar: () => null,
+  useMap: () => ({ map: null, isLoaded: false }),
+}))
+vi.mock('@/components/map/useMapTable', async (importActual) => ({
+  ...(await importActual<typeof import('@/components/map/useMapTable')>()),
+  MapTableBridge: () => null,
 }))
 vi.mock('@/components/ui/map-panels', () => ({
   MapSidebarShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,

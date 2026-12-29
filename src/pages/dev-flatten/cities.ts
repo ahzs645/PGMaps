@@ -1,6 +1,7 @@
 import sfData from './data.json'
 import pgData from './data-pg.json'
 import type { GraphMeta, Manifest } from './engine.js'
+import { withBase } from '@/lib/dataUrl'
 
 export type CityId = 'sf' | 'pg'
 export type FlattenData = {
@@ -64,5 +65,5 @@ export const CITIES: Record<CityId, CityConfig> = {
   },
 }
 export function assetBase(city: CityId) {
-  return `${import.meta.env.BASE_URL}data/flatten-${city}/`
+  return withBase(`/data/flatten-${city}/`)
 }

@@ -1,0 +1,3082 @@
+{
+  "format": "campus-marks",
+  "version": 1,
+  "marks": [
+    {
+      "id": "exit-07-south-west",
+      "kind": "emergency-exit",
+      "name": "Emergency exit",
+      "floor": "1",
+      "building": "07",
+      "at": [14, 38.25],
+      "note": "For emergencies only. It is not an entrance or a usual way out.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "exit-07-south-east",
+      "kind": "emergency-exit",
+      "name": "Emergency exit",
+      "floor": "1",
+      "building": "07",
+      "at": [17.1, 37.35],
+      "note": "For emergencies only. It is not an entrance or a usual way out.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "naloxone-07-cashier",
+      "kind": "naloxone",
+      "name": "Naloxone kit",
+      "floor": "1",
+      "building": "07",
+      "at": [10.3, 40],
+      "note": "On the wall beside the cashier windows. Nasal naloxone for emergency use.",
+      "source": "campus photographs, 2026. UNBC Emergency Preparedness Map, February 2025, shows it too."
+    },
+    {
+      "id": "information-desk-07",
+      "kind": "information",
+      "name": "Information and Security desk",
+      "floor": "1",
+      "building": "07",
+      "at": [-2, 37],
+      "room": "07-207",
+      "note": "In front of the Security office.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bank-machine-07",
+      "kind": "bank-machine",
+      "name": "BMO bank machine",
+      "floor": "1",
+      "building": "07",
+      "at": [-3.4, 42.3],
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-entrance-east",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [31.9, 32.6],
+      "note": "East of the pair by the main entrance.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-entrance-west",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [29.5, 33.6],
+      "note": "West of the pair by the main entrance.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-bookstore",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [31.3, 90.8],
+      "note": "At the front of the Bookstore.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "cashier-windows-07",
+      "kind": "service-window",
+      "name": "Cashier windows",
+      "floor": "1",
+      "building": "07",
+      "at": [6, 40.3],
+      "room": "07-204",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "vending-07-bank",
+      "kind": "vending",
+      "name": "Vending machines",
+      "floor": "1",
+      "building": "07",
+      "at": [-3.8, 40.9],
+      "note": "Two machines beside the bank machine.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "vending-07-cashier",
+      "kind": "vending",
+      "name": "Vending machines",
+      "floor": "1",
+      "building": "07",
+      "at": [2.6, 35.5],
+      "note": "Two machines across from the cashier windows.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "fireplace-07",
+      "kind": "fireplace",
+      "name": "Stone fireplace",
+      "floor": "1",
+      "building": "07",
+      "at": [9.5, 65.4],
+      "room": "07-217",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bottle-filler-06",
+      "kind": "water",
+      "name": "Bottle-filling fountain",
+      "floor": "2",
+      "building": "06",
+      "at": [-8.8, 111.8],
+      "note": "By the washrooms.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "directory-06",
+      "kind": "directory",
+      "name": "Directory board",
+      "floor": "2",
+      "building": "06",
+      "at": [-8.7, 126.2],
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "lockers-06",
+      "kind": "lockers",
+      "name": "Lockers",
+      "floor": "3",
+      "building": "06",
+      "at": [-18.2, 128],
+      "note": "Along the theatre wall.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bike-shelter-bus-loop",
+      "kind": "bike-shelter",
+      "name": "Bike shelter",
+      "floor": "outdoors",
+      "at": [-122.813347, 53.891296],
+      "note": "Beside the path from the bus loop to Building 03.",
+      "source": "PGPIRG cycling map, May 2013, and street photos, July 2024"
+    },
+    {
+      "id": "bike-shelter-08",
+      "kind": "bike-shelter",
+      "name": "Two bike shelters",
+      "floor": "outdoors",
+      "at": [-122.81387, 53.893991],
+      "note": "Side by side between buildings 08 and 10, with a rack in each.",
+      "source": "PGPIRG cycling map, May 2013, and street photos, July 2024"
+    },
+    {
+      "id": "bike-lockers-10",
+      "kind": "bike-lockers",
+      "name": "Bike lockers",
+      "floor": "outdoors",
+      "at": [-122.814048, 53.894152],
+      "note": "By the doors between buildings 08 and 10.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "bike-rack-11",
+      "kind": "bike-rack",
+      "name": "Bike rack",
+      "floor": "outdoors",
+      "at": [-122.816142, 53.893396],
+      "note": "At the north-west corner of the Forestry Laboratory.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "bike-rack-library-stair",
+      "kind": "bike-rack",
+      "name": "Bike rack",
+      "floor": "outdoors",
+      "at": [-122.8131465, 53.892667],
+      "note": "In the covered passage by the Library stair.",
+      "source": "Photographs"
+    },
+    {
+      "id": "bike-rack-04",
+      "kind": "bike-rack",
+      "name": "Bike rack",
+      "floor": "outdoors",
+      "at": [-122.8141206, 53.8925816],
+      "note": "By the glass corner of Building 04, beside the steps.",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "bike-rack-08",
+      "kind": "bike-rack",
+      "name": "Bike rack",
+      "floor": "outdoors",
+      "at": [-122.8140017, 53.8934445],
+      "note": "Beside the stair tower door of Building 08.",
+      "source": "Photographs, December 2026, to about 1.5 m"
+    },
+    {
+      "id": "bike-repair-09",
+      "kind": "bike-repair",
+      "name": "Bike repair stand",
+      "floor": "outdoors",
+      "at": [-122.813128, 53.893484],
+      "note": "Outside Building 09. It has basic tools and a pump.",
+      "source": "PGPIRG cycling map, May 2013, and unbc.ca/sustainability/cycling"
+    },
+    {
+      "id": "campus-map-06",
+      "kind": "directory",
+      "name": "Campus map",
+      "floor": "outdoors",
+      "at": [-122.813975, 53.891606],
+      "note": "Between the bus loop and Building 06.",
+      "faces": 180,
+      "shape": "map-board",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "campus-map-library",
+      "kind": "directory",
+      "name": "Campus map",
+      "floor": "outdoors",
+      "at": [-122.8126357, 53.8927702],
+      "note": "At the library's south-east corner.",
+      "faces": 113,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "campus-map-agora",
+      "kind": "directory",
+      "name": "Campus map",
+      "floor": "outdoors",
+      "at": [-122.8131236, 53.8926675],
+      "note": "On the wall by the steps between the Agora and the library.",
+      "faces": 179,
+      "shape": "wall-map",
+      "source": "Photographs and lidar, 2024"
+    },
+    {
+      "id": "campus-map-plaza",
+      "kind": "directory",
+      "name": "Campus map",
+      "floor": "outdoors",
+      "at": [-122.812788, 53.892411],
+      "note": "On the grass by the plaza.",
+      "faces": 52,
+      "shape": "map-board",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "car-charger-lot-b",
+      "kind": "car-charger",
+      "name": "Car charger, Lot B",
+      "floor": "outdoors",
+      "at": [-122.811885, 53.893823],
+      "note": "Two stalls, on the west side.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "car-charger-03",
+      "kind": "car-charger",
+      "name": "Car charger, Building 03",
+      "floor": "outdoors",
+      "at": [-122.8129257, 53.8920082],
+      "note": "One stall, on the wall north of Building 03.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "pay-station-neyoh",
+      "kind": "pay-station",
+      "name": "Parking pay station, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162933, 53.8916746],
+      "note": "Inside the lower entrance, between the two pairs of glass doors.",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "pay-station-sport-west",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "outdoors",
+      "at": [-122.813662, 53.889255],
+      "note": "On an island in the Sport Centre's west parking.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "shower-07",
+      "kind": "shower",
+      "name": "Shower for cyclists",
+      "floor": "1",
+      "building": "07",
+      "at": [49.2, 106.2],
+      "note": "Inside one of the washrooms here, most likely an all-gender one: 07-247 or 07-248.",
+      "source": "PGPIRG cycling map, May 2013. UNBC still lists two showers."
+    },
+    {
+      "id": "shower-08",
+      "kind": "shower",
+      "name": "Shower for cyclists",
+      "floor": "1",
+      "building": "08",
+      "at": [1.8, -77.7],
+      "note": "Inside one of the washrooms here, most likely the all-gender one: 08-132.",
+      "source": "PGPIRG cycling map, May 2013. UNBC still lists two showers."
+    },
+    {
+      "id": "parking-lot-a",
+      "kind": "parking-lot",
+      "name": "Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.811428, 53.892133],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-b",
+      "kind": "parking-lot",
+      "name": "Parking Lot B",
+      "floor": "outdoors",
+      "at": [-122.811311, 53.893905],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-c",
+      "kind": "parking-lot",
+      "name": "Parking Lot C",
+      "floor": "outdoors",
+      "at": [-122.812804, 53.895289],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-residence",
+      "kind": "parking-lot",
+      "name": "Residence Parking Lot",
+      "floor": "outdoors",
+      "at": [-122.815898, 53.890412],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "residence-1",
+      "kind": "campus-building",
+      "name": "Residence 1 (Neyoh)",
+      "floor": "outdoors",
+      "at": [-122.81637, 53.891654],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "residence-2",
+      "kind": "campus-building",
+      "name": "Residence 2 (Keyoh)",
+      "floor": "outdoors",
+      "at": [-122.817508, 53.891568],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "childcare-centre",
+      "kind": "campus-building",
+      "name": "Childcare Centre",
+      "floor": "outdoors",
+      "at": [-122.817468, 53.890908],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "bioenergy-plant",
+      "kind": "campus-building",
+      "name": "Bioenergy Plant",
+      "floor": "outdoors",
+      "at": [-122.816922, 53.892932],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "power-plant",
+      "kind": "campus-building",
+      "name": "Power Plant",
+      "floor": "outdoors",
+      "at": [-122.81494, 53.892616],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "facilities-management",
+      "kind": "campus-building",
+      "name": "Facilities Management Building",
+      "floor": "outdoors",
+      "at": [-122.81491, 53.89234],
+      "source": "UNBC overhead campus map, March 2026. Its place is from LidarBC 2024."
+    },
+    {
+      "id": "maintenance-building",
+      "kind": "campus-building",
+      "name": "Maintenance Building",
+      "floor": "outdoors",
+      "at": [-122.813501, 53.895095],
+      "source": "PGPIRG cycling map, May 2013"
+    },
+    {
+      "id": "muster-point-1",
+      "kind": "assembly-point",
+      "name": "Muster point 1",
+      "floor": "outdoors",
+      "at": [-122.811864, 53.892051],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-2",
+      "kind": "assembly-point",
+      "name": "Muster point 2",
+      "floor": "outdoors",
+      "at": [-122.811817, 53.893456],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-3",
+      "kind": "assembly-point",
+      "name": "Muster point 3",
+      "floor": "outdoors",
+      "at": [-122.811914, 53.894077],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-4",
+      "kind": "assembly-point",
+      "name": "Muster point 4",
+      "floor": "outdoors",
+      "at": [-122.814536, 53.892445],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-7",
+      "kind": "assembly-point",
+      "name": "Muster point 7",
+      "floor": "outdoors",
+      "at": [-122.81713, 53.891334],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-8",
+      "kind": "assembly-point",
+      "name": "Muster point 8",
+      "floor": "outdoors",
+      "at": [-122.814367, 53.891381],
+      "source": "UNBC Emergency Preparedness Map, February 2025, and its sign in street photos, July 2024"
+    },
+    {
+      "id": "muster-point-9",
+      "kind": "assembly-point",
+      "name": "Muster point 9",
+      "floor": "outdoors",
+      "at": [-122.814768, 53.893632],
+      "source": "UNBC Emergency Preparedness Map, February 2025, and its sign in street photos, July 2024"
+    },
+    {
+      "id": "muster-point-10",
+      "kind": "assembly-point",
+      "name": "Muster point 10",
+      "floor": "outdoors",
+      "at": [-122.814225, 53.895045],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-11",
+      "kind": "assembly-point",
+      "name": "Muster point 11",
+      "floor": "outdoors",
+      "at": [-122.813976, 53.889264],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-12",
+      "kind": "assembly-point",
+      "name": "Muster point 12",
+      "floor": "outdoors",
+      "at": [-122.812043, 53.888023],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-13",
+      "kind": "assembly-point",
+      "name": "Muster point 13",
+      "floor": "outdoors",
+      "at": [-122.817597, 53.893194],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "help-phone-residence-court",
+      "kind": "emergency-phone",
+      "name": "Help Line phone, Residence Court",
+      "floor": "outdoors",
+      "at": [-122.8171862, 53.8912409],
+      "note": "An emergency phone that connects to UNBC Security. Between the residences and the Childcare Centre.",
+      "faces": 109,
+      "source": "Street photos, July 2024, and unbc.ca/security"
+    },
+    {
+      "id": "help-phone-residence-parking",
+      "kind": "emergency-phone",
+      "name": "Help Line phone, Residence Parking Lot",
+      "floor": "outdoors",
+      "at": [-122.8162167, 53.8905913],
+      "note": "An emergency phone that connects to UNBC Security. At the way into the lot on foot.",
+      "faces": 77,
+      "source": "Street photos, July 2024, and unbc.ca/security"
+    },
+    {
+      "id": "help-phone-lot-b-middle",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.8111235, 53.893792],
+      "note": "An emergency phone that connects to UNBC Security. In the middle of Lot B.",
+      "faces": 72,
+      "source": "Street photos, July 2024, and unbc.ca/security"
+    },
+    {
+      "id": "help-phone-lot-b-south",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.8108426, 53.8932508],
+      "note": "An emergency phone that connects to UNBC Security. At the south end of Lot B.",
+      "faces": 71,
+      "paint": "bare",
+      "source": "Street photos, July 2024, and unbc.ca/security"
+    },
+    {
+      "id": "help-phone-lot-a-east",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.8106707, 53.892049],
+      "note": "An emergency phone that connects to UNBC Security. On the east side of Lot A.",
+      "faces": 169,
+      "source": "Street photos, July 2024, and unbc.ca/security"
+    },
+    {
+      "id": "help-phone-lot-a-south",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.8109927, 53.8912912],
+      "note": "An emergency phone that connects to UNBC Security. At the south end of Lot A.",
+      "faces": 347,
+      "source": "Street photos, July 2024, and unbc.ca/security"
+    },
+    {
+      "id": "help-phone-neyoh-pathway",
+      "kind": "emergency-phone",
+      "name": "Help Line phone, Winter Garden to Neyoh pathway",
+      "floor": "outdoors",
+      "at": [-122.8148407, 53.8921651],
+      "note": "An emergency phone that connects to UNBC Security. Beside the path, by a lamp post.",
+      "faces": 320,
+      "paint": "olive",
+      "booth": 8,
+      "source": "Photographs, December 2026, and unbc.ca/security"
+    },
+    {
+      "id": "aed-07",
+      "kind": "aed",
+      "name": "Defibrillator",
+      "floor": "1",
+      "building": "07",
+      "at": [1.4, 35.3],
+      "room": "07-207",
+      "note": "By the Security desk. The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025, and campus photographs, 2026"
+    },
+    {
+      "id": "aed-14",
+      "kind": "aed",
+      "name": "Defibrillator",
+      "floor": "14-2",
+      "building": "14",
+      "at": [3.6, 53],
+      "note": "By the entrance lobby. The official map shows it to within about 10 metres and does not say which floor.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-07-security",
+      "kind": "naloxone",
+      "name": "Naloxone kit, injectable",
+      "floor": "1",
+      "building": "07",
+      "at": [-0.6, 38.7],
+      "room": "07-207",
+      "note": "By the Security desk. The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-05-medical-clinic",
+      "kind": "naloxone",
+      "name": "Naloxone kit, injectable",
+      "floor": "1",
+      "building": "05",
+      "at": [61.2, 17.5],
+      "note": "By the medical clinic. The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-05",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "1",
+      "building": "05",
+      "at": [72.6, -23.5],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-07-study",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "1",
+      "building": "07",
+      "at": [24.4, -15.5],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-04",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "2",
+      "building": "04",
+      "at": [-35.3, -56.1],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-06",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "2",
+      "building": "06",
+      "at": [-45.5, 134.9],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-09",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "1",
+      "building": "09",
+      "at": [40.6, -84.2],
+      "note": "The official map shows it to within about 10 metres. It says Floor 2, the building's own number for this floor.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-10-floor-1",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "1",
+      "building": "10",
+      "at": [13.2, -166.3],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-10-floor-3",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "3",
+      "building": "10",
+      "at": [-3.7, -168.4],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-14",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "14-1",
+      "building": "14",
+      "at": [2.2, -4.2],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-residence-1",
+      "kind": "naloxone",
+      "name": "Naloxone kits, Residence 1",
+      "floor": "outdoors",
+      "at": [-122.81635, 53.891631],
+      "note": "Nasal spray, on every floor.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-residence-2",
+      "kind": "naloxone",
+      "name": "Naloxone kits, Residence 2",
+      "floor": "outdoors",
+      "at": [-122.817487, 53.891504],
+      "note": "Nasal spray, on every floor.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "parking-lot-sport-west",
+      "kind": "parking-lot",
+      "name": "Sport Centre west parking",
+      "floor": "outdoors",
+      "at": [-122.813841, 53.88928],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
+      "id": "parking-lot-sport-south",
+      "kind": "parking-lot",
+      "name": "Sport Centre south parking",
+      "floor": "outdoors",
+      "at": [-122.812042, 53.888094],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
+      "id": "parking-lot-lab",
+      "kind": "parking-lot",
+      "name": "Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.814602, 53.893835],
+      "source": "UNBC pregnancy parking map and aerial photos"
+    },
+    {
+      "id": "parking-lot-library",
+      "kind": "parking-lot",
+      "name": "Parking by the library",
+      "floor": "outdoors",
+      "at": [-122.812674, 53.893364],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
+      "id": "parking-lot-03",
+      "kind": "parking-lot",
+      "name": "Parking by McCaffray Hall",
+      "floor": "outdoors",
+      "at": [-122.812508, 53.891653],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
+      "id": "parking-lot-residences",
+      "kind": "parking-lot",
+      "name": "Residence Court parking",
+      "floor": "outdoors",
+      "at": [-122.817056, 53.891324],
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only)"
+    },
+    {
+      "id": "parking-lot-childcare",
+      "kind": "parking-lot",
+      "name": "Childcare Centre parking",
+      "floor": "outdoors",
+      "at": [-122.817205, 53.891082],
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only)"
+    },
+    {
+      "id": "parking-lot-courtesy",
+      "kind": "parking-lot",
+      "name": "Courtesy parking by the Library",
+      "floor": "outdoors",
+      "at": [-122.812465, 53.892863],
+      "note": "Along the kerb. 20 minutes at most.",
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only), and photographs, December 2026"
+    },
+    {
+      "id": "accessible-parking-library",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, by the library",
+      "floor": "outdoors",
+      "at": [-122.812742, 53.893396],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-lab",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.814443, 53.893756],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-building-10",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, the loop at Building 10",
+      "floor": "outdoors",
+      "at": [-122.813625, 53.893996],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-lot-a",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lot A",
+      "floor": "outdoors",
+      "at": [-122.812046, 53.892365],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-lot-a-entrance",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lot A entrance",
+      "floor": "outdoors",
+      "at": [-122.811746, 53.891727],
+      "note": "Two stalls, on the south side of the way in.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "accessible-parking-lot-b",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lot B",
+      "floor": "outdoors",
+      "at": [-122.811607, 53.893414],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-lot-c",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lot C",
+      "floor": "outdoors",
+      "at": [-122.813126, 53.895057],
+      "source": "Aerial photos: the marked stalls, and street photos, July 2024"
+    },
+    {
+      "id": "accessible-parking-residence",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, the residences",
+      "floor": "outdoors",
+      "at": [-122.81701, 53.891392],
+      "note": "Two stalls, by the green bins.",
+      "source": "Aerial photos: the marked stalls, and street photos, July 2024"
+    },
+    {
+      "id": "accessible-parking-childcare",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, by the Childcare Centre",
+      "floor": "outdoors",
+      "at": [-122.817258, 53.891118],
+      "note": "Two stalls.",
+      "source": "Aerial photos: the marked stalls, and street photos, July 2024"
+    },
+    {
+      "id": "accessible-parking-sport-west",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Sport Centre west",
+      "floor": "outdoors",
+      "at": [-122.81381, 53.888984],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-sport-front",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Sport Centre front",
+      "floor": "outdoors",
+      "at": [-122.813469, 53.889197],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-sport-south",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Sport Centre south",
+      "floor": "outdoors",
+      "at": [-122.812804, 53.888146],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "pregnancy-parking-lot-a",
+      "kind": "pregnancy-parking",
+      "name": "Pregnancy parking, Lot A",
+      "floor": "outdoors",
+      "at": [-122.811786, 53.892431],
+      "note": "Two spots, first come, first served. Parking rates apply.",
+      "source": "UNBC pregnancy parking map and aerial photos"
+    },
+    {
+      "id": "pregnancy-parking-lab",
+      "kind": "pregnancy-parking",
+      "name": "Pregnancy parking, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.814698, 53.893946],
+      "note": "Two spots, first come, first served. Parking rates apply.",
+      "source": "UNBC pregnancy parking map and aerial photos"
+    },
+    {
+      "id": "pregnancy-parking-sport",
+      "kind": "pregnancy-parking",
+      "name": "Pregnancy parking, Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.813711, 53.889102],
+      "note": "Two spots, first come, first served. Parking rates apply.",
+      "source": "UNBC pregnancy parking map and aerial photos"
+    },
+    {
+      "id": "library-services-desk",
+      "kind": "information",
+      "name": "Library Services Desk",
+      "floor": "1",
+      "building": "05",
+      "at": [44.6, 14.3],
+      "room": "05-136",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-research-help",
+      "kind": "information",
+      "name": "Research help",
+      "floor": "1",
+      "building": "05",
+      "at": [39.8, 8],
+      "room": "05-136",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-writing-help",
+      "kind": "information",
+      "name": "Writing help",
+      "floor": "1",
+      "building": "05",
+      "at": [43, -2.5],
+      "note": "Part of the Academic Success Centre.",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-reserves",
+      "kind": "collection",
+      "name": "Course reserves",
+      "floor": "1",
+      "building": "05",
+      "at": [37, 6],
+      "room": "05-136A",
+      "note": "A printer and a self-checkout are here too.",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-self-checkout-1",
+      "kind": "self-checkout",
+      "name": "Self-checkout",
+      "floor": "1",
+      "building": "05",
+      "at": [49.4, 12.9],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-printers-1",
+      "kind": "printer",
+      "name": "Printers and copiers",
+      "floor": "1",
+      "building": "05",
+      "at": [51.8, 4.5],
+      "note": "One black and white, one colour.",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026, and its print, copy and scan page"
+    },
+    {
+      "id": "library-printer-1",
+      "kind": "printer",
+      "name": "Printer and copier",
+      "floor": "1",
+      "building": "05",
+      "at": [48.4, -5.7],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-public-computers",
+      "kind": "computers",
+      "name": "Public computers",
+      "floor": "1",
+      "building": "05",
+      "at": [55.8, 3.3],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-computers-1",
+      "kind": "computers",
+      "name": "Computers",
+      "floor": "1",
+      "building": "05",
+      "at": [61.6, -4.5],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-self-checkout-2",
+      "kind": "self-checkout",
+      "name": "Self-checkout",
+      "floor": "2",
+      "building": "05",
+      "at": [46.7, 9.9],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-maps",
+      "kind": "collection",
+      "name": "Maps",
+      "floor": "2",
+      "building": "05",
+      "at": [37.5, 6.1],
+      "room": "05-205",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-journals",
+      "kind": "collection",
+      "name": "Journals",
+      "floor": "2",
+      "building": "05",
+      "at": [45.3, -11.3],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-books-a-kza",
+      "kind": "collection",
+      "name": "Books A to KZA",
+      "floor": "2",
+      "building": "05",
+      "at": [65.9, -5.9],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-micromaterials",
+      "kind": "collection",
+      "name": "Micromaterials",
+      "floor": "2",
+      "building": "05",
+      "at": [44.1, -32.9],
+      "room": "05-222",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-printer-2",
+      "kind": "printer",
+      "name": "Printer and copier",
+      "floor": "2",
+      "building": "05",
+      "at": [72, 16],
+      "room": "05-234",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026, and its print, copy and scan page"
+    },
+    {
+      "id": "library-books-l-z",
+      "kind": "collection",
+      "name": "Books L to Z",
+      "floor": "3",
+      "building": "05",
+      "at": [65.9, -8],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-computers-3",
+      "kind": "computers",
+      "name": "Computers",
+      "floor": "3",
+      "building": "05",
+      "at": [57.3, -26.2],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "washroom-gender-neutral-05-floor-1",
+      "kind": "washroom",
+      "name": "Accessible, gender-neutral washroom",
+      "floor": "1",
+      "building": "05",
+      "at": [51.2, 23],
+      "room": "05-144",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "washroom-gender-neutral-05-floor-2",
+      "kind": "washroom",
+      "name": "Accessible, gender-neutral washroom",
+      "floor": "2",
+      "building": "05",
+      "at": [51, -39.3],
+      "room": "05-231",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "washroom-gender-neutral-05-floor-3",
+      "kind": "washroom",
+      "name": "Accessible, gender-neutral washroom",
+      "floor": "3",
+      "building": "05",
+      "at": [51, -39.5],
+      "room": "05-326",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "washroom-gender-neutral-05-floor-4",
+      "kind": "washroom",
+      "name": "Accessible, gender-neutral washroom",
+      "floor": "4",
+      "building": "05",
+      "at": [34.6, 18],
+      "room": "05-403A",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "garden-david-douglas",
+      "kind": "garden",
+      "name": "David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8118, 53.89268],
+      "note": "The garden society’s display garden, between Parking Lots A and B.",
+      "logo": "david-douglas-garden",
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "garden-rotary-pavilion",
+      "kind": "garden",
+      "name": "Rotary Pavilion",
+      "floor": "outdoors",
+      "at": [-122.8092253, 53.8931681],
+      "note": "A timber shelter on the Northern Lights Terrace, past the pond.",
+      "source": "Aerial photo, 2026; name from the botanical garden society’s video"
+    },
+    {
+      "id": "garden-barber-bridge",
+      "kind": "bridge",
+      "name": "Irving K. Barber Bridge",
+      "floor": "outdoors",
+      "at": [-122.8114738, 53.8927735],
+      "note": "An arched timber footbridge.",
+      "source": "Aerial photo, 2026; name from its plaque"
+    },
+    {
+      "id": "garden-botanical",
+      "kind": "garden",
+      "name": "Khasdzoon Yusk'ut Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8171536, 53.890209],
+      "note": "Paths, planted beds and a pond. Open from dawn to dusk.",
+      "logo": "khasdzoon-yuskut",
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "garden-labyrinth",
+      "kind": "garden",
+      "name": "Four Seasons Labyrinth",
+      "floor": "outdoors",
+      "at": [-122.81646, 53.8894297],
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "dome-greenhouse",
+      "kind": "garden",
+      "name": "Dome Greenhouse",
+      "floor": "outdoors",
+      "at": [-122.813834, 53.895924],
+      "note": "Built by Students for a Green University to grow food.",
+      "source": "Photos, December 2026; name from Over the Edge"
+    },
+    {
+      "id": "garden-community",
+      "kind": "garden",
+      "name": "Rotary Community Garden",
+      "floor": "outdoors",
+      "at": [-122.8177482, 53.8895888],
+      "note": "Raised beds to rent, behind a locked gate.",
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "garden-compost",
+      "kind": "garden",
+      "name": "REAPS compost garden",
+      "floor": "outdoors",
+      "at": [-122.8175957, 53.8893506],
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "tree-farm",
+      "kind": "tree-farm",
+      "name": "Christmas tree farm",
+      "floor": "outdoors",
+      "at": [-122.8156086, 53.8993726],
+      "note": "The UNBC Forestry Club’s, beside the UNBC Connector trail north of campus.",
+      "source": "Lidar, 2024, and aerial photo, 2026; from unbc.ca, 19 September 2016"
+    },
+    {
+      "id": "sign-entrance-east",
+      "kind": "sign",
+      "name": "Main entrance sign, east",
+      "floor": "outdoors",
+      "at": [-122.813116, 53.887558],
+      "note": "Long and orange, with the UNBC logo.",
+      "faces": 223,
+      "shape": "entrance",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-entrance-west",
+      "kind": "sign",
+      "name": "Main entrance sign, west",
+      "floor": "outdoors",
+      "at": [-122.81411, 53.887588],
+      "note": "Long and orange, with the UNBC logo.",
+      "faces": 135,
+      "shape": "entrance",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-ceremonial-south",
+      "kind": "sign",
+      "name": "Direction sign, Ceremonial Road south of the Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.813934, 53.888116],
+      "note": "Green.",
+      "faces": 352,
+      "bothSides": true,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-sport-centre",
+      "kind": "sign",
+      "name": "Direction sign, Sport Centre south drive",
+      "floor": "outdoors",
+      "at": [-122.814189, 53.888865],
+      "note": "Green, with an arrow.",
+      "faces": 185,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-ceremonial-north",
+      "kind": "sign",
+      "name": "Direction sign, Ceremonial Road north of the Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.814406, 53.889918],
+      "note": "Green.",
+      "faces": 208,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-ring-road",
+      "kind": "sign",
+      "name": "Direction sign, Ring Road east of the junction",
+      "floor": "outdoors",
+      "at": [-122.813316, 53.890365],
+      "note": "Green.",
+      "faces": 100,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-residence-lot",
+      "kind": "sign",
+      "name": "Direction sign, Residence Parking Lot",
+      "floor": "outdoors",
+      "at": [-122.815736, 53.890567],
+      "note": "Green, at the entrance.",
+      "faces": 15,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-lab-parking",
+      "kind": "sign",
+      "name": "Direction sign, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.814969, 53.89406],
+      "note": "Green, at the entrance. Research Laboratory.",
+      "faces": 202,
+      "bothSides": true,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-loop-10",
+      "kind": "sign",
+      "name": "Direction sign, loop at Building 10",
+      "floor": "outdoors",
+      "at": [-122.812544, 53.894243],
+      "note": "Green, in a flower bed.",
+      "faces": 126,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-lot-b",
+      "kind": "sign",
+      "name": "Direction sign, Parking Lot B",
+      "floor": "outdoors",
+      "at": [-122.812094, 53.894227],
+      "note": "Green, at the entrance.",
+      "faces": 252,
+      "bothSides": true,
+      "shape": "upright",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-bioenergy",
+      "kind": "sign",
+      "name": "Bioenergy Plant sign",
+      "floor": "outdoors",
+      "at": [-122.8167003, 53.8927515],
+      "note": "Green, on a concrete foot.",
+      "faces": 118,
+      "shape": "slim",
+      "says": "BioEnergy Plant",
+      "source": "A photograph and lidar, 2024"
+    },
+    {
+      "id": "sign-residence-1",
+      "kind": "sign",
+      "name": "Residence 1 sign, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8165423, 53.8915577],
+      "note": "Green, beside the ramp to the entrance.",
+      "faces": 289,
+      "shape": "slim",
+      "says": "RESIDENCE 1\n3333 RESIDENCE COURT",
+      "source": "A photograph and lidar, 2024"
+    },
+    {
+      "id": "sign-office-neyoh-canopy",
+      "kind": "sign",
+      "name": "Office sign under the canopy, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162468, 53.8916655],
+      "note": "An arrow to the left.",
+      "faces": 78,
+      "shape": "office-hung",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "sign-office-neyoh-wall",
+      "kind": "sign",
+      "name": "Office sign on the wall, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162346, 53.8916326],
+      "note": "An arrow to the left.",
+      "faces": 78,
+      "shape": "office-wall",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "sign-ring-road-west",
+      "kind": "sign",
+      "name": "Sign on the lawn west of Campus Ring Road",
+      "floor": "outdoors",
+      "at": [-122.8161422, 53.8910743],
+      "note": "Green. Its words were not seen.",
+      "faces": 35,
+      "shape": "slim",
+      "source": "A photograph and lidar, 2024"
+    },
+    {
+      "id": "sign-dining-plaza",
+      "kind": "sign",
+      "name": "Agora and Student Centre sign",
+      "floor": "outdoors",
+      "at": [-122.8130021, 53.8925595],
+      "note": "Green, on the grass between the Agora and the library.",
+      "faces": 99,
+      "shape": "slim",
+      "says": "AGORA/\nSTUDENT CENTRE",
+      "source": "Photographs and lidar, 2024"
+    },
+    {
+      "id": "sign-campus-rules-agora",
+      "kind": "sign",
+      "name": "Campus rules sign, Agora",
+      "floor": "outdoors",
+      "at": [-122.8137221, 53.8922038],
+      "note": "No bicycling, skateboarding, snowboarding or rollerblading on campus. Dogs must be on a leash and with their owner at all times, and must not be left alone.",
+      "faces": 16,
+      "shape": "rail-board",
+      "source": "Photographs and lidar, 2024"
+    },
+    {
+      "id": "sign-pay-parking-neyoh",
+      "kind": "sign",
+      "name": "Pay parking sign, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.81664, 53.891663],
+      "note": "With a small map.",
+      "faces": 195,
+      "shape": "board",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-pay-parking-agora",
+      "kind": "sign",
+      "name": "Pay parking board, Agora",
+      "floor": "outdoors",
+      "at": [-122.8131084, 53.8926677],
+      "note": "On the wall by the steps between the Agora and the library.",
+      "faces": 179,
+      "shape": "wall-board",
+      "source": "Photographs and lidar, 2024"
+    },
+    {
+      "id": "sign-plaque-library",
+      "kind": "sign",
+      "name": "Memorial plaque, Geoffrey R. Weller Library",
+      "floor": "outdoors",
+      "at": [-122.8130145, 53.8927273],
+      "note": "In memory of Dr. Geoffrey Weller, founding president of UNBC, 1990–1995. On the block wall west of the door to the plaza.",
+      "faces": 195,
+      "shape": "wall-plaque",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "sign-stand-plaza",
+      "kind": "sign",
+      "name": "Dark stand by the planters, plaza",
+      "floor": "outdoors",
+      "at": [-122.8127276, 53.8926157],
+      "note": "What is on its top has not been read.",
+      "faces": 187,
+      "shape": "stand",
+      "source": "Photographs, December 2026, and aerial photo, 2026"
+    },
+    {
+      "id": "artwork-the-16000",
+      "kind": "artwork",
+      "name": "The 16,000, names on the Winter Garden glass",
+      "floor": "outdoors",
+      "at": [-122.8139092, 53.8923367],
+      "note": "It lists the people who joined the Interior University Society in the late 1980s. Read it from the deck.",
+      "searchOnly": true,
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "sign-plaque-sport",
+      "kind": "sign",
+      "name": "Plaque, brick walk at the Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.813404, 53.888809],
+      "note": "On a brick-red pillar.",
+      "faces": 80,
+      "shape": "pillar",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-kerb-plaza",
+      "kind": "sign",
+      "name": "Accessible parking sign by the plaza",
+      "floor": "outdoors",
+      "at": [-122.8126145, 53.8926262],
+      "note": "On the lamp post.",
+      "faces": 96,
+      "shape": "accessible",
+      "source": "Street photos, July 2024, and photographs, December 2026"
+    },
+    {
+      "id": "sign-lot-c-gate",
+      "kind": "sign",
+      "name": "No Parking sign, Parking Lot C gate",
+      "floor": "outdoors",
+      "at": [-122.812495, 53.895386],
+      "note": "On the gate of the fenced yard.",
+      "faces": 157,
+      "shape": "plate",
+      "source": "Street and aerial photos"
+    },
+    {
+      "id": "sign-garden-welcome",
+      "kind": "sign",
+      "name": "Welcome sign, Khasdzoon Yusk'ut Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.817343, 53.8904191],
+      "note": "A white board with the garden’s name and emblem.",
+      "faces": 333,
+      "shape": "welcome",
+      "source": "Photo and aerial photo, 2026"
+    },
+    {
+      "id": "sign-thyme-garden",
+      "kind": "sign",
+      "name": "Thyme Garden sign, David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8114024, 53.893016],
+      "note": "A round sign at the corner of a bed of thyme.",
+      "faces": 228,
+      "shape": "round",
+      "source": "Photo, aerial photo, 2026, and lidar, 2024"
+    },
+    {
+      "id": "sign-garden-society",
+      "kind": "sign",
+      "name": "Garden society sign, David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8104954, 53.892456],
+      "note": "On the fence of the garden society’s yard, beside Parking Lot A.",
+      "faces": 254,
+      "shape": "society",
+      "source": "Photo, aerial photo, 2026, and lidar, 2024"
+    },
+    {
+      "id": "sign-garden-donors",
+      "kind": "sign",
+      "name": "Donor board, David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.81042, 53.8924973],
+      "note": "Beside the garden society’s yard.",
+      "faces": 294,
+      "shape": "donors",
+      "source": "Photo, aerial photo, 2026, and lidar, 2024"
+    },
+    {
+      "id": "sign-forestry-laboratory",
+      "kind": "sign",
+      "name": "I.K. Barber Enhanced Forestry Laboratory sign",
+      "floor": "outdoors",
+      "at": [-122.8156433, 53.8930924],
+      "note": "Beside the greenhouse, facing the road.",
+      "faces": 114,
+      "shape": "gabled",
+      "source": "Photo and aerial photo, 2026"
+    },
+    {
+      "id": "sign-rotary-plaque",
+      "kind": "sign",
+      "name": "Plaque, Rotary Pavilion",
+      "floor": "outdoors",
+      "at": [-122.8093762, 53.8931836],
+      "note": "On a dark stand beside the path.",
+      "faces": 101,
+      "shape": "stand",
+      "source": "Photos, aerial photo, 2026, and lidar, 2024"
+    },
+    {
+      "id": "road-stop-1",
+      "kind": "road-sign",
+      "name": "Stop sign, road between Lot B and the garden",
+      "floor": "outdoors",
+      "at": [-122.8120381, 53.8931315],
+      "faces": 138,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-2",
+      "kind": "road-sign",
+      "name": "Stop sign, loop at Building 10",
+      "floor": "outdoors",
+      "at": [-122.8121745, 53.8943417],
+      "faces": 80,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-3",
+      "kind": "road-sign",
+      "name": "Stop sign, road to the Power Plant",
+      "floor": "outdoors",
+      "at": [-122.8156999, 53.8924968],
+      "faces": 320,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-4",
+      "kind": "road-sign",
+      "name": "Stop sign, road to Parking Lot C",
+      "floor": "outdoors",
+      "at": [-122.8140004, 53.8949589],
+      "faces": 25,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-5",
+      "kind": "road-sign",
+      "name": "Stop sign, west of the Residence lot",
+      "floor": "outdoors",
+      "at": [-122.8168661, 53.8906962],
+      "faces": 118,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-6",
+      "kind": "road-sign",
+      "name": "Stop sign, Ring Road junction, south-east corner",
+      "floor": "outdoors",
+      "at": [-122.814227, 53.8904748],
+      "faces": 140,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-7",
+      "kind": "road-sign",
+      "name": "Stop sign, Sport Centre, south side",
+      "floor": "outdoors",
+      "at": [-122.813464, 53.8887349],
+      "faces": 170,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-8",
+      "kind": "road-sign",
+      "name": "Stop sign, Sport Centre, north side",
+      "floor": "outdoors",
+      "at": [-122.8136166, 53.8888966],
+      "faces": 25,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-9",
+      "kind": "road-sign",
+      "name": "Stop sign, Sport Centre south drive",
+      "floor": "outdoors",
+      "at": [-122.8141908, 53.8888479],
+      "faces": 100,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-10",
+      "kind": "road-sign",
+      "name": "Stop sign, Residence Parking Lot, west side",
+      "floor": "outdoors",
+      "at": [-122.8161419, 53.8907962],
+      "faces": 33,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-11",
+      "kind": "road-sign",
+      "name": "Stop sign, road to the community garden",
+      "floor": "outdoors",
+      "at": [-122.8170151, 53.8905532],
+      "faces": 290,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-12",
+      "kind": "road-sign",
+      "name": "Stop sign, McCaffray Hall drive",
+      "floor": "outdoors",
+      "at": [-122.8122469, 53.8918419],
+      "faces": 325,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-13",
+      "kind": "road-sign",
+      "name": "Stop sign, Parking Lot A, south drive",
+      "floor": "outdoors",
+      "at": [-122.8119517, 53.8918556],
+      "faces": 75,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-14",
+      "kind": "road-sign",
+      "name": "Stop sign, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8147327, 53.8941909],
+      "faces": 160,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-15",
+      "kind": "road-sign",
+      "name": "Stop sign, Residence Parking Lot, south-west corner",
+      "floor": "outdoors",
+      "at": [-122.8162377, 53.8906285],
+      "faces": 300,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-16",
+      "kind": "road-sign",
+      "name": "Stop sign, road by the Childcare Centre",
+      "floor": "outdoors",
+      "at": [-122.8171364, 53.8906939],
+      "faces": 10,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-17",
+      "kind": "road-sign",
+      "name": "Stop sign, Ring Road junction, west corner",
+      "floor": "outdoors",
+      "at": [-122.8145055, 53.8904053],
+      "faces": 315,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-18",
+      "kind": "road-sign",
+      "name": "Stop sign, Ring Road junction, north corner",
+      "floor": "outdoors",
+      "at": [-122.8144577, 53.8905428],
+      "faces": 60,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-19",
+      "kind": "road-sign",
+      "name": "Stop sign, gravel lot by the community garden",
+      "floor": "outdoors",
+      "at": [-122.8196749, 53.8885579],
+      "faces": 82,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-20",
+      "kind": "road-sign",
+      "name": "Stop sign, Residence Parking Lot, east side",
+      "floor": "outdoors",
+      "at": [-122.8158726, 53.8907287],
+      "faces": 120,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-21",
+      "kind": "road-sign",
+      "name": "Stop sign, Ring Road junction, south-west corner",
+      "floor": "outdoors",
+      "at": [-122.8143353, 53.8903782],
+      "faces": 230,
+      "shape": "stop-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-22",
+      "kind": "road-sign",
+      "name": "Stop sign, Parking Lot B, north drive",
+      "floor": "outdoors",
+      "at": [-122.8122931, 53.8940832],
+      "faces": 300,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-stop-23",
+      "kind": "road-sign",
+      "name": "Stop sign, University Way junction",
+      "floor": "outdoors",
+      "at": [-122.8139008, 53.8874616],
+      "faces": 40,
+      "shape": "stop",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-1",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk to Lot A, east side",
+      "floor": "outdoors",
+      "at": [-122.8121382, 53.8921381],
+      "faces": 175,
+      "bothSides": true,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-2",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk to Lot A, west side",
+      "floor": "outdoors",
+      "at": [-122.812489, 53.8923172],
+      "faces": 140,
+      "bothSides": true,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-3",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk south of Lot A, west side",
+      "floor": "outdoors",
+      "at": [-122.812111, 53.8915412],
+      "faces": 145,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-4",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk by the Library, west side",
+      "floor": "outdoors",
+      "at": [-122.8123145, 53.8932185],
+      "faces": 150,
+      "bothSides": true,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-5",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk to Lot B",
+      "floor": "outdoors",
+      "at": [-122.8120293, 53.8939109],
+      "faces": 205,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-6",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk to Lot C, west side",
+      "floor": "outdoors",
+      "at": [-122.8132005, 53.8947908],
+      "faces": 70,
+      "bothSides": true,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-7",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk to Lot C, east side",
+      "floor": "outdoors",
+      "at": [-122.813056, 53.8948706],
+      "faces": 145,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-8",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, steps by the greenhouse",
+      "floor": "outdoors",
+      "at": [-122.8154304, 53.8932026],
+      "faces": 30,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-9",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk by Neyoh, south side",
+      "floor": "outdoors",
+      "at": [-122.8158403, 53.8918951],
+      "faces": 175,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-10",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk by Neyoh, north side",
+      "floor": "outdoors",
+      "at": [-122.8158116, 53.8920195],
+      "faces": 20,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-11",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk by the Childcare Centre",
+      "floor": "outdoors",
+      "at": [-122.8170153, 53.8909145],
+      "faces": 206,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-12",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk south of Lot A, east side",
+      "floor": "outdoors",
+      "at": [-122.8118119, 53.8915102],
+      "note": "On the lamp post.",
+      "faces": 195,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-crossing-13",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, crosswalk by the Library, east side",
+      "floor": "outdoors",
+      "at": [-122.8120769, 53.8931892],
+      "note": "On the lamp post.",
+      "faces": 200,
+      "bothSides": true,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-charging-1",
+      "kind": "road-sign",
+      "name": "Electric vehicle charging sign, crosswalk by the Library, east side",
+      "floor": "outdoors",
+      "at": [-122.8120769, 53.8931892],
+      "note": "Under the crossing sign on the lamp post, with an arrow to the right.",
+      "faces": 200,
+      "shape": "charging",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "road-crossing-14",
+      "kind": "road-sign",
+      "name": "Pedestrian crossing sign, University Way junction",
+      "floor": "outdoors",
+      "at": [-122.8134034, 53.8874094],
+      "note": "On the lamp post.",
+      "faces": 310,
+      "shape": "crossing",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-yield-1",
+      "kind": "road-sign",
+      "name": "Yield sign, Ring Road junction, east slip lane",
+      "floor": "outdoors",
+      "at": [-122.8142317, 53.8902661],
+      "faces": 265,
+      "shape": "yield",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-yield-2",
+      "kind": "road-sign",
+      "name": "Yield sign, Ring Road junction, west slip lane",
+      "floor": "outdoors",
+      "at": [-122.8146392, 53.8902844],
+      "faces": 25,
+      "shape": "yield",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-yield-3",
+      "kind": "road-sign",
+      "name": "Yield sign, University Way junction",
+      "floor": "outdoors",
+      "at": [-122.8133441, 53.887541],
+      "faces": 320,
+      "shape": "yield",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-speed-1",
+      "kind": "road-sign",
+      "name": "30 km/h speed limit sign, Ceremonial Road",
+      "floor": "outdoors",
+      "at": [-122.8136679, 53.8884023],
+      "note": "On the lamp post.",
+      "faces": 180,
+      "shape": "speed",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-speed-2",
+      "kind": "road-sign",
+      "name": "30 km/h speed limit sign, Ring Road north of Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8157823, 53.8921816],
+      "note": "On the lamp post.",
+      "faces": 55,
+      "shape": "speed",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-speed-3",
+      "kind": "road-sign",
+      "name": "30 km/h speed limit sign, Ring Road by Building 10",
+      "floor": "outdoors",
+      "at": [-122.8123119, 53.8944482],
+      "note": "On the lamp post.",
+      "faces": 225,
+      "shape": "speed",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-speed-4",
+      "kind": "road-sign",
+      "name": "30 km/h speed limit sign, Ring Road south of Lot A",
+      "floor": "outdoors",
+      "at": [-122.8116565, 53.8911282],
+      "note": "On the lamp post.",
+      "faces": 230,
+      "shape": "speed",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-speed-5",
+      "kind": "road-sign",
+      "name": "30 km/h speed limit sign, Ring Road by Lot A",
+      "floor": "outdoors",
+      "at": [-122.8122079, 53.8922822],
+      "note": "On the lamp post.",
+      "faces": 210,
+      "shape": "speed",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-speed-board-1",
+      "kind": "road-sign",
+      "name": "Your speed board, Ring Road south of Lot A",
+      "floor": "outdoors",
+      "at": [-122.8117731, 53.8907604],
+      "note": "On the lamp post.",
+      "faces": 245,
+      "shape": "speed-board",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-directions-1",
+      "kind": "road-sign",
+      "name": "Campus rules sign, crosswalk to Lot A",
+      "floor": "outdoors",
+      "at": [-122.8125229, 53.892337],
+      "note": "No bicycling, skateboarding, snowboarding or rollerblading on campus. Dogs must be on a leash and with their owner at all times, and must not be left alone.",
+      "faces": 50,
+      "shape": "directions",
+      "source": "Photographs and street photos, July 2024"
+    },
+    {
+      "id": "road-directions-2",
+      "kind": "road-sign",
+      "name": "Green direction board, trail east of Lot B",
+      "floor": "outdoors",
+      "at": [-122.810517, 53.893903],
+      "faces": 225,
+      "shape": "directions",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-1",
+      "kind": "road-sign",
+      "name": "No parking sign, Maintenance Building",
+      "floor": "outdoors",
+      "at": [-122.8136704, 53.8949361],
+      "faces": 160,
+      "shape": "no-parking",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-parking-1",
+      "kind": "road-sign",
+      "name": "Parking sign, road to Parking Lot C",
+      "floor": "outdoors",
+      "at": [-122.8130737, 53.8949087],
+      "faces": 8,
+      "shape": "small",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-1",
+      "kind": "road-sign",
+      "name": "White notice sign, plaza by the bus loop",
+      "floor": "outdoors",
+      "at": [-122.8125449, 53.8924436],
+      "faces": 45,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-2",
+      "kind": "road-sign",
+      "name": "Reserved parking sign, path to Lot B, first",
+      "floor": "outdoors",
+      "at": [-122.8115874, 53.8932933],
+      "note": "For Northern Medical Program physicians only.",
+      "faces": 78,
+      "shape": "words",
+      "source": "Street photos, July 2024, and photographs, December 2026"
+    },
+    {
+      "id": "road-notice-3",
+      "kind": "road-sign",
+      "name": "Reserved parking sign, path to Lot B, second",
+      "floor": "outdoors",
+      "at": [-122.8116005, 53.8933149],
+      "note": "For parents with small children. A valid permit or ticket stub is required.",
+      "faces": 78,
+      "shape": "words",
+      "source": "Street photos, July 2024, and photographs, December 2026"
+    },
+    {
+      "id": "road-notice-4",
+      "kind": "road-sign",
+      "name": "White notice sign, path to Lot B, third",
+      "floor": "outdoors",
+      "at": [-122.8116145, 53.8933392],
+      "faces": 78,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-5",
+      "kind": "road-sign",
+      "name": "White notice sign, path to Lot B, fourth",
+      "floor": "outdoors",
+      "at": [-122.8116252, 53.8933617],
+      "faces": 78,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-2",
+      "kind": "road-sign",
+      "name": "No parking sign, path to Lot B",
+      "floor": "outdoors",
+      "at": [-122.8116371, 53.8933825],
+      "faces": 78,
+      "shape": "no-parking-words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-reserved-1",
+      "kind": "road-sign",
+      "name": "Red parking sign, car charger in Lot B",
+      "floor": "outdoors",
+      "at": [-122.8118498, 53.8938383],
+      "faces": 265,
+      "shape": "reserved",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-reserved-2",
+      "kind": "road-sign",
+      "name": "Red parking sign, west of Building 05",
+      "floor": "outdoors",
+      "at": [-122.814376, 53.8913881],
+      "note": "On the lamp post.",
+      "faces": 89,
+      "shape": "reserved",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-reserved-3",
+      "kind": "road-sign",
+      "name": "Red parking sign, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8148739, 53.8936452],
+      "note": "On the lamp post.",
+      "faces": 88,
+      "shape": "reserved",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-reserved-4",
+      "kind": "road-sign",
+      "name": "Red parking sign, Sport Centre front",
+      "floor": "outdoors",
+      "at": [-122.8136457, 53.8891134],
+      "note": "On the lamp post.",
+      "faces": 155,
+      "shape": "reserved",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-reserved-5",
+      "kind": "road-sign",
+      "name": "Red parking sign, Ring Road north of Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8155075, 53.8921554],
+      "note": "On the lamp post.",
+      "faces": 276,
+      "shape": "reserved",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-3",
+      "kind": "road-sign",
+      "name": "No parking sign, greenhouse",
+      "floor": "outdoors",
+      "at": [-122.8162284, 53.8932569],
+      "note": "On the lamp post.",
+      "faces": 287,
+      "shape": "no-parking",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-pay-parking-lot-c",
+      "kind": "road-sign",
+      "name": "Pay parking sign, Lot C",
+      "floor": "outdoors",
+      "at": [-122.8135789, 53.8957472],
+      "note": "PayByPhone, location 3883. On the lamp post.",
+      "faces": 225,
+      "shape": "words",
+      "source": "Photos, December 2026"
+    },
+    {
+      "id": "road-yard-waste",
+      "kind": "road-sign",
+      "name": "Yard waste sign, north of Lot C",
+      "floor": "outdoors",
+      "at": [-122.81417, 53.89602],
+      "note": "Yard waste only, and no parking.",
+      "faces": 150,
+      "shape": "no-parking-words",
+      "source": "Photos, December 2026"
+    },
+    {
+      "id": "road-no-parking-12",
+      "kind": "road-sign",
+      "name": "No parking sign, yard north of Lot C",
+      "floor": "outdoors",
+      "at": [-122.81419, 53.89607],
+      "note": "With two small signs under it.",
+      "faces": 150,
+      "shape": "no-parking",
+      "source": "Photos, December 2026"
+    },
+    {
+      "id": "road-no-parking-4",
+      "kind": "road-sign",
+      "name": "No parking sign, road north of Lot C",
+      "floor": "outdoors",
+      "at": [-122.8135789, 53.8957472],
+      "note": "On the lamp post.",
+      "faces": 327,
+      "shape": "no-parking",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-5",
+      "kind": "road-sign",
+      "name": "No parking sign, road north-west of Lot C",
+      "floor": "outdoors",
+      "at": [-122.8139089, 53.8956272],
+      "note": "On the lamp post.",
+      "faces": 317,
+      "shape": "no-parking",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-6",
+      "kind": "road-sign",
+      "name": "No parking sign, Residence loop",
+      "floor": "outdoors",
+      "at": [-122.8168186, 53.8912341],
+      "note": "On the lamp post.",
+      "faces": 296,
+      "shape": "no-parking-words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-7",
+      "kind": "road-sign",
+      "name": "No parking sign, road to the Bioenergy Plant",
+      "floor": "outdoors",
+      "at": [-122.8163625, 53.8929847],
+      "note": "On the lamp post.",
+      "faces": 289,
+      "shape": "no-parking-words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-8",
+      "kind": "road-sign",
+      "name": "No parking sign, Ring Road junction, north-east",
+      "floor": "outdoors",
+      "at": [-122.8137869, 53.8909218],
+      "note": "On the lamp post.",
+      "faces": 283,
+      "shape": "no-parking-words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-9",
+      "kind": "road-sign",
+      "name": "No parking sign, Ring Road north of the junction",
+      "floor": "outdoors",
+      "at": [-122.8145168, 53.8910463],
+      "note": "On the lamp post.",
+      "faces": 94,
+      "shape": "no-parking-words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-10",
+      "kind": "road-sign",
+      "name": "No parking sign, bike shelters at Building 10",
+      "floor": "outdoors",
+      "at": [-122.8137549, 53.8939762],
+      "note": "On the lamp post.",
+      "faces": 5,
+      "shape": "no-parking-words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-no-parking-11",
+      "kind": "road-sign",
+      "name": "No parking sign, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8168377, 53.8916499],
+      "note": "On the lamp post.",
+      "faces": 120,
+      "shape": "no-parking-words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-6",
+      "kind": "road-sign",
+      "name": "White notice sign, Ring Road south of the Power Plant",
+      "floor": "outdoors",
+      "at": [-122.815869, 53.8926126],
+      "note": "On the lamp post.",
+      "faces": 189,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-7",
+      "kind": "road-sign",
+      "name": "White notice sign, Childcare Centre",
+      "floor": "outdoors",
+      "at": [-122.8169868, 53.8907781],
+      "note": "On the lamp post.",
+      "faces": 292,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-8",
+      "kind": "road-sign",
+      "name": "White notice sign, Sport Centre front",
+      "floor": "outdoors",
+      "at": [-122.8133613, 53.8889416],
+      "note": "On the lamp post.",
+      "faces": 280,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-9",
+      "kind": "road-sign",
+      "name": "White notice sign, road to the community garden",
+      "floor": "outdoors",
+      "at": [-122.8179921, 53.8903417],
+      "note": "On the lamp post.",
+      "faces": 140,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-10",
+      "kind": "road-sign",
+      "name": "White notice sign, walk by Building 05",
+      "floor": "outdoors",
+      "at": [-122.8137988, 53.8915426],
+      "note": "On the lamp post.",
+      "faces": 235,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-11",
+      "kind": "road-sign",
+      "name": "White notice sign, Ring Road west of Building 05",
+      "floor": "outdoors",
+      "at": [-122.814463, 53.8912154],
+      "note": "On the lamp post.",
+      "faces": 88,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-12",
+      "kind": "road-sign",
+      "name": "White notice sign, walk west of Building 05",
+      "floor": "outdoors",
+      "at": [-122.8142423, 53.8915183],
+      "note": "On the lamp post.",
+      "faces": 133,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-13",
+      "kind": "road-sign",
+      "name": "White notice sign, Keyoh",
+      "floor": "outdoors",
+      "at": [-122.8171726, 53.8914786],
+      "note": "On the lamp post.",
+      "faces": 153,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-14",
+      "kind": "road-sign",
+      "name": "White notice sign, Ring Road by Lot C",
+      "floor": "outdoors",
+      "at": [-122.8127869, 53.8947902],
+      "note": "On the lamp post.",
+      "faces": 189,
+      "shape": "words",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-notice-15",
+      "kind": "road-sign",
+      "name": "Courtesy parking sign, walk by the Library, north",
+      "floor": "outdoors",
+      "at": [-122.8125049, 53.8929742],
+      "note": "20 minutes at most. On the lamp post.",
+      "faces": 88,
+      "shape": "words",
+      "source": "Street photos, July 2024, and photographs, December 2026"
+    },
+    {
+      "id": "road-notice-16",
+      "kind": "road-sign",
+      "name": "Courtesy parking sign, walk by the Library, south",
+      "floor": "outdoors",
+      "at": [-122.8125896, 53.8928024],
+      "note": "20 minutes at most. On the lamp post.",
+      "faces": 93,
+      "shape": "words",
+      "source": "Street photos, July 2024, and photographs, December 2026"
+    },
+    {
+      "id": "road-notice-17",
+      "kind": "road-sign",
+      "name": "No idling sign, Library parking",
+      "floor": "outdoors",
+      "at": [-122.8123937, 53.8931446],
+      "note": "On the lamp post.",
+      "faces": 144,
+      "shape": "idling",
+      "source": "Street photos, July 2024, and photographs, December 2026"
+    },
+    {
+      "id": "road-parking-2",
+      "kind": "road-sign",
+      "name": "Parking sign, Ring Road junction, north side",
+      "floor": "outdoors",
+      "at": [-122.8141895, 53.8906206],
+      "note": "On the lamp post.",
+      "faces": 269,
+      "shape": "on-post",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-parking-3",
+      "kind": "road-sign",
+      "name": "Parking sign, Ceremonial Road, north end",
+      "floor": "outdoors",
+      "at": [-122.8144424, 53.8906606],
+      "note": "On the lamp post.",
+      "faces": 114,
+      "shape": "on-post",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-parking-4",
+      "kind": "road-sign",
+      "name": "Parking sign, Parking Lot C, east side",
+      "floor": "outdoors",
+      "at": [-122.8125649, 53.8950972],
+      "note": "On the lamp post.",
+      "faces": 143,
+      "shape": "on-post",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-parking-5",
+      "kind": "road-sign",
+      "name": "Parking sign, loop at Building 10, east side",
+      "floor": "outdoors",
+      "at": [-122.8129809, 53.8941352],
+      "note": "On the lamp post.",
+      "faces": 354,
+      "shape": "on-post",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-parking-6",
+      "kind": "road-sign",
+      "name": "Parking sign, Lot B, south-west corner",
+      "floor": "outdoors",
+      "at": [-122.8117959, 53.8931222],
+      "note": "On the lamp post.",
+      "faces": 173,
+      "shape": "on-post",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-parking-7",
+      "kind": "road-sign",
+      "name": "Parking sign, Building 10, east wall",
+      "floor": "outdoors",
+      "at": [-122.8133219, 53.8942362],
+      "note": "On the lamp post.",
+      "faces": 158,
+      "shape": "on-post",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-parking-8",
+      "kind": "road-sign",
+      "name": "Parking sign, Building 10, main doors",
+      "floor": "outdoors",
+      "at": [-122.8136899, 53.8942612],
+      "note": "On the lamp post.",
+      "faces": 185,
+      "shape": "on-post",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-parking-9",
+      "kind": "road-sign",
+      "name": "Parking sign, lower Ring Road, north side",
+      "floor": "outdoors",
+      "at": [-122.8140409, 53.8907611],
+      "note": "On the lamp post.",
+      "faces": 283,
+      "shape": "on-post",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-lot-1",
+      "kind": "road-sign",
+      "name": "Green lot sign, Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.8113189, 53.8920082],
+      "note": "On the lamp post.",
+      "faces": 81,
+      "shape": "lot-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-lot-2",
+      "kind": "road-sign",
+      "name": "Green lot sign, Parking Lot B, north",
+      "floor": "outdoors",
+      "at": [-122.8113499, 53.8940762],
+      "note": "On the lamp post.",
+      "faces": 237,
+      "shape": "lot-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-lot-3",
+      "kind": "road-sign",
+      "name": "Green lot sign, Parking Lot B, south",
+      "floor": "outdoors",
+      "at": [-122.8110519, 53.8934932],
+      "note": "On the lamp post.",
+      "faces": 62,
+      "shape": "lot-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-lot-4",
+      "kind": "road-sign",
+      "name": "Green lot sign, Parking Lot A, south end",
+      "floor": "outdoors",
+      "at": [-122.8109719, 53.8912212],
+      "note": "On the lamp post.",
+      "faces": 98,
+      "shape": "lot-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-lot-5",
+      "kind": "road-sign",
+      "name": "Green lot sign, Parking Lot C",
+      "floor": "outdoors",
+      "at": [-122.8129539, 53.8950252],
+      "note": "On the lamp post.",
+      "faces": 228,
+      "shape": "lot-plate",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-ways-1",
+      "kind": "road-sign",
+      "name": "Building direction sign, loop at Building 10",
+      "floor": "outdoors",
+      "at": [-122.8121889, 53.8944502],
+      "note": "On the lamp post.",
+      "faces": 101,
+      "shape": "ways",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-ways-2",
+      "kind": "road-sign",
+      "name": "Building direction sign, road by the Maintenance Building",
+      "floor": "outdoors",
+      "at": [-122.8139539, 53.8953902],
+      "note": "On the lamp post.",
+      "faces": 243,
+      "shape": "ways",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-ways-3",
+      "kind": "road-sign",
+      "name": "Building direction sign, south of Lot A",
+      "floor": "outdoors",
+      "at": [-122.8119979, 53.8913992],
+      "note": "On the lamp post.",
+      "faces": 50,
+      "shape": "ways",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-accessible-1",
+      "kind": "road-sign",
+      "name": "Accessible parking sign, crosswalk by the Library",
+      "floor": "outdoors",
+      "at": [-122.8123149, 53.8933292],
+      "note": "On the lamp post.",
+      "faces": 145,
+      "shape": "accessible",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-arrow-1",
+      "kind": "road-sign",
+      "name": "Keep right sign, loop at Building 10",
+      "floor": "outdoors",
+      "at": [-122.8136529, 53.8941652],
+      "note": "On the lamp post.",
+      "faces": 110,
+      "shape": "arrow",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-street-name-1",
+      "kind": "road-sign",
+      "name": "Street name sign, loop at Building 10",
+      "floor": "outdoors",
+      "at": [-122.8131969, 53.8943222],
+      "note": "On the lamp post.",
+      "faces": 163,
+      "bothSides": true,
+      "shape": "street-name",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-small-1",
+      "kind": "road-sign",
+      "name": "Small white sign, Ring Road by the Power Plant",
+      "floor": "outdoors",
+      "at": [-122.8156333, 53.8926698],
+      "note": "On the lamp post.",
+      "faces": 73,
+      "shape": "symbol",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-small-2",
+      "kind": "road-sign",
+      "name": "Small white sign, Ceremonial Road by the Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.8144734, 53.8886716],
+      "note": "On the lamp post.",
+      "faces": 47,
+      "shape": "symbol",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-small-3",
+      "kind": "road-sign",
+      "name": "Small white sign, Ring Road by Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8160759, 53.8912087],
+      "note": "On the lamp post.",
+      "faces": 69,
+      "shape": "symbol",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-small-4",
+      "kind": "road-sign",
+      "name": "Small white sign, Ceremonial Road",
+      "floor": "outdoors",
+      "at": [-122.8149179, 53.8896263],
+      "note": "On the lamp post.",
+      "faces": 87,
+      "shape": "symbol",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-small-5",
+      "kind": "road-sign",
+      "name": "Small white sign, Ring Road by Lot A",
+      "floor": "outdoors",
+      "at": [-122.8120049, 53.8918942],
+      "note": "On the lamp post.",
+      "faces": 227,
+      "shape": "symbol",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-small-6",
+      "kind": "road-sign",
+      "name": "Small white sign, road to Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8153199, 53.8936452],
+      "note": "On the lamp post.",
+      "faces": 66,
+      "shape": "symbol",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-small-7",
+      "kind": "road-sign",
+      "name": "Small white sign, Ring Road by the Maintenance Building",
+      "floor": "outdoors",
+      "at": [-122.8142849, 53.8948802],
+      "note": "On the lamp post.",
+      "faces": 111,
+      "shape": "symbol",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-small-8",
+      "kind": "road-sign",
+      "name": "Small white sign, Ring Road by Lot B",
+      "floor": "outdoors",
+      "at": [-122.8119859, 53.8936172],
+      "note": "On the lamp post.",
+      "faces": 279,
+      "shape": "symbol",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "flagpole-loop-1",
+      "kind": "flagpole",
+      "name": "Flagpole 1, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8140764, 53.8913882],
+      "note": "Flies the Canadian flag.",
+      "flag": "canada",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-2",
+      "kind": "flagpole",
+      "name": "Flagpole 2, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8140044, 53.8913734],
+      "flag": "blue",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-3",
+      "kind": "flagpole",
+      "name": "Flagpole 3, bus loop",
+      "floor": "outdoors",
+      "at": [-122.813932, 53.8913612],
+      "flag": "red",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-4",
+      "kind": "flagpole",
+      "name": "Flagpole 4, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8138604, 53.8913513],
+      "flag": "green",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-lot-a",
+      "kind": "flagpole",
+      "name": "Flagpole, Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.81216, 53.8924075],
+      "flag": "blue",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "hydrant-forestry-lab",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by the Forestry Laboratory",
+      "floor": "outdoors",
+      "at": [-122.8153301, 53.8936255],
+      "faces": 95,
+      "height": 0.7,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ring-north-west",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road north of Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8146875, 53.8945184],
+      "faces": 310,
+      "height": 0.85,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-building-10",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by Building 10",
+      "floor": "outdoors",
+      "at": [-122.8133114, 53.8947951],
+      "faces": 350,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-teaching-road",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road north of Building 09",
+      "floor": "outdoors",
+      "at": [-122.8125052, 53.8942848],
+      "faces": 42,
+      "height": 0.7,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-lab-parking",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8144769, 53.8939025],
+      "faces": 283,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-building-09",
+      "kind": "hydrant",
+      "name": "Fire hydrant, west of Building 09",
+      "floor": "outdoors",
+      "at": [-122.8135288, 53.8940462],
+      "faces": 75,
+      "height": 1.05,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-library",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by the library",
+      "floor": "outdoors",
+      "at": [-122.8123318, 53.8932005],
+      "faces": 75,
+      "height": 0.8,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-residence-court",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Residence Court",
+      "floor": "outdoors",
+      "at": [-122.8172515, 53.8907329],
+      "faces": 75,
+      "paint": "yellow",
+      "height": 0.85,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "mailbox-neyoh",
+      "kind": "mailbox",
+      "name": "Mailbox, Neyoh Residence",
+      "floor": "outdoors",
+      "at": [-122.816071, 53.8917747],
+      "faces": 315,
+      "source": "Photos of December 2026"
+    },
+    {
+      "id": "hydrant-neyoh",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Neyoh Residence",
+      "floor": "outdoors",
+      "at": [-122.8165109, 53.8916711],
+      "faces": 240,
+      "paint": "yellow-red",
+      "height": 0.8,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-agora",
+      "kind": "hydrant",
+      "name": "Fire hydrant, lawn east of the Agora",
+      "floor": "outdoors",
+      "at": [-122.8128361, 53.8924383],
+      "faces": 83,
+      "height": 0.8,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ring-south",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road south of the bus loop",
+      "floor": "outdoors",
+      "at": [-122.8130585, 53.8903546],
+      "faces": 170,
+      "height": 0.7,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-bus-loop-north",
+      "kind": "hydrant",
+      "name": "Fire hydrant, bus loop, north side",
+      "floor": "outdoors",
+      "at": [-122.8137401, 53.8915513],
+      "faces": 204,
+      "height": 1,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-bus-loop-south",
+      "kind": "hydrant",
+      "name": "Fire hydrant, bus loop, south side",
+      "floor": "outdoors",
+      "at": [-122.8139416, 53.8910873],
+      "faces": 100,
+      "height": 0.92,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-sport-centre",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.8133311, 53.8891287],
+      "faces": 250,
+      "height": 1,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-mccaffray-hall",
+      "kind": "hydrant",
+      "name": "Fire hydrant, parking by McCaffray Hall",
+      "floor": "outdoors",
+      "at": [-122.8121247, 53.8916244],
+      "faces": 62,
+      "height": 0.67,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-residence-lot",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Residence Parking Lot",
+      "floor": "outdoors",
+      "at": [-122.8163731, 53.8906157],
+      "faces": 345,
+      "height": 0.65,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-power-plant",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by the Power Plant",
+      "floor": "outdoors",
+      "at": [-122.8154506, 53.8925525],
+      "faces": 262,
+      "height": 0.61,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ring-west",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by the residences",
+      "floor": "outdoors",
+      "at": [-122.8157386, 53.891587],
+      "faces": 281,
+      "height": 0.77,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ceremonial-road",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ceremonial Road",
+      "floor": "outdoors",
+      "at": [-122.8145914, 53.8905568],
+      "faces": 202,
+      "height": 0.85,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ring-south-east",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road south of Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.8120268, 53.8907784],
+      "faces": 130,
+      "height": 0.68,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-bioenergy-plant",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Bioenergy Plant",
+      "floor": "outdoors",
+      "at": [-122.8172178, 53.8928302],
+      "faces": 88,
+      "source": "City of Prince George, Water Hydrant layer"
+    },
+    {
+      "id": "hydrant-keyoh",
+      "kind": "hydrant",
+      "name": "Fire hydrant, behind Keyoh Residence",
+      "floor": "outdoors",
+      "at": [-122.81796, 53.8917249],
+      "faces": 112,
+      "source": "City of Prince George, Water Hydrant layer"
+    },
+    {
+      "id": "hydrant-forestry-road",
+      "kind": "hydrant",
+      "name": "Fire hydrant, road to the Forestry Laboratory",
+      "floor": "outdoors",
+      "at": [-122.8161049, 53.8936778],
+      "faces": 100,
+      "source": "City of Prince George, Water Hydrant layer"
+    },
+    {
+      "id": "speed-bump-neyoh",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road by the residences",
+      "floor": "outdoors",
+      "at": [-122.8157094, 53.8920048],
+      "faces": 9,
+      "width": 10.4,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-ring-north-west",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road north of Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8148576, 53.8944891],
+      "faces": 28,
+      "width": 6.9,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-building-10",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road by Building 10",
+      "floor": "outdoors",
+      "at": [-122.8136547, 53.894896],
+      "faces": 91,
+      "width": 7.1,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-ring-north-east",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road south of Parking Lot C",
+      "floor": "outdoors",
+      "at": [-122.8125102, 53.8945187],
+      "faces": 146,
+      "width": 8.8,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-library",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road by the library",
+      "floor": "outdoors",
+      "at": [-122.8122125, 53.8931315],
+      "faces": 13,
+      "width": 10.8,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-lot-a",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road by Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.8119167, 53.8914788],
+      "faces": 165,
+      "width": 8.9,
+      "source": "Street photos and lidar survey of July 2024"
+    }
+  ]
+}

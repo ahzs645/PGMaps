@@ -1,6 +1,7 @@
 import { METRIC_CATEGORY_LABELS } from '../types'
 import type {
   ScoreDataSource,
+  ScoreMetricKey,
   ScoreMetricWeightMap,
   ScoreMethodSettings,
   ScorePreset,
@@ -16,9 +17,13 @@ import {
   HEALTHYPLAN_PAIRWISE_METHOD,
   BC_ENVIRO_SCREEN_METHOD,
 } from './methodSettings'
+import { areaMeasureMetricKey } from '@/lib/areaMeasures/areaMeasures'
+import { METRIC_PARTS } from './metricParts'
 import { SCORE_METRICS } from './metrics'
 import { ZERO_WEIGHTS } from './weights'
 import { createBcEnviroScreenWeights } from './bcEnviroScreenMetrics'
+
+const cityAccess = (measure: string) => areaMeasureMetricKey('cityAccess', measure)
 
 export const SCORE_PRESETS: ScorePreset[] = [
   {
@@ -212,7 +217,8 @@ export const SCORE_PRESETS: ScorePreset[] = [
   {
     key: 'shadeGapHeatMap',
     label: 'Shade Gap Heat Map',
-    description: 'Single-layer heat-map score: high values mark areas with lower canopy and weaker cooling access.',
+    description:
+      'Single-layer heat-map score: high values mark areas with lower canopy and weaker cooling access, raised where deprivation is higher.',
     boundarySources: ['census', 'cityPG'],
     recommendedBoundarySource: 'census',
     recommendedBoundaryLevel: 'da',
@@ -294,7 +300,7 @@ export const SCORE_PRESETS: ScorePreset[] = [
       crimePerCapita: -6,
       cimdComposite: -8,
     },
-    methodSettings: MODULE_PERCENTILE_METHOD,
+    methodSettings: PERCENTILE_METHOD,
   },
   {
     key: 'hbeCompleteNeighbourhood',
@@ -543,19 +549,19 @@ export const SCORE_PRESETS: ScorePreset[] = [
     key: 'parkAccessEquity',
     label: 'Park Access Equity',
     description:
-      'Ranks park access gaps with deprivation and population context using catchment accessibility estimates.',
+      'Ranks park access gaps: little park reach on foot or by transit, few parks and amenities, weighted towards denser and more deprived areas.',
     boundarySources: ['census', 'cityPG'],
     recommendedBoundarySource: 'census',
     recommendedBoundaryLevel: 'da',
     weights: {
       ...ZERO_WEIGHTS,
-      parkWalk10Access: 28,
-      parkWalk20Access: 18,
-      parkTransit20Access: 12,
-      parkAreaRatio: 10,
-      amenityDensity: 8,
-      cimdComposite: 14,
-      populationDensity: 10,
+      parkWalk10Access: -22,
+      parkWalk20Access: -14,
+      parkTransit20Access: -9,
+      parkAreaRatio: -8,
+      amenityDensity: -6,
+      cimdComposite: 11,
+      populationDensity: 30,
     },
     methodSettings: PERCENTILE_METHOD,
   },
@@ -563,19 +569,19 @@ export const SCORE_PRESETS: ScorePreset[] = [
     key: 'transitEquity',
     label: 'Transit Equity',
     description:
-      'Scores frequent, accessible, sheltered, longer-span transit service against population and deprivation need.',
+      'Ranks transit gaps: little frequent, accessible, sheltered or long-running service, weighted towards denser and more economically dependent areas.',
     boundarySources: ['census', 'cityPG'],
     recommendedBoundarySource: 'census',
     recommendedBoundaryLevel: 'da',
     weights: {
       ...ZERO_WEIGHTS,
-      frequentTransitStopAccess: 24,
-      accessibleFrequentTransitAccess: 20,
-      transitServiceSpan: 16,
-      transitTripsPerStop: 14,
-      transitShelterDensity: 8,
-      cimdEconomicDependency: 10,
-      populationDensity: 8,
+      frequentTransitStopAccess: -20,
+      accessibleFrequentTransitAccess: -16,
+      transitServiceSpan: -13,
+      transitTripsPerStop: -11,
+      transitShelterDensity: -7,
+      cimdEconomicDependency: 8,
+      populationDensity: 25,
     },
     methodSettings: PERCENTILE_METHOD,
   },
@@ -762,6 +768,37 @@ export const SCORE_PRESETS: ScorePreset[] = [
     methodSettings: HEALTHYPLAN_PAIRWISE_METHOD('cimdEconomicDependency', 'parkWalk10Access'),
   },
   {
+    key: 'deprivedFarFromJobs',
+    label: 'Deprived and far from jobs',
+    description:
+      'Areas in the more deprived half that are also in the half with the fewest jobs within 45 minutes, walking or by bus.',
+    boundarySources: ['census'],
+    recommendedBoundarySource: 'census',
+    recommendedBoundaryLevel: 'da',
+    weights: {
+      ...ZERO_WEIGHTS,
+      cimdComposite: 50,
+      [cityAccess('jobs45.noCycling')]: 50,
+    },
+    methodSettings: HEALTHYPLAN_PAIRWISE_METHOD('cimdComposite', cityAccess('jobs45.noCycling')),
+  },
+  {
+    key: 'farFromCareAfterSnow',
+    label: 'Far from care after snow',
+    description:
+      'Minutes to a family doctor’s clinic, a clinic open to anyone and a pharmacy, walking or by bus with only main streets ploughed.',
+    boundarySources: ['census'],
+    recommendedBoundarySource: 'census',
+    recommendedBoundaryLevel: 'da',
+    weights: {
+      ...ZERO_WEIGHTS,
+      [cityAccess('gp.snowNoCycling')]: 40,
+      [cityAccess('care.snowNoCycling')]: 30,
+      [cityAccess('pharmacy.snowNoCycling')]: 30,
+    },
+    methodSettings: PERCENTILE_METHOD,
+  },
+  {
     key: 'communityResilienceProxy',
     label: 'Community Resilience Proxy',
     description: 'Higher scores combine monitoring, parks, services, housing mix, and lower safety/food pressure.',
@@ -866,6 +903,7 @@ function formatPresetNormalization(method: Partial<ScoreMethodSettings> | undefi
   if (method?.aggregation === 'bcEnviroScreenProduct') return 'BC EnviroScreen percentile product'
   if (method?.aggregation === 'modulePercentileRankedSum') return 'EJI-style module percentile ranks'
   if (method?.aggregation === 'accessThreshold') return 'Access threshold count'
+  if (method?.aggregation === 'climateHealthCategories') return 'Z-score + climate-health category weights'
   if (method?.aggregation === 'cumulativeBurden') return 'Percentile + cumulative burden'
   if (method?.normalization === 'winsorizedMinMax') return 'Winsorized min-max'
   if (method?.normalization === 'zScore') return 'Z-score'
@@ -959,6 +997,9 @@ const SCORE_DATA_SOURCE_ORDER: ScoreDataSource[] = [
   'deprivation',
   'healthyPlanPg',
   'bcEnviroScreen',
+  'climateHealth',
+  'publishedIndex',
+  'areaMeasure',
 ]
 
 function metricCategoryToDataSource(category: string): ScoreDataSource | null {
@@ -974,7 +1015,35 @@ function metricCategoryToDataSource(category: string): ScoreDataSource | null {
   if (category === 'deprivation') return 'deprivation'
   if (category === 'healthyPlanPg') return 'healthyPlanPg'
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
+  if (category === 'climateHealth') return 'climateHealth'
+  if (category === 'publishedIndex') return 'publishedIndex'
+  if (category === 'areaMeasure') return 'areaMeasure'
   return null
+}
+
+/** Datasets a metric divides by or joins, that no part in `METRIC_PARTS` names. */
+const JOINED_SOURCES: Readonly<Partial<Record<ScoreMetricKey, readonly ScoreDataSource[]>>> = {
+  crimePerCapita: ['census'],
+}
+
+const PRIMARY_SOURCES: ReadonlyMap<ScoreMetricKey, ScoreDataSource | null> = new Map(
+  SCORE_METRICS.map((metric) => [metric.key, metricCategoryToDataSource(metric.category)]),
+)
+
+/**
+ * The datasets a metric reads besides its own: its catalogue category names only the main one.
+ * Read from the parts the metric is worked out from, so a composite cannot be scored with one of
+ * its datasets silently off.
+ */
+export function additionalMetricSources(key: ScoreMetricKey): readonly ScoreDataSource[] {
+  const sources = new Set<ScoreDataSource>(JOINED_SOURCES[key])
+  for (const part of METRIC_PARTS[key] ?? []) {
+    const primary = PRIMARY_SOURCES.get(part)
+    if (primary) sources.add(primary)
+    for (const source of additionalMetricSources(part)) sources.add(source)
+  }
+  const own = PRIMARY_SOURCES.get(key)
+  return SCORE_DATA_SOURCE_ORDER.filter((source) => sources.has(source) && source !== own)
 }
 
 export function getScoreDataSourcesForWeights(weights: ScoreMetricWeightMap): ScoreDataSource[] {
@@ -984,7 +1053,7 @@ export function getScoreDataSourcesForWeights(weights: ScoreMetricWeightMap): Sc
     if ((weights[metric.key] ?? 0) === 0) return
     const source = metricCategoryToDataSource(metric.category)
     if (source) sources.add(source)
-    if (metric.key === 'crimePerCapita') sources.add('census')
+    for (const dependency of additionalMetricSources(metric.key)) sources.add(dependency)
   })
 
   return SCORE_DATA_SOURCE_ORDER.filter((source) => sources.has(source))

@@ -8,20 +8,21 @@
     "mapped_locations": 46,
     "unmapped_records": 365,
     "decades": 12,
-    "wms_services": 32,
-    "named_layers": 135,
+    "wms_services": 33,
+    "named_layers": 149,
     "attachment_links": 8,
     "zotero_top_level_items": 767,
-    "public_saved_projects": 9
+    "public_saved_projects": 10
   },
   "research_bytes": 802513,
-  "snapshot_file_bytes": 7513926,
+  "snapshot_file_bytes": 7542530,
   "limitations": [
     "WMS capabilities are metadata; map tiles and identify still use live services.",
     "Attachment entries are links, not downloaded PDFs/videos.",
     "No private submissions, private saved projects or source GIS databases are included. Public saved project definitions include original descriptions and embedded raster images; external media and GIS services remain at their sources.",
     "The bundled workspace is derived from research locations, not a saved portal project.",
-    "Research record IDs, Zotero keys and portal submission IDs have no verified crosswalk."
+    "Research record IDs, Zotero keys and portal submission IDs have no verified crosswalk.",
+    "Project 30 (eDNA_Presence, the portal's anonymous default map) and the eDNA Presense service were added on 2026-12-21 from an anonymous load and GetCapabilities read; the rest of the snapshot keeps its original dates."
   ],
   "files": [
     {
@@ -277,11 +278,19 @@
       "sha256": "b59aae03693e768042d613510893a73548d6858beec1846fac7ce0d7f63b3f28"
     },
     {
+      "path": "capabilities/service-33.xml",
+      "source_url": "https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?map=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&SERVICE=WMS&VERSION=1.1.1&tiled=true&REQUEST=GetCapabilities",
+      "kind": "wms_capabilities",
+      "bytes": 21965,
+      "sha256": "f230f786174fffaefbbb74ee260d42e47bcd34f722b3859d10007f3dae6481ef",
+      "captured_at_utc": "2026-12-21"
+    },
+    {
       "path": "services.json",
       "source_url": "https://nechakowatershed-portal.ca/rest/openmap/getBaseLayers.php",
       "kind": "wms_catalogue",
-      "bytes": 14412,
-      "sha256": "9762e5361958d289560af0e389412acea63917d17fdc098c7684221968887409"
+      "bytes": 14871,
+      "sha256": "9e3bfd2369560a42ab95bfbd5f59bba12533c1633d1bc52d1660d986072faa8d"
     },
     {
       "path": "spatial-formats.json",
@@ -436,10 +445,23 @@
       "captured_at_utc": "2026-10-12"
     },
     {
+      "path": "public-projects/project-30.json",
+      "kind": "public_saved_project",
+      "bytes": 5836,
+      "sha256": "7b4a574141eb97003bc7fc1780fd4da796f791dc2813f2a510555c459be0f6e6",
+      "source_url": "https://nechakowatershed-portal.ca/rest/openmap/savedProjects.php",
+      "source_method": "POST",
+      "source_params": {
+        "mode": "load",
+        "projectId": 30
+      },
+      "captured_at_utc": "2026-12-21"
+    },
+    {
       "path": "public-projects/index.json",
       "kind": "public_project_catalogue",
-      "bytes": 2958,
-      "sha256": "1fd2fb18e504495011fa75cb04fbb6f4e40c70164a7e74eaf7415716473d81da",
+      "bytes": 3302,
+      "sha256": "6e24ba3ea22037b8b6b05de70811530f4158c128d385b2e05fc3adfaa8983e81",
       "source_url": "https://nechakowatershed-portal.ca/rest/openmap/savedProjects.php",
       "captured_at_utc": "2026-10-12"
     }

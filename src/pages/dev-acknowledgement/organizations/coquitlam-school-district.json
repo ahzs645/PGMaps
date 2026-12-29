@@ -3,17 +3,12 @@
   "name": "Coquitlam School District (SD43)",
   "sector": "school-district",
   "framing": "single_specific",
-  "sourceUrl": "https://www.sd43.bc.ca/District/Pages/AbouttheDistrict.aspx",
-  "note": "Kwikwetlem core territory within shared lands of Tsleil-Waututh, Katzie, Musqueam, Qayqayt, and Squamish.",
-  "statement": "School District No. 43 (Coquitlam) resides on the ancestral unceded territory of the kʷikʷəƛəm (Kwikwetlem First Nation).",
+  "sourceUrl": "https://www.sd43.bc.ca/indigenouseducation/about-us",
+  "note": "The district’s current Indigenous Education page names kʷikʷəƛəm.",
+  "statement": "School District No. 43 (Coquitlam) is on the ancestral unceded territory of the kʷikʷəƛəm (Kwikwetlem First Nation).",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Kwikwetlem",
-    "Tsleil-Waututh",
-    "Katzie",
-    "Musqueam",
-    "Qayqayt",
-    "Squamish"
+    "kʷikʷəƛəm (Kwikwetlem First Nation)"
   ],
   "campuses": [
     {
@@ -21,12 +16,7 @@
       "latitude": 49.284,
       "longitude": -122.793,
       "acknowledges": [
-        "Kwikwetlem",
-        "Tsleil-Waututh",
-        "Katzie",
-        "Musqueam",
-        "Qayqayt",
-        "Squamish"
+        "kʷikʷəƛəm (Kwikwetlem First Nation)"
       ]
     }
   ]

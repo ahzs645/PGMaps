@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { FormField, NativeSelect, FORM_INPUT_CLASS } from '@/components/ui/form-field'
+import { FormField, StyledSelect, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { MapColorPicker } from './color-picker'
 import type { MapEditorController } from './use-map-editor'
@@ -99,7 +99,7 @@ export function Choose<T extends string>({
 }) {
   return (
     <FormField label={label}>
-      <NativeSelect aria-label={label} value={value} onChange={(e) => set(e.target.value as T)}>
+      <StyledSelect aria-label={label} value={value} onChange={(e) => set(e.target.value as T)}>
         {empty && <option value="">{empty}</option>}
         {Array.isArray(options)
           ? options.map((s) => <option key={s}>{s}</option>)
@@ -110,7 +110,7 @@ export function Choose<T extends string>({
                 ))}
               </optgroup>
             ))}
-      </NativeSelect>
+      </StyledSelect>
     </FormField>
   )
 }

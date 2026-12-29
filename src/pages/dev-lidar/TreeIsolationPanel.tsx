@@ -1,11 +1,13 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { CheckboxField, SelectField } from '@/components/ui/form-field'
 import { Button } from '@/components/ui/button'
-import { SidebarSection, KeyValueRows } from '@/components/ui/map-panels'
+import { InlineAlert, SidebarSection, KeyValueRows } from '@/components/ui/map-panels'
+import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
-import { ResultRow } from '@/components/ui/result-list'
+import { EmptyHint, ResultRow } from '@/components/ui/result-list'
 import { downloadText } from '@/lib/download'
 import type { WorkflowFeature, WorkflowOptions } from './analysisWorkflows'
 import { treeCropCSV, type CrownFeature, type TreeCrop, type TreeIsolation } from './treeIsolation'
+import { DEFAULT_LOCALE } from '@/lib/format'
 export interface TreePanelData {
   data: TreeIsolation | null
   error: string
@@ -41,11 +43,13 @@ export function TreeIsolationPanel({
       <SidebarSection title="Tree crowns & isolation" subtitle="Detected crown candidates · original-return inspection">
         {!product.data ? (
           <>
-            <p className="text-xs" role="status">
-              {product.error || 'Loading and checking crown footprints…'}
-            </p>
+            {product.error ? (
+              <InlineAlert tone="error">{product.error}</InlineAlert>
+            ) : (
+              <InlineAlert loading>Loading and checking crown footprints…</InlineAlert>
+            )}
             {product.error && (
-              <Button size="sm" onClick={product.retry}>
+              <Button size="sm" className="mt-2" onClick={product.retry}>
                 Retry
               </Button>
             )}
@@ -53,48 +57,42 @@ export function TreeIsolationPanel({
         ) : (
           <>
             <p className="text-xs leading-5">
-              {product.data.crowns.features.length.toLocaleString()} candidate crowns were separated from the 1 m LiDAR
-              height surface. Colours help distinguish candidates; they do not indicate species. Click a footprint or
-              treetop to select it.
+              {product.data.crowns.features.length.toLocaleString(DEFAULT_LOCALE)} candidate crowns were separated from
+              the 1 m LiDAR height surface. Colours help distinguish candidates; they do not indicate species. Click a
+              footprint or treetop to select it.
             </p>
-            <label className="mt-3 block text-xs">
-              Minimum candidate height · {options.treeMinimum} m
-              <input
-                aria-label="Minimum tree candidate height"
-                className="mt-1 w-full"
-                type="range"
-                min={5}
-                max={50}
-                step={1}
-                value={options.treeMinimum}
-                onChange={(e) => onOptions({ treeMinimum: Number(e.target.value), selectedId: null })}
-              />
-            </label>
-            <label className="mt-3 block text-xs">
-              Minimum crown area
-              <NativeSelect
-                aria-label="Minimum crown area"
-                className="mt-1 w-full rounded border bg-background p-2"
-                value={options.treeAreaMinimum}
-                onChange={(e) => onOptions({ treeAreaMinimum: Number(e.target.value), selectedId: null })}
-              >
-                {[4, 10, 25, 50, 100].map((n) => (
-                  <option key={n} value={n}>
-                    {n} m²
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <label className="mt-3 flex gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={options.treeHideEdge}
-                onChange={(e) => onOptions({ treeHideEdge: e.target.checked, selectedId: null })}
-              />
-              Hide tile-edge candidates
-            </label>
+            <NumericRangeField
+              className="mt-3 text-xs"
+              label="Minimum candidate height"
+              aria-label="Minimum tree candidate height"
+              unit="m"
+              min={5}
+              max={50}
+              step={1}
+              value={options.treeMinimum}
+              onChange={(treeMinimum) => onOptions({ treeMinimum, selectedId: null })}
+            />
+            <SelectField
+              aria-label="Minimum crown area"
+              label="Minimum crown area"
+              fieldClassName="mt-3"
+              value={options.treeAreaMinimum}
+              onChange={(e) => onOptions({ treeAreaMinimum: Number(e.target.value), selectedId: null })}
+            >
+              {[4, 10, 25, 50, 100].map((n) => (
+                <option key={n} value={n}>
+                  {n} m²
+                </option>
+              ))}
+            </SelectField>
+            <CheckboxField
+              className="mt-3"
+              label="Hide tile-edge candidates"
+              checked={options.treeHideEdge}
+              onCheckedChange={(treeHideEdge) => onOptions({ treeHideEdge, selectedId: null })}
+            />
             <p className="mt-3 text-xs font-medium" role="status">
-              {features.length.toLocaleString()} matching crown candidates
+              {features.length.toLocaleString(DEFAULT_LOCALE)} matching crown candidates
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={onAll}>
@@ -155,18 +153,28 @@ export function TreeIsolationPanel({
               Focus crown on map
             </Button>
           </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">
+          <p className="mt-2 text-3xs text-muted-foreground">
             This loads a bounded subset from the original EPT cloud, then keeps returns 2–80 m above terrain in this
             crown’s exact 1 m columns. Ground/noise classes are excluded. A crown column can contain neighbouring
             branches or understory.
           </p>
           {options.treeShowPoints && (
             <>
-              <p className="mt-3 text-xs" role="status">
-                {product.cropError || product.cropStatus || 'Preparing original-return crop…'}
-              </p>
+              {product.cropError ? (
+                <InlineAlert tone="error" className="mt-3">
+                  {product.cropError}
+                </InlineAlert>
+              ) : !crop ? (
+                <InlineAlert loading className="mt-3">
+                  {product.cropStatus || 'Preparing original-return crop…'}
+                </InlineAlert>
+              ) : (
+                <div role="status" className="mt-3">
+                  <InlineAlert>{product.cropStatus || 'Preparing original-return crop…'}</InlineAlert>
+                </div>
+              )}
               {product.cropError && (
-                <Button size="sm" variant="outline" onClick={product.retryCrop}>
+                <Button size="sm" variant="outline" className="mt-2" onClick={product.retryCrop}>
                   Retry point isolation
                 </Button>
               )}
@@ -175,10 +183,10 @@ export function TreeIsolationPanel({
           {crop && (
             <>
               <p className="mt-2 text-xs">
-                {crop.points.length.toLocaleString()} isolated returns · {crop.loaded_nodes}/{crop.available_nodes}{' '}
-                intersecting EPT nodes loaded.
+                {crop.points.length.toLocaleString(DEFAULT_LOCALE)} isolated returns · {crop.loaded_nodes}/
+                {crop.available_nodes} intersecting EPT nodes loaded.
               </p>
-              <p className="mt-2 text-[10px] text-muted-foreground">
+              <p className="mt-2 text-3xs text-muted-foreground">
                 {crop.budget_limited
                   ? 'Point budget or hierarchy limits apply; this is a partial crop.'
                   : 'All selected intersecting nodes loaded; segmentation validity remains unverified.'}{' '}
@@ -215,7 +223,9 @@ export function TreeIsolationPanel({
         </SidebarSection>
       )}
       <SidebarSection title="Candidate crowns" subtitle="Select from the map or list · highest candidates first">
-        {!features.length && product.data && <p className="text-xs">No matches. Broaden the height or area filters.</p>}
+        {!features.length && product.data && (
+          <EmptyHint variant="plain">No matches. Broaden the height or area filters.</EmptyHint>
+        )}
         <VirtualResultList
           items={features}
           getKey={(f) => f.properties.id}
@@ -238,7 +248,7 @@ export function TreeIsolationPanel({
           neighbouring crowns may merge, and small or suppressed trees may be missed. These are not confirmed stems,
           complete trees, species labels, DBH or a validated tree count.
         </p>
-        <p className="mt-2 text-[10px] text-muted-foreground">
+        <p className="mt-2 text-3xs text-muted-foreground">
           Footprints are simplified for display; point selection uses exact source-cell membership. The source points
           retain their original orthometric elevations; the 3D view shifts the selected treetop’s ground to zero for
           display.

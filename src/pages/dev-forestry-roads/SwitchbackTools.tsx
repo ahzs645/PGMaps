@@ -1,10 +1,14 @@
 import { useDeferredValue, useMemo, useState } from 'react'
+import { ROAD_LIMIT_MESSAGE } from './roadLimits'
 import { Button } from '@/components/ui/button'
-import { NativeSelect } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
 import { CollapsibleSection } from '@/components/ui/map-panels'
-import { Field, NumberField, roadFieldClass } from './Controls'
+import { insetBox } from '@/components/ui/inset-box'
+import { cn } from '@/lib/utils'
+import { Field, NumberField, roadFieldClass, RoadSelect } from './Controls'
 import { formatRoadStation } from './Charts'
 import { parseProject } from './project'
+import { withAddedAlignments } from './investigationWorkspace'
 import {
   createSwitchbackAlternative,
   smallestFittingSwitchbackRadius,
@@ -33,7 +37,7 @@ function Sketch({ result }: { result: SwitchbackSketch }) {
   return (
     <svg
       viewBox="0 0 290 150"
-      className="w-full rounded border bg-muted/20"
+      className={cn(insetBox({ padding: 'none', tone: 'muted' }), 'w-full')}
       role="img"
       aria-label="Switchback plan sketch: two 90 degree curves connected by a straight"
     >
@@ -74,7 +78,11 @@ export function SwitchbackTools({
   const [departureM, setDeparture] = useState(80)
   const [gradePercent, setGrade] = useState(3)
   const end = analysis.stations.at(-1)
+  // The panel stays mounted while folded; the sketch and its swept-path run (about 150 ms per road
+  // edit on the Prince George LiDAR road) wait until it is opened.
+  const [open, setOpen] = useState(false)
   const staged = useMemo(() => {
+    if (!open) return { result: null, error: '' }
     try {
       if (end?.designElevation == null) throw Error('A calculated formation level is needed at the road end.')
       return {
@@ -93,7 +101,7 @@ export function SwitchbackTools({
     } catch (error) {
       return { result: null, error: error instanceof Error ? error.message : 'The switchback could not be fitted.' }
     }
-  }, [alignment, direction, radiusM, approachM, tangentM, departureM, gradePercent, end?.designElevation])
+  }, [open, alignment, direction, radiusM, approachM, tangentM, departureM, gradePercent, end?.designElevation])
   const result = staged.result
   // The road's own design vehicle, or the labelled example until one is set.
   const vehicleCheck = alignment.vehicleCheck ?? DEFAULT_VEHICLE_CHECK
@@ -168,11 +176,7 @@ export function SwitchbackTools({
       })
       workspace.update((current) => {
         if (current !== project) throw Error('The road changed; review the updated sketch before creating it.')
-        return parseProject({
-          ...current,
-          activeAlignmentId: candidate.alignment.id,
-          alignments: [...current.alignments, candidate.alignment],
-        })
+        return parseProject(withAddedAlignments(current, [candidate.alignment]))
       })
       workspace.setStation((candidate.curveStart + candidate.curveEnd) / 2)
       workspace.setFeatureSelection(null)
@@ -186,27 +190,32 @@ export function SwitchbackTools({
   }
   return (
     <CollapsibleSection
+      open={open}
+      onOpenChange={setOpen}
       label="Add a switchback"
-      summary="Two curves at the road end"
-      summaryWhenCollapsedOnly
       contentClassName="space-y-2 px-3 pb-3"
       toggleProps={{ 'data-testid': 'road-switchback-toggle' }}
+      actions={
+        <InfoTip label="About switchbacks">
+          Extends a copy of this road with two 90° circular turns; the sizes and grade are starting sketches. The active
+          profile continues at the entered grade, so round the new grade break. Existing template, material and
+          structure ranges keep their stations. Saved connections and cost approvals are cleared on the copy. The
+          swept-path check covers wheels against the formation; body clearance to batters and trees, earthworks
+          overlapping between the legs, and traction still need review.
+        </InfoTip>
+      }
     >
       <div className="space-y-2" data-testid="road-switchback-tools">
-        <p className="text-xs text-muted-foreground">
-          Extend a copy of this road with two 90° circular turns. Starter dimensions and grade are editable sketch
-          assumptions.
-        </p>
         <Field label="Switchback turn">
-          <NativeSelect
+          <RoadSelect
             className={roadFieldClass}
-            aria-label="Switchback turn"
+            ariaLabel="Switchback turn"
             value={direction}
-            onChange={(e) => setDirection(e.target.value as typeof direction)}
+            onValueChange={(value) => setDirection(value as typeof direction)}
           >
             <option value="left">Left</option>
             <option value="right">Right</option>
-          </NativeSelect>
+          </RoadSelect>
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <NumberField
@@ -270,7 +279,11 @@ export function SwitchbackTools({
               <dd>{number(result.endElevationM)} m</dd>
             </dl>
             <div
-              className={`space-y-1.5 rounded-md border p-2 text-xs ${sweptTurn && !sweptTurn.fits ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40' : 'bg-muted/30'}`}
+              className={cn(
+                insetBox(),
+                'space-y-1.5 text-xs',
+                sweptTurn && !sweptTurn.fits ? 'border-danger-border bg-danger-surface' : 'bg-muted/30',
+              )}
               data-testid="road-switchback-swept"
             >
               <p className="font-medium" role="status">
@@ -278,9 +291,11 @@ export function SwitchbackTools({
                   ? 'Checking the vehicle swept path…'
                   : sweptTurn.fits
                     ? `Wheels stay on the formation · offtracking ${sweptTurn.maxOfftrackingM.toFixed(2)} m`
-                    : `Wheels need ${sweptTurn.requiredWideningM.toFixed(2)} m more formation · offtracking ${sweptTurn.maxOfftrackingM.toFixed(2)} m`}
+                    : sweptTurn.wheelsFit
+                      ? `Beyond the ${vehicleCheck.vehicle.steeringLockDeg}° steering lock: needs ${sweptTurn.maxSteerDegrees.toFixed(1)}° · offtracking ${sweptTurn.maxOfftrackingM.toFixed(2)} m`
+                      : `Wheels need ${sweptTurn.requiredWideningM.toFixed(2)} m more formation${sweptTurn.lockExceeded ? ' and more steering than the lock' : ''} · offtracking ${sweptTurn.maxOfftrackingM.toFixed(2)} m`}
               </p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 {vehicleCheck.vehicle.name}
                 {alignment.vehicleCheck
                   ? ` · ${vehicleCheck.direction === 'both' ? 'both directions' : `${vehicleCheck.direction}-station`} · ${vehicleCheck.clearanceM.toFixed(2)} m clearance`
@@ -313,19 +328,19 @@ export function SwitchbackTools({
               )}
             </div>
             {radiusM < project.settings.minRadius && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
+              <p className="text-xs text-warning">
                 Radius is below your {number(project.settings.minRadius)} m review threshold.
               </p>
             )}
             {Math.abs(gradePercent) > project.settings.maxGradePercent && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
+              <p className="text-xs text-warning">
                 Initial grade exceeds your {number(project.settings.maxGradePercent)}% review threshold.
               </p>
             )}
           </>
         )}
         {staged.error && (
-          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+          <p role="status" className="text-xs text-warning">
             {staged.error}
           </p>
         )}
@@ -337,23 +352,7 @@ export function SwitchbackTools({
         >
           Create switchback alternative
         </Button>
-        {project.alignments.length >= 20 && (
-          <p className="text-xs text-muted-foreground">The project already has 20 road alternatives.</p>
-        )}
-        <p className="text-[11px] text-muted-foreground">
-          Inspect the new road in plan, profile and section. The swept-path check covers wheels against the formation
-          for the whole 180° turn; body clearance to cut batters and trees, overlapping earthworks between the legs, and
-          traction on grade still need review.
-        </p>
-        <details className="text-[11px] text-muted-foreground">
-          <summary className="cursor-pointer">Profile and engineering inputs</summary>
-          <p className="mt-1">
-            The active profile is extended at the entered grade. Round the new join grade break as needed. Existing
-            template/material/structure ranges retain their stations; review their coverage on the added length. Saved
-            endpoint connections and cost approvals are cleared on the new alternative. Other named profiles remain with
-            the original road.
-          </p>
-        </details>
+        {project.alignments.length >= 20 && <p className="text-xs text-muted-foreground">{ROAD_LIMIT_MESSAGE}</p>}
       </div>
     </CollapsibleSection>
   )

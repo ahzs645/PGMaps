@@ -1,0 +1,309 @@
+{
+ "schedule": "grid",
+ "transfers": 6,
+ "cache_utm": true,
+ "direct": true,
+ "ram": false,
+ "plain": true,
+ "projection": {
+  "control": 3359.46,
+  "candidate": 1933.02,
+  "wins": 59,
+  "n": 59
+ },
+ "reader": {
+  "control": 5701.29,
+  "candidate": 4353.03,
+  "wins": 58,
+  "n": 59
+ },
+ "scratch": {
+  "control": 352.73,
+  "candidate": 224.76,
+  "wins": 59,
+  "n": 59
+ },
+ "disk_reload": {
+  "control": 257.05,
+  "candidate": 125.02,
+  "wins": 59,
+  "n": 59
+ },
+ "ram_vs_disk": {
+  "control": 220.7,
+  "candidate": 224.76,
+  "wins": 28,
+  "n": 59
+ },
+ "mosaic_wall": {
+  "control": 113.5701,
+  "candidate": 82.2228,
+  "wins": 6,
+  "n": 6
+ },
+ "mosaic_assembly": {
+  "control": 92.29,
+  "candidate": 62.91,
+  "wins": 6,
+  "n": 6
+ },
+ "retained": 11243460903,
+ "input_bytes": 72861769977,
+ "binary": "07dd2038473e0537cf47717844cde465cbe22792954a92303eebb0b1e21e70f8",
+ "download_trial": {
+  "transfers": 6,
+  "timings": {
+   "6": {
+    "seconds": 1397.525,
+    "tiles_s": 1367.8899999999999,
+    "downloads_s": 1074.38,
+    "retries": 6
+   },
+   "10": {
+    "seconds": 1504.277,
+    "tiles_s": 1475.583,
+    "downloads_s": 1022.7739999999999,
+    "retries": 0
+   }
+  },
+  "count": 85,
+  "source_bytes": 75906635612,
+  "returns": 11538109066
+ },
+ "corrected_urls": {
+  "files": 36,
+  "entries": 41,
+  "areas": 5,
+  "bytes": 4756003661
+ },
+ "ahead_trial": {
+  "selected": "confirm",
+  "settings": {
+   "pipeline": true,
+   "layout": false,
+   "reader": false,
+   "terrain": false,
+   "lead_seconds": 240
+  },
+  "choice": {
+   "pipeline": true,
+   "layout_12x3": true,
+   "reader": {
+    "old": 1822.35,
+    "new": 1824.33,
+    "wins": 13,
+    "faster": false
+   },
+   "terrain": {
+    "old": 1714.8,
+    "new": 1716.86,
+    "wins": 16,
+    "faster": false
+   },
+   "combined": false,
+   "seconds": {
+    "normal": 837.961,
+    "ahead": 742.009,
+    "control": 423.35,
+    "optimized": 429.75,
+    "twelve": 419.326
+   }
+  },
+  "timings": {
+   "normal": {
+    "seconds": 837.961,
+    "tiles_s": 832.656,
+    "retries": 0,
+    "window": 10,
+    "advance_s": -1.04,
+    "overlap": 0,
+    "rss": 32.1,
+    "peak": 10
+   },
+   "ahead": {
+    "seconds": 742.009,
+    "tiles_s": 735.856,
+    "retries": 0,
+    "window": 13,
+    "advance_s": 134.633,
+    "overlap": 2,
+    "rss": 31.7,
+    "peak": 10
+   },
+   "control": {
+    "seconds": 423.35,
+    "tiles_s": 402.661,
+    "retries": 0,
+    "window": 12,
+    "advance_s": 0,
+    "overlap": 0,
+    "rss": 32.2,
+    "peak": 10
+   },
+   "optimized": {
+    "seconds": 429.75,
+    "tiles_s": 410.667,
+    "retries": 0,
+    "window": 12,
+    "advance_s": 0,
+    "overlap": 0,
+    "rss": 29.9,
+    "peak": 10
+   },
+   "twelve": {
+    "seconds": 419.326,
+    "tiles_s": 399.17,
+    "retries": 0,
+    "window": 12,
+    "advance_s": 0,
+    "overlap": 0,
+    "rss": 46.6,
+    "peak": 12
+   },
+   "layout": {
+    "seconds": 757.368,
+    "tiles_s": 751.426,
+    "retries": 2,
+    "window": 10,
+    "advance_s": 115.939,
+    "overlap": 2,
+    "rss": 34.2,
+    "peak": 12
+   },
+   "confirm": {
+    "seconds": 747.157,
+    "tiles_s": 740.929,
+    "retries": 0,
+    "window": 13,
+    "advance_s": 232.402,
+    "overlap": 2,
+    "rss": 33.9,
+    "peak": 10
+   }
+  }
+ },
+ "range_trial": {
+  "resume": true,
+  "adaptive": false,
+  "batch": 2000000,
+  "totals": {
+   "six": {
+    "seconds": 1575.763,
+    "tiles_s": 1541.513,
+    "downloads_s": 1183.239,
+    "wire_bytes": 88908763456,
+    "saved": 0,
+    "retries": 0,
+    "injected": 0,
+    "resumed": 0,
+    "read_s": 4590.55,
+    "decompress_s": 2280.87,
+    "parse_s": 2007.76,
+    "ground_s": 3115.56,
+    "bucket_s": 601.98,
+    "load_s": 126.48,
+    "triangulate_cpu_s": 2015.58,
+    "heights_cpu_s": 10052.02,
+    "peak_io": 6,
+    "rss": 34.8
+   },
+   "adaptive": {
+    "seconds": 1609.997,
+    "tiles_s": 1574.288,
+    "downloads_s": 1217.162,
+    "wire_bytes": 88908763456,
+    "saved": 0,
+    "retries": 0,
+    "injected": 0,
+    "resumed": 0,
+    "read_s": 4617.42,
+    "decompress_s": 2291.22,
+    "parse_s": 2009.92,
+    "ground_s": 3034.65,
+    "bucket_s": 611.01,
+    "load_s": 133.74,
+    "triangulate_cpu_s": 1993.55,
+    "heights_cpu_s": 9719.22,
+    "peak_io": 7,
+    "rss": 30.0
+   },
+   "recover": {
+    "seconds": 1292.369,
+    "tiles_s": 1259.588,
+    "downloads_s": 585.972,
+    "wire_bytes": 44454381753,
+    "saved": 44454381703,
+    "retries": 0,
+    "injected": 100,
+    "resumed": 100,
+    "read_s": 5050.07,
+    "decompress_s": 2499.12,
+    "parse_s": 2214.52,
+    "ground_s": 3190.1,
+    "bucket_s": 644.37,
+    "load_s": 134.66,
+    "triangulate_cpu_s": 2092.17,
+    "heights_cpu_s": 10233.89,
+    "peak_io": 6,
+    "rss": 33.4
+   },
+   "eight": {
+    "seconds": 1226.539,
+    "tiles_s": 1194.05,
+    "downloads_s": 101.981,
+    "wire_bytes": 0,
+    "saved": 0,
+    "retries": 0,
+    "injected": 0,
+    "resumed": 0,
+    "read_s": 5441.22,
+    "decompress_s": 2693.38,
+    "parse_s": 2396.81,
+    "ground_s": 3367.77,
+    "bucket_s": 650.34,
+    "load_s": 135.72,
+    "triangulate_cpu_s": 2231.61,
+    "heights_cpu_s": 10823.76,
+    "peak_io": 6,
+    "rss": 35.3
+   },
+   "two": {
+    "seconds": 1127.024,
+    "tiles_s": 1091.852,
+    "downloads_s": 104.945,
+    "wire_bytes": 0,
+    "saved": 0,
+    "retries": 0,
+    "injected": 0,
+    "resumed": 0,
+    "read_s": 5178.83,
+    "decompress_s": 2623.54,
+    "parse_s": 2237.67,
+    "ground_s": 3383.31,
+    "bucket_s": 661.65,
+    "load_s": 136.87,
+    "triangulate_cpu_s": 2221.83,
+    "heights_cpu_s": 10868.1,
+    "peak_io": 6,
+    "rss": 35.8
+   }
+  }
+ },
+ "compute_budget": {
+  "workers": 10,
+  "threads": 1,
+  "cpu_ceiling": 10
+ },
+ "points_trial": {
+  "mode": "both",
+  "switches": {
+   "PGMAPS_GUARDED_CM": 1,
+   "PGMAPS_CANOPY_BOUNDS": 1
+  },
+  "results": "a190a2cd06b2807bd9427800192586d01a979711ede0cb5ca2ee4394cec5aa27"
+ },
+ "budget_trial": "950c6390e0c196a86a616a617d52e15650f6b1047c8c4c8f4e150421ea44840e",
+ "deferred_faib": {
+  "47": 98
+ }
+}

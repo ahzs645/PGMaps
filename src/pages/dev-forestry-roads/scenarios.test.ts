@@ -5,7 +5,7 @@ import { createTrainingScenario, loadRoadScenario, ROAD_SCENARIOS, regionalScena
 import { demoTerrain } from './terrain'
 import * as terrain from './terrain'
 import * as existingRoads from './existingRoads'
-import * as harvestInventory from '../dev-forestry/bcVisualInventory'
+import * as harvestInventory from './harvestHistory'
 import { requireScenarioTerrain } from './scenarioCoverage'
 
 afterEach(() => {
@@ -86,7 +86,7 @@ describe('road scenario library', () => {
       alignments: fixture.alignments,
     })
     vi.spyOn(existingRoads, 'loadBcExistingRoads').mockRejectedValue(Error('The road service is offline.'))
-    vi.spyOn(harvestInventory, 'fetchHarvestedAreas').mockResolvedValue({ areas: [], truncated: false })
+    vi.spyOn(harvestInventory, 'loadBcHarvestHistory').mockResolvedValue([])
     const loaded = await loadRoadScenario('bc-lidar')
     expect(loaded.project.context).toEqual([])
     expect(loaded.project.scenario?.contextWarnings).toEqual([
@@ -94,6 +94,25 @@ describe('road scenario library', () => {
     ])
     expect(parseProject(serializeProject(loaded.project)).scenario).toEqual(loaded.project.scenario)
     expect(loaded.source).toBe(demoTerrain)
+  })
+
+  it('retries a public source once, so one slow reply does not cost the scenario its blocks', async () => {
+    const fixture = terrain.createDemoProject()
+    vi.spyOn(terrain, 'loadLidarTerrain').mockResolvedValue({
+      metadata: fixture.terrain,
+      source: demoTerrain,
+      alignments: fixture.alignments,
+    })
+    vi.spyOn(existingRoads, 'loadBcExistingRoads').mockResolvedValue([])
+    const block = fixture.context.find((feature) => feature.kind === 'harvest')!
+    const harvest = vi
+      .spyOn(harvestInventory, 'loadBcHarvestHistory')
+      .mockRejectedValueOnce(Error('The public context request timed out.'))
+      .mockResolvedValueOnce([block])
+    const loaded = await loadRoadScenario('bc-lidar')
+    expect(harvest).toHaveBeenCalledTimes(2)
+    expect(loaded.project.scenario?.contextWarnings).toEqual([])
+    expect(loaded.project.context.map((feature) => feature.id)).toContain(block.id)
   })
 
   it('refuses real source failures before loading context or manufacturing substitute terrain', async () => {

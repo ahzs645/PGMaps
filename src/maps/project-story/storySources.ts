@@ -1,17 +1,20 @@
 import type { ProjectStoryLayerDef } from '@/lib/projectPackages'
 import { fetchJson } from '@/lib/fetchJson'
+import type { ObservationTiles } from '@/lib/mapApps/observationTiles'
 
 export function storySourceKey(layer: ProjectStoryLayerDef): string {
   return JSON.stringify([layer.data, layer.attributes ?? null])
 }
 
 export async function loadStorySource(
-  layer: ProjectStoryLayerDef,
+  layer: Pick<ProjectStoryLayerDef, 'data' | 'attributes'>,
   signal: AbortSignal,
+  /** Reads the polygons in place of one `fetchJson` of `layer.data` (an area level read in parts). */
+  readBoundaries?: (signal: AbortSignal) => Promise<GeoJSON.FeatureCollection>,
 ): Promise<GeoJSON.FeatureCollection> {
   const join = layer.attributes
   const [boundaries, attributes] = await Promise.all([
-    fetchJson<GeoJSON.FeatureCollection>(layer.data, signal),
+    readBoundaries ? readBoundaries(signal) : fetchJson<GeoJSON.FeatureCollection>(layer.data, signal),
     join ? fetchJson<Record<string, unknown>>(join.data, signal) : undefined,
   ])
   if (boundaries.type !== 'FeatureCollection' || !Array.isArray(boundaries.features)) {
@@ -37,6 +40,7 @@ export async function loadStorySource(
 
 export type StorySourceState =
   | { status: 'loading' }
+  | { status: 'tiles'; tiles: ObservationTiles }
   | { status: 'ready'; data: GeoJSON.FeatureCollection }
   | { status: 'error'; message: string }
 
@@ -49,7 +53,12 @@ export class StorySourceStore {
   >()
   private snapshot = new Map<string, StorySourceState>()
   private listeners = new Set<() => void>()
-  constructor(private load = loadStorySource) {}
+  constructor(
+    private load: (
+      layer: ProjectStoryLayerDef,
+      signal: AbortSignal,
+    ) => Promise<GeoJSON.FeatureCollection | ObservationTiles> = loadStorySource,
+  ) {}
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
     return () => {
@@ -68,7 +77,7 @@ export class StorySourceStore {
     this.load(layer, entry.controller.signal).then(
       (data) => {
         if (this.entries.get(key) !== entry || entry.controller.signal.aborted) return
-        entry.state = { status: 'ready', data }
+        entry.state = 'pmtilesUrl' in data ? { status: 'tiles', tiles: data } : { status: 'ready', data }
         this.publish()
       },
       (error) => {

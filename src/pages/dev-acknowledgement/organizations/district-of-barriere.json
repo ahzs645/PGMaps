@@ -1,0 +1,21 @@
+{
+  "id": "district-of-barriere",
+  "name": "District of Barriere",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.barriere.ca/Home/DownloadMinutes/74c856df-c642-4e34-8109-fd8b8471716c?isEnglish=True",
+  "sourceDate": "2026-09",
+  "retrieved": "2026-12-23",
+  "note": "Council minutes of September 21, 2026.",
+  "statement": "We acknowledge and respect the indigenous peoples of Simpcw First Nation within whose traditional lands we are meeting today.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Simpcw First Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 51.18903,
+      "longitude": -120.13425,
+      "acknowledges": ["Simpcw First Nation"]
+    }
+  ]
+}

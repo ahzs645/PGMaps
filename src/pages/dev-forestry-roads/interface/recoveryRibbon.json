@@ -1,0 +1,223 @@
+{
+  "id": "ribbon",
+  "name": "Ribbon",
+  "description": "Find project files, terrain tools and road commands in a familiar tabbed ribbon.",
+  "icon": "ribbon",
+  "preview": "ribbon.webp",
+  "preset": "linked",
+  "sidebar": "collapsed",
+  "summary": { "visible": true, "placement": "left" },
+  "panelFrame": { "background": "gray", "grayPercent": 19, "inset": 12, "gap": 14, "resizeCorners": true },
+  "toolbar": {
+    "dock": "top",
+    "fullWidth": true,
+    "header": "controls",
+    "compact": true,
+    "editorPlacement": "pane",
+    "quickAccess": ["saveProject", "undo", "redo"],
+    "tabTools": ["detachedPanels"],
+    "label": "Command ribbon",
+    "tabsLabel": "Ribbon tabs",
+    "startGroup": "File",
+    "groups": [
+      {
+        "label": "File",
+        "sections": [
+          {
+            "label": "Project files",
+            "primary": "newProject",
+            "rows": 2,
+            "items": ["newProject", "open", "saveProject", "projects"]
+          },
+          { "label": "Current project", "items": ["projectInfo"] },
+          { "label": "Drawing packages", "collect": "documentExports", "rows": 2, "items": ["plotbook", "reportPdf"] },
+          {
+            "label": "Data exchange",
+            "collect": "dataExports",
+            "primary": "export",
+            "rows": 2,
+            "items": ["export", "stakeout", "exportGis"]
+          }
+        ]
+      },
+      {
+        "label": "Terrain",
+        "editor": "terrain",
+        "sections": [
+          {
+            "label": "Ground source",
+            "primary": "import",
+            "rows": 2,
+            "items": ["import", "terrainSource"],
+            "more": ["detailedDem", "lidar", "regional", "placeOnMap", "terrain"]
+          },
+          {
+            "label": "Import settings",
+            "rows": 2,
+            "items": ["importDatum", "cloudSurface"],
+            "more": ["cloudClass", "preserveCorridorM", "retainTin"]
+          },
+          {
+            "label": "Field mapping",
+            "primary": "drawBlock",
+            "rows": 2,
+            "items": ["drawBlock", "drawStream"],
+            "more": ["drawAvoid", "drawProfile"]
+          },
+          { "label": "Drainage", "items": ["groundDrainage"] }
+        ]
+      },
+      {
+        "label": "Road",
+        "editor": "design",
+        "sections": [
+          { "label": "Active road", "rows": 2, "items": ["roadSelector", "roadName"] },
+          {
+            "label": "Design criteria",
+            "rows": 2,
+            "items": ["maxGradePercent", "minRadius"],
+            "more": ["shortPitchGradePercent", "shortPitchMaxLengthM", "gradeDiagram"]
+          },
+          {
+            "label": "Create alignment",
+            "primary": "peg",
+            "rows": 2,
+            "items": ["peg", "sketch", "duplicateRoad", "findRoute", "startDesign", "loadMapped"],
+            "more": ["importAlignment", "traceRoad", "peggingData", "alignment"]
+          },
+          {
+            "label": "Edit alignment",
+            "rows": 2,
+            "items": ["editPoints", "extend", "undo", "redo", "deleteRoad"],
+            "more": ["inspect"]
+          }
+        ]
+      },
+      {
+        "label": "Section",
+        "editor": "template",
+        "sections": [
+          {
+            "label": "Formation",
+            "rows": 2,
+            "items": ["leftWidth", "rightWidth"],
+            "more": ["crossfallPercent", "surfaceDepth"]
+          },
+          { "label": "Roadside geometry", "rows": 2, "items": ["cutSlope", "fillSlope", "ditchWidth", "ditchDepth"] },
+          {
+            "label": "Curve widening",
+            "items": ["curveDesignSpeedKmh"],
+            "more": ["maxSuperelevationPercent", "runoffLengthM"]
+          },
+          {
+            "label": "Station sections",
+            "rows": 2,
+            "items": ["crossSection", "templates"],
+            "more": ["stationInterval", "crossSectionHalfWidth", "sectionCsv", "section"]
+          }
+        ]
+      },
+      {
+        "label": "Engineering",
+        "editor": "engineering",
+        "sections": [
+          {
+            "label": "Earthworks",
+            "primary": "quantities",
+            "rows": 2,
+            "items": ["quantities", "materials", "massHaul"],
+            "more": ["shrinkFactor"]
+          },
+          {
+            "label": "Drainage",
+            "primary": "drainage",
+            "rows": 2,
+            "items": ["drainage", "rainfallMmPerHr", "runoffCoefficient", "culverts"],
+            "more": ["manningN", "streamThresholdHa", "bufferM"]
+          },
+          {
+            "label": "Forest access",
+            "primary": "network",
+            "rows": 2,
+            "items": ["network", "landing", "cable"],
+            "more": ["cableProfile"]
+          },
+          {
+            "label": "Cost estimate",
+            "primary": "fullCosts",
+            "rows": 2,
+            "items": ["fullCosts", "costBreakdown", "cutRate", "fillRate"],
+            "more": ["surfacingRate", "clearingRate", "haulInputs", "engineering"]
+          }
+        ]
+      },
+      {
+        "label": "Review",
+        "editor": "review",
+        "sections": [
+          {
+            "label": "Haul criteria",
+            "rows": 2,
+            "items": ["designVehicle", "loadedDirection", "adverseGradePercent"],
+            "more": ["designSpeedKmh"]
+          },
+          {
+            "label": "Site standards",
+            "rows": 2,
+            "items": ["maxClearingWidthM", "maxCrossDrainSpacingM"],
+            "more": ["runningSurfaceWidthM"]
+          },
+          {
+            "label": "Design checks",
+            "primary": "review",
+            "rows": 2,
+            "items": ["review", "sweptPath", "compare", "compareRoadEng"]
+          },
+          { "label": "Stations & notes", "primary": "stations", "rows": 2, "items": ["stations", "fieldNotes"] }
+        ]
+      },
+      {
+        "label": "View",
+        "sections": [
+          {
+            "label": "Map extent",
+            "primary": "fitRoad",
+            "rows": 2,
+            "items": ["fitRoad", "fitAll", "fitTerrain"],
+            "more": ["zoomIn", "zoomOut"]
+          },
+          {
+            "label": "Map layers",
+            "rows": 2,
+            "items": [
+              "importReference",
+              "contours",
+              "stationLabels",
+              "sentinel2",
+              "canopyHeight",
+              "forestData",
+              "terrainData",
+              "layerGallery",
+              "waybackTimeline",
+              "earthworks"
+            ],
+            "more": ["terrainDisplay", "mapSettings", "planDisplay", "mapLegend"]
+          },
+          {
+            "label": "Drawing views",
+            "primary": "plan",
+            "rows": 2,
+            "items": ["plan", "profile", "terrain3d", "crossSection"]
+          },
+          { "label": "Road summary", "rows": 2, "items": ["summary", "summarySettings"] },
+          {
+            "label": "Workspace",
+            "collect": "remainingTools",
+            "rows": 2,
+            "items": ["chooseInterface", "presets", "customizeRibbon", "fullscreen"]
+          }
+        ]
+      }
+    ]
+  }
+}

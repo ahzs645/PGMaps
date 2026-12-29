@@ -4,46 +4,6 @@ import { cn } from '@/lib/utils'
 import { SCORE_METRICS } from '../constants'
 import type { ScoreMetricDefinition, ScoreMetricKey, ScoreMetricWeightMap } from '../types'
 import { getCategoryTone } from './scoreBuilderPanelUtils'
-import { DEFAULT_LOCALE } from '@/lib/format'
-
-export function WeightDistribution({
-  weights,
-  totalAbsoluteWeight,
-  metrics = SCORE_METRICS,
-}: {
-  weights: ScoreMetricWeightMap
-  totalAbsoluteWeight: number
-  metrics?: ScoreMetricDefinition[]
-}) {
-  const activeMetrics = metrics.filter((metric) => weights[metric.key] !== 0)
-
-  return (
-    <div>
-      <div className="flex h-2 overflow-hidden rounded-full bg-muted">
-        {activeMetrics.length === 0 ? (
-          <div className="h-full w-full bg-muted-foreground/20" />
-        ) : (
-          activeMetrics.map((metric) => {
-            const value = weights[metric.key]
-            const width = totalAbsoluteWeight > 0 ? (Math.abs(value) / totalAbsoluteWeight) * 100 : 0
-            return (
-              <div
-                key={metric.key}
-                className={cn('h-full', getCategoryTone(metric.category), value < 0 && 'opacity-60')}
-                style={{ width: `${width}%` }}
-                title={`${metric.label}: ${value}`}
-              />
-            )
-          })
-        )}
-      </div>
-      <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-        <span>{activeMetrics.length} active metrics</span>
-        <span>Total influence {totalAbsoluteWeight.toLocaleString(DEFAULT_LOCALE)}</span>
-      </div>
-    </div>
-  )
-}
 
 export function PriorityMode({
   order,

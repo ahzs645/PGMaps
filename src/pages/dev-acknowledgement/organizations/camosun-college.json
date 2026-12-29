@@ -2,26 +2,27 @@
   "id": "camosun-college",
   "name": "Camosun College",
   "sector": "college",
-  "framing": "single_specific",
-  "sourceUrl": "https://50.camosun.ca/how-did-camosun-get-its-name/",
-  "note": "Lekwungen (Songhees, Esquimalt) and W̱SÁNEĆ peoples.",
-  "statement": "Camosun College is located in beautiful Victoria, British Columbia with campuses on the Traditional Territories of the Lekwungen and W̱SÁNEĆ peoples.",
+  "framing": "mixed",
+  "sourceUrl": "https://camosun.ca/sites/default/files/2021-12/camosun-international-viewbook.pdf#page=29",
+  "note": "The college’s statement covers Lansdowne and Interurban together.",
+  "statement": "Camosun College respectfully acknowledges that our campuses are situated on the territories of the Lekwungen",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Songhees Nation",
-    "Esquimalt Nation",
-    "W̱SÁNEĆ"
+    "Lekwungen (Songhees and Kosapsum) Peoples",
+    "W̱SÁNEĆ Peoples"
   ],
   "campuses": [
     {
-      "name": "Lansdowne campus (Victoria)",
-      "latitude": 48.4565,
-      "longitude": -123.37,
-      "acknowledges": [
-        "Songhees Nation",
-        "Esquimalt Nation",
-        "W̱SÁNEĆ"
-      ]
+      "name": "Lansdowne campus",
+      "latitude": 48.4465702,
+      "longitude": -123.3220654,
+      "acknowledges": []
+    },
+    {
+      "name": "Interurban campus",
+      "latitude": 48.4910324,
+      "longitude": -123.4163651,
+      "acknowledges": []
     }
   ]
 }

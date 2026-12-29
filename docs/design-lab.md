@@ -38,4 +38,3 @@ Share creates a snapshot link. Anyone with the link can read all included notes,
 ## Regression checks
 
 Run `npx vitest run src/components/map-editor/design.test.ts` for the schema, palettes, geometry and history. Run `npx playwright test tests/e2e/design-lab.spec.ts` for browser checks with a deterministic tile-free map. The tests exercise the editor through its public controls and compare the downloaded data before and after reload.
-

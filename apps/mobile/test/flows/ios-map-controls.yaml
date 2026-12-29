@@ -1,0 +1,113 @@
+# Start with Food Safety loaded on a development simulator. Discards test drafts
+# and finishes on Streets with system appearance and the blue accent.
+appId: com.pgmaps.mobile.dev
+---
+- tapOn:
+    id: "open-legend"
+- assertVisible: "Show hazard ratings"
+- tapOn: "Show hazard ratings"
+- assertVisible: "Show default food map"
+- tapOn: "Show default food map"
+- tapOn: "Close"
+- waitForAnimationToEnd
+- assertVisible: "Food Safety.*"
+- takeScreenshot: defaultFood
+- tapOn: "Add"
+- assertVisible: "Add to map"
+- takeScreenshot: addMenu
+- tapOn: "Photo.*"
+- assertVisible: "Tap the map to place your photo."
+- tapOn:
+    point: 48%,45%
+- assertVisible: "Take photo"
+- assertVisible: "Choose photo"
+- tapOn: "Close"
+- tapOn: "Add"
+- tapOn: "Line.*"
+- tapOn:
+    point: 40%,43%
+- tapOn:
+    point: 62%,54%
+- tapOn: "Next"
+- assertVisible: "Line"
+- tapOn: "Close"
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- tapOn: "Map layers"
+- assertVisible: "Satellite.*"
+- takeScreenshot: layersMenu
+- tapOn: "Hybrid.*"
+- tapOn: "Close"
+- assertVisible: "Food Safety.*"
+- tapOn: "Map layers"
+- tapOn: "Terrain.*"
+- tapOn: "Close"
+- assertVisible: "Food Safety.*"
+- waitForAnimationToEnd
+- takeScreenshot: terrain
+- tapOn: "Map layers"
+- tapOn: "Satellite.*"
+- tapOn: "Close"
+- assertVisible: "Food Safety.*"
+- waitForAnimationToEnd
+- takeScreenshot: satellite
+- tapOn: "Map layers"
+- tapOn: "Streets.*"
+- tapOn: "Appearance"
+- tapOn: "Pine"
+- takeScreenshot: preferences
+- tapOn: "Close"
+- assertVisible: "Food Safety.*"
+- tapOn: "Add"
+- tapOn: "Point.*"
+- tapOn:
+    point: 50%,43%
+- assertVisible: "New point"
+- tapOn: "Close"
+- tapOn: "Add"
+- tapOn: "Polygon.*"
+- tapOn:
+    point: 34%,40%
+- tapOn:
+    point: 58%,51%
+- tapOn:
+    point: 63%,38%
+- waitForAnimationToEnd
+- takeScreenshot: drawingPolygon
+- tapOn: "Edit"
+- assertVisible: "Cycle"
+- assertVisible: "Remove"
+- takeScreenshot: editPolygon
+- tapOn: "Next"
+- assertVisible: "Polygon"
+- tapOn: "Close"
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- assertVisible: "Food Safety.*"
+- tapOn: "Map layers"
+- tapOn: "Appearance"
+- tapOn:
+    text: "Dark"
+    index: 1
+- tapOn:
+    text: "Light"
+    index: 0
+- tapOn: "Blue"
+- takeScreenshot: appearanceMenu
+- tapOn: "Close"
+- waitForAnimationToEnd
+- takeScreenshot: contrastMap
+- tapOn: "Map layers"
+- tapOn: "Appearance"
+- tapOn:
+    text: "System"
+    index: 0
+- tapOn:
+    text: "System"
+    index: 1
+- tapOn: "Close"
+- tapOn: "Add"
+- tapOn: "Field notes and photos"
+- assertVisible: "Field notes .*"
+- tapOn: "Close"
+- assertVisible: "Food Safety.*"

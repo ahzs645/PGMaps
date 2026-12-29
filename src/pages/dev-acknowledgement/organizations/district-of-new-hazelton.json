@@ -1,0 +1,23 @@
+{
+  "id": "district-of-new-hazelton",
+  "name": "District of New Hazelton",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://newhazelton.ca/wp-content/uploads/2026/12/12-December-7-2026.pdf",
+  "sourceDate": "2026-10-06",
+  "retrieved": "2026-12-22",
+  "note": "From the Hazeltons Regional Accessibility Plan (October 6, 2026), tabled in the council agenda of December 7, 2026; earlier in 2026 Council resolved to take the land acknowledgement out of its annual report.",
+  "statement": "The Village of Hazelton and District of New Hazelton are situated on the traditional territories of the Gitxsan and Wet’suwet’en peoples.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From a regional accessibility plan. In 2026 Council voted to take the acknowledgment out of its annual report, so check what the District uses now.",
+  "acknowledges": ["Gitxsan", "Wet’suwet’en"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 55.24636,
+      "longitude": -127.58165,
+      "acknowledges": ["Gitxsan", "Wet’suwet’en"]
+    }
+  ]
+}
