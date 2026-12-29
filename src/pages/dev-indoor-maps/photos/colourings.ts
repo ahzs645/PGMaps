@@ -20,6 +20,7 @@ export const stateColours: Record<PhotoState, string> = {
   phone: '#9333ea',
   area: '#6b7280',
   none: '#9ca3af',
+  cannot: '#57534e',
 }
 const sideColours: Record<PhotoSide, string> = { outdoors: '#2563eb', indoors: '#d97706', unknown: '#6b7280' }
 

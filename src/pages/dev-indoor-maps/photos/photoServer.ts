@@ -4,6 +4,7 @@
  * itself in the page's head. Several devices can be at work in one library, so only what changed is sent, record by
  * record.
  */
+import { SITE_CONFIG } from '@/lib/siteConfig'
 import type { LibraryPhoto } from './library'
 import type { Thing } from './things'
 
@@ -110,6 +111,10 @@ export function serverAddress(typed: string): string | undefined {
   const here = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
   return url.protocol === 'https:' || here ? url.origin : undefined
 }
+
+/** The page with that server's library. `byHand` goes straight to the photos that wait for someone who knows the place. */
+export const joinLink = (address: string, byHand = false) =>
+  `${SITE_CONFIG.origin}/dev/indoor-maps?view=photos${byHand ? '&hand=1' : ''}&server=${encodeURIComponent(address)}`
 
 /** Whether a photo server answers there, and how many photos it has. */
 export async function findServer(address: string, ask: typeof fetch = (...it) => fetch(...it)) {
