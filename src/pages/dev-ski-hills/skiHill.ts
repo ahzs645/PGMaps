@@ -2,6 +2,7 @@
 import type { LegendEntry, LegendSection } from '@/lib/mapApps/legend'
 import { formatNumber } from '@/lib/format'
 import { groundMetres, uphillView, type GroundPoint } from '@/lib/geo/terrainFraming'
+import { NO_GO } from './badgePaths'
 import { runPieces, type RunReport } from './runReport'
 import { pointInRing } from '@/lib/geo/pointInRing'
 
@@ -177,8 +178,11 @@ export const AREA_LABELS: Record<AreaKind, string> = { glade: 'Gladed area', par
 
 const boundaryLabel = (hill: SkiHill) => (hill.approximateExtent ? 'Approximate model extent' : 'Ski area boundary')
 
-/** Use each part of a run, including changes in difficulty along the way. */
-export function skiLegend(hill: SkiHill, route: boolean, floodlights = false): LegendSection[] {
+/**
+ * Use each part of a run, including changes in difficulty along the way. `closedOn` is the day of the
+ * resort's report, where the map marks what it says is closed.
+ */
+export function skiLegend(hill: SkiHill, route: boolean, floodlights = false, closedOn?: string): LegendSection[] {
   const ratings = new Set(hill.runs.flatMap((run) => run.parts.map((part) => part.rating)))
   const runs: LegendEntry[] = RATINGS.filter(({ id }) => ratings.has(id)).map(({ label, color, id }) => ({
     label,
@@ -192,6 +196,7 @@ export function skiLegend(hill: SkiHill, route: boolean, floodlights = false): L
     features.push({ label: AREA_LABELS[kind], color: AREA_COLORS[kind], symbol: 'area' })
   }
   if (hill.runs.some((run) => run.slow)) features.push({ label: 'Slow zone', color: SLOW_COLOR, symbol: 'area' })
+  if (closedOn) features.push({ label: `Closed on ${closedOn}`, color: NO_GO.color, symbol: 'no-go' })
   if (floodlights && hill.floodlights) features.push({ label: 'Lamp post', color: LAMP_COLOR, symbol: 'point' })
   if (route) features.push({ label: 'Planned route', color: ROUTE_COLOR, symbol: 'line' })
   if (hill.boundary.length)
