@@ -916,6 +916,28 @@ New layer, so no before run. No frame missed the layer and none was empty.
 The kind and filter changes went through the hand-off and added 8 Mapterhorn requests (slope), the
 rest from the worker's DEM cache. A 512 px tile takes 3–13 ms, shade with its sun-side padding 18–32 ms.
 
+#### The sun's slider, 29 December 2026
+
+A trace of the time slider dragged on `/dev/ski-hills` showed the last move at 1.06 s and its shading at
+2.57 s. The network was not the cause. Of 32 tiles drawn, 18 were for times already passed; 42 elevation reads
+were cancelled with their picture and asked for again by the next; and the whole padded picture was coloured to
+keep its middle. Now the worker takes one tile's arithmetic at a time and skips a tile that was let go
+(`createTileTurns`), an elevation read lingers 300 ms after its last reader so the next picture joins it, the
+padding is read by the shadow step alone, and 80 unpacked elevation tiles are kept, not 40: a tilted view with a
+low sun needs about 70, and with 40 each step pushed out what the next one needed.
+
+| Thirteen quarter hours, a step a frame | Before | After |
+| --- | --- | --- |
+| Last step to its picture, the page as it opens (tilted; 4 drags) | 420–790 ms | 103–119 ms |
+| Elevation requests a drag, the same page | 173–202, 113–140 of them cancelled | 0 |
+| Last step to its picture, `terrain-analysis.mjs` (flat camera, `shade-drag`) | 203 ms | 102 ms |
+| Frames without the layer, any phase of `terrain-analysis.mjs` | 0 | 0 |
+
+A 512 px tile, the elevation already unpacked: shade 19.0 → 8.7 ms, elevation band 4.3 → 2.2, flat 7.9 → 5.8,
+aspect 14.1 → 12.2, custom 11.0 → 9.2, slope 9.3 → 8.8. The pictures are the same: 104 tiles on real ground (every
+kind but relief, eight sun times, 512 and 256 px) were compared byte for byte. Measured on a Mac with Chrome on
+its GPU; not on a phone.
+
 ### Relief lens, 22 December 2026
 
 `MapRelief` (toolkit `map/layers/relief.tsx`: fifteen views of bare ground computed in the terrain-analysis

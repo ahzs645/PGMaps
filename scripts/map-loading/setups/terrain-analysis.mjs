@@ -3,7 +3,8 @@
 // `terrain-analysis-harness.tsx`, served by the same Vite server. It starts as `aspect` (every
 // sector, so only flat ground is clear and the empty share means something). The actions change
 // the kind and the filter, each a new source handed over (`terrain-analysis` ↔
-// `terrain-analysis-handoff`), the opacity in place, and end on the sun at a set time.
+// `terrain-analysis-handoff`), the opacity in place, and end on the sun: at a set time, then dragged
+// through a morning.
 //
 //   node scripts/map-loading/measure.mjs --url 'http://127.0.0.1:42731/dev/ski-hills?hill=revelstoke' \
 //     --layer terrain-analysis --layer terrain-analysis-handoff --host tiles.mapterhorn.com \
@@ -92,6 +93,25 @@ export const actions = [
       report('kind-shade')
       await page.evaluate(mount, { kind: 'shade', shadeTime: Date.UTC(2026, 11, 18, 21, 0), opacity: 0.8 })
       await settled(page)
+    },
+  },
+  {
+    // The sun's slider dragged from 13:00 to 09:45 in quarter hours, a step a frame, as a hand does.
+    name: 'shade-drag',
+    holdMs: 3000,
+    async run({ page }) {
+      report('shade-drag')
+      for (let step = 1; step <= 13; step++) {
+        await page.evaluate(mount, {
+          kind: 'shade',
+          shadeTime: Date.UTC(2026, 11, 18, 21, 0) - step * 15 * 60_000,
+          opacity: 0.8,
+        })
+        await page.waitForTimeout(16)
+      }
+      const last = Date.now()
+      await settled(page)
+      console.error(`shade-drag: the last time was drawn ${Date.now() - last} ms after the last step`)
       setTimeout(() => report('the end'), 2500)
     },
   },
