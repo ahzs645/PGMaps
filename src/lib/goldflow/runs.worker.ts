@@ -1,7 +1,7 @@
-import type { Bed, StorageOptions, StorageRun } from './storage'
+import type { StorageOptions, StorageRun } from './storage'
 import { runStorage } from './storage'
 import type { Network } from './network'
-import { drawTransport, repeatStorage, type Draw } from './trials'
+import { drawTransport, repeatStorage, type Draw, type StorageCase } from './trials'
 import { runTransport, type Release, type TransportOptions, type TransportRun } from './transport'
 import { normalFlow } from './water'
 import type { Outcome } from './zones'
@@ -28,8 +28,8 @@ export type DrawsRequest = {
 export type RepeatsRequest = {
   kind: 'repeats'
   options: StorageOptions
-  /** Each is run under every seed, in place of the bed in `options`. */
-  beds: Bed[]
+  /** Each is run under every seed, over the same `options`. */
+  cases: StorageCase[]
   seeds: number
   first: number
   second: number
@@ -40,7 +40,7 @@ export interface RunResults {
   transport: TransportRun[]
   storage: StorageRun
   draws: Draw[]
-  /** By bed, then seed. */
+  /** By case, then seed. */
   repeats: Outcome[][]
 }
 export type RunReply = { result: RunResults[RunRequest['kind']] } | { error: string }
@@ -63,8 +63,8 @@ self.onmessage = ({ data }: MessageEvent<RunRequest>) => {
       const { network, discharge, roughness, release, options, draws, spread } = data
       self.postMessage({ result: drawTransport(network, discharge, roughness, release, options, { draws, spread }) })
     } else {
-      const { options, beds, seeds, first, second } = data
-      const result = repeatStorage(options, beds, seeds, first, second)
+      const { options, cases, seeds, first, second } = data
+      const result = repeatStorage(options, cases, seeds, first, second)
       self.postMessage({ result }, { transfer: result.flat().flatMap(buffersOf) })
     }
   } catch (error) {

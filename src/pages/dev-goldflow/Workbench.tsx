@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Download, Drill, Dices, FileText, Info, Waves, CloudRain } from 'lucide-react'
+import { Download, Drill, CloudRain, Dices, FileText, Info, SquareSplitHorizontal, Waves } from 'lucide-react'
 import { csvRows } from '@pgmaps/geo-toolkit/export/csv'
 import { Button } from '@/components/ui/button'
 import { DashboardPanel, TabbedDashboard } from '@/components/ui/dashboard-workspace'
@@ -11,8 +11,9 @@ import { useSetUrlParams } from '@/hooks/useUrlState'
 import { downloadText } from '@/lib/download'
 import { readWaterTable, type ReadFile, type Study } from '@/lib/goldflow/study'
 import type { Flow } from '@/lib/goldflow/water'
+import { Across } from './Across'
 import { Ground } from './Ground'
-import { CREDITS, flowRows, LIMITS, zoneRows, type ReportInput } from './report'
+import { CREDITS, flowRows, limitsOf, zoneRows, type ReportInput } from './report'
 import { ReportDialog } from './ReportDialog'
 import {
   grainDefaults,
@@ -22,6 +23,7 @@ import {
   storageDefaults,
   storageOptions,
   storageRequest,
+  temperatureProblem,
   transportRequest,
   waterProblem,
   zoneDefaults,
@@ -30,12 +32,15 @@ import { Storage } from './Storage'
 import { GOLDFLOW_URL } from './studyFiles'
 import { Transport } from './Transport'
 import { Trials } from './Trials'
+import type { StudyFiles } from './studyFiles'
+import { useGround } from './useGround'
 import { useRun } from './useRun'
 
 const TITLE = 'Creek gold model'
 const VIEWS = [
   { value: 'flow', label: 'Steady flows', icon: Waves },
   { value: 'storage', label: 'Floods and storage', icon: CloudRain },
+  { value: 'across', label: 'Across the creek', icon: SquareSplitHorizontal },
   { value: 'ground', label: 'Underground', icon: Drill },
   { value: 'trials', label: 'Sensitivity', icon: Dices },
 ] as const
@@ -76,7 +81,8 @@ function useWaterTable(study: Study, read: ReadFile, id: string, wanted: boolean
   }
 }
 
-export function Workbench({ study, read, aside }: { study: Study; read: ReadFile; aside: ReactNode }) {
+export function Workbench({ study, files, aside }: { study: Study; files: StudyFiles; aside: ReactNode }) {
+  const { read } = files
   const [params] = useSearchParams()
   const setParams = useSetUrlParams()
   const view = VIEWS.find(({ value }) => value === params.get('view'))?.value ?? 'flow'
@@ -94,10 +100,13 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
   const [asked, setAsked] = useState(asks)
   if (asks && !asked) setAsked(true)
 
+  const ground = useGround(files.ground, view === 'across')
+  const place = params.get('place')
   const flows = useRun(useMemo(() => transportRequest(study, grains), [study, grains]))
   const season = seasonOf(study, settings)
   const water = useWaterTable(study, read, settings.water, asked)
-  const problem = water.error ?? waterProblem(season, water.table, water.fills)
+  const problem =
+    water.error ?? waterProblem(season, water.table, water.fills) ?? temperatureProblem(study, season, settings)
   const options = useMemo(
     () =>
       asked && season && water.ready && !problem ? storageOptions(study, grains, settings, season, water.table) : null,
@@ -115,9 +124,10 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
             scenario,
             transport: flows.done,
             storage: storage.done && season ? { done: storage.done, settings, season, zones } : null,
+            temperature: grains.temperature,
           }
         : null,
-    [reporting, settled, study, scenario, flows.done, storage.done, settings, season, zones],
+    [reporting, settled, study, scenario, flows.done, storage.done, settings, season, zones, grains.temperature],
   )
   const save = (rows: (string | number)[][], name: string) =>
     downloadText(csvRows(rows, { quote: 'needed' }), `${name}-${study.id}.csv`, 'text/csv;charset=utf-8')
@@ -137,7 +147,7 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
           >
             <div className="space-y-3 p-3 text-xs leading-5">
               <ul className="list-disc space-y-1.5 pl-4">
-                {LIMITS.map((limit) => (
+                {limitsOf(study).map((limit) => (
                   <li key={limit}>{limit}</li>
                 ))}
               </ul>
@@ -266,6 +276,19 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
               runs={storage}
               problem={problem}
               size={size}
+              grains={grains}
+              onGrains={setGrains}
+            />
+          )}
+          {view === 'across' && (
+            <Across
+              study={study}
+              ground={ground}
+              scenario={scenario}
+              onScenario={(index) => setParams({ flow: study.scenarios[index].id })}
+              roughness={grains.roughness}
+              place={place !== null && /^\d+$/.test(place) ? Number(place) : null}
+              onPlace={(next) => setParams({ place: String(next) })}
             />
           )}
           {view === 'ground' && (
@@ -277,6 +300,7 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
               grains={grains}
               discharge={study.scenarios[scenario].discharge}
               settings={settings}
+              season={season}
               storage={options}
               zones={zones}
               onZones={setZones}

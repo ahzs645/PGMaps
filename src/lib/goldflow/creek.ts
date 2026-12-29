@@ -2,6 +2,7 @@
  * A made-up creek to try the models on: a bending channel, a side stream, eight drillholes, a resistivity line and a
  * spring's flows. All of it is invented here, none is goldflow's fixture or a real place. Free of DOM access.
  */
+import type { SurfaceGrid } from '@pgmaps/geo-toolkit/analysis/surface-grid'
 import type { Evidence } from './evidence'
 import type { Reach } from './network'
 import type { DailyFlow } from './study'
@@ -70,6 +71,37 @@ export function madeUpReaches(): Reach[] {
     sideLevel -= slope * length
   }
   return reaches
+}
+
+const GROUND = { west: -30, east: STEPS * STEP_X, south: -120, north: 210 }
+
+/** How far the made-up ground stands above the creek's bed, `off` metres from the middle of a channel. */
+function above(off: number, half: number): number {
+  if (off <= half) return 0.2 * (off / half) ** 2
+  const beyond = off - half
+  // A bank, a flat that rises gently, then the valley's side.
+  return 0.2 + Math.min(beyond / 2.5, 1) * 1.1 + 0.02 * beyond + 0.33 * Math.max(0, beyond - 30)
+}
+
+/** Made-up ground on a one-metre grid, with the made-up creek and its side stream cut into it. */
+export function madeUpGround(): SurfaceGrid {
+  const { west, east, south, north } = GROUND
+  const [width, height] = [east - west, north - south]
+  const reaches = madeUpReaches()
+  const values = new Float64Array(width * height)
+  for (let row = 0; row < height; row++)
+    for (let col = 0; col < width; col++) {
+      const [x, y] = [west + 0.5 + col, north - 0.5 - row]
+      let level = Infinity
+      for (const { x0, y0, x1, y1, length, width: wide, z0, z1 } of reaches) {
+        const [dx, dy] = [(x1 - x0) / length, (y1 - y0) / length]
+        const share = Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / length))
+        const off = Math.hypot(x - x0 - dx * share * length, y - y0 - dy * share * length)
+        level = Math.min(level, z0! + (z1! - z0!) * share + above(off, wide / 2))
+      }
+      values[row * width + col] = level
+    }
+  return { origin: [west + 0.5, north - 0.5], cellM: 1, width, height, values }
 }
 
 export interface MadeUpHole {
@@ -144,6 +176,16 @@ export function madeUpEvidence(): Evidence[] {
       source: 'Made up',
     },
   ]
+}
+
+/** Daily water temperatures by month and day: a cold spring warming, °C. */
+export function madeUpTemperatures(): Map<string, number> {
+  return new Map(
+    madeUpDays().map(({ date }, day) => [
+      date.slice(5),
+      Number((1.5 + 0.19 * day + 0.6 * Math.sin(day / 2.3)).toFixed(2)),
+    ]),
+  )
 }
 
 /** Thirty-five spring days with three rises, `size` times as high as the first year's. */

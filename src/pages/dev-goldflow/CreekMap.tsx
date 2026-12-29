@@ -55,7 +55,17 @@ export function ZoneEdges({ study, edges }: { study: Study; edges: readonly numb
 }
 
 /** The study's creek on a map, coloured reach by reach. An example creek is nowhere, so it lies on a plain sheet. */
-export function CreekMap({ study, look, children }: { study: Study; look: ReachLook; children?: ReactNode }) {
+export function CreekMap({
+  study,
+  look,
+  onReach,
+  children,
+}: {
+  study: Study
+  look: ReachLook
+  onReach?: (reach: number) => void
+  children?: ReactNode
+}) {
   const creek = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -84,6 +94,7 @@ export function CreekMap({ study, look, children }: { study: Study; look: ReachL
           width={6}
           opacity={0.9}
           layerOrder={2}
+          onFeatureClick={onReach && ((id) => onReach(Number(id)))}
           hoverHtml={({ id }) => {
             const { length } = study.network.reaches[Number(id)]
             const from = study.network.station[Number(id)]

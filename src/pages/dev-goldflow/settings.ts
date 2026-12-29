@@ -1,8 +1,10 @@
 /** What a person can change, and the run requests it makes. Free of DOM access. */
 import type { Bed, StorageOptions } from '@/lib/goldflow/storage'
 import { renewalDays } from '@/lib/goldflow/storage'
+import type { StorageCase } from '@/lib/goldflow/trials'
 import type { DrawsRequest, StorageRequest, TransportRequest } from '@/lib/goldflow/runs.worker'
 import { covers, waterFor, type Season, type StoneProfile, type Study } from '@/lib/goldflow/study'
+import { CELSIUS, temperaturesFor, USUAL_CELSIUS, viscosityAt } from '@/lib/goldflow/temperature'
 import type { Flow } from '@/lib/goldflow/water'
 import { flowBetween, normalFlow } from '@/lib/goldflow/water'
 import { evenEdges, ZONES } from '@/lib/goldflow/zones'
@@ -14,6 +16,8 @@ export interface GrainSettings {
   count: number
   density: number
   shape: number
+  /** Of the water, °C. */
+  temperature: number
   roughness: number
   minutes: number
   release: number
@@ -25,6 +29,7 @@ export const grainDefaults = (study: Study): GrainSettings => ({
   count: study.count,
   density: 19320,
   shape: 0.8,
+  temperature: USUAL_CELSIUS,
   roughness: 1,
   minutes: study.duration / 60,
   release: study.releaseWindow,
@@ -61,6 +66,8 @@ export interface StorageSettings {
   /** A water table's id, or `reach` for Manning's in each reach. */
   water: string
   stone: string
+  /** Each day's own water temperature, from the study's record of it. */
+  daily: boolean
   repeats: number
   releaseDays: number
   /** Where grains are let go: the top of the creek, all along it, or between two distances down it, metres. */
@@ -85,6 +92,7 @@ export function storageDefaults(study: Study): StorageSettings {
     season,
     water: waterOf(study, season),
     stone: study.stones[0].id,
+    daily: false,
     repeats: study.id === 'example' ? 2 : 3,
     releaseDays: 2,
     start: 'top',
@@ -99,8 +107,13 @@ export function storageDefaults(study: Study): StorageSettings {
   }
 }
 
+const kindOf = ({ density, shape, temperature }: GrainSettings) => ({
+  density,
+  shape,
+  viscosity: viscosityAt(temperature),
+})
 export const releaseOf = (study: Study, grains: GrainSettings) => ({
-  kind: { density: grains.density, shape: grains.shape },
+  kind: kindOf(grains),
   sizes: SIZES,
   count: grains.count,
   window: grains.release,
@@ -149,6 +162,15 @@ export function waterProblem(season: Season | null, table: Map<number, Flow> | n
     ? 'This water table does not have these days. Choose another water table or other days.'
     : null
 }
+
+const datesOf = ({ days }: Season) => days.map(({ date }) => date)
+/** Whether the study has a temperature for every day of a season. */
+export const hasTemperatures = ({ temperatures }: Study, season: Season) =>
+  !!temperaturesFor(temperatures, datesOf(season))
+export const temperatureProblem = (study: Study, season: Season | null, { daily }: StorageSettings): string | null =>
+  daily && season && !hasTemperatures(study, season)
+    ? 'The temperatures measured here do not cover these days. Choose other days, or one temperature, under Settings.'
+    : null
 
 /** Years in order are run once: the point is what each does to what the last one left. */
 export const repeatsOf = (season: Season, { repeats }: StorageSettings) => (season.starts ? 1 : repeats)
@@ -215,7 +237,7 @@ const BED_NAMES: Record<string, string> = {
  * Beds to set beside each other: what the study says of its stones, read in different ways, then fewer gaps open.
  * Where stones were described as a mix, the single-size readings of them are left to the settings.
  */
-export function bedCases(study: Study, settings: StorageSettings): { id: string; label: string; bed: Bed }[] {
+export function bedCases(study: Study, settings: StorageSettings): StorageCase[] {
   const mixed = study.stones.findIndex(({ id }) => id === 'mixed')
   const stones = mixed < 0 ? study.stones : study.stones.slice(mixed)
   const { open } = settings
@@ -223,10 +245,34 @@ export function bedCases(study: Study, settings: StorageSettings): { id: string;
     ...stones.map((profile) => ({
       id: profile.id,
       label: BED_NAMES[profile.id] ?? profile.label,
-      bed: bedOf(settings, profile, open),
+      change: { bed: bedOf(settings, profile, open) },
     })),
-    { id: 'quarter', label: 'A quarter of the gaps', bed: bedOf(settings, stones[0], open / 4) },
-    { id: 'closed', label: 'No gaps', bed: bedOf(settings, stones[0], 0) },
+    { id: 'quarter', label: 'A quarter of the gaps', change: { bed: bedOf(settings, stones[0], open / 4) } },
+    { id: 'closed', label: 'No gaps', change: { bed: bedOf(settings, stones[0], 0) } },
+  ]
+}
+
+function dailyViscosities(study: Study, season: Season, settings: StorageSettings): number[] | null {
+  const once = temperaturesFor(study.temperatures, datesOf(season))?.map(viscosityAt)
+  return once ? Array.from({ length: repeatsOf(season, settings) }, () => once).flat() : null
+}
+
+const COMPARED_CELSIUS = [2, 5, 10, 15, USUAL_CELSIUS]
+/** The same run in water of other temperatures, and with each day's own where they were measured. */
+export function temperatureCases(
+  study: Study,
+  grains: GrainSettings,
+  settings: StorageSettings,
+  season: Season | null,
+): StorageCase[] {
+  const daily = season && dailyViscosities(study, season, settings)
+  return [
+    ...(daily ? [{ id: 'daily', label: 'Each day’s own', change: { viscosities: daily } }] : []),
+    ...COMPARED_CELSIUS.map((temperature) => ({
+      id: String(temperature),
+      label: `${temperature} °C`,
+      change: { kind: kindOf({ ...grains, temperature }), viscosities: null },
+    })),
   ]
 }
 
@@ -251,7 +297,8 @@ export function storageOptions(
     network,
     days,
     sizes: SIZES,
-    kind: { density: grains.density, shape: grains.shape },
+    kind: kindOf(grains),
+    viscosities: settings.daily ? dailyViscosities(study, season, settings) : null,
     count: grains.count,
     releaseDays: settings.releaseDays,
     sources: sourcesOf(study, settings),
@@ -333,6 +380,7 @@ export function readSettings(text: string, study: Study): Settings {
       minutes: within(grains.minutes, 1, 1440),
       density: within(grains.density, 1100, 22000),
       shape: within(grains.shape, 0.1, 1),
+      temperature: within(grains.temperature, ...CELSIUS),
       roughness: within(grains.roughness, 0.3, 3),
       release: within(grains.release, 0, 86400),
     },

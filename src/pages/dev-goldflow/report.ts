@@ -21,24 +21,45 @@ export interface ReportInput {
   scenario: number
   transport: Done<TransportRequest>
   storage: { done: Done<StorageRequest>; settings: StorageSettings; season: Season; zones: ZoneSettings } | null
+  /** Of the water, °C, for the flows, and for the days unless each has its own. */
+  temperature: number
 }
 
 /** What no reader should miss, on the page as in the report. */
-export const LIMITS = [
+const LIMITS = [
   'The grains are let go by the model. Nobody has measured how much gold is in this creek, so nothing here is a grade, a resource or a place to dig.',
   'The rules for how gold moves come from published laboratory work on sand and gravel. None has been checked against tracer grains in this creek.',
   'Reaches are treated as one even channel. Bends, boulders and pools, where gold often settles, are not in it.',
 ]
 
+export const limitsOf = ({ id }: Study): string[] =>
+  id === 'terrain'
+    ? [
+        ...LIMITS,
+        'The creek was drawn on this page by following bare ground downhill. Nobody has checked its route, width or roughness.',
+      ]
+    : LIMITS
+
 export const CREDITS: Record<Study['id'], readonly { text: string; url?: string }[]> = {
   example: [{ text: 'The creek, holes, survey and flows are made up.' }],
   own: [{ text: 'The study’s files were opened by the reader.' }],
+  terrain: [
+    { text: 'The creek was drawn on this page from terrain. Any other files were opened by the reader.' },
+    {
+      text: 'Where Wingdam’s terrain was used: LidarBC, Province of British Columbia, with daily flows at 08KE004, Water Survey of Canada, read through goldflow',
+      url: GOLDFLOW_URL,
+    },
+  ],
   wingdam: [
     {
       text: 'Reaches, 2D water, stone sizes and tables: goldflow’s Wingdam study, read from GitHub',
       url: GOLDFLOW_URL,
     },
     { text: 'Terrain, streams, mapped rock and assessment reports: Province of British Columbia' },
+    {
+      text: 'Water temperatures at LIG001, Lightning Creek at Swift River FSR: Province of British Columbia',
+      url: 'https://bcmoe-prod.aquaticinformatics.net/Data/Location/Summary/Location/LIG001/Interval/Latest',
+    },
     { text: 'Daily flows at 08KE004: Water Survey of Canada, Environment and Climate Change Canada' },
     {
       text: 'Stream samples of 2021: Van Breugel and Kocsis, assessment report 40787',
@@ -123,12 +144,12 @@ const figure = ({ svg, png, width, height }: Drawn, caption: string): Block => (
   caption: { text: caption },
 })
 
-function flowBlocks({ study, transport }: ReportInput, drawn: Drawn): Block[] {
+function flowBlocks({ study, transport, temperature }: ReportInput, drawn: Drawn): Block[] {
   const { release, options, roughness } = transport.request
   return [
     heading(2, 'Steady flows'),
     p(
-      `${digits(release.count)} grains of ${release.sizes.map(sizeText).join(', ')} and ${digits(release.kind.density)} kg/m³, let go over ${digits(release.window)} seconds at the top of the creek and followed for ${digits(options.duration / 60)} minutes. Roughness is ${digits(roughness, 2)} times the study’s own; the random seed is ${options.seed}.`,
+      `${digits(release.count)} grains of ${release.sizes.map(sizeText).join(', ')} and ${digits(release.kind.density)} kg/m³, let go over ${digits(release.window)} seconds at the top of the creek and followed for ${digits(options.duration / 60)} minutes, in water of ${digits(temperature, 1)} °C. Roughness is ${digits(roughness, 2)} times the study’s own; the random seed is ${options.seed}.`,
     ),
     table(
       ['Flow', 'Never moved', 'Moved, then rested', 'Still moving', 'Gone', 'Mean travel'],
@@ -149,7 +170,7 @@ function flowBlocks({ study, transport }: ReportInput, drawn: Drawn): Block[] {
   ]
 }
 
-function storageBlocks({ study, storage }: ReportInput, drawn: Drawn): Block[] {
+function storageBlocks({ study, storage, temperature }: ReportInput, drawn: Drawn): Block[] {
   if (!storage) return []
   const { done, settings, season, zones: counting } = storage
   const { options } = done.request
@@ -164,6 +185,10 @@ function storageBlocks({ study, storage }: ReportInput, drawn: Drawn): Block[] {
   const [group, left] = [stayed[first] ?? 0, stayed[last] ?? 0]
   const water = study.waters.find(({ id }) => id === settings.water)?.label ?? 'worked out reach by reach'
   const { slots } = bed
+  const warmth =
+    settings.daily && study.temperatures
+      ? `each day’s own temperature (${study.temperatures.label})`
+      : `${digits(temperature, 1)} °C all through`
   const repeats = repeatsOf(season, settings)
   const filled = days.filter((day) => day.filled).length
   const start =
@@ -174,7 +199,7 @@ function storageBlocks({ study, storage }: ReportInput, drawn: Drawn): Block[] {
   return [
     heading(2, 'Floods and storage'),
     p(
-      `${season.label}, run ${repeats === 1 ? 'once' : `${repeats} times over`}: ${days.length} days. Water: ${water}${filled ? ` (${digits(filled)} days filled in from the flows it has)` : ''}. Grains start from: ${start}. Stones: ${study.stones.find(({ id }) => id === settings.stone)?.label ?? ''}. ${digits(bed.open * 100)}% of the gaps between stones are open, ${bed.layers === 1 ? 'one layer' : `${bed.layers} layers`} deep.${slots ? ` The rock is taken to have ${digits(slots.aperture * 1000, 1)} mm cracks over ${digits(slots.open * 100)}% of the bed, which nobody has measured.` : ''}`,
+      `${season.label}, run ${repeats === 1 ? 'once' : `${repeats} times over`}: ${days.length} days. Water: ${water}${filled ? ` (${digits(filled)} days filled in from the flows it has)` : ''}. The water is taken at ${warmth}. Grains start from: ${start}. Stones: ${study.stones.find(({ id }) => id === settings.stone)?.label ?? ''}. ${digits(bed.open * 100)}% of the gaps between stones are open, ${bed.layers === 1 ? 'one layer' : `${bed.layers} layers`} deep.${slots ? ` The rock is taken to have ${digits(slots.aperture * 1000, 1)} mm cracks over ${digits(slots.open * 100)}% of the bed, which nobody has measured.` : ''}`,
     ),
     p([
       b(`${digits(left)} of ${digits(group)} grains`),
@@ -265,7 +290,7 @@ export function goldflowReport(
           heading(1, study.name),
           p(`Where modelled gold grains would settle · prepared ${made}`, { style: 'note' }),
           heading(2, 'Before using this'),
-          list(LIMITS),
+          list(limitsOf(study)),
           ...flowBlocks(input, figures.flow),
           ...(figures.storage ? storageBlocks(input, figures.storage) : []),
           ...evidenceBlocks(study),

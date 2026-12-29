@@ -16,6 +16,8 @@ export interface GrainKind {
   density: number
   /** 0 to 1, multiplying the fall speed: 1 is a sphere. */
   shape: number
+  /** Kinematic viscosity of the water it is in, m²/s. `VISCOSITY` when not given (`temperature.ts`). */
+  viscosity?: number
 }
 
 const KARMAN = 0.4
@@ -24,14 +26,14 @@ const SUSPENDED_ROUSE = 2.5
 const excess = (density: number) => density / WATER_DENSITY - 1
 
 /** Fall speed in still water, m/s. `size` is the diameter in metres. */
-export function fallSpeed(size: number, { density, shape }: GrainKind): number {
+export function fallSpeed(size: number, { density, shape, viscosity = VISCOSITY }: GrainKind): number {
   const pull = excess(density) * GRAVITY
-  return (shape * pull * size * size) / (18 * VISCOSITY + Math.sqrt(0.75 * pull * size ** 3))
+  return (shape * pull * size * size) / (18 * viscosity + Math.sqrt(0.75 * pull * size ** 3))
 }
 
 /** The bed shear at which a grain starts to move, Pa. */
-export function criticalShear(size: number, { density }: GrainKind): number {
-  const scaled = size * ((excess(density) * GRAVITY) / VISCOSITY ** 2) ** (1 / 3)
+export function criticalShear(size: number, { density, viscosity = VISCOSITY }: GrainKind): number {
+  const scaled = size * ((excess(density) * GRAVITY) / viscosity ** 2) ** (1 / 3)
   const shields = 0.3 / (1 + 1.2 * scaled) + 0.055 * (1 - Math.exp(-0.02 * scaled))
   return shields * (density - WATER_DENSITY) * GRAVITY * size
 }

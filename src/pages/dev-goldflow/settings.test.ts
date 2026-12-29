@@ -12,6 +12,8 @@ import {
   startsOf,
   storageDefaults,
   storageOptions,
+  temperatureCases,
+  temperatureProblem,
   zoneDefaults,
 } from './settings'
 
@@ -106,6 +108,33 @@ describe('a storage run', () => {
   it('has beds to compare, down to one with no gaps', () => {
     const beds = bedCases(study, { ...storage, open: 0.8 })
     expect(new Set(beds.map(({ id }) => id)).size).toBe(beds.length)
-    expect(beds.map(({ bed }) => bed.open)).toEqual([0.8, 0.8, 0.8, 0.2, 0])
+    expect(beds.map(({ change }) => change.bed!.open)).toEqual([0.8, 0.8, 0.8, 0.2, 0])
+  })
+})
+
+describe('water temperature', () => {
+  const season = study.seasons[0]
+  const daily = { ...storage, daily: true }
+
+  it('takes each day’s own where every day has one', () => {
+    const { viscosities, days } = storageOptions(study, grains, daily, season, null)
+    expect(viscosities).toHaveLength(days.length)
+    expect(new Set(viscosities).size).toBeGreaterThan(5)
+    expect(temperatureProblem(study, season, daily)).toBeNull()
+    expect(storageOptions(study, grains, storage, season, null).viscosities).toBeNull()
+  })
+
+  it('says so where a day has none, and leaves that comparison out', () => {
+    const bare = { ...study, temperatures: null }
+    expect(temperatureProblem(bare, season, daily)).toContain('do not cover')
+    expect(temperatureCases(study, grains, storage, season).map(({ id }) => id)).toEqual([
+      'daily',
+      '2',
+      '5',
+      '10',
+      '15',
+      '20',
+    ])
+    expect(temperatureCases(bare, grains, storage, season)[0].id).toBe('2')
   })
 })

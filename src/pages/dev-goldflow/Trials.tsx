@@ -16,12 +16,13 @@ import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { useElementSize } from '@/hooks/useElementSize'
 import type { DrawsRequest, RepeatsRequest } from '@/lib/goldflow/runs.worker'
 import { cappedShare, type StorageOptions } from '@/lib/goldflow/storage'
-import type { Study } from '@/lib/goldflow/study'
+import type { Season, Study } from '@/lib/goldflow/study'
 import { rankOf, zoneTrials } from '@/lib/goldflow/trials'
 import { SectionPlot } from '../../../vendor/graph-kit/src/react/SectionPlot'
 import { AXIS_INK, digits, FIELD, flowText, percent, roundTicks, SCENARIO_COLORS, STAYED } from './look'
 import {
   bedCases,
+  temperatureCases,
   drawsRequest,
   edgesOf,
   firstDay,
@@ -32,6 +33,22 @@ import {
 import { useRun } from './useRun'
 import { TRIAL_COLUMNS, TRIALS } from './workspaces'
 import { ZonesButton } from './ZoneFields'
+
+/** What the storage run is repeated over, side by side. */
+const COMPARISONS = {
+  beds: {
+    choice: 'Beds',
+    title: 'Beds side by side',
+    one: 'bed',
+    help: 'The same grains, days and seeds over beds read in different ways. The last two are the first bed with fewer of its gaps open. Nobody has measured how open this gravel is, so a zone that leads in only one of these leads because of that guess.',
+  },
+  water: {
+    choice: 'Water temperatures',
+    title: 'Water temperatures side by side',
+    one: 'water',
+    help: 'The same grains, days and seeds in colder and warmer water. Cold water is thicker: fine grains sink more slowly and need a stronger pull to move, coarse ones a slightly weaker one. Only that changes. The water’s depth and speed and the stirring of the gravel stay as they were, and there is no ice.',
+  },
+} as const
 
 /** The value a share of the way up a sorted list. */
 const at = (sorted: readonly number[], share: number) => sorted[Math.round(share * (sorted.length - 1))] ?? 0
@@ -46,6 +63,7 @@ export function Trials({
   grains,
   discharge,
   settings,
+  season,
   storage,
   zones: counting,
   onZones,
@@ -54,6 +72,7 @@ export function Trials({
   grains: GrainSettings
   discharge: number
   settings: StorageSettings
+  season: Season | null
   /** The flood storage run to repeat, or null without one. */
   storage: StorageOptions | null
   zones: ZoneSettings
@@ -64,6 +83,7 @@ export function Trials({
   const [spread, setSpread] = useState(20)
   const [seeds, setSeeds] = useState(16)
   const [picked, setPicked] = useState<number | null>(null)
+  const [comparing, setComparing] = useState<keyof typeof COMPARISONS>('beds')
   const [measure, setMeasure] = useState<'count' | 'share'>('count')
   const wanted = useMemo<DrawsRequest>(
     () => drawsRequest(study, grains, discharge, draws, spread / 100),
@@ -75,18 +95,18 @@ export function Trials({
       storage && {
         kind: 'repeats',
         options: storage,
-        beds: [storage.bed],
+        cases: [{ id: 'run', label: 'As set', change: {} }],
         seeds,
         first,
         second: storage.days.length - 1,
       },
     [storage, seeds, first],
   )
-  const cases = useMemo(() => bedCases(study, settings), [study, settings])
-  const beside = useMemo<RepeatsRequest | null>(
-    () => again && { ...again, beds: cases.map(({ bed }) => bed) },
-    [again, cases],
+  const cases = useMemo(
+    () => (comparing === 'beds' ? bedCases(study, settings) : temperatureCases(study, grains, settings, season)),
+    [comparing, study, grains, settings, season],
   )
+  const beside = useMemo<RepeatsRequest | null>(() => again && { ...again, cases }, [again, cases])
   const flows = useRun(wanted)
   const repeats = useRun(again)
   const compared = useRun(beside)
@@ -101,13 +121,18 @@ export function Trials({
   )
   const beds = useMemo(
     () =>
-      compared.done?.result.map((outcomes, index) => ({
-        ...cases[index],
-        color: SCENARIO_COLORS[index % SCENARIO_COLORS.length],
-        zones: zoneTrials(outcomes, edges),
-        capped: cappedShare(study.network, compared.done!.request.options.days, compared.done!.request.beds[index]),
-      })) ?? null,
-    [compared.done, cases, edges, study],
+      compared.done?.result.map((outcomes, index) => {
+        const { options, cases: ran } = compared.done!.request
+        const { id, label, change } = ran[index]
+        return {
+          id,
+          label,
+          color: SCENARIO_COLORS[index % SCENARIO_COLORS.length],
+          zones: zoneTrials(outcomes, edges),
+          capped: cappedShare(study.network, options.days, change.bed ?? options.bed),
+        }
+      }) ?? null,
+    [compared.done, edges, study],
   )
   const ran = repeats.done?.request ?? null
   const ranked = useMemo(
@@ -128,7 +153,19 @@ export function Trials({
   const waiting = <p className="p-2 text-xs text-muted-foreground">Running…</p>
   return (
     <>
-      <DashboardActions width={360}>
+      <DashboardActions width={560}>
+        <StyledSelect
+          aria-label="Compare"
+          value={comparing}
+          onChange={(event) => setComparing(event.target.value as typeof comparing)}
+          className={`${FIELD} w-44`}
+        >
+          {Object.entries(COMPARISONS).map(([id, { choice }]) => (
+            <option key={id} value={id}>
+              {choice}
+            </option>
+          ))}
+        </StyledSelect>
         <ToolbarPopover
           label="Repeat settings"
           caption="Settings"
@@ -360,7 +397,7 @@ export function Trials({
           ),
           beds: (
             <TilePane
-              title="Beds side by side"
+              title={COMPARISONS[comparing].title}
               className="p-2"
               loading={compared.busy}
               actions={
@@ -374,13 +411,13 @@ export function Trials({
                   <option value="share">Share kept</option>
                 </StyledSelect>
               }
-              help="The same grains, days and seeds over beds read in different ways. The last two are the first bed with fewer of its gaps open. Nobody has measured how open this gravel is, so a zone that leads in only one of these leads because of that guess. A share needs at least one grain at rest on average."
+              help={`${COMPARISONS[comparing].help} A share needs at least one grain at rest on average.`}
             >
               {() =>
                 beds ? (
                   <div className="min-h-0 flex-1">
                     <CartesianChart
-                      label="Each zone in each bed"
+                      label={`Each zone in each ${COMPARISONS[comparing].one}`}
                       labels={edges.slice(1).map((_, index) => String(index + 1))}
                       labelForRow={(index) =>
                         `Zone ${index + 1}, ${digits(edges[index])} to ${digits(edges[index + 1])} m`
@@ -410,10 +447,10 @@ export function Trials({
           ),
           bedTable: (
             <TilePane
-              title={`Zone ${zone + 1} in each bed`}
+              title={`Zone ${zone + 1} in each ${COMPARISONS[comparing].one}`}
               className="p-2"
               aside={`${digits(edges[zone])} to ${digits(edges[zone + 1])} m`}
-              help="Pick another zone in a chart or under Zones. “At its limit” is the share of reaches and days on which the gravel is stirred as deep as the formula goes: the higher it is, the less a bed’s numbers can be relied on."
+              help="Pick another zone in a chart or under Zones. “At its limit” is the share of reaches and days on which the gravel is stirred as deep as the formula goes: the higher it is, the less a row’s numbers can be relied on."
             >
               {() =>
                 beds && (
@@ -421,7 +458,7 @@ export function Trials({
                     <EngineeringTable rowHeaders>
                       <thead className="sticky top-0">
                         <tr>
-                          <ColumnHeader label="Bed" className="text-left" />
+                          <ColumnHeader label={comparing === 'beds' ? 'Bed' : 'Water'} className="text-left" />
                           <ColumnHeader label="At rest first" unit="mean" />
                           <ColumnHeader label="Never moved" unit="mean" />
                           <ColumnHeader label="Kept" />

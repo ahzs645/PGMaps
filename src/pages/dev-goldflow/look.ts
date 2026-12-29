@@ -49,6 +49,8 @@ export const AXIS_INK = {
   halo: 'hsl(var(--card))',
   fontSize: 11,
 }
+/** The same for graph-kit's `Timeline`. */
+export const AXIS = { stroke: 'hsl(var(--muted-foreground))', fontFamily: 'inherit' }
 export const FIELD = 'h-8 rounded-md border bg-background px-2 text-xs'
 
 /** Study metres to longitude and latitude by a plane through its middle: under 0.1 m out over a few kilometres. */

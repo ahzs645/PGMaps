@@ -15,6 +15,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import type { TransportRequest } from '@/lib/goldflow/runs.worker'
+import { CELSIUS } from '@/lib/goldflow/temperature'
 import type { Study } from '@/lib/goldflow/study'
 import { countsOverTime, summarize, travelBySize } from '@/lib/goldflow/transport'
 import { meanAlong, normalFlow } from '@/lib/goldflow/water'
@@ -34,7 +35,9 @@ export function GrainFields({
   grains: GrainSettings
   onGrains: (grains: GrainSettings) => void
 }) {
-  const field = (key: 'count' | 'density' | 'shape' | 'roughness' | 'minutes' | 'release' | 'seed') => ({
+  const field = (
+    key: 'count' | 'density' | 'shape' | 'temperature' | 'roughness' | 'minutes' | 'release' | 'seed',
+  ) => ({
     value: grains[key],
     onValueChange: (value: number) => onGrains({ ...grains, [key]: value }),
     updateOn: 'commit' as const,
@@ -47,6 +50,7 @@ export function GrainFields({
         <NumberField label="Let go over (s)" min={0} max={86400} {...field('release')} />
         <NumberField label="Density (kg/m³)" min={1100} max={22000} step={10} {...field('density')} />
         <NumberField label="Settling factor" min={0.1} max={1} step={0.05} {...field('shape')} />
+        <NumberField label="Water (°C)" min={CELSIUS[0]} max={CELSIUS[1]} step={0.5} {...field('temperature')} />
         <NumberField label="Roughness ×" min={0.3} max={3} step={0.05} {...field('roughness')} />
         <NumberField label="Random seed" min={0} max={1e9} {...field('seed')} />
       </div>
@@ -61,7 +65,8 @@ export function GrainFields({
         onCheckedChange={(remobilization) => onGrains({ ...grains, remobilization })}
       />
       <p className="text-xs text-muted-foreground">
-        A settling factor of 1 is a ball; flakes sink more slowly. Gold is about 19,320 kg/m³, quartz 2,650.
+        A settling factor of 1 is a ball; flakes sink more slowly. Gold is about 19,320 kg/m³, quartz 2,650. Cold water
+        is thicker, so fine grains sink more slowly in it.
       </p>
       <Button size="xs" variant="outline" onClick={() => onGrains(grainDefaults(study))}>
         Start over

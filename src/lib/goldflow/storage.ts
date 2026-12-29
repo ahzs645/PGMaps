@@ -52,6 +52,8 @@ export interface StorageOptions {
   days: readonly Flow[]
   sizes: readonly number[]
   kind: GrainKind
+  /** The water's viscosity on each day, m²/s, in place of the one in `kind`. */
+  viscosities?: readonly number[] | null
   count: number
   /** Days over which grains are let go. */
   releaseDays: number
@@ -97,32 +99,40 @@ interface Water {
   depth: Float64Array
   shear: Float64Array
   stirred: Float64Array
+  /** Pull that moves each size, Pa. */
+  thresholds: number[]
 }
 
 export function runStorage(options: StorageOptions): StorageRun {
-  const { network, days, sizes, kind, count, bed, seed } = options
+  const { network, days, sizes, count, bed, seed } = options
   const { reaches, station, heads } = network
   const random = seededRandom(seed)
   const sources = options.sources ?? heads
   const window = options.releaseDays * DAY_S
   const renew = new Set(options.renew)
 
-  const waters = new Map<Flow, Water>()
-  const waterOf = (flow: Flow): Water => {
-    let water = waters.get(flow)
+  // Kept by flow, then by viscosity: a season repeated has the same few of both.
+  const waters = new Map<Flow, Map<number | undefined, Water>>()
+  const waterOf = (day: number): Water => {
+    const flow = days[day]
+    const viscosity = options.viscosities?.[day] ?? options.kind.viscosity
+    let known = waters.get(flow)
+    if (!known) waters.set(flow, (known = new Map()))
+    let water = known.get(viscosity)
     if (!water) {
+      const kind = { ...options.kind, viscosity }
       const averaged = averageAlong(network, flow.shear, bed.span)
       water = {
         motions: motionsIn(sizes, kind, flow),
         depth: flow.depth,
         shear: flow.shear,
         stirred: averaged.map((shear, reach) => (bed.exchange ? stirredDepth(shear, bed.stone[reach]) : 0)),
+        thresholds: sizes.map((size) => criticalShear(size, kind)),
       }
-      waters.set(flow, water)
+      known.set(viscosity, water)
     }
     return water
   }
-  const thresholds = sizes.map((size) => criticalShear(size, kind))
 
   const cells = days.length * count
   const run: StorageRun = {
@@ -180,7 +190,7 @@ export function runStorage(options: StorageOptions): StorageRun {
     }
 
     for (let day = 0; day < days.length; day++) {
-      const water = waterOf(days[day])
+      const water = waterOf(day)
       const end = (day + 1) * DAY_S
       let time = day * DAY_S
       const inReach = water.motions[size]
@@ -204,7 +214,8 @@ export function runStorage(options: StorageOptions): StorageRun {
             rate =
               rest === SLOT
                 ? water.depth[reach] > 0
-                  ? 0.06 * Math.min(10, Math.max(0, (bed.slots!.shear * water.shear[reach]) / thresholds[size] - 1))
+                  ? 0.06 *
+                    Math.min(10, Math.max(0, (bed.slots!.shear * water.shear[reach]) / water.thresholds[size] - 1))
                   : 0
                 : restartRate(motion)
           time += wait(rate)
@@ -270,10 +281,18 @@ export function cappedShare(network: Network, days: readonly Flow[], bed: Bed): 
  * How much of the highest shear something would have to keep off a grain already in a crack, for it never to move:
  * 0 to 1 for each reach. It says nothing of whether there are cracks.
  */
-export function shelterNeeded(days: readonly Flow[], size: number, kind: GrainKind): Float64Array {
-  const threshold = criticalShear(size, kind)
+export function shelterNeeded(
+  { days, kind, viscosities }: Pick<StorageOptions, 'days' | 'kind' | 'viscosities'>,
+  size: number,
+): Float64Array {
+  /** The pull over what moves the grain, at its highest. */
   const highest = new Float64Array(days[0]?.shear.length ?? 0)
-  for (const { shear } of new Set(days))
-    shear.forEach((value, reach) => (highest[reach] = Math.max(highest[reach], value)))
-  return highest.map((shear) => (shear > threshold ? 1 - threshold / shear : 0))
+  const seen = new Set<Flow>()
+  days.forEach((flow, day) => {
+    if (!viscosities && seen.has(flow)) return
+    seen.add(flow)
+    const threshold = criticalShear(size, viscosities ? { ...kind, viscosity: viscosities[day] } : kind)
+    flow.shear.forEach((shear, reach) => (highest[reach] = Math.max(highest[reach], shear / threshold)))
+  })
+  return highest.map((ratio) => (ratio > 1 ? 1 - 1 / ratio : 0))
 }

@@ -1,14 +1,31 @@
+import { csvRows } from '@pgmaps/geo-toolkit/export/csv'
+import { fromArrayBuffer, writeArrayBuffer } from 'geotiff'
 import { describe, expect, it } from 'vitest'
+import { windowGeoTiff, type RasterWindow } from '@/lib/rasterSources/window'
 import { averageAlong, gapChance, layerDepth, stirredDepth } from './bed'
-import { madeUpDays, madeUpReaches } from './creek'
+import { madeUpDays, madeUpGround, madeUpReaches } from './creek'
 import { criticalShear, fallSpeed, motionIn } from './grain'
 import { readEvidence } from './evidence'
+import { readGround } from './ground'
 import { buildNetwork, nearestOnStem, placeAlong, type Reach } from './network'
+import { sectionAt, waterAcross, wettedAt } from './section'
 import { renewalDays, runStorage, type Bed, type StorageOptions } from './storage'
-import { exampleStudy, materialOf, readStudy, readWaterTable, rockLevelAt, rockMiss, seasonsOf } from './study'
+import { coverOf, standouts, stayerBetween, staysOf } from './story'
+import {
+  exampleStudy,
+  materialOf,
+  readReaches,
+  readStudy,
+  readWaterTable,
+  rockLevelAt,
+  rockMiss,
+  seasonsOf,
+} from './study'
 import { countsOverTime, EXITED, restingByReach, runTransport, summarize, type Release } from './transport'
 import { drawTransport, rankOf, repeatStorage, zoneTrials } from './trials'
 import { flowBetween, meanAlong, normalDepth, normalFlow, type Flow } from './water'
+import { temperaturesFor, viscosityAt } from './temperature'
+import { drain, networkRows, traceCreek, traceDefaults } from './terrain'
 import { evenEdges, inventory, stayedBySize, zoneAt, zonesBetween } from './zones'
 
 const GOLD = { density: 19320, shape: 0.8 }
@@ -55,6 +72,28 @@ describe('water and grains', () => {
       (0.8 * 18.32 * 9.81 * 1e-6) / (18e-6 + Math.sqrt(0.75 * 18.32 * 9.81e-9)),
       9,
     )
+  })
+
+  it('thickens water as it cools, to the published values', () => {
+    // IAPWS at one atmosphere, from the tables goldflow checks itself against.
+    for (const [celsius, viscosity] of [
+      [2, 1.6736e-6],
+      [9.5, 1.3253e-6],
+      [11.5, 1.252e-6],
+    ])
+      expect(viscosityAt(celsius) / viscosity).toBeCloseTo(1, 3)
+    expect(viscosityAt(20)).toBe(1e-6)
+    const cold = { ...GOLD, viscosity: viscosityAt(2) }
+    expect(fallSpeed(5e-5, cold)).toBeCloseTo(0.0105, 4)
+    // Fine gold needs a stronger pull in cold water, coarse gold a weaker one.
+    expect(criticalShear(5e-5, cold)).toBeCloseTo(0.8118, 3)
+    expect(criticalShear(1e-3, cold)).toBeCloseTo(6.5456, 3)
+  })
+
+  it('has a temperature for a season only when the record has every day of it', () => {
+    const record = { label: '', byDay: new Map([['04-27', 1], ['04-28', 2]]) } // prettier-ignore
+    expect(temperaturesFor(record, ['1939-04-27', '1939-04-28'])).toEqual([1, 2])
+    expect(temperaturesFor(record, ['1939-04-28', '1939-04-29'])).toBeNull()
   })
 
   it('keeps a grain still at the threshold and caps bedload at three quarters of the water', () => {
@@ -216,6 +255,16 @@ describe('flood storage', () => {
     expect(lower(spread)).toBeGreaterThan(lower(run))
   })
 
+  it('runs days of one temperature as that temperature, and colder ones differently', () => {
+    const few = { ...storage, count: 300 }
+    const cold = viscosityAt(2)
+    const at = (viscosities: number[] | null, viscosity?: number) =>
+      runStorage({ ...few, kind: { ...GOLD, viscosity }, viscosities })
+    const each = at(few.days.map(() => cold))
+    expect(each.along).toEqual(at(null, cold).along)
+    expect(each.along).not.toEqual(at(null).along)
+  })
+
   it('never moves a grain under gravel', () => {
     for (let at = run.count; at < run.rest.length; at++)
       if (run.cover[at] > 0) expect(['buried', 'slot']).toContain(['', '', 'surface', 'buried', 'slot'][run.rest[at]])
@@ -239,7 +288,13 @@ describe('flood storage', () => {
 
   it('counts repeats over seeds', () => {
     const closed = { ...bed, open: 0 }
-    const [open, shut] = repeatStorage({ ...storage, count: 200 }, [bed, closed], 3, 1, 69)
+    const [open, shut] = repeatStorage(
+      { ...storage, count: 200 },
+      [bed, closed].map((each, index) => ({ id: String(index), label: '', change: { bed: each } })),
+      3,
+      1,
+      69,
+    )
     expect(open).toHaveLength(3)
     const zones = zoneTrials(open, evenEdges(creek.length))
     const total = open.reduce((sum, { stayed }) => sum + stayed.reduce((a, b) => a + b, 0), 0)
@@ -414,5 +469,153 @@ describe('studies', () => {
     const head = 'discharge_m3_s,reach,depth_m,velocity_m_s,shear_pa\n'
     expect(readWaterTable(head + '2,0,1,1,10\n2,1,1,1,12\n', 2).get(2)!.shear[1]).toBe(12)
     expect(() => readWaterTable(head + '2,0,1,1,10\n', 2)).toThrow('1 of 2 reaches')
+  })
+})
+
+describe('one grain', () => {
+  // Three grains over five days. The first is covered, bared and moved; the second stays; the third leaves.
+  const run = (() => {
+    const [R, M, S, B, X] = [0, 1, 2, 3, 5]
+    const rest = [
+      [S, S, R],
+      [B, B, S],
+      [S, B, M],
+      [M, B, X],
+      [S, B, X],
+    ].flat()
+    const restarts = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 1]
+    const along = [10, 20, 0, 10, 20, 5, 10, 20, 8, 12, 20, 50, 30, 20, 50]
+    const cover = [0, 0, 0, 0.02, 0.03, 0, 0, 0.04, 0, 0, 0.01, 0, 0, 0.02, 0]
+    return {
+      days: 5,
+      count: 3,
+      size: Uint8Array.of(0, 1, 2),
+      rest: Uint8Array.from(rest),
+      travelled: new Uint8Array(15).fill(1),
+      restarts: Uint16Array.from(restarts),
+      along: Float32Array.from(along),
+      cover: Float32Array.from(cover),
+    }
+  })()
+
+  it('lists each place it lay, and what it did next', () => {
+    expect(staysOf(run, 0)).toMatchObject([
+      { from: 0, to: 2, along: 10, first: 0, least: 0, bare: 2, then: 'moved' },
+      { from: 4, to: 4, along: 30, bare: 1, then: 'stayed' },
+    ])
+    expect(staysOf(run, 1)).toMatchObject([{ from: 0, to: 4, bare: 1, then: 'stayed' }])
+    expect(staysOf(run, 2)).toMatchObject([{ from: 1, to: 1, then: 'moved' }])
+    expect(coverOf(run, 0).map((cover) => cover === null)).toEqual([false, false, false, true, false])
+  })
+
+  it('finds the ones worth a look', () => {
+    expect(standouts(run)).toEqual({ buried: 1, freed: 0, covers: 0, moves: 0, far: 0 })
+    expect(stayerBetween(run, 0, 15, 25)).toBe(1)
+    expect(stayerBetween(run, 0, 0, 15)).toBeNull()
+  })
+})
+
+describe('ground', () => {
+  const grid = madeUpGround()
+
+  it('wets a trough as Manning’s formula has it', () => {
+    // A box 10 m wide with walls steep enough to stand for upright ones.
+    const offsets = Array.from({ length: 401 }, (_, index) => (index - 200) * 0.1)
+    const section = {
+      along: 0,
+      reach: 0,
+      x: 0,
+      y: 0,
+      right: [1, 0] as [number, number],
+      offsets,
+      levels: offsets.map((off) => (Math.abs(off) <= 5 ? 100 : 105)),
+      lowest: 200,
+    }
+    const wet = waterAcross(section, { discharge: 12, slope: 0.01, manning: 0.035 })!
+    const depth = normalDepth(12, 10, 0.01, 0.035)
+    expect(Math.abs(wet.depth / depth - 1)).toBeLessThan(0.02)
+    expect(wet.spills).toBe(false)
+    expect(wet.speed * wet.area).toBeCloseTo(12, 6)
+    expect(wettedAt(section, 99)).toBeNull()
+    expect(wettedAt(section, 106)).toMatchObject({ spills: true, width: 40 })
+  })
+
+  it('stops at a gap in the ground, and says the water runs on', () => {
+    const levels = [2, 0, 0, null, 2]
+    const section = { along: 0, reach: 0, x: 0, y: 0, right: [1, 0] as [number, number], offsets: [-2, -1, 0, 1, 2] }
+    expect(wettedAt({ ...section, levels, lowest: 2 }, 1)).toMatchObject({ from: -1.5, to: 0, spills: true })
+  })
+
+  it('cuts square across the creek with its left bank first', () => {
+    const { right, x, y, along, lowest, offsets } = sectionAt(creek, grid, 200)
+    const [ax, ay] = placeAlong(creek, along - 5)
+    // Right of the way it runs: a quarter turn clockwise.
+    const [dx, dy] = [x - ax, y - ay]
+    expect(right[0] * dy - right[1] * dx).toBeGreaterThan(0)
+    expect(Math.abs(right[0] * dx + right[1] * dy)).toBeLessThan(1)
+    expect(Math.abs(offsets[lowest])).toBeLessThan(2)
+  })
+
+  it('draws the creek that was cut into it', () => {
+    const drainage = drain(grid)
+    const options = { ...traceDefaults(), startHa: 1 }
+    const { reaches, topHa, mouthHa } = traceCreek(drainage, options)
+    const drawn = buildNetwork(reaches)
+    const off = drawn.stem.map((reach) => nearestOnStem(creek, reaches[reach].x0, reaches[reach].y0).off)
+    expect(Math.max(...off)).toBeLessThan(2)
+    expect(Math.abs(drawn.length / creek.length - 1)).toBeLessThan(0.1)
+    expect(mouthHa).toBeGreaterThan(topHa)
+    expect(reaches.every(({ slope }) => slope > 0)).toBe(true)
+    const read = traceCreek(drainage, { ...options, rise: 0.35 }).reaches
+    expect(read.every(({ width }) => width > 5 && width < 16)).toBe(true)
+    // From a chosen top down to a chosen mouth.
+    const [head, mouth] = [placeAlong(creek, 100), placeAlong(creek, 400)]
+    const part = traceCreek(drainage, { ...options, head, mouth }).reaches
+    expect(Math.hypot(part[0].x0 - head[0], part[0].y0 - head[1])).toBeLessThan(31)
+    expect(Math.hypot(part.at(-1)!.x1 - mouth[0], part.at(-1)!.y1 - mouth[1])).toBeLessThan(3)
+    expect(() => traceCreek(drainage, { ...options, startHa: 1000 })).toThrow('hectares')
+  })
+
+  it('writes a drawn creek as a file it can read back', () => {
+    const { reaches } = traceCreek(drain(grid), { ...traceDefaults(), startHa: 1 })
+    const back = readReaches(csvRows(networkRows(reaches), { quote: 'needed' }))
+    expect(back).toHaveLength(reaches.length)
+    expect(back[3].x0).toBeCloseTo(reaches[3].x0, 2)
+    expect(back[3].slope).toBeCloseTo(reaches[3].slope, 5)
+    expect(back[3].z0).toBeCloseTo(reaches[3].z0!, 2)
+  })
+})
+
+describe('a terrain file', () => {
+  const file = (more: Partial<RasterWindow> = {}) =>
+    windowGeoTiff(
+      {
+        epsg: 3157,
+        corner: [500000, 5900000],
+        cell: [2, -2],
+        width: 4,
+        height: 3,
+        nodata: -9999,
+        overview: 0,
+        sources: [],
+        data: Float32Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, -9999),
+        ...more,
+      },
+      'float32',
+      -9999,
+      { write: writeArrayBuffer as never, read: fromArrayBuffer },
+    )
+
+  it('is read with each level at the middle of its cell', async () => {
+    const { grid, epsg } = await readGround(await file())
+    expect(epsg).toBe(3157)
+    expect(grid).toMatchObject({ origin: [500001, 5899999], cellM: 2, width: 4, height: 3 })
+    expect([...grid.values]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, NaN])
+  })
+
+  it('is refused with a reason where distances or levels would be wrong', async () => {
+    await expect(readGround(new ArrayBuffer(8))).rejects.toThrow('GeoTIFF')
+    await expect(readGround(await file({ cell: [2, -3] }))).rejects.toThrow('not square')
+    await expect(readGround(await file({ epsg: 4326, corner: [-122, 53] }))).rejects.toThrow('map projection')
   })
 })

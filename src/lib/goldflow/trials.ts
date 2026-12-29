@@ -4,7 +4,7 @@
  */
 import { seededRandom } from '@/lib/seededRandom'
 import type { Network } from './network'
-import { runStorage, type Bed, type StorageOptions } from './storage'
+import { runStorage, type StorageOptions } from './storage'
 import { runTransport, summarize, type Release, type TransportOptions } from './transport'
 import { normalFlow } from './water'
 import { outcomeOf, zonesOf, type Outcome } from './zones'
@@ -51,17 +51,24 @@ export interface ZoneTrials {
   topThree: number
 }
 
-/** The storage run in each bed under the same seeds, so the beds differ and the luck of the draw does not. */
+/** One of several runs set side by side: its name, and what sets it apart. */
+export interface StorageCase {
+  id: string
+  label: string
+  change: Partial<Pick<StorageOptions, 'bed' | 'kind' | 'viscosities'>>
+}
+
+/** The storage run in each case under the same seeds, so the cases differ and the luck of the draw does not. */
 export function repeatStorage(
   options: StorageOptions,
-  beds: readonly Bed[],
+  cases: readonly StorageCase[],
   seeds: number,
   first: number,
   second: number,
 ): Outcome[][] {
-  return beds.map((bed) =>
+  return cases.map(({ change }) =>
     Array.from({ length: seeds }, (_, seed) =>
-      outcomeOf(runStorage({ ...options, bed, seed: options.seed + seed }), first, second),
+      outcomeOf(runStorage({ ...options, ...change, seed: options.seed + seed }), first, second),
     ),
   )
 }

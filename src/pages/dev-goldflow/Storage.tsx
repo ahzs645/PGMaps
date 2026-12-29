@@ -20,28 +20,43 @@ import { useElementSize } from '@/hooks/useElementSize'
 import type { StorageRequest } from '@/lib/goldflow/runs.worker'
 import { cappedShare, shelterNeeded } from '@/lib/goldflow/storage'
 import type { Season, Study } from '@/lib/goldflow/study'
+import { CELSIUS } from '@/lib/goldflow/temperature'
 import { inventory, stayedBySize, zoneAt, zonesBetween } from '@/lib/goldflow/zones'
 import { Timeline } from '../../../vendor/graph-kit/src/interactive/Timeline'
 import { CreekMap, ZoneEdges, type ReachLook } from './CreekMap'
 import { EvidenceLayer, evidenceKey } from './EvidenceLayer'
 import { LayersButton } from './LayersButton'
-import { ARRIVED, digits, FIELD, flowText, NONE, percent, RAMP, rampColor, REST_LOOK, sizeText, STAYED } from './look'
+import {
+  ARRIVED,
+  AXIS,
+  digits,
+  FIELD,
+  flowText,
+  NONE,
+  percent,
+  RAMP,
+  rampColor,
+  REST_LOOK,
+  sizeText,
+  STAYED,
+} from './look'
 import {
   edgesOf,
   firstDay,
+  hasTemperatures,
   SIZES,
   spellsOf,
   STARTS,
   storageDefaults,
   waterOf,
+  type GrainSettings,
   type StorageSettings,
   type ZoneSettings,
 } from './settings'
+import { GRAIN_KEY, GrainMark, GrainPane, useGrain } from './GrainStory'
 import type { Done, useRun } from './useRun'
-import { STORAGE, STORAGE_COLUMNS, type StoragePane } from './workspaces'
+import { STORAGE, STORAGE_COLUMNS, type StorageLayout, type StoragePane } from './workspaces'
 import { ZonesButton } from './ZoneFields'
-
-const AXIS = { stroke: 'hsl(var(--muted-foreground))', fontFamily: 'inherit' }
 
 function StorageFields({
   study,
@@ -50,6 +65,8 @@ function StorageFields({
   zones,
   onZones,
   season,
+  grains,
+  onGrains,
 }: {
   study: Study
   settings: StorageSettings
@@ -57,6 +74,8 @@ function StorageFields({
   zones: ZoneSettings
   onZones: (zones: ZoneSettings) => void
   season: Season | null
+  grains: GrainSettings
+  onGrains: (grains: GrainSettings) => void
 }) {
   const set = (more: Partial<StorageSettings>) => onSettings({ ...settings, ...more })
   const { cracks } = settings
@@ -72,6 +91,18 @@ function StorageFields({
         ))}
         <option value="reach">Worked out here, reach by reach</option>
       </SelectField>
+      {study.temperatures && (
+        <SelectField
+          label="Water temperature"
+          value={settings.daily ? 'daily' : 'one'}
+          onChange={(event) => set({ daily: event.target.value === 'daily' })}
+        >
+          <option value="one">The same all through</option>
+          <option value="daily" disabled={!settings.daily && !!season && !hasTemperatures(study, season)}>
+            Each day’s own, {study.temperatures.label}
+          </option>
+        </SelectField>
+      )}
       <SelectField
         label="Stones on the bed"
         value={settings.stone}
@@ -95,6 +126,17 @@ function StorageFields({
         ))}
       </SelectField>
       <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+        {!settings.daily && (
+          <NumberField
+            label="Water (°C)"
+            min={CELSIUS[0]}
+            max={CELSIUS[1]}
+            step={0.5}
+            value={grains.temperature}
+            updateOn={field}
+            onValueChange={(temperature) => onGrains({ ...grains, temperature })}
+          />
+        )}
         {settings.start === 'stretch' &&
           (
             [
@@ -253,6 +295,8 @@ export function Storage({
   runs,
   problem,
   size,
+  grains,
+  onGrains,
 }: {
   study: Study
   settings: StorageSettings
@@ -264,6 +308,8 @@ export function Storage({
   /** Why there is nothing to run, such as a water table that would not load. */
   problem: string | null
   size: number | null
+  grains: GrainSettings
+  onGrains: (grains: GrainSettings) => void
 }) {
   const layout = useDashboardLayout(STORAGE)
   const { done, busy } = runs
@@ -296,14 +342,17 @@ export function Storage({
           align="end"
           buttonSize="sm"
         >
-          <StorageFields {...{ study, settings, onSettings, zones, onZones, season }} />
+          <StorageFields {...{ study, settings, onSettings, zones, onZones, season, grains, onGrains }} />
         </ToolbarPopover>
         <ZonesButton length={study.network.length} {...{ zones, onZones, zone }} onZone={setZone} />
         <DashboardLayoutPicker config={STORAGE} layout={layout} label="Flood storage layout" />
       </DashboardActions>
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {!season ? (
-        <InlineAlert>This study has no daily flows, so there are no days to run. Add a daily.csv to it.</InlineAlert>
+        <InlineAlert>
+          This study has no daily flows, so there are no days to run.{' '}
+          {study.id === 'terrain' ? 'Open a daily.csv along with the terrain.' : 'Add a daily.csv to it.'}
+        </InlineAlert>
       ) : done ? (
         <Panes
           key={done.request.options.days.length}
@@ -338,7 +387,7 @@ function Panes({
   size: number | null
   zone: number
   onZone: (zone: number) => void
-  layout: ReturnType<typeof useDashboardLayout<StoragePane, 'all' | 'zones'>>
+  layout: ReturnType<typeof useDashboardLayout<StoragePane, StorageLayout>>
 }) {
   const { options } = request
   const { network, bed, days } = options
@@ -391,9 +440,9 @@ function Panes({
   )
   const shelterSize = size ?? 3
   const shelter = useMemo(() => {
-    const needed = shelterNeeded(days, SIZES[shelterSize], options.kind)
+    const needed = shelterNeeded(options, SIZES[shelterSize])
     return network.stem.map((reach) => needed[reach] * 100)
-  }, [days, shelterSize, options, network])
+  }, [shelterSize, options, network])
   const stations = useMemo(() => network.stem.map((reach) => network.station[reach]), [network])
   const capped = useMemo(() => cappedShare(network, days, bed), [network, days, bed])
   const [group, left] = [stayed[first] ?? 0, stayed[seen] ?? 0]
@@ -404,6 +453,7 @@ function Panes({
   )
   const filled = days.filter((each) => each.filled).length
   const dateOf = (index: number) => season.days[index % season.days.length]?.date ?? ''
+  const chosen = useGrain(run, { edges, zone, first })
   return (
     <DashboardWorkspace
       columns={STORAGE_COLUMNS}
@@ -512,6 +562,7 @@ function Panes({
               <LayersButton
                 layers={[
                   { id: 'edges', label: 'Zone edges' },
+                  { id: 'grain', label: 'The one grain' },
                   ...(study.evidence.length ? [{ id: 'evidence', label: 'Seen at the creek' }] : []),
                 ]}
                 off={off}
@@ -523,6 +574,7 @@ function Panes({
               <CreekMap study={study} look={look}>
                 {!off.includes('edges') && <ZoneEdges study={study} edges={edges} />}
                 {!off.includes('evidence') && <EvidenceLayer study={study} radius={3.5} />}
+                {!off.includes('grain') && <GrainMark study={study} run={run} grain={chosen.grain} day={seen} />}
                 <MapPaneLegend
                   legend={{
                     title: 'Grains still there',
@@ -531,6 +583,7 @@ function Panes({
                         ? []
                         : [{ label: 'Zone edge', color: '#0f172a', shape: 'dot' as const }]),
                       ...(off.includes('evidence') ? [] : evidenceKey(study)),
+                      ...(off.includes('grain') ? [] : [GRAIN_KEY]),
                     ],
                     scale: {
                       colors: RAMP,
@@ -543,6 +596,15 @@ function Panes({
               </CreekMap>
             )}
           </TilePane>
+        ),
+        grain: (
+          <GrainPane
+            {...{ run, days, chosen, dateOf, busy }}
+            day={seen}
+            onDay={(index) => {
+              if (!playing) setDay(index)
+            }}
+          />
         ),
         spells: (
           <TilePane

@@ -9,9 +9,10 @@ import { parseCsvRecords } from '@/lib/parseCsv'
 import type { HoleData, Interval, Site } from '@/lib/drillholes/sites'
 import { valueAt } from '@/lib/drillholes/spread'
 import type { StoneClass } from './storage'
-import { madeUpDays, madeUpEvidence, madeUpHoles, madeUpReaches, madeUpSurvey } from './creek'
+import { madeUpDays, madeUpEvidence, madeUpHoles, madeUpReaches, madeUpSurvey, madeUpTemperatures } from './creek'
 import { EVIDENCE_FILES, readEvidence, type Evidence } from './evidence'
 import { buildNetwork, CreekError, type Network, type Reach } from './network'
+import type { TemperatureRecord } from './temperature'
 import type { Flow } from './water'
 
 export interface DailyFlow {
@@ -98,9 +99,12 @@ export interface Study {
   name: string
   /** False for a creek drawn on a plain sheet: it is nowhere in particular. */
   located: boolean
+  /** Its map projection's EPSG code, or null for that plain sheet. */
+  epsg: number | null
   network: Network
   /** Study metres to longitude and latitude. */
   toLonLat: (x: number, y: number) => [number, number]
+  fromLonLat: (lon: number, lat: number) => [number, number]
   scenarios: { id: string; label: string; discharge: number }[]
   /** Reaches the steady runs let grains go from, or null for every headwater. */
   sources: number[] | null
@@ -110,6 +114,8 @@ export interface Study {
   releaseWindow: number
   seasons: Season[]
   waters: WaterTable[]
+  /** How warm the water was by the day of the year, where someone measured it. */
+  temperatures: TemperatureRecord | null
   stones: StoneProfile[]
   holes: StudyHole[]
   formations: GeoJSON.FeatureCollection | null
@@ -120,7 +126,7 @@ export interface Study {
   evidence: Evidence[]
   gauge: { name: string; x: number; y: number } | null
 }
-export type StudyId = 'example' | 'wingdam' | 'own'
+export type StudyId = 'example' | 'wingdam' | 'own' | 'terrain'
 
 /** Reads a file of the study by its name, or null where the study has none. */
 export type ReadFile = (name: string) => Promise<string | null>
@@ -128,13 +134,19 @@ export type ReadFile = (name: string) => Promise<string | null>
 const numberOf = (text: string | undefined) => (text === undefined || text.trim() === '' ? NaN : Number(text))
 const orNull = (value: number) => (Number.isFinite(value) ? value : null)
 
-function lonLatFrom(crs: string | null): { located: boolean; toLonLat: Study['toLonLat'] } {
+/** Between a study's metres and the map. Without a projection the creek is laid on a plain sheet. */
+export function lonLatFrom(crs: string | null): Pick<Study, 'located' | 'epsg' | 'toLonLat' | 'fromLonLat'> {
   const code = crs === null ? null : epsgCode(crs)
   const definition = code === null ? null : projectedCrsDefinition(code)
   if (crs !== null && !definition)
     throw new CreekError(`The study's coordinate system, ${crs}, is not one this page knows.`)
   const convert = proj4(definition ?? LOCAL_PLANE_DEFINITION, 'EPSG:4326')
-  return { located: definition !== null, toLonLat: (x, y) => convert.forward([x, y]) as [number, number] }
+  return {
+    located: definition !== null,
+    epsg: definition === null ? null : code,
+    toLonLat: (x, y) => convert.forward([x, y]) as [number, number],
+    fromLonLat: (lon, lat) => convert.inverse([lon, lat]) as [number, number],
+  }
 }
 
 export function readReaches(text: string): Reach[] {
@@ -166,6 +178,18 @@ export function readDays(text: string): DailyFlow[] {
     .map((row) => ({ date: row.date, discharge: numberOf(row.q_m3_s), estimated: !!row.flag?.trim() }))
     .filter(({ date, discharge }) => /^\d{4}-\d\d-\d\d$/.test(date) && discharge >= 0)
     .sort((a, b) => (a.date < b.date ? -1 : 1))
+}
+
+/** A logger's daily means, from a file with `observed_date` (or `date`) and `mean_c`. Null for any other file. */
+export function readTemperatures(text: string | null, label?: string): TemperatureRecord | null {
+  const days = (text ? parseCsvRecords(text) : [])
+    .map((row) => ({ date: row.observed_date ?? row.date ?? '', celsius: numberOf(row.mean_c) }))
+    .filter(({ date, celsius }) => /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(celsius))
+  if (!days.length) return null
+  return {
+    label: label ?? `measured ${days[0].date} to ${days.at(-1)!.date}`,
+    byDay: new Map(days.map(({ date, celsius }) => [date.slice(5), celsius])),
+  }
 }
 
 const DAY_MS = 86400000
@@ -475,6 +499,7 @@ const WATERS: WaterTable[] = [
 
 const WINGDAM = {
   name: 'Lightning Creek at Wingdam',
+  temperatures: 'logged in 2018, 7.8 km downstream',
   crs: 'EPSG:3157',
   scenarios: [
     { id: 'low', label: 'Low (10th percentile)', discharge: 0.51 },
@@ -494,6 +519,8 @@ const WINGDAM = {
   ],
 }
 
+const TEMPERATURES = 'survey_update/temperature/daily.csv'
+
 const SURVEYS = [
   { id: 'ground', label: 'Ground magnetics', unit: 'nT', file: 'derived/magnetic_profile.csv' },
   { id: 'air', label: 'Airborne magnetics', unit: 'nT', file: 'derived/aeromagnetic_2020.csv' },
@@ -501,11 +528,11 @@ const SURVEYS = [
 ]
 
 /** Reads a study's own files. Its water tables wait until one is chosen. */
-export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<Study> {
+export async function readStudy(id: Exclude<StudyId, 'example'>, read: ReadFile): Promise<Study> {
   const [
     [reachText, dayText, logText, collarText, rockText],
     [faultText, gaugeText, stoneText, mixText, about],
-    [reportText, stationText],
+    [reportText, stationText, loggerText, temperatureText],
     surveyTexts,
     evidenceTexts,
   ] = await Promise.all(
@@ -518,33 +545,41 @@ export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<
         'survey_update/gravel/site5_card.csv',
         'study.json',
       ],
-      ['derived/assessment_index.csv', 'derived/field_stations_2023.csv'],
+      ['derived/assessment_index.csv', 'derived/field_stations_2023.csv', TEMPERATURES, 'temperature.csv'],
       SURVEYS.map(({ file }) => file),
       EVIDENCE_FILES,
     ].map((files) =>
-      // Wingdam's name and map projection are known here, so it is not asked for.
-      Promise.all(files.map((file) => (id === 'wingdam' && file === 'study.json' ? null : read(file)))),
+      // Wingdam's name and map projection are known here, and where its temperatures are.
+      Promise.all(
+        files.map((file) =>
+          id === 'wingdam' && (file === 'study.json' || file === 'temperature.csv') ? null : read(file),
+        ),
+      ),
     ),
   )
   if (!reachText) throw new CreekError('There is no network.csv: the creek’s reaches are the one file a study needs.')
   const known = id === 'wingdam' ? WINGDAM : null
+  // Tables by reach belong to another creek's reaches, not to one drawn here.
+  const drawn = id === 'terrain'
   const told = about ? (JSON.parse(about) as { name?: unknown; crs?: unknown }) : null
   const gauge = gaugeText
     ? (JSON.parse(gaugeText) as { name?: string; station?: string; crs?: string; x: number; y: number })
     : null
   const crs = known?.crs ?? (typeof told?.crs === 'string' ? told.crs : (gauge?.crs ?? null))
-  const { located, toLonLat } = lonLatFrom(crs)
+  const place = lonLatFrom(crs)
   const network = buildNetwork(readReaches(reachText))
   const days = dayText ? readDays(dayText) : []
   const name = known?.name ?? (typeof told?.name === 'string' && told.name ? told.name : 'Your creek')
   // A person's own files are already open, so looking for each table costs nothing.
   const waters = known
     ? WATERS
-    : (
-        await Promise.all(
-          WATERS.map(async (table) => ((await Promise.all(table.files.map(read))).some(Boolean) ? [table] : [])),
-        )
-      ).flat()
+    : drawn
+      ? []
+      : (
+          await Promise.all(
+            WATERS.map(async (table) => ((await Promise.all(table.files.map(read))).some(Boolean) ? [table] : [])),
+          )
+        ).flat()
   const between = ({ from, to }: { from: string; to: string }) => days.filter(({ date }) => date >= from && date <= to)
   const seasons = (
     known
@@ -557,9 +592,8 @@ export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<
   return {
     id,
     name,
-    located,
+    ...place,
     network,
-    toLonLat,
     scenarios: known?.scenarios ?? scenariosOf(days),
     sources: known ? [0] : null,
     count: known ? 5000 : 2000,
@@ -573,10 +607,11 @@ export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<
       ),
     ],
     waters,
-    stones: stonesFrom(stoneText, mixText, network.reaches.length),
-    holes: logText ? readHoles(logText, collarText, toLonLat, name) : [],
-    formations: readFeatures(rockText, toLonLat),
-    faults: readFeatures(faultText, toLonLat),
+    temperatures: readTemperatures(loggerText, known?.temperatures) ?? readTemperatures(temperatureText),
+    stones: stonesFrom(drawn ? null : stoneText, drawn ? null : mixText, network.reaches.length),
+    holes: logText ? readHoles(logText, collarText, place.toLonLat, name) : [],
+    formations: readFeatures(rockText, place.toLonLat),
+    faults: readFeatures(faultText, place.toLonLat),
     surveys: SURVEYS.flatMap(({ id: key, label, unit }, index) => {
       const points = readSurvey(surveyTexts[index] ?? '')
       return points.length ? [{ id: key, label, unit, points }] : []
@@ -604,14 +639,13 @@ function madeUpStones(reaches: number): StoneProfile[] {
 
 export function exampleStudy(): Study {
   const network = buildNetwork(madeUpReaches())
-  const { located, toLonLat } = lonLatFrom(null)
+  const place = lonLatFrom(null)
   const name = 'Example creek'
   return {
     id: 'example',
     name,
-    located,
+    ...place,
     network,
-    toLonLat,
     scenarios: scenariosOf([]),
     sources: null,
     count: 2000,
@@ -625,9 +659,10 @@ export function exampleStudy(): Study {
       ),
     ],
     waters: [],
+    temperatures: { label: 'made up', byDay: madeUpTemperatures() },
     stones: madeUpStones(network.reaches.length),
     holes: madeUpHoles().map(({ name: hole, x, y, elevation, depth, log }) => {
-      const [lon, lat] = toLonLat(x, y)
+      const [lon, lat] = place.toLonLat(x, y)
       const intervals: Interval[] = log.map(([from, to, unit]) => ({ from, to, unit, group: rockGroupOf(unit) }))
       return {
         x,
