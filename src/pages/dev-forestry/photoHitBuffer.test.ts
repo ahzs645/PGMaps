@@ -92,21 +92,24 @@ describe('the hit buffer', () => {
     }
   })
 
-  it('casts a wide-angle corner into the same terrain pixel as the projected ground', () => {
-    const pose = camera({ k1: -0.24, k2: 0.05, pitch: -35, roll: 4, bearing: 27, focalPx: 307 })
-    const buf = buildHitBuffer(pose, plane, { width: 120 })
-    for (const x of [2.5, 297.5, 597.5]) {
-      const y = 437.5
-      const ray = castRay(pose, plane, x, y)!
-      const hit = hitAt(buf, x, y)!
-      for (const point of [ray, hit]) {
-        const projected = projectToPhoto(pose, point.lng, point.lat, point.elevation)!
-        expect(Math.abs(projected.x - x)).toBeLessThan(0.5)
-        expect(Math.abs(projected.y - y)).toBeLessThan(0.5)
+  it.each([{}, { shiftX: 0.08, shiftY: -0.07 }])(
+    'casts a wide-angle corner back to its terrain pixel for %j',
+    (shift) => {
+      const pose = camera({ ...shift, k1: -0.24, k2: 0.05, pitch: -35, roll: 4, bearing: 27, focalPx: 307 })
+      const buf = buildHitBuffer(pose, plane, { width: 120 })
+      for (const x of [2.5, 297.5, 597.5]) {
+        const y = 437.5
+        const ray = castRay(pose, plane, x, y)!
+        const hit = hitAt(buf, x, y)!
+        for (const point of [ray, hit]) {
+          const projected = projectToPhoto(pose, point.lng, point.lat, point.elevation)!
+          expect(Math.abs(projected.x - x)).toBeLessThan(0.5)
+          expect(Math.abs(projected.y - y)).toBeLessThan(0.5)
+        }
       }
-    }
-    expect(agreement(pose, hill)).toBeGreaterThan(0.95)
-  })
+      expect(agreement(pose, hill)).toBeGreaterThan(0.95)
+    },
+  )
 
   it('leaves pixels beyond a turning point empty and never projects a folded direction onto the photo', () => {
     const pose = camera({ k1: -0.4, k2: 0.05, pitch: 0, focalPx: 300 })

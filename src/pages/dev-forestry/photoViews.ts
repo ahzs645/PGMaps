@@ -16,7 +16,7 @@
  */
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { buildHitBuffer, type HitBuffer } from './photoHitBuffer'
-import { cameraAxes, inverseRadial, projectToPhoto, type PhotoPose } from './photoPose'
+import { cameraAxes, lensCentre, inverseRadial, projectToPhoto, type PhotoPose } from './photoPose'
 import { earthCurvatureDropMeters } from './visibility'
 
 const RAD = Math.PI / 180
@@ -31,8 +31,9 @@ export type ImagerySampler = (lng: number, lat: number) => [number, number, numb
 /** Unit view ray (east, north, up), or null beyond the lens's unambiguous radius. */
 export function rayThrough(pose: PhotoPose, u: number, v: number): [number, number, number] | null {
   const { right, down, forward } = cameraAxes(pose)
-  let nx = (u - pose.width / 2) / pose.focalPx,
-    ny = (v - pose.height / 2) / pose.focalPx
+  const [cx, cy] = lensCentre(pose)
+  let nx = (u - cx) / pose.focalPx,
+    ny = (v - cy) / pose.focalPx
   const undo = inverseRadial(pose)
   if (undo) {
     const factor = undo(nx, ny)

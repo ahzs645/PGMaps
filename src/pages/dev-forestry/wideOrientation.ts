@@ -12,8 +12,15 @@
  *
  * Free of DOM and network access: the horizon profile and the photo's skyline are passed in.
  */
-import { cameraAxes, inverseRadial, lensHalfAngle, type PhotoPose } from './photoPose'
-import { fitSkyline, MIN_SKYLINE_COLUMNS, skylineRank, type ProfilePoint, type SkylineFit } from './skylineFit'
+import { cameraAxes, lensCentre, inverseRadial, lensHalfAngle, type PhotoPose } from './photoPose'
+import {
+  fitSkyline,
+  MIN_SKYLINE_COLUMNS,
+  projectDirection,
+  skylineRank,
+  type ProfilePoint,
+  type SkylineFit,
+} from './skylineFit'
 
 const RAD = Math.PI / 180
 /** Horizon table spacing, degrees of azimuth. */
@@ -125,9 +132,10 @@ export const FINE_MARGIN_DEGREES = 10
 
 /** Half the frame's diagonal field of view, degrees. */
 export function frameHalfDiagonal(
-  pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx'> & Partial<Pick<PhotoPose, 'k1' | 'k2'>>,
+  pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx' | 'shiftX' | 'shiftY'> & Partial<Pick<PhotoPose, 'k1' | 'k2'>>,
 ): number {
-  return lensHalfAngle(pose, Math.hypot(pose.width, pose.height) / 2)
+  const [cx, cy] = lensCentre(pose)
+  return lensHalfAngle(pose, Math.hypot(Math.max(cx, pose.width - cx), Math.max(cy, pose.height - cy)))
 }
 
 /** The horizon within `half` degrees of `bearing`, its azimuths kept continuous across north. */
@@ -198,8 +206,9 @@ function searchAtLens(input: WideSearchInput): WideSearchResult | null {
   if (skyline.length < MIN_SKYLINE_COLUMNS) return null
   const horizon = horizonTable(profile)
   // Each column's direction in camera space: right and down offsets on a unit focal plane.
-  const nx = skyline.map((point) => (point.x - pose.width / 2) / pose.focalPx)
-  const ny = skyline.map((point) => (point.y - pose.height / 2) / pose.focalPx)
+  const [cx, cy] = lensCentre(pose)
+  const nx = skyline.map((point) => (point.x - cx) / pose.focalPx)
+  const ny = skyline.map((point) => (point.y - cy) / pose.focalPx)
   // Correct once per lens, outside both angular sweeps. A lens that cannot
   // see a column pays the full loss for it, even when comparing lenses.
   const undo = inverseRadial(pose)
@@ -376,18 +385,7 @@ export interface SunCheck {
  */
 export function sunCheck(pose: PhotoPose, utc: Date): SunCheck {
   const sun = sunPosition(pose.lng, pose.lat, utc)
-  const sx = Math.sin(sun.azimuth * RAD) * Math.cos(sun.elevation * RAD),
-    sy = Math.cos(sun.azimuth * RAD) * Math.cos(sun.elevation * RAD),
-    sz = Math.sin(sun.elevation * RAD)
-  const { right, down, forward } = cameraAxes(pose)
-  const z = sx * forward[0] + sy * forward[1] + sz * forward[2]
-  const pixel =
-    z > 0
-      ? {
-          x: pose.width / 2 + (pose.focalPx * (sx * right[0] + sy * right[1] + sz * right[2])) / z,
-          y: pose.height / 2 + (pose.focalPx * (sx * down[0] + sy * down[1] + sz * down[2])) / z,
-        }
-      : null
+  const pixel = projectDirection(pose, sun.azimuth, sun.elevation)
   return {
     ...sun,
     pixel,

@@ -16,7 +16,7 @@ import { refineAngles } from './refineAngles'
  * Free of DOM and network access: pixels come in as plain RGBA arrays.
  */
 
-import { cameraAxes, radialScale, type PhotoPose } from './photoPose'
+import { cameraAxes, lensCentre, radialScale, type PhotoPose } from './photoPose'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { earthCurvatureDropMeters } from './curvature'
 
@@ -320,7 +320,8 @@ export function projectDirection(pose: PhotoPose, azimuth: number, elevation: nu
   const r2 = x * x + y * y
   const k = radialScale(pose, r2)
   if (!Number.isFinite(k)) return null
-  return { x: pose.width / 2 + pose.focalPx * k * x, y: pose.height / 2 + pose.focalPx * k * y }
+  const [cx, cy] = lensCentre(pose)
+  return { x: cx + pose.focalPx * k * x, y: cy + pose.focalPx * k * y }
 }
 
 /**
