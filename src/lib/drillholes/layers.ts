@@ -6,11 +6,15 @@
 import { pointInRing } from '@/lib/geo/pointInRing'
 import { hullRing } from '@/lib/lidar/lidarBcArea'
 import { median } from '@/lib/median'
-import { across, fromMiddle, pointAt, type PlacedHole, type Point, type Slice } from './geometry'
+import { barriersAt, type Fault } from './faults'
+import { across, pointAt, type PlacedHole, type Point, type Slice } from './geometry'
 import { TOUCHING_M } from './intervals'
-import { barrierIndex, valueAt, type Barrier, type IsCut, type Reading } from './spread'
+import type { Interval } from './sites'
+import { barrierIndex, valueAt, type IsCut, type Reading } from './spread'
 
 const COVER = 0
+/** Rows whose words fit no kind of rock. */
+const UNSORTED = 1
 /** Faults and veins cut across beds, so they are no layer themselves. */
 const CUTTING: readonly number[] = [6, 7]
 /** Dykes cut across too, and the rest say nothing of which bed it is. */
@@ -51,6 +55,10 @@ interface Bed {
 
 export interface LayerHole {
   id: string
+  /** Read off this cross section, not drilled. */
+  section?: string
+  /** Says only where beds start: one it does not list may still be there. */
+  topsOnly?: boolean
   top: Point
   /** Where the log ends. */
   end: Point
@@ -69,20 +77,39 @@ const keyOf = (unit: string) =>
     .replace(/\s+/g, ' ')
     .replace(/[.,;:]+$/, '')
 
+/**
+ * How deep loose ground goes in a log in depth order, and whether rock is known to start there. Rock cannot start above
+ * loose ground, so a gap in the log, or a row nobody could sort, with more loose ground right below it is passed over.
+ */
+function looseGround(log: readonly Interval[]) {
+  let covered = 0
+  for (const { to, group } of log) {
+    if (group === COVER) covered = Math.max(covered, to)
+    else if (group !== UNSORTED) break
+  }
+  // A log that starts below the surface says nothing of where rock starts; one that ends its loose ground does.
+  return {
+    covered,
+    known: log.some(
+      ({ from, group }) => group !== COVER && (covered > 0 ? from >= covered - TOUCHING_M : from <= TOUCHING_M),
+    ),
+  }
+}
+
+/** The depth where rock starts under loose ground, or null where the log does not show it. */
+export function rockDepth(log: readonly Interval[]): number | null {
+  const { covered, known } = looseGround([...log].sort((a, b) => a.from - b.from || a.to - b.to))
+  return known && covered > 0 ? covered : null
+}
+
 export function layerHoles(placed: readonly PlacedHole[]): LayerHole[] {
   return placed.flatMap((hole) => {
     const log = [...hole.log].sort((a, b) => a.from - b.from || a.to - b.to)
     if (!log.length) return []
     const at = (depth: number) => pointAt(hole, depth)
     const { underground } = hole.site
-    let covered = 0
-    for (const { from, to, group } of log) {
-      if (group !== COVER || from > covered + TOUCHING_M) break
-      covered = Math.max(covered, to)
-    }
+    const { covered, known } = looseGround(log)
     const end = Math.max(...log.map(({ to }) => to))
-    // A log that starts below the surface says nothing of where rock starts; one that ends its loose ground does.
-    const next = log.find(({ from, group }) => group !== COVER && (covered > 0 || from <= TOUCHING_M))
     const beds: Bed[] = []
     for (const { from, to, group, unit } of log) {
       const loose = group === COVER
@@ -109,8 +136,8 @@ export function layerHoles(placed: readonly PlacedHole[]): LayerHole[] {
         id: hole.site.id,
         top: hole.top,
         end: at(end),
-        rock: !underground && next ? at(covered) : null,
-        shortOfRock: !underground && !next && covered >= end - TOUCHING_M,
+        rock: !underground && known ? at(covered) : null,
+        shortOfRock: !underground && !known && covered >= end - TOUCHING_M,
         underground,
         beds,
       },
@@ -118,15 +145,26 @@ export function layerHoles(placed: readonly PlacedHole[]): LayerHole[] {
   })
 }
 
+interface Bedding {
+  key: string
+  name: string
+  loose: boolean
+  /** Enough logs name it once each for it to be a bed in them too. */
+  named: boolean
+}
 /** Names that are one bed each, from the top down. Empty where logs name rock types, which come again and again. */
-export function bedOrder(holes: readonly LayerHole[]): { key: string; name: string; loose: boolean }[] {
+export function bedOrder(holes: readonly LayerHole[]): Bedding[] {
   const seen = new Map<string, { name: string; loose: boolean; once: number; holes: number }>()
-  for (const { beds } of holes) {
+  const drawn = new Set(holes.flatMap(({ section, beds }) => (section ? beds.map(({ key }) => key) : [])))
+  const drilled = holes.filter(({ section }) => !section).length
+  const isBed = (once: number, count: number) => once >= Math.max(LEAST_HOLES, drilled * COMMON, count * ONCE)
+  for (const { beds, section } of holes) {
     const counts = new Map<string, number>()
     for (const { key, name, loose } of beds) {
       counts.set(key, (counts.get(key) ?? 0) + 1)
       if (!seen.has(key)) seen.set(key, { name, loose, once: 0, holes: 0 })
     }
+    if (section) continue
     for (const [key, times] of counts) {
       const entry = seen.get(key)!
       entry.holes++
@@ -134,8 +172,11 @@ export function bedOrder(holes: readonly LayerHole[]): { key: string; name: stri
     }
   }
   let kept = [...seen]
-    .filter(([, { once, holes: count }]) => once >= Math.max(LEAST_HOLES, holes.length * COMMON, count * ONCE))
-    .sort((a, b) => b[1].once - a[1].once || (a[0] < b[0] ? -1 : 1))
+    .filter(([key, { once, holes: count }]) => drawn.has(key) || isBed(once, count))
+    // A geologist drew those in sections as beds, whatever the logs' words come to.
+    .sort(
+      (a, b) => Number(drawn.has(b[0])) - Number(drawn.has(a[0])) || b[1].once - a[1].once || (a[0] < b[0] ? -1 : 1),
+    )
     .map(([key]) => key)
   // How many holes have one bed over another.
   const over = new Map<string, number>()
@@ -161,7 +202,10 @@ export function bedOrder(holes: readonly LayerHole[]): { key: string; name: stri
     const above = (key: string) => left.filter((other) => pair(other, key) > pair(key, other)).length
     order.push(left.sort((a, b) => above(a) - above(b) || levels.get(b)! - levels.get(a)!)[0])
   }
-  return order.map((key) => ({ key, name: seen.get(key)!.name, loose: seen.get(key)!.loose }))
+  return order.map((key) => {
+    const { name, loose, once, holes: count } = seen.get(key)!
+    return { key, name, loose, named: isBed(once, count) }
+  })
 }
 
 function meanLevel(holes: readonly LayerHole[], key: string) {
@@ -171,6 +215,8 @@ function meanLevel(holes: readonly LayerHole[], key: string) {
 
 /** A hole's word on one surface. A limit counts only where the other holes would put the surface past it. */
 interface Said extends Reading {
+  /** The cross section it was read off, hidden whole when checking. */
+  section?: string
   start: Point
   limit?: 'least' | 'most'
 }
@@ -189,7 +235,9 @@ function withLimits(said: readonly Said[], reach: number, isCut: IsCut | null): 
 export interface LayerCheck {
   /** Holes that log it. */
   holes: number
-  /** Of those, the ones another hole could speak for while hidden. */
+  /** Cross sections that draw it. */
+  sections: number
+  /** Of both, the ones the rest could speak for while hidden. */
   tested: number
   /** The middle miss, in metres; NaN with none tested. */
   miss: number
@@ -199,26 +247,37 @@ export interface LayerCheck {
 /** Nothing to tell apart: a bed at the surface in every hole is found by either way. */
 const SAME_M = 0.05
 /** Enough holes, and nearer than one average for all of them. */
-export const isLayerBorneOut = ({ tested, miss, flatMiss }: LayerCheck) =>
+export const isLayerBorneOut = ({ tested, miss, flatMiss }: Pick<LayerCheck, 'tested' | 'miss' | 'flatMiss'>) =>
   tested >= LEAST_TESTED && (miss < flatMiss || miss < SAME_M)
 
 const middleOf = (values: readonly number[]) => median(values) ?? NaN
 
 function checkOf(said: readonly Said[], reach: number, isCut: IsCut | null): LayerCheck {
   const known = said.filter(({ limit }) => !limit)
-  const misses: number[] = []
-  const flat: number[] = []
-  for (const { x, y, value, start } of known) {
-    const far = (each: Said) => Math.hypot(each.start[0] - start[0], each.start[2] - start[2]) >= SAME_PAD_M
+  const [misses, flat]: Map<string, number[]>[] = [new Map(), new Map()]
+  known.forEach(({ x, y, value, start, section }, index) => {
+    const far = (each: Said) =>
+      (!section || each.section !== section) &&
+      Math.hypot(each.start[0] - start[0], each.start[2] - start[2]) >= SAME_PAD_M
     // Those out of reach of this hole's own neighbours cannot change the answer.
     const others = said.filter((each) => far(each) && Math.hypot(each.x - x, each.y - y) <= reach * 2)
     const guess = valueAt(withLimits(others, reach, isCut), x, y, { reach, isCut })
-    if (Number.isNaN(guess)) continue
-    misses.push(Math.abs(guess - value))
+    if (Number.isNaN(guess)) return
+    const source = section ?? `hole ${index}`
+    const add = (to: Map<string, number[]>, miss: number) => to.set(source, [...(to.get(source) ?? []), miss])
+    add(misses, Math.abs(guess - value))
     const rest = known.filter(far)
-    flat.push(Math.abs(rest.reduce((sum, each) => sum + each.value, 0) / rest.length - value))
+    add(flat, Math.abs(rest.reduce((sum, each) => sum + each.value, 0) / rest.length - value))
+  })
+  // A section counts once, however many places were read along it.
+  const middles = (of: Map<string, number[]>) => middleOf([...of.values()].map(middleOf))
+  return {
+    holes: known.filter(({ section }) => !section).length,
+    sections: new Set(known.flatMap(({ section }) => section ?? [])).size,
+    tested: misses.size,
+    miss: middles(misses),
+    flatMiss: middles(flat),
   }
-  return { holes: known.length, tested: misses.length, miss: middleOf(misses), flatMiss: middleOf(flat) }
 }
 
 export interface Layer {
@@ -270,17 +329,30 @@ const coverSaid = (holes: readonly LayerHole[]): Said[] =>
   )
 
 /** What each hole says of a bed's top, its thickness, and whether it is there at all. */
-function bedSaid(holes: readonly LayerHole[], keys: readonly string[], index: number, loose: boolean) {
+function bedSaid(
+  holes: readonly LayerHole[],
+  keys: readonly string[],
+  index: number,
+  { loose, named }: Pick<ReturnType<typeof bedOrder>[number], 'loose' | 'named'>,
+) {
   const key = keys[index]
   const tops: Said[] = []
   const whole: Said[] = []
   const part: Said[] = []
   const present: Said[] = []
-  for (const { top: start, end, rock, beds } of holes) {
-    const said = (at: Point, value: number, limit?: Said['limit']): Said => ({ ...onMap(at), value, start, limit })
+  /** Named only in sections: a log that uses the word means the rock, not this bed. */
+  const inSections = holes.some(({ section, beds }) => section && beds.some((bed) => bed.key === key))
+  for (const { top: start, end, rock, beds, section, topsOnly } of holes) {
+    const said = (at: Point, value: number, limit?: Said['limit']): Said => ({
+      ...onMap(at),
+      value,
+      start,
+      section,
+      limit,
+    })
     const heightOf = (at: Point) => (loose ? start[1] - at[1] : at[1])
     const found = beds.filter((bed) => bed.key === key)
-    if (found.length > 1) continue
+    if (found.length > 1 || (inSections && !named && !section)) continue
     if (found.length) {
       const [{ top, base, worn, open }] = found
       tops.push(said(top, heightOf(top), worn ? 'least' : undefined))
@@ -288,6 +360,7 @@ function bedSaid(holes: readonly LayerHole[], keys: readonly string[], index: nu
       present.push(said(top, 1))
       continue
     }
+    if (topsOnly) continue
     const places = beds.flatMap((bed) => (keys.includes(bed.key) ? [{ bed, place: keys.indexOf(bed.key) }] : []))
     const above = places.filter(({ place }) => place < index).at(-1)
     const below = places.find(({ place }) => place > index)?.bed.top ?? (loose ? rock : null)
@@ -315,14 +388,16 @@ function touches(holes: readonly LayerHole[], key: string, next: string) {
 
 /**
  * The layers on a grid. A node is filled where at least two holes within `reach` speak for it; a bed is not
- * carried across a barrier.
- * `groundAt` is the height of the ground by metres east and south, NaN where unknown.
+ * carried across a fault, which is taken where it would be at that bed's usual level.
+ * `groundAt` is the height of the ground by metres east and south, NaN where unknown. The layers cover the ground
+ * between the holes, or between the `over` places where the holes stand well outside what is asked about.
  */
 export function layerModel(
   holes: readonly LayerHole[],
   reach: number,
-  barriers: readonly Barrier[] = [],
+  faults: readonly Fault[] = [],
   groundAt: ((east: number, south: number) => number) | null = null,
+  over: readonly Point[] | null = null,
 ): LayerModel {
   const order = bedOrder(holes)
   const keys = order.map(({ key }) => key)
@@ -333,14 +408,14 @@ export function layerModel(
   )
   if (!used.length || (!hasCover && !keys.length))
     return { east: 0, south: 0, step: 1, columns: 0, rows: 0, layers: [], reach }
-  const places = used.flatMap(({ top, end }) => [top, end])
+  const places = over ?? used.flatMap(({ top, end }) => [top, end])
   const ends = (axis: 0 | 2) => {
     const all = places.map((place) => place[axis])
     return [Math.min(...all), Math.max(...all)]
   }
   const widest = Math.max(...([0, 2] as const).map((axis) => ends(axis)[1] - ends(axis)[0]))
   // Between the holes, not past them: the ground they surround, and enough round it to show one row of holes.
-  const margin = Math.max(reach * PAST_HOLES, 2 * SMALLEST_STEP_M, (2 * widest) / MOST_NODES)
+  const margin = Math.max((over ? 0 : reach) * PAST_HOLES, 2 * SMALLEST_STEP_M, (2 * widest) / MOST_NODES)
   const around = hullRing(
     places.flatMap(([x, , y]) =>
       Array.from({ length: 8 }, (_, turn) => {
@@ -355,14 +430,17 @@ export function layerModel(
   const step = Math.max(SMALLEST_STEP_M, Math.max(east - west, south - north) / MOST_NODES)
   const columns = Math.ceil((east - west) / step) + 1
   const rows = Math.ceil((south - north) / step) + 1
-  // Loose ground was laid over old faults, so only beds of rock step at them.
-  const isCut = barrierIndex(barriers)
-
   const collars = holes.filter(({ underground }) => !underground).map(({ top }) => ({ ...onMap(top), value: top[1] }))
   const coverReadings = withLimits(cover, reach, null)
-  const beds = order.map(({ name, loose }, index) => {
-    const { tops, thick, present } = bedSaid(used, keys, index, loose)
-    const cut = loose ? null : isCut
+  const upright = barrierIndex(barriersAt(faults, 0))
+  const beds = order.map(({ name, loose, named }, index) => {
+    const { tops, thick, present } = bedSaid(used, keys, index, { loose, named })
+    // Loose ground was laid over old faults, so only beds of rock step at them.
+    const cut = loose
+      ? null
+      : faults.some(({ slope }) => slope)
+        ? barrierIndex(barriersAt(faults, tops.reduce((sum, { value }) => sum + value, 0) / (tops.length || 1)))
+        : upright
     return {
       name,
       loose,
@@ -528,44 +606,4 @@ export function cutOf(model: LayerModel, { top, base }: Layer, slice: Slice): So
     last = is
   }
   return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) }
-}
-
-/** Faults over a model as pairs of points: laid on its ground, or upright where they cross a slice. */
-export function faultLines(model: LayerModel, barriers: readonly Barrier[], slice: Slice | null): Float32Array {
-  const { east, south, step, columns, rows, layers } = model
-  const points: number[] = []
-  /** The highest and lowest drawn at a place, or null outside the layers. */
-  const reachOf = (x: number, y: number): [number, number] | null => {
-    const [column, row] = [Math.round((x - east) / step), Math.round((y - south) / step)]
-    if (column < 0 || row < 0 || column >= columns || row >= rows) return null
-    const node = row * columns + column
-    const drawn = layers.filter(({ top }) => !Number.isNaN(top[node]))
-    return drawn.length
-      ? [Math.max(...drawn.map(({ top }) => top[node])), Math.min(...drawn.map(({ base }) => base[node]))]
-      : null
-  }
-  for (const [ax, ay, bx, by] of barriers) {
-    if (slice) {
-      const [a, b] = [fromMiddle(slice, [ax, 0, ay]), fromMiddle(slice, [bx, 0, by])]
-      if (a > 0 === b > 0) continue
-      const [x, y] = [ax + ((bx - ax) * a) / (a - b), ay + ((by - ay) * a) / (a - b)]
-      const found = reachOf(x, y)
-      if (found) points.push(x, found[0], y, x, found[1], y)
-      continue
-    }
-    const pieces = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step))
-    const at = (piece: number): Point | null => {
-      const [x, y] = [ax + ((bx - ax) * piece) / pieces, ay + ((by - ay) * piece) / pieces]
-      const found = reachOf(x, y)
-      return found && [x, found[0], y]
-    }
-    // A fault runs far past the holes: skip to what is near.
-    const box = [Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by)]
-    if (box[1] < east || box[0] > east + columns * step || box[3] < south || box[2] > south + rows * step) continue
-    for (let piece = 0; piece < pieces; piece++) {
-      const [from, to] = [at(piece), at(piece + 1)]
-      if (from && to) points.push(...from, ...to)
-    }
-  }
-  return Float32Array.from(points)
 }

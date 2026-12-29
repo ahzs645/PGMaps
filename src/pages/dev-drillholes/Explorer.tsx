@@ -224,11 +224,13 @@ export function Explorer({
     }),
     [view, rows, metal, highest],
   )
+  const assayed = useMemo(() => sites.some((site) => site.hasAssay), [sites])
   const selected = sites.find((site) => site.id === params.get('hole') && site.view === view) ?? null
   const select = (id: string | null) => setParams({ hole: id })
   const {
     holes,
     hole,
+    strata,
     findings,
     metal: read,
     paint,
@@ -293,16 +295,19 @@ export function Explorer({
           />
           <DashboardActions width={920}>
             <p className="text-sm font-semibold tabular-nums">
-              {whole.format(rows.length)} {view === 'reports' ? 'reports' : 'holes'}
+              {whole.format(rows.length)} {view === 'reports' ? 'report' : 'hole'}
+              {rows.length === 1 ? '' : 's'}
               {view !== 'reports' && (
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
                   {whole.format(kilometres)} km drilled
                 </span>
               )}
             </p>
-            <Button size="sm" variant="outline" onClick={() => setParams({ check: '1' })}>
-              Interpolation checks
-            </Button>
+            {assayed && (
+              <Button size="sm" variant="outline" onClick={() => setParams({ check: '1' })}>
+                Interpolation checks
+              </Button>
+            )}
             <DashboardLayoutPicker config={WORKSPACE} layout={layout} label="Explorer layout" />
           </DashboardActions>
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-2">
@@ -459,6 +464,8 @@ export function Explorer({
                   mark={mark}
                   pointing={pointing}
                   onPick={pick}
+                  strata={strata}
+                  sections={data.sections}
                 />
               ),
               log: hole && (
@@ -470,6 +477,7 @@ export function Explorer({
                   onMetal={chooseMetal}
                   mark={mark?.depth ?? null}
                   onMark={(depth) => pick(hole.site.id, depth)}
+                  matches={strata.matches?.get(hole.site.id) ?? null}
                 />
               ),
               charts: hole && (

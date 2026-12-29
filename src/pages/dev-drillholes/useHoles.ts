@@ -7,6 +7,7 @@ import { createPointing } from './pointing'
 import type { Mark } from './Underground'
 import { useGround } from './useGround'
 import { useRockColors } from './useRockColors'
+import { useStrata } from './useStrata'
 
 type Hole = HoleData & { site: Site }
 
@@ -60,8 +61,10 @@ export function useHoleSet<H extends Hole>(
   const [paint, setPaint] = useState<Paint>(ROCK)
   const [mark, setMark] = useState<Mark | null>(null)
   const [pointing] = useState(createPointing)
+  const strata = useStrata(holes, reported, set, located)
   return {
     hole,
+    strata,
     pointing,
     findings,
     ground,

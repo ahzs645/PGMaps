@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import type { Fault } from './faults'
 import type { PlacedHole } from './geometry'
 import {
   cutOf,
-  faultLines,
   isLayerBorneOut,
   layerHoles,
   layerModel,
+  rockDepth,
   solidOf,
   usualLayerReach,
   type LayerModel,
@@ -51,6 +52,34 @@ const sheet = (
 const at = ({ columns, east, south, step }: LayerModel, levels: Float32Array, x: number, y: number) =>
   levels[Math.round((y - south) / step) * columns + Math.round((x - east) / step)]
 const layer = (model: LayerModel, name: string) => model.layers.find((each) => each.name === name)!
+
+describe('where rock starts', () => {
+  const row = (from: number, to: number, group: number): Interval => ({ from, to, group, unit: 'x' })
+  const UNSORTED = 1
+  it('is where the loose ground ends', () => {
+    expect(rockDepth([row(0, 6, COVER), row(6, 20, SEDIMENT)])).toBe(6)
+    expect(rockDepth([row(0, 6, COVER), row(9, 20, SEDIMENT)])).toBe(6)
+  })
+  it('is not above loose ground, across a gap or a row nobody could sort', () => {
+    expect(
+      rockDepth([
+        row(0, 1, COVER),
+        row(2, 28, COVER),
+        row(28, 30, UNSORTED),
+        row(30, 60, COVER),
+        row(60, 70, SEDIMENT),
+      ]),
+    ).toBe(60)
+    expect(rockDepth([row(0, 1, COVER), row(1, 3, UNSORTED), row(3, 9, COVER)])).toBeNull()
+  })
+  it('is not moved by loose ground named below rock', () => {
+    expect(rockDepth([row(0, 6, COVER), row(6, 20, SEDIMENT), row(20, 21, COVER)])).toBe(6)
+  })
+  it('is not known where the log ends in loose ground, or has none', () => {
+    expect(rockDepth([row(0, 6, COVER)])).toBeNull()
+    expect(rockDepth([row(0, 6, SEDIMENT)])).toBeNull()
+  })
+})
 
 describe('readings carried between holes', () => {
   const readings = [
@@ -147,8 +176,9 @@ describe('layers between holes', () => {
       east >= 300 ? beds.map(([to, ...rest], index) => [index ? to + 40 : to, ...rest]) : beds,
     )
     const holes = layerHoles(thrown)
+    const upright: Fault = { name: '', kind: '', slope: null, pieces: [{ at: [250, -500, 250, 500], up: 95 }] }
     const smooth = layerModel(holes, 250)
-    const stepped = layerModel(holes, 250, [[250, -500, 250, 500]])
+    const stepped = layerModel(holes, 250, [upright])
     const drop = (model: LayerModel, name: string) => {
       const { top } = layer(model, name)
       return at(model, top, 235, 50) - at(model, top, 265, 50)
@@ -201,10 +231,10 @@ describe('layers between holes', () => {
     const { check } = layerModel(layerHoles([...holes, twin]), 250).layers[0]
     expect(check).toMatchObject({ holes: 11, tested: 11 })
     expect(check.miss).toBeGreaterThan(0)
-    expect(isLayerBorneOut({ holes: 4, tested: 4, miss: 0, flatMiss: 9 })).toBe(false)
-    expect(isLayerBorneOut({ holes: 9, tested: 9, miss: 5, flatMiss: 4 })).toBe(false)
-    expect(isLayerBorneOut({ holes: 9, tested: 9, miss: 3, flatMiss: 4 })).toBe(true)
-    expect(isLayerBorneOut({ holes: 9, tested: 9, miss: 0, flatMiss: 0 })).toBe(true)
+    expect(isLayerBorneOut({ tested: 4, miss: 0, flatMiss: 9 })).toBe(false)
+    expect(isLayerBorneOut({ tested: 9, miss: 5, flatMiss: 4 })).toBe(false)
+    expect(isLayerBorneOut({ tested: 9, miss: 3, flatMiss: 4 })).toBe(true)
+    expect(isLayerBorneOut({ tested: 9, miss: 0, flatMiss: 0 })).toBe(true)
   })
   it('picks a reach that joins the holes', () => {
     expect(usualLayerReach(layerHoles(sheet()))).toBe(250)
@@ -234,17 +264,6 @@ describe('drawing the layers', () => {
       const [from, to] = edge.split(' ')
       expect(edges.get(`${to} ${from}`)).toBe(times)
     }
-  })
-  it('lays faults on the ground, and stands them up where a slice crosses', () => {
-    const fault: Barrier = [150, -5000, 150, 5000]
-    const laid = faultLines(model, [fault], null)
-    expect(laid.length).toBeGreaterThan(0)
-    for (let index = 0; index < laid.length; index += 3) expect(laid[index]).toBeCloseTo(150)
-    const slice = { bearing: 90, offset: 0, width: 20, through: [200, 0, 0] as const }
-    const [east, high, south, , low] = faultLines(model, [fault], slice)
-    expect([east, south]).toEqual([150, expect.closeTo(0)])
-    expect(high).toBeGreaterThan(low)
-    expect(faultLines(model, [[9000, 0, 9000, 90]], null)).toHaveLength(0)
   })
   it('cuts a slice through the beds at their depth', () => {
     const slice = { bearing: 90, offset: 0, width: 20, through: [200, 0, 0] as const }

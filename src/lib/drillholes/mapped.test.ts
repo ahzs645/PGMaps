@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { frameOf } from './geometry'
-import { barriersOf, boxFilter, unitAt } from './mapped'
+import { boxFilter, unitAt } from './mapped'
 import type { Site } from './sites'
 
 const at = (lon: number, lat: number) => ({ lon, lat, elevation: 0 }) as Site
@@ -25,25 +24,13 @@ describe('the mapped geology under the holes', () => {
     expect(boxFilter([])).toBeNull()
     expect(boxFilter([at(-122, 53), at(-120, 55)])).toBeNull()
   })
-  it('turns fault lines into metres from the holes', () => {
-    const frame = frameOf([at(-122, 53)], null)
-    const line = [
-      [-122, 53],
-      [-122, 53.01],
-      [-121.99, 53.01],
-    ]
-    const [first, second] = barriersOf([feature('MultiLineString', [line]), feature('Point', [0, 0])], frame)
-    expect(first[1] - first[3]).toBeCloseTo(1112, -2)
-    expect(second[2] - second[0]).toBeCloseTo(670, -2)
-    expect(barriersOf([feature('LineString', line)], frame)).toHaveLength(2)
-  })
   it('names the unit round a place, but not one with a gap there', () => {
     const units = [
       feature('Polygon', [square(0, 9), square(4, 6)], { STRATIGRAPHIC_NAME: 'Outer Group' }),
       feature('MultiPolygon', [[square(4, 6)]], { STRATIGRAPHIC_NAME: 'Inner Group', ROCK_TYPE_DESCRIPTION: 'basalt' }),
     ]
     expect(unitAt(units, at(1, 1))?.name).toBe('Outer Group')
-    expect(unitAt(units, at(5, 5))).toEqual({ name: 'Inner Group', rock: 'basalt', age: '' })
+    expect(unitAt(units, at(5, 5))).toMatchObject({ name: 'Inner Group', rock: 'basalt', age: '' })
     expect(unitAt(units, at(20, 20))).toBeNull()
   })
 })

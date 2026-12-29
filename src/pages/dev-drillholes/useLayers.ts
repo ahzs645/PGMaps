@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { PlacedHole } from '@/lib/drillholes/geometry'
+import type { Fault } from '@/lib/drillholes/faults'
+import type { Point } from '@/lib/drillholes/geometry'
 import type { Surface } from '@/lib/drillholes/ground'
-import { layerHoles, usualLayerReach } from '@/lib/drillholes/layers'
+import type { LayerHole } from '@/lib/drillholes/layers'
 import type { LayersRequest, LayersResult } from '@/lib/drillholes/layers.worker'
-import type { Barrier } from '@/lib/drillholes/spread'
 
 export type Layers = LayersResult | 'working' | 'failed'
 
@@ -25,19 +25,17 @@ const LAYER_COLORS = [
 export const layerColor = (index: number, cover: boolean, loose: string) =>
   cover ? loose : LAYER_COLORS[index % LAYER_COLORS.length]
 
-/** Layers between a set of holes, off the page's own thread. A null reach picks the usual one; not `on` asks nothing. */
+/** Layers between a set of holes, off the page's own thread. Null holes ask nothing. */
 export function useLayers(
-  placed: readonly PlacedHole[],
-  on: boolean,
-  reach: number | null,
-  barriers: readonly Barrier[] | null,
+  holes: readonly LayerHole[] | null,
+  reach: number,
+  faults: readonly Fault[],
   surface: Surface | null,
-) {
-  const holes = useMemo(() => (on ? layerHoles(placed) : null), [placed, on])
-  const usual = useMemo(() => (holes ? usualLayerReach(holes) : null), [holes])
+  over: readonly Point[] | null,
+): Layers | null {
   const request = useMemo<LayersRequest | null>(
-    () => (holes && usual !== null ? { holes, reach: reach ?? usual, barriers: barriers ?? [], surface } : null),
-    [holes, usual, reach, barriers, surface],
+    () => holes && { holes, reach, faults, surface, over },
+    [holes, reach, faults, surface, over],
   )
   const [answer, setAnswer] = useState<{ request: LayersRequest; result: LayersResult | 'failed' }>()
   useEffect(() => {
@@ -48,6 +46,5 @@ export function useLayers(
     worker.postMessage(request)
     return () => worker.terminate()
   }, [request])
-  const layers: Layers | null = request && (answer?.request === request ? answer.result : 'working')
-  return { layers, reach: request?.reach ?? null }
+  return request && (answer?.request === request ? answer.result : 'working')
 }

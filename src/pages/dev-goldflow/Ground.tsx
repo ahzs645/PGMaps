@@ -185,6 +185,7 @@ export function Ground({
               mark={mark}
               pointing={pointing}
               onPick={pick}
+              strata={set.strata}
               faults={study.faults}
               located={study.located}
             />
@@ -199,6 +200,8 @@ export function Ground({
               onMetal={set.chooseMetal}
               mark={mark?.depth ?? null}
               onMark={(depth) => pick(hole.site.id, depth)}
+              matches={set.strata.matches?.get(hole.site.id) ?? null}
+              rock={study.holes.find(({ site: { id } }) => id === hole.site.id)?.rock ?? null}
             />
           ),
         }}

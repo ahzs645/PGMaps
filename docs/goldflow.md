@@ -73,8 +73,19 @@ Checked once by hand, against the numbers in its documents:
 
 Its random numbers differ, so runs agree in their averages, not grain by grain.
 
+goldflow now calls the study these figures come from archived (its 0.2). Its
+current headline figures use grain paths over the 2D mesh, which cannot be
+repeated here (below).
+
 ## Left out
 
 The output of goldflow's 2D water model is not in its repository, so grain paths
 over the 2D mesh and its flow survey map cannot be shown. Its reach-by-reach 2D
 averages are there, and **Water** in the storage settings uses them.
+
+It also has these, which this page does not (looked at again on 29 December 2026,
+commit `883e539`; that commit adds a viewer for finished results and no new method):
+comparing assumptions about the bed side by side, choosing where grains start and
+from which day they are followed, real years one after another, movable zone edges,
+its field readings on the map, water temperature, sections across the creek, one
+grain's burial over time, and building a creek from terrain.

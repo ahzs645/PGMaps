@@ -3,9 +3,7 @@
  * rock units. Free of DOM access; `useMapped.ts` reads it.
  */
 import { pointInPolygons } from '@/lib/geo/pointInRing'
-import { eastOf, southOf, type Frame } from './geometry'
 import type { Site } from './sites'
-import type { Barrier } from './spread'
 
 export const FAULTS = {
   layer: 'pub:WHSE_MINERAL_TENURE.GEOL_FAULT_LINE',
@@ -14,7 +12,8 @@ export const FAULTS = {
 } as const
 export const UNITS = {
   layer: 'pub:WHSE_MINERAL_TENURE.GEOL_BEDROCK_UNIT_POLY_SVW',
-  propertyName: 'GEOMETRY,STRATIGRAPHIC_NAME,ROCK_TYPE_DESCRIPTION,STRATIGRAPHIC_AGE_NAME',
+  propertyName:
+    'GEOMETRY,STRATIGRAPHIC_NAME,ROCK_TYPE_DESCRIPTION,ORIGINAL_DESCRIPTION,STRATIGRAPHIC_AGE_NAME,MAXIMUM_AGE_VALUE,MINIMUM_AGE_VALUE',
   sortBy: 'BEDROCK_UNIT_ID',
 } as const
 
@@ -37,32 +36,33 @@ export function boxFilter(sites: readonly Pick<Site, 'lon' | 'lat'>[]): string |
 type Feature = { geometry: { type: string; coordinates?: unknown } | null; properties: Record<string, unknown> | null }
 type Line = [number, number][]
 
-/** Fault lines in the holes' own metres. */
-export function barriersOf(features: readonly Feature[], frame: Frame): Barrier[] {
-  const lines = features.flatMap(({ geometry }): Line[] =>
-    geometry?.type === 'LineString'
-      ? [geometry.coordinates as Line]
-      : geometry?.type === 'MultiLineString'
-        ? (geometry.coordinates as Line[])
-        : [],
-  )
-  return lines.flatMap((line) =>
-    line.slice(1).map(([lon, lat], index): Barrier => {
-      const [fromLon, fromLat] = line[index]
-      return [eastOf(frame, fromLon), southOf(frame, fromLat), eastOf(frame, lon), southOf(frame, lat)]
-    }),
-  )
-}
-
 export interface MappedUnit {
   name: string
   rock: string
   age: string
+  /** What the map says of it in full. */
+  about: string
+  /** Millions of years, NaN where the map gives none. */
+  oldest: number
+  youngest: number
 }
+
+const unitOf = (properties: Feature['properties']): MappedUnit => {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '')
+  const years = (value: unknown) => (typeof value === 'number' ? value : NaN)
+  return {
+    name: text(properties?.STRATIGRAPHIC_NAME),
+    rock: text(properties?.ROCK_TYPE_DESCRIPTION),
+    age: text(properties?.STRATIGRAPHIC_AGE_NAME),
+    about: text(properties?.ORIGINAL_DESCRIPTION),
+    oldest: years(properties?.MAXIMUM_AGE_VALUE),
+    youngest: years(properties?.MINIMUM_AGE_VALUE),
+  }
+}
+export const unitsOf = (features: readonly Feature[]) => features.map(({ properties }) => unitOf(properties))
 
 /** The mapped unit at a place. */
 export function unitAt(features: readonly Feature[], { lon, lat }: Pick<Site, 'lon' | 'lat'>): MappedUnit | null {
-  const text = (value: unknown) => (typeof value === 'string' ? value : '')
   const found = features.find(({ geometry }) => {
     const parts =
       geometry?.type === 'Polygon'
@@ -72,11 +72,5 @@ export function unitAt(features: readonly Feature[], { lon, lat }: Pick<Site, 'l
           : []
     return pointInPolygons(lon, lat, parts)
   })
-  return found
-    ? {
-        name: text(found.properties?.STRATIGRAPHIC_NAME),
-        rock: text(found.properties?.ROCK_TYPE_DESCRIPTION),
-        age: text(found.properties?.STRATIGRAPHIC_AGE_NAME),
-      }
-    : null
+  return found ? unitOf(found.properties) : null
 }

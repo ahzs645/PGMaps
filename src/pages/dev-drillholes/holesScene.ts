@@ -17,9 +17,10 @@ import {
   type Slice,
 } from '@/lib/drillholes/geometry'
 import { uncovered, type Span } from '@/lib/drillholes/intervals'
-import { cutOf, faultLines, type LayerModel, type Solid } from '@/lib/drillholes/layers'
-import type { Barrier } from '@/lib/drillholes/spread'
+import { faultSheets, sheetCut, slopeWords, type Fault, type FaultSheet } from '@/lib/drillholes/faults'
+import { cutOf, type Layer, type LayerModel, type Solid } from '@/lib/drillholes/layers'
 import { gradeField, sectionOf, type GradeField, type Shell } from '@/lib/drillholes/shells'
+import type { Photo } from './usePhoto'
 
 /** A coloured stretch of a hole. */
 export interface Bar extends Span {
@@ -50,7 +51,11 @@ interface Layered {
   /** The bodies and looks of its layers, in their order. */
   solids: readonly Solid[]
   looks: readonly { color: string; sure: boolean }[]
-  faults: readonly Barrier[]
+  faults: readonly Fault[]
+  /** Lines traced on cross sections, drawn where they were drawn. */
+  drawn: readonly (readonly Point[])[]
+  /** Solid ground with no holes in it, not clear bodies round them. */
+  block: boolean
 }
 
 export interface HolesScene {
@@ -60,6 +65,12 @@ export interface HolesScene {
   estimate: (estimate: Estimate | null) => void
   /** Draws layers between holes: whole bodies, or a slice's cut through them. */
   layers: (layers: Layered | null) => void
+  /** Looks at the layers whole, however far below the holes they reach. */
+  frameLayers: () => void
+  /** Fills the layers in again, the deepest first. */
+  fillIn: () => void
+  /** The aerial photo on the ground and on a block's top. */
+  photo: (photo: Photo | null) => void
   slice: (slice: Slice | null) => void
   mark: (at: Place | null) => void
   /** The spot under the pointer in the log or here: a dot of constant size. */
@@ -87,6 +98,7 @@ const CLICK_PX = 4
 const PICK_PX = 10
 const CHOSEN_COLOR = '#e11d48'
 const GROUND_COLOR = '#8d9b80'
+const GROUND_GLOW = 0.35
 /** Clear enough to see the holes through from above. */
 export const GROUND_OPACITY = 0.35
 /** From here the ground hides its own far side, which would show through it as stains. */
@@ -127,6 +139,14 @@ const LEAST_SHOWN = 0.2
 /** How solid a layer is, and one its check does not bear out. A slice's cut hides nothing, so it is plainer. */
 const LAYER_OPACITY = { body: 0.5, bodyFaint: 0.12, cut: 0.8, cutFaint: 0.25 }
 const FAULT_COLOR = '#1f2937'
+/** Seen from both sides through the layers. */
+const FAULT_OPACITY = 0.28
+const SECTION_COLOR = '#0f172a'
+/** Labels that fit without covering the picture. */
+const MOST_FAULT_LABELS = 6
+/** How long one layer takes to fill in, and what a block's layer is mixed with where its check does not bear it out. */
+const FILL_MS = 900
+const FAINT_MIX = 0.62
 const OPENING_VIEW = new THREE.Vector3(0.75, 0.42, 1).normalize()
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -183,6 +203,11 @@ export function mountHolesScene(
   const shells = new THREE.Group()
   scene.add(shells)
   let layered: Layered | null = null
+  let photo: Photo | null = null
+  let picture: THREE.CanvasTexture | null = null
+  /** What fills in: each layer's meshes, the deepest first, then what shows only once all have. */
+  let filling: { layers: THREE.Mesh[][]; after: THREE.Object3D[] } = { layers: [], after: [] }
+  let fillFrame = 0
   const strata = new THREE.Group()
   scene.add(strata)
   let face: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null
@@ -250,7 +275,7 @@ export function mountHolesScene(
     color: GROUND_COLOR,
     // Its underside faces away from the light.
     emissive: GROUND_COLOR,
-    emissiveIntensity: 0.35,
+    emissiveIntensity: GROUND_GLOW,
     side: THREE.DoubleSide,
     transparent: true,
     opacity: GROUND_OPACITY,
@@ -269,6 +294,7 @@ export function mountHolesScene(
     'pointer-events-none absolute max-w-[65%] truncate rounded-md border bg-card/95 px-1.5 py-0.5 text-2xs font-medium tabular-nums text-foreground shadow-sm'
   tag.hidden = true
   element.append(scale, tag)
+  const faultTags: { element: HTMLSpanElement; at: THREE.Vector3 }[] = []
   const metres = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
 
   // Clip the labels and marks just like the rock, including when the slice misses the collar.
@@ -279,7 +305,7 @@ export function mountHolesScene(
     const focus = find(pointed) ?? find(marked)
     const hole = focus?.hole ?? selected
     const depth = focus?.depth ?? (hole && entry !== undefined ? entry / hole.perMetre : undefined)
-    if (!hole || depth === undefined) {
+    if (!hole || depth === undefined || isBlock()) {
       tag.hidden = true
       return
     }
@@ -298,6 +324,20 @@ export function mountHolesScene(
     const y = ((1 - screen.y) * height) / 2
     tag.style.left = Math.max(0, x + 10 + tag.offsetWidth < width - 44 ? x + 10 : x - tag.offsetWidth - 10) + 'px'
     tag.style.top = Math.max(0, Math.min(height - tag.offsetHeight, y - tag.offsetHeight / 2)) + 'px'
+  }
+
+  const labelFaults = (view: THREE.Camera, width: number, height: number) => {
+    for (const { element: name, at } of faultTags) {
+      const screen = at
+        .clone()
+        .setY(at.y * tall)
+        .project(view)
+      name.hidden =
+        !!fillFrame || Math.max(Math.abs(screen.x), Math.abs(screen.y), Math.abs(screen.z)) > 1 || !name.textContent
+      if (name.hidden) continue
+      name.style.left = Math.min(width - name.offsetWidth, ((screen.x + 1) * width) / 2) + 'px'
+      name.style.top = Math.max(0, ((1 - screen.y) * height) / 2 - name.offsetHeight) + 'px'
+    }
   }
 
   const ghosts = segments(
@@ -346,6 +386,7 @@ export function mountHolesScene(
     const view = flat ? parallel : camera
     renderer.render(scene, view)
     label(view, width, height)
+    labelFaults(view, width, height)
   }
   /** One frame however many things changed: a turn of the slice moves the camera and the planes. */
   let waiting = 0
@@ -431,14 +472,15 @@ export function mountHolesScene(
     }
   }
 
-  /** Where to look and from how far, facing `direction`, to show both ends of every hole in the middle of the pane. */
-  const fit = (group: readonly DrawnHole[], direction: THREE.Vector3) => {
+  const endsOf = (group: readonly DrawnHole[]) =>
+    group.flatMap((hole) => [hole.top, pointAt(hole, hole.length)].map((end) => new THREE.Vector3(...end)))
+  /** Where to look and from how far, facing `direction`, to show every place in the middle of the pane. */
+  const fit = (ends: readonly THREE.Vector3[], direction: THREE.Vector3) => {
     const upright = Math.tan(((camera.fov / 2) * Math.PI) / 180)
     const sideways = upright * (element.clientHeight ? element.clientWidth / element.clientHeight : 1)
     const right = new THREE.Vector3().crossVectors(UP, direction).normalize()
     const over = new THREE.Vector3().crossVectors(direction, right)
-    const ends = group.flatMap((hole) => [hole.top, pointAt(hole, hole.length)].map((end) => new THREE.Vector3(...end)))
-    const centre = boxOf(group).getCenter(new THREE.Vector3())
+    const centre = new THREE.Box3().setFromPoints([...ends]).getCenter(new THREE.Vector3())
     let distance: number = orbit.minDistance
     // Near holes look larger than far ones, so the middle of the picture is not the middle of the ground.
     for (let pass = 0; pass < CENTRING; pass++) {
@@ -517,9 +559,8 @@ export function mountHolesScene(
     cores.frustumCulled = false
     scene.add(bars, cores)
     const home = holes.find(({ site }) => site.id === chosen)
-    chosenCollar.visible = !!home && visible(home.top)
     if (home) chosenCollar.position.set(...home.top)
-    placeMark()
+    showHoles()
   }
 
   /** Where a depth is drawn, and in which hole. */
@@ -531,13 +572,13 @@ export function mountHolesScene(
   }
   const placeMark = () => {
     const mark = find(marked)
-    marker.visible = !!mark
+    marker.visible = !!mark && !isBlock()
     if (mark) {
       marker.position.set(...mark.at)
       marker.scale.setScalar(Math.min(thickest(mark.hole) * 1.6, 2.9) * radius)
     }
     const under = find(pointed)
-    spot.visible = !!under
+    spot.visible = !!under && !isBlock()
     if (under) spot.position.set(...under.at)
   }
 
@@ -580,7 +621,22 @@ export function mountHolesScene(
     })
   }
 
+  /** Holes are hidden in a block: it is solid ground. */
+  const isBlock = () => !!layered?.block && !shown
+  const showHoles = () => {
+    const seen = !isBlock()
+    for (const each of [bars, cores, collars]) if (each) each.visible = seen
+    const home = holes.find(({ site }) => site.id === chosen)
+    chosenCollar.visible = seen && !!home && visible(home.top)
+    if (landMesh) landMesh.visible = seen
+    placeMark()
+  }
+
   const dropStrata = () => {
+    cancelAnimationFrame(fillFrame)
+    fillFrame = 0
+    filling = { layers: [], after: [] }
+    for (const { element: name } of faultTags.splice(0)) name.remove()
     for (const { geometry, material } of strata.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
       geometry.dispose()
       material.dispose()
@@ -589,9 +645,11 @@ export function mountHolesScene(
   }
   const placeStrata = () => {
     dropStrata()
+    showHoles()
     if (!layered) return
-    const { model, solids, looks, faults } = layered
+    const { model, solids, looks, faults, drawn, block } = layered
     const count = model.layers.length
+    const solidBlock = block && !shown
     model.layers.forEach((layer, index) => {
       const { positions, indices } = shown ? cutOf(model, layer, shown) : solids[index]
       if (!indices.length) return
@@ -600,25 +658,131 @@ export function mountHolesScene(
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
       geometry.setIndex(new THREE.BufferAttribute(indices, 1))
       geometry.computeVertexNormals()
-      const look = { color, side: THREE.DoubleSide, transparent: true, depthWrite: false }
-      const material = shown
-        ? new THREE.MeshBasicMaterial({ ...look, opacity: LAYER_OPACITY[sure ? 'cut' : 'cutFaint'] })
-        : new THREE.MeshLambertMaterial({ ...look, opacity: LAYER_OPACITY[sure ? 'body' : 'bodyFaint'] })
+      geometry.morphAttributes.position = [new THREE.BufferAttribute(flattened(positions), 3)]
+      const material = solidBlock
+        ? new THREE.MeshLambertMaterial({
+            color: sure ? color : new THREE.Color(color).lerp(new THREE.Color('#ffffff'), FAINT_MIX),
+            side: THREE.DoubleSide,
+          })
+        : layerSkin(color, sure, !!shown)
       const depth = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true })
       // The deepest first, each by its nearest face only, so one shows through another but not through itself.
-      for (const [step, each] of (shown ? [material] : [depth, material]).entries()) {
+      const skins = shown || solidBlock ? [material] : [depth, material]
+      const meshes = skins.map((each, step) => {
         const mesh = new THREE.Mesh(geometry, each)
         mesh.frustumCulled = false
         mesh.renderOrder = (count - index + step / 2) / (count + 2)
-        strata.add(mesh)
-      }
+        return mesh
+      })
+      filling.layers.unshift(meshes)
+      strata.add(...meshes)
     })
-    const lines = faultLines(model, faults, shown)
-    if (!lines.length) return
-    const traces = segments([...lines], new THREE.LineBasicMaterial({ color: FAULT_COLOR }))
-    traces.frustumCulled = false
+    const over: THREE.Object3D[] = []
+    if (solidBlock && photo && picture) {
+      const lid = lidGeometry(model, photo)
+      if (lid)
+        over.push(
+          new THREE.Mesh(
+            lid,
+            new THREE.MeshBasicMaterial({
+              map: picture,
+              side: THREE.DoubleSide,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2,
+            }),
+          ),
+        )
+    }
+    const sheets = faultSheets(model, faults)
+    over.push(...faultMeshes(sheets, shown, solidBlock))
+    nameFaults(sheets)
+    const traced = drawn.flatMap((points) =>
+      points
+        .slice(1)
+        .flatMap((point, index) =>
+          shown && [points[index], point].some((end) => !visible(end)) ? [] : [...points[index], ...point],
+        ),
+    )
+    if (traced.length && !solidBlock)
+      over.push(segments(traced, new THREE.LineBasicMaterial({ color: SECTION_COLOR, transparent: true })))
+    for (const each of over) each.frustumCulled = false
+    filling.after = over
+    if (over.length) strata.add(...over)
+  }
+  const faultMeshes = (sheets: readonly FaultSheet[], slice: Slice | null, block: boolean): THREE.Object3D[] => {
+    const lines = sheets.flatMap((sheet) =>
+      slice
+        ? sheetCut(sheet, slice)
+        : // Along the top of each piece.
+          Array.from({ length: sheet.corners.length / 12 }, (_, piece) => [
+            ...sheet.corners.subarray(piece * 12, piece * 12 + 6),
+          ]).flat(),
+    )
+    if (!lines.length) return []
+    const traces = segments(lines, new THREE.LineBasicMaterial({ color: FAULT_COLOR, transparent: true }))
     traces.renderOrder = 1
-    strata.add(traces)
+    if (slice || block) return [traces]
+    const geometry = new THREE.BufferGeometry()
+    const corners = sheets.flatMap((sheet) => [...sheet.corners])
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3))
+    geometry.setIndex(
+      Array.from({ length: corners.length / 12 }, (_, piece) => [0, 1, 2, 2, 1, 3].map((at) => piece * 4 + at)).flat(),
+    )
+    const sheet = new THREE.Mesh(
+      geometry,
+      new THREE.MeshBasicMaterial({
+        color: FAULT_COLOR,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: FAULT_OPACITY,
+        depthWrite: false,
+      }),
+    )
+    sheet.renderOrder = 0.99
+    return [sheet, traces]
+  }
+  /** The longest first; those with neither a name, a kind nor a slope have nothing to say. */
+  const nameFaults = (sheets: readonly FaultSheet[]) => {
+    const said = new Set<string>()
+    for (const { fault, corners } of [...sheets].sort((a, b) => b.corners.length - a.corners.length)) {
+      const text = [fault.name || fault.kind, fault.slope && slopeWords(fault.slope)].filter(Boolean).join(' · ')
+      if (!text || said.has(text)) continue
+      const middle = Math.floor(corners.length / 24) * 12
+      const at = new THREE.Vector3(...corners.subarray(middle, middle + 3))
+      if (!visible(at.toArray())) continue
+      said.add(text)
+      const name = document.createElement('span')
+      name.className =
+        'pointer-events-none absolute max-w-[45%] truncate rounded-sm bg-card/80 px-1 text-2xs text-foreground'
+      name.textContent = text
+      element.append(name)
+      faultTags.push({ element: name, at })
+      if (said.size === MOST_FAULT_LABELS) break
+    }
+  }
+  /** Each layer grows from its underside to its top. Without motion they appear one by one. */
+  const fillIn = () => {
+    cancelAnimationFrame(fillFrame)
+    const { layers, after } = filling
+    if (!layers.length) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const start = performance.now()
+    const step = (now: number) => {
+      const at = (now - start) / FILL_MS
+      const done = at >= layers.length
+      layers.forEach((meshes, index) => {
+        const share = still ? Number(at >= index) : Math.min(1, Math.max(0, at - index))
+        for (const mesh of meshes) {
+          mesh.visible = share > 0 || done
+          if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = done ? 0 : (1 - share) ** 2
+        }
+      })
+      for (const each of after) each.visible = done
+      fillFrame = done ? 0 : requestAnimationFrame(step)
+      render()
+    }
+    fillFrame = requestAnimationFrame(step)
   }
 
   const dropFace = () => {
@@ -696,9 +860,7 @@ export function mountHolesScene(
     solid.clippingPlanes = planes
     line.clippingPlanes = planes
     collarPoints.clippingPlanes = planes
-    const home = holes.find(({ site }) => site.id === chosen)
-    chosenCollar.visible = !!home && visible(home.top)
-    placeMark()
+    showHoles()
     land.clippingPlanes = planes
     rule.clippingPlanes = planes
     placeGrid()
@@ -721,6 +883,7 @@ export function mountHolesScene(
     pressed = { x: event.clientX, y: event.clientY }
   }
   const holeUnder = (event: PointerEvent) => {
+    if (isBlock()) return null
     const box = element.getBoundingClientRect()
     const pointer = new THREE.Vector2(
       ((event.clientX - box.left) / box.width) * 2 - 1,
@@ -778,6 +941,28 @@ export function mountHolesScene(
       placeStrata()
       draw()
     },
+    fillIn,
+    photo: (next) => {
+      if (next === photo) return
+      photo = next
+      picture?.dispose()
+      picture = null
+      if (next) {
+        picture = new THREE.CanvasTexture(next.image)
+        picture.colorSpace = THREE.SRGBColorSpace
+        picture.anisotropy = 4
+      }
+      land.map = picture
+      land.color.set(next ? '#ffffff' : GROUND_COLOR)
+      land.emissiveIntensity = next ? 0 : GROUND_GLOW
+      land.needsUpdate = true
+      if (landMesh && surface) {
+        landMesh.geometry.dispose()
+        landMesh.geometry = landGeometry(surface, photo)
+      }
+      placeStrata()
+      draw()
+    },
     slice,
     mark: (at) => {
       marked = at
@@ -793,7 +978,7 @@ export function mountHolesScene(
       if (times === tall) return
       const away = camera.position.clone().sub(orbit.target)
       const direction = away.clone().normalize()
-      const before = fit(framed, direction)
+      const before = fit(endsOf(framed), direction)
       const ids = new Set(framed.map(({ site }) => site.id))
       const aside = orbit.target.clone().sub(before.centre)
       aside.y *= times / tall
@@ -812,7 +997,7 @@ export function mountHolesScene(
         size = box.getSize(new THREE.Vector3()).length() || 100
         level = box.max.y
         // As near and as far to one side as it was, for what it now has to show.
-        const now = fit(framed, direction)
+        const now = fit(endsOf(framed), direction)
         look(now.centre.add(aside), direction, (away.length() * now.distance) / before.distance)
       }
       build()
@@ -834,9 +1019,10 @@ export function mountHolesScene(
       }
       dropLand()
       if (next) {
-        landMesh = new THREE.Mesh(landGeometry(next), land)
+        landMesh = new THREE.Mesh(landGeometry(next, photo), land)
         landMesh.renderOrder = -1
         landMesh.scale.y = tall
+        landMesh.visible = !isBlock()
         scene.add(landMesh)
       }
       placeGrid()
@@ -847,7 +1033,10 @@ export function mountHolesScene(
       // By the true distances: stretched, a group would lose the holes above and below it.
       const near = new Set((whole ? placed : neighbours(placed, id)).map(({ site }) => site.id))
       framed = holes.filter(({ site }) => near.has(site.id))
-      if (!flat && fit(holes, OPENING_VIEW).distance <= fit(framed, OPENING_VIEW).distance * LITTLE_FURTHER)
+      if (
+        !flat &&
+        fit(endsOf(holes), OPENING_VIEW).distance <= fit(endsOf(framed), OPENING_VIEW).distance * LITTLE_FURTHER
+      )
         framed = holes
       if (slice && !whole) {
         const crossing = framed.filter((hole) => depthsInSlice(slice, hole))
@@ -857,7 +1046,7 @@ export function mountHolesScene(
       size = box.getSize(new THREE.Vector3()).length() || 100
       level = box.max.y
       const height = box.max.y - box.min.y
-      const first = fit(framed, OPENING_VIEW).distance
+      const first = fit(endsOf(framed), OPENING_VIEW).distance
       // Holes deeper than their group is wide would put the camera below the ground.
       const above = OPENING_VIEW.clone()
         .setY(Math.max(OPENING_VIEW.y, height / 2 / first + 0.15))
@@ -868,10 +1057,29 @@ export function mountHolesScene(
         : plan
           ? new THREE.Vector3(0, 1, 1e-6).normalize()
           : above
-      const { centre, distance } = fit(framed, from)
+      const { centre, distance } = fit(endsOf(framed), from)
       // The slab can be far from the collars. Keep its grid centred while the camera is square to it.
       if (slice) centre.addScaledVector(from, -fromMiddle(slice, centre.toArray()))
       look(centre, from, !flat && framed.length < holes.length ? distance * STEP_BACK : distance)
+      placeGrid()
+    },
+    frameLayers: () => {
+      if (!layered || shown) return
+      const box = new THREE.Box3()
+      for (const { positions } of layered.solids)
+        if (positions.length) box.union(new THREE.Box3().setFromArray(positions))
+      if (box.isEmpty()) return
+      box.min.y *= tall
+      box.max.y *= tall
+      const spread = box.getSize(new THREE.Vector3()).length()
+      orbit.maxDistance = Math.max(orbit.maxDistance, spread * FURTHEST)
+      orbit.maxTargetRadius = Math.max(orbit.maxTargetRadius, spread)
+      const corners = [box.min.x, box.max.x].flatMap((x) =>
+        [box.min.y, box.max.y].flatMap((y) => [box.min.z, box.max.z].map((z) => new THREE.Vector3(x, y, z))),
+      )
+      flat = false
+      const { centre, distance } = fit(corners, OPENING_VIEW)
+      look(centre, OPENING_VIEW.clone(), distance)
       placeGrid()
     },
     zoom: (factor) => {
@@ -883,6 +1091,7 @@ export function mountHolesScene(
       look(orbit.target.clone(), new THREE.Vector3(...across(slice)), camera.position.distanceTo(orbit.target)),
     dispose: () => {
       cancelAnimationFrame(waiting)
+      cancelAnimationFrame(fillFrame)
       watch.disconnect()
       orbit.dispose()
       dropBars()
@@ -894,6 +1103,7 @@ export function mountHolesScene(
       scale.remove()
       tag.remove()
       round.dispose()
+      picture?.dispose()
       collars.geometry.dispose()
       chosenCollar.geometry.dispose()
       spot.geometry.dispose()
@@ -952,7 +1162,49 @@ function roundTexture() {
   return new THREE.CanvasTexture(canvas)
 }
 
-function landGeometry({ east, south, up }: Surface) {
+/** A layer as clear glass, or as a slice's flat colour. */
+function layerSkin(color: string, sure: boolean, cut: boolean) {
+  const look = { color, side: THREE.DoubleSide, transparent: true, depthWrite: false }
+  return cut
+    ? new THREE.MeshBasicMaterial({ ...look, opacity: LAYER_OPACITY[sure ? 'cut' : 'cutFaint'] })
+    : new THREE.MeshLambertMaterial({ ...look, opacity: LAYER_OPACITY[sure ? 'body' : 'bodyFaint'] })
+}
+
+/** A body squashed onto its own underside: where filling it in starts from. */
+function flattened(positions: Float32Array) {
+  const lowest = new Map<string, number>()
+  const place = (at: number) => `${positions[at]} ${positions[at + 2]}`
+  for (let at = 0; at < positions.length; at += 3)
+    lowest.set(place(at), Math.min(lowest.get(place(at)) ?? Infinity, positions[at + 1]))
+  const flat = positions.slice()
+  for (let at = 0; at < flat.length; at += 3) flat[at + 1] = lowest.get(place(at))!
+  return flat
+}
+
+/** Where a place falls on the photo, for its texture. */
+const onPhoto = ({ west, east, north, south }: Photo, x: number, y: number) => [
+  (x - west) / (east - west),
+  (south - y) / (south - north),
+]
+
+/** The top of a block, to lay the photo on. */
+function lidGeometry({ layers, columns, rows, east, south, step }: LayerModel, photo: Photo) {
+  const highest = (node: number) =>
+    layers.reduce((most, { top }: Layer) => (Number.isNaN(top[node]) ? most : Math.max(most, top[node])), -Infinity)
+  const ups = Float32Array.from({ length: columns * rows }, (_, node) => highest(node))
+  const axis = (from: number, length: number) => Float32Array.from({ length }, (_, at) => from + at * step)
+  const surface = {
+    east: axis(east, columns),
+    south: axis(south, rows),
+    up: ups.map((up) => (Number.isFinite(up) ? up : NaN)),
+  }
+  const lid = landGeometry(surface, photo)
+  if (lid.index?.count) return lid
+  lid.dispose()
+  return null
+}
+
+function landGeometry({ east, south, up }: Surface, photo: Photo | null) {
   const points = new Float32Array(up.length * 3)
   const faces: number[] = []
   const known = (...cells: number[]) => cells.every((cell) => !Number.isNaN(up[cell]))
@@ -968,5 +1220,13 @@ function landGeometry({ east, south, up }: Surface) {
   geometry.setAttribute('position', new THREE.BufferAttribute(points, 3))
   geometry.setIndex(faces)
   geometry.computeVertexNormals()
+  if (photo)
+    geometry.setAttribute(
+      'uv',
+      new THREE.Float32BufferAttribute(
+        [...south].flatMap((y) => [...east].flatMap((x) => onPhoto(photo, x, y))),
+        2,
+      ),
+    )
   return geometry
 }
