@@ -13,6 +13,7 @@ import {
   type MarkFloor,
 } from './campusMarks'
 import type { XY } from './walking'
+import { reviewDate } from './openHours'
 
 export type Marks = readonly CampusMark[]
 
@@ -282,8 +283,6 @@ const spread = (a: CampusMark, b: CampusMark) => {
   // Degrees outdoors. A degree of longitude is shorter here than one of latitude.
   return onFloor(a) ? Math.hypot(x, y) : Math.hypot(x * 111_320 * Math.cos((a.at[1] * Math.PI) / 180), y * 111_320)
 }
-/** The same day a year before. */
-const yearBefore = (day: string) => String(Number(day.slice(0, 4)) - 1).padStart(4, '0') + day.slice(4)
 
 /** Everything worth a look, mark by mark. */
 export function placeProblems(marks: Marks, { hasRoom, covers, today }: PlaceChecks): PlaceProblem[] {
@@ -295,8 +294,9 @@ export function placeProblems(marks: Marks, { hasRoom, covers, today }: PlaceChe
     if (twin) found.push({ id, message: `It is at the same spot as ${twin.name}.` })
     if (covers(mark) === false) found.push({ id, message: 'It is outside the floor’s drawing.' })
     if (room && !hasRoom(room, mark)) found.push({ id, message: `There is no room ${room} on this floor.` })
-    if (checked && checked < yearBefore(today)) found.push({ id, message: `Nobody has checked it since ${checked}.` })
-    if (checked && checked > today) found.push({ id, message: `It was last checked on a day to come, ${checked}.` })
+    const review = checked && reviewDate(checked, today)
+    if (review === 'old') found.push({ id, message: `Nobody has checked it since ${checked}.` })
+    if (review === 'future') found.push({ id, message: `It was last checked on a day to come, ${checked}.` })
     return found
   })
 }

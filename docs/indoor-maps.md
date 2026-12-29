@@ -7,6 +7,9 @@ The page is one map. It opens on the campus over the street map; zooming in show
 the rooms. Direct links can also open `?view=3d`, `?view=plan` (Floor 1) or a saved
 instruction. Outdoor connections are walking previews.
 
+See [Check an indoor journey](indoor-journeys.md) for visitor scenarios, shared web and Field behavior,
+reference checks and the separate fictional clinic rehearsal.
+
 ## Sport Centre and Forestry Lab visitor floors
 
 Open [Northern Sport Centre](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=nsc)
@@ -633,8 +636,10 @@ draft as `rules`. `campusRules.ts` checks each file and says what is wrong with 
 live feeds. The ideas come from captures of an indoor-map vendor's public showcase. No code, icons, media or venue data
 from them is here, and none may be added.
 
-The address keeps the choices: `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`;
-doors without one), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`.
+The address keeps `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`, or doors by
+default), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`. Seeking or pausing also
+keeps a `minute` from 420 through 1320 in five-minute increments. Changing scenario restores its start time.
+Field uses the same choices for the aggregate preview and the link back to the full simulation.
 
 | Mode        | Real                                                            | Made up                                               |
 | ----------- | --------------------------------------------------------------- | ----------------------------------------------------- |
@@ -3892,6 +3897,11 @@ its lines in `sources.json` and `sizes.json`, and its `logo` in `organizations.j
 are free, colours them on the floors and opens each one's details. Zoomed out, Building 05 says how many are
 free. A room's card in the search shows the same. Bookings are made on the library's own site.
 
+Choose how long you need the room and how long you will take to get there. A single opening must
+cover the whole visit. `?view=study&studyFor=30&arriveIn=10` asks for 30 minutes starting 10 minutes
+after the link opens. The map and Field both refresh the times. The link keeps the request, with
+no seat preferences, visitor details or reservation. A route or room link takes precedence.
+
 `study-rooms.json` keeps what changes rarely: names, room numbers, seats, equipment, access and
 directions. It comes from the library's public LibCal pages. The photos stay on the library's site.
 
@@ -4399,6 +4409,9 @@ run `VITE_CAMPUS_ACCESS_REMINDER=true npm run build:campus` in OpenIndoorMaps.
 Route-specific warnings continue to appear in either mode.
 
 ## Try the map
+
+Run `npm run indoor:check` for the indoor suites and `npm run indoor:check:web` for the
+[desktop and phone journeys](indoor-journeys.md#run-the-checks) using the pinned public visitor.
 
 - Zoom in on a building until its rooms show, then change the floor from the menu.
 - Choose **Bookstore** under the search field, then switch between **3D** and **Plan**.

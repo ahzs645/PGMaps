@@ -1,8 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { cn } from '@/lib/utils'
 import { markColour, markKinds, markNumber, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
+import type { LabelBox } from './campusLabels'
+import { clearMarks, markOrder, markSize, numberBox } from './markLayout'
 import { MarkPicture } from './MarkPicture'
 import { useLogoUrl } from './state/logoPictures'
 import { drawingColours } from './presentation'
@@ -29,10 +31,26 @@ const Front = ({ mark, faces }: { mark: CampusMark; faces: number }) => (
   </MapMarker>
 )
 
+/** Reserve the actual floor, zoom and legend controls, including the phone's insets. */
+function controlBoxes(canvas: HTMLElement): LabelBox[] {
+  const root = canvas.closest('[data-indoor-map]')
+  if (!root) return []
+  const origin = canvas.getBoundingClientRect()
+  const controls = root.querySelectorAll('[data-map-chrome], .indoor-map-tools')
+  return Array.from(controls).flatMap((control) => {
+    const { left, top, width, height } = control.getBoundingClientRect()
+    if (!width || !height) return []
+    return [
+      { x: left - origin.left + width / 2, y: top - origin.top + height / 2, width: width + 4, height: height + 4 },
+    ]
+  })
+}
+
 /** The marks outdoors, standing on the ground. Those on a floor are drawn with it (`floorOverlay.ts`). */
 export function OutdoorMarks({
   marks,
   chosen,
+  avoid,
   onMark,
   onMove,
   passive,
@@ -40,6 +58,8 @@ export function OutdoorMarks({
 }: {
   marks: readonly CampusMark[]
   chosen?: string
+  /** Building numbers and the bus shelter already have a tap target. */
+  avoid?: readonly XY[]
   onMark: (mark: CampusMark) => void
   /** The chosen one can be dragged. */
   onMove?: (mark: CampusMark, at: XY) => void
@@ -51,21 +71,54 @@ export function OutdoorMarks({
   const { map, isLoaded } = useMap()
   const logoUrl = useLogoUrl()
   const [close, setClose] = useState(false)
+  const outdoor = useMemo(
+    () =>
+      markOrder(
+        marks.filter((mark) => !onFloor(mark)),
+        chosen,
+      ),
+    [marks, chosen],
+  )
+  const [shown, setShown] = useState('')
   useEffect(() => {
     if (!map || !isLoaded) return
-    const read = () => setClose(map.getZoom() >= OUTDOOR_ZOOM)
-    read()
-    map.on('zoom', read)
-    return () => {
-      map.off('zoom', read)
+    let controls: LabelBox[] = []
+    const read = () => {
+      const near = map.getZoom() >= OUTDOOR_ZOOM
+      setClose(near)
+      if (!near || always || passive) return
+      setShown(
+        clearMarks(
+          outdoor,
+          chosen,
+          (mark) => map.project(mark.at),
+          [...controls, ...(avoid ?? []).map((at) => numberBox(map.project(at)))],
+          (mark, own) => (logoUrl(mark.logo) ? (own ? 44 : 36) : markSize(own)),
+        ),
+      )
     }
-  }, [map, isLoaded])
+    // Keep DOM layout reads out of camera animation. Moving the sheet changes the map's size.
+    const measure = () => {
+      controls = controlBoxes(map.getContainer())
+      read()
+    }
+    measure()
+    map.on('move', read)
+    map.on('resize', measure)
+    map.on('idle', measure)
+    return () => {
+      map.off('move', read)
+      map.off('resize', measure)
+      map.off('idle', measure)
+    }
+  }, [map, isLoaded, outdoor, chosen, avoid, always, passive, logoUrl])
   const dragged = useRef(0)
   const [held, setHeld] = useState(false)
   // Later ones lie on top: a lot's name never covers the icon of something in the lot.
   const named = (mark: CampusMark) => (markKinds[mark.kind].landmark ? 1 : 0)
-  return marks
-    .filter((mark) => !onFloor(mark) && (close || always || mark.id === chosen))
+  const ids = new Set(shown.split(' '))
+  return outdoor
+    .filter((mark) => always || mark.id === chosen || (close && (passive || ids.has(mark.id))))
     .sort((a, b) => named(b) - named(a))
     .map((mark) => {
       const own = mark.id === chosen
@@ -126,7 +179,7 @@ export function OutdoorMarks({
                   </span>
                 )}
                 {!own && close && markKinds[mark.kind].landmark && (
-                  <span className="pointer-events-none absolute top-full mt-0.5 whitespace-nowrap rounded bg-background/85 px-1 text-xs font-medium text-foreground">
+                  <span className="pointer-events-none absolute top-full mt-0.5 w-max max-w-[170px] rounded bg-background/85 px-1 text-xs font-medium text-foreground">
                     {mark.name}
                   </span>
                 )}

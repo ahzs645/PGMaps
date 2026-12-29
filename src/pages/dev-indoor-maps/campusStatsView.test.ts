@@ -29,7 +29,7 @@ describe('walking distances in words', () => {
     expect(placeName({ ...place('', 'Lift 04'), number: undefined })).toBe('Lift 04')
   })
   it('counts seconds under a minute and minutes after', () => {
-    expect([12, 57, 58, 130].map(timeText)).toEqual(['10 s', '55 s', '1 min', '2 min'])
+    expect([0, 2.4, 12, 57, 58, 130].map(timeText)).toEqual(['0 s', 'under 5 s', '10 s', '55 s', '1 min', '2 min'])
   })
 })
 

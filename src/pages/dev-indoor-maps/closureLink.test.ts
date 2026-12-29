@@ -21,3 +21,15 @@ describe('closures in a link', () => {
     expect(withClosures(shippedRules, [{ lift: 'Lift 04' }]).outages).toHaveLength(shippedRules.outages.length + 1)
   })
 })
+it('keeps a trip restriction when a matching notice is scheduled for a different date', () => {
+  const at = { lift: 'Lift 04' }
+  const planned = { id: 'repairs', name: 'Lift 04', at, from: '2027-04-01', to: '2027-04-10' }
+  const rules = { ...shippedRules, outages: [planned] }
+  const constrained = withClosures(rules, [{ ...at, local: true }, at])
+  expect(constrained.outages).toHaveLength(2)
+  expect(constrained.outages[1]).toMatchObject({ at, source: 'visitor' })
+  expect(constrained.outages[1].at).toEqual(at)
+  expect(rules.outages).toEqual([planned])
+  expect(withClosures(rules, []).outages).toEqual([planned])
+  expect(closureParam({ ...at })).toBe('lift:Lift 04')
+})

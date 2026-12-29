@@ -35,7 +35,8 @@ import { useCameras } from './dev-indoor-maps/live/useCameras'
 import { useFeed } from './dev-indoor-maps/live/useFeed'
 import { useOffices } from './dev-indoor-maps/live/useOffices'
 import { LiveMap, type LivePress, type LookAt } from './dev-indoor-maps/live/LiveMap'
-import { liveViews, type LiveView } from './dev-indoor-maps/live/liveCamera'
+import { liveSelection, liveModes, type ModeId } from './dev-indoor-maps/live/preview'
+import type { LiveView } from './dev-indoor-maps/live/liveCamera'
 import { clockText, DAY } from './dev-indoor-maps/live/day'
 import { useBuilding } from './dev-indoor-maps/live/useBuilding'
 import { useDayPlayback } from './dev-indoor-maps/live/useDayPlayback'
@@ -51,18 +52,18 @@ import { liveNetworkAtom, type LiveNetwork } from './dev-indoor-maps/state/live'
 import { campusAtom } from './dev-indoor-maps/state/web'
 import { useDark } from './dev-indoor-maps/useDark'
 
-const modes = [
-  { id: 'doors', label: 'Doors', icon: DoorOpen },
-  { id: 'rooms', label: 'Rooms', icon: CalendarClock },
-  { id: 'offices', label: 'Offices', icon: BriefcaseBusiness },
-  { id: 'building', label: 'Building', icon: Thermometer },
-  { id: 'cameras', label: 'Cameras', icon: Cctv },
-  { id: 'people', label: 'People', icon: UsersRound },
-  { id: 'safety', label: 'Safety', icon: ShieldAlert },
-  { id: 'work', label: 'Work orders', icon: Wrench },
-  { id: 'feed', label: 'Live feed', icon: RadioTower },
-] as const
-type ModeId = (typeof modes)[number]['id']
+const icons = {
+  doors: DoorOpen,
+  rooms: CalendarClock,
+  offices: BriefcaseBusiness,
+  building: Thermometer,
+  cameras: Cctv,
+  people: UsersRound,
+  safety: ShieldAlert,
+  work: Wrench,
+  feed: RadioTower,
+}
+const modes = liveModes.map(({ id, label }) => ({ id, label, icon: icons[id] }))
 /** The modes that go by the time of day. The others have a clock of their own or none. */
 const timed: readonly ModeId[] = ['doors', 'rooms', 'offices', 'building', 'cameras', 'feed']
 const places = buildings.map(({ id, label }) => ({ value: id, label }))
@@ -105,14 +106,9 @@ function Loaded() {
 function Live({ campus, network }: { campus: Campus; network: LiveNetwork }) {
   const dark = useDark()
   const [params, setParams] = useSearchParams()
-  const mode = modes.find(({ id }) => id === params.get('mode'))?.id ?? 'doors'
-  const view = liveViews.find((v) => v === params.get('look')) ?? '3d'
-  const place = params.get('building')
-  const building = useMemo(() => buildings.find(({ id }) => id === place) ?? buildings[0], [place])
-  const own = building.floors.find((f) => f === params.get('floor')) ?? building.start
-  const plot = params.get('scenario')
-  const scenario = useMemo(() => scenarios.find(({ id }) => id === plot) ?? scenarios[0], [plot])
-  const story = useMemo(() => storyOf(network.stats, building, scenario.id), [network, building, scenario])
+  const { mode, view, building, floor: own, scenario, at } = useMemo(() => liveSelection(params), [params])
+  const scenarioId = scenario.id
+  const story = useMemo(() => storyOf(network.stats, building, scenarioId), [network, building, scenarioId])
   const change = useCallback(
     (values: Record<string, string | undefined>) => {
       const next = new URLSearchParams(window.location.search)
@@ -127,7 +123,11 @@ function Live({ campus, network }: { campus: Campus; network: LiveNetwork }) {
   const [labels, setLabels] = useState(true)
   const [look, setLook] = useState<LookAt>()
   const [problem, setProblem] = useState<{ error?: string; loading: boolean }>({ loading: true })
-  const day = useDayPlayback(timed.includes(mode), scenario.at)
+  const day = useDayPlayback(timed.includes(mode), at)
+  function seek(minute: number) {
+    day.setAt(minute)
+    set('minute', minute === scenario.at ? undefined : String(minute))
+  }
   const show = (floor: Storey) => set('floor', floor === building.start ? undefined : floor)
   const context = (id: ModeId) => ({
     active: mode === id,
@@ -219,7 +219,7 @@ function Live({ campus, network }: { campus: Campus; network: LiveNetwork }) {
                 triggerAriaLabel="Scenario"
                 options={scenarios.map(({ id, label }) => ({ value: id, label }))}
                 onValueChange={(id) => {
-                  set('scenario', id === scenarios[0].id ? undefined : id)
+                  change({ scenario: id === scenarios[0].id ? undefined : id, minute: undefined })
                   day.setAt(scenarios.find((s) => s.id === id)!.at)
                 }}
               />
@@ -234,9 +234,12 @@ function Live({ campus, network }: { campus: Campus; network: LiveNetwork }) {
             max={DAY.to}
             step={5}
             value={day.at}
-            onValueChange={day.setAt}
+            onValueChange={seek}
             playing={day.playing}
-            onPlayingChange={day.setPlaying}
+            onPlayingChange={(playing) => {
+              day.setPlaying(playing)
+              if (!playing) seek(day.at)
+            }}
             formatValue={clockText}
             valueLabel={<span className="tabular-nums">{clockText(day.at)}</span>}
             valueText={clockText(day.at)}

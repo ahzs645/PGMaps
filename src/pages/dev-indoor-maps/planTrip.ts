@@ -3,6 +3,7 @@
  * calls it with the rules it ships with, and an editor can call it with a draft of them to try a walk. No DOM.
  */
 import { insideMetres, isInside } from './areaShape'
+import { AccessCheckError } from './campus'
 import { campusJourney, indoors, outdoorPoint, OUTDOORS_OPEN, type Journey, type Request } from './campusJourney'
 import {
   areasAt,
@@ -40,7 +41,7 @@ export interface TripRequest extends Request {
   rules?: CampusRules
   /** When it is walked. Now, when left out. */
   at?: Date
-  /** The packaged route worker. Without it no rule about the indoors can be kept, and the notices say so. */
+  /** The packaged route worker. Active indoor restrictions require a checked walk. */
   worker?: RouteWorker
   /** Keep the way through the network of every indoor leg, to tell what a trip goes by. */
   trace?: boolean
@@ -73,7 +74,12 @@ function whileText(name: string, is: string, item: Closure & Pick<ClosedArea, 'h
 }
 export const areaText = (area: ClosedArea, at: Date, is = area.mode === 'closed' ? ' is closed' : ' is best avoided') =>
   whileText(area.name, is, area, at)
-export const outageText = (outage: OutOfService, at: Date) => whileText(outage.name, ' is out of service', outage, at)
+export const outageText = (outage: OutOfService, at: Date) =>
+  outage.source === 'visitor' && outage.id.startsWith('trip-')
+    ? 'You chose to avoid ' + outage.name + ' for this trip.'
+    : outage.source === 'trip link' && outage.id.startsWith('link-')
+      ? 'This link avoids ' + outage.name + '.'
+      : whileText(outage.name, ' is out of service', outage, at)
 /** What a door is to somebody there then, or nothing when it is open and stays so. */
 export function doorNotice(rule: DoorRule, at: Date): TripNotice | undefined {
   const state = doorState(rule, at)
@@ -257,12 +263,13 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   const trip = await plan('shut')
     .catch((error: unknown) => {
       signal.throwIfAborted()
-      if (!limits.anyShut) throw error
+      if (error instanceof AccessCheckError || !limits.anyShut) throw error
       shut = true
       return plan('last')
     })
     .catch(async (error: unknown) => {
       signal.throwIfAborted()
+      if (error instanceof AccessCheckError) throw error
       const shutFor = (rule: DoorRule) => {
         const state = doorState(rule, at)
         return !state.open && state.why === 'closed'
@@ -331,14 +338,21 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   }
   for (const area of met)
     notices.push({ tone: 'info', text: 'This trip goes through an area to avoid. ' + areaText(area, at) })
-  if (
-    !worker &&
-    (rules.doors.some(doorTag) || outages.length || areasAt(rules, at).some((area) => area.floor !== 'outdoors'))
-  )
-    notices.push({ tone: 'info', text: 'Door hours and closed areas could not be checked for this trip.' })
+  // Even two outdoor stops may connect only through a hallway. A purely outdoor walk
+  // remains usable without the indoor worker.
+  if (!worker && (ends.length || trip.steps.some((step) => step.indoor))) {
+    const doors = rules.doors.filter(doorTag)
+    if (
+      outages.length ||
+      doors.some((door) => !doorState(door, at).open) ||
+      areasAt(rules, at).some((area) => area.floor !== 'outdoors')
+    )
+      throw new AccessCheckError()
+    if (doors.length) notices.push({ tone: 'info', text: 'Door hours could not be checked for this trip.' })
+  }
 
   const planned = { ...trip, walked: trip.floors.stretches, notices }
-  if (!stepMap) return { ...planned, floors: intoCars(planned.floors) }
+  if (!stepMap) return { ...planned, floors: pairedLandings(planned.steps, intoCars(planned.floors)) }
   const areas = areasAt(rules, at)
   const taut = tautFloors(
     planned.floors,
@@ -350,8 +364,29 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   return {
     ...plain,
     overview: overview && { ...overview, indoor: overview.indoor.map((line) => taut.outdoors(line, outdoorPoint())) },
-    floors: intoCars(taut.draw(plain.floors)),
+    floors: pairedLandings(plain.steps, intoCars(taut.draw(plain.floors))),
   }
+}
+
+/** The main visitor puts the exit of a transfer at the start of the following instruction.
+ * Show that actual segment on arrival. Keep explicit landings from the lab, basement and Sport Centre. */
+function pairedLandings(said: Journey['steps'], floors: JourneyFloors): JourneyFloors {
+  const steps = floors.steps.map((line, index) => {
+    if (!line || line.arrival || !line.points.length) return line
+    const step = said[index]
+    const next = floors.steps[index + 1]
+    if (
+      !step?.indoor ||
+      !/^Take /.test(step.message) ||
+      !next?.points.length ||
+      next.storey === line.storey ||
+      next.storey !== said[index + 1]?.floor ||
+      step.indoor.leg !== said[index + 1].indoor?.leg
+    )
+      return line
+    return { ...line, arrival: { storey: next.storey, points: next.points.slice(0, 2) } }
+  })
+  return { ...floors, steps }
 }
 
 /** The doors with a rule and the lifts out of service that a trip, asked for with `trace`, goes by. */

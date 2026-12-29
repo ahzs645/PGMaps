@@ -52,11 +52,12 @@ import { withLowerFloors } from '../lowerFloors'
 import { withoutHiddenPlaces } from '../hiddenPlaces'
 import { withRoomNames } from '../roomNames'
 import type { Campus, Floor } from '../campus'
-import { otherWay, planTrip, type PlannedTrip, type TripRequest } from '../planTrip'
-import { readGraph } from '../routeGraph'
+import { otherWay, type PlannedTrip } from '../planTrip'
+import { visitorTrip, type VisitRequest } from '../visitorTrip'
+import { visitorWorker } from '../visitorWorker'
 import type { RouteWorker } from '../ruledRoute'
 import { shippedRules } from '../shippedRules'
-import { decodeOpenIndoorDrawing, runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
+import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import { inflated } from '@/lib/fetchJson'
 import { sha256Hex } from '@/lib/sha256'
@@ -292,19 +293,7 @@ export const routeWorkerAtom = toolRuntime
         try: async (signal): Promise<RouteWorker> => {
           if (!url) throw Error('The visitor has no route worker.')
           const text = new TextDecoder().decode(await files.bytes(url, signal))
-          return {
-            url,
-            text,
-            graph: readGraph(text),
-            async run(copy, input, stop) {
-              const script = URL.createObjectURL(new Blob([copy], { type: 'text/javascript' }))
-              try {
-                return await runIndoorWorker(() => new Worker(script, { type: 'module' }), input, stop)
-              } finally {
-                URL.revokeObjectURL(script)
-              }
-            },
-          }
+          return visitorWorker(url, text)
         },
         catch: failed,
       })
@@ -313,25 +302,33 @@ export const routeWorkerAtom = toolRuntime
   .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:route-worker'))
 
 /** Without `rules` a trip is under the ones the page ships with, and without `at` it is walked now. */
-export type RouteAsk = Omit<TripRequest, 'worker' | 'stepMap'>
+export type RouteAsk = Omit<VisitRequest, 'worker' | 'stepMap'>
 
 // A new trip, changing either endpoint or leaving the page stops the previous worker.
-export const routeAtom = toolRuntime
-  .fn((ask: RouteAsk, get) =>
-    Effect.gen(function* () {
-      const now = yield* Clock.currentTimeMillis
-      // Without the worker a trip is the visitor's own, drawn wherever one floor holds a whole leg.
-      const worker = yield* get.result(routeWorkerAtom).pipe(Effect.orElseSucceed(() => undefined))
-      // Without its map a trip keeps the visitor's own steps.
-      const stepMap = yield* get.result(stepMapAtom).pipe(Effect.orElseSucceed(() => undefined))
-      return yield* Effect.tryPromise({
-        try: (signal) =>
-          planTrip({ ...ask, rules: ask.rules ?? shippedRules, at: ask.at ?? new Date(now), worker, stepMap }, signal),
-        catch: failed,
-      })
-    }),
-  )
-  .pipe(Atom.withLabel('indoor-maps:directions'))
+const routeRun = (name: string) =>
+  toolRuntime
+    .fn((ask: RouteAsk, get) =>
+      Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis
+        // Without the worker a trip is the visitor's own, drawn wherever one floor holds a whole leg.
+        const worker = yield* get.result(routeWorkerAtom).pipe(Effect.orElseSucceed(() => undefined))
+        // Without its map a trip keeps the visitor's own steps.
+        const stepMap = yield* get.result(stepMapAtom).pipe(Effect.orElseSucceed(() => undefined))
+        return yield* Effect.tryPromise({
+          try: (signal) =>
+            visitorTrip(
+              { ...ask, rules: ask.rules ?? shippedRules, at: ask.at ?? new Date(now), worker, stepMap },
+              signal,
+            ),
+          catch: failed,
+        })
+      }),
+    )
+    .pipe(Atom.withLabel('indoor-maps:' + name))
+
+export const routeAtom = routeRun('directions')
+/** Checking a sign must leave the active walk in place until it is confirmed. */
+export const previewRouteAtom = routeRun('preview')
 
 /** What sent a trip another way than usual, for the editor's trial walk. */
 export const otherWayAtom = toolRuntime

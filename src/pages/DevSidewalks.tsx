@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Accessibility, ClipboardList, Download, Footprints } from 'lucide-react'
+import { CompareInLab } from '@/components/area-measures/CompareInLab'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
@@ -19,6 +20,7 @@ import { withBase } from '@/lib/dataUrl'
 import { downloadText } from '@/lib/download'
 import { saveForm, templates } from '@/lib/fieldNotes/forms'
 import { formatNumber } from '@/lib/format'
+import { SIDEWALK_MEASURES } from '@/lib/sidewalks/areaMeasureSet'
 import { metresByVerdict, TRAVELLERS, VERDICTS, verdictOf } from '@/lib/sidewalks/travellers'
 import { FINDINGS, type Finding, type SidewalkCity } from '@/lib/sidewalks/types'
 import { FINDING_LOOK, gradeText, reasonText, surveyText, VERDICT_LOOK, widthText } from './dev-sidewalks/look'
@@ -191,6 +193,7 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
               under {traveller.width.barrier} m wide. Harder is over {traveller.grade.harder}%, or under{' '}
               {traveller.width.harder} m. {traveller.source}.
             </p>
+            <CompareInLab set={SIDEWALK_MEASURES} measure={`${traveller.id}.hard`} />
           </SidebarSection>
           {piece && walk && (
             <SidebarSection title={walk.name} subtitle={walk.kind === 'sidewalk' ? 'Sidewalk' : 'Walkway'}>

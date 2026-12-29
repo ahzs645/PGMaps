@@ -2,8 +2,9 @@ import { buildOrder } from './buildOrder'
 import { PointIndex } from './geo'
 import { goalRides, type Home, type Target } from './goalRides'
 import { joinLink, linkCandidate, type Junctions } from './joinLink'
+import { linkGroups } from './linkGroups'
 import { groupArcs, timesFrom, type Arc, type Arcs } from './network'
-import type { CityAccess, LonLat, RideNetwork } from './types'
+import type { BuildGoal, CityAccess, LonLat, RideNetwork } from './types'
 
 /** What a link that is not in the plan would do for a goal. */
 export type DrawnLink = {
@@ -17,7 +18,10 @@ export type DrawnLink = {
   after: number
 }
 
-/** Opens a city's cycling network for trying links on, by the same rules as the build order. */
+/** How much each block's people count, by block. Everyone counts the same without it. */
+export type BlockWeights = ArrayLike<number>
+
+/** Opens a city's cycling network for trying links on and ordering them, by the same rules as the build order. */
 export function openNetwork(network: RideNetwork, city: Pick<CityAccess, 'blocks' | 'services'>) {
   const { lon, lat, arcs, homes: from, rules } = network
   const points = lon.map((x, i): LonLat => [x / 1e5, lat[i] / 1e5])
@@ -69,16 +73,30 @@ export function openNetwork(network: RideNetwork, city: Pick<CityAccess, 'blocks
       })
     return { graph, ...goalRides(goal, homes, quintile, targets) }
   }
-  let kept: { key: string; ready: ReturnType<typeof setUp> } | null = null
+  const weigh = (origins: Home[], weights?: BlockWeights) =>
+    weights && { weights: origins.map(({ block }) => weights[block]) }
+  let kept: { goalId: string; built: LonLat[][]; ready: ReturnType<typeof setUp> } | null = null
 
-  /** Tries a line for a goal, with the first links of the plan already there. */
-  return (goalId: string, built: LonLat[][], line: LonLat[]): DrawnLink => {
-    const key = `${goalId} ${built.length}`
-    if (kept?.key !== key) kept = { key, ready: setUp(goalId, built) }
-    const { graph, origins, rides } = kept.ready
-    const { meets, km, arcs } = candidate(line)
-    const { share, steps } = buildOrder(graph, origins, rides, [{ km, arcs }], { most: 1 })
-    const [step] = steps
-    return { km, meets, gain: step?.gain ?? 0, people: step?.people ?? 0, before: share, after: step?.share ?? share }
+  return {
+    /** Tries a line for a goal, with the first links of an order already there. */
+    tryLink(goalId: string, built: LonLat[][], line: LonLat[], weights?: BlockWeights): DrawnLink {
+      if (kept?.goalId !== goalId || kept.built !== built) kept = { goalId, built, ready: setUp(goalId, built) }
+      const { graph, origins, rides } = kept.ready
+      const { meets, km, arcs } = candidate(line)
+      const { share, steps } = buildOrder(graph, origins, rides, [{ km, arcs }], {
+        most: 1,
+        ...weigh(origins, weights),
+      })
+      const [step] = steps
+      return { km, meets, gain: step?.gain ?? 0, people: step?.people ?? 0, before: share, after: step?.share ?? share }
+    },
+    /** Orders every link for a goal, with some blocks' people counting for more than others'. */
+    order(goalId: string, lines: LonLat[][], weights?: BlockWeights): Pick<BuildGoal, 'share' | 'steps'> {
+      const { graph, origins, rides } = setUp(goalId, [])
+      return buildOrder(graph, origins, rides, lines.map(candidate), {
+        together: linkGroups(lines, rules.meetMetres),
+        ...weigh(origins, weights),
+      })
+    },
   }
 }

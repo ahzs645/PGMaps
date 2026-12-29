@@ -5,15 +5,8 @@ import type { DrawingConnection } from './interiorDrawing'
 import type { Profile } from './campus'
 import { distanceText, type XY, type Stop, type Walking } from './walking'
 
-export const levels = {
-  '14-1': 'Lower',
-  '14-2': 'Main',
-  '14-3': 'Upper',
-  '11-1': 'Level 1',
-  '11-2': 'Level 2',
-}
-export type FacilityLevel = keyof typeof levels
-export type Facility = '14' | '11'
+import { levels, type FacilityLevel, type Facility } from './indoorLevels'
+export { levels, type FacilityLevel, type Facility } from './indoorLevels'
 export const forestryNode = 'n0295'
 export function forestryStop(network: Walking): Stop {
   return {

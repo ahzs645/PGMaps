@@ -9,7 +9,7 @@ import {
   type LayerProps,
   type ViewState,
 } from '@maplibre/maplibre-react-native'
-import { buildingNames, nameSides, onScreen, spreadNumbers } from '@/pages/dev-indoor-maps/campusLabels'
+import { buildingLabel, buildingNames, onScreen, placeNumbers } from '@/pages/dev-indoor-maps/campusLabels'
 import { markKinds, OUTDOOR_ZOOM, type LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
 import { groundLook, STALL_ZOOM, stallColours, stallPaint, stallWidth } from '@/pages/dev-indoor-maps/groundLook'
 import { groundTones } from '@/pages/dev-indoor-maps/groundTones'
@@ -53,6 +53,7 @@ export type CampusOverlay = {
   number?: string
   room(id: string): void
   marks: FieldMark[]
+  buildingNotes?: ReadonlyMap<string, string>
   /** The mark on show. */
   mark?: string
   pickMark(id: string): void
@@ -63,7 +64,7 @@ export type CampusOverlay = {
   footer: number
   padding: { top: number; bottom: number; left: number; right: number }
   /** What a followed step's cards cover, while one is followed. */
-  cards?: { top: number; bottom: number }
+  cards?: { top: number; bottom: number; left?: number }
   enter(id: string): void
   path(edge: string, point: XY): void
   trip?: Trip
@@ -158,6 +159,7 @@ export const CampusLayers = memo(function CampusLayers({
   const badges = useMemo(() => (floor && trip?.floors ? routeBadges(floor.level, trip.floors) : []), [trip, floor])
   const top = cards?.top
   const bottom = cards?.bottom
+  const column = cards?.left
   const previous = useRef<
     | {
         floor?: NativeFloor
@@ -166,6 +168,9 @@ export const CampusLayers = memo(function CampusLayers({
         target?: XY
         reset: number
         left: number
+        column?: number
+        width: number
+        height: number
         /** The room kept at the foot, and when the view was framed. */
         foot: number
         at: number
@@ -200,6 +205,9 @@ export const CampusLayers = memo(function CampusLayers({
       last.target === target &&
       last.reset === reset &&
       last.left === padding.left &&
+      last.column === column &&
+      last.width === width &&
+      last.height === height &&
       last.top === top &&
       last.bottom === bottom
     ) {
@@ -218,6 +226,9 @@ export const CampusLayers = memo(function CampusLayers({
       target,
       reset,
       left: padding.left,
+      column,
+      width,
+      height,
       foot: padding.bottom,
       at: now,
       top,
@@ -225,7 +236,7 @@ export const CampusLayers = memo(function CampusLayers({
     }
     if (section && top !== undefined && bottom !== undefined) {
       // The way ahead is up the screen, as on the floors.
-      const screen = { width, height, top, bottom, side: padding.right + 20 }
+      const screen = { width, height, top, bottom, side: padding.right + 20, left: column }
       const { center, zoom, bearing } = stepCamera(section, screen, { min: 15.5, max: floor ? 21 : 19.5 })
       viewCamera
         .setStop({ easing: 'ease', center, zoom: zoomTo(zoom), bearing, pitch, duration: reduced ? 0 : 600 })
@@ -295,6 +306,7 @@ export const CampusLayers = memo(function CampusLayers({
     reset,
     top,
     bottom,
+    column,
     width,
     height,
     floor,
@@ -498,6 +510,7 @@ export const CampusLayers = memo(function CampusLayers({
       {!trip && !floor && !overlay.labelsOff.has('buildings') ? (
         <BuildingNumbers
           buildings={data.buildings}
+          notes={overlay.buildingNotes}
           marks={overlay.marks}
           view={view}
           enter={enter}
@@ -645,6 +658,7 @@ const BADGE = { x: 36, y: 28 }
 /** Building numbers, each with its name where there is room, both by the web map's own rules (`campusLabels.ts`). */
 function BuildingNumbers({
   buildings,
+  notes,
   marks,
   view,
   enter,
@@ -652,6 +666,7 @@ function BuildingNumbers({
   dark,
 }: {
   buildings: CampusData['buildings']
+  notes?: ReadonlyMap<string, string>
   /** What else stands outdoors, which the names keep clear of. */
   marks: readonly FieldMark[]
   view: CampusCamera
@@ -665,30 +680,29 @@ function BuildingNumbers({
   const { fontScale, width } = useWindowDimensions()
   const outdoors = useMemo(() => marks.filter((mark) => !mark.level), [marks])
   const { moves, sides } = useMemo(() => {
-    const homes = buildings.map(({ at }) => onScreen(now)(at))
-    const spots = spreadNumbers(homes, { x: BADGE.x * fontScale, y: BADGE.y * fontScale })
+    const project = onScreen(now)
     // `onScreen` measures from the campus. Where the map last came to rest says where the screen's edges are.
-    const shift = now.centre ? width / 2 - onScreen(now)(now.centre).x : 0
-    const sides = nameSides(
-      buildings.map(({ id }, i) => ({
-        at: spots[i] && { x: spots[i].x + shift, y: spots[i].y },
-        name: buildingNames[id],
-      })),
+    const shift = now.centre ? width / 2 - project(now.centre).x : 0
+    const places = placeNumbers(
+      buildings.map(({ id, at }) => {
+        const { x, y } = project(at)
+        return { id, at: { x: x + shift, y } }
+      }),
       {
+        notes,
+        size: { x: BADGE.x * fontScale, y: BADGE.y * fontScale },
         stops: (now.zoom < OUTDOOR_ZOOM ? [] : outdoors).map((mark) => {
-          const { x, y } = onScreen(now)(mark.place)
+          const { x, y } = project(mark.place)
           return { x: x + shift, y, under: markKinds[mark.kind].landmark ? mark.name : undefined }
         }),
         width: now.centre ? width : Infinity,
       },
     )
     return {
-      sides,
-      moves: spots.map(
-        (spot, i): XY | undefined => spot && [Math.round(spot.x - homes[i].x), Math.round(spot.y - homes[i].y)],
-      ),
+      sides: places.map((p) => p?.side),
+      moves: places.map((p): XY | undefined => (p ? [p.x, p.y] : undefined)),
     }
-  }, [buildings, now, fontScale, width, outdoors])
+  }, [buildings, notes, now, fontScale, width, outdoors])
   const names = buildings.map(({ id, at }, i) => {
     const [move, side] = [moves[i], sides[i]]
     if (!move || !side) return null
@@ -708,7 +722,7 @@ function BuildingNumbers({
           style={[styles.name, { backgroundColor: plate }]}
         >
           <Text allowFontScaling={false} numberOfLines={1} style={[styles.nameText, { color: ink }]}>
-            {buildingNames[id]}
+            {notes?.get(id) ?? buildingNames[id]}
           </Text>
         </View>
       </Marker>
@@ -723,9 +737,7 @@ function BuildingNumbers({
         offset={moves[i]}
         accessible
         accessibilityRole="button"
-        accessibilityLabel={
-          id === 'P01' ? 'Bus shelter' : ['Enter building ' + id, buildingNames[id]].filter(Boolean).join(', ')
-        }
+        accessibilityLabel={id === 'P01' ? 'Bus shelter' : buildingLabel(id, notes?.get(id))}
         onPress={() => enter(id)}
       >
         <View

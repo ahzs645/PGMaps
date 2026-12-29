@@ -3,13 +3,15 @@ import { strFromU8, unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { packVenue, withBearing, withDrawRoute } from '../../../../scripts/indoor-maps/pack-venue.mjs'
 import type { CampusMapData } from '../campusJourney'
+import { resumeInstruction } from '../instructionLink'
+import { tripGuide } from '../tripGuide'
 import { withClosures } from '../closureLink'
 import { planTrip } from '../planTrip'
 import { destination, readRoute } from '../routeLink'
 import { shippedRules } from '../shippedRules'
 import { readStatsPacket } from '../campusStats'
 import { stepMap } from '../stepMap'
-import { campus, room, view, worker } from '../visitorNetwork.testing'
+import { campus, failedWorker, room, view, worker } from '../visitorNetwork.testing'
 import { drawnRoute, kioskVenue, type KioskView } from './kiosk'
 import type { Venue } from './places'
 
@@ -39,6 +41,7 @@ describe('a kiosk trip', () => {
         // What the phone does with the code: read it, then plan as the page plans.
         const saved = readRoute(campus as CampusMapData, new URL(kiosk.link(last)).search)!
         expect(saved.index).toBe(last)
+        expect(saved.stepRef).toBeTruthy()
         const phone = await planTrip(
           {
             campus: campus as CampusMapData,
@@ -56,6 +59,7 @@ describe('a kiosk trip', () => {
         )
         expect(kiosk.steps.map((s) => s.message)).toEqual(phone.steps.map((s) => s.message))
         expect(kiosk.metres).toBe(phone.metres)
+        expect(resumeInstruction(tripGuide(phone.steps, phone.floors), saved.index, saved.stepRef)).toBe(last)
       }
     }
   })
@@ -89,7 +93,17 @@ describe('a kiosk trip', () => {
       signal,
     )
     expect(phone.steps.map((s) => s.message)).toEqual(round.steps.map((s) => s.message))
+    expect(resumeInstruction(tripGuide(phone.steps, phone.floors), saved.index, saved.stepRef)).toBe(0)
     expect(usual.link(0)).not.toContain('out=')
+  })
+
+  it('cannot hand off an unchecked walk during a lift outage', async () => {
+    const screen = kioskVenue({ campus, worker: failedWorker, stepMap: map })
+    const ask = { view, from: room('10-2014').key, to: room('10-3012').key, avoidSteps: true, at }
+    await expect(screen.plan({ ...ask, outages: [lift('Lift 10 West')] }, signal)).rejects.toThrow(
+      'Cannot check indoor closures',
+    )
+    expect((await screen.plan(ask, signal)).metres).toBeCloseTo(46.6, 1)
   })
 
   it('says which closure leaves no way', async () => {

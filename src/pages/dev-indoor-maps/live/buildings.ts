@@ -1,5 +1,5 @@
 /** The three buildings of the live view: their floors, where they start and how they lie. No DOM and no map. */
-import type { Storey, Venue } from '../mapFloors'
+import type { Storey, Venue } from '../indoorLevels'
 
 export interface LiveBuilding {
   id: string

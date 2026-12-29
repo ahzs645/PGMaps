@@ -44,6 +44,7 @@ function joinTo(step: Step | undefined): Beside | undefined {
     const out = threshold && threshold.points.length > 1 && headingOf(threshold.points[0], threshold.points.at(-1)!)
     return {
       by: 'door',
+      door: step.crossing.room,
       heading: out === undefined || out === false ? undefined : out + (direction === 'Exit' ? 0 : 180),
     }
   }

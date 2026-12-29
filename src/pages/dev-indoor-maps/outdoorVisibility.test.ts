@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { paletteContrast } from '@pgmaps/geo-toolkit/scales/paletteScale'
 import type { OutdoorLine, Overview } from './campusJourney'
 import { deckWalk } from './deckWalk'
 import { drawOverlay, labelFades, type OverlayState } from './floorOverlay'
@@ -174,7 +175,9 @@ describe('floor selection on a route through a building', () => {
     ])
   })
 
-  it('goes on with a broken line where the whole route is on another floor, and not during a step', () => {
+  function transfer(dark: boolean, step?: number) {
+    let background = ''
+    const labels: { text: string; contrast: number }[] = []
     let dash: number[] = []
     let line: number[][] = []
     const drawn: { dash: number[]; line: number[][] }[] = []
@@ -190,8 +193,9 @@ describe('floor selection on a route through a building', () => {
       measureText: () => ({ width: 40 }),
       roundRect: () => {},
       arc: () => {},
-      fill: () => {},
-      fillText: () => {},
+      fill: () => (background = String(context.fillStyle)),
+      fillText: (text: string) =>
+        labels.push({ text, contrast: paletteContrast(String(context.fillStyle), background) }),
     } as unknown as CanvasRenderingContext2D
     const stretch = (storey: '2' | '3', y: number): FloorLine => ({
       storey,
@@ -200,35 +204,41 @@ describe('floor selection on a route through a building', () => {
         [90, y, 0],
       ],
     })
-    const draw = (step?: number) => {
-      drawn.length = 0
-      const state: OverlayState = {
-        scale: 1,
-        dark: false,
-        scene: {
-          storey: '2',
-          labels: [],
-          frame: { put: (x: number, y: number) => [x, y, 0] },
-        } as unknown as FloorScene,
-        layer: { room: () => undefined, project: ([x, y]) => [x, y] },
-        projectGround: ([x, y]) => [x, y],
-        route: {
-          floors: { stretches: [stretch('2', 10), stretch('3', 20)], thresholds: [], steps: [] },
-          joins: [],
-          step,
-          colour: '#8851ca',
-          current: '#00a3ff',
-        },
-      }
-      drawOverlay(context, 1280, 900, [state], labelFades())
-      return drawn.filter((one) => one.line[0][1] === 20)
+    const state: OverlayState = {
+      scale: 1,
+      dark,
+      scene: {
+        storey: '2',
+        labels: [],
+        frame: { put: (x: number, y: number) => [x, y, 0] },
+      } as unknown as FloorScene,
+      layer: { room: () => undefined, project: ([x, y]) => [x, y] },
+      projectGround: ([x, y]) => [x, y],
+      route: {
+        floors: { stretches: [stretch('2', 10), stretch('3', 20)], thresholds: [], steps: [] },
+        joins: [],
+        step,
+        colour: '#8851ca',
+        current: '#00a3ff',
+      },
     }
-    expect(draw().map((one) => one.dash)).toEqual([
+    drawOverlay(context, 1280, 900, [state], labelFades())
+    return { labels, linesAt: (y: number) => drawn.filter((one) => one.line[0][1] === y) }
+  }
+
+  it('goes on with a broken line where the whole route is on another floor, and not during a step', () => {
+    const { linesAt } = transfer(false)
+    expect(linesAt(20).map((one) => one.dash)).toEqual([
       [7, 7],
       [7, 7],
     ])
-    expect(drawn.filter((one) => one.line[0][1] === 10).every((one) => !one.dash.length)).toBe(true)
-    expect(draw(0)).toEqual([])
+    expect(linesAt(10).every((one) => !one.dash.length)).toBe(true)
+    expect(transfer(false, 0).linesAt(20)).toEqual([])
+  })
+
+  it.each([false, true])('keeps the floor switch legible on the drawn chip (dark mode %s)', (dark) => {
+    const label = transfer(dark).labels.find(({ text }) => text.includes('To Floor 3'))
+    expect(label?.contrast).toBeGreaterThanOrEqual(4.5)
   })
 
   it('shows each walk with its own entrance, endpoint and active section', () => {
