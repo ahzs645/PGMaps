@@ -102,6 +102,8 @@ export const placeOf = ({ camera, spot }: Pick<LibraryPhoto, 'camera' | 'spot'>)
 export const BY_PHONE = 'Recorded by the phone'
 /** `how` for a place that a person gave it. Its height is taken to be that of someone who stands there. */
 export const BY_HAND = 'Placed by hand'
+/** `how` for one of a walk that was set between the placed photos taken just before and after it, at a standing person's height. */
+export const BETWEEN = 'Set between the photos taken just before and after it'
 export type PhotoState = PhotoCheck | 'phone' | 'area' | 'none'
 export const stateOf = ({ camera, spot, check, how }: LibraryPhoto): PhotoState =>
   !camera ? (spot ? 'area' : 'none') : check && check !== 'rough' ? check : how === BY_PHONE ? 'phone' : 'rough'
