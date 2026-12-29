@@ -269,7 +269,7 @@ jackets, and other people ski and ride lifts in the ride (`world/others.ts` in t
 and the switch and the setting both say so.
 
 - The owner wants none on a flat map: the ground map in **2D** and the painted trail map have neither the skiers nor their switch.
-- On the map in 3D, **Skiers** in the Layers panel turns them off (`pgmaps-ski-hills-skiers`; on by default). They keep off what
+- On the map in 3D, **Skiers** in the Layers panel turns them on (`pgmaps-ski-hills-skiers`; off by default, the owner's choice). They keep off what
   the resort's report says is closed. There is at most one to 60 m of run and one to 120 pixels of it on the screen, so from
   farther off fewer are drawn, always the same ones. They share the moving lifts' clock and their pauses (`useMovingMarks.ts`).
 - In the ride, **Other skiers** in Ride settings is A few, A busy day or None. They carve down every run but the glades, go up on

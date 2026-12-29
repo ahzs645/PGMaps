@@ -2,12 +2,7 @@ import { useMemo, useState } from 'react'
 import { ListHeader, ResultRow } from '@/components/ui/result-list'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { notAsked } from '@/lib/state/reads'
-import { useRead } from '@/lib/state/web/hooks'
-import type { Floor } from '../campus'
-import { mainOpenings, openingAt } from '../doorOpenings'
 import { storeyName, type Storey } from '../mapFloors'
-import { floorAtom } from '../state/web'
 import { doorColour, doorName } from './liveColours'
 import { LiveDetail } from './LiveDetail'
 import { nothing, type LiveContext, type LiveMode } from './modes'
@@ -16,18 +11,15 @@ import { doorReading, doorStates, forcedDoor, type DoorStatus } from './simulate
 import { StateTiles } from './StateTiles'
 import { useDoorPlaces } from './useDoorPlaces'
 
-const idle = notAsked<never, Error>('indoor-maps:live-doors-idle')
 const choices = doorStates.map((value) => ({ value, label: doorName[value] }))
 
 /** Every door of a building, open, closed or locked. */
 export function useDoors({ active, stats, building, story, at, floor, view, lookAt }: LiveContext): LiveMode {
-  const { doors: places, error } = useDoorPlaces(active, stats, building)
-  const main = building.venue === 'main'
-  const drawing = useRead(active && main ? floorAtom(floor as Floor) : idle).data
+  const apart = view === 'stacked'
+  const { doors: places, all: counted, error } = useDoorPlaces(active, stats, building, apart ? undefined : floor)
   const [set, setStates] = useState<ReadonlyMap<string, DoorStatus>>(new Map())
   const [only, setOnly] = useState<DoorStatus>()
   const [chosen, setChosen] = useState<string>()
-  const apart = view === 'stacked'
   const forced = useMemo(() => forcedDoor(places ?? [], story), [places, story])
   const all = useMemo(
     () =>
@@ -39,30 +31,21 @@ export function useDoors({ active, stats, building, story, at, floor, view, look
   )
   const alarmed = during(story, at) ? forced : undefined
   const here = useMemo(() => (apart ? all : all.filter((door) => door.storey === floor)), [all, apart, floor])
-  const openings = useMemo(() => (drawing ? mainOpenings(drawing) : []), [drawing])
-  const leaves = useMemo(
-    () =>
-      new Map(
-        (places ?? [])
-          .filter((d) => d.storey === floor)
-          .map((d) => [d.key, d.opening ?? openingAt(openings, d.at, 1.4)]),
-      ),
-    [places, floor, openings],
-  )
   const picture = useMemo(
     () => ({
       doors: here
         .filter(({ status }) => !only || status === only)
-        .map(({ key, storey, at, status }) => ({
+        .map(({ key, storey, at, status, doorway }) => ({
           id: key,
           storey,
           at,
-          opening: leaves.get(key),
+          doorway,
+          open: status === 'open',
           colour: doorColour[status],
           chosen: key === chosen || key === alarmed,
         })),
     }),
-    [here, only, chosen, alarmed, leaves],
+    [here, only, chosen, alarmed],
   )
   const door = all.find(({ key }) => key === chosen)
   const entrances = here.filter(({ outside, status }) => outside && (!only || status === only))
@@ -110,7 +93,7 @@ export function useDoors({ active, stats, building, story, at, floor, view, look
               label="Doors by state"
               states={doorStates}
               name={doorName}
-              count={places && count}
+              count={counted ? count : undefined}
               only={only}
               onOnly={setOnly}
               showOnly={(name) => `Show only ${name} doors`}
