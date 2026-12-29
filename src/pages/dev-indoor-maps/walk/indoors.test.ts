@@ -11,6 +11,7 @@ import { mainOpenings } from '../doorOpenings'
 import type { WallDoor } from '../exteriorDoors'
 import { fromHall } from '../hallFrames'
 import { halls } from '../indoorMaterials'
+import { indoorRow } from '../indoorPalette'
 import { venueOf, type Storey } from '../mapFloors'
 import { floorOf, lineOf } from '../routeGraph'
 import { readDetails } from '../roomAreas'
@@ -23,6 +24,7 @@ import { footing } from './footing'
 import { indoorParts, indoorWays, outdoorsDrop, type Drawings } from './indoors'
 import { mainFrame } from './outdoors'
 import type { Part } from './part'
+import type { RoomWindows } from './roomWindows'
 import { solids } from './solid'
 import { slabOf, standsAt, zeroOf } from './storeys'
 import { campusSpot, drawnSpot } from './venueFrames'
@@ -45,7 +47,8 @@ const first = load('1')
 const drawings = { B: load('B'), '1': first, '2': load('2'), '3': load('3'), '4': load('4') }
 const doors = JSON.parse(floorDoors(network)) as WallDoor[]
 const closed = closedFaces(floorDoors(network), materials)
-const parts = indoorParts({ floor: '1', drawings, closed, doors })
+const inner: RoomWindows = json('room-windows.json')
+const parts = indoorParts({ floor: '1', drawings, closed, doors, inner })
 const stand = footing(solids(parts))
 const spot = (x: number, z: number) => {
   const [east, south] = mainFrame.put(x, z, 0)
@@ -66,6 +69,54 @@ function levels(id: string, x: number, z: number, of: readonly Part[] = parts) {
   return found
 }
 
+/** The parts that a level line from one place to another goes through, `up` over Floor 1. */
+function across(of: readonly Part[], up: number, [ax, az]: number[], [bx, bz]: number[]) {
+  const y = ground.floor1 + up
+  const [dx, dz] = [bx - ax, bz - az]
+  return of.flatMap(({ id, positions: p }) => {
+    for (let i = 0; i < p.length; i += 9) {
+      if (Math.min(p[i + 1], p[i + 4], p[i + 7]) > y || Math.max(p[i + 1], p[i + 4], p[i + 7]) < y) continue
+      const [ux, uy, uz] = [0, 1, 2].map((k) => p[i + 3 + k] - p[i + k])
+      const [vx, vy, vz] = [0, 1, 2].map((k) => p[i + 6 + k] - p[i + k])
+      const [hx, hy, hz] = [-dz * vy, dz * vx - dx * vz, dx * vy]
+      const size = ux * hx + uy * hy + uz * hz
+      if (Math.abs(size) < 1e-9) continue
+      const [sx, sy, sz] = [ax - p[i], y - p[i + 1], az - p[i + 2]]
+      const m = (sx * hx + sy * hy + sz * hz) / size
+      const [qx, qy, qz] = [sy * uz - sz * uy, sz * ux - sx * uz, sx * uy - sy * ux]
+      const n = (dx * qx + dz * qz) / size
+      const t = (vx * qx + vy * qy + vz * qz) / size
+      if (m >= 0 && n >= 0 && m + n <= 1 && t >= 0 && t <= 1) return [id]
+    }
+    return []
+  })
+}
+
+/** The same parts, but only the triangles within a metre of a place's own square, to look at many places quickly. */
+function near(of: readonly Part[], size = 4) {
+  const squares = new Map<string, Map<Part, number[]>>()
+  for (const part of of)
+    for (let i = 0, p = part.positions; i < p.length; i += 9) {
+      const span = (k: number) => {
+        const all = [p[i + k], p[i + 3 + k], p[i + 6 + k]]
+        return [Math.floor((Math.min(...all) - 1) / size), Math.floor((Math.max(...all) + 1) / size)]
+      }
+      const [[west, east], [north, south]] = [span(0), span(2)]
+      for (let x = west; x <= east; x++)
+        for (let z = north; z <= south; z++) {
+          const key = `${x} ${z}`
+          const square = squares.get(key) ?? new Map<Part, number[]>()
+          const list = square.get(part) ?? []
+          for (let n = 0; n < 9; n++) list.push(p[i + n])
+          squares.set(key, square.set(part, list))
+        }
+    }
+  return (x: number, z: number): Part[] => {
+    const square = squares.get(`${Math.floor(x / size)} ${Math.floor(z / size)}`)
+    return of.map((part) => ({ ...part, positions: Float32Array.from(square?.get(part) ?? []) }))
+  }
+}
+
 describe('a floor for someone who stands on it', () => {
   it('can be handed over by the worker, which then makes the next one', () => {
     const shared = new Set(parts.flatMap(({ surface }) => (surface ? [surface.table.buffer] : [])))
@@ -82,7 +133,7 @@ describe('a floor for someone who stands on it', () => {
       triangles += positions.length / 9
     }
     expect(triangles).toBeGreaterThan(200_000)
-    expect(triangles).toBeLessThan(500_000)
+    expect(triangles).toBeLessThan(520_000)
   })
 
   it('has a ceiling under Floor 2, with walls up to it', () => {
@@ -155,7 +206,7 @@ describe('a floor for someone who stands on it', () => {
 })
 
 describe('the way out of a floor', () => {
-  const built = { '1': parts, '2': indoorParts({ floor: '2', drawings, closed, doors }) }
+  const built = { '1': parts, '2': indoorParts({ floor: '2', drawings, closed, doors, inner }) }
   const feet = { '1': stand, '2': footing(solids(built['2'])) }
   const main = (['1', '2'] as const).flatMap((floor) =>
     doors.filter(({ venue, storey }) => venue === 'main' && storey === floor).map((door) => ({ floor, door })),
@@ -248,7 +299,9 @@ describe('the flights between two floors', () => {
     const up = indoorWays(network, '2', graph, drawings).filter(({ kind, to }) => kind === 'stairs' && to.floor === '3')
     // The floors are 4.2 m and more apart, where the drawings have 3 m.
     const high = slabOf('2') + 4.2
-    const { positions: p } = indoorParts({ floor: '2', drawings, closed, doors }).find(({ id }) => id === 'floor')!
+    const { positions: p } = indoorParts({ floor: '2', drawings, closed, doors, inner }).find(
+      ({ id }) => id === 'floor',
+    )!
     let joined = 0
     for (const { at } of up) {
       const heights: number[] = []
@@ -437,29 +490,7 @@ describe('the Northern Sport Centre and the Forestry Laboratory', () => {
 })
 
 describe('a window that the closed building has and the floor drawing has not', () => {
-  const second = indoorParts({ floor: '2', drawings, closed, doors })
-  /** The parts that a level line from one place to another goes through, `up` over Floor 1. */
-  function across(of: readonly Part[], up: number, [ax, az]: number[], [bx, bz]: number[]) {
-    const y = ground.floor1 + up
-    const [dx, dz] = [bx - ax, bz - az]
-    return of.flatMap(({ id, positions: p }) => {
-      for (let i = 0; i < p.length; i += 9) {
-        if (Math.min(p[i + 1], p[i + 4], p[i + 7]) > y || Math.max(p[i + 1], p[i + 4], p[i + 7]) < y) continue
-        const [ux, uy, uz] = [0, 1, 2].map((k) => p[i + 3 + k] - p[i + k])
-        const [vx, vy, vz] = [0, 1, 2].map((k) => p[i + 6 + k] - p[i + k])
-        const [hx, hy, hz] = [-dz * vy, dz * vx - dx * vz, dx * vy]
-        const size = ux * hx + uy * hy + uz * hz
-        if (Math.abs(size) < 1e-9) continue
-        const [sx, sy, sz] = [ax - p[i], y - p[i + 1], az - p[i + 2]]
-        const m = (sx * hx + sy * hy + sz * hz) / size
-        const [qx, qy, qz] = [sy * uz - sz * uy, sz * ux - sx * uz, sx * uy - sy * ux]
-        const n = (dx * qx + dz * qz) / size
-        const t = (vx * qx + vy * qy + vz * qz) / size
-        if (m >= 0 && n >= 0 && m + n <= 1 && t >= 0 && t <= 1) return [id]
-      }
-      return []
-    })
-  }
+  const second = indoorParts({ floor: '2', drawings, closed, doors, inner })
   // From photos 228 to 440 of 21 December 2026, whose cameras look out through these.
   it.each([
     ['the main hall', '1', 1.7, [14, 33.5], [15.6, 39.3]],
@@ -499,7 +530,7 @@ describe('a hallway with a measured ceiling', () => {
     ['Floor 2 in the lobby', '2', 4.42, 3.23, [3.9, 104.6]],
     ['Floor 1 before the lift', '1', 0, 3.2, [12.2, 95]],
   ] as const)('has nothing hanging under it: %s', (_, floor, foot, height, [x, z]) => {
-    const own = floor === '1' ? parts : indoorParts({ floor, drawings, closed, doors })
+    const own = floor === '1' ? parts : indoorParts({ floor, drawings, closed, doors, inner })
     const over = own
       .flatMap(({ id }) => levels(id, x, z, own).map((y) => ({ id, y: y - foot })))
       .filter(({ y }) => y > 1.8)
@@ -520,7 +551,7 @@ describe('a measured ceiling over an open stair', () => {
 
 describe('someone set down on a floor', () => {
   it("stands on Building 06's Floor 3, which is higher than the others', and not on the storey under it", () => {
-    const floor = footing(solids(indoorParts({ floor: '3', drawings, closed, doors })))
+    const floor = footing(solids(indoorParts({ floor: '3', drawings, closed, doors, inner })))
     // Along the hallway, where an address with only a place and a floor put people on Floor 2 or its ceiling.
     for (const [x, z] of [
       [-1.21, 115.34],
@@ -641,4 +672,90 @@ describe('the ways off a floor', () => {
         if (to.floor !== 'outdoors') expect(feet.get(to.floor as Floor)!.under(...to.at, to.y, 0.2, 0.2)).toBeDefined()
       }
   }, 60_000)
+})
+
+describe('a window or an opening between two rooms', () => {
+  const second = indoorParts({ floor: '2', drawings, closed, doors, inner })
+  const third = indoorParts({ floor: '3', drawings, closed, doors, inner })
+  const fourth = indoorParts({ floor: '4', drawings, closed, doors, inner })
+  const built = { '1': parts, '2': second, '3': third, '4': fourth }
+  it.each(['1', '2', '3', '4'] as const)('has no wall in front of its glass on Floor %s', (floor) => {
+    const shut: string[] = []
+    const by = near(built[floor].filter(({ id }) => ['floor', 'walls', 'glass'].includes(id)))
+    let seen = 0
+    for (const [x0, z0, x1, z1, name, ...posts] of inner.floors[floor]!) {
+      const { low, high, frame, rails = [], panels = [] } = inner.styles[name]
+      const run = Math.hypot(x1 - x0, z1 - z0)
+      expect(high - low, name).toBeGreaterThan(0.5)
+      expect(posts.every((post) => post > 0 && post < run)).toBe(true)
+      if (!frame) continue
+      // Beside its middle, where a post can stand, and clear of its rails and boards.
+      const place = run * [0.5, 0.35, 0.65, 0.28].find((by) => posts.every((post) => Math.abs(post - run * by) > 0.06))!
+      const up = [0.45, 0.6, 1.2, 2.3, 2.5].find(
+        (y) =>
+          y > low + 0.08 &&
+          y < high - 0.08 &&
+          rails.every((rail) => Math.abs(rail - y) > 0.06) &&
+          panels.every(([from, to]) => y < from || y > to),
+      )!
+      const [u, w] = [(x1 - x0) / run, (z1 - z0) / run]
+      const at = (across: number) => spot(x0 + u * place - w * across, z0 + w * place + u * across)
+      const beside = by(...at(0))
+      const feet = [0.5, -0.5, 0.8, -0.8]
+        .flatMap((across) => levels('floor', ...at(across), beside))
+        .filter((y) => y > slabOf(floor) - 1.7 && y < slabOf(floor) + 2)
+      if (!feet.length) continue
+      seen++
+      // One side of a window beside a stair is lower: it stands on one of the two.
+      const met = feet.map((foot) => across(beside, foot + up, [...at(0.35)], [...at(-0.35)]))
+      if (!met.some((ids) => ids.includes('glass') && !ids.includes('walls')))
+        shut.push(`${name} at ${x0}, ${z0}: ${met.join(' or ')}`)
+    }
+    expect(seen).toBeGreaterThan(40)
+    expect(shut).toEqual([])
+  })
+  // On the building plan, and from photos 57, 111, 236, 255 and 304.
+  it.each([
+    ['the study bay, over its table', '1', 1.6, [20.3, 31.2], [19.6, 28.5]],
+    ['the café, over its counter', '1', 1.6, [2.6, 58], [0.8, 58.5]],
+    ['stair 07-236, over its slope', '1', 2.6, [11.5, 97.4], [10.2, 96.7]],
+  ] as const)('is open to %s', (_, floor, up, from, to) => {
+    expect(across(built[floor], up, [...from], [...to])).not.toContain('walls')
+  })
+  it('leaves the study bay with a table that has a top', () => {
+    const [x, z] = spot(19.5, 27.5)
+    expect(levels('walls', x, z).filter((y) => y > 0.1 && y < 2)).toEqual([expect.closeTo(0.95, 1)])
+  })
+  it.each([
+    ['its side to the hall', 0.5, [18.6, 32], [18.6, 30.5], true],
+    ['nothing over the table round the column', 1.5, [17, 24.2], [17, 27.5], false],
+    ['the wall with the bell behind the third one', 2, [25, 25.5], [25, 28], true],
+  ] as const)('draws the tables of the study bay whole: %s', (_, up, from, to, wall) => {
+    expect(across(parts, up, [...spot(from[0], from[1])], [...spot(to[0], to[1])]).includes('walls')).toBe(wall)
+  })
+  it('has the offices of Floor 4 closed to the atrium, but for their windows', () => {
+    // Under their sills.
+    expect(across(fourth, slabOf('4') + 0.05, [...spot(65.2, 159.1)], [...spot(67.2, 158.5)])).toContain('walls')
+  })
+  it('has the round rooms of Floor 2 end under their own ceiling, not at the roof of the atrium', () => {
+    const from = spot(56.5, 158.5)
+    const to = spot(57, 163)
+    expect(across(second, slabOf('2') + 1.5, [...from], [...to])).toContain('walls')
+    expect(across(third, slabOf('3') + 1.5, [...from], [...to])).not.toContain('walls')
+    expect(levels('ceiling', ...spot(57, 164), second).some((y) => Math.abs(y - slabOf('2') - 3) < 0.05)).toBe(true)
+  })
+  it('has no wall of the rooms under the lecture theatre between its seats', () => {
+    // 1.2 m over the row there.
+    expect(across(third, 9.1, [...spot(-20, 121)], [...spot(-27.5, 116)])).not.toContain('walls')
+    expect(across(second, slabOf('2') + 1.2, [...spot(-20, 121)], [...spot(-27.5, 116)])).toContain('walls')
+  })
+  it('has the wall by the Pride Centre blue up to the ceiling', () => {
+    const { positions: p, surface } = third.find(({ id }) => id === 'walls')!
+    const rows = new Set<number>()
+    const [x, z] = spot(-15.2, 131.7)
+    for (let i = 0; i < p.length; i += 9)
+      if (Math.max(p[i + 1], p[i + 4], p[i + 7]) - ground.floor1 > 11 && Math.hypot(p[i] - x, p[i + 2] - z) < 4)
+        rows.add(surface!.values[i + 2])
+    expect(rows.has(indoorRow('blue-wall'))).toBe(true)
+  })
 })

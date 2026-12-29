@@ -150,7 +150,7 @@ export const MarkIcon = ({ kind }: { kind: MarkKind }) =>
 export const markShapes = (kind: MarkKind): IconNode => icons[kind][1]
 
 /** Lucide draws in a box of 24 with these few shapes. */
-function outline(node: IconNode) {
+export function shapePath(node: IconNode) {
   const all = new Path2D()
   for (const [tag, a] of node) {
     const n = (key: string) => Number(a[key] ?? 0)
@@ -176,6 +176,6 @@ function outline(node: IconNode) {
 const paths = new Map<MarkKind, Path2D>()
 export function markPath(kind: MarkKind) {
   let path = paths.get(kind)
-  if (!path) paths.set(kind, (path = outline(icons[kind][1])))
+  if (!path) paths.set(kind, (path = shapePath(icons[kind][1])))
   return path
 }

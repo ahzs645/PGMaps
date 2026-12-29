@@ -84,6 +84,48 @@ export type CityAccess = {
   /** For each need, the share within its standard over the test runs, in the order of `MODES`. */
   ranges: Record<Season, Record<string, ShareRange[]>>
   links: BuildOrders
+  jobs: CityJobs
+  buses: CityBuses
+}
+
+export type CityJobs = {
+  source: string
+  url: string
+  /** Jobs placed in the city, which every share is of. */
+  total: number
+  /** Minutes. */
+  limits: number[]
+  /** Jobs within reach of each block: by limit, then by the order of `MODES`, then by block. */
+  reached: Record<Season, number[][][]>
+  /** The same as a share of the total for the average person, over the test runs. */
+  ranges: Record<Season, ShareRange[][]>
+  /** Where the jobs are estimated to be, by census block. */
+  sites: { point: LonLat; jobs: number }[]
+  /** How those who work in the city and its surroundings get there. */
+  commute: { all: number; bus: number; walked: number; cycled: number }
+}
+
+export type BusRoute = {
+  number: string
+  name: string
+  /** Boardings on a weekday. */
+  daily: number
+  perTrip: number
+  perTripTarget: number
+  perHour: number
+  perHourTarget: number
+  /** Trips on the timetable's weekday now; 0 where the route no longer runs. */
+  trips: number
+}
+export type CityBuses = {
+  source: string
+  url: string
+  when: string
+  year: { label: string; rides: number; perHour: number; perPerson: number }
+  /** The busiest first. */
+  routes: BusRoute[]
+  /** Busy stops that had no shelter or bench, and whether the city lists a bench there now. */
+  stops: { id: string; name: string; daily: number; point: LonLat; bench?: boolean }[]
 }
 
 /** The least and most of a share. */

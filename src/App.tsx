@@ -1,4 +1,4 @@
-import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_LIVE_PATH, INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
@@ -27,6 +27,7 @@ const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ defa
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
 const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) => ({ default: m.BcAssessmentSection })))
 const DevIndoorMaps = lazy(() => import('@/pages/DevIndoorMaps'))
+const DevIndoorLive = lazy(() => import('@/pages/DevIndoorLive'))
 const DevIndoorStats = lazy(() => import('@/pages/DevIndoorStats'))
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
@@ -90,6 +91,7 @@ const DevBrazilInfrastructure = lazy(() =>
 const DevForestryRoads = lazy(() => import('@/pages/ForestryRoadWorkspace'))
 const Help = lazy(() => import('@/pages/help/Help'))
 const StreamExamples = lazy(() => import('@/pages/dev-streams/StreamExamples'))
+const DevTraffic = lazy(() => import('@/pages/DevTraffic'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevCityAccess = lazy(() => import('@/pages/DevCityAccess'))
 const DevBikeParking = lazy(() => import('@/pages/DevBikeParking'))
@@ -231,6 +233,7 @@ function Application() {
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
+            <Route path={INDOOR_LIVE_PATH} element={<DevIndoorLive />} />
             <Route path="/dev/indoor-maps/stats" element={<DevIndoorStats />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/gov/air" element={<DevGovAir />} />
@@ -317,6 +320,7 @@ function Application() {
             <Route path="/dev/relief-lens" element={<DevReliefLens />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
+            <Route path="/dev/traffic" element={<DevTraffic />} />
             <Route path="/dev/transit" element={<DevTransit />} />
             <Route path="/dev/access" element={<DevCityAccess />} />
             <Route path="/dev/bike-parking" element={<DevBikeParking />} />

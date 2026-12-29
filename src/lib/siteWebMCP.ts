@@ -34,10 +34,10 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'city-access',
     title: 'City access',
     description:
-      'Who in Prince George can reach shops, a doctor, schools and campuses without a car, what would help, and which proposed cycle links to build first.',
+      'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, what would help, which proposed cycle links to build first, and how many ride each bus route.',
     path: '/dev/access',
     stage: 'lab',
-    tags: ['access', 'equity', 'bus', 'cycling', 'walking', 'services', 'prince george'],
+    tags: ['access', 'equity', 'bus', 'ridership', 'jobs', 'cycling', 'walking', 'services', 'prince george'],
   },
   {
     id: 'visits',
