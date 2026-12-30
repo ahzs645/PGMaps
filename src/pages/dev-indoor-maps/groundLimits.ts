@@ -53,26 +53,31 @@ export function readGrade(packed: Uint8Array): Grade {
   return { low, high: unpacked(bytes.subarray(bytes.length / 2), low) }
 }
 
+/** One limit in a file of its own: `campus-floor-ground.bin`. */
+export const readLimit = (packed: Uint8Array) => unpacked(gunzipSync(packed))
+
 /** A limit between its cells, from those that have one. NaN where the nearest has none. */
-function limitAt(cells: Uint16Array, x: number, y: number) {
+export function limitAt(cells: Uint16Array, x: number, y: number) {
   const { columns, rows, base } = gradeGrid
-  const [i, j] = [Math.floor(x), Math.floor(y)]
+  const i = Math.floor(x)
+  const j = Math.floor(y)
   if (i < 0 || j < 0 || i + 1 >= columns || j + 1 >= rows) return NaN
   const at = j * columns + i
-  const [u, v] = [x - i, y - j]
+  const u = x - i
+  const v = y - j
   if (!cells[at + (u < 0.5 ? 0 : 1) + (v < 0.5 ? 0 : columns)]) return NaN
+  // Asked twice for each of a tile's 262,144 points, so it makes no lists.
   let sum = 0
   let weight = 0
-  for (const [cell, share] of [
-    [cells[at], (1 - u) * (1 - v)],
-    [cells[at + 1], u * (1 - v)],
-    [cells[at + columns], (1 - u) * v],
-    [cells[at + columns + 1], u * v],
-  ]) {
-    if (!cell) continue
+  const add = (cell: number, share: number) => {
+    if (!cell) return
     sum += share * cell
     weight += share
   }
+  add(cells[at], (1 - u) * (1 - v))
+  add(cells[at + 1], u * (1 - v))
+  add(cells[at + columns], (1 - u) * v)
+  add(cells[at + columns + 1], u * v)
   return base + sum / weight / 100
 }
 

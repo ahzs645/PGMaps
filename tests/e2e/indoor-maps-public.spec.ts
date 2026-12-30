@@ -1,17 +1,11 @@
 import { choose } from './styled-select'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { test } from './indoor-browser'
 
 // Use an actual Pages build (including write-spa-fallback.mjs), without a
 // sibling checkout, private drawings or Vite development middleware.
 test.skip(process.env.PGMAPS_INDOOR_PUBLIC !== '1', 'Targets a static PGMaps deployment')
 test.setTimeout(90000)
-// The maps need WebGL, which the shared configuration leaves out when a browser path is given.
-test.use({
-  launchOptions: {
-    executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'],
-  },
-})
 
 /** The rooms of a floor are drawn on the map and have replaced the buildings' roofs. */
 async function showsInside(page: Page, storey: string) {
@@ -33,12 +27,12 @@ test('the Dev Library opens the public visitor and can replay an indoor route', 
   expect(requested.filter((path) => path.includes('/unbc-visitor/') && path.endsWith('.bin'))).toHaveLength(2)
   expect(requested.some((path) => path.includes('route.worker'))).toBe(false)
   await page.getByText('Try 08-155 → 10-1060', { exact: true }).click()
-  await expect(page.getByText(/^30.1 m · 5 steps/)).toBeVisible()
+  await expect(page.getByText(/^30.1 m · 2 steps/)).toBeVisible()
   await page.getByRole('button', { name: 'Follow steps' }).click()
   await page.getByRole('button', { name: 'Next step' }).click()
   const response = await page.reload()
   expect(response?.status()).toBe(200)
-  await expect(page.getByRole('group', { name: 'Journey steps' })).toContainText('Step 2 of 5', { timeout: 30000 })
+  await expect(page.getByRole('group', { name: 'Journey steps' })).toContainText('Step 2 of 2', { timeout: 30000 })
   expect(requested.some((path) => path.includes('/unbc-visitor/') && path.includes('route.worker'))).toBe(true)
   expect(requested.some((path) => path.includes('__indoor'))).toBe(false)
 })

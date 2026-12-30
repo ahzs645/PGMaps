@@ -1,17 +1,8 @@
 import { strFromU8, strToU8 } from 'fflate'
+import { crc32 } from '@/lib/bytes'
 
 export type ByteRange = { start: number; end: number }
 type StoredEntry = ByteRange & { checksum: number }
-
-const checksumTable = Uint32Array.from({ length: 256 }, (_, n) => {
-  for (let i = 0; i < 8; i++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1
-  return n
-})
-export function crc(bytes: Uint8Array, previous = 0) {
-  let value = previous ^ 0xffffffff
-  for (let i = 0; i < bytes.length; i++) value = (value >>> 8) ^ checksumTable[(value ^ bytes[i]) & 255]
-  return (value ^ 0xffffffff) >>> 0
-}
 
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 
@@ -92,7 +83,7 @@ export function storedZipParts(files: Record<string, Uint8Array>, limit: number,
     v.setUint32(0, 0x04034b50, true)
     v.setUint16(4, 20, true)
     v.setUint16(12, 33, true) // 1980-01-01. No timestamp or author metadata.
-    v.setUint32(14, crc(data), true)
+    v.setUint32(14, crc32(data), true)
     v.setUint32(18, data.length, true)
     v.setUint32(22, data.length, true)
     v.setUint16(26, name.length, true)

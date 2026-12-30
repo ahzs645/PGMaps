@@ -8,6 +8,7 @@
 import Delaunator from 'delaunator'
 import { transform } from './paths'
 import { PDF_LIMITS, type Box, type Matrix, type XY } from './types'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export interface ContourLabel {
   /** Centre of the printed number, PDF user space. */
@@ -361,13 +362,7 @@ export function rasterizeTriangles(
 }
 
 function inside(ring: XY[], [x, y]: XY) {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i],
-      b = ring[j]
-    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit
-  }
-  return hit
+  return pointInRing(x, y, ring)
 }
 
 /**

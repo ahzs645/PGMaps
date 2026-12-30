@@ -19,6 +19,7 @@ import { useTransitData } from './useTransitData'
 import { useBcEnviroScreenData } from './useBcEnviroScreenData'
 import { inClimateHealthRegion, useClimateHealthData, type ClimateHealthDaRow } from './useClimateHealthData'
 import { usePublishedIndexData } from './usePublishedIndexData'
+import { useAreaMeasures } from './useAreaMeasures'
 import type { ClimateHealthRegion } from '../constants/climateHealthMetrics'
 
 const CENSUS_VARIABLE_LEVEL_VALUES = new Set<CensusHierarchyLevel>(['cd', 'csd', 'ct', 'da', 'db'])
@@ -106,6 +107,7 @@ export function useScoreBuilderDatasets({
     boundarySource,
     selectedRegionLevel,
   )
+  const areaMeasures = useAreaMeasures(enabledSourceSet.has('areaMeasure'), boundarySource, selectedRegionLevel)
   const regions = useMemo(
     () =>
       limitToClimateHealthRegion(
@@ -260,6 +262,7 @@ export function useScoreBuilderDatasets({
     bcEnviroScreen.loading ||
     climateHealth.loading ||
     publishedIndex.loading ||
+    areaMeasures.loading ||
     [
       walkabilitySidewalks,
       walkabilityWalkways,
@@ -296,6 +299,7 @@ export function useScoreBuilderDatasets({
     if (bcEnviroScreen.error) errors.push(bcEnviroScreen.error)
     if (climateHealth.error) errors.push(climateHealth.error)
     if (publishedIndex.error) errors.push(publishedIndex.error)
+    if (areaMeasures.error) errors.push(areaMeasures.error)
     if (walkabilitySidewalks.error) errors.push(walkabilitySidewalks.error)
     if (walkabilityWalkways.error) errors.push(walkabilityWalkways.error)
     if (walkabilityIntersections.error) errors.push(walkabilityIntersections.error)
@@ -329,6 +333,7 @@ export function useScoreBuilderDatasets({
     bcEnviroScreen.error,
     climateHealth.error,
     publishedIndex.error,
+    areaMeasures.error,
     walkabilitySidewalks.error,
     walkabilityWalkways.error,
     walkabilityIntersections.error,
@@ -368,6 +373,7 @@ export function useScoreBuilderDatasets({
     bcEnviroScreen,
     climateHealthRowsByDauid: climateHealth.rowsByDauid,
     publishedIndexRowsByCode: publishedIndex.rowsByCode,
+    areaMeasureRowsByCode: areaMeasures.rowsByCode,
     walkabilityCollections: {
       sidewalks: walkabilitySidewalks.data,
       walkways: walkabilityWalkways.data,

@@ -60,6 +60,7 @@ describe('the ground of campus', () => {
   })
 
   it('keeps walks and plazas off the buildings', () => {
+    // Outlines from the printed map, up to a metre off the walls that walks go up to.
     const buildings = site.buildings.flatMap(({ parts }) => parts)
     // These go under a canopy, which the drawing has as part of the building.
     const covered = ['library-walk', 'health-plaza', 'sport-plaza']
@@ -72,11 +73,25 @@ describe('the ground of campus', () => {
       'teaching-lab-east-walk',
       'teaching-north',
     ]
+    // The same, for one end of a surface only: under the upper plaza or the low steps west of the Library, at a door
+    // in a recess or beside a glass entrance.
+    const ends: [id: string, x0: number, y0: number, x1: number, y1: number][] = [
+      ['teaching-lab-path', -36, -55, -32, -48],
+      ['west-bridge', -58, 9, -51, 14],
+      ['mccaffray-walk', 25, -131, 31, -121],
+      ['court', 25, -91, 37, -86],
+      ['court', 7, -119, 22, -114],
+      ['court', 48, -34, 51, -28],
+      ['rotunda-terrace', -47, -10, -39, 1],
+    ]
+    const atEnd = (id: string, [x, y]: number[]) =>
+      ends.some(([end, x0, y0, x1, y1]) => end === id && x > x0 && x < x1 && y > y0 && y < y1)
     const walked = of('walk', 'plaza', 'gravel').filter(({ id }) => ![...covered, ...open].includes(id))
     const deep = walked.flatMap(({ id, parts }) =>
       parts
         .flat(2)
-        .filter((p) => buildings.some((part) => on(p, [part]) && Math.min(...part.map((r) => toEdge(p, r))) > 0.7))
+        .filter((p) => buildings.some((part) => on(p, [part]) && Math.min(...part.map((r) => toEdge(p, r))) > 1.1))
+        .filter((p) => !atEnd(id, p))
         .map((p) => `${id} ${p.map((v) => v.toFixed(1)).join(' ')}`),
     )
     expect(deep).toEqual([])

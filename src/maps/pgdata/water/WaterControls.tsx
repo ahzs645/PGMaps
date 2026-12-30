@@ -2,6 +2,7 @@ import { InlineAlert, LegendItem, MapGradientLegendItem, StatGrid, ToggleChip } 
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { formatDate } from '../shared'
+import { WATER_AREA_NOTES, WATER_AREA_RAMP } from './areas'
 import { WATER_HAZARD_DOT_COLORS } from './constants'
 import { noticeKindColor, noticeKindLabel } from './noticeKinds'
 import { formatMetricValue, getBoundaryMetricLabel } from './utils'
@@ -86,10 +87,11 @@ export function WaterLegend({ water }: { water: WaterState }) {
       {water.showBoundaries && (
         <div className="px-1">
           <MapGradientLegendItem
-            colors={['#e0f2fe', '#38bdf8', '#075985']}
-            minLabel="0"
+            colors={[...WATER_AREA_RAMP]}
+            minLabel="1"
             maxLabel={formatMetricValue(water.boundaryMaxValue, water.boundaryMetric)}
           />
+          <p className="mt-1 leading-relaxed">{WATER_AREA_NOTES[water.layerMode]}</p>
         </div>
       )}
       {water.showHeatmap && (

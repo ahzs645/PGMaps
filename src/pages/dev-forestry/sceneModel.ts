@@ -34,6 +34,7 @@ import { TREE_SPECIES_IDS, treeDrawing, type TreeDrawingId, type TreeSpeciesId }
 import { drawingPalette, TREE_DRAWINGS } from './impostor'
 import { SCENE_TREATED_KINDS, type ScenePackage } from '@/lib/engines/scenePackage'
 import { SCENE_COVER } from './sceneCover'
+import { pointInRings } from '@/lib/geo/pointInRing'
 
 /** Triangles the whole model may hold: about 45 MB of `.glb`, which Blender and SketchUp still open readily. */
 export const SCENE_MODEL_TRIANGLE_BUDGET = 1_000_000
@@ -246,14 +247,7 @@ export function sceneModel(scene: ScenePackage, options: SceneModelOptions = {})
     openings.some((o) => {
       if (x < o.w || x > o.e || y < o.s || y > o.n) return false
       // Even-odd over every ring, so holes (reserves left standing) are not cut ground.
-      let inside = false
-      for (const ring of o.rings)
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          const [xi, yi] = ring[i],
-            [xj, yj] = ring[j]
-          if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-        }
-      return inside
+      return pointInRings(x, y, o.rings)
     })
   const cover = t.cover
   const isWater = (c: number, r: number) => (cover?.[post(c, r)] === SCENE_COVER.water ? 1 : 0)

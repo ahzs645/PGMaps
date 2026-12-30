@@ -4,19 +4,9 @@
  * oversized input before parsing. No DOM or network access.
  */
 import { DOMParser, type Element as XmlElement, type Node as XmlNode } from '@xmldom/xmldom'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type { XmlElement }
-
-export const escapeXml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-    // XML 1.0 has no way to write most control characters.
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 
 export type Attributes = Record<string, string | number | boolean | null | undefined>
 

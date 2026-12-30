@@ -206,7 +206,12 @@ export function readLibraryHours(answer: unknown): PlaceHours[] {
               : times?.status === 'closed'
                 ? []
                 : times?.status === 'open' && times.hours
-                  ? times.hours.map(({ from, to }): [string, string] => [readTimeOfDay(from), readTimeOfDay(to)])
+                  ? times.hours
+                      .map(({ from, to }): [string, string] => {
+                        const close = readTimeOfDay(to)
+                        return [readTimeOfDay(from), close === '00:00' ? '24:00' : close]
+                      })
+                      .sort(([a], [b]) => a.localeCompare(b))
                   : undefined
           return { date, words: text(rendered ?? '') || 'Not published', ...(spans && { spans }) }
         })

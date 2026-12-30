@@ -50,9 +50,16 @@ There is no unfiltered GPS climb anywhere in the result. On a simulated 7.5 km h
   2. Altitudes inside a stay are left out, except where the stay began: altitude wanders while the phone stands still.
   3. A running median of five (Tukey 1977) removes single spikes.
   4. A hysteresis of 10 m: a change counts once it moves more than 10 m from the last value counted. GPS altitude error is two to three times horizontal error and wanders slowly; 10 m keeps that wander out while a real 20 m rise still counts.
-- The card names the source: "Climb (GPS, filtered)" or "Climb (terrain model)".
+- The card names the source: "Climb (GPS, filtered)", "Climb (barometer)" or "Climb (terrain model)".
 
-A barometer would give far better relative altitude. `expo-sensors`' `Barometer` reports pressure and, on iOS, relative altitude, but it is a native module the current development build does not contain: adding it needs a new native build and was left out of this round.
+### Barometer
+
+A background track also keeps the phone's air pressure, where the phone has the sensor (`src/lib/activity/barometer.ts`, `apps/mobile/src/location/pressure.ts`). Pressure follows a metre of climbing that GPS altitude loses in its own wander, but it drifts with the weather and knows nothing of sea level. So the shape of the climb comes from pressure, and its level from the average difference to GPS altitude over an hour round each fix.
+
+- It is used only when pressure covers 90 % of the fixes and at least five GPS altitudes within 20 m can set the level. Otherwise the climb comes from GPS as before.
+- Barometric heights take a running median of three and a hysteresis of 2 m, against five and 10 m for GPS. A DEM, when the caller passes one, still comes first.
+- A saved track keeps the barometer's heights and says so (`barometric`).
+- iOS asks for Motion & Fitness once, at the first background track. Refusing it changes nothing else. `expo-sensors` is a native module: a build from before it records on GPS altitude.
 
 ## Auto-pause
 
@@ -72,10 +79,11 @@ Standard is exactly what Field did before the policy existed: the same 25 m, 5 m
 
 ## The background journal
 
-`field-track.db` keeps a recording until it is saved. Three side tables were added, created with `CREATE TABLE IF NOT EXISTS` on open:
+`field-track.db` keeps a recording until it is saved, up to 50,000 fixes (`recordingLimit`, at least 40 hours on Standard). A full recording stops and asks to be saved. Saving makes one track for each unbroken stretch, and more where a stretch passes the 5,000 points one track may hold (`splitLeg`); the pieces share their end point. A recording the phone ended by itself keeps every fix it had. Four side tables were added, created with `CREATE TABLE IF NOT EXISTS` on open:
 
 - `fix_extra (t, altitudeAccuracy, speed)`: a fix's vertical accuracy and Doppler speed, by the fix's time;
 - `route_options (singleton, activity, policy)`: the activity and fix policy the recording started with;
+- `fix_pressure (t, hPa)`: the air pressure at a fix, by the fix's time;
 - `walk (singleton, route, choice, progress)`: the planned way being followed, the chosen walk alerts and how far they have got, as JSON.
 
 Columns on `route` and `fixes` were not added because an older build writes both tables by position (`INSERT INTO route VALUES(1,?,?,0,NULL)`, `INSERT … INTO fixes SELECT ?,?,?,?,?`), and `expo-updates` can roll a phone back to the build's embedded bundle against the same file: with an extra column those writes fail and recording stops. An older build ignores the side tables; a journal from before them reads with no extras, the default policy and no activity. `apps/mobile/test/recording.test.ts` holds the migration, a positional write after it, and the clean-up.

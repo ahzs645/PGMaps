@@ -7,6 +7,7 @@ import type {
   StreamCrossingRecord,
 } from './crossingPlanTypes'
 import { RIPARIAN_RULES } from './streamClass'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 /** Same association tolerance as the engineering culvert geometry check. */
 export const LEGACY_CULVERT_ASSOCIATION_M = 1
@@ -259,11 +260,6 @@ export function crossingScreeningOverlapCount(
   ).length
 }
 
-const escape = (value: unknown) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  )
 const money = (value: number) => `$${value.toLocaleString('en-CA', { maximumFractionDigits: 2 })}`
 export function crossingReportHtml(project: RoadProject, analysis: RoadAnalysis): string {
   const alignment = project.alignments.find((a) => a.id === project.activeAlignmentId)
@@ -275,10 +271,10 @@ export function crossingReportHtml(project: RoadProject, analysis: RoadAnalysis)
     items
       .map(
         (i) =>
-          `<tr><td>${escape(i.label)}</td><td>${i.quantity ?? 'Unknown'} ${escape(i.unit)}</td><td>${i.unitRate === null ? 'Unpriced' : money(i.unitRate)}</td><td>${i.quantity === null || i.unitRate === null ? 'Unpriced' : money(i.quantity * i.unitRate)}</td><td>${escape(i.source || 'Missing source')} ${escape(i.sourceUrl)} ${escape(i.priceDate || 'Missing date')}</td></tr>`,
+          `<tr><td>${escapeHtml(i.label)}</td><td>${i.quantity ?? 'Unknown'} ${escapeHtml(i.unit)}</td><td>${i.unitRate === null ? 'Unpriced' : money(i.unitRate)}</td><td>${i.quantity === null || i.unitRate === null ? 'Unpriced' : money(i.quantity * i.unitRate)}</td><td>${escapeHtml(i.source || 'Missing source')} ${escapeHtml(i.sourceUrl)} ${escapeHtml(i.priceDate || 'Missing date')}</td></tr>`,
       )
       .join('')
   const table = (items: readonly CrossingCostItem[]) =>
     `<table><thead><tr><th>Item</th><th>Quantity</th><th>Unit rate</th><th>Amount</th><th>Price evidence (user supplied)</th></tr></thead><tbody>${itemRows(items)}</tbody></table>`
-  return `<section><h2>Stream crossing estimates</h2><p>${estimate.complete ? 'Entered planning estimate' : 'Incomplete / unpriced planning estimate'}; known subtotal ${money(estimate.knownSubtotal)} before contingency. Structure choices are not engineering or regulatory approval. Sources are user-entered, not independently verified. Route-search allowances are separate screening assumptions.</p>${estimate.rows.map((r) => `<h3>${escape(r.name)} — ${r.chainage.toFixed(1)} m</h3><p>${escape(CROSSING_STRUCTURES.find((s) => s.value === r.record.structure)?.label)}; ${escape(r.status)}. ${escape(r.record.evidence)}</p>${table(r.record.items)}${r.missing.length ? `<p>Outstanding: ${escape(r.missing.join('; '))}.</p>` : ''}`).join('')}<h3>Shared costs, once per road estimate</h3>${table(project.sharedCrossingCosts ?? [])}<p>Shared subtotal ${money(estimate.sharedSubtotal)}. Replaced engineering culvert allowances ${money(estimate.replacedLegacyCost)}. Net addition ${money(estimate.incrementalSubtotal)}.</p>${estimate.retired.length ? `<p>${estimate.retired.length} earlier crossing record(s) no longer match a current physical crossing; evidence is retained and excluded from this estimate.</p>` : ''}</section>`
+  return `<section><h2>Stream crossing estimates</h2><p>${estimate.complete ? 'Entered planning estimate' : 'Incomplete / unpriced planning estimate'}; known subtotal ${money(estimate.knownSubtotal)} before contingency. Structure choices are not engineering or regulatory approval. Sources are user-entered, not independently verified. Route-search allowances are separate screening assumptions.</p>${estimate.rows.map((r) => `<h3>${escapeHtml(r.name)} — ${r.chainage.toFixed(1)} m</h3><p>${escapeHtml(CROSSING_STRUCTURES.find((s) => s.value === r.record.structure)?.label)}; ${escapeHtml(r.status)}. ${escapeHtml(r.record.evidence)}</p>${table(r.record.items)}${r.missing.length ? `<p>Outstanding: ${escapeHtml(r.missing.join('; '))}.</p>` : ''}`).join('')}<h3>Shared costs, once per road estimate</h3>${table(project.sharedCrossingCosts ?? [])}<p>Shared subtotal ${money(estimate.sharedSubtotal)}. Replaced engineering culvert allowances ${money(estimate.replacedLegacyCost)}. Net addition ${money(estimate.incrementalSubtotal)}.</p>${estimate.retired.length ? `<p>${estimate.retired.length} earlier crossing record(s) no longer match a current physical crossing; evidence is retained and excluded from this estimate.</p>` : ''}</section>`
 }

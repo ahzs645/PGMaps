@@ -30,8 +30,7 @@ const config = getDefaultConfig(projectRoot)
 // (`plugins/rawFiles.js`), and never resolve arbitrary paths from the viewer.
 const directory = path.join(projectRoot, '.expo/indoor')
 fs.mkdirSync(directory, { recursive: true })
-const skiAssets = require('./plugins/skiAssets')(directory)
-config.resolver.assetExts.push('ski', 'pmtiles', 'pbf')
+config.resolver.assetExts.push('pmtiles', 'pbf')
 if (!config.resolver.assetExts.includes('gz')) config.resolver.assetExts.push('gz')
 if (!config.resolver.assetExts.includes('bin')) config.resolver.assetExts.push('bin')
 const raw = new Map()
@@ -75,11 +74,11 @@ const expoUiSwaps = [
     from: /@expo\/ui\/(?:build|src)\/universal\/FieldGroup\/[^/]+\.[jt]sx?$/,
     request: './FieldSection',
     file: 'ExpoUiFieldSection.android.tsx',
+    ios: 'ExpoUiFieldSection.tsx',
   },
 ]
 const defaultResolve = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  if (moduleName === 'pgmaps-ski-assets') return { type: 'sourceFile', filePath: skiAssets }
   const resolve = defaultResolve ?? context.resolveRequest
   // shpjs imports its ZIP helper even for parseShp/parseDbf. Only its browser and Node
   // targets are published. Field unpacks the selected archive separately with fflate.
@@ -101,10 +100,11 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     /expo\/(?:build|src)\/dom\/webview\/ExpoDOMWebView\.[jt]s$/.test(context.originModulePath)
   )
     return resolve(context, path.join(projectRoot, 'src/widgets/EmbeddedWebView.tsx'), platform)
-  // @expo/ui modules the app replaces on Android. Each replacement's header says why.
-  if (platform === 'android') {
+  // @expo/ui modules the app replaces, one of them on iOS too. Each replacement's header says why.
+  if (platform === 'android' || platform === 'ios') {
     const swap = expoUiSwaps.find((s) => s.request === moduleName && s.from.test(context.originModulePath))
-    if (swap) return { type: 'sourceFile', filePath: path.join(projectRoot, 'src/components/native', swap.file) }
+    const file = platform === 'ios' ? swap?.ios : swap?.file
+    if (file) return { type: 'sourceFile', filePath: path.join(projectRoot, 'src/components/native', file) }
   }
   // The originals the replacements build on, and the icons they draw, which @expo/ui's exports do not name.
   if (moduleName.startsWith('pgmaps-expo-ui/'))

@@ -23,6 +23,27 @@ function sample(e: Element) {
   if (t && !Number.isFinite(Date.parse(t))) throw Error('Invalid GPX timestamp.')
   return { ...(t ? { time: new Date(t).toISOString() } : {}), ...(z ? { elevationM: decimal(z) } : {}) }
 }
+function gpxRoot(text: string, mostMb: number) {
+  if (text.length > mostMb * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(text))
+    throw Error(`Use GPX up to ${mostMb} MB without document types or entities.`)
+  const root = new DOMParser({ onError: onErrorStopParsing }).parseFromString(text, 'application/xml').documentElement
+  if (root?.localName !== 'gpx') throw Error('Choose a GPX file.')
+  return root
+}
+
+/** Every timed fix of a file's tracks, in order of time. For reading a day, which has far more points than a note may keep. */
+export function gpxFixes(text: string): { points: LngLat[]; fixes: { time: string; elevationM?: number }[] } {
+  const read = children(gpxRoot(text, 16), 'trk')
+    .flatMap((track) => children(track, 'trkseg'))
+    .flatMap((segment) => children(segment, 'trkpt'))
+    .flatMap((each) => {
+      const { time, elevationM } = sample(each)
+      return time ? [{ point: point(each), fix: { time, ...(elevationM !== undefined && { elevationM }) } }] : []
+    })
+    .sort((a, b) => a.fix.time.localeCompare(b.fix.time))
+  return { points: read.map((each) => each.point), fixes: read.map((each) => each.fix) }
+}
+
 /** Keep segment boundaries. A receiver outage must not become a straight line in the log. */
 export function readGpx(
   text: string,
@@ -31,10 +52,7 @@ export function readGpx(
   /** Told which item of the file each note is from: the segments of one track share it. */
   from?: (note: FieldNote, item: Element) => void,
 ) {
-  if (text.length > 6 * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(text))
-    throw Error('Use GPX up to 6 MB without document types or entities.')
-  const root = new DOMParser({ onError: onErrorStopParsing }).parseFromString(text, 'application/xml').documentElement
-  if (root?.localName !== 'gpx') throw Error('Choose a GPX file.')
+  const root = gpxRoot(text, 6)
   const notes: FieldNote[] = []
   function add(item: Element, path: Element[], kind: FieldNote['kind']) {
     if (!path.length || path.length > maxPoints || notes.length >= 2000)

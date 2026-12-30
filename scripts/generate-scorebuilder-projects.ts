@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { AREA_MEASURE_LABEL } from '../src/maps/scorebuilder/constants/areaMeasureMetrics.ts'
 import { SCORE_BUILDER_EXAMPLES } from '../src/maps/scorebuilder/constants/examples.ts'
 import { SCORE_METRICS } from '../src/maps/scorebuilder/constants/metrics.ts'
 import { SCORE_PRESETS, getScoreDataSourcesForWeights } from '../src/maps/scorebuilder/constants/presets.ts'
@@ -91,6 +92,7 @@ function sourceLabel(source: ScoreDataSource): string {
     bcEnviroScreen: 'BC EnviroScreen',
     climateHealth: 'Climate & Health',
     publishedIndex: 'Published indices',
+    areaMeasure: AREA_MEASURE_LABEL,
   }
   return labels[source]
 }

@@ -1,8 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
-import { ARRIVE_AFTER } from '@/pages/dev-indoor-maps/stepCamera'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { choiceAtPace, guideAtPace } from '@/lib/routeTools/indoorTiming'
+import { resumeInstruction, routeChanged } from '@/pages/dev-indoor-maps/instructionLink'
+import { remainingStop, returnWalk, type VisitChange } from '@/pages/dev-indoor-maps/routeHelp'
+import { liveQuery, type Simulation } from '@/pages/dev-indoor-maps/live/preview'
+import { tripRestrictions } from '@/pages/dev-indoor-maps/closureLink'
+import { isLanding } from '@/pages/dev-indoor-maps/guideStep'
+import { useLanding } from '@/pages/dev-indoor-maps/useLanding'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
+import type { Theatre } from '@/pages/dev-indoor-maps/hallFrames'
 import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
-import { exactModelNumber, type ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
+import type { ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
+import { DEFAULT_INDOOR_VIEW } from '@/pages/dev-indoor-maps/presentation'
 import type { FigureTarget } from '@/pages/dev-indoor-maps/campusStatsLink'
 import type { NativeFloor } from './nativeFloor'
 import { haptic } from '../components/haptics'
@@ -30,6 +38,7 @@ import {
   type SceneEvent,
   type Trip,
   type WalksAsked,
+  type WalkPreview,
 } from './model'
 
 export function useCampus(link: IndoorLink | undefined, dark: boolean) {
@@ -41,7 +50,7 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   const [webMesh, setWebMesh] = useState(false)
   const [exterior, setExterior] = useState(false)
   const [inspection, inspect] = useState<string>()
-  const [theatre, setTheatre] = useState(false)
+  const [theatre, setTheatre] = useState<Theatre>('flat')
   const [rendered, setRendered] = useState<Level | null>(null)
   const [manualDrawing, preferDrawing] = useState(false)
   const [failedFloor, unavailable] = useState<Level>()
@@ -57,11 +66,14 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   /** What the rooms are coloured by, in place of what they are for. */
   const [tinted, tint] = useState<'study' | FigureTarget>()
   const [avoids, setAvoids] = useState(false)
+  const [simulation, setSimulation] = useState<{ query: string; data?: Simulation | null }>(() => ({
+    query: liveQuery(''),
+  }))
   const [walks, setWalks] = useState<Extract<SceneEvent, { type: 'walks' }>>()
   const [studyId, setStudyId] = useState<number>()
   const [leaving, setLeaving] = useState<string>()
   const [building, focusBuilding] = useState<string>()
-  const [mode, setMode] = useState<Mode>('3d')
+  const [mode, setMode] = useState<Mode>(DEFAULT_INDOOR_VIEW)
   const [inside, setInside] = useState<'plan' | '3d'>('3d')
   const [floor, setFloor] = useState<Floor>('1')
   const [rooms, setRooms] = useState(false)
@@ -82,6 +94,9 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   }
   const [reset, fit] = useState(0)
   const [panel, setPanel] = useState<Panel>()
+  const [preview, setPreview] = useState<WalkPreview>()
+  const [checking, setChecking] = useState(false)
+  const checkId = useRef<number | undefined>(undefined)
   const [query, search] = useState('')
   const field = useSheetSearch('')
   const [results, setResults] = useState<Extract<SceneEvent, { type: 'results' }>>()
@@ -91,14 +106,41 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   const [profile, setProfile] = useState<Profile>('walk')
   const [outside, setOutside] = useState(false)
   const [lift, setLift] = useState(false)
-  const [excluded, setExcluded] = useState<string[]>([])
+  const [ownExclusions, setExcluded] = useState<string[]>([])
+  const [avoiding, setAvoiding] = useState<string[]>([])
+  const excluded = [...new Set([...ownExclusions, ...avoiding])]
+  const [closed, setClosed] = useState<RouteInput['closed']>()
+  const [shelter, setShelter] = useState(false)
   const [slopes, showSlopes] = useState(false)
   const [grades, setGrades] = useState<NetworkSlopes['lines'] | null>()
-  const [trip, setTrip] = useState<Trip>()
+  const [standard, setTrip] = useState<Trip>()
+  const [slower, setSlower] = useState(false)
+  const trip = useMemo(
+    () =>
+      standard && slower
+        ? {
+            ...standard,
+            guide: guideAtPace(standard.guide, true),
+            alternative: choiceAtPace(standard.alternative, true),
+            service: standard.slowerService,
+          }
+        : standard,
+    [standard, slower],
+  )
+  const [contact, setContact] = useState<Trip['service']>()
   const [index, setIndex] = useState<number>()
   /** Whether the floor a lift or stair reaches has taken the place of the one it leaves. */
   const [arrived, setArrived] = useState(false)
   const [reframe, again] = useState(0)
+  const transfer = index === undefined ? undefined : standard?.guide[index]
+  const previewFloor = useLanding(
+    transfer,
+    (next) => {
+      enterLevel(next)
+      setArrived(transfer?.to === next)
+    },
+    reframe,
+  )
   /** The angle to go back to after a trip, which chooses its own while it is followed. */
   const angle = useRef<'plan' | '3d' | undefined>(undefined)
   function leaveGuide() {
@@ -114,26 +156,71 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   const serial = useRef(0)
   const pending = useRef<number | undefined>(undefined)
   /** The step a link asks for, until its trip is found. */
-  const linkedStep = useRef<number | undefined>(undefined)
+  const linkedStep = useRef<{ index: number; ref?: string } | undefined>(undefined)
   function send(action: Command) {
     const id = ++serial.current
     setCommand({ id, action })
     return id
   }
+  function cancelCheck() {
+    if (checkId.current !== undefined) send({ type: 'cancelCheck' })
+    checkId.current = undefined
+    setChecking(false)
+    setPreview(undefined)
+    setError('')
+  }
+  function check(change: VisitChange) {
+    if (!from || !to || !trip) return
+    setError('')
+    setPreview(undefined)
+    setChecking(true)
+    checkId.current = send({
+      type: 'check',
+      slower,
+      change,
+      input: {
+        from,
+        to,
+        profile,
+        lift,
+        outside,
+        shelter,
+        closed,
+        excluded,
+        at: leaving,
+        stop: remainingStop(trip.stop, index),
+      },
+    })
+  }
+  function confirmCheck() {
+    if (!preview) return
+    const { input, avoid } = preview
+    if (avoid && 'door' in avoid) setAvoiding([...avoiding, avoid.door])
+    if (avoid && 'lift' in avoid) setClosed(input.closed)
+    route(input)
+  }
+  function simulate(query = simulation.query) {
+    const next = liveQuery(query)
+    open('live')
+    setSimulation({ query: next })
+    send({ type: 'simulation', query: next })
+  }
   function open(next?: Panel) {
+    cancelCheck()
     field.set('')
     search('')
-    setError('')
     setPanel(next)
   }
   function clear() {
     linkedStep.current = undefined
+    cancelCheck()
     inspect(undefined)
     setLocation(undefined)
     setMark(undefined)
     pending.current = undefined
     setRouting(false)
     setTrip(undefined)
+    setContact(undefined)
     setIndex(undefined)
     leaveGuide()
     setError('')
@@ -236,7 +323,7 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
     setMode(next)
     haptic.select()
   }
-  function route(input: RouteInput) {
+  function route(input: RouteInput, resetTripRestrictions = false) {
     if (destinationId(input.from) === destinationId(input.to)) {
       setError('Choose a different destination.')
       return
@@ -248,10 +335,25 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
     setLift(input.lift)
     setOutside(input.outside)
     setRouting(true)
-    pending.current = send({ type: 'route', input: { ...input, excluded, at: input.at ?? leaving } })
+    if (input.shelter !== undefined) setShelter(input.shelter)
+    pending.current = send({
+      type: 'route',
+      input: {
+        at: leaving,
+        closed,
+        shelter,
+        ...input,
+        excluded: resetTripRestrictions ? ownExclusions : [...new Set([...excluded, ...(input.excluded ?? [])])],
+      },
+    })
+  }
+  function switchWalk() {
+    if (from && to && trip?.alternative) route({ from, to, profile, lift, outside, shelter: trip.alternative.shelter })
   }
   function show(next?: number) {
     if (!trip || (next !== undefined && !trip.steps[next])) return
+    // First: it may cancel a check, and the map gets only the last command of a render.
+    open()
     setIndex(next)
     enterLevel(next === undefined && trip.overview ? undefined : trip.steps[next ?? 0]?.level)
     if (next === undefined) {
@@ -266,8 +368,14 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
       setArrived(false)
       again((n) => n + 1)
     }
-    open()
     haptic.select()
+  }
+  /** The map and the floor menu both keep the current step when it crosses this floor. */
+  function showFloor(next: Level, first?: number) {
+    if (!trip) return changeLevel(next)
+    if (isLanding(transfer, next)) return previewFloor(next)
+    const step = first ?? trip.steps.findIndex((step) => step.level === next)
+    if (step >= 0) show(step)
   }
   function closePanel() {
     if (routing) clear()
@@ -287,8 +395,10 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
       case 'opened':
         if (event.route) {
           setLeaving(event.route.at)
+          setAvoiding(event.route.excluded ?? [])
+          setClosed(event.route.closed)
           route(event.route)
-          linkedStep.current = event.index
+          linkedStep.current = event.index === undefined ? undefined : { index: event.index, ref: event.stepRef }
         } else {
           setFrom(event.from)
           open('to')
@@ -332,32 +442,57 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
       case 'here':
         setOccupants(event)
         break
+      case 'openStudy':
+        openStudy()
+        break
+      case 'openSimulation':
+        simulate(event.query)
+        break
+      case 'simulation':
+        setSimulation((current) => (current.query === event.query ? { query: event.query, data: event.data } : current))
+        break
       case 'walks':
         setWalks(event)
         break
-      case 'route':
+      case 'checked':
+        if (event.id !== checkId.current) return
+        checkId.current = undefined
+        setChecking(false)
+        setPreview(event.preview)
+        setError(event.error ?? '')
+        break
+      case 'route': {
         if (event.id !== pending.current) return
         pending.current = undefined
         setRouting(false)
         if (!event.trip) {
+          setContact(event.contact)
+          setPanel('directions')
           setError(event.error || 'No route available.')
           haptic.refused()
           return
         }
-        setTrip(event.trip)
+        const bookmark = linkedStep.current
+        const step = resumeInstruction(event.trip.guide, bookmark?.index, bookmark?.ref)
+        setTrip(
+          bookmark && step === undefined
+            ? { ...event.trip, notices: [routeChanged, ...event.trip.notices] }
+            : event.trip,
+        )
         enterLevel(event.trip.overview ? undefined : event.trip.steps[0]?.level)
         setMode(stepView(event.trip, undefined, inside))
-        if (linkedStep.current !== undefined && event.trip.steps[linkedStep.current]) {
-          setIndex(linkedStep.current)
-          enterLevel(event.trip.steps[linkedStep.current].level)
+        if (step !== undefined) {
+          setIndex(step)
+          enterLevel(event.trip.steps[step].level)
           angle.current ??= inside
-          const view = stepAngle(event.trip, linkedStep.current)
+          const view = stepAngle(event.trip, step)
           setInside(view)
-          setMode(stepView(event.trip, linkedStep.current, view))
+          setMode(stepView(event.trip, step, view))
         }
         linkedStep.current = undefined
         open()
         haptic.done()
+      }
     }
   }
   // Never draw a journey from another floor across this one. If the route
@@ -402,7 +537,9 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   const shown = walks && asked && (JSON.parse(walks.asked) as WalksAsked)
   const coloured = shown && shown.colour === colour && shown.dark === dark && shown.profile === asked.profile
   const offices =
-    results?.query === query && query.trim() ? results.offices.filter((row) => !ending || row.place || row.way) : []
+    results?.query === query && query.trim() && !(ending && (results.code || results.mapOnly))
+      ? results.offices.filter((row) => !ending || row.place || row.way)
+      : []
   const marks =
     results?.query === query
       ? results.marks.flatMap(({ id, way }) => {
@@ -410,7 +547,6 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
           return item && (!ending || way) ? [{ ...item, way }] : []
         })
       : []
-  const exact = locations.some((room) => exactModelNumber(room, query))
   const busy = !data || (mode !== 'campus' && (drawing ? (facility ? !facilityReady : loading) : !native))
   useEffect(() => {
     if (!busy) return
@@ -476,6 +612,8 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
     },
     avoids,
     setAvoids,
+    simulation,
+    simulate,
     walksAsked,
     walks: walks?.asked === walksAsked ? walks : undefined,
     colours: coloured ? walks?.colours : undefined,
@@ -513,6 +651,14 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
     query,
     field,
     search,
+    editSign: (value: string) => {
+      cancelCheck()
+      search(value)
+    },
+    check,
+    confirmCheck,
+    preview,
+    checking,
     facility,
     refit,
     facilityReady,
@@ -524,7 +670,10 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
       const place = data?.facilities.find((p) => p.id === id)
       if (place && !trip && !routing) choose(place)
     },
-    results: exact ? [] : query.trim() ? (results?.query === query ? results.places : undefined) : data?.suggestions,
+    suggestion: results?.query === query && !marks.length ? results.suggestion : undefined,
+    roomFirst: results?.query === query && results.roomFirst,
+    mapOnly: results?.query === query ? results.mapOnly : undefined,
+    results: query.trim() ? (results?.query === query ? results.places : undefined) : data?.suggestions,
     from,
     to,
     profile,
@@ -533,6 +682,7 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
     excluded,
     allowEntrance: (room: string, allowed: boolean) => {
       clear()
+      if (allowed) setAvoiding((previous) => previous.filter((item) => item !== room))
       setExcluded((previous) => {
         const next = new Set(previous)
         if (allowed) next.delete(room)
@@ -542,6 +692,7 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
     },
     restoreEntrances: () => {
       clear()
+      setAvoiding([])
       setExcluded([])
     },
     grades,
@@ -551,14 +702,15 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
       showSlopes(enabled)
     },
     trip,
+    slower,
+    setSlower,
     index,
     arrived,
     reframe,
-    arrive: (next: Level) => {
-      enterLevel(next)
-      setArrived(true)
-    },
+    previewFloor,
+    showFloor,
     error,
+    contact,
     routing,
     command,
     reset,
@@ -572,6 +724,20 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
     changeMode,
     changeLevel,
     route,
+    switchWalk,
+    returnTrip: () => {
+      if (from && to) route({ ...returnWalk(from, to), profile, lift, outside })
+    },
+    restrictions: tripRestrictions(avoiding, closed),
+    clearRestrictions: () => {
+      setAvoiding([])
+      setClosed(undefined)
+      if (from && to)
+        route({ from, to, profile, lift, outside, closed: undefined, stop: remainingStop(trip?.stop, index) }, true)
+    },
+    removeStop: () => {
+      if (from && to) route({ from, to, profile, lift, outside })
+    },
     fit: () => {
       if (mode === 'campus' || !drawing) {
         focusBuilding(undefined)
@@ -606,6 +772,10 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
       setOutside(false)
       setLift(false)
       setLeaving(undefined)
+      setSlower(false)
+      setShelter(false)
+      setAvoiding([])
+      setClosed(undefined)
       open()
     },
     setProfile: (p: Profile) => {
@@ -632,17 +802,10 @@ export function useFollowing(c: CampusController, cards: { top: number; bottom: 
   const { trip, index, arrived, inside, reframe } = c
   const step = index === undefined ? undefined : trip?.guide[index]
   const to = step?.to
-  const arrive = useRef(c.arrive)
   const send = useRef(c.send)
   useEffect(() => {
-    arrive.current = c.arrive
     send.current = c.send
   })
-  useEffect(() => {
-    if (!to) return
-    const timer = setTimeout(() => arrive.current(to), ARRIVE_AFTER)
-    return () => clearTimeout(timer)
-  }, [trip, index, to, reframe])
   const storey = step?.storey
   const top = Math.round(cards.top)
   const bottom = Math.round(cards.bottom)

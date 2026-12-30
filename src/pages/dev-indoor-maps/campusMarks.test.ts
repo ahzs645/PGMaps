@@ -96,7 +96,7 @@ describe('finding a mark', () => {
     for (const query of ['bank machine', 'ATM', 'bmo', 'cash machine'])
       expect(found(query), query).toEqual(['bank-machine-07'])
     for (const query of ['pay station', 'parking pay', 'pay stations'.slice(0, -1)])
-      expect(found(query)).toHaveLength(4)
+      expect(found(query)).toHaveLength(5)
     for (const query of ['campus map', 'map board'])
       expect(found(query), query).toEqual(expect.arrayContaining(['campus-map-06', 'campus-map-library']))
     expect(found('EV charging')).toEqual(['car-charger-lot-b', 'car-charger-03'])
@@ -141,7 +141,7 @@ describe('finding a mark', () => {
 
   it('keeps the signs for whoever asks for a sign', () => {
     const signs = marks.filter((mark) => mark.kind === 'sign')
-    expect(signs).toHaveLength(27)
+    expect(signs).toHaveLength(30)
     expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'sign')).toBe(false)
     expect(plainMarks(marks, signs[0].id, true)).toContain(signs[0])
     for (const query of ['sign', 'signs', 'signage'])
@@ -154,13 +154,20 @@ describe('finding a mark', () => {
       ).toEqual([])
   })
 
+  it('finds the names on the Winter Garden glass', () => {
+    for (const query of ['The 16,000', '16,000 names']) expect(found(query), query).toEqual(['artwork-the-16000'])
+    const shown = (chosen?: string) => plainMarks(marks, chosen, true).some(({ id }) => id === 'artwork-the-16000')
+    expect([shown(), shown('artwork-the-16000')]).toEqual([false, true])
+  })
+
   it('finds the signs of the road by what they are, and never leads to one', () => {
     const road = marks.filter((mark) => mark.kind === 'road-sign')
-    expect(road).toHaveLength(112)
+    expect(road).toHaveLength(113)
     expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'road-sign')).toBe(false)
     expect(found('stop sign')).toHaveLength(23)
     expect(found('stop signs')).toHaveLength(23)
     expect(found('yield sign')).toHaveLength(3)
+    expect(found('charging sign')).toEqual(['road-charging-1'])
     expect(found('road sign')).toEqual(expect.arrayContaining(road.map(({ id }) => id)))
     for (const query of ['sign', 'signs', 'stop', 'bus stop', 'Parking Lot B', 'crossing'])
       expect(
@@ -258,7 +265,7 @@ describe('finding a mark', () => {
       'shower-08',
     ])
     expect(found('shower')).toHaveLength(2)
-    expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(11)
+    expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(12)
     expect(found('residence')).toEqual(expect.arrayContaining(['residence-1', 'residence-2']))
   })
 
@@ -367,7 +374,6 @@ describe('walking to a mark', () => {
       'parking-lot-c',
       'sign-entrance-west',
       'sign-lot-c-gate',
-      'sign-ring-road-west',
     ])
   })
 

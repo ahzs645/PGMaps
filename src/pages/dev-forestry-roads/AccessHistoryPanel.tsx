@@ -45,6 +45,7 @@ import { assessHistoricalCoverage, type HistoricalCoverageNextStep } from './acc
 import type { AccessHistoryQueryStatus, AccessHistorySelection, AccessHistoryWorkspace } from './AccessHistorySelection'
 import { insetBox } from '@/components/ui/inset-box'
 import { cn } from '@/lib/utils'
+import { localDayOf } from '@/lib/localDay'
 
 const relationshipLabels: Record<HistoricalRelationship, string> = {
   proximity: 'Nearby only',
@@ -54,10 +55,6 @@ const relationshipLabels: Record<HistoricalRelationship, string> = {
   rejected: 'Rejected association',
 }
 const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : 'Could not update access history.')
-const today = () => {
-  const date = new Date()
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
 const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`
 /** The section's folds and forms its next-step button opens. */
 type Fold = 'sources' | 'anchors' | 'evidence' | 'review'
@@ -1017,7 +1014,7 @@ function PathReviewEditor({
   const [relationship, setRelationship] = useState<HistoricalRelationship>(path.relationship)
   const [reviewer, setReviewer] = useState(path.review?.reviewer ?? '')
   const [reference, setReference] = useState(path.review?.reference ?? '')
-  const [reviewedOn, setReviewedOn] = useState(today())
+  const [reviewedOn, setReviewedOn] = useState(localDayOf())
   const [sourceId, setSourceId] = useState(path.sourceIds[0] ?? '')
   if (!open)
     return (

@@ -43,6 +43,7 @@ import { ChangesView } from './ChangesView'
 import { ChosenPlace } from './ChosenPlace'
 import { copyText } from './copyText'
 import { nudgeBy, type KeyRequest } from './editorKeys'
+import { usesFloors } from './layers'
 import { useEditorParts } from './parts'
 import { metresText, positionText } from './positions'
 import type { EditorStep } from './steps'
@@ -65,9 +66,12 @@ type Props = {
   sheet: { state: 'collapsed' | 'half'; id: number }
   offices: Omit<ComponentProps<typeof OrganizationEditor>, 'file'>
   places: PlacesPage
+  /** Whether a floor was asked for. Until then the buildings stay whole. */
+  floorOpen: boolean
   /** Stands in for the office editor: what a visitor sees, or a person's own entry. */
   visitor?: ReactNode
   walk: ReactNode
+  checkWalks: ComponentProps<typeof AccessEditor>['checkWalks']
   /** Opens a person's entry, with their room on the map. */
   onPerson: (slug: string) => void
   /** Brings a place on a floor into view, in the drawing's own metres. */
@@ -92,8 +96,10 @@ function Editor({
   sheet,
   offices,
   places,
+  floorOpen,
   visitor,
   walk,
+  checkWalks,
   onPerson,
   onLook,
   onFloor,
@@ -389,13 +395,24 @@ function Editor({
         exportTable: { disabled: step !== 'offices' || !groups, reason: 'Open Offices first.' },
       }}
       onCommand={run}
-      stepsLead={selection && placed && <ChosenPlace selection={selection} spot={placed} />}
+      stepsLead={
+        selection && placed ? (
+          <ChosenPlace selection={selection} spot={placed} />
+        ) : (
+          usesFloors(step) &&
+          !floorOpen && (
+            <p data-testid="whole-buildings" className="mx-3 my-2 text-xs text-muted-foreground">
+              The buildings are whole. To work indoors, pick a floor under Campus, at the top left of the map.
+            </p>
+          )
+        )
+      }
       steps={{
         paths: editor('paths'),
         doors: editor('doors'),
         offices: step === 'offices' && (visitor || <OrganizationEditor {...offices} file={groups} />),
         places: step === 'places' && <PlacesEditor {...places} file={marks} onMap={workspace.clearView} />,
-        access: step === 'access' && <AccessEditor file={access} onMap={workspace.clearView} />,
+        access: step === 'access' && <AccessEditor file={access} checkWalks={checkWalks} onMap={workspace.clearView} />,
         plan: step === 'plan' && <PlanEditor file={plan} onMap={workspace.clearView} />,
         logos: step === 'logos' && <LogosEditor file={logos} />,
         walk: step === 'walk' && walk,

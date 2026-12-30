@@ -24,6 +24,7 @@ import { orderBoundaryInfo } from '../plan'
 import { baselineReadAtom, type BaselineReadState } from '../state/baseline'
 import { ReadyUnitOffer } from '../ReadyUnitOffer'
 import type { StepProps } from './types'
+import { localDayOf } from '@/lib/localDay'
 
 const ha = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 /** The Board's earlier year: reading from it lets the plan be checked against the published figures. */
@@ -50,13 +51,13 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
   const orderHasUnit = Boolean(DISTRICT_CODES[plan.area.district] && plan.area.ndu)
 
   function readUnit() {
-    const readOn = new Date().toISOString().slice(0, 10)
+    const readOn = localDayOf()
     ask({ kind: 'unit', district: plan.area.district, ndu: plan.area.ndu, readOn })
   }
 
   function start() {
     if (!unit) return
-    const readOn = new Date().toISOString().slice(0, 10)
+    const readOn = localDayOf()
     const marginMetres = whole ? BASELINE_MARGIN_METRES : 0
     ask({ kind: 'baseline', unit: unit.geometry, sources, earliestYear, readOn, marginMetres })
   }

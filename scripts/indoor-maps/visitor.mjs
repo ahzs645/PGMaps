@@ -1,9 +1,10 @@
 // The public visitor is a relocatable ES module. Only its two workers and six
 // drawing tiles belong beside it. Never mirror a source or build directory.
+import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, URL } from 'node:url'
 import { unzipSync } from 'fflate'
 
 export const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -28,12 +29,18 @@ export function visitorFiles(bytes, checksum) {
   return files
 }
 
-export function publishVisitor(dist) {
+/** Extract only the ten verified public files, for the published site or an isolated test server. */
+export function writeVisitor(destination) {
   const { sha256 } = JSON.parse(readFileSync(pin, 'utf8'))
+  const folder = destination(sha256)
   const files = visitorFiles(readFileSync(archive), sha256)
   for (const [name, bytes] of Object.entries(files)) {
-    const target = join(dist, 'unbc-visitor', sha256, name)
+    const target = join(folder, name)
     mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, bytes)
   }
+}
+
+export function publishVisitor(dist) {
+  writeVisitor((sha256) => join(dist, 'unbc-visitor', sha256))
 }

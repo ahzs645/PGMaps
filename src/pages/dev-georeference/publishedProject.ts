@@ -1,5 +1,6 @@
 import { httpsURL, parseGeoreferenceProjectReference, type RasterRecord } from '../dev-view/catalogue'
 import { GeoreferenceValidationError, parseProject, type GeoreferenceProject } from './model'
+import { sha256Hex } from '@/lib/sha256'
 
 export const MAX_PUBLISHED_PROJECT_BYTES = 1_000_000
 
@@ -77,8 +78,7 @@ export async function loadPublishedProject(
   }
   const bytes = await downloadProject(reference.url, signal)
   signal.throwIfAborted()
-  const digest = await crypto.subtle.digest('SHA-256', bytes.buffer)
-  const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  const sha256 = await sha256Hex(bytes.buffer)
   if (sha256 !== reference.sha256) {
     return fail('The saved alignment project checksum does not match the catalogue. Reload it before editing.')
   }

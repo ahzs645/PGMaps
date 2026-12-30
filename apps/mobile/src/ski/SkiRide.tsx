@@ -7,6 +7,7 @@ import { RideView } from '@hart-ski-hill/ride'
 import { engineRideRenderer, rideConditions } from '@/pages/dev-ski-hills/engineRide'
 import { NOW_STEP_MS, type Conditions } from '@/lib/engines/conditions'
 import { warmEngineWorker } from '@/lib/engines/engineChannel'
+import { DEFAULT_DRESS, rideDress } from '@/pages/dev-ski-hills/rideDress'
 import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
 import { rideWarmScene } from '@/pages/dev-ski-hills/rideForest'
 import css from '../../../../vendor/hart-ski-hill/src/ride.css?raw'
@@ -20,6 +21,8 @@ type Props = {
   id: SkiId
   run: string | null
   plan?: PlannedRide
+  /** The simulator's files for this hill. */
+  names: string[]
   nativeThumbs: boolean
   preferEngine: boolean
   conditions: Conditions
@@ -96,7 +99,14 @@ export default function SkiRide({ ref, ...props }: Props) {
       if (plan.engine) release = warmEngineWorker(plan.url, plan.label, rideWarmScene(skiDestinations[id].ride.forest))
       return plan
     })
-    const loading = loadRide(id, run, (name) => latest.current.read(name), stop.signal, latest.current.plan)
+    const loading = loadRide(
+      id,
+      run,
+      latest.current.names,
+      (name) => latest.current.read(name),
+      stop.signal,
+      latest.current.plan,
+    )
     void Promise.all([loading, choosing])
       .then(([{ hill, start }, plan]) => {
         if (stop.signal.aborted) return
@@ -134,7 +144,12 @@ export default function SkiRide({ ref, ...props }: Props) {
               void latest.current.controls(state)
             },
           },
-          { renderer, conditions, mobile: true },
+          {
+            renderer,
+            conditions,
+            dress: rideDress(DEFAULT_DRESS, skiDestinations[id].nightSkiing, hill),
+            mobile: true,
+          },
         )
         rider.current = view
         view.start(start)

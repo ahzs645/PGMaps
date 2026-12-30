@@ -10,6 +10,7 @@ import { importWorkspace, normalizeGeojson, type VectorData, type Workspace } fr
 import type { GisExportFormat } from './conversion'
 import type { SmashProjectSummary, SmashExportLayer } from './smashProjectExport'
 import type { VectorStyle } from './vectorRules'
+import { sha256Hex } from '@/lib/sha256'
 
 export const LOCAL_BUNDLE_SCHEMA = 'nechako-local-bundle-v1'
 export { LOCAL_BUNDLE_LIMITS, inspectLocalZip, readBoundedLocalZip }
@@ -90,12 +91,6 @@ function checkedPath(value: unknown): string {
   )
     throw new Error('The archive contains an unsafe or unsupported path.')
   return value
-}
-export async function localBundleSha256(bytes: Uint8Array): Promise<string> {
-  if (!globalThis.crypto?.subtle)
-    throw new Error('Checksum verification requires HTTPS or localhost in a supported browser.')
-  const digest = await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes).buffer)
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('')
 }
 function layerData(record: LocalWorkbenchRecord): FeatureCollection | undefined {
   if (record.kind !== 'layer') return undefined
@@ -178,7 +173,7 @@ export async function createLocalWorkbenchBundle(input: {
       throw new Error(
         'The bundle exceeds the browser limit of 128 MiB per file or 256 MiB unpacked. Export original files separately or select fewer items.',
       )
-    manifest.files.push({ path, role, bytes: bytes.byteLength, sha256: await localBundleSha256(bytes), mime })
+    manifest.files.push({ path, role, bytes: bytes.byteLength, sha256: await sha256Hex(bytes), mime })
     zip.file(path, bytes)
   }
   const addGis = async (vector: VectorData, prefix: string) => {
@@ -607,7 +602,7 @@ export async function readLocalWorkbenchBundle(
     onProgress?.(`Verifying file ${index + 1} of ${manifest.files.length}`)
     const content = contents.get(entry.path)
     if (!content) throw new Error(`A required archive file is missing: ${entry.path}`)
-    if (content.byteLength !== entry.bytes || (await localBundleSha256(content)) !== entry.sha256)
+    if (content.byteLength !== entry.bytes || (await sha256Hex(content)) !== entry.sha256)
       throw new Error(`Checksum verification failed: ${entry.path}. No local items were changed.`)
   }
   const json = (path: string) =>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FieldGroup, ListItem, Picker, Slider, Text } from '@expo/ui'
 import { fetch } from 'expo/fetch'
-import type { ReliefLensState } from '@/features/relief-lens/reliefLensState'
+import { DEFAULT_RELIEF_LENS, type ReliefLensState } from '@/features/relief-lens/reliefLensState'
 import { useLabelAnchor } from '../maps/labelAnchor'
 import { fitRelief, groundNote, metresText, startRelief } from '../relief/choices'
 import { GROUND_LICENCE, GROUND_WIDTHS, groundReader, type GroundWidth, type ReliefGround } from '../relief/ground'
@@ -21,7 +21,7 @@ export function useReliefHere(live: boolean) {
   const [width, setWidth] = useState<GroundWidth>(1000)
   const [place, setPlace] = useState<{ center: Center; ground: ReliefGround }>()
   const [chosen, choose] = useState<ReliefLensState>()
-  const [opacity, setOpacity] = useState(85)
+  const [opacity, setOpacity] = useState(DEFAULT_RELIEF_LENS.opacity * 100)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
   useEffect(() => () => request.current?.abort(), [])

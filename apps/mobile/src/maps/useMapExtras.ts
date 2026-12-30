@@ -44,6 +44,7 @@ import {
   linkedExplorerLayers,
   explorerOptions,
   explorerWebLink,
+  parksWebLink,
   readExplorerLayer,
   readWirelessCoverage,
   type ExtraId,
@@ -355,6 +356,7 @@ export function useMapExtras(
         return categories?.webLink(page) ?? page
       }
       if (mode === 'crime') return dates(withParams(url, (params) => crimeHeat && params.set('heatmap', '1')))
+      if (mode === 'parks') return parksWebLink(url, hidden)
       if (!explorer) return url
       const layers = [...new Set(places.map((p) => p.layer))].filter((layer) => !hidden.includes(layer))
       return explorerWebLink(url, layers, range, heat)

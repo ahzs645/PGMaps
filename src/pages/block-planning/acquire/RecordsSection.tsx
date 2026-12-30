@@ -34,16 +34,11 @@ import {
 import { claimTargets, type UseResult } from './received'
 import { draftLetters, type DraftLetter } from './requests'
 import { requestStanding, type RequestStanding } from './status'
+import { localDayOf } from '@/lib/localDay'
 
 const ProvisionLink = lazy(() =>
   import('@/components/legal/ProvisionPreview').then((m) => ({ default: m.ProvisionLink })),
 )
-
-/** Today in the reviewer's own calendar, as YYYY-MM-DD. */
-export function localToday() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 const STATE_TONE: Record<RequestStanding['state'], BadgeTone> = {
   'not-requested': 'neutral',
@@ -167,7 +162,7 @@ function EventForm({
   onRecord: (status: RequestEventStatus, date: string, reference: string) => void
 }) {
   const [status, setStatus] = useState<RequestEventStatus>(requested ? 'received' : 'requested')
-  const [date, setDate] = useState(localToday())
+  const [date, setDate] = useState(localDayOf())
   const [reference, setReference] = useState('')
   const choices = requested ? REQUEST_EVENTS.filter((e) => e !== 'requested') : (['requested'] as const)
   return (
@@ -234,7 +229,7 @@ function ReceivedForm({
   const [title, setTitle] = useState('')
   const [channel, setChannel] = useState(from ?? CHANNEL_CATALOGUE.channels[0].id)
   const [documentDate, setDocumentDate] = useState('')
-  const [receivedOn, setReceivedOn] = useState(localToday())
+  const [receivedOn, setReceivedOn] = useState(localDayOf())
   const [reference, setReference] = useState('')
   const [severed, setSevered] = useState(false)
   const [severedNote, setSeveredNote] = useState('')
@@ -438,7 +433,7 @@ function ReceivedCard({
   keepPacks: (plan: Plan) => Plan
 }) {
   const [problem, setProblem] = useState('')
-  const today = localToday()
+  const today = localDayOf()
   const claims = claimTargets(plan, library, record.block)
   const run = (attempt: (p: Plan) => UseResult) => {
     const first = attempt(plan)
@@ -690,7 +685,7 @@ export function RecordsSection({
   openExport?: (output: BlockPlanningExport) => void
 }) {
   const [entering, setEntering] = useState(false)
-  const today = localToday()
+  const today = localDayOf()
   const gaps = blockGaps(plan, library, block.id, schedule)
   const letters = draftLetters(plan, gaps, today)
   const derived = new Set(gaps.map((g) => g.id))

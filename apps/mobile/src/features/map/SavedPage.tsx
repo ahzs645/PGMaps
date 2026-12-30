@@ -1,5 +1,6 @@
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { useContext, useDeferredValue, useEffect, useState } from 'react'
+import { DangerButton } from '../../components/native/DangerButton'
 import { PageActive } from '../../components/native/FullScreen'
 import { Alert, Share } from 'react-native'
 import { mapApp } from '@/lib/mapApps/catalogue'
@@ -12,14 +13,16 @@ import { samePlace } from '../../state/favourites'
 import { savedHref } from '../explore/favourites'
 import { MapPage, type Destination } from '../../navigation/MapPage'
 import { DownloadsLink, SkiDownloads, type DownloadsLinkProps } from '../../offline/DownloadManager'
-import { DownloadResults, matchingDownloads } from './DownloadResults'
+import { SavedResults, type SavedSearch } from '../../search/SavedResults'
 import { MapIcon } from './MapCatalogue'
 
 export function SavedPage({
   w,
+  search,
   tabHeight,
   destinations,
 }: {
+  search: SavedSearch
   w: DownloadsLinkProps &
     Pick<Workspace, 'saved' | 'popPage' | 'onPageScroll' | 'showFavourite' | 'useArea'> & {
       favourite: Workspace['pageContext']['favourite']
@@ -42,13 +45,9 @@ export function SavedPage({
       setQuery('')
     }
   }, [active, query, value])
-  const term = useDeferredValue(query.trim().toLowerCase())
-  const favourites = term
-    ? w.saved.filter(
-        (item) => item.title.toLowerCase().includes(term) || mapApp(item.mode).title.toLowerCase().includes(term),
-      )
-    : w.saved
-  const downloads = term ? matchingDownloads(w.downloads.areas, term) : []
+  const text = useDeferredValue(query.trim())
+  const term = text.toLowerCase()
+  const favourites = w.saved
   return (
     <MapPage
       title="Saved"
@@ -56,10 +55,10 @@ export function SavedPage({
       tabHeight={tabHeight}
       onPageScroll={w.onPageScroll}
       onClose={() => w.setPanel(null)}
-      search={{ value, hasText: !!query, prompt: 'Search favourites and downloads', onChange: setQuery }}
+      search={{ value, hasText: !!query, prompt: 'Search everything saved here', onChange: setQuery }}
     >
       {!term ? <DownloadsLink w={w} /> : null}
-      {!term || favourites.length ? (
+      {!term ? (
         <FieldGroup.Section title="Favourites">
           {!favourites.length ? <Text>Save a place or map view to find it here.</Text> : null}
           {favourites.map((item, i) => (
@@ -80,22 +79,21 @@ export function SavedPage({
               {item.title}
             </ListItem>
           ))}
-          {!term ? (
-            <FieldGroup.SectionFooter>
-              <Text>Favourites open online. Download an area to use it offline.</Text>
-            </FieldGroup.SectionFooter>
-          ) : null}
+          <FieldGroup.SectionFooter>
+            <Text>Favourites open online. Download an area to use it offline.</Text>
+          </FieldGroup.SectionFooter>
         </FieldGroup.Section>
       ) : null}
-      <DownloadResults areas={downloads} w={w} />
       {term ? <SkiDownloads w={w} search={term} /> : null}
-      {term &&
-      !downloads.length &&
-      !favourites.length &&
-      !w.skiCopies.some((h) => ('ski hills ' + h.name).toLowerCase().includes(term)) ? (
-        <FieldGroup.Section>
-          <Text>No matching favourites or downloads.</Text>
-        </FieldGroup.Section>
+      {text ? (
+        <SavedResults
+          text={text}
+          favourites={w.saved}
+          downloads={w.downloads.areas}
+          search={search}
+          showFavourite={w.showFavourite}
+          useArea={w.useArea}
+        />
       ) : null}
     </MapPage>
   )
@@ -129,7 +127,8 @@ export function FavouriteDetails({ w, item }: { w: Workspace; item: SavedPlace }
         </ListItem>
       </FieldGroup.Section>
       <FieldGroup.Section>
-        <ListItem
+        <DangerButton
+          label="Remove favourite…"
           testID="remove-favourite"
           onPress={() =>
             Alert.alert('Remove favourite?', item.title, [
@@ -137,9 +136,7 @@ export function FavouriteDetails({ w, item }: { w: Workspace; item: SavedPlace }
               { text: 'Remove', style: 'destructive', onPress: () => w.remove(item) },
             ])
           }
-        >
-          Remove favourite…
-        </ListItem>
+        />
       </FieldGroup.Section>
     </>
   )

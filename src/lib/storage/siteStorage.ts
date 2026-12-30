@@ -91,6 +91,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     databases: [{ name: 'pgmaps-packs-v1', stores: ['packs'] }],
   },
   {
+    id: 'design-lab',
+    label: 'Design Lab',
+    detail: 'Your maps, stories, styles and uploaded images.',
+    role: 'work',
+    note: 'Open a copy in Design Lab under Files → Recent designs.',
+    databases: [{ name: 'PGMapsDesignLab' }],
+    href: '/dev/design',
+  },
+  {
     id: 'mini-apps',
     label: 'Mini maps',
     detail: 'Map packages you opened from a ZIP file or link.',
@@ -143,6 +152,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     role: 'work',
     note: 'Remove it in the explorer. Keep the zip to open it again.',
     databases: [{ name: 'pgmaps-drillholes-v1' }],
+    href: '/dev/drillholes',
+  },
+  {
+    id: 'deep-wells',
+    label: 'Deep oil and gas wells',
+    detail: 'Formation tops read from the regulator’s file you opened in the BC drillhole explorer.',
+    role: 'work',
+    note: 'Open drill_csv.zip again to bring them back.',
+    databases: [{ name: 'pgmaps-deep-wells-v1' }],
     href: '/dev/drillholes',
   },
   {
@@ -286,7 +304,7 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
   {
     id: 'trips',
     label: 'Trips',
-    detail: 'Trip plans you made or saved from a link, with the street map of each one saved for offline.',
+    detail: 'Trip plans and street maps saved for offline use with trips and library trails.',
     role: 'work',
     note: 'Change or remove a trip on the Trips page.',
     databases: [{ name: 'pgmaps-trips-v1' }],

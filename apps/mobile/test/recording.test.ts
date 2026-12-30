@@ -36,6 +36,23 @@ vi.mock('expo-notifications', () => ({
   cancelScheduledNotificationAsync: async (id: string) => void phone.waiting.delete(id),
 }))
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'test-route' }))
+const barometer = vi.hoisted(() => ({
+  present: false,
+  heard: undefined as ((r: { pressure: number }) => void) | undefined,
+}))
+vi.mock('expo', () => ({
+  requireOptionalNativeModule: (id: string) =>
+    id === 'ExpoBarometer' && barometer.present
+      ? {
+          isAvailableAsync: async () => true,
+          setUpdateInterval: () => {},
+          addListener: (_event: string, heard: typeof barometer.heard) => {
+            barometer.heard = heard
+            return { remove: () => (barometer.heard = undefined) }
+          },
+        }
+      : null,
+}))
 vi.mock('expo-task-manager', () => ({
   defineTask: (_name: string, fn: typeof task) => {
     task = fn
@@ -59,7 +76,7 @@ vi.mock('expo-sqlite', () => ({
     execSync: (sql: string) => sqlite.exec(sql),
     runSync: (sql: string, ...values: SQLInputValue[]) => sqlite.prepare(sql).run(...values),
     getFirstSync: (sql: string) => sqlite.prepare(sql).get() ?? null,
-    getAllSync: (sql: string) => sqlite.prepare(sql).all(),
+    getAllSync: (sql: string, ...values: SQLInputValue[]) => sqlite.prepare(sql).all(...values),
     withTransactionSync: (job: () => void) => {
       sqlite.exec('BEGIN')
       try {
@@ -81,11 +98,13 @@ beforeEach(() => {
   running = false
   requested = undefined
   sqlite.exec(
-    'DROP TABLE IF EXISTS route; DROP TABLE IF EXISTS fixes; DROP TABLE IF EXISTS segments; DROP TABLE IF EXISTS fix_extra; DROP TABLE IF EXISTS route_options; DROP TABLE IF EXISTS walk',
+    'DROP TABLE IF EXISTS route; DROP TABLE IF EXISTS fixes; DROP TABLE IF EXISTS segments; DROP TABLE IF EXISTS fix_extra; DROP TABLE IF EXISTS fix_pressure; DROP TABLE IF EXISTS route_options; DROP TABLE IF EXISTS walk',
   )
   phone.told.length = 0
   phone.waiting.clear()
   phone.broken = false
+  barometer.present = false
+  barometer.heard = undefined
 })
 afterEach(() => vi.useRealTimers())
 
@@ -307,4 +326,113 @@ it('applies a changed choice to the running recording and keeps recording when a
   expect(progress()).toMatchObject({ stopped: 0, problem: null })
   expect(progress()!.count).toBeGreaterThan(140)
   warned.mockRestore()
+})
+
+it('records past one track’s limit and saves the leg in parts that meet', async () => {
+  const { startRoute, progress, stopRoute, finishRoute } = await import('../src/location/background')
+  await startRoute()
+  await feed(1, 1)
+  expect(progress()?.count).toBe(1)
+  // Written straight into the journal: 6,999 more fixes five seconds and about seven metres apart.
+  const insert = sqlite.prepare('INSERT INTO fixes VALUES(?,?,?,?,?)')
+  sqlite.exec('BEGIN')
+  for (let i = 1; i < 7000; i++) insert.run(start + 1000 + i * 5000, 1 + i * 1e-4, 52, 3, null)
+  sqlite.exec('COMMIT')
+  vi.setSystemTime(start + 1000 + 7000 * 5000)
+  // Past 5,000 the old recording stopped here; this one still takes a fix.
+  await feed(1 + 7000 * 5, 1 + 7000 * 1e-4)
+  expect(progress()).toMatchObject({ count: 7001, stopped: 0 })
+  await stopRoute()
+  const tracks = await finishRoute()
+  expect(tracks.map((t) => t.points.length)).toEqual([5000, 2002])
+  expect(tracks[1].points[0]).toEqual(tracks[0].points.at(-1))
+  expect(new Set(tracks.map((t) => t.id)).size).toBe(2)
+})
+
+it('pauses a full recording and says so instead of losing it', async () => {
+  const { startRoute, progress } = await import('../src/location/background')
+  await startRoute()
+  sqlite.exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<49998)
+    INSERT INTO fixes SELECT ${start}+i,1,52,3,NULL FROM n`)
+  await feed(100, 1.01)
+  expect(progress()).toMatchObject({ count: 50_000, stopped: 1, problem: expect.stringContaining('full') })
+  expect(running).toBe(false)
+  await expect(startRoute(true)).rejects.toThrow()
+})
+
+it('keeps the air pressure at each fix and takes the climb from it', async () => {
+  barometer.present = true
+  const { startRoute, progress, finishRoute, clearRoute } = await import('../src/location/background')
+  await startRoute()
+  await vi.waitFor(() => expect(barometer.heard).toBeDefined())
+  for (let i = 1; i <= 12; i++) {
+    const timestamp = start + i * 5000
+    vi.setSystemTime(timestamp)
+    barometer.heard!({ pressure: 940 - i * 0.6 })
+    barometer.heard!({ pressure: NaN })
+    await task({
+      data: {
+        locations: [
+          {
+            timestamp,
+            coords: { longitude: 1 + i * 1e-3, latitude: 52, accuracy: 3, altitude: 600 + i * 5, altitudeAccuracy: 5 },
+          },
+        ],
+      },
+    })
+  }
+  const now = progress()!
+  expect(now.barometric).toBe(true)
+  const heights = now.samples.map((s) => s.altitude!)
+  expect(heights.at(-1)! - heights[0]).toBeGreaterThan(50)
+  expect(heights.every((h, i) => !i || h > heights[i - 1])).toBe(true)
+  const [track] = await finishRoute()
+  expect(track.barometric).toBe(true)
+  expect(barometer.heard).toBeUndefined()
+  await clearRoute()
+  expect(sqlite.prepare('SELECT count(*) AS n FROM fix_pressure').get()).toEqual({ n: 0 })
+})
+
+it('keeps a saved hike and off-route state through locked-screen batches, restart and resume', async () => {
+  const recorder = await import('../src/location/background')
+  const library = { id: 'hike-a', hash: 'original' }
+  await recorder.startRoute(false, {
+    activity: 'hike',
+    walk: {
+      kind: 'route',
+      name: 'Saved route',
+      path: [
+        [1, 52],
+        [1, 52.02],
+      ],
+      forks: [],
+      library,
+    },
+  })
+  expect(requested).toMatchObject({
+    showsBackgroundLocationIndicator: true,
+    pausesUpdatesAutomatically: false,
+    foregroundService: { killServiceOnDestroy: true },
+  })
+  await feed(1, 1)
+  await feed(71, 1.002)
+  expect(recorder.progress()?.navigation?.warning).toBe(false)
+  await feed(85, 1.0025)
+  expect(recorder.progress()?.navigation?.warning).toBe(true)
+  expect(phone.told.filter((s) => s.startsWith('Off route'))).toHaveLength(1)
+  vi.resetModules()
+  const again = await import('../src/location/background')
+  expect(again.progress()?.walk?.library).toEqual(library)
+  await feed(100, 1.003)
+  expect(phone.told.filter((s) => s.startsWith('Off route'))).toHaveLength(1)
+  await again.stopRoute()
+  await feed(120, 1.0035)
+  expect(again.progress()?.count).toBe(4)
+  await again.startRoute(true)
+  await feed(140, 1.001)
+  await feed(165, 1)
+  expect(again.progress()?.navigation?.warning).toBe(false)
+  expect((await again.finishRoute()).length).toBe(2)
+  await again.clearRoute()
+  expect(again.progress()).toBeNull()
 })

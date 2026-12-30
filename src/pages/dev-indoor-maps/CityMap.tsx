@@ -1,16 +1,19 @@
+import { cn } from '@/lib/utils'
 import type { AccessView } from './AccessEditLayers'
 import { shutColour } from './drawShut'
 import { ShutEntrances } from './ShutEntrances'
 import type { ShutPlace } from './shutPlaces'
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop, SHORT } from './mobileToolbar'
-import { doorWalks } from './deckWalk'
+import { deckWalk, doorWalks, type DeckWalk } from './deckWalk'
 import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
-import { outdoorRoute, pathCeiling } from './outdoorVisibility'
+import { outdoorRoute, pathsShown } from './outdoorVisibility'
+import type { Theatre } from './hallFrames'
 import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
 import { CampusGround, CampusModel } from './CampusModel'
+import { LOWEST_ROAD } from './creekNames'
 import { campusThen, PLANNED } from './campusHistory'
 import { stallColours } from './groundLook'
 import { historyColours } from './historyColours'
@@ -18,7 +21,6 @@ import type { HistoryRead } from './state/history'
 import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
-import type { Map as MapGL } from 'maplibre-gl'
 import {
   lazy,
   Suspense,
@@ -56,21 +58,21 @@ import { StallNumbers } from './StallNumbers'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
 import { doorwayLines, initialDraft, type Journey } from './campusJourney'
-import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
+import { FloorLayers, type FloorPicker, type Storeys, type WholeBuildings } from './FloorLayers'
 import { FitButton, FitSlot } from './FitButton'
 import { fenceThing, type FencedArea } from './fencePieces'
 import { isBump } from './bumpPieces'
 import { marksOfYear, markThings } from './markThings'
 import { sceneryThings } from './sceneryPieces'
 import { signThing, stands } from './signPieces'
-import { STANDING_SINCE } from './standing'
+import { STANDING_SINCE, standingPieces } from './standing'
 import { treeThing } from './treePieces'
 import { buildingLookAtom } from './state/buildingLook'
 import { labelsOffAtom } from './state/mapLabels'
 import { fencesShownAtom, signsShownAtom, treesShownAtom, useTrees } from './state/standing'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
 import {
-  storeyElevation,
+  storeyRise,
   venueFrame,
   venueOf,
   venues,
@@ -104,10 +106,10 @@ import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
 import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } from './presentation'
-import { ranksWithout, type RoomLabel } from './roomLabels'
+import { mapScale, ranksWithout, type RoomLabel } from './roomLabels'
 import { snowLegend } from './snow'
 import { useIndoorMaterials } from './state/buildingLook'
-import { headingOf, stepCamera } from './stepCamera'
+import { floorStepZoom, guideColumn, headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
 const PlaceEditLayers = lazy(() => import('./PlaceEditLayers'))
@@ -168,9 +170,7 @@ export type Aim =
   | { at: 'ground'; point: XY }
 
 /** The map looks at the ground. A floor above or below it appears farther back or nearer when tilted. */
-function onStorey(map: MapGL, center: XY, storey: DisplayStorey, pitch: number, bearing: number): XY {
-  const ground = map.queryTerrainElevation(center)
-  const rise = ground ? storeyElevation(storey) - ground : 0
+function onStorey(center: XY, rise: number, pitch: number, bearing: number): XY {
   const back = (rise * Math.tan((pitch * Math.PI) / 180)) / 111320
   const way = (bearing * Math.PI) / 180
   return [center[0] + (Math.sin(way) * back) / Math.cos((center[1] * Math.PI) / 180), center[1] + Math.cos(way) * back]
@@ -190,35 +190,24 @@ function FollowCamera({
 }) {
   const { map, isLoaded } = useMap()
   const above = useEffectEvent(() => flat)
-  // The step whose view was left, by moving the map or turning the phone, until it is asked for again.
+  // A visitor who panned away keeps their view until they ask to return or change steps.
   const [left, setLeft] = useState<readonly XY[]>()
-  const [again, setAgain] = useState(0)
   useEffect(() => {
-    if (!map || !isLoaded) return
-    const leave = (event: object) => {
-      if ('originalEvent' in event && event.originalEvent) setLeft(points)
-    }
-    const turned = () => setAgain((n) => n + 1)
-    map.on('movestart', leave)
-    window.addEventListener('orientationchange', turned)
-    return () => {
-      map.off('movestart', leave)
-      window.removeEventListener('orientationchange', turned)
-    }
-  }, [map, isLoaded, points])
-  useEffect(() => {
-    if (!map || !isLoaded || !points?.length) return
+    if (!map || !isLoaded || !points?.length || left === points) return
     const heading = headingOf(points) ?? map.getBearing()
+    const container = map.getContainer()
+    let width: number, height: number
     const step = (flat: boolean) => {
-      const container = map.getContainer()
-      const { clientWidth: width, clientHeight: height } = container
+      width = container.clientWidth
+      height = container.clientHeight
       const compact = width < 700
       // On a phone held sideways the cards stand to the left of the map, not over and under it.
-      const beside = window.matchMedia(SHORT).matches ? 288 : 0
+      const beside = window.matchMedia(SHORT).matches ? guideColumn(width, height) : 0
       const { center, zoom, bearing } = stepCamera(
         points,
         {
-          width: width - beside,
+          width,
+          left: beside,
           height,
           // Clear of the cards, which fill a phone's width.
           top: beside ? 40 : cameraTop(container, compact ? 150 : 110, 0.4),
@@ -229,16 +218,32 @@ function FollowCamera({
         heading,
       )
       const pitch = flat ? 0 : TILT
+      if (!storey) return { center, zoom, bearing, pitch }
+      const rise = storeyRise(storey, map.queryTerrainElevation(center) ?? 0)
+      const risePixels = rise * mapScale(zoom, center[1])
       return {
-        center: storey ? onStorey(map, center, storey, pitch, bearing) : center,
-        zoom,
+        center: onStorey(center, rise, pitch, bearing),
+        zoom: Math.max(INSIDE + 0.3, floorStepZoom(zoom, risePixels, height, pitch, map.getVerticalFieldOfView())),
         bearing,
         pitch,
-        offset: [beside / 2, 0] as [number, number],
       }
     }
+    const leave = (event: object) => {
+      if ('originalEvent' in event && event.originalEvent) setLeft(points)
+    }
+    // CampusTilt refits a move in progress. A settled step also needs to follow the actual map
+    // dimensions when the cards move to one side, including on a split screen without a rotation.
+    const resized = () => {
+      if (container.clientWidth !== width || container.clientHeight !== height) flight.start(map, step, above(), 0)
+    }
     flight.start(map, step, above(), 600)
-  }, [map, isLoaded, points, storey, flight, again])
+    map.on('movestart', leave)
+    map.on('resize', resized)
+    return () => {
+      map.off('movestart', leave)
+      map.off('resize', resized)
+    }
+  }, [map, isLoaded, points, storey, flight, left])
   if (!points || left !== points) return null
   return (
     <Button
@@ -246,11 +251,19 @@ function FollowCamera({
       variant="outline"
       touchSize="lg"
       data-map-chrome
-      className="absolute bottom-[calc(12rem+env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md md:bottom-4 [@media(max-height:500px)]:bottom-4 [@media(max-height:500px)]:left-[60%]"
-      onClick={() => {
-        setLeft(undefined)
-        setAgain((n) => n + 1)
-      }}
+      className={cn(
+        'absolute left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md',
+        'bottom-[calc(min(14rem,40%+1rem)+env(safe-area-inset-bottom))]',
+        // In the shortest portrait view the cards use up to 28% and 40%, leaving the middle at 44%.
+        '[@media(max-height:500px)_and_(max-width:467px)]:bottom-[56%]',
+        '[@media(max-height:500px)_and_(max-width:467px)]:translate-y-1/2',
+        '[@media(max-height:500px)_and_(min-width:468px)]:bottom-[calc(1rem+env(safe-area-inset-bottom))]',
+        // The landscape column is fixed in CSS pixels. Text can grow independently of it.
+        '[@media(max-height:500px)_and_(min-width:468px)]:left-[calc(50%+144px)]',
+        '[@media(max-height:500px)_and_(min-width:468px)]:max-w-[calc(100%-304px)]',
+        '[@media(max-height:500px)]:w-max [@media(max-height:500px)]:whitespace-normal [@media(max-height:500px)]:px-1',
+      )}
+      onClick={() => setLeft(undefined)}
     >
       <Navigation /> Back to this step
     </Button>
@@ -370,7 +383,7 @@ function CampusCamera({
     go((flat) => {
       const pitch = flat ? 0 : TILT
       const at = (center: XY, zoom: number) => ({
-        center: onStorey(map, center, storey, pitch, bearing),
+        center: onStorey(center, storeyRise(storey, map.queryTerrainElevation(center) ?? 0), pitch, bearing),
         zoom,
         bearing,
         pitch,
@@ -503,18 +516,36 @@ export interface ShownStats {
 /** The trip on the map: its outdoor part, if any, and its floors. */
 export type ShownTrip = Partial<Pick<Journey, 'overview'>> & { floors: JourneyFloors }
 /** Whether rooms are on show, and whose. */
-export type Seen = { inside: boolean; venue: Venue; agora?: boolean; outside?: boolean }
+export type Seen = {
+  inside: boolean
+  venue: Venue
+  agora?: boolean
+  outside?: boolean
+  /** The map is close enough for a floor, whether or not one is open. */
+  close?: boolean
+}
 
 const noAreas: readonly ClosedArea[] = []
 const noSigns: readonly CampusMark[] = []
 const noFences: readonly FencedArea[] = []
 const nothingShut: readonly ShutPlace[] = []
 const noLabels: ReadonlySet<LabelGroup> = new Set()
+/** While the buildings are off, a floor has none to stay behind. */
+const noneWhole: { readonly current: WholeBuildings } = { current: {} }
 /** The access editor's own drawings and taps, over whatever part of campus is on show. */
 export interface AccessOnMap {
   layers: (view: AccessView) => ReactNode
   /** The badge of something shut was tapped. */
   onTap: (id: string) => void
+}
+
+/** The same deck for as long as the lines on it are the same: with another one the whole model is built again. */
+function useSameDeck(deck?: DeckWalk) {
+  const key = useMemo(() => deck && JSON.stringify([deck.approaches, ...deck.segments]), [deck])
+  const [kept, setKept] = useState({ key, deck })
+  if (kept.key === key) return kept.deck
+  setKept({ key, deck })
+  return deck
 }
 
 export default function CityMap({
@@ -525,7 +556,7 @@ export default function CityMap({
   aim,
   storeys,
   compareFourth,
-  steps,
+  theatre,
   doors,
   vestibuleMode,
   indoorPaths,
@@ -576,8 +607,8 @@ export default function CityMap({
   aim: Aim
   storeys: Storeys
   compareFourth: boolean
-  /** The lecture theatres' steps instead of a flat floor. */
-  steps: boolean
+  /** The lecture theatres' flat floor, their steps, or those with the seats. */
+  theatre: Theatre
   doors: DoorDisplay
   vestibuleMode: VestibuleMode
   indoorPaths?: IndoorPaths
@@ -662,19 +693,18 @@ export default function CityMap({
   const tapShut = accessEditor?.onTap ?? setTapped
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
-  const standing = useRef<Float32Array | undefined>(undefined)
-  const stood = useRef<Record<string, Float32Array | undefined>>({})
-  const keepStanding = useCallback((layer: string, vertices?: Float32Array) => {
-    stood.current[layer] = vertices
-    const all = Object.values(stood.current).filter((own) => own !== undefined)
-    const joined = new Float32Array(all.reduce((sum, { length }) => sum + length, 0))
-    all.reduce((from, own) => (joined.set(own, from), from + own.length), 0)
-    standing.current = all.length ? joined : undefined
+  const [standing] = useState(standingPieces)
+  const whole = useRef<WholeBuildings>({})
+  const keepWhole = useCallback((buildings: WholeBuildings) => {
+    whole.current = { ...whole.current, ...buildings }
   }, [])
-  // They are left out until they are asked for, but their own editors always show them.
-  const edited = placeEditor ? 'signs' : accessEditor ? 'fences' : undefined
-  const signsShown = useAtomValue(signsShownAtom) || edited === 'signs'
-  const fencesShown = useAtomValue(fencesShownAtom) || edited === 'fences'
+  // A visitor's are left out until they are asked for. The editor has its own switches, in its Layers menu.
+  const ownShown = {
+    signs: useAtomValue(signsShownAtom),
+    fences: useAtomValue(fencesShownAtom),
+    trees: useAtomValue(treesShownAtom),
+  }
+  const { signs: signsShown, fences: fencesShown, trees: treesShown } = editorView ?? ownShown
   // A visitor's choice. The editors always show what there is to edit.
   const ownOff = useAtomValue(labelsOffAtom)
   const labelsOff = editorView ? noLabels : ownOff
@@ -691,7 +721,7 @@ export default function CityMap({
     ],
     [signs, fences, signsShown, fencesShown, early, past, look],
   )
-  const treeList = useTrees(useAtomValue(treesShownAtom) && !early)
+  const treeList = useTrees(treesShown && !early)
   const trees = useMemo(() => treeList?.map((tree) => treeThing(tree, look)), [treeList, look])
   const bumps = useMemo(() => signs.filter(isBump), [signs])
   // An aerial photo shows its own curbs and speed bumps.
@@ -709,6 +739,11 @@ export default function CityMap({
     () => createTrailData(network, planner?.slopes?.steepest, deckFit),
     [network, planner?.slopes, deckFit],
   )
+  const editingPaths = !!pathEditor
+  // The buildings hide the edited lines under the raised decks, so the model draws those there.
+  const editedDeck = useSameDeck(
+    useMemo(() => (editingPaths ? deckWalk(network, fit) : undefined), [editingPaths, network, fit]),
+  )
   const paths = useMemo(() => {
     try {
       const rows = reviewEntrances({ ...visitor, network }, fit)
@@ -724,7 +759,6 @@ export default function CityMap({
   const doorways = paths?.doorways
   // Over terrain the map keeps its picture of the ground once a source has nothing there any more, so a door that
   // was taken out stayed in view until the map moved. A new layer draws the ground again.
-  const editingPaths = !!pathEditor
   const doorwaysDrawn = useMemo(() => (editingPaths ? JSON.stringify(doorways) : undefined), [editingPaths, doorways])
   const sportFocus = aim.at === 'sport'
   // Fitting the campus again from the map's own button holds until the page asks for something else.
@@ -736,8 +770,11 @@ export default function CityMap({
   const step = arrival && storeys[venueOf(arrival.storey)] === arrival.storey ? arrival : leave
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   // So are rooms coloured by distance, which are read as a whole floor.
+  // The editor's buildings stay whole until a floor is asked for.
+  const opens = editorView ? editorView.floors || !!trip : !planner
+  const bare = !!editorView && !editorView.buildings
   const inside =
-    (!planner || pathView === 'floor') &&
+    opens &&
     !review &&
     !planEditor &&
     !sportFocus &&
@@ -746,6 +783,7 @@ export default function CityMap({
     !outline &&
     !past &&
     (seen.inside || (!!trip && !overview) || !!step || !!stats?.tint)
+  const floor1Open = inside && !planEditor && (storeys.main === '1' || storeys.main === 'B')
   const outside = useMemo(
     () =>
       overview && outdoorRoute(overview, inside ? storeys : undefined, activeStep, inside ? (covered ?? null) : null),
@@ -756,13 +794,14 @@ export default function CityMap({
   // A floor change only switches the visibility filter on the same sources.
   const modeled = covered ? walks : undefined
   const working = useMemo(() => {
-    if (!modeled) return data.working
-    const hidden = new globalThis.Map<string, unknown>(data.upperWalk?.segments)
-    for (const walk of modeled) for (const id of walk.edges ?? []) hidden.set(id, true)
+    if (!modeled && !bare) return data.working
+    // With the buildings off nothing holds the raised strips up, so the ground has those lines too.
+    const hidden = new globalThis.Map<string, unknown>(bare ? undefined : data.upperWalk?.segments)
+    for (const walk of modeled ?? []) for (const id of walk.edges ?? []) hidden.set(id, true)
     return groundTraces(network, data.levels, hidden)
-  }, [data, network, modeled])
+  }, [data, network, modeled, bare])
   const filter = useMemo(
-    () => (inside && covered ? ['<=', ['get', 'level'], pathCeiling(covered)] : undefined),
+    () => (inside && covered ? ['<=', ['get', 'level'], pathsShown(covered)] : undefined),
     [inside, covered],
   )
   const traces = { ...data, working, filter }
@@ -787,11 +826,12 @@ export default function CityMap({
   )
   const shelterAt = useMemo(() => [data.shelter.coordinate], [data.shelter])
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
+  const markedBuildings = useMemo(() => [...numbersAt, ...shelterAt], [numbersAt, shelterAt])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
-    onSeen({ inside, venue, agora, outside: shell })
+    onSeen({ inside, venue, agora, outside: shell, close: seen.inside })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the page's setter; only what is seen matters
-  }, [inside, venue, agora, shell])
+  }, [inside, venue, agora, shell, seen.inside])
   const dark = useDark()
   const palette = campusPalette(dark)
   const drawn = new Set<string>()
@@ -838,7 +878,7 @@ export default function CityMap({
     const frame = venueFrame(venueOf(step.storey), fit)
     return step.points.map(([x, z]) => frame.at(x, z))
   }, [step, fit])
-  const materials = useIndoorMaterials(inside && storeys.main !== '5')
+  const { materials } = useIndoorMaterials(inside && storeys.main !== '5')
   const campusLegend = [
     ...(sloped ? slopeLegend() : []),
     ...snowLegend(priority),
@@ -937,14 +977,14 @@ export default function CityMap({
               showCompass
               draggableCompass
               // On a phone a followed step's card stands here.
-              className={activeStep === undefined ? undefined : 'max-sm:hidden'}
+              className={cn('indoor-map-tools', activeStep !== undefined && 'max-sm:hidden')}
             >
               {/* The picker opens downwards. Keep its choices above the legend and phone sheet,
                   and over the fit button that comes after it. */}
               <div className="relative z-10 order-first">
                 <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase}>
                   <BuildingLookChoice />
-                  <StandingChoice editing={edited} />
+                  {!editorView && <StandingChoice />}
                 </MapBasemapControl>
               </div>
               <div ref={setFitSlot} className="contents" />
@@ -954,8 +994,8 @@ export default function CityMap({
         >
           {/* Keep relief shading in Paths and slopes. Toggling it on indoor
             zooms also reloads elevation tiles at every floor transition. */}
-          <CampusGround shaded={base === 'map' && !!planner} dark={dark} />
-          <SatelliteImagery visible={base === 'satellite'} />
+          <CampusGround shaded={base === 'map' && !!planner} dark={dark} open={floor1Open} />
+          <SatelliteImagery visible={base === 'satellite'} beforeId={dark ? undefined : LOWEST_ROAD} />
           {/* Before the views that frame a route, whose own camera move then has the last word. */}
           <CampusTilt flat={flat || outline || !!planEditor} flight={flight} />
           <InsideWatch aim={looking} onChange={setSeen} />
@@ -978,17 +1018,19 @@ export default function CityMap({
               flight={flight}
             />
           )}
-          {((campus && !outline) || (planner && !flat)) && (
+          {((campus && !outline) || (planner && (!flat || !!pathEditor))) && (
             <CampusModel
               fit={fit}
               floors={floors}
-              onStanding={keepStanding}
+              onStanding={standing.keep}
+              open={floor1Open}
+              onWhole={keepWhole}
               dark={dark && base === 'map'}
-              upperWalk={data.upperWalk}
-              outdoorPaths={outdoorPaths || !!planner}
+              upperWalk={data.upperWalk ?? editedDeck}
+              outdoorPaths={(outdoorPaths || !!planner) && !bare}
               walks={outdoorPaths ? walks : undefined}
               entrances={network}
-              strength={editorView?.outside}
+              strength={bare ? 0 : editorView?.outside}
               then={then}
               site={past?.read.site}
               areas={past?.read.history.areas}
@@ -999,18 +1041,19 @@ export default function CityMap({
               trees={trees}
             />
           )}
-          {(seen.near || inside) && !planEditor && (
+          {/* Without the buildings, a floor that waits would leave its own walls standing. */}
+          {((seen.near && !bare) || inside) && !planEditor && (
             <FloorLayers
               ref={floors}
-              entrances={network}
               standing={standing}
+              whole={bare ? noneWhole : whole}
               campus={visitor}
               fit={fit}
               dark={dark}
               storeys={storeys}
               compareFourth={compareFourth}
               shown={inside}
-              steps={steps}
+              theatre={theatre}
               doors={doors}
               vestibuleMode={vestibuleMode}
               indoorPaths={indoorPaths}
@@ -1065,7 +1108,7 @@ export default function CityMap({
               onStep={onStep}
             />
           ) : null}
-          {!campus && !planEditor && (
+          {(!campus || bare) && !planEditor && (
             <MapLineLayer
               data={outlines}
               layerOrder={10}
@@ -1108,7 +1151,17 @@ export default function CityMap({
               <PlaceEditLayers floors={floors} onChoose={placeEditor.onChoose} />
             </Suspense>
           ) : (
-            campus && !trip && marks && <OutdoorMarks marks={marks} chosen={chosenMark} onMark={onMark} />
+            (campus || pathEditor) &&
+            !trip &&
+            marks && (
+              <OutdoorMarks
+                marks={marks}
+                chosen={chosenMark}
+                avoid={numbered && !labelsOff.has('buildings') ? markedBuildings : shelterAt}
+                onMark={onMark}
+                passive={editorView?.quietMarks}
+              />
+            )
           )}
           {numbered && !labelsOff.has('buildings') && (
             <BuildingNumbers

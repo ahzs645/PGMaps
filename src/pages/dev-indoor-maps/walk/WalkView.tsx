@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Settings2 } from 'lucide-react'
+import { ArrowLeft, Images, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConditionsFields, useNow, useStoredConditions } from '@/components/ui/light-conditions'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -13,8 +13,12 @@ import { SelectField } from '@/components/ui/form-field'
 import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { resolveLight, type ResolvedLight } from '@/lib/engines/conditions'
+import { server } from '../photos/photoServer'
+import { spotText } from '../photos/sight'
 import { readSpot, spotAddress, spots, type Spot } from './address'
+import { aimed, firstHit } from './aim'
 import { listen, STICK } from './controls'
+import { seatShows } from './seats'
 import {
   WALK_CONDITIONS,
   WALK_CONDITIONS_KEY,
@@ -30,11 +34,14 @@ import { metres, placeOf } from './outdoors'
 import { createWalkStage } from './stage'
 import { useIndoors } from './useIndoors'
 import { useWorld } from './useWorld'
-import { facing, waysNear } from './ways'
+import { doorAhead, facing, waysNear } from './ways'
 import type { Indoors } from './indoor.worker'
 import type { IndoorWay } from './indoorWays'
-import { slabOf, zeroOf } from './storeys'
-import { storeyName, type Storey } from '../mapFloors'
+import { standsAt } from './storeys'
+import { drawnSpot } from './venueFrames'
+import type { Theatre } from '../hallFrames'
+import { storeyName, venueOf, type Storey } from '../mapFloors'
+import { TheatreSeats } from '../TheatreSeats'
 import { looking, standing, stepped, turned, type Looking, type Walker } from './walker'
 import type { World } from './world'
 
@@ -46,8 +53,14 @@ interface Stage {
   dispose: () => void
 }
 type OwnStage = ReturnType<typeof createWalkStage>
+/** The month that the light is of: today's, unless a date was chosen. */
+const monthOf = ({ moment }: ResolvedLight) => new Date(moment.instant).getMonth() + 1
 /** Where someone is on their way to on a floor: the other end of a door, a stair or a lift, or a spot. */
-type Going = { floor: Storey; way: IndoorWay } | { floor: Storey; spot: Spot }
+type Going = { floor: Storey; way: IndoorWay; walked?: boolean } | { floor: Storey; spot: Spot }
+/** The lens, degrees from top to bottom, as each stage has it. */
+const lensOf = (box: HTMLElement) => (box.clientWidth < box.clientHeight ? 78 : 62)
+/** Pixels that a click may move. More is looking round. */
+const CLICK = 5
 /** A still picture is drawn again this often, milliseconds, for what an engine has loaded since. */
 const STILL = 500
 const PLACE = { lng: -122.814, lat: 53.8925 }
@@ -59,15 +72,21 @@ function setDown(spot: Spot, world: World, feet: ReturnType<typeof footing>): Wa
   return standing([x, feet.under(x, z, ground.under(x, z, 900, 0, 300) ?? 760, 0.6) ?? 760, z], spot.bearing)
 }
 
+const slabAt = (floor: Storey, x: number, z: number) => standsAt(floor, ...drawnSpot(venueOf(floor), [x, z]))
 /** The same on a floor of a building. */
 function setInside(going: Going, feet: ReturnType<typeof footing>, bearing: number): Walker {
   if ('way' in going) {
     const { at, y } = going.way.to
-    return standing([at[0], feet.under(...at, y, 0.6, 1.2) ?? y, at[1]], facing(going.way, bearing))
+    return standing(
+      [at[0], feet.under(...at, y, 0.6, 1.2) ?? y, at[1]],
+      going.walked ? bearing : facing(going.way, bearing),
+    )
   }
   const [x, z] = metres.at([going.spot.lng, going.spot.lat])
-  const slab = zeroOf(going.floor) + slabOf(going.floor)
-  return standing([x, feet.under(x, z, slab, 1.6, 3) ?? slab, z], going.spot.bearing)
+  const slab = slabAt(going.floor, x, z)
+  const { up } = going.spot
+  const foot = up === undefined ? feet.under(x, z, slab, 1.6, 3) : feet.under(x, z, slab + up, 0.3, 3)
+  return standing([x, foot ?? slab, z], going.spot.bearing)
 }
 
 export default function WalkView() {
@@ -103,10 +122,12 @@ export default function WalkView() {
   const walker = useRef<Walker>(undefined)
   const lit = useRef(light)
   const stages = useRef<Stage[]>([])
+  const ownStage = useRef<OwnStage>(undefined)
   const first = useRef(params.get('at'))
   useEffect(() => {
     lit.current = light
     for (const stage of stages.current) stage.light(light)
+    ownStage.current?.season(monthOf(light))
   }, [light])
   const feet = useMemo(() => world && footing(world.parts, world.footholds), [world])
 
@@ -116,10 +137,15 @@ export default function WalkView() {
   })
   const { indoors, trouble: shutOut } = useIndoors(going?.floor)
   const [near, setNear] = useState<IndoorWay[]>([])
+  const [bySeats, setBySeats] = useState(false)
   const here = useRef<{ rooms?: Indoors; feet?: ReturnType<typeof footing>; ways: readonly IndoorWay[] }>({ ways: [] })
   /** Has the stages show where the viewer is now. */
   const arrange = useRef<() => void>(undefined)
   const [inside, setInsideOf] = useState<Storey>()
+  const [theatre, setTheatre] = useState<Theatre>('seats')
+  const seats = useRef(theatre)
+  /** Whether a click looks for photos, and so opens no table. */
+  const seeking = useRef(false)
   const goOutside = useCallback(
     (to: (feet: ReturnType<typeof footing>, world: World) => Walker) => {
       if (!world || !feet) return
@@ -144,15 +170,26 @@ export default function WalkView() {
     setNear([])
     arrange.current?.()
   }, [going, indoors])
+  /** Someone who `walked` into a door goes on as they looked, or one who went backwards would turn and go back. */
   const take = useCallback(
-    (way: IndoorWay) => {
+    (way: IndoorWay, walked = false) => {
       const { to } = way
-      if (to.floor !== 'outdoors') return setGoing({ floor: to.floor, way })
-      const bearing = facing(way, walker.current?.bearing ?? 0)
+      if (to.floor !== 'outdoors') return setGoing({ floor: to.floor, way, walked })
+      const before = walker.current?.bearing ?? 0
+      const bearing = walked ? before : facing(way, before)
       goOutside((feet) => standing([to.at[0], feet.under(...to.at, to.y, 0.8, 1.5) ?? to.y, to.at[1]], bearing))
     },
     [goOutside],
   )
+  /** Has someone who walks into a door go through it, once each time that they come to it. */
+  const enter = useRef<(way: IndoorWay | undefined) => void>(undefined)
+  useEffect(() => {
+    let at: IndoorWay | undefined
+    enter.current = (way) => {
+      if (way && way !== at) take(way, true)
+      at = way
+    }
+  }, [take])
 
   useEffect(() => {
     const host = box.current
@@ -193,6 +230,9 @@ export default function WalkView() {
         own = undefined
       }
       own?.show(rooms)
+      own?.theatre(seats.current)
+      own?.season(monthOf(lit.current))
+      ownStage.current = own
       engineBox.classList.toggle('invisible', needed)
       stages.current = [own, ready && needed ? undefined : engine].filter((stage) => !!stage)
       for (const stage of stages.current) stage.light(lit.current)
@@ -223,7 +263,15 @@ export default function WalkView() {
     settle()
     const watch = new ResizeObserver(fit)
     watch.observe(host)
-    const controls = listen(host, stick.current, knob.current, () => (host.clientWidth < host.clientHeight ? 78 : 62))
+    const controls = listen(
+      host,
+      stick.current,
+      knob.current,
+      () => lensOf(host),
+      (across, up) => {
+        if (!seeking.current && own?.turnTable(across, up)) shown = ''
+      },
+    )
     let frame = 0
     let last = performance.now()
     let shownAt = 0
@@ -238,6 +286,9 @@ export default function WalkView() {
         seconds,
         here.current.feet ?? feet,
       )
+      const walks = Math.hypot(asked.ahead, asked.right) > 0.05
+      const heading = walker.current.bearing + (Math.atan2(asked.right, asked.ahead) * 180) / Math.PI
+      enter.current?.(walks ? doorAhead(here.current.ways, walker.current.foot, heading) : undefined)
       const view = looking(walker.current)
       const picture = [...view.eye, view.bearing, view.pitch, JSON.stringify(lit.current)].join()
       if (picture === shown && time - shownAt < STILL) return
@@ -267,7 +318,9 @@ export default function WalkView() {
       const at = walker.current
       if (!at) return
       const [lng, lat] = placeOf(at.foot[0], at.foot[2])
-      const address = spotAddress({ lng, lat, bearing: at.bearing, floor: here.current.rooms?.floor })
+      const floor = here.current.rooms?.floor
+      const up = floor && at.foot[1] - slabAt(floor, at.foot[0], at.foot[2])
+      const address = spotAddress({ lng, lat, bearing: at.bearing, floor, up })
       if (address === told) return
       const moved = told !== ''
       told = address
@@ -289,6 +342,7 @@ export default function WalkView() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (!walker.current) return
+      setBySeats(!!ownStage.current?.bySeats(looking(walker.current).eye))
       const found = waysNear(here.current.ways, walker.current.foot)
       nearest.current = found[0]
       setNear((was) => (was.length === found.length && was.every((way, i) => way === found[i]) ? was : found))
@@ -306,6 +360,31 @@ export default function WalkView() {
     }
   }, [take])
 
+  /** The next click is for the photos of what is there. */
+  const [finding, setFinding] = useState(false)
+  useEffect(() => {
+    seeking.current = finding
+  }, [finding])
+  const [missed, setMissed] = useState(false)
+  const pressed = useRef<[number, number]>(undefined)
+  function find(event: { clientX: number; clientY: number }) {
+    const host = box.current
+    const from = pressed.current
+    if (!finding || !world || !host || !walker.current || !from) return
+    if (Math.hypot(event.clientX - from[0], event.clientY - from[1]) > CLICK) return
+    const { left, top, width, height } = host.getBoundingClientRect()
+    const at = { x: (event.clientX - left) / width, y: (event.clientY - top) / height }
+    const view = looking(walker.current)
+    const { rooms } = here.current
+    const there = (rooms ?? world).parts.filter(({ id }) => seatShows(id, theatre))
+    const hit = firstHit(there, view.eye, aimed(view, at, width / height, lensOf(host)))
+    if (!hit) return setMissed(true)
+    const [lng, lat] = placeOf(hit.at[0], hit.at[2])
+    setParams({
+      view: 'photos',
+      spot: spotText({ lng, lat, height: hit.at[1], floor: rooms?.floor, facing: hit.facing }),
+    })
+  }
   const go = useCallback(
     (id: string) => {
       const spot = spots.find((one) => one.id === id)
@@ -329,7 +408,11 @@ export default function WalkView() {
         ref={box}
         role="application"
         aria-label="Campus on foot. Drag to look round. Walk with W, A, S and D or the arrow keys."
-        className="absolute inset-0 touch-none select-none"
+        className={'absolute inset-0 touch-none select-none ' + (finding ? 'cursor-crosshair' : '')}
+        onPointerDown={(event) => {
+          pressed.current = [event.clientX, event.clientY]
+        }}
+        onPointerUp={find}
       />
       {(!drawnBy || trouble) && (
         <p role="status" className="absolute inset-x-0 top-1/2 text-center text-sm">
@@ -354,7 +437,10 @@ export default function WalkView() {
               <Settings2 /> View
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-80 space-y-3">
+          <PopoverContent
+            align="start"
+            className="max-h-[var(--radix-popover-content-available-height)] w-80 space-y-3 overflow-y-auto"
+          >
             <SelectField label="Go to" value="" onValueChange={go}>
               <option value="">Choose a place</option>
               {spots.map(({ id, name }) => (
@@ -363,6 +449,16 @@ export default function WalkView() {
                 </option>
               ))}
             </SelectField>
+            {inside && indoors?.parts.some(({ id }) => id === 'seats') && (
+              <TheatreSeats
+                value={theatre}
+                onChange={(next) => {
+                  seats.current = next
+                  setTheatre(next)
+                  arrange.current?.()
+                }}
+              />
+            )}
             <ConditionsFields
               value={conditions}
               onChange={setConditions}
@@ -383,6 +479,18 @@ export default function WalkView() {
             />
           </PopoverContent>
         </Popover>
+        {server && (
+          <Button
+            variant={finding ? 'default' : 'secondary'}
+            aria-pressed={finding}
+            onClick={() => {
+              setFinding(!finding)
+              setMissed(false)
+            }}
+          >
+            <Images /> Find photos
+          </Button>
+        )}
       </div>
       {drawnBy && (
         <div
@@ -391,10 +499,21 @@ export default function WalkView() {
         >
           {shutOut ? (
             <p>{shutOut}</p>
+          ) : finding ? (
+            <p>
+              {missed
+                ? 'Nothing is there. Try a wall, a door or the ground.'
+                : `${touch ? 'Tap' : 'Click'} anything to see its photos`}
+            </p>
           ) : opening ? (
             <p>Opening {storeyName(going.floor)}…</p>
           ) : (
-            inside && <p>{storeyName(inside)}</p>
+            inside && (
+              <p>
+                {storeyName(inside)}
+                {bySeats && ` · ${touch ? 'Tap' : 'Click'} a seat to open its table or put it away`}
+              </p>
+            )
           )}
         </div>
       )}
@@ -420,7 +539,8 @@ export default function WalkView() {
       </div>
       {drawnBy && !touch && (
         <p className="pointer-events-none absolute bottom-3 left-3 rounded bg-black/50 px-2 py-1 text-xs text-white">
-          Drag to look. W A S D or arrows to walk, Shift to run, Enter for a door or stairs beside you.
+          Drag to look. W A S D or arrows to walk, Shift to run. Walk into a door to go through it. Enter for stairs
+          beside you.
         </p>
       )}
     </div>

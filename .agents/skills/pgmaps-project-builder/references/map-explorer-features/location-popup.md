@@ -13,3 +13,6 @@ domain-specific record normalization in the adapter.
 
 For a GeoJSON point with source details, the popup shows its region, month,
 theme tags, and HTTPS story link.
+
+For measured points, display the group and each visible status and value at
+the exact named location. Preserve missing values and coincident statuses.

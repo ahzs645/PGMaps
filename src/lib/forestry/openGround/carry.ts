@@ -3,7 +3,7 @@
  * a picture and the streams only: nothing is stored, and it goes when the page is reloaded.
  */
 import { mercatorY } from '@/lib/mapSheet/scale'
-import { pointInPolygons } from '../seedTransfer/fgb'
+import { pointInPolygons } from '@/lib/geo/pointInRing'
 import { TIMBER } from './classes'
 import type { Frame } from './grid'
 
@@ -71,7 +71,7 @@ export function closedShare({ picture, corners }: Pick<CarriedGround, 'picture' 
   let [all, closed] = [0, 0]
   for (let y = Math.floor(y0); y < y1; y++)
     for (let x = Math.floor(x0); x < x1; x++) {
-      if (!pointInPolygons(polygons, x + 0.5, y + 0.5)) continue
+      if (!pointInPolygons(x + 0.5, y + 0.5, polygons)) continue
       all++
       const i = (y * width + x) * 4
       if (data[i + 3] && data[i] === r && data[i + 1] === g && data[i + 2] === b) closed++

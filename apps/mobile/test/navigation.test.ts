@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MAP_APPS, findMaps, mapApp, searchable, supportsSnapshot, toolsFor } from '@/lib/mapApps/catalogue'
 import { phoneLink } from '@/lib/mapApps/links'
-import { incomingLink, enqueue, fromLibrary, nextIncoming, type Incoming } from '../src/navigation/inbox'
+import { incomingGpx, incomingLink, enqueue, fromLibrary, nextIncoming, type Incoming } from '../src/navigation/inbox'
 import { createTabActivity, destinations, nativeTab } from '../src/components/native/MapNavigation.types'
 import { pageContext, pageHistory, returnLabel, selectedTab, transition, type Route } from '../src/navigation/routes'
 import { editFavourites } from '../src/state/favourites'
@@ -160,7 +160,40 @@ describe('native navigation', () => {
     expect(transition(results, action)).toBe(results)
     expect(pageHistory(results, 'openResults' in app)?.root).toBe('openResults' in app ? 'map' : undefined)
   })
-  it('deduplicates launch events and accepts only explicit picker files', () => {
+  it('opens an iOS GPX copy once and waits for the current sheet to close', () => {
+    const documents = 'file:///app/Documents/'
+    for (const folder of ['Documents/Inbox', 'tmp/com.pgmaps.mobile.dev-Inbox']) {
+      const url = `file:///app/${folder}/Day%20walk%20%C3%A9.GPX`
+      const copy = incomingGpx(url, documents)!
+      expect(copy).toEqual({ kind: 'gpx', url, name: 'Day walk é.GPX' })
+      expect(incomingLink(url)).toBeUndefined()
+      const queue = [copy]
+      expect(enqueue(queue, incomingGpx(url, documents)!)).toBe(queue)
+      expect(nextIncoming(queue, true, true)).toBeUndefined()
+      expect(nextIncoming(queue, true, false)).toBe(copy)
+    }
+  })
+
+  it('rejects other files and paths outside the iOS Inbox', () => {
+    const documents = 'file:///app/Documents'
+    for (const url of [
+      'https://example.org/Documents/Inbox/route.gpx',
+      'file:///other/Documents/Inbox/route.gpx',
+      'file:///app/Documents/route.gpx',
+      'file:///app/tmp/route.gpx',
+      'file:///app/Documents/Inbox/../route.gpx',
+      'file:///app/Documents/Inbox/%2E%2E%2Froute.gpx',
+      'file:///app/Documents/Inbox/dir%5Croute.gpx',
+      'file:///app/Documents/Inbox/%00route.gpx',
+      'file:///app/Documents/Inbox/bad%zz.gpx',
+      'file:///app/Documents/Inbox/file.txt?name=route.gpx',
+      'file:///app/Documents/Inbox/route.gpx#share=v1.x',
+      'file:///app/Documents/Inbox/route.geojson',
+    ])
+      expect(incomingGpx(url, documents)).toBeUndefined()
+  })
+
+  it('deduplicates launch events and keeps file paths out of deep links', () => {
     const first = incomingLink('pgmaps-field://map/food')!
     const field = incomingLink('pgmaps-field-preview://field#field=v1.abc')!
     const picked: Incoming = { kind: 'notes', url: 'file:///cache/example.geojson', name: 'example.geojson' }

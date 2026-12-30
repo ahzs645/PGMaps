@@ -1,6 +1,7 @@
 /** Persistent material suitability and construction constraints. No terrain or UI dependencies. */
 import type { AlignmentEngineering, FillRequirement, HaulSettings, GroundMaterial } from './engineeringTypes'
 import { EngineeringInputError, requireStationRange, type EngineeringInputList } from './inputErrors'
+import { object } from '@/lib/jsonGuards'
 
 export const MAX_FILL_REQUIREMENTS = 200
 export const MAX_HAUL_DIRECTION_RANGES = 100
@@ -9,10 +10,6 @@ export const materialDemandKey = (layer: string, materialId?: string, subgrade =
   JSON.stringify([subgrade ? 'component' : 'surface', layer, materialId ?? null])
 const bounded = (v: unknown, low: number, high: number): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= low && v <= high
-const object = (v: unknown, label: string) => {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw Error(`${label} must be an object.`)
-  return v as Record<string, unknown>
-}
 const text = (v: unknown, label: string) => {
   if (typeof v !== 'string' || !v.trim() || v.length > 100) throw Error(`${label} needs 1–100 characters.`)
   return v.trim()

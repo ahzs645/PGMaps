@@ -13,6 +13,7 @@
 import type { DraftedConsideration } from './report'
 import type { RouteCardSheet } from './results'
 import type { ConsiderationId, RouteCardPreset } from './rows'
+import { toBase64 } from '@/lib/bytes'
 
 type ExcelModule = Pick<typeof import('exceljs'), 'Workbook'>
 
@@ -44,12 +45,6 @@ export type RouteCardFigure = {
   format: 'png' | 'jpeg'
   width: number
   height: number
-}
-
-function base64Of(bytes: Uint8Array): string {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
 }
 
 export type RouteCardWorkbookInput = {
@@ -140,7 +135,7 @@ export async function routeCardWorkbook(input: RouteCardWorkbookInput, ExcelJS: 
     let left = 0
     for (const figure of figures) {
       const width = Math.round((figure.width / figure.height) * imagePixels)
-      const id = workbook.addImage({ base64: base64Of(figure.bytes), extension: figure.format })
+      const id = workbook.addImage({ base64: toBase64(figure.bytes), extension: figure.format })
       other.addImage(id, {
         tl: {
           nativeCol: 2,

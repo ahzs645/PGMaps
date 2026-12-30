@@ -5,21 +5,14 @@
  * network access.
  */
 
+import { escapeHtml } from '@/lib/escapeHtml'
+import { toBase64 } from '@/lib/bytes'
+
 type ExcelModule = Pick<typeof import('exceljs'), 'Workbook'>
 
 /** Cells past these are left out of the preview (the download is whole); a block note is far smaller. */
 export const WORKBOOK_PREVIEW_MAX_ROWS = 400
 export const WORKBOOK_PREVIEW_MAX_COLUMNS = 40
-
-const escape = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
-function base64(bytes: Uint8Array): string {
-  let binary = ''
-  const step = 0x8000
-  for (let i = 0; i < bytes.length; i += step) binary += String.fromCharCode(...bytes.subarray(i, i + step))
-  return btoa(binary)
-}
 
 /** The image's bytes as a data URL, whatever exceljs keeps them as (a base64 string, a Buffer or an ArrayBuffer). */
 function imageUrl(image: { base64?: string; buffer?: ArrayBuffer | Uint8Array; extension?: string }): string | null {
@@ -27,7 +20,7 @@ function imageUrl(image: { base64?: string; buffer?: ArrayBuffer | Uint8Array; e
   if (image.base64) return image.base64.startsWith('data:') ? image.base64 : `data:${type};base64,${image.base64}`
   if (!image.buffer) return null
   const bytes = image.buffer instanceof Uint8Array ? image.buffer : new Uint8Array(image.buffer)
-  return `data:${type};base64,${base64(bytes)}`
+  return `data:${type};base64,${toBase64(bytes)}`
 }
 
 /** The workbook in `data` (an .xlsx file's bytes) as one HTML page. */
@@ -75,7 +68,7 @@ export async function workbookPreviewHtml(data: ArrayBuffer, excel: ExcelModule)
         const text = cell.text ?? ''
         const images = (pictures.get(`${r}:${c}`) ?? []).map((url) => `<img src="${url}" alt="">`).join('')
         const bold = cell.font?.bold ? ' class="b"' : ''
-        cells.push(`<td${span}${bold}>${escape(text).replace(/\n/g, '<br>')}${images}</td>`)
+        cells.push(`<td${span}${bold}>${escapeHtml(text).replace(/\n/g, '<br>')}${images}</td>`)
       }
       body.push(`<tr><th>${r}</th>${cells.join('')}</tr>`)
     }
@@ -83,7 +76,7 @@ export async function workbookPreviewHtml(data: ArrayBuffer, excel: ExcelModule)
       sheet.rowCount > WORKBOOK_PREVIEW_MAX_ROWS || sheet.columnCount > WORKBOOK_PREVIEW_MAX_COLUMNS
         ? '<p class="note">The preview stops here; the download is complete.</p>'
         : ''
-    sheets.push(`<section><h2>${escape(sheet.name)}</h2><table>${body.join('')}</table>${cut}</section>`)
+    sheets.push(`<section><h2>${escapeHtml(sheet.name)}</h2><table>${body.join('')}</table>${cut}</section>`)
   })
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 body{font:12px system-ui,sans-serif;margin:12px;color:#111;background:#fff}

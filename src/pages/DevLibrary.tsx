@@ -1,13 +1,18 @@
-import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import sentinelStudy from './dev-sentinel-lab/study.json'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Accessibility,
+  Bike,
+  ClipboardCheck,
+  Trees,
   Caravan,
   Waves,
   RadioTower,
   UtilityPole,
   Recycle,
   Beaker,
+  CarFront,
   Building2,
   Satellite,
   CloudRain,
@@ -23,6 +28,7 @@ import {
   MessageCircleQuestion,
   Palette,
   PanelsTopLeft,
+  Ship,
   TreePine,
   Wind,
   Footprints,
@@ -73,6 +79,7 @@ const devEntries: DevEntry[] = [
       { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
       { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
       { label: 'Walking distances', href: INDOOR_STATS_PATH },
+      { label: 'Live building view (simulated)', href: INDOOR_LIVE_PATH },
     ],
   },
   {
@@ -193,6 +200,15 @@ const devEntries: DevEntry[] = [
     label: '/dev/cambio',
   },
   {
+    title: 'Voyage replay',
+    description:
+      'Follow a ship up the Scheldt to Kallo Lock with a bow camera, 3D riverbed and route map. Adjust the draught to explore under-keel clearance.',
+    href: '/dev/voyage',
+    icon: Ship,
+    color: 'bg-cyan-700',
+    label: '/dev/voyage',
+  },
+  {
     title: 'Nechako water, weather and streamflow',
     description:
       'Explore UNBC water temperatures and weather observations, and compare daily streamflow with water temperature.',
@@ -232,11 +248,79 @@ const devEntries: DevEntry[] = [
   {
     title: 'BC drillhole explorer',
     description:
-      'Mineral drillholes, drilling reports not digitized yet and coal boreholes on a map, with each hole in 3D and its geology and assays by depth. Opens a data package you have; the site includes no drillhole data.',
+      'Open a BC drillhole package to explore geology and assays in 3D, cut sections and check estimates against hidden holes. Includes map views for coal boreholes and reports awaiting digitization.',
     href: '/dev/drillholes',
     icon: Drill,
     color: 'bg-rose-700',
     label: '/dev/drillholes',
+    subpages: [{ label: 'Interpolation checks', href: '/dev/drillholes?check=1' }],
+  },
+  {
+    title: 'Creek gold model',
+    description:
+      'Let gold grains go in a creek and see where the water leaves them, in steady flows and through a season of floods. With drillholes in 3D, a section along the creek and repeat runs, for a made-up creek, Lightning Creek at Wingdam or your own files.',
+    href: '/dev/goldflow',
+    icon: Waves,
+    color: 'bg-yellow-700',
+    label: '/dev/goldflow',
+    subpages: [
+      { label: 'Lightning Creek at Wingdam', href: '/dev/goldflow?study=wingdam' },
+      { label: 'Floods and storage', href: '/dev/goldflow?view=storage' },
+      { label: 'Underground', href: '/dev/goldflow?view=ground' },
+      { label: 'Sensitivity', href: '/dev/goldflow?view=trials' },
+    ],
+  },
+  {
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, who misses out, what would help, which proposed cycle links to build first, and how many ride each bus route.',
+    href: '/dev/access',
+    icon: MapPinned,
+    color: 'bg-blue-700',
+    label: '/dev/access',
+    subpages: [
+      { label: 'Who misses out', href: '/dev/access?view=who' },
+      { label: 'What would help', href: '/dev/access?view=help' },
+      { label: 'Build order', href: '/dev/access?view=build' },
+      { label: 'Jobs', href: '/dev/access?service=jobs' },
+      { label: 'Bus riders', href: '/dev/access?view=bus' },
+    ],
+  },
+  {
+    title: 'Visits',
+    description:
+      'Read the curb and tree visits people bring back from the field, accept or reject each one, and save the list the maps use.',
+    href: '/dev/visits',
+    icon: ClipboardCheck,
+    color: 'bg-emerald-700',
+    label: '/dev/visits',
+  },
+  {
+    title: 'Bike parking',
+    description:
+      'Where secure bike parking would serve the most doors downtown, on two campuses and at the hospital, in stages.',
+    href: '/dev/bike-parking',
+    icon: Bike,
+    color: 'bg-blue-700',
+    label: '/dev/bike-parking',
+  },
+  {
+    title: 'Sidewalks',
+    description:
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, a stroller or a walker, where there is none, and the missing curb ramps and obstacles a 2017 survey found.',
+    href: '/dev/sidewalks',
+    icon: Accessibility,
+    color: 'bg-red-700',
+    label: '/dev/sidewalks',
+  },
+  {
+    title: 'Tree change',
+    description:
+      'Which trees stood, went and came in one Prince George neighbourhood between two LiDAR surveys, each with a number that lasts.',
+    href: '/dev/tree-change',
+    icon: Trees,
+    color: 'bg-green-700',
+    label: '/dev/tree-change',
   },
   {
     title: 'Walking distance',
@@ -339,6 +423,15 @@ const devEntries: DevEntry[] = [
     label: '/dev/boundaries/bcer',
   },
   {
+    title: 'Traffic explorer',
+    description:
+      'Explore B.C. traffic history and survey counts for driving, walking and cycling. Compare rush hour and road safety in Prince George.',
+    href: '/dev/traffic',
+    icon: CarFront,
+    color: 'bg-indigo-700',
+    label: '/dev/traffic',
+  },
+  {
     title: 'Transit Travel Times',
     description:
       'Prince George travel-time colours and contours from a movable starting point, with scheduled bus journeys, walking comparison, address search and shareable views.',
@@ -359,7 +452,7 @@ const devEntries: DevEntry[] = [
   {
     title: 'Ski Hills',
     description:
-      'Explore Troll Resort, Hart Ski Hill and Revelstoke in 3D. Choose a run, plan a route or ride the mountain on skis or a snowboard.',
+      'Check snow and weather on Otway’s Nordic trails in Prince George, or plan and ride downhill at Troll Resort, Hart Ski Hill and Revelstoke.',
     href: '/dev/ski-hills',
     icon: MountainSnow,
     color: 'bg-sky-700',

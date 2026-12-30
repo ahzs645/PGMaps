@@ -110,7 +110,12 @@ function mount(
       shapes: data,
       groups: [{ id: shown === 'explorer' ? 'Food' : 'stops', data }],
     },
-    boundary: { reference: { overlay: { data, max: 5, ...(shown === 'ev' ? { areas: [], stats: {} } : {}) } } },
+    boundary: {
+      reference: {
+        overlay: { data, max: 5 },
+        counted: shown === 'ev' || shown === 'water' ? { areas: [], paint: { fill: 'blue', opacity: 0.2 } } : undefined,
+      },
+    },
     projectFrame: project
       ? {
           pins: { features: [{}] },
@@ -378,10 +383,10 @@ it('draws the requested CANUE grid over the previous year, keeping only visible 
   expect(mount(false, true, true, 'canue', false, undefined, undefined, frames)).not.toContain('canue-grid-0-cells')
 })
 
-it('makes EV density areas inspectable only while browsing', () => {
-  expect(mount(false, true, false, 'ev')).toContain('map-reference-counts')
+it.each(['ev', 'water'])('makes the counted areas of %s inspectable only while browsing', (app) => {
+  expect(mount(false, true, false, app)).toContain('map-reference-counts')
   expect(interactive).toContain('map-reference-areas')
-  mount(false, true, false, 'ev', true)
+  mount(false, true, false, app, true)
   expect(interactive).not.toContain('map-reference-areas')
 })
 

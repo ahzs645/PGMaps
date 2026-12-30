@@ -1,6 +1,7 @@
 /** Portable adoption snapshots. Currentness checks relevant inputs and numeric change fingerprints, not field approval. */
 import type { Alignment, RoadProject, TerrainMetadata } from './types'
 import type { FullCostCandidateResult, FullCostLedger } from './fullCostComparison'
+import { object } from '@/lib/jsonGuards'
 
 export const MAX_FULL_COST_SIGNATURE_BYTES = 8 * 1024 * 1024
 /** Bump when quantity, eligibility or cost semantics change so older totals require recalculation. */
@@ -216,10 +217,6 @@ export function analyticalTerrainSignature(metadata: TerrainMetadata): Record<st
   return result
 }
 
-const object = (raw: unknown, label: string): Record<string, unknown> => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 const text = (raw: unknown, label: string, max = 2000): string => {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > max) throw Error(`${label} is invalid.`)
   return raw

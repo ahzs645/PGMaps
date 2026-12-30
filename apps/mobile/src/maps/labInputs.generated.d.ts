@@ -4,7 +4,7 @@ type LabInputs = {
   inputs: string
   index: Measure[]
   density: Measure[]
-  correlate: [id: string, populationDensity: number, crimeDensity: number, color: string][]
+  correlate: [id: string, populationDensity: number, parkWalk10Access: number, color: string][]
 }
 declare const snapshot: { date: string; data: Record<LabLevel, LabInputs> }
 export default snapshot

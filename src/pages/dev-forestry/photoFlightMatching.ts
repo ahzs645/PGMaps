@@ -1,7 +1,8 @@
 /** Shortlist nearby accepted cameras. Actual overlap and terrain holdouts decide which camera to offer. */
 import { acceptanceLapsed, type AcceptancePose, type PhotoAcceptance } from './photoAcceptance'
-import { instantOf, metresBetween } from './photoFlight'
+import { instantOf } from './photoFlight'
 import type { PhotoMatcher } from './photoMatchers'
+import { haversineMeters } from './visibility'
 
 export type FlightMatchFrame = {
   id: string
@@ -57,7 +58,7 @@ export function planFlightMatches(frames: readonly FlightMatchFrame[], flightId:
         const time = instantOf(reference.takenAtUtc)
         if (time === null) return []
         const seconds = Math.abs(recorded - time) / 1000
-        const meters = metresBetween(place, accepted.pose)
+        const meters = haversineMeters(place, accepted.pose)
         return seconds <= MAX_REFERENCE_SECONDS && meters <= MAX_REFERENCE_METERS
           ? [{ referenceId: reference.id, targetId: target.id, seconds, meters }]
           : []

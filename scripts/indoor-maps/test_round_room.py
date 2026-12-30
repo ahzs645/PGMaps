@@ -5,6 +5,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
+import outdoor_stairs as stairs
 import round_room as rr
 import wall_posts as wp
 from floor_tiles import PAGE, public_tiles
@@ -41,28 +42,59 @@ class RoundRoom(unittest.TestCase):
         low = low[low[:, :, 1].min(axis=1) < -30]
         self.assertFalse(sh.contains_xy(self.room, *low[:, :, [0, 2]].mean(axis=1).T).any())
 
-    def test_steps_show_once_and_never_cut_through_the_ceiling(self):
-        steps = {**self.tops(rr.TREADS[0])}
-        for y, area in self.tops(rr.TREADS[1]).items():
-            steps[y] = area
-        self.assertAlmostEqual(sum(a.area for a in steps.values()), sh.union_all(list(steps.values())).area, delta=2e4)
-        for y, area in steps.items():
-            radii = np.hypot(*(sh.get_coordinates(area) - rr.CENTRE).T)
-            self.assertGreater(y, rr.soffit(max(radii.min(), rr.KEPT_FROM)) if radii.min() < 3790 else 0)
+    def test_the_stage_and_the_bench_share_the_centre_of_the_room(self):
+        front = sh.get_coordinates(self.stage) - rr.CENTRE
+        along, north = front @ rr.ALONG, front @ rr.NORTH
+        # From corner to corner of the curved wall, as far out on both sides.
+        self.assertAlmostEqual(along.max(), -along.min(), delta=60)
+        self.assertGreater(along.max(), 1700)
+        self.assertAlmostEqual(along[north.argmax()], 0, delta=120)
+        for area in (self.stage, self.bench):
+            middle = np.array(area.centroid.coords[0]) - rr.CENTRE
+            self.assertAlmostEqual(middle @ rr.ALONG, 0, delta=40)
+        near = np.hypot(*(sh.get_coordinates(self.bench) - rr.CENTRE).T)
+        self.assertAlmostEqual(near.min(), rr.BENCH_FRONT, delta=5)
 
-    def test_the_ceiling_is_one_smooth_slope(self):
-        under = self.drawn[self.drawn[:, 0, 3] == rr.SMOOTH]
-        sloping = under[(np.ptp(under[:, :, 0], axis=1) > 0) & (sh.area(sh.polygons(under[:, :, [0, 2]].astype(float))) > 100)]
-        self.assertGreater(len(sloping), 20)
-        points = sloping.reshape(-1, 4)
-        expected = [rr.soffit(r) for r in np.hypot(*(points[:, [0, 2]] - rr.CENTRE).T)]
-        self.assertLess(np.abs(points[:, 1] - expected).max(), 3)
+    def test_the_stairs_end_in_one_level_face_at_the_height_of_the_walls(self):
+        self.assertLessEqual(self.drawn[:, :, 1].max(), wp.CUT)
+        face = self.tops(stairs.SECTION)
+        self.assertEqual(list(face), [wp.CUT])
+        self.assertEqual(len(wp.parts(face[wp.CUT], 1e4)), 1)
+        ring = sh.Point(rr.CENTRE).buffer(3790, 64)
+        self.assertLess(face[wp.CUT].intersection(ring).area, 1e3)
+        self.assertLess(face[wp.CUT].intersection(sh.union_all(list(self.tops(wp.WALL).values()))).area, 1e3)
+
+    def test_steps_show_once_and_none_stands_over_the_room(self):
+        steps = {**self.tops(stairs.TREADS[0]), **self.tops(stairs.TREADS[1])}
+        self.assertEqual(sorted(steps), [126, 251, 377, 503])
+        whole = sh.union_all(list(steps.values()))
+        self.assertAlmostEqual(sum(a.area for a in steps.values()), whole.area, delta=2e4)
+        self.assertLess(whole.intersection(sh.Point(rr.CENTRE).buffer(3790, 64)).area, 1)
 
     def test_a_moved_room_stops_the_build(self):
         away = self.faces.copy()
         away[:, :, 0] += 40000
         with self.assertRaises(ValueError):
             rr.measure(away)
+
+
+class OutdoorStairs(unittest.TestCase):
+    def test_the_others_end_as_high_as_the_walls_and_leave_the_stairs_inside_alone(self):
+        tile = public_tiles(json.loads((PAGE / 'visitor.json').read_bytes()))['1']
+        faces = wp.read('1', tile)[2]
+        patch, hidden = wp.Patch(), set()
+        stairs.draw('1', patch, hidden, faces)
+        drawn = np.array([*patch.points])[np.reshape(patch.indices, (-1, 3))]
+        self.assertEqual(drawn[:, :, 1].max(), wp.CUT)
+        areas = sh.union_all([sh.Polygon(np.multiply(a, 1000)) for a in stairs.AREAS])
+        left = np.delete(faces, sorted(hidden), axis=0)
+        steps = left[np.isin(left[:, 0, 3], stairs.STEPS) & (left[:, :, 1].max(axis=1) > 30)]
+        self.assertFalse(sh.contains_xy(areas, *steps[:, :, [0, 2]].mean(axis=1).T).any())
+        # The stair of the Library's lobby is beside the outdoor one, and keeps every step up to Floor 2.
+        lobby = sh.box(48300, 21000, 50600, 25600)
+        for some in (faces, left):
+            top = some[np.isin(some[:, 0, 3], stairs.TREADS) & sh.contains_xy(lobby, *some[:, :, [0, 2]].mean(axis=1).T)]
+            self.assertEqual(len(np.unique(top[:, 0, 1])), 15)
 
 
 if __name__ == '__main__':

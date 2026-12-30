@@ -14,6 +14,10 @@
       "reason": "Toolkit browser download helper (Blob, object URLs, document). Reached through src/branding/presentation.ts's lazy import('@/lib/download') (branding/pdf.ts, viaReport/html.ts); moving that download out of presentation.ts would drop it."
     },
     {
+      "file": "packages/geo-toolkit/src/calculations/tracks.ts",
+      "reason": "Toolkit: parseTrackFile decodes text with TextDecoder. src/lib/fieldNotes/watch.ts, the one core file that reaches it, calls only parseFit (bytes) and parseTcx (text its caller decoded)."
+    },
+    {
       "file": "packages/geo-toolkit/src/terrain/demLoader.ts",
       "reason": "Toolkit (fix upstream, not here): the DEM tile loader decodes PNG tiles with createImageBitmap and OffscreenCanvas and uses AbortSignal.timeout and Blob. Reached through @pgmaps/geo-toolkit/terrain, whose barrel also exports the pure grid code; split /terrain upstream so the grid code no longer imports the browser tile loader."
     },
@@ -44,6 +48,10 @@
     {
       "file": "src/lib/boundedText.ts",
       "reason": "Uses DOMException for its abort errors, TextDecoder, streamed response bodies."
+    },
+    {
+      "file": "src/lib/dataUrl.ts",
+      "reason": "Uses Vite's import.meta.env. Reached from the road designer's terrain.ts, which used to build the same address itself."
     },
     {
       "file": "src/lib/forestry/blockSheet/sheetSeries.ts",
@@ -92,10 +100,6 @@
     {
       "file": "src/lib/lidar/lasInspect.ts",
       "reason": "Uses DOMException for its abort errors, TextDecoder."
-    },
-    {
-      "file": "src/lib/lidar/sourceGridRead.ts",
-      "reason": "Uses crypto."
     },
     {
       "file": "src/lib/lidar/sourceGrids.ts",
@@ -150,6 +154,10 @@
       "reason": "Uses fetch's referrerPolicy."
     },
     {
+      "file": "src/lib/sha256.ts",
+      "reason": "Uses crypto and BufferSource: the one home of the Web Crypto digest, which says so when a runtime has none."
+    },
+    {
       "file": "src/lib/storage/siteStorage.ts",
       "reason": "Uses Blob."
     },
@@ -182,14 +190,6 @@
       "reason": "Uses DOMException for its abort errors, Blob."
     },
     {
-      "file": "src/pages/dev-forestry-roads/cdedDem.ts",
-      "reason": "Uses BufferSource, crypto."
-    },
-    {
-      "file": "src/pages/dev-forestry-roads/contourTerrain.ts",
-      "reason": "Uses crypto."
-    },
-    {
       "file": "src/pages/dev-forestry-roads/cooperative.ts",
       "reason": "Hands the page a turn through setImmediate or a MessageChannel (detected at run time, neither declared for the core) and makes its cancel error a DOMException; an AbortError of its own would change what callers catch."
     },
@@ -216,10 +216,6 @@
     {
       "file": "src/pages/dev-forestry-roads/fullCostPlanning.ts",
       "reason": "Uses structuredClone."
-    },
-    {
-      "file": "src/pages/dev-forestry-roads/gem15Dem.ts",
-      "reason": "Uses crypto."
     },
     {
       "file": "src/pages/dev-forestry-roads/haulReview.ts",
@@ -266,10 +262,6 @@
       "reason": "Uses Blob, File, TextDecoder."
     },
     {
-      "file": "src/pages/dev-forestry-roads/roadEngTerrainOriginal.ts",
-      "reason": "Uses globalThis.crypto."
-    },
-    {
       "file": "src/pages/dev-forestry-roads/sectionRangeApply.ts",
       "reason": "Uses structuredClone."
     },
@@ -295,7 +287,7 @@
     },
     {
       "file": "src/pages/dev-forestry-roads/terrain.ts",
-      "reason": "Uses crypto.subtle, DOMException, location and Vite's import.meta.env, and imports the point-cloud worker clients; it is the hub every road module reaches through project.ts."
+      "reason": "Uses DOMException and location, and imports the point-cloud worker clients; it is the hub every road module reaches through project.ts."
     },
     {
       "file": "src/pages/dev-forestry-roads/terrainDisplay.ts",

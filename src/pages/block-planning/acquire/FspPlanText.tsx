@@ -6,7 +6,7 @@ import { setFspCardRecord } from '../edits'
 import type { Plan } from '../plan'
 import type { FspUnit } from './fsp'
 import { CARD_STATE_LABELS, CARD_STATES, fspCardKey, type CardState, type FspCardRecord } from './record'
-import { localToday } from './RecordsSection'
+import { localDayOf } from '@/lib/localDay'
 
 type Edit = (change: (plan: Plan) => Plan) => void
 /** Where a card's record is kept and how it is changed. */
@@ -61,7 +61,7 @@ function CardRecordForm({ card, place, ctx }: { card: FspCard; place: FspCardPla
         note: record?.note,
         received: record?.received,
         ...change,
-        on: localToday(),
+        on: localDayOf(),
       }),
     )
   return (

@@ -26,6 +26,7 @@
 import { speciesFromCode, type TreeSpeciesId } from '../forest'
 import { metersPerDegree, preparePolygons, type PolygonGeometry } from '../visibility'
 import { TREE_LIST_MAX_TREES, TREE_LIST_MIN_HEIGHT_M, type ImportedTree } from './treeListImport'
+import { median } from '@/lib/median'
 
 /** The fields this reader takes from a stem table, by the `.tcl` column name (case and spacing ignored). */
 const WANTED = {
@@ -339,13 +340,6 @@ export function tassConditionCounts(table: Pick<TassStemTable, 'stems'>): Record
   const counts: Record<TassCondition, number> = { live: 0, snag: 0, down: 0, unknown: 0 }
   for (const stem of table.stems) counts[stem.condition] += 1
   return counts
-}
-
-const median = (values: number[]): number | null => {
-  if (!values.length) return null
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = sorted.length >> 1
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
 /** Live stems' median height, crown width and crown base as a share of height, for the summary. */

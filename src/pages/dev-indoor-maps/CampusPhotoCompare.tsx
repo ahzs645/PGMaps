@@ -17,15 +17,23 @@ import { OutlineGapsKey, OutlineGapsLayer } from '@/components/photo-matching/Ou
 import { usePhotoComparison, type CompareMode } from '@/components/photo-matching/PhotoComparison'
 import type { PhotoScene } from '@/components/photo-matching/photoScene'
 import { PhotoStage } from '@/components/photo-matching/PhotoStage'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { FacadeResult, FeatureKind } from '@/lib/photoMatching/facade'
 import { bestOutlineGaps, gapsLine, readOutlines, topOfDepth } from '@/lib/photoMatching/outlineGaps'
 import { resizedCamera } from '@/lib/photoMatching/surfaceProjection'
 import { useRead } from '@/lib/state/web/hooks'
-import { photoCamera, type Camera as Pose } from './campusPhoto'
+import { storeys } from './campusMarks'
+import { frameOver, photoCamera, type Camera as Pose } from './campusPhoto'
 import { BuildingOverlay, EdgeLegend, FacadeOverlay, TerrainOverlay } from './CampusPhotoReview'
 import { renderPerspective, type Model } from './campusPhotoScene'
 import type { Photo } from './campusShot'
+import { venueOf, type Storey } from './mapFloors'
+import { levelName } from './photos/library'
 import { horizonAtom, horizonCheckAtom, horizonCheckIdle, horizonIdle } from './state/web'
+import { ModelView, type RealisticModel } from './walk/ModelPicture'
+import { ModelViewOptions } from './walk/ModelViewOptions'
+import type { ModelSettingsInUse } from './walk/useModelSettings'
 
 function PhotoImage({ photo, alt }: { photo: Photo; alt: string }) {
   const attach = useCallback(
@@ -44,7 +52,8 @@ function PhotoImage({ photo, alt }: { photo: Photo; alt: string }) {
 function Projection({ pose, model, status }: { pose: Pose; model: Model; status: (note: string) => void }) {
   const host = useRef<HTMLDivElement>(null)
   const display = useRef<ReturnType<typeof renderPerspective>>(undefined)
-  const { scale, camera } = useMemo(() => photoCamera(model, pose), [model, pose])
+  const frame = useMemo(() => photoCamera(model, pose), [model, pose])
+  const { camera } = frame
   const firstCamera = useEffectEvent(() => camera)
   useEffect(() => {
     if (!host.current) return
@@ -58,25 +67,24 @@ function Projection({ pose, model, status }: { pose: Pose; model: Model; status:
   useEffect(() => {
     display.current?.move(camera)
   }, [camera])
-  return (
-    <div
-      ref={host}
-      className="pointer-events-none absolute left-1/2 top-1/2"
-      style={{
-        width: scale * 100 + '%',
-        height: scale * 100 + '%',
-        transform: 'translate(-50%, -50%) rotate(' + pose.roll + 'deg)',
-      }}
-    />
-  )
+  return <div ref={host} className="pointer-events-none absolute" style={frameOver(frame, pose.roll)} />
 }
 
 type Extra = 'model' | 'terrain' | 'edges'
+/** The walk's model with its rooms and materials, or the closed shells that everything here is measured on. */
+export type ModelLook = 'realistic' | 'plain'
+const OUTDOORS = 'outdoors'
 
 export function CampusPhotoCompare({
   photo,
   pose,
   model,
+  look,
+  onLook,
+  realistic,
+  view,
+  floor,
+  onFloor,
   adjust,
   result,
 }: {
@@ -84,6 +92,14 @@ export function CampusPhotoCompare({
   photo: Photo
   pose?: Pose
   model: Model
+  look: ModelLook
+  onLook: (look: ModelLook) => void
+  realistic: RealisticModel
+  /** Its light, and what draws it. */
+  view: ModelSettingsInUse
+  /** Where it was taken: the model's rooms are drawn a floor at a time. */
+  floor?: Storey
+  onFloor: (floor?: Storey) => void
   adjust: (pose: Pose) => void
 }) {
   const [mode, setMode] = useState<SharedCompareMode | Extra>('swipe')
@@ -100,7 +116,9 @@ export function CampusPhotoCompare({
   const [outlines, setOutlines] = useState(true)
   const [terrainBuildings, setTerrainBuildings] = useState(false)
   const blend = mode === 'blend'
-  const masked = (blend && buildingsOnly) || (terrain && terrainBuildings)
+  // From inside there is no outline of the building to cut out.
+  const masked = (blend && buildingsOnly && !floor) || (terrain && terrainBuildings)
+  const real = look === 'realistic' ? realistic : undefined
 
   const { lng, lat, altitudeMeters } = pose ?? {}
   const eye = useMemo(
@@ -124,9 +142,18 @@ export function CampusPhotoCompare({
 
   // The terrain and edge checks draw lines over the photo alone; the terrain's may bring the building back.
   const stage: CompareMode = masked ? 'blend' : terrain || mode === 'edges' ? 'photo' : mode === 'model' ? 'view' : mode
+  const time = photo.exif.takenExactly ?? photo.exif.takenAt ?? undefined
+  const { lightFor } = view
+  const sunlight = useMemo(() => lightFor(time), [lightFor, time])
   const scene: PhotoScene = {
-    view: pose ? <Projection pose={pose} model={model} status={setEngine} /> : null,
+    // The plain one is there at once, and stays until the other is built.
+    view: !pose ? null : real?.picture ? (
+      <ModelView picture={real.picture} engine={real.engine} pose={pose} indoors={real.indoors} light={sunlight} />
+    ) : (
+      <Projection pose={pose} model={model} status={setEngine} />
+    ),
     live: true,
+    askOnTouch: true,
     camera: pose,
     turn: pose && ((angles) => adjust({ ...pose, ...angles })),
     clip: masked ? 'url(#' + clipId + ')' : undefined,
@@ -153,7 +180,7 @@ export function CampusPhotoCompare({
   return (
     <div className="flex size-full min-h-0 flex-col bg-background">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-        <h2 className="text-sm font-semibold">Camera view</h2>
+        <h2 className="text-sm font-semibold max-lg:sr-only">Camera view</h2>
         {pose && (
           <CompareModes<Extra>
             mode={mode}
@@ -177,7 +204,36 @@ export function CampusPhotoCompare({
         label="campus photo"
       />
       {pose && (
-        <div className="flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto border-t px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex max-h-24 flex-wrap items-center gap-2 overflow-y-auto lg:max-h-40 border-t px-3 py-2 text-xs text-muted-foreground">
+          <SegmentedControl<ModelLook>
+            label="Model"
+            size="sm"
+            value={look}
+            onChange={onLook}
+            options={[
+              { value: 'realistic', label: 'Realistic' },
+              { value: 'plain', label: 'Plain' },
+            ]}
+          />
+          {look === 'realistic' && (
+            <Select value={floor ?? OUTDOORS} onValueChange={(to) => onFloor(storeys.find((storey) => storey === to))}>
+              <SelectTrigger className="h-7 w-auto gap-1 px-2 text-xs" aria-label="Where it was taken">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={OUTDOORS}>Outdoors</SelectItem>
+                {storeys
+                  .filter((storey) => venueOf(storey) === model.venue)
+                  .map((storey) => (
+                    <SelectItem key={storey} value={storey}>
+                      {levelName(storey)}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          )}
+          {real && <ModelViewOptions model={view} time={time} indoors={!!floor} trouble={real.engineTrouble} />}
+          {real?.note && <span role="status">{real.note}</span>}
           {mode === 'edges' &&
             (result ? (
               <EdgeLegend
@@ -226,7 +282,7 @@ export function CampusPhotoCompare({
               Show buildings
             </DrawnToggle>
           )}
-          {blend && (
+          {blend && !floor && (
             <DrawnToggle on={buildingsOnly} onChange={setBuildingsOnly}>
               Buildings only
             </DrawnToggle>
@@ -236,7 +292,7 @@ export function CampusPhotoCompare({
               Walls only
             </DrawnToggle>
           )}
-          {blend && buildingsOnly && (
+          {blend && masked && (
             <DrawnToggle on={outlines} onChange={setOutlines}>
               Outlines
             </DrawnToggle>
@@ -275,7 +331,7 @@ export function CampusPhotoCompare({
                   ? ''
                   : 'Drag the model to adjust the camera. With Shift, the drag rolls it.'}
           </span>
-          <span className="ml-auto">{engine}</span>
+          {!real?.picture && <span className="ml-auto">{engine}</span>}
         </div>
       )}
     </div>

@@ -2,6 +2,24 @@
 
 import { useEffect, useState } from 'react'
 
+import {
+  MapPin,
+  Flag,
+  Camera,
+  Utensils,
+  Waves,
+  Coffee,
+  Star,
+  House,
+  TreePine,
+  Car,
+  Bed,
+  ShoppingCart,
+  Hospital,
+  School,
+  SquareParking,
+  Footprints,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -90,7 +108,33 @@ type IconifyIconProps = {
  * Renders an iconify icon as inline SVG using `currentColor`. Sizing is left to
  * the parent (so the on-map marker rules like `[&_svg]:size-full` apply).
  */
+const builtins = [
+  MapPin,
+  Flag,
+  Camera,
+  Utensils,
+  Waves,
+  Coffee,
+  Star,
+  House,
+  TreePine,
+  Car,
+  Bed,
+  ShoppingCart,
+  Hospital,
+  School,
+  SquareParking,
+  Footprints,
+]
 export function IconifyIcon({ name, className }: IconifyIconProps) {
+  const BuiltIn = builtins[DEFAULT_MARKER_ICONS.indexOf(name)]
+  return BuiltIn ? (
+    <BuiltIn aria-hidden className={className} />
+  ) : (
+    <RemoteIcon key={name} name={name} className={className} />
+  )
+}
+function RemoteIcon({ name, className }: IconifyIconProps) {
   const [data, setData] = useState<IconData | null>(() => iconCache.get(name) ?? null)
 
   useEffect(() => {
@@ -107,7 +151,7 @@ export function IconifyIcon({ name, className }: IconifyIconProps) {
 
   if (!data) {
     // Reserve space while loading / on failure.
-    return <span className={cn('inline-block', className)} aria-hidden="true" />
+    return <MapPin className={className} aria-hidden="true" />
   }
 
   return (

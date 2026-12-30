@@ -28,4 +28,24 @@ describe('the site config and the phone app agree', () => {
     expect(ios('development')?.associatedDomains).toBeUndefined()
     expect(ios('preview')?.associatedDomains).toBeUndefined()
   })
+
+  it.each(['production', 'development', 'preview'])('opens GPX copies as a viewer in %s', (variant) => {
+    const plist = ios(variant)?.infoPlist
+    expect(plist?.LSSupportsOpeningDocumentsInPlace).toBe(false)
+    expect(plist?.CFBundleDocumentTypes).toContainEqual(
+      expect.objectContaining({
+        CFBundleTypeRole: 'Viewer',
+        LSItemContentTypes: ['com.topografix.gpx'],
+      }),
+    )
+    expect(plist?.UTImportedTypeDeclarations).toContainEqual(
+      expect.objectContaining({
+        UTTypeIdentifier: 'com.topografix.gpx',
+        UTTypeTagSpecification: {
+          'public.filename-extension': ['gpx'],
+          'public.mime-type': ['application/gpx+xml'],
+        },
+      }),
+    )
+  })
 })

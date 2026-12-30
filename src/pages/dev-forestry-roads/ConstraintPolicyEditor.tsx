@@ -13,6 +13,7 @@ import type { ContextFeature } from './types'
 import { insetBox } from '@/components/ui/inset-box'
 import { InfoTip } from '@/components/ui/info-tip'
 import { cn } from '@/lib/utils'
+import { localDayOf } from '@/lib/localDay'
 
 /** A recorded planning decision, scoped to this feature and its current evidence. */
 export function ConstraintPolicyEditor({
@@ -26,7 +27,7 @@ export function ConstraintPolicyEditor({
   const policy = resolved.policy
   const [reviewer, setReviewer] = useState(policy.review?.reviewer ?? '')
   const [basis, setBasis] = useState(policy.review?.basis ?? '')
-  const [reviewedOn, setReviewedOn] = useState(policy.review?.reviewedOn ?? new Date().toISOString().slice(0, 10))
+  const [reviewedOn, setReviewedOn] = useState(policy.review?.reviewedOn ?? localDayOf())
   // The review form opens from its button; nothing is recorded until Record conditional review.
   const [reviewing, setReviewing] = useState(false)
   const priced = policy.treatment === 'avoid-where-practical' || policy.treatment === 'additional-cost'
@@ -176,7 +177,7 @@ export function ConstraintPolicyEditor({
                 onClick={() => {
                   setReviewer(policy.review?.reviewer ?? '')
                   setBasis(policy.review?.basis ?? '')
-                  setReviewedOn(policy.review?.reviewedOn ?? new Date().toISOString().slice(0, 10))
+                  setReviewedOn(policy.review?.reviewedOn ?? localDayOf())
                   setReviewing(false)
                 }}
               >

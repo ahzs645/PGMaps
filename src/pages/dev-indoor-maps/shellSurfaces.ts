@@ -1,5 +1,6 @@
 /** What the triangles of the exterior drawings are, by their own colours, and how to cut one by a plane. No DOM. */
 import { bayColours } from './loadingBay'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 /** What a face of the exterior is. `edge` is the rim of a roof or a slab, and `inside` what shows of the
  * rooms. The last three are the loading bay's: its roll-up doors, the metal
@@ -77,10 +78,5 @@ export const turned = (ring: number[][]) =>
   )
 
 export function holds(ring: number[][], x: number, z: number) {
-  let odd = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [[ax, az], [bx, bz]] = [ring[i], ring[j]]
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) odd = !odd
-  }
-  return odd
+  return pointInRing(x, z, ring)
 }

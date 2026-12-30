@@ -26,14 +26,13 @@ import { cn } from '@/lib/utils'
 import { releaseKey, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import { caseFootprint, caseGroundState, type LegalCase } from '../reviewFile'
 import { caseGroundReadAtom, IDLE_GROUND_READ, type CaseGroundReadState } from '../state/ground'
+import { localDayOf } from '@/lib/localDay'
 
 /**
  * Draws one of the tool's shape commands (`drawBlock`, `importShapes`) as a sidebar `CommandButton`, with the page's
  * own state and handler, so a step offers the command rather than a button of its own.
  */
 export type ShapeCommands = (id: 'drawBlock' | 'importShapes', presentation?: CommandPresentation) => ReactNode
-
-const today = () => new Date().toISOString().slice(0, 10)
 
 /** The answer the case holds under an offer's release, if any. */
 const heldValue = (legalCase: LegalCase, item: FactOffer): Scalar | undefined =>
@@ -319,7 +318,7 @@ export function CaseGround({
         {ground.kind === 'none' && state.status !== 'reading' && (
           <>
             <p className="text-muted-foreground">
-              {date < today()
+              {date < localDayOf()
                 ? `The ground is read as it stood on ${date} where each layer’s dates allow, and as today’s map where they do not.`
                 : 'The ground is read as today’s map.'}
             </p>

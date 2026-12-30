@@ -54,6 +54,7 @@ const paved = [
   ['pavers0', 'grey', turned(0)],
   ['old', 'old', kindIs('old')],
   ['stone', 'stone', kindIs('stone')],
+  ['chips', 'chips', kindIs('chips')],
 ] as const satisfies readonly (readonly [GroundKind, string, ExpressionSpecification])[]
 
 const PAVED = 'campus-ground-paving'
@@ -179,7 +180,7 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
           zoom === 19 ? ['interpolate', ['linear'], ['zoom'], 18.5, 0, 19.3, 1, 20, 1, 20.001, 0] : shown(zoom),
       }),
     )
-  /** The pavers and the old concrete, their bands, joints and cracks. */
+  /** The pavers and the old concrete, their bands and joints. */
   const layPaving = (): LayerSpecification[] => {
     const flat = (
       id: string,
@@ -250,11 +251,6 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
         'line-width': metres(0.02, 0.5),
         'line-opacity': grow(17.8, 18.8, 0.34),
       }),
-      line('crack', PAVED, kindIs('crack'), 17.8, {
-        'line-color': dark,
-        'line-width': metres(['coalesce', wide, 0.02], 0.5),
-        'line-opacity': grow(17.8, 18.8, 0.5),
-      }),
       // The yellow line along the middle of Campus Ring Road.
       line('centre', PAVED, kindIs('centre'), 16.5, {
         'line-color': colours.centre,
@@ -285,9 +281,10 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
       order[road >= 0 && road < flat ? road : flat],
     )
   }
-  const drawLines = (shapes: GroundShapes) => {
-    const slabs = curbGround((curbs as unknown as CampusCurbs).curbs)
-    map.addSource(LINES, { type: 'geojson', data: groundLines(shapes, paving as Paving, slabs), tolerance: 0 })
+  let slabs: ReturnType<typeof curbGround>
+  let lines: ReturnType<typeof groundLines>
+  const drawLines = () => {
+    map.addSource(LINES, { type: 'geojson', data: lines, tolerance: 0 })
     const joint = line('joint', LINES, kindIs('joint'), 17.8, {
       'line-color': dark,
       'line-width': metres(0.02, 0.5),
@@ -324,7 +321,9 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
           .map((name) => () => draw(name)),
         () => map.addSource(PAVED, { type: 'geojson', data: paving as Paving, tolerance: 0 }),
         lay,
-        () => drawLines(shapes),
+        () => (slabs = curbGround((curbs as unknown as CampusCurbs).curbs)),
+        () => (lines = groundLines(shapes, paving as Paving, slabs)),
+        drawLines,
         () => drawEdge(shapes),
       ])
     },

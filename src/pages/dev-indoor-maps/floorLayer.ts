@@ -1,7 +1,10 @@
 import type { CustomLayerInterface, Map as MapGL } from 'maplibre-gl'
 import { exteriorWalls, terrainOffset, venueOf, type DisplayFloor } from './mapFloors'
 import type { Outline } from './campus'
+import { behindBuildings } from './behindBuildings'
 import { floorMesh, type FloorProjection } from './floorMesh'
+import type { Theatre } from './hallFrames'
+import type { FloorSurround } from './floorSurround'
 
 const FADE = 220
 
@@ -102,7 +105,7 @@ export function floorReplaced(
 }
 
 export interface FloorLayer extends CustomLayerInterface, FloorProjection {
-  setSteps: (shown: boolean) => void
+  setTheatre: (theatre: Theatre) => void
   setShown: (shown: boolean) => void
   /** How solid it is once it is there, from 0 to 1. `opacity` does not count it. */
   setStrength: (strength: number) => void
@@ -116,24 +119,38 @@ export interface FloorLayer extends CustomLayerInterface, FloorProjection {
  * One floor, drawn over everything already on the map. The ground round the building is higher than
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
  * depth buffer. In a tilted view the perimeter below the cut still hides lower flights. `standing`
- * gives what stands outdoors beside the rooms, which the floor would otherwise paint over.
+ * gives what stands outdoors beside the rooms, which the floor would otherwise paint over, `whole`
+ * the buildings without this floor, `around` the ground beside it, and `hides` what is on the map and in front of some of
+ * `standing`.
  */
 export function floorLayer(
   id: string,
   scene: DisplayFloor,
   shell: Outline,
   standing?: () => Float32Array | undefined,
+  whole?: () => Float32Array | undefined,
+  around?: () => FloorSurround | undefined,
+  hides?: () => Float32Array | undefined,
+  walls = exteriorWalls(shell, scene.frame, scene.storey, scene),
 ): FloorLayer {
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
   const fade = floorFade()
-  let steps = false
+  let theatre: Theatre = 'flat'
   let strength = 1
   const focus = (map: MapGL) => {
     const { lng, lat } = map.getCenter()
     return { at: scene.frame.locate([lng, lat], 0), zoom: map.getZoom() }
   }
-  const mesh = floorMesh(scene, () => map!.getCanvas(), exteriorWalls(shell, scene.frame, scene.storey, scene))
+  const mesh = floorMesh(scene, () => map!.getCanvas(), walls)
+  let covered: { from: Float32Array; hides: ReturnType<typeof behindBuildings> } | undefined
+  const behind = (at: readonly number[]) => {
+    const from = whole?.()
+    const eye = from?.length && mesh.eye()
+    if (!from || !eye) return false
+    if (covered?.from !== from) covered = { from, hides: behindBuildings(from, scene.frame.metre) }
+    return covered.hides(at, eye)
+  }
   return {
     id,
     type: 'custom',
@@ -152,10 +169,13 @@ export function floorLayer(
         projection,
         terrainOffset(venue, map.getCenterElevation()),
         alpha,
-        steps,
+        theatre,
         map.getPitch() > 0,
         standing?.(),
         scene.look?.halls && focus(map),
+        whole?.(),
+        around?.(),
+        hides?.(),
       )
       dropTileSides(map)
     },
@@ -164,9 +184,15 @@ export function floorLayer(
       map = undefined
     },
     project: mesh.project,
-    room: mesh.room,
-    setSteps(shown) {
-      steps = shown
+    room(x, y) {
+      const id = mesh.room(x, y)
+      const height = id === undefined ? undefined : scene.rooms.get(id)?.height
+      const at = height !== undefined && mesh.under(x, y, height)
+      return at && behind([...at, height]) ? undefined : id
+    },
+    behind,
+    setTheatre(next) {
+      theatre = next
       map?.triggerRepaint()
     },
     setShown(shown) {

@@ -34,6 +34,7 @@ import {
   type StationCandidate,
 } from './fieldReviewRules'
 import type { Alignment, Coordinate } from './types'
+import { escapeXml } from '@/lib/escapeXml'
 
 // The rules that need no road are `fieldReviewRules.ts`'s, exported here so every importer keeps this one module.
 export {
@@ -189,12 +190,10 @@ export function issueRoad(input: IssueInput): FieldIssue {
 
 /* -------------------------------------------------------------- field pack */
 
-const xml = (value: string) =>
-  value.replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]!)
 const coords = (line: readonly Coordinate[]) => line.map(([x, y]) => `${x},${y}`).join(' ')
 const data = (fields: Record<string, string | number>) =>
   `<ExtendedData>${Object.entries(fields)
-    .map(([k, v]) => `<Data name="${xml(k)}"><value>${xml(String(v))}</value></Data>`)
+    .map(([k, v]) => `<Data name="${escapeXml(k)}"><value>${escapeXml(String(v))}</value></Data>`)
     .join('')}</ExtendedData>`
 
 /** The stretch of an issued centreline between two chainages. */
@@ -216,11 +215,11 @@ export function fieldPackKml(
 ): string {
   const revision = issue.revision || emptyFieldText(emptyFields, 'not recorded')
   const head = `${issue.label} · ${issue.roadName} · ${revision ? `Rev ${revision}` : 'Rev'} · ${issue.issuedOn}`
-  const road = `<Placemark id="${xml(issue.label)}-centreline"><name>${xml(`${issue.label} ${issue.roadName}`)}</name><description>${xml(`Issued centreline. ${head}. Preliminary planning geometry, not for construction.`)}</description><styleUrl>#road</styleUrl>${data({ issue_id: issue.id, issue_label: issue.label, road: issue.roadName, revision: issue.revision, issued_on: issue.issuedOn })}<LineString><tessellate>1</tessellate><coordinates>${coords(issue.centreline)}</coordinates></LineString></Placemark>`
+  const road = `<Placemark id="${escapeXml(issue.label)}-centreline"><name>${escapeXml(`${issue.label} ${issue.roadName}`)}</name><description>${escapeXml(`Issued centreline. ${head}. Preliminary planning geometry, not for construction.`)}</description><styleUrl>#road</styleUrl>${data({ issue_id: issue.id, issue_label: issue.label, road: issue.roadName, revision: issue.revision, issued_on: issue.issuedOn })}<LineString><tessellate>1</tessellate><coordinates>${coords(issue.centreline)}</coordinates></LineString></Placemark>`
   const ticks = issue.ticks
     .map((t) => {
       const [x, y] = issuedPositionAt(issue, t.chainage)
-      return `<Placemark><name>${xml(t.label)}</name><styleUrl>#tick</styleUrl><Point><coordinates>${x},${y}</coordinates></Point></Placemark>`
+      return `<Placemark><name>${escapeXml(t.label)}</name><styleUrl>#tick</styleUrl><Point><coordinates>${x},${y}</coordinates></Point></Placemark>`
     })
     .join('')
   const checks = issue.checks
@@ -239,7 +238,7 @@ export function fieldPackKml(
         c.endChainage !== undefined
           ? `<LineString><tessellate>1</tessellate><coordinates>${coords(issuedStretch(issue, c.chainage, c.endChainage))}</coordinates></LineString>`
           : `<Point><coordinates>${c.coordinate[0]},${c.coordinate[1]}</coordinates></Point>`
-      return `<Placemark id="${xml(`${issue.label}-${c.label}`)}"><name>${xml(`${c.label} ${FIELD_CHECK_KINDS[c.kind].label}`)}</name><description>${xml(`${c.station}. ${c.question} Record observations on your own layer with "${c.label}" in the name.`)}</description><styleUrl>#${c.endChainage !== undefined ? 'range' : 'check'}</styleUrl>${data(fields)}${geometry}</Placemark>`
+      return `<Placemark id="${escapeXml(`${issue.label}-${c.label}`)}"><name>${escapeXml(`${c.label} ${FIELD_CHECK_KINDS[c.kind].label}`)}</name><description>${escapeXml(`${c.station}. ${c.question} Record observations on your own layer with "${c.label}" in the name.`)}</description><styleUrl>#${c.endChainage !== undefined ? 'range' : 'check'}</styleUrl>${data(fields)}${geometry}</Placemark>`
     })
     .join('')
   const styles =
@@ -247,7 +246,7 @@ export function fieldPackKml(
     '<Style id="range"><LineStyle><color>ff00c8ff</color><width>8</width></LineStyle></Style>' +
     '<Style id="check"><IconStyle><color>ff00c8ff</color><scale>1.1</scale></IconStyle><LabelStyle><scale>1</scale></LabelStyle></Style>' +
     '<Style id="tick"><IconStyle><scale>0.5</scale></IconStyle><LabelStyle><scale>0.8</scale></LabelStyle></Style>'
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(head)}</name><description>${xml('Field review pack from PGMaps road design. Preliminary planning geometry, not for construction.')}</description>${styles}<Folder><name>Road</name>${road}</Folder><Folder><name>Stations</name>${ticks}</Folder><Folder><name>Checks</name>${checks}</Folder></Document></kml>\n`
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${escapeXml(head)}</name><description>${escapeXml('Field review pack from PGMaps road design. Preliminary planning geometry, not for construction.')}</description>${styles}<Folder><name>Road</name>${road}</Folder><Folder><name>Stations</name>${ticks}</Folder><Folder><name>Checks</name>${checks}</Folder></Document></kml>\n`
 }
 
 /* ------------------------------------------------------------ observations */

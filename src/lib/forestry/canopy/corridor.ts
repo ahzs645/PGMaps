@@ -1,3 +1,4 @@
+import { median } from '@/lib/median'
 /**
  * Canopy across a road corridor, station by station, from any canopy-height sampler. A screen read
  * beside the design, never an input to it: it says where the road clears standing timber, where a
@@ -69,12 +70,6 @@ function offset([lon, lat]: [number, number], bearingDeg: number, distanceM: num
     lon + (Math.sin(b) * distanceM) / (EARTH_M_PER_DEG * Math.cos((lat * Math.PI) / 180)),
     lat + (Math.cos(b) * distanceM) / EARTH_M_PER_DEG,
   ]
-}
-
-const median = (v: number[]) => {
-  if (!v.length) return null
-  const s = [...v].sort((a, b) => a - b)
-  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
 }
 
 /** `sample` returns metres or NaN where the source has nothing. */

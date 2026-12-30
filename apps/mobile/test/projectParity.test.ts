@@ -422,6 +422,28 @@ it('joins only the relevant census chunks and recomputes the regional model with
   expect(pg.reference.some(([, n]) => n > 0)).toBe(true)
 }, 20000)
 
+it('reads an IEA snapshot and filters by market without matching substrings in other markets', async () => {
+  const book = get('iea-data-centres')
+  const base = { hub_name: 'Port', longitude: 1, latitude: 3, type: 'less', value: null }
+  const input = {
+    hubs: [
+      { ...base, market: 'US' },
+      { ...base, market: 'Australia' },
+    ],
+  }
+  const source = {
+    ...r,
+    json: async <T>(path: string) => {
+      expect(path).toBe('/data/projects/iea-data-centres/hubs.json.gz')
+      return input as T
+    },
+  }
+  const [layer] = await new SceneSources(book).load(source, styles(book), undefined, { query: 'US' })
+  expect(layer.summary).toBe('1 hub record · 1 market')
+  expect(layer.source!.features).toHaveLength(1)
+  expect(layer.source!.features[0].properties!.detail).toContain('Capacity unreported')
+})
+
 it('filters EcoLens records by title and category, with no silent reset when nothing matches', async () => {
   const b = get('ecolens'),
     cache = new SceneSources(b)

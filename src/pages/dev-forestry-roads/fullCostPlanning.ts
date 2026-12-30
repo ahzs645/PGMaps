@@ -6,6 +6,7 @@ import {
   parseConnectorCheckOptions,
   type ConnectorCheckOptions,
 } from './connectorCheckOptions'
+import { object } from '@/lib/jsonGuards'
 
 export type RoadPlanMaterialUse = 'surfacing' | 'fill' | 'waste'
 export interface RoadPlanSource {
@@ -91,10 +92,6 @@ export function createRoadPlanSource(id: string): RoadPlanSource {
   }
 }
 
-const record = (raw: unknown, label: string): Record<string, unknown> => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 const flag = (raw: unknown, label: string): boolean => {
   if (typeof raw !== 'boolean') throw Error(`${label} must be a boolean.`)
   return raw
@@ -129,7 +126,7 @@ const roadReference = (raw: unknown, label: string): string | null =>
   raw === null || raw === undefined ? null : text(raw, label, 200)
 
 export function parseTotalCostPlanning(raw: unknown): TotalCostPlanning {
-  const r = record(raw, 'Full-cost planning')
+  const r = object(raw, 'Full-cost planning')
   const asOf = text(r.asOf, 'Planning date', 10)
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(asOf) ||
@@ -140,7 +137,7 @@ export function parseTotalCostPlanning(raw: unknown): TotalCostPlanning {
   if (!Array.isArray(r.sources) || r.sources.length > MAX_FULL_COST_SOURCES)
     throw Error(`Full-cost planning supports at most ${MAX_FULL_COST_SOURCES} sources.`)
   const sources = r.sources.map((rawSource): RoadPlanSource => {
-    const s = record(rawSource, 'Planning source')
+    const s = object(rawSource, 'Planning source')
     const id = text(s.id, 'Source ID', 100)
     if (!/^[a-zA-Z0-9_.:-]+$/.test(id)) throw Error('Source ID contains unsupported characters.')
     if (
@@ -191,7 +188,7 @@ export function parseTotalCostPlanning(raw: unknown): TotalCostPlanning {
   if (new Set(sources.map((source) => source.id)).size !== sources.length)
     throw Error('Planning source IDs must be unique.')
   return {
-    networkPolicy: parseRoadNetworkPolicy({ ...record(r.networkPolicy, 'Network policy'), asOf }),
+    networkPolicy: parseRoadNetworkPolicy({ ...object(r.networkPolicy, 'Network policy'), asOf }),
     connectorChecks: parseConnectorCheckOptions(r.connectorChecks),
     asOf,
     outlet: coordinate(r.outlet, 'Network outlet'),

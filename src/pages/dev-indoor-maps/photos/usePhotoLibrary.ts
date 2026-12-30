@@ -14,13 +14,18 @@ import {
   photoFile,
   removePhotoFiles,
 } from './libraryStore'
+import { server } from './photoServer'
 import { mergedThings, thingRow, thingsGeoJson, thingsTable, withPhotos, type Thing } from './things'
 
 /** Long enough that a drag is one write. */
 const QUIET_MS = 500
 /** While photos are read, how often the page shows them and keeps their records. */
 const SHOW_MS = 1200
-const NOT_KEPT = 'This browser could not keep the library. Save it before you close this tab.'
+const NOT_KEPT = server
+  ? 'The photo server did not keep the last changes. Save the library before you close this tab.'
+  : 'This browser could not keep the library. Save it before you close this tab.'
+const NOT_REACHED =
+  'The photo server could not be reached. Check that this device is on its network, and that the browser may reach devices on your local network. Then reload the page.'
 export const LIBRARY_NAME = 'campus-photos'
 const THINGS_NAME = 'campus-to-do'
 
@@ -149,23 +154,26 @@ export function usePhotoLibrary(ground?: GroundHeight) {
         records.map(({ id }) => id),
         (some) => live && show(some),
       )
+      if (live) setReady(true)
     }
-    start()
-      .catch(() => {
-        if (!live) return
-        loadPhotosList([])
-        loadThingsList([])
-        setNotes([NOT_KEPT])
-      })
-      .finally(() => live && setReady(true))
+    start().catch(() => {
+      if (!live) return
+      // A library that is there but was not read is not an empty one: nothing can be added to it.
+      if (server) return setNotes([NOT_REACHED])
+      loadPhotosList([])
+      loadThingsList([])
+      setNotes([NOT_KEPT])
+      setReady(true)
+    })
     return () => {
       live = false
       stop.current?.abort()
     }
   }, [loadPhotosList, loadThingsList, show])
 
-  async function add(files: File[]) {
-    if (!ready || reading || !files.length) return
+  /** Tells the photos whose picture came with the files. */
+  async function add(files: File[]): Promise<string[]> {
+    if (!ready || reading || !files.length) return []
     const control = new AbortController()
     stop.current = control
     setNotes([])
@@ -202,10 +210,14 @@ export function usePhotoLibrary(ground?: GroundHeight) {
       const all = [...read.problems]
       if (control.signal.aborted)
         all.unshift('Stopped. Add the same files again to go on: those already here are skipped.')
-      else if (!all.length && !read.added && !read.pictured) all.push('Nothing new in these files.')
+      else if (!all.length && read.updated)
+        all.push(read.updated === 1 ? 'Updated one photo.' : `Updated ${read.updated} photos.`)
+      else if (!all.length && !read.added && !read.pictured.length) all.push('Nothing new in these files.')
       setNotes(all)
+      return read.pictured
     } catch (error) {
       setNotes([error instanceof Error ? error.message : NOT_KEPT])
+      return []
     } finally {
       window.clearInterval(timer)
       showFresh()

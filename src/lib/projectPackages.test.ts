@@ -14,6 +14,10 @@ import {
   type ProjectPackage,
 } from './projectPackages'
 
+const ieaProject = JSON.parse(readFileSync('public/data/projects/iea-data-centres.json', 'utf8')) as {
+  workspace: { data: Record<string, unknown>; features: Array<{ type: string; layers?: Record<string, unknown>[] }> }
+}
+
 const HEAT_PACKAGE: ProjectPackage = {
   version: 1,
   slug: 'heat-shade-priority',
@@ -574,6 +578,39 @@ describe('normalizeProjectPackage', () => {
         { type: 'map-legend', title: 'Resource types', description: 'Circle size is count.' },
       ],
     })
+  })
+
+  it('preserves the native IEA project with all line sources and the measured point table', () => {
+    const workspace = normalizeProjectPackage(ieaProject)?.workspace
+    expect(workspace).toMatchObject(ieaProject.workspace)
+    if (workspace?.type !== 'map-explorer') throw new Error('missing IEA workspace')
+    expect(workspace.features.find((f) => f.type === 'line-overlays')?.layers.map((layer) => layer.id)).toEqual([
+      'grid',
+      'terrestrial',
+      'submarine',
+    ])
+    expect(workspace.features.find((f) => f.type === 'point-table')).toMatchObject({ groupLabel: 'Market', limit: 15 })
+  })
+
+  it('rejects unsafe hub paths, duplicate networks and malformed line sources', () => {
+    const { workspace } = ieaProject
+    const parse = (changes: Record<string, unknown>) =>
+      normalizeProjectPackage({ ...ieaProject, workspace: { ...workspace, ...changes } })?.workspace
+    for (const baseUrl of ['http://example.org/', '//example.org/', '/other/']) {
+      expect(parse({ data: { ...workspace.data, baseUrl } })).toBeUndefined()
+    }
+    expect(parse({ data: { ...workspace.data, files: { records: '../hubs.json' } } })).toBeUndefined()
+    const overlay = workspace.features.find((f) => f.type === 'line-overlays')!
+    const [grid, land] = overlay.layers!
+    for (const layers of [
+      [land, land],
+      [{ ...land, data: 'http://example.org/' }],
+      [{ ...grid, tiles: 'https://example.org/tile' }],
+      [{ ...grid, minimum: {} }],
+      [{ ...grid, visible: 'yes' }],
+    ]) {
+      expect(parse({ features: [{ ...overlay, layers }] })).toBeUndefined()
+    }
   })
 
   it('drops map-explorer workspaces with a non-HTTPS data URL', () => {

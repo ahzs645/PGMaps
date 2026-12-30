@@ -1,6 +1,7 @@
 import clip, { type MultiPolygon, type Polygon, type Pair } from 'polygon-clipping'
 import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import type { InventoryPolygon } from '../geometry'
+import { pointInRings } from '@/lib/geo/pointInRing'
 
 export type XY = Pair
 export type Shape = MultiPolygon
@@ -92,14 +93,7 @@ export function area(polys: Shape) {
   return m2
 }
 export function inside(p: Polygon, x: number, y: number) {
-  let yes = false
-  for (const ring of p)
-    for (let i = 1; i < ring.length; i++) {
-      const [a, b] = ring[i - 1],
-        [c, d] = ring[i]
-      if (b > y !== d > y && x < a + ((c - a) * (y - b)) / (d - b)) yes = !yes
-    }
-  return yes
+  return pointInRings(x, y, p)
 }
 export function pixels(poly: Polygon, s: Frame, visit: (i: number, x: number, y: number) => void) {
   const [w, b, e, t] = bounds([poly])

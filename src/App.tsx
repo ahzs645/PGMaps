@@ -1,4 +1,4 @@
-import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_LIVE_PATH, INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
@@ -27,6 +27,7 @@ const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ defa
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
 const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) => ({ default: m.BcAssessmentSection })))
 const DevIndoorMaps = lazy(() => import('@/pages/DevIndoorMaps'))
+const DevIndoorLive = lazy(() => import('@/pages/DevIndoorLive'))
 const DevIndoorStats = lazy(() => import('@/pages/DevIndoorStats'))
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
@@ -90,7 +91,13 @@ const DevBrazilInfrastructure = lazy(() =>
 const DevForestryRoads = lazy(() => import('@/pages/ForestryRoadWorkspace'))
 const Help = lazy(() => import('@/pages/help/Help'))
 const StreamExamples = lazy(() => import('@/pages/dev-streams/StreamExamples'))
+const DevTraffic = lazy(() => import('@/pages/DevTraffic'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
+const DevCityAccess = lazy(() => import('@/pages/DevCityAccess'))
+const DevBikeParking = lazy(() => import('@/pages/DevBikeParking'))
+const DevVisits = lazy(() => import('@/pages/DevVisits'))
+const DevSidewalks = lazy(() => import('@/pages/DevSidewalks'))
+const DevTreeChange = lazy(() => import('@/pages/DevTreeChange'))
 const DevIsochrone = lazy(() => import('@/pages/DevIsochrone'))
 const DevTripPlanner = lazy(() => import('@/pages/DevTripPlanner'))
 const DevAskMap = lazy(() => import('@/pages/DevAskMap'))
@@ -104,10 +111,12 @@ const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
 const DevCambio = lazy(() => import('@/pages/DevCambio'))
+const DevVoyage = lazy(() => import('@/pages/DevVoyage'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
 const DevWeather = lazy(() => import('@/pages/DevWeather'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
 const DevDrillholes = lazy(() => import('@/pages/DevDrillholes'))
+const DevGoldflow = lazy(() => import('@/pages/DevGoldflow'))
 const AqMapSection = lazy(() => import('@/maps/aqmap').then((m) => ({ default: m.AqMapSection })))
 
 function RouteLoadingFallback() {
@@ -226,6 +235,7 @@ function Application() {
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
+            <Route path={INDOOR_LIVE_PATH} element={<DevIndoorLive />} />
             <Route path="/dev/indoor-maps/stats" element={<DevIndoorStats />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/gov/air" element={<DevGovAir />} />
@@ -312,7 +322,13 @@ function Application() {
             <Route path="/dev/relief-lens" element={<DevReliefLens />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
+            <Route path="/dev/traffic" element={<DevTraffic />} />
             <Route path="/dev/transit" element={<DevTransit />} />
+            <Route path="/dev/access" element={<DevCityAccess />} />
+            <Route path="/dev/bike-parking" element={<DevBikeParking />} />
+            <Route path="/dev/visits" element={<DevVisits />} />
+            <Route path="/dev/sidewalks" element={<DevSidewalks />} />
+            <Route path="/dev/tree-change" element={<DevTreeChange />} />
             <Route path="/dev/isochrone" element={<DevIsochrone />} />
             <Route path="/dev/trip-planner" element={<DevTripPlanner />} />
             <Route path="/dev/ask-map" element={<DevAskMap />} />
@@ -321,10 +337,12 @@ function Application() {
             <Route path="/dev/outdoors" element={<DevOutdoors />} />
             <Route path="/dev/ski-hills" element={<DevSkiHills />} />
             <Route path="/dev/cambio" element={<DevCambio />} />
+            <Route path="/dev/voyage" element={<DevVoyage />} />
             <Route path="/dev/water-temperature" element={<DevWaterTemperature />} />
             <Route path="/dev/weather" element={<DevWeather />} />
             <Route path="/dev/bcer" element={<DevBcer />} />
             <Route path="/dev/drillholes" element={<DevDrillholes />} />
+            <Route path="/dev/goldflow" element={<DevGoldflow />} />
             <Route path="/dev/aqmap" element={<AqMapSection />} />
             <Route path="/dev/aqmap/main" element={<AqMapSection variant="main" />} />
             <Route path="/dev/aqmap/ring" element={<AqMapSection variant="ring" />} />

@@ -64,3 +64,12 @@ export async function putTripStreets(streets: TripStreets) {
 }
 
 export const removeTripStreets = (tripId: string) => db.streets.delete(tripId)
+
+export const trailMapKey = (itemId: string) => 'trail:' + itemId
+
+/** A deleted library route no longer has a screen from which to remove its map. */
+export async function removeTrailMaps(itemIds: string[]) {
+  if (itemIds.length && (await Dexie.exists(TRIPS_DATABASE))) {
+    await db.streets.bulkDelete(itemIds.map(trailMapKey))
+  }
+}

@@ -27,6 +27,8 @@ const GRADE_COLORS = {
   dark: ['#475569', '#8a3a1c', '#b8502a', '#e0733f', '#f5a177', '#ffd6bf'],
 } as const
 export type Theme = keyof typeof GRADE_COLORS
+/** The model is separate from the warm grade scale used by measured intervals. */
+export const ESTIMATE_COLOR = { light: '#137d8e', dark: '#5acada' }
 
 /** With rock and grade together: how thick a stretch is, not assayed and then by grade class. */
 const NO_GRADE_WIDTH = 0.45
@@ -37,20 +39,28 @@ export function barsOf(
   { rock, metal }: Paint,
   theme: Theme,
   rocks: readonly string[],
+  /** Narrow the context and emphasise observed hits at the estimate's cut-off. */
+  highlightFrom?: number,
 ): Bar[] {
-  if (metal === null) return log.map(({ from, to, group }) => ({ from, to, color: rocks[group] }))
+  if (metal === null)
+    return log.map(({ from, to, group }) => ({ from, to, color: rocks[group], reading: GROUPS[group].label }))
   const samples = samplesOf(assays, metal)
   if (rock)
     return withGrades(log, samples).map(({ from, to, span, value }) => ({
       from,
       to,
       color: span ? rocks[span.group] : NO_RESULT,
+      reading: [span && GROUPS[span.group].label, value === null ? NOT_ASSAYED : formatGrade(metal, value)]
+        .filter(Boolean)
+        .join(' · '),
       width: value === null ? NO_GRADE_WIDTH : GRADE_WIDTHS[gradeClass(metal, value)],
     }))
   return withoutOverlaps(samples).map(({ from, to, value }) => ({
     from,
     to,
+    reading: formatGrade(metal, value),
     color: GRADE_COLORS[theme][gradeClass(metal, value)],
+    ...(highlightFrom === undefined ? {} : { width: gradeClass(metal, value) >= highlightFrom ? 2.4 : 0.6 }),
   }))
 }
 

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Focus, Maximize, Minus, Plus } from 'lucide-react'
+import { Focus, Maximize, Minus, Play, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
+import { directionOf } from '@/lib/drillholes/checks'
 import { isBorneOut, LIKELY, strideOf } from '@/lib/drillholes/estimate'
 import type { EstimateResult } from '@/lib/drillholes/estimate.worker'
 import {
+  crossSection,
   depthsInSlice,
   frameOf,
   neighbours,
@@ -15,15 +17,28 @@ import {
   sliceThrough,
   type Slice,
 } from '@/lib/drillholes/geometry'
+import { DEEP_REACHES, deepHoles, groundOver } from '@/lib/drillholes/deepWells'
+import { faultsOf } from '@/lib/drillholes/faults'
+import { toldAsUnits } from '@/lib/drillholes/formations'
 import { surfaceOf } from '@/lib/drillholes/ground'
+import { isLayerBorneOut, LAYER_REACHES, layerHoles, usualLayerReach } from '@/lib/drillholes/layers'
+import { PackageError, type Table } from '@/lib/drillholes/package'
+import { readSections, sectionFaults, sectionHoles, sectionLines } from '@/lib/drillholes/sections'
 import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
+import { SATELLITE_ATTRIBUTION } from '@/lib/geo/satellite'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { EstimateNote } from './EstimateNote'
+import { LayersNote } from './LayersNote'
 import { GROUND_OPACITY, mountHolesScene, type HolesScene } from './holesScene'
-import { barsOf, gradeColors, keysOf, type Paint } from './paints'
+import { barsOf, ESTIMATE_COLOR, keysOf, ROCK, type Paint } from './paints'
 import type { Pointing } from './pointing'
 import { useEstimate, useShells } from './useEstimate'
 import type { Ground } from './useGround'
+import { layerColor, useLayers } from './useLayers'
+import { areDeepWells, useDeepWells } from './useDeepWells'
+import { useFaultGround } from './useFaultGround'
+import { usePhoto } from './usePhoto'
+import type { Strata } from './useStrata'
 import type { RockColors } from './useRockColors'
 import { ViewKey } from './ViewKey'
 import { ViewSettings } from './ViewSettings'
@@ -35,6 +50,8 @@ export interface Mark {
 
 const USUAL_WIDTH = 50
 const USUAL_REACH = 50
+/** A layer needs three holes to name it. */
+const LEAST_LOGS = 3
 const MIDDLE_BREAK = 2
 /** Fewer cells than this is too little to open on. */
 const ENOUGH_CELLS = 50
@@ -52,6 +69,7 @@ const paintOf = (name: string): Paint => {
 
 /** Every hole of a report in 3D, in the ground: coloured by rock or by a metal, whole or as a slice. */
 export function Underground({
+  initial,
   holes,
   selected,
   paint,
@@ -63,7 +81,12 @@ export function Underground({
   mark,
   pointing,
   onPick,
+  strata,
+  faults,
+  sections = null,
+  located = true,
 }: {
+  initial: { metal: number; reach: number; from: number } | null
   holes: readonly (HoleData & { site: Site })[]
   selected: string
   paint: Paint
@@ -76,6 +99,13 @@ export function Underground({
   mark: Mark | null
   pointing: Pointing
   onPick: (id: string, depth: number) => void
+  strata: Strata
+  /** Cross sections that came with the holes. */
+  sections?: Table | null
+  /** Faults of the holes' own study. Without any, the Province's map is read once layers are asked for. */
+  faults?: GeoJSON.FeatureCollection | null
+  /** False for holes that are nowhere real. */
+  located?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<HolesScene | null>(null)
@@ -86,21 +116,13 @@ export function Underground({
   const [opacity, setOpacity] = useState(GROUND_OPACITY)
   const groundOn = opacity > 0
   const [tall, setTall] = useState(1)
-  const surface = useMemo(
-    () =>
-      ground
-        ? surfaceOf(
-            ground.window,
-            frameOf(
-              holes.map(({ site }) => site),
-              ground.heightAt,
-            ),
-          )
-        : null,
-    [holes, ground],
-  )
+  const sites = useMemo(() => holes.map(({ site }) => site), [holes])
+  const frame = useMemo(() => frameOf(sites, ground?.heightAt ?? null), [sites, ground])
+  const surface = useMemo(() => (ground ? surfaceOf(ground.window, frame) : null), [ground, frame])
   const home = placed.find(({ site }) => site.id === selected) ?? placed[0]
   const [slice, setSlice] = useState<Slice | null>(null)
+  // A preset is a camera command. Asking for the same one after orbiting should re-align it.
+  const [camera, setCamera] = useState({ plan: false })
 
   // A hole chosen from the table or map can be outside the slice, and would not show: move the slice to it.
   const [sliceFor, setSliceFor] = useState(selected)
@@ -116,17 +138,66 @@ export function Underground({
   const rock = paint.rock || metal === null
   const colored = useMemo<Paint>(() => ({ rock, metal }), [rock, metal])
 
-  const [estimating, setEstimating] = useState(false)
-  const [reach, setReach] = useState(USUAL_REACH)
-  const [least, setLeast] = useState<{ metal: number; from: number } | null>(null)
+  const { on: layering, naming, mapped, matches } = strata
+  const [spread, setSpread] = useState<{ naming: string; metres: number } | null>(null)
+  const [stepping, setStepping] = useState(true)
+  const [block, setBlock] = useState(false)
+  const isDeep = naming === 'deep'
+  const { read: deep, open: openDeep } = useDeepWells(layering && isDeep)
+
+  const [added, setAdded] = useState<{ table: Table | null; problem: string | null } | null>(null)
+  const [drawing, setDrawing] = useState(true)
+  const traced = useMemo(() => {
+    const table = added?.table ?? sections
+    return table && sites.length ? sectionLines(table, sites[0].report, frame) : []
+  }, [added, sections, sites, frame])
+  const drawn = useMemo(() => (layering && drawing && !isDeep ? traced : []), [layering, drawing, isDeep, traced])
+
+  const read = mapped !== null && mapped !== 'failed' ? mapped : null
+  const lines = faults?.features ?? read?.faults ?? null
+  const wide = useFaultGround(layering && located && !isDeep && lines?.length ? sites : null, frame)
+  const known = useMemo(
+    () => (isDeep ? [] : [...sectionFaults(drawn), ...faultsOf(lines ?? [], frame, wide)]),
+    [isDeep, drawn, lines, frame, wide],
+  )
+  const steps = useMemo(() => (stepping ? known : []), [stepping, known])
+
+  const logged = useMemo(() => {
+    if (!layering || isDeep || (naming === 'formations' && !matches)) return null
+    const told = matches ? placed.map((hole) => toldAsUnits(hole, matches.get(hole.site.id) ?? [])) : placed
+    return [...layerHoles(told), ...sectionHoles(drawn)]
+  }, [layering, isDeep, naming, matches, placed, drawn])
+  const under = useMemo(
+    () => (layering && isDeep && areDeepWells(deep) ? deepHoles(deep, frame) : null),
+    [layering, isDeep, deep, frame],
+  )
+  const source = under?.holes ?? logged
+  const usual = useMemo(() => under?.reach ?? (logged ? usualLayerReach(logged) : null), [under, logged])
+  const reached = spread?.naming === naming ? spread.metres : (usual ?? (isDeep ? DEEP_REACHES[1] : LAYER_REACHES[2]))
+  const over = useMemo(() => (under ? groundOver(placed) : null), [under, placed])
+  const layers = useLayers(source, reached, steps, surface, over)
+  const layered = layers !== null && typeof layers === 'object' ? layers : null
+  const { unitUnder } = strata
+  const unit = home ? unitUnder(home.site) : null
+  const isBlock = block && !slice && !!layered?.model.layers.length
+
+  const [photographed, setPhotographed] = useState(false)
+  const photo = usePhoto(photographed && ground ? ground.window : null, frame)
+
+  const [estimating, setEstimating] = useState(!!initial)
+  const [reach, setReach] = useState(initial?.reach ?? USUAL_REACH)
+  const [least, setLeast] = useState<{ metal: number; from: number } | null>(initial)
   const wanted = estimating && !rock ? metal : null
-  const estimate = useEstimate(placed, wanted, reach)
+  const [recordedOnly, setRecordedOnly] = useState(false)
+  const recorded = useMemo(() => placed.filter(({ site }) => directionOf(site).sure), [placed])
+  const estimate = useEstimate(recordedOnly ? recorded : placed, wanted, reach)
   const result = estimate !== null && typeof estimate === 'object' ? estimate : null
   const model = result?.model ?? null
   const opening = useMemo(() => (result ? openingClass(result) : 2), [result])
   const from = least && least.metal === wanted ? least.from : opening
   const solid = !!result && isBorneOut(result.checks[from - 2])
-  const shells = useShells(model, from - 2, surface)
+  const shells = useShells(slice ? null : model, from - 2, surface)
+  const highlight = model?.cells.length ? from : undefined
 
   const pick = useRef(onPick)
   const picked = useRef<string | null>(null)
@@ -164,24 +235,31 @@ export function Underground({
   // The camera moves for a new report, a hole chosen elsewhere, or the slice turning; never for a hole
   // pressed in this view, or the slice's place and width. Runs before the paint, which takes its bar size.
   useEffect(() => scene?.stretch(tall), [scene, tall])
-  const view = useRef<{ scene: HolesScene; selected: string; bearing: number | null } | null>(null)
+  const view = useRef<{ scene: HolesScene; selected: string; bearing: number | null; camera: typeof camera } | null>(
+    null,
+  )
   useEffect(() => {
     if (!scene) return
     const last = view.current
     const bearing = slice?.bearing ?? null
-    view.current = { scene, selected, bearing }
+    view.current = { scene, selected, bearing, camera }
     const chosenElsewhere = last?.selected !== selected && picked.current !== selected
-    if (last?.scene !== scene || chosenElsewhere || (last.bearing === null) !== (bearing === null))
-      scene.frame(selected, slice)
+    if (
+      last?.scene !== scene ||
+      last.camera !== camera ||
+      chosenElsewhere ||
+      (last.bearing === null) !== (bearing === null)
+    )
+      scene.frame(selected, slice, false, camera.plan)
     else if (slice && last.bearing !== bearing) scene.face(slice)
-  }, [scene, selected, slice])
+  }, [scene, selected, slice, camera])
   useEffect(() => scene?.ground(surface, groundOn), [scene, surface, groundOn])
   useEffect(() => scene?.slice(slice), [scene, slice])
   const { colors } = rocks
   const palette = colors.join()
   useEffect(
-    () => scene?.paint(selected, (hole) => barsOf(hole, colored, theme, palette.split(','))),
-    [scene, selected, colored, theme, palette],
+    () => scene?.paint(selected, (hole) => barsOf(hole, colored, theme, palette.split(','), highlight)),
+    [scene, selected, colored, theme, palette, highlight],
   )
   useEffect(() => scene?.mark(mark), [scene, mark])
   useEffect(() => scene?.opacity(opacity), [scene, opacity])
@@ -190,12 +268,53 @@ export function Underground({
     return pointing.subscribe(() => scene.point(pointing.get()))
   }, [scene, pointing])
   useEffect(
-    () => scene?.estimate(model && { model, cutoff: from - 2, color: gradeColors(theme)[from], shells, solid }),
+    () => scene?.estimate(model && { model, cutoff: from - 2, color: ESTIMATE_COLOR[theme], shells, solid }),
     [scene, model, theme, from, shells, solid],
   )
 
+  useEffect(() => scene?.photo(photo), [scene, photo])
+
+  const loose = colors[0]
+  useEffect(
+    () =>
+      scene?.layers(
+        layered && {
+          ...layered,
+          faults: steps,
+          drawn: drawn.map(({ points }) => points),
+          block,
+          looks: layered.model.layers.map(({ cover, check }, index) => ({
+            color: layerColor(index, cover, loose),
+            sure: isLayerBorneOut(check),
+          })),
+        },
+      ),
+    [scene, layered, steps, drawn, block, loose],
+  )
+  // Once each time: later choices must not move the camera.
+  const isWhole = isBlock || (isDeep && !slice && !!layered?.model.layers.length)
+  useEffect(() => {
+    if (isWhole) scene?.frameLayers()
+  }, [scene, isWhole])
+
+  const openSections = async (file: File) => {
+    try {
+      const table = readSections(await file.text())
+      const found = sectionLines(table, sites[0].report, frame)
+      setAdded(
+        found.length ? { table, problem: null } : { table: null, problem: 'This file has no lines for this report.' },
+      )
+      setDrawing(true)
+    } catch (error) {
+      setAdded({
+        table: null,
+        problem: error instanceof PackageError ? error.message : 'This file could not be read.',
+      })
+    }
+  }
+
   // Asked for in one view: choosing a hole or a slice points the camera at that instead.
-  const framed = `${selected} ${slice !== null}`
+  const framed = `${selected} ${slice !== null} ${camera.plan}`
   const [wholeIn, setWholeIn] = useState<string | null>(null)
   const whole = wholeIn === framed
   const range = slice ? offsetRange(slice, neighbours(placed, selected)) : null
@@ -241,6 +360,9 @@ export function Underground({
                       metal: wanted,
                       from,
                       onFrom: (next) => setLeast({ metal: wanted, from: next }),
+                      recordedOnly,
+                      onRecordedOnly: setRecordedOnly,
+                      hasUncertain: recorded.length < placed.length,
                       reach,
                       onReach: setReach,
                     }
@@ -248,9 +370,59 @@ export function Underground({
             onEstimating={(on) => {
               if (on) onPaint({ rock: false, metal: metal ?? metals[0] })
               setEstimating(on)
+              if (on) strata.setOn(false)
+            }}
+            layers={
+              holes.filter(({ log }) => log.length).length < LEAST_LOGS
+                ? undefined
+                : layering
+                  ? {
+                      naming,
+                      onNaming: strata.setNaming,
+                      located,
+                      deep,
+                      onDeepFile: openDeep,
+                      reach: reached,
+                      reaches: isDeep ? DEEP_REACHES : LAYER_REACHES,
+                      onReach: (metres) => setSpread({ naming, metres }),
+                      faults: known.length ? stepping : null,
+                      onFaults: setStepping,
+                      sections: traced.length ? drawing : null,
+                      onSections: setDrawing,
+                      onSectionsFile: (file) => void openSections(file),
+                      sectionsProblem: added?.problem ?? null,
+                      block,
+                      onBlock: setBlock,
+                    }
+                  : null
+            }
+            onLayering={(on) => {
+              strata.setOn(on)
+              if (!on) return
+              setEstimating(false)
+              onPaint(ROCK)
+              if (slice) return
+              // Near one hole, the view would open inside the layers.
+              scene?.frame(selected, null, true, camera.plan)
+              setWholeIn(framed)
             }}
             slice={slice}
-            onSlicing={(on) => setSlice(on ? sliceThrough(home, USUAL_WIDTH) : null)}
+            onPreset={(preset) => {
+              const width = slice?.width ?? USUAL_WIDTH
+              setCamera({ plan: preset === 'plan' })
+              setWholeIn(null)
+              setSlice(
+                preset === 'along'
+                  ? sliceThrough(home, width)
+                  : preset === 'across'
+                    ? crossSection(home, width, mark?.depth)
+                    : null,
+              )
+            }}
+            onSlicing={(on) => {
+              setCamera({ plan: false })
+              setSlice(on ? sliceThrough(home, USUAL_WIDTH) : null)
+            }}
             onSlice={setSlice}
             onGround={onGround}
             onOnGround={onOnGround}
@@ -258,6 +430,8 @@ export function Underground({
             onTall={setTall}
             opacity={ground ? opacity : null}
             onOpacity={setOpacity}
+            photo={ground ? photographed : null}
+            onPhoto={setPhotographed}
           />
         </>
       }
@@ -300,12 +474,17 @@ export function Underground({
               <ViewButton
                 label={whole || placed.length === 1 ? 'Back to the chosen hole' : 'Show every hole'}
                 onClick={() => {
-                  scene?.frame(selected, slice, !whole)
+                  scene?.frame(selected, slice, !whole, camera.plan)
                   setWholeIn(whole ? null : framed)
                 }}
               >
                 {whole ? <Focus className="size-4" aria-hidden /> : <Maximize className="size-4" aria-hidden />}
               </ViewButton>
+              {!!layered?.model.layers.length && (
+                <ViewButton label="Fill the layers in, deepest first" onClick={() => scene?.fillIn()}>
+                  <Play className="size-4" aria-hidden />
+                </ViewButton>
+              )}
             </div>
             {surface && groundOn && (
               <a
@@ -317,7 +496,34 @@ export function Underground({
                 Ground © Mapterhorn
               </a>
             )}
-            {wanted !== null && estimate && <EstimateNote metal={wanted} estimate={estimate} from={from} />}
+            {photo && (groundOn || isBlock) && (
+              <span className="pointer-events-none absolute bottom-4 left-0 max-w-[60%] rounded-sm bg-card/80 px-1 text-2xs text-muted-foreground">
+                {SATELLITE_ATTRIBUTION}
+              </span>
+            )}
+            {wanted !== null && estimate && (
+              <EstimateNote
+                color={ESTIMATE_COLOR[theme]}
+                metal={wanted}
+                estimate={estimate}
+                from={from}
+                recordedOnly={recordedOnly && recorded.length < placed.length}
+              />
+            )}
+            {layering && (
+              <LayersNote
+                layers={layers}
+                strata={strata}
+                waiting={isDeep ? !areDeepWells(deep) && 'deep' : naming === 'formations' && !matches && 'map'}
+                loose={loose}
+                faults={known}
+                stepping={stepping}
+                searching={located && !lines && mapped !== 'failed'}
+                sections={new Set(drawn.map(({ section }) => section)).size}
+                hole={home.site.name}
+                unit={unit}
+              />
+            )}
             <ViewKey
               name={
                 metal === null

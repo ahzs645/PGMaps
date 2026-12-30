@@ -9,6 +9,7 @@ import {
   forestRoadReads,
   MAX_READ_DETAIL_ZOOM,
   OPENNESS_COLORS,
+  parseCampSites,
   parseCoastalLaunches,
   parseCutblocks,
   parseDepthCharts,
@@ -48,6 +49,8 @@ export const OPENNESS_COLOR = [
 export const readStands = async (window: ViewWindow, signal: AbortSignal) =>
   parseStands(await readWfs('stands', window.bounds, signal))
 
+export const loadCampSites = async (signal: AbortSignal) =>
+  parseCampSites(await readWfs('campSites', undefined, signal))
 export const loadRecLaunches = async (signal: AbortSignal) =>
   parseRecLaunches(await readWfs('recLaunches', undefined, signal))
 export const loadCoastalLaunches = async (signal: AbortSignal) =>

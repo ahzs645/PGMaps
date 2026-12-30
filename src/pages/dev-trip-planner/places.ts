@@ -4,6 +4,7 @@
  */
 import type { LucideIcon } from 'lucide-react'
 import { Binoculars, Bookmark, Cctv, Fuel, Hotel, Info, ShoppingBag, Star, Tent, Utensils } from 'lucide-react'
+import { REC_SITE_LAYER, campSiteLine, readCampSite } from '@/maps/outdoors/camping'
 import { readBcPlaces, readCameras, type PlaceRecord } from './loaders'
 
 export interface PlaceKind {
@@ -80,21 +81,12 @@ export const PLACE_KINDS: readonly PlaceKind[] = [
     also: 'campground campsite tent rv recreation',
     read: () =>
       readBcPlaces(
-        'WHSE_FOREST_TENURE.FTEN_REC_SITE_POINTS_SVW',
-        ['PROJECT_NAME', 'NUM_CAMP_SITES', 'SITE_LOCATION', 'CLOSURE_DESCRIPTION', 'GEOMETRY'],
+        REC_SITE_LAYER,
+        ['PROJECT_NAME', 'NUM_CAMP_SITES', 'SITE_LOCATION', 'CLOSURE_DESCRIPTION', 'PROJECT_DESCRIPTION', 'GEOMETRY'],
         'OBJECTID',
         (row) => {
-          const sites = Number(row.NUM_CAMP_SITES) || 0
-          return {
-            name: titled(text(row.PROJECT_NAME)),
-            detail: [
-              sites ? `${sites} campsite${sites === 1 ? '' : 's'}` : 'Day use',
-              row.SITE_LOCATION && `near ${titled(text(row.SITE_LOCATION))}`,
-              row.CLOSURE_DESCRIPTION && 'closed',
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          }
+          const site = readCampSite(row)
+          return site && { name: site.name, detail: campSiteLine(site) }
         },
       ),
   },

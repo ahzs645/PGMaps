@@ -814,6 +814,13 @@ html[data-overlay-scrollbars] *:not([data-native-scrollbar], [data-native-scroll
   opacity: 1;
   pointer-events: auto;
 }
+.overlay-scrollbar[data-passive] {
+  pointer-events: none;
+}
+/* The Layers panel closes when the pointer leaves it, and the bar is not inside it. */
+[data-map-layers-control] * {
+  --overlay-scrollbar: passive;
+}
 .overlay-scrollbar-thumb {
   position: absolute;
   border-radius: 9999px;

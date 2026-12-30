@@ -12,34 +12,30 @@ import { SCHEDULE_BASES, SCHEDULE_GROUPS, SCHEDULE_STATUSES, type ScheduleGroup 
 import { SCENARIO_DRIVERS, type ScenarioDriverId } from './costScenarios'
 import { projectBudget } from './projectBudget'
 import type { RoadAnalysis, RoadProject } from './types'
+import { escapeHtml } from '@/lib/escapeHtml'
 
-const html = (value: unknown) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  )
 const money = (value: number) => `$${value.toLocaleString('en-CA', { maximumFractionDigits: 0 })}`
 
 /** `<dt>/<dd>` rows for the cost-assumptions list. */
 export function costAssumptionRowsHtml(project: RoadProject): string {
   const currency = projectCurrency(project.costLocation)
   const location = project.costLocation
-    ? `${html(placeLabel(project.costLocation.place))} · amounts in ${currency} · ${
+    ? `${escapeHtml(placeLabel(project.costLocation.place))} · amounts in ${currency} · ${
         project.costLocation.basis === 'road-location' ? 'accepted from the road’s location' : 'chosen'
-      } ${html(project.costLocation.setOn)}`
+      } ${escapeHtml(project.costLocation.setOn)}`
     : 'Not set. Evidence is not ordered by place, and amounts are read as CAD.'
   const lines = rateSourceLines(project.rateEvidence, project, projectBudgetPackItems(project))
   const sources = lines.length
     ? `<dt>Rate sources</dt><dd data-rate-sources>${lines
         .map(
           (line) =>
-            `<div data-rate-source="${html(line.rateKey)}">${html(line.adopted)} adopted ${html(line.adoptedOn)} from ${html(line.observed)} (${html(line.source)}${line.url ? `; <a href="${html(line.url)}">${html(line.url)}</a>` : ''}${line.locator ? `; ${html(line.locator)}` : ''}). Adjustment: ${html(line.reason)}${line.scope ? ` ${html(line.scope)}.` : ''}${line.terms.length ? ` Terms as read: ${html(line.terms.join('; '))}.` : ''}${line.overlaps.length ? ` <strong>Overlap accounted for: ${html(line.overlaps.join(' '))}</strong>` : ''}${[
+            `<div data-rate-source="${escapeHtml(line.rateKey)}">${escapeHtml(line.adopted)} adopted ${escapeHtml(line.adoptedOn)} from ${escapeHtml(line.observed)} (${escapeHtml(line.source)}${line.url ? `; <a href="${escapeHtml(line.url)}">${escapeHtml(line.url)}</a>` : ''}${line.locator ? `; ${escapeHtml(line.locator)}` : ''}). Adjustment: ${escapeHtml(line.reason)}${line.scope ? ` ${escapeHtml(line.scope)}.` : ''}${line.terms.length ? ` Terms as read: ${escapeHtml(line.terms.join('; '))}.` : ''}${line.overlaps.length ? ` <strong>Overlap accounted for: ${escapeHtml(line.overlaps.join(' '))}</strong>` : ''}${[
               line.edited,
               line.orphaned,
               line.stale,
             ]
               .filter(Boolean)
-              .map((note) => ` <strong>${html(note)}</strong>`)
+              .map((note) => ` <strong>${escapeHtml(note)}</strong>`)
               .join('')}</div>`,
         )
         .join(
@@ -50,7 +46,7 @@ export function costAssumptionRowsHtml(project: RoadProject): string {
     ? `<dt>Rate build-ups</dt><dd data-rate-build-ups>${project.rateBuildUps
         .map((buildUp) => {
           const { formula } = calculateBuildUp(buildUp)
-          return `<div>${html(buildUp.name)} (${html(BUILD_UP_KINDS[buildUp.kind].label)}): ${html(formula)}${buildUp.quote ? `; inputs from ${html(buildUp.quote)}` : ''}</div>`
+          return `<div>${escapeHtml(buildUp.name)} (${escapeHtml(BUILD_UP_KINDS[buildUp.kind].label)}): ${escapeHtml(formula)}${buildUp.quote ? `; inputs from ${escapeHtml(buildUp.quote)}` : ''}</div>`
         })
         .join('')}</dd>`
     : ''
@@ -60,10 +56,10 @@ export function costAssumptionRowsHtml(project: RoadProject): string {
   ][]
   const scenarios = drivers.length
     ? `<dt>Cost scenario bounds</dt><dd data-cost-scenarios>${drivers
-        .map(([id, range]) => `${html(SCENARIO_DRIVERS[id].label)} × ${range.low} low, × ${range.high} high`)
+        .map(([id, range]) => `${escapeHtml(SCENARIO_DRIVERS[id].label)} × ${range.low} low, × ${range.high} high`)
         .join(
           '; ',
-        )}. Stated bounds, not a confidence interval.${project.costScenarios?.note ? ` ${html(project.costScenarios.note)}` : ''}</dd>`
+        )}. Stated bounds, not a confidence interval.${project.costScenarios?.note ? ` ${escapeHtml(project.costScenarios.note)}` : ''}</dd>`
     : ''
   return `<dt>Cost location</dt><dd data-cost-location>${location}</dd>${sources}${buildUps}${scenarios}`
 }
@@ -89,7 +85,7 @@ export function projectBudgetReportHtml(project: RoadProject, analysis: RoadAnal
                 : row.amount !== null
                   ? `${row.basis === 'percent' ? `${row.entry?.percent}% of construction` : row.basis === 'per-km' ? `${money(row.entry?.amount ?? 0)}${SCHEDULE_BASES['per-km'].unit}` : 'Lump sum'}${row.recurrence ? `, year ${row.recurrence.firstYear}${row.recurrence.everyYears ? ` then every ${row.recurrence.everyYears} years` : ''}` : ''}${row.entry?.source ? `; ${row.entry.source}` : ''}`
                   : ''
-          return `<tr data-budget-row="${html(row.id)}"><td style="text-align:left">${index === 0 ? html(SCHEDULE_GROUPS[group].label) : ''}</td><td style="text-align:left">${html(row.label)}</td><td style="text-align:left">${html(SCHEDULE_STATUSES[row.status].label)}</td><td>${row.amount === null ? '—' : money(row.amount)}</td><td>${html(detail)}</td></tr>`
+          return `<tr data-budget-row="${escapeHtml(row.id)}"><td style="text-align:left">${index === 0 ? escapeHtml(SCHEDULE_GROUPS[group].label) : ''}</td><td style="text-align:left">${escapeHtml(row.label)}</td><td style="text-align:left">${escapeHtml(SCHEDULE_STATUSES[row.status].label)}</td><td>${row.amount === null ? '—' : money(row.amount)}</td><td>${escapeHtml(detail)}</td></tr>`
         })
         .join('')
     })
@@ -98,5 +94,5 @@ export function projectBudgetReportHtml(project: RoadProject, analysis: RoadAnal
   const lifecycle = life.lines.length
     ? `<p>Future work over ${life.horizonYears} years: ${money(life.undiscounted)} undiscounted${life.discountRatePercent ? `, ${money(life.presentValue)} present value at ${life.discountRatePercent}% a year` : ''}. Kept out of the construction-period budget.</p>`
     : ''
-  return `<section data-project-budget><h2>Project budget</h2><div class="metrics"><div class="metric">Construction estimate<strong>${money(summary.construction)}</strong></div><div class="metric">Project items<strong>${money(summary.projectItems)}</strong></div><div class="metric">Project budget<strong>${money(summary.projectBudget)}</strong></div><div class="metric">Not assessed<strong>${summary.counts['not-assessed']}</strong></div></div><p class="muted">Amounts in ${currency}. Project items sit beside the construction estimate and never change it; route searches compare roads on the construction estimate alone.${summary.allowances ? ` Allowances (provisional sums) are ${money(summary.allowances)} of the project items.` : ''}${summary.counts['not-assessed'] ? ` <strong>${summary.counts['not-assessed']} items are not assessed: the budget leaves them out, which is not the same as costing nothing.</strong>` : ''}</p><table><thead><tr><th style="text-align:left">Group</th><th style="text-align:left">Item</th><th style="text-align:left">Status</th><th>Amount</th><th>Basis, line or reason</th></tr></thead><tbody>${table}</tbody></table>${lifecycle}${summary.problems.length ? `<p class="status">${summary.problems.map(({ row, problem }) => `${html(row.label)}: ${html(problem)}`).join(' ')}</p>` : ''}</section>`
+  return `<section data-project-budget><h2>Project budget</h2><div class="metrics"><div class="metric">Construction estimate<strong>${money(summary.construction)}</strong></div><div class="metric">Project items<strong>${money(summary.projectItems)}</strong></div><div class="metric">Project budget<strong>${money(summary.projectBudget)}</strong></div><div class="metric">Not assessed<strong>${summary.counts['not-assessed']}</strong></div></div><p class="muted">Amounts in ${currency}. Project items sit beside the construction estimate and never change it; route searches compare roads on the construction estimate alone.${summary.allowances ? ` Allowances (provisional sums) are ${money(summary.allowances)} of the project items.` : ''}${summary.counts['not-assessed'] ? ` <strong>${summary.counts['not-assessed']} items are not assessed: the budget leaves them out, which is not the same as costing nothing.</strong>` : ''}</p><table><thead><tr><th style="text-align:left">Group</th><th style="text-align:left">Item</th><th style="text-align:left">Status</th><th>Amount</th><th>Basis, line or reason</th></tr></thead><tbody>${table}</tbody></table>${lifecycle}${summary.problems.length ? `<p class="status">${summary.problems.map(({ row, problem }) => `${escapeHtml(row.label)}: ${escapeHtml(problem)}`).join(' ')}</p>` : ''}</section>`
 }

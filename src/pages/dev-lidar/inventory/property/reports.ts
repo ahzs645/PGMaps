@@ -1,3 +1,4 @@
+import { stemFields, stemDefinition } from '../stems/assessment'
 import type { FeatureCollection } from 'geojson'
 import { strToU8, zipSync } from 'fflate'
 import { albersToLngLat } from '@/lib/geo/bcAlbers'
@@ -10,6 +11,7 @@ import { beyondMassFit, calculator, massModel, sumMass, type Mass } from './biom
 import type { profile } from './terrain'
 
 import { availableSearch, searches, type Candidate, type Search } from './recovery'
+import { csvValue } from '@/lib/csv'
 export function reviewRow(p: Candidate, method: Search): Row {
   const [lon, lat] = albersToLngLat(...p.xy)
   return {
@@ -147,6 +149,12 @@ export function treeRow(t: Tree): Row {
     'Crown m²': t.area,
     'Width m': Math.sqrt((4 * t.area) / Math.PI),
     'DBH cm': t.dbh,
+    ...stemFields(t.stem),
+    entered_dbh_cm: t.observations.dbh_cm,
+    recent_lean: t.observations.recentLean ? 'Observed' : null,
+    root_movement: t.observations.rootMovement ? 'Observed' : null,
+    stem_damage: t.observations.damage ? 'Observed' : null,
+    exposed_target: t.observations.target ? 'Observed' : null,
     ...massFields('Tree', t.mass, 'kg'),
     'Mass range': t.mass ? (beyondMassFit(t.dbh, t.h) ? 'Outside' : 'Within') : null,
     'DBH range': t.extrapolated ? 'Outside' : 'Within',
@@ -245,15 +253,9 @@ export function standRows(data: Inventory): Row[] {
 }
 const csv = (rows: Row[]) => {
   const headers = Object.keys(rows[0] ?? {})
-  const field = (v: Row[string]) =>
-    typeof v === 'number'
-      ? String(v)
-      : '"' +
-        String(v ?? '')
-          .replace(/^[\s]*[=+@-]/, "'$&")
-          .replace(/"/g, '""') +
-        '"'
-  return [headers.map(field).join(','), ...rows.map((r) => headers.map((h) => field(r[h])).join(','))].join('\r\n')
+  return [headers.map(csvValue).join(','), ...rows.map((r) => headers.map((h) => csvValue(r[h])).join(','))].join(
+    '\r\n',
+  )
 }
 export function geo(shape: Shape, properties: Record<string, string | number | boolean | null>) {
   return {
@@ -345,7 +347,7 @@ export function archive(
     collection(
       trees.map((t) => ({
         type: 'Feature',
-        properties: { id: t.key, cell: t.cell, ...massFields('Tree', t.mass, 'kg') },
+        properties: treeRow(t),
         geometry: { type: 'MultiLineString', coordinates: lonLat([t.outline])[0] },
       })),
     ),
@@ -370,6 +372,7 @@ export function archive(
     )
   }
   json('run.json', {
+    stems: stemDefinition,
     review: review
       ? {
           method: searches[method],

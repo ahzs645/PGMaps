@@ -1,5 +1,5 @@
 import { loadHill, type Hill } from '@hart-ski-hill'
-import type { SkiItem } from './skiHill'
+import type { HillFloodlights, SkiItem } from './skiHill'
 import { joinWinterHill, type WinterHill } from './joinWinterHill'
 
 export { joinWinterHill, type WinterHill } from './joinWinterHill'
@@ -36,6 +36,10 @@ export function readRidePackage(ridePackage: string): Promise<Hill> {
   return hill
 }
 
-export async function loadWinterHill(items: readonly SkiItem[], ridePackage: string): Promise<WinterHill> {
-  return joinWinterHill(await readRidePackage(ridePackage), items)
+export async function loadWinterHill(
+  items: readonly SkiItem[],
+  ridePackage: string,
+  floodlights?: HillFloodlights,
+): Promise<WinterHill> {
+  return joinWinterHill(await readRidePackage(ridePackage), items, floodlights)
 }

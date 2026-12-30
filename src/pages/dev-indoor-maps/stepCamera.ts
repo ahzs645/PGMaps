@@ -4,6 +4,20 @@ import { lngLat, mercator } from './mercator'
 /** How long a floor is shown before the one a lift or stair reaches takes its place. */
 export const ARRIVE_AFTER = 900
 
+/** A 272 px card with an 8 px gutter either side. Keep at least 180 px of the floor visible. */
+export const guideColumn = (width: number, height: number) => (height <= 500 && width >= 468 ? 288 : 0)
+
+/**
+ * A tilted camera looks through the raised floor before reaching the ground. Back up by the distance
+ * between the two intersections so the floor has the scale used to fit the route beside the cards.
+ */
+export function floorStepZoom(zoom: number, risePixels: number, height: number, pitch: number, verticalFov: number) {
+  if (risePixels <= 0 || height <= 0) return zoom
+  const distance = height / (2 * Math.tan((verticalFov * Math.PI) / 360))
+  const advance = risePixels / Math.cos((pitch * Math.PI) / 180)
+  return zoom - Math.log2(1 + advance / distance)
+}
+
 /** The compass bearing of a line, 0 to 360 (the phone's map ignores a negative one), or nothing for one that goes nowhere. */
 export function headingOf(points: readonly (readonly number[])[]) {
   const from = points[0]
@@ -20,7 +34,7 @@ export function headingOf(points: readonly (readonly number[])[]) {
  */
 export function stepCamera(
   points: readonly (readonly number[])[],
-  view: { width: number; height: number; top: number; bottom: number; side: number },
+  view: { width: number; height: number; top: number; bottom: number; side: number; left?: number },
   limits: { min: number; max: number; heightShare?: number },
   bearing = headingOf(points) ?? 0,
 ) {
@@ -36,11 +50,15 @@ export function stepCamera(
   const along = range(up)
   const across = range(right)
   const tall = Math.max(80, view.height - view.top - view.bottom)
-  const wide = Math.max(80, view.width - 2 * view.side)
+  const left = view.left ?? 0
+  const wide = Math.max(80, view.width - left - 2 * view.side)
   // Two thirds of the height leaves the rooms before and after the step in sight.
   const fits = Math.log2(Math.min((tall * (limits.heightShare ?? 0.68)) / along.span, wide / across.span) / 512)
   const zoom = Math.max(limits.min, Math.min(limits.max, fits))
-  const ahead = along.middle + (view.top - view.bottom) / 2 / (512 * 2 ** zoom)
-  const center = lngLat([up[0] * ahead + right[0] * across.middle, up[1] * ahead + right[1] * across.middle])
+  const scale = 512 * 2 ** zoom
+  const ahead = along.middle + (view.top - view.bottom) / 2 / scale
+  // Centre the step in the space beside the cards in the map's own bearing on both clients.
+  const lateral = across.middle - left / 2 / scale
+  const center = lngLat([up[0] * ahead + right[0] * lateral, up[1] * ahead + right[1] * lateral])
   return { center, zoom, bearing }
 }

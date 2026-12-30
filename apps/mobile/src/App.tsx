@@ -50,6 +50,7 @@ import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { cableLayoutNative } from '../modules/cable-layout'
 import { onlineStyle, pmtilesStyle, usesDarkMap } from './basemap/styles'
 import { MapAppearanceSection } from './features/settings/MapAppearanceSection'
+import { BackupSection } from './features/settings/BackupSection'
 import { MapSettings } from './features/settings/MapSettings'
 import { BearingSection } from './features/settings/BearingSection'
 import { WeatherSection } from './features/settings/WeatherSection'
@@ -113,13 +114,20 @@ import { MiniAppViewer, type MiniMapHandle } from './miniapps/MiniAppViewer'
 import { useMapLibrary, type MiniMapRequest } from './miniapps/useMapLibrary'
 import { hills as skiHills } from './ski/catalogue'
 import { SkiMap } from './ski/SkiMap'
+import { readSkiChoices } from './ski/choices'
 import { isIndoorDefault, readCampusChoices } from './indoor/catalogue'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
 import { LibrarySheet } from './library/LibrarySheet'
-import { readLibraryAddress, type PendingImport } from './library/actions'
-import type { LibraryMapData } from './library/mapData'
+import { SharePrivacyContext } from './library/SharePrivacy'
+import { SHARE_ALL, type SharePrivacy } from '@/lib/share/privacy'
+import { readLibraryAddress, readLibraryFile, type PendingImport } from './library/actions'
+import { receiveFile } from './library/receive'
+import { isMiniMapFile, type Offer } from '@/lib/transfer'
+import { libraryMapData, type LibraryMapData } from './library/mapData'
+import { itemLabel } from '@/lib/library/model'
+import type { SavedSearch } from './search/SavedResults'
 import { saveToLibrary } from './library/save'
 
 export default function App() {
@@ -156,11 +164,23 @@ function MapWorkspace() {
   useEffect(() => {
     Appearance.setColorScheme(!mode || mode === 'system' ? 'auto' : mode)
   }, [mode])
+  const { update, setNotice } = store
+  const privacy = store.state?.sharePrivacy ?? SHARE_ALL
+  const sharing = useMemo(
+    () => ({
+      privacy,
+      choose: (sharePrivacy: SharePrivacy) =>
+        void update((s) => ({ ...s, sharePrivacy })).catch((e: Error) => setNotice(e.message)),
+    }),
+    [privacy, update, setNotice],
+  )
   return (
     <AccentContext value={store.state?.accent ?? 'blue'}>
       <BearingReferenceContext value={store.state?.bearingReference ?? 'true'}>
         <TemperatureDisplayContext value={store.state?.temperatureDisplay ?? 'air'}>
-          <MapScreen store={store} />
+          <SharePrivacyContext value={sharing}>
+            <MapScreen store={store} />
+          </SharePrivacyContext>
         </TemperatureDisplayContext>
       </BearingReferenceContext>
     </AccentContext>
@@ -177,12 +197,26 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     : phone
   const tools = useSurvey(location.fix, state, update)
   const { draft } = tools
-  const [areaSketch, setAreaSketch] = useState<{ done: (survey: Survey) => void }>()
+  const [areaSketch, setAreaSketch] = useState<{
+    done: (survey: Survey) => void
+    cancel?: () => void
+    single?: boolean
+  }>()
   const map = useRef<FieldMapHandle>(null)
   const miniCamera = useRef<MiniMapHandle>(null)
   const [placing, setPlacing] = useState<'point' | 'photo' | false | { form?: FieldForm }>(false)
   // Back on Android asks about a drawing, or drops an unplaced point. Unhandled, it closed the app and lost both.
-  const stepBack = useLiveAction(() => (draft ? tools.cancel() : setPlacing(false)))
+  function cancelSketch() {
+    if (!areaSketch) return tools.cancel()
+    areaSketch.cancel?.()
+    setAreaSketch(undefined)
+    tools.finish()
+  }
+  const stepBack = useLiveAction(() => {
+    if (draft && areaSketch?.cancel) cancelSketch()
+    else if (draft) tools.cancel()
+    else setPlacing(false)
+  })
   const marking = !!draft || !!placing
   useEffect(() => {
     if (!marking) return
@@ -213,6 +247,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const [miniMapIdle, setMiniMapIdle] = useState(false)
   // A library list on the map, and a shared list from a link waiting for its preview.
   const [libraryShown, setLibraryShown] = useState<LibraryMapData | null>(null)
+  const [libraryTrails, setLibraryTrails] = useState(false)
   const [libraryPending, setLibraryPending] = useState<PendingImport | null>(null)
   // "Save to library" from Notes and from the record sheet (library/save.ts).
   const keepInLibrary = (item: Parameters<typeof saveToLibrary>[0]) =>
@@ -291,6 +326,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     setNotice('Ring marks the estimated ground point. Tap the map to clear it.')
   }
   function showDrawing(shown: LibraryMapData) {
+    setNotice(null)
     setLibraryShown(shown)
     setSheet(null)
     const b = shown.bounds
@@ -304,9 +340,38 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     setSheet(null)
     workspace.openShared(camera)
   }
+  /** A file waiting on a computer: asked first, then opened where that kind of file belongs. */
+  async function receive(offer: Offer) {
+    const agreed = await new Promise<boolean>((resolve) =>
+      Alert.alert(
+        'Receive a file from this computer?',
+        'Only continue if you just scanned the code on your own screen. You can check the file before it is saved.\n\n' +
+          offer.host,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Receive', onPress: () => resolve(true) },
+        ],
+        { onDismiss: () => resolve(false) },
+      ),
+    )
+    if (!agreed) return
+    setBusy(true)
+    try {
+      const received = await receiveFile(offer, setNotice).finally(() => setNotice(null))
+      if (isMiniMapFile(received.name)) return setMiniApps({ file: received })
+      try {
+        setLibraryPending(await readLibraryFile(received.file, received.name))
+      } finally {
+        received.discard()
+      }
+      setSheet('library')
+    } finally {
+      setBusy(false)
+    }
+  }
   const inbox = useInbox(
     miniApps
-      ? !miniApps.url && miniMapIdle && 'mini-map'
+      ? !miniApps.url && !miniApps.file && miniMapIdle && 'mini-map'
       : !!state &&
           (!sheet || sheet === 'observations') &&
           !busy &&
@@ -320,16 +385,21 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     async (item) => {
       if (!state) return
       if (item.kind === 'mini-app') return setMiniApps({ url: item.url, packageId: item.packageId })
+      if (item.kind === 'receive') return receive(item.offer)
       workspace.closeMiniMap()
       if (item.kind === 'map') return workspace.openLink(item.destination)
       if (item.kind === 'indoor') return workspace.openIndoor({ query: item.query })
-      if (item.kind === 'library') {
-        const pending = await readLibraryAddress(item.url)
+      if (item.kind === 'library' || item.kind === 'gpx') {
+        const pending =
+          item.kind === 'gpx'
+            ? await readLibraryFile(new File(item.url), item.name)
+            : await readLibraryAddress(item.url)
         const route = pending.kind === 'share' && pending.ski
         if (route) {
           const hill = skiHills.find((h) => h.id === route.hill)
           if (hill) return workspace.openSki(hill.id, false, route)
         }
+        setLibraryTrails(item.kind === 'gpx')
         setLibraryPending(pending)
         setSheet('library')
         return
@@ -490,6 +560,12 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       markPhotoPoint(null)
       setNotice(null)
     }
+    if (draft && areaSketch?.single) {
+      areaSketch.done({ ...draft, points: [[coordinate[0], coordinate[1]]] })
+      setAreaSketch(undefined)
+      tools.finish()
+      return
+    }
     if (draft) return tools.add([coordinate[0], coordinate[1]])
     if (!placing && inField && !fieldMini && (!workspace.offline || projectMap)) {
       const raster = projectMap
@@ -577,10 +653,33 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     page: (
       <MapSettings prefs={state ?? {}} change={savePreferences}>
         {mapAppearance}
+        {state ? <BackupSection state={state} update={update} /> : null}
       </MapSettings>
     ),
   }
-  const pages = useMapPages(workspace, tabHeight, settings, miniMaps.catalogue, () => showCloudburst(true))
+  const savedSearch: SavedSearch = {
+    miniMaps: miniMaps.catalogue.maps,
+    plan: state?.outdoorsPlan,
+    notes: () => (state ? Array.from(entries(state).values(), (v) => v.note) : []),
+    origin: () => {
+      if (here) return { at: [here.lon, here.lat], phone: true }
+      const centre = workspace.resultCenter()
+      return centre && { at: [centre.lng, centre.lat], phone: false }
+    },
+    showItem: (item) => {
+      workspace.navigate('explore')
+      showDrawing(libraryMapData([item], itemLabel(item)))
+    },
+    showNote: (note) => {
+      workspace.navigate('explore')
+      setShowNotes(true)
+      if (note.points.length > 1) activeCamera.current?.fit(noteBounds([note]))
+      else activeCamera.current?.centre(note.points[0][0], note.points[0][1])
+    },
+    openMiniMap: workspace.openMiniMap,
+    showRecord: workspace.showRecord,
+  }
+  const pages = useMapPages(workspace, tabHeight, settings, miniMaps.catalogue, () => showCloudburst(true), savedSearch)
   // The locate control: off, then follow the position, then the position and the compass heading.
   const [follow, setFollow] = useState<FollowMode>('off')
   const followable = !selectedMap && !indoor && !workspace.ski
@@ -678,60 +777,60 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     <>
       <PositionLine
         text={
-          tools.vertex !== undefined
-            ? 'Tap to move vertex ' + (tools.vertex + 1) + ' of ' + draft.points.length
-            : (tools.error ?? surveyHint(draft, tools.recording))
+          areaSketch?.single
+            ? 'Tap the map to place the viewpoint'
+            : tools.vertex !== undefined
+              ? 'Tap to move vertex ' + (tools.vertex + 1) + ' of ' + draft.points.length
+              : (tools.error ?? surveyHint(draft, tools.recording))
         }
       />
       <View style={ui.actions}>
-        <ActionButton
-          symbol="save"
-          primary
-          label={areaSketch ? (draft.kind === 'line' ? 'Use line' : 'Use area') : 'Next'}
-          testID="save-survey"
-          disabled={!validSurvey(draft) || !!tools.error}
-          onPress={() => {
-            if (areaSketch) {
-              areaSketch.done(draft)
-              setAreaSketch(undefined)
-              tools.finish()
-              return
-            }
-            tools.pause()
-            editItem(draft)
-          }}
-        />
-        {draft.kind !== 'track' ? (
+        {!areaSketch?.single && (
           <>
             <ActionButton
-              symbol="place"
-              label={tools.vertex !== undefined ? 'Cycle' : 'Edit'}
-              disabled={!draft.points.length}
-              onPress={tools.next}
-            />
-            <ActionButton
-              symbol="undo"
-              label={tools.vertex === undefined ? 'Undo' : 'Remove'}
-              disabled={!draft.points.length}
-              onPress={tools.vertex === undefined ? tools.undo : tools.removeVertex}
-            />
-          </>
-        ) : (
-          // The track's statistics card lives in Measurements, whose menu is hidden while a track records.
-          <ActionButton symbol="measure" label="Stats" testID="track-stats-open" onPress={() => setSheet('measure')} />
-        )}
-        <RoundButton
-          symbol="cancel"
-          label="Cancel"
-          onPress={
-            areaSketch
-              ? () => {
+              symbol="save"
+              primary
+              label={areaSketch ? (draft.kind === 'line' ? 'Use line' : 'Use area') : 'Next'}
+              testID="save-survey"
+              disabled={!validSurvey(draft) || !!tools.error}
+              onPress={() => {
+                if (areaSketch) {
+                  areaSketch.done(draft)
                   setAreaSketch(undefined)
                   tools.finish()
+                  return
                 }
-              : tools.cancel
-          }
-        />
+                tools.pause()
+                editItem(draft)
+              }}
+            />
+            {draft.kind !== 'track' ? (
+              <>
+                <ActionButton
+                  symbol="place"
+                  label={tools.vertex !== undefined ? 'Cycle' : 'Edit'}
+                  disabled={!draft.points.length}
+                  onPress={tools.next}
+                />
+                <ActionButton
+                  symbol="undo"
+                  label={tools.vertex === undefined ? 'Undo' : 'Remove'}
+                  disabled={!draft.points.length}
+                  onPress={tools.vertex === undefined ? tools.undo : tools.removeVertex}
+                />
+              </>
+            ) : (
+              // The track's statistics card lives in Measurements, whose menu is hidden while a track records.
+              <ActionButton
+                symbol="measure"
+                label="Stats"
+                testID="track-stats-open"
+                onPress={() => setSheet('measure')}
+              />
+            )}
+          </>
+        )}
+        <RoundButton symbol="cancel" label="Cancel" onPress={cancelSketch} />
       </View>
     </>
   ) : null
@@ -1102,8 +1201,14 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         setSheet('library')
       }}
       dark={dark}
-      skiCopies={workspace.skiCopies}
-      refreshSki={workspace.refreshSki}
+      skiFiles={workspace.skiFiles}
+      choices={state.ski}
+      choose={(edit) =>
+        // The record's own reader keeps only what differs from the map as it comes.
+        void update((s) => ({ ...s, ski: readSkiChoices(edit(s.ski ?? {})) })).catch((error) =>
+          Alert.alert('Could not save the ski map options', String(error)),
+        )
+      }
       openSki={workspace.openSki}
       active={!workspace.panel && !sheet}
       sideWidth={sideWidth}
@@ -1428,22 +1533,53 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             activeCamera.current?.centre(o.coordinate[0], o.coordinate[1])
           }}
           onClose={() => navigation.closeSheet('observations')}
-          onLibrary={() => setSheet('library')}
+          onLibrary={(trails = false) => {
+            setLibraryTrails(trails)
+            setSheet('library')
+          }}
           onSaveToLibrary={keepInLibrary}
         />
         <LibrarySheet
+          tracking={tracking}
+          trails={libraryTrails}
+          setTrails={setLibraryTrails}
           visible={sheet === 'library'}
           rate={libraryRate}
           onClose={() => navigation.closeSheet('library')}
           near={fix ? [fix.lon, fix.lat] : undefined}
+          mapBounds={async () => (await map.current?.view())?.bounds}
           pending={libraryPending}
           onPendingDone={() => setLibraryPending(null)}
           downloads={workspace.downloads}
           onOpenSaved={async (area, shown) => {
-            await workspace.useArea(area)
-            showDrawing(shown)
+            const b = shown.bounds
+            const target = !b
+              ? undefined
+              : b[0] === b[2] && b[1] === b[3]
+                ? { lng: b[0], lat: b[1], z: 15 }
+                : { bounds: b }
+            await workspace.useArea(area, false, target)
+            setLibraryShown(shown)
+            setNotice(null)
+            setSheet(null)
           }}
           notify={setNotice}
+          drawTrail={(points, single, done) => {
+            if (draft || placing) return
+            setSheet(null)
+            setLibraryShown(null)
+            setAreaSketch({
+              single,
+              done: (survey) => {
+                done(survey.points)
+                setSheet('library')
+              },
+              cancel: () => setSheet('library'),
+            })
+            tools.start('line', points)
+            if (points.length > 1) activeCamera.current?.fit(boundsOf(points))
+            else if (points.length) activeCamera.current?.centre(points[0][0], points[0][1])
+          }}
           onShow={showDrawing}
         />
         <PacksSheet
@@ -1503,6 +1639,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           initial={state.outdoorsPlan}
           initialStage={tripStage}
           centre={mapCentre}
+          areas={state.areas ?? []}
           close={() => openSpecialist(undefined)}
           save={async (plan, drawing, stage) => {
             await update((s) => ({ ...s, outdoorsPlan: plan }))
@@ -1522,6 +1659,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         <MiniApps
           url={miniApps.url}
           packageId={miniApps.packageId}
+          file={miniApps.file}
           onIdle={setMiniMapIdle}
           onLibrary={(address) => inbox.add({ kind: 'library', url: address })}
           rows={miniMaps.rows}

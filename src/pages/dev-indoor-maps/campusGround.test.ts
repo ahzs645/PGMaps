@@ -4,14 +4,15 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync, unzipSync } from 'fflate'
 import * as maplibregl from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { fitCampus, modelMetres, original, pixel } from './alignment'
+import { fitCampus, modelMetres, original, pixel, TO_SURVEY } from './alignment'
 import grid from './campus-ground.json'
 import { photoWallBases } from './campusPhoto'
 import placement from './floor-placement.json'
 import { deckWalk, walkStrip } from './deckWalk'
 import { destinations } from './facilityRoutes'
 import { indoorPaths } from './indoorPaths'
-import { exteriorWalls, floorPaint, storeyElevation, venueFrame, venueOf, type Storey } from './mapFloors'
+import raisedWalls from './raised-walls.json'
+import { exteriorWalls, floorPaint, RAISED_FLOOR, storeyElevation, venueFrame, venueOf, type Storey } from './mapFloors'
 import { readDetails } from './roomAreas'
 import {
   FLOOR_AGREES,
@@ -58,11 +59,19 @@ describe('campus ground file', () => {
     expect(grid.trails).toBe(network.walks.sourceSha256)
     expect(grid.paths).toBe(digest(read('campus-paths.json')))
     expect(() => groundReader(grid, bytes.subarray(2))).toThrow()
-    // The door samples and the 03 canopy use the original City fit.
-    for (const name of ['prepare-ground.py', 'prepare-exterior.py']) {
+    // The door samples use the placement in use, and the 03 canopy the City's outline before it moved to the survey.
+    const [east, north] = [TO_SURVEY[0] / 65_600, TO_SURVEY[1] / 111_250]
+    const unmoved = original.points.map((p) => {
+      const [lng, lat] = p.coordinate
+      return { ...p, coordinate: [lng - east, lat - north] as [number, number] }
+    })
+    for (const [name, project] of [
+      ['prepare-ground.py', original],
+      ['prepare-exterior.py', { ...original, points: unmoved }],
+    ] as const) {
       const script = readFileSync(new URL('../../../scripts/indoor-maps/' + name, import.meta.url), 'utf8')
       const near = [...script.matchAll(/-?\d+\.\d{6,}/g)].map((m) => Number(m[0]))
-      for (const value of fitCampus(original).matrix3857!.flat())
+      for (const value of fitCampus(project).matrix3857!.flat())
         expect(near.some((n) => Math.abs(n - value) <= Math.abs(value) * 1e-9)).toBe(true)
     }
   })
@@ -248,7 +257,7 @@ describe('Building 07 cutaways', () => {
     expect(permanent(7.186, 55.952) ?? 0).toBeLessThan(0.05)
   })
 
-  it('opens 07-239 under the outdoor stairs, with its ramps, stage, bench and smooth ceiling', () => {
+  it('opens 07-239 under the outdoor stairs, with its ramps, stage and bench round one centre', () => {
     const { permanent, retainedSurface } = cutaway('1')
     const visitor = retainedSurface()
     // Nothing of the visitor's sunken floor or solid stairs is left over the room.
@@ -261,19 +270,32 @@ describe('Building 07 cutaways', () => {
       expect(visitor(x, z)).toBeUndefined()
     expect(permanent(24.9, 82.5)).toBeCloseTo(-0.275)
     expect(permanent(26, 85)).toBeCloseTo(0.15)
-    expect(permanent(26, 80.2)).toBeCloseTo(0.15)
+    expect(permanent(26, 79.95)).toBeCloseTo(0.15)
+    // By the centre of the stairs, and along the walls beside the ramps.
+    const at = (along: number, north: number): [number, number] => [
+      25.978 + 0.962 * along + 0.274 * north,
+      83.46 + 0.274 * along - 0.962 * north,
+    ]
+    // The stage is as far out on both sides, and the bench as deep all round.
+    for (const side of [1, -1]) {
+      expect(permanent(...at(1.5 * side, -1.3))).toBeCloseTo(0.15)
+      expect(permanent(...at(1.2 * side, -0.55))).toBeLessThan(0)
+      expect(permanent(...at(3.5 * side, 0.6))).toBeCloseTo(0.15)
+      expect(permanent(...at(3.1 * side, 0.6))).toBeLessThan(0)
+    }
     // The ramp starts level with the hall and falls evenly to the room.
     const ramp = [0.8, 2.4, 3.4, 4.2].map((along) => permanent(19.67 + 0.966 * along, 82.45 + 0.257 * along)!)
     expect(ramp[0]).toBeCloseTo(0.025)
     expect(ramp[1]).toBeGreaterThan(ramp[2])
     expect(ramp[2]).toBeGreaterThan(ramp[3])
     expect(ramp[3]).toBeGreaterThan(-0.28)
-    // One part of the stairs still stands over the room: steps above, a smooth slope below.
-    const at = (radius: number): [number, number] => [25.978 + 0.798 * radius, 83.46 - 0.603 * radius]
-    for (const radius of [2.4, 3, 3.6]) {
-      const ceiling = 2.1 - 0.419 * (radius - 2.05)
-      expect(permanent(...at(radius))! - ceiling).toBeGreaterThan(0.1)
-      expect(permanent(...at(radius), ceiling + 0.03)).toBeCloseTo(ceiling, 1)
+    // The stairs end in one level face as high as the walls, with the lowest steps whole outside it.
+    for (const turn of [-75, -45, -15, 15, 45, 75].map((degrees) => (degrees * Math.PI) / 180)) {
+      const out = (radius: number) => permanent(...at(radius * Math.sin(turn), radius * Math.cos(turn)))
+      expect(out(2.5)).toBeCloseTo(-0.275)
+      for (const radius of [3.9, 4.5, 5.2, 5.9]) expect(out(radius)).toBeCloseTo(0.61)
+      expect(out(6.9)).toBeLessThan(0.55)
+      expect(out(6.9)).toBeGreaterThan(0.2)
     }
     // The free-standing column beside Student Life.
     expect(permanent(11.5, 85.7)).toBeCloseTo(0.61)
@@ -627,7 +649,13 @@ describe('walls below the floor cut', () => {
       expect(p.length, level).toBeGreaterThan(0)
       let max = -Infinity
       for (let i = 0; i < p.length; i += 3) max = Math.max(max, p[i + 1])
-      expect(max + grid.floor1).toBeLessThan(storeyElevation(level))
+      // Under the raised part of Floor 1 they go on up to it, but nowhere else.
+      expect(max + grid.floor1).toBeLessThan(level === '1' ? grid.floor1 + RAISED_FLOOR : storeyElevation(level))
+      if (level === '1') {
+        let over = 0
+        for (let i = 0; i < p.length; i += 3) over += Number(p[i + 1] + grid.floor1 >= storeyElevation(level))
+        expect(over).toBe(raisedWalls.length * 6)
+      }
       const upright = (i: number, j: number) => p[i] === p[j] && p[i + 2] === p[j + 2]
       for (let i = 0; i < p.length; i += 9)
         if (!upright(i, i + 3) && !upright(i, i + 6) && !upright(i + 3, i + 6))

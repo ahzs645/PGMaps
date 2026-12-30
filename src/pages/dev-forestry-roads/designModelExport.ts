@@ -11,6 +11,7 @@ import { writeModel, type ModelExport } from '@/lib/model3d/writeModel'
 import { designSurfaceModel, type DesignSurfaceModelInput } from './designSurfaceModel'
 import { designModelFileName, designModelFormat } from './exportFiles'
 import { screenColour } from '@/lib/screenPage'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 /**
  * Most triangles the preview draws in plan. Past it the preview lists the parts without a drawing:
@@ -70,9 +71,6 @@ export function designModelNotice(file: DesignModelFile): string {
   ].join(' ')
 }
 
-const escape = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-
 const hex = ([r, g, b]: Rgb) =>
   `#${[r, g, b]
     .map((v) =>
@@ -116,7 +114,7 @@ function planSvg(model: Model3d, width = 640, height = 360, padding = 8): string
         d.push(
           `M${at(part.positions, part.indices[t])}L${at(part.positions, part.indices[t + 1])}L${at(part.positions, part.indices[t + 2])}Z`,
         )
-      return `<path d="${d.join('')}" fill="${hex(part.color)}" fill-opacity="0.9" stroke="none"><title>${escape(part.name)}</title></path>`
+      return `<path d="${d.join('')}" fill="${hex(part.color)}" fill-opacity="0.9" stroke="none"><title>${escapeHtml(part.name)}</title></path>`
     })
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="The model's parts in plan, north up">${paths.join('')}</svg>`
 }
@@ -128,15 +126,15 @@ export function designModelPreviewHtml(file: DesignModelFile): string {
   const rows = file.model.parts
     .map(
       (part) =>
-        `<tr><td><span class="swatch" style="background:${hex(part.color)}"></span>${escape(part.name)}</td><td class="n">${Math.floor(part.indices.length / 3).toLocaleString('en-CA')}</td></tr>`,
+        `<tr><td><span class="swatch" style="background:${hex(part.color)}"></span>${escapeHtml(part.name)}</td><td class="n">${Math.floor(part.indices.length / 3).toLocaleString('en-CA')}</td></tr>`,
     )
     .join('')
   const files =
     file.written.format === 'obj'
-      ? `${escape(file.filename)} (${bytesText(file.bytes.length)}), holding ${file.written.files
-          .map((f) => `${escape(f.name)} (${bytesText(f.bytes.length)})`)
+      ? `${escapeHtml(file.filename)} (${bytesText(file.bytes.length)}), holding ${file.written.files
+          .map((f) => `${escapeHtml(f.name)} (${bytesText(f.bytes.length)})`)
           .join(' and ')}`
-      : `${escape(file.filename)} (${bytesText(file.bytes.length)})`
+      : `${escapeHtml(file.filename)} (${bytesText(file.bytes.length)})`
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 body{font:13px/1.45 system-ui,sans-serif;color:${screenColour('fg')};background:${screenColour('bg')};margin:16px}
 h2{font-size:14px;margin:16px 0 6px}
@@ -151,6 +149,6 @@ ${drawing ?? `<p class="note">${triangles.toLocaleString('en-CA')} triangles are
 <h2>Parts</h2>
 <table><thead><tr><th>Part</th><th class="n">Triangles</th></tr></thead><tbody>${rows}</tbody></table>
 <h2>File</h2><p>${files}</p>
-<h2>Notes</h2><ul>${file.notes.map((note) => `<li>${escape(note)}</li>`).join('')}</ul>
+<h2>Notes</h2><ul>${file.notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
 </body></html>`
 }

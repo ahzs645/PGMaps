@@ -9,7 +9,7 @@ import { BURIED } from './courtyard'
 import { gardenThings, stoneThing, type Stone } from './gardenThings'
 import { hillBlocksThing } from './hillWall'
 import { walls } from './outdoorPieces'
-import { bar, CONCRETE, placed, slab, turned, upright, type RGB, type XY } from './solids'
+import { bar, CONCRETE, keptColour, placed, slab, turned, upright, type RGB, type XY } from './solids'
 import type { StandingThing } from './standing'
 
 type Look = 'simple' | 'real'
@@ -37,6 +37,12 @@ export const scenery = raw as unknown as {
   /** Longitude, latitude and metres to its top. */
   bollards: RowPole[]
   hedges: { height: number; outline: XY[] }[]
+  /** Rose bushes: longitude, latitude, metres across and metres up. Placed from photographs, to about a metre. */
+  bushes: [lng: number, lat: number, across: number, high: number][]
+  /** The first year of the red posts by a crosswalk. They may stand there in winter only. */
+  redSince: number
+  /** Longitude, latitude, metres to its top, and metres across its black foot: 0 for none. */
+  redPosts: [...RowPole, foot: number][]
 }
 /** Posts with a pipe along their tops and one halfway down. */
 export interface PipeRail {
@@ -159,7 +165,37 @@ export const bollardThing = ([lng, lat, height]: RowPole): StandingThing => ({
   },
 })
 
-const HEDGE: Record<Look, RGB> = { simple: [168, 192, 156], real: [62, 88, 58] }
+/** A slim post of red plastic with two white bands. One in the road has a heavy black foot. */
+export const redPostThing = ([lng, lat, height, foot]: (typeof scenery.redPosts)[number]): StandingThing => ({
+  places: [[lng, lat]],
+  draw(start, [ground], buried) {
+    const add = start([lng, lat], ground)
+    const [red, white]: RGB[] = [
+      [206, 46, 48],
+      [232, 230, 226],
+    ]
+    const part = (low: number, high: number, colour: RGB, reach = 0.05) =>
+      turned(
+        add,
+        [
+          [reach, low],
+          [reach, high],
+          [0, high],
+        ],
+        colour,
+        10,
+      )
+    if (foot) part(0, 0.08, [44, 46, 48], foot / 2)
+    part(buried ? -BURIED : 0, height - 0.3, red)
+    part(height - 0.3, height - 0.22, white)
+    part(height - 0.22, height - 0.16, red)
+    part(height - 0.16, height - 0.08, white)
+    part(height - 0.08, height, red)
+  },
+})
+
+// The real greens stay as they are in the dark, where a dark colour turned round is a pale one.
+const HEDGE: Record<Look, RGB> = { simple: [168, 192, 156], real: keptColour([62, 88, 58]) }
 /** A clipped block of green, its top in a little from its foot. Each corner stands on its own ground. */
 export const hedgeThing = ({ height, outline }: (typeof scenery.hedges)[number], look: Look): StandingThing => ({
   places: outline,
@@ -181,9 +217,29 @@ export const hedgeThing = ({ height, outline }: (typeof scenery.hedges)[number],
   },
 })
 
+const BUSH: Record<Look, RGB> = { simple: [172, 196, 158], real: keptColour([84, 112, 66]) }
+/** A loose round bush, widest below its middle. */
+export const bushThing = ([lng, lat, across, high]: (typeof scenery.bushes)[number], look: Look): StandingThing => ({
+  places: [[lng, lat]],
+  draw(start, [ground], buried) {
+    const wide = across / 2
+    turned(
+      start([lng, lat], ground),
+      [
+        [wide * 0.7, buried ? -BURIED : 0],
+        [wide, high * 0.4],
+        [wide * 0.75, high * 0.8],
+        [0, high],
+      ],
+      BUSH[look],
+      8,
+    )
+  },
+})
+
 /** All of it and what the gardens hold, or what was there in a past year. */
 export function sceneryThings(look: Look, year = Infinity) {
-  const { polesSince, poles, boxes, restSince, rails, stones, bollards, hedges } = scenery
+  const { polesSince, poles, boxes, restSince, rails, stones, bollards, hedges, bushes, redSince, redPosts } = scenery
   return [
     ...(polesSince <= year ? poles.map((pole, i) => rowPoleThing(pole, armBearing(poles, i), look)) : []),
     ...boxes.filter(({ since }) => since <= year).map((box) => boxThing(box, look)),
@@ -193,8 +249,10 @@ export function sceneryThings(look: Look, year = Infinity) {
           ...stones.map((stone) => stoneThing(stone, look)),
           ...bollards.map(bollardThing),
           ...hedges.map((hedge) => hedgeThing(hedge, look)),
+          ...bushes.map((bush) => bushThing(bush, look)),
         ]
       : []),
+    ...(redSince <= year ? redPosts.map(redPostThing) : []),
     ...gardenThings(look, year),
     ...(look === 'real' ? walls.map(hillBlocksThing) : []),
   ]

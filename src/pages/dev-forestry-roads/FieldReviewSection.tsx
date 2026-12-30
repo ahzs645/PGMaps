@@ -13,7 +13,6 @@ import { Field, NumberField, roadFieldClass, RoadSelect } from './Controls'
 import { RoadSection } from './SidebarParts'
 import { useStationReader } from './roadStation'
 import { labelStation, withStationing } from './roadStationing'
-import { isoDate } from './projectIssue'
 import type { CrossingRegister } from './crossingRegister'
 import {
   crossingCheckDrafts,
@@ -36,6 +35,7 @@ import {
 import { readFieldReturn } from './fieldReturn'
 import type { Alignment } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
+import { localDayOf } from '@/lib/localDay'
 
 const EMPTY: FieldReviewState = { issues: [], observations: [] }
 const metres = (v: number) => `${Math.abs(v).toFixed(1)} m ${v < 0 ? 'left' : 'right'}`
@@ -88,7 +88,7 @@ export function FieldReviewSection({
         alignment,
         label: nextIssueLabel(state),
         revision,
-        issuedOn: isoDate(new Date()),
+        issuedOn: localDayOf(new Date()),
         terrain: {
           name: project.terrain.name,
           verticalReference: project.terrain.verticalReference,
@@ -333,7 +333,7 @@ function ObservationRow({
     onWrite(
       (s) =>
         withObservation(s, o.id, (x) => {
-          const next: FieldObservation = { ...x, status, decidedOn: isoDate(new Date()) }
+          const next: FieldObservation = { ...x, status, decidedOn: localDayOf(new Date()) }
           delete next.issuedChainage
           delete next.currentChainage
           if (status === 'accepted') {

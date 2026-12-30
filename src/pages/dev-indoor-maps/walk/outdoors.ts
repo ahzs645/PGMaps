@@ -19,7 +19,7 @@ import { markThings } from '../markThings'
 import { lngLat } from '../mercator'
 import { standingVertices, walls } from '../outdoorPieces'
 import { emptyShell, withOutside } from '../outside'
-import { outsideOf } from '../outsideGroups'
+import { outsideOf, seasonalGroups } from '../outsideGroups'
 import { sceneryThings } from '../sceneryPieces'
 import { signThing, stands } from '../signPieces'
 import type { XY } from '../solids'
@@ -157,6 +157,7 @@ export function groundColour(kind: string, look: 'simple' | 'real', dark = false
     ...(look === 'real' &&
       !dark && {
         ...{ grass: '#93ad62', woods: '#7c935c', garden: '#8aa55f', bed: '#7d9555' },
+        ...{ gravel: '#aaa494', track: '#a89d85' },
         ...{ road: '#8f8d8a', parking: '#8f8d8a', asphalt: '#949289' },
       }),
     ...paving,
@@ -259,6 +260,7 @@ export function standingParts(
     drawing: Parameters<typeof shellVertices>[0],
     venue: Venue,
     from: { base: number; foot: number },
+    more?: Pick<Part, 'months' | 'passed'>,
   ) => {
     const frame = venueFrame(venue, fitCampus(original))
     const vertices = shellVertices(drawing, frame, dark, from)
@@ -269,12 +271,20 @@ export function standingParts(
     parts.push({
       ...metres.part(id, vertices, frame),
       ...(surface && { surface: { values: surface.values, table: surface.table } }),
+      ...more,
     })
   }
   for (const venue of ['main', '11', '14'] as const)
     shell('building-' + venue, (materials && closed.real?.[venue]) || closed.simple[venue], venue, venues[venue])
   const site = withOutside(emptyShell(), outsideOf('site'), look)
   shell('site', materials?.dressShell(site, 'main') ?? site, 'main', venues.main)
+  for (const group of seasonalGroups) {
+    const own = withOutside(emptyShell(), [group], look)
+    shell('season-' + group.id, materials?.dressShell(own, 'main') ?? own, 'main', venues.main, {
+      months: group.months,
+      passed: true,
+    })
+  }
   parts.push(metres.part('outdoor', standingVertices(mainFrame, dark, standingGrounds, 0.3), mainFrame))
   const things = (id: string, list: readonly StandingThing[]) => {
     const heights = list

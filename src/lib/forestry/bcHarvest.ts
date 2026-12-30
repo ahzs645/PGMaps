@@ -6,6 +6,8 @@
  * network access.
  */
 
+import { object } from '@/lib/jsonGuards'
+
 /** Layer 543 of the current BCGW service. The older `whse` view holds 10,000 records and nothing harvested after 2014. */
 export const BC_HARVEST_SERVICE = 'https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/543'
 export const HARVEST_YEAR_MIN = 1800
@@ -33,10 +35,6 @@ export interface HarvestEvidence {
   yearMethod: 'reported-dates' | 'reported-year' | 'estimated-range' | 'estimated-midpoint' | 'start-only' | 'unknown'
 }
 
-function record(raw: unknown, label: string): Record<string, unknown> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 function optionalText(value: unknown, label: string, max = 1000): string | undefined {
   if (value == null || value === '') return undefined
   if (typeof value !== 'string' || !value.trim() || value.length > max)
@@ -84,7 +82,7 @@ function sourceUrl(value: unknown): string | undefined {
 
 /** Used on both project restore and GeoJSON import so invalid evidence never becomes a numeric age. */
 export function parseHarvestEvidence(raw: unknown): HarvestEvidence {
-  const r = record(raw, 'Harvest evidence')
+  const r = object(raw, 'Harvest evidence')
   if (!['bc-consolidated', 'bc-ften', 'user', 'scenario'].includes(String(r.source)))
     throw Error('Unknown harvest evidence source.')
   if (r.status !== undefined && !['harvested', 'proposed'].includes(String(r.status)))

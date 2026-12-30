@@ -1,4 +1,5 @@
 import { LidarWorkspace } from './dev-lidar/LidarWorkspace'
+import { withBase } from '@/lib/dataUrl'
 
 /**
  * The point cloud is published by vendor/pgmaps-lidar-data, not this site: at 495 MB it put
@@ -12,7 +13,7 @@ export default function DevLidar() {
   return (
     <LidarWorkspace
       cloudBase={LIDAR_CLOUD_BASE}
-      analysisBase={new URL(`${import.meta.env.BASE_URL}data/lidar-analysis/bc-093g086/`, origin).href}
+      analysisBase={new URL(withBase('/data/lidar-analysis/bc-093g086/'), origin).href}
     />
   )
 }

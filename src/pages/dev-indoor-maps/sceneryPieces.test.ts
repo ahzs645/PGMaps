@@ -7,6 +7,7 @@ import {
   boxThing,
   hedgeThing,
   railThing,
+  redPostThing,
   rowPoleThing,
   scenery,
   sceneryThings,
@@ -72,22 +73,26 @@ it('runs a rail post by post over the ground, and stands hedges and low lights o
   }
   for (const bollard of scenery.bollards)
     expect(Math.max(...drawn(bollardThing(bollard)).map((p) => p[2]))).toBeCloseTo(bollard[2])
+  for (const post of scenery.redPosts)
+    expect(Math.max(...drawn(redPostThing(post)).map((p) => p[2]))).toBeCloseTo(post[2])
 })
 
 it('says nothing about what they are', () => {
   for (const box of scenery.boxes) expect(Object.keys(box)).toEqual(['at', 'size', 'turn', 'colour', 'since'])
   expect(Object.keys(scenery)).toEqual([
     ...['format', 'polesSince', 'poles', 'boxes'],
-    ...['restSince', 'rails', 'stones', 'bollards', 'hedges'],
+    ...['restSince', 'rails', 'stones', 'bollards', 'hedges', 'bushes', 'redSince', 'redPosts'],
   ])
 })
 
 it('leaves out in a past year what was not there yet', () => {
   const all = sceneryThings('simple')
-  const { poles, boxes, rails, stones, bollards, hedges } = scenery
-  expect(all).toHaveLength([poles, boxes, rails, stones, bollards, hedges, gardenThings('simple')].flat().length)
-  // Only the log frame came later.
-  expect(sceneryThings('simple', 2024)).toHaveLength(all.length - 1)
+  const { poles, boxes, rails, stones, bollards, hedges, bushes, redPosts } = scenery
+  expect(all).toHaveLength(
+    [poles, boxes, rails, stones, bollards, hedges, bushes, redPosts, gardenThings('simple')].flat().length,
+  )
+  // Only the log frame and the red posts came later.
+  expect(sceneryThings('simple', 2024)).toHaveLength(all.length - 1 - redPosts.length)
   expect(sceneryThings('simple', 2005)).toHaveLength(2)
   expect(sceneryThings('simple', 1994)).toHaveLength(0)
 })

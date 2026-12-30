@@ -17,6 +17,8 @@ const STRIDE = 32
 const FLOOR_ORDER = 9
 /** Where the drawing cuts its walls, above their floor. */
 const CUT = 0.62
+/** A hall of which nothing is this low over the floor hangs from walls that the map cuts: a ceiling, or a wall over an opening. */
+const STANDS = 1.7
 /** The zooms between which a hall rises. A room that is chosen is shown at 19.4 or closer. */
 const FAR = 18.9
 const CLOSE = 19.35
@@ -54,32 +56,40 @@ export interface HallLook {
   colour: (material: string, dark: boolean) => [number, number, number]
 }
 
+/** Whether anything of a hall stands on the floor. `low` is the storey's own height in the hall's metres. */
+export const stands = (faces: ReturnType<typeof hallFaces>, low: number) =>
+  faces.some(({ corners }) => corners.some(([, , h]) => h < low + STANDS))
+
 /** The halls that a floor shows, ready for the graphics card. `uprights` are the cut walls of its drawing. */
-export function hallMesh(
+export function* hallMeshSteps(
   halls: Hall[],
   floor: string,
   base: number,
   frame: Frame,
   dark: boolean,
-  uprights: (hall: Hall) => Upright[],
+  uprights: (hall: Hall) => Generator<void, Upright[]>,
   look: HallLook,
-): FloorLook['halls'] {
-  const shown = halls.filter((hall) => floor in hall.floors)
+): Generator<void, FloorLook['halls']> {
+  const shown = halls.filter((hall) => floor in hall.floors && !hall.walkOnly)
   if (!shown.length) return undefined
   const inPlan = planOf(frame)
   const zero = frame.put(0, 0, 0)
   const unit = Math.hypot(...frame.put(1, 0, 0).map((v, k) => v - zero[k]))
-  const pieces = shown.map((hall) => {
+  const pieces: { hall: Hall; shift: number; faces: ReturnType<typeof hallFaces> }[] = []
+  for (const hall of shown) {
+    yield
     const shift = hall.floors[floor]
     const faces = hallFaces(hall, floor)
     for (const part of hall.parts)
       if (part.shape === 'raise' && (!part.floors || part.floors.includes(floor)))
-        for (const face of raisedWalls(part.area, part.to, uprights(hall)))
+        for (const face of raisedWalls(part.area, part.to, yield* uprights(hall)))
           faces.push({ ...face, material: part.material })
+    // The walk through the rooms has the walls that it hangs from. What comes with a theatre's steps stands on those.
+    if (!hall.shows && !stands(faces, base - ground.floor1 - shift)) continue
     // Glass last, over what is behind it.
     faces.sort((a, b) => Number(a.cover < 1) - Number(b.cover < 1))
-    return { hall, shift, faces }
-  })
+    pieces.push({ hall, shift, faces })
+  }
   const count = pieces.reduce((sum, { faces }) => sum + faces.reduce((n, f) => n + 3 * (f.corners.length - 2), 0), 0)
   const bytes = new ArrayBuffer(count * STRIDE)
   const floats = new Float32Array(bytes)
@@ -87,7 +97,8 @@ export function hallMesh(
   const plain = new Uint8Array(bytes)
   const extent: number[] = []
   let write = 0
-  const ranges = pieces.map(({ hall, shift, faces }) => {
+  const ranges: { hall: Hall; start: number; glass: number; end: number; top: number; middle: number[] }[] = []
+  for (const { hall, shift, faces } of pieces) {
     const put = ([t, u, h]: readonly number[]) => frame.put(...fromHall(hall, t, u), ground.floor1 + shift + h)
     const turn = (n: readonly number[]) => {
       const [x, z] = [n[0] * hall.along[0] + n[1] * hall.across[0], n[0] * hall.along[1] + n[1] * hall.across[1]]
@@ -97,7 +108,8 @@ export function hallMesh(
     const start = write
     let glass = -1
     let top = 0
-    for (const face of faces) {
+    for (const [i, face] of faces.entries()) {
+      if (i % 64 === 0) yield
       if (face.cover < 1 && glass < 0) glass = write
       const normal = turn(face.normal)
       const inward = turn(face.inward)
@@ -125,15 +137,15 @@ export function hallMesh(
         }
     }
     const [t0, t1, u0, u1] = hall.extent
-    return {
+    ranges.push({
       hall,
       start,
       glass: glass < 0 ? write : glass,
       end: write,
       top: ground.floor1 + shift + top + 0.5,
       middle: put([(t0 + t1) / 2, (u0 + u1) / 2, base - ground.floor1 - shift]),
-    }
-  })
+    })
+  }
 
   const vertex = floorVertex(
     `in vec2 place; in vec3 normal; in vec2 inward; in float kind, only, cover;
@@ -171,7 +183,7 @@ export function hallMesh(
         gl.deleteShader(shader)
       }
       gl.linkProgram(program)
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost())
         throw Error(gl.getProgramInfoLog(program) ?? 'The halls could not be drawn')
       const vao = gl.createVertexArray()!
       const buffer = gl.createBuffer()!
@@ -203,7 +215,7 @@ export function hallMesh(
       gl.uniform3f(at('cut'), ...cut)
       gl.uniform4fv(at('looks'), look.table)
       return {
-        draw(gl, { matrix, depth, alpha, focus }: FloorView) {
+        draw(gl, { matrix, depth, alpha, focus, theatre }: FloorView) {
           gl.useProgram(program)
           gl.bindVertexArray(vao)
           gl.uniformMatrix4fv(uniforms.matrix, false, matrix)
@@ -216,11 +228,13 @@ export function hallMesh(
           const rises = ranges.map(({ hall, middle }) => {
             const away = eye.map((v, k) => v - middle[k])
             const level = Math.hypot(away[0], away[1])
-            const rise = plan ? hallRise(hall, toHall(hall, ...plan), focus.zoom, level / Math.hypot(...away)) : 0
+            const lean = level / Math.hypot(...away)
+            const rise = hall.whole ? 1 : plan ? hallRise(hall, toHall(hall, ...plan), focus.zoom, lean) : 0
             return { rise, from: [away[0] / level, away[1] / level] }
           })
           const draw = (k: number, start: number, end: number) => {
-            if (end <= start) return
+            const { shows } = ranges[k].hall
+            if (end <= start || (shows && !shows.includes(theatre))) return
             gl.uniform2f(uniforms.from, rises[k].from[0], rises[k].from[1])
             gl.uniform1f(uniforms.rise, rises[k].rise)
             gl.uniform1f(uniforms.high, ranges[k].top)

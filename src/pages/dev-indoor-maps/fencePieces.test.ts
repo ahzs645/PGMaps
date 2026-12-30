@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
 import raw from './closed-areas.json'
+import added from './campus-paths.json'
+import trails from './trails.json'
 import { withRing } from './accessMap'
 import { checkAreas, newFence, type ClosedArea } from './campusRules'
 import { alongFence, fenceThing, isFenced, middleOfFence, onFence, ontoFence, SPAN, stretches } from './fencePieces'
@@ -32,6 +34,41 @@ it('has a fence round Lot C’s yard with the gate across its way in', () => {
   const round = parts.reduce((sum, p) => sum + far(p.from, p.to), 0)
   expect(round).toBeGreaterThan(130)
   expect(round).toBeLessThan(165)
+})
+
+it('goes round the Residence Parking Lot but for the walk and the driveway', () => {
+  const fences = checkAreas(raw).items.filter(isFenced)
+  const [tall, west, middle, drive] = ['fence', 'low-fence-west', 'low-fence-middle', 'low-fence-east'].map((id) => {
+    const parts = stretches(fences.find((area) => area.id === `residence-lot-${id}`)!)
+    return [parts[0].from, parts[parts.length - 1].to]
+  })
+  expect(far(tall[0], west[0])).toBeLessThan(0.05)
+  expect(far(tall[1], drive[1])).toBeLessThan(0.05)
+  expect(far(west[1], middle[0])).toBeCloseTo(3.8, 0)
+  expect(far(middle[1], drive[0])).toBeCloseTo(10.1, 0)
+})
+
+it('has a gate wherever a walking path goes through a fence', () => {
+  const nodes = new Map(Object.entries(trails.nodes).map(([id, { coordinate }]) => [id, coordinate as XY]))
+  for (const [id, place] of Object.entries(added.coordinates)) nodes.set(id, place as XY)
+  const legs = [
+    ...trails.edges.map(({ from, to }) => [from, to]),
+    ...added.additions.flatMap(({ nodes: ids }) => ids.slice(1).map((id, i) => [ids[i], id])),
+  ].flatMap(([a, b]) => (nodes.has(a) && nodes.has(b) ? [[nodes.get(a)!, nodes.get(b)!]] : []))
+  expect(legs.length).toBeGreaterThan(500)
+  const side = (a: XY, b: XY, p: XY) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]))
+  const meet = (a: XY, b: XY, c: XY, d: XY) => side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)
+  const crossed = checkAreas(raw)
+    .items.filter(isFenced)
+    .flatMap((area) =>
+      stretches(area)
+        .filter(({ from, to }) => legs.some(([a, b]) => meet(from, to, a, b)))
+        .map(({ gate }) => [area.id, gate]),
+    )
+  expect(crossed).toEqual([
+    ['community-garden-fence', true],
+    ['compost-garden-fence', true],
+  ])
 })
 
 it('puts posts no further apart than a panel, and leaves the gate whole', () => {

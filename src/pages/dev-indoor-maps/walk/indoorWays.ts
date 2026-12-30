@@ -6,6 +6,7 @@ import type { Floor } from '../campus'
 import ground from '../campus-ground.json'
 import { campusClimbs, type Climb } from '../climbs'
 import { campusShells } from '../closedBuildings'
+import { lookOf } from '../doorShapes'
 import { wallDoors, doorSill } from '../exteriorDoors'
 import { facilityDoors } from '../facilityDoors'
 import { connections, type FacilityLevel } from '../facilityRoutes'
@@ -38,6 +39,18 @@ const CLEAR = 1
 const NEAR = 3
 const floors: readonly string[] = ['B', '1', '2', '3', '4'] satisfies Floor[]
 const isFloor = (storey: string): storey is Floor => floors.includes(storey)
+/**
+ * The Canfor Theatre goes up through a storey: Floor 2 has the way in to its stage and Floor 3 those behind its back
+ * row, and each floor's drawing has all of its rows. So who comes to the other end goes on in the other drawing, on
+ * the same spot. In the drawings' own metres.
+ */
+const theatre = [
+  { from: '2', to: '3', h: 9.1, at: [-7.4, 109.1] },
+  { from: '2', to: '3', h: 9.1, at: [-33.7, 119.6] },
+  { from: '3', to: '2', h: 4.4, at: [-12.3, 122.3] },
+  { from: '3', to: '2', h: 4.4, at: [-21.5, 124.9] },
+] as const
+
 const nameOf = (floor: Storey) => {
   if (floor === 'B') return 'the basement'
   return (venueOf(floor) === '14' ? 'the ' : '') + storeyName(floor)
@@ -85,6 +98,14 @@ const drawnStairs = (drawings: Drawings, floor: Floor) =>
     const [here, there, to] = floor === lower ? [foot, head, upper] : [head, foot, lower]
     const end = ([x, h, z]: typeof foot): End => ({ at: campusSpot('main', [x, z]), y: ground.floor1 + h })
     return { kind: 'stairs', ...end(here), to: { floor: to, ...end(there) }, label: goTo('stairs', floor, to) }
+  })
+
+const throughTheatre = (floor: Storey) =>
+  theatre.flatMap(({ from, to, h, at }): IndoorWay[] => {
+    const here: End = { at: campusSpot('main', at), y: ground.floor1 + h }
+    return from === floor
+      ? [{ kind: 'stairs', ...here, to: { floor: to, ...here }, label: goTo('stairs', from, to) }]
+      : []
   })
 
 function climbsFrom(graph: RouteGraph, floor: Floor, settle: Settle): IndoorWay[] {
@@ -154,16 +175,22 @@ export function indoorWays(network: Walking, floor: Storey, graph?: RouteGraph, 
   return [
     ...doors.flatMap((door): IndoorWay[] => {
       const { at, out, sill, exit } = door
-      const beside = (metres: number) => [at[0] + out[0] * metres, at[1] + out[1] * metres]
+      const { out: porch = 0, shift = 0 } = lookOf(door)
+      const beside = (metres: number, aside = 0) => [
+        at[0] + out[0] * metres + out[1] * aside,
+        at[1] + out[1] * metres - out[0] * aside,
+      ]
       // A stair's landing has the size of its plate, and only the floors are looked through for room.
       const inside = onLanding.has(door.id)
-        ? { at: campusSpot(venue, beside(-CLEAR)), y: zeroOf(floor) + sill }
-        : settle(floor, beside(-CLEAR), zeroOf(floor) + sill)
+        ? { at: campusSpot(venue, beside(-CLEAR, shift)), y: zeroOf(floor) + sill }
+        : settle(floor, beside(-CLEAR, shift), zeroOf(floor) + sill)
       if (!inside) return []
-      const to = { floor: 'outdoors' as const, at: campusSpot(venue, beside(CLEAR)), y: doorSill(door) }
+      // The glass of 03-1052's porch stands well in front of the drawing's door.
+      const to = { floor: 'outdoors' as const, at: campusSpot(venue, beside(porch + CLEAR, shift)), y: doorSill(door) }
       return [{ kind: 'door', ...inside, to, label: 'Go outside', ...(exit && { exit }) }]
     }),
     ...stairs,
+    ...throughTheatre(floor),
     ...climbs.filter(
       ({ kind, at, to }) =>
         kind === 'lift' ||

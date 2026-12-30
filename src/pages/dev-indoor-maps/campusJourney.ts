@@ -25,12 +25,22 @@ import {
   maxEntranceGap,
   type Entrance,
 } from './entrances'
+import { isBetween, isPassage } from './hiddenPlaces'
 import { fitCampus, original, pixel, shellHash } from './alignment'
 import { draftKey, readLocalDraft } from '../dev-georeference/drafts'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
 import { sortNotes } from './tripNotes'
 import { distanceText, type Walking, type XY, type Stop } from './walking'
-import type { Campus, Floor, Place, Profile, StepGuide, Trip, Visitor } from './campus'
+import {
+  AccessCheckError,
+  type Campus,
+  type Floor,
+  type Place,
+  type Profile,
+  type StepGuide,
+  type Trip,
+  type Visitor,
+} from './campus'
 
 export type CampusMapData = Campus & { network: Walking }
 export type Destination = Place | Stop
@@ -44,12 +54,11 @@ export function searchCampus(campus: CampusMapData, query: string): Destination[
   const { choices, anchor, nameOf } = campus.network
   const q = query.trim().toLowerCase()
   const matches = choices
-    .filter(
-      (id) =>
-        id.toLowerCase() === q ||
-        nameOf(id).toLowerCase().includes(q) ||
-        campus.network.walks.paths[id]?.originalName.toLowerCase().includes(q),
-    )
+    .filter((id) => {
+      const names = [nameOf(id), campus.network.walks.paths[id]?.originalName ?? ''].map((name) => name.toLowerCase())
+      if (id.toLowerCase() === q || names.includes(q)) return true
+      return !isBetween(nameOf(id)) && names.some((name) => name.includes(q))
+    })
     .map(anchor)
   if (q && sportLabels.some((label) => label.toLowerCase().includes(q))) matches.unshift(sportStop)
   if (
@@ -63,7 +72,9 @@ export function searchCampus(campus: CampusMapData, query: string): Destination[
     ? destinations.flatMap((item) => {
         const code = item.id.startsWith('14') ? '14' : '11'
         const text = [item.id, item.name, facilityName(code), code === '11' ? 'efl' : 'nsc'].join(' ').toLowerCase()
-        return text.includes(q) ? [facilityPlace(campus.network, item.id)!] : []
+        return text.includes(q) && (/\d/.test(q) || !isPassage({ description: item.name }))
+          ? [facilityPlace(campus.network, item.id)!]
+          : []
       })
     : []
   return [
@@ -172,6 +183,8 @@ export type Request = {
   profile: Profile
   lift?: boolean
   outside: boolean
+  /** Prefer less outdoor exposure when ranking legal entrances. Never changes reported lengths or permissions. */
+  shelter?: boolean
   excludedEntrances?: ReadonlySet<string>
   /** Our own rules, for the parts of a trip that the visitor's directions do not see (`planTrip.ts`). */
   limits?: {
@@ -249,8 +262,10 @@ async function resolveHallway(side: Side, view: Request['view'], fit: FittedTran
   let leg: Trip
   try {
     leg = await view.directions(...ends, 'walk', signal)
-  } catch {
+  } catch (error) {
     signal.throwIfAborted()
+    // A closed corridor rules out one entrance. A failed check cannot verify any of them.
+    if (error instanceof AccessCheckError) throw error
     return false
   }
   signal.throwIfAborted()
@@ -463,6 +478,8 @@ function combine(network: Walking, a: Side, b: Side, walk: Walk, overlap: boolea
 // The lab walk still has no continuous outdoor path to the main loop.
 // For disconnected outdoor stops require a real visitor itinerary between two
 // permitted approaches. Keep the outdoor lines separate in the overview.
+const exposureCost = (request: Request, metres: number) => (request.shelter ? 2 : 1) * metres
+
 async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransformation, signal: AbortSignal) {
   const { network } = req.campus
   const entrances = reviewEntrances(req.campus, fit).filter(
@@ -482,12 +499,7 @@ async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransf
       const entry = first.entrance,
         exit = last.entrance
       const minimum =
-        first.walk.metres +
-        last.walk.metres +
-        a.gap +
-        b.gap +
-        entry.gap +
-        exit.gap +
+        exposureCost(req, first.walk.metres + last.walk.metres + a.gap + b.gap + entry.gap + exit.gap) +
         entry.stairMetres +
         exit.stairMetres +
         leastHallway(req, entry.door, exit.door, exit.room) +
@@ -514,7 +526,13 @@ async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransf
       exit: inside,
       after,
     })
-    const metres = route.metres + (inside.leg?.extra ?? 0) + extraOf(req, entry) + extraOf(req, exit)
+    const outside = route.overview!.outsideMetres
+    const metres =
+      route.metres +
+      (exposureCost(req, outside) - outside) +
+      (inside.leg?.extra ?? 0) +
+      extraOf(req, entry) +
+      extraOf(req, exit)
     if (!best || metres < best.metres) best = { route, overlap, metres }
   }
   return best?.route
@@ -529,6 +547,7 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
   if (indoors(from) && indoors(to) && !outside) {
     const trip = await view.directions(from.key, to.key, profile, signal).catch(async (error: unknown) => {
       signal.throwIfAborted()
+      if (error instanceof AccessCheckError) throw error
       // A section with a door of its own meets the rest of campus only outside. Say so once such a walk is
       // really found, and only to someone who has not asked to avoid steps: nothing outdoors is checked for
       // those. Any other refused room has no door to try, so it is refused at once.
@@ -568,7 +587,7 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
     stop: side,
     entrance: side.entrance?.door.key,
     metres:
-      side.gap +
+      exposureCost(req, side.gap) +
       (side.entrance?.stairMetres ?? 0) +
       (side.leg ? side.leg.metres + (side.leg.extra ?? 0) : (side.minimum ?? 0)) +
       extraOf(req, side.entrance),
@@ -581,7 +600,7 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
     const overlap = exterior === null
     return {
       walk: { route: walk, overlap },
-      metres: walk.metres + walk.extra,
+      metres: exposureCost(req, walk.metres) + walk.extra,
       priority: Number(walk.missing) * 2 + Number(overlap),
     }
   }
@@ -630,6 +649,10 @@ export function sameFacility(from?: Destination, to?: Destination) {
   const code = (p?: Destination) =>
     isFacility(p) ? p.facility : p && !indoors(p) && p.id === sportRoom ? '14' : undefined
   return (isFacility(from) || isFacility(to)) && code(from) === code(to) ? code(from) : undefined
+}
+/** A trip within one facility never needs to leave it, even with a campus link's outdoor preference. */
+export function usesOutdoorPaths(from: Destination, to: Destination, via = false) {
+  return !sameFacility(from, to) && (via || !indoors(from) || !indoors(to))
 }
 function facilityLeg(...trip: Parameters<typeof facilityJourney>) {
   const leg = facilityJourney(...trip)

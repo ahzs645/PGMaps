@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { DashboardFrame } from '@/components/ui/dashboard-workspace'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import type { PickedFile } from '@/components/ui/picked-files'
@@ -8,12 +10,19 @@ export function PackageGate({
   error,
   onFiles,
   onError,
+  onArea,
+  onScan,
 }: {
   busy: boolean
   error: string | null
   onFiles: (files: PickedFile[]) => void
   onError: () => void
+  /** Opens an area of public water wells in place of a package. */
+  onArea: () => void
+  /** Reads holes off scanned logs. */
+  onScan: () => void
 }) {
+  const [params] = useSearchParams()
   return (
     <DashboardFrame className="items-center md:pt-16">
       <section aria-labelledby="drillhole-gate" className="w-full max-w-lg rounded-xl border bg-card p-6">
@@ -21,8 +30,13 @@ export function PackageGate({
           BC drillhole explorer
         </h1>
         <p className="mt-2 text-sm">
-          Open the data package to see the holes on a map, in 3D and down each log. Choose{' '}
-          <strong className="font-medium">bc-drillholes-package.zip</strong>, or its folder if your browser unzipped it.
+          {params.get('check') === '1'
+            ? 'Open your package to compare estimates at 25, 50 and 100 m against measured assays. The checks start automatically.'
+            : 'Pick a hole on the map or in the table to open its 3D view and log. Use Interpolation checks to compare estimates across the package.'}
+        </p>
+        <p className="mt-2 text-sm">
+          Choose <strong className="font-medium">bc-drillholes-package.zip</strong>, or its folder if your browser
+          unzipped it.
         </p>
         <FileDropField
           label="Drillhole data package"
@@ -41,6 +55,15 @@ export function PackageGate({
             {error}
           </p>
         )}
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
+          <p>No package? Use the public water wells of any part of BC, or read typed logs from a scan.</p>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onArea}>
+            Choose an area
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onScan}>
+            Read a scanned log
+          </Button>
+        </div>
         <p className="mt-4 text-xs text-muted-foreground">
           The package is read on this device and kept in this browser for next time. Nothing is uploaded. PGMaps does
           not include the data, because the Province has not confirmed that it may be republished.

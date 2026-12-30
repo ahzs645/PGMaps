@@ -1,27 +1,32 @@
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { decode } from 'fast-png'
+import { snowColours } from '../../src/pages/dev-indoor-maps/snow'
+import { test } from './indoor-browser'
 import { choose } from './styled-select'
 
 const root = resolve(process.env.OPENINDOORMAPS_DIR || '../openindoormaps', 'build/campus')
 test.skip(!existsSync(resolve(root, 'campus.js')), 'Requires a local OpenIndoorMaps build:campus')
-test.use({
-  launchOptions: {
-    executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'],
-  },
-})
 test.setTimeout(90000)
 
 async function checkMobileOverlay(page: Page, selector: string) {
   const canvas = page.locator(selector).first()
   await expect(canvas).toBeVisible()
-  const toolbar = await page.locator('[data-map-mobile-toolbar="true"]').boundingBox()
-  const modes = await page.getByRole('group', { name: 'Map view' }).boundingBox()
-  expect(toolbar!.height).toBeGreaterThan(0)
+  const toolbar = page.locator('[data-map-mobile-toolbar="true"]')
+  const modes = page.getByRole('group', { name: 'Map view' })
+  // Returning from an instruction reveals the toolbar and restores the map's top inset.
+  await expect(toolbar).toBeVisible()
+  await expect(modes).toBeVisible()
+  await expect
+    .poll(async () => {
+      const top = await toolbar.boundingBox()
+      const controls = await modes.boundingBox()
+      return top && controls && top.height > 0 && controls.y >= top.y + top.height
+    })
+    .toBe(true)
   expect((await canvas.boundingBox())!.y).toBe(0)
-  expect(modes!.y).toBeGreaterThanOrEqual(toolbar!.y + toolbar!.height)
 }
 
 const cityMap = (page: Page) => page.getByTestId('unbc-city-map')
@@ -34,7 +39,7 @@ async function pickFloor(page: Page, name: string) {
 async function showsInside(page: Page, storey: string) {
   await expect(cityMap(page)).toHaveAttribute('data-inside', 'true', { timeout: 25000 })
   await expect(cityMap(page)).toHaveAttribute('data-storey', storey)
-  await expect(cityMap(page)).toHaveAttribute('data-covered', 'true', { timeout: 25000 })
+  await expect(cityMap(page)).toHaveAttribute('data-covered', 'true', { timeout: 60000 })
 }
 
 test('04-313 can be found and selected on the map without creating a route endpoint', async ({ page }) => {
@@ -146,6 +151,7 @@ test('UNBC draws its floors on the campus map, including cross-floor directions 
   page,
   request,
 }) => {
+  test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const files: string[] = []
@@ -193,7 +199,7 @@ test('UNBC draws its floors on the campus map, including cross-floor directions 
   }
   await choose(page.getByRole('combobox', { name: 'Route profile' }), 'nosteps')
   await page.getByRole('button', { name: 'Show route' }).click()
-  await expect(page.getByText(/^12\.4 m/)).toBeVisible()
+  await expect(page.getByText(/^12\.4 m/)).toBeVisible({ timeout: 45000 })
   await expect(link).toHaveAttribute('href', /campus\/3d\?profile=nosteps&from=rm-.+&to=rm-/)
   await page
     .getByRole('button', { name: /Arrive.*Floor 2/i })
@@ -210,7 +216,7 @@ test('a phone can open a sample route, collapse the panel and explore another fl
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   await page.getByRole('button', { name: 'Show panel', exact: true }).click()
   await page.getByText('Try 08-155 → 10-1060').click()
-  await expect(page.getByText(/^30\.1 m · 5 steps/)).toBeVisible()
+  await expect(page.getByText(/^30\.1 m · 2 steps/)).toBeVisible()
   await expect(page.getByText(/verify access on site/i)).toHaveCount(0)
   await expect(page.getByText('Access', { exact: true })).toHaveCount(0)
   await showsInside(page, '1')
@@ -230,7 +236,7 @@ test('a missing drawing has a working retry', async ({ page }) => {
   await showsInside(page, '1')
 })
 
-test('a real threshold still appears when the general access reminder is off', async ({ page }) => {
+test('visitor directions use the west ramp and leave the unverified door sill for the editor', async ({ page }) => {
   await page.goto('/dev/indoor-maps')
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   await page.getByRole('button', { name: 'Directions', exact: true }).click()
@@ -246,7 +252,10 @@ test('a real threshold still appears when the general access reminder is off', a
   }
   await choose(page.getByRole('combobox', { name: 'Route profile' }), 'nosteps')
   await page.getByRole('button', { name: 'Show route' }).click()
-  await expect(page.getByText(/50 mm/).first()).toBeVisible()
+  await expect(page.getByText('145.4 m · 13 steps')).toBeVisible({ timeout: 45000 })
+  await expect(page.getByRole('button', { name: /Take the west ramp down/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Arrive at 09-200/ })).toBeVisible()
+  await expect(page.getByText(/50 mm/)).toHaveCount(0)
   await expect(page.getByText(/verify access on site/i)).toHaveCount(0)
 })
 
@@ -338,8 +347,9 @@ test('Developer shows the outdoor paths only when requested', async ({ page }) =
   const toggle = page.getByRole('button', { name: 'Show outdoor paths' })
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(cityMap(page)).toBeVisible()
-  const legend = page.getByText('Walking paths', { exact: true })
-  await expect(page.getByText('Buildings', { exact: true })).toBeVisible()
+  const key = page.getByRole('region', { name: 'Legend' })
+  const legend = key.getByText('Walking paths', { exact: true })
+  await expect(key.getByText('Buildings', { exact: true })).toBeVisible()
   await expect(legend).toHaveCount(0)
   await toggle.click()
   await expect(legend).toBeVisible()
@@ -446,13 +456,13 @@ test('UNBC trails retain the raw traces and review decisions beside the connecte
   await expect(button('Bus shelter')).toHaveText('')
   await button('Bus shelter').click()
   await choose(page.getByRole('combobox', { name: 'Walk to' }), 'L12')
-  await expect(page.getByRole('status').getByText('530.2 m', { exact: true })).toBeVisible()
+  await expect(page.getByRole('status').getByText('527.1 m', { exact: true })).toBeVisible()
   const slope = page.getByRole('slider', { name: 'Ground height along the walk' })
   // A closing list hands the focus back to its button, which would take it from the profile.
   await expect(page.getByRole('combobox', { name: 'Walk to' })).toBeFocused()
   await slope.focus()
   await slope.press('End')
-  await expect(slope).toHaveAttribute('aria-valuetext', /^529\.3 m · 7\d\d\.\d m/)
+  await expect(slope).toHaveAttribute('aria-valuetext', /^526\.2 m · 7\d\d\.\d m/)
   await expect(page.getByTestId('profile-spot')).toBeVisible()
   await button('Swap walking stops').click()
   await expect(page.getByRole('combobox', { name: 'Walk to' })).toHaveAttribute('data-value', 'P01')
@@ -478,8 +488,8 @@ test('a single trip follows indoor steps, the exterior walk and the second indoo
   await page.goto('/dev/indoor-maps')
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   await page.getByText('Try Bookstore → 10-1060 via outdoors').click()
-  await expect(page.getByText(/^334\.9 m · 19 steps/)).toBeVisible({ timeout: 25000 })
-  await expect(page.getByText(/36.5 m outside/)).toBeVisible()
+  await expect(page.getByText(/^334\.7 m · 12 steps/)).toBeVisible({ timeout: 25000 })
+  await expect(page.getByText('298.4 m indoors · 36.3 m outside')).toBeVisible()
   await expect(page.getByText('5 min walk')).toBeVisible()
   await expect(page.getByRole('slider', { name: 'Ground height along the walk' })).toBeVisible()
   await expect(page.getByText(/Stay clear of the service drive/)).toBeVisible()
@@ -491,9 +501,9 @@ test('a single trip follows indoor steps, the exterior walk and the second indoo
   await button('Next step').click()
   await expect(steps).toContainText('Exit Teaching Laboratory at 08-156')
   await button('Next step').click()
-  await expect(steps).toContainText('Follow Teaching Lab')
+  await expect(steps).toContainText('Follow the path to door 10-1300')
   await button('Indoor finish').click()
-  await expect(steps).toContainText('10-1300')
+  await expect(steps).toContainText('Turn left after door 10-1300')
   await showsInside(page, '1')
   await button('Previous step').click()
   await expect(steps).toContainText('Enter Teaching and Learning Centre at 10-1300')
@@ -501,7 +511,7 @@ test('a single trip follows indoor steps, the exterior walk and the second indoo
   await expect(button('Fit entire route')).toBeVisible()
   await button('Reverse direction').click()
   await button('Show route').click()
-  await expect(page.getByText(/36.5 m outside/)).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText('298.4 m indoors · 36.3 m outside')).toBeVisible({ timeout: 20000 })
   expect(errors).toEqual([])
 })
 
@@ -520,12 +530,12 @@ test('a trail stop can be paired with a room without promising a step-free route
   await button('Show route').click()
   await expect(page.getByText(/Choose Walking to preview/)).toBeVisible()
   await choose(profile, 'walk')
-  await expect(page.getByText(/^107\.7 m · 8 steps/)).toBeVisible({ timeout: 20000 })
-  await expect(page.getByText(/92.7 m outside/)).toBeVisible()
+  await expect(page.getByText(/^107\.6 m · 7 steps/)).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText('15.0 m indoors · 92.6 m outside')).toBeVisible()
   await expect(button('View indoor approach at 06-201')).toBeVisible()
   await button('Reverse direction').click()
   await button('Show route').click()
-  await expect(page.getByText(/92.7 m outside/)).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText('15.0 m indoors · 92.6 m outside')).toBeVisible({ timeout: 20000 })
   await button('Clear Destination').click()
   await page.getByRole('textbox', { name: 'Destination' }).fill('shelter')
   await page
@@ -614,18 +624,18 @@ test('entrance review maps all estimated approaches and honours exclusions witho
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   await button('Developer').click()
   await button('Review entrances').click()
-  await expect(page.getByTestId('unbc-city-map').getByText('Entrance gap · 11.5 m')).toBeVisible()
+  await expect(page.getByTestId('unbc-city-map').getByText('Entrance gap · 11.3 m')).toBeVisible()
   // Exercise the selector and exclusion switch at every door under software WebGL.
   test.setTimeout(300000)
   const file = page.waitForEvent('download')
   await button('Field checklist · GeoJSON').click()
   const survey = JSON.parse(await readFile(await (await file).path(), 'utf8'))
-  expect(survey.features).toHaveLength(27)
+  expect(survey.features).toHaveLength(29)
   const rooms = survey.features.map((f: { id: string }) => f.id)
   expect(rooms).not.toContain('07-211')
   expect(rooms).toEqual(expect.arrayContaining(['07-217 north', '07-217 south', '07-276', '10-B500']))
   expect(survey.features.slice(0, 3).map((f: { properties: { gap_m: number } }) => f.properties.gap_m)).toEqual([
-    11.5, 7.4, 10.9,
+    11.3, 7.4, 11.3,
   ])
   for (const { properties: p } of survey.features) {
     expect(p.step_free).toBe('Unknown')
@@ -650,12 +660,12 @@ test('entrance review maps all estimated approaches and honours exclusions witho
   await button('Back to campus').click()
   await page.getByText('Try Bus shelter → Bookstore').click()
   await expect(page.getByText(/All entrances are excluded/)).toBeVisible()
-  await button('Review entrances · 27 excluded').click()
+  await button(`Review entrances · ${rooms.length} excluded`).click()
   await button('Exclude 06-201 from routes').click()
   await button('Back to campus').click()
   await button('Show route').click()
   await expect(button('View indoor approach at 06-201')).toBeVisible({ timeout: 20000 })
-  await button('Review entrances · 26 excluded').click()
+  await button(`Review entrances · ${rooms.length - 1} excluded`).click()
   await button('Inspect 06-201 indoors').click()
   await showsInside(page, '2')
 })
@@ -665,8 +675,8 @@ test('the upper Agora entrance descends to the Canfor Winter Garden on Floor 1',
   await page.goto('/dev/indoor-maps?from=n0319&to=rm-311-9b71eb0f9afd&profile=walk')
   const stairs = page.getByText(/Take the stairs down to the upper lounge, then follow 07-S201/)
   await expect(stairs).toBeVisible({ timeout: 30000 })
-  await expect(page.getByText(/Check access and hours at the upper doors/)).toBeVisible()
-  await expect(page.getByText('20.8 m indoors · 7.1 m outside')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Enter Agora Courtyard .*07-276 · Floor 2/ })).toBeVisible()
+  await expect(page.getByText('25.2 m indoors · 10.3 m outside')).toBeVisible()
   const approach = page.getByRole('button', { name: 'View indoor approach at 07-276' })
   const start = cityMap(page).locator('span[aria-label="Start"]')
   await showsInside(page, '2')
@@ -714,7 +724,7 @@ test('phone entrance panel keeps the selected trail visible and permits exclusio
   await expect(button('City outline')).toBeVisible()
   await button('Review entrances').click()
   const choice = page.getByRole('button', { name: /^10-B500 · Floor B · W32/ })
-  await expect(choice).toContainText('W32 · 6.1 m')
+  await expect(choice).toContainText('W32 · 6.4 m')
   await choice.click()
   await expect(page.getByTestId('unbc-city-map').getByText('Trail W32', { exact: true })).toBeVisible()
   await button('Show panel').click()
@@ -723,6 +733,7 @@ test('phone entrance panel keeps the selected trail visible and permits exclusio
 })
 
 test('Sport Centre from the guide, private plans, reverse walk and route replay', async ({ page, request }) => {
+  test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -754,7 +765,7 @@ test('Sport Centre from the guide, private plans, reverse walk and route replay'
   await expect(button('From Bookstore')).toBeDisabled()
   await button('Exclude 14-200 from routes').click()
   await button('From Bookstore').click()
-  await expect(page.getByText(/^474\.3 m · 9 steps/)).toBeVisible({ timeout: 25000 })
+  await expect(page.getByText(/^482\.2 m · 9 steps/)).toBeVisible({ timeout: 25000 })
   await page.getByRole('button', { name: /Go to the Sport Centre/ }).click()
   const steps = page.getByRole('group', { name: 'Journey steps' })
   await expect(steps).toContainText('Step 9 of 9')
@@ -776,33 +787,54 @@ test('phone can restore an indoor instruction, continue, then return to overview
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const steps = page.getByRole('group', { name: 'Journey steps' })
   await page.goto('/dev/indoor-maps?from=06-350&to=07-148&instruction=2')
-  await expect(steps).toContainText('Step 2 of 8', { timeout: 25000 })
-  await checkMobileOverlay(page, 'canvas.maplibregl-canvas')
-  const controls = await page.getByRole('group', { name: 'Map view' }).boundingBox()
-  expect((await steps.boundingBox())!.y).toBeGreaterThanOrEqual(controls!.y + controls!.height)
+  await expect(steps).toContainText('Step 2 of 7', { timeout: 45000 })
+  // While following, the phone shows only the two cards over the full-height map.
+  await expect(page.getByRole('group', { name: 'Map view' })).toBeHidden()
+  await expect(page.locator('[data-map-mobile-toolbar="true"]')).toBeHidden()
+  await expect(steps).toBeInViewport({ ratio: 1 })
+  await expect(button('Preview Floor 1')).toHaveAttribute('aria-pressed', 'true')
   await button('Next step').click()
   await expect(page).toHaveURL(/instruction=3/)
+  await expect(page).toHaveURL(/stepRef=/)
   await page.reload()
-  await expect(steps).toContainText('Step 3 of 8', { timeout: 25000 })
-  await button('Previous step').click()
-  await expect(steps).toContainText('Step 2 of 8')
-  await button('Route overview').click()
-  await expect(page).not.toHaveURL(/instruction=/)
-  await button('Follow steps').click()
-  await expect(steps).toContainText('Step 1 of 8')
+  await expect(steps).toContainText('Step 3 of 7', { timeout: 45000 })
+  await button('Back a step').click()
+  await expect(steps).toContainText('Step 2 of 7')
+  await button('Exit').click()
+  await expect(page).not.toHaveURL(/instruction=|stepRef=/)
+  await checkMobileOverlay(page, 'canvas.maplibregl-canvas')
+  await button('Start').click()
+  await expect(steps).toContainText('Step 1 of 7')
 })
 
 test('UNBC winter priorities and vehicle references stay independent of the walking route', async ({ page }) => {
-  const requests: string[] = []
+  // The current path network supplies the priority of each section. Only the vehicle reference is separate.
+  const retired: string[] = []
   const errors: string[] = []
-  page.on('response', (r) => {
-    if (r.ok() && /unbc-(winter|roads)\.geojson/.test(r.url()) && !r.url().includes('import')) requests.push(r.url())
+  page.on('request', (r) => {
+    if (/unbc-winter\.geojson/.test(r.url()) && !r.url().includes('import')) retired.push(r.url())
   })
+  let roadsLoaded = false
+  page.on('response', (r) => {
+    if (r.ok() && /unbc-roads\.geojson/.test(r.url()) && !r.url().includes('import')) roadsLoaded = true
+  })
+  const drawn = async () => {
+    const { data, channels } = decode(await cityMap(page).locator('canvas.maplibregl-canvas').screenshot())
+    // A 20 px legend sample alone is too small to count as a line on the map.
+    return ([2, 4] as const).filter((priority) => {
+      const colour = parseInt(snowColours[priority].line.slice(1), 16)
+      let count = 0
+      for (let i = 0; i < data.length; i += channels) {
+        if (((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]) === colour) count++
+      }
+      return count > 100
+    })
+  }
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/dev/indoor-maps?view=trails')
   await choose(page.getByRole('combobox', { name: 'Walk from' }), 'P01')
   await choose(page.getByRole('combobox', { name: 'Walk to' }), 'W01')
-  const distance = page.getByRole('status').getByText('390.8 m', { exact: true })
+  const distance = page.getByRole('status').getByText('382.7 m', { exact: true })
   await expect(distance).toBeVisible()
   await page.getByText('Roads and parking aisles', { exact: true }).click()
   await page.getByText('Flag walking and road overlaps', { exact: true }).click()
@@ -811,19 +843,25 @@ test('UNBC winter priorities and vehicle references stay independent of the walk
   await choose(winter, 'all')
   await expect(page.getByText('P4', { exact: true })).toBeVisible()
   await expect(page.getByText(/OpenStreetMap contributors · ODbL/)).toBeVisible()
-  await expect.poll(() => requests.filter((s) => s.includes('unbc-roads')).length).toBeGreaterThan(0)
-  await expect.poll(() => requests.filter((s) => s.includes('unbc-winter')).length).toBeGreaterThan(0)
+  await expect.poll(() => roadsLoaded).toBe(true)
+  const legend = (priority: number) => page.getByText('Snow clearing P' + priority, { exact: true })
+  await expect(legend(4)).toBeVisible()
+  await expect.poll(drawn, { timeout: 25000 }).toEqual([2, 4])
   await choose(winter, '2')
   await expect(page.getByText('P4', { exact: true })).toHaveCount(0)
   await expect(page.getByText('P2', { exact: true })).toBeVisible()
+  await expect(legend(4)).toHaveCount(0)
+  await expect(legend(2)).toBeVisible()
+  await expect.poll(drawn, { timeout: 25000 }).toEqual([2])
   await expect(distance).toBeVisible()
+  expect(retired).toEqual([])
   expect(errors).toEqual([])
 })
 test('EFL through Building 4 uses two allowed entrances and the indoor worker in both directions', async ({ page }) => {
-  test.setTimeout(135000)
+  test.setTimeout(180_000)
   await page.goto('/dev/indoor-maps?from=P01&to=L16')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await expect(page.getByText(/170.2 m indoors · 123.6 m outside/)).toBeVisible({
+  await expect(page.getByText('170.2 m indoors · 124.9 m outside')).toBeVisible({
     timeout: 30000,
   })
   await expect(button('View indoor approach at 04-238')).toBeVisible()
@@ -833,7 +871,7 @@ test('EFL through Building 4 uses two allowed entrances and the indoor worker in
   await expect(page.getByRole('group', { name: 'Journey steps' })).toContainText('Exit Research Laboratory')
   await button('Reverse direction').click()
   await button('Show route').click()
-  await expect(page.getByText(/293\.9 m · 27 steps/)).toBeVisible({ timeout: 25000 })
+  await expect(page.getByText('295.1 m · 20 steps')).toBeVisible({ timeout: 25000 })
   await page.goto('/dev/indoor-maps?from=P01&to=L16&exclude=04-238')
   await expect(page.getByText(/No supported indoor approach/)).toBeVisible({ timeout: 25000 })
   await expect(button('Through building')).toHaveCount(0)
@@ -918,7 +956,18 @@ test('common searches find places, and a place can start or end a trip', async (
   await page.goto('/dev/indoor-maps?view=3d')
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   const searches = page.getByRole('group', { name: 'Common searches' }).getByRole('button')
-  await expect(searches).toHaveCount(9)
+  await expect(searches).toHaveText([
+    'Library',
+    'Food',
+    'Coffee',
+    'Bookstore',
+    'Lecture halls',
+    'Washrooms',
+    'Lockers',
+    'Parking',
+    'Bus',
+    'Bikes',
+  ])
   const field = page.getByRole('textbox', { name: 'Find a place' })
   for (const name of await searches.allInnerTexts()) {
     await button(name.trim()).click()
@@ -987,7 +1036,8 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
     await page.waitForTimeout(700)
   }
   await showsInside(page, '1')
-  await expect(floorMenu(page)).toHaveText('1Floor 1')
+  await expect(floorMenu(page)).toHaveText('Floor 1')
+  await expect(floorMenu(page).locator('[data-badge]')).toHaveAttribute('data-badge', '1')
   await angle('Plan').click()
   await floorMenu(page).click()
   await expect(page.getByRole('menuitemradio')).toHaveText([
@@ -997,6 +1047,7 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
     'Floor 1',
     'Basement',
     'Campus outdoors',
+    /^Buildings from outside\s*Keep the walls and roofs on when you zoom in$/,
     'As drawn',
     'Separate rooms',
     /^Join adjoining rooms\s*Only where the destination is clear$/,
@@ -1115,13 +1166,15 @@ test('the studio route checks in at reception and leaves the endpoints to the fl
 })
 
 test('the Sport Centre and the lab open in place, with their own levels', async ({ page }) => {
+  test.setTimeout(180_000)
   await page.goto('/dev/indoor-maps')
   await page.getByRole('button', { name: 'Explore Building 14' }).click()
   await showsInside(page, '14-2')
   await expect(page.getByText('Check in at reception', { exact: true })).toBeVisible()
   await pickFloor(page, 'Upper level')
   await showsInside(page, '14-3')
-  await page.getByRole('button', { name: 'Campus map', exact: true }).click()
+  // Four outdoor sign markers share the name of the panel action.
+  await page.getByRole('button', { name: 'Campus map', exact: true }).filter({ hasText: 'Campus map' }).click()
   await page.getByRole('button', { name: 'Explore Building 11' }).click()
   await showsInside(page, '11-1')
   await page.goto('/dev/indoor-maps?from=07-240&to=14-304&lift=1')

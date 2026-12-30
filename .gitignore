@@ -101,6 +101,7 @@ public/data/indicators/
 public/data/manifest.json
 public/data/monitors.csv
 public/data/monitors/
+public/data/ski-hills/
 public/data/snow-survey/
 public/data/network-availability/
 public/data/nechako-portal/
@@ -116,6 +117,7 @@ public/data/walkability/
 public/data/story-documents/prague/
 # Generated from the canonical bcdatamapper WARS snapshot. Never force-add.
 public/data/wars/
+public/data/traffic/
 public/data/enmods/
 public/data/water/
 
@@ -208,3 +210,6 @@ public/data/linked-maps/
 # Private Middle-earth reference assets and local standalone build.
 standalone/middle-earth/public/
 standalone/middle-earth/dist/
+
+# Private, locally generated IEA project data. Keep the catalog package in Git.
+public/data/projects/iea-data-centres/

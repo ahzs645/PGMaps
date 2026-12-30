@@ -4,53 +4,42 @@ The visitor tile puts the room 1 m below the hall and draws the stairs over it a
 so the room could not be seen. `draw` replaces both in the `posts` patch of `wall_posts.py`, which
 calls it. The outlines of the room, its walls and its two ramps stay the visitor's own.
 
+The campus floor plan has the steps, the outer wall and the curved wall round one centre, on an axis
+square to the walls beside the ramps. The stage, the bench and the wall keep to both. The cutaway ends
+the stairs where it ends the walls: the lowest steps are whole, the rest is one level face.
+
 Measured on 22 December 2026 from 70 aligned photographs taken inside the building: the floor, the
-ramp beside the stone pier, the stage, the bench and the smooth concrete under the stairs. The far
-ramp was only seen from a distance and mirrors the near one. Heights are millimetres above the hall.
+ramp beside the stone pier, the stage and the bench. The far ramp was only seen from a distance and
+mirrors the near one. Heights are millimetres above the hall.
 """
 import math
 
 import numpy as np
 import shapely as sh
 
+import outdoor_stairs
 import wall_posts as wp
+from outdoor_stairs import lines
 
 NUMBER = '07-239'
 CENTRE = (25978, 83460)  # of the stairs, and of the room's outer wall
-ALONG = np.array([4700, 1250]) / math.hypot(4700, 1250)  # the line of both ramps, west to east
+TURN = math.radians(15.91)  # the walls beside the ramps, in the campus floor plan
+ALONG = np.array([math.cos(TURN), math.sin(TURN)])  # the line of both ramps, west to east
 NORTH = np.array([ALONG[1], -ALONG[0]])
 FLOOR = -300
 TINT = 25  # floor paint above its slab
 LEVEL_RUN, RAMP_FOOT = 1650, 4450  # from the hall: level, then an even fall to the room
-SEAT, BENCH_FRONT, NOSING = 450, 2800, 90  # above the room's floor, and from the centre
-BACK = 1300  # top of the carpeted back of the bench
+SEAT, BENCH_FRONT, NOSING = 450, 3300, 90  # above the room's floor, and from the centre
 STAGE_TOP = 150
-STAGE_FRONT = ((27500, 85100), (27200, 84400), (26800, 84150), (26200, 83900), (25500, 83800))
-# Underside of the stairs: level under the middle landing, then parallel to the steps.
-CEILING, CEILING_FLAT, FALL = 2100, 2050, 4400 / 35 / 300
-# The part of the stairs left standing over the room, in degrees clockwise from the room's north.
-KEPT = (14, 62)
-KEPT_FROM = 2110  # just outside the middle landing
+# The stage fills the curved wall from one corner to the other. Its front is the same curve the other
+# way round, so both circles have this radius and lie this far from the line through the corners.
+CURVE, CORNERS = 2200, 1280
+THICK = 320  # the outer wall, with the short pieces of it that the visitor has
 COLUMN = (11500, 85700), 240
 
-TREADS = (0xbdd5c9, 0xc8ded2)
-STEPS = (*TREADS, 0xa8bbb1, 0x9fb3a9)
-RISER, RAMP = 0xa8bbb1, 0xd5eef6
-SMOOTH, SECTION = 0xe8e7e2, 0xc9cac5  # the concrete under the stairs, and where they are cut
+RAMP = 0xd5eef6
 CARPET, SEATING, SEAT_SIDE = 0x8b9294, 0xb3b9b7, 0x9aa19f
 WOOD, WOOD_SIDE = 0xe0b87c, 0xb48a55
-
-
-def soffit(radius):
-    return CEILING - FALL * max(0, radius - CEILING_FLAT)
-
-
-def sector(start, end, inner, outer, step=2):
-    """Part of a ring round the centre. Angles turn from north towards the east ramp."""
-    turns = np.radians(np.linspace(start, end, max(2, round((end - start) / step) + 1)))
-    ways = np.outer(np.cos(turns), NORTH) + np.outer(np.sin(turns), ALONG)
-    ring = np.concatenate([CENTRE + outer * ways, (CENTRE + inner * ways)[::-1]])
-    return sh.Polygon(ring), ways
 
 
 def half(side, reach=20000, shift=0):
@@ -58,17 +47,6 @@ def half(side, reach=20000, shift=0):
     middle = CENTRE + shift * NORTH
     a, b = middle - reach * ALONG, middle + reach * ALONG
     return sh.Polygon([a, b, b + side * reach * NORTH, a + side * reach * NORTH])
-
-
-def lines(shape):
-    found = sh.get_parts(sh.line_merge(shape) if shape.geom_type == 'MultiLineString' else shape)
-    return sh.MultiLineString([l for l in found if l.geom_type == 'LineString' and l.length > 2])
-
-
-def circle(points):
-    p = np.array(points, float)
-    q, *_ = np.linalg.lstsq(np.c_[2 * p, np.ones(len(p))], (p ** 2).sum(1), rcond=None)
-    return q[:2], math.sqrt(q[2] + q[:2] @ q[:2])
 
 
 def slope(patch, area, height, colour):
@@ -135,9 +113,7 @@ def draw(patch, hidden, faces, meta):
     level = FLOOR + TINT
     bench = wp.less(wp.both(room, half(1)), sh.Point(CENTRE).buffer(BENCH_FRONT, 64))
     bench = max(wp.parts(bench), key=lambda p: p.area)
-    centre, reach = circle(STAGE_FRONT)
-    stage = max(wp.parts(wp.both(wp.both(room, half(-1).buffer(1200)), sh.Point(centre).buffer(reach, 64))),
-                key=lambda p: p.area)
+    stage = max(wp.parts(wp.both(room, sh.Point(CENTRE - 2 * CORNERS * NORTH).buffer(CURVE, 64))), key=lambda p: p.area)
     # Field's flat map draws level floors only, so the floor also runs on under the furniture and ramps.
     patch.cap(room, level, wp.WALK)
     for ramp in ways:
@@ -159,8 +135,11 @@ def draw(patch, hidden, faces, meta):
     patch.cap(risen, wp.CUT, wp.WALL)
     patch.side(lines(risen.boundary.difference(standing.buffer(4))), 0, wp.CUT, wp.SIDE)
 
-    # The outer wall stands to its full height: carpet behind the bench, then the stairs' concrete.
-    patch.side(arc, FLOOR, BACK, CARPET)
+    # The outer wall, with carpet behind the bench. It is cut where every wall is.
+    patch.side(arc, FLOOR, wp.CUT, CARPET)
+    wall = wp.both(wp.less(sh.Point(CENTRE).buffer(radius + THICK, 64), disc), north)
+    wall = wp.whole(wp.less(wall, wp.union([standing, risen])))
+    patch.cap(wall, wp.CUT, wp.WALL)
     front = lines(bench.boundary.intersection(sh.Point(CENTRE).buffer(BENCH_FRONT, 64).boundary.buffer(4)))
     nosing = wp.both(bench, front.buffer(NOSING, cap_style='flat'))
     patch.cap(wp.less(bench, nosing), FLOOR + SEAT, SEATING)
@@ -170,7 +149,10 @@ def draw(patch, hidden, faces, meta):
     patch.cap(stage, STAGE_TOP, WOOD)
     patch.side(stage.boundary, FLOOR, STAGE_TOP, WOOD_SIDE)
 
-    stairs(patch, hidden, faces, disc, arc, radius)
+    # The upper flight, over the hall, starts just past the middle line. All of it is above the cut.
+    steps = wp.both(sh.Point(CENTRE).buffer(9500), half(1, shift=250))
+    near = np.hypot(*(faces[:, :, [0, 2]].mean(axis=1) - CENTRE).T) < 9500
+    outdoor_stairs.cut(patch, hidden, faces, near, steps, wp.union([disc, wall]), wp.union([standing, risen]))
     column = sh.Point(COLUMN[0]).buffer(COLUMN[1], 8)
     patch.cap(column, wp.CUT, wp.WALL)
     patch.side(column.boundary, 0, wp.CUT, wp.SIDE)
@@ -235,65 +217,3 @@ def slope_down(patch, ramp):
         band = sh.Polygon([near + 9000 * NORTH, far + 9000 * NORTH, far - 9000 * NORTH, near - 9000 * NORTH])
         for piece in wp.parts(wp.both(ramp, band), 500):
             slope(patch, piece, height, colour)
-
-
-def stairs(patch, hidden, faces, disc, arc, radius):
-    """Outside, the steps stay as they are. Over the room and the hall they are cut away."""
-    flat = np.ptp(faces[:, :, 1], axis=1) == 0
-    near = np.hypot(*(faces[:, :, [0, 2]].mean(axis=1) - CENTRE).T) < 9500
-    steps = near & np.isin(faces[:, 0, 3], STEPS) & (faces[:, :, 1].max(axis=1) > 30)
-    hidden.update(np.flatnonzero(steps).tolist())
-    north = half(1, shift=250)  # the upper flight, over the hall, starts just past the middle line
-    tops = {int(h): wp.both(wp.sealed(wp.plan(faces[steps & flat & (faces[:, 0, 1] == h)])), north)
-            for h in np.unique(faces[steps & flat, 0, 1])}
-    tops = {h: area for h, area in tops.items() if not area.is_empty}
-    # Everything at or above a level, so each step shows once and has one riser.
-    above, solid = {}, sh.Polygon()
-    for h in sorted(tops, reverse=True):
-        above[h] = solid = wp.union([solid, tops[h]])
-    kept, turns = sector(*KEPT, KEPT_FROM, radius + 40)
-    cut = wp.less(disc, kept)
-    levels = sorted(above)
-    left = {h: wp.less(above[h], cut) for h in levels}
-    edge = cut.boundary.buffer(3)
-    for below, h, higher in zip([0, *levels], levels, [*levels[1:], None]):
-        if left[h].is_empty:
-            break
-        patch.cap(wp.less(left[h], left[higher]) if higher else left[h], h, TREADS[round(h / (4400 / 35)) % 2])
-        patch.side(lines(left[h].boundary.difference(edge)), below, h, RISER)
-
-    def top(point):
-        spot = sh.Point(point)
-        return max((h for h in levels if above[h].buffer(2).contains(spot)), default=0)
-
-    # Where the stairs are cut along the room's wall, from the top of the carpet to each step.
-    open_arc = lines(arc.difference(kept.buffer(2)))
-    for line in sh.get_parts(open_arc):
-        for a, b in zip(line.coords, line.coords[1:]):
-            middle = (np.array(a) + b) / 2
-            outward = CENTRE + (middle - CENTRE) * (1 + 60 / radius)
-            patch.side(sh.LineString([a, b]), BACK, max(top(outward), BACK), SECTION)
-    # The smooth underside of the part left standing, and its two cut ends.
-    patch.side(lines(arc.intersection(kept.buffer(2))), BACK, round(soffit(radius)), SMOOTH)
-    under = lambda p, r: (p[0], round(soffit(r)), p[1])
-    for a, b in zip(turns, turns[1:]):
-        inner = [CENTRE + KEPT_FROM * w for w in (a, b)]
-        outer = [CENTRE + radius * w for w in (a, b)]
-        patch.add([under(inner[0], KEPT_FROM), under(outer[0], radius), under(inner[1], KEPT_FROM)], SMOOTH)
-        patch.add([under(inner[1], KEPT_FROM), under(outer[0], radius), under(outer[1], radius)], SMOOTH)
-        step = top(CENTRE + (KEPT_FROM + 20) * (a + b) / 2)
-        patch.side(sh.LineString(inner), round(soffit(KEPT_FROM)), step, SECTION)
-    for way, turn in ((turns[0], 1), (turns[-1], -1)):
-        # Look a little inside the part left standing for the height of each step.
-        aside = np.array([-way[1], way[0]]) * 8 * turn
-        radii = np.arange(KEPT_FROM, radius + 1, 10)
-        heights = [top(CENTRE + (r + 5) * way + aside) or top(CENTRE + (r + 5) * way - aside) for r in radii]
-        start = 0
-        for i in range(1, len(radii) + 1):
-            if i < len(radii) and heights[i] == heights[start]:
-                continue
-            r, s = radii[start], radii[i] if i < len(radii) else radius
-            p, q = CENTRE + r * way, CENTRE + s * way
-            patch.add([under(p, r), under(q, s), (p[0], heights[start], p[1])], SECTION)
-            patch.add([(p[0], heights[start], p[1]), under(q, s), (q[0], heights[start], q[1])], SECTION)
-            start = i

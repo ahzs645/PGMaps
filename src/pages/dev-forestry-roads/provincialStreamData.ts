@@ -1,4 +1,5 @@
 import type { ContextFeature, Coordinate } from './types'
+import { object } from '@/lib/jsonGuards'
 
 export type StreamQueryBounds = [number, number, number, number]
 export type ProvincialDataset = 'streams' | 'fish' | 'watersheds' | 'pscis' | 'fdis'
@@ -144,10 +145,6 @@ export interface ProvincialStreamData {
   fieldWidths?: ProvincialFieldWidth[]
 }
 
-function object(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
-}
 function text(value: unknown, label: string, max = 300): string {
   if (typeof value !== 'string' || value.length > max || !value.trim()) throw Error(`${label} is invalid.`)
   return value

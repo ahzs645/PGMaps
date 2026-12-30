@@ -23,7 +23,7 @@ import { IndexStudyArea } from './IndexStudyArea'
 import { DataSourceToggleList } from './DataSourceToggleList'
 import { EquationTerms } from './EquationTerms'
 import { MetricPickerDialog } from './MetricLibrary'
-import { RegionsTab } from './RegionsTab'
+import { RegionsTab, type RegionsTabProps } from './RegionsTab'
 import { getDefaultMetricWeight } from './scoreBuilderPanelUtils'
 
 interface ScoreBuilderSidebarProps {
@@ -68,6 +68,8 @@ interface ScoreBuilderSidebarProps {
   onToggleComparison: (regionId: string) => void
   onClearComparison: () => void
   onExport: (format: ScoreBuilderExportFormat) => void
+  /** Pages that can use the index: see `useAreaScoreUses`. */
+  uses?: RegionsTabProps['uses']
   onShareUrl?: () => Promise<string>
   baseline: BaselineSnapshot | null
   baselineComparison: BaselineComparisonResult | null
@@ -127,6 +129,7 @@ export function ScoreBuilderSidebar({
   onToggleComparison,
   onClearComparison,
   onExport,
+  uses,
   onShareUrl,
   baseline,
   baselineComparison,
@@ -146,8 +149,8 @@ export function ScoreBuilderSidebar({
 
   const activeTerms = useMemo(() => metrics.filter((metric) => (weights[metric.key] ?? 0) !== 0), [metrics, weights])
   const unavailableTerms = useMemo(
-    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
-    [boundarySource, enabledDataSources, metrics, weights],
+    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource, selectedRegionLevel),
+    [boundarySource, enabledDataSources, metrics, selectedRegionLevel, weights],
   )
 
   const handleShare = () => {
@@ -318,6 +321,7 @@ export function ScoreBuilderSidebar({
           onToggleComparison={onToggleComparison}
           onClearComparison={onClearComparison}
           onExport={onExport}
+          uses={uses}
           baseline={baseline}
           baselineComparison={baselineComparison}
           onPinBaseline={onPinBaseline}
@@ -331,6 +335,7 @@ export function ScoreBuilderSidebar({
         weights={weights}
         metrics={metrics}
         boundarySource={boundarySource}
+        regionLevel={selectedRegionLevel}
         onPick={(metric) => onAddMetric(metric, getDefaultMetricWeight(metric))}
       />
     </MapSidebarShell>

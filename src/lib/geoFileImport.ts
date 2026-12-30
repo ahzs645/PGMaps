@@ -216,7 +216,7 @@ export function parseKmlText(text: string): { collection: GeoJSON.FeatureCollect
             .replace(/<[^>]+>/g, ' ')
             .replace(/\s+/g, ' ')
             .trim()
-        const { result, invalid } = parts(el)
+        const { result, invalid } = parts(el, true)
         skipped += invalid || (result.length ? 0 : 1)
         for (const { geometry } of result) {
           // Preserve the existing two-dimensional convention for zero-height points.

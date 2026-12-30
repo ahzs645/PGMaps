@@ -24,6 +24,7 @@ export function sceneLayer(
     hidden,
     opaqueBelowMetres,
     verticalUnit,
+    groups,
     surface,
     slopeBias,
   }: {
@@ -32,6 +33,9 @@ export function sceneLayer(
     replaceTerrain?: readonly [number, number] | (() => readonly [number, number])
     hidden?: number
     opaqueBelowMetres?: () => number | undefined
+    /** The part of the scene that each vertex belongs to, below 32, and those that `opaqueBelowMetres` does not cut, one
+     * bit each. The parts from `ends` on are closed sides: only there above the cut, and while they are kept. */
+    groups?: { of: Uint8Array; ends: number; kept: () => number; from?: number }
     /** Mercator units per metre when a model uses a distinct altitude scale. */
     verticalUnit?: number
     surface?: SurfacePattern
@@ -40,6 +44,7 @@ export function sceneLayer(
     slopeBias?: boolean
   } = {},
 ) {
+  const parted = !!groups && !!opaqueBelowMetres
   const { origin, unit: horizontalUnit } = localFrame(centre)
   const unit = verticalUnit ?? horizontalUnit
   const layer = coloredVertexLayer({
@@ -55,6 +60,7 @@ export function sceneLayer(
         const altitude = opaqueBelowMetres()
         return altitude === undefined ? undefined : altitude * unit
       }),
+    groups: parted ? groups : undefined,
     offsetZ: offsetMetres && (() => offsetMetres() * unit),
     primitive: pointSize ? 'points' : 'triangles',
     extra: surface && {
@@ -66,18 +72,27 @@ export function sceneLayer(
     vertexShader: `#version 300 es
       in vec3 position; in vec3 color; uniform mat4 matrix; out vec3 tint;
       ${opaqueBelowMetres ? 'out float elevation;' : ''}
+      ${parted ? 'in float part; flat out uint bit;' : ''}
       ${surface ? `in vec3 surface; uniform vec4 looks[${surface.table.length / 4}]; out vec2 place; flat out vec4 look;` : ''}
       void main(){
         ${surface ? 'place=surface.xy;look=looks[int(surface.z+.5)];' : ''}
         ${opaqueBelowMetres ? 'elevation=position.z;' : ''}
+        ${parted ? 'bit=1u<<uint(part+.5);' : ''}
         gl_Position=matrix*vec4(position,1.);tint=color;gl_PointSize=${((pointSize || 1) * devicePixelRatio).toFixed(2)};
       }`,
     fragmentShader: `#version 300 es
       precision highp float; in vec3 tint; out vec4 result;
       ${opaqueBelowMetres ? 'in float elevation; uniform float ceiling;' : ''}
+      ${parted ? 'flat in uint bit; uniform highp uint kept;' : ''}
       ${surface ? `in vec2 place; flat in vec4 look; ${surface.shader}` : ''}
       void main(){
-        ${opaqueBelowMetres ? 'if(elevation>ceiling)discard;' : ''}
+        ${
+          parted
+            ? `bool above=elevation>ceiling; if(bit>=${groups.ends >= 32 ? '0xffffffffu' : `${2 ** groups.ends}u`}?!above||(kept&bit)==0u:above&&(kept&bit)==0u)discard;`
+            : opaqueBelowMetres
+              ? 'if(elevation>ceiling)discard;'
+              : ''
+        }
         ${pointSize ? 'vec2 d=gl_PointCoord-0.5;if(dot(d,d)>.25)discard;' : ''}
         result=vec4(${surface ? 'pattern(tint,place,look)' : 'tint'},1.);
       }`,

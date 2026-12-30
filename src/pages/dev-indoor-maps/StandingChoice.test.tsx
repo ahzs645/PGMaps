@@ -17,11 +17,11 @@ afterEach(() => {
   act(() => page.unmount())
   vi.unstubAllGlobals()
 })
-const show = (editing?: 'signs' | 'fences') =>
+const show = () =>
   act(() => {
     page = create(
       <RegistryProvider>
-        <StandingChoice editing={editing} />
+        <StandingChoice />
       </RegistryProvider>,
     )
   })
@@ -44,12 +44,4 @@ it('leaves signs, fences and trees out until they are turned on, and remembers i
   act(() => page.unmount())
   show()
   expect(switches()).toEqual(after)
-})
-
-it('has no switch for what is being edited', () => {
-  show('signs')
-  expect(switches()).toEqual([
-    ['Fences', false],
-    ['Trees', false],
-  ])
 })

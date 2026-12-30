@@ -12,6 +12,7 @@
 import { zlibSync } from 'fflate'
 import { encodeLerc } from './lercEncode'
 import { differenceRows, floatPredictRows, lzw, packBits } from './tiffEncode'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type GeoTiffCellType = 'uint8' | 'int8' | 'uint16' | 'int16' | 'uint32' | 'int32' | 'float32' | 'float64'
 export type GeoTiffValues =
@@ -124,18 +125,15 @@ export function geoKeys(epsg: number, verticalEpsg?: number): number[] {
   return [1, 1, 0, keys.length / 4, ...keys]
 }
 
-const xml = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
 function gdalMetadata(band: GeoTiffBand): string | null {
   const items: string[] = []
   if (band.description)
-    items.push(`<Item name="DESCRIPTION" sample="0" role="description">${xml(band.description)}</Item>`)
+    items.push(`<Item name="DESCRIPTION" sample="0" role="description">${escapeXml(band.description)}</Item>`)
   if (band.scale !== undefined && band.scale !== 1)
     items.push(`<Item name="SCALE" sample="0" role="scale">${band.scale}</Item>`)
   if (band.offset !== undefined && band.offset !== 0)
     items.push(`<Item name="OFFSET" sample="0" role="offset">${band.offset}</Item>`)
-  if (band.unit) items.push(`<Item name="UNITTYPE" sample="0" role="unittype">${xml(band.unit)}</Item>`)
+  if (band.unit) items.push(`<Item name="UNITTYPE" sample="0" role="unittype">${escapeXml(band.unit)}</Item>`)
   return items.length ? `<GDALMetadata>${items.join('')}</GDALMetadata>` : null
 }
 

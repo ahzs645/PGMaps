@@ -11,6 +11,7 @@ import {
   type MetricRecipeSource,
 } from '../lib/metricRecipes'
 import { buildMetricRanges, buildMetricValueLists, type RegionMetricRow } from '../lib/scoring'
+import { withoutUnmeasured } from '../lib/unmeasured'
 import { monitorIsActive } from '../lib/metrics'
 import { PointGrid, bufferedAccessShare, gridCatchmentAccess, isInRegion, regionCenter } from '../lib/spatial'
 import type { RegionDataCounts, ScoreBuilderRegion, ScoreMetricDefinition, ScoreMetricKey } from '../types'
@@ -19,6 +20,8 @@ import type { BcEnviroScreenLhaRow } from '../lib/bcEnviroScreenRelease'
 import { BC_ENVIRO_SCREEN_METRIC_KEYS, BC_ENVIRO_SCREEN_METRIC_PREFIX } from '../constants/bcEnviroScreenMetrics'
 import { CLIMATE_HEALTH_METRIC_KEYS, CLIMATE_HEALTH_METRIC_PREFIX } from '../constants/climateHealthMetrics'
 import { PUBLISHED_INDEX_METRIC_KEYS } from '../constants/publishedIndexMetrics'
+import { AREA_MEASURE_METRIC_KEYS } from '../constants/areaMeasureMetrics'
+import type { AreaMeasureRows } from '@/lib/areaMeasures/areaMeasures'
 import type { PublishedIndexRows } from '../lib/publishedIndices'
 import type { ClimateHealthDaRow } from './useClimateHealthData'
 
@@ -39,6 +42,9 @@ export interface ScoreBuilderMetricRowsOptions {
   climateHealthRowsByDauid?: ReadonlyMap<string, ClimateHealthDaRow>
   /** The index published on the active study area, by region code. */
   publishedIndexRowsByCode?: PublishedIndexRows
+  areaMeasureRowsByCode?: AreaMeasureRows
+  /** The Density and Correlation labs: a value nothing was measured for is `NaN`, not 0. */
+  leaveOutUnmeasured: boolean
 }
 
 function readNumericProperty(properties: Record<string, unknown>, keys: string[]): number | null {
@@ -76,6 +82,8 @@ export function useScoreBuilderMetricRows({
   bcEnviroScreenRowsByLhaCode,
   climateHealthRowsByDauid,
   publishedIndexRowsByCode,
+  areaMeasureRowsByCode,
+  leaveOutUnmeasured,
 }: ScoreBuilderMetricRowsOptions) {
   const {
     monitorPointRecords,
@@ -181,6 +189,8 @@ export function useScoreBuilderMetricRows({
   ])
 
   const regionMetricRows = useMemo<RegionMetricRow[]>(() => {
+    // Values these counts cannot vouch for: the sources that are read whole, by region.
+    const missing = leaveOutUnmeasured ? Number.NaN : 0
     const formulas = new Map<string, ReturnType<typeof compileCustomFormula>>()
     const keys = activeMetricDefinitions.map((m) => m.key)
     for (const recipe of customMetricRecipes) {
@@ -191,7 +201,7 @@ export function useScoreBuilderMetricRows({
         // Malformed legacy links must not take down the whole map.
       }
     }
-    return regions.map((region) => {
+    const rows = regions.map((region) => {
       const counts: RegionDataCounts = {
         monitorCount: 0,
         lowCostCount: 0,
@@ -448,6 +458,9 @@ export function useScoreBuilderMetricRows({
       CLIMATE_HEALTH_METRIC_KEYS.forEach((key) => {
         metricValues[key] = Number.NaN
       })
+      AREA_MEASURE_METRIC_KEYS.forEach((key) => {
+        metricValues[key] = Number.NaN
+      })
       PUBLISHED_INDEX_METRIC_KEYS.forEach((key) => {
         metricValues[key] = Number.NaN
       })
@@ -462,7 +475,7 @@ export function useScoreBuilderMetricRows({
       metricValues.parkAreaRatio = region.areaKm2 > 0 ? Math.min(1, counts.parkAreaSqKm / region.areaKm2) : 0
       metricValues.trailDensity = counts.trailLengthKm / safeArea
       metricValues.amenityDensity = counts.amenityCount / safeArea
-      metricValues.parkAccessGap1Mile = parkBufferAccessShare == null ? 0 : 1 - parkBufferAccessShare
+      metricValues.parkAccessGap1Mile = parkBufferAccessShare == null ? missing : 1 - parkBufferAccessShare
       metricValues.treeDensity = counts.treeCount / safeArea
       metricValues.matureTreeDensity = counts.matureTreeCount / safeArea
       metricValues.forestAreaRatio = region.areaKm2 > 0 ? Math.min(1, counts.forestAreaSqKm / region.areaKm2) : 0
@@ -541,7 +554,7 @@ export function useScoreBuilderMetricRows({
 
       // Zonal mean of the citywide MI raster aggregated into this region (only
       // populated when the MI-surface metric is weighted, see the gating hook).
-      metricValues.walkabilityMiSurface = walkabilityMiByRegion?.get(region.id)?.mean ?? 0
+      metricValues.walkabilityMiSurface = walkabilityMiByRegion?.get(region.id)?.mean ?? missing
 
       // Community walkability variants are precomputed and ride along in the
       // boundary feature properties (PG community boundaries only).
@@ -549,7 +562,7 @@ export function useScoreBuilderMetricRows({
         const props = (region.feature.properties ?? {}) as Record<string, unknown>
         const readScore = (key: string): number => {
           const value = Number(props[key])
-          return Number.isFinite(value) ? value : 0
+          return Number.isFinite(value) ? value : missing
         }
         metricValues.communityWalkBalanced = readScore('balancedScore')
         metricValues.communityWalkInfrastructure = readScore('infrastructureScore')
@@ -593,6 +606,14 @@ export function useScoreBuilderMetricRows({
         })
       }
 
+      const areaMeasures = areaMeasureRowsByCode?.get(region.code)
+      if (areaMeasures) {
+        counts.areaMeasures = areaMeasures
+        Object.entries(areaMeasures).forEach(([metricKey, value]) => {
+          metricValues[metricKey] = value ?? Number.NaN
+        })
+      }
+
       customMetricRecipes.forEach((recipe) => {
         if (recipe.operation === 'censusVariable') {
           metricValues[recipe.id] = computeCensusMetricValue(recipe, region.id, censusCategoryData)
@@ -607,7 +628,9 @@ export function useScoreBuilderMetricRows({
 
       return { region, metrics: metricValues, counts, bcEnviroScreenSourceStatuses }
     })
+    return leaveOutUnmeasured ? withoutUnmeasured(rows) : rows
   }, [
+    leaveOutUnmeasured,
     grids,
     activeMetricDefinitions,
     parkBufferRecords,
@@ -621,6 +644,7 @@ export function useScoreBuilderMetricRows({
     bcEnviroScreenRowsByLhaCode,
     climateHealthRowsByDauid,
     publishedIndexRowsByCode,
+    areaMeasureRowsByCode,
   ])
 
   const metricRanges = useMemo(

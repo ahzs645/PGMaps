@@ -20,6 +20,12 @@ export interface Part {
   surface?: { values: Float32Array; table: Float32Array }
   /** Seen through this much, 0 to 1. A solid part has none. */
   clear?: number
+  /** Only out from one month to another (`outsideGroups.ts`). */
+  months?: readonly [number, number]
+  /** For each triangle, which seat of a theatre it belongs to. */
+  ones?: Uint16Array
+  /** Shut doors, which stop nobody. */
+  passed?: true
 }
 
 /** The campus's metres from longitude and latitude, and back. */

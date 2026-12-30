@@ -7,6 +7,7 @@ import proj4 from 'proj4'
 import { BC_ALBERS } from '@/lib/geo/projectedCrs'
 import { bcgsMapsheet } from './bcgs'
 import type { HeightSource } from './classedRasters'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export type BlockGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon
 type Ring = number[][]
@@ -98,16 +99,6 @@ export function blockBounds(geometry: BlockGeometry): [number, number, number, n
   return [west, south, east, north]
 }
 
-function insideRing(x: number, y: number, ring: [number, number][]) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i],
-      [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
-
 export interface ElevationRange {
   min: number
   max: number
@@ -151,7 +142,7 @@ export function blockElevationRange(
     missing = 0
   const inside = (x: number, y: number) =>
     polygons.some(
-      (polygon) => insideRing(x, y, polygon[0] ?? []) && !polygon.slice(1).some((hole) => insideRing(x, y, hole)),
+      (polygon) => pointInRing(x, y, polygon[0] ?? []) && !polygon.slice(1).some((hole) => pointInRing(x, y, hole)),
     )
   for (let y = minY + spacing / 2; y <= maxY; y += spacing)
     for (let x = minX + spacing / 2; x <= maxX; x += spacing) {

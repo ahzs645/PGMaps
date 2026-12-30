@@ -9,14 +9,19 @@ import { tiedWith } from '@/lib/photoMatching/settled'
 import { cameraFromEye, type Camera as Pose, type matchPhoto, type Picture, type Spot } from './campusPhoto'
 import type { GroundHeight } from './campusGround'
 import type { Model } from './campusPhotoScene'
+import type { Storey } from './mapFloors'
 
 export type Photo = Picture & { blob: Blob; pixels: ImageData }
 export type ShotSource = 'overlap' | 'edges' | 'saved' | 'GPS' | 'adjusted' | 'points' | 'outline'
 export type AcceptedShot = { pose: Pose; source?: ShotSource; at: string; review?: EdgeReview }
 export type Shot = {
   file: File
+  /** The floor it was taken on, for the model's rooms. Outdoors has none. */
+  floor?: Storey
   /** A camera waiting for the photo to be read: from a file, or kept from last time. */
   saved?: MatchedCamera
+  /** `saved` is only what the phone recorded, this many metres out if it said: where the search starts. */
+  byPhone?: { error?: number }
   kept?: Pose
   photo?: Photo
   error?: string
@@ -37,7 +42,7 @@ export type Shot = {
 }
 export type Change = (patch: Partial<Shot>) => void
 
-export const isAccepted = (shot: Shot) => !!shot.accepted && shot.accepted.pose === shot.pose
+export const isAccepted = (shot: Pick<Shot, 'accepted' | 'pose'>) => !!shot.accepted && shot.accepted.pose === shot.pose
 
 export const spot = (pose: Pick<Pose, 'lng' | 'lat' | 'altitudeMeters'>): Spot => ({
   lng: pose.lng,

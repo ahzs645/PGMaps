@@ -59,7 +59,7 @@ describe('a walk between two outdoor stops', () => {
         for (const line of [drawnWalks[0].points, sections[2].points])
           expect(Math.min(...line.map((p) => Math.hypot(p[0] - x, p[1] - y))), id).toBeLessThan(1e-9)
     expect(walks[0]).toContainEqual(network.point('n0314'))
-    expect(trip.metres).toBeCloseTo(96.1, 1)
+    expect(trip.metres).toBeCloseTo(97.1, 1)
     const back = await go(anchor('L18'), anchor('W34'))
     expect(back.metres).toBeCloseTo(trip.metres)
     expect(back.overview!.drawnWalks[0].points).toEqual([...drawnWalks[0].points].reverse())

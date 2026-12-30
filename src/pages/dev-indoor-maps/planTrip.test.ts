@@ -6,7 +6,7 @@ import { floorOf, lineOf } from './routeGraph'
 import { checkRules, noRules, type CampusRules, type ClosedArea, type DoorRule } from './campusRules'
 import { doorNotice, linksThatDoNotFit, planTrip, type TripRequest } from './planTrip'
 import { readCampusTime } from './openHours'
-import { campus, graph, room, view, worker } from './visitorNetwork.testing'
+import { campus, failedWorker, graph, room, view, worker } from './visitorNetwork.testing'
 import links from './link-edits.json'
 import doors from './door-hours.json'
 import areas from './closed-areas.json'
@@ -53,18 +53,51 @@ describe('the files that are shipped', () => {
   it('are good, and no door hours or blocked areas are made up', () => {
     expect(shipped.problems).toEqual({ links: [], doors: [], areas: [], outages: [] })
     expect(doors.doors).toEqual([])
-    // The fences are really there, and no path goes in: they only show as fences.
+    // The fences are really there, and a path only goes in through a gate: they only show as fences.
     expect(areas.areas.map(({ id, fence }) => [id, !!fence])).toEqual([
       ['lot-c-yard', true],
+      ['lot-c-north-yard', true],
       ['childcare-yard-north', true],
       ['childcare-yard-south', true],
+      ['childcare-west-fence', true],
+      ['childcare-west-low-fence', true],
       ['storage-yard', true],
       ['residence-lot-fence', true],
+      ['residence-lot-low-fence-west', true],
+      ['residence-lot-low-fence-middle', true],
+      ['residence-lot-low-fence-east', true],
       ['garden-shed-yard', true],
       ['lab-yard-west', true],
       ['lab-yard-east', true],
+      ['community-garden-fence', true],
+      ['compost-garden-fence', true],
     ])
     expect(linksThatDoNotFit(worker, shipped.rules)).toEqual([])
+  })
+})
+
+describe('when access checks are unavailable', () => {
+  it('keeps an unverified hallway out of a route, including a transfer between outdoor points', async () => {
+    const closure = { doors: [linkDoor({ access: 'emergency' })], links: added }
+    for (const check of [undefined, failedWorker]) {
+      await expect(go(from, to, closure, { worker: check })).rejects.toThrow('Cannot check indoor closures')
+      await expect(go(from, to, { areas: [area({})] }, { worker: check })).rejects.toThrow(
+        'Cannot check indoor closures',
+      )
+      const { anchor } = campus.network
+      await expect(go(anchor('P01'), anchor('L16'), closure, { worker: check, outside: true })).rejects.toThrow(
+        'Cannot check indoor closures',
+      )
+      expect(
+        (await go(anchor('P01'), anchor('L12'), closure, { worker: check, outside: true })).metres,
+      ).toBeGreaterThan(0)
+    }
+  })
+  it('still permits the original route when a closure has expired', async () => {
+    const rules = { areas: [area({ to: '2026-07-13' })] }
+    const direct = await go(from, to)
+    for (const check of [undefined, failedWorker])
+      expect((await go(from, to, rules, { worker: check })).metres).toBe(direct.metres)
   })
 })
 

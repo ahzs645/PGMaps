@@ -8,6 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'http'
 import { aqmapApiPlugin } from './src/maps/aqmap/server/aqmapApiPlugin'
 import { remediationDevDataPlugin } from './scripts/remediation-dev-data'
 import { waterTempDevDataPlugin } from './scripts/water-temp-dev-data'
+import { ieaDevDataPlugin } from './scripts/iea-data-centres/devData'
 import { sourceRevisions } from './scripts/source-revisions-plugin'
 import { offlinePrecache } from './scripts/offline-precache-plugin'
 import { appSiteAssociation } from './scripts/app-site-association-plugin'
@@ -237,6 +238,7 @@ export default defineConfig({
     indoorPlanPlugin(),
     remediationDevDataPlugin(),
     waterTempDevDataPlugin(),
+    ieaDevDataPlugin(),
     // iOS universal links for share links, from src/config/site.json (docs/library-and-sharing.md).
     appSiteAssociation(),
     // The files the service worker keeps for offline use, and the shell's size budget
@@ -269,6 +271,10 @@ export default defineConfig({
           roots: /^(ForestryVisualsWorkspace|DevForestryVisuals)-/,
           // Read by address at run time: its workspace layouts and their chooser pictures.
           extras: ['visuals-layouts.json', 'interface-previews/'],
+        },
+        {
+          id: 'library',
+          roots: /^Library-/,
         },
         {
           id: 'trips',
@@ -329,6 +335,7 @@ export default defineConfig({
       'html2canvas',
       'exceljs',
       'exifr',
+      'tesseract.js',
     ],
     // Vite scans every HTML file for imports to pre-bundle. The visual tools
     // trial bench is a separate project with its own packages (EZ-Tree,

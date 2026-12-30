@@ -41,6 +41,7 @@
     },
     { "id": "@pgmaps/geo-toolkit/format", "file": "packages/geo-toolkit/src/format/index.ts" },
     { "id": "@pgmaps/geo-toolkit/export", "file": "packages/geo-toolkit/src/export/csv.ts" },
+    { "id": "@pgmaps/geo-toolkit/export/csv", "file": "packages/geo-toolkit/src/export/csv.ts" },
     { "id": "@pgmaps/geo-toolkit/stories/storyScene", "file": "packages/geo-toolkit/src/stories/storyScene.ts" },
     { "id": "@pgmaps/geo-toolkit/stories/storyLanguage", "file": "packages/geo-toolkit/src/stories/storyLanguage.ts" },
     {
@@ -48,6 +49,7 @@
       "file": "packages/geo-toolkit/src/stories/readableStoryColor.ts"
     },
     { "id": "@pgmaps/geo-toolkit/calculations/geo", "file": "packages/geo-toolkit/src/calculations/geo.ts" },
+    { "id": "@pgmaps/geo-toolkit/calculations/tracks", "file": "packages/geo-toolkit/src/calculations/tracks.ts" },
     { "id": "@pgmaps/geo-toolkit/calculations/timeline", "file": "packages/geo-toolkit/src/calculations/timeline.ts" },
     {
       "id": "@pgmaps/geo-toolkit/calculations/timelineChange",
@@ -128,7 +130,6 @@
   ],
   "watch": [
     "packages/legal-rules/spatial",
-    "vendor/hart-ski-hill/public/hills",
     "vendor/hart-ski-hill/src",
     "vendor/graph-kit/src/react",
     "scripts/indoor-maps",

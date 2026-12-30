@@ -1,7 +1,7 @@
 import { FigureMenu } from '@/components/FigureMenu'
 import { profilePlotFigure } from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
+import { CableCar, ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { Button } from '@/components/ui/button'
 import { KeyValueRows } from '@/components/ui/map-panels'
@@ -10,19 +10,25 @@ import { formatNumber } from '@/lib/format'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import { RatingBadge } from './RatingBadge'
+import { SunToday } from './SunToday'
 import { reportDate, reportedState, runClosed, type RunReport } from './runReport'
 import {
   areaHectares,
   AREA_LABELS,
+  byRange,
   itemProfile,
   connections,
   hardestRating,
   liftLabel,
+  lineNoun,
   mostlyInside,
+  skiHillPlace,
+  steepestPart,
   pointAlong,
   ratingLabel,
   ringHectares,
   rise,
+  trailKind,
   type SkiHill,
   metres,
   type SkiItem,
@@ -68,11 +74,22 @@ function Links({
   )
 }
 
+/** Whether a lift runs in summer, only as far as the resort's own page says. */
+function SummerLift({ hill: { summerLifts }, open }: { hill: SkiHill; open: boolean }) {
+  if (!summerLifts || !open) return 'Not known to run'
+  return (
+    <a href={summerLifts.source} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+      Open in {summerLifts.year}, by the resort’s page
+    </a>
+  )
+}
+
 /** What is known about the chosen run, lift, area or hill. The phone's card and the sidebar show the same. */
 export function SkiItemDetail({
   item,
   hill,
   report,
+  horizonUrl,
   byId,
   onSelect,
   onCursor,
@@ -81,6 +98,7 @@ export function SkiItemDetail({
   item: SkiItem
   hill: SkiHill
   report: RunReport | null
+  horizonUrl: string
   byId: ReadonlyMap<string, SkiItem>
   onSelect: (id: string) => void
   onCursor: (at: [number, number] | null) => void
@@ -89,32 +107,74 @@ export function SkiItemDetail({
 }) {
   const { resolvedTheme, forcedTheme } = useTheme()
   const profile = useMemo(() => itemProfile(item), [item])
+  const place = useMemo(() => skiHillPlace(hill), [hill])
 
   let stats: StatItem[]
   let rows: Array<{ label: string; value: ReactNode }> = []
   let links: ReactNode = null
   if (item.type === 'run') {
     const { run } = item
-    stats = [
-      { label: 'Length', value: metres(run.lengthM) },
-      { label: 'Drop', value: rise(run.dropM) },
-      { label: 'Average grade', shortLabel: 'Average', value: `${run.averageGrade}%` },
-      {
-        label: 'Steepest 100 m',
-        shortLabel: 'Steepest',
-        value: run.steepestGrade == null ? '–' : `${run.steepestGrade}%`,
-      },
-    ]
+    const steep = run.steepestGrade != null && profile ? steepestPart(profile.line) : null
+    stats = byRange(hill)
+      ? [
+          { label: hill.season ? 'Length' : 'Section length', value: metres(run.lengthM) },
+          { label: 'Elevation range', value: rise(run.topM - run.bottomM) },
+        ]
+      : [
+          { label: 'Length', value: metres(run.lengthM) },
+          { label: 'Drop', value: rise(run.dropM) },
+          { label: 'Average grade', shortLabel: 'Average', value: `${run.averageGrade}%` },
+          {
+            label: 'Steepest 100 m',
+            shortLabel: 'Steepest',
+            value: run.steepestGrade == null ? '–' : `${run.steepestGrade}%`,
+          },
+        ]
     rows = [
       ...(report ? [{ label: `Resort report, ${reportDate(report)}`, value: reportedState(run, report) }] : []),
+      ...(hill.season ? [{ label: 'Kind', value: trailKind(run.use) }] : []),
+      ...(run.oneWay ? [{ label: 'Direction', value: 'One way, as mapped' }] : []),
       { label: 'Elevation', value: heights(run.bottomM, run.topM) },
-      ...(mostlyInside(item.points, hill.boundary) ? [] : [{ label: 'Boundary', value: 'Outside the ski area' }]),
+      ...(steep && profile
+        ? [
+            {
+              label: 'Steepest part',
+              value: (
+                <button
+                  type="button"
+                  className="underline underline-offset-2"
+                  title="Mark it on the map"
+                  onClick={() => onCursor(pointAlong(profile.line, steep.middle))}
+                >
+                  {steep.fromM < 10 ? 'At the top' : `${metres(steep.fromM)} from the top`}
+                </button>
+              ),
+            },
+          ]
+        : []),
+      ...(mostlyInside(item.points, hill.boundary)
+        ? []
+        : [{ label: 'Boundary', value: 'Outside the mapped boundary' }]),
       ...(run.slow ? [{ label: 'Slow zone', value: 'On the resort’s trail map' }] : []),
       ...(run.gladed ? [{ label: 'Trees', value: 'Gladed' }] : []),
       ...(run.groomed === false ? [{ label: 'Grooming', value: 'Not groomed' }] : []),
       ...(run.groomed ? [{ label: 'Grooming', value: 'Groomed' }] : []),
+      ...(run.parts.some((part) => part.lit)
+        ? [
+            {
+              label: 'Lighting',
+              value: run.parts.every((part) => part.lit) ? 'Lit after dark' : 'Partly lit after dark',
+            },
+          ]
+        : []),
     ]
-    links = <Links label="Lifts that reach it" items={connections(item, hill, byId)} onSelect={onSelect} />
+    links = (
+      <Links
+        label={hill.season ? 'Lifts with their top beside it' : 'Lifts that reach it'}
+        items={connections(item, hill, byId)}
+        onSelect={onSelect}
+      />
+    )
   } else if (item.type === 'lift') {
     const { lift } = item
     stats = [
@@ -123,11 +183,21 @@ export function SkiItemDetail({
     ]
     rows = [
       { label: 'Type', value: liftLabel(lift) },
-      ...(!lift.runs.length ? [{ label: 'Descent', value: 'No runs mapped from the top' }] : []),
+      ...(lift.rideMinutes
+        ? [{ label: 'Ride', value: `About ${formatNumber(Math.round(lift.rideMinutes))} min` }]
+        : []),
+      ...(lift.perHour ? [{ label: 'Capacity', value: `${formatNumber(lift.perHour)} people an hour` }] : []),
+      ...(hill.season ? [{ label: 'In summer', value: <SummerLift hill={hill} open={!!lift.summer} /> }] : []),
+      ...(!lift.runs.length && !hill.season ? [{ label: 'Descent', value: 'No runs mapped from the top' }] : []),
       { label: 'Elevation', value: heights(lift.bottomM, lift.topM) },
     ]
     links = (
-      <Links label="Runs from the top" items={connections(item, hill, byId)} report={report} onSelect={onSelect} />
+      <Links
+        label={hill.season ? 'Trails beside the top' : 'Runs from the top'}
+        items={connections(item, hill, byId)}
+        report={report}
+        onSelect={onSelect}
+      />
     )
   } else {
     const { low, high } = extent(item.points)
@@ -147,8 +217,11 @@ export function SkiItemDetail({
           ]
         : [
             { label: 'Edge elevation', value: heights(low, high) },
-            { label: 'Runs', value: formatNumber(hill.runs.length) },
-            { label: 'Lifts', value: formatNumber(hill.lifts.length) },
+            {
+              label: `${lineNoun(hill)[0].toUpperCase()}${lineNoun(hill).slice(1)}s`,
+              value: formatNumber(hill.runs.length),
+            },
+            ...(!hill.lifts.length ? [] : [{ label: 'Lifts', value: formatNumber(hill.lifts.length) }]),
           ]
   }
 
@@ -175,12 +248,19 @@ export function SkiItemDetail({
           </FigureMenu>
         </>
       )}
+      {profile && !hill.season && <SunToday url={horizonUrl} id={item.id} hill={place} />}
       <KeyValueRows rows={rows} />
       {links}
       {item.type === 'run' && onRide && (
         <Button size="sm" onClick={onRide}>
           <Snowflake className="size-4" aria-hidden="true" />
           Ride this run
+        </Button>
+      )}
+      {item.type === 'lift' && onRide && (
+        <Button size="sm" onClick={onRide}>
+          <CableCar className="size-4" aria-hidden="true" />
+          Ride up
         </Button>
       )}
     </div>

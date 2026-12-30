@@ -99,6 +99,28 @@ Choosing another feed keeps the last picture drawn until the new feed's newest d
 Closing the strip switches the layer off. A new feed added to `IMAGERY_FEEDS` appears in the chooser
 with nothing else to change here.
 
+## Camping
+
+**Campsites and recreation sites** draws BC's recreation sites (`FTEN_REC_SITE_POINTS_SVW`) by what their record says: campsites listed, a closure notice posted, no overnight camping, or no campsites listed. A place in the plan has **Check camping here** (**Check closures and land** in Field), which reads the public records within 50 m: wildfire area restrictions, land ownership, First Nations reserve and treaty land, parks, recreation sites within 300 m, and open-fire bans (`src/maps/outdoors/camping.ts`).
+
+- **It reports evidence and never says that camping is allowed.** The headline is what most limits the spot; each record is listed with who keeps it and when it was read. "No restriction found" is not permission, and the card says so.
+- A closure notice is quoted as written, because the field also holds partial and seasonal notices.
+- A record that could not be read is shown as not read, never as clear, and the spot is then "Not known" unless another record already limits it.
+- The check sends the spot to DataBC, so it runs only when the person asks.
+- The site operator's name and telephone numbers in the record are never requested.
+- Municipal and regional bylaws, rules of private campgrounds and road conditions are not in these records.
+
+## Before you go
+
+In Field, a trip's sheet has **Before you go** (`tripReadiness.ts`, `apps/mobile/src/outdoors/readiness.ts`). It lists what to sort out first, then what is ready:
+
+- whether the saved street maps hold the tiles under every place, line and outline of the plan, judged tile by tile rather than by a box;
+- whether a forecast saved for that area is current, and lasts until the trip starts;
+- trip dates that have passed, and camps whose closures should be looked up while connected;
+- location permission and precision, battery (under 80 % and not charging, or low power mode) and free space (under 1 GB).
+
+It says what it looked at and what is missing. It never says that a trip is safe or a map complete. **Check offline readiness** in an offline project runs the same phone checks. Battery needs a build with `expo-battery`; an older one leaves the line out.
+
 ## Tests
 
 `tests/e2e/outdoors-layers.spec.ts` runs the planner against stubbed DataBC, catalogue, NASA and Esri
@@ -109,5 +131,5 @@ NASA's days and switches to Wayback with its local changes. It runs by hand, lik
 
 ## Not done
 
-- No layer here is kept for offline use, and none is in the map's table view.
+- No layer here is kept for offline use, camping sites included, and none is in the map's table view.
 - The draw report is read whole (about 3 MB) the first time a zone card or a unit's panel needs it.

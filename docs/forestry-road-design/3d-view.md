@@ -1,6 +1,6 @@
 # 3D view: rendering, inspection and verification
 
-The road designer's primary 3D view is a local **WebGL2 scene using Three.js 0.186.1**.
+The road designer's primary 3D view is a local **WebGL2 scene using Three.js 0.188.0**.
 It draws sampled source ground, the selected engineering design surface and calculated culverts
 with GPU depth testing. The earlier canvas/SVG preview remains available when acceleration or
 bounded ground clipping cannot be used. This changes the picture, not the road calculation.

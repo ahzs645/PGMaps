@@ -312,8 +312,10 @@ export function ModelTab({
             </span>
             {scenarioComparison.topChanged ? ' · top region changed' : ' · top region unchanged'}
             <br />
-            Sensitivity: top area held in {(scenarioComparison.stableTopShare * 100).toFixed(0)}% of trials · avg rank
-            shift {scenarioComparison.averageRankShift.toFixed(1)}
+            Sensitivity:{' '}
+            {scenarioComparison.stableTopShare === null || scenarioComparison.averageRankShift === null
+              ? 'not tested'
+              : `top area held in ${(scenarioComparison.stableTopShare * 100).toFixed(0)}% of trials · avg rank shift ${scenarioComparison.averageRankShift.toFixed(1)}`}
           </div>
           <div className="mt-2 grid gap-2 text-xs text-amber-900 dark:text-amber-100 sm:grid-cols-3">
             <div>

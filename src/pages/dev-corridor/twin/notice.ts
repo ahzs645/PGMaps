@@ -4,6 +4,7 @@ import { bareWords, landOf, landWords, parcelName, planWords, type Dig } from '.
 import { clock, formatReading, type TwinCondition, type TwinSite } from './model'
 import { reading } from './models'
 import type { Paper } from './paper'
+import { localDayOf } from '@/lib/localDay'
 
 export interface Notice {
   title: string
@@ -159,7 +160,7 @@ export async function noticePdf(
   const { kitDocumentPdf } = await import('@/branding/kitDocumentFiles')
   const { bytes } = await kitDocumentPdf(
     part === 'legal' && notice.enclosure ? landDocument(notice.enclosure) : noticeDocument(notice, condition, site),
-    new Date(site.now).toISOString().slice(0, 10),
+    localDayOf(site.now),
     { dark: paper === 'dark' },
   )
   return new Blob([bytes as BlobPart], { type: 'application/pdf' })

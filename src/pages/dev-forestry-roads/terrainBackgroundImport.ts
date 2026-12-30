@@ -8,6 +8,7 @@ import {
   type TerrainBackgroundLayer,
 } from './terrainPreparation'
 import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
+import { sha256Hex } from '@/lib/sha256'
 
 /** Source pixels a background file may hold before it is resampled; every one is read into memory. */
 export const MAX_BACKGROUND_SOURCE_PIXELS = 33_554_432
@@ -44,9 +45,7 @@ export async function loadTerrainBackground(
     size = image.getResolution()
   if (size[0] <= 0 || size[1] >= 0) throw Error('Background must be north-up.')
   const shift = keys.GTRasterTypeGeoKey === 2 ? 0 : 0.5,
-    sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-      b.toString(16).padStart(2, '0'),
-    ).join('')
+    sha256 = await sha256Hex(bytes)
   const id = `background-${sha256.slice(0, 16)}`
   // Kept at its own resolution when it fits what is left; otherwise resampled to a share of the budget.
   const remaining = MAX_BACKGROUND_PIXELS - existing.reduce((sum, l) => sum + (l.id === id ? 0 : l.width * l.height), 0)

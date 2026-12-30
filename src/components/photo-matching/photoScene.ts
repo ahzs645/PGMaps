@@ -8,8 +8,9 @@
  * | Place | `view` | `guides` |
  * | --- | --- | --- |
  * | Terrain (visual quality) | a picture drawn by a worker, `live: false` | the terrain's skyline |
- * | Building from outside (campus) | a running 3D engine, `live: true` | walls, windows, rooflines |
- * | Inside a building (not built) | a running 3D engine, `live: true` | door frames, floor and ceiling lines |
+ * | Building from outside (campus) | a running 3D engine, `live: true` | walls, windows, rooflines, roads, curbs |
+ * | Inside a building (campus) | a running 3D engine, turned once a drag ends | walls, doorways, steps |
+ * | A panorama (campus) | a running 3D engine, `live: true`, with `PanoramaView` as the photo | as for the place it is in |
  *
  * What the parts do **not** assume, and must not start to:
  *
@@ -26,6 +27,7 @@
 import type { ReactNode } from 'react'
 
 import type { PhotoPose } from '@/lib/photoMatching/photoPose'
+import type { FramePoint } from './photoTurn'
 
 export type CameraAngles = { bearing: number; pitch: number; roll: number }
 
@@ -41,8 +43,23 @@ export interface PhotoScene {
   camera?: PhotoPose | null
   /** Takes the camera a drag asks for. Absent: dragging does not turn the camera. */
   turn?: (angles: CameraAngles) => void
+  /**
+   * A finger turns the camera only once **Turn** on the picture is pressed. For a place that keeps what a drag does: on
+   * a phone a hand that scrolls or pinches would else change the photo's camera. A mouse is not asked.
+   */
+  askOnTouch?: boolean
+  /**
+   * Takes a click on either picture, as shares from its left and top, and which it was on. A drag still turns the
+   * camera, and a swiped picture has its divider under the pointer instead.
+   */
+  pick?: (at: FramePoint, on: 'photo' | 'model') => void
   /** Lines over the photo and the scene, in a box the size of the photo. They take no clicks. */
   guides?: ReactNode
+  /**
+   * What is laid over each picture and takes presses itself, such as notes. It lies over all the rest, in a box the size
+   * of the photo, and lets through what it does not want.
+   */
+  over?: (on: 'photo' | 'model') => ReactNode
   /** A CSS clip that leaves only part of the view: the building without its background. */
   clip?: string
 }

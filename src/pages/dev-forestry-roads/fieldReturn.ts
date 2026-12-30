@@ -1,3 +1,4 @@
+import { toBase64 } from '@/lib/bytes'
 import { assetPath, imageMime, kmlText, readArchive } from '@/lib/earth/archive'
 import { readObservations, type FieldReviewState } from './fieldReview'
 import { FIELD_REVIEW_LIMITS } from './fieldReviewRules'
@@ -29,9 +30,7 @@ export async function readFieldReturn(state: FieldReviewState | undefined, file:
         (!o.photoData && total + size > FIELD_REVIEW_LIMITS.projectPhotoChars)
       )
         continue
-      let binary = ''
-      for (let i = 0; i < data.length; i += 8192) binary += String.fromCharCode(...data.subarray(i, i + 8192))
-      const src = prefix + btoa(binary)
+      const src = prefix + toBase64(data)
       if (o.photoData && o.photoData !== src) continue
       kept.add(path)
       if (o.photoData) continue

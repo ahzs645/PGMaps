@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { areaOpacity } from '@/lib/mapApps/explorer'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { Map as PgMap, MapClusterLayer, MapScaleBar, type MapRef } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer } from '@/components/ui/map-layers'
@@ -231,7 +232,7 @@ export function ScoreBuilderMap({
         <MapFillLayer
           data={featureCollection}
           fillColor={fillColor as never}
-          fillOpacity={walkabilitySourceSurface ? 0 : 0.72}
+          fillOpacity={walkabilitySourceSurface ? 0 : areaOpacity.index}
           featureState={relativeLens?.featureState ?? NO_FEATURE_STATE}
           onFeatureHover={onRegionHover}
           hoverHtml={regionTooltip}

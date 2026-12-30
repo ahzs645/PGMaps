@@ -9,6 +9,7 @@
  */
 import { searchStac, type StacBbox, type StacFetch, type StacItem } from '@/lib/stac/search'
 import { LIDAR_STAC_API, LIDAR_STAC_UAV } from '@/lib/lidar/stacCatalogue'
+import { haversineKm } from '@/lib/geo'
 
 export type UavKind = 'orthophoto' | 'dtm' | 'dsm' | 'other'
 export const UAV_KIND_LABELS: Record<UavKind, string> = {
@@ -108,11 +109,7 @@ export const uavInBounds = (images: readonly UavImage[], bounds: StacBbox) =>
 export function uavDistanceKm(image: UavImage, [lon, lat]: [number, number]): number {
   const cx = (image.bbox[0] + image.bbox[2]) / 2
   const cy = (image.bbox[1] + image.bbox[3]) / 2
-  const rad = Math.PI / 180
-  const dLat = (cy - lat) * rad
-  const dLon = (cx - lon) * rad
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(cy * rad) * Math.sin(dLon / 2) ** 2
-  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(h)))
+  return haversineKm(lat, lon, cy, cx)
 }
 
 /** One flight: the files made from it (orthophoto, DTM, DSM), by their shared site folder. */

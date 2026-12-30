@@ -2,6 +2,7 @@
 import { ACCESS_HISTORY_SOURCES, MAX_ACCESS_SOURCE_TIMEOUT_MS, requestBcAccessSourceJson } from './accessHistorySources'
 import type { RoadQueryBounds } from './existingRoads'
 import { SOURCE_IDENTIFIER } from './sourceIdentifier'
+import { object } from '@/lib/jsonGuards'
 
 export const BC_CUTBLOCK_SEARCH_DEFAULT_LIMIT = 25
 export const BC_CUTBLOCK_SEARCH_MAX_LIMIT = 50
@@ -63,11 +64,6 @@ const fieldNames = {
 } as const
 const optionalRecordFields = { ...fieldNames, clientNumber: 'CLIENT_NUMBER', lifecycleStatus: 'LIFE_CYCLE_STATUS_CODE' }
 const allowedFilters = new Set(['openingId', ...Object.keys(fieldNames), 'bounds', 'limit'])
-
-function object(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
-}
 
 function identifier(value: unknown, label: string): string {
   if (

@@ -34,7 +34,7 @@ Every row read from storage or a share goes back through `readItem`/`readFolder`
 
 **Budgets** (`src/lib/library/model.ts`): title 120 characters, notes 2,000, 20 tags of 40, folder name 80, 5,000 vertices a line or ring (more are downsampled), 20 rings an area, 500 items a list.
 
-**Stats.** `itemStats` gives length, gain, loss and Munter travel time through `src/lib/routeTools/` (`buildProfile`, `routeTravelTime`), with the person's accepted personal Munter rates (`personalRateOptions`, `docs/activity-recording.md`) when the caller passes them; the result says when one was used. In lists, gain and loss appear only when the item recorded heights, and nothing is fetched. On an item's own page in Field, a route or track without heights is sampled once from Open-Meteo's terrain heights (`sampleLineElevation`, `openMeteoSampler`; `estimatedStats`), as the trail sheet estimates its profile, and the climb is labelled estimated and credited. The page draws the profile with the trail sheet's chart (`TrailProfileDOM`).
+**Stats.** `itemStats` uses recorded heights when available. BC guide hikes retain a sampled terrain profile, the guide's ascent and descent, and the same Munter walking estimate offline. Field offers an explicit Open-Meteo elevation request for a line without heights. That action sends sampled coordinates. Accepted personal hiking rates apply when supplied by the caller.
 
 **Store.** `createLibraryStore(backend, { now, newId })` holds all the operations: save with dedupe, update, move, delete, folders, lists, reorder, `shareId` and `importList`. A `LibraryBackend` is only `load`, `write(change)` and an optional `subscribe`. The web backend is Dexie and the phone backend is SQLite. Both store the record's JSON beside the columns a query or a sync needs. The web backend tells other tabs about changes over a `BroadcastChannel` and calls `keepStoragePersistent()` after each write. Its database is in `STORE_CATALOGUE` as a `work` store.
 
@@ -127,6 +127,79 @@ The boundaries explorer also keeps its **view** in its address (`/misc?tab=bound
 New kinds go into the envelope. Do not add a fourth format.
 
 **A file-name overlap.** Field project files also end in `.pgmaps.json`. Readers decide by content, not by name: a share envelope has `v` and `kind` at the top.
+
+## A private copy
+
+Optional, and off until a person turns it on: with it off every share holds what it always did. **Private copy** sits beside the share buttons on `/dev/outdoors` and in the library, and in Field in the library, a trip's sheet and a track's share. The choice (`SharePrivacy`, `src/lib/share/privacy.ts`) is kept on the device and serves all of them. It has three parts:
+
+- **Places**: all, all but camps, or routes only (no places, notes, areas or hunting units).
+- **Notes**: left out or kept, the plan's and the list's own included.
+- **Ends of lines**: `TRIM_METRES` (200 m) cut off both ends. The cut is a circle round the end, not a length walked, because a phone left recording at camp wanders for hundreds of metres without leaving it. A line that never leaves the circle is not shared.
+
+A line that ends at a hidden place is cut back whatever the choice, since it would point at what was left out. A recorded track keeps whole fixes only and starts at the first one shared. A private plan also drops its last view, which is often centred on what was hidden. A private list carries hashes of what is in it, never of the original. After sharing, the page says what was left out; names are kept, so it asks the person to check them. The person's own copy is never changed.
+
+`planPrivacy.ts` applies it to a plan, `library/privacy.ts` to a list and `privateTrack` (`apps/mobile/src/library/SharePrivacy.tsx`) to a track. Field-note and project files are the working exchange between a crew and their desktop, so they are not changed by it.
+
+## Journal
+
+An item can hold **visits** (`visits`: a time and an optional note, at most `MAX_VISITS`). **Check in** adds one from an item's page on the web and in Field, and Field offers it for saved places near the phone. Lists show how often and when an item was last visited, and search reads visit notes. Visits are the person's own: they are never put in a share, an export or a content hash.
+
+## Trails and GPX
+
+Choose **Discover BC hikes** in [Library → Trails](/library?view=trails) or **Field → Notes → Trails**. Search by hike, area or trailhead, or paste a Hiker Atlas BC area or hike link into the **guide search**. A destination can have several approaches. Check the start, shape, distance, climb and descent before choosing one. The walking time excludes breaks and route finding. A missing SAC grade means the technical difficulty is unknown.
+
+**Show on map** previews the line. **Save hike** creates a library list with the route and optionally the start and other places. **Save all** saves every itinerary in the area, including ones outside your current filters. Use a PGMaps list file to transfer the collection and its tags to another device, or export GPX for a GPS app. Check privacy options before sharing. Map tiles are a separate download. The [BC guide](../scripts/mini-maps/BC-Trails.md#bc-hike-guide) is a snapshot of computer-generated routes. Check current access, closures and conditions independently.
+
+Choose **Edit a copy** to change the route without modifying the saved original. The copy starts with the complete line, including any return leg. **Out and back** adds a return to everything you enter. Enter coordinates as latitude then longitude, in decimal degrees. An empty point number appends and a number starting at 1 replaces a point. **Reverse path** swaps the start and finish. Known one-way hikes and trips using the uphill Grouse Grind are locked against reversing and out-and-back copies. Check the [operator’s rules](https://www.grousemountain.com/grousegrind.html) before travelling. These checks depend on the guide and retained metadata. An arbitrary GPX file can omit direction restrictions.
+
+On the website, open [Library → Trails](/library?view=trails). Choose **Open GPX or shared list**, review the items on the map and save them. Search by name or filter by trail type. Opening one trail shows its line and nearby places on the main map.
+
+To make a trail, choose **Draw trail**, enter a name and pick points on the map. **Path** follows the points in order. **Loop** adds a straight segment back to the first point. **Out and back** retraces the outward line. Check the preview before choosing **Save trail**. Use **Drag, snap, split or join** to adjust a point on the overview. A point number selects a vertex. **Snap point** moves it to the selected saved trail within 50 m. **Follow trail from previous point** replaces that leg with the connected path. Other legs stay straight. **Join** requires the saved line to start within 2 m of the draft end. Split a named Path at an interior point to save two separate copies. Check access and direction independently.
+
+Use **Add viewpoint** to pick a place on the map or choose **Use my location**. You can also mark a saved waypoint as a viewpoint under **Items**. Browser and Field libraries are separate. Use a shared list or GPX file to move a copy between them.
+
+In Field, **Notes → Trails** is a filtered view of the personal library. A `.pgmaps.json` list imports its routes and points into that library. The routes can be shown separately on the main map. On iOS, **Share → PGMaps Field** from Files opens a GPX copy for review. The original stays in Files. For a private Drive file, save a copy to Files and use the file picker.
+
+Both link boxes accept direct HTTPS GPX links and public hiking.princegeorge.tech articles with an embedded Waymark track. They read map data without running page scripts. Downloads allow up to 6 MB and 20 seconds. If the address needs a sign-in, redirects or blocks browser access, choose **Open source** on the website and import a downloaded GPX file or a saved Hiking Prince George HTML page. A page without a usable recording cannot supply a route.
+
+Trail type is an estimate from the endpoints and the overlap of the outward and return paths. Changing the label adds a tag and leaves the line intact. For BC guide routes the saved order and kilometres belong to each hike. **Show trail on map** uses these places plus nearby personal viewpoints. Other routes use nearby places in the same list and saved viewpoints within 100 m. Labelled starts must be within 10 m of the first fix. Saving street tiles samples the route at intervals up to 300 m, for lines up to 120 km and within the existing 40 MB download limit. A street basemap alone does not establish access or current conditions.
+
+### On a saved trail
+
+- **Near me** asks for location and sorts guide trailheads within 100 km by straight-line distance. **Search this map** uses the current bounds. Run the search again after panning. **Compare hike** keeps up to three selections during discovery. View the lines together before choosing one.
+- **Before you go** estimates sunrise and sunset in device time. Check weather, fires and closures explicitly. Only the rounded trailhead goes to Open-Meteo and the search term to BC Parks. Wildfire points from BCWS are filtered locally within 25 km of the line. Point distances exclude fire perimeters. BC Parks keyword matches can miss a closure. Check local managers, road access, smoke and evacuations before departure.
+- **Terrain map** saves a north-up overview for a BC guide hike. Choose **Save detailed topo offline** for shaded relief, labelled contours and elevation along the trail. Coverage follows BC guide routes. The website loads the relevant regional files on demand. Field includes them with the app. Each saved map keeps the blocks for that route on the device. Tap the overview, step along the route in 700 m increments or follow your progress. The 30 m elevation model can miss cliffs and small features. Check your saved map in airplane mode and carry a separate means of navigation.
+- **Plan days** uses distances from the start. Add a camp to end a day, or a water stop to place it within a day. Recheck all suggested sites, water supplies, reservations and regulations. Removing a camp recalculates the adjacent legs.
+- **Follow & record** uses foreground GPS on the web. Keep the screen open and save before leaving. In Field choose **Record in background**, allow background location and turn on notifications before locking the phone. Pausing separates the recorded legs. Reopen Field after an interruption to recover saved fixes. The phone can stop recording if the app is force-closed or background activity is restricted.
+- Two recent accurate fixes beyond the warning threshold trigger a warning. Progress and ETA are estimates and may be ambiguous on overlapping legs. Lost or inaccurate GPS suspends ETA. Completion is manual. Choose whether to keep a GPS track.
+- **History** totals completed route lengths, known climb and timed sessions. Journal entries and daily plans stay local. Tracks are ordinary library items. Check privacy settings before sharing a track.
+- Move a saved list between devices using a PGMaps file. GPX extensions and GeoJSON properties preserve the guide estimate and direction in PGMaps. Other readers may drop them. Re-save older unmodified guide hikes to restore terrain and per-route stops. Offline grids stay on the device and can be saved again after import.
+
+On the website, choose **Export GPX** from an item's options, beside a selection, or under a list's **More** menu. In Field use **Export GPX…** on an item or list. To include nearby places with one trail, select the export that names the number of places. Both clients apply **Private copy** to the selected items before writing GPX 1.1. Entries without geometry are omitted. Routes stay routes, track heights stay on track points, areas become outline tracks and viewpoints are marked in the waypoint type. The original items and private journal stay on the device.
+
+## Files from a watch
+
+The library and field notes open Garmin **FIT** and **TCX** activities beside GPX, GeoJSON and KML (`src/lib/fieldNotes/watch.ts`, over the toolkit's parser). A FIT file is recognized by its header as well as its name. An activity without a name is called by its sport and date. An indoor activity has no track, and the reader says so. Heart rate, power and laps are not kept.
+
+## Backups
+
+Field's **Settings → Backup** writes one encrypted `.pgmaps-backup` file with the library, notes, tracks, photos, forms, field packs and the trip plan. Downloaded maps, imported map sheets and a track still recording are left out.
+
+- **The code.** The app makes a random 26-character code and shows it once. There is no passphrase to guess and no way to recover a lost code. The code and the file should be kept apart.
+- **The file** (`src/lib/backup/format.ts`) is a list of named entries sealed with AES-256-GCM in 1 MB frames, by the system's own cipher (`apps/mobile/src/storage/cipher.ts`). A frame's number and whether it is the last are authenticated, so a cut or reordered file is refused.
+- **Restoring only adds.** Nothing on the phone is removed or replaced by an older copy, and a trip plan already there is kept. The whole file is checked before anything the person sees changes.
+
+The web has no backup of its own; a list goes to and from it as a share file.
+
+## From a computer
+
+`npm run phone:send -- <file>` (`scripts/send-to-phone.ts`) sends one file to Field over the local network: a mini map ZIP up to 200 MB, or anything the library opens up to 8 MB. It prints a QR code to scan with the phone's camera. Field asks before it fetches anything, then opens a ZIP in **Mini maps** and any other file as a library preview. `--host` picks another of the computer's addresses; `--dev` and `--preview` address those builds.
+
+- The file is sealed with the backup format before it is served, and the code that opens it is only in the QR code. Plain HTTP therefore shows a listener nothing, and a changed file does not open.
+- It is served from one local address, on a random port and path, until one complete download or ten minutes. `readOffer` (`src/lib/transfer`) accepts only a private network address, so a code cannot send the phone to the internet.
+- iOS asks for the local network the first time, and that first try can fail; the same code can be scanned again. **Android release builds refuse plain HTTP**, so there it works in a development build only. A Wi-Fi network that keeps its devices apart (many public ones) blocks it as well.
+
+On the web, a copied list link can also be shown as a QR code (`src/components/ui/phone-code.tsx`), up to 1,200 characters.
 
 ## Site origin and universal links
 

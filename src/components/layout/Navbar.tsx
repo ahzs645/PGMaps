@@ -1,4 +1,4 @@
-import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import { mapLink } from '@/components/map/mini-apps/mapPresentation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
@@ -30,6 +30,17 @@ import { MISC_TABS } from '@/maps/pgdata/miscDataTabs'
 import { PG_DATA_TABS } from '@/maps/pgdata/pgDataTabs'
 import { AppearanceDialog } from './AppearanceDialog'
 import { StorageDialog } from '@/components/ui/storage-dialog'
+
+// A route switch can update the address before React Router renders the next location.
+// Read the address again when the menu opens on this page, then keep only the public link fields.
+function indoorMenuLink(path: string, search: string) {
+  if (path !== INDOOR_PATH && path !== INDOOR_LIVE_PATH) return
+  const current = typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '').endsWith(path)
+  const params = new URLSearchParams(current ? window.location.search : search)
+  if (path === INDOOR_LIVE_PATH) params.set('simulation', '1')
+  else params.delete('simulation')
+  return indoorPhoneLink(params.toString())
+}
 
 // Story readers replace the live URL while scrolling without a router
 // navigation. Sample it when the user opens the mobile menu, including
@@ -87,6 +98,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev': 'Dev Library',
   [INDOOR_PATH]: 'UNBC campus map',
   [INDOOR_STATS_PATH]: 'UNBC walking distances',
+  [INDOOR_LIVE_PATH]: 'UNBC live building view',
   '/dev/lidar/change': 'LiDAR change',
   '/dev/lidar/change/': 'LiDAR change',
   '/dev/lidar/walk': 'LiDAR walk',
@@ -97,16 +109,23 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/boundaries/bcer': 'BCER Compare',
   '/dev/bcer': 'BCER Wells',
   '/dev/drillholes': 'BC Drillholes',
+  '/dev/goldflow': 'Creek Gold Model',
   '/dev/design': 'Design',
   '/dev/load': 'Map Loader',
   '/dev/view': 'Map viewer',
   '/dev/mmgis': 'Mission workbench',
+  '/dev/access': 'City access',
+  '/dev/bike-parking': 'Bike parking',
+  '/dev/visits': 'Visits',
+  '/dev/sidewalks': 'Sidewalks',
+  '/dev/tree-change': 'Tree change',
   '/dev/isochrone': 'Walking distance',
   '/dev/trip-planner': 'Trip planner',
   '/dev/ask-map': 'Ask the map',
   '/dev/interact': 'Interact',
   '/dev/interact/sewage': 'Sewage',
   '/dev/acknowledgement': 'Acknowledgment',
+  '/dev/traffic': 'Traffic explorer',
   '/dev/transit': 'Travel Times',
   '/dev/ski-hills': 'Ski Hills',
   '/dev/weather': 'Weather',
@@ -114,6 +133,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/cloudburst': 'Cloudburst',
   '/dev/relief-lens': 'Relief lens',
   '/dev/viewshed': 'Viewshed',
+  '/dev/voyage': 'Voyage replay',
   '/dev/illustrated-map': 'Illustrated map',
   '/dev/poster': 'City poster',
   '/dev/timelines': 'Timelines',
@@ -134,6 +154,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
 export function Navbar() {
   const location = useLocation()
   const currentMap = appAtPath(location.pathname, location.search)
+  const pagePath = location.pathname.replace(/\/+$/, '')
   const isHomePage = location.pathname === '/'
   const isRoadDesignPage = ['/dev/forestry/road-design', '/dev/forestry/roads'].includes(location.pathname)
   const { resolvedTheme, setTheme } = useTheme()
@@ -161,9 +182,7 @@ export function Navbar() {
         project: projectSlug,
         selection: projectSlug ? projectSelection() : location.search,
       })
-    : location.pathname.replace(/\/$/, '') === INDOOR_PATH
-      ? indoorPhoneLink(location.search)
-      : undefined
+    : indoorMenuLink(pagePath, location.search)
   const showProjectBackButton = isProjectPage
   const mobileGlassButtonClass =
     'border-white/70 bg-white/90 text-zinc-950 shadow-lg backdrop-blur hover:bg-white hover:text-zinc-950 dark:border-zinc-700/70 dark:bg-zinc-950/90 dark:text-zinc-50 dark:shadow-black/50 dark:hover:bg-zinc-900 dark:hover:text-zinc-50'
@@ -262,9 +281,7 @@ export function Navbar() {
   }, [closeMobileMenu])
 
   const activeNavLabel =
-    EXTRA_PAGE_LABELS[location.pathname.replace(/\/+$/, '')] ??
-    navLinks.find(({ path }) => path !== '/' && isNavActive(path))?.label ??
-    null
+    EXTRA_PAGE_LABELS[pagePath] ?? navLinks.find(({ path }) => path !== '/' && isNavActive(path))?.label ?? null
   const mobileMenuLabel = isProjectPage ? 'Project' : (activeNavLabel ?? 'PGMaps')
 
   const activeMobileSubmenu =
@@ -441,7 +458,7 @@ export function Navbar() {
               event.preventDefault()
               toggleMobileMenu()
             }}
-            aria-label="Main menu"
+            aria-label={pagePath.startsWith(INDOOR_PATH) ? mobileMenuLabel + ' · Main menu' : 'Main menu'}
             aria-haspopup="menu"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation"

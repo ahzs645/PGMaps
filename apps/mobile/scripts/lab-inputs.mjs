@@ -87,10 +87,10 @@ try {
     })) {
       const page = await browser.newPage()
       page.on('pageerror', (err) => console.error(err.message.slice(0, 160)))
-      await page.goto(
-        server.resolvedUrls.local[0] + slug + (level === 'communityPolygon' ? '' : '?src=census&level=' + level),
-        { waitUntil: 'domcontentloaded' },
-      )
+      const query = new URLSearchParams(level === 'communityPolygon' ? {} : { src: 'census', level })
+      // Crime is in none of the opening pairs, and Field offers its metrics from the same capture.
+      if (id === 'correlate') query.set('ds', 'parks,census,crime')
+      await page.goto(server.resolvedUrls.local[0] + slug + '?' + query, { waitUntil: 'domcontentloaded' })
       await page.waitForFunction(() => !!window.snapshot, undefined, { timeout: 45000 })
       const {
         errors,

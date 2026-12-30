@@ -10,6 +10,7 @@ import { horizontalGeometry, positionAt } from './engine'
 import { riparianArea } from './riparian'
 import type { RiparianClass } from './streamClass'
 import type { Alignment, ContextFeature, Coordinate } from './types'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 /** Engineering Manual §2.3.3.1: horizontal approach tangents of at least 15 m each side of a crossing. */
 export const CROSSING_APPROACH_TANGENT_M = 15
@@ -141,13 +142,7 @@ export interface RiparianStretch {
 }
 
 function ringContains(ring: GeoJSON.Position[], [x, y]: Coordinate): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i],
-      [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(x, y, ring)
 }
 const polygonContains = (rings: GeoJSON.Position[][], p: Coordinate) =>
   ringContains(rings[0], p) && !rings.slice(1).some((hole) => ringContains(hole, p))

@@ -13,6 +13,9 @@ export const indoorMap = {
 
 export type IndoorView = 'campus' | '3d' | 'plan'
 
+/** The map opens outdoors unless a link names a floor, a room or a trip. */
+export const DEFAULT_INDOOR_VIEW: IndoorView = 'campus'
+
 /**
  * Outdoors, and a floor at an angle or from above. The phone offers the three as one control; the web
  * puts Campus in a bar with the floors and the two angles beside it. Both use these labels.
@@ -29,6 +32,10 @@ export const buildingLooks = [
   { value: 'simple', label: 'Simple' },
   { value: 'real', label: 'Real materials' },
 ] as const satisfies readonly { value: BuildingLook; label: string }[]
+
+export const sportRoom = '14-200'
+/** Keep the sign code visible on a path, including the trail into the sport centre. */
+export const pathDetail = (id: string) => (id === sportRoom ? 'Entrance · Trail L02' : 'Campus path · ' + id)
 
 /** What people most often look for, each a search that has results in the directory. */
 export const quickSearches = [
@@ -325,3 +332,6 @@ export const pathTypes = [
   { kind: 'entrances', label: 'Entrances', colour: ['#0f766e', '#5eead4'] },
   { kind: 'alternate', label: 'Alternates', colour: ['#be185d', '#f9a8d4'] },
 ] as const
+
+/** The floors whose lecture theatre has seats, which need its real materials (`seats` in `indoor-halls.json`). */
+export const seatedFloors: ReadonlySet<string> = new Set(['2', '3'])

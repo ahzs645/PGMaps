@@ -19,6 +19,7 @@ import {
 } from './greenUp'
 import { formatPct } from './measureFormat'
 import { keepFieldKeysInRow } from './virtualRowKeys'
+import { localDayOf } from '@/lib/localDay'
 
 const INLINE_FIELD = 'flex-row items-center justify-between gap-3'
 
@@ -158,7 +159,7 @@ export function ExistingOpeningGreenUp({
                         onClick={() =>
                           setField(t, {
                             finding: 'yes',
-                            observedOn: new Date().toISOString().slice(0, 10),
+                            observedOn: localDayOf(),
                             note: [VISUAL_JUDGEMENT_NOTE, field?.note].filter(Boolean).join(' '),
                           })
                         }

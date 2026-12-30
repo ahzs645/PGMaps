@@ -33,6 +33,7 @@
       "@pgmaps/geo-toolkit/map/view-window": ["../../packages/geo-toolkit/src/map/view-window.ts"],
       "@pgmaps/geo-toolkit/map/map-layer-handoff": ["../../packages/geo-toolkit/src/map/map-layer-handoff.ts"],
       "@pgmaps/geo-toolkit/export": ["../../packages/geo-toolkit/src/export/csv.ts"],
+      "@pgmaps/geo-toolkit/export/csv": ["../../packages/geo-toolkit/src/export/csv.ts"],
       "@pgmaps/geo-toolkit/scales/color": ["../../packages/geo-toolkit/src/scales/color.ts"],
       "@pgmaps/geo-toolkit/index-lab/scoring": ["../../packages/geo-toolkit/src/index-lab/scoring.ts"],
       "@pgmaps/geo-toolkit/index-lab/metricRecipes": ["../../packages/geo-toolkit/src/index-lab/metricRecipes.ts"],
@@ -61,6 +62,7 @@
       "@pgmaps/geo-toolkit/terrain/relief-params": ["../../packages/geo-toolkit/src/terrain/relief-params.ts"],
       "@pgmaps/geo-toolkit/scales/colorRamps": ["../../packages/geo-toolkit/src/scales/colorRamps.ts"],
       "@pgmaps/geo-toolkit/calculations/geo": ["../../packages/geo-toolkit/src/calculations/geo.ts"],
+      "@pgmaps/geo-toolkit/calculations/tracks": ["../../packages/geo-toolkit/src/calculations/tracks.ts"],
       "@pgmaps/geo-toolkit/calculations/timeline": ["../../packages/geo-toolkit/src/calculations/timeline.ts"],
       "@pgmaps/geo-toolkit/calculations/timelineChange": [
         "../../packages/geo-toolkit/src/calculations/timelineChange.ts"

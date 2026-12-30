@@ -13,17 +13,19 @@ import {
 } from '@/pages/dev-ski-hills/routePlan'
 import { evenProfile, metres, rise, ROUTE_COLOR, type SkiItem } from '@/pages/dev-ski-hills/skiHill'
 import { skiRouteItem } from '@/pages/dev-ski-hills/routeLibrary'
+import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
 import type { WinterHill } from '@/pages/dev-ski-hills/joinWinterHill'
-import type { RideFiles } from './storage'
+import type { OpenHillFiles } from './storage'
 import { plannerHill } from './planner'
 import { Supporting } from '../components/native/Supporting'
-import { SkiChart } from './SkiDetails'
+import { ProfileSummary } from '../components/ProfileSummary'
+import { useSkiChart } from './SkiDetails'
 import { confirmRoute, shareRoute } from './saveRoute'
 import type { PlannedRide } from './loadRide'
 
-export function useSkiPlanner(files: RideFiles, items: SkiItem[], needsTerrain = false, shared?: SharedSkiRoute) {
+export function useSkiPlanner(files: OpenHillFiles, items: SkiItem[], needsTerrain = false, shared?: SharedSkiRoute) {
   const [open, show] = useState(!!shared)
-  const [hill, set] = useState<{ files: RideFiles; winter: WinterHill }>()
+  const [hill, set] = useState<{ files: OpenHillFiles; winter: WinterHill }>()
   const [failed, fail] = useState(false)
   const winter = hill?.files === files ? hill.winter : null
   const plan = useRoutePlan(winter, open, show, shared)
@@ -38,7 +40,7 @@ export function useSkiPlanner(files: RideFiles, items: SkiItem[], needsTerrain =
   useEffect(() => {
     if (!requested || winter || failed) return
     const controller = new AbortController()
-    void plannerHill(items, (name) => files.readBytes(name, 'bundled', controller.signal))
+    void plannerHill(items, (name) => files.bytes(name, controller.signal))
       .then((value) => {
         if (!controller.signal.aborted) set({ files, winter: value })
       })
@@ -54,7 +56,7 @@ export function useSkiPlanner(files: RideFiles, items: SkiItem[], needsTerrain =
     const profile = { ...evenProfile(line), line, color: ROUTE_COLOR, cursor: createTrailCursor(false) }
     return { shape, profile }
   }, [drawnRoute, shape])
-  return { plan, show, winter, path, ends, failed, retry: () => fail(false), pack: files.pack }
+  return { plan, show, winter, path, ends, failed, retry: () => fail(false), hill: skiDestinations[files.id] }
 }
 
 export function SkiPlanner({
@@ -68,8 +70,9 @@ export function SkiPlanner({
   ride(value: PlannedRide): void
   select(id: string): void
 }) {
-  const { plan, winter, failed, retry, path, pack } = state
+  const { plan, winter, failed, retry, path, hill } = state
   const { start, finish, route } = plan
+  const chart = useSkiChart(path?.profile, hill.id + JSON.stringify([start?.point, finish?.point]))
   const touring = useMemo(() => route && touringEstimate(route.profile), [route])
   if (!winter)
     return (
@@ -113,7 +116,17 @@ export function SkiPlanner({
       </FieldGroup.Section>
       {route && path && start && finish && (
         <>
-          <FieldGroup.Section title={metres(route.lengthM) + ' · ' + minutes(route.timeS)}>
+          <FieldGroup.Section>
+            <ProfileSummary
+              subtitle={start.label + ' to ' + finish.label}
+              stats={[
+                ['Length', metres(route.lengthM)],
+                ['Time', minutes(route.timeS)],
+                ['Down', rise(route.descentM)],
+                ['Up', rise(route.ascentM)],
+              ]}
+              chart={chart}
+            />
             <ListItem
               testID="ski-ride-route"
               onPress={() => ride({ from: start.point, to: finish.point, label: start.label + ' to ' + finish.label })}
@@ -125,8 +138,8 @@ export function SkiPlanner({
               onPress={() =>
                 confirmRoute(
                   skiRouteItem({
-                    hill: pack.name,
-                    hillId: pack.id,
+                    hill: hill.name,
+                    hillId: hill.id,
                     start: start.label,
                     finish: finish.label,
                     line: path.profile.line,
@@ -137,11 +150,9 @@ export function SkiPlanner({
             >
               Save to Field
             </ListItem>
-            <ListItem testID="ski-share-route" onPress={() => void shareRoute(plan, pack)}>
+            <ListItem testID="ski-share-route" onPress={() => void shareRoute(plan, hill)}>
               Share route
             </ListItem>
-            <Text>{rise(route.descentM) + ' down · ' + rise(route.ascentM) + ' up'}</Text>
-            <SkiChart routeKey={pack.id + JSON.stringify([start.point, finish.point])} profile={path.profile} />
             {touring && (
               <Text>
                 {'Ski tour estimate · ' +

@@ -20,6 +20,8 @@ import type { GeographicMapOptions } from './geographic'
 import type { HatchOptions, PatchHatchStyleOptions } from './hatching'
 import type { LetteringFont } from './lettering'
 import { fontFormat } from './fontFormat'
+import { sha256Hex } from '@/lib/sha256'
+import { toBase64 } from '@/lib/bytes'
 
 export const MAP_THEME_TYPE = 'pgmaps-map-theme'
 export const MAP_THEME_VERSION = 1
@@ -103,10 +105,6 @@ export function parseMapTheme(value: unknown): MapTheme {
   return { ...theme, hatch }
 }
 
-const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((n) => n.toString(16).padStart(2, '0')).join('')
-export const sha256 = async (bytes: Uint8Array) =>
-  hex(await crypto.subtle.digest('SHA-256', bytes.slice().buffer as ArrayBuffer))
-
 /**
  * A font file's problem as a theme font, or null: its kind and size, and whether it reads. The font
  * reader (opentype.js) is loaded here, when a theme's fonts are read, never with the page.
@@ -158,7 +156,7 @@ export async function writeMapTheme(
   for (const { bytes, ...font } of theme.fonts) {
     const problem = await themeFontProblem(bytes, font.file)
     if (problem) throw new Error(problem)
-    fonts.push({ ...font, sha256: await sha256(bytes) })
+    fonts.push({ ...font, sha256: await sha256Hex(bytes) })
     members[font.file] = bytes
   }
   const checked = parseMapTheme({ ...theme, fonts })
@@ -208,7 +206,8 @@ export async function readMapTheme(bytes: Uint8Array): Promise<MapThemeFiles> {
   for (const font of theme.fonts) {
     const data = members[font.file]
     if (!data) throw new Error(`The theme lists ${font.file}, but the ZIP does not have it.`)
-    if ((await sha256(data)) !== font.sha256) throw new Error(`${font.file} is not the file the theme was saved with.`)
+    if ((await sha256Hex(data)) !== font.sha256)
+      throw new Error(`${font.file} is not the file the theme was saved with.`)
     const problem = await themeFontProblem(data, font.file)
     if (problem) throw new Error(problem)
     fonts.set(font.id, data)
@@ -217,11 +216,6 @@ export async function readMapTheme(bytes: Uint8Array): Promise<MapThemeFiles> {
 }
 
 const MIME = { truetype: 'font/ttf', opentype: 'font/otf', woff: 'font/woff' } as const
-const base64 = (bytes: Uint8Array) => {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
-}
 
 /** The workshop's hatch settings as a saved recipe, and back. */
 export function hatchRecipeFromSettings(
@@ -290,7 +284,7 @@ export async function mapThemeOptions(
       ...(places ? { places: read(places) } : {}),
       ...(regions ? { regions: read(regions) } : {}),
       ...(bodyFont && bodyBytes && bodyFormat && bodyFormat !== 'woff2'
-        ? { body: { family: bodyFont.family, src: `data:${MIME[bodyFormat]};base64,${base64(bodyBytes)}` } }
+        ? { body: { family: bodyFont.family, src: `data:${MIME[bodyFormat]};base64,${toBase64(bodyBytes)}` } }
         : {}),
     },
   }

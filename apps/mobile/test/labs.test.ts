@@ -66,3 +66,29 @@ describe.each(labLevels)('Editable Labs on %s', (level) => {
     expect(url).toContain('cx=parkDensity&cy=parkAreaRatio&cstyle=residual')
   })
 })
+
+it('leaves areas without residents out of a rate per resident, and keeps them in the index', () => {
+  const features = snapshot.data.communityPolygon.density.map(([id]) => ({
+    type: 'Feature' as const,
+    properties: { [regions.communityPolygon.id]: id },
+    geometry: { type: 'Point' as const, coordinates: [-122.71, 53.92] },
+  }))
+  const input = prepareLab('communityPolygon', 'correlate', features)
+  const empty = input.model.rows.filter((row) => !row.counts.populationSum)
+  expect(empty.length).toBeGreaterThan(0)
+  const result = calculateLab(input, { ...labDefaults, x: 'parkAreaRatio', y: 'crimePerCapita' })
+  expect(result.correlation!.stats!.n).toBe(features.length - empty.length)
+  const blank = result.places.filter((place) => place.facts!.lab!.value === null)
+  expect(blank).toHaveLength(empty.length)
+  expect(blank.every((place) => place.color === undefined)).toBe(true)
+  const index = prepareLab('communityPolygon', 'index', features)
+  expect(index.model.rows.every((row) => Number.isFinite(row.metrics.crimePerCapita))).toBe(true)
+})
+
+it('does not offer a composite whose other datasets the snapshot never read', () => {
+  const { available } = prepareLab('communityPolygon', 'index', [])
+  expect(available).toContain('parkWalk10Access')
+  expect(available).toContain('crimePerCapita')
+  for (const key of ['shadeGap', 'serviceAccessComposite', 'parkTransit20Access'] as const)
+    expect(available).not.toContain(key)
+})

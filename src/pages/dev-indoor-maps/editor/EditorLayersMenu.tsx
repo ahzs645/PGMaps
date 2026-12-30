@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useAtom } from '@effect/atom-react'
-import { Layers, RotateCcw } from 'lucide-react'
+import { Building2, Layers, RotateCcw, SquareStack } from 'lucide-react'
 import { BaseMapGroup, LayerSwitchGroup, LayersHideAllButton } from '@/components/map-layers/LayerTree'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
@@ -10,24 +10,50 @@ import { editorLayersAtom, layersOpenAtom } from '../state/editorView'
 import {
   editorLayers,
   FAINTEST,
+  insideLayers,
   layerNeeded,
   layersChanged,
   layerShown,
+  outdoorLayers,
   plainLayers,
   switchLayer,
   type EditorLayer,
 } from './layers'
 import type { EditorStep } from './steps'
 
-const list = Object.keys(editorLayers) as EditorLayer[]
 const percent = (value: number) => Math.round(value * 100) + '%'
 
 /** What the editor shows on the map, and how solid the buildings are. */
-export default function EditorLayersMenu({ step, className }: { step: EditorStep; className?: string }) {
+export default function EditorLayersMenu({
+  step,
+  floor,
+  className,
+}: {
+  step: EditorStep
+  /** A floor can also be opened by picking it, and is then closed here. */
+  floor: { open: boolean; onOpen: (open: boolean) => void }
+  className?: string
+}) {
   const [choices, setChoices] = useAtom(editorLayersAtom)
   const [open, setOpen] = useAtom(layersOpenAtom)
-  const free = list.filter((layer) => !layerNeeded(step, layer))
-  const changed = layersChanged(choices)
+  // An open floor takes the buildings apart, so it is not part of showing everything.
+  const free = [...outdoorLayers, ...insideLayers].filter((layer) => layer !== 'floors' && !layerNeeded(step, layer))
+  const changed = layersChanged(choices) || floor.open
+  const visible = (layer: EditorLayer) => (layer === 'floors' ? floor.open : layerShown(choices, step, layer))
+  function change(layer: EditorLayer, on: boolean) {
+    // Each from what the one before it left: a group switches its rows one by one.
+    setChoices((now) => switchLayer(now, layer, on))
+    if (layer === 'floors') floor.onOpen(on)
+  }
+  const rows = (layers: readonly EditorLayer[]) =>
+    layers.map((layer) => ({
+      key: layer,
+      ...editorLayers[layer],
+      visible: visible(layer),
+      unavailable: layerNeeded(step, layer) ? 'This step works on them, so they stay on.' : undefined,
+      status: layerNeeded(step, layer) ? 'Always on here' : undefined,
+      onVisibleChange: (on: boolean) => change(layer, on),
+    }))
   // Its own legend has the layers of the campus plan.
   const plan = step === 'plan'
   return (
@@ -43,7 +69,7 @@ export default function EditorLayersMenu({ step, className }: { step: EditorStep
       variant="outline"
       buttonClassName={cn('h-auto', className)}
     >
-      <div className="space-y-3 p-1" data-testid="editor-layers">
+      <div className="space-y-3 p-3" data-testid="editor-layers">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Layers</h2>
           <span className="flex items-center">
@@ -53,7 +79,10 @@ export default function EditorLayersMenu({ step, className }: { step: EditorStep
                 variant="ghost"
                 aria-label="Back to the usual layers"
                 title="Back to the usual layers"
-                onClick={() => setChoices(plainLayers)}
+                onClick={() => {
+                  setChoices(plainLayers)
+                  floor.onOpen(false)
+                }}
               >
                 <RotateCcw />
               </Button>
@@ -71,18 +100,18 @@ export default function EditorLayersMenu({ step, className }: { step: EditorStep
         </div>
         <ul aria-label="Layers" className="space-y-0.5">
           {!plan && (
-            <LayerSwitchGroup
-              name="On the map"
-              icon={<Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-              layers={list.map((layer) => ({
-                key: layer,
-                ...editorLayers[layer],
-                visible: layerShown(choices, step, layer),
-                unavailable: layerNeeded(step, layer) ? 'This step works on them, so they stay on.' : undefined,
-                status: layerNeeded(step, layer) ? 'Always on here' : undefined,
-                onVisibleChange: (on) => setChoices(switchLayer(choices, layer, on)),
-              }))}
-            />
+            <>
+              <LayerSwitchGroup
+                name="Buildings and outdoors"
+                icon={<Building2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                layers={rows(outdoorLayers)}
+              />
+              <LayerSwitchGroup
+                name="Inside the buildings"
+                icon={<SquareStack className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                layers={rows(insideLayers)}
+              />
+            </>
           )}
           <BaseMapGroup
             basemap={{

@@ -229,6 +229,50 @@ The second run had zero fully empty frames in all four phases. The test
 tracks the same feature path across responses. Frame times on this
 software renderer do not predict device performance.
 
+### Design Lab hillshade, 29 December 2026
+
+Use `--setup scripts/map-loading/setups/design-lab.mjs --layer lab-shading --host elevation-tiles-prod --host cartocdn.com` on `/dev/design`. In software Chromium at 1400 × 900, the original editor sampled 130 drag, 26 zoom-in and 38 zoom-out frames. The MapLibre 6 build sampled 126, 27 and 40. Both kept the layer and its source on every frame, with no fully blank gesture frame. The first run made 91 elevation and 5 CARTO requests and the second made 115 and 6. These counts include startup. The runs used a built preview and a development server respectively, so they do not isolate the cost of the renderer change.
+
+### Traffic surveys, 28 December 2026
+
+At 122.77° W, 53.90° N and zoom 11.7, `setups/traffic.mjs` isolated the
+survey circles on the intersections view and then on walking and cycling.
+Software Chromium sampled 160, 22 and 30 frames for the original drag,
+zoom in and zoom out, then 131, 25 and 34 frames in the walking view.
+Neither run lost the layer, went entirely blank or made an additional
+request to the local data host during a gesture. These samples check
+presence and requests. They do not measure rendering speed.
+
+### Tree change, 28 December 2026
+
+434,000 tree dots from one PMTiles file on this site, drawn from zoom 14, over the North Nechako at zoom 15.5 in software
+Chromium (`setups/tree-change.mjs`). The layer was there on all 305 frames of a drag, a zoom in and a zoom out, and all
+16 requests were made during the moves. Empty ground was not measured, since the gaps between trees are rightly empty.
+
+### IEA Data Centre Map, 28 December 2026
+
+At 2° E, 49° N and zoom 6 in a 1050 × 760 software Chromium window,
+`setups/iea-data-centres.mjs` waited for the hub and fibre sources and
+isolated `explorer-lines-grid`. The earlier build sampled 1, 30 and 39 frames
+during drag, zoom in and zoom out. The integrated explorer sampled 125, 24
+and 31. Neither run lost the layer or went entirely blank. The earlier
+production build recorded three initial snapshot requests. The development
+server recorded six, two per file. Neither recorded new snapshot requests
+during gestures. Page resource timing recorded no OpenInfraMap requests
+during the gestures and can miss worker requests. A separate live check
+confirmed grid features at world scale and at zoom 8. These runs check
+coverage and cannot establish a frame rate or compare download speeds.
+
+### Ski conditions, 27 December 2026
+
+Revelstoke at zoom 12, 1200 × 780 in software Chromium. The existing `ski-run` baseline had 3, 27
+and 30 sampled frames for drag, zoom in and zoom out. With `setups/ski-conditions.mjs`, the isolated
+`ski-conditions` raster had 131, 1 and 1, plus 3 switching from an hour to the day's sun. Neither run
+recorded a missing layer or an empty gesture frame. The drag and release pictures retained the runs
+or raster. Requests to `api.open-meteo.com` and `api.weather.gc.ca` during each gesture were zero.
+The initial warning request failed upstream. These are presence checks. The single-frame zoom
+samples and software rendering say little about smoothness on a device.
+
 ### Sentinel-2 Lab
 
 The [Lytton comparison](sentinel-lab.md) keeps a georeferenced photograph and its dim surroundings on each map. A change of method, metric or site keeps the previous comparison visible and named until the replacement is ready. The failure test in `tests/e2e/sentinel-lab.spec.ts` checks retry and prevents an export while the requested pair is unavailable.
@@ -375,6 +419,27 @@ On 20 December 2026 the same 1400 × 900 check compared the original whole-zoom 
 Equal wheel input covers less ground now. A second check at 1250 × 960 held the camera stops fixed at Marguerite, zooms 11.9 → 13.9 → 11.9 → 9.5 → 11.9, using 700 ms native transitions and 2.5 seconds between stops. The full map requested 9 → 5 Hillcrest reads, 108 → 61 AWS terrain tiles, 44 → 45 CARTO requests and one RFC request both times. MapLibre stream source replacements after initial load fell from four to two. The basemap still loads its own tiles as the camera moves. A fast zoom-out can expose ground beyond the buffer before wider coverage arrives. Software rendering and varying network times limit these checks to layer presence and loading work.
 
 ### Local LiDAR inventory
+
+For the [stem comparison](research/lidar-stem-comparison.md), use
+`--journey zoom-in,zoom-out,drag` in the LiDAR production preview.
+Check the saved inventory with `--layer comparison-output-fill --zoom 20 --host .grid`.
+For Quesnel use the property setup below with `--zoom 19 --host .gz`, following
+`comparison-output-fill` for cells and `comparison-output-tops` for stems.
+The following Chromium software-rendered journeys used 1400 × 900 except
+for the saved stem view, which used 1400 × 1150 to keep the drag start clear
+of the expanded legend. Counts describe layer presence only.
+
+| Route under `/dev/lidar/inventory/` | Frames with layer before | Frames with layer after | Matching requests during gestures |
+| --- | ---: | ---: | ---: |
+| Default crowns | 208/208 | 230/230 | 0 |
+| `?property=1` | 206/206 | 226/226 | 0 |
+| `?stems=1` | New view | 234/234 | 0 |
+| `?property=1&stems=1` | New view | 231/231 | 0 |
+
+Both panes use the existing comparison source and camera link. The saved
+comparison starts without the point panel. **Check original returns** reads
+seven point cores in the worker on demand. Switching colours, selection or
+detector reuses the fits. The property comparison reuses the current run.
 
 For tilt use the four-panel Omineca URL and map selector below. Replace the setup with `--setup scripts/map-loading/setups/inventory-tilt.mjs`, omit the zoom override and use `--journey none` to run the tilt action alone. The setup checks that all four canvases survive. The layer check isolates the D8 relief, so inspect the blue vector paths separately in the ordinary view.
 
@@ -698,6 +763,21 @@ on the way to Floors 2, 3, 1 and 2, and now changes none. The main zooms drew
 The isolated check and the Sport Centre's kept their layers on every frame,
 with no fully empty gesture frame and no request during a gesture.
 
+To check the two lift landings, start on
+`/dev/indoor-maps/?from=10-2014&to=10-3012&instruction=2` with
+`--setup scripts/map-loading/setups/indoor-transfer.mjs --journey none --layer-prefix unbc-floor-main- --host 127.0.0.1 --host https://`.
+Step into Lift 10 West, go back, repeat the transfer and step out.
+In software Chromium the four actions sampled 16 / 12 / 14 / 8 frames
+on `3da1cce3e` and 14 / 12 / 15 / 8 with the landing controls and raised-floor camera.
+Each run loaded the Floor 3 drawing and details once on the first crossing,
+with three map tiles and one favicon. Only the favicon was requested on
+each following action. Neither run had a missing layer or a fully empty
+gesture frame. The campus zooms sampled 11 / 8 / 8 / 8 frames both times
+with no request. The simulated building's five changes of floor, stacking,
+mode and view sampled 5 / 5 / 4 / 2 / 5 both times, with only the favicon
+on each action. These are visibility checks. Use a device for frame timing.
+See the [visitor checks](indoor-journeys.md) for switching landings manually.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with
@@ -736,6 +816,8 @@ On 21 December 2026 the TRS view gained a provincial overview. On `/dev/gov/air?
 With `PGMAPS_GOV_AIR_BOUNDARY=1`, `gov-air.mjs` followed the fill and outline for 189 / 60 / 77 frames. The drag takes the map east of B.C., so a second run from the initial province view used `--journey zoom-in,zoom-out` to keep the layer in view for 60 / 75 frames. All runs had zero missing layers, unexpected fully empty gesture frames or frames over 50 ms. The setup waits for the generated layer IDs because the feed can finish before the map adds its layers.
 
 ### Library, 19 December 2026
+
+On 27 December 2026, the same `library.mjs` check in headless Chromium with software rendering saw no missing layers or empty gestures in 522 sampled frames before the web Trails changes and 513 afterwards. The drag, both zooms and all three changes of selection kept the saved shapes and points mounted. These runs check visibility only.
 
 On `/s` with a share link (the GPX walk from the library tests: a track and three waypoints), `scripts/map-loading/setups/library.mjs` saved the list and followed every layer of `MapLibraryLayer` (the shapes source and the clustered points source) through a drag, a zoom in and a zoom out, then through three choices of what to show (one item, the whole list, another item). Installed Chrome on the GPU (Apple Metal). Every phase had zero frames without the layer, zero fully empty frames during a gesture, no requests and no long frames: drag 190 frames over 2,976 ms, zoom in 60 over 826 ms, zoom out 95 over 1,339 ms, and each choice idle within 881 ms of the click (the camera fits the new items). The items are GeoJSON the page already holds: both sources stay mounted, a new choice repaints them with `setData`, so nothing is fetched or re-added.
 
@@ -799,6 +881,21 @@ The collection overview provided the baseline for the shared point and line laye
 
 Each full run recorded one request to `basemaps.cartocdn.com`. The baseline recorded five to `tiles.basemaps.cartocdn.com` and the glass route recorded four. Both used Chromium software rendering. The mid-drag capture showed the numbered stops aligned with the dashed line. The routes ship with the page. Playback moves a marker without fetching intermediate locations.
 
+### Voyage replay
+
+Pause the ship at 12.5 seconds to see both the travelled and remaining route. The local Scheldt image supplies the shoreline. The first version drew a new line up to the vessel as the video played. The current version loads the segments once and filters by time. The map leaves wheel scrolling to the page, so the setup uses the two zoom buttons.
+
+```sh
+node scripts/map-loading/measure.mjs --url http://127.0.0.1:42320/dev/voyage --layer banks --host scheldt.webp --setup scripts/map-loading/setups/voyage.mjs --label voyage --journey drag --no-isolate
+```
+
+| Version | Drag frames | Zoom in frames | Zoom out frames | Missing layer frames | Shoreline requests during gestures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original replay | 69 | 7 | 6 | 0 | 0 |
+| Filtered segments | 69 | 5 | 6 | 0 | 0 |
+
+These are presence checks in software-rendered Chromium. The [replay tests](../tests/e2e/voyage.spec.ts) separately check that a click on the route seeks the video, moves the vessel and updates the clearance graph.
+
 ### PG Data transit
 
 `scripts/map-loading/setups/pgdata-transit.mjs` zooms from 11.75 to 15.3 at Downtown, pans
@@ -841,6 +938,22 @@ Again the same day with the woods, trees and groomed snow added (`ski-cover`, `s
 | Hart | 202 / 72 / 111 | 67 / 100 / 67 | 8 / 2 / 5 |
 | Revelstoke | 206 / 61 / 88 | 115 / none long / 83 | 32 / 44 / 25 |
 
+### Moving lifts, 28 December 2026
+
+`SkiMovingLifts` (`ski-carriers`: chairs, cabins and bars from one GeoJSON source written 20 times a second) on
+`/dev/ski-hills?hill=revelstoke`, 1400 × 900 in Chrome on an Apple GPU, with
+`scripts/map-loading/setups/ski-moving-lifts.mjs`; `MOVING=0` is the same page without them. No frame missed the layer, none
+was long, and it makes no requests.
+
+| Map | Frames with them (drag / zoom in / zoom out / 4 s at rest) | Without |
+| --- | --- | --- |
+| Ground, 3D | 633 / 266 / 282 / 277 | 3 / 77 / 95 / 1 |
+| Trail map | 322 / 267 / 284 / 289 | 148 / 76 / 94 / 1 |
+
+The frames at rest are its cost: MapLibre goes on drawing for its fade after each write, so the map redraws about 70 times a
+second. The machine was busy (load 36), and the first drag without them recorded only 3 frames, so it is no baseline.
+**Moving lifts** in the Layers panel turns them off. No phone's battery has been measured.
+
 ### Avalanche forecast, 18 December 2026
 
 `SkiAvalancheLayer` (the ski map's Avalanche Canada forecast areas, coloured by danger, from one GeoJSON source) on
@@ -870,6 +983,28 @@ New layer, so no before run. No frame missed the layer and none was empty.
 
 The kind and filter changes went through the hand-off and added 8 Mapterhorn requests (slope), the
 rest from the worker's DEM cache. A 512 px tile takes 3–13 ms, shade with its sun-side padding 18–32 ms.
+
+#### The sun's slider, 29 December 2026
+
+A trace of the time slider dragged on `/dev/ski-hills` showed the last move at 1.06 s and its shading at
+2.57 s. The network was not the cause. Of 32 tiles drawn, 18 were for times already passed; 42 elevation reads
+were cancelled with their picture and asked for again by the next; and the whole padded picture was coloured to
+keep its middle. Now the worker takes one tile's arithmetic at a time and skips a tile that was let go
+(`createTileTurns`), an elevation read lingers 300 ms after its last reader so the next picture joins it, the
+padding is read by the shadow step alone, and 80 unpacked elevation tiles are kept, not 40: a tilted view with a
+low sun needs about 70, and with 40 each step pushed out what the next one needed.
+
+| Thirteen quarter hours, a step a frame | Before | After |
+| --- | --- | --- |
+| Last step to its picture, the page as it opens (tilted; 4 drags) | 420–790 ms | 103–119 ms |
+| Elevation requests a drag, the same page | 173–202, 113–140 of them cancelled | 0 |
+| Last step to its picture, `terrain-analysis.mjs` (flat camera, `shade-drag`) | 203 ms | 102 ms |
+| Frames without the layer, any phase of `terrain-analysis.mjs` | 0 | 0 |
+
+A 512 px tile, the elevation already unpacked: shade 19.0 → 8.7 ms, elevation band 4.3 → 2.2, flat 7.9 → 5.8,
+aspect 14.1 → 12.2, custom 11.0 → 9.2, slope 9.3 → 8.8. The pictures are the same: 104 tiles on real ground (every
+kind but relief, eight sun times, 512 and 256 px) were compared byte for byte. Measured on a Mac with Chrome on
+its GPU; not on a phone.
 
 ### Relief lens, 22 December 2026
 
@@ -1539,6 +1674,11 @@ Cancelling another 093B096 import left the four images and three numeric grids i
 
 Known gaps, so nobody assumes they are covered.
 
+- Design Lab uses the map renderer's native elevation tiles. During a fast zoom out, the isolated hillshade test saw up to 83% additional uncovered pixels until the next tiles arrived. Unshaded areas also show the background. The measurement checks layer presence and does not establish complete coverage or GPU performance.
+
+- Ski conditions use a hill's packaged terrain and a few weather samples. Turning or zooming the map
+  cannot add forecast detail. The sun model ends at the edge of the terrain package.
+
 - Cloudburst needs a connection for new areas. Its WebGL probe checks the
   centre of the relief. It cannot certify coverage along all four cut edges
   or how the scene performs inside a phone's web view.
@@ -1614,6 +1754,7 @@ toolkit (`docs/toolkit-extraction.md`):
 | Image layer that takes pixels and a credit                            | `layers/canvas.tsx`, `layers/image-pixels.ts`                                                                  | `@/components/ui/map-layers`         |
 | Generated hatch as tiles (worker, area mask, `pgmaps-hatch` protocol) | `layers/hatch.tsx`, `layers/hatch-tile-renderer.ts`, `layers/hatch-tiles.worker.ts`, `patterns/hatch-tiles.ts` | `@/components/ui/map-layers`         |
 | `map.transform` for deck.gl on MapLibre 6                             | `map-transform.ts`, called by `useDeckOverlay`                                                                 | `@/components/ui/map-deck`           |
+| The map's size and whether its ground changed, for code run each frame or `idle` | `map-size.ts`, `map-ground.ts`                                                                      | the toolkit's own paths              |
 
 A change to any of these goes to the `ahzs645/geo-toolkit` repository first, through its CI, and
 then the submodule pointer moves. The toolkit has no component tests, so the hand-off's is here

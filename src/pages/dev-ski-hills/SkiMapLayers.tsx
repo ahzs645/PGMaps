@@ -7,7 +7,7 @@ import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
 import { routeFeatures, type DrawnRoute } from './routePlan'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import { IMAGE_RATIO, MAP_SIGNS } from './mapSigns'
-import { WINTER } from './winterStyle'
+import { WINTER, type WinterPalette } from './winterStyle'
 import {
   AREA_NAME_SIZE,
   ARROW_OPACITY,
@@ -103,6 +103,7 @@ const ratingPaint: Expression = [
   UNRATED_COLOR,
 ]
 const CLOSED: maplibregl.ExpressionFilterSpecification = ['==', ['get', 'closed'], true]
+const ARROWS: maplibregl.ExpressionFilterSpecification = ['all', ['!', CLOSED], ['==', ['get', 'arrows'], true]]
 const named = (from: number): Filter => ['any', ['get', 'named'], ['>=', ['zoom'], from]] as Filter
 const isOne = (ids: readonly string[]): Filter => ['in', ['get', 'id'], ['literal', [...ids]]]
 /**
@@ -331,7 +332,7 @@ function addLayers(
       type: 'symbol',
       source: 'ski-runs',
       minzoom: 14,
-      filter: ['!', CLOSED],
+      filter: ARROWS,
       layout: {
         'symbol-placement': 'line',
         'symbol-spacing': 60,
@@ -545,10 +546,7 @@ function paintState(map: maplibregl.Map, selected: SkiItem | null, ratings: Read
   map.setPaintProperty('ski-run-case', 'line-opacity', strength(0.9))
   map.setPaintProperty('ski-run-name', 'text-opacity', strength(1))
   map.setPaintProperty('ski-run-badge', 'icon-opacity', strength(1))
-  map.setFilter(
-    'ski-run-arrow',
-    kept.length ? ['all', ['!', CLOSED], ['in', ['get', 'rating'], ['literal', kept]]] : ['!', CLOSED],
-  )
+  map.setFilter('ski-run-arrow', kept.length ? ['all', ARROWS, ['in', ['get', 'rating'], ['literal', kept]]] : ARROWS)
   // A closed run is marked on the whole hill too, as many as there is room for.
   map.setPaintProperty('ski-closed-badge', 'icon-opacity', strength(1))
 }
@@ -577,6 +575,7 @@ export function SkiMapLayers({
   selected,
   ratings,
   winter,
+  palette,
   cursor,
   route,
   onSelect,
@@ -591,6 +590,7 @@ export function SkiMapLayers({
   ratings: ReadonlySet<Rating>
   /** The winter map, not imagery, which has the cut runs in it already. */
   winter: boolean
+  palette: WinterPalette
   /** A place on the chosen line the profile is pointing at. */
   cursor: [number, number] | null
   route: DrawnRoute | null
@@ -752,6 +752,12 @@ export function SkiMapLayers({
     for (const id of ['ski-groomed-edge', 'ski-groomed'])
       map.setLayoutProperty(id, 'visibility', winter ? 'visible' : 'none')
   }, [map, isLoaded, hill, report, winter])
+
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    map.setPaintProperty('ski-groomed-edge', 'line-color', palette.groomedEdge)
+    map.setPaintProperty('ski-groomed', 'line-color', palette.groomed)
+  }, [map, isLoaded, hill, report, boundarySign, palette])
 
   const picking = onPick != null
   useEffect(() => {

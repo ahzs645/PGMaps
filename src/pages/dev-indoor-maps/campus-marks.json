@@ -192,7 +192,7 @@
       "kind": "bike-rack",
       "name": "Bike rack",
       "floor": "outdoors",
-      "at": [-122.8131448, 53.8926708],
+      "at": [-122.8131465, 53.892667],
       "note": "In the covered passage by the Library stair.",
       "source": "Photographs"
     },
@@ -201,7 +201,7 @@
       "kind": "bike-rack",
       "name": "Bike rack",
       "floor": "outdoors",
-      "at": [-122.8141189, 53.8925854],
+      "at": [-122.8141206, 53.8925816],
       "note": "By the glass corner of Building 04, beside the steps.",
       "source": "Photographs, December 2026"
     },
@@ -210,7 +210,7 @@
       "kind": "bike-rack",
       "name": "Bike rack",
       "floor": "outdoors",
-      "at": [-122.814, 53.8934483],
+      "at": [-122.8140017, 53.8934445],
       "note": "Beside the stair tower door of Building 08.",
       "source": "Photographs, December 2026, to about 1.5 m"
     },
@@ -239,7 +239,7 @@
       "kind": "directory",
       "name": "Campus map",
       "floor": "outdoors",
-      "at": [-122.812634, 53.892774],
+      "at": [-122.8126357, 53.8927702],
       "note": "At the library's south-east corner.",
       "faces": 113,
       "shape": "upright",
@@ -250,7 +250,7 @@
       "kind": "directory",
       "name": "Campus map",
       "floor": "outdoors",
-      "at": [-122.8131219, 53.8926713],
+      "at": [-122.8131236, 53.8926675],
       "note": "On the wall by the steps between the Agora and the library.",
       "faces": 179,
       "shape": "wall-map",
@@ -281,9 +281,18 @@
       "kind": "car-charger",
       "name": "Car charger, Building 03",
       "floor": "outdoors",
-      "at": [-122.812924, 53.892012],
+      "at": [-122.8129257, 53.8920082],
       "note": "One stall, on the wall north of Building 03.",
       "source": "Street photos, July 2024"
+    },
+    {
+      "id": "pay-station-neyoh",
+      "kind": "pay-station",
+      "name": "Parking pay station, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162933, 53.8916746],
+      "note": "Inside the lower entrance, between the two pairs of glass doors.",
+      "source": "Photographs, December 2026"
     },
     {
       "id": "pay-station-sport-west",
@@ -758,6 +767,15 @@
       "floor": "outdoors",
       "at": [-122.817205, 53.891082],
       "source": "City of Prince George aerial photos, 2018 to 2026 (positions only)"
+    },
+    {
+      "id": "parking-lot-courtesy",
+      "kind": "parking-lot",
+      "name": "Courtesy parking by the Library",
+      "floor": "outdoors",
+      "at": [-122.812465, 53.892863],
+      "note": "Along the kerb. 20 minutes at most.",
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only), and photographs, December 2026"
     },
     {
       "id": "accessible-parking-library",
@@ -1306,6 +1324,28 @@
       "source": "A photograph and lidar, 2024"
     },
     {
+      "id": "sign-office-neyoh-canopy",
+      "kind": "sign",
+      "name": "Office sign under the canopy, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162468, 53.8916655],
+      "note": "An arrow to the left.",
+      "faces": 78,
+      "shape": "office-hung",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "sign-office-neyoh-wall",
+      "kind": "sign",
+      "name": "Office sign on the wall, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162346, 53.8916326],
+      "note": "An arrow to the left.",
+      "faces": 78,
+      "shape": "office-wall",
+      "source": "Photographs, December 2026"
+    },
+    {
       "id": "sign-ring-road-west",
       "kind": "sign",
       "name": "Sign on the lawn west of Campus Ring Road",
@@ -1333,7 +1373,7 @@
       "kind": "sign",
       "name": "Campus rules sign, Agora",
       "floor": "outdoors",
-      "at": [-122.8137204, 53.8922076],
+      "at": [-122.8137221, 53.8922038],
       "note": "No bicycling, skateboarding, snowboarding or rollerblading on campus. Dogs must be on a leash and with their owner at all times, and must not be left alone.",
       "faces": 16,
       "shape": "rail-board",
@@ -1355,7 +1395,7 @@
       "kind": "sign",
       "name": "Pay parking board, Agora",
       "floor": "outdoors",
-      "at": [-122.8131067, 53.8926715],
+      "at": [-122.8131084, 53.8926677],
       "note": "On the wall by the steps between the Agora and the library.",
       "faces": 179,
       "shape": "wall-board",
@@ -1366,10 +1406,31 @@
       "kind": "sign",
       "name": "Memorial plaque, Geoffrey R. Weller Library",
       "floor": "outdoors",
-      "at": [-122.8130128, 53.8927311],
+      "at": [-122.8130145, 53.8927273],
       "note": "In memory of Dr. Geoffrey Weller, founding president of UNBC, 1990–1995. On the block wall west of the door to the plaza.",
       "faces": 195,
       "shape": "wall-plaque",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "sign-stand-plaza",
+      "kind": "sign",
+      "name": "Dark stand by the planters, plaza",
+      "floor": "outdoors",
+      "at": [-122.8127276, 53.8926157],
+      "note": "What is on its top has not been read.",
+      "faces": 187,
+      "shape": "stand",
+      "source": "Photographs, December 2026, and aerial photo, 2026"
+    },
+    {
+      "id": "artwork-the-16000",
+      "kind": "artwork",
+      "name": "The 16,000, names on the Winter Garden glass",
+      "floor": "outdoors",
+      "at": [-122.8139092, 53.8923367],
+      "note": "It lists the people who joined the Interior University Society in the late 1980s. Read it from the deck.",
+      "searchOnly": true,
       "source": "Photographs, December 2026"
     },
     {
@@ -1839,6 +1900,17 @@
       "source": "Street photos, July 2024"
     },
     {
+      "id": "road-charging-1",
+      "kind": "road-sign",
+      "name": "Electric vehicle charging sign, crosswalk by the Library, east side",
+      "floor": "outdoors",
+      "at": [-122.8120769, 53.8931892],
+      "note": "Under the crossing sign on the lamp post, with an arrow to the right.",
+      "faces": 200,
+      "shape": "charging",
+      "source": "Photographs, December 2026"
+    },
+    {
       "id": "road-crossing-14",
       "kind": "road-sign",
       "name": "Pedestrian crossing sign, University Way junction",
@@ -1950,7 +2022,7 @@
       "kind": "road-sign",
       "name": "Campus rules sign, crosswalk to Lot A",
       "floor": "outdoors",
-      "at": [-122.8125212, 53.8923408],
+      "at": [-122.8125229, 53.892337],
       "note": "No bicycling, skateboarding, snowboarding or rollerblading on campus. Dogs must be on a leash and with their owner at all times, and must not be left alone.",
       "faces": 50,
       "shape": "directions",
@@ -2349,7 +2421,7 @@
       "kind": "road-sign",
       "name": "Courtesy parking sign, walk by the Library, south",
       "floor": "outdoors",
-      "at": [-122.8125879, 53.8928062],
+      "at": [-122.8125896, 53.8928024],
       "note": "20 minutes at most. On the lamp post.",
       "faces": 93,
       "shape": "words",
@@ -2360,7 +2432,7 @@
       "kind": "road-sign",
       "name": "No idling sign, Library parking",
       "floor": "outdoors",
-      "at": [-122.812392, 53.8931484],
+      "at": [-122.8123937, 53.8931446],
       "note": "On the lamp post.",
       "faces": 144,
       "shape": "idling",

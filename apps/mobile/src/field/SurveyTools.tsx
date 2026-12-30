@@ -12,6 +12,7 @@ import { RoundMenu } from '../components/MapChrome'
 import type { MapAction } from '@/lib/mapApps/controls'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
+import { SharePrivacySection, privateTrack, useSharePrivacy } from '../library/SharePrivacy'
 import { Tracking } from '../location/Tracking'
 import type { Fix } from '../location/useLocation'
 import { boundsOf } from './sheets'
@@ -70,7 +71,7 @@ export function useSurvey(
         : d,
     )
   }, [recording, fix])
-  function start(kind: Kind) {
+  function start(kind: Kind, points: Survey['points'] = []) {
     stop(false)
     select(undefined)
     policy.current = fixPolicy(state?.activity?.fixPolicy)
@@ -78,7 +79,7 @@ export function useSurvey(
       id: randomUUID(),
       kind,
       at: new Date().toISOString(),
-      points: [],
+      points,
       ...(kind === 'track' ? { activity: state?.activity?.activity ?? 'hike' } : {}),
     })
   }
@@ -230,6 +231,7 @@ export function SurveyTools({
     tools.start(k)
     close()
   }
+  const { privacy } = useSharePrivacy()
   const [shown, show] = useState<string>()
   const selected = items.find((s) => surveyId(s) === shown && s.kind === 'track')
   const selectedStats = useMemo(
@@ -245,8 +247,9 @@ export function SurveyTools({
     return { samples: read.samples, spans: [{ started, ended: tools.recording ? null : read.samples.at(-1)!.t }] }
   }, [draft, tools.recording])
   const liveStats = useActivityStats(live, draft?.activity, tools.units, tools.settings?.fixPolicy, now)
-  async function shareTrack(s: Survey) {
+  async function shareTrack(full: Survey) {
     try {
+      const s = privateTrack(full, privacy)
       if (!(await Sharing.isAvailableAsync())) throw Error('Sharing unavailable.')
       const name = (s.title || 'Track').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 60)
       const file = await writeExport(
@@ -271,7 +274,16 @@ export function SurveyTools({
   async function share() {
     try {
       if (!(await Sharing.isAvailableAsync())) throw Error('Sharing unavailable.')
-      const data = surveyData(items)
+      const data = surveyData(
+        items.flatMap((s) => {
+          try {
+            return [privateTrack(s, privacy)]
+          } catch {
+            // Too short to trim: the other measurements still go.
+            return []
+          }
+        }),
+      )
       data.features = data.features.filter((f) => !f.properties?.decoration)
       const file = await writeExport('Measurements.geojson', JSON.stringify(data))
       await Sharing.shareAsync(file, { mimeType: 'application/geo+json', dialogTitle: 'Share saved measurements' })
@@ -326,6 +338,7 @@ export function SurveyTools({
               <Text>GPX keeps each fix's position, time and GPS altitude.</Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
+          <SharePrivacySection id="track" lines="tracks" />
         </>
       ) : null}
       {items.length ? (

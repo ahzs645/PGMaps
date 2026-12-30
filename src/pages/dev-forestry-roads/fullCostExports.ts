@@ -1,6 +1,7 @@
 /** Saved complete-access evidence travels separately from the current engineering estimate. */
 import { isFullCostRecordCurrent, type FullCostReviewRecord } from './fullCostRecord'
 import type { Alignment, RoadProject, TerrainMetadata } from './types'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 export interface FullCostExportEvidence extends Omit<FullCostReviewRecord, 'inputSignature'> {
   inputStatus: 'current' | 'stale'
@@ -40,11 +41,6 @@ export function fullCostExportEvidence(alignment: Alignment, project: RoadProjec
   }
 }
 
-const escapeHtml = (value: unknown) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
-  )
 const amount = (value: number) => value.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const components = [
   ['newConstruction', 'New construction'],

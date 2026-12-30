@@ -25,6 +25,7 @@ import {
   Route as RouteIcon,
   Sparkles,
   Target,
+  Tent,
   TrainTrack,
   Trash2,
   Trees,
@@ -32,7 +33,7 @@ import {
   Waves,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -61,6 +62,9 @@ import { MapLibraryLayer, type MapLibraryItem } from '@/components/ui/map-librar
 import { OfflinePacksMapLayer, OfflinePacksPanel, useOfflinePacks } from '@/components/ui/offline-packs'
 import { webLibrary } from '@/lib/library/web/indexedDbBackend'
 import { geometryBounds, unionBounds } from '@/lib/library/geometry'
+import { SharePrivacyControl } from '@/components/ui/share-privacy'
+import { useSharePrivacy } from '@/hooks/useSharePrivacy'
+import { describeLeftOut, isPrivate } from '@/lib/share/privacy'
 import { downloadText } from '@/lib/download'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { fetchJson } from '@/lib/fetchJson'
@@ -77,7 +81,10 @@ import {
   type ForestRoadCollection,
   type LayerStatus,
   type LayerStatuses,
+  type PickedCampSite,
 } from '@/maps/outdoors/BaseLayers'
+import { CampCheckPanel } from '@/maps/outdoors/CampCheckPanel'
+import { CAMP_STATUS_LABELS, SITE_STATUSES, SITE_STATUS_COLORS } from '@/maps/outdoors/camping'
 import {
   CUTBLOCK_CLASSES,
   DEPTH_BANDS,
@@ -88,16 +95,18 @@ import {
   type HuntZoneSpecies,
   type Openness,
 } from '@/maps/outdoors/bcLayers'
-import { IMAGERY_FEEDS, imageryFeedById, GIBS_HLS_FEED } from '@/lib/imageryFeeds'
+import { IMAGERY_FEEDS, imageryFeedById, DEFAULT_DATED_FEED } from '@/lib/imageryFeeds'
 import { simplifyToBudget } from '@/lib/routeTools/edit'
 import type { LngLat } from '@/lib/routeTools/geometry'
 import type { NetworkLine } from '@/lib/routeTools/snapping'
+import { privatePlan } from '@/maps/outdoors/planPrivacy'
 import { UnitInfo } from '@/maps/outdoors/UnitInfo'
 import {
   PLAN_STAGES,
   PLAN_STAGE_TABS,
   planStage,
   stageFeatures,
+  stageFor,
   newWaypointKind,
   type PlanStage,
 } from '@/maps/outdoors/planStages'
@@ -117,6 +126,7 @@ import {
   createWaypointId,
   decodeOutdoorsPlanToken,
   encodeOutdoorsPlanToken,
+  MAX_PLAN_WAYPOINTS,
   MAX_VERTICES_PER_LINE,
   normalizeOutdoorsPlan,
   parseOutdoorsPlanFile,
@@ -146,9 +156,9 @@ const DATED_FEED_STORAGE_KEY = 'pgmaps.bc-outdoors-imagery-feed.v1'
 
 function readDatedFeedId(): string {
   try {
-    return window.localStorage.getItem(DATED_FEED_STORAGE_KEY) ?? GIBS_HLS_FEED.id
+    return window.localStorage.getItem(DATED_FEED_STORAGE_KEY) ?? DEFAULT_DATED_FEED.id
   } catch {
-    return GIBS_HLS_FEED.id
+    return DEFAULT_DATED_FEED.id
   }
 }
 
@@ -172,6 +182,7 @@ const LAYER_NOUNS: Record<DataLayerKey, [singular: string, plural: string]> = {
   rail: ['rail segment', 'rail segments'],
   cutblocks: ['cutblock', 'cutblocks'],
   openness: ['forest stand', 'forest stands'],
+  campsites: ['recreation site', 'recreation sites'],
   launches: ['launch', 'launches'],
   lakeDepth: ['depth chart', 'depth charts'],
 }
@@ -193,7 +204,7 @@ function layerStatusText(layer: DataLayerKey, status: LayerStatus | undefined, i
       const counted = `${status.count.toLocaleString()} ${status.count === 1 ? singular : plural}`
       // Whole-province layers are not "in this view"; only say so for the ones that follow the map.
       // The view-bound layers read a little more than the view, so they count what is around it too.
-      const where = layer === 'launches' ? 'in BC' : 'around this view'
+      const where = layer === 'launches' || layer === 'campsites' ? 'in BC' : 'around this view'
       return status.truncated ? `${counted} shown; zoom in for all` : `${counted} ${where}`
     }
     default:
@@ -201,6 +212,10 @@ function layerStatusText(layer: DataLayerKey, status: LayerStatus | undefined, i
   }
 }
 
+const CAMPSITE_LEGEND = SITE_STATUSES.map((status) => ({
+  label: CAMP_STATUS_LABELS[status],
+  color: SITE_STATUS_COLORS[status],
+}))
 const OPENNESS_LEGEND = (Object.keys(OPENNESS_LABELS) as Openness[]).map((openness) => ({
   label: OPENNESS_LABELS[openness],
   color: OPENNESS_COLORS[openness],
@@ -420,6 +435,7 @@ function FeatureRow({
   onZoom,
   onDelete,
   onSave,
+  children,
 }: {
   color: string
   name: string
@@ -438,6 +454,8 @@ function FeatureRow({
   onDelete: () => void
   /** Keep a copy in the personal library (docs/library-and-sharing.md). */
   onSave?: () => void
+  /** More about this feature, while it is selected. */
+  children?: ReactNode
 }) {
   return (
     <li className={`rounded-md border p-2 ${selected ? 'border-primary/60 bg-accent/40' : 'border-border'}`}>
@@ -490,8 +508,21 @@ function FeatureRow({
           onChange={(event) => onNotesChange(event.target.value)}
         />
       )}
+      {selected && children}
     </li>
   )
+}
+
+/** A view of everything a plan holds, for one that arrived without a view of its own. */
+function viewportOf(plan: OutdoorsPlan): OutdoorsPlan['viewport'] {
+  const bounds = planBounds(plan)
+  if (!bounds) return undefined
+  const [[west, south], [east, north]] = bounds
+  const span = Math.max(east - west, (north - south) * 2, 0.02)
+  return {
+    center: [roundCoordinate((west + east) / 2), roundCoordinate((south + north) / 2)],
+    zoom: Math.min(12, Math.round(Math.log2(360 / span) * 100) / 100),
+  }
 }
 
 function DevOutdoors() {
@@ -513,7 +544,7 @@ function DevOutdoors() {
   const [forestRoads, setForestRoads] = useState<ForestRoadCollection | null>(null)
   // The day is read once per visit, so the date limits cannot move while the page is open.
   const [datedFeedId, setDatedFeedId] = useState(readDatedFeedId)
-  const datedFeed = imageryFeedById(datedFeedId) ?? GIBS_HLS_FEED
+  const datedFeed = imageryFeedById(datedFeedId) ?? DEFAULT_DATED_FEED
   const chooseDatedFeed = useCallback((id: string) => {
     setDatedFeedId(id)
     try {
@@ -548,6 +579,9 @@ function DevOutdoors() {
   const { copy, status: copyState } = clipboard
   const [shareFallback, setShareFallback] = useState('')
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [privacy] = useSharePrivacy()
+  // What leaves this browser: the plan itself unless the person asked for a private copy.
+  const outgoing = useMemo(() => privatePlan(plan, privacy), [plan, privacy])
   const [libraryShown, setLibraryShown] = useState<MapLibraryItem[]>([])
   // Download area for offline (docs/offline-packs.md, The web): the plan's routes are offered as corridors.
   const offlinePacks = useOfflinePacks()
@@ -576,7 +610,8 @@ function DevOutdoors() {
       .then((decoded) => {
         if (cancelled) return
         if (decoded) {
-          setPlan(decoded)
+          // A private copy carries no view; open on what it does hold.
+          setPlan(decoded.viewport ? decoded : { ...decoded, viewport: viewportOf(decoded) })
         } else {
           const stored = loadStoredPlan()
           if (stored) setPlan(stored)
@@ -624,6 +659,19 @@ function DevOutdoors() {
     } catch {
       // Autosave is best-effort; private browsing can reject writes.
     }
+    const dropToken = () => {
+      const url = new URL(window.location.href)
+      if (url.searchParams.has('s')) {
+        url.searchParams.delete('s')
+        window.history.replaceState(null, '', url)
+      }
+      lastEncodedShareToken.current = null
+    }
+    if (isPrivate(privacy)) {
+      // The address is a share too: copying it would hand over the whole plan. The autosave restores it here.
+      dropToken()
+      return
+    }
     encodeOutdoorsPlanToken(plan)
       .then((token) => {
         if (cancelled || token === lastEncodedShareToken.current) return
@@ -636,17 +684,12 @@ function DevOutdoors() {
         if (cancelled) return
         // The plan has outgrown a link. Drop the stale token so the address
         // bar never shares an older version of the plan.
-        const url = new URL(window.location.href)
-        if (url.searchParams.has('s')) {
-          url.searchParams.delete('s')
-          window.history.replaceState(null, '', url)
-        }
-        lastEncodedShareToken.current = null
+        dropToken()
       })
     return () => {
       cancelled = true
     }
-  }, [plan, planReady])
+  }, [plan, planReady, privacy])
 
   const commitViewportToPlan = useCallback(() => {
     const viewport = viewportRef.current
@@ -854,6 +897,29 @@ function DevOutdoors() {
     setSelectedFeature((current) => (current?.id === id ? null : current))
   }, [])
 
+  const [pickedCampSite, setPickedCampSite] = useState<PickedCampSite | null>(null)
+  const pickCampSite = useCallback((site: PickedCampSite) => {
+    if (!drawModeRef.current && !routeEditingRef.current) setPickedCampSite(site)
+  }, [])
+  const addPickedCampSite = () => {
+    if (!pickedCampSite) return
+    if (plan.waypoints.length >= MAX_PLAN_WAYPOINTS) {
+      setStatusMessage('The plan has reached the waypoint limit.')
+      return
+    }
+    const waypoint: PlanWaypoint = {
+      id: createWaypointId(),
+      name: pickedCampSite.name,
+      kind: pickedCampSite.sites > 0 ? 'camp' : 'site',
+      lng: roundCoordinate(pickedCampSite.point[0]),
+      lat: roundCoordinate(pickedCampSite.point[1]),
+    }
+    setPlan((current) => ({ ...current, waypoints: [...current.waypoints, waypoint] }))
+    setActiveStage(stageFor[waypoint.kind])
+    setSelectedFeature({ type: 'waypoint', id: waypoint.id })
+    setPickedCampSite(null)
+  }
+
   const zoomToWaypoint = useCallback((waypoint: PlanWaypoint) => {
     setSelectedFeature({ type: 'waypoint', id: waypoint.id })
     const map = mapRef.current
@@ -871,35 +937,39 @@ function DevOutdoors() {
     let generatedUrl = ''
     setShareFallback('')
     const copied = await copy(async () => {
-      const token = await encodeOutdoorsPlanToken(plan)
+      const token = await encodeOutdoorsPlanToken(outgoing.plan)
       const url = new URL(window.location.href)
       url.searchParams.set('s', token)
-      window.history.replaceState(null, '', url)
-      lastEncodedShareToken.current = token
+      if (!isPrivate(privacy)) {
+        window.history.replaceState(null, '', url)
+        lastEncodedShareToken.current = token
+      }
       generatedUrl = url.toString()
       return generatedUrl
     })
     setStatusMessage(
       copied
-        ? null
+        ? describeLeftOut(outgoing.left) || null
         : generatedUrl
           ? 'Clipboard access was unavailable. Copy the plan link below.'
           : 'This plan is too large for a link (drawn geometry adds up) — use Export plan instead.',
     )
     if (!copied && generatedUrl) setShareFallback(generatedUrl)
-  }, [plan, copy])
+  }, [outgoing, privacy, copy])
 
   const handleExportPlan = useCallback(() => {
-    downloadText(serializeOutdoorsPlan(plan), planFileName(plan, 'plan.json'), 'application/json')
-  }, [plan])
+    downloadText(serializeOutdoorsPlan(outgoing.plan), planFileName(outgoing.plan, 'plan.json'), 'application/json')
+    setStatusMessage(describeLeftOut(outgoing.left) || null)
+  }, [outgoing])
 
   const handleExportGeoJson = useCallback(() => {
     downloadText(
-      `${JSON.stringify(planToGeoJson(plan), null, 2)}\n`,
-      planFileName(plan, 'geojson'),
+      `${JSON.stringify(planToGeoJson(outgoing.plan), null, 2)}\n`,
+      planFileName(outgoing.plan, 'geojson'),
       'application/geo+json',
     )
-  }, [plan])
+    setStatusMessage(describeLeftOut(outgoing.left) || null)
+  }, [outgoing])
 
   const applyLoadedPlan = useCallback(
     (loaded: OutdoorsPlan) => {
@@ -1396,7 +1466,9 @@ function DevOutdoors() {
                   onZoom={() => zoomToWaypoint(waypoint)}
                   onDelete={() => removeFeature('waypoint', waypoint.id)}
                   onSave={() => saveToLibrary({ type: 'waypoint', feature: waypoint })}
-                />
+                >
+                  {waypoint.kind === 'camp' && <CampCheckPanel lng={waypoint.lng} lat={waypoint.lat} />}
+                </FeatureRow>
               ))}
             </ul>
           )}
@@ -1646,6 +1718,34 @@ function DevOutdoors() {
             </div>
           )}
           <ToggleRow
+            active={baseLayers.campsites}
+            onClick={() => toggleBaseLayer('campsites')}
+            icon={Tent}
+            label="Campsites and recreation sites"
+            description={
+              baseLayers.campsites
+                ? layerStatusText('campsites', layerStatuses.campsites, 'Loading…')
+                : 'Campsite counts, closure notices, access and facilities'
+            }
+            tone="green"
+          />
+          {baseLayers.campsites && (
+            <div className="space-y-1.5 px-1">
+              <LayerLegend items={CAMPSITE_LEGEND} />
+              {pickedCampSite ? (
+                <Button type="button" variant="outline" size="xs" onClick={addPickedCampSite}>
+                  <Plus className="size-3.5" />
+                  Add {pickedCampSite.name} to the plan
+                </Button>
+              ) : (
+                <p className="text-2xs leading-4 text-muted-foreground">
+                  Click a site for its record, and to add it to the plan. Provincial parks and private campgrounds are
+                  not in it.
+                </p>
+              )}
+            </div>
+          )}
+          <ToggleRow
             active={baseLayers.launches}
             onClick={() => toggleBaseLayer('launches')}
             icon={Anchor}
@@ -1724,6 +1824,9 @@ function DevOutdoors() {
       </SidebarSection>
 
       <SidebarSection title="Save & share">
+        <div className="mb-2">
+          <SharePrivacyControl lines="routes" />
+        </div>
         {shareFallback && (
           <input
             aria-label="Plan link for manual copying"
@@ -1780,7 +1883,9 @@ function DevOutdoors() {
           </p>
         )}
         <p className="mt-3 text-2xs leading-4 text-muted-foreground">
-          The link in the address bar carries waypoint-scale plans; geometry-heavy plans share via Export instead.
+          {isPrivate(privacy)
+            ? 'While Private copy is on, the address bar holds no plan: use Copy link. Your own plan stays saved here in full, and only Copy link and the exports leave things out.'
+            : 'The link in the address bar carries waypoint-scale plans; geometry-heavy plans share via Export instead.'}{' '}
           Exported plan files reopen here via Import, and GeoJSON drops into QGIS, Caltopo, or Avenza. The sample is a
           real MU 7-42 planning map converted from KML.
         </p>
@@ -1864,6 +1969,7 @@ function DevOutdoors() {
           zoneSpecies={zoneSpecies}
           onStatus={handleLayerStatus}
           onForestRoads={setForestRoads}
+          onCampSite={pickCampSite}
         />
         {wmuLayer && (
           <MapPmtilesFillLayer

@@ -1,6 +1,7 @@
 import { withBrowserGdal } from '../dev-avast/gdal'
 import { FIT_CRS, parseProject, type GeoreferenceProject, type Pixel, type Point } from './model'
 import { fitTransformation, lngLatToMercator } from './transforms'
+import { sha256Hex } from '@/lib/sha256'
 
 /** A browser memory limit, not an estimate of geographic accuracy. */
 export const MAX_BROWSER_EXPORT_PIXELS = 64_000_000
@@ -246,8 +247,7 @@ export async function verifyOriginalFile(project: GeoreferenceProject, original:
   }
   const expected = project.source.sha256 ?? tiffHash
   if (!expected) throw new Error("Record the original source file's SHA-256 before exporting a native GeoTIFF.")
-  const digest = await crypto.subtle.digest('SHA-256', await original.arrayBuffer())
-  const actual = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  const actual = await sha256Hex(await original.arrayBuffer())
   if (actual !== expected)
     throw new Error(
       "The selected file does not match the project's source SHA-256. Select the exact native source, not a preview.",

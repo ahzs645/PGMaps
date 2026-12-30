@@ -364,6 +364,7 @@ function Detail({
         {group?.note && <p className="text-xs leading-5 text-muted-foreground">{group.note}</p>}
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <ExternalLink href={group?.url ?? profileUrl(person!)}>{group ? 'Website' : 'UNBC profile'}</ExternalLink>
+          {group?.phone && <a href={'tel:' + group.phone}>{group.phone}</a>}
           {group?.links
             ?.filter(({ url }) => /^https:/.test(url))
             .map(({ title, url }) => (

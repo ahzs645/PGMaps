@@ -174,9 +174,9 @@ describe('climate-health settings and catalogue', () => {
       CLIMATE_HEALTH_METRICS.map((metric) => metric.key),
     )
     // Only sources added since may follow them.
-    expect(keys.slice(start + CLIMATE_HEALTH_METRICS.length).every((key) => key.startsWith('publishedIndex.'))).toBe(
-      true,
-    )
+    expect(
+      keys.slice(start + CLIMATE_HEALTH_METRICS.length).every((key) => /^(publishedIndex|areaMeasure)\./.test(key)),
+    ).toBe(true)
   })
 
   it('offers each hazard for both study areas, weighting only climate-health indicators', () => {

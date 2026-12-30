@@ -4,14 +4,15 @@ import { useEffect, useRef, useState, type Ref } from 'react'
 import { useDOMImperativeHandle, type DOMProps } from 'expo/dom'
 import type { Floor, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
-import { findModelRooms } from '@/pages/dev-indoor-maps/modelNumbers'
-import { searchMapPlaces } from '@/pages/dev-indoor-maps/placeSearch'
 import { indoors } from '@/pages/dev-indoor-maps/campusJourney'
 import { groundReader, networkSlopes, type GroundHeight } from '@/pages/dev-indoor-maps/campusGround'
 import grid from '@/pages/dev-indoor-maps/campus-ground.json'
 import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
+import { isPoint } from '@/pages/dev-indoor-maps/hiddenPlaces'
 import { visitorLabels } from '@/pages/dev-indoor-maps/roomLabels'
-import { campusData, itinerary, loadCampus, located, openLink, solve } from './campus'
+import { estimateWalk } from '@/lib/routeTools/indoorTiming'
+import { describeWalk } from '@/pages/dev-indoor-maps/visitorTrip'
+import { checkWalk, campusData, itinerary, loadCampus, located, openLink, solve } from './campus'
 import { toByteArray } from 'base64-js'
 import { campusStats, readStatsPacket } from '@/pages/dev-indoor-maps/campusStats'
 import type { PlannedTrip } from '@/pages/dev-indoor-maps/planTrip'
@@ -20,6 +21,7 @@ import { stepMap, type StepMap } from '@/pages/dev-indoor-maps/stepMap'
 import { campusGrounds } from './grounds'
 import { campusMarks } from './marks'
 import { campusOffices } from './offices'
+import { simulatedPreview } from '@/pages/dev-indoor-maps/live/preview'
 import { campusWalks } from './walks'
 import { isMainFloor, type SceneEvent, type Command, type Level, type WalksAsked } from './model'
 import { floorScene, nativeFloor, nativeRoute, numberedRoom, visitorDrawing, visitorNumbers } from './nativeFloor'
@@ -125,6 +127,7 @@ function mount(
   let rooms = false
   let route: PlannedTrip | undefined
   let request: AbortController | undefined
+  let checking: AbortController | undefined
   let level: Floor = '1'
   let plan = false
   let guiding = false
@@ -141,7 +144,7 @@ function mount(
     view = campus.mount(
       host,
       (status) => send({ type: 'status', status }),
-      (place) => send({ type: 'pick', place: located(place) }),
+      (place) => !isPoint(place) && send({ type: 'pick', place: located(campus.directory.get(place.key) ?? place) }),
       (next) => {
         level = next
         if (drawing) send({ type: 'floor', level })
@@ -160,6 +163,7 @@ function mount(
   layers.observe(host, { attributes: true, subtree: true, attributeFilter: ['data-layer'] })
 
   function clear() {
+    checking?.abort()
     request?.abort()
     request = undefined
     route = undefined
@@ -170,6 +174,7 @@ function mount(
   return {
     dispose() {
       layers.disconnect()
+      checking?.abort()
       request?.abort()
       view?.dispose()
       host.replaceChildren()
@@ -204,14 +209,9 @@ function mount(
     },
     async search(query: string) {
       sought = query
-      const found = marks.search(query)
-      const results = {
-        type: 'results',
-        query,
-        places: query.trim() ? searchMapPlaces(campus, query.trim()).slice(0, 35).map(located) : [],
-        locations: findModelRooms(locations, query).map(offices.found),
-        offices: offices.search(query),
-      } as const
+      const lookup = offices.lookup(query)
+      const found = lookup.code ? [] : marks.search(lookup.term)
+      const results = { type: 'results', query, ...lookup } as const
       send({ ...results, marks: found.map((mark) => marks.found(mark)) })
       if (!found.some(marks.measured)) return
       const stats = await quietly()
@@ -240,6 +240,53 @@ function mount(
           if (asked) send(asked)
           break
         }
+        case 'simulation': {
+          const { query } = action
+          const stats = await quietly()
+          try {
+            send({ type: 'simulation', query, data: stats ? simulatedPreview(stats, query) : null })
+          } catch {
+            send({ type: 'simulation', query, data: null })
+          }
+          break
+        }
+        case 'cancelCheck':
+          checking?.abort()
+          break
+        case 'check': {
+          checking?.abort()
+          const controller = new AbortController()
+          checking = controller
+          try {
+            const preview = checkWalk(campus, action.input, action.change)
+            const trip = await solve(
+              campus,
+              { directions: (...args) => visitor().directions(...args) },
+              preview.input,
+              controller.signal,
+              { worker, stepMap: await steps() },
+            )
+            if (!controller.signal.aborted)
+              send({
+                type: 'checked',
+                id,
+                preview: {
+                  ...preview,
+                  ...describeWalk(trip, action.slower),
+                  input: { ...preview.input, stop: trip.stop?.key },
+                  label: trip.stop?.label ?? preview.label,
+                },
+              })
+          } catch (error) {
+            if (!controller.signal.aborted)
+              send({
+                type: 'checked',
+                id,
+                error: error instanceof Error ? error.message : 'Could not check this walk.',
+              })
+          }
+          break
+        }
         case 'route': {
           clear()
           const controller = new AbortController()
@@ -260,10 +307,23 @@ function mount(
             route = trip
             surface.route(floors)
             trip.show()
-            send({ type: 'route', id, trip: { ...itinerary(trip, action.input, height), floors: nativeRoute(floors) } })
+            const directions = itinerary(trip, action.input, height)
+            const service = offices.service(action.input.to, trip.departure, directions.guide[0].left.seconds / 60)
+            const { metres, transfer } = directions.guide[0].left
+            const slowerService = offices.service(
+              action.input.to,
+              trip.departure,
+              estimateWalk(metres, transfer, true).seconds / 60,
+            )
+            send({ type: 'route', id, trip: { ...directions, service, slowerService, floors: nativeRoute(floors) } })
           } catch (error) {
             if (!controller.signal.aborted)
-              send({ type: 'route', id, error: error instanceof Error ? error.message : 'No route available.' })
+              send({
+                type: 'route',
+                id,
+                contact: offices.service(action.input.to),
+                error: error instanceof Error ? error.message : 'No route available.',
+              })
           }
           break
         }
@@ -359,10 +419,10 @@ export default function IndoorDOM({
       surface.current = null
     }
   }, [show, choose])
-  const { enabled, real, steps, selected, following, dark: mapDark, marks, fills, labelsOff } = mesh
+  const { enabled, real, theatre, selected, following, dark: mapDark, marks, fills, labelsOff } = mesh
   useEffect(() => {
-    surface.current?.update({ enabled, real, steps, selected, following, dark: mapDark, marks, fills, labelsOff })
-  }, [enabled, real, steps, selected, following, mapDark, marks, fills, labelsOff])
+    surface.current?.update({ enabled, real, theatre, selected, following, dark: mapDark, marks, fills, labelsOff })
+  }, [enabled, real, theatre, selected, following, mapDark, marks, fills, labelsOff])
   const [scene, setScene] = useState<ReturnType<typeof mount>>()
   // The DOM bridge creates new prop wrappers for each update. A new query
   // must not reopen the visitor, decode a floor or repeat a route request.
@@ -411,6 +471,7 @@ export default function IndoorDOM({
       fail(error)
     }
   }, [scene, drawing, level, fail])
+  const steps = theatre !== 'flat'
   useEffect(() => {
     if (!scene || drawing) return
     const request = new AbortController()

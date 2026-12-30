@@ -32,6 +32,7 @@ import {
   type VehiclePose,
   type XY,
 } from './vehicleKinematics'
+import { pointInPolygons } from '@/lib/geo/pointInRing'
 
 /** Steer-path step: the exact trailing step makes the result independent of it; the path's own sampling is what matters. */
 export const DRIVE_STEP_M = 0.25
@@ -310,15 +311,7 @@ function* unionInBatches(
 
 /** Whether a point is inside a multipolygon (even–odd over every ring, so holes count as outside). */
 function inside(shape: MultiPolygon, p: XY): boolean {
-  let hit = false
-  for (const polygon of shape)
-    for (const ring of polygon)
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[i],
-          b = ring[j]
-        if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit
-      }
-  return hit
+  return pointInPolygons(p[0], p[1], shape)
 }
 
 /** Distance from a point to a multipolygon's boundary, positive outside it and negative inside. */

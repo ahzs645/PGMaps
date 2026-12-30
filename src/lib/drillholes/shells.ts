@@ -194,6 +194,8 @@ function mended(field: GradeField, drawn: ReadonlySet<number>, places: (readonly
         let richest = -1
         for (let corner = 0; corner < 8; corner++)
           if (!(filled & (1 << corner)) && (richest < 0 || grades[corner] > grades[richest])) richest = corner
+        // Smoothing must not invent support outside the search radius or above the ground.
+        if (grades[richest] < 0) break
         filled |= 1 << richest
         added.add(keys[richest])
         places.push(cells[richest])

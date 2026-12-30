@@ -1,8 +1,21 @@
-import { ShareFigure } from '../widgets/ShareFigure'
-import { profileFigure } from '@/lib/mapApps/seriesFigure'
-import { FieldGroup, ListItem, Picker, RNHostView, Text } from '@expo/ui'
-import { useEffect, useMemo, useState } from 'react'
-import { Alert, View as NativeView } from 'react-native'
+import { draftSeed } from '@/lib/library/trailDraft'
+import type { useTracking } from '../location/Tracking'
+import { FieldHikeTools } from './HikeTools'
+import { Hikes, ManualTrail, useFieldHikes, type ManualSeed, type DrawTrail } from './Hikes'
+import { Trails, TrailActions } from './Trails'
+import {
+  hasTrails,
+  isViewpoint,
+  toggleViewpointTags,
+  trailCoverage,
+  restrictedReturn,
+  trailPlaces,
+  trailSummary,
+  VIEWPOINT,
+} from '@/lib/library/trailItems'
+import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Alert } from 'react-native'
 import { formatDuration } from '@pgmaps/geo-toolkit/calculations/travel-time'
 import { describeImport, planListImport } from '@/lib/library/share'
 import { estimatedStats, itemLine, itemStats, type ItemStats } from '@/lib/library/stats'
@@ -14,6 +27,7 @@ import {
   itemLabel,
   listItems,
   normaliseContent,
+  visitSummary,
   type LibraryContent,
   type LibraryItem,
   type LibraryKind,
@@ -24,6 +38,7 @@ import { LIBRARY_SORT_LABELS, queryItems, type LibrarySort } from '@/lib/library
 import type { LibraryStore } from '@/lib/library/store'
 import { Input } from '../field/Fields'
 import { haptic } from '../components/haptics'
+import { DangerButton } from '../components/native/DangerButton'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
 import { Sheet, useSheetSearch } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
@@ -31,21 +46,42 @@ import type { Area } from '../offline/area'
 import { listPoints, savedTripMap, tripMapDownload } from '../offline/tripMap'
 import type { useDownloads } from '../offline/useDownloads'
 import { streetsAround } from '@/lib/trips/offline'
-import { pickLibraryFile, readLibraryAddress, shareLibraryFile, shareLibraryList, type PendingImport } from './actions'
+import {
+  exportLibraryGpx,
+  exportLibraryGeoJson,
+  pickLibraryFile,
+  readLibraryAddress,
+  shareLibraryFile,
+  shareLibraryList,
+  type PendingImport,
+} from './actions'
 import { libraryMapData, type LibraryMapData } from './mapData'
+import { SharePrivacySection, useSharePrivacy } from './SharePrivacy'
+import { isPrivate } from '@/lib/share/privacy'
+import { CheckInHere, JournalSection } from './Journal'
 import { useLibrary } from './useLibrary'
-import { ProfileTouch } from '../location/ActivityPanel'
+import { ProfileSummary } from '../components/ProfileSummary'
 import { useTheme } from '../components/theme'
-import TrailProfileDOM from '../widgets/TrailProfileDOM'
 
-type View = { screen: 'home' } | { screen: 'item'; id: string } | { screen: 'list'; id: string } | { screen: 'import' }
+type View =
+  | { screen: 'hikes' }
+  | { screen: 'manual'; original?: LibraryContent; seed: ManualSeed }
+  | { screen: 'home' }
+  | { screen: 'item'; id: string }
+  | { screen: 'list'; id: string }
+  | { screen: 'import' }
 
 type Downloads = Pick<ReturnType<typeof useDownloads>, 'areas' | 'start' | 'progress' | 'jobName' | 'cancel'>
 
 interface Props {
+  tracking: ReturnType<typeof useTracking>
+  drawTrail: DrawTrail
+  trails: boolean
+  setTrails(value: boolean): void
   visible: boolean
   onClose(): void
   /** `[lng, lat]` of the phone, for the Nearest sort. */
+  mapBounds: () => Promise<number[] | undefined>
   near?: [number, number]
   /** A shared list from the inbox, waiting for its preview. */
   pending: PendingImport | null
@@ -62,16 +98,20 @@ interface Props {
 const ALL = '*'
 const TOP = '-'
 
-export function describeItem(item: Pick<LibraryItem, 'kind' | 'geometry' | 'tags'>, rate?: PersonalRates): string {
+export function describeItem(
+  item: Pick<LibraryItem, 'kind' | 'geometry' | 'tags' | 'visits'>,
+  rate?: PersonalRates,
+): string {
   const parts: string[] = [LIBRARY_KIND_LABELS[item.kind]]
   const stats = itemStats(item, 'hike', { rate })
   if (stats) {
     parts.push((stats.lengthMetres / 1000).toFixed(stats.lengthMetres < 10_000 ? 2 : 1) + ' km')
     if (stats.gainMetres !== null) parts.push('↑ ' + Math.round(stats.gainMetres) + ' m')
-    const time = formatDuration(stats.hours)
+    const time = stats.heights === 'none' ? '' : formatDuration(stats.hours)
     if (time) parts.push(time + (stats.heights === 'none' ? ' on the flat' : ''))
   }
   if (item.tags.length) parts.push(item.tags.join(', '))
+  if (item.visits?.length) parts.push(visitSummary(item.visits))
   return parts.join(' · ')
 }
 
@@ -83,6 +123,8 @@ export function describeItem(item: Pick<LibraryItem, 'kind' | 'geometry' | 'tags
 export function LibrarySheet(props: Props) {
   const { store, records, error } = useLibrary(props.visible)
   const [view, setView] = useState<View>({ screen: 'home' })
+  const [loading, setLoading] = useState(false)
+  const request = useRef(0)
   const [picked, setPicked] = useState<PendingImport | null>(null)
   const incoming = picked ?? props.pending
   // A list that comes in opens its preview (adjusting state while rendering, not in an effect).
@@ -100,11 +142,14 @@ export function LibrarySheet(props: Props) {
       Alert.alert('Library', (e as Error).message)
     }
   }
+  const hikes = useFieldHikes(view.screen === 'hikes')
   const back = () => setView({ screen: 'home' })
   const show = (items: readonly LibraryContent[], title: string) => {
     props.onShow(libraryMapData(items, title))
   }
   const close = () => {
+    request.current++
+    setLoading(false)
     if (view.screen === 'import') finishImport()
     setView({ screen: 'home' })
     props.onClose()
@@ -116,14 +161,26 @@ export function LibrarySheet(props: Props) {
 
   const search = useSheetSearch('')
   const [text, setText] = useState('')
+  const editor = (original?: LibraryContent) => setView({ screen: 'manual', original, seed: draftSeed(original) })
+  const actions = { run, store, show, back, open: (id: string) => setView({ screen: 'item', id }) }
   const title =
-    view.screen === 'import'
-      ? 'Shared list'
-      : view.screen === 'item'
-        ? 'Library item'
-        : view.screen === 'list'
-          ? 'List'
-          : 'Library'
+    view.screen === 'hikes'
+      ? 'BC hikes'
+      : view.screen === 'manual'
+        ? 'Manual entry'
+        : view.screen === 'import'
+          ? incoming?.kind === 'file' && /\.gpx$/i.test(incoming.name)
+            ? 'Trail preview'
+            : 'Shared list'
+          : view.screen === 'item'
+            ? props.trails
+              ? 'Trail details'
+              : 'Library item'
+            : view.screen === 'list'
+              ? 'List'
+              : props.trails
+                ? 'Trails'
+                : 'Library'
   return (
     <Sheet
       visible={props.visible}
@@ -131,9 +188,25 @@ export function LibrarySheet(props: Props) {
       full
       onClose={close}
       {...(view.screen === 'home'
-        ? { search: { value: search, prompt: 'Search the library', hasText: !!text, onChange: setText } }
+        ? {
+            search: {
+              value: search,
+              prompt: props.trails ? 'Search trails and viewpoints' : 'Search the library',
+              hasText: !!text,
+              onChange: setText,
+            },
+          }
         : {})}
     >
+      {view.screen === 'home' &&
+      props.tracking.session?.walk?.library &&
+      records?.items.some((i) => i.id === props.tracking.session?.walk?.library?.id) ? (
+        <FieldGroup.Section title="Background GPS">
+          <ListItem onPress={() => setView({ screen: 'item', id: props.tracking.session!.walk!.library!.id })}>
+            {(props.tracking.session.stopped ? 'Paused · ' : 'Recording · ') + props.tracking.session.walk.name}
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
       {error ? (
         <FieldGroup.Section>
           <Text>{error}</Text>
@@ -142,6 +215,24 @@ export function LibrarySheet(props: Props) {
         <FieldGroup.Section>
           <Text>Opening the library…</Text>
         </FieldGroup.Section>
+      ) : view.screen === 'hikes' ? (
+        <Hikes
+          state={hikes}
+          mapBounds={props.mapBounds}
+          {...actions}
+          rate={props.rate}
+          edit={editor}
+          openList={(id) => setView({ screen: 'list', id })}
+        />
+      ) : view.screen === 'manual' ? (
+        <ManualTrail
+          {...actions}
+          draw={props.drawTrail}
+          seed={view.seed}
+          remember={(seed) => setView({ ...view, seed })}
+          original={view.original}
+          near={props.near}
+        />
       ) : view.screen === 'import' && incoming ? (
         <ImportView
           store={store}
@@ -151,13 +242,21 @@ export function LibrarySheet(props: Props) {
           show={show}
           done={(listId) => {
             finishImport()
-            setView(listId ? { screen: 'list', id: listId } : { screen: 'home' })
+            const content = incoming.kind === 'share' ? incoming.read.list.items : incoming.read.items
+            const inTrails = props.trails && hasTrails(content)
+            setView(listId && !inTrails ? { screen: 'list', id: listId } : { screen: 'home' })
           }}
         />
       ) : view.screen === 'item' ? (
         <ItemView
+          tracking={props.tracking}
+          edit={editor}
           rate={props.rate}
           key={view.id}
+          trails={props.trails}
+          near={props.near}
+          downloads={props.downloads}
+          openSaved={props.onOpenSaved}
           store={store}
           records={records}
           id={view.id}
@@ -182,6 +281,14 @@ export function LibrarySheet(props: Props) {
         />
       ) : (
         <HomeView
+          discover={() => {
+            hikes.choose()
+            setView({ screen: 'hikes' })
+          }}
+          manual={() => editor()}
+          trails={props.trails}
+          toggleTrails={() => props.setTrails(!props.trails)}
+          loading={loading}
           rate={props.rate}
           store={store}
           records={records}
@@ -192,16 +299,28 @@ export function LibrarySheet(props: Props) {
           openList={(id) => setView({ screen: 'list', id })}
           importFile={() =>
             void run(async () => {
+              const id = ++request.current
               const file = await pickLibraryFile()
-              if (!file) return
+              if (!file || id !== request.current) return
               setPicked(file)
               setView({ screen: 'import' })
             })
           }
           openLink={(address) =>
             void run(async () => {
-              setPicked(await readLibraryAddress(address))
-              setView({ screen: 'import' })
+              if (loading) return
+              const id = ++request.current
+              setLoading(true)
+              try {
+                const file = await readLibraryAddress(address)
+                if (id !== request.current) return
+                setPicked(file)
+                setView({ screen: 'import' })
+              } catch (error) {
+                if (id === request.current) throw error
+              } finally {
+                if (id === request.current) setLoading(false)
+              }
             })
           }
         />
@@ -213,6 +332,11 @@ export function LibrarySheet(props: Props) {
 type Run = (job: () => Promise<string | void>) => Promise<void>
 
 function HomeView(props: {
+  discover(): void
+  manual(): void
+  trails: boolean
+  toggleTrails(): void
+  loading: boolean
   store: LibraryStore
   rate?: PersonalRates
   records: LibraryRecords
@@ -250,8 +374,60 @@ function HomeView(props: {
       (!props.text.trim() || list.name.toLowerCase().includes(props.text.trim().toLowerCase())),
   )
   const chosenFolder = records.folders.find((f) => f.id === folder)
+  const imports = (
+    <FieldGroup.Section title="Import">
+      <Input label="GPX, trail page, trip or list link" initial="" change={setLink} max={8192} id="library-link" />
+      {link.trim() ? (
+        <ListItem
+          testID="library-open-link"
+          leading={<RowIcon name={ROW_ICONS.update} />}
+          onPress={props.loading ? undefined : () => props.openLink(link)}
+        >
+          {props.loading ? 'Opening…' : 'Open link'}
+        </ListItem>
+      ) : null}
+      <ListItem
+        testID="library-import-file"
+        leading={<RowIcon name={ROW_ICONS.open} />}
+        onPress={props.loading ? undefined : props.importFile}
+      >
+        {props.trails ? 'Open GPX or shared list…' : 'Open a shared list or a GPX, KML, GeoJSON, FIT or TCX file…'}
+      </ListItem>
+      <FieldGroup.SectionFooter>
+        <Text>
+          Paste a direct HTTPS link to a GPX file or a Hiking Prince George trail page. Preview before saving. A shared
+          list replaces your copy only when you confirm.
+        </Text>
+      </FieldGroup.SectionFooter>
+    </FieldGroup.Section>
+  )
+  if (props.trails)
+    return (
+      <>
+        <FieldGroup.Section>
+          <ListItem testID="discover-hikes" leading={<RowIcon name={ROW_ICONS.trail} />} onPress={props.discover}>
+            Discover BC hikes
+          </ListItem>
+          <ListItem testID="manual-trail" leading={<RowIcon name={ROW_ICONS.add} />} onPress={props.manual}>
+            Create manually
+          </ListItem>
+        </FieldGroup.Section>
+        {imports}
+        <Trails records={records} text={props.text} open={props.openItem} />
+        <FieldGroup.Section>
+          <ListItem testID="all-library" onPress={props.toggleTrails}>
+            All library items
+          </ListItem>
+        </FieldGroup.Section>
+      </>
+    )
   return (
     <>
+      <FieldGroup.Section>
+        <ListItem testID="library-trails" leading={<RowIcon name={ROW_ICONS.trail} />} onPress={props.toggleTrails}>
+          Trails and GPX
+        </ListItem>
+      </FieldGroup.Section>
       <FieldGroup.Section title="Show">
         <Picker
           testID="library-kind"
@@ -292,6 +468,8 @@ function HomeView(props: {
           </FieldGroup.SectionFooter>
         ) : null}
       </FieldGroup.Section>
+
+      <CheckInHere near={props.near} records={records} store={store} run={run} open={props.openItem} />
 
       <FieldGroup.Section title={`Lists (${lists.length})`}>
         {lists.map((list, i) => (
@@ -364,7 +542,8 @@ function HomeView(props: {
           New folder
         </ListItem>
         {chosenFolder ? (
-          <ListItem
+          <DangerButton
+            label="Delete this folder…"
             testID="library-delete-folder"
             onPress={() =>
               Alert.alert(
@@ -385,39 +564,11 @@ function HomeView(props: {
                 ],
               )
             }
-          >
-            Delete this folder…
-          </ListItem>
+          />
         ) : null}
       </FieldGroup.Section>
 
-      <FieldGroup.Section title="Import">
-        <Input
-          label="Trip or list link, or a site’s address"
-          initial=""
-          change={setLink}
-          max={8192}
-          id="library-link"
-        />
-        {link.trim() ? (
-          <ListItem
-            testID="library-open-link"
-            leading={<RowIcon name={ROW_ICONS.update} />}
-            onPress={() => props.openLink(link)}
-          >
-            Open link
-          </ListItem>
-        ) : null}
-        <ListItem testID="library-import-file" leading={<RowIcon name={ROW_ICONS.open} />} onPress={props.importFile}>
-          Open a shared list or a GPX, KML or GeoJSON file…
-        </ListItem>
-        <FieldGroup.SectionFooter>
-          <Text>
-            A shared list is a copy. Items already in your library are matched by their content, and a newer copy of a
-            list you imported replaces it.
-          </Text>
-        </FieldGroup.SectionFooter>
-      </FieldGroup.Section>
+      {imports}
     </>
   )
 }
@@ -452,6 +603,12 @@ function FolderPicker(props: {
 }
 
 function ItemView(props: {
+  tracking: Props['tracking']
+  edit(item: LibraryContent): void
+  trails: boolean
+  near?: [number, number]
+  downloads: Downloads
+  openSaved: Props['onOpenSaved']
   store: LibraryStore
   rate?: PersonalRates
   records: LibraryRecords
@@ -462,7 +619,13 @@ function ItemView(props: {
   openList(id: string): void
 }) {
   const { store, records, run } = props
+  const { privacy } = useSharePrivacy()
   const item = records.items.find((i) => i.id === props.id)
+  const places = useMemo(
+    () => (item?.geometry?.type === 'LineString' ? trailPlaces(item, records) : []),
+    [item, records],
+  )
+  const onMap = useMemo(() => (item ? [item, ...places] : []), [item, places])
   const [title, setTitle] = useState(item?.title ?? '')
   const [notes, setNotes] = useState(item?.notes ?? '')
   const [listId, setListId] = useState(records.lists[0]?.id ?? '')
@@ -476,16 +639,91 @@ function ItemView(props: {
       </FieldGroup.Section>
     )
   const stats = itemStats(item, 'hike', { rate: props.rate })
+  const tripStreets = stats ? streetsAround(trailCoverage(item)) : null
   const inLists = records.lists.filter((l) => l.itemIds.includes(item.id))
   const dirty = title !== item.title || notes !== item.notes
   return (
     <>
       <FieldGroup.Section>
         <ListItem testID="library-back" onPress={props.back}>
-          Back to the library
+          {props.trails ? 'Back to trails' : 'Back to the library'}
         </ListItem>
+        {props.trails &&
+        !restrictedReturn(item) &&
+        (item.geometry?.type === 'LineString' || item.kind === 'waypoint') ? (
+          <ListItem testID="trail-edit" onPress={() => props.edit(item)}>
+            Edit a copy
+          </ListItem>
+        ) : null}
       </FieldGroup.Section>
+      {stats ? (
+        <>
+          <FieldHikeTools
+            tracking={props.tracking}
+            key={item.id}
+            item={item}
+            stats={stats}
+            store={store}
+            records={records}
+            run={run}
+            streets={!!tripStreets && !!savedTripMap(props.downloads.areas, tripStreets)}
+          />
+          <TrailActions item={item} places={places} near={props.near} store={store} show={props.show} run={run} />
+          <OfflineMap
+            name={itemLabel(item)}
+            items={onMap}
+            trail={item}
+            downloads={props.downloads}
+            run={run}
+            openSaved={props.openSaved}
+          />
+        </>
+      ) : null}
+      {item.geometry ? (
+        <>
+          <FieldGroup.Section title="Export">
+            <ListItem
+              testID="library-item-gpx"
+              leading={<RowIcon name={ROW_ICONS.share} />}
+              onPress={() => void run(() => exportLibraryGpx([item], itemLabel(item), privacy))}
+            >
+              Export GPX…
+            </ListItem>
+            <ListItem onPress={() => void run(() => exportLibraryGeoJson(onMap, itemLabel(item), privacy))}>
+              Export GeoJSON with places…
+            </ListItem>
+            {places.length ? (
+              <ListItem
+                testID="trail-gpx-places"
+                leading={<RowIcon name={ROW_ICONS.share} />}
+                onPress={() => void run(() => exportLibraryGpx(onMap, itemLabel(item), privacy))}
+              >
+                {'Export GPX with ' + places.length + (places.length === 1 ? ' place…' : ' places…')}
+              </ListItem>
+            ) : null}
+            <FieldGroup.SectionFooter>
+              <Text>Exports the saved item. Check names, notes and exact locations before sharing.</Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+          <SharePrivacySection id="library-item" lines="tracks" />
+        </>
+      ) : null}
       <FieldGroup.Section title={LIBRARY_KIND_LABELS[item.kind]}>
+        {item.kind === 'waypoint' ? (
+          <ListItem
+            testID="library-viewpoint"
+            leading={<RowIcon name={ROW_ICONS.place} />}
+            onPress={() =>
+              void run(async () => {
+                const marked = isViewpoint(item)
+                await store.update(item.id, { tags: toggleViewpointTags(item) })
+                return marked ? 'Kept as a waypoint.' : 'Saved as a viewpoint.'
+              })
+            }
+          >
+            {isViewpoint(item) ? 'Remove viewpoint label' : 'Mark as viewpoint'}
+          </ListItem>
+        ) : null}
         <Input label="Name" initial={item.title} change={setTitle} max={120} id="library-item-title" />
         <Input label="Notes" initial={item.notes} change={setNotes} max={2000} lines={4} id="library-item-notes" />
         {dirty ? (
@@ -515,6 +753,7 @@ function ItemView(props: {
           </FieldGroup.SectionFooter>
         ) : null}
       </FieldGroup.Section>
+      <JournalSection key={item.visits?.length ?? 0} store={store} item={item} run={run} />
       {stats ? <ItemStatsSection item={item} stats={stats} rate={props.rate} /> : null}
       <FieldGroup.Section title="Lists">
         {inLists.map((l, i) => (
@@ -572,7 +811,8 @@ function ItemView(props: {
             Show on map
           </ListItem>
         ) : null}
-        <ListItem
+        <DangerButton
+          label="Delete…"
           testID="library-item-delete"
           onPress={() =>
             Alert.alert('Delete “' + itemLabel(item) + '”?', 'It is removed from the library and from every list.', [
@@ -589,9 +829,7 @@ function ItemView(props: {
               },
             ])
           }
-        >
-          Delete…
-        </ListItem>
+        />
       </FieldGroup.Section>
     </>
   )
@@ -610,6 +848,7 @@ function ListView(props: {
   openSaved: Props['onOpenSaved']
 }) {
   const { store, records, run } = props
+  const { privacy } = useSharePrivacy()
   const list = records.lists.find((l) => l.id === props.id)
   const [name, setName] = useState(list?.name ?? '')
   const [selected, setSelected] = useState<string | null>(null)
@@ -704,29 +943,47 @@ function ListView(props: {
             Show on map
           </ListItem>
         ) : null}
+        {items.length ? (
+          <>
+            <ListItem
+              testID="library-list-gpx"
+              leading={<RowIcon name={ROW_ICONS.share} />}
+              onPress={() => void run(() => exportLibraryGpx(items, list.name, privacy))}
+            >
+              Export GPX…
+            </ListItem>
+            <ListItem onPress={() => void run(() => exportLibraryGeoJson(items, list.name, privacy))}>
+              Export GeoJSON…
+            </ListItem>
+          </>
+        ) : null}
         <ListItem
           testID="library-list-share"
           leading={<RowIcon name={ROW_ICONS.share} />}
-          onPress={() => void run(() => shareLibraryList(store, list))}
+          onPress={() => void run(() => shareLibraryList(store, list, privacy))}
         >
           Share list link…
         </ListItem>
         <ListItem
           testID="library-list-share-file"
           leading={<RowIcon name={ROW_ICONS.share} />}
-          onPress={() => void run(() => shareLibraryFile(store, list))}
+          onPress={() => void run(() => shareLibraryFile(store, list, privacy))}
         >
           Share as a file…
         </ListItem>
         <FieldGroup.SectionFooter>
           <Text>
-            A share is a copy: names, notes and exact places, nothing that links back to this phone. A long list goes as
-            a file, and a link may simplify lines to fit.
+            {(isPrivate(privacy)
+              ? 'A private copy leaves out what you choose below.'
+              : 'A share is a copy: names, notes and exact places, nothing that links back to this phone.') +
+              ' A long list goes as a file, and a link may simplify lines to fit.'}
           </Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
+      <SharePrivacySection id="library" lines="tracks" />
       <FieldGroup.Section>
-        <ListItem
+        <DangerButton
+          label="Delete list…"
           testID="library-list-delete"
           onPress={() =>
             Alert.alert('Delete list “' + list.name + '”?', 'Its items stay in the library.', [
@@ -743,9 +1000,7 @@ function ListView(props: {
               },
             ])
           }
-        >
-          Delete list…
-        </ListItem>
+        />
       </FieldGroup.Section>
     </>
   )
@@ -753,6 +1008,7 @@ function ListView(props: {
 
 /** The streets round a list's places, kept on this phone. A trip's places open the same way. */
 function OfflineMap({
+  trail,
   name,
   items,
   downloads,
@@ -760,14 +1016,20 @@ function OfflineMap({
   openSaved,
 }: {
   name: string
+  trail?: LibraryItem
   items: readonly LibraryItem[]
   downloads: Downloads
   run: Run
   openSaved: Props['onOpenSaved']
 }) {
-  const points = useMemo(() => listPoints(items), [items])
+  const points = useMemo(() => (trail ? trailCoverage(trail) : listPoints(items)), [items, trail])
   const plan = useMemo(() => streetsAround(points), [points])
-  if (!points.length) return null
+  if (!points.length)
+    return trail ? (
+      <FieldGroup.Section title="Offline map">
+        <Text>Choose a shorter trail to save the map for offline.</Text>
+      </FieldGroup.Section>
+    ) : null
   const saved = plan && savedTripMap(downloads.areas, plan)
   const { progress } = downloads
   return (
@@ -808,8 +1070,9 @@ function OfflineMap({
       )}
       <FieldGroup.SectionFooter>
         <Text>
-          The list itself is always on this phone. This keeps the streets round its places too, up to 40 MB. Saved maps
-          are listed under Offline maps.
+          {trail
+            ? 'Keeps streets along this trail, up to 40 MB. Reopen here to see the trail and nearby places.'
+            : 'The list is on this phone. Save streets around its places, up to 40 MB. Open an individual trail to save the map along its route.'}
         </Text>
       </FieldGroup.SectionFooter>
     </FieldGroup.Section>
@@ -841,23 +1104,30 @@ function ImportView(props: {
     ? describeImport(plan)
     : incoming.kind === 'share'
       ? ''
-      : `${incoming.read.items.length} items` + (incoming.read.skipped ? ` · ${incoming.read.skipped} skipped` : '')
+      : (items.length === 1 ? '1 item' : `${items.length} items`) +
+        (incoming.read.skipped ? ` · ${incoming.read.skipped} skipped` : '')
   return (
     <>
       <FieldGroup.Section title={name}>
         <Text>{summary}</Text>
-        {items.slice(0, 8).map((item, i) => (
+        {items.slice(0, 4).map((item, i) => (
           <ListItem
             key={i}
             testID={'library-import-item-' + i}
-            supportingText={<Supporting>{LIBRARY_KIND_LABELS[item.kind]}</Supporting>}
+            leading={<RowIcon name={item.geometry?.type === 'LineString' ? ROW_ICONS.trail : ROW_ICONS.place} />}
+            supportingText={
+              <Supporting>
+                {trailSummary(item)?.text ?? (isViewpoint(item) ? VIEWPOINT : LIBRARY_KIND_LABELS[item.kind])}
+              </Supporting>
+            }
+            onPress={item.geometry ? () => props.show([item], itemLabel(item)) : undefined}
           >
             {itemLabel(item)}
           </ListItem>
         ))}
-        {items.length > 8 ? (
+        {items.length > 4 ? (
           <FieldGroup.SectionFooter>
-            <Text>{`+ ${items.length - 8} more`}</Text>
+            <Text>{`+ ${items.length - 4} more`}</Text>
           </FieldGroup.SectionFooter>
         ) : null}
       </FieldGroup.Section>
@@ -895,10 +1165,7 @@ function ImportView(props: {
           Not now
         </ListItem>
         <FieldGroup.SectionFooter>
-          <Text>
-            Saving is optional: Show on map draws the list without keeping it. A shared list is a copy; nothing is sent
-            back to whoever shared it.
-          </Text>
+          <Text>Show on map lets you preview without saving. A saved copy stays in your library.</Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
     </>
@@ -915,7 +1182,8 @@ const noScrub = async () => {}
  */
 function useEstimate(item: LibraryItem, own: ItemStats) {
   const key = item.contentHash
-  const wanted = own.heights === 'none'
+  const [requested, request] = useState('')
+  const wanted = own.heights === 'none' && requested === key
   const [state, setState] = useState<{ key: string; error?: string }>()
   useEffect(() => {
     if (!wanted || sampledHeights.has(key)) return
@@ -935,68 +1203,45 @@ function useEstimate(item: LibraryItem, own: ItemStats) {
   const sampled = wanted ? sampledHeights.get(key) : undefined
   return {
     sampled,
+    estimate: () => request(key),
     estimating: wanted && !sampled && state?.key !== key,
     error: state?.key === key ? state.error : undefined,
   }
 }
 
 function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats: ItemStats; rate?: PersonalRates }) {
-  const theme = useTheme()
-  const { sampled, estimating, error } = useEstimate(item, own)
+  const { sampled, estimating, error, estimate } = useEstimate(item, own)
   const stats = sampled ? estimatedStats(sampled, own.activity, { rate }) : own
   const samples = stats.heights === 'none' ? null : evenElevations(stats.profile, 80)
+  const climbed = stats.gainMetres !== null && stats.lossMetres !== null
   return (
     <FieldGroup.Section title="Distance and time">
-      <ListItem testID="library-item-distance" supportingText={<Supporting>Distance</Supporting>}>
-        {(stats.lengthMetres / 1000).toFixed(2) + ' km'}
-      </ListItem>
-      {stats.gainMetres !== null && stats.lossMetres !== null ? (
-        <ListItem
-          testID="library-item-climb"
-          supportingText={
-            <Supporting>
-              {stats.heights === 'estimated' ? 'Climb and descent, estimated' : 'Climb and descent'}
-            </Supporting>
-          }
-        >
-          {'↑ ' + Math.round(stats.gainMetres) + ' m · ↓ ' + Math.round(stats.lossMetres) + ' m'}
-        </ListItem>
+      {stats.heights === 'none' && !estimating ? (
+        <ListItem onPress={estimate}>Estimate heights · send line to Open-Meteo</ListItem>
       ) : null}
-      <ListItem
-        testID="library-item-time"
-        supportingText={
-          <Supporting>{stats.personal ? 'Hiking time, your Munter rate' : 'Hiking time, Munter method'}</Supporting>
+      <ProfileSummary
+        stats={[
+          ['Distance', (stats.lengthMetres / 1000).toFixed(2) + ' km'],
+          ...(climbed
+            ? ([
+                ['Climb', Math.round(stats.gainMetres!) + ' m'],
+                ['Descent', Math.round(stats.lossMetres!) + ' m'],
+              ] as const)
+            : []),
+          ['Hiking time', stats.heights === 'none' ? 'Unknown' : formatDuration(stats.hours) || '—'],
+        ]}
+        chart={
+          samples
+            ? {
+                routeKey: item.id,
+                samples,
+                distance: stats.lengthMetres,
+                onScrub: noScrub,
+                testID: 'library-item-profile',
+              }
+            : undefined
         }
-      >
-        {formatDuration(stats.hours) || '—'}
-      </ListItem>
-      {samples ? (
-        <>
-          <RNHostView matchContents={{ vertical: true }}>
-            <ProfileTouch style={{ height: 146 }} collapsable={false} testID="library-item-profile">
-              <NativeView style={{ height: 146 }}>
-                <TrailProfileDOM
-                  routeKey={item.id}
-                  samples={samples}
-                  onScrub={noScrub}
-                  reversed={false}
-                  distance={stats.lengthMetres}
-                  relative={false}
-                  dark={theme.dark}
-                  dom={{
-                    style: { height: 146, width: '100%', backgroundColor: 'transparent' },
-                    scrollEnabled: false,
-                    nestedScrollEnabled: true,
-                    bounces: false,
-                    unstable_useExpoModulesBridge: false,
-                  }}
-                />
-              </NativeView>
-            </ProfileTouch>
-          </RNHostView>
-          <ShareFigure build={() => profileFigure(samples, stats.lengthMetres)} />
-        </>
-      ) : null}
+      />
       <FieldGroup.SectionFooter>
         <Text>
           {(estimating
@@ -1009,8 +1254,10 @@ function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats
                   '. An estimate without breaks or conditions.'
                 : 'This line has no heights' +
                   (error ? ' and none could be read (' + error + ')' : '') +
-                  ', so the time is on the flat.') +
-            (stats.personal ? ' Your accepted Munter rate is used (Measurements, Personal Munter rates).' : '')}
+                  '. Time unavailable without elevation.') +
+            (stats.personal
+              ? ' Hiking time uses your accepted Munter rate (Measurements, Personal Munter rates).'
+              : ' Hiking time by the Munter method.')}
         </Text>
       </FieldGroup.SectionFooter>
     </FieldGroup.Section>

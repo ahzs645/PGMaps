@@ -5,6 +5,7 @@
  */
 import { WMS_ENDPOINT, WMS_TILE_SIZE, wmsIdentifyUrl } from '@/lib/layerGallery/wms'
 import type { WmsAccess } from '@/lib/layerGallery/types'
+import { escapeXml } from '@/lib/escapeXml'
 
 export interface DrawRule {
   /** Records whose field holds one of these values; every record without it. */
@@ -17,15 +18,13 @@ export interface DrawRule {
   dash?: readonly [number, number]
 }
 
-const escape = (text: string) =>
-  text.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!)
 const css = (name: string, value: string | number) => `<CssParameter name="${name}">${value}</CssParameter>`
 
 export function styledLayer(layer: string, rules: readonly DrawRule[]): string {
   const drawn = rules.map(({ where, fill, fillOpacity = 0.35, stroke, width = 1, dash }) => {
     const tests = where?.is.map(
       (value) =>
-        `<ogc:PropertyIsEqualTo><ogc:PropertyName>${escape(where.field)}</ogc:PropertyName><ogc:Literal>${escape(value)}</ogc:Literal></ogc:PropertyIsEqualTo>`,
+        `<ogc:PropertyIsEqualTo><ogc:PropertyName>${escapeXml(where.field)}</ogc:PropertyName><ogc:Literal>${escapeXml(value)}</ogc:Literal></ogc:PropertyIsEqualTo>`,
     )
     const filter = tests
       ? `<ogc:Filter>${tests.length > 1 ? `<ogc:Or>${tests.join('')}</ogc:Or>` : tests[0]}</ogc:Filter>`

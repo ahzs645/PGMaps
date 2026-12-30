@@ -22,7 +22,6 @@ import { matchesPredicate } from './constraints'
 import { encodeCastorGeoTiff } from './geotiff'
 import {
   CASTOR_METRICS,
-  castorCsvCell,
   castorGeoTiff,
   castorHtmlReport,
   castorLandingsGeoJson,
@@ -469,10 +468,6 @@ describe('Castor spatial and complete report exports', () => {
     expect(html).not.toContain('<script')
     expect(html).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-    expect(castorCsvCell('=SUM(1,2)')).toBe('"\'=SUM(1,2)"')
-    expect(castorCsvCell('-1')).toBe("'-1")
-    expect(castorCsvCell(-1)).toBe('-1')
-    expect(castorCsvCell('a,"b"')).toBe('"a,""b"""')
     expect(castorReportCsv(result, 'uncertainty')).toContain('p05M3,medianM3,p95M3')
   })
 

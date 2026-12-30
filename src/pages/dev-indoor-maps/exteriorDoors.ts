@@ -27,14 +27,17 @@ export interface WallDoor {
   width: number
   /** Nobody is led in by it. */
   exit?: true
+  /** It is for someone inside: it stands on its floor, whatever is outside (`floorDoors` in `closedBuildings.ts`). */
+  inside?: true
 }
 
 /** How far the doors are drawn over their height in the model (`door-heights.json`, worked out by `groundGradeBuild.ts`). */
 export interface DoorHeights {
   /** By the id of the entrance. */
   doors: Record<string, number>
-  /** The model's own door leaves over the real ground: from and to along x, then z, and the floor, in the drawing's metres. */
-  leaves: { at: number[]; floor: number; lift: number }[]
+  /** The model's own door leaves over the real ground: from and to along x, then z, and the floor, in the drawing's metres.
+   * The head of a `whole` one comes down too. */
+  leaves: { at: number[]; floor: number; lift: number; whole?: boolean }[]
 }
 
 interface Way {

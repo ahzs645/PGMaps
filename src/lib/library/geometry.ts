@@ -1,6 +1,7 @@
 /** Measures and simplification for library geometry. Pure; no DOM, runs on Hermes. */
 import { haversineKm } from '../geo'
 import type { LibraryGeometry, Position } from './model'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export type Bounds = [west: number, south: number, east: number, north: number]
 
@@ -38,6 +39,12 @@ export function unionBounds(all: ReadonlyArray<Bounds | null>): Bounds | null {
   return result
 }
 
+/** The middle of a shape's bounds, or null when it has no place. */
+export function geometryCentre(geometry: LibraryGeometry | null): [number, number] | null {
+  const bounds = geometryBounds(geometry)
+  return bounds && [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]
+}
+
 /** Metres along a line (a polygon's outer ring for an area, 0 for a point). */
 export function lengthMetres(geometry: LibraryGeometry | null): number {
   const path =
@@ -64,13 +71,7 @@ function segmentDistance(p: [number, number], a: [number, number], b: [number, n
 }
 
 function insideRing(p: [number, number], ring: [number, number][]) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(p[0], p[1], ring)
 }
 
 /**

@@ -8,6 +8,8 @@ import { encodeCastorGeoTiff } from './geotiff'
 import { formatFor, recommendedFormat, type RasterFormatId } from '@/lib/geotiff/tiffFormats'
 import { loadTiffCodecs } from '@/lib/geotiffCodecs'
 import { serializeCastorSession } from './persistence'
+import { escapeHtml } from '@/lib/escapeHtml'
+import { csvPlain } from '@/lib/csv'
 
 export type CastorReport =
   | 'harvest'
@@ -70,20 +72,13 @@ const emptyColumns: Record<CastorReport, string[]> = {
     'probabilityTarget',
   ],
 }
-/** Text cells are escaped for both CSV syntax and spreadsheet formula interpretation. */
-export function castorCsvCell(value: unknown): string {
-  if (value === undefined || value === null) return ''
-  const raw = typeof value === 'object' ? JSON.stringify(value) : String(value)
-  const safe = typeof value === 'string' && /^[=+@\-\t\r]/.test(raw) ? `'${raw}` : raw
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
-}
 export function castorReportCsv(result: CastorResult, report: CastorReport): string {
   const rows = result[reportKeys[report]] as unknown as Array<Record<string, unknown>>
   const columns = rows.length ? [...new Set(rows.flatMap((row) => Object.keys(row)))] : emptyColumns[report]
   return (
     [
-      columns.map(castorCsvCell).join(','),
-      ...rows.map((row) => columns.map((column) => castorCsvCell(row[column])).join(',')),
+      columns.map(csvPlain).join(','),
+      ...rows.map((row) => columns.map((column) => csvPlain(row[column])).join(',')),
     ].join('\r\n') + '\r\n'
   )
 }
@@ -276,12 +271,6 @@ export async function castorGeoTiff(
   return new Blob([buffer as BlobPart], { type: 'image/tiff' })
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>"']/g,
-    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
-  )
-}
 export function castorHtmlReport(project: CastorProject, result: CastorResult): string {
   const summary = Object.entries(result.summary)
     .map(

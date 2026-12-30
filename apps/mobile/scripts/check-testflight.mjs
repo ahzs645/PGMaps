@@ -75,10 +75,17 @@ function checkApp(info, updates) {
   assert.deepEqual(info.UIBackgroundModes, ['location'])
   const schemes = info.CFBundleURLTypes.flatMap((row) => row.CFBundleURLSchemes)
   assert(schemes.includes('pgmaps-field') && !schemes.some((s) => s.startsWith('exp+')))
-  for (const name of ['Camera', 'PhotoLibrary', 'LocationAlwaysAndWhenInUse', 'LocationWhenInUse']) {
+  for (const name of [
+    'Camera',
+    'PhotoLibrary',
+    'LocationAlwaysAndWhenInUse',
+    'LocationWhenInUse',
+    'Motion',
+    'LocalNetwork',
+  ]) {
     assert(info['NS' + name + 'UsageDescription']?.trim(), 'Missing purpose for ' + name)
   }
-  for (const key of ['NSMicrophoneUsageDescription', 'NSLocalNetworkUsageDescription', 'NSBonjourServices']) {
+  for (const key of ['NSMicrophoneUsageDescription', 'NSBonjourServices']) {
     assert(!(key in info), 'Unexpected permission: ' + key)
   }
   assert.equal(updates.EXUpdatesEnabled, false)

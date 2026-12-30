@@ -14,7 +14,7 @@ export const LIBRARY_SORT_LABELS: Record<LibrarySort, string> = {
 }
 
 export interface LibraryQuery {
-  /** Words that must all appear in the title, notes, tags, kind or source. */
+  /** Words that must all appear in the title, notes, tags, kind, source or journal. */
   text?: string
   kinds?: readonly LibraryKind[]
   /** Every tag must be on the item. */
@@ -42,7 +42,14 @@ export function searchWords(text: string): string[] {
 
 function haystack(item: LibraryItem): string {
   return searchWords(
-    [item.title, item.notes, item.tags.join(' '), LIBRARY_KIND_LABELS[item.kind], item.source?.name ?? ''].join(' '),
+    [
+      item.title,
+      item.notes,
+      item.tags.join(' '),
+      LIBRARY_KIND_LABELS[item.kind],
+      item.source?.name ?? '',
+      ...(item.visits ?? []).map((visit) => visit.note),
+    ].join(' '),
   ).join(' ')
 }
 

@@ -1,14 +1,17 @@
 /**
- * Library items to and from files: GeoJSON, GPX and KML in; GeoJSON and GPX out. Reuses the field
+ * Library items to and from files: GeoJSON, GPX, KML, FIT and TCX in; GeoJSON and GPX out. Reuses the field
  * notes' GPX reader (src/lib/fieldNotes/gpx.ts). KML is read by a parser the caller passes in (the
  * web's `parseKmlText`, the phone's `parseKml`), so this file stays free of either's dependencies.
  */
 import { readGpx } from '../fieldNotes/gpx'
 import type { FieldNote } from '../fieldNotes/notebook'
+import { fitTracks, isTcxText, tcxTracks, watchTitle } from '../fieldNotes/watch'
 import {
   LIBRARY_KINDS,
   MAX_LIST_ITEMS,
   asRecord,
+  exportedTrail,
+  readTrail,
   itemLabel,
   type LibraryItem,
   type LibraryItemInput,
@@ -16,6 +19,7 @@ import {
   type LibrarySource,
   type Position,
 } from './model'
+import { escapeXml } from '@/lib/escapeXml'
 
 export interface ReadItems {
   items: LibraryItemInput[]
@@ -49,10 +53,15 @@ function featureItems(feature: unknown, source: LibrarySource | undefined): Libr
     title,
     notes,
     tags: tagsOf(properties.tags),
+    trail: readTrail(properties.trail),
     ...((text(properties.colour) ?? text(properties.color))
       ? { colour: text(properties.colour) ?? text(properties.color) }
       : {}),
-    ...(source ? { source } : {}),
+    ...(text(properties.attribution)
+      ? { source: { ...source, attribution: text(properties.attribution) } }
+      : source
+        ? { source }
+        : {}),
   }
   const parts = (type: string, coordinates: unknown): Array<{ type: string; coordinates: unknown }> =>
     Array.isArray(coordinates) ? coordinates.map((c) => ({ type, coordinates: c })) : []
@@ -137,16 +146,72 @@ export function itemFromFieldNote(note: FieldNote, options: { pointKind?: Librar
 /** Items in a GPX file: waypoints, routes and each track segment. */
 export function itemsFromGpx(gpx: string, at: string, source?: LibrarySource): ReadItems {
   let i = 0
-  const notes = readGpx(gpx, () => String(i++), at)
-  const items = notes.slice(0, MAX_LIST_ITEMS).map((note) => itemFromFieldNote(note, { pointKind: 'waypoint', source }))
+  const viewpoints = new Set<FieldNote>()
+  const trails = new Map<FieldNote, LibraryItem['trail']>()
+  const credits = new Map<FieldNote, string>()
+  const notes = readGpx(
+    gpx,
+    () => String(i++),
+    at,
+    (note, element) => {
+      const src = element.getElementsByTagNameNS(element.namespaceURI, 'src').item(0)
+      if (src?.parentNode === element && src.textContent?.trim()) credits.set(note, src.textContent.trim())
+      const ext = element.getElementsByTagNameNS('https://pgmaps.ca/trail/1', 'trail').item(0)
+      if (ext?.parentNode?.parentNode === element && ext.textContent && ext.textContent.length < 64000) {
+        try {
+          trails.set(note, readTrail(JSON.parse(ext.textContent)))
+        } catch {
+          /* Keep a valid GPX line even when an extension is damaged. */
+        }
+      }
+      if (note.kind !== 'point') return
+      const type = element.getElementsByTagNameNS(element.namespaceURI, 'type').item(0)
+      if (
+        (type?.parentNode === element && /^viewpoint$/i.test(type.textContent?.trim() ?? '')) ||
+        /\b(viewpoint|lookout|overlook)\b/i.test(note.title ?? '')
+      )
+        viewpoints.add(note)
+    },
+  )
+  const items = notes.slice(0, MAX_LIST_ITEMS).map((note) => {
+    const attribution = credits.get(note)
+    const item: LibraryItemInput = itemFromFieldNote(note, {
+      pointKind: 'waypoint',
+      source: attribution ? { ...source, attribution } : source,
+    })
+    if (trails.has(note)) item.trail = trails.get(note)
+    return viewpoints.has(note) ? { ...item, tags: ['viewpoint'] } : item
+  })
   return { items, skipped: Math.max(0, notes.length - MAX_LIST_ITEMS) }
 }
 
+/** A watch's activities, each one track with its heights. The library keeps no times. */
+function itemsFromWatch(tracks: ReturnType<typeof fitTracks>, source: LibrarySource): ReadItems {
+  const items = tracks.slice(0, MAX_LIST_ITEMS).map(
+    (track): LibraryItemInput => ({
+      kind: 'track',
+      title: watchTitle(track),
+      tags: track.type ? [track.type] : [],
+      geometry: {
+        type: 'LineString',
+        coordinates: track.points.map((p) => (p.ele === undefined ? [p.lng, p.lat] : [p.lng, p.lat, p.ele])),
+      },
+      source,
+    }),
+  )
+  return { items, skipped: tracks.length - items.length }
+}
+
+/** Items in a Garmin FIT activity, which is bytes, not text (`isFitFile` tells). */
+export const itemsFromFit = (name: string, data: Uint8Array) =>
+  itemsFromWatch(fitTracks(data), { name: name.slice(0, 200) })
+
 export type KmlParser = (text: string) => unknown
 
-/** Items in a file by its name and text: `.gpx`, `.kml` (with `kml`), or GeoJSON. */
+/** Items in a file by its name and text: `.gpx`, `.tcx`, `.kml` (with `kml`), or GeoJSON. */
 export function itemsFromFile(name: string, content: string, options: { at: string; kml?: KmlParser }): ReadItems {
   const source: LibrarySource = { name: name.slice(0, 200) }
+  if (isTcxText(content)) return itemsFromWatch(tcxTracks(content), source)
   if (/\.gpx$/i.test(name) || /^\s*<\?xml[^>]*>\s*<gpx\b/i.test(content.slice(0, 300)))
     return itemsFromGpx(content, options.at, source)
   if (/\.kml$/i.test(name) || /<kml\b/i.test(content.slice(0, 500))) {
@@ -157,7 +222,7 @@ export function itemsFromFile(name: string, content: string, options: { at: stri
   try {
     parsed = JSON.parse(content)
   } catch {
-    throw Error('Choose a GeoJSON, GPX or KML file.')
+    throw Error('Choose a GeoJSON, GPX, KML, FIT or TCX file.')
   }
   return itemsFromGeoJson(parsed, source)
 }
@@ -176,6 +241,7 @@ export function itemsToGeoJson(items: readonly LibraryItem[], name?: string) {
         geometry: item.geometry!,
         properties: {
           name: itemLabel(item),
+          ...(item.trail ? { trail: exportedTrail(item, items) } : {}),
           kind: item.kind,
           ...(item.notes ? { notes: item.notes } : {}),
           ...(item.tags.length ? { tags: item.tags } : {}),
@@ -187,14 +253,6 @@ export function itemsToGeoJson(items: readonly LibraryItem[], name?: string) {
   }
 }
 
-const escapeXml = (value: string) =>
-  value
-    .replace(/[^\t\n\r -퟿-�\u{10000}-\u{10ffff}]/gu, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-
 const at = ([lng, lat]: Position) => `lat="${lat.toFixed(6)}" lon="${lng.toFixed(6)}"`
 const ele = (p: Position) => (p[2] !== undefined ? `<ele>${p[2].toFixed(1)}</ele>` : '')
 
@@ -203,7 +261,13 @@ export function itemsToGpx(items: readonly LibraryItem[], name?: string): string
   const label = (item: LibraryItem) =>
     `<name>${escapeXml(itemLabel(item))}</name>` +
     (item.notes ? `<desc>${escapeXml(item.notes)}</desc>` : '') +
-    `<type>${item.kind}</type>`
+    (item.source?.attribution ? `<src>${escapeXml(item.source.attribution)}</src>` : '') +
+    `<type>${item.kind === 'waypoint' && item.tags.includes('viewpoint') ? 'viewpoint' : item.kind}</type>` +
+    (item.trail
+      ? '<extensions><pg:trail xmlns:pg="https://pgmaps.ca/trail/1">' +
+        escapeXml(JSON.stringify(exportedTrail(item, items))) +
+        '</pg:trail></extensions>'
+      : '')
   const parts: string[] = []
   for (const item of items) {
     const g = item.geometry

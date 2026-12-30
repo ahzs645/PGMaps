@@ -1,7 +1,11 @@
+import { assessStem, stemFields, stemDefinition } from './stems/assessment'
+import { stemThemes } from './stems/themes'
+import type { Fits } from './stems/scan'
 import type { FeatureCollection } from 'geojson'
 import { estimatedDbh, stemVolume, volumeGroup, INTERIOR_VOLUME, MODEL_SOURCES } from './allometry'
 import { containsTree, scopeArea, type InventoryPolygon } from './geometry'
 import { EMPTY_REVIEW, type InventoryData, type InventoryRules, type InventoryTree, type TreeReview } from './types'
+import { csvCell } from '@pgmaps/geo-toolkit/export/csv'
 export function checkInventoryData(data: InventoryData, source?: string) {
   if (
     data.schema_version !== 1 ||
@@ -32,7 +36,12 @@ export function checkInventoryData(data: InventoryData, source?: string) {
     ids.add(local)
   }
 }
-export function treeEstimate(tree: InventoryTree, rules: InventoryRules, reviews: Record<string, TreeReview>) {
+export function treeEstimate(
+  tree: InventoryTree,
+  rules: InventoryRules,
+  reviews: Record<string, TreeReview>,
+  fits?: Fits,
+) {
   const p = tree.properties,
     review = reviews[p.id] ?? EMPTY_REVIEW
   const species = review.species || (rules.speciesMode === 'vri' ? p.vri_species : null) || 'UNKNOWN'
@@ -45,6 +54,15 @@ export function treeEstimate(tree: InventoryTree, rules: InventoryRules, reviews
   return {
     tree,
     review,
+    stem: assessStem({
+      height: p.height_m,
+      area: p.crown_area_m2,
+      width: p.crown_diameter_m,
+      boundary: p.boundary,
+      review,
+      factor: rules.dbhFactor,
+      fit: fits?.[p.id],
+    }),
     species,
     speciesSource: review.species
       ? 'Reviewer assignment'
@@ -65,6 +83,7 @@ export function inventoryRows(
   rules: InventoryRules,
   reviews: Record<string, TreeReview>,
   polygon: InventoryPolygon | null,
+  fits?: Fits,
 ) {
   // A preset already has a half-open metric tile assignment. Reprojected
   // polygon edges can lose exact boundary returns by a fraction of a millimetre.
@@ -79,7 +98,7 @@ export function inventoryRows(
         (chunk ? p.chunk === chunk : containsTree(polygon, p.lon, p.lat))
       )
     })
-    .map((f) => treeEstimate(f, rules, reviews))
+    .map((f) => treeEstimate(f, rules, reviews, fits))
 }
 export function summarizeInventory(
   rows: EstimatedTree[],
@@ -244,7 +263,8 @@ export function inventoryMapFeatures(rows: EstimatedTree[], colour: string, sele
           ? null
           : Math.min(1, Math.max(0, value / (INVENTORY_RAMP_SCALES[colour] ?? INVENTORY_RAMP_SCALES.texture).max))
       const fill =
-        colour === 'species'
+        stemThemes[colour]?.colour(r.stem) ??
+        (colour === 'species'
           ? (INVENTORY_SPECIES_COLOURS[volumeGroup(r.species)] ?? INVENTORY_OTHER_SPECIES_COLOUR)
           : colour === 'structure'
             ? p.structure
@@ -254,7 +274,7 @@ export function inventoryMapFeatures(rows: EstimatedTree[], colour: string, sele
               ? INVENTORY_REVIEW_COLOURS[r.review.status]
               : t === null
                 ? INVENTORY_UNAVAILABLE_COLOUR
-                : ramp[Math.min(4, Math.floor(t * 5))]
+                : ramp[Math.min(4, Math.floor(t * 5))])
       return { ...r.tree, properties: { ...p, selected: p.id === selected, colour: fill } }
     }),
   }
@@ -292,6 +312,7 @@ export function inventoryExport(
         location: 'Canopy apex proxy, not measured stem position',
         dbh: 'User-entered or Jucker eq6; global validation log scatter 0.45 is not local accuracy',
         volume: 'Nigh 2016 eq2 Tables4/6 interior; inside bark, 0.3 m stump / 4 cm top; no defect deductions',
+        stems: stemDefinition,
         census: false,
       },
     },
@@ -301,6 +322,7 @@ export function inventoryExport(
         ...r.tree.properties,
         species: r.species,
         species_source: r.speciesSource,
+        ...stemFields(r.stem),
         dbh_cm: r.dbh,
         dbh_source: r.dbhSource,
         basal_area_m2: r.basal,
@@ -312,13 +334,13 @@ export function inventoryExport(
     })),
   }
 }
-const csvEscape = (v: unknown) => {
-  const text = String(v ?? '')
-  return `"${(typeof v === 'string' && /^[\t\r ]*[=+\-@]/.test(text) ? "'" + text : text).replace(/"/g, '""')}"`
-}
+const stemColumns = Object.keys(
+  stemFields(assessStem({ height: 0, area: null, width: null, boundary: false, review: EMPTY_REVIEW })),
+)
 export function inventoryCsv(rows: EstimatedTree[]) {
   return [
-    'id,method,longitude,latitude,height_m,crown_area_m2,crown_diameter_m,species,species_source,dbh_cm,dbh_source,total_stem_m3,merchantable_stem_m3,review_status,note,cloud_status,cloud_flags,canopy_returns,cloud_max_m,cloud_p99_m,connected_pct,upper_long_m,upper_short_m,sat_iou,forainet_iou,model_disagreement,visual_action,visual_note,filtered_max_m,noise_returns,excluded_returns,parent_label,sheet_id,parent_sheet_id,core,label,local_id,sat_peer_label,forainet_peer_label,dominant_peaks,peak_span_m,split_peer_labels',
+    'id,method,longitude,latitude,height_m,crown_area_m2,crown_diameter_m,species,species_source,dbh_cm,dbh_source,total_stem_m3,merchantable_stem_m3,review_status,note,cloud_status,cloud_flags,canopy_returns,cloud_max_m,cloud_p99_m,connected_pct,upper_long_m,upper_short_m,sat_iou,forainet_iou,model_disagreement,visual_action,visual_note,filtered_max_m,noise_returns,excluded_returns,parent_label,sheet_id,parent_sheet_id,core,label,local_id,sat_peer_label,forainet_peer_label,dominant_peaks,peak_span_m,split_peer_labels,recent_lean,root_movement,stem_damage,exposed_target,' +
+      stemColumns.join(','),
     ...rows.map((r) =>
       [
         r.tree.properties.id,
@@ -363,8 +385,13 @@ export function inventoryCsv(rows: EstimatedTree[]) {
         r.tree.properties.structure?.grouping?.peaks,
         r.tree.properties.structure?.grouping?.span_m,
         r.tree.properties.structure?.grouping?.peers.map((p) => p.label).join('|'),
+        r.review.recentLean || null,
+        r.review.rootMovement || null,
+        r.review.damage || null,
+        r.review.target || null,
+        ...Object.values(stemFields(r.stem)),
       ]
-        .map(csvEscape)
+        .map((value) => csvCell(value))
         .join(','),
     ),
   ].join('\n')
@@ -375,7 +402,7 @@ export function standCsv(rows: EstimatedTree[], areaHa: number) {
     'species,dbh_class_cm,candidates,candidates_per_ha,known_basal_area_m2_per_ha,known_total_stem_m3,known_merchantable_stem_m3_per_ha,volume_known_candidates,supported_hectares',
     ...standTable(rows, areaHa).map((g) =>
       [g.species, g.diameter, g.n, g.n_ha, g.basal_ha, g.known ? g.total : '', g.merchant_ha, g.known, areaHa]
-        .map(csvEscape)
+        .map((value) => csvCell(value))
         .join(','),
     ),
   ].join('\n')

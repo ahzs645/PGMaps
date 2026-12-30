@@ -31,7 +31,7 @@ export function researchMap(
       filteredResourceTypes: stats.get(location.id)?.resourceTypes ?? {},
     }))
     .filter((location) => location.filteredCount > 0)
-    .sort((a, b) => b.filteredCount - a.filteredCount)
+    .sort((a, b) => b.filteredCount - a.filteredCount || (b.measurement?.value ?? 0) - (a.measurement?.value ?? 0))
   const maxCount = Math.max(1, ...filteredLocations.map((location) => location.filteredCount))
   const locationGeoJSON: GeoJSON.FeatureCollection<GeoJSON.Point, ExplorerLocationFeatureProperties> = {
     type: 'FeatureCollection',
@@ -51,7 +51,9 @@ export function researchMap(
             name: location.name,
             count: location.filteredCount,
             color: resourceTypeColors[dominantType] ?? resourceTypeColors.other ?? '#94a3b8',
-            radius: 6 + Math.sqrt(location.filteredCount / maxCount) * 20,
+            radius: location.measurement
+              ? 3 + Math.sqrt(location.measurement.value ?? 0) * 0.14
+              : 6 + Math.sqrt(location.filteredCount / maxCount) * 20,
             dominantType,
             bandCounts: categories.map((category) => location.filteredResourceTypes[category.id] ?? 0),
           },
@@ -111,6 +113,8 @@ export function selectResearch({
   const filteredStats = {
     totalPublications: filteredSubmissions.length,
     activeLocations: map.filteredLocations.length,
+    activeGroups: new Set(map.filteredLocations.flatMap((loc) => (loc.measurement ? [loc.measurement.group] : [])))
+      .size,
     typeBreakdown: typeCounts(filteredSubmissions),
   }
   const allResourceTypes = selectedTypes.size

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { cameraCase } from '@/lib/photoMatching/matchedCamera'
+import { worthComparing } from './alike'
 import {
+  BY_PHONE,
   byTime,
   filtered,
+  isMatched,
   joined,
   libraryFile,
   libraryTable,
@@ -12,7 +15,10 @@ import {
   readLibraryTable,
   recordFor,
   standAt,
+  monthOf,
+  sameCamera,
   stateOf,
+  tickedCheck,
   type LibraryPhoto,
 } from './library'
 
@@ -32,6 +38,69 @@ const photo: LibraryPhoto = {
 }
 let n = 0
 const newId = () => `new${++n}`
+
+it('makes no photo good by taking a tick back', () => {
+  const rough: LibraryPhoto = { ...photo, check: 'rough' }
+  expect(tickedCheck(rough)).toBe('checked')
+  const checked: LibraryPhoto = { ...rough, check: 'checked' }
+  expect(tickedCheck(checked, rough)).toBe('rough')
+  // Ticked on another day: nothing says that it was good before.
+  expect(tickedCheck(checked)).toBe('rough')
+  expect(tickedCheck({ ...photo, check: 'checked' }, photo)).toBe('good')
+  expect(tickedCheck({ ...photo, check: 'checked', camera: { ...camera, bearing: 91 } }, photo)).toBe('rough')
+})
+
+it('knows a camera again, and not one that stands or looks elsewhere', () => {
+  expect(sameCamera(camera, { ...camera, bearing: 90.001 })).toBe(true)
+  expect(sameCamera({ ...camera, bearing: 359.995 }, { ...camera, bearing: 0.005 })).toBe(true)
+  expect(sameCamera(camera, { ...camera, lng: camera.lng + 1e-6 })).toBe(false)
+  expect(sameCamera(camera, { ...camera, pitch: 2.1 })).toBe(false)
+  expect(sameCamera(undefined, undefined)).toBe(false)
+})
+
+it('reads the month of a photo from its time, its date or the words for it', () => {
+  const months = (taken: string) => monthOf({ taken })
+  expect(monthOf({ time: '2026-12-26T17:15:50-08:00', taken: 'July 2018' })).toBe(12)
+  expect(['2018-07-31', '31 July 2018 (from the file name)', 'Sept 2020', 'Summer', 'fall 2021'].map(months)).toEqual([
+    7, 7, 9, 7, 10,
+  ])
+  expect(['2018', '', 'Not known'].map(months)).toEqual([undefined, undefined, undefined])
+})
+
+it('keeps how far the lens of a cropped picture looks off its middle', () => {
+  const cropped = { ...photo, camera: { ...camera, shiftX: -0.012, shiftY: 0.169 } }
+  const text = libraryFile([cropped, { ...photo, id: 'b', name: 'b.jpg', hash: 'def' }], 'now')
+  expect(text.match(/shift/g)).toHaveLength(2)
+  const [read, plain] = readLibraryFile(text)
+  expect(read.camera).toEqual(cropped.camera)
+  expect(plain.camera).toEqual(camera)
+  expect(readLibraryTable(libraryTable([cropped]))[0].camera).toMatchObject({ shiftX: -0.012, shiftY: 0.169 })
+  expect(sameCamera(camera, cropped.camera)).toBe(false)
+  expect(sameCamera(cropped.camera, { ...cropped.camera })).toBe(true)
+  // Nonsense in a record leaves its words, and no camera.
+  expect(readLibraryFile(text.replace('0.169', '9'))[0]).not.toHaveProperty('camera')
+})
+
+it('tells a camera the phone recorded from one that was matched', () => {
+  const phone: LibraryPhoto = { ...photo, how: BY_PHONE, check: 'rough' }
+  expect(stateOf(phone)).toBe('phone')
+  expect(isMatched(phone)).toBe(false)
+  expect(isMatched({ ...phone, check: 'checked' })).toBe(true)
+  expect(isMatched({ ...phone, how: 'Placed by hand' })).toBe(true)
+  expect(isMatched({ id: 'b', name: 'b.jpg', spot: camera })).toBe(false)
+})
+
+it('compares a photo with the matched ones near it, on its side of the walls', () => {
+  const at = (id: string, north: number, level: LibraryPhoto['level']) => ({
+    photo: { id, name: id, level, camera: { ...camera, lat: camera.lat + north / 110574 } },
+  })
+  const asked: LibraryPhoto = { id: 'x', name: 'x', phone: { lng: camera.lng, lat: camera.lat, error: 10 } }
+  const among = [at('far', 90, 'outdoors'), at('near', 65, 'outdoors'), at('inside', 5, '1'), at('x', 0, 'outdoors')]
+  const ids = (one: LibraryPhoto) => worthComparing(one, among).map(({ photo }) => photo.id)
+  expect(ids(asked)).toEqual(['inside', 'near'])
+  expect(ids({ ...asked, level: 'outdoors' })).toEqual(['near'])
+  expect(ids({ id: 'y', name: 'y' })).toHaveLength(4)
+})
 
 describe('the library file', () => {
   it('reads back what it saved', () => {

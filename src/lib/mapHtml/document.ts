@@ -9,13 +9,11 @@ import clouds from './viewer/clouds.js?raw'
 import grids from './viewer/grids.js?raw'
 import page from './viewer/page.js?raw'
 import viewer from './viewer/viewer.js?raw'
-import { toBase64 } from './collect'
 import type { MapHtmlPayload } from './model'
+import { escapeHtml } from '@/lib/escapeHtml'
+import { toBase64 } from '@/lib/bytes'
 
 export const MAP_HTML_FILE = { description: 'Web page', extension: 'html', mime: 'text/html' }
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"]/g, (mark) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[mark]!)
 
 async function packed(content: string | Uint8Array): Promise<string> {
   const stream = new Blob([content as BlobPart]).stream().pipeThrough(new CompressionStream('gzip'))

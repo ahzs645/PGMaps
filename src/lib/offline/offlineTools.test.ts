@@ -128,6 +128,7 @@ describe('offlineToolSummary', () => {
       'block-planning',
       'cutblocks',
       'forestry',
+      'library',
       'road-design',
       'trips',
       'visual-quality',

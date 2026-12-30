@@ -1,4 +1,7 @@
-import type { ParkClassification, TrailUserClass, TrailSurfaceClass } from './types'
+import type { ActiveLayer, ParkClassification, TrailUserClass, TrailSurfaceClass } from './types'
+
+/** What the Parks map shows until a visitor chooses, on the site and in PGMaps Field. */
+export const DEFAULT_PARK_LAYERS: readonly ActiveLayer[] = ['parks', 'trails']
 
 export const PARK_CLASSIFICATION_COLORS: Record<ParkClassification, string> = {
   Athletic: '#059669',

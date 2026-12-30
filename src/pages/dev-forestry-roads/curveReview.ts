@@ -5,6 +5,7 @@ import { evaluateCurveCriteria } from './roadCriteria'
 import { horizontalCurveEvents } from './planAnnotations'
 import { sectionCrossfall, templateAt } from './templates'
 import type { Alignment, RoadAnalysis, RoadStation, TerrainMetadata } from './types'
+import { csvValue } from '@/lib/csv'
 
 export interface CurveReviewRange {
   min: number
@@ -174,14 +175,6 @@ export function buildCurveReview(alignment: Alignment, analysis: RoadAnalysis): 
       warnings: [...new Set(warnings)],
     }
   })
-}
-
-/** Blank unknowns, numeric signed grades, and spreadsheet-safe text. */
-const csvValue = (value: string | number | null | undefined): string => {
-  if (value == null || (typeof value === 'number' && !Number.isFinite(value))) return ''
-  if (typeof value === 'number') return String(value)
-  const safe = /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value
-  return `"${safe.replace(/"/g, '""')}"`
 }
 
 export function curveReviewCsv(alignment: Alignment, rows: CurveReview[], terrain?: TerrainMetadata): string {

@@ -20,6 +20,7 @@ import { FlattenMap } from './dev-flatten/FlattenMap'
 import { PlaceSearch } from './dev-flatten/PlaceSearch'
 import { useFlatten } from './dev-flatten/useFlatten'
 import { CITIES, type CityId } from './dev-flatten/cities'
+import { withBase } from '@/lib/dataUrl'
 
 export default function DevFlatten({ cityId = 'sf' }: { cityId?: CityId }) {
   const controller = useFlatten(cityId)
@@ -428,10 +429,7 @@ export default function DevFlatten({ cityId = 'sf' }: { cityId?: CityId }) {
           {cityId === 'pg' && (
             <>
               {' '}
-              <a
-                className="underline underline-offset-2"
-                href={`${import.meta.env.BASE_URL}data/flatten-pg/sources.json`}
-              >
+              <a className="underline underline-offset-2" href={withBase('/data/flatten-pg/sources.json')}>
                 Prince George data sources
               </a>
               .

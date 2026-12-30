@@ -4,11 +4,17 @@
  * Each hall has axes of its own: `t` metres along it, `u` across and `h` above Floor 1. Pure geometry, with no colours,
  * map or graphics card. `hallMesh.ts` draws the result.
  */
+import { pointInRing } from '@/lib/geo/pointInRing'
+
 export type Point = [t: number, u: number, h: number]
+/** A lecture theatre as the flat floor of the plan, with its steps, with the seats on those, or with their writing tablets folded out. */
+export type Theatre = 'flat' | 'steps' | 'seats' | 'tablets'
 type XY = [number, number]
 
 interface Common {
   what: string
+  /** `false` keeps a part's measurements and takes it out of every view (`shownParts`). */
+  shown?: boolean
   material: string
   /** The same again at the other side of the hall. */
   mirror?: boolean
@@ -16,10 +22,22 @@ interface Common {
   at?: number[]
   /** The floors that show it. Without it, all of the hall's. */
   floors?: string[]
+  /**
+   * The same for the walk through the rooms, where a hall shows whole from each of its storeys (`walk/halls.ts`). Empty
+   * where another part has all of it.
+   */
+  walk?: string[]
   /** For glass: how much of what is behind it is covered, from 0 to 1. */
   clear?: number
+  /** A door that is drawn shut: in the walk through the rooms one goes through it. */
+  door?: boolean
   /** The way into the hall, for what stands at one end of it. */
   inward?: number[]
+  /**
+   * The same on every seat of the hall's `seats`, or on the last in each row. In metres ahead, to the side where the
+   * degrees of the row grow, and up from its foot.
+   */
+  seat?: 'each' | 'end'
   source: string
   sure: 'high' | 'medium' | 'low'
 }
@@ -28,13 +46,23 @@ export type HallPart = Common &
     | { shape: 'beam'; size: number[]; lines: number[][][] }
     /** From and to along, across and up. */
     | { shape: 'box'; boxes: number[][] }
+    /**
+     * Blocks between two arcs round the hall's origin: from and to in metres from it, in degrees from along towards
+     * across, and up. `wall` is for what hangs on the outer wall and is cut low with it.
+     */
+    | { shape: 'arc'; pieces: number[][]; wall?: boolean }
     /** Flat shapes seen from inside the hall only, so a near wall never hides the floor. */
     | { shape: 'wall'; line: number[][]; from: number; to: number }
-    | { shape: 'face'; faces: number[][][] }
+    /** `paint` is the colour of the drawing's own wall there: the walk through the rooms has it up to the ceiling. */
+    | { shape: 'face'; faces: number[][][]; paint?: boolean }
     /** The floor's own covering, from and to along and across. */
     | { shape: 'floor'; areas: number[][]; height: number }
-    /** The drawing's own walls round this area, carried up to a height. */
-    | { shape: 'raise'; area: number[]; to: number }
+    /**
+     * The drawing's own walls round this area, carried up to a height. In the walk they go up to what is over them.
+     * Where the storey over them stands back, that would be the roof, so within `ends` (from and to along and across,
+     * and a height) they end there.
+     */
+    | { shape: 'raise'; area: number[]; to: number; ends?: number[] }
     /**
      * A simple figure on its own axes: metres ahead, to its left and up from `place`, with `facing` the way it looks.
      * Each limb is a line of points with its width and depth there. `pairs` are the same on its right side too.
@@ -54,6 +82,8 @@ export interface Hall {
   middle: number[]
   /** For each floor that shows it, how far the hall moves so that it stands on that floor's drawing. */
   floors: Record<string, number>
+  /** For the walk through the rooms: a floor under those, from which it is seen up an open stair. */
+  under?: string
   /** Materials of the drawing that this hall has its own of. */
   swaps?: { area: number[]; materials: Record<string, string> }[]
   /**
@@ -61,10 +91,41 @@ export interface Hall {
    * at `posts` stay. Without `posts` all of it goes, for a hall that has the whole railing.
    */
   glassRails?: { floors: string[]; line: number[][]; posts?: number[][] }[]
+  /**
+   * A gallery inside a storey, for the walk through the rooms: the walls under it end at its height, and in `open` the
+   * closed building has no wall over it.
+   */
+  gallery?: { height: number; areas: number[][]; open: number[] }
+  /**
+   * For the walk through the rooms: from and to along, across and up, where the closed building shows nothing. It has an
+   * outside door there, in what is now the middle of the rooms.
+   */
+  clears?: number[][]
+  /** The same within convex outlines, `from` one height `to` another, for a hall that no rectangle fits. */
+  hollow?: { outline: number[][]; from: number; to: number }[]
+  /** For the walk through the rooms: on these floors the walls that the drawing has within the outline go. */
+  ownWalls?: { floors: string[]; outline: number[][] }
+  /** What the hall covers, where the rectangles of `steps` and `swaps` would take in the stairs beside it. */
+  outline?: number[][]
+  /**
+   * Rows of seats round the hall's origin, which they look at: metres from it, their height, from and to in degrees as
+   * for an `arc`, and how many.
+   */
+  seats?: number[][]
+  /** What of the lecture theatres has to show for this hall to. Without it, it always does. */
+  shows?: Theatre[]
+  /** For the map: low enough to stand whole from everywhere. */
+  whole?: boolean
+  /** Not on the map, where it would hide what is under it. */
+  walkOnly?: boolean
   /** Steps of the drawing that stand higher: within `area`, what the drawing has at the first height is at the second. */
   steps?: { area: number[]; heights: number[][] }[]
   parts: HallPart[]
 }
+
+/** The halls without the parts that are switched off. */
+export const shownParts = (halls: readonly Hall[]): Hall[] =>
+  halls.map((hall) => ({ ...hall, parts: hall.parts.filter(({ shown }) => shown !== false) }))
 
 /** One flat face: its corners in order, and where they are on it in metres for the pattern. */
 export interface Face {
@@ -73,12 +134,15 @@ export interface Face {
   material: string
   /** Out of what it belongs to, or into the hall for a wall. */
   normal: Point
+  /** Which of the hall's `seatsOf` it belongs to. */
+  seat?: number
   /** Drawn only from the side that `normal` points to. */
   oneSided: boolean
   /** The way into the hall from its side of it: this is cut low while the viewer is behind it. Zero for the middle. */
   inward: XY
   /** 1 for what is solid. */
   cover: number
+  door?: boolean
 }
 
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -184,21 +248,107 @@ export function limb(points: number[][], sides: number) {
   return out
 }
 
+/** How much of an arc is one flat face, degrees. */
+const PIECE = 3
+/** Everything round a block between two arcs. A side without width has no face. */
+export function arc([r0, r1, a0, a1, h0, h1]: number[]) {
+  const faces: { corners: Point[]; normal: Point; out: Point; run: number }[] = []
+  const at = (r: number, a: number, h: number): Point => [
+    r * Math.cos((a * Math.PI) / 180),
+    r * Math.sin((a * Math.PI) / 180),
+    h,
+  ]
+  const count = Math.max(1, Math.ceil((a1 - a0) / PIECE - 0.01))
+  for (let k = 0; k < count; k++) {
+    const [a, b] = [k, k + 1].map((i) => a0 + ((a1 - a0) * i) / count)
+    const out = at(1, (a + b) / 2, 0)
+    const back = at(-1, (a + b) / 2, 0)
+    const run = (r: number) => (r * (a - a0) * Math.PI) / 180
+    if (r1 > r0)
+      for (const [h, up] of [
+        [h1, 1],
+        [h0, -1],
+      ])
+        faces.push({
+          corners: [at(r0, a, h), at(r1, a, h), at(r1, b, h), at(r0, b, h)],
+          normal: [0, 0, up],
+          out,
+          run: 0,
+        })
+    if (h1 > h0)
+      for (const [r, normal] of [
+        [r1, out],
+        [r0, back],
+      ] as const)
+        faces.push({
+          corners: [at(r, a, h0), at(r, b, h0), at(r, b, h1), at(r, a, h1)],
+          normal,
+          out,
+          run: run(r),
+        })
+  }
+  if (r1 > r0 && h1 > h0)
+    for (const [a, sign] of [
+      [a0, -1],
+      [a1, 1],
+    ])
+      faces.push({
+        corners: [at(r0, a, h0), at(r1, a, h0), at(r1, a, h1), at(r0, a, h1)],
+        normal: at(sign, a + 90, 0),
+        out: at(1, a, 0),
+        run: 0,
+      })
+  return faces.map(({ corners, normal, out, run }) => ({
+    normal,
+    out,
+    corners,
+    place: corners.map(([t, u, h]): XY => {
+      if (normal[2]) return [t, u]
+      const [a, b] = [corners[0], corners[1]]
+      return [run + ((t - a[0]) * (b[0] - a[0]) + (u - a[1]) * (b[1] - a[1])) / Math.hypot(b[0] - a[0], b[1] - a[1]), h]
+    }),
+  }))
+}
+
+/** Where the seats of a hall stand, and the way that each looks. */
+export function seatsOf({ seats = [] }: Pick<Hall, 'seats'>) {
+  return seats.flatMap(([r, h, from, to, count]) =>
+    Array.from({ length: count }, (_, i) => {
+      const a = ((from + ((to - from) * (i + 0.5)) / count) * Math.PI) / 180
+      const [ct, cu] = [Math.cos(a), Math.sin(a)]
+      return { at: [r * ct, r * cu, h] as Point, ahead: [-ct, -cu] as XY, end: i === count - 1 }
+    }),
+  )
+}
+
+type Flat = { corners: Point[]; place: XY[]; normal: Point }
+const onSeat = (
+  { corners, place, normal }: Flat,
+  { at, ahead: [ct, cu] }: ReturnType<typeof seatsOf>[number],
+): Flat => {
+  const turned = ([a, b, c]: Point): Point => [a * ct + b * cu, a * cu - b * ct, c]
+  return { corners: corners.map((corner) => plus(at, turned(corner))), place, normal: turned(normal) }
+}
+const onSeats = (face: Flat, seats: ReturnType<typeof seatsOf>, ends: boolean) =>
+  seats.flatMap((one, seat) => (ends && !one.end ? [] : [{ ...onSeat(face, one), seat }]))
+
 /** Every face of a hall on one floor, in the hall's own metres. */
 export function hallFaces(hall: Hall, floor: string): Face[] {
   const out: Face[] = []
   const middle = hall.middle as Point
+  const seats = seatsOf(hall)
   for (const part of hall.parts) {
     if ((part.floors && !part.floors.includes(floor)) || part.shape === 'raise') continue
     for (const along of part.at ?? [0])
       for (const side of part.mirror ? [1, -1] : [1]) {
         const move = ([t, u, h]: number[]): Point => [t + along, side * u, h]
-        const add = (faces: { corners: Point[]; place: XY[]; normal: Point }[], oneSided = false) => {
-          for (const face of faces) {
+        const add = (faces: (Flat & { seat?: number })[], oneSided = false) => {
+          for (const face of part.seat ? faces.flatMap((one) => onSeats(one, seats, part.seat === 'end')) : faces) {
             const upright: XY = oneSided && Math.abs(face.normal[2]) < 0.5 ? [face.normal[0], face.normal[1]] : [0, 0]
             // A floor to walk on in the middle of the hall never goes.
             const inward: XY = part.inward ? (part.inward as XY) : part.mirror ? [0, -side] : upright
-            out.push({ ...face, material: part.material, oneSided, inward, cover: part.clear ?? 1 })
+            const { material, clear: cover = 1, door } = part
+            out.push({ ...face, material, oneSided, inward, cover, ...(door && { door }) })
           }
         }
         switch (part.shape) {
@@ -261,6 +411,13 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
               ].map(move)
               add([flat(corners, [corners[0][0], corners[0][1], h + 1])], true)
             }
+            break
+          case 'arc':
+            for (const piece of part.pieces)
+              for (const { out: away, ...face } of arc(piece)) {
+                add([face])
+                if (part.wall) out.at(-1)!.inward = [-away[0], -away[1]]
+              }
         }
       }
   }
@@ -278,6 +435,10 @@ export const fromHall = ({ origin, along, across }: Hall, t: number, u: number):
 ]
 export const within = ([t0, t1, u0, u1]: number[], [t, u]: readonly number[], by = 0) =>
   t >= t0 - by && t <= t1 + by && u >= u0 - by && u <= u1 + by
+
+/** What of the drawing a hall's `steps` and `swaps` are for. */
+export const covers = (hall: Hall, area: number[], at: readonly [number, number]) =>
+  within(area, at) && (!hall.outline || pointInRing(at[0], at[1], hall.outline))
 
 /** How far a place on the plan is from a line of points. */
 export function awayFrom(line: number[][], [t, u]: readonly number[]) {

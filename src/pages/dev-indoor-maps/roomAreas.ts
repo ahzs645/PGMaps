@@ -4,6 +4,7 @@ import { isStairNumber, rotunda, type LockerBank, type ModelRoom } from './model
 import { drawingColours } from './presentation'
 import type { Frame } from './mapFloors'
 import type { XY } from './walking'
+import { pointInRings } from '@/lib/geo/pointInRing'
 
 /** Visitor room tops and cutaway details in millimetres, prepared by floor_details.py. */
 export interface FloorDetails {
@@ -120,7 +121,10 @@ export function readDetails(
   numbers: ModelRoom[] = [],
   { posts = false } = {},
 ): FloorDetails {
-  const raw = gunzipSync(bytes)
+  return detailsOf(gunzipSync(bytes), expected, numbers, posts)
+}
+/** `readDetails` of what is out of its gzip already. */
+export function detailsOf(raw: Uint8Array, expected: string, numbers: ModelRoom[] = [], posts = false): FloorDetails {
   const end = 4 + new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true)
   const {
     tile,
@@ -173,15 +177,7 @@ export type RoomAreas = Map<
 
 /** Even-odd across all rings, including columns and holes in the floor. */
 export function containsPoint(rings: readonly (readonly number[])[][], x: number, y: number) {
-  let inside = false
-  for (const ring of rings) {
-    let a = ring[ring.length - 1]
-    for (const b of ring) {
-      if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) inside = !inside
-      a = b
-    }
-  }
-  return inside
+  return pointInRings(x, y, rings)
 }
 
 const corners = (ring: number[]): XY[] =>
@@ -248,7 +244,16 @@ const byColour = new Map<number, string>([[0xbce7f1, 'Washroom']])
 for (const [key, name] of Object.entries(roomUses))
   byColour.set(parseInt(drawingColours.rooms[key as keyof typeof roomUses].slice(1), 16), name)
 
-export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & { details?: FloorDetails }) {
+export interface MainAreas {
+  rooms: RoomAreas
+  labels: IndoorDrawing['labels']
+  visitorCount: number
+}
+export function* mainAreaSteps(
+  frame: Frame,
+  base: number,
+  drawing: IndoorDrawing & { details?: FloorDetails },
+): Generator<void, MainAreas> {
   // A label alone also creates a point target, even when hidden at this zoom.
   const labels = drawing.labels.filter(([id]) => !isStairNumber(id))
   const visitorCount = labels.length
@@ -259,6 +264,7 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
   for (const [index, [id, originalX, y, originalZ]] of labels.entries()) {
     const surface = drawing.details?.rooms[id]
     if (!surface) continue
+    yield
     // A cutaway can put the visitor label outside its corrected display ring.
     const [height, shape, given] = surface
     // Or beside the room it names, on a wall or in the hallway.
@@ -271,6 +277,7 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
   const covered = new Set(drawing.details?.coveredCells)
   for (const [index, [x, y, z, tint, shape]] of (drawing.details?.cells ?? []).entries()) {
     if (covered.has(index)) continue
+    if (index % 16 === 0) yield
     const at = base + y / 1000
     const area = { ...surfaceAt(shape, y), anchor: frame.put(x / 1000, z / 1000, at) }
     rooms.set('cell-' + rooms.size, { ...area, unlisted: byColour.get(tint) ?? 'Room' })
@@ -283,6 +290,7 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
     height: originalHeight,
     locker,
   } of drawing.details?.numbers ?? []) {
+    yield
     const surface = drawing.details?.rooms[number]
     const height = surface ? surface[0] / 1000 : originalHeight
     labels.push([number, Math.round(x * 1000), Math.round(height * 1000), Math.round(z * 1000)])

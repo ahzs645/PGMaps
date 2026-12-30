@@ -35,11 +35,16 @@ export function dayText(date: string, today?: string): string {
 }
 export const timeText = (time: ClockTime) => time.slice(11).replace(/^0/, '')
 
+/** A close at or before its open is on the next day, as in `openHours.ts`. */
+const pastMidnight = ([open, close]: readonly [string, string]) => close <= open
+
 /** Whether the building is open, by its published hours. Undefined where they do not say. */
 export function openAt(place: PlaceHours | undefined, now: ClockTime): boolean | undefined {
-  const spans = place?.days.find(({ date }) => date === day(now))?.spans
+  const on = (date: string) => place?.days.find((d) => d.date === date)?.spans
   const time = now.slice(11)
-  return spans?.some(([open, close]) => open <= time && time < close)
+  const yesterday = day(clockAtMinute(minutes(now) - 1440))
+  if (on(yesterday)?.some((span) => pastMidnight(span) && time < span[1])) return true
+  return on(day(now))?.some((span) => span[0] <= time && (time < span[1] || pastMidnight(span)))
 }
 
 /** The next time the building opens, if its published hours reach that far. */
@@ -94,17 +99,19 @@ export function groupRooms(rooms: readonly StudyRoom[], times: RoomTimes | undef
     const [title, order, when] =
       state === 'free'
         ? ['Free now', '0', 'until ' + timeText(next![1])]
-        : state === 'soon'
-          ? ['Free within 30 minutes', '1', 'from ' + timeText(next![0])]
-          : !next
-            ? ['No free times listed', '9', '']
-            : today
-              ? ['Free later today', '2', 'from ' + timeText(next[0])]
-              : [
-                  'Free ' + whenText(next[0], now).replace(/ [\d:]+$/, ''),
-                  '3' + day(next[0]),
-                  'from ' + timeText(next[0]),
-                ]
+        : state === 'unknown'
+          ? ['Availability unknown', '9', '']
+          : state === 'soon'
+            ? ['Free within 30 minutes', '1', 'from ' + timeText(next![0])]
+            : !next
+              ? ['No free times listed', '9', '']
+              : today
+                ? ['Free later today', '2', 'from ' + timeText(next[0])]
+                : [
+                    'Free ' + whenText(next[0], now).replace(/ [\d:]+$/, ''),
+                    '3' + day(next[0]),
+                    'from ' + timeText(next[0]),
+                  ]
     const group = groups.get(title) ?? { title, order, state, rooms: [] }
     group.rooms.push({ room, when })
     groups.set(title, group)
@@ -147,3 +154,178 @@ export const comingDays = ({ days }: PlaceHours, now: ClockTime, count = 7) =>
 
 /** The library's own words for a day's hours, as the page writes them. */
 export const tidyHours = (words: string) => words.replace(/ [-–] /g, ' to ').replace(/, By/, '; by')
+
+export const refreshStudyTimes = 5 * 60_000
+/** Read a cached response again when it reaches five minutes. Invalid dates wait for the next regular poll. */
+export function studyRefreshDelay(read: string | undefined, at: number) {
+  if (!read) return 0
+  const age = at - Date.parse(read)
+  return !Number.isFinite(age) || age < 0 ? refreshStudyTimes : Math.max(0, refreshStudyTimes - age)
+}
+
+function validSlotTime(time: unknown): time is ClockTime {
+  if (typeof time !== 'string' || !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return false
+  const instant = minutes(time)
+  return Number.isFinite(instant) && new Date(instant * 60_000).toISOString().startsWith(time)
+}
+
+/** Allow one missed refresh and a minute of clock skew. A malformed slot cannot establish availability. */
+export function currentStudyTimes(data: RoomTimes | undefined, at: number) {
+  if (!data?.rooms || typeof data.rooms !== 'object' || Array.isArray(data.rooms) || typeof data.read !== 'string')
+    return
+  const age = at - Date.parse(data.read)
+  if (!(age >= -60_000 && age < 2 * refreshStudyTimes)) return
+  if (!studyRooms.some((room) => Array.isArray(data.rooms[room.id]))) return
+  for (const spans of Object.values(data.rooms)) {
+    if (
+      !Array.isArray(spans) ||
+      spans.some(
+        (span) => !Array.isArray(span) || span.length !== 2 || !span.every(validSlotTime) || span[0] >= span[1],
+      )
+    )
+      return
+  }
+  return data
+}
+
+const clockAtMinute = (minute: number) => new Date(minute * 60_000).toISOString().slice(0, 16)
+
+/** Cut known closures out of the booking feed, even when a single slot crosses a break or midnight.
+ * Missing hours leave the room's published times intact, with an unconfirmed-hours notice. */
+function withinLibraryHours(times: RoomTimes, library: PlaceHours): RoomTimes {
+  const closed: FreeSpan[] = []
+  // How far the openings so far reach. A late one runs into the next day.
+  let cursor = ''
+  for (const { date, spans } of library.days) {
+    if (!spans) continue
+    const midnight = date + 'T00:00'
+    const tomorrow = clockAtMinute(minutes(midnight) + 1440)
+    if (cursor < midnight) cursor = midnight
+    for (const span of spans) {
+      const [opens, shuts] = span
+      const start = date + 'T' + opens
+      const end = shuts === '24:00' ? tomorrow : (pastMidnight(span) ? day(tomorrow) : date) + 'T' + shuts
+      if (cursor < start) closed.push([cursor, start])
+      if (cursor < end) cursor = end
+    }
+    if (cursor < tomorrow) closed.push([cursor, tomorrow])
+  }
+  if (!closed.length) return times
+  function available([from, to]: FreeSpan) {
+    const result: FreeSpan[] = []
+    for (const [start, end] of closed) {
+      if (start >= to) break
+      if (end <= from) continue
+      if (from < start) result.push([from, start])
+      from = end
+      if (from >= to) break
+    }
+    if (from < to) result.push([from, to])
+    return result
+  }
+  const rooms = Object.fromEntries(Object.entries(times.rooms).map(([id, spans]) => [id, spans.flatMap(available)]))
+  return { ...times, rooms }
+}
+
+/** Use the same campus clock and usable slots for room details, search, the floor and the list. */
+export function studyAvailability(data: RoomTimes | undefined, hours: PlaceHours[] | undefined, instant: Date) {
+  const now = campusClock(instant)
+  const library = hours?.find(({ id }) => id === libraryPlaces.library)
+  const fresh = currentStudyTimes(data, instant.getTime())
+  const times = fresh && library ? withinLibraryHours(fresh, library) : fresh
+  const open = openAt(library, now)
+  return {
+    times,
+    hours,
+    library,
+    now,
+    open,
+    opens: open === false ? opensNext(library, now) : undefined,
+    stale: !!data && !fresh,
+    status: (id: number) => roomStatus(times?.rooms[id], now),
+  }
+}
+export type StudyAvailability = ReturnType<typeof studyAvailability>
+
+export { readStudyLink, studyParams, studyLengths, studyArrival } from '../../../packages/map-apps/src/indoorLinkValues'
+export const lengthLabel = (value: number) => (value ? value + ' minutes' : 'Any length')
+export const arrivalLabel = (value: number) => (value ? 'In ' + value + ' minutes' : 'Now')
+
+/** Both clients describe the same filtered list, including opening hours separately from room availability. */
+export function studyVisit(
+  availability: StudyAvailability,
+  options: {
+    large: boolean
+    accessible: boolean
+    after: number
+    duration: number
+  },
+) {
+  const { times, now, open, opens } = availability
+  const { large, accessible, after, duration } = options
+  const rooms = studyRooms.filter((room) => (!large || room.seats >= 4) && (!accessible || room.accessible))
+  const groups = studyWindow(rooms, availability, after, duration)
+  const free = groups.find(({ state }) => state === 'free')?.rooms.length ?? 0
+  const title = !times
+    ? rooms.length + (rooms.length === 1 ? ' study room' : ' study rooms')
+    : duration
+      ? free
+        ? free + (free === 1 ? ' room fits' : ' rooms fit') + ' your visit'
+        : 'No listed times cover this visit'
+      : open === false
+        ? 'The library is closed'
+        : free
+          ? free + (free === 1 ? ' room' : ' rooms') + ' free now'
+          : 'No free times listed right now'
+  const details =
+    times &&
+    [
+      open === false && (opens ? 'Opens ' + opens + '.' : 'The library is closed.'),
+      open === undefined && 'Building hours unconfirmed.',
+      'Live from the library, checked at ' + timeText(campusClock(new Date(times.read))),
+    ]
+      .filter(Boolean)
+      .join(' ')
+  const timed = !!times && duration > 0
+  const soon = groups.find(({ state }) => state === 'soon')?.rooms.length
+  // The building badge is short enough to fit beside the map controls.
+  const note = !times
+    ? title
+    : timed
+      ? free
+        ? free + (free === 1 ? ' room fits' : ' rooms fit')
+        : 'No matching times'
+      : open === false
+        ? 'Library closed'
+        : free
+          ? free + (free === 1 ? ' room free' : ' rooms free')
+          : soon
+            ? soon + ' free soon'
+            : 'None free now'
+  return { groups, title, details, times, now, timed, note }
+}
+
+/** Absolute, continuous spans in the same campus clock as the library feed. No joining across a gap. */
+export function studyWindow(
+  rooms: readonly StudyRoom[],
+  { times, now }: StudyAvailability,
+  after: number,
+  duration: number,
+) {
+  if (!times || !duration) return groupRooms(rooms, times, now)
+  const start = minutes(now) + after
+  const end = start + duration
+  const matches = rooms.flatMap((room) => {
+    const span = times.rooms[room.id]?.find(([a, b]) => minutes(a) <= start && end <= minutes(b))
+    return span ? [{ room, when: 'until ' + timeText(span[1]) }] : []
+  })
+  return matches.length
+    ? [
+        {
+          title: 'Available ' + timeText(clockAtMinute(start)) + '–' + timeText(clockAtMinute(end)),
+          state: 'free' as const,
+          rooms: matches,
+        },
+      ]
+    : []
+}

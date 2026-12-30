@@ -8,12 +8,16 @@ import { getScorePaletteProfile } from '@/maps/scorebuilder/constants/palettes'
 import { computeCorrelation } from '@/maps/scorebuilder/lib/correlation'
 import { correlationColors, densityColors } from '@/maps/scorebuilder/lib/lensColors'
 import { LAB_URL_PARAMS, type ScoreLabKind, type CorrelateClusterVariable } from '@/maps/scorebuilder/lib/labs'
+import { SCORE_METRIC_REGISTRY } from '@/maps/scorebuilder/constants/metrics'
 import {
   getMetricFormat,
   getMetricLabel,
   formatMetricValue,
+  metricToDataSource,
   SPARSE_DENSITY_METRICS,
 } from '@/maps/scorebuilder/lib/metrics'
+import { withoutUnmeasured } from '@/maps/scorebuilder/lib/unmeasured'
+import { additionalMetricSources } from '@/maps/scorebuilder/constants/presets'
 import { scoreScale } from '@/maps/scorebuilder/lib/scoreScale'
 import { summarizeScores } from '@/maps/scorebuilder/lib/scoreSummaries'
 import { visibleRankings } from '@/maps/scorebuilder/lib/visibleRankings'
@@ -64,16 +68,26 @@ export const labDefaults: LabSelection = {
 }
 export const labDate = snapshot.date
 
+/** The snapshot holds the datasets the web Labs open with. A composite that also reads another one,
+ * as the shade gap reads tree canopy and deprivation, was captured without it and is not offered. */
+function withoutPartlyCaptured(keys: ScoreMetricKey[]) {
+  const sourceOf = (key: ScoreMetricKey) => metricToDataSource(SCORE_METRIC_REGISTRY.get(key)?.category ?? '')
+  const captured = new Set(keys.filter((key) => !additionalMetricSources(key).length).map(sourceOf))
+  return keys.filter((key) => [sourceOf(key), ...additionalMetricSources(key)].every((source) => captured.has(source)))
+}
+
 /** Measured inputs always span the full study area, including polygons omitted
  * by the current search and low-coverage filter. Never use a score as an input. */
 export function prepareLab(level: LabLevel, kind: ScoreLabKind, features: GeoJSON.Feature[]) {
   const area = regions[level]
   const input = snapshot.data[level]
-  const { rows, settings, weights } = JSON.parse(strFromU8(gunzipSync(toByteArray(input.inputs)))) as Pick<
+  const { settings, weights, ...packed } = JSON.parse(strFromU8(gunzipSync(toByteArray(input.inputs)))) as Pick<
     Model,
     'rows' | 'settings' | 'weights'
   >
-  const available = measuredFactors(rows)
+  // The same rule as the web: only the Index Lab reads an average of nothing as 0.
+  const rows = kind === 'index' ? packed.rows : withoutUnmeasured(packed.rows)
+  const available = withoutPartlyCaptured(measuredFactors(rows))
   const model = prepareModel(
     'index-lab-' + level.toLowerCase(),
     {
@@ -112,6 +126,7 @@ function display(key: ScoreMetricKey) {
       : { label, unit: 'per km²', factor: 1 }
   if (key === 'crimePerCapita') return { label, unit: 'per 1,000 residents', factor: 1000 }
   if (format === 'ratio' || format === 'percent') return { label, unit: '%', factor: 100 }
+  if (format === 'minutes') return { label, unit: 'min', factor: 1 }
   return { label, unit: '', factor: 1 }
 }
 const sourceId = (row: { region: { id: string } }) => row.region.id.split(':').at(-1)!
@@ -158,7 +173,7 @@ export function calculateLab(
     const point = row && points.get(row.region.id)
     const raw = pair ? point?.x : row?.metrics[key]
     const value = ix ? (score?.score ?? null) : raw != null && Number.isFinite(raw) ? raw * first.factor : null
-    const color = score ? scale.color(score.score) : row ? fills[row.region.id] : undefined
+    const color = score ? scale.color(score.score) : row && value != null ? fills[row.region.id] : undefined
     const detail = score
       ? [
           title + ' · ' + format(score.score) + ' / 100',

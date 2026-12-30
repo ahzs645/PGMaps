@@ -3,9 +3,9 @@
  * limits that live in `project.settings`. Pure, with no DOM or network access.
  */
 import { DEFAULT_DESIGN_STANDARDS, parseDesignStandards, type DesignStandards } from './designStandards'
-import { isoDate } from './projectIssue'
 import { DEFAULT_VEHICLE_CHECK, VEHICLE_PRESETS } from './sweptPath'
 import type { Alignment, RoadProject, RoadSettings, VehicleCheck } from './types'
+import { localDayOf } from '@/lib/localDay'
 
 export interface JobStandards {
   /** `settings.maxGradePercent`: the sustained limit, and the favourable one when an adverse limit is set. */
@@ -95,7 +95,7 @@ export function applyJobStandardsToNewProject<P extends Pick<RoadProject, 'setti
           ...(check && !alignment.vehicleCheck ? { vehicleCheck: check } : {}),
         }
   return {
-    ...withJobStandards(project, { ...job, standards: { ...job.standards, confirmedOn: isoDate(today) } }),
+    ...withJobStandards(project, { ...job, standards: { ...job.standards, confirmedOn: localDayOf(today) } }),
     alignments: project.alignments.map(road),
   }
 }

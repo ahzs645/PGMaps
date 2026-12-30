@@ -12,8 +12,10 @@ The [iPhone 17 simulator walkthrough](#simulator-run-11-december-2026) covers li
 Physical camera, GPS, sharing and airplane mode checks for both platforms are listed under
 [First device run](#first-device-run).
 
-Use the **Release** workflow in Xcode Cloud for [TestFlight releases](TESTFLIGHT.md).
-Start it manually on `main` to distribute to both TestFlight groups. The Mac mini (`ios-mini`) is the fallback
+To [release a beta from main](TESTFLIGHT.md#release-from-main-with-a-git-tag), push a new
+`field-testflight-` tag on the tested commit. Xcode Cloud runs **Release** and distributes
+the build to both TestFlight groups. [Manual starts on main](TESTFLIGHT.md#manual-release)
+remain available. The Mac mini (`ios-mini`) is the fallback
 for releases and the default for simulator tests. Do not use EAS Build.
 
 ## What this version does
@@ -71,7 +73,9 @@ For mapped records, choose **Near me** to rank the filtered list by the last for
 or **Nearest to map centre** to explore another location. With no position the list uses the map
 centre and explains why. **Update my position** refreshes the ranking without moving rows as you
 walk. Distances are approximate straight lines to the closest mapped point or edge. A point inside
-an area counts as zero. **Original order** restores the source order. Selecting a record moves the
+an area counts as zero. A list opens in order of **Name**, and Food Safety also offers **Most violations** and
+**Recently inspected**, as the site does. A map whose records come in an order of their own (a score, a route, a
+report) opens on it instead, and **Original order** restores it (`src/lib/mapApps/resultOrder.ts`). Selecting a record moves the
 camera and highlights its geometry. Reduce Motion keeps the highlight and skips the animation.
 
 The **Field** tab keeps the original review workflow.
@@ -135,9 +139,31 @@ For manual lines and polygons, enable snapping from the ruler and use **Edit** t
 
 ### Library
 
+In **Field → Notes → Trails**, choose **Discover BC hikes** to search the bundled Hiker Atlas guide. You can paste a BC Hiker Atlas link in the guide search. Check the trailhead and route variant. Choose **Show on map** to preview. **Save hike** keeps the route and optionally the places in a list. To take an area to the website, use **Save all**, then share the list file. Map tiles need a separate download. Check access and current conditions before leaving.
+
+Use **Near me** for local trailhead search, **Search this map** after moving the map and **Compare hike** for up to three routes. Open the saved hike for daylight and weather checks, terrain, day plans, navigation and history. In **Terrain map**, save the overview and choose **Save detailed topo offline** for shaded relief and labelled contours along covered trails. Open the map in airplane mode before leaving. Check source notices and restrictions before travelling.
+
+In **Follow & record**, choose **Record in background** before locking the phone. Allow background location and enable notifications for off-route alerts. This uses Field’s existing tracker, so you can follow one route at a time. Pause during a break and resume to start another leg. Save the completion and track on the phone when finished. Force-closing Field, battery restrictions or loss of GPS can interrupt tracking. Reopen Field to recover recorded fixes. For foreground recording, keep the hike screen open until saved.
+
+Use **Create manually** or **Edit a copy**. Select a path, loop, out and back, or viewpoint. Enter a name and optional notes. Use **Draw on map** and then **Use line**, place a viewpoint on the map, use a GPS fix, or type latitude then longitude in decimal degrees. Enter a point number to move an existing point. A loop closes when saved. For an out-and-back, draw only the outward leg. **Edit a copy** starts with the whole existing line and leaves the original in place. Verify the line before exporting. [More about Trails and GPX](../../docs/library-and-sharing.md#trails-and-gpx).
+
+**Field → Notes → Trails** shows saved routes and recordings. Paste a direct HTTPS address ending in `.gpx` or a [Hiking Prince George trail page](https://hiking.princegeorge.tech/garvins-canyon-bc/) with an embedded Waymark track. Choose **Open link** to preview. For a private Google Drive file, save the `.pgmaps.json` list or GPX to Files and choose **Open GPX or shared list…**. On iOS you can also use **Share → PGMaps Field** on a GPX in Files. Choose **Save to library** to keep a copy. A GPX and a shared list of the same walk can create different items, so choose one format.
+
+Filter by **Loop**, **Out and back**, **Point to point** or **Viewpoints**. The app estimates the trail type from the path. Correcting the label keeps its geometry and length. Open a trail to see nearby places, show it on the main map or save street tiles along the route for offline use. While within 100 m of the line, choose **Save viewpoint here** to save a GPS point locally. You can also mark an existing library waypoint as a viewpoint.
+
+On a point-to-point trail, **Save out-and-back copy** creates a planned route that retraces the same line. The original stays in your library. The option appears when the complete return route fits within 5,000 vertices.
+
+Choose **Export GPX…** on an item or a list, then **Save to Files** or a share destination. A trail also offers an export with its nearby places. Check **Private copy** and the names before sharing. A GPX keeps waypoints, route lines and recorded track heights. Use a PGMaps list to keep the full library labels, colours and sources.
+
 **Field → Notes → Library** keeps saved places, routes, tracks and areas in folders and lists (`src/library/`). Search, filter by kind and sort by name, kind, date or **Nearest** to the GPS fix. In **Notes**, **Save to library** copies a note, a placed point, a drawn shape or a finished GPS track; saving the same thing twice keeps one copy. An item's page renames it, moves it to a folder, adds it to a list or shows it on the map. A list's page reorders, removes, renames, shares or deletes. **Show on map** draws the list or item, with waypoints grouped when they crowd; close the notice to clear it.
 
-**Share** sends a copy, never a link to your library: a short list goes as a link to the site's `/s#share=v1.…` page (long lines are simplified to the tolerance the notice gives) and a larger one as a `.pgmaps.json` file. A share link or `pgmaps-field://s#…` link that reaches the phone opens a preview, as does **Import file** (a share file, GeoJSON, GPX or KML) and the link box above it, which takes a trip or list link or the address of a site that publishes its trip. A list's page has **Save the map for offline**: the streets round its places, kept with the other **Offline maps** (`src/offline/tripMap.ts`). The preview can **Show on map** without saving; **Save to library** is one optional tap, and items already in the library are matched by content. The library is its own SQLite database, `field-saved-library.db`, separate from `field-library.db`, whose version belongs to the field store. The site origin comes from the repository's `src/config/site.json` (`EXPO_PUBLIC_PGMAPS_SITE` adds one more origin to accept).
+**Share** sends a copy, never a link to your library: a short list goes as a link to the site's `/s#share=v1.…` page (long lines are simplified to the tolerance the notice gives) and a larger one as a `.pgmaps.json` file. A share link or `pgmaps-field://s#…` link that reaches the phone opens a preview, as does **Import file** (a share file, GeoJSON, GPX, KML, or a watch's FIT or TCX) and the link box above it, which takes a trip or list link or the address of a site that publishes its trip. A list's page has **Save the map for offline**: the streets round its places, kept with the other **Offline maps** (`src/offline/tripMap.ts`). The preview can **Show on map** without saving; **Save to library** is one optional tap, and items already in the library are matched by content. The library is its own SQLite database, `field-saved-library.db`, separate from `field-library.db`, whose version belongs to the field store. The site origin comes from the repository's `src/config/site.json` (`EXPO_PUBLIC_PGMAPS_SITE` adds one more origin to accept).
+
+An item's page has a **Journal**: **Check in now** keeps the time and a note, on this phone only. **Private copy**, off by default, leaves places, notes or the ends of tracks out of what you share. **Settings → Backup** writes one encrypted file with your library, notes, photos and trip plan, and puts one back. The code it shows is the only way to open the file.
+
+To send a mini map ZIP, GPX or list from a computer on the same Wi-Fi, run `npm run phone:send -- <file>` in the repository and scan the code with the phone's camera. Android release builds refuse this transfer; use a file or a link there. See [Library and sharing](../../docs/library-and-sharing.md) for all four.
+
+The search on **Saved** covers everything on the phone, including records inside downloaded maps and mini maps ([Searching what is saved](../../docs/offline-packs.md#searching-what-is-saved)). A trip's sheet has [**Before you go**](../../docs/outdoors-planner-layers.md#before-you-go), which checks its offline maps, forecasts and the phone itself.
 
 ## Taking a field map offline
 
@@ -297,6 +323,10 @@ app and an Android phone a Material one from one set of screens.
     the confirming action or overflow menu live in the system bar. The sheet normally holds a
     `Form`. The table owns its scroll surface inside the same iOS sheet. It rests at half height
     with the map live behind it and pulls up. The `locked` option prevents drag dismissal.
+    The sheet takes no background colour from a screen: iOS draws its own glass at partial
+    height and its own solid surface at full height. SwiftUI leaves room above a
+    form's first section for a title even when it has none, so on iOS each section tells its sheet
+    whether it has one (`formLead.ts`, `ExpoUiFieldSection.tsx`) and the sheet closes the gap.
     Android uses a Material 3 modal bottom sheet and keeps its dedicated full-screen table.
   - `MapNavigation` keeps one MapLibre view mounted for Explore and Field. Switching between
     them retains loaded Explore data and remembers a panned Field view for the active source.
@@ -344,8 +374,8 @@ things differently from SwiftUI, so the app adjusts it:
   gathers only loose rows into a section (`formChildren.ts`). A component placed directly in a form
   returns sections, never a bare `@expo/ui` row: `test/formSections.test.ts` checks every one.
 - **No card inside a card.** Metro serves three of `@expo/ui`'s own files from `src/components/native/`
-  on Android only (`expoUiSwaps` in `metro.config.js`): the section (`ExpoUiFieldSection.android.tsx`),
-  `ListItem` and `Picker`. A `BareRow` has no card, as on iOS; a `ListItem` that an app component
+  (`expoUiSwaps` in `metro.config.js`): the section (`ExpoUiFieldSection.android.tsx`; its iOS file only
+  reports its title to the sheet), and on Android only `ListItem` and `Picker`. A `BareRow` has no card, as on iOS; a `ListItem` that an app component
   draws in a row takes the row's place and colour (`sectionRow.ts`); a `Picker` in a row is its
   choice as plain text and an arrow, lined up with the row's other text, and a `Picker` outside a
   section fills its width with no fill or underline. Recheck these copies when `@expo/ui` is
@@ -673,7 +703,7 @@ legend to return to the default. The map shows individual points while a point c
 | ICBC and WARS        | ICBC shows crash types, yearly counts and density. With points on, the legend shows how their size follows the crash count. WARS offers winter range overlaps and density relative to the current view. The tilted viewport is approximate.                                                                                                                                                                                                                                                                                                                                                                  |
 | Labs and Walkability | Edit a Lab model, compare local clusters, or share model settings with the web. Walkability links carry custom weights and presets.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | BCER                 | Filter by orientation, production and area. The production heatmap can show individual wells. Tap a well and request its detailed records online.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Drinking water       | **Map layers → Water view** switches between facilities by hazard and notices by type, each with a heatmap. Open a facility and request notices, bacteriological or chemical samples when needed. Check the date and the serving system.                                                                                                                                                                                                                                                                                                                                                                     |
+| Drinking water       | **Map layers → Water view** switches between facilities by hazard and notices by type, each with a heatmap. **Map legend → Reference boundaries** shades areas by the facilities or notices listed in them, and starts off as on the site; an area with none listed is never shaded as a zero, because only Northern Health's facilities are listed. Open a facility and request notices, bacteriological or chemical samples when needed. Check the date and the serving system.                                                                                                                            |
 | Monitoring           | Site details and the table include authorization information where available. The visit filter uses the latest recorded visit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Litter               | Filter by category and object. **Hexagons by item count** groups the reports into the web map’s hexagons, which grow as you zoom out. The point heatmap weights reports by item count. Either can be shown with or without the reports. Every point heatmap lowers its strength to suit its own points (`src/lib/mapApps/densityBalance.ts`, shared with the web), so only the busiest places reach the top colour.                                                                                                                                                                                          |
 | Projects             | On iOS, scroll through the story to move the map. On a portrait iPhone, tap a chapter tab to jump, **Map** to expand the map or **Story** to return to your paragraph. Use **Map tools** for layers and offline saving. Explorers list mapped features. Presets offer sections and model controls. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures.                                                                                                                                                                          |
@@ -692,40 +722,55 @@ legend to return to the default. The map shows individual points while a point c
 
 Open **Maps → Ski Hills** or search for **Hart**, **Revelstoke** or **Troll**. Tap the hill name
 to switch hills. To start Field on that hill, long-press the current map in **Maps**
-and choose **Make default**. All three trail maps come with the app. Tap a run or lift,
+and choose **Make default**. A hill loads from the PGMaps website when you open it, and
+the parts already fetched are kept for next time. Tap a run or lift,
 or open **Trails** to find one by name or difficulty. Tap the selection at the
 bottom to see the elevation profile and connecting runs or lifts. Drag along the
 profile to find that spot on the map. Check signs at the hill for current closures.
+
+Choose **… → Online alternatives → Snow and weather** for the seven-day forecast, weather
+alerts and snow reports on the selected hill. The online map follows the theme. Choose
+**Sun**, **Wind**, **Powder**, **Snow** or **Surface** to see one layer at a time. **Report**
+separates dated resort readings from model estimates. **Compare** ranks the three hills
+using the same model. These views require a connection.
 
 At **Troll Resort** near Quesnel, choose **Troll’s Face** for a long run to the base.
 The dashed outline shows the approximate extent of the model. There is no mapped
 descent from the Black T-Bar on Pinegrove Mountain. Follow posted signs at the resort.
 
-Tap **Free ride** or select a run and tap **Ride this run**. All three hills include
-the simulator data, terrain and trees. No separate download is needed. If you
-previously downloaded a hill, tap its name and choose **Remove old download**
-to recover that space. This keeps the built-in ride.
+To use a hill without a signal, tap its name and choose **Save for offline**. The
+copy holds the trail map, 3D terrain, trees and ride: about 12 MB for Hart, 17 MB for
+Troll and 29 MB for Revelstoke. The list marks saved hills. **Update offline copy**
+appears when the website has a newer version, and **Remove offline copy** frees the space.
+A hill that isn't saved needs a connection to open. No hill comes with the app.
+
+Tap **Free ride** or select a run and tap **Ride this run**. The ride uses the saved
+copy, or loads the same files from the website.
 
 Open **… → Plan a route**. Choose the start and finish from the lists or pick
-points on the map. Swap them to plan the return journey. The route, directions,
-profile and ride work with the included data. **Save to Field** asks before
+points on the map. Swap them to plan the return journey. The route, directions
+and profile are worked out on the phone. **Save to Field** asks before
 adding the route to your personal library.
 
-On iOS the hill opens in native 3D with standing trees. Drag with two fingers
+On iOS the hill opens in native 3D. Drag with two fingers
 to tilt it, rotate to look around, and tap **2D map** to flatten it.
 **3D map** raises the terrain again. If native 3D is unavailable, the trails
 stay usable in 2D. Tap **3D online** (**3D** on smaller screens) to open
 the online map inside Field. **… → Terrain** draws contours and six terrain
-overlays from bundled hill data. Hart uses a 2 m grid, Revelstoke a 16 m grid
+overlays from the hill's own data. Hart uses a 2 m grid, Revelstoke a 16 m grid
 and Troll a 12 m grid. The maps share contour styling with the web map, with closer
 intervals and elevation labels as you zoom in. Contours start on and cover the
 hill's own ground. Lines and lettering are bundled.
 
-The mountains around each hill, boundary signs, difficulty badges and lift
-stations are also bundled. Lakes, forest, roads and place names nearby need a
+Boundary signs, difficulty badges and lift stations come with the app. A saved hill
+includes the mountains around it. Lakes, forest, roads and place names nearby need a
 connection. Turn them off with **… → Lakes, forest and roads nearby**.
 
-**Terrain overlay → Ground relief** works offline from the same grid. Pick a view,
+The map starts with the same choices as the website: satellite imagery, single trees and
+avalanche forecasts are off. Turn on **… → Standing trees in 3D** to draw the trees.
+Field remembers what you choose, for every hill, the next time you open the app.
+
+**Terrain overlay → Ground relief** reads the same grid. Pick a view,
 the size of feature to compare over, the light and a water level. The choices follow
 the grid: Hart's 2 m cells can show banks, ditches and old roads. Revelstoke's 16 m
 cells only show ridges, gullies and benches, and the footer says so. Troll's terrain
@@ -758,10 +803,11 @@ adding or changing the module. Older development clients and Android use the
 shared map buttons across the top and the game's own thumb controls.
 
 Test cold launches offline with an installed release build. A development client
-still needs Metro for its JavaScript. The game and stylesheet ship with the app,
-and the simulator loads only the hill files listed in `src/ski/packages.json`.
-After publishing new hill data, run `node apps/mobile/scripts/ski-packages.mjs`
-from the repository root. See [the ski guide](../../docs/ski-hills.md#ski-hills-in-pgmaps-field)
+still needs Metro for its JavaScript. The game and stylesheet ship with the app, and the
+hills do not. The website publishes them at `/data/ski-hills/`, so deploy the site before
+releasing an app that expects new hill files. For a development client, run
+`npm run ski:field-files` from the repository root, serve `public/` and start Metro with
+`EXPO_PUBLIC_PGMAPS_SITE` set to that address. See [the ski guide](../../docs/ski-hills.md#ski-hills-in-pgmaps-field)
 for the offline export test.
 
 ### Open a mini map ZIP
@@ -786,6 +832,9 @@ original file stays untouched. Saved copies appear under **Mini maps** in the Ma
 When you import another ZIP with the same map ID, Field compares it locally and offers
 **Update existing** for a newer revision. Choose **Keep both** to save a separate copy.
 An update preserves the default map. Field never polls a download link.
+The version an update replaced is kept until the next one. Choose **Go back to the previous version**
+under **Mini maps** to return to it, or free its space there. If the newest copy is found damaged, Field
+opens the kept one.
 Search by title, description or layer name, or tap a card to open the map directly.
 With two or more saved Mini maps, tap the title to switch between them.
 Field keeps your location on the map, zoom and orientation when the next map covers that point.
@@ -918,7 +967,7 @@ other maps and web-only choices. Choose **Open web boundary explorer** for the c
 
 The app remembers a choice for each map during the session. Opening an explicit map link starts from the default. Downloads keep the geometry of the saved records. Changing geography and adding reference outlines require an online map.
 
-The defaults in `src/lib/mapApps/defaults.ts` and the sources in `src/lib/mapApps/boundaries.ts` are shared with the website. The opening Labs show Greenest Neighbourhoods, monitors per 1,000 km², and population versus crime density.
+The defaults in `src/lib/mapApps/defaults.ts` and the sources in `src/lib/mapApps/boundaries.ts` are shared with the website. The opening Labs show Greenest Neighbourhoods, monitors per 1,000 km², and population density against park access within a 10-minute walk.
 
 From the repository root, run `node apps/mobile/scripts/lab-inputs.mjs --check` with Playwright Chromium installed or set `CHROME_PATH`. It opens the three web Labs at all three geographies and compares the recipe, selected measures, regional values and colours against the dated mobile snapshot. After reviewing a change, omit `--check` to refresh the snapshot. Run `npm --prefix apps/mobile test -- mapBoundaries` to verify the joins to map geometry.
 
@@ -1159,25 +1208,44 @@ offices, services, people, lockers and the Library's study rooms, and **Offices 
 by kind (`src/indoor/offices.ts`, over the web page's own directory). The card of a chosen place names who
 is there; tap it for their website, UNBC profile or booking page. **Directions**
 accepts a starting point and destination, plans with the web page's rules (added links, door hours, closed
-entrances, plain steps) and says any notice above the steps. A place with only a map location, such as
-a bank of lockers, is reached by the hallway in front of it. `pgmaps-field://indoor?…` takes the web page's
-own `room`, `floor`, `from`, `to`, `profile`, `at` and `instruction`, and the web page's **Open in PGMaps Field** writes it. **Start** follows the trip
+entrances, plain steps) and says any notice above the steps. A bank of lockers can have a mapped approach in the hallway.
+A room with no known approach, such as 04-313, stays in **Find** with a map-only explanation in
+**Directions**. `pgmaps-field://indoor?…` takes the web page's
+place, sign or trip. The web page's **Open in PGMaps Field** carries the chosen route, departure, lift
+or entrance exclusions, washroom stop and instruction. Field plans again with the local campus data.
+If a bookmarked instruction has changed, it opens the overview. **Start** follows the trip
 as the web page does (`docs/indoor-maps.md`, Following a trip): from above with the way ahead up the
 screen, and in 3D only where a lift or stair changes floor. `TripCards.tsx` draws the card with the
 next move, which takes the place of the title row, and the card with the progress line and the
-previous and next buttons (`StepButtons`). `useFollowing` moves the floor drawing once the cards are
+previous and next buttons (`StepButtons`). The floor picker has its own row. Above 120% system
+text size, **I’m lost**, **Repeat** and **Report** stack below the arrows. A new instruction or
+**Repeat** scrolls the cue back into view. `useFollowing` moves the floor drawing once the cards are
 laid out, and `CampusLayers` the outdoor map. **Map information** has Make default, campus sources,
 access notes and visitor licences. **Basemap credits** opens the native attribution dialog for the
 active basemap. **Steps** lists the instructions, access notes and a share action that opens the
-equivalent trip on the web. These are route previews.
-Follow posted restrictions and check access on site.
+equivalent trip on the web. **Slower walking pace** changes the time estimate for this session. It stays
+out of the link. These are route previews. Follow posted restrictions and check access on site.
+
+On a walk, use **I’m lost** to enter a room sign. Check the replacement walk before accepting it.
+You can also preview a detour around a blocked door or lift, compare a shorter outdoor leg and add
+a washroom stop where available. **Report** prepares a note for you to review and share. It does
+not send a location or open a ticket. At the end, **Return to start** plans a new route.
+See [Check an indoor journey](../../docs/indoor-journeys.md) for the web and Field checks.
+After an Expo export, [run the embedded map offline](../../docs/indoor-journeys.md#check-the-map-shipped-in-field)
+with `npm run indoor:check:web -- --field` from the repository root. Add `--project=webkit` for the iOS export.
 
 The map has the web page's marks: defibrillators, first aid, pay stations, parking lots and the rest
-(`src/indoor/marks.ts`). They show from the web's own distances, and none covers another: safety comes first.
+(`src/indoor/marks.ts`). Both clients use the same zoom levels and give a selected place priority,
+followed by safety points, services and other features.
 **Map information → Safety points and reserved parking** adds muster points, help phones, naloxone kits and
 reserved parking, which search finds at any time. **Find a place** also opens two lists. **Library study rooms**
 has each room's free times, read from the library every five minutes while they are on show, and colours the rooms
-by them. **Walking distances** has the closest washroom, way out, lift and stairs to a room, with directions, and colours the
+by them. Choose the visit length and arrival delay to see rooms free for the whole interval.
+**Share** sends only the two time choices. The web map checks the latest openings when the link opens.
+A booking still requires the library's own site. **Building simulation** shows aggregate readings
+from the same scenarios as the browser. No people or devices are tracked.
+
+**Walking distances** has the closest washroom, way out, lift and stairs to a room, with directions, and colours the
 rooms by the walk to a washroom or a way out. A button above **Directions** goes back to the usual colours.
 **Leaving** under **Directions** plans for another day and time; it shows only while a door or an area goes by the
 clock, or when a link carries a time. The editors for places, paths and rooms stay on the web: they write to the

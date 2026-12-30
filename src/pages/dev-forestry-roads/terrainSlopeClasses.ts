@@ -5,6 +5,7 @@
  */
 import type { LocalRaster } from '@/lib/forestry/terrain/localRaster'
 import { roadProjection } from './terrain'
+import { pointInRings } from '@/lib/geo/pointInRing'
 
 export interface SlopeRange {
   minimum: number
@@ -51,14 +52,7 @@ export function slopeRangeIndex(ranges: readonly SlopeRange[], slope: number): n
 }
 
 function insideRings(rings: readonly [number, number][][], x: number, y: number) {
-  let hit = false
-  for (const ring of rings)
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const a = ring[i],
-        b = ring[j]
-      if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit
-    }
-  return hit
+  return pointInRings(x, y, rings)
 }
 
 /**

@@ -3,6 +3,12 @@ import type { ScorePaletteKey } from './constants/paletteTypes'
 import type { BcEnviroScreenFormulaSettings } from './lib/bcEnviroScreenFormula'
 import type { ClimateHealthCategory, ClimateHealthRegion } from './constants/climateHealthMetrics'
 import type { WalkabilitySurfaceModel } from './lib/walkabilitySurface'
+import {
+  AREA_MEASURE_CATEGORY_LABELS,
+  AREA_MEASURE_DESCRIPTION,
+  AREA_MEASURE_LABEL,
+  type AreaMeasureCategory,
+} from './constants/areaMeasureMetrics'
 
 export type ScoreMetricCategory =
   | 'airQuality'
@@ -19,6 +25,7 @@ export type ScoreMetricCategory =
   | 'bcEnviroScreen'
   | 'climateHealth'
   | 'publishedIndex'
+  | AreaMeasureCategory
   | 'custom'
 
 export type ScoreIndexModule =
@@ -144,6 +151,7 @@ export type ScoreMetricFormat =
   | 'rawPercent'
   | 'currency'
   | 'years'
+  | 'minutes'
 export type ScoreNormalizationMethod = 'minMax' | 'winsorizedMinMax' | 'percentile' | 'zScore'
 export type ScoreVisualOutputMode = 'interpolated' | 'binned'
 /**
@@ -227,6 +235,8 @@ export interface ScoreMetricDefinition {
   shortLabel: string
   description: string
   format: ScoreMetricFormat
+  /** The most it counts to; a value there reads as "this or more". */
+  cap?: number
   category: ScoreMetricCategory
   direction: ScoreMetricDirection
   component: ScoreMetricComponent
@@ -371,6 +381,8 @@ export interface RegionDataCounts {
   climateHealthJoinedCount: number
   /** 1 when a published index covers the region. */
   publishedIndexJoinedCount: number
+  /** The area measures joined to the region, by metric key; null where one had nothing to measure. */
+  areaMeasures?: Readonly<Partial<Record<ScoreMetricKey, number | null>>>
 }
 
 export interface RegionEquityAudit {
@@ -481,6 +493,7 @@ export type ScoreDataSource =
   | 'bcEnviroScreen'
   | 'climateHealth'
   | 'publishedIndex'
+  | 'areaMeasure'
 
 export type ScoreFilterKey = 'requireCoverage' | 'requirePopulation' | 'requireParks' | 'limitCrime' | 'limitFoodRisk'
 
@@ -510,8 +523,10 @@ export interface ScenarioComparison {
   referenceTopScore: number
   averageDelta: number
   topChanged: boolean
-  stableTopShare: number
-  averageRankShift: number
+  /** Share of the weight trials that kept the top area; `null` when none were run. */
+  stableTopShare: number | null
+  /** Mean places an area moved across the weight trials; `null` when none were run. */
+  averageRankShift: number | null
   changedMost: Array<{ regionId: string; regionName: string; delta: number }>
   alwaysHighPriority: Array<{ regionId: string; regionName: string }>
   sensitiveRegions: Array<{ regionId: string; regionName: string; rankShift: number }>
@@ -552,6 +567,11 @@ export const SCORE_DATA_SOURCES: Array<{ id: ScoreDataSource; label: string; des
     label: 'Published Indices',
     description: 'MHCCA climate vulnerability by postal area and BC economic profiles by regional district',
   },
+  {
+    id: 'areaMeasure',
+    label: AREA_MEASURE_LABEL,
+    description: AREA_MEASURE_DESCRIPTION,
+  },
 ]
 
 export const METRIC_CATEGORY_LABELS: Record<ScoreMetricCategory, string> = {
@@ -569,5 +589,6 @@ export const METRIC_CATEGORY_LABELS: Record<ScoreMetricCategory, string> = {
   bcEnviroScreen: 'BC EnviroScreen',
   climateHealth: 'Climate & Health',
   publishedIndex: 'Published Indices',
+  ...AREA_MEASURE_CATEGORY_LABELS,
   custom: 'Custom',
 }

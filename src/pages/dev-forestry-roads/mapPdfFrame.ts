@@ -28,6 +28,7 @@ import {
   zoomForScale,
   type FrameProjection,
 } from '@/lib/mapSheet/scale'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type MapPdfFrame = 'view' | 'road' | 'roads' | 'block'
 export type MapPdfOrientation = 'auto' | Orientation
@@ -482,9 +483,6 @@ export const framedScaleLine = (scale: number, centerLat: number, paper: PaperId
   `Scale ${formatScale(scale)} on ${PAPER_SIZES[paper].label}, true at latitude ${Math.abs(centerLat).toFixed(2)} ${
     centerLat < 0 ? 'S' : 'N'
   } | North up | Web Mercator | Georeferenced (EPSG:3857)`
-
-const escapeXml = (value: string) =>
-  value.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c] ?? c)
 
 /**
  * A sketch of the framed page for the preview: the paper, the title, the map box and what falls in

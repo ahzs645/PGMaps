@@ -15,6 +15,7 @@ import type { ChunkedFile, NativeBox } from './largeLaz'
 import { readPointCloudHeader } from './lasHeader'
 import { inspectLas } from './lasInspect'
 import { CHM_MAX_HEIGHT_M, CHM_NEIGHBOUR_BUFFER_M, type ChmGrid, type GroundPoints, type TileChmStats } from './tileChm'
+import { escapeXml } from '@/lib/escapeXml'
 
 /** Changes when the method does, so a record made by another method is made again. */
 export const CHM_METHOD = 'p2r-1m-lidr-v1'
@@ -182,8 +183,6 @@ export function gridSummary(values: Float32Array) {
   return { filledCells: filled, maxHeightM: filled ? max : null }
 }
 
-const xml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
-
 /**
  * A GDAL VRT mosaicking finished tiles of one survey. Their grids sit on whole metres in one CRS, so each
  * places at a whole cell offset; a cell a tile left empty shows the tile under it.
@@ -205,7 +204,7 @@ export function chmVrt(
     const x = Math.round((grid.west - west) / cell),
       y = Math.round((north - grid.north) / cell)
     return `    <ComplexSource>
-      <SourceFilename relativeToVRT="1">${xml(file)}</SourceFilename>
+      <SourceFilename relativeToVRT="1">${escapeXml(file)}</SourceFilename>
       <SourceBand>1</SourceBand>
       <SrcRect xOff="0" yOff="0" xSize="${grid.width}" ySize="${grid.height}"/>
       <DstRect xOff="${x}" yOff="${y}" xSize="${grid.width}" ySize="${grid.height}"/>

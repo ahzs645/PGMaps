@@ -19,7 +19,7 @@ For Field alone, skip `npm run worldgen:checkout`. Recursive checkout skips the 
 On an existing checkout, start with `npm run setup:check`. It reads the local setup without changing it. Check for edits inside submodules before updating them. If you work only on the website you can omit the Field install and expect the combined check to flag it.
 
 - **Website** — `npm run dev` prepares the toolkit and data, then runs Vite. This first preparation can take time, write generated files and access the network. Use the URL Vite prints.
-- **Field** — Follow [Run it](apps/mobile/README.md#run-it) for a development client with the project's native modules. With a compatible client already installed, run `npm --prefix apps/mobile start` in another terminal for Metro. Run Metro from the checkout being edited. [TestFlight releases](apps/mobile/TESTFLIGHT.md) use Xcode Cloud by default, with the Mac mini (`ios-mini`) as fallback.
+- **Field** — Follow [Run it](apps/mobile/README.md#run-it) for a development client with the project's native modules. With a compatible client already installed, run `npm --prefix apps/mobile start` in another terminal for Metro. Run Metro from the checkout being edited. To [release a Field beta from main](apps/mobile/TESTFLIGHT.md#release-from-main-with-a-git-tag), push a fresh `field-testflight-` tag on the tested commit. Xcode Cloud distributes it to both TestFlight groups.
 - **Data** — Collectors and their source notes live in [bcdatamapper](vendor/bcdatamapper). For collector work install its dependencies with `npm --prefix vendor/bcdatamapper ci`. See [data ownership](docs/agent-rules/data.md) before regenerating outputs.
 
 ### Optional local data
@@ -153,6 +153,20 @@ data with a live travel-time heatmap, draggable origins, journey details and
 shared views. See the [map guide](docs/dev-transit.md) and
 [pipeline and city-adaptation guide](docs/transit-pipeline.md) for source ownership,
 rebuilding, coverage checks and the configuration refactor needed for other cities.
+
+## City access
+
+`/dev/access` shows what people can reach without a car, who misses out, what would help and which
+proposed cycle links to build first, for Prince George. See the [method and how to add a
+city](docs/city-access.md), and [how it compares with the Better Places Lab's
+tools](docs/better-places-lab-comparison.md).
+
+Four more pages follow the same lab's ideas for Prince George:
+
+- `/dev/sidewalks` — where sidewalks are too steep or narrow, and main streets with none. [Guide](docs/sidewalks.md).
+- `/dev/tree-change` — trees gone, new and standing across the city, 2019 to 2024. [Guide](docs/tree-change.md).
+- `/dev/bike-parking` — where to put secure bike parking first. [Guide](docs/bike-parking.md).
+- `/dev/visits` — read what people recorded on site, and accept it or not. [Guide](docs/sidewalks.md#visits).
 
 ## Brazil infrastructure
 

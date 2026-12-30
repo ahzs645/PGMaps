@@ -11,11 +11,15 @@ import {
   type RefObject,
 } from 'react'
 import { useAtomValue } from '@effect/atom-react'
+import type { Map as MapGL } from 'maplibre-gl'
+import { groundChanges } from '@pgmaps/geo-toolkit/map/map-ground'
+import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { HANDOFF_NOTE_DELAY_MS } from '@/components/ui/map-raster-handoff'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
-import { useRead } from '@/lib/state/web/hooks'
+import { lastRead } from '@/lib/state/results'
+import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import type { Campus, Floor } from './campus'
 import { pointOnFloor, type RoomTint } from './campusStatsView'
@@ -23,11 +27,13 @@ import type { StatPoint } from './campusStatsTypes'
 import { mainOpenings } from './doorOpenings'
 import { openingOf } from './doorPlaces'
 import type { FacilityLevel } from './facilityRoutes'
-import { withOutsideNow } from './floorOutside'
-import { outsideOf } from './outsideGroups'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
+import type { Theatre } from './hallFrames'
+import { beside, besideWell, edgePoints, evened, floorSurround, type FloorSurround } from './floorSurround'
+import { groundOver, groundPlaces } from './groundOver'
+import { dugIn } from './outdoorPieces'
 import { tapsAt, type Tap } from './editorMapView'
-import { campusShells, closedDoors, closedFaces } from './closedBuildings'
+import { campusShells } from './closedBuildings'
 import { markPath } from './campusMarkIcons'
 import type { CampusMark } from './campusMarks'
 import {
@@ -42,7 +48,6 @@ import {
 } from './floorOverlay'
 import {
   facilityFloorScene,
-  mainFloorScene,
   storeyElevation,
   storeyName,
   venueFrame,
@@ -61,8 +66,8 @@ import { belowToolbar } from './mobileToolbar'
 import type { ShutPlace } from './shutPlaces'
 import { fifthFloorScene } from './fifthFloor'
 import { logoOverlayAtom } from './state/logoPictures'
-import { useBuildingMaterials, useIndoorMaterials } from './state/buildingLook'
-import type { Walking } from './walking'
+import { useIndoorMaterials } from './state/buildingLook'
+import { mainFloorAtom, type FloorAsk } from './state/mainFloor'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
 export type Storeys = Record<Venue, DisplayStorey>
@@ -107,7 +112,7 @@ export function FloorLayers({
   storeys,
   compareFourth,
   shown,
-  steps,
+  theatre,
   doors,
   vestibuleMode,
   indoorPaths,
@@ -125,8 +130,8 @@ export function FloorLayers({
   onCover,
   venue,
   onOpen,
-  entrances,
   standing,
+  whole,
   labels,
   without,
   strength = 1,
@@ -139,8 +144,8 @@ export function FloorLayers({
   storeys: Storeys
   compareFourth: boolean
   shown: boolean
-  /** The theatres' steps instead of a flat floor. */
-  steps: boolean
+  /** The lecture theatres' flat floor, their steps, or those with the seats. */
+  theatre: Theatre
   doors: DoorDisplay
   vestibuleMode: VestibuleMode
   indoorPaths?: IndoorPaths
@@ -164,10 +169,10 @@ export function FloorLayers({
   venue: Venue
   /** Whether that building shows a floor in place of its roof yet. */
   onOpen: (open: boolean) => void
-  /** The paths whose ways in have a door on the outside walls. */
-  entrances: Walking
   /** What stands in the courtyard, from the campus model. */
   standing: ReadonlyRef<Float32Array | undefined>
+  /** The buildings that stay whole, from the campus model. */
+  whole: ReadonlyRef<WholeBuildings>
   /** False leaves the rooms' names out. */
   labels?: boolean
   /** Labels of these ranks are left out. */
@@ -185,37 +190,34 @@ export function FloorLayers({
   const fifth = useRead(reviewFifth ? fifthCampusAtom : fifthCampusIdle)
   const others = useRead(interiorAtom)
   const frames = useMemo(() => new Map(venues.map((v) => [v, venueFrame(v, fit)])), [fit])
-  const materials = useIndoorMaterials(!reviewFifth)
+  // While the materials are on their way no floor is worked out, only to be worked out again with them.
+  const { materials, coming } = useIndoorMaterials(!reviewFifth)
   // The materials are found by the drawing's light colours, and have dark ones of their own.
   const night = dark && !materials
-  const outside = materials ? 'real' : 'simple'
-  const closedLook = useBuildingMaterials()
-  const walls = useMemo(() => closedDoors(entrances), [entrances])
-  const plan = useMemo(
-    () =>
-      main.data &&
-      withOutsideNow(
-        main.data,
-        level,
-        campusShells.main,
-        outsideOf('main'),
-        outside,
-        // The floor's own materials can be here first.
-        outside === 'real' && !closedLook ? undefined : closedFaces(walls, outside === 'real' ? closedLook : undefined),
-      ),
-    [main.data, level, outside, walls, closedLook],
+  const [result, build] = useOwnedRun(mainFloorAtom)
+  const ask = useMemo(
+    (): FloorAsk | undefined =>
+      main.data && !coming && (!reviewFifth || compareFourth)
+        ? {
+            level,
+            drawing: main.data,
+            directory: campus.directory,
+            frame: frames.get('main')!,
+            dark,
+            doors,
+            vestibuleMode,
+            dress: materials?.dressFloorSteps,
+          }
+        : undefined,
+    [main.data, coming, reviewFifth, compareFourth, level, campus, frames, dark, doors, vestibuleMode, materials],
   )
-  const drawing = useMemo(
-    () =>
-      plan &&
-      mainFloorScene(level, plan.drawing, campus.directory, frames.get('main')!, night, doors, vestibuleMode, plan.own),
-    [plan, level, campus, frames, night, doors, vestibuleMode],
-  )
-  const regular = useMemo(
-    () => (drawing && materials ? materials.dressFloor(drawing, dark) : drawing),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the plain drawing already follows `night`
-    [drawing, materials, materials && dark],
-  )
+  useEffect(() => {
+    if (ask) build(ask)
+  }, [ask, build])
+  const built = lastRead(result)
+  // The same floor stays while its doors or its colours change. Another one waits, with the last still drawn.
+  const ready = built.data?.level === level ? built.data : undefined
+  const regular = ready?.scene
   const mainScene = useMemo(() => {
     if (!reviewFifth) return regular
     if (!fifth.data || (compareFourth && !regular)) return undefined
@@ -229,19 +231,19 @@ export function FloorLayers({
   const sport = scene('14')
   const lab = scene('11')
   const facility = (venue: ReturnType<typeof scene>) => {
-    if (!venue) return undefined
+    if (!venue || coming) return undefined
     const drawing = facilityFloorScene(venue.level, venue.floor, venue.frame, night, doors)
     return materials ? materials.dressFloor(drawing, dark) : drawing
   }
   const sportScene = useMemo(
     () => facility(sport),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
-    [sport?.level, sport?.floor, sport?.frame, dark, doors, materials],
+    [sport?.level, sport?.floor, sport?.frame, dark, doors, materials, coming],
   )
   const labScene = useMemo(
     () => facility(lab),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
-    [lab?.level, lab?.floor, lab?.frame, dark, doors, materials],
+    [lab?.level, lab?.floor, lab?.frame, dark, doors, materials, coming],
   )
   const shutHere = useMemo(() => {
     const openings = shut?.some((p) => p.kind && p.floor === level) && main.data ? mainOpenings(main.data) : []
@@ -258,13 +260,14 @@ export function FloorLayers({
   const inspected = useRef<{ scene: DisplayFloor; id: string } | undefined>(undefined)
   const visibleLayers = useRef<DrawnFloor[]>([])
   const [fades] = useState(labelFades)
-  const ready = useRef<DisplayStorey | undefined>(undefined)
+  const reported = useRef<DisplayStorey | undefined>(undefined)
   const open = useRef(false)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
-  useVenueLayer('main', shown, mainScene, steps, strength, drawn, standing)
-  useVenueLayer('14', shown, sportScene, false, strength, drawn)
-  useVenueLayer('11', shown, labScene, false, strength, drawn)
+  const own = mainScene === regular ? ready : undefined
+  useVenueLayer('main', shown, mainScene, theatre, strength, drawn, standing, whole, own?.night ?? night, own?.walls)
+  useVenueLayer('14', shown, sportScene, 'flat', strength, drawn)
+  useVenueLayer('11', shown, labScene, 'flat', strength, drawn)
 
   const overlay = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
     const visible = [...drawn.current.values()].filter((floor) => coverage(floor) > 0)
@@ -273,8 +276,8 @@ export function FloorLayers({
       inspected.current = undefined
     const main = drawn.current.get('main')
     const covered = shown && coverage(main) === 1 ? main?.scene.storey : undefined
-    if (covered !== ready.current) {
-      ready.current = covered
+    if (covered !== reported.current) {
+      reported.current = covered
       onCover(covered)
     }
     const opened = shown && coverage(drawn.current.get(venue)) === 1
@@ -398,7 +401,7 @@ export function FloorLayers({
     return onSeveral(taps, [lng, lat])
   })
   const leave = useEffectEvent(() => {
-    if (ready.current) onCover(undefined)
+    if (reported.current) onCover(undefined)
     if (open.current) onOpen(false)
   })
   useEffect(() => () => leave(), [])
@@ -414,7 +417,7 @@ export function FloorLayers({
     under.after(canvas)
     const context = canvas.getContext('2d')!
     const draw = () => {
-      const { clientWidth: width, clientHeight: height } = under
+      const { width, height } = mapSize(map)
       if (canvas.width !== under.width || canvas.height !== under.height) {
         canvas.width = under.width
         canvas.height = under.height
@@ -482,7 +485,9 @@ export function FloorLayers({
   }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, labels, without, named, marks, areas, shut])
 
   const needsMain = !reviewFifth || compareFourth
-  const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)
+  const unbuilt = needsMain && built.error ? { retry: () => ask && build(ask) } : undefined
+  const problem =
+    shown && (fifth.error ? fifth : needsMain && main.error ? main : (unbuilt ?? (others.error ? others : undefined)))
   if (problem)
     return (
       <div
@@ -491,8 +496,12 @@ export function FloorLayers({
         style={belowToolbar}
         className="absolute left-3 top-28 flex items-center gap-2 rounded-lg border bg-background p-2 text-xs shadow"
       >
-        {fifth.error ? 'Floor 5' : needsMain && main.error ? storeyName(level) : 'The other buildings’ floors'} could
-        not be opened
+        {fifth.error
+          ? 'Floor 5'
+          : needsMain && (main.error || unbuilt)
+            ? storeyName(level)
+            : 'The other buildings’ floors'}{' '}
+        could not be opened
         <Button size="xs" variant="outline" onClick={problem.retry}>
           Retry
         </Button>
@@ -525,30 +534,150 @@ function OpeningFloor({ storey }: { storey: DisplayStorey }) {
   )
 }
 
+/** The closed buildings, for the floors to stay behind those without them. */
+export interface WholeBuildings {
+  /** Those of the joined buildings that stand whole on a floor. */
+  joined?: (storey: DisplayStorey) => Float32Array
+  /** The ones that stand apart, which have no floors here. */
+  apart?: Float32Array
+  /** The roofs and decks under a floor, of the buildings that it opens. */
+  under?: (storey: DisplayStorey) => Float32Array
+}
+
+/** Both together. They change with the look, the year and the doors, so rarely. */
+function wholeOn(whole: ReadonlyRef<WholeBuildings>, storey: DisplayStorey) {
+  let from: WholeBuildings = {}
+  let all: Float32Array | undefined
+  return () => {
+    const { joined, apart } = whole.current ?? {}
+    if (joined === from.joined && apart === from.apart) return all
+    from = { joined, apart }
+    const parts = [joined?.(storey), apart].filter((part) => !!part?.length) as Float32Array[]
+    all = new Float32Array(parts.reduce((sum, { length }) => sum + length, 0))
+    parts.reduce((at, part) => (all!.set(part, at), at + part.length), 0)
+    return all
+  }
+}
+
+/** What is on the map and hides some of what stands outdoors: the roofs under a floor, and the ground there. */
+function hidesOn(map: MapGL, whole: ReadonlyRef<WholeBuildings>, { storey, frame }: DisplayFloor) {
+  const places = groundPlaces(dugIn)
+  let heights: number[] = []
+  let ground = new Float32Array()
+  let from: { under?: WholeBuildings['under']; ground?: Float32Array } = {}
+  let all: Float32Array | undefined
+  const changed = groundChanges(map)
+  const update = () => {
+    if (!changed()) return
+    const next = places.map((at, i) => map.queryTerrainElevation(at) || (heights[i] ?? 0))
+    if (next.every((h, i) => Math.abs(h - heights[i]) < 0.05)) return
+    heights = next
+    ground = groundOver(frame, dugIn, places, next)
+    map.triggerRepaint()
+  }
+  update()
+  map.on('idle', update)
+  return {
+    current() {
+      const { under } = whole.current ?? {}
+      if (from.ground === ground && from.under === under) return all
+      from = { under, ground }
+      const roofs = under?.(storey) ?? new Float32Array()
+      all = new Float32Array(roofs.length + ground.length)
+      all.set(roofs)
+      all.set(ground, roofs.length)
+      return all
+    },
+    stop: () => void map.off('idle', update),
+  }
+}
+
+/** The ground beside a floor of the joined buildings, read again whenever the map has settled. */
+function groundBesideFloor(map: MapGL, { storey, frame }: DisplayFloor, dark: boolean) {
+  const pieces = edgePoints(storey)
+  const places = pieces.map((piece) => piece.map((point) => frame.at(...beside(point))))
+  let heights: number[][] = []
+  let around: FloorSurround | undefined
+  const changed = groundChanges(map)
+  const update = () => {
+    if (!changed()) return
+    // Zero is ground that is not here yet.
+    const next = places.map((pair, i) => pair.map((at, k) => map.queryTerrainElevation(at) || (heights[i]?.[k] ?? 0)))
+    if (around && next.every((pair, i) => pair.every((h, k) => Math.abs(h - heights[i][k]) < 0.02))) return
+    heights = next
+    around = floorSurround(
+      frame,
+      storey,
+      dark,
+      pieces,
+      evened(pieces, next as [number, number][], (point) => besideWell(storey, point)),
+    )
+    map.triggerRepaint()
+  }
+  // A slow map is busy for long after its ground is there.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const early = () => {
+    timer ??= setTimeout(() => {
+      timer = undefined
+      update()
+    }, 400)
+  }
+  const settled = () => {
+    map.off('render', early)
+    clearTimeout(timer)
+    update()
+  }
+  update()
+  map.on('render', early)
+  map.on('idle', settled)
+  return {
+    current: () => around,
+    stop() {
+      map.off('render', early)
+      map.off('idle', settled)
+      clearTimeout(timer)
+    },
+  }
+}
+
 function useVenueLayer(
   venue: Venue,
   shown: boolean,
   scene: DisplayFloor | undefined,
-  steps: boolean,
+  theatre: Theatre,
   strength: number,
   held: RefObject<Map<Venue, DrawnFloor>>,
   standing?: ReadonlyRef<Float32Array | undefined>,
+  whole?: ReadonlyRef<WholeBuildings>,
+  dark = false,
+  /** What hides the ground under the scene, where it is worked out already. */
+  walls?: Float32Array<ArrayBuffer>,
 ) {
   const { map, isLoaded } = useMap()
   const count = useRef(0)
   useEffect(() => {
     if (!map || !isLoaded || !scene) return
     const drawn = held.current
+    const ground = whole && groundBesideFloor(map, scene, dark)
+    const hides = whole && hidesOn(map, whole, scene)
+    const stop = () => {
+      ground?.stop()
+      hides?.stop()
+    }
     const layer = floorLayer(
       `unbc-floor-${venue}-${count.current++}`,
       scene,
       campusShells[venue],
       () => standing?.current ?? undefined,
+      whole && wholeOn(whole, scene.storey),
+      ground?.current,
+      hides?.current,
+      walls,
     )
     const current = { scene, layer, previous: drawn.get(venue)?.layer }
     map.addLayer(layer)
     drawn.set(venue, current)
-    if (!current.previous) return
+    if (!current.previous) return stop
     // Only a change of drawing retires a layer. Zooming back out keeps the buffers ready.
     const retire = () => {
       map.off('render', clear)
@@ -560,16 +689,19 @@ function useVenueLayer(
       if (!current.previous || floorReplaced(layer, current.previous)) retire()
     }
     map.on('render', clear)
-    return retire
-  }, [map, isLoaded, scene, venue, held, standing])
+    return () => {
+      stop()
+      retire()
+    }
+  }, [map, isLoaded, scene, venue, held, standing, whole, dark, walls])
   useEffect(() => {
     const floor = held.current.get(venue)
     floor?.layer.setShown(shown)
     if (!shown) floor?.previous?.setShown(false)
-    floor?.layer.setSteps(steps)
+    floor?.layer.setTheatre(theatre)
     floor?.layer.setStrength(strength)
     floor?.previous?.setStrength(strength)
-  }, [map, isLoaded, steps, strength, shown, scene, venue, held])
+  }, [map, isLoaded, theatre, strength, shown, scene, venue, held])
   useEffect(() => {
     if (!map || !isLoaded) return
     const drawn = held.current

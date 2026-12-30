@@ -5,7 +5,7 @@
 import ground from '../campus-ground.json'
 import { facilityUses } from '../facilityPalette'
 import { fromHall, hallFaces } from '../hallFrames'
-import { halls } from '../indoorMaterials'
+import { halls } from './halls'
 import type { DrawingFloor } from '../interiorDrawing'
 import { facilityFloorScene, venueOf, type Storey } from '../mapFloors'
 import type { FacilityLevel } from '../facilityRoutes'
@@ -73,6 +73,7 @@ const upright = (a: Spot, b: Spot, low: number, high: number, material: string):
     to: Math.max(...along),
     low,
     high,
+    drop: 0,
   }
 }
 

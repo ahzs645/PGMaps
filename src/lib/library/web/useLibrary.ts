@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import { parseKmlText } from '@/lib/geoFileImport'
 import { looksLikeShareFile, readShareFile, readShareLink } from '@/lib/share/envelope'
 import { SITE_CONFIG } from '@/lib/siteConfig'
-import { itemsFromFile } from '../files'
+import { isFitFile } from '@/lib/fieldNotes/watch'
+import { articleTracks, downloadTrail, trailAddress } from '../links/trailDownload'
+import { itemsFromFile, itemsFromFit } from '../files'
 import { readShareAsList } from '@/lib/trips/share'
 import { planListImport, type ListImportPlan } from '../share'
 import type { LibraryItemInput, LibraryRecords } from '../model'
@@ -52,10 +54,28 @@ export function pendingFromLink(link: string, records: LibraryRecords): PendingI
   }
 }
 
-export function pendingFromFile(name: string, text: string, records: LibraryRecords, at: string): PendingImport {
+export async function pendingFromAddress(text: string, records: LibraryRecords): Promise<PendingImport> {
+  const trail = trailAddress(text)
+  if (!trail) return pendingFromLink(text, records)
+  const read = await downloadTrail(trail, fetch)
+  return { kind: 'file', name: trail.name.replace(/\.gpx$/i, ''), ...read }
+}
+
+export function pendingFromFile(name: string, data: Uint8Array, records: LibraryRecords, at: string): PendingImport {
+  const fit = isFitFile(name, data)
+  const text = fit ? '' : new TextDecoder().decode(data)
+  // Only read the saved map data. Never parse a downloaded page as live DOM.
+  if (/\.html?$/i.test(name)) {
+    const canonical = /<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i.exec(text)
+    const page = canonical && trailAddress(canonical[1])
+    if (!page?.article) throw Error('Choose a saved Hiking Prince George page with a trail map, or a GPX file.')
+    return { kind: 'file', name: page.name.replace(/\.gpx$/i, ''), ...articleTracks(text, page.url) }
+  }
   if (looksLikeShareFile(text))
     return { kind: 'share', from: 'file', plan: planListImport(records, readShareAsList(readShareFile(text))) }
-  const read = itemsFromFile(name, text, { at, kml: (kml) => parseKmlText(kml).collection })
+  const read = fit
+    ? itemsFromFit(name, data)
+    : itemsFromFile(name, text, { at, kml: (kml) => parseKmlText(kml).collection })
   if (!read.items.length) throw Error(`No points, lines or areas in ${name}.`)
   return { kind: 'file', name: name.replace(/\.[^.]+$/, ''), items: read.items, skipped: read.skipped }
 }

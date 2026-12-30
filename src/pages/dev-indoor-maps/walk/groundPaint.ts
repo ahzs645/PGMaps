@@ -44,9 +44,9 @@ export function groundPaint(shapes: GroundShapes, paving: Paving, site: unknown,
   for (const { properties, geometry } of paving.features as Named[]) {
     const { kind, turn = 0, wide = 0.02 } = properties
     if (kind === 'pavers') lay(kind + turn, geometry)
-    else if (kind === 'old' || kind === 'stone') lay(kind, geometry)
+    else if (kind === 'old' || kind === 'stone' || kind === 'chips') lay(kind, geometry)
     else if (kind === 'centre') linesOf(geometry).forEach((line) => draw('yellow', line.map(at), PAINT))
-    else if (kind === 'band' || kind === 'joint' || kind === 'crack')
+    else if (kind === 'band' || kind === 'joint')
       for (const line of linesOf(geometry)) draw(kind === 'band' ? kind : 'joint', line.map(at), Math.max(wide, JOINT))
   }
   for (const { properties, geometry } of groundLines(shapes, paving).features)

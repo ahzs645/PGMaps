@@ -39,18 +39,12 @@ import {
 import { removeSketchVertex } from '@/lib/geo/mapSketch'
 import { cycleVertex, describeMeasurement } from '@/lib/fieldNotes/drawing'
 import { formsAtom, notebookAtom, draftAtom, frameAtom, unsavedAtom, readFieldFileAtom } from '../state/fieldNotes'
+import { toBase64 } from '@/lib/bytes'
 
 const names = { point: 'Point', line: 'Line', polygon: 'Polygon', track: 'GPS track' }
 const icons = { point: MapPin, line: Route, polygon: Pentagon, track: Route }
 const fileType = { extension: '.geojson', mime: 'application/geo+json', description: 'PGMaps field notes' }
 const filename = 'Field-notes.geojson'
-function encodePhoto(data: ArrayBuffer) {
-  const bytes = new Uint8Array(data)
-  let value = ''
-  for (let start = 0; start < bytes.length; start += 16384)
-    value += String.fromCharCode(...bytes.subarray(start, start + 16384))
-  return btoa(value)
-}
 
 function describe(n: FieldNote, drawing = false) {
   if (n.kind === 'point')
@@ -122,12 +116,18 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
               )
           : !photo && /\.gpkg$/i.test(file.name)
             ? async (data) => (await import('@/components/field-notes/openPackage')).openPackage(data, forms, choose)
-            : undefined,
+            : !photo && /\.fit$/i.test(file.name)
+              ? async (data) => {
+                  const watch = await import('@/lib/fieldNotes/watch')
+                  const tracks = watch.fitTracks(new Uint8Array(data))
+                  return watch.watchNotes(tracks, () => crypto.randomUUID(), new Date().toISOString())
+                }
+              : undefined,
       photo,
       capture: photo ? async (data) => (await import('./readCapture')).readCapture(data) : undefined,
       newId: () => crypto.randomUUID(),
       at: new Date().toISOString(),
-      decode: photo ? encodePhoto : (data) => new TextDecoder('utf-8', { fatal: true }).decode(data),
+      decode: photo ? toBase64 : (data) => new TextDecoder('utf-8', { fatal: true }).decode(data),
     })
   }
   useEffect(() => {
@@ -483,7 +483,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
               <FileButton
                 label="Open field notes"
                 disabled={read.waiting || !!pending}
-                accept=".geojson,.json,.gpx,.gpkg,.zip"
+                accept=".geojson,.json,.gpx,.fit,.tcx,.gpkg,.zip"
                 onFiles={(files) => pick(files[0], false)}
               >
                 <FolderOpen />

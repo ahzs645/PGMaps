@@ -1,4 +1,5 @@
 import type { ScoreMetricKey } from '../types'
+import { AREA_MEASURE_PARTS } from './areaMeasureMetrics'
 
 /**
  * The metrics that are worked out from other metrics (`useScoreBuilderMetricRows.ts`), and which ones.
@@ -14,4 +15,5 @@ export const METRIC_PARTS: Readonly<Partial<Record<ScoreMetricKey, readonly Scor
     'cimdSituationalVulnerability',
     'cimdEthnoCulturalComposition',
   ],
+  ...AREA_MEASURE_PARTS,
 }

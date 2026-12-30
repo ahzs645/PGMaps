@@ -9,6 +9,7 @@ import { bridges } from './bridgeDecks'
 import campusGround from './campus-ground.json'
 import { ball, courtyardPieces, courtyardPlaces, LAMP_HEIGHT, lampPosts, lantern } from './courtyard'
 import { arbour, bridge, rotaryPavilion, sculpture } from './gardenPieces'
+import type { Dug } from './groundOver'
 import { hillWall, type HillWall } from './hillWall'
 import type { Frame } from './mapFloors'
 import pieces from './outdoor-pieces.json'
@@ -135,6 +136,26 @@ const along = ({ foot, head, steps }: Flight & { steps?: number }): XY[] =>
     return [foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t]
   })
 const flights = [...stairs, ...ramps]
+
+/** Metres past the ends of a piece from where one still looks at it through the ground. */
+const PAST = 8
+/**
+ * The ground round the pieces that go down into it on one side, by more than half a metre: an open floor draws them over
+ * the map and has to know what of them the ground hides. A test finds one that is missing.
+ */
+export const dugIn: readonly Dug[] = [
+  ...flights
+    .filter(({ id }) => ['neyoh-passage', 'building-20-corner', 'building-03-dock-ramp'].includes(id))
+    .map(({ foot, head }) => [foot, head]),
+  ...bridges.filter(({ id }) => ['barber-bridge', 'waterfall-bridge'].includes(id)).map(({ from, to }) => [from, to]),
+  ...walls.map(({ at, toward, tops }): [XY, XY] => {
+    const [east, north] = placed(toward)(tops.at(-1)![0], 0, 0)
+    return [at, [at[0] + east / (METRE_LAT * Math.cos((at[1] * Math.PI) / 180)), at[1] + north / METRE_LAT]]
+  }),
+].map(([from, to]) => ({
+  at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
+  reach: Math.hypot(...eastNorth(from, to)) / 2 + PAST,
+}))
 
 /** Where each lamp shines from: its post, the place over the ground of the glass itself, and how high that is. */
 export const lampGlasses: readonly { post: XY; at: XY; up: number }[] = [
@@ -291,35 +312,39 @@ export function treads({ steps, landing = [] }: { steps: number; landing?: Landi
   return out
 }
 
-function flight(
-  add: Piece,
-  piece: Flight & { steps?: number; landing?: Landing | Landing[] },
-  grounds: readonly number[],
-  buried: number,
-) {
+type AnyFlight = Flight & { steps?: number; landing?: Landing | Landing[] }
+
+/** How a flight climbs: metres east and north to its head, metres up, and its steps or its one slope. */
+function flightShape(piece: AnyFlight, grounds: readonly number[]) {
   const end = eastNorth(piece.foot, piece.head)
   // The map's ground is too smooth to hold a few steps, and runs under the buildings beside a ramp.
   const climb = grounds[SAMPLES - 1] - grounds[0]
   const steps = STEP * (piece.steps ?? 0)
   // Where the ground climbs nearly as much as the steps, the top one is level with it.
   const rise = piece.rise ?? (climb > 0.6 * steps ? climb : steps)
+  // A ramp is one part, level with the foot at one end and the head at the other.
+  const parts = piece.steps ? treads({ ...piece, steps: piece.steps }) : [{ from: 0, to: 1, up: 1 }]
+  return { end, rise, parts }
+}
+/** What a flight is over its foot, just over the ground, which would otherwise show through. */
+const OVER = 0.05
+
+function flight(add: Piece, piece: AnyFlight, grounds: readonly number[], buried: number) {
+  const { end, rise, parts } = flightShape(piece, grounds)
   /** The ground over the foot. Beside a ramp it is level with the foot. */
   const land = (t: number) => {
     if (piece.rise) return 0
     const i = Math.min(SAMPLES - 2, Math.floor(t * (SAMPLES - 1)))
     return grounds[i] + (grounds[i + 1] - grounds[i]) * (t * (SAMPLES - 1) - i) - grounds[0]
   }
-  // A ramp is one part, level with the foot at one end and the head at the other.
-  const parts = piece.steps ? treads({ ...piece, steps: piece.steps }) : [{ from: 0, to: 1, up: 1 }]
   for (const [i, { from: a, to: b, up }] of parts.entries()) {
-    // Just over the ground, which would otherwise show through.
     const [low, high] = [piece.steps ? rise * up : 0, rise * up]
     // Alternate steps differ a little, so a flight still reads as steps from above.
     const stone = piece.steps && i % 2 ? (CONCRETE.map((c) => c - 16) as unknown as RGB) : CONCRETE
     bar(
       add,
-      [end[0] * a, end[1] * a, low + 0.05],
-      [end[0] * b, end[1] * b, high + 0.05],
+      [end[0] * a, end[1] * a, low + OVER],
+      [end[0] * b, end[1] * b, high + OVER],
       piece.width,
       high - Math.min(land(a), land(b)) + 0.05 + buried,
       stone,
@@ -327,6 +352,43 @@ function flight(
   }
   const under = (t: number) => parts.find(({ to }) => t < to) ?? parts[parts.length - 1]
   rail(add, piece, end, (t) => rise * (piece.steps ? under(t).up : t) + 0.05)
+}
+
+/** The height that a flight's foot stands at, over the sea. */
+const footOf = (piece: AnyFlight, grounds: readonly number[]) =>
+  piece.low === undefined ? grounds[0] : campusGround.floor1 + piece.low
+
+/** The edges of every outdoor step and ramp, as lines of places with their heights over the sea. `grounds` is as for `standingVertices`. */
+export function flightLines(grounds: readonly number[]): [lng: number, lat: number, height: number][][] {
+  const first = courtyardPlaces.length + lights.length
+  return flights.flatMap((piece: AnyFlight, i) => {
+    const own = grounds.slice(first + i * SAMPLES, first + (i + 1) * SAMPLES)
+    const { end, rise, parts } = flightShape(piece, own)
+    const run = Math.hypot(...end)
+    const base = footOf(piece, own) + OVER
+    const at = (t: number, side: number, up: number): [number, number, number] => {
+      const off = (side * piece.width) / 2 / run
+      const [east, north] = [end[0] * t - end[1] * off, end[1] * t + end[0] * off]
+      const { foot } = piece
+      return [
+        foot[0] + east / (METRE_LAT * Math.cos((foot[1] * Math.PI) / 180)),
+        foot[1] + north / METRE_LAT,
+        base + up,
+      ]
+    }
+    const across = (t: number, up: number) => [at(t, -1, up), at(t, 1, up)]
+    if (!piece.steps) return [[...across(0, 0), ...across(1, rise).reverse(), at(0, -1, 0)]]
+    return [
+      ...parts.map(({ from, up }) => across(from, rise * up)),
+      ...[-1, 1].map((side) =>
+        parts.flatMap(({ from, to, up }, k) => [
+          at(from, side, rise * (parts[k - 1]?.up ?? 0)),
+          at(from, side, rise * up),
+          at(to, side, rise * up),
+        ]),
+      ),
+    ]
+  })
 }
 
 const PANEL: RGB = [216, 180, 132]
@@ -337,6 +399,10 @@ const SHELL: RGB = [30, 98, 70]
 const WHITE: RGB = [232, 240, 235]
 const SMOKED: RGB = [118, 112, 106]
 
+/** The bus shelter's wood has a clear orange stain, brighter than other timber on the campus. */
+const STAINED: RGB = [208, 114, 48]
+/** Metres from one of its narrow boards to the next. */
+const BOARD = 0.13
 /** Metres in from a shelter's eaves to its walls, along and across. */
 const EAVES = [1.3, 1.2]
 /** Its glazing goes from the sill to the lintel, and boards from there to the roof. */
@@ -363,7 +429,7 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
     const [from, to] = [i, i + 1].map((k) => (k / strips - 0.5) * length)
     for (const [down, colour] of [
       [0, ROOF],
-      [0.1, TIMBER],
+      [0.1, STAINED],
     ] as const) {
       const [left, right] = [-width / 2, width / 2]
       slab(
@@ -384,7 +450,7 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
 
   const [far, out] = [length / 2 - EAVES[0], width / 2 - EAVES[1]]
   type Spot = readonly [ahead: number, right: number]
-  const post = (spot: Spot, wide = 0.2) => upright(add, at(...spot, 0), top(...spot) - 0.2, wide, TIMBER)
+  const post = (spot: Spot, wide = 0.2) => upright(add, at(...spot, 0), top(...spot) - 0.2, wide, STAINED)
   /** Boards with gaps from the lintel to the roof. */
   const boards = (a: Spot, b: Spot) => {
     const run = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -396,18 +462,18 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
       const [x, y] = [from, to].map((s) => top(...s) - 0.2)
       slab(add, [corner(from, LINTEL), corner(to, LINTEL), corner(to, y), corner(from, x)], colour)
     }
-    for (let along = 0; along < run - 0.01; along += 0.3) {
-      fill(spot(along), spot(Math.min(run, along + 0.3)), BEAM, 0)
-      for (const aside of [-0.05, 0.05]) fill(spot(along + 0.03), spot(Math.min(run, along + 0.2)), TIMBER, aside)
-    }
-    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.16, 0.12, TIMBER)
+    fill(a, b, BEAM, 0)
+    for (let along = 0; along < run - 0.01; along += BOARD)
+      for (const aside of [-0.05, 0.05])
+        fill(spot(along + 0.02), spot(Math.min(run, along + BOARD - 0.02)), STAINED, aside)
+    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.16, 0.12, STAINED)
   }
   /** A sill, and thin posts between so many panes. */
   const glazed = (a: Spot, b: Spot, panes: number) => {
-    bar(add, at(...a, SILL), at(...b, SILL), 0.18, SILL - 0.14, TIMBER)
+    bar(add, at(...a, SILL), at(...b, SILL), 0.18, SILL - 0.14, STAINED)
     for (let k = 1; k < panes; k++) {
       const [x, y] = [0, 1].map((i) => a[i] + ((b[i] - a[i]) * k) / panes)
-      upright(add, at(x, y, 0), LINTEL, 0.09, TIMBER)
+      upright(add, at(x, y, 0), LINTEL, 0.09, STAINED)
     }
   }
   const [near, middle, door, end]: Spot[] = [-far, -far + 4.4, far - DOORWAY, far].map((ahead) => [ahead, -out])
@@ -427,7 +493,7 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
   boards(end, backFar)
   // A beam under the roof along the front, out to the eaves.
   for (const side of [-out, out])
-    bar(add, under(-length / 2 + 0.4, side, 0.1), under(length / 2 - 0.4, side, 0.1), 0.14, 0.3, TIMBER)
+    bar(add, under(-length / 2 + 0.4, side, 0.1), under(length / 2 - 0.4, side, 0.1), 0.14, 0.3, STAINED)
   // The screens inside the doorways.
   for (const [a, b] of [
     [
@@ -440,11 +506,11 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
     ],
   ] as [Spot, Spot][]) {
     glazed(a, b, 2)
-    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.12, 0.12, TIMBER)
-    for (const spot of [a, b]) upright(add, at(...spot, 0), LINTEL + 0.06, 0.14, TIMBER)
+    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.12, 0.12, STAINED)
+    for (const spot of [a, b]) upright(add, at(...spot, 0), LINTEL + 0.06, 0.14, STAINED)
   }
   // The back: boards outside, light panels inside, and the bench along it.
-  slab(add, [at(-far, out, 0.14), at(far, out, 0.14), under(far, out, 0.2), under(-far, out, 0.2)], TIMBER)
+  slab(add, [at(-far, out, 0.14), at(far, out, 0.14), under(far, out, 0.2), under(-far, out, 0.2)], STAINED)
   bar(add, at(-far + 0.1, out - 0.08, LINTEL), at(far - 0.1, out - 0.08, LINTEL), 0.05, LINTEL - 0.2, PANEL)
   bar(add, at(-far + 1.6, out - 0.45, 0.48), at(far - 1.6, out - 0.45, 0.48), 0.45, 0.14, PANEL)
   for (const ahead of [-far + 1.9, 0, far - 1.9])
@@ -645,7 +711,7 @@ export function standingVertices(
     for (const piece of flights) {
       const own = grounds.slice(next, (next += SAMPLES))
       if (without?.has(piece.id) || (!buried && piece.overRooms)) continue
-      flight(start(piece.foot, piece.low === undefined ? own[0] : campusGround.floor1 + piece.low), piece, own, buried)
+      flight(start(piece.foot, footOf(piece, own)), piece, own, buried)
     }
     for (const shelter of shelters) {
       const add = start(shelter.at, grounds[next++])

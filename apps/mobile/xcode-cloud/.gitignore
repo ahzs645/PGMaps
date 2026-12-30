@@ -1,8 +1,11 @@
-# Only Xcode's product discovery files and CI hooks are versioned here.
+# Only Xcode's product discovery files, CI hooks and tester notes are versioned here.
 # The post-clone hook regenerates the application from Expo config.
 /*
 !/.gitignore
 !/ci_scripts/
+!/TestFlight/
+/TestFlight/*
+!/TestFlight/WhatToTest.*.txt
 !/PGMapsField.xcworkspace/
 !/PGMapsField.xcodeproj/
 !/PGMapsField/

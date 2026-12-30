@@ -6,13 +6,7 @@
  */
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
-
-/** A day as PGMaps records it: `YYYY-MM-DD` in this device's time zone. */
-export function localDayOf(millis: number): string {
-  const d = new Date(millis)
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
-}
+import { localDayOf } from '../localDay'
 
 /** Today, in this device's time zone, from the runtime's clock. */
 export const localDay: Effect.Effect<string> = Effect.map(Clock.currentTimeMillis, localDayOf)

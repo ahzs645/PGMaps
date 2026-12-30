@@ -30,6 +30,7 @@ import {
   type PolygonGeometry,
   type PreparedPolygons,
 } from './visibility'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 type Box = [number, number, number, number]
 
@@ -553,13 +554,7 @@ const ringArea = (ring: Ring) => {
 }
 
 const inRing = (ring: Ring, x: number, y: number) => {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(x, y, ring)
 }
 
 /** Douglas–Peucker on an open polyline, keeping both ends. */

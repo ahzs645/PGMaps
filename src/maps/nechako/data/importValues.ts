@@ -1,3 +1,5 @@
+import { sha256Hex } from '@/lib/sha256'
+
 /** JSON integers outside JavaScript's exact range remain decimal strings. */
 export function parseImportJson(text: string): unknown {
   let quoted = false
@@ -31,8 +33,7 @@ export function parseImportJson(text: string): unknown {
 
 export async function sha256Bytes(value: Blob | Uint8Array): Promise<string> {
   const bytes = value instanceof Blob ? await value.arrayBuffer() : new Uint8Array(value).buffer
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return await sha256Hex(bytes)
 }
 
 export function importFilename(name: string, fallback = 'attachment.bin'): string {

@@ -1,16 +1,16 @@
 // npm run ski:check [-- --export apps/mobile/dist] [-- --strict]
-// Compare client data, routing and the packaged ride for every registered hill.
+// Compare client data, routing and the ride for every registered hill, with the files Field loads from the site.
+// With an export, make sure that no hill is packed into the app: a phone downloads the ones it opens.
 // Reviewed missing connections are reported. Any change to those sets fails.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createServer } from 'vite'
 import { parseArgs } from 'node:util'
+import { hillSources } from './build-field-files.mjs'
 
 const { values: flags } = parseArgs({ options: { export: { type: 'string' }, strict: { type: 'boolean' } } })
-const req = createRequire(resolve('package.json'))
 const registry = JSON.parse(readFileSync('scripts/ski-hills/hills.json', 'utf8'))
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -22,11 +22,7 @@ if (flags.export) {
   const { fileMetadata } = json(join(flags.export, 'metadata.json'))
   for (const platform of ['ios', 'android']) {
     assert(fileMetadata[platform], 'Export lacks ' + platform)
-    hashes[platform] = new Set(
-      fileMetadata[platform].assets
-        .filter((a) => ['ski', 'pmtiles', 'webp'].includes(a.ext))
-        .map((a) => sha(readFileSync(join(flags.export, a.path)))),
-    )
+    hashes[platform] = new Set(fileMetadata[platform].assets.map((a) => sha(readFileSync(join(flags.export, a.path)))))
   }
 }
 
@@ -52,6 +48,23 @@ const server = await createServer({
 const load = (file) => server.ssrLoadModule('/' + file)
 const web = (file) => load('src/pages/dev-ski-hills/' + file + '.ts')
 const results = []
+
+/** The summer files belong together: every trail and lift is on the painted map, and the lifts said to run are the hill's. */
+function checkSummer({ id, summer, summerUrl, summerTrailMapUrl }, map) {
+  const { trails, liftTops, osmDate } = json(summerUrl.slice(1))
+  const painted = json(summerTrailMapUrl.slice(1))
+  const [whole] = painted.pictures
+  const ids = (of) => of.map((one) => one.id).sort()
+  const again = id + ' summer: run build_summer.py, then build_trail_map.py --summer'
+  assert.equal(painted.osmDate, osmDate, again)
+  assert.deepEqual(Object.keys(whole.runs).sort(), ids(trails), again)
+  assert.deepEqual(Object.keys(whole.lifts).sort(), ids(map.lifts), again)
+  assert.deepEqual(Object.keys(liftTops).sort(), ids(map.lifts), again)
+  for (const trail of trails) assert.equal(whole.runs[trail.id].parts.length, trail.parts.length, again)
+  for (const { images } of painted.pictures)
+    for (const image of Object.values(images)) assert(readFileSync(data + '/' + image).length > 0)
+  for (const lift of summer?.lifts ?? []) assert(ids(map.lifts).includes(lift), id + ' has no summer lift ' + lift)
+}
 try {
   const { HILLS, hillById } = await web('hills')
   const { skiDestinations } = await web('skiDestinations')
@@ -76,13 +89,16 @@ try {
       .sort(),
     'Ride folders',
   )
-  const raw = new Set(req('./apps/mobile/plugins/rawFiles.js').map((entry) => entry.file))
   for (const entry of HILLS) {
     const { id, name, ride } = entry
     const folder = join(game, 'public/hills', ride.package)
     const mapPath = data + '/' + id + '.json'
     const map = json(mapPath)
-    const field = trails(id)
+    const sources = hillSources(id, ride.package, pin)
+    const field = trails(id, {
+      data: JSON.parse(sources['map.json']),
+      report: sources['report.json'] ? JSON.parse(sources['report.json']) : null,
+    })
     const hill = loadPackage(ride.package)
     assert(
       map.runs.some((r) => r.id === registry[id].sampleRun && r.name),
@@ -93,7 +109,6 @@ try {
     assert.equal(hillById(id)?.id, id)
     assert.equal(entry.url, '/' + mapPath)
     assert.equal(map.id, id)
-    assert(raw.has(mapPath), 'Missing Metro map for ' + id)
     assert.deepEqual(field.data, map)
     assert.deepEqual(field.report, entry.reportUrl ? json(entry.reportUrl.slice(1)) : null)
     for (const key of Object.keys(field.destination))
@@ -119,6 +134,12 @@ try {
     assert.equal(entry.coverUrl, '/' + data + '/' + id + '-cover.webp')
     assert.equal(entry.treesUrl, '/' + data + '/' + id + '-trees.bin')
     assert(readFileSync(entry.coverUrl.slice(1)).length > 0)
+    assert.equal(entry.trailMapUrl, '/' + data + '/' + id + '-trail-map.json')
+    const trailMap = json(entry.trailMapUrl.slice(1))
+    assert.equal(trailMap.osmDate, map.osmDate, id + ' trail map is older than its runs: run build_trail_map.py')
+    for (const { images } of trailMap.pictures)
+      for (const image of Object.values(images)) assert(readFileSync(data + '/' + image).length > 0)
+    checkSummer(entry, map)
     const buffer = readFileSync(entry.treesUrl.slice(1))
     const forest = readForest(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength))
     expected.set('map trees', sha(buffer))
@@ -126,22 +147,17 @@ try {
       const file = 'cover-' + id + suffix + '.webp'
       expected.set(file, sha(readFileSync('apps/mobile/assets/ski/' + file)))
     }
-    const far = readFileSync(data + '/' + id + '-land.bin')
-    if (flags.export) {
-      // Same cache key as Metro. Compare the individual archive, not just the archive count.
-      const version = sha(Buffer.concat([readFileSync('apps/mobile/plugins/skiAssets.js'), far])).slice(0, 10)
-      const archive = readFileSync('apps/mobile/.expo/indoor/' + id + '-' + version + '-' + pin.revision + '.pmtiles')
-      assert.equal(archive.subarray(0, 7).toString(), 'PMTiles')
-      expected.set('terrain archive', sha(archive))
-      for (const [os, set] of Object.entries(hashes))
-        for (const [file, digest] of expected) assert(set.has(digest), os + ' missing ' + id + ' ' + file)
-    }
+    assert(existsSync(data + '/' + id + '-land.bin'), 'Missing land round ' + id)
+    const offered = new Set(Object.values(sources).map(sha))
+    for (const [file, digest] of expected) assert(offered.has(digest), 'Field cannot load ' + id + ' ' + file)
+    for (const [os, set] of Object.entries(hashes))
+      for (const [file, digest] of expected) assert(!set.has(digest), os + ' packs ' + id + ' ' + file)
 
     const items = hillItems(map, name)
     assert.deepEqual(items, field.items)
     assert.equal(new Set(items.map((i) => i.id)).size, items.length)
     const w = joinWinterHill(hill, items)
-    const native = await plannerHill(field.items, async (file) => new Uint8Array(readFileSync(join(folder, file))))
+    const native = await plannerHill(field.items, async (file) => new Uint8Array(sources[file]))
     assert.deepEqual(native.places, w.places, id + ' planner choices')
     const byWays = map.runs.flatMap((r) => r.parts)
     assert.deepEqual(byWays.map((p) => p.way).sort(), hill.runs.map((r) => r.osmWayId).sort())
@@ -229,7 +245,7 @@ try {
       mapTrees: forest.count,
       rideTrees: hill.trees.length,
       files: Object.keys(files).length,
-      verifiedPerPlatform: flags.export ? expected.size : null,
+      fieldFiles: Object.keys(sources).length + 1,
       approximateExtent: Boolean(map.approximateExtent),
       down: plan(summit, base),
       up: plan(base, summit),

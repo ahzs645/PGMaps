@@ -43,13 +43,20 @@ const corners: [number, number, number][] = [
   [-38.752, 134.228, 605],
   [41.653, 165.557, 388],
 ]
+/**
+ * Metres east and north from the City's outline to the walls that the laser survey of July 2024 shows. The outline is
+ * drawn 0.4 m too far north: 156 walls of eight buildings agree (docs/indoor-maps.md, "Where the main buildings stand").
+ */
+export const TO_SURVEY = [-0.11, -0.42] as const
+
 export const original: GeoreferenceProject = {
   title: 'UNBC · 3333 University Way',
   schema: GEOREFERENCE_SCHEMA,
   pixelConvention: PIXEL_CONVENTION,
   fitCrs: FIT_CRS,
   source: {
-    id: 'unbc-187676-' + shellHash,
+    // `survey-2024`: a draft saved in a browser before the move would undo it.
+    id: 'unbc-187676-survey-2024-' + shellHash,
     width: 1121,
     height: 2081,
     url: null,
@@ -63,10 +70,13 @@ export const original: GeoreferenceProject = {
   points: corners.map(([x, z, i], n) => ({
     id: 'corner-' + i,
     pixel: pixel(x, z),
-    coordinate: [ring[i][0], ring[i][1]],
+    coordinate: [ring[i][0] + TO_SURVEY[0] / 65_600, ring[i][1] + TO_SURVEY[1] / 111_250],
     role: n < 6 ? 'control' : 'check',
     enabled: true,
-    provenance: { kind: 'manual', description: 'City of Prince George building 187676, exterior vertex ' + i },
+    provenance: {
+      kind: 'manual',
+      description: 'City of Prince George building 187676, exterior vertex ' + i + ', moved to the survey',
+    },
   })),
 }
 

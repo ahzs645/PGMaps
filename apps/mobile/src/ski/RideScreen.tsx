@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react'
-import { toByteArray } from 'base64-js'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { fromByteArray, toByteArray } from 'base64-js'
 import { ActivityIndicator, AppState, Modal, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -8,7 +8,9 @@ import { RideButton, nativeThumbs } from '../components/native/RideButton'
 import { Glass } from '../components/Glass'
 import { useLiveAction } from '../components/useLiveAction'
 import { useTheme } from '../components/theme'
-import type { RideFiles, RideSource } from './storage'
+import { rideNames } from './catalogue'
+import type { OpenHillFiles } from './storage'
+import type { HillCredit } from './trails'
 import { shareTable } from '../features/map/shareTable'
 import { RideMenu } from './RideMenu'
 import {
@@ -37,10 +39,10 @@ const dom = {
 }
 type Props = RideSettings & {
   place: { lng: number; lat: number }
-  files: RideFiles
+  files: OpenHillFiles
+  credits: HillCredit[]
   plan?: PlannedRide
   run: string | null
-  source: RideSource
   close(): void
 }
 
@@ -61,7 +63,6 @@ export function RideScreen(props: Props) {
         <RideSurface
           key={attempt}
           {...props}
-          source={attempt ? 'online' : props.source}
           retry={() => retry(attempt + 1)}
           options={options}
           showOptions={showOptions}
@@ -77,9 +78,9 @@ function RideSurface({
   conditions,
   changeConditions,
   files,
+  credits,
   run,
   plan,
-  source,
   retry,
   close,
   options,
@@ -118,9 +119,9 @@ function RideSurface({
     // The web view can start over, when iOS takes its memory back or a file changes: it reads the hill again.
     if (!transfer.current || transfer.current.signal.aborted) transfer.current = new AbortController()
     const controller = transfer.current
-    const bytes = await files.read(name, source, controller.signal)
-    if (source === 'online') setLoaded((count) => count + 1)
-    return bytes
+    const bytes = await files.bytes(name, controller.signal)
+    setLoaded((count) => count + 1)
+    return fromByteArray(bytes)
   })
   const controls = useLiveAction(async (next: RideControlState) => setState(next))
   const report = useLiveAction(async (status: 'close' | 'ready' | 'failed' | 'loading', message?: string) => {
@@ -146,8 +147,10 @@ function RideSurface({
   useEffect(() => {
     if (!ready && !error) return () => transfer.current?.abort()
   }, [ready, error])
-  const { id } = files.pack
-  const fileCount = files.pack.files.length
+  const { id, offline } = files
+  const names = useMemo(() => rideNames(files.hill), [files])
+  // The trail map's own file comes with the simulator's.
+  const fileCount = names.length + 1
   return (
     <>
       {/* iOS captures the previous status bar as the modal opens. Hide it once play starts. */}
@@ -160,6 +163,7 @@ function RideSurface({
               id={id}
               run={run}
               plan={plan}
+              names={names}
               nativeThumbs={nativeThumbs}
               preferEngine={preferEngine}
               place={place}
@@ -192,7 +196,7 @@ function RideSurface({
             <RideMenu
               conditions={conditions}
               changeConditions={changeConditions}
-              id={id}
+              credits={credits}
               state={state}
               paused={paused}
               display={display}
@@ -218,18 +222,18 @@ function RideSurface({
             {!error && <ActivityIndicator color={theme.tint} />}
             <Text style={{ color: theme.label, textAlign: 'center' }}>
               {error ||
-                (source === 'online' && loaded < fileCount
-                  ? `Loading hill online… ${loaded} of ${fileCount}`
+                (!offline && loaded < fileCount
+                  ? `Loading the ride… ${loaded} of ${fileCount}`
                   : loading || 'Preparing the ride…')}
             </Text>
             {!!error && (
               <>
                 <Text style={{ color: theme.secondaryLabel, textAlign: 'center' }}>
-                  {source === 'online'
-                    ? 'Check your connection and try again. The trail map still works offline.'
-                    : 'Try loading this hill online.'}
+                  {offline
+                    ? 'If this keeps happening, remove this hill from the phone and save it again.'
+                    : 'Check your connection and try again.'}
                 </Text>
-                <ActionButton symbol="retry" label={source === 'online' ? 'Try again' : 'Try online'} onPress={retry} />
+                <ActionButton symbol="retry" label="Try again" onPress={retry} />
               </>
             )}
             <ActionButton symbol="pack" label="Back to trail map" onPress={close} />

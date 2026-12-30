@@ -1,3 +1,5 @@
+import { crc32 } from './bytes'
+
 export const LOCAL_BUNDLE_LIMITS = {
   compressed: 128 * 1024 * 1024,
   unpacked: 256 * 1024 * 1024,
@@ -6,6 +8,7 @@ export const LOCAL_BUNDLE_LIMITS = {
   records: 4000,
   manifest: 2 * 1024 * 1024,
 }
+
 /** Rejects oversized entries before JSZip inflates them. ZIP64 and split archives are outside this bounded format. */
 export function inspectLocalZip(
   bytes: Uint8Array,
@@ -88,10 +91,6 @@ export function inspectLocalZip(
   return { entries, uncompressedBytes: total }
 }
 
-const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
-  return value >>> 0
-})
 type ZipStreamFile = import('jszip').JSZipObject & {
   internalStream(type: 'uint8array'): import('jszip').JSZipStreamHelper<Uint8Array>
 }
@@ -122,7 +121,7 @@ export async function readBoundedLocalZip(
       const stream = item.internalStream('uint8array')
       let chunks: Uint8Array[] = []
       let size = 0
-      let crc = 0xffffffff
+      let crc = 0
       let settled = false
       const fail = (reason: unknown) => {
         if (settled) return
@@ -138,13 +137,13 @@ export async function readBoundedLocalZip(
           fail(new Error(`Archive file exceeds its declared expansion bound: ${entry.name}.`))
           return
         }
-        for (const value of chunk) crc = crcTable[(crc ^ value) & 0xff] ^ (crc >>> 8)
+        crc = crc32(chunk, crc)
         chunks.push(chunk)
       })
       stream.on('error', fail)
       stream.on('end', () => {
         if (settled) return
-        if (size !== entry.uncompressedBytes || (crc ^ 0xffffffff) >>> 0 !== entry.crc32) {
+        if (size !== entry.uncompressedBytes || crc !== entry.crc32) {
           fail(new Error(`CRC32 or size verification failed: ${entry.name}.`))
           return
         }

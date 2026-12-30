@@ -3,6 +3,7 @@ import { Focus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { viewerConeFeatures } from '@/lib/geo/viewerCone'
+import { sweepOf } from '@/lib/photoMatching/photoPose'
 import type { Camera, Spot } from './campusPhoto'
 import { campusPicker, type FacadeTexture, type Model } from './campusPhotoScene'
 
@@ -55,8 +56,11 @@ export function CampusPhotoPlan({ model, shots, index, onSelect, place, texture,
         // Same plan geometry as Visual Quality, at the scale of a building.
         const [east, , south] = model.point({ ...pose, elevation: pose.altitudeMeters })
         const range = Math.hypot(east, south)
-        const cone = viewerConeFeatures({ ...pose, fovDegrees: pose.hfov }, range > 400 ? range : 55).features[0]
-          ?.geometry
+        const sweep = sweepOf(pose)
+        const cone = viewerConeFeatures(
+          { ...pose, bearing: sweep.bearing, fovDegrees: sweep.hfov },
+          range > 400 ? range : 55,
+        ).features[0]?.geometry
         if (cone?.type !== 'Polygon') return []
         const ring = cone.coordinates[0].map(([lng, lat]) => model.point({ lng, lat, elevation: pose.altitudeMeters }))
         return [{ i, ring }]
@@ -87,7 +91,8 @@ export function CampusPhotoPlan({ model, shots, index, onSelect, place, texture,
         const [x, y] = points[0]
         const pin = pins.current.get(i)!
         const hidden = x < 0 || x > w || y < 0 || y > h
-        pin.style.visibility = hidden ? 'hidden' : 'visible'
+        // Nothing said otherwise, a pin is out of sight with the plan when a phone shows the photo.
+        pin.style.visibility = hidden ? 'hidden' : ''
         cones.current.get(i)!.setAttribute('points', points.join(' '))
         const [u, v] = hidden ? [x, y] : labelAt(points[0], labels, w, h)
         if (!hidden) labels.push([u, v])

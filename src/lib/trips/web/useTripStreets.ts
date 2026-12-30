@@ -32,9 +32,8 @@ export function useTripStreets(tripId: string | null) {
     return () => subscription.unsubscribe()
   }, [tripId])
 
-  const download = useCallback(async (trip: Trip) => {
+  const downloadPoints = useCallback(async (trip: Pick<Trip, 'id' | 'name'>, points: [number, number][]) => {
     if (job.current) return
-    const points = tripPoints(trip)
     const area = streetsAround(points)
     if (!area)
       return setError({ tripId: trip.id, text: 'These stops are too many or too far apart to keep one map for.' })
@@ -71,6 +70,7 @@ export function useTripStreets(tripId: string | null) {
       setProgress(null)
     }
   }, [])
+  const download = useCallback((trip: Trip) => downloadPoints(trip, tripPoints(trip)), [downloadPoints])
   const cancel = useCallback(() => job.current?.abort(), [])
   const remove = useCallback((id: string) => removeTripStreets(id), [])
   return {
@@ -79,6 +79,7 @@ export function useTripStreets(tripId: string | null) {
     busy: !!progress,
     error: error?.tripId === tripId ? error.text : null,
     download,
+    downloadPoints,
     cancel,
     remove,
   }

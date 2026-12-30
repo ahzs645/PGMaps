@@ -396,6 +396,7 @@ export function propertyLegend(mode: string, smallerPaths: boolean): MapKeyData 
   if (
     items.length &&
     !theme.review &&
+    !mode.startsWith('stem') &&
     mode !== 'original' &&
     mode !== 'flow' &&
     !entries.some(([label]) => label === 'Unknown')

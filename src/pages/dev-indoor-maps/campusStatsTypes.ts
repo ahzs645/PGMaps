@@ -2,8 +2,7 @@
  * What the campus statistics answer and in what shape: the engine (`campusStats.ts`) implements it and
  * the page (`CampusStats.tsx`) reads it. No DOM. Distances follow the walking network the directions use.
  */
-import type { FloorLine, Storey } from './mapFloors'
-import type { XY } from './walking'
+import type { FloorLine, Storey, XY } from './indoorLevels'
 
 export const statTargets = {
   washroom: 'Washroom',
@@ -99,6 +98,8 @@ export interface CampusStats {
    * the network reaches none.
    */
   closest(from: StatPoint, profile: StatProfile): Nearest | undefined
+  /** The shortest walk from a point to one listed place. Undefined when the network does not join them. */
+  walk(from: StatPoint, to: StatPlace, profile: StatProfile): StatWalk | undefined
   /** Every room against its closest target. Cached for each kind and profile. */
   field(kind: StatTarget, profile: StatProfile): readonly RoomStat[]
   group(kind: StatTarget, profile: StatProfile, by: 'building' | 'storey'): GroupStat[]
@@ -109,13 +110,4 @@ export interface CampusStats {
   furthest(profile: StatProfile, within?: { building?: string; storey?: Storey }): FurthestPair | undefined
 }
 
-/** Plain assumptions behind the minutes, shown on the page beside them. */
-export const statPace = {
-  /** Metres a second on the level, as Directions counts its minutes (`walkingMinutes`). */
-  walk: 1.2,
-  /** Seconds added for each storey climbed or descended by stairs, beyond the stairs' own length. */
-  stairs: 10,
-  /** Seconds for a lift: waiting and doors once, then each storey passed. */
-  liftWait: 40,
-  liftStorey: 5,
-} as const
+export { statPace } from '../../lib/routeTools/indoorTiming'

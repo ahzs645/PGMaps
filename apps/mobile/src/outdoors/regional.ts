@@ -17,10 +17,12 @@ import {
   type CardText,
   type LayerAnswer,
 } from '@/maps/outdoors/bcLayers'
+import { describeCampSite } from '@/maps/outdoors/camping'
 import { describeRailway, fetchRailways, RAILWAY_MIN_ZOOM } from '@/maps/outdoors/railways'
 import {
   detailLevel,
   ONE_LEVEL,
+  loadCampSites,
   loadCoastalLaunches,
   loadDepthContours,
   loadRecLaunches,
@@ -75,6 +77,12 @@ export function regionalSources(year: number) {
         const { title, detail, caution } = describeRailway(p)
         return { title, lines: detail ? [detail] : [], caution }
       },
+    },
+    camps: {
+      name: 'Campsites and recreation sites',
+      hint: 'Campsite counts, closure notices and facilities',
+      read: (_, signal) => loadCampSites(signal),
+      describe: describeCampSite,
     },
     rec: {
       name: 'Recreation boat launches',

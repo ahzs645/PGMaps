@@ -109,9 +109,9 @@ class PlanWalls(unittest.TestCase):
 
     def test_a_glazed_screen_replaces_the_wall_and_rail_on_its_line(self):
         screens = [f for f in self.fixes if f['kind'] == 'screen']
-        # Round the top of stair 06-309, and the two emergency doors of 07.
+        # Round the top of stair 06-309, the two emergency doors of 07, and the folding screen of 06.
         self.assertEqual([f['floor'] for f in screens].count('1'), 2)
-        self.assertEqual(len(screens), 3)
+        self.assertEqual(len(screens), 4)
         for fix in screens:
             faces, base = self.drawn(fix['floor']), wp.BASES[fix['floor']]
             area = lambda rings: wp.union([sh.Polygon(np.reshape(r, (-1, 2))) for r in rings])

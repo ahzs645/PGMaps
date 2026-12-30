@@ -9,6 +9,7 @@ import { cameraFromEye } from '../campusPhoto'
 import { readCampusPhoto, readCampusTags, smallPicture } from '../campusPhotoFile'
 import type { GroundHeight } from '../campusGround'
 import {
+  BY_PHONE,
   cameraOf,
   eyeHeight,
   joined,
@@ -20,8 +21,10 @@ import {
   type LibraryPhoto,
   type PhotoFacts,
 } from './library'
+import { server } from './photoServer'
 import { readThings, type Thing } from './things'
 import { zipEntries } from './zipEntries'
+import { sha256Hex } from '@/lib/sha256'
 
 const PHOTO = /\.(jpe?g|png|webp|heic|heif)$/i
 const WRITTEN = /\.(json|csv)$/i
@@ -34,6 +37,8 @@ const MANY = 300
 const SHARE = 0.6
 /** The long side of a copy: signs and the lie of a kerb can still be read. */
 export const COPY_SIDE = 1800
+/** A photo of all round has the same pixels to share among six times the view. */
+const PANO_SIDE = 4096
 
 interface Source {
   name: string
@@ -70,9 +75,8 @@ async function unpacked(files: readonly File[], problems: string[]): Promise<Sou
   return all.slice(0, MOST_PHOTOS)
 }
 
-async function hashOf(bytes: ArrayBuffer) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-  return Array.from(digest.subarray(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('')
+export async function hashOf(bytes: ArrayBuffer) {
+  return (await sha256Hex(bytes)).slice(0, 32)
 }
 
 /** What the phone recorded, and when: for the record, whatever its place becomes later. */
@@ -97,7 +101,7 @@ export function recorded(exif: ExifReading): Pick<LibraryPhoto, 'time' | 'phone'
 
 /** Whether to keep smaller copies: a great many photos, or more than there is comfortably room for. */
 async function short(there: number, photos: readonly Source[]) {
-  if (there + photos.length > MANY) return true
+  if (server || there + photos.length > MANY) return true
   try {
     const { quota = 0, usage = 0 } = await navigator.storage.estimate()
     const need = photos.reduce((sum, { size }) => sum + size, 0)
@@ -110,8 +114,10 @@ async function short(there: number, photos: readonly Source[]) {
 export interface Read {
   /** Photos that were not in the library, and things. */
   added: number
+  /** Records that were here and that a file knew more of. */
+  updated: number
   /** Photos whose picture came with these files. */
-  pictured: number
+  pictured: string[]
   problems: string[]
 }
 
@@ -140,7 +146,7 @@ export async function readIntoLibrary(
     signal: AbortSignal
   },
 ): Promise<Read> {
-  const read: Read = { added: 0, pictured: 0, problems: [] }
+  const read: Read = { added: 0, updated: 0, pictured: [], problems: [] }
   const { problems } = read
   const newId = () => crypto.randomUUID()
   const all = await unpacked(files, problems)
@@ -158,7 +164,11 @@ export async function readIntoLibrary(
         // A list of things alone has no photos to read.
         if (!things.length) throw error
       }
+      const was = new Map(library().map((photo) => [photo.id, JSON.stringify(photo)]))
       const next = merged(library(), facts, newId)
+      read.updated += next.photos.filter(
+        (photo) => was.has(photo.id) && was.get(photo.id) !== JSON.stringify(photo),
+      ).length
       if (facts.length) put(next.photos)
       read.added += next.added + (things.length && putThings(things))
     } catch (error) {
@@ -175,7 +185,15 @@ export async function readIntoLibrary(
   progress(0, photos.length)
 
   /** The photo itself while there is room, else a smaller copy, else its small picture. The copy's hash if one is kept. */
-  async function store(id: string, source: Source, file: File, bytes: ArrayBuffer, picture: Blob, made?: Blob) {
+  async function store(
+    id: string,
+    source: Source,
+    file: File,
+    bytes: ArrayBuffer,
+    picture: Blob,
+    side: number,
+    made?: Blob,
+  ) {
     if (!copies)
       try {
         await keep(id, picture, file)
@@ -183,7 +201,7 @@ export async function readIntoLibrary(
       } catch {
         copies = true
       }
-    const copy = made ?? (await readCampusPhoto(file, bytes, signal, COPY_SIDE)).copy
+    const copy = made ?? (await readCampusPhoto(file, bytes, signal, side)).copy
     try {
       const kept = copy && new File([copy], source.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
       await keep(id, picture, kept ?? file)
@@ -213,7 +231,8 @@ export async function readIntoLibrary(
       if (more.phone || more.time) change(known.id, { ...more, changed: now })
       return
     }
-    const photo = await readCampusPhoto(file, bytes, signal, copies ? COPY_SIDE : undefined)
+    const side = recordFor(library(), { name: source.name, hash }, here)?.pano ? PANO_SIDE : COPY_SIDE
+    const photo = await readCampusPhoto(file, bytes, signal, copies ? side : undefined, !!server)
     const picture = await smallPicture(photo.pixels)
     signal.throwIfAborted()
     // Nothing waits between looking for its record and claiming it: another photo is being read beside this one.
@@ -223,7 +242,7 @@ export async function readIntoLibrary(
     let copy: string | undefined
     let room = true
     try {
-      copy = await store(id, source, file, bytes, picture, photo.copy)
+      copy = await store(id, source, file, bytes, picture, side, photo.copy)
     } catch (error) {
       if (signal.aborted) throw error
       here.delete(id)
@@ -247,7 +266,7 @@ export async function readIntoLibrary(
       if (photo.exif.heading)
         Object.assign(facts, {
           camera: cameraOf(cameraFromEye(photo, { ...gps, elevation })),
-          how: 'Recorded by the phone',
+          how: BY_PHONE,
           check: 'rough',
         })
       else facts.spot = { lng: gps.lng, lat: gps.lat }
@@ -259,7 +278,7 @@ export async function readIntoLibrary(
       read.added++
     }
     if (!room) throw Error('Its place is on the map, but this browser has no room for its picture.')
-    read.pictured++
+    read.pictured.push(id)
   }
 
   const waiting = [...photos]
@@ -281,7 +300,7 @@ export async function readIntoLibrary(
     // Stopped: what was read is in the library already.
     if (!signal.aborted) throw error
   }
-  if (copied)
+  if (copied && !server)
     problems.unshift(
       `To save room, ${copied === 1 ? 'a smaller copy' : `smaller copies of ${copied} photos`} (${COPY_SIDE} pixels long) ${copied === 1 ? 'was' : 'were'} kept here. Keep your own files.`,
     )

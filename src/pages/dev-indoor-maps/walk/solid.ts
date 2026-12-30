@@ -3,7 +3,7 @@
  */
 import type { Part } from './part'
 
-export interface Solid extends Pick<Part, 'id' | 'ground' | 'clear'> {
+export interface Solid extends Pick<Part, 'id' | 'ground' | 'clear' | 'passed' | 'months' | 'ones'> {
   positions: Float32Array
   normals: Float32Array
   /** Red, green and blue as on a screen, 0 to 255. */
@@ -48,7 +48,7 @@ function faceNormal(p: Float32Array, i: number, out: number[]) {
   out[2] = ax * by - ay * bx
 }
 
-/** The ground is smooth from one kind to the next, everything else has the edges it is drawn with. */
+/** The triangles stay in their order, which `ones` counts by. The ground is smooth from one kind to the next, everything else has the edges it is drawn with. */
 export function solids(parts: readonly Part[]): Solid[] {
   const grounds = parts.filter(({ ground }) => ground)
   const corners = grounds.reduce((sum, { positions }) => sum + positions.length / 3, 0)

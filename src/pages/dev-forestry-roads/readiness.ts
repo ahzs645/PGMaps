@@ -71,6 +71,7 @@ import { readMinimumElevations, type VerticalCurveInfo } from './verticalStandar
 import { bestSlopeSheetCheck, SLOPE_SHEET_CHECK, slopeSheets, type SlopeSheetCheck } from './slopeSheetCheck'
 import { ICESAT2_CHECK, icesat2Measured, type Icesat2CheckResult } from './canopy/icesat2Check'
 import { footprintReach } from './footprintEncroachment'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 export type ReadinessState = 'met' | 'attention' | 'not-assessed'
 export type ReadinessGroup = 'inputs' | 'terrain' | 'alignment' | 'earthwork' | 'water' | 'cost'
@@ -2841,12 +2842,6 @@ export function readinessSummary(rows: readonly ReadinessRow[]): string {
   return `${counts.attention} need${counts.attention === 1 ? 's' : ''} attention · ${counts.notAssessed} not assessed · ${counts.met} met`
 }
 
-const html = (value: unknown) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  )
-
 /** The same list for the printed report, so the document says what was and was not checked. */
 export function readinessReportHtml(rows: readonly ReadinessRow[]): string {
   if (!rows.length) return ''
@@ -2855,18 +2850,18 @@ export function readinessReportHtml(rows: readonly ReadinessRow[]): string {
       const members = rows.filter((row) => row.group === group)
       return members.length
         ? [
-            `<tr><th colspan="4" style="text-align:left">${html(READINESS_GROUP_LABELS[group])}</th></tr>`,
+            `<tr><th colspan="4" style="text-align:left">${escapeHtml(READINESS_GROUP_LABELS[group])}</th></tr>`,
             ...members.map(
               (row) =>
-                `<tr><td style="text-align:left">${html(row.check)}</td><td style="text-align:left"><strong>${html(
+                `<tr><td style="text-align:left">${escapeHtml(row.check)}</td><td style="text-align:left"><strong>${escapeHtml(
                   row.state === 'attention' && row.severity === 'limit'
                     ? 'Needs attention: limit'
                     : READINESS_STATE_LABELS[row.state],
-                )}</strong></td><td style="text-align:left">${html(row.result)}${row.measured ? `<br><span class="muted">${html(row.measured)}</span>` : ''}</td><td>${html(row.judgedOn ?? '')}</td></tr>`,
+                )}</strong></td><td style="text-align:left">${escapeHtml(row.result)}${row.measured ? `<br><span class="muted">${escapeHtml(row.measured)}</span>` : ''}</td><td>${escapeHtml(row.judgedOn ?? '')}</td></tr>`,
             ),
           ]
         : []
     })
     .join('')
-  return `<h2>Readiness checks</h2><p>${html(readinessSummary(rows))}. Each check is judged on the project's own limits, listed in the last column. Met means the check was made and nothing is outstanding. Not assessed means the workspace could not make the check; it is not a pass. None of these certifies a road standard.</p><table><thead><tr><th style="text-align:left">Check</th><th style="text-align:left">State</th><th style="text-align:left">Result and measured value</th><th>Judged on</th></tr></thead><tbody>${body}</tbody></table>`
+  return `<h2>Readiness checks</h2><p>${escapeHtml(readinessSummary(rows))}. Each check is judged on the project's own limits, listed in the last column. Met means the check was made and nothing is outstanding. Not assessed means the workspace could not make the check; it is not a pass. None of these certifies a road standard.</p><table><thead><tr><th style="text-align:left">Check</th><th style="text-align:left">State</th><th style="text-align:left">Result and measured value</th><th>Judged on</th></tr></thead><tbody>${body}</tbody></table>`
 }

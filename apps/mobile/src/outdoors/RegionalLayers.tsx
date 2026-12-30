@@ -3,11 +3,17 @@ import type { ReliefHere } from './ReliefHere'
 import type { SpecialistTool } from './SpecialistWorkspace'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { Alert } from 'react-native'
-import { GeoJSONSource, Layer, type FillLayerSpecification } from '@maplibre/maplibre-react-native'
+import {
+  GeoJSONSource,
+  Layer,
+  type CircleLayerSpecification,
+  type FillLayerSpecification,
+} from '@maplibre/maplibre-react-native'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { NO_VIEW_WINDOW } from '@pgmaps/geo-toolkit/map/view-window'
 import { useWindowAnswer } from '@/lib/geo/useWindowAnswer'
 import { BC_OPEN_LICENCE } from '@/maps/outdoors/bcLayers'
+import { SITE_COLOR } from '@/maps/outdoors/camping'
 import { DEPTH_COLOR, OPENNESS_COLOR, roadPaint, statusOf } from '@/maps/outdoors/regionalReads'
 import { above } from '../maps/layerOrder'
 import { Supporting } from '../components/native/Supporting'
@@ -86,7 +92,7 @@ export function RegionalControls({
         }}
         supportingText={
           <Supporting>
-            {active.length ? active.length + ' layers on' : 'Forest roads, cutblocks, launches and more'}
+            {active.length ? active.length + ' layers on' : 'Forest roads, campsites, launches and more'}
           </Supporting>
         }
       >
@@ -258,6 +264,7 @@ function regionalPaint(id: RegionalId, name: string) {
           }}
         />,
       ]
+    case 'camps':
     case 'rec':
     case 'coast':
       return (
@@ -266,7 +273,10 @@ function regionalPaint(id: RegionalId, name: string) {
           id={name}
           beforeId={above.points}
           paint={{
-            'circle-color': '#0d9488',
+            'circle-color':
+              id === 'camps'
+                ? (SITE_COLOR as NonNullable<CircleLayerSpecification['paint']>['circle-color'])
+                : '#0d9488',
             'circle-radius': 6,
             'circle-stroke-color': '#ffffff',
             'circle-stroke-width': 2,

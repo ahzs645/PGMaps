@@ -9,7 +9,12 @@ import { LIFT_COLOR, RATINGS, ratingColor, type Rating } from './skiHill'
 /** Picture pixels to a map pixel. */
 export const IMAGE_RATIO = 3
 
-function drawing(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+/** A small picture, drawn in map pixels at `IMAGE_RATIO`. */
+export function drawing(
+  width: number,
+  height: number,
+  draw: (ctx: CanvasRenderingContext2D) => void,
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = width * IMAGE_RATIO
   canvas.height = height * IMAGE_RATIO

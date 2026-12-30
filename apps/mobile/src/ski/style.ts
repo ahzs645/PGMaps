@@ -46,15 +46,14 @@ import {
 } from '@/pages/dev-ski-hills/trailPaint'
 import { WINTER, type WinterPalette } from '@/pages/dev-ski-hills/winterStyle'
 import type { BoundarySign } from '@/pages/dev-ski-hills/skiDestinations'
-import { trailAssets } from './trailAssets'
-import { trails } from './trails'
+import { trails, type HillContent } from './trails'
 import type { SkiId } from './catalogue'
 
 /** Dark enough to read on the areas' own fill. */
 const AREA_NAME_COLOR = '#4b3596'
 
-export function trailMap(id: SkiId) {
-  const { data, items, destination, report } = trails(id)
+export function trailMap(id: SkiId, content: HillContent) {
+  const { data, items, destination, report } = trails(id, content)
   const titles = new Map(items.map((item) => [item.id, item.title]))
   const features: GeoJSON.Feature[] = []
   function add(kind: string, list: GeoJSON.Feature[], selectable = false) {
@@ -85,10 +84,10 @@ export function trailMap(id: SkiId) {
       })
     }
   }
-  const [woods, roads, houses] = trailAssets[id].surroundings
-  add('forest', JSON.parse(woods).features)
-  add('road', JSON.parse(roads).features)
-  add('house', JSON.parse(houses).features)
+  const [woods, roads, houses] = content.surroundings
+  add('forest', woods.features)
+  add('road', roads.features)
+  add('house', houses.features)
   add('area', areaFeatures(data).features, true)
   add('boundary', [boundaryFeature(data)])
   add('run', runFeatures(data, report, titles).features, true)

@@ -38,13 +38,13 @@ export const groundTones: Record<'simple' | 'real', Record<'light' | 'dark', Gro
   /** The colours of what the ground is made of. Its textures (`groundTextures.ts`) have the same ones in the middle. */
   real: {
     light: {
-      ...{ grass: '#b9cc94', woods: '#94ae78', garden: '#adc389', bed: '#93aa6c', water: '#86abb5', track: '#c9b48e' },
-      ...{ plot: '#8f7a5c', gravel: '#cdb88e', asphalt: '#a5a29e', edge: '#85827e' },
+      ...{ grass: '#b9cc94', woods: '#94ae78', garden: '#adc389', bed: '#93aa6c', water: '#86abb5', track: '#bfb297' },
+      ...{ plot: '#8f7a5c', gravel: '#bfb7a4', asphalt: '#a5a29e', edge: '#85827e' },
       ...{ walk: '#ccc6b9', plaza: '#cbc5b7', kerb: '#a19b8e', bar: '#f6f6f2' },
     },
     dark: {
-      ...{ grass: '#33452b', woods: '#22321e', garden: '#3b4e31', bed: '#465a37', water: '#24434e', track: '#574b38' },
-      ...{ plot: '#4d402f', gravel: '#5c513d', asphalt: '#424140', edge: '#5a5854' },
+      ...{ grass: '#33452b', woods: '#22321e', garden: '#3b4e31', bed: '#465a37', water: '#24434e', track: '#554d3e' },
+      ...{ plot: '#4d402f', gravel: '#575146', asphalt: '#424140', edge: '#5a5854' },
       ...{ walk: '#6b675f', plaza: '#69655c', kerb: '#7f7b71', bar: '#b9b9b2' },
     },
   },
@@ -57,6 +57,7 @@ export const pavingTones = {
     grey: '#bab7ac',
     old: '#c6c0b3',
     stone: '#969d97',
+    chips: '#b9bbbd',
     brick: '#b5aa9c',
     band: '#aaa499',
     centre: '#e9c23f',
@@ -66,6 +67,7 @@ export const pavingTones = {
     grey: '#5f5c55',
     old: '#67635a',
     stone: '#4b514f',
+    chips: '#5d5e60',
     brick: '#5c544b',
     band: '#524e47',
     centre: '#ae9138',

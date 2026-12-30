@@ -5,6 +5,7 @@ import { DensityLayer } from '@/components/map/DensityLayer'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { WATER_HAZARD_DOT_COLORS, WATER_POINT_COLORS } from './constants'
+import { WATER_AREA_PAINT, waterAreaFill } from './areas'
 import { waterDensity, waterWeightStops } from './density'
 import { getWaterPointCategory } from './utils'
 import { mostSevereNoticeKind, noticeKindColor, WATER_NOTICE_KINDS } from './noticeKinds'
@@ -41,20 +42,7 @@ export function WaterLayer({ water }: { water: WaterState }) {
     [activePointCategory, water.facilityPointData, water.visiblePointCategories],
   )
 
-  const boundaryFillColor = useMemo(
-    () => [
-      'interpolate',
-      ['linear'],
-      ['coalesce', ['to-number', ['get', 'metricValue']], 0],
-      0,
-      '#e0f2fe',
-      water.boundaryMaxValue * 0.5,
-      '#38bdf8',
-      water.boundaryMaxValue,
-      '#0369a1',
-    ],
-    [water.boundaryMaxValue],
-  )
+  const boundaryFillColor = useMemo(() => waterAreaFill(water.boundaryMaxValue), [water.boundaryMaxValue])
 
   return (
     <>
@@ -63,10 +51,10 @@ export function WaterLayer({ water }: { water: WaterState }) {
           key={`water-boundaries-${water.boundaryMetric}-${water.boundaryMaxValue}`}
           data={water.boundaryData}
           fillColor={boundaryFillColor}
-          fillOpacity={0.22}
-          lineColor="#0284c7"
-          lineWidth={0.8}
-          lineOpacity={0.55}
+          fillOpacity={WATER_AREA_PAINT.opacity}
+          lineColor={WATER_AREA_PAINT.line}
+          lineWidth={WATER_AREA_PAINT.width}
+          lineOpacity={WATER_AREA_PAINT.lineOpacity}
           idProperty="boundaryId"
           selectedId={water.selectedBoundaryId}
           selectionColor="#0f172a"

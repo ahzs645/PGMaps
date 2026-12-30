@@ -1,241 +1,140 @@
-'use client'
-
-import { useState } from 'react'
-import { ImageOff, Plus, Search, Wand2 } from 'lucide-react'
-
-import { cn } from '@/lib/utils'
-import { EditorMarkerView, type EditorMarkerVariant } from './editor-core'
-import { IconifyIcon, MarkerGlyph } from './iconify'
-import { MapColorPicker } from './color-picker'
-import { MapEditorPanel, MapSubToolButton } from './tool-rail'
+import { useState, useEffect } from 'react'
+import { Plus, MapPin } from 'lucide-react'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { MarkerTypes } from './catalog'
+import { type MarkerStyle, assetURL } from './document'
+import { EditorMarkerView, markerGroup } from './editor-core'
+import { DEFAULT_MARKER_ICONS, IconifyIcon, searchIconify } from './iconify'
 import type { MapEditorController } from './use-map-editor'
+import { Action, Color, Photo, Slider, Text } from './fields'
+import { Details, Styles } from './Items'
 
-const MARKER_VARIANTS: EditorMarkerVariant[] = ['dot', 'pin', 'badge']
-
-/** Colourful sample images for the "Image" tab (Twemoji SVGs render as <img>). */
-const SAMPLE_IMAGES = [
-  'https://api.iconify.design/twemoji/round-pushpin.svg',
-  'https://api.iconify.design/twemoji/camera.svg',
-  'https://api.iconify.design/twemoji/national-park.svg',
-  'https://api.iconify.design/twemoji/department-store.svg',
-  'https://api.iconify.design/twemoji/fork-and-knife-with-plate.svg',
-  'https://api.iconify.design/twemoji/mountain.svg',
-  'https://api.iconify.design/twemoji/tent.svg',
-  'https://api.iconify.design/twemoji/hot-beverage.svg',
-]
-
-/**
- * tasmap's marker submenu: a column of sub-buttons (new / recolor / the marker
- * list) plus an editor popover — marker-type tiles, colour pickers, and an
- * Icon / Image tabbed picker (iconify search grid, or an image URL / sample).
- * Picking a type drops a marker at the map center. Theme-aware.
- */
-export function MarkerFlyout({ editor, swatches }: { editor: MapEditorController; swatches: string[] }) {
-  const {
-    markers,
-    markerDraft,
-    setMarkerDraft,
-    markerEditorOpen,
-    setMarkerEditorOpen,
-    selectedId,
-    selectMarker,
-    recolorMarkersToTheme,
-    addMarkerAtCenter,
-    iconQuery,
-    setIconQuery,
-    iconResults,
-  } = editor
-
-  const [tab, setTab] = useState<'icon' | 'image'>('icon')
-
+export function MarkerFlyout({ editor: ed }: { editor: MapEditorController }) {
+  const placed = ed.selected && 'lngLat' in ed.selected ? ed.selected : null
+  const v = placed ?? ed.marker
+  const [query, search] = useState('')
+  const [icons, setIcons] = useState(DEFAULT_MARKER_ICONS)
+  const group = markerGroup(v.type)
+  const update = (patch: Partial<MarkerStyle>) => {
+    if (placed) ed.update(placed, { ...patch, styleId: undefined }, true)
+    ed.setMarker((m) => ({ ...m, ...patch }))
+  }
+  useEffect(() => {
+    let live = true
+    const t = setTimeout(() => {
+      searchIconify(query).then((values) => {
+        if (live) setIcons(values)
+      })
+    }, 280)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [query])
+  const choices: readonly (readonly [MarkerStyle['type'], string])[] =
+    group === 'Icon' ? [...MarkerTypes.Icon, ['badge', 'Badge']] : MarkerTypes[group]
+  const image = assetURL(ed.doc.studio, v.imageUrl)
   return (
-    <div className="flex flex-wrap items-start gap-3">
-      <MapSubToolButton
-        icon={<Plus />}
-        label="New marker"
-        active={markerEditorOpen}
-        onClick={() => setMarkerEditorOpen(!markerEditorOpen)}
+    <div className="lab-stack">
+      <div className="lab-row">
+        <Action primary onClick={() => ed.begin('markers')}>
+          <MapPin />
+          Place on map
+        </Action>
+        <Action onClick={() => ed.place()}>
+          <Plus />
+          At center
+        </Action>
+        {placed && <Action onClick={() => ed.navigate('markers')}>New marker</Action>}
+      </div>
+      {placed ? (
+        <p className="lab-hint">
+          Editing {ed.selection.length} · {placed.lngLat[1].toFixed(5)}, {placed.lngLat[0].toFixed(5)} · Drag to move
+        </p>
+      ) : (
+        <p className="lab-hint">
+          {ed.drawing ? 'Click the map to place your marker.' : 'Choose a symbol, then place it on the map.'}
+        </p>
+      )}
+      <SegmentedControl
+        label="Marker family"
+        value={group}
+        options={(['Icon', 'Point', 'Photo'] as const).map((g) => ({ value: g, label: g }))}
+        onChange={(g) => update({ type: MarkerTypes[g][0][0], imageUrl: g === 'Photo' ? v.imageUrl : '' })}
       />
-      <MapSubToolButton icon={<Wand2 />} label="Recolor markers to theme" onClick={recolorMarkersToTheme} />
-      {markers.map((marker) => (
-        <MapSubToolButton
-          key={marker.id}
-          label={marker.label || 'Marker'}
-          active={selectedId === marker.id}
-          onClick={() => selectMarker(marker.id)}
-        >
-          <span className="pointer-events-none scale-[0.5]">
-            <EditorMarkerView
-              variant={marker.variant}
-              label=""
-              icon={<MarkerGlyph icon={marker.icon} image={marker.image} />}
-              color1={marker.color1}
-              color2={marker.color2}
-              size={marker.size}
-            />
-          </span>
-        </MapSubToolButton>
-      ))}
-
-      {markerEditorOpen ? (
-        <div className="max-w-full">
-          <MapEditorPanel className="w-[300px]">
-            <div className="flex items-start justify-between gap-3">
-              <div className="grid grid-cols-3 gap-2">
-                {MARKER_VARIANTS.map((variant) => (
-                  <button
-                    key={variant}
-                    type="button"
-                    onClick={() => addMarkerAtCenter(variant)}
-                    aria-label={variant}
-                    className={cn(
-                      'flex h-[60px] w-[60px] items-center justify-center rounded-lg border transition-colors',
-                      markerDraft.variant === variant ? 'border-primary bg-accent' : 'border-border hover:bg-accent',
-                    )}
-                  >
-                    <span className="pointer-events-none scale-[0.7]">
-                      <EditorMarkerView
-                        variant={variant}
-                        label=""
-                        icon={<MarkerGlyph icon={markerDraft.icon} image={markerDraft.image} />}
-                        color1={markerDraft.color1}
-                        color2={markerDraft.color2}
-                        size={44}
-                      />
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-col gap-2 pt-1">
-                <MapColorPicker
-                  value={markerDraft.color1}
-                  onChange={(value) => setMarkerDraft((current) => ({ ...current, color1: value }))}
-                  title="Fill (color1)"
-                  swatches={swatches}
-                />
-                <MapColorPicker
-                  value={markerDraft.color2}
-                  onChange={(value) => setMarkerDraft((current) => ({ ...current, color2: value }))}
-                  title="Icon (color2)"
-                  swatches={swatches}
-                />
-              </div>
-            </div>
-
-            <div role="tablist" className="mt-3 flex gap-1 border-b border-border">
-              {(['icon', 'image'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  onClick={() => setTab(value)}
-                  className={cn(
-                    '-mb-px border-b-2 px-3 py-1.5 text-xs font-medium capitalize transition-colors',
-                    tab === value
-                      ? 'border-primary text-foreground'
-                      : 'border-transparent text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-
-            {tab === 'icon' ? (
-              <>
-                <div className="mt-3 flex items-center gap-2 rounded-md border border-input bg-background px-2">
-                  <Search className="h-4 w-4 text-muted-foreground" />
-                  <input
-                    value={iconQuery}
-                    onChange={(event) => setIconQuery(event.target.value)}
-                    placeholder="Search icons"
-                    className="h-8 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                  />
-                </div>
-                <div className="mt-2 grid max-h-[160px] grid-cols-8 gap-1 overflow-y-auto">
-                  {iconResults.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      onClick={() => setMarkerDraft((current) => ({ ...current, icon: name, image: undefined }))}
-                      aria-label={name}
-                      title={name}
-                      className={cn(
-                        'flex aspect-square items-center justify-center rounded-md transition-colors',
-                        markerDraft.icon === name && !markerDraft.image
-                          ? 'bg-accent text-foreground'
-                          : 'text-muted-foreground hover:bg-accent',
-                      )}
-                    >
-                      <IconifyIcon name={name} className="h-5 w-5" />
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="mt-3 space-y-2">
-                <div className="flex items-center gap-2 rounded-md border border-input bg-background px-2">
-                  <input
-                    value={markerDraft.image ?? ''}
-                    onChange={(event) =>
-                      setMarkerDraft((current) => ({ ...current, image: event.target.value || undefined }))
-                    }
-                    placeholder="Paste an image URL"
-                    spellCheck={false}
-                    className="h-8 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                  />
-                  {markerDraft.image ? (
-                    <button
-                      type="button"
-                      onClick={() => setMarkerDraft((current) => ({ ...current, image: undefined }))}
-                      aria-label="Remove image"
-                      title="Remove image"
-                      className="text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      <ImageOff className="h-4 w-4" />
-                    </button>
-                  ) : null}
-                </div>
-                <div className="grid max-h-[160px] grid-cols-4 gap-2 overflow-y-auto">
-                  {SAMPLE_IMAGES.map((url) => (
-                    <button
-                      key={url}
-                      type="button"
-                      onClick={() => setMarkerDraft((current) => ({ ...current, image: url }))}
-                      aria-label="Use image"
-                      className={cn(
-                        'flex aspect-square items-center justify-center rounded-md border p-1.5 transition-colors',
-                        markerDraft.image === url ? 'border-primary bg-accent' : 'border-border hover:bg-accent',
-                      )}
-                    >
-                      <img src={url} alt="" className="size-full object-contain" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="mt-3">
-              <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                <span>Size</span>
-                <span>{markerDraft.size}px</span>
-              </div>
-              <input
-                type="range"
-                min={28}
-                max={64}
-                value={markerDraft.size}
-                onChange={(event) => setMarkerDraft((current) => ({ ...current, size: Number(event.target.value) }))}
-                className="w-full accent-primary"
-              />
-            </div>
-            <p className="mt-2 text-xs leading-snug text-muted-foreground">
-              Pick a type to drop a marker at the map center, or click the map.
-            </p>
-          </MapEditorPanel>
-        </div>
-      ) : null}
+      <div className="lab-grid">
+        {choices.map(([type, label]) => (
+          <button key={type} aria-label={label} aria-pressed={type === v.type} onClick={() => update({ type })}>
+            <EditorMarkerView small style={{ ...v, type, imageUrl: image }} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+      <SegmentedControl
+        size="sm"
+        label="Marker finish"
+        value={v.finish}
+        options={(['Flat', 'Sticker', 'Stamp'] as const).map((value) => ({ value, label: value }))}
+        onChange={(finish) => update({ finish })}
+      />
+      <Slider label="Marker size" unit=" px" value={v.size} set={(size) => update({ size })} min={32} max={120} />
+      <Color
+        label={group === 'Point' ? 'Symbol color' : 'Fill color'}
+        value={v.color1}
+        set={(color1) => update({ color1 })}
+      />
+      <Color
+        label={group === 'Point' ? 'Point edge' : 'Icon color'}
+        value={v.color2}
+        set={(color2) => update({ color2 })}
+      />
+      {v.finish !== 'Flat' && <Color label="Border color" value={v.border} set={(border) => update({ border })} />}
+      <Color label="Label color" value={v.labelColor} set={(labelColor) => update({ labelColor })} />
+      {group === 'Icon' && (
+        <>
+          <Text label="Search icons" value={query} set={search} />
+          <div className="grid max-h-40 grid-cols-7 gap-1 overflow-auto">
+            {icons.map((icon) => (
+              <button
+                type="button"
+                className="grid h-8 place-items-center rounded hover:bg-muted aria-pressed:bg-secondary"
+                key={icon}
+                title={icon}
+                aria-label={icon}
+                aria-pressed={icon === v.iconDescription}
+                onClick={() => update({ iconDescription: icon, imageUrl: '' })}
+              >
+                <IconifyIcon name={icon} className="size-5" />
+              </button>
+            ))}
+          </div>
+          {!icons.length && <p className="lab-hint">No icons found. Check the connection or clear the search.</p>}
+        </>
+      )}
+      {group === 'Photo' && (
+        <>
+          <Photo ed={ed} value={v.imageUrl} set={(imageUrl) => update({ imageUrl })} />
+          <Slider label="Crop zoom" min={1} max={5} step={0.1} value={v.zoom} set={(zoom) => update({ zoom })} />
+          <Slider label="Horizontal position" value={v.x} set={(x) => update({ x })} />
+          <Slider label="Vertical position" value={v.y} set={(y) => update({ y })} />
+        </>
+      )}
+      {placed && <Details ed={ed} item={placed} />}
+      <Styles ed={ed} k="markers" />
+      <Action
+        onClick={() =>
+          ed.studio((s) => ({
+            ...s,
+            markers: s.markers.map((m) => ({
+              ...m,
+              color1: ed.doc.theme.primaryColor,
+              color2: ed.doc.theme.backgroundColor,
+            })),
+          }))
+        }
+      >
+        Recolor markers to theme
+      </Action>
     </div>
   )
 }

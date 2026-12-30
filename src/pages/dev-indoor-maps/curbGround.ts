@@ -8,9 +8,76 @@ import type { XY } from './solids'
 
 const SOURCE = 'campus-curb-ground'
 const METRE_LAT = 111_300
-type Shape = GeoJSON.Feature<GeoJSON.MultiLineString | GeoJSON.MultiPolygon, { kind: 'gutter' | 'ramp' | 'joint' }>
+/** Metres across of the strip at a curb's foot, and how long it takes to run out where nothing goes on. */
+export const GUTTER = 0.3
+const RUN_OUT = 1.2
+type Kind = 'gutter' | 'seam' | 'ramp' | 'joint'
+type Shape = GeoJSON.Feature<GeoJSON.MultiLineString | GeoJSON.MultiPolygon, { kind: Kind }>
 
-/** The strips as the curbs' own lines, the sloped pieces as shapes, and the joints that fan out over these. */
+/** The curbs with a strip that go on in one another, each as one list of points. The first is the last of a ring. */
+function gutterRuns(curbs: readonly Curb[]) {
+  const own = curbs.filter(({ gutter }) => gutter)
+  const key = (place: XY) => place.join()
+  const starts = new Map(own.map((curb) => [key(curb.line[0]), curb]))
+  const ends = new Set(own.map(({ line }) => key(line[line.length - 1])))
+  const seen = new Set<Curb>()
+  return [...own.filter(({ line }) => !ends.has(key(line[0]))), ...own].flatMap((first) => {
+    const run: Curb[] = []
+    for (
+      let curb: Curb | undefined = first;
+      curb && !seen.has(curb);
+      curb = starts.get(key(curb.line[curb.line.length - 1]))
+    ) {
+      seen.add(curb)
+      run.push(curb)
+    }
+    if (!run.length) return []
+    return [curbPoints({ ...run[0], dips: [], line: run.flatMap(({ line }, i) => line.slice(i ? 1 : 0)) })]
+  })
+}
+
+/** The strips with the line along their outer edge. One narrows to nothing at a free end instead of stopping square. */
+function gutters(curbs: readonly Curb[]) {
+  const strips: XY[][][] = []
+  const seams: XY[][] = []
+  for (const points of gutterRuns(curbs)) {
+    const last = points[points.length - 1]
+    const ring = String(points[0].at) === String(last.at)
+    const marks = ring ? [] : [0.35, 0.7, 1].flatMap((t) => [t * RUN_OUT, last.along - t * RUN_OUT])
+    const all = points.flatMap((point, i) => {
+      const before = points[i - 1]
+      if (!before) return [point]
+      const between = marks
+        .filter((mark) => mark > before.along + 0.02 && mark < point.along - 0.02)
+        .sort((a, b) => a - b)
+        .map((along) => {
+          const t = (along - before.along) / (point.along - before.along)
+          const mix = (a: XY, b: XY): XY => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+          return { ...point, at: mix(before.at, point.at), out: mix(before.out, point.out), along }
+        })
+      return [...between, point]
+    })
+    // The curb is on the high side, so the strip is on the other.
+    const outer = all.map(({ at: [lng, lat], out, along }): XY => {
+      const t = ring ? 1 : Math.min(1, along / RUN_OUT, (last.along - along) / RUN_OUT)
+      const wide = GUTTER * t * (2 - t)
+      return [lng - (out[0] * wide) / METRE_LAT / Math.cos((lat * Math.PI) / 180), lat - (out[1] * wide) / METRE_LAT]
+    })
+    const inner = all.map(({ at }) => at)
+    seams.push(outer)
+    if (!ring) strips.push([[...inner, ...outer.slice(1, -1).reverse(), inner[0]]])
+    else {
+      const area = (line: XY[]) =>
+        line.slice(1).reduce((sum, [x, y], i) => sum + (line[i][0] - x) * (line[i][1] + y - 2 * line[0][1]), 0)
+      const [big, small] = Math.abs(area(inner)) > Math.abs(area(outer)) ? [inner, outer] : [outer, inner]
+      // A hole goes round the other way.
+      strips.push([big, area(big) > 0 === area(small) > 0 ? [...small].reverse() : small])
+    }
+  }
+  return { strips, seams }
+}
+
+/** The strips at the curbs' feet, the sloped pieces as shapes, and the joints that fan out over these. */
 export function curbGround(curbs: readonly Curb[]): GeoJSON.FeatureCollection<Shape['geometry'], Shape['properties']> {
   const ramps: XY[][][] = []
   const joints: XY[][] = []
@@ -36,7 +103,8 @@ export function curbGround(curbs: readonly Curb[]): GeoJSON.FeatureCollection<Sh
       joints.push([left, ...back, right], [front[0], back[0]], [front[front.length - 1], back[back.length - 1]])
     }
   }
-  const feature = (kind: Shape['properties']['kind'], geometry: Shape['geometry']): Shape => ({
+  const { strips, seams } = gutters(curbs)
+  const feature = (kind: Kind, geometry: Shape['geometry']): Shape => ({
     type: 'Feature',
     properties: { kind },
     geometry,
@@ -44,7 +112,8 @@ export function curbGround(curbs: readonly Curb[]): GeoJSON.FeatureCollection<Sh
   return {
     type: 'FeatureCollection',
     features: [
-      feature('gutter', { type: 'MultiLineString', coordinates: curbs.filter((c) => c.gutter).map((c) => c.line) }),
+      feature('gutter', { type: 'MultiPolygon', coordinates: strips }),
+      feature('seam', { type: 'MultiLineString', coordinates: seams }),
       feature('ramp', { type: 'MultiPolygon', coordinates: ramps }),
       feature('joint', { type: 'MultiLineString', coordinates: joints }),
     ],
@@ -75,33 +144,39 @@ const tones = {
 /** Each goes under the first of the map's own layers over it: the walks' edge for the strip, the garden's plots. */
 const UNDER = { gutter: 'campus-walks-kerb', ramp: 'campus-garden-plots' }
 
-const GUTTER = 0.3
 function layers(look: CurbLook, dark: boolean): [LayerSpecification, under: string][] {
   const { ramp, joint } = tones[look][dark ? 'dark' : 'light']
   const base = { source: SOURCE, minzoom: 17 }
   const kind = (name: string): ExpressionSpecification => ['==', ['get', 'kind'], name]
   const real = tones.real[dark ? 'dark' : 'light']
-  /** The line has the curb on its right, so the strip is to its left. */
-  const strip = (id: string, colour: string, wide: number, off: number, opacity: ExpressionSpecification) =>
-    ({
-      ...base,
-      id: `${SOURCE}-${id}`,
-      type: 'line',
-      filter: kind('gutter'),
-      layout: { 'line-join': 'round' },
-      paint: {
-        'line-color': colour,
-        'line-width': metres(wide, 0.4),
-        'line-offset': metres(-off),
-        'line-opacity': opacity,
-      },
-    }) satisfies LayerSpecification
   return [
     // Simple has no strip: beside every road it is one line more.
     ...(look === 'real'
       ? ([
-          [strip('gutter', real.gutter, GUTTER, GUTTER / 2, grow(17, 18)), UNDER.gutter],
-          [strip('seam', real.joint, 0.02, GUTTER, grow(18, 19, 0.35)), UNDER.gutter],
+          [
+            {
+              ...base,
+              id: `${SOURCE}-gutter`,
+              type: 'fill',
+              filter: kind('gutter'),
+              paint: { 'fill-color': real.gutter, 'fill-opacity': grow(17, 18) },
+            },
+            UNDER.gutter,
+          ],
+          [
+            {
+              ...base,
+              id: `${SOURCE}-seam`,
+              type: 'line',
+              filter: kind('seam'),
+              paint: {
+                'line-color': real.joint,
+                'line-width': metres(0.02, 0.4),
+                'line-opacity': grow(18, 19, 0.35),
+              },
+            },
+            UNDER.gutter,
+          ],
         ] as [LayerSpecification, string][])
       : []),
     [

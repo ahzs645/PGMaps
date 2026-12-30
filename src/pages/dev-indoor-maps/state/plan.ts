@@ -20,6 +20,7 @@ import {
   type PlanProblem,
 } from '../planDraft'
 import { checkPlan, formatPlan, readCampusPlan, type CampusPlan, type PlanFeature } from '../planLayers'
+import { sha256Hex } from '@/lib/sha256'
 
 // The layers of the campus plan with this browser's changes. The editor and the export of maps read them; the map
 // that visitors see never does.
@@ -36,8 +37,8 @@ const readPlanAtom = toolRuntime
         try: async (signal): Promise<SavedPlan> => {
           const bytes = await files.bytes(planUrl, signal)
           const plan = readCampusPlan(JSON.parse(new TextDecoder().decode(bytes)))
-          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
-          return { hash: Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join(''), plan }
+          const hash = await sha256Hex(bytes)
+          return { hash, plan }
         },
         catch: failed,
       })

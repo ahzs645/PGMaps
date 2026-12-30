@@ -18,9 +18,7 @@
  */
 import { fieldPlacemarkId, type FieldIssue } from '../shared/roadDesigner'
 import type { PhoneObservation } from './model'
-
-const xml = (value: string) =>
-  value.replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]!)
+import { escapeXml } from '@/lib/escapeXml'
 
 /** The ExtendedData written for an observation, in write order. Empty values are left out. */
 export function observationAttributes(o: PhoneObservation, issue: FieldIssue | null): Record<string, string> {
@@ -73,11 +71,11 @@ export function observationsKml({ observations, issues, exportedAt }: ExportInpu
     .map((o) => {
       const issue = (o.issueId && byId.get(o.issueId)) || null
       const data = Object.entries(observationAttributes(o, issue))
-        .map(([k, v]) => `<Data name="${xml(k)}"><value>${xml(v)}</value></Data>`)
+        .map(([k, v]) => `<Data name="${escapeXml(k)}"><value>${escapeXml(v)}</value></Data>`)
         .join('')
       return (
-        `<Placemark id="${fieldPlacemarkId(o.id)}"><name>${xml(observationName(o, issue))}</name>` +
-        `<TimeStamp><when>${xml(o.recordedAt)}</when></TimeStamp><styleUrl>#observation</styleUrl>` +
+        `<Placemark id="${fieldPlacemarkId(o.id)}"><name>${escapeXml(observationName(o, issue))}</name>` +
+        `<TimeStamp><when>${escapeXml(o.recordedAt)}</when></TimeStamp><styleUrl>#observation</styleUrl>` +
         `<ExtendedData>${data}</ExtendedData>` +
         `<Point><coordinates>${o.coordinate[0]},${o.coordinate[1]}</coordinates></Point></Placemark>`
       )
@@ -89,8 +87,8 @@ export function observationsKml({ observations, issues, exportedAt }: ExportInpu
   const style = '<Style id="observation"><IconStyle><color>ff2f8cff</color><scale>1</scale></IconStyle></Style>'
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>` +
-    `<name>${xml(`Field observations${labels ? ` · ${labels}` : ''}`)}</name>` +
-    `<description>${xml(`Recorded with PGMaps Field. ${observations.length} observation${observations.length === 1 ? '' : 's'}, exported ${exportedAt}. Import in the road designer: Review → Field review → Import observations.`)}</description>` +
+    `<name>${escapeXml(`Field observations${labels ? ` · ${labels}` : ''}`)}</name>` +
+    `<description>${escapeXml(`Recorded with PGMaps Field. ${observations.length} observation${observations.length === 1 ? '' : 's'}, exported ${exportedAt}. Import in the road designer: Review → Field review → Import observations.`)}</description>` +
     `${style}<Folder><name>Observations</name>\n${marks}\n</Folder></Document></kml>\n`
   )
 }

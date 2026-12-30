@@ -13,9 +13,10 @@
  */
 import { strFromU8, strToU8, unzlibSync, zlibSync } from 'fflate'
 import { SITE_CONFIG } from '../siteConfig'
+import { toBase64Url, fromBase64Url } from '@/lib/bytes'
 
 export const SHARE_ENVELOPE_VERSION = 1
-export const SHARE_KINDS = ['library-list', 'trip-plan', 'ski-route'] as const
+export const SHARE_KINDS = ['library-list', 'trip-plan', 'ski-route', 'map-design'] as const
 export type ShareKind = (typeof SHARE_KINDS)[number]
 
 export interface ShareEnvelope<K extends ShareKind = ShareKind, D = unknown> {
@@ -44,18 +45,6 @@ export class ShareTooLargeError extends Error {
 
 const BAD = 'This share link or file is incomplete or invalid.'
 
-function base64url(bytes: Uint8Array): string {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)))
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-function fromBase64url(text: string): Uint8Array {
-  const base64 = text.replace(/-/g, '+').replace(/_/g, '/')
-  return Uint8Array.from(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')), (c) => c.charCodeAt(0))
-}
-
 /** Checks the shape only; each kind's reader checks its `data`. */
 export function readEnvelope(value: unknown): ShareEnvelope {
   const record =
@@ -73,7 +62,7 @@ export function readEnvelope(value: unknown): ShareEnvelope {
 export function envelopeToken(envelope: ShareEnvelope, prefixLength = 0): string {
   const raw = strToU8(JSON.stringify(envelope))
   if (raw.length > LINK_MAX_BYTES) throw new ShareTooLargeError()
-  const token = base64url(zlibSync(raw, { level: 9 }))
+  const token = toBase64Url(zlibSync(raw, { level: 9 }))
   if (prefixLength + SHARE_FRAGMENT.length + token.length > LINK_MAX_CHARS) throw new ShareTooLargeError()
   return token
 }
@@ -83,7 +72,7 @@ export function tokenEnvelope(token: string): ShareEnvelope {
   let bytes: Uint8Array
   let packed: Uint8Array
   try {
-    packed = fromBase64url(token)
+    packed = fromBase64Url(token)
     bytes = unzlibSync(packed, { out: new Uint8Array(LINK_MAX_BYTES + 1) })
   } catch {
     throw Error(BAD)

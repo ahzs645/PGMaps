@@ -9,7 +9,7 @@ import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
 import type { ScoreDriver } from '../lib/scoreDrivers'
 import type { PopulationWeightedEquitySummary } from '../lib/populationSummary'
-import { RegionsTab } from './RegionsTab'
+import { RegionsTab, type RegionsTabProps } from './RegionsTab'
 
 interface ScoreBuilderRightPanelProps {
   className?: string
@@ -35,6 +35,8 @@ interface ScoreBuilderRightPanelProps {
   onToggleComparison: (regionId: string) => void
   onClearComparison: () => void
   onExport: (format: ScoreBuilderExportFormat) => void
+  /** Pages that can use the index: see `useAreaScoreUses`. */
+  uses?: RegionsTabProps['uses']
   onShareUrl: () => Promise<string>
   activeExampleKey: string | null
   baseline: BaselineSnapshot | null
@@ -74,6 +76,7 @@ export function ScoreBuilderRightPanel({
   onToggleComparison,
   onClearComparison,
   onExport,
+  uses,
   onShareUrl,
   activeExampleKey,
   baseline,
@@ -172,6 +175,7 @@ export function ScoreBuilderRightPanel({
           onToggleComparison={onToggleComparison}
           onClearComparison={onClearComparison}
           onExport={onExport}
+          uses={uses}
           baseline={baseline}
           baselineComparison={baselineComparison}
           onPinBaseline={onPinBaseline}

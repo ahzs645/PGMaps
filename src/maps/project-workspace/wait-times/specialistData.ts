@@ -1,4 +1,5 @@
 import { formatNumber } from '@/lib/format'
+import { median } from '@/lib/median'
 
 export interface SpecialistProcedure {
   procedure_key: string
@@ -186,14 +187,6 @@ export function waitBand(p90Weeks: number | null | undefined): 'short' | 'medium
   if (p90Weeks < 12) return 'short'
   if (p90Weeks < 26) return 'medium'
   return 'long'
-}
-
-function median(values: number[]): number | null {
-  if (!values.length) return null
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  if (sorted.length % 2) return sorted[mid]
-  return (sorted[mid - 1] + sorted[mid]) / 2
 }
 
 export function searchFacility(facility: SpecialistFacility, term: string): boolean {

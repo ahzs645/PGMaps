@@ -6,11 +6,15 @@
  * crash before the rename leaves the old manifest and its files intact, and `orphanFiles` lists the
  * half-written new ones for removal on the next start.
  *
+ * The forecasts a refresh replaced stay beside the new ones, named by `pack.json.previous`, until the
+ * next refresh: a new file that turns out damaged is put back from them (`restoreGeneration`).
+ *
  * Pure: no DOM, React Native or network access. The caller does the file operations.
  */
 import { PACK_MANIFEST, type Pack, type PackResource, type PackSourceId } from './model'
 
 export const NEXT_MANIFEST = PACK_MANIFEST + '.next'
+export const PREVIOUS_MANIFEST = PACK_MANIFEST + '.previous'
 
 const PATTERN = /^([a-z]+)\.g(\d+)\.(pmtiles|json)$/
 
@@ -45,8 +49,46 @@ export function nextGeneration(current: Pack, replaced: readonly PackResource[])
   }
 }
 
-/** Pack files in a folder listing that the committed manifest does not name, and a stray `pack.json.next`. */
-export function orphanFiles(pack: Pack | undefined, listing: readonly string[]): string[] {
-  const named = new Set(pack?.resources.map((r) => r.file) ?? [])
+/**
+ * What stays readable after replacing `replaced`: the current manifest without its broken files, and
+ * without the tile archives being replaced (tens of megabytes; a forecast is a few kilobytes).
+ */
+export function previousGeneration(
+  current: Pack,
+  replaced: readonly PackSourceId[],
+  broken: readonly PackSourceId[],
+): Pack | undefined {
+  const resources = current.resources.filter(
+    (r) => !broken.includes(r.source) && (r.kind === 'snapshot' || !replaced.includes(r.source)),
+  )
+  return resources.length ? { ...current, resources } : undefined
+}
+
+/**
+ * The manifest that puts `sources` back to the files `previous` names, or undefined when it has none
+ * of them. `usable` says whether a previous file is still whole.
+ */
+export function restoreGeneration(
+  current: Pack,
+  previous: Pack | undefined,
+  sources: readonly PackSourceId[],
+  usable: (resource: PackResource) => boolean,
+): { pack: Pack; restored: PackSourceId[] } | undefined {
+  const back = (previous?.resources ?? []).filter(
+    (r) =>
+      sources.includes(r.source) &&
+      !current.resources.some((c) => c.source === r.source && c.file === r.file) &&
+      usable(r),
+  )
+  if (!back.length) return
+  return { pack: nextGeneration(current, back).pack, restored: back.map((r) => r.source) }
+}
+
+/**
+ * Pack files in a folder listing that neither the committed manifest nor the previous one names, and
+ * a stray `pack.json.next`.
+ */
+export function orphanFiles(pack: Pack | undefined, listing: readonly string[], previous?: Pack): string[] {
+  const named = new Set([...(pack?.resources ?? []), ...(previous?.resources ?? [])].map((r) => r.file))
   return listing.filter((name) => name === NEXT_MANIFEST || (parseGenerationFile(name) && !named.has(name)))
 }

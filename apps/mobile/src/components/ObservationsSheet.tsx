@@ -41,7 +41,7 @@ interface Props {
   onShow(o: PhoneObservation): void
   onClose(): void
   /** Opens the library (library/LibrarySheet.tsx). */
-  onLibrary?(): void
+  onLibrary?(trails?: boolean): void
   /** Keeps a copy of a note, shape or track in the library. */
   onSaveToLibrary?(item: PhoneObservation | Survey): void
 }
@@ -158,10 +158,19 @@ export const ObservationsSheet = memo(
         {props.onLibrary ? (
           <FieldGroup.Section title="Library">
             <ListItem
+              testID="trails-open"
+              leading={<RowIcon name={ROW_ICONS.trail} />}
+              trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+              supportingText={<Supporting>Routes, viewpoints and GPX imports</Supporting>}
+              onPress={() => props.onLibrary?.(true)}
+            >
+              Trails
+            </ListItem>
+            <ListItem
               testID="library-open"
               leading={<RowIcon name={ROW_ICONS.open} />}
               trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
-              onPress={props.onLibrary}
+              onPress={() => props.onLibrary?.()}
             >
               Library
             </ListItem>

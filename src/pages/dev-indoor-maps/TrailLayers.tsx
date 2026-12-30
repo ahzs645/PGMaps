@@ -3,6 +3,7 @@ import { AccessLayers } from './AccessLayers'
 import { belowToolbar, cameraTop, mapOptions } from './mobileToolbar'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Map as MapGL } from 'maplibre-gl'
+import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { BusFront, DoorOpen, X } from 'lucide-react'
 import { useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
@@ -16,13 +17,14 @@ import { extent } from './alignment'
 import { FitButton } from './FitButton'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import {
+  buildingLabel,
   buildingNames,
   labelSpot,
   labelSpots,
-  nameSides,
+  placeNumbers,
   spreadNumbers,
   type LabelSpot,
-  type NameSide,
+  type PlacedNumber,
 } from './campusLabels'
 import { OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
 import type { Walking, Decision, XY, Stop } from './walking'
@@ -353,8 +355,7 @@ export interface BuildingNumber {
   at: XY
   label: string
 }
-type Placed = { x: number; y: number; side?: NameSide } | null
-const samePlace = (a: Placed | undefined, b: Placed | undefined) =>
+const samePlace = (a: PlacedNumber | undefined, b: PlacedNumber | undefined) =>
   a?.x === b?.x && a?.y === b?.y && a?.side === b?.side && (a === null) === (b === null)
 const noStops: readonly XY[] = []
 const noLandmarks: readonly CampusMark[] = []
@@ -381,37 +382,24 @@ export function BuildingNumbers({
   const { building, text } = useLook().palette.badge
   const { map, isLoaded } = useMap()
   /** How far each stands from its building, in pixels, and where its name goes; null where it has no room. */
-  const [places, setPlaces] = useState<readonly Placed[]>([])
+  const [places, setPlaces] = useState<readonly PlacedNumber[]>([])
   useEffect(() => {
     if (!map || !isLoaded) return
     return onEveryMove(map, () => {
-      const homes = numbers.map((n) => map.project(n.at))
-      const spots = spreadNumbers(homes)
+      const homes = numbers.map(({ id, at }) => ({ id, at: map.project(at) }))
       setPlaces((last) => {
-        const sides = nameSides(
-          numbers.map(({ id }, i) =>
-            notes?.has(id)
-              ? { at: spots[i] ?? homes[i], name: notes.get(id), always: true }
-              : { at: spots[i], name: notes ? undefined : buildingNames[id] },
-          ),
-          {
-            stops: [
-              ...stops.map((at) => map.project(at)),
-              ...(map.getZoom() < OUTDOOR_ZOOM ? noLandmarks : landmarks).map(({ at, name }) => {
-                const { x, y } = map.project(at)
-                return { x, y, under: name }
-              }),
-            ],
-            // The map's buttons stand along its right edge.
-            width: map.getContainer().clientWidth - 52,
-            shown: last.map((p) => p?.side),
-          },
-        )
-        const next = numbers.map(({ id }, i): Placed => {
-          const spot = spots[i] ?? (notes?.has(id) ? homes[i] : undefined)
-          return spot
-            ? { x: Math.round(spot.x - homes[i].x), y: Math.round(spot.y - homes[i].y), side: sides[i] }
-            : null
+        const next = placeNumbers(homes, {
+          notes,
+          stops: [
+            ...stops.map((at) => map.project(at)),
+            ...(map.getZoom() < OUTDOOR_ZOOM ? noLandmarks : landmarks).map(({ at, name }) => {
+              const { x, y } = map.project(at)
+              return { x, y, under: name }
+            }),
+          ],
+          // The map's buttons stand along its right edge.
+          width: mapSize(map).width - 52,
+          shown: last.map((p) => p?.side),
         })
         return last.length === next.length && next.every((p, i) => samePlace(p, last[i])) ? last : next
       })
@@ -427,15 +415,15 @@ export function BuildingNumbers({
         <MarkerContent>
           <button
             type="button"
-            aria-label={name ? label + ', ' + name : label}
+            aria-label={buildingLabel(id, note, label)}
             className={cn(
-              'relative block rounded-md border border-white px-1.5 py-0.5 text-xs font-bold shadow transition-[filter,opacity] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'relative block min-h-6 min-w-6 rounded-md border border-white px-1.5 py-0.5 text-xs font-bold shadow transition-[filter,opacity] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               notes && !note && 'opacity-60',
             )}
             style={{ backgroundColor: building, color: text, left: place?.x, top: place?.y }}
             onClick={() => onEnter(id)}
           >
-            {id}
+            {id}{' '}
             {name && place?.side && (
               <span
                 className={cn(

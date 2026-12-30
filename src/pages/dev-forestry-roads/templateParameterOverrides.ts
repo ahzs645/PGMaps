@@ -11,6 +11,7 @@
  * template ranges and their transitions are resolved. Pure: no DOM or network access.
  */
 import type { RoadTemplate } from './types'
+import { object } from '@/lib/jsonGuards'
 
 type Side = 'left' | 'right'
 
@@ -133,10 +134,6 @@ export function parameterOverrideKnots(overrides: readonly TemplateParameterOver
   return (overrides ?? []).flatMap((o) => o.points.map((p) => p.station))
 }
 
-const record = (v: unknown, label: string): Record<string, unknown> => {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw Error(`${label} must be an object.`)
-  return v as Record<string, unknown>
-}
 const finite = (v: unknown, label: string, min: number, max: number): number => {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max)
     throw Error(`${label} must be between ${min} and ${max}.`)
@@ -152,7 +149,7 @@ export function parseParameterOverrides(raw: unknown): TemplateParameterOverride
   if (!Array.isArray(raw) || raw.length > MAX_PARAMETER_OVERRIDES)
     throw Error(`Parameter overrides must contain at most ${MAX_PARAMETER_OVERRIDES} entries.`)
   const out = raw.map((entry): TemplateParameterOverride => {
-    const r = record(entry, 'Parameter override')
+    const r = object(entry, 'Parameter override')
     const id = text(r.id, 'Parameter override ID', 100)
     if (!/^[a-zA-Z0-9_.:-]+$/.test(id)) throw Error('Parameter override ID contains unsupported characters.')
     if (r.side !== 'left' && r.side !== 'right') throw Error('A parameter override side must be left or right.')
@@ -163,7 +160,7 @@ export function parseParameterOverrides(raw: unknown): TemplateParameterOverride
     if (!Array.isArray(r.points) || !r.points.length || r.points.length > MAX_OVERRIDE_POINTS)
       throw Error(`A parameter override holds 1–${MAX_OVERRIDE_POINTS} stations.`)
     const points = r.points.map((p) => {
-      const q = record(p, 'Parameter override station')
+      const q = object(p, 'Parameter override station')
       return {
         station: finite(q.station, 'Parameter override station', 0, 100000),
         value: q.value === null ? null : finite(q.value, label, min, max),
@@ -177,7 +174,7 @@ export function parseParameterOverrides(raw: unknown): TemplateParameterOverride
       points,
     }
     if (r.roadEng !== undefined) {
-      const s = record(r.roadEng, 'Parameter override RoadEng source')
+      const s = object(r.roadEng, 'Parameter override RoadEng source')
       if (
         !Array.isArray(s.entries) ||
         s.entries.length > MAX_OVERRIDE_POINTS ||

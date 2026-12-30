@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useAtom, useAtomSet } from '@effect/atom-react'
+import { Button } from '@/components/ui/button'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { ListState } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -14,6 +15,9 @@ import { accessNames, accessStep, takeAccess, type AccessChange } from './access
 import type { AccessStep } from './AccessFields'
 import { formatAccess, readAccess, type AccessList } from './accessFiles'
 import { AccessLinks, AccessOutages } from './AccessOutages'
+import type { Visitor } from './campus'
+import type { AccessRules } from './accessFiles'
+import { checkWalks as walks } from './journeyChecks'
 import type { CutOff } from './cutOffRooms'
 import { EditorChanges, plural, type EditorFile } from './EditorChanges'
 import { dayText, writeCampusTime } from './openHours'
@@ -22,6 +26,7 @@ import {
   accessPlacesAtom,
   accessPreviewAtom,
   accessToolAtom,
+  checkWalksAtom,
   cutOffAtom,
   cutOffIdle,
   saveAccessAtom,
@@ -84,7 +89,15 @@ export function useAccessFile(): EditorFile | undefined {
 }
 
 /** When doors lock, what is blocked off, which lifts are broken and the hallway links we added. */
-export default function AccessEditor({ file, onMap }: { file?: EditorFile; onMap: () => void }) {
+export default function AccessEditor({
+  file,
+  onMap,
+  checkWalks,
+}: {
+  file?: EditorFile
+  onMap: () => void
+  checkWalks: WalkCheckOptions
+}) {
   const { data: desk, error, retry } = useRead(accessAtom)
   const { data: preview } = useRead(accessPreviewAtom)
   const { data: places, error: lost, retry: again } = useRead(accessPlacesAtom)
@@ -130,6 +143,7 @@ export default function AccessEditor({ file, onMap }: { file?: EditorFile; onMap
           </InlineAlert>
         )}
       </EditorChanges>
+      {!preview.problems.length && <TestWalks {...checkWalks} saved={desk.file} draft={preview.rules} />}
       <SidebarSection>
         <SegmentedControl
           label="Part of access"
@@ -219,3 +233,63 @@ const listOf = (rooms: readonly CutOff[]) =>
     .slice(0, 6)
     .map((r) => r.room)
     .join(', ') + (rooms.length > 6 ? ` and ${rooms.length - 6} more.` : '.')
+
+type WalkCheckOptions = { getVisitor: () => Pick<Visitor, 'directions'> | null; leaving?: string; ready: boolean }
+function TestWalks({
+  getVisitor,
+  ready,
+  saved,
+  draft,
+  leaving,
+}: WalkCheckOptions & { saved: AccessRules; draft: AccessRules }) {
+  const [result, run] = useOwnedRun(checkWalksAtom)
+  const data = settledSuccess(result)
+  const error = failureText(result, 'Could not check the walks.')
+  const current = data && data.saved === saved && data.draft === draft && data.leaving === leaving
+  return (
+    <SidebarSection>
+      <p className="text-sm">
+        Compare the saved access rules with this draft. The departure time comes from Try a walk.
+      </p>
+      <Button
+        variant="outline"
+        disabled={!ready || result.waiting}
+        onClick={() => {
+          const view = getVisitor()
+          if (view) run({ view, saved, draft, leaving })
+        }}
+      >
+        {result.waiting ? 'Checking walks…' : 'Check ' + walks.length + ' visitor walks'}
+      </Button>
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {current && (
+        <div aria-live="polite" className="space-y-2 text-sm">
+          <p className="text-xs text-muted-foreground">{data.time} · Campus time</p>
+          {data.rows.map((row) => (
+            <div className="border-t pt-2" key={row.name}>
+              <h4 className="font-medium">{row.name}</h4>
+              <p>
+                {row.review && <strong>Review · </strong>}
+                {row.label}
+              </p>
+              {row.instruction && (
+                <>
+                  <p>
+                    Step {row.instruction} · {row.before ?? 'End'} → {row.after ?? 'End'}
+                  </p>
+                  <p className="text-muted-foreground">Check the signs at this step before publishing.</p>
+                </>
+              )}
+              {row.reason && <p className="text-muted-foreground">{row.reason}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+      {data && !current && (
+        <p role="status" className="text-sm">
+          The draft or time changed. Check again.
+        </p>
+      )}
+    </SidebarSection>
+  )
+}

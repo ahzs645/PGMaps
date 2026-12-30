@@ -1,4 +1,4 @@
-import { COLOR_SCALES } from '@pgmaps/geo-toolkit/map/map-styles'
+import { COLOR_SCALES, NULL_COLOR } from '@pgmaps/geo-toolkit/map/map-styles'
 import { BIVARIATE_3X3_PALETTE, RESIDUAL_GRADIENT } from '../../maps/scorebuilder/lib/correlationColors'
 import { formatMetricValue, getMetricLabel } from '../../maps/scorebuilder/lib/metrics'
 import type { ScoreMetricKey, ScoreMetricRangeMap, ScoreMethodSettings } from '../../maps/scorebuilder/types'
@@ -7,10 +7,14 @@ import type { ScorePaletteProfile } from '../../maps/scorebuilder/constants/pale
 import { scoreScale } from '../../maps/scorebuilder/lib/scoreScale'
 
 /** What a saved map image needs to explain its colours once it is away from the page. */
-export type MapImageLegend =
+export type MapImageLegend = (
   | { kind: 'gradient'; title: string; colors: readonly string[]; minLabel: string; maxLabel: string }
   | { kind: 'bivariate'; title: string; palette: readonly (readonly string[])[]; xLabel: string; yLabel: string }
   | { kind: 'categories'; title: string; items: ReadonlyArray<{ color: string; label: string }>; note?: string }
+) & {
+  /** Some areas on the map have no value; name their colour. */
+  noData?: boolean
+}
 
 export interface MapImageOptions {
   title: string
@@ -34,7 +38,11 @@ export function indexImageLegend(
   }
 }
 
-export function densityImageLegend(metric: ScoreMetricKey, ranges: ScoreMetricRangeMap): MapImageLegend {
+export function densityImageLegend(
+  metric: ScoreMetricKey,
+  ranges: ScoreMetricRangeMap,
+  noData = false,
+): MapImageLegend {
   const range = ranges[metric]
   return {
     kind: 'gradient',
@@ -42,10 +50,16 @@ export function densityImageLegend(metric: ScoreMetricKey, ranges: ScoreMetricRa
     colors: COLOR_SCALES.amber,
     minLabel: range ? formatMetricValue(metric, range.min, true) : 'Lower',
     maxLabel: range ? formatMetricValue(metric, range.max, true) : 'Higher',
+    noData,
   }
 }
 
-export function correlationImageLegend(x: ScoreMetricKey, y: ScoreMetricKey, residual: boolean): MapImageLegend {
+export function correlationImageLegend(
+  x: ScoreMetricKey,
+  y: ScoreMetricKey,
+  residual: boolean,
+  noData = false,
+): MapImageLegend {
   return residual
     ? {
         kind: 'gradient',
@@ -53,6 +67,7 @@ export function correlationImageLegend(x: ScoreMetricKey, y: ScoreMetricKey, res
         colors: RESIDUAL_GRADIENT,
         minLabel: 'Below fit',
         maxLabel: 'Above fit',
+        noData,
       }
     : {
         kind: 'bivariate',
@@ -60,6 +75,7 @@ export function correlationImageLegend(x: ScoreMetricKey, y: ScoreMetricKey, res
         palette: BIVARIATE_3X3_PALETTE,
         xLabel: getMetricLabel(x),
         yLabel: getMetricLabel(y),
+        noData,
       }
 }
 
@@ -110,12 +126,13 @@ export function mapArtwork(options: MapImageOptions, mapWidth: number, mapHeight
   const { legend } = options
   if (legend) {
     const card = Math.min(220, width - 24)
-    const boxHeight =
+    const keyHeight =
       legend.kind === 'gradient'
         ? 66
         : legend.kind === 'categories'
           ? 36 + legend.items.length * 17 + (legend.note ? 16 : 0)
           : 92
+    const boxHeight = keyHeight + (legend.noData ? 17 : 0)
     const left = width - card - 12
     const top = banner + mapHeight - boxHeight - 12
     const x = left + 10,
@@ -123,6 +140,10 @@ export function mapArtwork(options: MapImageOptions, mapWidth: number, mapHeight
       inner = card - 20
     fill('rgba(255, 255, 255, 0.94)', left, top, card, boxHeight)
     text(legend.title, x, top + 21, 12, inner, '#0f172a', true)
+    if (legend.noData) {
+      fill(NULL_COLOR, x, top + keyHeight - 3, 11, 11)
+      text('No data', x + 19, top + keyHeight + 7, 11, inner - 19)
+    }
     if (legend.kind === 'gradient') {
       marks.push({ kind: 'gradient', colors: legend.colors, x, y, width: inner, height: 9 })
       text(legend.minLabel, x, y + 24, 11, inner / 2)

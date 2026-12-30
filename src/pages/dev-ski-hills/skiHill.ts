@@ -2,11 +2,15 @@
 import type { LegendEntry, LegendSection } from '@/lib/mapApps/legend'
 import { formatNumber } from '@/lib/format'
 import { groundMetres, uphillView, type GroundPoint } from '@/lib/geo/terrainFraming'
+import { NO_GO } from './badgePaths'
 import { runPieces, type RunReport } from './runReport'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export type Rating = 'easy' | 'intermediate' | 'advanced' | 'expert'
 export type LiftKind = 'gondola' | 'chair' | 'surface' | 'carpet'
 export type AreaKind = 'glade' | 'park' | 'slope'
+/** Who a summer trail is for, as far as OpenStreetMap says. */
+export type TrailUse = 'bike' | 'foot' | 'both' | 'coaster'
 
 export interface SkiRun {
   id: string
@@ -27,7 +31,17 @@ export interface SkiRun {
   /** The longest way down when the run has several parts; otherwise its one part. */
   profile: GroundPoint[] | null
   /** OpenStreetMap cuts a run where its rating changes, so each part keeps its own. */
-  parts: Array<{ way: number; rating: Rating | null; line: GroundPoint[] }>
+  parts: Array<{
+    way: number
+    rating: Rating | null
+    line: GroundPoint[]
+    /** Marked in OpenStreetMap as lit after dark. One without it is not known to be dark. */
+    lit?: boolean
+  }>
+  /** A summer trail's: null where the map does not say. */
+  use?: TrailUse | null
+  /** A summer trail mapped as one way, the way its line goes. */
+  oneWay?: boolean
 }
 
 export interface SkiLift {
@@ -46,8 +60,10 @@ export interface SkiLift {
   lengthM: number
   topM: number
   bottomM: number
-  /** Runs that start near the top of the lift. */
+  /** Runs that start near the top of the lift; in summer, trails that pass it. */
   runs: string[]
+  /** In summer: whether the resort says it runs then. One that it does not name is not known to be shut. */
+  summer?: boolean
 }
 
 export interface SkiArea {
@@ -59,16 +75,60 @@ export interface SkiArea {
   polygons: GroundPoint[][][]
 }
 
+/** A named peak or place on the hill or round it, from OpenStreetMap. */
+export interface SkiPlace {
+  id: string
+  name: string
+  kind: 'peak' | 'town' | 'locality'
+  /** A peak's height where the map gives one. */
+  elevationM: number | null
+  at: [number, number]
+}
+
+/** A lamp post somebody read off an air photo by hand (`scripts/ski-hills/floodlights.json`). */
+export interface LampPost {
+  at: [number, number]
+  /** What stands there looks like a light and may not be one. */
+  probable?: boolean
+}
+
+export interface HillFloodlights {
+  /** The day the photo was taken. */
+  date: string
+  credit: string
+  posts: LampPost[]
+}
+
 export interface SkiHill {
   id: string
+  /** Set on the hill `summerHill` makes, whose `runs` are walking and bike trails. */
+  season?: 'summer'
+  /** Where it is known which lifts run in summer. */
+  summerLifts?: { year: number; source: string; read: string } | null
+  /** Cross-country trail sections retain OSM direction. Terrain is sampled at cell centres. */
+  nordic?: {
+    west: number
+    north: number
+    dx: number
+    dy: number
+    step: number
+    columns: number
+    rows: number
+    decimetres: number[]
+  }
   osmDate: string
   licence: string
   /** A footprint around mapped trails where the ski area has no mapped boundary. */
   approximateExtent?: boolean
   boundary: GroundPoint[]
+  /** The stretches of the boundary to draw, where not all of it is (`trailMap.ts`). */
+  boundaryParts?: GroundPoint[][]
   runs: SkiRun[]
   lifts: SkiLift[]
   areas: SkiArea[]
+  places?: SkiPlace[]
+  /** Left out for a hill whose photo nobody has read, which is not known to have none. */
+  floodlights?: HillFloodlights
 }
 
 /** Canadian signs: green circle, blue square, black diamond, two black diamonds. */
@@ -83,6 +143,7 @@ export const LIFT_COLOR = '#d81e28'
 export const BOUNDARY_COLOR = '#e8850c'
 export const SLOW_COLOR = '#f2dc3c'
 export const ROUTE_COLOR = '#7c3aed'
+export const LAMP_COLOR = '#ffcf4a'
 /** The native trail map and the 3D scene reveal the same names at the same scales. */
 export const LABEL_ZOOM = 12.7
 export const NUMBER_ZOOM = 15
@@ -92,6 +153,20 @@ export const AREA_COLORS: Record<AreaKind, string> = { glade: '#8b6fd1', park: '
 
 export const ratingColor = (rating: Rating | null) => RATINGS.find((r) => r.id === rating)?.color ?? UNRATED_COLOR
 export const ratingLabel = (rating: Rating | null) => RATINGS.find((r) => r.id === rating)?.label ?? 'Not rated'
+
+const USE_LABELS: Record<TrailUse, string> = {
+  bike: 'Bike trail',
+  foot: 'Walking trail',
+  both: 'Walking and bike trail',
+  coaster: 'Mountain coaster',
+}
+export const trailKind = (use: TrailUse | null | undefined) => (use ? USE_LABELS[use] : 'Trail')
+
+/** What this hill's lines are called: ski runs, sections of a Nordic trail, or a summer trail. */
+export const lineNoun = ({ season, nordic }: Pick<SkiHill, 'season' | 'nordic'>) =>
+  season ? 'trail' : nordic ? 'trail section' : 'run'
+/** Trails go up and down along their length, so what is said of them is their range of height and not a drop. */
+export const byRange = ({ season, nordic }: Pick<SkiHill, 'season' | 'nordic'>) => !!season || !!nordic
 
 const LIFT_LABELS: Record<LiftKind, string> = {
   gondola: 'Gondola',
@@ -103,8 +178,11 @@ export const AREA_LABELS: Record<AreaKind, string> = { glade: 'Gladed area', par
 
 const boundaryLabel = (hill: SkiHill) => (hill.approximateExtent ? 'Approximate model extent' : 'Ski area boundary')
 
-/** Use each part of a run, including changes in difficulty along the way. */
-export function skiLegend(hill: SkiHill, route: boolean): LegendSection[] {
+/**
+ * Use each part of a run, including changes in difficulty along the way. `closedOn` is the day of the
+ * resort's report, where the map marks what it says is closed.
+ */
+export function skiLegend(hill: SkiHill, route: boolean, floodlights = false, closedOn?: string): LegendSection[] {
   const ratings = new Set(hill.runs.flatMap((run) => run.parts.map((part) => part.rating)))
   const runs: LegendEntry[] = RATINGS.filter(({ id }) => ratings.has(id)).map(({ label, color, id }) => ({
     label,
@@ -118,14 +196,20 @@ export function skiLegend(hill: SkiHill, route: boolean): LegendSection[] {
     features.push({ label: AREA_LABELS[kind], color: AREA_COLORS[kind], symbol: 'area' })
   }
   if (hill.runs.some((run) => run.slow)) features.push({ label: 'Slow zone', color: SLOW_COLOR, symbol: 'area' })
+  if (closedOn) features.push({ label: `Closed on ${closedOn}`, color: NO_GO.color, symbol: 'no-go' })
+  if (floodlights && hill.floodlights) features.push({ label: 'Lamp post', color: LAMP_COLOR, symbol: 'point' })
   if (route) features.push({ label: 'Planned route', color: ROUTE_COLOR, symbol: 'line' })
   if (hill.boundary.length)
     features.push({ label: boundaryLabel(hill), color: BOUNDARY_COLOR, symbol: 'line', dashed: true })
   return [
-    { title: 'Trail difficulty', entries: runs },
+    { title: hill.season ? 'Bike trail difficulty' : 'Trail difficulty', entries: runs },
     { title: 'On the hill', entries: features },
   ]
 }
+
+/** The lifts shown going round: all of them in winter, in summer only those the resort says run then. */
+export const movingLifts = ({ season, lifts }: Pick<SkiHill, 'season' | 'lifts'>) =>
+  season ? lifts.filter(({ summer }) => summer) : lifts
 
 export function liftLabel(lift: SkiLift): string {
   return lift.kind === 'chair' && lift.seats ? `${lift.seats}-seat chairlift` : LIFT_LABELS[lift.kind]
@@ -175,7 +259,7 @@ export function hillItems(hill: SkiHill, name: string): SkiItem[] {
     (run) => {
       if (run.park) return 'Terrain Park'
       const rating = hardestRating(run)
-      return rating ? `${PLAIN_RATING[rating]} run` : 'Unrated run'
+      return `${rating ? PLAIN_RATING[rating] : 'Unrated'} ${lineNoun(hill)}`
     },
     (run) => run.parts[0].way,
   )
@@ -186,26 +270,32 @@ export function hillItems(hill: SkiHill, name: string): SkiItem[] {
     (lift) => LIFT_LABELS[lift.kind],
     (lift) => Number(lift.id.replace('lift-', '')),
   )
+  const lifts = hill.lifts.map<SkiItem>((lift) => ({
+    type: 'lift',
+    id: lift.id,
+    title: lift.name ?? liftNames.get(lift) ?? LIFT_LABELS[lift.kind],
+    subtitle: `${liftLabel(lift)}${lift.summer && hill.summerLifts ? ` · open in summer ${hill.summerLifts.year}` : ''}`,
+    points: lift.line,
+    lift,
+  }))
+  const runs = hill.runs.map<SkiItem>((run) => {
+    const ratings = RATINGS.filter((r) => run.parts.some((part) => part.rating === r.id)).map((r) => r.label)
+    return {
+      type: 'run',
+      id: run.id,
+      title: run.name ?? runNames.get(run) ?? 'Unnamed run',
+      subtitle: hill.season
+        ? [trailKind(run.use), ...ratings].join(', ')
+        : ratings.length
+          ? ratings.join(', ')
+          : 'Not rated',
+      points: run.parts.flatMap((part) => part.line),
+      run,
+    }
+  })
   return [
-    ...hill.lifts.map<SkiItem>((lift) => ({
-      type: 'lift',
-      id: lift.id,
-      title: lift.name ?? liftNames.get(lift) ?? LIFT_LABELS[lift.kind],
-      subtitle: liftLabel(lift),
-      points: lift.line,
-      lift,
-    })),
-    ...hill.runs.map<SkiItem>((run) => {
-      const ratings = RATINGS.filter((r) => run.parts.some((part) => part.rating === r.id)).map((r) => r.label)
-      return {
-        type: 'run',
-        id: run.id,
-        title: run.name ?? runNames.get(run) ?? 'Unnamed run',
-        subtitle: ratings.length ? ratings.join(', ') : 'Not rated',
-        points: run.parts.flatMap((part) => part.line),
-        run,
-      }
-    }),
+    // The trails are what a summer hill is opened for; most of its lifts stand still.
+    ...(hill.season ? [...runs, ...lifts] : [...lifts, ...runs]),
     ...hill.areas.map<SkiItem>((area) => ({
       type: 'area',
       id: area.id,
@@ -308,6 +398,34 @@ export function pointAlong(line: readonly GroundPoint[], fraction: number): [num
   return [line[0][0], line[0][1]]
 }
 
+/** Python's `STEEP_WINDOW_M` in `build_hills.py`: the figure on the card and the place on the map are the same stretch. */
+const STEEP_WINDOW_M = 100
+
+/** Where a run's steepest 100 m is: from the top in metres, its middle as a share of the run. Null on a shorter run. */
+export function steepestPart(line: readonly GroundPoint[]): { fromM: number; middle: number; grade: number } | null {
+  const at = [0]
+  for (let i = 1; i < line.length; i++) at.push(at[i - 1] + groundMetres(line[i - 1], line[i]))
+  const length = at[at.length - 1]
+  let best: { from: number; fall: number } | null = null
+  let next = 0
+  for (let i = 0; i < line.length; i++) {
+    const end = at[i] + STEEP_WINDOW_M
+    if (end > length) break
+    while (at[next] < end) next++
+    const share = (end - at[next - 1]) / (at[next] - at[next - 1])
+    const height = line[next - 1][2] + (line[next][2] - line[next - 1][2]) * share
+    const fall = line[i][2] - height
+    if (!best || fall > best.fall) best = { from: at[i], fall }
+  }
+  return (
+    best && {
+      fromM: best.from,
+      middle: (best.from + STEEP_WINDOW_M / 2) / length,
+      grade: (best.fall / STEEP_WINDOW_M) * 100,
+    }
+  )
+}
+
 const lngLat = (line: readonly GroundPoint[]) => line.map((p) => [p[0], p[1]])
 
 /** How wide a run is drawn on the snow, in metres: the widths the ride grooms. Glades and ungroomed runs have none. */
@@ -331,7 +449,11 @@ export function runFeatures(
           label: label || (titles.get(run.id) ?? ''),
           named: label !== '',
           rating: rating ?? 'none',
-          width: groomedWidth(run, rating),
+          // Nordic dimensions and daily grooming are unknown. Keep the trail
+          // stroke without painting the downhill simulator's groomed cut.
+          width: byRange(hill) ? 0 : groomedWidth(run, rating),
+          // Nordic way order records a survey path, not a permitted travel direction; a summer trail says if it has one.
+          arrows: hill.season ? !!run.oneWay : !hill.nordic,
           closed: state === 'closed',
           slow: run.slow,
         },
@@ -389,7 +511,8 @@ const SIGN_ORDER = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]
 
 /** Where the boundary's signs stand: evenly round it and just outside, so they cover no run. */
 export function boundarySigns(hill: SkiHill): GeoJSON.FeatureCollection<GeoJSON.Point> {
-  if (hill.approximateExtent) return { type: 'FeatureCollection', features: [] }
+  // They warn skiers, so they are not up in summer.
+  if (hill.approximateExtent || hill.season) return { type: 'FeatureCollection', features: [] }
   const ring = hill.boundary
   const [lng0, lat0] = ring[0]
   const north = 111_195
@@ -440,11 +563,11 @@ export function hillScale(hill: SkiHill): { size: number; zoom: number } {
 /** How many of the signs show: four for the whole hill, more as it spreads past the screen. */
 export const signsAt = (zoom: number, hillZoom: number) => (zoom < hillZoom + 1 ? 4 : zoom < hillZoom + 2 ? 8 : SIGNS)
 
-export function boundaryFeature(hill: SkiHill): GeoJSON.Feature<GeoJSON.LineString> {
+export function boundaryFeature(hill: SkiHill): GeoJSON.Feature<GeoJSON.MultiLineString> {
   return {
     type: 'Feature',
     properties: { id: 'boundary' },
-    geometry: { type: 'LineString', coordinates: lngLat(hill.boundary) },
+    geometry: { type: 'MultiLineString', coordinates: (hill.boundaryParts ?? [hill.boundary]).map(lngLat) },
   }
 }
 
@@ -469,13 +592,7 @@ export function runMatches(run: SkiRun, ratings: ReadonlySet<Rating>): boolean {
 /** Whether most of a line lies within the boundary. OpenStreetMap also has lines skiers take beyond it. */
 export function mostlyInside(line: readonly GroundPoint[], ring: readonly GroundPoint[]): boolean {
   const inside = line.filter(([x, y]) => {
-    let odd = false
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [ax, ay] = ring[i]
-      const [bx, by] = ring[j]
-      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) odd = !odd
-    }
-    return odd
+    return pointInRing(x, y, ring)
   })
   return inside.length * 2 >= line.length
 }
@@ -515,4 +632,51 @@ export const rise = (value: number) => `${formatNumber(Math.round(value))}\u00a0
 export function skiHillPlace(hill: SkiHill) {
   const mean = (axis: 0 | 1) => hill.boundary.reduce((sum, point) => sum + point[axis], 0) / hill.boundary.length
   return { lng: mean(0), lat: mean(1) }
+}
+
+/** The names for the map. The ground map's own basemap has the towns, so there only the peaks are added. */
+export function placeFeatures(hill: SkiHill, onPicture: boolean): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (hill.places ?? [])
+      .filter(({ kind }) => onPicture || kind === 'peak')
+      .map(({ id, name, kind, elevationM, at }) => ({
+        type: 'Feature',
+        properties: { id, kind, label: elevationM === null ? name : `${name}\n${rise(elevationM)}` },
+        geometry: { type: 'Point', coordinates: at },
+      })),
+  }
+}
+
+/** The lamp posts for the map. */
+export function floodlightFeatures(hill: SkiHill): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (hill.floodlights?.posts ?? []).map(({ at, probable }) => ({
+      type: 'Feature',
+      properties: { probable: !!probable },
+      geometry: { type: 'Point', coordinates: at },
+    })),
+  }
+}
+
+/** Where a hill's lamp posts are from, in a sentence. */
+export function floodlightsSource({ date, posts }: HillFloodlights): string {
+  const probable = posts.filter((post) => post.probable).length
+  const day = new Intl.DateTimeFormat('en-CA', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date))
+  return `${posts.length} lamp posts, read off the city's air photo of ${day}${probable ? `; ${probable} of them only probably lights` : ''}.`
+}
+
+/** How far apart a hill's lamp posts stand, as the middle one of the ways to the next, in degrees of longitude. */
+export function floodlightSpacing(hill: SkiHill): number {
+  const posts = hill.floodlights?.posts ?? []
+  // A degree north is drawn longer than a degree east by this much, the same all over one hill.
+  const north = posts.length ? 1 / Math.cos((posts[0].at[1] * Math.PI) / 180) : 1
+  const places = posts.map(({ at: [lng, lat] }) => [lng, lat * north])
+  const ways = places
+    .map(([x, y], i) =>
+      places.reduce((near, [a, b], j) => (i === j ? near : Math.min(near, Math.hypot(a - x, b - y))), Infinity),
+    )
+    .sort((a, b) => a - b)
+  return Number.isFinite(ways[0]) ? ways[ways.length >> 1] : 0
 }

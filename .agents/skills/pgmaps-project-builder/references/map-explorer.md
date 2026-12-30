@@ -4,8 +4,9 @@ Use this mode for a filterable map backed by a runtime data adapter.
 
 The complete contract and JSON example are in `docs/project-map-explorer.md`.
 Use `research-records-v1` for Nechako-style tables or `geojson-points-v1` for
-one record per point, as in `public/data/projects/ecolens.json`. Normalize
-other source shapes in adapters.
+one record per point, as in `public/data/projects/ecolens.json`. Use `iea-hubs-v1` for measured
+IEA hub points and see `docs/iea-data-centres.md` for the local refresh.
+Normalize other source shapes in adapters.
 
 When the endpoint is available and data verification is in scope, inspect one
 payload for each configured file before claiming runtime readiness. Confirm the
@@ -32,6 +33,8 @@ Read only the references for features being used or changed:
 - [aggregate-boundary](map-explorer-features/aggregate-boundary.md)
 - [search](map-explorer-features/search.md)
 - [ranked-list](map-explorer-features/ranked-list.md)
+- [point-table](map-explorer-features/point-table.md)
+- [line-overlays](map-explorer-features/line-overlays.md)
 - [map-legend](map-explorer-features/map-legend.md)
 - [location-popup](map-explorer-features/location-popup.md)
 

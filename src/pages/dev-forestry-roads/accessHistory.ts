@@ -24,6 +24,9 @@ import type {
   HistoricalTraceResult,
   HistoricalTraceSettings,
 } from './accessHistoryTypes'
+import { localDayOf } from '@/lib/localDay'
+import { pointInRing } from '@/lib/geo/pointInRing'
+import { object } from '@/lib/jsonGuards'
 export type * from './accessHistoryTypes'
 
 export const MAX_HISTORY_IMPORT_BYTES = 10 * 1024 * 1024
@@ -35,10 +38,6 @@ export const MAX_HISTORY_ANCHORS = 100
 export const MAX_HISTORY_PATH_VERTICES = 50000
 export const MAX_HISTORY_PATH_SEARCHES = 48
 
-const object = (raw: unknown, label: string): Record<string, unknown> => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 function text(raw: unknown, label: string, max = 200, empty = false): string {
   if (typeof raw !== 'string' || (!empty && !raw.trim()) || raw.length > max)
     throw Error(`${label} must contain ${empty ? '0' : '1'}–${max} characters.`)
@@ -102,7 +101,7 @@ export function parseHistoricalDateWindow(raw: unknown): DateWindow {
   if (earliest && latest && earliest > latest) throw Error('An event interval cannot end before it starts.')
   return { earliest, latest }
 }
-export function createAccessHistoryState(asOf = new Date().toISOString().slice(0, 10)): HistoricalAccessState {
+export function createAccessHistoryState(asOf = localDayOf()): HistoricalAccessState {
   return {
     schema: 'historical-access-v1',
     settings: {
@@ -780,14 +779,7 @@ function blockSeparation(point: Coordinate, block: ContextFeature): number {
   if (block.geometry.type !== 'Polygon') return Infinity
   const rings = block.geometry.coordinates
   const inRing = (ring: number[][]) => {
-    let inside = false
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const a = ring[i],
-        b = ring[j]
-      if (a[1] > point[1] !== b[1] > point[1] && point[0] < ((b[0] - a[0]) * (point[1] - a[1])) / (b[1] - a[1]) + a[0])
-        inside = !inside
-    }
-    return inside
+    return pointInRing(point[0], point[1], ring)
   }
   if (inRing(rings[0]) && !rings.slice(1).some(inRing)) return 0
   return Math.min(...rings.map((ring) => pointLineDistance(point, ring)))

@@ -18,6 +18,7 @@ import { MapPaneLegend } from '@/components/ui/map-key'
 import { MapCircleLayer } from '@/components/ui/map-layers'
 import { SearchInput, ToggleChip } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
+import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TabBar } from '@/components/ui/tab-bar'
 import { TilePane } from '@/components/ui/tiled-workspace'
@@ -37,6 +38,7 @@ import { GeophysicsButton, useGeophysics } from './Geophysics'
 import { HoleBar } from './HoleBar'
 import { gradeColor, gradeLegend, NO_RESULT, type Theme } from './paints'
 import { ReportCharts } from './ReportCharts'
+import { ValidationDialog, type Inspection } from './ValidationDialog'
 import { Underground } from './Underground'
 import { useHoles } from './useHoles'
 import { arrange, WORKSPACE } from './workspace'
@@ -137,10 +139,21 @@ function GoTo({ bounds }: { bounds: LonLatBounds | null }) {
   return null
 }
 
-export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites: readonly Site[]; aside: ReactNode }) {
+export function Explorer({
+  data,
+  sites,
+  aside,
+  bytes,
+}: {
+  bytes: Uint8Array
+  data: DrillholePackage
+  sites: readonly Site[]
+  aside: ReactNode
+}) {
   const [params] = useSearchParams()
   const setParams = useSetUrlParams()
   const view: View = VIEWS.find(({ value }) => value === params.get('view'))?.value ?? 'holes'
+  const [inspection, setInspection] = useState<(Inspection & { report: string; revision: number }) | null>(null)
   const [text, setText] = useState('')
   const [period, setPeriod] = useState<string>(ALL_YEARS)
   const [withData, setWithData] = useState(false)
@@ -211,11 +224,13 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
     }),
     [view, rows, metal, highest],
   )
+  const assayed = useMemo(() => sites.some((site) => site.hasAssay), [sites])
   const selected = sites.find((site) => site.id === params.get('hole') && site.view === view) ?? null
   const select = (id: string | null) => setParams({ hole: id })
   const {
     holes,
     hole,
+    strata,
     findings,
     metal: read,
     paint,
@@ -262,15 +277,37 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
     >
       <DashboardPanel id={`drill-panel-${view}`} aria-labelledby={`drill-tab-${view}`}>
         <section aria-label="Browser" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-          <DashboardActions width={760}>
+          <ValidationDialog
+            open={params.get('check') === '1'}
+            bytes={bytes}
+            onClose={() => setParams({ check: null })}
+            onInspect={(choice) => {
+              const example = sites.find((site) => site.id === choice.id)
+              if (!example) return
+              setText('')
+              setPeriod(ALL_YEARS)
+              setWithData(false)
+              if (layout.hidden.includes('underground')) layout.select('hole')
+              choosePaint({ rock: false, metal: choice.metal })
+              setInspection((last) => ({ ...choice, report: example.report, revision: (last?.revision ?? 0) + 1 }))
+              setParams({ check: null, view: null, hole: choice.id })
+            }}
+          />
+          <DashboardActions width={920}>
             <p className="text-sm font-semibold tabular-nums">
-              {whole.format(rows.length)} {view === 'reports' ? 'reports' : 'holes'}
+              {whole.format(rows.length)} {view === 'reports' ? 'report' : 'hole'}
+              {rows.length === 1 ? '' : 's'}
               {view !== 'reports' && (
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
                   {whole.format(kilometres)} km drilled
                 </span>
               )}
             </p>
+            {assayed && (
+              <Button size="sm" variant="outline" onClick={() => setParams({ check: '1' })}>
+                Interpolation checks
+              </Button>
+            )}
             <DashboardLayoutPicker config={WORKSPACE} layout={layout} label="Explorer layout" />
           </DashboardActions>
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-2">
@@ -414,7 +451,8 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
               ),
               underground: hole && (
                 <Underground
-                  key={hole.site.report}
+                  key={hole.site.report + ':' + (inspection?.revision ?? 0)}
+                  initial={inspection?.report === hole.site.report ? inspection : null}
                   holes={holes}
                   selected={hole.site.id}
                   paint={paint}
@@ -426,6 +464,8 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                   mark={mark}
                   pointing={pointing}
                   onPick={pick}
+                  strata={strata}
+                  sections={data.sections}
                 />
               ),
               log: hole && (
@@ -437,6 +477,7 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                   onMetal={chooseMetal}
                   mark={mark?.depth ?? null}
                   onMark={(depth) => pick(hole.site.id, depth)}
+                  matches={strata.matches?.get(hole.site.id) ?? null}
                 />
               ),
               charts: hole && (

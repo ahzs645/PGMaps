@@ -32,6 +32,7 @@ import { ScoreBuilderSidebar } from './components/ScoreBuilderSidebar'
 import { ScoreBuilderWalkabilitySurfacePanel } from './components/ScoreBuilderWalkabilitySurfacePanel'
 import { BcEnviroScreenMapControls } from './components/BcEnviroScreenMapControls'
 import { RelativeLensControl } from './components/RelativeLensControl'
+import { useAreaScoreUses } from './hooks/useAreaScoreUses'
 import { useCommutingData } from './hooks/useCommutingData'
 import { useRelativeLens } from './hooks/useRelativeLens'
 import { COMMUTE_LEVELS } from './lib/commuteLens'
@@ -290,6 +291,8 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
     climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
     publishedIndexRowsByCode: datasets.publishedIndexRowsByCode,
+    areaMeasureRowsByCode: datasets.areaMeasureRowsByCode,
+    leaveOutUnmeasured: !isIndexLab,
   })
 
   const results = useScoreBuilderResults({
@@ -507,6 +510,14 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     [isIndexLab, lensMetrics, sb.activeMetricDefinitions, state.methodSettings, state.weights],
   )
 
+  // Regions the lens cannot measure, drawn in the no-data colour.
+  const noDataCount = useMemo(
+    () =>
+      results.scoredRegions.filter((entry) => lensMetrics.some((metric) => !Number.isFinite(entry.metrics[metric])))
+        .length,
+    [lensMetrics, results.scoredRegions],
+  )
+
   const mapImageLegend = useMemo<MapImageLegend | null>(() => {
     if (spatial.imageLegend) return spatial.imageLegend
     if (lab === 'correlate')
@@ -514,14 +525,16 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
         state.correlateMetricX,
         state.correlateMetricY,
         state.correlateVisStyle === 'residual',
+        noDataCount > 0,
       )
-    if (lab === 'density') return densityImageLegend(state.densityMetric, metricRanges)
+    if (lab === 'density') return densityImageLegend(state.densityMetric, metricRanges, noDataCount > 0)
     if (bcEnviroScreenMapActive || sb.canUseWalkabilitySourceSurface) return null
     return indexImageLegend(results.scorePaletteProfile, state.methodSettings, results.scoreSpread)
   }, [
     bcEnviroScreenMapActive,
     lab,
     metricRanges,
+    noDataCount,
     results.scorePaletteProfile,
     results.scoreSpread,
     sb.canUseWalkabilitySourceSurface,
@@ -590,6 +603,21 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       state.methodSettings,
     ],
   )
+
+  const { handleShareUrl } = sb
+  const labQuery = useCallback(async () => {
+    // The address bar holds the whole equation, but for a metric the reader made.
+    if (state.customMetricRecipes.length) await handleShareUrl()
+    return window.location.search.slice(1)
+  }, [handleShareUrl, state.customMetricRecipes])
+  const areaScoreUses = useAreaScoreUses({
+    title: activeRecipeLabel,
+    regions: results.scoredRegions,
+    boundarySource: state.boundarySource,
+    regionLevel: sb.selectedRegionLevel,
+    labQuery,
+    onError: setExportError,
+  })
 
   const studyAreaBounds = useMemo(() => regionsBounds(datasets.regions), [datasets.regions])
   const foodRisk = useFoodRiskPoints({
@@ -767,6 +795,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       onToggleComparison={sb.toggleComparison}
       onClearComparison={sb.clearComparison}
       onExport={handleExport}
+      uses={areaScoreUses}
       onShareUrl={sb.handleShareUrl}
       activeExampleKey={results.resolvedExampleKey}
       baseline={baseline}
@@ -819,6 +848,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       onToggleComparison={sb.toggleComparison}
       onClearComparison={sb.clearComparison}
       onExport={handleExport}
+      uses={areaScoreUses}
       onShareUrl={sb.handleShareUrl}
       baseline={baseline}
       baselineComparison={baselineComparison}
@@ -1001,6 +1031,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                     onEnableDataSource={sb.enableDataSource}
                     methodSettings={state.methodSettings}
                     boundarySource={state.boundarySource}
+                    selectedRegionLevel={sb.selectedRegionLevel}
                     equationPreview={results.equationPreview}
                     onWeightChange={sb.handleWeightChange}
                     onAddMetric={sb.handleAddMetric}
@@ -1164,6 +1195,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                       clusterLegend={spatial.legend}
                       foodRiskCounts={foodRisk?.counts ?? null}
                       showMonitors={state.showPoints && mapMonitors.length > 0}
+                      noDataCount={noDataCount}
                     />
                   )}
                 </div>

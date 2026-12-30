@@ -57,6 +57,13 @@ export function parseDate(value: unknown, what: string): string {
     fail(`${what} is not a date: ${value}.`)
   return value
 }
+/** Review at a year, as for the public places on the map. This flags evidence, never changes access rules. */
+export function reviewDate(checked: string, on: string) {
+  const yearBefore = String(Number(on.slice(0, 4)) - 1).padStart(4, '0') + on.slice(4)
+  if (checked > on) return 'future'
+  if (checked < yearBefore) return 'old'
+}
+
 function parseSpans(value: unknown, what: string): Span[] {
   if (!Array.isArray(value)) fail(what + ' must be a list of times.')
   const spans = value.map((span: unknown): Span => {

@@ -4,6 +4,7 @@ import { timelineParams, TO_DATE } from '@/lib/mapApps/mapTimelines'
 import { useSearchParams } from 'react-router-dom'
 import { useMemo } from 'react'
 import { stringArrayCodec, stringCodec, stringUnionCodec, useSetUrlParams, useUrlState } from '@/hooks/useUrlState'
+import { DEFAULT_FOOD_SORT, FOOD_SORT_OPTIONS } from '../listOrder'
 import type { FoodSortOrder, HazardRating, MarkerStyle, VisualizationMode } from '../types'
 
 export const HAZARD_RATING_OPTIONS: readonly HazardRating[] = HAZARD_RATINGS
@@ -41,12 +42,6 @@ export const MARKER_STYLE_OPTIONS: readonly { value: MarkerStyle; label: string 
   { value: 'heat', label: 'Heatmap reveal' },
   { value: 'cluster', label: 'Cluster reveal' },
 ]
-export const SORT_OPTIONS: readonly { value: FoodSortOrder; label: string }[] = [
-  { value: 'name', label: 'Name' },
-  { value: 'violations', label: 'Most violations' },
-  { value: 'recent', label: 'Recently inspected' },
-]
-
 // Codecs must stay module-level so useUrlState's decoded values are stable.
 const hazardCodec = stringArrayCodec(HAZARD_RATING_OPTIONS, HAZARD_RATING_OPTIONS)
 const facilityCodec = stringArrayCodec(FACILITY_TYPE_OPTIONS, FACILITY_TYPE_OPTIONS)
@@ -57,8 +52,8 @@ const markerStyleCodec = stringUnionCodec(
   'cluster',
 )
 const sortCodec = stringUnionCodec(
-  SORT_OPTIONS.map((opt) => opt.value),
-  'name',
+  FOOD_SORT_OPTIONS.map((opt) => opt.value),
+  DEFAULT_FOOD_SORT,
 )
 
 export interface FoodMapFilters {

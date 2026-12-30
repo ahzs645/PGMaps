@@ -1,3 +1,4 @@
+import { stemThemes, stemPairs } from '../stems/themes'
 import { basinColour, flowClasses } from './drainage'
 import type { Cell, Tree } from './inventory'
 import { leader } from './model'
@@ -117,6 +118,17 @@ const reviewTheme: Theme = {
 export const reviewColour = (lower: boolean) => newPeaks[lower ? 1 : 0][1]
 export const themes: Record<string, Theme> = {
   net: field('Net volume · m³/ha', (c) => c.summary?.values.net ?? null, volume),
+  ...Object.fromEntries(
+    Object.entries(stemThemes).map(([id, { title, legend, colour }]) => [
+      id,
+      {
+        title,
+        legend,
+        tree: (t: Tree) => colour(t.stem),
+        radius: () => 4,
+      },
+    ]),
+  ),
   original: { title: 'Original crowns', tree: () => initial[1], radius: () => 3.9, legend: [initial] },
   review: reviewTheme,
   extra: { title: 'Review dots only', review: true, legend: newPeaks },
@@ -219,6 +231,9 @@ export const themes: Record<string, Theme> = {
 }
 export const panels: Record<string, { title: string; maps: string[] }> = {
   single: { title: 'Single map', maps: [] },
+  ...stemPairs,
+  stemChecks: { title: 'DBH change and inspections', maps: ['stemDelta', 'stemInspection'] },
+  stemShape: { title: 'Lower lean and curvature', maps: ['stemLean', 'stemCurve'] },
   standMetrics: { title: 'Stand height and density', maps: ['top', 'sph'] },
   beforeAfter: { title: 'Original and second pass', maps: ['original', 'review'] },
   speciesShares: { title: 'Species shares', maps: ['aspen', 'black', 'white', 'pine'] },

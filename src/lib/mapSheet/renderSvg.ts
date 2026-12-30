@@ -16,12 +16,8 @@ import {
   type StrokeStyle,
 } from './drawOps'
 import type { SheetFontFamily, SheetFontStyle } from './textMetrics'
+import { escapeXml } from '@/lib/escapeXml'
 
-const escapeXml = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-/** Characters XML 1.0 does not allow in a document at all, even escaped. */
-// eslint-disable-next-line no-control-regex
-const XML_FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g
 const n = (value: number) => (Math.round(value * 100) / 100).toString()
 
 /**
@@ -106,7 +102,6 @@ function drawSvg(
   counters: { clips: number; textPaths: number; prefix: string },
 ): string {
   const body: string[] = []
-  const text = (value: string) => escapeXml(standalone ? value.replace(XML_FORBIDDEN, '') : value)
   const href = (id: string) => (standalone ? `xlink:href="#${id}"` : `href="#${id}"`)
   let open = 0,
     groups = 0
@@ -149,7 +144,7 @@ function drawSvg(
         const y = middle && standalone ? op.y + op.size * SVG_MIDDLE_BASELINE_EM : op.y
         const baseline = middle && !standalone ? ' dominant-baseline="central"' : ''
         const common = `x="${n(op.x)}" y="${n(y)}" font-family="${escapeXml(family)}" font-size="${n(op.size)}" text-anchor="${anchor}"${look}${baseline}${rotate}`
-        const content = text(op.text)
+        const content = escapeXml(op.text)
         if (op.halo)
           body.push(
             `<text ${common} fill="${op.halo.color}" stroke="${op.halo.color}" stroke-width="${n(op.halo.width)}" stroke-linejoin="round">${content}</text>`,
@@ -225,7 +220,7 @@ function drawSvg(
         const start = textPathStart(line, op.text, op.size, op.style, op.align, op.offset, op.family)
         const common = `font-family="${escapeXml(fontFamily(op.family, standalone))}" font-size="${n(op.size)}"${fontAttributes(op.style)}`
         const drop = op.baseline === 'middle' ? ` dy="${n(op.size * SVG_MIDDLE_BASELINE_EM)}"` : ''
-        const content = `<textPath ${href(id)} startOffset="${n(start)}">${text(op.text)}</textPath>`
+        const content = `<textPath ${href(id)} startOffset="${n(start)}">${escapeXml(op.text)}</textPath>`
         if (op.halo)
           body.push(
             `<text ${common}${drop} fill="${op.halo.color}" stroke="${op.halo.color}" stroke-width="${n(op.halo.width)}" stroke-linejoin="round">${content}</text>`,
@@ -326,7 +321,7 @@ export function standaloneSheetSvg(
   const parts = svgParts(ops, undefined, true)
   const { body } = parts
   const defs = fontFaces(fonts, faces) + parts.defs
-  const heading = title ? `<title>${escapeXml(title.replace(XML_FORBIDDEN, ''))}</title>` : ''
+  const heading = title ? `<title>${escapeXml(title)}</title>` : ''
   return [
     '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n',
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${

@@ -1,5 +1,7 @@
 import type { StoryMove } from '@/lib/mapApps/storyNavigation'
+import { openingOrder, type ResultOrder } from '@/lib/mapApps/resultOrder'
 import { evAreaLink } from './evAreas'
+import { waterAreaLink } from './useWater'
 import { DEFAULT_YEAR, writeDroughtRange } from '@/maps/drought/constants'
 import {
   CENSUS_LINK_METRICS,
@@ -9,6 +11,7 @@ import {
   readDroughtLink,
   readExplorerLink,
   readFoodLink,
+  readWaterLink,
   writeAssessmentLink,
 } from '@/lib/mapApps/mapLinks'
 import { applyLitterWeights } from './litter'
@@ -21,7 +24,7 @@ import { reader } from './source'
 import { readWalkabilityLink } from '@/maps/pgdata/walkabilityLink'
 import { canueParams, linkedCanue, type GridChoice } from './canue'
 import { linkedCensus } from './censusLink'
-import { linkedExplorerLayers } from './mapExtras'
+import { hiddenParkLayers, linkedExplorerLayers, openingHidden } from './mapExtras'
 import type { MapLink } from './mapLink'
 import { categoryRings } from './categoryRings'
 import { CANUE_GRID_MIN_ZOOM } from '@/maps/pgdata/canue/grid'
@@ -80,9 +83,10 @@ import { favourites } from '../features/explore/favourites'
 
 import type { SavedMiniApp } from '../miniapps/files'
 import type { MiniMapView } from '@/lib/mapApps/miniApp'
+import type { MiniMapRow } from '@/lib/mapApps/miniMapIndex'
 import type { SharedSkiRoute } from '@/lib/share/skiRoute'
-import { skiEntry, type SkiId } from '../ski/catalogue'
-import { savedRides } from '../ski/storage'
+import { skiEntry, type SkiMapId } from '../ski/catalogue'
+import { useSkiCopies } from '../ski/useSkiCopies'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { shownRecents, withRecent } from '../indoor/catalogue'
 import type { IndoorLink } from '../indoor/model'
@@ -129,27 +133,28 @@ export function useMapWorkspace({
   const [levels, setLevels] = useState<Partial<Record<MapAppId, AreaLevel>>>({})
   const [online, setActive] = useState<MapAppId>('explorer')
   const active = offline?.mode ?? online
-  const [miniMap, setMiniMap] = useState<SavedMiniApp & { switchedFrom?: MiniMapView; streetsHidden?: boolean }>()
+  const [miniMap, setMiniMap] = useState<
+    SavedMiniApp & { switchedFrom?: MiniMapView; streetsHidden?: boolean; focus?: MiniMapRow }
+  >()
   // The indoor map opens like a mini map: over Explorer, with the tab bar, never as a panel.
   // Opened from Field, the live map still shows Field's view, so it returns to Explorer's own.
   const [special, setSpecial] = useState<
     | { kind: 'indoor'; returnTo?: TabCamera; link?: IndoorLink }
-    | { kind: 'ski'; id: SkiId; downloads: boolean; shared?: SharedSkiRoute }
+    | { kind: 'ski'; id: SkiMapId; downloads: boolean; shared?: SharedSkiRoute }
   >()
   const indoor = special?.kind === 'indoor' ? special : undefined
   const ski = special?.kind === 'ski' ? special : undefined
-  const [skiCopies, setSkiCopies] = useState<ReturnType<typeof savedRides>>([])
-  const refreshSki = useCallback(() => setSkiCopies(savedRides()), [])
-  useEffect(refreshSki, [refreshSki])
-  function openSki(id: SkiId, downloads = false, shared?: SharedSkiRoute) {
+  const skiFiles = useSkiCopies()
+  function openSki(id: SkiMapId, downloads = false, shared?: SharedSkiRoute) {
     setMiniMap(undefined)
     setSpecial({ kind: 'ski', id, downloads, shared })
     navigate('explore')
     recordSpecial(skiEntry.id)
   }
-  function openMiniMap(item: SavedMiniApp) {
+  /** `focus` selects one feature, for a search result; the row is a new object each time, so the same one can be shown again. */
+  function openMiniMap(item: SavedMiniApp, focus?: MiniMapRow) {
     setSpecial(undefined)
-    setMiniMap(item)
+    setMiniMap(focus ? { ...item, focus } : item)
     navigate('explore')
   }
   function openIndoor(link?: IndoorLink) {
@@ -205,7 +210,10 @@ export function useMapWorkspace({
   const [matchesAtPoint, setMatchesAtPoint] = useState<Place[]>([])
   const [query, setQuery] = useState('')
   const [projectFolder, setProjectFolder] = useState('')
-  const [hidden, setHidden] = useState<string[]>([])
+  /** The layers someone has turned off. Until they choose, a live map opens as on the web and a download shows all of its own. */
+  const [chosenHidden, setHidden] = useState<string[]>()
+  const opening = useMemo(() => (offline ? [] : openingHidden(active)), [offline, active])
+  const hidden = chosenHidden ?? opening
   const [choice, setChoice] = useState(0)
   const [density, setDensity] = useState(false)
   const [mapChoice, setMapChoice] = useState<ColourChoice>()
@@ -220,8 +228,9 @@ export function useMapWorkspace({
   const [bookmark, setBookmark] = useState<Bookmark>()
   const initialProjectLayer = useRef<string | undefined>(undefined)
   const [requestedGuide, setRequestedGuide] = useState<string>()
+  const [requestedRecord, setRequestedRecord] = useState<{ area: string; place: Place }>()
   const [selectionId, bumpSelection] = useState(0)
-  const [ordering, setOrdering] = useState<'original' | 'gps' | 'center'>('original')
+  const [ordering, setOrdering] = useState<ResultOrder>()
   const [contrast, setContrast] = useState(false)
   const [highlight, setHighlight] = useState<Place>()
   const [tool, setTool] = useState<MapTool>()
@@ -324,16 +333,20 @@ export function useMapWorkspace({
   }, [panel, projectPreview])
   function resetFilters() {
     setMatchesAtPoint([])
-    setOrdering('original')
+    setOrdering(undefined)
     setQuery('')
     setProjectFolder('')
     setHighlight(undefined)
     setChoice(0)
     setMapChoice(undefined)
     setFilter(undefined)
-    setHidden([])
+    setHidden(undefined)
     setSelected(undefined)
   }
+  /** Puts a record's layer on the map when it is one that opens hidden. */
+  const reveal = useEffectEvent((place: Place) => {
+    if (opening.includes(place.layer)) setHidden(opening.filter((layer) => layer !== place.layer))
+  })
   const acceptDataset = useEffectEvent((data: Dataset) => {
     if (level && last?.id === active && last.level && last.level !== level) {
       resetFilters()
@@ -386,7 +399,12 @@ export function useMapWorkspace({
       Alert.alert('Could not switch maps', String(e))
     }
   }
-  async function useArea(area: Area, asField = false) {
+  /** Opens a download on one of its records, for a search result. */
+  async function showRecord(area: Area, place: Place) {
+    setRequestedRecord({ area: area.id, place })
+    await useArea(area)
+  }
+  async function useArea(area: Area, asField = false, target?: CameraTarget) {
     try {
       await update((s) => ({ ...s, activeArea: area.id }))
       resetFilters()
@@ -396,7 +414,8 @@ export function useMapWorkspace({
       setField(asField)
       setRequestedGuide(!asField && area.mode === 'projects' && area.records === 1 ? area.id : undefined)
       setPanel(area.records && !asField ? 'results' : null)
-      setJump(area.camera)
+      // A library drawing and its saved basemap need one camera move, after the sheet closes.
+      setJump(target ?? area.camera)
       exploreCamera.current = area.camera
     } catch (e) {
       Alert.alert('Could not open download', String(e))
@@ -413,10 +432,10 @@ export function useMapWorkspace({
     setCatalogueRequest({
       mode,
       basemapOnly,
-      unfiltered: live && results.length !== places.length ? extras.downloadable(places) : undefined,
+      unfiltered: live && kept.length !== places.length ? extras.downloadable(places) : undefined,
       current: live
         ? {
-            places: extras.downloadable(results),
+            places: extras.downloadable(kept),
             note: areaNote,
             versions: extras.icbc?.versions ?? loaded?.data.versions,
           }
@@ -433,7 +452,7 @@ export function useMapWorkspace({
           ? 'Wait for the data to load to include records.'
           : undefined
       const view = await map.current.view()
-      const records = extras.downloadable(results)
+      const records = extras.downloadable(kept)
       const draft = snapshot
         ? selectTool(view, active, snapshot)
         : selectArea(view, inField ? 'explorer' : active, records, areaNote, reason)
@@ -457,7 +476,7 @@ export function useMapWorkspace({
       {
         camera: MapCamera
         query: string
-        hidden: string[]
+        hidden?: string[]
         choice: number
         filter?: MapFilter
         mapChoice?: typeof mapChoice
@@ -485,7 +504,7 @@ export function useMapWorkspace({
       views.current.set(active, {
         camera: inField ? exploreCamera.current : camera.current,
         query,
-        hidden,
+        hidden: chosenHidden,
         choice,
         filter,
         mapChoice,
@@ -537,11 +556,19 @@ export function useMapWorkspace({
         'ev',
       )
     }
+    if (external && id === 'water' && selectionQuery) {
+      const { areas } = readWaterLink(new URLSearchParams(selectionQuery))
+      reference.select(
+        referenceLevels.find((level) => level === areas),
+        'water',
+      )
+    }
     if (external) {
       const params = new URLSearchParams(selectionQuery)
       const link: MapLink = { id, params }
       setMapLink(link)
       if (id === 'explorer') setHidden(linkedExplorerLayers(readExplorerLink(params).datasets).hidden)
+      if (id === 'parks') setHidden(hiddenParkLayers(params.get('layers')))
       if (id === 'food' && readFoodLink(params).hazard) setMapChoice({ kind: 'hazard' })
       if (id === 'air') {
         const { heat, model } = readAirLink(params)
@@ -720,6 +747,17 @@ export function useMapWorkspace({
       setPanel('tool')
     }
   }, [requestedGuide, panel, offline?.id, error, current, pending, places, availableTools, setPanel])
+  const showRequested = useEffectEvent((wanted: Place) => {
+    const shape = JSON.stringify(wanted.geometry)
+    const place = places.find((p) => p.title === wanted.title && JSON.stringify(p.geometry) === shape)
+    if (place) selectResult(place)
+  })
+  useEffect(() => {
+    if (!requestedRecord || offline?.id !== requestedRecord.area) return
+    if (!error && (!current || pending)) return
+    setRequestedRecord(undefined)
+    if (!error) showRequested(requestedRecord.place)
+  }, [requestedRecord, offline?.id, error, current, pending])
   useEffect(() => {
     if (!bookmark || !current || pending) return
     setBookmark(undefined)
@@ -743,6 +781,7 @@ export function useMapWorkspace({
       return c && c.lat === bookmark.camera.lat && c.lng === bookmark.camera.lng && c.z === bookmark.camera.z
     })
     if (place) {
+      reveal(place)
       setHighlight(place)
       setSelected(place)
       setPanel('detail')
@@ -792,8 +831,13 @@ export function useMapWorkspace({
     () => (current && filter ? available.filter((p) => matches(p, filter)) : available),
     [current, filter, available],
   )
-  const reference = useBoundaries(active, !offline && readExplore, matching)
+  const reference = useBoundaries(active, !offline && readExplore, matching, extras.water?.shown)
   const results = reference.ev?.results ?? matching
+  // A layer that only opens hidden is still kept in a download; one someone turned off is not.
+  const kept = useMemo(
+    () => (current && !chosenHidden && hidden.length ? searched.filter((p) => !filter || matches(p, filter)) : results),
+    [current, chosenHidden, hidden, searched, filter, results],
+  )
   const siteCounts = useMemo(
     () => (active === 'network' && current && !offline ? matchingSiteCounts(results) : undefined),
     [active, current, offline, results],
@@ -889,7 +933,9 @@ export function useMapWorkspace({
     return all.bins.some((bin) => bin.layer) ? all : colours
   }, [current, hidden, colours, filter, searched, active, colourChoice, places, dark])
   function toggleLayer(layer: string) {
-    setHidden((current) => (current.includes(layer) ? current.filter((name) => name !== layer) : [...current, layer]))
+    setHidden((chosen = opening) =>
+      chosen.includes(layer) ? chosen.filter((name) => name !== layer) : [...chosen, layer],
+    )
   }
   const transit = useMemo(
     () => (loaded?.id === 'transit' ? fieldTransit(results, places) : undefined),
@@ -1057,7 +1103,10 @@ export function useMapWorkspace({
   }
   function locate(place: Place) {
     cancelAutoFocus()
-    if (place.geometry && !results.includes(place)) resetFilters()
+    if (place.geometry && !results.includes(place)) {
+      resetFilters()
+      reveal(place)
+    }
     focus(place, false)
     setPanel(null)
   }
@@ -1082,6 +1131,7 @@ export function useMapWorkspace({
     const link = extras.webLink(baseHref(place), hidden, colourChoice)
     if (lab) return lab.link(link)
     if (active === 'ev' && reference.displayed) return evAreaLink(link, reference.displayed)
+    if (active === 'water' && reference.displayed) return waterAreaLink(link, reference.displayed)
     if (extras.walkability) return extras.walkability.webLink(link, choice)
     if (active === 'canue' && colourChoice?.kind === 'canueData') {
       const page = new URL(link)
@@ -1201,8 +1251,8 @@ export function useMapWorkspace({
     closeMiniMap: () => setMiniMap(undefined),
     indoor,
     ski,
-    skiCopies,
-    refreshSki,
+    skiCopies: skiFiles.copies,
+    skiFiles,
     openSki,
     closeSki: () => setSpecial(undefined),
     openIndoor,
@@ -1214,7 +1264,7 @@ export function useMapWorkspace({
     tools: current && (!offline || offline.records > 0) && !pending && !error ? availableTools : undefined,
     openTool,
     tool,
-    ordering,
+    ordering: ordering ?? openingOrder(active),
     setOrdering,
     openShared: (view: MapCamera) => {
       setMiniMap(undefined)
@@ -1236,7 +1286,7 @@ export function useMapWorkspace({
             highlight &&
             (results.includes(highlight) ||
               active === 'parcelmap' ||
-              reference.ev?.areas.includes(highlight) ||
+              reference.counted?.areas.includes(highlight) ||
               (canueGrid && highlight.layer.startsWith('CANUE · ')))
           ? highlight
           : undefined,
@@ -1319,6 +1369,7 @@ export function useMapWorkspace({
     prepareMap,
     prepare: () => prepare(),
     useArea,
+    showRecord,
     inField,
     pinMode: () => setField(inField),
     tab,

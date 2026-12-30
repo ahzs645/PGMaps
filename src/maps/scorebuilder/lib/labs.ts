@@ -1,3 +1,4 @@
+import { localDayOf } from '@/lib/localDay'
 /** The Labs landing page; each lab links back here instead of to its siblings. */
 export const LABS_HOME_PATH = '/labs'
 
@@ -51,7 +52,7 @@ export function getScoreLab(kind: ScoreLabKind): ScoreLabInfo {
 export function labExportDetails(kind: ScoreLabKind, snapshot?: string) {
   const { title } = getScoreLab(kind)
   const stem = (kind === 'correlate' ? 'correlation' : kind) + '-lab'
-  const date = snapshot ? 'Inputs ' + snapshot : 'Exported ' + new Date().toISOString().slice(0, 10)
+  const date = snapshot ? 'Inputs ' + snapshot : 'Exported ' + localDayOf()
   return { title, stem: snapshot ? stem + '-' + snapshot : stem, subtitle: 'PGMaps ' + title + ' · ' + date }
 }
 

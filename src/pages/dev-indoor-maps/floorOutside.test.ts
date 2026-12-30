@@ -4,17 +4,16 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
+import { partAt, standsWhole } from './buildingParts'
 import type { Campus, Floor } from './campus'
 import ground from './campus-ground.json'
-import { withOutsideNow, withoutFloor } from './floorOutside'
+import { withOutsideNow } from './floorOutside'
 import { dressFloor } from './indoorMaterials'
 import { indoorRow } from './indoorPalette'
 import { mainFloorScene, venueFrame } from './mapFloors'
 import { modelRooms } from './modelNumbers'
-import { withOutside } from './outside'
 import { outsideOf } from './outsideGroups'
 import { readDetails } from './roomAreas'
-import { holds } from './shellSurfaces'
 import visitor from './visitor.json'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
@@ -74,6 +73,25 @@ describe.each(['simple', 'real'] as const)('the outside of an open floor, %s', (
     }
   })
 
+  it('hangs no window on Floor 2 whose wall it leaves out', () => {
+    // The long walls of the Winter Garden go with its roof. Their windows once hung in the air beside the stairs.
+    const [origin, along] = [
+      [-25, 75.3],
+      [0.965633, -0.259909],
+    ]
+    const { drawing, own } = now('2')
+    const { positions: p } = drawing.details.mesh!
+    const first = load('2').details.mesh!.positions.length / 3
+    const hanging = own!.materials.filter((name, i) => {
+      if (!name) return false
+      const [x, y, z] = [0, 1, 2].map((c) => p[3 * (first + i) + c])
+      const t = (x - origin[0]) * along[0] + (z - origin[1]) * along[1]
+      const u = (x - origin[0]) * along[1] - (z - origin[1]) * along[0]
+      return t > 4.9 && t < 29 && Math.abs(Math.abs(u) - 6.27) < 0.12 && y > 6.1
+    })
+    expect(hanging).toEqual([])
+  })
+
   it('leaves the closed exterior to show what ends under the open floor', () => {
     const { drawing } = now('4')
     for (const [x, z] of tents) {
@@ -116,29 +134,22 @@ it('gives what it added its own materials', () => {
   expect(height).toBeLessThan(12)
 })
 
-describe.each(['3', '4'] as const)('a building without Floor %s', (floor) => {
-  const areas = withoutFloor[floor]!.map((area) => area.map((p) => [...p]))
-
-  it('has no room of that floor', () => {
-    const rooms = numbers.filter((room) => room.floor === floor)
-    expect(rooms.length).toBeGreaterThan(30)
-    const wrong = rooms.filter(({ at: [x, z] }) => areas.some((ring) => holds(ring, x, z)))
-    expect(wrong.map(({ number }) => number)).toEqual([])
-  })
-
-  it('keeps its roof where that is over the cut', () => {
-    const closed = withOutside(exterior, outsideOf('main'), 'simple')
-    const { drawing, own } = withOutsideNow(load(floor), floor, exterior, outsideOf('main'), 'simple', closed)
-    const outsideOnly = { details: { mesh: closed } } as unknown as Drawing
-    // The ridge of the Agora, and on Floor 3 the middle of the Teaching and Learning Building's roof too.
-    const places = [[-10, 71], ...(floor === '3' ? [[57, -87]] : [])]
-    for (const [x, z] of places) {
-      const top = topAt(outsideOnly, x, z)
-      expect(top).toBeGreaterThan({ '3': 7.4, '4': 10.4 }[floor])
-      expect(topAt(drawing, x, z)).toBeCloseTo(top, 3)
+it.each(['2', '3', '4'] as const)('leaves the buildings without Floor %s to the closed exterior', (floor) => {
+  const from = { '2': 4.4, '3': 7.4, '4': 10.4 }[floor]
+  const outside = outsideOf('main')
+  const over = ({ details: { mesh } }: Drawing) => {
+    const { positions: p, indices } = mesh!
+    let count = 0
+    for (let i = 0; i < indices.length; i += 3) {
+      const at = [0, 1, 2].map((k) => 3 * indices[i + k])
+      const [x, y, z] = [0, 1, 2].map((c) => (p[at[0] + c] + p[at[1] + c] + p[at[2] + c]) / 3)
+      if (y > from && standsWhole(partAt(x, z), floor)) count++
     }
-    expect(own!.first + own!.materials.length).toBe(
-      (load(floor).positions.length + drawing.details.mesh!.positions.length) / 3,
-    )
-  })
+    return count
+  }
+  expect(over(withOutsideNow(load(floor), floor, exterior, outside, 'simple').drawing)).toBeGreaterThan(20)
+  const { drawing } = withOutsideNow(load(floor), floor, exterior, outside, 'simple', true)
+  // At most a corner of something that stands next to one.
+  expect(over(drawing)).toBeLessThan(5)
+  expect(drawing.indices).toBe(load(floor).indices)
 })

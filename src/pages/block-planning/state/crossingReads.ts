@@ -9,7 +9,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
-import { isoNow } from '@/lib/state/clock'
+import { localDay } from '@/lib/state/clock'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch } from '@/lib/state/services'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
@@ -33,7 +33,7 @@ export const mappedCrossingReadAtom = toolRuntime
       first: { status: 'reading', stage: 'Starting the read…' } as CrossingReadState,
       read: Effect.gen(function* () {
         const { fetch } = yield* Fetch
-        const readOn = (yield* isoNow).slice(0, 10)
+        const readOn = yield* localDay
         // JSTS loads with the overlays, on the first read only.
         const { crossingOverlay } = yield* loaded(() => import('../oldForest/oldForest'))
         const { shape, signature } = crossingFootprint(ask.plan, ask.block, ask.schedule)
@@ -73,7 +73,7 @@ export const planRoadReadAtom = toolRuntime
       first: { status: 'reading', stage: 'Reading streams…' } as CrossingReadState,
       read: Effect.gen(function* () {
         const { fetch } = yield* Fetch
-        const readOn = (yield* isoNow).slice(0, 10)
+        const readOn = yield* localDay
         const { crossingOverlay } = yield* loaded(() => import('../oldForest/oldForest'))
         const { shape, signature } = crossingFootprint(ask.plan, ask.block, ask.schedule)
         return readWithProgress(

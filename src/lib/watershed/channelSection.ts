@@ -4,6 +4,7 @@
  * At coarse resolution the reading is diagnostic only. Never assign a class from a valley width.
  */
 import type { Coordinate } from './surfaceGrid'
+import { median } from '@/lib/median'
 type TerrainSource = { elevationAt: (lon: number, lat: number) => number }
 
 /** Every stated distance and threshold of the reading, in ground metres. */
@@ -320,13 +321,6 @@ function wettedAt(samples: ChannelSample[], thalweg: number, stage: number): Wet
   return { ok: true, left, right, width: right - left, area }
 }
 
-const median = (values: number[]) => {
-  if (!values.length) return 0
-  const s = [...values].sort((a, b) => a - b)
-  const m = s.length >> 1
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
-}
-
 /** Picks the thalweg near the stream line: never simply the first lowest sample. */
 function chooseThalweg(section: ChannelSection): { index: number; how: string; atEdge: boolean } | null {
   const { samples } = section
@@ -458,7 +452,7 @@ export function readBankfull(section: ChannelSection): BankfullReading {
   for (let k = 0; k < index.length; k++) {
     if (ladder[k].depth < NATURAL_CHANNEL.minBankfullDepthM - 1e-9) continue
     const below = index.slice(0, k).filter((_, j) => ladder[j].depth >= step - 1e-9)
-    const floor = Math.max(NATURAL_CHANNEL.benchIndexMin, NATURAL_CHANNEL.benchIndexFactor * median(below))
+    const floor = Math.max(NATURAL_CHANNEL.benchIndexMin, NATURAL_CHANNEL.benchIndexFactor * (median(below) ?? 0))
     if (index[k] >= floor) {
       bench = k
       break

@@ -1,3 +1,4 @@
+import { readableTextColor } from '@pgmaps/geo-toolkit/scales/color'
 import { markColour, markKinds, type CampusMark, type MarkKind } from './campusMarks'
 import { isInside } from './areaShape'
 import type { ClosedArea } from './campusRules'
@@ -132,30 +133,61 @@ function measured(context: CanvasRenderingContext2D, label: RoomLabel) {
   return size
 }
 
-const heights = new WeakMap<DisplayFloor, Map<string, number>>()
+/** Across and down, how many squares a floor is divided in to find the triangles over a place. */
+const SQUARES = 48
+/** The triangles of a floor and its rooms over each square of it: a floor has 150,000, and most are walls. */
+function floorSquares({ frame, positions: p, indices, plain, storey }: DisplayFloor) {
+  const most = (storeyElevation(storey) + 1.7) * frame.metre
+  const low: number[] = []
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < plain; i += 3) {
+    const [a, b, c] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
+    if (Math.max(p[a + 2], p[b + 2], p[c + 2]) > most) continue
+    low.push(i)
+    x0 = Math.min(x0, p[a], p[b], p[c])
+    y0 = Math.min(y0, p[a + 1], p[b + 1], p[c + 1])
+    x1 = Math.max(x1, p[a], p[b], p[c])
+    y1 = Math.max(y1, p[a + 1], p[b + 1], p[c + 1])
+  }
+  const square = (at: number, from: number, to: number) =>
+    Math.max(0, Math.min(SQUARES - 1, Math.floor(((at - from) / (to - from || 1)) * SQUARES)))
+  const squares: number[][] = Array.from({ length: SQUARES * SQUARES }, () => [])
+  for (const i of low) {
+    const [a, b, c] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
+    const left = square(Math.min(p[a], p[b], p[c]), x0, x1)
+    const right = square(Math.max(p[a], p[b], p[c]), x0, x1)
+    const bottom = square(Math.max(p[a + 1], p[b + 1], p[c + 1]), y0, y1)
+    for (let row = square(Math.min(p[a + 1], p[b + 1], p[c + 1]), y0, y1); row <= bottom; row++)
+      for (let column = left; column <= right; column++) squares[row * SQUARES + column].push(i)
+  }
+  return (x: number, y: number) => squares[square(y, y0, y1) * SQUARES + square(x, x0, x1)] ?? []
+}
+
+const heights = new WeakMap<
+  DisplayFloor,
+  { known: Map<string, number>; over: (x: number, y: number) => readonly number[] }
+>()
 /** The top of the floor or the room under a mark: Floor 1 has slabs a metre apart. */
-function surface(scene: DisplayFloor, x: number, z: number) {
-  let known = heights.get(scene)
-  if (!known) heights.set(scene, (known = new Map()))
+export function surface(scene: DisplayFloor, x: number, z: number) {
+  let own = heights.get(scene)
+  if (!own) heights.set(scene, (own = { known: new Map(), over: floorSquares(scene) }))
   const key = x + ' ' + z
-  const last = known.get(key)
+  const last = own.known.get(key)
   if (last !== undefined) return last
-  const { frame, positions: p, indices, plain, storey } = scene
-  const base = storeyElevation(storey) * frame.metre
+  const { frame, positions: p, indices, storey } = scene
   const [px, py] = frame.put(x, z, 0)
   let top = -Infinity
-  for (let i = 0; i < plain; i += 3) {
+  for (const i of own.over(px, py)) {
     const [a, b, c] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
     const side = (m: number, n: number) => (p[n] - p[m]) * (py - p[m + 1]) - (p[n + 1] - p[m + 1]) * (px - p[m])
     const [s, t, u] = [side(a, b), side(b, c), side(c, a)]
     // A wall face has no area seen from above.
     if (Math.min(s, t, u) < 0 && Math.max(s, t, u) > 0) continue
     if (!(s + t + u)) continue
-    const height = Math.max(p[a + 2], p[b + 2], p[c + 2])
-    if (height <= base + 1.7 * frame.metre) top = Math.max(top, height)
+    top = Math.max(top, p[a + 2], p[b + 2], p[c + 2])
   }
   const height = Number.isFinite(top) ? top / frame.metre : storeyElevation(storey) + 0.1
-  known.set(key, height)
+  own.known.set(key, height)
   return height
 }
 
@@ -247,6 +279,7 @@ function drawFloor(
   const on = (at: readonly number[]) => layer.project(at, width, height)
   const visible = ([x, y]: Point, margin = 40) =>
     x > -margin && y > -margin && x < width + margin && y < height + margin
+  const behind = (at: readonly number[]) => !!layer.behind?.(at)
   const free = (box: Box) => taken.every((t) => box.x1 < t.x0 || box.x0 > t.x1 || box.y1 < t.y0 || box.y0 > t.y1)
   const around = ([x, y]: Point, w: number, h: number): Box => ({
     x0: x - w / 2,
@@ -286,7 +319,8 @@ function drawFloor(
     context.lineWidth = 1.5
     context.strokeStyle = '#ffffff'
     context.stroke()
-    context.fillStyle = '#ffffff'
+    // The dark floor filter turns the lift's navy chip pale blue.
+    context.fillStyle = readableTextColor(fill)
     context.fillText(text, at[0], at[1] + 0.5)
     taken.push(box)
     if (hit) hits.push({ box, hit, drawn: true })
@@ -617,7 +651,7 @@ function drawFloor(
   if (scale >= LIFTS_FROM)
     for (const lift of scene.lifts) {
       const at = on(lift.at)
-      if (!at || !visible(at)) continue
+      if (!at || !visible(at) || behind(lift.at)) continue
       const box = around(at, 18, 18)
       if (!free(box)) continue
       context.beginPath()
@@ -650,7 +684,7 @@ function drawFloor(
     const tooSmall = left || (!shown && scale < showsFrom[words.rank])
     if (tooSmall && scale < ROOMS_FROM) continue
     const at = on(label.at)
-    if (!at || !visible(at, 0)) continue
+    if (!at || !visible(at, 0) || behind(label.at)) continue
     const [x, y] = at
     // A room is as easy to pick without its label on show.
     if (storey !== '5' && !label.caption && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
@@ -663,7 +697,7 @@ function drawFloor(
   // Marks come after the rooms' own labels, so a washroom's sign stays where the two meet.
   const badges = marks.flatMap(({ mark, at }) => {
     const spot = mark.id !== chosen?.id && (!along || along.near(at)) && on(at)
-    if (!spot || !visible(spot, 0)) return []
+    if (!spot || !visible(spot, 0) || behind(at)) return []
     const key = storey + ' mark ' + mark.id
     const rank: LabelRank = markKinds[mark.kind].group === 'feature' ? 'room' : 'amenity'
     // Two of a kind may stand side by side, so each has a text of its own.

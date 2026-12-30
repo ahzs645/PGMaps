@@ -1,5 +1,6 @@
 /** A QR code with a line or two under it, laid out once for the picture and the vector file. No DOM. */
 import { qrPath, QUIET } from './qr'
+import { escapeXml } from '@/lib/escapeXml'
 
 /** In modules, the code's own unit. */
 export function qrLayout(code: readonly (readonly boolean[])[], caption: readonly string[]) {
@@ -14,14 +15,13 @@ export function qrLayout(code: readonly (readonly boolean[])[], caption: readonl
   return { width, height: caption.length ? y + 2 : width, quiet: QUIET, text }
 }
 
-const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const n = (value: number) => String(Math.round(value * 100) / 100)
 
 export function qrSvg(code: readonly (readonly boolean[])[], caption: readonly string[] = []): string {
   const { width, height, text } = qrLayout(code, caption)
   const words = text.map(
     ({ line, size, y, bold }) =>
-      `<text x="${n(width / 2)}" y="${n(y)}" font-size="${n(size)}"${bold ? ' font-weight="bold"' : ''}>${escape(line)}</text>`,
+      `<text x="${n(width / 2)}" y="${n(y)}" font-size="${n(size)}"${bold ? ' font-weight="bold"' : ''}>${escapeXml(line)}</text>`,
   )
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${n(width * 8)}" height="${n(height * 8)}">` +

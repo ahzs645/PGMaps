@@ -14,6 +14,7 @@ import { isImageFrame, type ReferenceFeature } from './referenceFeatures'
 import type { Alignment, Coordinate } from './types'
 import type { MultiPolygon } from './vehiclePath'
 import type { VehicleOutline, XY } from './vehicleKinematics'
+import { escapeXml } from '@/lib/escapeXml'
 
 export interface VehicleToolSource {
   id: string
@@ -240,14 +241,11 @@ export const isVehicleToolFeature = (feature: GeoJSON.Feature) =>
 // ---------------------------------------------------------------------------------------------
 // Export files
 
-const xml = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
 /** A KML document of the features' polygons and lines (lon/lat, WGS 84). */
 export function featuresToKml(name: string, features: readonly GeoJSON.Feature[]): string {
   const coordinates = (points: GeoJSON.Position[]) => points.map((p) => `${p[0]},${p[1]}`).join(' ')
   const placemarks = features.flatMap((f) => {
-    const label = xml(String(f.properties?.label ?? f.properties?.role ?? 'Feature'))
+    const label = escapeXml(String(f.properties?.label ?? f.properties?.role ?? 'Feature'))
     const g = f.geometry
     if (g.type === 'LineString')
       return [
@@ -264,5 +262,5 @@ export function featuresToKml(name: string, features: readonly GeoJSON.Feature[]
       ]
     return []
   })
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(name)}</name>${placemarks.join('')}</Document></kml>\n`
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${escapeXml(name)}</name>${placemarks.join('')}</Document></kml>\n`
 }

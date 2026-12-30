@@ -78,7 +78,8 @@ list of capability blocks:
 The `features` array is both configuration and display order. Omit a block to
 remove that capability.
 
-- `summary-stats`: record count, mapped-location count, and/or source year range.
+- `summary-stats` supports records, mapped locations, source years and distinct
+  filtered measurement groups (`groups`, such as markets, with a `globe` icon).
 - `timeline`: a standard sidebar decade selector plus the shared animated map
   timeline. The selector is a static filter; only the shared map-footer control
   is presented as the timeline. Search and category filters apply to every
@@ -93,6 +94,16 @@ remove that capability.
 - `search`: searches any configured combination of title, author, and tags.
 - `ranked-list`: ranked mapped locations with a configurable page size (`limit`).
   Page controls expose all matching locations without mounting an unbounded list. Click filters records to that location and focuses the camera. Clicking again clears it. Right-click or the visible exclude control removes any record tagged to that location (including multi-location records). Restore reverses it. Facet counts respect search, categories, and decade while remaining available to switch or restore location filters. Location filters also apply to timeline buckets and aggregate counts. The shared overlay scrollbar keeps the full sidebar width available.
+- `point-table` provides sortable measured locations with a `title`, `groupLabel`
+  and `limit` of 1–100 rows per page. Unknown measurements sort last. Select
+  a row to focus the location. CSV, GeoJSON and JSON use all filtered points.
+- `line-overlays` draws independently toggleable reference lines below the
+  markers, in `layers` order. Each entry needs a unique lowercase `id`, `label`,
+  hex `color`, `credit` and optional `visible` (default true). Use `format: geojson`
+  with a `data` path under `/data/` or an HTTPS URL for a line collection
+  (gzip supported). Use `format: vector` with an HTTPS XYZ `tiles` template,
+  `sourceLayer` and `minimum` with a numeric property `field` and inclusive
+  `value` for tiled lines. The sidebar and map legend share visibility and errors.
 - `map-legend`: shared map legend using the configured categories; collapsed by
   default on phones. Map controls use the shared shell's mobile offsets.
 - `location-popup`: mapped-location detail with a configurable category limit.
@@ -133,6 +144,14 @@ and `month` (optional `YYYY-MM`). An unrecognized region maps to `other`. The
 location popup displays the source link and available story metadata. EcoLens
 uses a snapshot synced from BC DataMapper and the shared search, region filter,
 story pin list, and location popup.
+
+`iea-hubs-v1` takes a `baseUrl` under `/data/` or on HTTPS and a single
+`files.records` JSON filename (optionally gzipped). It reads `hubs` with
+`hub_name`, `market`, `type`, `longitude`, `latitude` and nullable MW `value`.
+Each row becomes a measured point. Search uses the name as title and market
+as a tag, with priority for exact market matches. Points with identical
+names and coordinates share a popup. See the [IEA project and refresh guide](./iea-data-centres.md)
+and [example package](../public/data/projects/iea-data-centres.json).
 
 ## Built-in research maps
 

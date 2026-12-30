@@ -12,11 +12,10 @@ import { combinedScaleFactor } from './scaleFactor'
 import { sectionCodePoints } from './sectionGeometry'
 import type { ShapeLayer } from './shapefile'
 import type { Alignment, Coordinate, RoadAnalysis, RoadStation, TerrainMetadata } from './types'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type ToGrid = (coordinate: Coordinate) => [number, number]
 
-const xml = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!)
 /** A fixed-point number, or null when the value is missing. Never prints "-0.000". */
 const num = (value: number | null | undefined, digits = 3): string | null => {
   if (value == null || !Number.isFinite(value)) return null
@@ -247,7 +246,7 @@ export function landXml({
   const ground = pointRuns(analysis.stations.map((s) => [at(s.chainage), s.groundElevation]))
     .map(
       (points, index) =>
-        `<ProfSurf name="Ground · ${xml(terrain.name)}${index ? ` · part ${index + 1}` : ''}"><PntList2D>${points}</PntList2D></ProfSurf>`,
+        `<ProfSurf name="Ground · ${escapeXml(terrain.name)}${index ? ` · part ${index + 1}` : ''}"><PntList2D>${points}</PntList2D></ProfSurf>`,
     )
     .join('')
   const sections = sectionStations(analysis, sectionIntervalM)
@@ -267,7 +266,10 @@ export function landXml({
         .filter((x) => x.outline.length > 2 && x.outline.every(([o, z]) => num(o) !== null && num(z) !== null))
         .map(
           (x) =>
-            `<CrossSectSurf name="${xml(`${x.name} (${x.kind}, ${x.side})`)}"><PntList2D>${[...x.outline, x.outline[0]]
+            `<CrossSectSurf name="${escapeXml(`${x.name} (${x.kind}, ${x.side})`)}"><PntList2D>${[
+              ...x.outline,
+              x.outline[0],
+            ]
               .map(([o, z]) => `${num(o)} ${num(z)}`)
               .join(' ')}</PntList2D></CrossSectSurf>`,
         )
@@ -285,7 +287,7 @@ export function landXml({
     .filter((e) => equationChainage(e, stationing!) <= analysis.length + 1e-6)
     .map((e) => {
       const back = stationAtChainage(Math.max(0, equationChainage(e, stationing!) - 1e-6), stationing)
-      return `<StaEquation staInternal="${num(offset + equationChainage(e, stationing!))}" staBack="${num(back)}" staAhead="${num(e.ahead)}" staIncrement="${e.decreasing ? 'decreasing' : 'increasing'}"${e.description ? ` desc="${xml(e.description)}"` : ''}/>`
+      return `<StaEquation staInternal="${num(offset + equationChainage(e, stationing!))}" staBack="${num(back)}" staAhead="${num(e.ahead)}" staIncrement="${e.decreasing ? 'decreasing' : 'increasing'}"${e.description ? ` desc="${escapeXml(e.description)}"` : ''}/>`
     })
     .join('\n      ')
   // Each superelevated curve's transition stations and rate (`landXmlSuperelevation.ts`).
@@ -316,7 +318,7 @@ export function landXml({
           .map((v) => v.join(' '))
         if (list.length < 2) return ''
         const ends = [part[0], part[part.length - 1]].map(([x, y]) => `${num(y)} ${num(x)}`)
-        return `<PlanFeature name="${line.layer}${line.parts.length > 1 ? `_${index + 1}` : ''}" desc="${xml(line.description)}"><CoordGeom><IrregularLine><Start>${ends[0]}</Start><End>${ends[1]}</End><PntList3D>${list.join(' ')}</PntList3D></IrregularLine></CoordGeom></PlanFeature>`
+        return `<PlanFeature name="${line.layer}${line.parts.length > 1 ? `_${index + 1}` : ''}" desc="${escapeXml(line.description)}"><CoordGeom><IrregularLine><Start>${ends[0]}</Start><End>${ends[1]}</End><PntList3D>${list.join(' ')}</PntList3D></IrregularLine></CoordGeom></PlanFeature>`
       }),
     )
     .filter(Boolean)
@@ -325,12 +327,12 @@ export function landXml({
   return `<?xml version="1.0" encoding="UTF-8"?>
 <LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}" time="${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}">
   <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units>
-  <CoordinateSystem epsgCode="${epsg}" name="EPSG:${epsg}" verticalDatum="${xml(terrain.verticalReference)}"/>
-  <Project name="${xml(name)}" desc="Preliminary planning geometry; not a construction design"/>
+  <CoordinateSystem epsgCode="${epsg}" name="EPSG:${epsg}" verticalDatum="${escapeXml(terrain.verticalReference)}"/>
+  <Project name="${escapeXml(name)}" desc="Preliminary planning geometry; not a construction design"/>
   <Application name="PG Maps forest road design" manufacturer="PG Maps" version="1"/>
   <!-- Element lengths, radii and centres are grid values in EPSG:${epsg}, consistent with the exported coordinates. Stations (staStart, PVI, ProfSurf and CrossSect sta) are chainage along the road model${stationing ? ` plus the start station ${num(offset)}` : ''}, measured on a sphere${ratio ? `; grid length ÷ chainage over the alignment is ${ratio}` : ''}.${scaleNote} -->
-  <Alignments name="${xml(name)}">
-    <Alignment name="${xml(alignment.name)}" length="${num(gridLength)}" staStart="${stationing ? num(offset) : 0}">
+  <Alignments name="${escapeXml(name)}">
+    <Alignment name="${escapeXml(alignment.name)}" length="${num(gridLength)}" staStart="${stationing ? num(offset) : 0}">
       <CoordGeom>
         ${geometry}
       </CoordGeom>${
@@ -341,7 +343,7 @@ export function landXml({
       }${
         profileBody
           ? `
-      <Profile name="${xml(alignment.name)}">
+      <Profile name="${escapeXml(alignment.name)}">
         ${profileBody}
       </Profile>`
           : ''
@@ -362,7 +364,7 @@ export function landXml({
   </Alignments>${
     features
       ? `
-  <PlanFeatures name="${xml(alignment.name)} feature lines">
+  <PlanFeatures name="${escapeXml(alignment.name)} feature lines">
     ${features}
   </PlanFeatures>`
       : ''
