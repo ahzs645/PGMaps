@@ -1,5 +1,19 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { useAtom } from '@effect/atom-react'
 import { useSearchParams } from 'react-router-dom'
+import { useToolRegistry } from '@/lib/state/web/ToolState'
+import { branchAtom, branchesAtom, resumeAtom, savedAtom } from '../state/visit'
 import {
   crossingTime,
   riskLevel,
@@ -90,7 +104,7 @@ export const missionOver = (mission: Mission) =>
   !!mission.stopped || (mission.elapsed !== null && mission.elapsed >= missionMinutes(mission.phases))
 export const missionRunning = (mission: Mission) => mission.elapsed !== null && !missionOver(mission)
 
-export type Branch = 'A' | 'B'
+export type { Branch } from '../state/visit'
 export interface ActionRun {
   id: string
   /** Seconds since it was asked for. */
@@ -261,7 +275,9 @@ function useTwinState(twin: Twin) {
   const lineParam = params.get('line')
   const [towerView, setTowerView] = useState<TowerView>({ side: false, flight: null, gaps: true, trees: true })
 
-  const [time, setTime] = useState(0)
+  const registry = useToolRegistry()
+  const [resume] = useState(() => registry.get(resumeAtom))
+  const [time, setTime] = useState(resume?.site === site.id ? resume.time : 0)
   const [playing, setPlaying] = useState(false)
   const [effects, setEffects] = useState(true)
   const [fireView, setFireView] = useState<FireView>('hours')
@@ -311,11 +327,11 @@ function useTwinState(twin: Twin) {
     ),
   )
   const [parcel, setParcel] = useState<number | null>(null)
-  const [branch, setBranch] = useState<Branch>('A')
-  const [branches, setBranches] = useState<Record<string, Record<Branch, Intervention[]>>>({})
+  const [branch, setBranch] = useAtom(branchAtom)
+  const [branches, setBranches] = useAtom(branchesAtom)
   // Both branches read side by side. The map goes on showing the chosen one.
   const [comparing, setComparing] = useState(false)
-  const [saved, setSaved] = useState<{ name: string; site: TwinSite['id']; items: Intervention[] }[]>([])
+  const [saved, setSaved] = useAtom(savedAtom)
   const [runs, setRuns] = useState<Record<string, ActionRun[]>>(() =>
     kept<Record<string, ActionRun[]>>(
       'runs',
@@ -332,7 +348,12 @@ function useTwinState(twin: Twin) {
   const [vegetationTab, setVegetationTab] = useState<VegetationTab>('fire')
   /** The tree looked at beside a scanned span, as `site:tree`. */
   const [tallTree, setTallTree] = useState<string | null>(null)
-  const nextId = useRef(Math.max(2419, ...missions.map(({ id }) => Number(id.slice(2)) || 0)) + 1)
+  const nextId = useRef(Math.max(resume?.nextId ?? 2420, ...missions.map(({ id }) => (Number(id.slice(2)) || 0) + 1)))
+  // Save the last committed hour only on departure. Playback and camera flights always start stopped.
+  const remember = useEffectEvent(() => {
+    registry.set(resumeAtom, { site: site.id, time, nextId: nextId.current })
+  })
+  useLayoutEffect(() => () => remember(), [])
 
   // The URL holds where you are; what you decide lasts for the visit.
   const go = useCallback(
@@ -406,7 +427,7 @@ function useTwinState(twin: Twin) {
         const both = old[site.id] ?? { A: [], B: [] }
         return { ...old, [site.id]: { ...both, [branch]: change(both[branch]) } }
       }),
-    [site.id, branch],
+    [site.id, branch, setBranches],
   )
   const intervene = useCallback(
     (kind: InterventionKind, plan?: { at: number; hours: number }) => {
@@ -575,7 +596,7 @@ function useTwinState(twin: Twin) {
       kind: 'note',
       text: 'Started the demonstration over: decisions, requests, missions, crossing finds and what-if branches were cleared at every place.',
     })
-  }, [twin, site.id, note])
+  }, [twin, site.id, note, setBranches, setSaved, setBranch])
   const changeMission = useCallback((id: string, change: Partial<Mission>) => {
     setMissions((old) => old.map((item) => (item.id === id ? { ...item, ...change } : item)))
   }, [])

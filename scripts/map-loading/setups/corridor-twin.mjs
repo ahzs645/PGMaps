@@ -13,7 +13,19 @@ export async function setup({ page }) {
     undefined,
     { timeout: 60_000 },
   )
-  return { layers: await found.jsonValue() }
+  return { layers: await found.jsonValue(), gestureBox }
+}
+
+// The canvas continues under Details and the clock. At 1000 px the old drag began on a list row.
+function gestureBox(canvas) {
+  const root = canvas.closest('.tw')
+  const { x, y, right, bottom } = canvas.getBoundingClientRect()
+  const panel = root.querySelector('.tw-panel')?.getBoundingClientRect()
+  const clock = root.querySelector('.tw-bottom')?.getBoundingClientRect()
+  const width = Math.min(right, panel?.left ?? right) - x
+  const height = Math.min(bottom, clock?.top ?? bottom) - y
+  if (width <= 0 || height <= 200) throw Error('The Ground drag needs an exposed desktop map over 200 px tall.')
+  return { x, y, width, height }
 }
 
 const press =

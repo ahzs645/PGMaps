@@ -7,9 +7,9 @@ import { ResultRow } from '@/components/ui/result-list'
 import { ConditionRow, RiskBadge, Trend, type Scene } from './ConditionUI'
 import { useLine } from './transmission'
 import { locationAt, reading, timeSteps, type Condition } from './scenario'
+import type { Plans } from './state/visit'
 
-type Plan = { method: string; time: string }
-export type Plans = Record<string, Plan>
+export type { Plans } from './state/visit'
 interface Props {
   scene: Scene
   onHover: (condition: Condition | null) => void
