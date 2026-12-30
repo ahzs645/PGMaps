@@ -6,11 +6,15 @@ import { terrainFraction } from './profile'
 import { clipping, geoFraction, geoPosition, inFront, project, sectionPlane, type Projection } from './projection'
 import { columnReading, sectionCaption, sliceReading } from './section'
 import { REFLECTIVITY_STOPS } from './transfer'
+import { stormInk, type StormInk } from './ink'
 import { clamp, type StormSettings, type Vec3 } from './types'
 import { cellCenter, isEstimated, levelKm, stormWind, verticalScale, voxelHeightKm } from './volume'
 import { aboveWindCut, sampleWind, windFraction, windLegend, windSpeedLabel, windTime, windVector } from './wind'
 
 type Context = CanvasRenderingContext2D
+
+/** Set by `annotate` for the picture it is drawing, on screen or into an export. */
+let ink: StormInk = stormInk(false)
 type Pixel = { x: number; y: number }
 export type Place = { name: string; longitude: number; latitude: number }
 // Keep in step with the storm footer reserved by presentation/captions.ts.
@@ -37,14 +41,14 @@ function text(
   x: number,
   y: number,
   align: CanvasTextAlign = 'center',
-  color = '#d3edf9',
+  color = ink.text,
   font = '500 11px system-ui',
   maxWidth = 10000,
 ) {
   ctx.font = font
   ctx.textAlign = align
   ctx.textBaseline = 'middle'
-  ctx.strokeStyle = 'rgba(4, 14, 25, 0.8)'
+  ctx.strokeStyle = ink.halo
   ctx.lineWidth = 3
   ctx.lineJoin = 'round'
   ctx.strokeText(value, x, y, maxWidth)
@@ -63,14 +67,14 @@ function axes(ctx: Context, p: Projection, volume: RadarVolume, legendTop: numbe
   const base = project(p, x, y, 0)
   const tip = project(p, x, y, 1)
   if (base.y - tip.y > 54) {
-    line(ctx, base, tip, '#a8c9d2aa')
+    line(ctx, base, tip, ink.axis)
     const labelOffset = Math.min(base.x, tip.x) > 45 ? -1 : 1
     const spacing = base.y - tip.y < 92 ? 10 : 5
     for (let km = Math.ceil(volume.bottomKm / spacing) * spacing; km <= volume.topKm; km += spacing) {
       const z = (km - volume.bottomKm) / (volume.topKm - volume.bottomKm)
       const tick = project(p, x, y, z)
       if (tick.y > legendTop || tick.y < 8) continue
-      line(ctx, tick, { x: tick.x + 5 * labelOffset, y: tick.y }, '#b0d6e0')
+      line(ctx, tick, { x: tick.x + 5 * labelOffset, y: tick.y }, ink.axis)
       text(ctx, km + ' km', tick.x + 9 * labelOffset, tick.y, labelOffset < 0 ? 'right' : 'left')
     }
   }
@@ -80,9 +84,9 @@ function axes(ctx: Context, p: Projection, volume: RadarVolume, legendTop: numbe
     const [x0, y0] = corners[i]
     const [x1, y1] = corners[(i + 1) % 4]
     const mark = project(p, 0.5 + (x0 + x1 - 1) * 0.54, 0.5 + (y0 + y1 - 1) * 0.54, 0)
-    line(ctx, project(p, x0, y0, 0), project(p, x1, y1, 0), '#b1e9f444')
+    line(ctx, project(p, x0, y0, 0), project(p, x1, y1, 0), ink.edge)
     if (mark.x > 8 && mark.x < p.width - 8 && mark.y > 8 && mark.y < legendTop && (i === 1 || p.width > 520)) {
-      text(ctx, directions[i], mark.x, mark.y, 'center', i === 1 ? '#65fcfc' : '#a7bccc', '700 11px system-ui')
+      text(ctx, directions[i], mark.x, mark.y, 'center', i === 1 ? ink.accent : ink.soft, '700 11px system-ui')
       occupied.push(mark)
     }
   }
@@ -104,10 +108,10 @@ function section(ctx: Context, p: Projection, volume: RadarVolume, settings: Sto
   if (vertices.some((point) => !inFront(p, point))) return
   ctx.save()
   ctx.setLineDash([5, 4])
-  vertices.forEach((a, i) => line(ctx, a, vertices[(i + 1) % 4], '#99f6fe', 1.3))
+  vertices.forEach((a, i) => line(ctx, a, vertices[(i + 1) % 4], ink.accent, 1.3))
   ctx.restore()
   const anchor = vertices.reduce((a, b) => (a.y < b.y ? a : b))
-  text(ctx, sectionCaption(volume, settings), anchor.x, anchor.y - 10, 'center', '#99f6fe')
+  text(ctx, sectionCaption(volume, settings), anchor.x, anchor.y - 10, 'center', ink.accent)
 }
 
 function coreTrails(ctx: Context, p: Projection, volume: RadarVolume, threshold: number) {
@@ -122,14 +126,14 @@ function coreTrails(ctx: Context, p: Projection, volume: RadarVolume, threshold:
     const center = ground(core.longitude, core.latitude)
     for (let i = 1; i < trace.length; i++) {
       if (!inFront(p, trace[i - 1]) || !inFront(p, trace[i])) continue
-      line(ctx, trace[i - 1], trace[i], '#211706', 4)
-      line(ctx, trace[i - 1], trace[i], '#ffce64', 2)
+      line(ctx, trace[i - 1], trace[i], ink.halo, 4)
+      line(ctx, trace[i - 1], trace[i], ink.amber, 2)
     }
     if (!inFront(p, center)) continue
     ctx.beginPath()
     ctx.arc(center.x, center.y, 5, 0, 2 * Math.PI)
-    ctx.strokeStyle = '#4c280c'
-    ctx.fillStyle = '#ffd76a'
+    ctx.strokeStyle = ink.halo
+    ctx.fillStyle = ink.amber
     ctx.lineWidth = 2
     ctx.fill()
     ctx.stroke()
@@ -137,7 +141,7 @@ function coreTrails(ctx: Context, p: Projection, volume: RadarVolume, threshold:
       !overFlightReadout(p, center) &&
       !markers.some((m) => Math.abs(m.x - center.x) < 60 && Math.abs(m.y - center.y) < 30)
     ) {
-      text(ctx, core.peak + ' dBZ', center.x, center.y - 14, 'center', '#ffdc77', '700 11px system-ui')
+      text(ctx, core.peak + ' dBZ', center.x, center.y - 14, 'center', ink.amber, '700 11px system-ui')
       markers.push(center)
     }
   }
@@ -170,10 +174,10 @@ function towns(
     const half = ctx.measureText(place.name).width / 2
     const above = !directions.some((a) => Math.abs(point.x - a.x) < half + 10 && Math.abs(point.y - 11 - a.y) < 14)
     drawn.push(point)
-    const accent = place.name === volume.site ? '#79eef5' : '#f7fbff'
+    const accent = place.name === volume.site ? ink.accent : ink.strong
     ctx.beginPath()
     ctx.arc(point.x, point.y, 2.8, 0, 2 * Math.PI)
-    ctx.fillStyle = '#041528'
+    ctx.fillStyle = ink.halo
     ctx.fill()
     ctx.strokeStyle = accent
     ctx.lineWidth = 1.5
@@ -262,22 +266,22 @@ function legend(
     ctx.fillRect(x, height - 19, width, 6)
     if (threshold > start) {
       const gap = fraction(threshold) * width
-      ctx.fillStyle = 'rgba(3,14,24,0.7)'
+      ctx.fillStyle = ink.masked
       ctx.fillRect(x, height - 19, gap, 6)
-      line(ctx, { x: x + gap, y: height - 21 }, { x: x + gap, y: height - 11 }, '#fff', 1.5)
+      line(ctx, { x: x + gap, y: height - 21 }, { x: x + gap, y: height - 11 }, ink.strong, 1.5)
     }
     for (const tick of satellite ? [0, 5, 10, 15, 20] : humidity ? [0, 25, 50, 75, 100] : [start, 20, 40, 60, 80])
       text(ctx, String(tick), x + fraction(tick) * width, height - 3)
   }
-  text(ctx, label, x, height - (colors ? 32 : 4), 'left', '#f0f9ff', '600 12px system-ui', width + 12)
+  text(ctx, label, x, height - (colors ? 32 : 4), 'left', ink.strong, '600 12px system-ui', width + 12)
   const distance = (satellite || isEstimated(volume) ? '~' : '') + gridKm + ' km grid · '
   const detail = (settings.grid ? distance : '') + scale + '× height'
-  text(ctx, detail, x, height - (colors ? 50 : 22), 'left', '#a5c3d8')
+  text(ctx, detail, x, height - (colors ? 50 : 22), 'left', ink.soft)
   const simulations = [settings.rain ? 'rain' : '', settings.lightning ? 'lightning' : ''].filter(Boolean)
   if (simulations.length)
-    text(ctx, 'Simulated ' + simulations.join(' and '), x, height - (colors ? 68 : 40), 'left', '#f7dd98')
+    text(ctx, 'Simulated ' + simulations.join(' and '), x, height - (colors ? 68 : 40), 'left', ink.amber)
   if (flight) {
-    const right = flightMap(ctx, p, volume, threshold, settings.style === 'cloud', credits.extra)
+    const right = flightMap(ctx, p, volume, threshold, settings.style === 'cloud', credits.extra, ink)
     const eyeX = p.eye[0] / p.size[0]
     const eyeY = p.eye[1] / p.size[1]
     const eyeZ = p.eye[2] / p.size[2]
@@ -294,7 +298,7 @@ function legend(
       x,
       y,
       'left',
-      '#9cf5ff',
+      ink.accent,
       p.width < 360 ? '600 11px system-ui' : '600 12px system-ui',
       headingWidth,
     )
@@ -303,7 +307,7 @@ function legend(
       const left = x + ctx.measureText(headingText).width + 14
       ctx.font = '500 11px system-ui'
       const terrainRight = source && !colors ? p.width - margin - 222 : right
-      if (left + ctx.measureText(terrain).width <= terrainRight) text(ctx, terrain, left, y, 'left', '#f7dd98')
+      if (left + ctx.measureText(terrain).width <= terrainRight) text(ctx, terrain, left, y, 'left', ink.amber)
     }
     const [lng, lat] = geoPosition(volume, eyeX, eyeY)
     const location = lat.toFixed(3) + '°, ' + lng.toFixed(3) + '°'
@@ -312,10 +316,10 @@ function legend(
     const left = compact ? x : x + ctx.measureText(location).width + 16
     const row = y - (compact ? 2 : 1) * spacing
     const sample = flightSample(volume, eyeX, eyeY, eyeZ, right - left >= 330, settings.cloudTops)
-    if (sample) text(ctx, sample, left, row, 'left', '#f3faff', '600 11px system-ui', right - left)
+    if (sample) text(ctx, sample, left, row, 'left', ink.strong, '600 11px system-ui', right - left)
     if (upper) {
       const aloft = flightUpperWind(volume, eyeX, eyeY, eyeZ, right - x >= 330)
-      if (aloft) text(ctx, aloft, x, row - spacing, 'left', '#b5f5ff', '600 11px system-ui', right - x)
+      if (aloft) text(ctx, aloft, x, row - spacing, 'left', ink.accent, '600 11px system-ui', right - x)
     }
   }
   if (source) {
@@ -332,22 +336,22 @@ function legend(
     if (field) {
       const { title } = windLegend(field, aboveWindCut(volume, field, clipping(volume, settings, p).max[2]))
       const arrowLabel = flight && (estimate || upper) ? 'Arrows · ' + title : title
-      text(ctx, arrowLabel, anchor, y - (split ? 30 : 15), align, '#b5f5ff', '600 11px system-ui', room)
+      text(ctx, arrowLabel, anchor, y - (split ? 30 : 15), align, ink.accent, '600 11px system-ui', room)
     }
-    if (split) text(ctx, source.provider, anchor, y - 15, align, '#d3edf9', '500 11px system-ui', room)
+    if (split) text(ctx, source.provider, anchor, y - 15, align, ink.text, '500 11px system-ui', room)
     text(
       ctx,
       (split ? '' : source.provider + ' · ') + windTime(source.time),
       anchor,
       y,
       align,
-      '#d3edf9',
+      ink.text,
       '500 11px system-ui',
       room,
     )
   }
   credits.rows.forEach((row, i) =>
-    text(ctx, row, p.width - 13, p.height - 11 - credits.extra + i * 12, 'right', '#acc3d1', creditFont, p.width - 26),
+    text(ctx, row, p.width - 13, p.height - 11 - credits.extra + i * 12, 'right', ink.soft, creditFont, p.width - 26),
   )
 }
 
@@ -365,10 +369,10 @@ function probe(ctx: Context, p: Projection, volume: RadarVolume, index: number, 
   const point = project(p, x, y, z)
   const floor = project(p, x, y, terrainFraction(volume, x, y) ?? 0)
   if (!inFront(p, point) || point.x < 0 || point.y < 0 || point.x > p.width || point.y > p.height) return
-  if (inFront(p, floor)) line(ctx, point, floor, '#ffffffbb')
+  if (inFront(p, floor)) line(ctx, point, floor, ink.strong)
   ctx.beginPath()
   ctx.arc(point.x, point.y, 5, 0, 2 * Math.PI)
-  ctx.strokeStyle = '#fff'
+  ctx.strokeStyle = ink.strong
   ctx.lineWidth = 2
   ctx.stroke()
   const labels = probeLabel(volume, index, settings)
@@ -378,13 +382,13 @@ function probe(ctx: Context, p: Projection, volume: RadarVolume, index: number, 
   const top = clamp(point.y > height + 108 ? point.y - height - 14 : point.y + 12, 104, bottom - height)
   const right = top < 350 && p.width >= width + 62 ? 58 : 4
   const left = clamp(point.x - width / 2, 4, p.width - width - right)
-  ctx.fillStyle = 'rgba(4,16,27,0.9)'
+  ctx.fillStyle = ink.plate
   ctx.beginPath()
   ctx.roundRect(left, top, width, height, 6)
   ctx.fill()
-  text(ctx, labels[0], left + width / 2, top + 14, 'center', '#fff', '600 12px system-ui', width - 10)
+  text(ctx, labels[0], left + width / 2, top + 14, 'center', ink.strong, '600 12px system-ui', width - 10)
   for (let i = 1; i < labels.length; i++)
-    text(ctx, labels[i], left + width / 2, top + 14 + i * 17, 'center', '#c4deef', '500 11px system-ui', width - 10)
+    text(ctx, labels[i], left + width / 2, top + 14 + i * 17, 'center', ink.soft, '500 11px system-ui', width - 10)
 }
 
 function wind(ctx: Context, p: Projection, volume: RadarVolume, towns: Pixel[], settings: StormSettings) {
@@ -437,10 +441,10 @@ function wind(ctx: Context, p: Projection, volume: RadarVolume, towns: Pixel[], 
       ctx.moveTo(10, 0)
       ctx.lineTo(4, -4)
       ctx.lineWidth = 3.5
-      ctx.strokeStyle = '#052134bd'
+      ctx.strokeStyle = ink.halo
       ctx.stroke()
       ctx.lineWidth = 1.75
-      ctx.strokeStyle = '#bffbff'
+      ctx.strokeStyle = ink.accent
       ctx.stroke()
       ctx.restore()
       text(ctx, windSpeedLabel(sample), a.x, a.y + 14)
@@ -453,6 +457,7 @@ export interface AnnotationOptions {
   selected: number | null
   attribution: string
   message: string
+  light?: boolean
 }
 
 export function annotate(
@@ -462,6 +467,7 @@ export function annotate(
   settings: StormSettings,
   options: AnnotationOptions,
 ) {
+  ink = stormInk(!!options.light)
   const credits = creditLayout(ctx, p.width, options.attribution)
   const legendTop =
     p.height - credits.inset - (settings.wind && p.width <= 540 ? 118 : settings.rain || settings.lightning ? 83 : 65)
@@ -474,6 +480,6 @@ export function annotate(
   legend(ctx, p, volume, settings, options.gridKm, credits)
   if (options.message) {
     const y = p.flightMix > 0.98 && p.width <= 600 ? Math.min(p.height * 0.5, p.height - 198) : p.height * 0.5
-    text(ctx, options.message, p.width / 2, Math.max(14, y), 'center', '#f8faff', '600 13px system-ui')
+    text(ctx, options.message, p.width / 2, Math.max(14, y), 'center', ink.strong, '600 13px system-ui')
   }
 }

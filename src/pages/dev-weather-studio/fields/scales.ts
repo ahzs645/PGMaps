@@ -259,15 +259,34 @@ const legends: Record<ForecastField, FieldLegend> = {
   ),
 }
 
-export function fieldLegend(scalar: FieldSettings['scalar']): FieldLegend | null {
-  return scalar === 'none' ? null : legends[scalar]
+// These scales open in navy, which reads as calm on a dark map but as a storm on a light one.
+// Start them pale there. The thresholds and every stronger colour stay the same.
+export const paleStart = (scale: FieldLegend, colors: string[]): FieldLegend => ({
+  ...scale,
+  ...legend(
+    scale.label,
+    scale.unit,
+    scale.stops.map(({ value }) => value),
+    scale.stops.map(({ color }, i) => colors[i] ?? color),
+  ),
+})
+const CALM = ['#edf3f8', '#c3dcee', '#83bfdf', '#3bb0c4']
+const lightLegends: Record<ForecastField, FieldLegend> = {
+  ...legends,
+  wind: paleStart(legends.wind, CALM),
+  gust: paleStart(legends.gust, CALM),
+  ivt: paleStart(legends.ivt, ['#edf3f880', '#b5d3e8', '#5fb2d8']),
+}
+
+export function fieldLegend(scalar: FieldSettings['scalar'], light = false): FieldLegend | null {
+  return scalar === 'none' ? null : (light ? lightLegends : legends)[scalar]
 }
 
 // Build the small colour table once. Read packed pixels through the same
 // buffer as the RGBA bytes to avoid assuming a particular byte order.
 const tables = new WeakMap<FieldLegend, (value: number) => number>()
-export function fieldColor(field: ForecastField): (value: number) => number {
-  return legendColor(legends[field])
+export function fieldColor(field: ForecastField, light = false): (value: number) => number {
+  return legendColor((light ? lightLegends : legends)[field])
 }
 export function legendColor(legend: FieldLegend): (value: number) => number {
   const cached = tables.get(legend)

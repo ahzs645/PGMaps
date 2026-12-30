@@ -7,6 +7,7 @@ import { weatherAnnotations } from './annotations'
 import { windTrails } from './particles'
 import { readFieldView, softenOverCities, type FieldView } from './view'
 import type { FieldSettings } from './scales'
+import { usePictureLight } from '../picture'
 
 type MapFrame = ForecastFrame | MiltonWindFrame
 
@@ -46,6 +47,7 @@ function mount(map: MapLibreMap) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let frame: MapFrame | null = null
   let options: FieldSettings
+  let light = false
   let annotationLayer: ReturnType<typeof weatherAnnotations> | null = null
   let trails: ReturnType<typeof windTrails> | null = null
   let view: FieldView | null = null
@@ -71,7 +73,7 @@ function mount(map: MapLibreMap) {
     cancelAnimationFrame(animation)
     if (!camera) trails = null
     if (!frame || disposed) return
-    view = readFieldView(map, frame.grid)
+    view = readFieldView(map, frame.grid, light)
     if (!view.width || !view.height) return
     if (annotationLayer) {
       size(annotations, view, frame.time)
@@ -101,7 +103,7 @@ function mount(map: MapLibreMap) {
     // Some glyphs appear after their source data. Refresh collision boxes
     // without restarting the wind animation every time the map goes idle.
     if (!frame || !view || cameraUpdate) return
-    const latest = readFieldView(map, frame.grid)
+    const latest = readFieldView(map, frame.grid, light)
     view.cities = latest.cities
     view.controls = latest.controls
     if (reducedMotion.matches && trails) softenOverCities(wind, view.cities)
@@ -131,9 +133,9 @@ function mount(map: MapLibreMap) {
     raster.dispose()
   }
 
-  function update(next: MapFrame | null, settings: FieldSettings, beforeId?: string) {
+  function update(next: MapFrame | null, settings: FieldSettings, lightMap: boolean, beforeId?: string) {
     if (disposed) return
-    raster.update(next, settings, beforeId)
+    raster.update(next, settings, lightMap, beforeId)
     const { wind: mode, density, speed, interval, centers, isobars } = settings
     const extremes = settings.extremes && settings.scalar !== 'none'
     const rivers = settings.rivers && settings.scalar === 'ivt'
@@ -141,7 +143,8 @@ function mount(map: MapLibreMap) {
     if (
       frame === next &&
       (!frame ||
-        (mode === options.wind &&
+        (lightMap === light &&
+          mode === options.wind &&
           density === options.density &&
           speed === options.speed &&
           interval === options.interval &&
@@ -164,6 +167,7 @@ function mount(map: MapLibreMap) {
     }
     frame = next
     options = settings
+    light = lightMap
     annotationLayer =
       frame && 'fields' in frame && (isobars || centers || extremes || rivers || mode === 'arrows' || mode === 'barbs')
         ? weatherAnnotations(frame, settings, annotationLayer)
@@ -182,6 +186,7 @@ function mount(map: MapLibreMap) {
 /** One owner per map. Keep the canvas sources mounted across timeline ticks. */
 export function useWeatherFields({ map, frame, settings, beforeId }: WeatherFields) {
   const controller = useRef<ReturnType<typeof mount> | null>(null)
+  const light = usePictureLight()
   useLayoutEffect(() => {
     if (!map) return
     const active = mount(map)
@@ -192,6 +197,6 @@ export function useWeatherFields({ map, frame, settings, beforeId }: WeatherFiel
     }
   }, [map])
   useLayoutEffect(() => {
-    controller.current?.update(frame, settings, beforeId)
-  }, [map, frame, settings, beforeId])
+    controller.current?.update(frame, settings, light, beforeId)
+  }, [map, frame, settings, light, beforeId])
 }

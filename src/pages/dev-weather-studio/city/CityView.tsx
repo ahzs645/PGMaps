@@ -1,3 +1,4 @@
+import { usePictureLight } from '../picture'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, CircleHelp, PanelLeftClose, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -39,6 +40,7 @@ export default function CityView({ onView, point }: Props) {
   const [reading, setReading] = useState<{ point: CityProbe | null; text: string; id: number } | null>(null)
   const probe = reading?.point ?? null
   const [night, setNight] = useState(false)
+  const light = usePictureLight()
   const [showField, setShowField] = useState(true)
   const [plan, setPlan] = useState(false)
   const [info, setInfo] = useState(false)
@@ -52,8 +54,8 @@ export default function CityView({ onView, point }: Props) {
   const ready = !!canvas && !!simulation && !problem
   const clock = useCityClock(s.mode, ready)
   const frame = useMemo<CityFrame | null>(
-    () => (simulation ? { scenario: s, simulation, time: clock.time, probe, night, showField } : null),
-    [s, simulation, clock.time, probe, night, showField],
+    () => (simulation ? { scenario: s, simulation, time: clock.time, probe, night, light, showField } : null),
+    [s, simulation, clock.time, probe, night, light, showField],
   )
   const credit = site ? siteCredit(site) : ''
   const bundled = CITY_SITES.some((p) => p.lat === location.lat && p.lng === location.lng)
@@ -218,7 +220,7 @@ export default function CityView({ onView, point }: Props) {
           if (mobile() && open && !present && e.target.matches(':focus-visible')) setOpen(false)
         }}
       >
-        <div className="ws-city-stage dark" data-mode={s.mode} data-plan={plan}>
+        <div className={'ws-city-stage' + (night ? ' dark' : '')} data-mode={s.mode} data-plan={plan}>
           <span className="sr-only ws-city-reading-status" role="status" aria-atomic="true">
             {reading && <span key={reading.id}>{reading.text}</span>}
           </span>

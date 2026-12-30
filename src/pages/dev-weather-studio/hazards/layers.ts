@@ -1,4 +1,5 @@
 import type { LayerSpecification } from 'maplibre-gl'
+import { pictureInk } from '../picture'
 import type { HazardId } from './catalog'
 
 export const sourceId = (id: HazardId) => 'weather-studio-hazards-' + id
@@ -19,7 +20,8 @@ export function getHazardStamp(source: object | undefined) {
 
 /** The WPC service identifies the front type but supplies no vector for motion.
  * Use line colours, alternating bands and type labels instead of inferring it. */
-export function hazardLayers(id: HazardId): LayerSpecification[] {
+export function hazardLayers(id: HazardId, light = false): LayerSpecification[] {
+  const { text, halo } = pictureInk(light)
   const source = sourceId(id)
   const layers: LayerSpecification[] = []
   const color = ['get', 'color'] as ['get', string]
@@ -136,7 +138,7 @@ export function hazardLayers(id: HazardId): LayerSpecification[] {
           'text-padding': 5,
           'symbol-sort-key': ['-', 0, ['get', 'radius']],
         },
-        paint: { 'text-color': '#f5fbff', 'text-halo-color': '#091421', 'text-halo-width': 2.2 },
+        paint: { 'text-color': text, 'text-halo-color': halo, 'text-halo-width': 2.2 },
       })
     }
   }

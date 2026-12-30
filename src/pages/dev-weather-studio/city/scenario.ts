@@ -16,6 +16,8 @@ export interface CityFrame {
   scenario: CityScenario
   time: number
   night: boolean
+  /** On a light page a day scene stands on a pale backdrop. A night scene stays dark. */
+  light?: boolean
   simulation: Simulation
   probe: CityProbe | null
   showField: boolean

@@ -24,9 +24,9 @@ export function visibleExtremes(frame: ForecastFrame, field: ForecastField, view
     if (!max || value > max.value || (value === max.value && distance < max.distance)) max = { value, x, y, distance }
   }
   if (!max || !min || max.value === min.value) return []
-  const extrema = [{ ...max, kind: 'Max', color: '#fdd078' }]
+  const extrema = [{ ...max, kind: 'Max', color: view.light ? '#8a4300' : '#fdd078' }]
   if (['temperature', 'apparent', 'pressure', 'pressureAnomaly', 'humidity'].includes(field))
-    extrema.push({ ...min, kind: 'Min', color: '#77e7ff' })
+    extrema.push({ ...min, kind: 'Min', color: view.light ? '#0a5f78' : '#77e7ff' })
   return extrema
 }
 
@@ -70,7 +70,7 @@ export function extremeLabels(
     ctx.font = '600 11px system-ui, sans-serif'
     for (const { point, text, x, y, w } of items) {
       ctx.lineWidth = 1.5
-      ctx.strokeStyle = ctx.fillStyle = '#071b2e'
+      ctx.strokeStyle = ctx.fillStyle = view.light ? '#ffffff' : '#071b2e'
       ctx.beginPath()
       ctx.moveTo(point.x, point.y)
       ctx.lineTo(x, y)

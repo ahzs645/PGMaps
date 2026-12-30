@@ -8,6 +8,7 @@ import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
+import { usePictureLight } from '../picture'
 import { DEPTH_SCALE, energyLabel, type Earthquake } from './earthquakes'
 import { quantity } from './records'
 import { BODY_WAVES, camera, INITIAL_VIEW, PROFILE_RADII, seismicVolume, type Volume } from './seismic'
@@ -32,6 +33,7 @@ function OrbitPlot({
   seconds,
 }: Pick<Props, 'map' | 'focus'> & { volume: Volume; gain: number; seconds: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const light = usePictureLight()
   const drag = useRef<{ x: number; y: number } | null>(null)
   const hits = useRef<ReturnType<typeof drawVolume>>([])
   const [over, setOver] = useState<Earthquake>()
@@ -71,8 +73,8 @@ function OrbitPlot({
     const { width, height } = size
     if (!ctx || !width || !height) return
     const view = camera(volume, angles, gain, width, height)
-    hits.current = drawVolume(ctx, width, height, view, volume, focus, land, seconds)
-  }, [angles, size, volume, gain, focus, land, seconds])
+    hits.current = drawVolume(ctx, width, height, view, volume, focus, land, seconds, light)
+  }, [angles, size, volume, gain, focus, land, seconds, light])
 
   function rotate(dx: number, dy: number) {
     setOver(undefined)
@@ -83,7 +85,7 @@ function OrbitPlot({
   }
   return (
     <div className="space-y-2">
-      <div className="dark relative h-[clamp(260px,48dvh,460px)] overflow-hidden rounded-xl border border-border bg-[#0a111b]">
+      <div className="relative h-[clamp(260px,48dvh,460px)] overflow-hidden rounded-xl border border-border bg-card">
         <canvas
           ref={canvas}
           tabIndex={0}
@@ -121,11 +123,11 @@ function OrbitPlot({
             )
           }}
         />
-        <div className="pointer-events-none absolute left-3 top-3 text-xs text-slate-200 tabular-nums">
+        <div className="pointer-events-none absolute left-3 top-3 text-xs text-foreground tabular-nums">
           {volume.radius} km radius · {gain}× depth
         </div>
         {over && volume.points.some((point) => point.event === over) && (
-          <div className="pointer-events-none absolute inset-x-2 bottom-2 rounded-lg bg-slate-950/90 px-3 py-1.5 text-xs text-slate-50">
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 rounded-lg bg-card/95 px-3 py-1.5 text-xs text-card-foreground">
             {over.title} · {quantity(over.depth, 'km', 2)} deep
           </div>
         )}
@@ -149,6 +151,7 @@ export default function EarthquakeVolume({ map, focus, events, windowLabel, radi
   const gain = enhance ? volume.enhanced : 1
   const [start, setStart] = useState<number | null>(null)
   const maxTime = Math.ceil(Math.hypot(radius, focus.depth ?? 0) / BODY_WAVES[1].speed)
+  const light = usePictureLight()
   const [progress, setProgress] = useState(() => Math.min(0.22, radius / (maxTime * BODY_WAVES[0].speed)))
   const seconds = progress * maxTime
   useEffect(() => {
@@ -244,7 +247,7 @@ export default function EarthquakeVolume({ map, focus, events, windowLabel, radi
             />
             <div className="flex items-center justify-between font-medium">
               {BODY_WAVES.map((w) => (
-                <span key={w.name} style={{ color: w.color }}>
+                <span key={w.name} style={{ color: light ? w.onLight : w.color }}>
                   {w.name} wave · {w.speed} km/s
                 </span>
               ))}

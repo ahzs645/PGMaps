@@ -1,3 +1,4 @@
+import { pictureInk } from '../picture'
 import type { ForecastFrame, ForecastGrid } from '../forecast'
 import { displayContours, pressureCenters, type Isobar, type PressureCenter } from './pressure'
 import type { FieldSettings } from './scales'
@@ -17,6 +18,7 @@ function drawIsobars(
   exclusions: Label[],
   interval: number,
 ) {
+  const ink = pictureInk(!!view.light)
   const labels: (ScreenPoint & { angle: number; value: number })[] = []
   const spacing = exclusions.slice()
   ctx.lineJoin = 'round'
@@ -62,10 +64,10 @@ function drawIsobars(
       }
     }
     ctx.lineWidth = major ? 2.7 : 2
-    ctx.strokeStyle = 'rgba(4,21,40,.24)'
+    ctx.strokeStyle = view.light ? 'rgba(255,255,255,.5)' : 'rgba(4,21,40,.24)'
     ctx.stroke()
     ctx.lineWidth = major ? 1.15 : 0.8
-    ctx.strokeStyle = major ? 'rgba(248,252,255,.76)' : 'rgba(248,252,255,.57)'
+    ctx.strokeStyle = `rgba(${view.light ? '14,42,68' : '248,252,255'},${major ? 0.76 : 0.57})`
     ctx.stroke()
   }
   softenOverCities(ctx, view.cities)
@@ -75,11 +77,11 @@ function drawIsobars(
     ctx.translate(x, y)
     ctx.rotate(angle)
     const width = value < 1000 ? 26 : 32
-    ctx.fillStyle = 'rgba(10,28,49,.80)'
+    ctx.fillStyle = view.light ? 'rgba(255,255,255,.86)' : 'rgba(10,28,49,.80)'
     ctx.beginPath()
     ctx.roundRect(-width / 2, -7, width, 14, 4)
     ctx.fill()
-    ctx.fillStyle = '#f4fcff'
+    ctx.fillStyle = ink.text
     ctx.fillText(String(value), 0, 0)
     ctx.restore()
   }
@@ -136,10 +138,11 @@ export function weatherAnnotations(frame: ForecastFrame, settings: FieldSettings
       ctx.fillText(kind, x, y)
       ctx.font = '700 12px system-ui, sans-serif'
       ctx.lineWidth = 3
-      ctx.strokeStyle = '#0a2139'
+      const ink = pictureInk(!!view.light)
+      ctx.strokeStyle = ink.halo
       const label = String(Math.round(value))
       ctx.strokeText(label, x, y + 20)
-      ctx.fillStyle = '#ffffff'
+      ctx.fillStyle = ink.text
       ctx.fillText(label, x, y + 20)
     }
     drawRivers?.()

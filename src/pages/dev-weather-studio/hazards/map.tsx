@@ -1,3 +1,4 @@
+import { usePictureLight } from '../picture'
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -44,7 +45,7 @@ function priority(hit: Hit) {
 /** Keep the selected records in application memory so full alert text never
  * gets copied through the tile worker. Fresh keys prevent clicks on fading
  * tiles from opening unrelated results after a filter or clock change. */
-function createRenderer(map: MapLibre, select: (event: Earthquake) => void) {
+function createRenderer(map: MapLibre, select: (event: Earthquake) => void, light: boolean) {
   const mounted = new Map<HazardId, Mounted>()
   let desired: HazardView[] = []
   let faults: FaultRecords
@@ -114,7 +115,7 @@ function createRenderer(map: MapLibre, select: (event: Earthquake) => void) {
         asOf: view.status.asOf,
         motionEstimate: records.some((item) => item.motionEstimate),
       })
-    const layers = hazardLayers(id)
+    const layers = hazardLayers(id, light)
     const before =
       STACK.slice(STACK.indexOf(id) + 1)
         .map((next) => mounted.get(next)?.layers[0])
@@ -256,6 +257,7 @@ export function useHazardMap(
   faults: FaultRecords,
   selectedId?: string,
 ) {
+  const light = usePictureLight()
   const renderer = useRef<ReturnType<typeof createRenderer> | undefined>(undefined)
   const onSelect = useRef(select)
   useEffect(() => {
@@ -263,14 +265,14 @@ export function useHazardMap(
   }, [select])
   useEffect(() => {
     if (!map) return
-    const instance = createRenderer(map, (event) => onSelect.current(event))
+    const instance = createRenderer(map, (event) => onSelect.current(event), light)
     renderer.current = instance
     return () => {
       instance.destroy()
       renderer.current = undefined
     }
-  }, [map])
+  }, [map, light])
   useEffect(() => {
     renderer.current?.update(views, faults, selectedId)
-  }, [map, views, faults, selectedId])
+  }, [map, views, faults, selectedId, light])
 }

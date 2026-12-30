@@ -56,21 +56,22 @@ export function markRivers(
   ctx.save()
   ctx.lineJoin = 'round'
   ctx.font = '600 11px system-ui, sans-serif'
+  const line = view.light ? '#8a4300' : '#ffdf90'
   const labels: { x: number; y: number; text: string; open: boolean; w: number }[] = []
   for (const candidate of candidates) {
     const open = candidate.touchesEdge || candidate.touchesMissing
     ctx.beginPath()
     for (const ring of candidate.outline) {
-      for (const line of projectLine(view, ring)) {
-        ctx.moveTo(line[0].x, line[0].y)
-        for (let i = 1; i < line.length; i++) ctx.lineTo(line[i].x, line[i].y)
+      for (const part of projectLine(view, ring)) {
+        ctx.moveTo(part[0].x, part[0].y)
+        for (let i = 1; i < part.length; i++) ctx.lineTo(part[i].x, part[i].y)
       }
     }
     ctx.setLineDash(open ? [6, 4] : [])
-    ctx.strokeStyle = '#09283adc'
+    ctx.strokeStyle = view.light ? '#ffffffdc' : '#09283adc'
     ctx.lineWidth = 4
     ctx.stroke()
-    ctx.strokeStyle = '#ffdf90'
+    ctx.strokeStyle = line
     ctx.lineWidth = 1.8
     ctx.stroke()
 
@@ -88,13 +89,13 @@ export function markRivers(
     ctx.save()
     ctx.font = '600 11px system-ui, sans-serif'
     for (const { x, y, w, text, open } of labels) {
-      ctx.fillStyle = '#082339ed'
+      ctx.fillStyle = view.light ? '#fffffff2' : '#082339ed'
       ctx.beginPath()
       ctx.roundRect(x - w, y - 10, w * 2, 20, 5)
       ctx.fill()
       ctx.lineWidth = 1
       ctx.setLineDash(open ? [4, 3] : [])
-      ctx.strokeStyle = ctx.fillStyle = '#ffdf90'
+      ctx.strokeStyle = ctx.fillStyle = line
       ctx.stroke()
       ctx.fillText(text, x, y)
     }

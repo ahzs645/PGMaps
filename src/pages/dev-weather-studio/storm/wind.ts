@@ -138,6 +138,7 @@ export function drawWind(
   volume: RadarVolume,
   settings: StormSettings,
   time: number,
+  light = false,
 ) {
   const field = stormWind(volume)
   if (!field) return false
@@ -173,13 +174,13 @@ export function drawWind(
   }
   ctx.save()
   ctx.lineCap = 'round'
-  ctx.strokeStyle = '#08354a99'
+  ctx.strokeStyle = light ? '#ffffffb3' : '#08354a99'
   ctx.lineWidth = 2.75
   for (let i = 0; i < lines.length; i++) {
     ctx.globalAlpha = (i + 1) / 5
     ctx.stroke(lines[i])
   }
-  ctx.strokeStyle = '#c2faff'
+  ctx.strokeStyle = light ? '#0a4f68' : '#c2faff'
   ctx.lineWidth = 1.3
   for (let i = 0; i < lines.length; i++) {
     ctx.globalAlpha = (i + 1) / 5

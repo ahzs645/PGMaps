@@ -151,7 +151,7 @@ export function CityCanvas({ site, grid, frame, onCanvas, onPick, onPlan, onErro
             >
               <svg className="ws-city-north" viewBox="0 0 20 24" aria-hidden="true">
                 <path d="M10 0 15 12 10 10 5 12Z" fill="#f28170" />
-                <path d="M10 24 15 12 10 14 5 12Z" fill="#dceafa" />
+                <path d="M10 24 15 12 10 14 5 12Z" fill="currentColor" />
               </svg>
             </Button>
           )}

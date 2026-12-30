@@ -184,13 +184,13 @@ export function createPlan(canvas: HTMLCanvasElement, site: CitySite, grid: City
     const x = width / 2 - east * pixels
     const y = height / 2 + north * pixels
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
-    ctx.fillStyle = night ? '#07111e' : '#102236'
+    ctx.fillStyle = night ? '#07111e' : frame.light ? '#dce7ef' : '#102236'
     ctx.fillRect(0, 0, width, height)
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(pixels, -pixels)
     ctx.lineWidth = 1 / pixels
-    ctx.strokeStyle = '#86aaca19'
+    ctx.strokeStyle = frame.light && !night ? '#3f657f26' : '#86aaca19'
     ctx.beginPath()
     for (let i = -HALF; i <= HALF; i += 100) {
       ctx.moveTo(-width / pixels, i)

@@ -10,7 +10,7 @@ import { stormEffects } from './effects'
 import { enterFlight, fly } from './flight'
 import { clearTerrain, type TerrainSurface } from './terrainSurface'
 import { terrainGeometry } from './profile'
-import { atmosphericGround, hasRelief, loadRelief, localGround } from './ground'
+import { atmosphericGround, hasRelief, loadRelief, localGround, paleGround } from './ground'
 import { bindNavigation } from './navigation'
 import { constrainCamera, DEFAULT_CAMERA, domainKm, projection, type Projection } from './projection'
 import { drawSoftware } from './software'
@@ -77,6 +77,7 @@ export function mountScene(
   let lastDraw = 0
   let interactive = true
   let playing = false
+  let light = false
   let dirty = true
   let image: HTMLImageElement | null = null
   let relief: HTMLCanvasElement | null | undefined
@@ -199,9 +200,9 @@ export function mountScene(
     let animating = false
     if (settings.rain || settings.lightning) {
       effects ??= stormEffects(source, settings.threshold)
-      animating = effects(target, view, settings, reduce ? 0 : time) && !reduce
+      animating = effects(target, view, settings, reduce ? 0 : time, light) && !reduce
     }
-    const flowing = settings.wind && !reduce && drawWind(target, view, source, settings, time)
+    const flowing = settings.wind && !reduce && drawWind(target, view, source, settings, time, light)
     annotate(target, view, source, settings, options)
     return flowing || animating
   }
@@ -227,18 +228,20 @@ export function mountScene(
     const gridKm = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((value) => value >= spacing) ?? 2000
     const quick = interactive || rotating
     const localRelief = hasRelief(volume) ? (relief ?? null) : null
-    const detailed = !image && atlas ? atlas(volume, localRelief, borders) : null
-    const ground = image ?? detailed ?? (volume.atmosphere || volume.terrain ? atmosphericGround(volume) : localRelief)
+    const detailed = !image && atlas ? atlas(volume, localRelief, borders, light) : null
+    const tint = volume.atmosphere || volume.terrain ? atmosphericGround(volume) : localRelief
+    const ground = image ?? detailed ?? (tint && light ? paleGround(tint) : tint)
     const start = performance.now()
     if (dirty)
       renderBuffer({
         volume,
         settings,
         projection: p,
-        image: ground ?? basemap?.(volume) ?? null,
+        image: ground ?? basemap?.(volume, light) ?? null,
         terrain: surface,
         gridKm,
         interactive: quick,
+        light,
       })
     context.drawImage(buffer, 0, 0, width, height)
     if (dirty && quick) {
@@ -303,7 +306,7 @@ export function mountScene(
     const attribution = [local, natural, credits, names, volume.site === 'MRMS' && fraser.credit]
       .filter(Boolean)
       .join(' · ')
-    overlay = { places: labels, selected, gridKm, message, attribution }
+    overlay = { places: labels, selected, gridKm, message, attribution, light }
     const animating = drawOverlay(context, p, volume, overlay, time)
     canvas.dataset.terrain = surface ? 'elevated' : 'flat'
     canvas.dataset.volumeTime = volume.time
@@ -427,8 +430,9 @@ export function mountScene(
     clearProbe: clear,
     toggleFlight,
     moveEye,
-    update(next: RadarVolume | null, rawSettings: StormSettings, playback = false) {
+    update(next: RadarVolume | null, rawSettings: StormSettings, playback = false, lightPage = false) {
       playing = playback
+      light = lightPage
       const options = displaySettings(next, rawSettings)
       if (
         volume !== next ||
@@ -452,7 +456,8 @@ export function mountScene(
       settings = options
       if (!volume) {
         context.resetTransform()
-        context.clearRect(0, 0, canvas.width, canvas.height)
+        context.fillStyle = light ? '#dfe9f1' : '#0a111b'
+        context.fillRect(0, 0, canvas.width, canvas.height)
         return
       }
       imagery()

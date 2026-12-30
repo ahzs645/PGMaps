@@ -3,8 +3,8 @@ import type { Earthquake } from './earthquakes'
 
 export const PROFILE_RADII = [100, 250, 500, 1000].map((n) => ({ value: String(n), label: n + ' km' }))
 export const BODY_WAVES = [
-  { name: 'P', speed: 6, color: '#65e8ff' },
-  { name: 'S', speed: 3.5, color: '#ffca68' },
+  { name: 'P', speed: 6, color: '#65e8ff', onLight: '#07708c' },
+  { name: 'S', speed: 3.5, color: '#ffca68', onLight: '#9a5200' },
 ] as const
 
 const rad = Math.PI / 180

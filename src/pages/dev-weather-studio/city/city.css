@@ -10,7 +10,7 @@
   position: relative;
   overflow: hidden;
   min-height: 0;
-  background: #102234;
+  background: var(--ws-bg);
   isolation: isolate;
 }
 .ws-city-canvas {
@@ -95,7 +95,7 @@
 .ws-city-loading {
   position: absolute;
   inset: 0;
-  background: #102234;
+  background: var(--ws-bg);
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -115,11 +115,11 @@
 .ws-city-pick,
 .ws-city-legend {
   position: absolute;
-  background: #091525e8;
-  border: 1px solid #99b4c747;
+  background: var(--ws-card);
+  border: 1px solid var(--ws-card-line);
   border-radius: 10px;
   backdrop-filter: blur(14px);
-  color: white;
+  color: var(--ws-text);
   box-shadow: 0 4px 22px #00132833;
 }
 .ws-city-nav {
@@ -145,7 +145,7 @@
 }
 .ws-city-legend > span {
   font-size: 11px;
-  color: #bdcee0;
+  color: var(--ws-dim);
 }
 .ws-city-legend strong {
   font-weight: 600;
@@ -156,8 +156,8 @@
   right: 0;
   font-size: 10px;
   line-height: 1.3;
-  color: #c3dbe8;
-  background: #091525d9;
+  color: var(--ws-dim);
+  background: var(--ws-card);
   border-radius: 6px 0 0;
   text-align: right;
   padding: 4px 8px;

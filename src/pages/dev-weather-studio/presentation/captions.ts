@@ -12,10 +12,9 @@ const localClock = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
   timeZoneName: 'short',
 })
 const font = 'system-ui, sans-serif'
-const panel = 'rgba(7, 17, 28, .91)'
-const foreground = '#f6fbff'
-const accent = '#62dce6'
-const secondary = '#c4d2dc'
+const DARK = { panel: 'rgba(7, 17, 28, .91)', foreground: '#f6fbff', accent: '#62dce6', secondary: '#c4d2dc' }
+const LIGHT = { panel: 'rgba(255, 255, 255, .94)', foreground: '#0f2437', accent: '#0a6076', secondary: '#3d566a' }
+type Palette = typeof DARK
 
 // The parent credits the weather data. MapLibre also credits visible imagery
 // and basemaps. Keep both on portable frames without repeating provider names.
@@ -106,7 +105,8 @@ function drawLegend(
   x: number,
   y: number,
   width: number,
-  height = 70,
+  height: number,
+  { panel, foreground }: Palette,
 ) {
   const left = x + 24
   const span = width - 48
@@ -144,7 +144,14 @@ function drawLegend(
 
 // HMS is categorical. RAQDPS has a masked first class and an open upper
 // class. Keep the source swatches and limits from the Air panel intact.
-function drawSmokeKey(ctx: CanvasRenderingContext2D, replay: ReplayControls, x: number, y: number, room: number) {
+function drawSmokeKey(
+  ctx: CanvasRenderingContext2D,
+  replay: ReplayControls,
+  x: number,
+  y: number,
+  room: number,
+  { panel, foreground }: Palette,
+) {
   const { state, layers } = replay
   if (!state.modelledSmoke || state.cams || Object.values(state.imagery).some(Boolean)) return
   const { product, bands, status } = layers.modelledSmoke
@@ -181,6 +188,8 @@ export function drawCaptions(
   height: number,
   exporting: boolean,
 ) {
+  const palette = scene.light ? LIGHT : DARK
+  const { panel, foreground, accent, secondary } = palette
   // Keep the live exit button clear. The camera and other editor controls are
   // intentionally outside the parts of the viewport used for exports.
   const inset = width < 500 ? 10 : 18
@@ -274,9 +283,9 @@ export function drawCaptions(
       const w = Math.min(376, side ? (maxWidth - gap) / 2 : maxWidth)
       const h = Math.min(70, stack ? Math.floor((space - gap) / 2) : space)
       const y = lower ? inset : bottom - (stack ? 2 * h + gap : h)
-      drawLegend(ctx, scene.legend, inset, y, w, h)
+      drawLegend(ctx, scene.legend, inset, y, w, h, palette)
       if (scene.secondaryLegend && (stack || side))
-        drawLegend(ctx, scene.secondaryLegend, side ? inset + w + gap : inset, stack ? y + h + gap : y, w, h)
+        drawLegend(ctx, scene.secondaryLegend, side ? inset + w + gap : inset, stack ? y + h + gap : y, w, h, palette)
     } else if (scene.providerLegend && space > 50 && maxWidth >= 120) {
       const image = scene.providerLegend
       const ratio = Math.min(1, maxWidth / image.naturalWidth, Math.min(height * 0.4, space) / image.naturalHeight)
@@ -287,7 +296,7 @@ export function drawCaptions(
       ctx.fillRect(inset, y, w, h)
       ctx.drawImage(image, inset, y, w, h)
     } else if (scene.replay && !scene.legend && !scene.providerLegend && space >= 58) {
-      drawSmokeKey(ctx, scene.replay, inset, lower ? inset : bottom - 58, maxWidth)
+      drawSmokeKey(ctx, scene.replay, inset, lower ? inset : bottom - 58, maxWidth, palette)
     }
   }
   ctx.restore()

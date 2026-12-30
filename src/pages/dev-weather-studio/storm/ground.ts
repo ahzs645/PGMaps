@@ -1,5 +1,6 @@
 import type { RadarVolume } from '../radar-volume/types'
 import demUrl from './el-reno-dem.png?url'
+import { groundInk } from './groundInk'
 import { domainKm } from './projection'
 
 /**
@@ -143,6 +144,24 @@ export function atmosphericGround(volume: RadarVolume, shadeSeaLevel = true) {
   return canvas
 }
 
+const paleSurfaces = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
+
+/** An elevation tint lifted towards paper for a light page, with its hue and hill shading kept. */
+export function paleGround(surface: HTMLCanvasElement) {
+  const cached = paleSurfaces.get(surface)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = surface.width
+  canvas.height = surface.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return surface
+  ctx.drawImage(surface, 0, 0)
+  ctx.fillStyle = 'rgba(255,255,255,.45)'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  paleSurfaces.set(surface, canvas)
+  return canvas
+}
+
 /** Same Natural Earth geometry as the weather map. Cache the paths across frames
  * so a remote image failure or a disabled imagery layer still leaves a map. */
 export function localGround(land: GeoJSON.Feature[], lines: GeoJSON.Feature[]) {
@@ -168,10 +187,11 @@ export function localGround(land: GeoJSON.Feature[], lines: GeoJSON.Feature[]) {
   }
   let key = ''
   let canvas: HTMLCanvasElement
-  return (volume: RadarVolume) => {
+  return (volume: RadarVolume, light = false) => {
+    const ink = groundInk(light)
     const [west, south, east, north] = volume.bounds
     const span = east > west ? east - west : east + 360 - west
-    const id = volume.bounds.join(',')
+    const id = volume.bounds.join(',') + light
     if (key === id) return canvas
     // A fresh surface makes the WebGL texture cache notice an extent change.
     canvas = document.createElement('canvas')
@@ -180,19 +200,19 @@ export function localGround(land: GeoJSON.Feature[], lines: GeoJSON.Feature[]) {
     canvas.width = Math.max(1, Math.round(scale * width))
     canvas.height = Math.max(1, Math.round(scale * height))
     const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = '#0d3149'
+    ctx.fillStyle = ink.water
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     const x = canvas.width / span
     const y = canvas.height / (north - south)
     for (const offset of [-360, 0, 360]) {
       if (offset + 180 < west || offset - 180 > west + span) continue
       ctx.setTransform(x, 0, 0, -y, (offset - west) * x, north * y)
-      ctx.fillStyle = '#39627a'
+      ctx.fillStyle = ink.land
       ctx.fill(shore, 'evenodd')
       ctx.lineWidth = 1.7 / Math.sqrt(x * y)
-      ctx.strokeStyle = '#aacad9'
+      ctx.strokeStyle = ink.shore
       ctx.stroke(shore)
-      ctx.strokeStyle = '#8ba5b5'
+      ctx.strokeStyle = ink.border
       ctx.stroke(borders)
     }
     key = id

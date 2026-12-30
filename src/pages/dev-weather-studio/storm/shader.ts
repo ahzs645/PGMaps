@@ -21,7 +21,7 @@ uniform sampler3D uNoise;
 uniform vec3 uSize, uEye, uRight, uUp, uForward, uMin, uMax;
 uniform vec2 uBuffer, uViewport, uCenter;
 uniform float uFocus, uThreshold, uDensity, uLimit, uGrid, uFlight;
-uniform bool uClouds, uSatellite, uHumidity, uPaired, uTops;
+uniform bool uLight, uClouds, uSatellite, uHumidity, uPaired, uTops;
 out vec4 result;
 
 // Pixel-stable jitter breaks up banding without moving the storm.
@@ -106,6 +106,7 @@ vec3 ground(vec2 uv) {
   float grid = uGrid > 0. ? 1. - smoothstep(.05, .85, min(delta.x, delta.y)) : 0.;
   vec3 map = texture(uMap, vec2(uv.x, 1. - uv.y)).rgb;
   float light = uSatellite ? .86 : textureLod(uCells, vec3(uv, 0.), 0.).b;
+  if (uLight) return map * (.7 + .3 * light) - vec3(.30, .26, .22) * grid * .5;
   vec3 albedo = mix(map, vec3(.054, .132, .171), .34);
   return albedo * (.32 + .54 * light) + vec3(.28, .57, .66) * grid * .31;
 }
@@ -123,13 +124,15 @@ void main() {
   float entry = max(0., max(max(tmin.x, tmin.y), tmin.z));
   float exitDist = min(min(tmax.x, tmax.y), tmax.z);
 
-  vec3 sky = mix(vec3(.018, .043, .083), vec3(.068, .140, .21),
-    exp(-3.8 * length(pos * vec2(.82, 1.) + vec2(.012, .04))));
+  float glow = exp(-3.8 * length(pos * vec2(.82, 1.) + vec2(.012, .04)));
+  vec3 sky = uLight ? mix(vec3(.62, .76, .88), vec3(.79, .88, .95), glow)
+                    : mix(vec3(.018, .043, .083), vec3(.068, .140, .21), glow);
+  vec3 haze = uLight ? vec3(.80, .88, .94) : vec3(.54, .7, .83);
   if (uFlight > 0.) {
     float horizon = ray.z * uSize.z;
-    vec3 air = mix(vec3(.54, .7, .83), vec3(.035, .12, .26),
+    vec3 air = mix(haze, uLight ? vec3(.36, .58, .82) : vec3(.035, .12, .26),
       1. - exp(-3.6 * max(horizon, 0.)));
-    air = mix(air, vec3(.06, .11, .17), smoothstep(.0, .22, -horizon));
+    air = mix(air, uLight ? vec3(.62, .72, .80) : vec3(.06, .11, .17), smoothstep(.0, .22, -horizon));
     sky = mix(sky, air, uFlight);
   }
   float floorAt = uRelief ? terrainHit(eye,ray,inv) : (ray.z<0.? -eye.z*inv.z : -1.);
@@ -138,7 +141,7 @@ void main() {
     exitDist = min(exitDist,floorAt);
     vec3 terrain = ground(uv);
     float mist = clamp(length((uv - eye.xy) * uSize.xy) / length(uSize.xy), 0., 1.);
-    sky = mix(terrain, vec3(.54, .7, .83), uFlight * mist * .78);
+    sky = mix(terrain, haze, uFlight * mist * .78);
   }
 
   vec4 accum = vec4(0.);

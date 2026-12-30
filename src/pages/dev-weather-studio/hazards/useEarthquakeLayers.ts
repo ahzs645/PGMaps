@@ -1,3 +1,4 @@
+import { pictureInk, usePictureLight } from '../picture'
 import { useEffect, useMemo, useState } from 'react'
 import type { LayerSpecification, Map as MapLibre } from 'maplibre-gl'
 import { destination } from '@/features/terrain-viewshed/model'
@@ -66,10 +67,25 @@ function overlay(
   }
 }
 
-function linework(map: MapLibre, source: string, data: Linework) {
+function linework(map: MapLibre, source: string, data: Linework, light: boolean) {
   const plate = source === PLATES
   const fault = source === FAULT_SOURCE
   const layers: LayerSpecification[] = [
+    // The sources' own colours run to pale cyan and yellow, so edge them on a light map.
+    ...(light
+      ? [
+          {
+            id: source + '-edge',
+            type: 'line' as const,
+            source,
+            paint: {
+              'line-width': fault ? 3.2 : plate ? 2.6 : 4,
+              'line-color': pictureInk(true).text,
+              'line-opacity': 0.55,
+            },
+          },
+        ]
+      : []),
     {
       id: source + '-line',
       type: 'line',
@@ -122,19 +138,21 @@ export function useEarthquakeLayers(
   focus: Earthquake | undefined,
   { radius, showPlates, showShaking, showFaults }: typeof DEFAULT_PROFILE,
 ) {
+  const light = usePictureLight()
   const boundaries = useProduct(focus && showPlates ? PLATE_URL : null, plates)
   const shake = useProduct(showShaking && focus?.hasShakeMap ? focus.eventId : null, shaking, focus?.eventVersion)
   const faults = useProduct(focus && showFaults ? FAULT_URL : null, faultSections)
   const data = useMemo(() => (focus ? selectedArea(focus, radius) : null), [focus, radius])
   useEffect(() => {
-    if (map && faults && faults !== 'error') return linework(map, FAULT_SOURCE, faults.lines)
-  }, [map, faults])
+    if (map && faults && faults !== 'error') return linework(map, FAULT_SOURCE, faults.lines, light)
+  }, [map, faults, light])
   useEffect(() => {
-    if (map && boundaries && boundaries !== 'error') return linework(map, PLATES, boundaries)
-  }, [map, boundaries])
+    if (map && boundaries && boundaries !== 'error') return linework(map, PLATES, boundaries, light)
+  }, [map, boundaries, light])
   useEffect(() => {
-    if (map && shake && shake !== 'error' && shake.contours?.features.length) return linework(map, MMI, shake.contours)
-  }, [map, shake])
+    if (map && shake && shake !== 'error' && shake.contours?.features.length)
+      return linework(map, MMI, shake.contours, light)
+  }, [map, shake, light])
   useEffect(() => {
     if (!map || !data) return
     const layers: LayerSpecification[] = [
@@ -143,7 +161,12 @@ export function useEarthquakeLayers(
         type: 'line',
         source: AREA,
         filter: ['==', ['geometry-type'], 'LineString'],
-        paint: { 'line-width': 1.3, 'line-opacity': 0.8, 'line-color': '#62dce6', 'line-dasharray': [2, 3] },
+        paint: {
+          'line-width': 1.3,
+          'line-opacity': 0.8,
+          'line-color': light ? '#0e7490' : '#62dce6',
+          'line-dasharray': [2, 3],
+        },
       },
       {
         id: AREA + '-marker',
@@ -153,13 +176,13 @@ export function useEarthquakeLayers(
         paint: {
           'circle-radius': 14,
           'circle-color': 'transparent',
-          'circle-stroke-color': '#fff',
+          'circle-stroke-color': pictureInk(light).text,
           'circle-stroke-width': 2,
         },
       },
     ]
     return overlay(map, AREA, data, layers, 'USGS')
-  }, [map, data])
+  }, [map, data, light])
   const credit = [
     map && shake && shake !== 'error' && shake.contours?.features.length && 'ShakeMap',
     map && boundaries && boundaries !== 'error' && PLATE_CREDIT,

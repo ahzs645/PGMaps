@@ -93,8 +93,7 @@ export function ViewSwitch({ view, onView, busy }: SwitchProps) {
     <>
       <div className="ws-brand">
         <Link to="/dev" aria-label="PGMaps dev library" title="Back to PGMaps dev library">
-          <Radar aria-hidden="true" />
-          <span>PGMaps</span>
+          PGMaps
         </Link>
         <strong>Weather Studio</strong>
       </div>

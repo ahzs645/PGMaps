@@ -86,6 +86,14 @@ describe('weather field display scales', () => {
     }
   })
 
+  it.each(FORECAST_FIELDS)('keeps the %s thresholds and strong colours on a light map', (field) => {
+    const dark = fieldLegend(field)!
+    const light = fieldLegend(field, true)!
+    expect(light.stops.map(({ value }) => value)).toEqual(dark.stops.map(({ value }) => value))
+    expect(light.stops.slice(4)).toEqual(dark.stops.slice(4))
+    expect(light.ticks.map(({ position }) => position)).toEqual(dark.ticks.map(({ position }) => position))
+  })
+
   it.each(FORECAST_FIELDS)('keeps %s legend stops and raster colours consistent across frames', (field) => {
     const legend = fieldLegend(field)!
     const pixel = fieldColor(field)

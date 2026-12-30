@@ -220,7 +220,7 @@ export function mountScalarRaster(map: MapLibreMap, sourceId: string) {
 export function mountFieldRaster(map: MapLibreMap) {
   const raster = mountScalarRaster(map, forecastId)
   return {
-    update(frame: ForecastFrame | MiltonWindFrame | null, settings: FieldSettings, beforeId?: string) {
+    update(frame: ForecastFrame | MiltonWindFrame | null, settings: FieldSettings, light: boolean, beforeId?: string) {
       const { scalar, opacity } = settings
       if (frame && 'convergence' in frame) {
         return raster.update(
@@ -234,7 +234,7 @@ export function mountFieldRaster(map: MapLibreMap) {
       if (!frame || scalar === 'none') return raster.update(null, () => 0, 0)
       const { grid, time, fields } = frame
       const values = scalar === 'wind' ? frame : fields[scalar]
-      raster.update({ grid, time, values, field: scalar }, fieldColor(scalar), opacity, beforeId)
+      raster.update({ grid, time, values, field: scalar }, fieldColor(scalar, light), opacity, beforeId)
     },
     dispose: raster.dispose,
   }

@@ -48,7 +48,8 @@ bring in data from a different date.
 
 The bars, panels and dialogs follow the site’s colour scheme and Appearance
 settings. The sun, moon or screen button beside **Sources and help** switches
-between light, dark and the system’s setting. Maps and 3D views stay dark.
+between light, dark and the system’s setting. Maps, 3D views and exports follow
+it too. Night in the 3D city is always dark.
 
 On the weather map and in 3D storm, **Space** plays or pauses.
 `[` and `]` step one frame. Playback loops at
@@ -1227,8 +1228,9 @@ Online imagery uses [Esri World Imagery](https://www.arcgis.com/home/item.html?i
 (Esri, Vantor, Earthstar Geographics and the GIS User Community).
 Streets and labels use [World Dark Gray Base](https://www.arcgis.com/home/item.html?id=a284a9b99b3446a3910d4144a50990f6)
 and [Reference](https://www.arcgis.com/home/item.html?id=233a6a2fe58e444296b30512e1bcbb42)
+or, on a light page, the matching World Light Gray Base and Reference
 (Esri, HERE, Garmin, © [OpenStreetMap](https://www.openstreetmap.org/copyright)
-contributors and the GIS User Community). The two Dark Gray services cover
+contributors and the GIS User Community). The Dark Gray services cover
 the globe through tile level 10 and selected regions through 16. Their
 announced retirement date is December 2029.
 Check [Esri software or subscription requirements](https://www.esri.com/content/dam/arcgisonline/docs/tou_summary.pdf)

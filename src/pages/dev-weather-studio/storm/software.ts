@@ -57,10 +57,10 @@ export function drawSoftware(canvas: HTMLCanvasElement, input: RenderInput) {
       const far = Math.min(floorAt, Math.max(tx0, tx1), Math.max(ty0, ty1), Math.max(tz0, tz1))
       const floorX = ox + floorAt * rx,
         floorY = oy + floorAt * ry
-      let red = 8,
-        green = 19,
-        blue = 33
-      if (p.flightMix > 0) {
+      let red = input.light ? 178 : 8,
+        green = input.light ? 207 : 19,
+        blue = input.light ? 231 : 33
+      if (p.flightMix > 0 && !input.light) {
         const fog = 1 - Math.min(1, Math.abs(rz) * p.size[2] * 2)
         red += (12 + 118 * fog) * p.flightMix
         green += (28 + 132 * fog) * p.flightMix
@@ -71,9 +71,10 @@ export function drawSoftware(canvas: HTMLCanvasElement, input: RenderInput) {
         const grid =
           settings.grid &&
           ((floorX * p.size[0]) % gridKm < gridKm * 0.02 || (floorY * p.size[1]) % gridKm < gridKm * 0.02)
-        red = (map ? map[i] * 0.58 : 27) + (grid ? 18 : 0)
-        green = (map ? map[i + 1] * 0.58 : 51) + (grid ? 36 : 0)
-        blue = (map ? map[i + 2] * 0.58 : 69) + (grid ? 44 : 0)
+        const shade = input.light ? 0.9 : 0.58
+        red = (map ? map[i] * shade : input.light ? 214 : 27) + (grid ? (input.light ? -38 : 18) : 0)
+        green = (map ? map[i + 1] * shade : input.light ? 220 : 51) + (grid ? (input.light ? -33 : 36) : 0)
+        blue = (map ? map[i + 2] * shade : input.light ? 214 : 69) + (grid ? (input.light ? -28 : 44) : 0)
       }
       if (near < far) {
         const step = 1 / (steps * Math.sqrt(rx * rx + ry * ry + rz * rz))

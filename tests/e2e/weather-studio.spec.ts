@@ -466,23 +466,21 @@ test('Pacific moisture transport follows the forecast and hides incomplete candi
   await expect(sources).toContainText('3,423 km')
   await expect(sources).toContainText('incomplete boundary')
   await expect(page.locator('.ws-legend')).toContainText('kg/(m·s)')
-  // No yellow outline should remain under a new time or after disabling the screen.
-  const outline = () =>
-    page.locator('canvas[data-weather-overlay="annotations"]').evaluate((canvas: HTMLCanvasElement) => {
+  // Brown on a light map, yellow on a dark one. None should remain under a new time or after disabling the screen.
+  const inks = { light: [138, 67, 0], dark: [255, 223, 144] }
+  const pixelsOf = (ink: number[]) => () =>
+    page.locator('canvas[data-weather-overlay="annotations"]').evaluate((canvas: HTMLCanvasElement, ink) => {
       const rgba = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
       let pixels = 0
       for (let i = 0; i < rgba.length; i += 4)
-        if (
-          rgba[i] > 248 &&
-          rgba[i + 1] > 218 &&
-          rgba[i + 1] < 228 &&
-          rgba[i + 2] > 139 &&
-          rgba[i + 2] < 149 &&
-          rgba[i + 3] > 240
-        )
-          pixels++
+        if (rgba[i + 3] > 240 && ink.every((value, channel) => Math.abs(rgba[i + channel] - value) < 6)) pixels++
       return pixels
-    })
+    }, ink)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect.poll(pixelsOf(inks.dark)).toBeGreaterThan(20)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(pixelsOf(inks.dark)).toBe(0)
+  const outline = pixelsOf(inks.light)
   await expect.poll(outline).toBeGreaterThan(20)
   const toggle = button(page, 'Atmospheric river candidates')
   await toggle.click()

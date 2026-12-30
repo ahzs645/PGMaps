@@ -106,10 +106,10 @@ export function drawWindGlyphs(
   }
   ctx.lineCap = ctx.lineJoin = 'round'
   ctx.lineWidth = 3
-  ctx.strokeStyle = 'rgba(10,28,52,.45)'
+  ctx.strokeStyle = view.light ? 'rgba(255,255,255,.7)' : 'rgba(10,28,52,.45)'
   ctx.stroke()
   ctx.lineWidth = 1.4
-  ctx.fillStyle = ctx.strokeStyle = 'rgba(252,255,255,.92)'
+  ctx.fillStyle = ctx.strokeStyle = view.light ? 'rgba(14,42,68,.92)' : 'rgba(252,255,255,.92)'
   if (barb) ctx.fill()
   ctx.stroke()
 }

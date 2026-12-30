@@ -33,8 +33,10 @@ function horizontal(ctx: Ctx, view: View, z: number, r: number) {
   ctx.ellipse(x, y, r * view.scale, r * view.scale * view.tilt, 0, 0, turn)
 }
 
-function waves(ctx: Ctx, view: View, { radius, bottom }: Volume, depth: number, seconds: number) {
-  for (const { speed, color } of BODY_WAVES) {
+function waves(ctx: Ctx, view: View, { radius, bottom }: Volume, depth: number, seconds: number, light: boolean) {
+  for (const wave of BODY_WAVES) {
+    const { speed } = wave
+    const color = light ? wave.onLight : wave.color
     const sections = waveSections(depth, speed * seconds, radius, bottom)
     for (const section of sections) {
       ctx.strokeStyle = color + '56'
@@ -62,6 +64,37 @@ function waves(ctx: Ctx, view: View, { radius, bottom }: Volume, depth: number, 
   }
 }
 
+const DARK = {
+  centre: '#1d354d',
+  rim: '#061020',
+  wall: '#4c8cc54a',
+  wallMiddle: '#2f649023',
+  floor: '#0b172995',
+  frame: '#7fb0ca80',
+  ring: '#9bc5e444',
+  sea: '#184b67a8',
+  land: '#6fada5a8',
+  shore: '#a3d0ca96',
+  edge: '#94d8ea',
+  text: '#f0f8ff',
+  plate: '#0a192ded',
+}
+const LIGHT: typeof DARK = {
+  centre: '#ffffff',
+  rim: '#dde8f0',
+  wall: '#5a91b83d',
+  wallMiddle: '#a9c8dc24',
+  floor: '#c9d8e399',
+  frame: '#4f7d9a99',
+  ring: '#4f7d9a4d',
+  sea: '#b7d3e3b8',
+  land: '#8dbbaec4',
+  shore: '#4d8379',
+  edge: '#2f7396',
+  text: '#10283d',
+  plate: '#fffffff0',
+}
+
 export function drawVolume(
   ctx: Ctx,
   w: number,
@@ -71,49 +104,51 @@ export function drawVolume(
   focus: Earthquake,
   land: Path2D | null,
   seconds: number,
+  light = false,
 ) {
+  const ink = light ? LIGHT : DARK
   const { project, scale, tilt } = view
   const { radius, bottom, points } = volume
   const { x, y } = project(0, 0, 0)
   const floor = project(0, 0, bottom).y,
     span = scale * radius
   const bg = ctx.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * 0.67)
-  bg.addColorStop(0, '#1d354d')
-  bg.addColorStop(1, '#061020')
+  bg.addColorStop(0, ink.centre)
+  bg.addColorStop(1, ink.rim)
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, w, h)
   ctx.font = '11px system-ui,sans-serif'
   ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'
   const wall = ctx.createLinearGradient(x - span, 0, x + span, 0)
-  wall.addColorStop(0, '#4c8cc542')
-  wall.addColorStop(0.5, '#2f649023')
-  wall.addColorStop(1, '#5398c54c')
+  wall.addColorStop(0, ink.wall)
+  wall.addColorStop(0.5, ink.wallMiddle)
+  wall.addColorStop(1, ink.wall)
   ctx.beginPath()
   ctx.ellipse(x, y, span, span * tilt, 0, Math.PI, turn)
   ctx.ellipse(x, floor, span, span * tilt, 0, 0, Math.PI)
   ctx.closePath()
   ctx.fillStyle = wall
   ctx.fill()
-  ctx.strokeStyle = '#7099bb80'
+  ctx.strokeStyle = ink.frame
   ctx.lineWidth = 1
   ctx.stroke()
   horizontal(ctx, view, bottom, radius)
-  ctx.fillStyle = '#0b172995'
+  ctx.fillStyle = ink.floor
   ctx.fill()
   const ticks = Math.max(1, Math.min(4, Math.floor((floor - y) / 23)))
   for (let i = 0; i <= ticks; i++) {
     const z = (i / ticks) * bottom
     const labelY = project(0, 0, z).y
     horizontal(ctx, view, z, radius)
-    ctx.strokeStyle = '#9bc5e444'
+    ctx.strokeStyle = ink.ring
     ctx.stroke()
-    ctx.fillStyle = '#d9e7f2'
+    ctx.fillStyle = ink.text
     ctx.fillText(String(Math.round(z)), x - span - 7, labelY)
     ctx.fillRect(x - span - 4, labelY, 4, 1)
   }
   ctx.fillText('km', x - span - 7, y - 17)
-  ctx.strokeStyle = '#88a9cb3e'
+  ctx.strokeStyle = ink.ring
   for (let i = 0; i < 24; i++) {
     const a = (i * turn) / 24
     const p = project(radius * Math.cos(a), radius * Math.sin(a), 0)
@@ -123,21 +158,21 @@ export function drawVolume(
     ctx.stroke()
   }
   horizontal(ctx, view, 0, radius)
-  ctx.fillStyle = '#184b67a8'
+  ctx.fillStyle = ink.sea
   ctx.fill()
   if (land) {
     ctx.save()
     ctx.clip()
     ctx.transform(...view.surface)
-    ctx.fillStyle = '#6fada5a8'
-    ctx.strokeStyle = '#a3d0ca96'
+    ctx.fillStyle = ink.land
+    ctx.strokeStyle = ink.shore
     ctx.lineWidth = 1 / scale
     ctx.fill(land, 'evenodd')
     ctx.stroke(land)
     ctx.restore()
   }
   ctx.save()
-  ctx.strokeStyle = '#96cbdf80'
+  ctx.strokeStyle = ink.frame
   ctx.setLineDash([3, 4])
   for (const fraction of [0.25, 0.5, 0.75]) {
     horizontal(ctx, view, 0, radius * fraction)
@@ -153,9 +188,9 @@ export function drawVolume(
   }
   ctx.restore()
   horizontal(ctx, view, 0, radius)
-  ctx.strokeStyle = '#94d8ea'
+  ctx.strokeStyle = ink.edge
   ctx.stroke()
-  if (focus.depth !== undefined) waves(ctx, view, volume, focus.depth, seconds)
+  if (focus.depth !== undefined) waves(ctx, view, volume, focus.depth, seconds, light)
   const hits = points
     .map(({ event, east, north, depth }) => ({
       event,
@@ -166,13 +201,13 @@ export function drawVolume(
     .sort((a, b) => b.far - a.far)
   for (const p of hits) {
     ctx.lineWidth = 1
-    ctx.strokeStyle = p.event === focus ? '#e0f0ffcf' : p.event.color + '77'
+    ctx.strokeStyle = p.event === focus ? ink.text : p.event.color + '77'
     ctx.beginPath()
     ctx.moveTo(p.x, p.surfaceY)
     ctx.lineTo(p.x, p.y)
     ctx.stroke()
   }
-  ctx.strokeStyle = '#f5feff'
+  ctx.strokeStyle = ink.text
   ctx.beginPath()
   ctx.ellipse(x, y, 9, 9 * tilt, 0, 0, turn)
   ctx.stroke()
@@ -186,13 +221,13 @@ export function drawVolume(
     ctx.beginPath()
     ctx.arc(p.x, p.y, r, 0, turn)
     ctx.fill()
-    ctx.strokeStyle = event === focus ? 'white' : '#151c2e'
+    ctx.strokeStyle = event === focus ? ink.text : '#151c2e'
     ctx.stroke()
   }
   const selected = hits.find((p) => p.event === focus)
   if (selected) {
     const p = selected
-    ctx.strokeStyle = '#ffffffdd'
+    ctx.strokeStyle = ink.text
     ctx.lineWidth = 1.4
     ctx.beginPath()
     ctx.arc(x, p.y, p.size + 4, 0, turn)
@@ -201,11 +236,11 @@ export function drawVolume(
     ctx.lineTo(x + 31, p.y + 24)
     ctx.stroke()
     ctx.textAlign = 'left'
-    ctx.fillStyle = '#0a192ded'
+    ctx.fillStyle = ink.plate
     ctx.beginPath()
     ctx.roundRect(x + 31, p.y + 13, 46, 22, 6)
     ctx.fill()
-    ctx.fillStyle = '#fff5f0'
+    ctx.fillStyle = ink.text
     ctx.font = '600 12px system-ui,sans-serif'
     ctx.fillText('M' + focus.magnitude.toFixed(1), x + 37, p.y + 24)
   }
@@ -215,7 +250,7 @@ export function drawVolume(
   const u = w - 35,
     v = 36
   ctx.textAlign = 'center'
-  ctx.fillStyle = '#c6f7ff'
+  ctx.fillStyle = ink.text
   ctx.fillText('N', u + dx * 22, v + dy * 22)
   ctx.beginPath()
   ctx.moveTo(u + dx * 13, v + dy * 13)

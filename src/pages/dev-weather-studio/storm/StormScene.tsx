@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, Focus, Minus, Orbit, Plan
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { flightAnnouncement } from './flightOverlay'
+import { usePictureLight } from '../picture'
 import { DEFAULT_CAMERA } from './projection'
 import { mountScene } from './scene'
 import type { StormCamera, StormSceneProps } from './types'
@@ -58,6 +59,7 @@ export function StormScene({
   const [reading, setReading] = useState(0)
   const [flight, setFlight] = useState(false)
   const description = useId()
+  const light = usePictureLight()
 
   useLayoutEffect(() => {
     const instance = mountScene(canvas.current!, announce, setFlight)
@@ -67,7 +69,7 @@ export function StormScene({
       scene.current = null
     }
   }, [])
-  useLayoutEffect(() => scene.current?.update(volume, settings, playing), [volume, settings, playing])
+  useLayoutEffect(() => scene.current?.update(volume, settings, playing, light), [volume, settings, playing, light])
   useLayoutEffect(() => {
     if (initialCamera) scene.current?.setCamera(initialCamera)
   }, [initialCamera])
@@ -155,7 +157,7 @@ export function StormScene({
               size="icon-field"
               touchSize="default"
               variant="ghost"
-              className="aria-pressed:bg-cyan-400/15 aria-pressed:text-cyan-300"
+              className="aria-pressed:bg-primary/15 aria-pressed:text-primary"
               disabled={action === 'flight' && !flight && !volume}
               title={action === 'flight' ? (flight ? 'Return to orbit (F)' : 'Fly into the storm (F)') : label}
               aria-label={label}

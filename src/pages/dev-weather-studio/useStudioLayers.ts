@@ -11,6 +11,7 @@ import { convergenceLegend, MARINE_SETTINGS } from './fields/scales'
 import { BC_REPLAY_TIME, FORECAST_MODELS, isReplayModel, type ForecastRun, type WindLevel } from './forecast'
 import { forecastDisplay } from './forecast/display'
 import { useHazards } from './hazards'
+import { usePictureLight } from './picture'
 import { TROPICAL_REPLAY_TIMES } from './hazards/milton'
 import { IMAGERY_LAYERS, useImagery } from './imagery'
 import { useSatelliteGrid, useSatelliteTimes } from './imagery/satellite'
@@ -73,6 +74,7 @@ export function useStudioLayers(
   onSelectEarthquake: () => void,
   update: (patch: Partial<StudioState>) => void,
 ) {
+  const light = usePictureLight()
   const clock = activeClock(state)
   const showMap = state.view === 'map'
   const mapInstance = showMap ? map : null
@@ -267,7 +269,7 @@ export function useStudioLayers(
       ? Date.parse(radar.volume.velocity.time)
       : (showing?.shown?.time ?? (showing?.state === 'ready' ? showing.time : null) ?? latestTime ?? time)
   const visibleImage = showing?.state === 'ready' || showing?.shown ? primary : undefined
-  const scale = renderFrame ? fieldLegend(visibleFields.scalar) : null
+  const scale = renderFrame ? fieldLegend(visibleFields.scalar, light) : null
   const upperField =
     (run?.model === 'gfs_native' && (state.fields.scalar === 'temperature' || state.fields.scalar === 'humidity')) ||
     (run?.model === 'hrdps_replay' && state.fields.scalar === 'humidity')

@@ -11,6 +11,7 @@ import { StudioMap, flyTo, showArea, visibleBounds } from './dev-weather-studio/
 import { Timeline } from './dev-weather-studio/Timeline'
 import { type WeatherPoint } from './dev-weather-studio/inspector'
 import { MILTON_CLOUD_TIMES } from './dev-weather-studio/imagery/cloudReplay'
+import { usePictureLight } from './dev-weather-studio/picture'
 import { usePresentation } from './dev-weather-studio/presentation'
 import { type RadarSelection } from './dev-weather-studio/radar-volume'
 import { StormScene, type StormCamera, type StormCameraHandle } from './dev-weather-studio/storm'
@@ -95,7 +96,9 @@ export default function DevWeatherStudio() {
   const sources = city ? [] : sourceLines(state, layers, zone)
   const attribution = city ? '' : sceneCredits(state, layers)
   const replay = { scene, state, layers, playing, seek, setPlaying }
+  const light = usePictureLight()
   const presentation = usePresentation({
+    light,
     replay,
     map: showMap ? map : null,
     mode: view,
@@ -396,7 +399,7 @@ export default function DevWeatherStudio() {
           if (open && !presenting && compact() && event.target.matches(':focus-visible')) setOpen(false)
         }}
       >
-        <div className="ws-stage-area dark">
+        <div className="ws-stage-area">
           <div
             className="ws-stage"
             style={

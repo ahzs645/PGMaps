@@ -10,6 +10,8 @@ export interface FieldView {
   degreesPerPixel: number
   /** North-up, unpitched Mercator camera, with terrain disabled. */
   flat?: boolean
+  /** Draw for a light map: dark lines with a pale edge. */
+  light?: boolean
   bounds: ForecastBounds
   project: (lng: number, lat: number) => ScreenPoint
   cities: Label[]
@@ -78,7 +80,7 @@ export function projectLine(view: FieldView, points: [number, number][]) {
   return lines
 }
 
-export function readFieldView(map: MapLibreMap, grid: ForecastGrid): FieldView {
+export function readFieldView(map: MapLibreMap, grid: ForecastGrid, light = false): FieldView {
   const { clientWidth: width, clientHeight: height } = map.getCanvas()
   const camera = map.getBounds()
   const center = map.getCenter().lng
@@ -111,6 +113,7 @@ export function readFieldView(map: MapLibreMap, grid: ForecastGrid): FieldView {
       map.getRoll() === 0 &&
       !map.getTerrain() &&
       (map.getProjection()?.type ?? 'mercator') === 'mercator',
+    light,
     bounds,
     project,
     cities,

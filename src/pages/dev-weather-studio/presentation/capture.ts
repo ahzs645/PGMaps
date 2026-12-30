@@ -173,7 +173,7 @@ export function makeFrame(
     const height = surface.clientHeight
     const scale = Math.min(frame.width / width, frame.height / height)
     ctx.save()
-    ctx.fillStyle = '#0a111b'
+    ctx.fillStyle = next.light ? '#ffffff' : '#0a111b'
     ctx.fillRect(0, 0, frame.width, frame.height)
     ctx.translate((frame.width - width * scale) / 2, (frame.height - height * scale) / 2)
     ctx.scale(scale, scale)

@@ -13,6 +13,8 @@ export interface RenderInput {
   terrain?: TerrainSurface
   gridKm: number
   interactive: boolean
+  /** A daylight sky and a pale ground, for a light page. */
+  light?: boolean
 }
 
 /** Full-screen ray marcher. This canvas is composited immediately with crisp, exportable 2D labels. */
@@ -90,7 +92,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let lastImage: RenderInput['image'] | undefined
   let lastTerrain: TerrainSurface | undefined | null = null
   return {
-    draw({ volume, settings, projection: p, image, gridKm, interactive, terrain }: RenderInput) {
+    draw({ volume, settings, projection: p, image, gridKm, interactive, terrain, light }: RenderInput) {
       if (gl.isContextLost()) throw Error('Storm context lost')
       if (lastTerrain !== terrain) {
         gl.activeTexture(gl.TEXTURE0 + surface)
@@ -196,6 +198,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform3fv(uniform('uMax'), max)
       gl.uniform1f(uniform('uFocus'), p.focus)
       gl.uniform1f(uniform('uFlight'), p.flightMix)
+      gl.uniform1i(uniform('uLight'), Number(!!light))
       gl.uniform1f(uniform('uLimit'), interactive ? 88 : 240)
       gl.uniform1f(uniform('uThreshold'), settings.threshold)
       gl.uniform1f(uniform('uDensity'), settings.density / 100)

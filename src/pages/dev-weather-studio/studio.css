@@ -1,5 +1,5 @@
-/* Weather Studio owns its viewport. Its bars and panels take the site's colours (Appearance and the
-   light or dark scheme); only the picture has a palette of its own, further down. */
+/* Weather Studio owns its viewport. It takes the site's colours (Appearance and the light or dark
+   scheme); on a dark page the picture and the cards over it have a deeper palette, further down. */
 .weather-studio {
   --ws-bg: hsl(var(--background));
   --ws-panel: hsl(var(--card));
@@ -12,6 +12,9 @@
   --ws-cyan: #0e7490;
   --ws-amber: #b45309;
   --ws-violet: #7e22ce;
+  /* A card or control over the picture. */
+  --ws-card: hsl(var(--card) / 0.93);
+  --ws-card-line: hsl(var(--border));
   --ws-top: 60px;
   --ws-nav: 76px;
   --ws-panel-width: 320px;
@@ -34,9 +37,10 @@
   --ws-amber: #ffc56d;
   --ws-violet: #d2b2ff;
 }
-/* The picture stays dark whatever the site's scheme: weather ramps, isobars and labels are tuned for it. */
-.ws-stage-area,
-.ws-city-stage {
+/* A night in the 3D city is dark on a light page too, so its stage carries the class itself. */
+.dark .ws-stage-area,
+.dark .ws-city-stage,
+.ws-city-stage.dark {
   --ws-bg: #0a111b;
   --ws-panel: #101b28;
   --ws-raised: #192837;
@@ -65,6 +69,8 @@
   --ws-cyan: #62dce6;
   --ws-amber: #ffc56d;
   --ws-violet: #d2b2ff;
+  --ws-card: #091525de;
+  --ws-card-line: #99b4c747;
   color-scheme: dark;
   color: var(--ws-text);
 }
@@ -121,15 +127,6 @@
   letter-spacing: -0.04em;
   gap: 14px;
   white-space: nowrap;
-}
-.ws-brand a {
-  gap: 9px;
-}
-.ws-brand a svg {
-  width: 29px;
-  height: 29px;
-  color: var(--ws-accent);
-  stroke-width: 1.8;
 }
 .ws-brand strong {
   border-left: 1px solid var(--ws-line);
@@ -345,12 +342,9 @@
   font-size: 10px;
 }
 .ws-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
-  background: rgba(12, 25, 40, 0.94);
-  color: #dceaf6;
-  box-shadow: 0 0 0 1px #cfd9ef33;
-}
-.ws-map .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
-  filter: invert(1);
+  background: var(--ws-card);
+  color: var(--ws-text);
+  box-shadow: 0 0 0 1px var(--ws-card-line);
 }
 .ws-map .maplibregl-ctrl-attrib a {
   color: inherit;
@@ -389,10 +383,10 @@
 }
 .ws-stage .ws-map-zoom > div,
 .ws-stage .ws-map-tools {
-  background: #0e1c2ce8;
-  color: #fff;
+  background: var(--ws-card);
+  color: var(--ws-text);
   border-radius: 9px;
-  border: 1px solid #70809366;
+  border: 1px solid var(--ws-card-line);
   box-shadow: 0 3px 14px #00132838;
   backdrop-filter: blur(16px);
 }
@@ -435,9 +429,9 @@
 .ws-map-error,
 .ws-position {
   position: absolute;
-  border: 1px solid #99b4c747;
-  background: #091525de;
-  color: white;
+  border: 1px solid var(--ws-card-line);
+  background: var(--ws-card);
+  color: var(--ws-text);
   border-radius: 10px;
   box-shadow: 0 4px 22px #00132833;
   backdrop-filter: blur(14px);
@@ -454,7 +448,7 @@
   text-align: left;
 }
 .ws-caption:hover {
-  background: #101d2e;
+  background: var(--ws-raised);
 }
 .ws-caption strong {
   font-size: 17px;
@@ -466,7 +460,7 @@
   display: flex;
   align-items: center;
   width: 100%;
-  color: #d2dfeb;
+  color: var(--ws-dim);
   gap: 8px;
   font-size: 11px;
   font-weight: 550;
@@ -479,7 +473,7 @@
   font-weight: 700;
 }
 .ws-caption-top b[data-replay='true'] {
-  color: #ffcf81;
+  color: var(--ws-amber);
 }
 .ws-caption-top svg {
   margin-left: auto;
@@ -488,7 +482,7 @@
 .ws-caption small {
   font-size: 11px;
   line-height: 1.4;
-  color: #bdcee0;
+  color: var(--ws-dim);
 }
 .ws-stage .ws-legend {
   right: auto;
@@ -537,7 +531,7 @@
   max-width: 70%;
   font-size: 11px;
   padding: 8px;
-  color: #ffde9d;
+  color: var(--ws-amber);
 }
 
 .ws-present-tools {
@@ -1022,12 +1016,8 @@
   }
 }
 @media (max-width: 1050px) {
-  .ws-brand span {
-    display: none;
-  }
   .ws-brand strong {
-    border: none;
-    padding-left: 0;
+    display: none;
   }
   .ws-header {
     padding: 0 12px;
@@ -1134,13 +1124,10 @@
   }
 }
 @media (max-width: 590px) {
+  /* No room for the name beside the views. Sources and help has the link back. */
   .ws-header-actions .ws-fullscreen,
-  .ws-brand strong {
+  .ws-brand {
     display: none;
-  }
-  .ws-brand a svg {
-    width: 23px;
-    height: 23px;
   }
   .ws-header-actions {
     gap: 1px;
@@ -1177,11 +1164,6 @@
   }
   .ws-views[role='group'] button {
     padding: 7px 10px;
-  }
-}
-@media (min-width: 591px) and (max-width: 740px) {
-  .ws-brand strong {
-    display: none;
   }
 }
 @media (max-width: 514px) {

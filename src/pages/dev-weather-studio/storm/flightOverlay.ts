@@ -1,3 +1,4 @@
+import { stormInk } from './ink'
 import { reading, validTime, windFrom } from '../inspector/measurements'
 import type { RadarVolume } from '../radar-volume/types'
 import { sampleUpperWind, upperWindRange } from '../radar-volume/upperWind'
@@ -192,6 +193,7 @@ export function flightMap(
   threshold: number,
   clouds: boolean,
   creditSpace = 0,
+  ink = stormInk(false),
 ) {
   if (p.width < 320 || p.height < 420 || (p.width < 600 && p.height < 540)) return p.width - 66
   const side = p.width < 600 ? 80 : 108
@@ -202,22 +204,22 @@ export function flightMap(
   const y = p.height - height - 34 - creditSpace
   ctx.save()
   ctx.translate(x, y)
-  ctx.fillStyle = 'rgba(7,21,34,.89)'
-  ctx.strokeStyle = '#90c3df'
+  ctx.fillStyle = ink.plate
+  ctx.strokeStyle = ink.axis
   ctx.lineWidth = 1
   ctx.fillRect(0, 0, width, height)
   ctx.drawImage(overhead(volume, threshold, clouds), 0, 0, width, height)
   ctx.strokeRect(0, 0, width, height)
   ctx.font = '600 10px system-ui'
   ctx.textAlign = 'center'
-  ctx.fillStyle = '#e6f6ff'
-  ctx.strokeStyle = '#071522'
+  ctx.fillStyle = ink.strong
+  ctx.strokeStyle = ink.halo
   ctx.lineWidth = 3
   ctx.strokeText('N', width / 2, -10)
   ctx.fillText('N', width / 2, -10)
   ctx.translate(p.eye[0] * scale, height - p.eye[1] * scale)
   ctx.rotate(Math.atan2(p.forward[0], p.forward[1]))
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = '#ffffff'
   ctx.strokeStyle = '#12364c'
   ctx.lineWidth = 2
   ctx.beginPath()

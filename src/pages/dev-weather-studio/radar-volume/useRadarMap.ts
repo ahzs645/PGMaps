@@ -1,3 +1,4 @@
+import { pictureInk, usePictureLight } from '../picture'
 import { useEffect, useRef } from 'react'
 import type { CanvasSource, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import fraser from './fraser.json'
@@ -109,7 +110,8 @@ interface RadarMapOptions {
   palette?: RadarPalette
 }
 
-function mountRadar(map: MapLibreMap, velocity: boolean, beforeId?: string) {
+function mountRadar(map: MapLibreMap, velocity: boolean, light: boolean, beforeId?: string) {
+  const { text, halo } = pictureInk(light)
   const canvas = document.createElement('canvas')
   let current: RadarVolume | null = null
   let features: GeoJSON.FeatureCollection
@@ -166,7 +168,7 @@ function mountRadar(map: MapLibreMap, velocity: boolean, beforeId?: string) {
         source: FEATURES,
         filter: ['==', 'kind', 'extent'],
         paint: {
-          'line-color': '#f1f8ff',
+          'line-color': text,
           'line-opacity': 0.45,
           'line-width': 1,
           'line-dasharray': [4, 4],
@@ -231,8 +233,8 @@ function mountRadar(map: MapLibreMap, velocity: boolean, beforeId?: string) {
           'text-radial-offset': 0.85,
         },
         paint: {
-          'text-color': '#ffffff',
-          'text-halo-color': '#071527',
+          'text-color': text,
+          'text-halo-color': halo,
           'text-halo-width': 1.6,
         },
       },
@@ -312,17 +314,18 @@ export function useRadarMap({
   palette,
 }: RadarMapOptions) {
   const colors = velocity ? undefined : palette?.table?.colors
+  const light = usePictureLight()
   const owner = useRef<ReturnType<typeof mountRadar> | null>(null)
   useEffect(() => {
     if (!map) return
-    const mounted = mountRadar(map, velocity, beforeId)
+    const mounted = mountRadar(map, velocity, light, beforeId)
     owner.current = mounted
     return () => {
       mounted.dispose()
       owner.current = null
     }
-  }, [map, beforeId, velocity])
+  }, [map, beforeId, velocity, light])
   useEffect(() => {
     owner.current?.update(volume, showCores, opacity, minimum, colors)
-  }, [map, beforeId, volume, showCores, opacity, minimum, velocity, colors])
+  }, [map, beforeId, volume, showCores, opacity, minimum, velocity, colors, light])
 }

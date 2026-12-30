@@ -38,7 +38,7 @@ export function stormEffects(volume: RadarVolume, threshold: number) {
     sources.push([((i % width) + random()) / width, (Math.floor(i / width) + random()) / height, random()])
   }
 
-  return (ctx: CanvasRenderingContext2D, p: Projection, settings: StormSettings, time: number) => {
+  return (ctx: CanvasRenderingContext2D, p: Projection, settings: StormSettings, time: number, light = false) => {
     const { min, max } = clipping(volume, settings, p)
     const visible = (x: number, y: number, z: number) =>
       x >= min[0] && y >= min[1] && x <= max[0] && y <= max[1] && z <= max[2]
@@ -58,7 +58,7 @@ export function stormEffects(volume: RadarVolume, threshold: number) {
         ctx.lineTo(b.x, b.y)
       }
       ctx.lineWidth = 0.9
-      ctx.strokeStyle = '#b6e9ff65'
+      ctx.strokeStyle = light ? '#1f5f8a80' : '#b6e9ff65'
       ctx.stroke()
     }
     if (lightning && bolt) {
@@ -77,8 +77,8 @@ export function stormEffects(volume: RadarVolume, threshold: number) {
       }
       ctx.globalAlpha = 0.15 + 0.85 * alpha
       ctx.lineWidth = 1.8
-      ctx.strokeStyle = '#f1f7ff'
-      ctx.shadowColor = '#7eafff'
+      ctx.strokeStyle = light ? '#5b3fd6' : '#f1f7ff'
+      ctx.shadowColor = light ? '#ffffff' : '#7eafff'
       ctx.shadowBlur = 8
       ctx.stroke()
     }

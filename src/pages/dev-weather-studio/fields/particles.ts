@@ -11,6 +11,8 @@ type Particle = {
 }
 
 const steps = 9
+/** Over white cloud, and everywhere on a light map. */
+const DARK_TRAIL = '14,43,72'
 
 // Render the path in three tapered passes. Explicit, short histories avoid
 // stale trails over a changed map, model, forecast time or missing-data mask.
@@ -187,6 +189,7 @@ export function windTrails(
     ctx.lineCap = ctx.lineJoin = 'round'
     // Cloud cover ranges from transparent to white. Sample it at the head
     // of each trail for contrast while keeping one stroke per colour.
+    const trail = view.light ? DARK_TRAIL : '241,252,255'
     overCloud.length = overMap.length = 0
     if (cloudOpacity >= 0.48 && frame.fields) {
       for (const p of particles) {
@@ -194,9 +197,9 @@ export function windTrails(
         if (cloud * cloudOpacity >= 48) overCloud.push(p)
         else overMap.push(p)
       }
-      paint(ctx, overCloud, '14,43,72')
-      paint(ctx, overMap, '241,252,255')
-    } else paint(ctx, particles, '241,252,255')
+      paint(ctx, overCloud, DARK_TRAIL)
+      paint(ctx, overMap, trail)
+    } else paint(ctx, particles, trail)
     softenOverCities(ctx, view.cities)
     return true
   }

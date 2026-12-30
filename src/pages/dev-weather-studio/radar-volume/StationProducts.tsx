@@ -64,7 +64,7 @@ function Snapshot({ scan, reference, warning }: StationPair) {
           setPoint(null)
         }}
       />
-      <div className="dark relative rounded-md bg-slate-950 text-[11px] text-foreground">
+      <div className="relative rounded-md bg-slate-100 dark:bg-slate-950 text-[11px] text-foreground">
         <canvas
           ref={canvas}
           width={size}
@@ -86,13 +86,13 @@ function Snapshot({ scan, reference, warning }: StationPair) {
           }}
         />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="absolute inset-0 rounded-full border border-white/30" />
-          <div className="absolute inset-1/4 rounded-full border border-white/20" />
+          <div className="absolute inset-0 rounded-full border border-foreground/35" />
+          <div className="absolute inset-1/4 rounded-full border border-foreground/25" />
           <div className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-1 ring-black" />
-          <span className="absolute top-0 left-1/2 -translate-x-1/2 bg-slate-950/75 px-1">N</span>
+          <span className="absolute top-0 left-1/2 -translate-x-1/2 bg-card/80 px-1">N</span>
           <span className="absolute top-1 left-1">{scan.product}</span>
           <span className="absolute top-1 right-1">{reference?.product}</span>
-          {reference && <div className="absolute inset-y-0 w-px bg-white/90" style={{ left: split + '%' }} />}
+          {reference && <div className="absolute inset-y-0 w-px bg-foreground" style={{ left: split + '%' }} />}
           {point && (
             <span
               className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white ring-1 ring-black"

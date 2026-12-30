@@ -18,7 +18,9 @@
 ## Colours
 
 - The header, tool rail, panels, timeline and dialogs follow the site's theme and Appearance settings. `--ws-*` in `studio.css` are names for the site's tokens there. Never put `dark` on the studio's root, give a dialog `theme="dark"` or write a hex colour for text in a panel.
-- The picture is always dark: `.ws-stage-area` and `.ws-city-stage` carry the `dark` class and the studio's own palette, because weather ramps, isobars and labels are tuned for it and exports read their computed colours. A canvas inside a light panel or dialog (the station scan, the 3D earthquake view) sets `dark` on its own frame.
+- The picture follows the scheme too. CSS can't colour a canvas, a shader or a map layer, so each one calls `usePictureLight()` (`picture.ts`) and passes `light` to what it draws, exports included. Never read the class on `<html>` instead: the provider sets it after a child's effects have run. Keep both sets of colours beside each other (`pictureInk`, `stormInk`, `groundInk`, `DARK_ATLAS` and `LIGHT_ATLAS`).
+- Changing the scheme repaints the map in place (`applyMapScheme`). A new map style would drop the weather layers and reload them.
+- A colour scale keeps its thresholds in both schemes. One that opens in navy, which reads as calm only on a dark map, starts pale on a light one (`paleStart`). Night in the 3D city is dark in both.
 - A warning is `text-warning` or `InlineAlert`. A pair of series, and the velocity key, use `--ws-cyan`, `--ws-amber` and `--ws-violet`, which darken on a light panel. Check a change in light, dark and at 390 px: the studio hides the navbar, so its header holds the colour scheme button.
 
 ## Replay files

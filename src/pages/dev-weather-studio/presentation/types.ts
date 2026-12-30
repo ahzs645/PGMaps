@@ -22,6 +22,8 @@ export interface PresentationOptions {
   /** A null time means the requested volume has not loaded yet. */
   volumeTime?: string | null
   stormCameraRef?: RefObject<StormCameraHandle | null>
+  /** Captions and export margins follow the picture's scheme. */
+  light?: boolean
   title: string
   timeLabel: string
   attribution: string

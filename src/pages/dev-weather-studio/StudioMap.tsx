@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useCallback } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, useCallback } from 'react'
 import { type Map as MapLibre, MapMouseEvent } from 'maplibre-gl'
 import { LocateFixed, Mountain, Navigation } from 'lucide-react'
 import { Map, MapControls, MapMarker, MarkerContent, useMap } from '@/components/ui/map'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Button } from '@/components/ui/button'
 import { MapLegendPanel } from '@/components/ui/map-panels'
-import { addGeography, applyBaseOptions, weatherStyle, type BaseOptions } from './basemap'
+import { addGeography, applyBaseOptions, applyMapScheme, weatherStyle, type BaseOptions } from './basemap'
 import { CAMS_FIELDS, type SmokeFrame } from './air/cams'
 import { sampleField, sampleWind, windSpeedKmh } from './forecast/sample'
 import type { ForecastBounds, ForecastFrame } from './forecast/types'
@@ -14,6 +14,7 @@ import type { FieldLegend, FieldSettings } from './fields/scales'
 import { ImageryLegend, type ImageryLayer } from './imagery'
 import type { WeatherPoint } from './inspector/locations'
 import { sampleRadarColumn, velocityStatus, type RadarVolume } from './radar-volume'
+import { usePictureLight } from './picture'
 import { pacific, overlaps, type Camera } from './studio'
 
 export function showArea(map: MapLibre | null, bounds: ForecastBounds, maxZoom = 12, duration = 500) {
@@ -90,6 +91,10 @@ function MapContents({
   const [failure, setError] = useState<{ message: string; options?: BaseOptions }>()
   const mapError = (failure?.options ? failure.options === base : base.style === 'atlas') ? failure?.message : undefined
   const [initial] = useState(camera)
+  const light = usePictureLight()
+  useEffect(() => {
+    if (map && isLoaded) applyMapScheme(map, light)
+  }, [map, isLoaded, light])
   useEffect(() => {
     if (!isLoaded || !map) return
     const controller = new AbortController()
@@ -221,7 +226,12 @@ function MapContents({
 }
 
 export function StudioMap(props: MapOptions) {
-  const styles = useMemo(() => ({ dark: weatherStyle() }), [])
+  const light = usePictureLight()
+  // One style under both names: a new one would drop the weather layers, so MapContents recolours it.
+  const [styles] = useState(() => {
+    const style = weatherStyle(light)
+    return { light: style, dark: style }
+  })
   const [attempt, retry] = useState(0)
   const fallback = (
     <div
@@ -246,7 +256,7 @@ export function StudioMap(props: MapOptions) {
   return (
     <ErrorBoundary fallback={fallback} key={attempt}>
       <Map
-        theme="dark"
+        theme={light ? 'light' : 'dark'}
         styles={styles}
         controls={null}
         showLoadingOverlay={false}
@@ -395,7 +405,7 @@ export function MapReadout({
         >
           <ScaleRamp legend={legend} />
           {secondaryLegend && (
-            <div className="mt-2 space-y-1.5 border-t border-white/15 pt-2">
+            <div className="mt-2 space-y-1.5 border-t border-border pt-2">
               {secondary}
               <ScaleRamp legend={secondaryLegend} />
             </div>

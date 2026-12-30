@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
 import { mountScalarRaster } from '../fields/raster'
-import { legend, legendColor } from '../fields/scales'
+import { legend, legendColor, paleStart, type FieldLegend } from '../fields/scales'
 import { FORECAST_HOURS, VISIBLE_HISTORY } from '../forecast/request'
 import { BC_REPLAY_BOUNDS, BC_REPLAY_TIME, type ForecastBounds } from '../forecast/types'
+import { usePictureLight } from '../picture'
 import { dateLabel, HOUR } from '../time'
 import { CAMS_FIELDS, loadCams, loadCamsReplay, smokeFrame, type SmokeRun, type CamsField } from './cams'
 import { CAMS_ATTRIBUTION, CAMS_SOURCE, CAMS_LICENSE, CAMS_DOI } from './camsAttribution'
@@ -78,7 +79,15 @@ const scales = {
     ],
   ),
 }
-const replayScale = { ...scales.pm25, label: 'CAMS PM2.5 replay' }
+// Clean air is pale on a light map, and still a colour: missing cells stay clear.
+const lightScales: Record<CamsField, FieldLegend> = {
+  pm25: paleStart(scales.pm25, ['#e3edf5', '#bedaed', '#86c3df', '#4db7c4']),
+  dust: paleStart(scales.dust, ['#e6edf0', '#cfdadd', '#bccaca', '#b3bbae']),
+  aod: paleStart(scales.aod, ['#e3edf5', '#bedaed', '#86c3df', '#4db7c4']),
+}
+const REPLAY_LABEL = 'CAMS PM2.5 replay'
+const replayScale = { ...scales.pm25, label: REPLAY_LABEL }
+const lightReplayScale = { ...lightScales.pm25, label: REPLAY_LABEL }
 const allFields: CamsField[] = ['pm25', 'dust', 'aod']
 const replayFields: CamsField[] = ['pm25']
 const NO_TIMES: number[] = []
@@ -130,7 +139,8 @@ export function useSmokeForecast({
 }: SmokeOptions) {
   const field = replay ? 'pm25' : choice
   const { title, label } = CAMS_FIELDS[field]
-  const scale = replay ? replayScale : scales[field]
+  const light = usePictureLight()
+  const scale = replay ? (light ? lightReplayScale : replayScale) : (light ? lightScales : scales)[field]
   const name = scale.label + (field === 'dust' ? ' · Near surface' : field === 'aod' ? ' · Whole column' : '')
   const at = time ?? (replay ? BC_REPLAY_TIME : hour)
   const outside =

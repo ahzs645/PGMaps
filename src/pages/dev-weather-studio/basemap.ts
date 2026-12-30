@@ -1,4 +1,5 @@
-import type { GeoJSONSource, Map as MapLibre, StyleSpecification } from 'maplibre-gl'
+import { pictureInk } from './picture'
+import type { GeoJSONSource, Map as MapLibre, RasterTileSource, StyleSpecification } from 'maplibre-gl'
 import { geojsonBasemapStyle } from '@pgmaps/geo-toolkit/map/offline-basemap'
 import { fetchJson } from '@/lib/fetchJson'
 import { radarPlaces } from './radar-volume'
@@ -30,17 +31,35 @@ const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: 
 const attribution =
   'Esri, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and the GIS user community'
 
+const DARK_ATLAS = {
+  water: '#0a1a2e',
+  land: '#263e51',
+  line: 'rgba(219,239,252,0.70)',
+  river: '#97d4f3',
+  region: '#e2f0ff',
+  ink: pictureInk(false),
+}
+const LIGHT_ATLAS = {
+  water: '#c3d8e6',
+  land: '#f3f2ec',
+  line: 'rgba(35,66,92,0.72)',
+  river: '#4a8fb8',
+  region: '#3f5d75',
+  ink: pictureInk(true),
+}
+
 // The local style enables forecast and radar replays without tile services.
 // Keep outlines and local labels above all imagery.
-export function weatherStyle(): StyleSpecification {
+export function weatherStyle(light = false): StyleSpecification {
+  const { water, land, line, river, region, ink } = light ? LIGHT_ATLAS : DARK_ATLAS
   const style = geojsonBasemapStyle({
     land: EMPTY,
-    water: '#0a1a2e',
-    landColor: '#263e51',
-    borderColor: 'rgba(219,239,252,0.70)',
+    water,
+    landColor: land,
+    borderColor: line,
     borderWidth: 1.15,
     graticule: 10,
-    graticuleColor: 'rgba(226,246,255,0.38)',
+    graticuleColor: light ? 'rgba(20,54,84,0.32)' : 'rgba(226,246,255,0.38)',
   })
   style.sources['basemap-land'] = {
     type: 'geojson',
@@ -64,7 +83,9 @@ export function weatherStyle(): StyleSpecification {
       tileSize: 256,
       maxzoom: 16,
       tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_' +
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_' +
+          (light ? 'Light' : 'Dark') +
+          '_Gray_' +
           id +
           '/MapServer/tile/{z}/{y}/{x}',
       ],
@@ -86,14 +107,14 @@ export function weatherStyle(): StyleSpecification {
       source: REGIONAL_SOURCE,
       type: 'fill',
       filter: ['!', ['has', 'rank']],
-      paint: { 'fill-color': '#263e51', 'fill-opacity': 0 },
+      paint: { 'fill-color': land, 'fill-opacity': 0 },
     },
     {
       id: 'studio-lakes',
       source: REGIONAL_SOURCE,
       type: 'fill',
       filter: ['all', ['==', ['geometry-type'], 'Polygon'], waterFilter],
-      paint: { 'fill-color': '#0a1a2e', 'fill-opacity': 0 },
+      paint: { 'fill-color': water, 'fill-opacity': 0 },
     },
     ...(['satellite', 'streets'] as const).map((key) => ({
       id: 'studio-' + key,
@@ -109,7 +130,7 @@ export function weatherStyle(): StyleSpecification {
       source: REGIONAL_SOURCE,
       type: 'line',
       filter: ['!', ['has', 'rank']],
-      paint: { 'line-color': 'rgba(219,239,252,0.70)', 'line-width': 1.15, 'line-opacity': 0 },
+      paint: { 'line-color': line, 'line-width': 1.15, 'line-opacity': 0 },
     },
     {
       id: 'studio-waterways',
@@ -118,7 +139,7 @@ export function weatherStyle(): StyleSpecification {
       filter: waterFilter,
       paint: {
         'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.6, 8, 1.45, 11, 2.2],
-        'line-color': '#97d4f3',
+        'line-color': river,
         'line-opacity': 0,
       },
     },
@@ -127,7 +148,7 @@ export function weatherStyle(): StyleSpecification {
       source: 'studio-lines',
       type: 'line',
       paint: {
-        'line-color': '#e2f0ff',
+        'line-color': region,
         'line-width': 0.95,
         'line-opacity': 0.48,
         'line-dasharray': [4, 2],
@@ -156,14 +177,29 @@ export function weatherStyle(): StyleSpecification {
         'text-max-width': 12,
       },
       paint: {
-        'text-color': '#f6fbff',
-        'text-halo-color': '#0b192b',
+        'text-color': ink.text,
+        'text-halo-color': ink.halo,
         'text-halo-blur': 0.7,
         'text-halo-width': 1.6,
       },
     },
   )
   return style
+}
+
+/** Recolour a mounted map, keeping its camera and every layer the studio added above the base. */
+export function applyMapScheme(map: MapLibre, light: boolean) {
+  const { layers, sources } = weatherStyle(light)
+  for (const { id, paint } of layers)
+    for (const [key, value] of Object.entries(paint ?? {}))
+      if (key.endsWith('-color') && map.getLayer(id))
+        map.setPaintProperty(id, key as Parameters<MapLibre['setPaintProperty']>[1], value)
+  for (const id of ['studio-streets', 'studio-local-labels']) {
+    const next = sources[id]
+    const source = map.getSource<RasterTileSource>(id)
+    if (next.type !== 'raster' || !next.tiles || !source || source.tiles?.[0] === next.tiles[0]) continue
+    source.setTiles(next.tiles)
+  }
 }
 
 type Geography = {

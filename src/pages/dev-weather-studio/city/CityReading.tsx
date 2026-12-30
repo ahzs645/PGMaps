@@ -109,7 +109,7 @@ export function CityReading({ grid, site, frame, onClear }: Props) {
   return (
     <section
       aria-label="Selected city point"
-      className="min-w-0 space-y-1 text-[13px] font-medium leading-5 text-white tabular-nums"
+      className="min-w-0 space-y-1 text-[13px] font-medium leading-5 text-foreground tabular-nums"
     >
       <div className="flex items-center justify-between gap-1">
         <h4 className="truncate text-sm font-semibold" title={title}>
@@ -120,7 +120,7 @@ export function CityReading({ grid, site, frame, onClear }: Props) {
           variant="ghost"
           size="icon-field"
           touchSize="default"
-          className="shrink-0 hover:bg-white/15 hover:text-white focus-visible:ring-white"
+          className="shrink-0 hover:bg-accent"
           aria-label="Clear city reading"
           title="Clear city reading"
           onClick={onClear}
@@ -132,7 +132,7 @@ export function CityReading({ grid, site, frame, onClear }: Props) {
         <p key={line}>{line}</p>
       ))}
       {values(grid, frame, point).map((line, i) => (
-        <p key={i} className="text-cyan-100">
+        <p key={i} className="text-[var(--ws-cyan)]">
           {line}
         </p>
       ))}

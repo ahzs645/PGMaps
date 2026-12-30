@@ -63,19 +63,19 @@ export function DepthProfile({ depth, color }: { depth: number; color: string })
       <div className="space-y-2 p-2 pt-0">
         <svg
           viewBox="0 0 250 120"
-          className="rounded bg-[#0a111b]"
+          className="rounded bg-background text-foreground ring-1 ring-border"
           role="img"
           aria-label={`Focus at ${depth} km deep. Example receiver ${km} km from the epicentre.`}
         >
-          <path fill="#263949" d="M10 28 42 12H240L208 28Z" />
-          <path fill="#172737" d="M10 28H208V114H10Z" />
-          <path fill="#13202e" d="M208 28 240 12V98L208 114Z" />
-          <path d={`M58 28V${y}`} stroke="#99afc3" strokeDasharray="3 3" />
-          <path d={`M58 ${y}L${x} 28`} stroke="#62dce6" strokeWidth="1.8" />
+          <path className="fill-foreground/20" d="M10 28 42 12H240L208 28Z" />
+          <path className="fill-foreground/10" d="M10 28H208V114H10Z" />
+          <path className="fill-foreground/15" d="M208 28 240 12V98L208 114Z" />
+          <path d={`M58 28V${y}`} className="stroke-muted-foreground" strokeDasharray="3 3" />
+          <path d={`M58 ${y}L${x} 28`} stroke="var(--ws-cyan)" strokeWidth="1.8" />
           <circle cx={58} cy={y} r={10} fill={color} opacity={0.24} />
           <circle cx={58} cy={y} r={4} fill={color} />
-          <path fill="#62dce6" d={`M${x - 5} 28h10l-5 -8Z`} />
-          <g fill="#f0f6fb" fontSize="11">
+          <path fill="var(--ws-cyan)" d={`M${x - 5} 28h10l-5 -8Z`} />
+          <g fill="currentColor" fontSize="11">
             <text x="10" y="10">
               Surface
             </text>

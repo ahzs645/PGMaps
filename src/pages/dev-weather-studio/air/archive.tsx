@@ -1,3 +1,4 @@
+import { usePictureLight } from '../picture'
 import { memo, useEffect, useMemo, useState } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
 import { SelectField } from '@/components/ui/form-field'
@@ -22,9 +23,8 @@ export { ARCHIVE_NETWORKS, type ArchiveNetwork }
 const layer = 'weather-studio-air-archive'
 const labels: Partial<Record<ArchiveNetwork, string>> = { PA: 'PurpleAir', FEM: 'Agency · FEM', EGG: 'Air Quality Egg' }
 const empty: ArchiveSite[] = []
-const colour = '#d5adff'
 
-function mount(map: MapLibre, sites: ArchiveSite[]) {
+function mount(map: MapLibre, sites: ArchiveSite[], light: boolean) {
   const data: GeoJSON.FeatureCollection<GeoJSON.Point> = {
     type: 'FeatureCollection',
     features: sites.map(({ id, lat, lng }) => ({
@@ -48,7 +48,7 @@ function mount(map: MapLibre, sites: ArchiveSite[]) {
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3, 9, 7],
           'circle-color': '#00000000',
-          'circle-stroke-color': colour,
+          'circle-stroke-color': light ? '#7e22ce' : '#d5adff',
           'circle-stroke-width': 1.7,
         },
       },
@@ -90,6 +90,7 @@ function ArchiveDetails({ site }: { site: ArchiveSite }) {
 }
 
 export function useAirArchive({ map, network }: { map: MapLibre | null; network: ArchiveNetwork | null }) {
+  const light = usePictureLight()
   const [id, select] = useStationPick(map, layer)
   const enabled = !!network
   // The directory is a single static file. Reuse it across networks and scene changes.
@@ -129,15 +130,15 @@ export function useAirArchive({ map, network }: { map: MapLibre | null; network:
     url: withBase(MANIFEST),
   } as const
   useEffect(() => {
-    if (map && sites.length) return mount(map, sites)
-  }, [map, sites])
+    if (map && sites.length) return mount(map, sites, light)
+  }, [map, sites, light])
   useEffect(() => {
     if (!map || !current) return
     return showAirCard(
       map,
       current,
       {
-        eyebrow: <span style={{ color: colour }}>AQMap archive · {stamp}</span>,
+        eyebrow: <span style={{ color: 'var(--ws-violet)' }}>AQMap archive · {stamp}</span>,
         children: <ArchiveDetails site={current} />,
       },
       () => select(undefined),
@@ -233,7 +234,7 @@ export function AirArchivePanel({
       )}
       {status.state === 'ready' && network && (
         <>
-          <p style={{ color: colour }}>○ {status.message}</p>
+          <p style={{ color: 'var(--ws-violet)' }}>○ {status.message}</p>
           <p className="text-[11px] text-muted-foreground">
             Fixed archive.{' '}
             {isMonitoring(network) ? 'Select a site for the reported time.' : 'Locations only. No readings.'}{' '}

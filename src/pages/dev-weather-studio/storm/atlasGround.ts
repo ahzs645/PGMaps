@@ -1,6 +1,7 @@
 import type { AtlasDetail } from '../atlasDetail'
 import type { RadarVolume } from '../radar-volume/types'
-import { atmosphericGround, volumeRelief, type Relief } from './ground'
+import { atmosphericGround, paleGround, volumeRelief, type Relief } from './ground'
+import { groundInk } from './groundInk'
 import { domainKm } from './projection'
 
 /** The detailed atlas adds little at coarser than ~2 km per texture pixel. */
@@ -9,7 +10,14 @@ export function regionalExtent(volume: RadarVolume) {
   return width > 0 && height > 0 && Math.max(width, height) <= 2000
 }
 
-function paint(detail: AtlasDetail, volume: RadarVolume, terrain: HTMLCanvasElement | null, lines: GeoJSON.Feature[]) {
+function paint(
+  detail: AtlasDetail,
+  volume: RadarVolume,
+  terrain: HTMLCanvasElement | null,
+  lines: GeoJSON.Feature[],
+  light: boolean,
+) {
+  const ink = groundInk(light)
   const [west, south, east, north] = volume.bounds
   const span = east > west ? east - west : east + 360 - west
   const [width, height] = domainKm(volume, 1)
@@ -80,27 +88,27 @@ function paint(detail: AtlasDetail, volume: RadarVolume, terrain: HTMLCanvasElem
     ctx.lineWidth = width
     ctx.stroke(path)
   }
-  ctx.fillStyle = '#39627a'
+  ctx.fillStyle = ink.land
   ctx.fillRect(0, 0, w, h)
   if (terrain) {
     ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(terrain, 0, 0, w, h)
+    ctx.drawImage(light ? paleGround(terrain) : terrain, 0, 0, w, h)
   }
   const water = new Path2D(shore)
   water.rect(0, 0, w, h)
-  ctx.fillStyle = '#0d3149'
+  ctx.fillStyle = ink.water
   ctx.fill(water, 'evenodd')
-  stroke(shore, '#a1d4dcbb', 1.7)
+  stroke(shore, ink.shore, 1.7)
   ctx.setLineDash([6, 4])
-  stroke(borders, '#ccd5de80', 1.4)
+  stroke(borders, ink.border, 1.4)
   ctx.setLineDash([])
   rivers.forEach((river, i) => {
-    stroke(river, '#0d344bbf', 3.2 + i)
-    stroke(river, i ? '#74c6e3' : '#60aecf', 1.6 + i * 0.8)
+    stroke(river, ink.riverEdge, 3.2 + i)
+    stroke(river, i ? ink.mainRiver : ink.river, 1.6 + i * 0.8)
   })
-  ctx.fillStyle = '#145a82'
+  ctx.fillStyle = ink.lake
   ctx.fill(lakes, 'evenodd')
-  stroke(lakes, '#78c6df', 1.25)
+  stroke(lakes, ink.lakeEdge, 1.25)
   return canvas
 }
 
@@ -118,9 +126,9 @@ export function regionalGround(detail: AtlasDetail) {
   let elevation: Relief | undefined
   let borders: GeoJSON.Feature[] | undefined
   let canvas: HTMLCanvasElement | null = null
-  return (volume: RadarVolume, localRelief: HTMLCanvasElement | null, lines: GeoJSON.Feature[]) => {
+  return (volume: RadarVolume, localRelief: HTMLCanvasElement | null, lines: GeoJSON.Feature[], light = false) => {
     if (!regionalExtent(volume)) return null
-    const next = volume.bounds.join(',') + volume.site
+    const next = [volume.bounds.join(','), volume.site, light].join()
     const dem = volume.atmosphere || volume.terrain || localRelief ? volumeRelief(volume) : undefined
     const cached = key === next && borders === lines && sameRelief(elevation, dem)
     elevation = dem
@@ -129,7 +137,7 @@ export function regionalGround(detail: AtlasDetail) {
     borders = lines
     try {
       const terrain = volume.terrain || volume.atmosphere ? atmosphericGround(volume, false) : localRelief
-      canvas = paint(detail, volume, terrain, lines)
+      canvas = paint(detail, volume, terrain, lines, light)
     } catch {
       canvas = null
     }

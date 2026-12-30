@@ -87,7 +87,7 @@ export function createDistrict(
   const bounds = new T.Raycaster()
   let width = 1,
     height = 1
-  let lighting: boolean | undefined
+  let lighting: string | undefined
   let ready = false
   let customView = false
   function paint() {
@@ -122,14 +122,15 @@ export function createDistrict(
       weather.update(frame)
       const dark = frame.night
       const sway = frame.simulation.mode === 'quake'
-      if (moving !== sway || lighting !== dark) cached.invalidate()
+      const look = dark ? 'night' : frame.light ? 'pale' : 'day'
+      if (moving !== sway || lighting !== look) cached.invalidate()
       moving = sway
-      if (lighting !== dark) {
-        renderer.setClearColor(dark ? 0x060d1b : 0x112335)
+      if (lighting !== look) {
+        renderer.setClearColor(dark ? 0x060d1b : frame.light ? 0xdce7ef : 0x112335)
         ambient.intensity = dark ? 1.45 : 1.67
         sun.intensity = dark ? 0.7 : 2.12
         sun.color.setHex(dark ? 0x7ea9fa : 0xfff5d9)
-        lighting = dark
+        lighting = look
         // Bake a stationary shadow at the mapped footprint.
         renderer.shadowMap.needsUpdate = true
       }
