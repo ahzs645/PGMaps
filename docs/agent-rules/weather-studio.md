@@ -23,5 +23,5 @@
 
 ## Replay files
 
-- The bundled replays (about 16 MB, `*.bin` and `*.gz` beside their readers and in `public/weather-studio`) are fixed, one-off archives, already compressed, and load only when their scene opens. They stay in the repository so replays and tests work offline. Rebuild one only when its script changes: every new version stays in the history for good. `sharedSources.test.ts` stops the total at 20 MB. Put a larger or a growing archive on a data host (`docs/data-hosts.md`).
-- Fetch a replay by `?url` when its scene or layer opens. Never import one as a JSON module; the small `*.json` manifests beside them are the exception.
+- The replay archives (16 files, 13 MB) are published by bcdatamapper's `datascrapers/weather-replays` as `/data/weather-replays/` ([data hosts](../data-hosts.md)). Load one with `replayUrl` when its scene or layer opens; a test reads it with `testing/replayPath.ts` from the submodule. Never commit an archive here: `sharedSources.test.ts` stops what the studio keeps (the base map, the city models and one terrain picture) at 4 MB.
+- `scripts/weather-studio` writes the archives into `vendor/bcdatamapper` and the small `*.json` manifests beside their readers here. A manifest and its archive must match, and the live app reads the archive from bcdatamapper's `main` at once: give a changed archive a new name, merge it there first, then move the submodule pointer here with the new manifest and name.

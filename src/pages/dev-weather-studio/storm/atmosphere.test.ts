@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
@@ -14,7 +15,7 @@ import { DEFAULT_STORM_SETTINGS, type StormSettings } from './types'
 import { displaySettings, pickEcho, summarize } from './volume'
 
 // Two off-centre soundings from 03 UTC. Source rows are numbered from the north.
-const archive = readFileSync(new URL('../../../../public/weather-studio/hrdps-interior.bin.gz', import.meta.url))
+const archive = readFileSync(replayPath('hrdps-interior.bin.gz'))
 const volume = humidityVolume(decodeInterior(gunzipSync(archive)).atmosphere!(0))
 const terrain = terrainGeometry(volume)!
 const settings = { ...DEFAULT_STORM_SETTINGS, grid: false, humidityThreshold: 95 }

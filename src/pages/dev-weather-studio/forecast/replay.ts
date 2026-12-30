@@ -1,4 +1,4 @@
-import { withBase } from '@/lib/dataUrl'
+import { replayUrl } from '../replays'
 import { fetchJson } from '@/lib/fetchJson'
 import { forecastGrids } from './cache'
 import { parseLive } from './live'
@@ -8,8 +8,8 @@ import { buildRun, type ForecastSlice } from './run'
 import { loadTransport } from './transport'
 import { BC_REPLAY_BOUNDS, BC_REPLAY_TIME, GFS_SOURCE, REPLAY_BOUNDS, WIND_LEVELS, type ForecastRun } from './types'
 
-const ARCHIVE = '/weather-studio/gfs-pacific-20241119.bin.gz'
-const NORMAL = '/weather-studio/era5-pacific-1990-2019.json.gz'
+const ARCHIVE = replayUrl('gfs-pacific-20241119.bin.gz')
+const NORMAL = replayUrl('era5-pacific-1990-2019.json.gz')
 const START = Date.UTC(2024, 10, 19)
 const GRID = { ...REPLAY_BOUNDS, width: 121, height: 69 }
 const STEPS = 24
@@ -95,7 +95,7 @@ export function decodeReplay(buffer: ArrayBuffer, crop?: unknown, transport?: re
 }
 
 async function loadGfsArchive(signal?: AbortSignal) {
-  const response = await fetch(withBase(ARCHIVE), { signal })
+  const response = await fetch(ARCHIVE, { signal })
   if (!response.ok) throw new Error(`The Pacific cyclone archive could not be loaded (HTTP ${response.status}).`)
   const archive = await response.arrayBuffer()
   const bytes = new Uint8Array(archive)
@@ -124,7 +124,7 @@ export async function loadBcReplay(signal?: AbortSignal): Promise<ForecastRun> {
   await Promise.resolve()
   signal?.throwIfAborted()
   if (grids.bcReplay) return grids.bcReplay
-  const archive = await fetchJson<{ model: string; data: unknown }>('/weather-studio/gem-bc-20261229.json.gz', signal)
+  const archive = await fetchJson<{ model: string; data: unknown }>(replayUrl('gem-bc-20261229.json.gz'), signal)
   signal?.throwIfAborted()
   const run = parseLive(archive.data, forecastRequest('gem_seamless', BC_REPLAY_BOUNDS))
   if (archive.model !== run.model || run.times[VISIBLE_HISTORY] !== BC_REPLAY_TIME) {

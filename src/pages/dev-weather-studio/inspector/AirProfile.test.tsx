@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { csvParse } from 'd3'
@@ -23,7 +24,7 @@ vi.mock('@pgmaps/geo-toolkit/visualizations/react', () => ({
   SizedChart: ({ children }: { children: (width: number) => unknown }) => children(280),
 }))
 
-const archive = readFileSync(new URL('../../../../public/weather-studio/hrdps-interior.bin.gz', import.meta.url))
+const archive = readFileSync(replayPath('hrdps-interior.bin.gz'))
 const run = decodeInterior(gunzipSync(archive))
 const { west, east, north, south } = run.grid
 const point = { lng: (west + east) / 2, lat: (north + south) / 2 }

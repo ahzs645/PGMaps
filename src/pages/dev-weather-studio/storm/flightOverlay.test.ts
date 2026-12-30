@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
@@ -105,12 +106,13 @@ describe('Storm flight readout', () => {
   ])(
     'pairs the $key GOES retrieval with GFS winds between local geopotential heights',
     async ({ key, at, lng, lat, top, speed, from, scan, valid }) => {
-      const data = (path: string) => readFileSync(new URL(path, import.meta.url))
-      const scans = data('../imagery/' + key + '-clouds.bin')
+      const scans = readFileSync(replayPath(key + '-clouds.bin'))
       const frames = await decodeCloudReplay(new Response(Uint8Array.from(scans)), at)
       const grid = frames[frames.length - 1]
-      const [surfaceFlow] = decodeSurfaceFlow(JSON.parse(data('./' + key + '-wind.json').toString()))
-      const file = data('../../../../public/weather-studio/' + key + '-wind-profile.json.gz')
+      const [surfaceFlow] = decodeSurfaceFlow(
+        JSON.parse(readFileSync(new URL('./' + key + '-wind.json', import.meta.url)).toString()),
+      )
+      const file = readFileSync(replayPath(key + '-wind-profile.json.gz'))
       const upperWind = decodeUpperWind(JSON.parse(gunzipSync(file).toString()), surfaceFlow)
       const volume = satelliteVolume({ ...grid, surfaceFlow, upperWind })
       const [x, y] = geoFraction(volume, lng, lat)

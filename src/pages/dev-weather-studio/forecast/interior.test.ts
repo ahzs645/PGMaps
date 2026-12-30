@@ -1,3 +1,5 @@
+import { replayPath } from '../testing/replayPath'
+import { replayUrl } from '../replays'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it, vi } from 'vitest'
@@ -15,8 +17,8 @@ import {
   supportsField,
 } from './types'
 
-const path = 'weather-studio/hrdps-interior.bin.gz'
-const archive = readFileSync(new URL('../../../../public/' + path, import.meta.url))
+const path = 'hrdps-interior.bin.gz'
+const archive = readFileSync(replayPath(path))
 const selected = 'hrdps_replay'
 const surfaceAndAloft = ['surface', 850, 700, 500, 300]
 const fields = ['temperature', 'humidity', 'pressure', 'wind']
@@ -47,7 +49,7 @@ it('reads and releases the local case without calling the live mirror', { timeou
     expect(run.availableLevels).toEqual(surfaceAndAloft)
     expect(run.availableFields.slice().sort()).toEqual(fields.slice().sort())
     expect(await loadForecast(selected, INTERIOR_BOUNDS)).toBe(run)
-    expect(request).toHaveBeenCalledWith(import.meta.env.BASE_URL + path, undefined)
+    expect(request).toHaveBeenCalledWith(replayUrl(path), undefined)
     expect(request).toHaveBeenCalledTimes(1)
     close()
     await Promise.resolve()

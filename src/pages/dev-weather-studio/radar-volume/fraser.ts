@@ -1,9 +1,11 @@
-import archiveUrl from './fraser.bin?url'
+import { replayUrl } from '../replays'
 import manifest from './fraser.json'
-import demUrl from './fraser-dem.bin?url'
 import dem from './fraser-dem.json'
 import { withRelief } from './relief'
 import type { RadarSelection, RadarVolume } from './types'
+
+const archiveUrl = replayUrl('fraser.bin')
+const demUrl = replayUrl('fraser-dem.bin')
 
 export const fraserReplay: RadarSelection = {
   kind: 'replay',

@@ -1,11 +1,13 @@
+import { replayUrl } from '../replays'
 import { fetchJson } from '@/lib/fetchJson'
 import { decodeUpperWind, type ProfileArchive } from '../radar-volume/upperWind'
 import { withSurfaceFlow } from '../storm/surfaceFlow'
-import pacificUrl from './pacific-clouds.bin?url'
 import pacific from './pacific-clouds.json'
-import miltonUrl from './milton-clouds.bin?url'
 import milton from './milton-clouds.json'
 import type { SatelliteBounds, SatelliteGrid } from './satelliteGrid'
+
+const pacificUrl = replayUrl('pacific-clouds.bin')
+const miltonUrl = replayUrl('milton-clouds.bin')
 
 /** Archive times are independent UTC acquisitions, never fallback "latest" data. */
 export const CLOUD_REPLAY_TIMES = pacific.frames.map((frame) => Date.parse(frame.time))
@@ -54,7 +56,7 @@ type Study = { scans: Promise<SatelliteGrid[]>; combined?: Promise<SatelliteGrid
 /** Only a selected archive requests its profile. A missing or mismatched
  * profile must leave the scans and the independent 10 m wind usable. */
 async function loadStudy(key: CloudCase, scans: Promise<SatelliteGrid[]>): Promise<SatelliteGrid[]> {
-  const path = `/weather-studio/${key}-wind-profile.json.gz`
+  const path = replayUrl(key + '-wind-profile.json.gz')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 10_000)
   try {

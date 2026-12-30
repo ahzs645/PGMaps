@@ -1,13 +1,16 @@
+import { replayPath } from '../testing/replayPath'
+import { replayUrl } from '../replays'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { afterEach, expect, it, vi } from 'vitest'
-import cloudUrl from '../imagery/milton-clouds.bin?url'
-import demUrl from './milton-dem.bin?url'
 import dem from './milton-dem.json'
-import radarUrl from './milton-radar.bin?url'
 import { withRelief } from './relief'
 import { loadRadarFrames, miltonRadarReplay } from './replay'
 import type { RadarVolume } from './types'
+
+const cloudUrl = replayUrl('milton-clouds.bin')
+const demUrl = replayUrl('milton-dem.bin')
+const radarUrl = replayUrl('milton-radar.bin')
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -15,10 +18,10 @@ afterEach(() => {
 
 it('shares north-first terrain across all paired KTBW scans and raises the sea floor to zero', async () => {
   const request = vi.fn(async (url: string) => {
-    const file = (path: string) => new Response(Uint8Array.from(readFileSync(new URL(path, import.meta.url))))
-    if (url === demUrl) return file('./milton-dem.bin')
-    if (url === radarUrl) return file('./milton-radar.bin')
-    if (url === cloudUrl) return file('../imagery/milton-clouds.bin')
+    const file = (name: string) => new Response(Uint8Array.from(readFileSync(replayPath(name))))
+    if (url === demUrl) return file('milton-dem.bin')
+    if (url === radarUrl) return file('milton-radar.bin')
+    if (url === cloudUrl) return file('milton-clouds.bin')
     return new Response(null, { status: 404 }) // Optional wind profile
   })
   vi.stubGlobal('fetch', request)

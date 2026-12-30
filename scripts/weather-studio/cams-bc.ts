@@ -17,7 +17,10 @@ import {
 import { BC_REPLAY_BOUNDS, BC_REPLAY_TIME } from '../../src/pages/dev-weather-studio/forecast/types'
 import { VISIBLE_HISTORY } from '../../src/pages/dev-weather-studio/forecast/request'
 
-const out = new URL('../../src/pages/dev-weather-studio/air/cams-bc-20261229.json.gz', import.meta.url)
+const out = new URL(
+  '../../vendor/bcdatamapper/datascrapers/weather-replays/output/cams-bc-20261229.json.gz',
+  import.meta.url,
+)
 const raw = process.argv[2]
   ? readFileSync(process.argv[2], 'utf8').trim()
   : gunzipSync(readFileSync(out)).toString('utf8').split(',"data":').pop()!.slice(0, -1)

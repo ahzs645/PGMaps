@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFile } from 'node:fs/promises'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { expect, it, vi } from 'vitest'
@@ -13,12 +14,10 @@ import {
   loadCloudReplaySeries,
 } from './cloudReplay'
 
-const pacific = () => readFile(new URL('./pacific-clouds.bin', import.meta.url))
-const milton = () => readFile(new URL('./milton-clouds.bin', import.meta.url))
-const pacificProfile = () =>
-  readFile(new URL('../../../../public/weather-studio/pacific-wind-profile.json.gz', import.meta.url))
-const miltonProfile = () =>
-  readFile(new URL('../../../../public/weather-studio/milton-wind-profile.json.gz', import.meta.url))
+const pacific = () => readFile(replayPath('pacific-clouds.bin'))
+const milton = () => readFile(replayPath('milton-clouds.bin'))
+const pacificProfile = () => readFile(replayPath('pacific-wind-profile.json.gz'))
+const miltonProfile = () => readFile(replayPath('milton-wind-profile.json.gz'))
 
 it('keeps six Pacific and three Milton GOES scans separate, with exact masked samples and one request per archive', async () => {
   const request = vi

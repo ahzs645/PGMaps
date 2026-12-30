@@ -22,7 +22,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 STUDIO = ROOT / "src/pages/dev-weather-studio/storm"
-OUTPUT = ROOT / "public/weather-studio"
+OUTPUT = ROOT / "vendor/bcdatamapper/datascrapers/weather-replays/output"
 BASE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
 LEVELS = (975, 925, 850, 700, 500, 300, 250, 200, 150, 100, 70, 50)
 # Initialization, lead hours, spacing, SHA-256 of NOAA's index and of the

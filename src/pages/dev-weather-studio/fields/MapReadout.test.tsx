@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import type { Map as MapLibre } from 'maplibre-gl'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
@@ -35,8 +36,8 @@ afterEach(() => {
 })
 
 it('pairs the BC smoke and forecast probes, removing only the unavailable or hidden scale', async () => {
-  const cams = readFileSync(new URL('../air/cams-bc-20261229.json.gz', import.meta.url))
-  const gem = readFileSync(new URL('../../../../public/weather-studio/gem-bc-20261229.json.gz', import.meta.url))
+  const cams = readFileSync(replayPath('cams-bc-20261229.json.gz'))
+  const gem = readFileSync(replayPath('gem-bc-20261229.json.gz'))
   const fetcher = vi.fn(async (url: string) => new Response(Uint8Array.from(url.includes('gem-bc') ? gem : cams)))
   vi.stubGlobal('fetch', fetcher)
   vi.stubGlobal('window', {

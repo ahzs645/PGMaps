@@ -15,7 +15,7 @@ import eccodes
 import numpy as np
 
 ROOT = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20241008/12/atmos/gfs.t12z.pgrb2.1p00.f"
-OUTPUT = Path(__file__).resolve().parents[2] / "public/weather-studio/gfs-milton-20241008.json.gz"
+OUTPUT = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/weather-replays/output/gfs-milton-20241008.json.gz"
 LEADS = [3, 12, 24, 36, 48, 60, 72, 96, 120]
 CACHE = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 if CACHE:

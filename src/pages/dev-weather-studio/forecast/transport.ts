@@ -1,6 +1,7 @@
+import { replayUrl } from '../replays'
 import { fetchBytes } from '@/lib/fetchJson'
 
-const PATH = '/weather-studio/ivt-pacific-20241119.bin.gz'
+const PATH = replayUrl('ivt-pacific-20241119.bin.gz')
 const FRAMES = 24
 const CELLS = 121 * 69
 

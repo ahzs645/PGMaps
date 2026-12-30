@@ -1,13 +1,16 @@
+import { replayPath } from '../testing/replayPath'
+import { replayUrl } from '../replays'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { afterEach, expect, it, vi } from 'vitest'
 import manifest from './fraser.json'
-import demUrl from './fraser-dem.bin?url'
 import { RADAR_OFFSET, RADAR_SCALE } from './types'
 
-const archive = readFileSync(new URL('./fraser.bin', import.meta.url))
-const dem = readFileSync(new URL('./fraser-dem.bin', import.meta.url))
+const demUrl = replayUrl('fraser-dem.bin')
+
+const archive = readFileSync(replayPath('fraser.bin'))
+const dem = readFileSync(replayPath('fraser-dem.bin'))
 
 afterEach(() => {
   vi.unstubAllGlobals()

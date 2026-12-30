@@ -22,7 +22,7 @@ import eccodes
 import numpy as np
 
 BASE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20241119/00/atmos/gfs.t00z.pgrb2.0p50.f"
-OUTPUT = Path(__file__).resolve().parents[2] / "public/weather-studio/ivt-pacific-20241119.bin.gz"
+OUTPUT = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/weather-replays/output/ivt-pacific-20241119.bin.gz"
 CACHE = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 LEVELS = (*range(300, 901, 50), 925, 950, 975, 1000)  # All 17 supplied pressure levels in hPa
 GRAVITY = 9.80665  # m/s²

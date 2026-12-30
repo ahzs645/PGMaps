@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 from osgeo import gdal
 
+REPLAYS = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/weather-replays/output"
 OUTPUT = Path(__file__).resolve().parents[2] / "src/pages/dev-weather-studio/radar-volume"
 BASE = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/"
 STEP = 0.005
@@ -96,5 +97,5 @@ def build(scene, tile, tile_size, ranges):
         "stepDegrees": STEP,
         "ranges": [{"first": a, "last": b, "sha256": digest} for a, b, digest in ranges],
     }
-    (OUTPUT / f"{scene}-dem.bin").write_bytes(packed)
+    (REPLAYS / f"{scene}-dem.bin").write_bytes(packed)
     (OUTPUT / f"{scene}-dem.json").write_text(json.dumps(manifest, indent=2) + "\n")

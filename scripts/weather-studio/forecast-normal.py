@@ -25,7 +25,7 @@ BASE = (
     "1990-2019_6h_240x121_equiangular_with_poles_conservative.zarr/"
 )
 FIELD = "mean_sea_level_pressure"
-OUTPUT = Path(__file__).resolve().parents[2] / "public/weather-studio/era5-pacific-1990-2019.json.gz"
+OUTPUT = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/weather-replays/output/era5-pacific-1990-2019.json.gz"
 START = datetime(2024, 11, 19, tzinfo=UTC)
 BL = c.CDLL(find_library("blosc"))
 

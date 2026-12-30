@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFile } from 'node:fs/promises'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -62,7 +63,7 @@ it('reproduces the paired footprints from both real NOAA replays', async () => {
     ['pacific', CLOUD_REPLAY_TIME, 53895],
     ['milton', MILTON_CLOUD_TIME, 25631],
   ] as const) {
-    const bytes = await readFile(new URL('../imagery/' + name + '-clouds.bin', import.meta.url))
+    const bytes = await readFile(replayPath(name + '-clouds.bin'))
     const [first, next] = await decodeCloudReplay(new Response(new Uint8Array(bytes)), time)
     expect(cloudChange(next, first)?.paired).toBe(count)
   }

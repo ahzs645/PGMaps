@@ -63,9 +63,9 @@ describe('sources shared with the weather page (docs/agent-rules/weather-studio.
   })
 })
 
-it('keeps the bundled replays within 20 MB; a larger one goes to a data host', () => {
+it('keeps only small files here; replay archives go to the data host', () => {
   const total = [...files(root), ...files(join(repository, 'public/weather-studio'))]
     .filter((path) => /\.(bin|gz|png)$/.test(path))
     .reduce((sum, path) => sum + statSync(path).size, 0)
-  expect(total / 1e6).toBeLessThan(20)
+  expect(total / 1e6).toBeLessThan(4)
 })

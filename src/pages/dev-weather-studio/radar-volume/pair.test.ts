@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFile } from 'node:fs/promises'
 import { beforeAll, expect, it } from 'vitest'
 import { decodeCloudReplay, MILTON_CLOUD_TIME } from '../imagery/cloudReplay'
@@ -15,8 +16,8 @@ let scans: RadarVolume[]
 let tops: SatelliteGrid[]
 
 beforeAll(async () => {
-  const radar = await readFile(new URL('./milton-radar.bin', import.meta.url))
-  const clouds = await readFile(new URL('../imagery/milton-clouds.bin', import.meta.url))
+  const radar = await readFile(replayPath('milton-radar.bin'))
+  const clouds = await readFile(replayPath('milton-clouds.bin'))
   scans = await decodeMiltonRadar(new Response(new Uint8Array(radar)))
   tops = await decodeCloudReplay(new Response(new Uint8Array(clouds)), MILTON_CLOUD_TIME)
 })

@@ -30,5 +30,8 @@ const details = {
     'Contains information licensed under the Open Government Licence – Canada. https://open.canada.ca/en/open-government-licence-canada',
 }
 const json = JSON.stringify(details).slice(0, -1) + ',"data":' + raw + '}'
-const out = new URL('../../public/weather-studio/gem-bc-20261229.json.gz', import.meta.url)
+const out = new URL(
+  '../../vendor/bcdatamapper/datascrapers/weather-replays/output/gem-bc-20261229.json.gz',
+  import.meta.url,
+)
 writeFileSync(out, gzipSync(json, { level: 9 }))

@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFile } from 'node:fs/promises'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -118,7 +119,7 @@ describe('GOES height pattern matching', () => {
   ])(
     'finds sparse shifts in every adjacent pair of the $name archive',
     async ({ name, time, counts }) => {
-      const bytes = await readFile(new URL('../imagery/' + name + '-clouds.bin', import.meta.url))
+      const bytes = await readFile(replayPath(name + '-clouds.bin'))
       const scans = await decodeCloudReplay(new Response(new Uint8Array(bytes)), time)
       const actual = scans.slice(1).map((current, i) => {
         const previous = scans[i]

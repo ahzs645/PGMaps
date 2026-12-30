@@ -96,6 +96,7 @@ const archives: Archive[] = [
     ],
   },
 ]
+const replays = new URL('../../vendor/bcdatamapper/datascrapers/weather-replays/output/', import.meta.url)
 const folder = new URL('../../src/pages/dev-weather-studio/imagery/', import.meta.url)
 const local = process.argv[2]
 const directory = local ? resolve(local) : await mkdtemp(join(tmpdir(), 'pgmaps-goes-'))
@@ -150,7 +151,7 @@ for (const { name, description, source, bounds, hour, scans } of archives) {
     encoding: 'Gzip, little-endian float32 geopotential metres ASL, south row first. NaN denotes no valid retrieval.',
     frames,
   }
-  await writeFile(new URL(name + '-clouds.bin', folder), archive)
+  await writeFile(new URL(name + '-clouds.bin', replays), archive)
   await writeFile(
     new URL(name + '-clouds.json', folder),
     await format(JSON.stringify(manifest), { parser: 'json', printWidth: 120 }),

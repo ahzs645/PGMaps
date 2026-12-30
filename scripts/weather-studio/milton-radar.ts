@@ -17,6 +17,7 @@ import { gridReflectivity } from '../../src/pages/dev-weather-studio/radar-volum
 import type { RadarGrid } from '../../src/pages/dev-weather-studio/radar-volume/types'
 import { RANGE_FOLDED } from '../../src/pages/dev-weather-studio/radar-volume/velocity'
 
+const replays = new URL('../../vendor/bcdatamapper/datascrapers/weather-replays/output/', import.meta.url)
 const folder = new URL('../../src/pages/dev-weather-studio/radar-volume/', import.meta.url)
 const source = 'https://unidata-nexrad-level2.s3.amazonaws.com/2024/10/09/KTBW/'
 // Message 31 RVOL station elevation (m MSL) plus feedhorn height (m AGL).
@@ -110,6 +111,6 @@ for (const { start, end, cloud, sha256, returns, velocities } of scans) {
 }
 const pack = gzipSync(Buffer.concat([...records, ...doppler]), { level: 9 })
 const info = { source, site: 'KTBW', antennaMetresASL, grid, frames }
-await writeFile(new URL('milton-radar.bin', folder), pack)
+await writeFile(new URL('milton-radar.bin', replays), pack)
 await writeFile(new URL('milton-radar.json', folder), JSON.stringify(info, null, 2) + '\n')
 console.log(`Milton replay • ${frames.length} volumes • ${pack.length} bytes`)

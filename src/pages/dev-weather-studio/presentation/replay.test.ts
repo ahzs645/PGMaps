@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import JSZip from 'jszip'
@@ -910,13 +911,10 @@ it('exports six MRMS composites selected from the Radar panel with their Canadia
 it('separates KTBW, GOES-16, wind and Doppler sweep clocks, omitting the cloud layer outside 3D', async () => {
   const item = sample('milton-radar')
   const { scene, state, replay, layers } = item
-  const asset = (file: string) => new Response(Uint8Array.from(readFileSync(new URL(file, import.meta.url))))
-  const scans = await decodeMiltonRadar(asset('../radar-volume/milton-radar.bin'))
-  const grids = await withSurfaceFlow(
-    'milton',
-    decodeCloudReplay(asset('../imagery/milton-clouds.bin'), MILTON_CLOUD_TIME),
-  )
-  const path = new URL('../../../../public/weather-studio/milton-wind-profile.json.gz', import.meta.url)
+  const asset = (file: string) => new Response(Uint8Array.from(readFileSync(replayPath(file))))
+  const scans = await decodeMiltonRadar(asset('milton-radar.bin'))
+  const grids = await withSurfaceFlow('milton', decodeCloudReplay(asset('milton-clouds.bin'), MILTON_CLOUD_TIME))
+  const path = replayPath('milton-wind-profile.json.gz')
   const upperWind = decodeUpperWind(JSON.parse(gunzipSync(readFileSync(path)).toString()), grids[0].surfaceFlow!)
   const paired = scans.map((scan, index) => {
     const grid = grids.find(({ time }) => time === tampa.frames[index].cloudTime)!
@@ -993,7 +991,7 @@ it('separates KTBW, GOES-16, wind and Doppler sweep clocks, omitting the cloud l
 it('uses the same HRDPS run for the 3D humidity profile and the selected map heights', async () => {
   const item = sample('interior')
   const { scene, state, replay, layers } = item
-  const path = new URL('../../../../public/weather-studio/hrdps-interior.bin.gz', import.meta.url)
+  const path = replayPath('hrdps-interior.bin.gz')
   const run = decodeInterior(gunzipSync(readFileSync(path)))
   expect(replayIssue(replay)).toMatch(/Wait for the HRDPS/)
   layers.run = run
@@ -1056,7 +1054,7 @@ it.each(['pacific', 'milton'] as const)(
       bounds: bounds as RadarVolume['bounds'],
     }))
     const surface = (await withSurfaceFlow(key, Promise.resolve(scans)))[0].surfaceFlow!
-    const path = new URL('../../../../public/weather-studio/' + key + '-wind-profile.json.gz', import.meta.url)
+    const path = replayPath(key + '-wind-profile.json.gz')
     const upper = decodeUpperWind(JSON.parse(gunzipSync(readFileSync(path)).toString()), surface)
     const camera = {
       yaw: 0,

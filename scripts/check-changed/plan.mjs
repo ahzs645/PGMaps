@@ -62,7 +62,7 @@ export const READ_BY_PATH = [
   {
     match: ['src/pages/dev-weather-studio/', 'public/weather-studio/', 'src/lib/weather/'],
     test: 'src/pages/dev-weather-studio/sharedSources.test.ts',
-    why: 'reads the studio for private copies of shared weather services, and adds up its replay files',
+    why: 'reads the studio for private copies of shared weather services, and adds up the files it keeps',
   },
   { match: ['public/sw.js'], test: 'src/lib/serviceWorker.test.ts', why: 'reads public/sw.js as text' },
   {

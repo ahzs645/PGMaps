@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
@@ -90,7 +91,7 @@ describe('atmospheric river candidate screen', () => {
   })
 
   it('screens the Pacific replay on its native grid and keeps every marker on supported IVT', () => {
-    const path = new URL('../../../../public/weather-studio/ivt-pacific-20241119.bin.gz', import.meta.url)
+    const path = replayPath('ivt-pacific-20241119.bin.gz')
     const planes = decodeTransport(gunzipSync(readFileSync(path)))
     const pacific = { ...REPLAY_BOUNDS, width: 121, height: 69 }
     const results = planes.map((plane) => atmosphericRivers(pacific, plane))

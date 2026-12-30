@@ -1,3 +1,4 @@
+import { replayUrl } from '../replays'
 import { fetchJson } from '@/lib/fetchJson'
 import { FORECAST_HOURS, liveGrid, VISIBLE_HISTORY } from '../forecast/request'
 import { sampleField } from '../forecast/sample'
@@ -253,10 +254,8 @@ export async function loadCamsReplay(signal?: AbortSignal, force = false): Promi
   await Promise.resolve()
   signal?.throwIfAborted()
   if (archive && !force) return archive
-  const { default: path } = await import('./cams-bc-20261229.json.gz?url')
-  signal?.throwIfAborted()
   const capture = await fetchJson<{ model: string; grid: ForecastGrid; data: unknown }>(
-    new URL(path, import.meta.url).href,
+    replayUrl('cams-bc-20261229.json.gz'),
     signal,
   )
   signal?.throwIfAborted()

@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { createElement } from 'react'
@@ -10,8 +11,8 @@ import { camsRequest, loadCamsReplay, smokeFrame } from './cams'
 import { CAMS_DOI, CAMS_LICENSE } from './camsAttribution'
 import { useSmokeForecast } from './smoke'
 
-const cams = readFileSync(new URL('./cams-bc-20261229.json.gz', import.meta.url))
-const gem = readFileSync(new URL('../../../../public/weather-studio/gem-bc-20261229.json.gz', import.meta.url))
+const cams = readFileSync(replayPath('cams-bc-20261229.json.gz'))
+const gem = readFileSync(replayPath('gem-bc-20261229.json.gz'))
 
 afterEach(() => {
   vi.unstubAllGlobals()

@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -234,7 +235,7 @@ function sampleVolume(minutes: number): RadarVolume {
 
 describe('Radar map and replay', () => {
   it('uses the real archive, at the correct vertical plane order and timestamps', async () => {
-    const bytes = await readFile(new URL('./el-reno.bin', import.meta.url))
+    const bytes = await readFile(replayPath('el-reno.bin'))
     const frames = await decodeReplay(new Response(Uint8Array.from(bytes)))
     expect(frames.map((v) => v.time)).toEqual(radarReplay.times)
     expect(frames).toHaveLength(9)

@@ -22,7 +22,8 @@ coverage, a failed request or a time outside the source range.
 
 Append the scene parameter to the route, e.g. `/dev/weather-studio?scene=storm`.
 
-Nine weather presets use bundled archives. **Cyclone** and **jet** share the
+Nine weather presets use bundled archives, which the data site serves and
+the browser keeps after the first load. **Cyclone** and **jet** share the
 same GFS run. **Smoke**, **satellite**, **ocean** and **quakes** request
 provider data when opened. **City** has two local sites and its own simulation clock.
 Even in a replay, enabling an online overlay or point forecast can
@@ -1266,6 +1267,14 @@ PyProj, curl and GDAL with GRIB support. For the BC captures, pass the
 original response from the bundled archive’s `data` property. The live
 URLs roll forward.
 
+The archives live in [bcdatamapper](https://github.com/ahzs645/bcdatamapper)'s
+`datascrapers/weather-replays`, checked out here as `vendor/bcdatamapper`, and
+its Pages site serves them at `/data/weather-replays/` ([data hosts](data-hosts.md)).
+The generators write each archive there and its manifest in
+`src/pages/dev-weather-studio`. Commit the archive in bcdatamapper first.
+Set `VITE_DATA_HOSTS_LOCAL=1` to read the local copies while developing.
+The base map, city models and El Reno terrain picture stay in this repository.
+
 ```sh
 node scripts/weather-studio/basemap.mjs
 python3 scripts/weather-studio/atlas.py /path/to/natural-earth-cache
@@ -1309,7 +1318,7 @@ The 1.73 MB file contains 4,274 land polygons, 2,505 lake polygons and
 Pass the same cache directory to `forecast-replay.py` and `pacific-ivt.py`
 to reuse Pacific indexes, winds and surface pressure. IVT alone downloads
 about 335 MiB from NOAA on an empty cache. The output is
-`public/weather-studio/ivt-pacific-20241119.bin.gz`.
+`vendor/bcdatamapper/datascrapers/weather-replays/output/ivt-pacific-20241119.bin.gz`.
 
 The [Prince George generator](../scripts/weather-studio/hrdps-interior.py)
 uses ecCodes with JPEG 2000 support, NumPy and curl. It accepts an optional
@@ -1338,7 +1347,7 @@ fields. Run [cloud-wind.py](../scripts/weather-studio/cloud-wind.py) with
 `--check` to compare the two GFS outputs byte for byte without rewriting
 them. The three wind JSON files live in `src/pages/dev-weather-studio/storm/`.
 Then run [cloud-profiles.py](../scripts/weather-studio/cloud-profiles.py)
-to rebuild the two `public/weather-studio/*-wind-profile.json.gz` files.
+to rebuild the two `vendor/bcdatamapper/datascrapers/weather-replays/output/*-wind-profile.json.gz` files.
 It fetches about 39 MB of NOAA data with an empty cache. Its `--check`
 option compares the decompressed JSON. Profile precision is 0.1 m/s for
 each wind component and one geopotential metre for height. An independent

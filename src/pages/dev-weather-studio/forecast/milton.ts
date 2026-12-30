@@ -1,3 +1,4 @@
+import { replayUrl } from '../replays'
 import { fetchJson } from '@/lib/fetchJson'
 import { forecastGrids } from './cache'
 import { sampleField } from './sample'
@@ -7,7 +8,7 @@ export const MILTON_GFS_CYCLE = Date.UTC(2024, 9, 8, 12)
 export const MILTON_GFS_SOURCE = GFS_SOURCE
 export const MILTON_GFS_GRID: ForecastGrid = { west: -145, east: -10, north: 35, south: -5, width: 136, height: 41 }
 const LEADS = [3, 12, 24, 36, 48, 60, 72, 96, 120]
-const ARCHIVE = '/weather-studio/gfs-milton-20241008.json.gz'
+const ARCHIVE = replayUrl('gfs-milton-20241008.json.gz')
 const INVALID = 'The Milton wind archive is incomplete or incompatible.'
 const RAD = Math.PI / 180
 const RADIUS_M = 6_371_000

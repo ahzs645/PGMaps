@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
@@ -127,7 +128,7 @@ it('requires a valid adjacent bracket and leaves unobserved and inverted columns
 })
 
 it('reproduces the three archived Prince George profiles and keeps unsupported altitudes blank', () => {
-  const file = readFileSync(new URL('../../../../public/weather-studio/hrdps-interior.bin.gz', import.meta.url))
+  const file = readFileSync(replayPath('hrdps-interior.bin.gz'))
   const run = decodeInterior(gunzipSync(file))
   const expected = [
     { count: 443328, eligible: 74904, centre: [null, 48, 77, 62, null] },

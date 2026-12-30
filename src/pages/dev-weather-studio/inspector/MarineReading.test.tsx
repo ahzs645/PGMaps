@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -5,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { parseMiltonWind } from '../forecast/milton'
 import { MarineReading } from './MarineReading'
 
-const file = new URL('../../../../public/weather-studio/gfs-milton-20241008.json.gz', import.meta.url)
+const file = replayPath('gfs-milton-20241008.json.gz')
 const run = parseMiltonWind(JSON.parse(gunzipSync(readFileSync(file)).toString()))
 const frame = run.frame(Date.UTC(2024, 9, 8, 15))!
 const point = { lng: -29, lat: 6 }

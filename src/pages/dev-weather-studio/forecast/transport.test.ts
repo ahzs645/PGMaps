@@ -1,9 +1,11 @@
+import { replayPath } from '../testing/replayPath'
+import { replayUrl } from '../replays'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { afterEach, expect, it, vi } from 'vitest'
 import { decodeTransport, loadTransport } from './transport'
 
-const path = 'weather-studio/ivt-pacific-20241119.bin.gz'
+const path = 'ivt-pacific-20241119.bin.gz'
 const cells = 121 * 69
 const length = 2 * cells * 24
 
@@ -26,12 +28,12 @@ it('decodes row-major little-endian samples and distinguishes calm transport fro
 })
 
 it('matches independent GFS moisture-flux quadrature on the 19–22 November Pacific replay', async () => {
-  const file = readFileSync(new URL('../../../../public/' + path, import.meta.url))
+  const file = readFileSync(replayPath(path))
   const fetcher = vi.fn(async () => new Response(Uint8Array.from(file)))
   vi.stubGlobal('fetch', fetcher)
   const signal = new AbortController().signal
   const frames = await loadTransport(signal)
-  expect(fetcher).toHaveBeenCalledWith(import.meta.env.BASE_URL + path, { signal })
+  expect(fetcher).toHaveBeenCalledWith(replayUrl(path), { signal })
   expect(frames.every((plane) => plane.every(Number.isFinite))).toBe(true)
   // Independent reference from the native GFS messages, assigning
   // integration weights to levels by adjacent pressure midpoints.

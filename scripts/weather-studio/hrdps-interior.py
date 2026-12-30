@@ -28,7 +28,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "src/pages/dev-weather-studio/forecast/interior.json"
-OUTPUT = ROOT / "public/weather-studio/hrdps-interior.bin.gz"
+OUTPUT = ROOT / "vendor/bcdatamapper/datascrapers/weather-replays/output/hrdps-interior.bin.gz"
 BASE = "https://s3-us-west-2.amazonaws.com/us-west-2.opendata.source.coop/dynamical/eccc-hrdps-grib"
 ISSUED = datetime(2026, 12, 29, 0, tzinfo=timezone.utc)
 # SHA-256 of all original GRIB messages per lead hour in field order below.

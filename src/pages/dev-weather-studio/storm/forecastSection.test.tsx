@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
@@ -35,7 +36,7 @@ function forecast(southwestCover = 56, hour = 0) {
 }
 
 it('shows dry cloud layers on the Pacific +24 h cross-section in the default forecast style', () => {
-  const file = new URL('../../../../public/weather-studio/gfs-pacific-20241119.bin.gz', import.meta.url)
+  const file = replayPath('gfs-pacific-20241119.bin.gz')
   const run = decodeReplay(Uint8Array.from(gunzipSync(readFileSync(file))).buffer)
   const volume = estimateStormVolume(run.frame(7))!
   const settings = displaySettings(volume, { ...DEFAULT_STORM_SETTINGS, section: 'ew' })

@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -105,7 +106,7 @@ it('reveals a phone reading once without moving keyboard focus, the page, or lat
 })
 
 it('keeps HRDPS humidity, native terrain and geopotential-level flight winds distinct near Prince George', () => {
-  const bytes = readFileSync(new URL('../../../../public/weather-studio/hrdps-interior.bin.gz', import.meta.url))
+  const bytes = readFileSync(replayPath('hrdps-interior.bin.gz'))
   const frame = decodeInterior(gunzipSync(bytes)).atmosphere!(1)
   const volume = humidityVolume(frame)
   expect(volumeRelief(volume)?.metres).toBe(frame.terrain)

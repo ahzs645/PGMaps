@@ -1,16 +1,18 @@
+import { replayUrl } from '../replays'
 import { loadCloudReplaySeries, MILTON_CLOUD_TIME } from '../imagery/cloudReplay'
 import { fraserReplay, loadFraserFrames } from './fraser'
-import demUrl from './milton-dem.bin?url'
 import dem from './milton-dem.json'
 import { withRelief } from './relief'
 import { pairedScan } from './pair'
-import miltonUrl from './milton-radar.bin?url'
 import milton from './milton-radar.json'
 import { withSurfaceFlow } from '../storm/surfaceFlow'
 import { withTrails } from './cores'
-import archiveUrl from './el-reno.bin?url'
 import manifest from './el-reno.json'
 import type { RadarGrid, RadarSelection, RadarVolume } from './types'
+
+const demUrl = replayUrl('milton-dem.bin')
+const miltonUrl = replayUrl('milton-radar.bin')
+const archiveUrl = replayUrl('el-reno.bin')
 
 export const radarReplay: RadarSelection = {
   kind: 'replay',

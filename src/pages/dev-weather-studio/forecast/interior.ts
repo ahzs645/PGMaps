@@ -1,10 +1,11 @@
+import { replayUrl } from '../replays'
 import { fetchBytes } from '@/lib/fetchJson'
 import manifest from './interior.json'
 import { nativeSlices } from './native'
 import { buildRun } from './run'
 import { INTERIOR_FIELDS, INTERIOR_WIND_LEVELS, type ForecastAtmosphere, type ForecastRun } from './types'
 
-const ARCHIVE = '/weather-studio/hrdps-interior.bin.gz'
+const ARCHIVE = replayUrl('hrdps-interior.bin.gz')
 const SURFACE = ['terrain', 'surfacePressure', 'temperature', 'humidity', 'u', 'v', 'pressure'] as const
 const UPPER = ['height', 'humidity', 'u', 'v'] as const
 const INVALID = 'The Prince George HRDPS archive is incomplete or does not match this version.'

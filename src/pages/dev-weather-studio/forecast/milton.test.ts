@@ -1,11 +1,13 @@
+import { replayPath } from '../testing/replayPath'
+import { replayUrl } from '../replays'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it, vi } from 'vitest'
 import { TROPICAL_REPLAY_TIMES } from '../hazards/milton'
 import { loadMiltonWind, MILTON_GFS_CYCLE, MILTON_GFS_GRID, parseMiltonWind, sampleMiltonWind } from './milton'
 
-const path = 'weather-studio/gfs-milton-20241008.json.gz'
-const bytes = readFileSync(new URL('../../../../public/' + path, import.meta.url))
+const path = 'gfs-milton-20241008.json.gz'
+const bytes = readFileSync(replayPath(path))
 
 function archive() {
   return JSON.parse(gunzipSync(bytes).toString())
@@ -23,7 +25,7 @@ it('loads one local archive on demand and uses only exact Milton forecast times'
     const run = await loadMiltonWind()
     expect(await loadMiltonWind()).toBe(run)
     expect(fetcher).toHaveBeenCalledTimes(1)
-    expect(fetcher).toHaveBeenCalledWith(import.meta.env.BASE_URL + path, undefined)
+    expect(fetcher).toHaveBeenCalledWith(replayUrl(path), undefined)
     expect(run.times).toEqual(TROPICAL_REPLAY_TIMES)
     expect(run.times).toHaveLength(9)
     expect(run.frame(null)).toBeNull()

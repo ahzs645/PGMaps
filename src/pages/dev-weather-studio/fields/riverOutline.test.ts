@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it, vi } from 'vitest'
@@ -104,7 +105,7 @@ it.each([
   [960, 600],
   [390, 505],
 ])('labels the Pacific +24 h band on the %i × %i initial camera', (width, height) => {
-  const path = new URL('../../../../public/weather-studio/ivt-pacific-20241119.bin.gz', import.meta.url)
+  const path = replayPath('ivt-pacific-20241119.bin.gz')
   const ivt = decodeTransport(gunzipSync(readFileSync(path)))[7]
   const grid = { ...REPLAY_BOUNDS, width: 121, height: 69 }
   const [river] = atmosphericRivers(grid, ivt)

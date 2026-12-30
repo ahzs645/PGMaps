@@ -1,3 +1,4 @@
+import { replayPath } from '../testing/replayPath'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
@@ -7,9 +8,7 @@ import { decodeUpperWind, sampleUpperWind, upperWindRange, type ProfileArchive }
 
 function archive(key: 'pacific' | 'milton') {
   const surfaceFile = readFileSync(new URL('../storm/' + key + '-wind.json', import.meta.url))
-  const file = readFileSync(
-    new URL('../../../../public/weather-studio/' + key + '-wind-profile.json.gz', import.meta.url),
-  )
+  const file = readFileSync(replayPath(key + '-wind-profile.json.gz'))
   const [surface] = decodeSurfaceFlow(JSON.parse(surfaceFile.toString()))
   const raw: ProfileArchive = JSON.parse(gunzipSync(file).toString())
   return { raw, surface }

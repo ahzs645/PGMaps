@@ -524,7 +524,7 @@ test('HRDPS clears an upper-air replay and only contacts the mirror after a down
 })
 
 test('retrying a missing optional replay layer keeps the selected time', async ({ page }) => {
-  await page.route('**/weather-studio/ivt-pacific-20241119.bin.gz', (route) => route.abort(), { times: 1 })
+  await page.route('**/weather-replays/ivt-pacific-20241119.bin.gz', (route) => route.abort(), { times: 1 })
   await page.goto(studio)
   const vapour = page.getByRole('button', { name: /^Vapour transport/ })
   const retry = button(page, 'Retry replay fields')
@@ -662,12 +662,12 @@ test('Prince George humidity, wind and terrain stay aligned through a section, f
 })
 
 test('a missing Prince George archive offers an in-place retry without fabricated humidity', async ({ page }) => {
-  await page.route('**/weather-studio/hrdps-interior.bin.gz*', (route) => route.abort())
+  await page.route('**/weather-replays/hrdps-interior.bin.gz*', (route) => route.abort())
   await page.goto(studio + '?scene=interior')
   const caption = button(page, 'Active layers and times')
   await expect(caption).toContainText('HRDPS unavailable', { timeout: 60_000 })
   await expect(caption).not.toContainText('Loading humidity profile')
-  await page.unroute('**/weather-studio/hrdps-interior.bin.gz*')
+  await page.unroute('**/weather-replays/hrdps-interior.bin.gz*')
   await button(page, 'Retry').click()
   await expect(page.getByLabel('Interactive 3D storm volume')).toHaveAttribute('data-terrain', 'elevated', {
     timeout: 40_000,

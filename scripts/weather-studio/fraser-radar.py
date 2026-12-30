@@ -24,6 +24,7 @@ from urllib.request import urlopen
 import numpy as np
 from osgeo import gdal
 
+REPLAYS = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/weather-replays/output"
 OUTPUT = Path(__file__).resolve().parents[2] / "src/pages/dev-weather-studio/radar-volume"
 SOURCE = "https://noaa-mrms-pds.s3.amazonaws.com/CONUS/"
 OBJECT = "MergedReflectivityQC_{km:05.2f}/20211115/MRMS_MergedReflectivityQC_{km:05.2f}_20211115-{time}.grib2.gz"
@@ -127,7 +128,7 @@ def build(cache):
     }
     cube[:, 1:] = np.diff(cube, axis=1)
     packed = gzip.compress(cube.tobytes(), compresslevel=9, mtime=0)
-    (OUTPUT / "fraser.bin").write_bytes(packed)
+    (REPLAYS / "fraser.bin").write_bytes(packed)
     (OUTPUT / "fraser.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"Fraser Valley: {len(TIMES)} UTC frames, {len(METRES)} heights, {len(packed)} bytes")
 

@@ -19,6 +19,7 @@ import numpy as np
 from metpy.io import Level2File
 from pyproj import Geod
 
+REPLAYS = Path(__file__).resolve().parents[2] / 'vendor/bcdatamapper/datascrapers/weather-replays/output'
 ASSETS = Path(__file__).resolve().parents[2] / 'src/pages/dev-weather-studio/radar-volume'
 FRAME = 4
 RADIUS = 6371 * 4 / 3  # effective Earth radius, km
@@ -49,7 +50,7 @@ def main():
     grid = info['grid']
     west, south, east, north = grid['bounds']
     width, height, depth = grid['width'], grid['height'], grid['depth']
-    data = gzip.decompress((ASSETS / 'el-reno.bin').read_bytes())
+    data = gzip.decompress((REPLAYS / 'el-reno.bin').read_bytes())
     frames = len(info['frames'])
     stop = frames * depth * height * width
     deltas = np.frombuffer(data[:stop], np.uint8).reshape(frames, depth, height, width)

@@ -1,3 +1,5 @@
+import { replayPath } from '../testing/replayPath'
+import { replayUrl } from '../replays'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it, vi } from 'vitest'
@@ -5,24 +7,24 @@ import { decodeReplay, loadBcReplay, loadReplay } from './replay'
 import { pressureAnomalies } from './pressureNormal'
 import { FORECAST_FIELDS, REPLAY_BOUNDS, WIND_LEVELS, sampleField, supportsField } from './index'
 
-const normalPath = 'weather-studio/era5-pacific-1990-2019.json.gz'
-const ivtPath = 'weather-studio/ivt-pacific-20241119.bin.gz'
-const path = 'weather-studio/gfs-pacific-20241119.bin.gz'
-const archive = readFileSync(new URL('../../../../public/' + path, import.meta.url))
-const normal = readFileSync(new URL('../../../../public/' + normalPath, import.meta.url))
+const normalPath = 'era5-pacific-1990-2019.json.gz'
+const ivtPath = 'ivt-pacific-20241119.bin.gz'
+const path = 'gfs-pacific-20241119.bin.gz'
+const archive = readFileSync(replayPath(path))
+const normal = readFileSync(replayPath(normalPath))
 
 // Decode the full 5 MB archive through the browser stream API, including on busy CI workers.
 it('decodes the GFS replay with real geolocation, masks and cyclone evolution', { timeout: 30_000 }, async () => {
-  const ivt = readFileSync(new URL('../../../../public/' + ivtPath, import.meta.url))
+  const ivt = readFileSync(replayPath(ivtPath))
   const fetcher = vi.fn(async (url: string) => {
     const data = url.endsWith(normalPath) ? normal : url.endsWith(ivtPath) ? ivt : archive
     return new Response(Uint8Array.from(data))
   })
   vi.stubGlobal('fetch', fetcher)
   const run = await loadReplay().finally(() => vi.unstubAllGlobals())
-  expect(fetcher).toHaveBeenCalledWith(import.meta.env.BASE_URL + path, { signal: undefined })
-  expect(fetcher).toHaveBeenCalledWith(import.meta.env.BASE_URL + normalPath, undefined)
-  expect(fetcher).toHaveBeenCalledWith(import.meta.env.BASE_URL + ivtPath, undefined)
+  expect(fetcher).toHaveBeenCalledWith(replayUrl(path), { signal: undefined })
+  expect(fetcher).toHaveBeenCalledWith(replayUrl(normalPath), undefined)
+  expect(fetcher).toHaveBeenCalledWith(replayUrl(ivtPath), undefined)
   expect(run.grid).toEqual({ ...REPLAY_BOUNDS, width: 121, height: 69 })
   expect(run.availableFields).toEqual(FORECAST_FIELDS)
   expect(run.availableLevels).toEqual(WIND_LEVELS)
@@ -128,8 +130,8 @@ it('never fills an absent, shifted or malformed climatology with an apparent ano
 })
 
 it('loads the paired BC GEM capture without consulting live weather or the local clock', async () => {
-  const path = 'weather-studio/gem-bc-20261229.json.gz'
-  const bytes = readFileSync(new URL('../../../../public/' + path, import.meta.url))
+  const path = 'gem-bc-20261229.json.gz'
+  const bytes = readFileSync(replayPath(path))
   const fetcher = vi.fn(async () => new Response(Uint8Array.from(bytes)))
   vi.stubGlobal('fetch', fetcher)
   try {
@@ -154,7 +156,7 @@ it('loads the paired BC GEM capture without consulting live weather or the local
     expect(run.frame(23).v.some((value, i) => value !== frame.v[i])).toBe(true)
     expect(await loadBcReplay()).toBe(run)
     expect(fetcher).toHaveBeenCalledTimes(1)
-    expect(fetcher).toHaveBeenCalledWith(import.meta.env.BASE_URL + path, undefined)
+    expect(fetcher).toHaveBeenCalledWith(replayUrl(path), undefined)
   } finally {
     vi.unstubAllGlobals()
   }

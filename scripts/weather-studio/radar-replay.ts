@@ -14,6 +14,7 @@ import { parseLevel2 } from '../../src/pages/dev-weather-studio/radar-volume/lev
 import { gridReflectivity } from '../../src/pages/dev-weather-studio/radar-volume/grid'
 import type { RadarGrid } from '../../src/pages/dev-weather-studio/radar-volume/types'
 
+const replays = new URL('../../vendor/bcdatamapper/datascrapers/weather-replays/output/', import.meta.url)
 const folder = new URL('../../src/pages/dev-weather-studio/radar-volume/', import.meta.url)
 const source = 'https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/31/KTLX/'
 const scans = ['231434', '231911', '232345', '232823', '233259', '233734', '234209', '234645', '235120']
@@ -66,6 +67,6 @@ for (const start of scans) {
 // low-tilt radial velocity plane per frame. Both products are lossless.
 const pack = gzipSync(Buffer.concat([...records, ...doppler]), { level: 9 })
 const info = { source, site: 'KTLX', grid, frames }
-await writeFile(new URL('el-reno.bin', folder), pack)
+await writeFile(new URL('el-reno.bin', replays), pack)
 await writeFile(new URL('el-reno.json', folder), JSON.stringify(info, null, 2) + '\n')
 console.log(`El Reno replay • ${frames.length} volumes • ${pack.length} bytes`)

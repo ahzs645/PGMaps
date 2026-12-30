@@ -18,7 +18,7 @@ import eccodes
 import numpy as np
 
 BASE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20241119/00/atmos/gfs.t00z.pgrb2.0p50.f"
-OUTPUT = Path(__file__).resolve().parents[2] / "public/weather-studio/gfs-pacific-20241119.bin.gz"
+OUTPUT = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/weather-replays/output/gfs-pacific-20241119.bin.gz"
 CACHE = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 LEVELS = ("10 m above ground", "925 mb", "850 mb", "700 mb", "500 mb", "300 mb", "250 mb", "200 mb")
 
