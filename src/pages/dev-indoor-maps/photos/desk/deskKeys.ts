@@ -15,6 +15,7 @@ export const keyedCommands = [
   'points',
   'compass',
   'space',
+  'walk',
   'matrix',
 ] as const
 export type KeyedCommand = (typeof keyedCommands)[number]

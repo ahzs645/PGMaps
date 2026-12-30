@@ -44,13 +44,17 @@ import { FROM_LINES } from '../closer/lineLook'
 import type { Beside } from '../closer/PointsPane'
 import { SpotCompass } from '../closer/SpotCompass'
 import { usePairs } from '../closer/usePairs'
+import { usePlayWalk } from '../closer/usePlayWalk'
 import { usePointEdits } from '../closer/usePointEdits'
+import { between, walkPath } from '../closer/walkPath'
+import { WalkPane } from '../closer/WalkPane'
 import { coloursFor } from '../colourings'
 import { FindAlike } from '../FindAlike'
 import { FixForm } from '../FixForm'
 import { FOLDER, LIBRARY_FILES } from '../importFiles'
 import { lookingNorth, type HandDraft } from '../handPlacing'
 import {
+  BETWEEN,
   floorOf,
   isMatched,
   levelName,
@@ -76,7 +80,7 @@ import { useCorrection } from '../useCorrection'
 import { FROM_ALIKE } from '../useAlikeSearch'
 import { useBuildingNumbers } from '../useBuildingNumbers'
 import { useAnswer, type Answer } from '../usePlacing'
-import { floorHint } from '../walks'
+import { floorHint, walksOf } from '../walks'
 import { Working } from '../Working'
 import {
   around,
@@ -108,7 +112,7 @@ const PICK: Picking = { what: 'photo' }
 const NOTHING: readonly never[] = []
 const NOT_FOUND_YET: Found = { sightings: [], waits: 'Opening the model…' }
 /** What the photo's own panel shows in place of the photo. The other picture of a pair was chosen for one photo. */
-type Closer = { show: 'space' | 'matrix' } | { show: 'pair'; of: string; other?: Beside }
+type Closer = { show: 'space' | 'matrix' | 'walk' } | { show: 'pair'; of: string; other?: Beside }
 const COLOURS = coloursFor('side')
 const nothing = () => undefined
 /** What the map can show: the campus from above, or a floor that is drawn. */
@@ -176,7 +180,9 @@ function Desk({
   )
   const open = (next?: LibraryPhoto) => next && go({ photo: next.id })
 
-  const full = useFullPhoto(photo?.id)
+  /** Its place in a walk that plays is that of a moment. */
+  const [passing, setPassing] = useState(false)
+  const full = useFullPhoto(passing ? undefined : photo?.id)
   const url = photo && (full ?? urls.get(photo.id))
   const { answer, asPlaced } = useAnswer(photo, placing, ground)
   /** To compare with the model, where only its place is known. */
@@ -367,6 +373,22 @@ function Desk({
         : NOTHING,
     [photo, photos, showsMatrix, library.pictures],
   )
+  const showsWalk = closer?.show === 'walk'
+  /** With the open photo where it is being put, so that one sees at once whether it fits there. */
+  const walk = useMemo(
+    () =>
+      photo && showsWalk
+        ? walksOf(photos.flatMap((one) => (one.pano ? [] : [one.id === asPlaced?.id ? asPlaced : one]))).find((one) =>
+            one.photos.some(({ id }) => id === photo.id),
+          )
+        : undefined,
+    [photo, asPlaced, photos, showsWalk],
+  )
+  const path = useMemo(() => walk && walkPath(walk), [walk])
+  const alongIds = useMemo(() => path?.steps.map((one) => one.photo.id) ?? NOTHING, [path])
+  const play = usePlayWalk(alongIds, photo?.id, (id) => go({ photo: id }))
+  if (passing !== play.playing) setPassing(play.playing)
+  const inBetween = path && photo && between(path.steps, photo.id)
   const askSpot = (next: AskedSpot) => {
     setSpot(next)
     setSeenBy(NOT_FOUND_YET)
@@ -407,7 +429,8 @@ function Desk({
       // With nothing near it, its place is looked for first.
       else if (photo && !partners.length && !asPlaced?.camera) void find('points')
       else if (photo) setCloser({ show: 'pair', of: photo.id })
-    } else if (id === 'space' || id === 'matrix') setCloser(closer?.show === id ? undefined : { show: id })
+    } else if (id === 'space' || id === 'matrix' || id === 'walk')
+      setCloser(closer?.show === id ? undefined : { show: id })
     else if (id === 'compass') {
       if (compassOn) return closeCompass()
       setCompassOn(true)
@@ -509,6 +532,7 @@ function Desk({
       reason: 'It needs a place and a direction first.',
       shortcut: shortcut('space'),
     },
+    walk: { ...none, pressed: showsWalk, shortcut: shortcut('walk') },
     matrix: { ...none, pressed: showsMatrix, shortcut: shortcut('matrix') },
     beside: { ...none, disabled: !beside && !photo, pressed: beside && !closer, shortcut: shortcut('beside') },
     keys: {},
@@ -801,6 +825,28 @@ function Desk({
               <TilePane title="Walk matrix" aside={`${rows.length} photos`} actions={closeCloser}>
                 {() => <MatchMatrix photo={photo} rows={rows} urls={urls} work={work} onPair={showPair} />}
               </TilePane>
+            ) : photo && showsWalk ? (
+              <TilePane title="Along the walk" aside={photo.title ?? photo.name} actions={closeCloser}>
+                {() => (
+                  <WalkPane
+                    photo={photo}
+                    url={url}
+                    walk={walk}
+                    path={path}
+                    play={play}
+                    locked={busy || checked}
+                    onOpen={(id) => go({ photo: id })}
+                    onBetween={
+                      inBetween &&
+                      (() => {
+                        if (asPlaced?.camera) setCameFrom({ id: photo.id, camera: asPlaced.camera })
+                        placing.found(photo, { ...inBetween, how: BETWEEN }, placing.answers.get(photo.id))
+                        if (!placingNow) workspace.showStep('compare')
+                      })
+                    }
+                  />
+                )}
+              </TilePane>
             ) : beside || closer?.show === 'space' ? (
               <BesidePane
                 inSpace={closer?.show === 'space'}
@@ -888,6 +934,7 @@ function Desk({
                     spot={compassOn ? spot : undefined}
                     sightings={compassOn && spot ? seenBy.sightings : undefined}
                     walks={NOTHING}
+                    path={path}
                     things={NOTHING}
                     urls={urls}
                     colouring={COLOURS}

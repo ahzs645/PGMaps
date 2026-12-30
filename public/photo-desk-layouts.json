@@ -77,7 +77,7 @@
             },
             {
               "label": "With other photos",
-              "items": ["points", "compass", "space", "matrix"]
+              "items": ["points", "compass", "space", "walk", "matrix"]
             }
           ]
         },

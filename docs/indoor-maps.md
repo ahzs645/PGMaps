@@ -4976,6 +4976,14 @@ photo that shows no known place stays without one.
 SPVLoc, InLoc and Semantic Rays were considered and not used: they place photos indoors, while nearly all that were left are outdoors, and
 SPVLoc's licence is for research only.
 
+Looked at again in December 2026, with the projects like them. SPVLoc stays out for its licence. BIM-Tracker and PinSolver are GPL: nobody here opened their
+code, and the fit to the lines is our own from the published idea (chamfer distance by direction). MeshLoc and CADLoc (BSD) match a photo to pictures drawn from a
+model, which is how our matching on the server works already, with 6,829 pictures outdoors and 12,250 indoors.
+
+A quick search for the likeliest places by one look at the whole photo (DINOv2 small, Apache-2.0, 24.5 MB) was tried against those pictures. Outdoors
+the right place was among the first five for 59% of the photos, and for 75% when the area was known to 60 m. Indoors it was barely better than guessing: the
+model has no furniture, posters or colours, and its halls look alike. It is not built in.
+
 ### How the information is stored
 
 The photos stay ordinary files in their owner's own folder, a Google Drive folder for instance. Beside them goes **one small
@@ -5248,6 +5256,12 @@ from another. The panels can be resized, hidden or made full screen, and **View*
     from. An empty frame is a side without one. Whether a wall is between is asked of the model, not of the photo.
   - **Photos in 3D** hangs the photos around the open one in the model, each before its camera as large as it saw. One goes round the open
     photo and clicks on to the next. A photo right before the eye is left out.
+  - **Go along the walk** plays the photos of the open one's walk (`closer/walkPath.ts`, `usePlayWalk.ts`, `WalkPane.tsx`), with the walk on the map and,
+    under the photo, from the side by time and height. A line is whole between sure places and dashed to one known only from the phone or by its area.
+    Orange marks are photos that nobody could have walked to in the time: more than 2.2 m a second and 5 m, or 1 m a second and 2.5 m up or down, from
+    the best-known others. **Set it between the others** puts such a photo between the sure ones on either side, by the time; it is not saved until
+    somebody saves it. Of 1,702 photos in walks 21 do not fit (30 December 2026): in the walk of 965, 12, up to 35 m out within a second. A phone's clock and
+    one walker are assumed, so the UNBC panoramas say little. Above 2x it passes photos over: Safari refuses a page that changes its address too often.
   - **Walk matrix:** up to 40 photos of the walk against each other, by the points they share, and where two in a row share nothing. It
     compares those next to each other first, in this browser, and may take some minutes. A click on a square opens the pair.
   - **After a search**, beside the model: **Play the move** goes from the camera it had to the one found, and **Off by** draws a line from

@@ -10,6 +10,7 @@ import {
   FileText,
   Flag,
   FolderPlus,
+  Footprints,
   GitCompareArrows,
   Grid3x3,
   HelpCircle,
@@ -123,6 +124,12 @@ export const deskCommands = {
     icon: Box,
     description: 'Hangs the photos taken around the open one in the 3D campus, to go round them.',
   },
+  walk: {
+    label: 'Go along the walk',
+    icon: Footprints,
+    description:
+      'Plays the photos of the walk one after another, on the map too, and marks those that nobody could have walked to in the time.',
+  },
   matrix: {
     label: 'Walk matrix',
     icon: Grid3x3,
@@ -199,6 +206,7 @@ export const DESK_TOOL = defineStepTool({
     'points',
     'compass',
     'space',
+    'walk',
     'matrix',
     'keys',
     'presets',
@@ -224,6 +232,7 @@ export const DESK_TOOL = defineStepTool({
     points: 'view',
     compass: 'view',
     space: 'view',
+    walk: 'view',
     matrix: 'view',
     keys: 'more',
   },

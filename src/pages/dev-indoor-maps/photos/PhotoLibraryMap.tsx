@@ -37,6 +37,8 @@ import { kinds, pointOf, stateColours as thingColours, thingName, thingStates, t
 import type { MapShot } from './PhotoGaps'
 import { seenArea } from './seenArea'
 import type { AskedSpot, Sighting } from './sight'
+import { WalkOnMap } from './closer/WalkOnMap'
+import type { WalkPath } from './closer/walkPath'
 import { metresPerPixel, standsOf, waysOf, type Stand } from './stands'
 import { whereOf, type Place, type Walk } from './walks'
 
@@ -213,6 +215,7 @@ function nose(stand: Stand, way: number, metres: number): GeoJSON.Feature<GeoJSO
 export function PhotoLibraryMap({
   photos,
   walks,
+  path,
   things,
   urls,
   colouring,
@@ -241,6 +244,8 @@ export function PhotoLibraryMap({
 }: {
   photos: readonly LibraryPhoto[]
   walks: readonly Walk[]
+  /** One walk to follow, with how sure each of its places is. */
+  path?: WalkPath
   things: readonly Thing[]
   /** Each photo's small picture. */
   urls: ReadonlyMap<string, string>
@@ -471,6 +476,7 @@ export function PhotoLibraryMap({
         width={1.25}
         opacity={0.6}
       />
+      {path && <WalkOnMap path={path} />}
       <MapLineLayer data={sightLines} layerOrder={59} interactive={false} color={SPOT} width={1.25} opacity={0.55} />
       <ZoomStep onStep={setZoom} />
       <MapFillLayer
