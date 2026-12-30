@@ -69,6 +69,38 @@ it('keeps the later of two changes to a photo, and every other photo', async () 
   expect((await records()).photos.map(({ id }) => id).sort()).toEqual(['a', 'c', 'd', 'e'])
 })
 
+it('keeps what two devices say of a photo at the same time, whichever is later', async () => {
+  const say = (id, at, more) => ({ id, by: 'person', text: id, at, ...more })
+  const fix = (state, ...comments) => ({ state, about: 'model', asked: '1', comments })
+  await post({ photos: [{ id: 'a', changed: '1', fix: fix('open', say('q', '1')) }] })
+  await post({ photos: [{ id: 'a', changed: '2', fix: fix('look', say('q', '1'), say('agent', '2', { by: 'agent' })) }] }) // prettier-ignore
+  // A page that was open all the while, and has not seen the answer.
+  const late = { id: 'a', changed: '3', title: 'x', fix: fix('open', say('q', '1', { text: 'better', edited: '3' }), say('more', '3')) } // prettier-ignore
+  const { kept } = await (await post({ photos: [late] })).json()
+  const [is] = (await records()).photos
+  expect(is).toMatchObject({ title: 'x', fix: { state: 'open' } })
+  expect(is.fix.comments.map(({ text }) => text)).toEqual(['better', 'agent', 'more'])
+  expect(kept.photos).toEqual([is])
+  // One whose record is older is heard too, and one that was taken away stays away.
+  await post({ photos: [{ id: 'a', changed: '2', fix: fix('look', say('early', '2')) }] })
+  await post({
+    photos: [{ ...is, changed: '4', fix: fix('open', say('q', '1', { text: '', gone: true, edited: '4' })) }],
+  })
+  await post({ photos: [{ ...late, changed: '5' }] })
+  const after = (await records()).photos[0].fix.comments
+  expect(after.map(({ id, gone }) => (gone ? `no ${id}` : id))).toEqual(['no q', 'agent', 'early', 'more'])
+  // Without the correction nothing of it is left.
+  await post({ photos: [{ id: 'a', changed: '6' }] })
+  expect((await records()).photos[0].fix).toBeUndefined()
+})
+
+it('tells a page in a word that nothing changed', async () => {
+  await post({ photos: [{ id: 'a' }] })
+  const ask = async (after) => (await fetch(`${base}/photo-library/unbc/records?after=${after}`)).json()
+  expect(await ask(1)).toEqual({ revision: 1 })
+  expect((await ask(0)).photos).toHaveLength(1)
+})
+
 it('never writes over records that it cannot read', async () => {
   await mkdir(path.join(data, 'unbc'), { recursive: true })
   await writeFile(path.join(data, 'unbc', 'records.json'), '{"photos":[')

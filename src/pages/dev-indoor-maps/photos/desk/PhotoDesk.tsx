@@ -773,7 +773,7 @@ function Desk({
             nobody
           ),
           fix: photo ? (
-            <SidebarSection title="Correction">
+            <SidebarSection title="Comments">
               <FixForm
                 key={photo.id}
                 correction={correction}

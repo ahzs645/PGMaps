@@ -3,7 +3,7 @@ import { useEffect, useMemo, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, useMapTable, useMapTableState } from '@/components/map/useMapTable'
-import { fixLine, fixStates } from '../fixes'
+import { fixLine, fixStateLine } from '../fixes'
 import { levelName, stateOf, states, type LibraryPhoto } from '../library'
 
 export function PhotoTable({
@@ -58,8 +58,8 @@ export function PhotoTable({
         getSortValue: ({ time, taken }) => time ?? taken ?? null,
       }),
       textColumn<LibraryPhoto>('set', 'Collection', ({ set }) => set, { width: 170 }),
-      textColumn<LibraryPhoto>('fix', 'Correction', ({ fix }) => fix && fixStates[fix.state], { width: 170 }),
-      textColumn<LibraryPhoto>('asked', 'What is off', ({ fix }) => fix && fixLine(fix), { width: 260 }),
+      textColumn<LibraryPhoto>('fix', 'Correction', ({ fix }) => fix && fixStateLine(fix), { width: 170 }),
+      textColumn<LibraryPhoto>('asked', 'Last comment', ({ fix }) => fix && fixLine(fix), { width: 260 }),
       textColumn<LibraryPhoto>('file', 'File', ({ name }) => name, { width: 200, defaultHidden: true }),
       textColumn<LibraryPhoto>('credit', 'Credit', ({ credit }) => credit, { width: 200, defaultHidden: true }),
     ],

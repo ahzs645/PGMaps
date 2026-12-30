@@ -30,14 +30,18 @@ export function photoServer(root: string, project = PROJECT, ask: typeof fetch =
   const base = `${root}${project}/`
   /** The records as the server has them, by id, to tell what a person changed. */
   const kept: Record<List, Map<string, string>> = { photos: new Map(), things: new Map() }
+  /** The server counts its changes. Behind its count, another device changed something. */
+  let revision: number | undefined
   const to = (kind: 'pictures' | 'files', id: string) => `${base}${kind}/${encodeURIComponent(id)}`
 
   async function load<L extends List>(list: L): Promise<Records[L]> {
-    const records = (await (await answer(ask(`${base}records`))).json()) as Records
+    const records = (await (await answer(ask(`${base}records`))).json()) as Records & { revision: number }
+    revision = records.revision
     kept[list] = new Map(records[list].map((record) => [record.id, JSON.stringify(record)]))
     return records[list]
   }
-  async function keep(list: List, records: readonly (LibraryPhoto | Thing)[]) {
+  /** Tells the records that are other than was sent: another device changed them later, or said something in one. */
+  async function keep<L extends List>(list: L, records: Records[L]): Promise<Records[L] | undefined> {
     const now = new Map(records.map((record) => [record.id, JSON.stringify(record)]))
     const changed = [...now].filter(([id, text]) => kept[list].get(id) !== text)
     const gone = [...kept[list].keys()].filter((id) => !now.has(id))
@@ -51,11 +55,37 @@ export function photoServer(root: string, project = PROJECT, ask: typeof fetch =
         keepalive: body.length * 3 < ON_LEAVING,
       }),
     )
-    // Where another device changed a record later, the server kept that one.
-    const { kept: theirs } = (await sent.json()) as { kept: Records }
+    const { kept: theirs, revision: count } = (await sent.json()) as { kept: Records; revision: number }
+    // One more than before is this change alone.
+    if (count === (revision ?? NaN) + 1) revision = count
     for (const [id, text] of changed) kept[list].set(id, text)
     for (const id of gone) kept[list].delete(id)
     for (const record of theirs[list]) kept[list].set(record.id, JSON.stringify(record))
+    return theirs[list]
+  }
+  /**
+   * The photos as they are here with what other devices changed since. One that was changed here and is not sent yet
+   * stays as it is. Nothing when there is no news.
+   */
+  async function news(here: () => readonly LibraryPhoto[]): Promise<LibraryPhoto[] | undefined> {
+    const response = await answer(ask(`${base}records?after=${revision ?? ''}`))
+    const { photos, revision: now } = (await response.json()) as Partial<Records> & { revision: number }
+    revision = now
+    if (!photos) return
+    const before = kept.photos
+    kept.photos = new Map(photos.map((photo) => [photo.id, JSON.stringify(photo)]))
+    const theirs = new Map(photos.map((photo) => [photo.id, photo]))
+    let some = false
+    const list = here().flatMap((photo) => {
+      const was = before.get(photo.id)
+      if (was === kept.photos.get(photo.id) || was !== JSON.stringify(photo)) return [photo]
+      some = true
+      const is = theirs.get(photo.id)
+      return is ? [is] : []
+    })
+    const known = new Set(list.map(({ id }) => id))
+    const more = photos.filter(({ id }) => !known.has(id) && !before.has(id))
+    return some || more.length ? [...list, ...more] : undefined
   }
   async function read(kind: 'pictures' | 'files', id: string): Promise<Blob | undefined> {
     const response = await ask(to(kind, id))
@@ -67,8 +97,9 @@ export function photoServer(root: string, project = PROJECT, ask: typeof fetch =
   return {
     loadRecords: () => load('photos'),
     loadThings: () => load('things'),
-    keepRecords: (photos: readonly LibraryPhoto[]) => keep('photos', photos),
-    keepThings: (things: readonly Thing[]) => keep('things', things),
+    keepRecords: (photos: readonly LibraryPhoto[]) => keep('photos', [...photos]),
+    keepThings: (things: readonly Thing[]) => keep('things', [...things]),
+    news,
     hasPicture: async (id: string) => (await ask(to('pictures', id), { method: 'HEAD' })).ok,
     picture: (id: string) => read('pictures', id),
     /** Pages of 3D views kept beside the photos. */

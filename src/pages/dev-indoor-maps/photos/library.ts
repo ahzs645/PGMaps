@@ -16,7 +16,7 @@ import { parseCsvRows } from '@/lib/parseCsv'
 import { storeys } from '../campusMarks'
 import { storeyElevation, storeyName, venueNames, venueOf, type Storey } from '../mapFloors'
 import { csvPlain } from '@/lib/csv'
-import { fixLine, fixStates, readFix, type PhotoFix } from './fixes'
+import { fixLine, fixStateLine, readFix, type PhotoFix } from './fixes'
 
 export type PhotoCamera = Pick<
   MatchedCamera,
@@ -455,7 +455,7 @@ export function libraryTable(photos: readonly LibraryPhoto[]) {
       >),
       'phone compass': photo.phone?.compass,
       correction: photo.fix && fixLine(photo.fix),
-      'correction state': photo.fix && fixStates[photo.fix.state],
+      'correction state': photo.fix && fixStateLine(photo.fix),
     }
     return HEADINGS.map(([column]) =>
       typeof cells[column] === 'number' ? cells[column] : csvPlain(cells[column]),

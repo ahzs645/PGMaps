@@ -3,7 +3,7 @@
  * person or the AI agent who looks it over (`fixes.ts`). None is taken as right by itself. No DOM.
  */
 import type { Alike } from './alike'
-import type { PhotoFix } from './fixes'
+import { saidIn, type PhotoFix } from './fixes'
 import { placeOf, type LibraryPhoto } from './library'
 
 const nameOf = ({ title, name }: Pick<LibraryPhoto, 'title' | 'name'>) => `“${title ?? name}”`
@@ -20,14 +20,17 @@ export function areaOf(
   return at && { spot: { lng: at.lng, lat: at.lat } }
 }
 
+/** What the page itself says of a photo. */
+const told = (fix: PhotoFix, text: string, now: string): PhotoFix =>
+  saidIn(fix, { id: crypto.randomUUID(), by: 'page', text }, now)!
+
 /** Of a photo that was here already and was placed by the search over a list. What was asked about it is kept. */
-export const foundFix = (fix: PhotoFix | undefined, from: LibraryPhoto, now: string): PhotoFix => ({
-  about: 'camera',
-  asked: now,
-  ...fix,
-  state: 'look',
-  answer: `Placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
-})
+export const foundFix = (fix: PhotoFix | undefined, from: LibraryPhoto, now: string): PhotoFix =>
+  told(
+    { about: 'camera', asked: now, ...fix, state: 'look' },
+    `Placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
+    now,
+  )
 
 export function arrivalFix(
   photo: Pick<LibraryPhoto, 'camera' | 'spot'>,
@@ -36,18 +39,16 @@ export function arrivalFix(
   now: string,
 ): PhotoFix {
   if (from)
-    return {
-      state: 'look',
-      about: 'camera',
-      asked: now,
-      answer: `A new photo, placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
-    }
+    return told(
+      { state: 'look', about: 'camera', asked: now },
+      `A new photo, placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
+      now,
+    )
   const stands =
     photo.camera || photo.spot ? 'It stands about where it was taken, which can be metres out' : 'It has no place yet'
-  return {
-    state: 'open',
-    about: 'camera',
-    asked: now,
-    text: `A new photo whose camera was not found by itself. ${stands}${alike ? `, and looks like ${nameOf(alike)}` : ''}.`,
-  }
+  return told(
+    { state: 'open', about: 'camera', asked: now },
+    `A new photo whose camera was not found by itself. ${stands}${alike ? `, and looks like ${nameOf(alike)}` : ''}.`,
+    now,
+  )
 }

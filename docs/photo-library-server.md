@@ -196,8 +196,9 @@ Nothing is sent to the photo library.
 
 ## Corrections people asked for
 
-People mark photos on the page that need correction, with a comment and notes on the picture. `npm run photo-corrections -- list`
-shows them, `get <folder>` fetches what is needed to work on them, and `answer <id> --text "…" --go` sends back what was done. The
+People mark photos on the page that need correction, with comments and notes on the picture. `npm run photo-corrections -- list`
+shows them, `get <folder>` fetches what is needed to work on them, and `answer <id> --text "…" --go` answers in the photo's
+talk. An open page shows it within a minute. The server itself has to know of comments: bring it up to date (`npm run photo-server`) with the page. The
 address comes from `PHOTO_SERVER_NAME` in `.env.local`. It backs up each record before it changes it, and refuses a folder inside the
 repository. See [Corrections](indoor-maps.md#corrections).
 

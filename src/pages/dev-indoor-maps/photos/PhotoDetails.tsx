@@ -1,7 +1,16 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Columns2, Flag, Footprints, LayoutDashboard, MapPin, Maximize2, ScanLine } from 'lucide-react'
+import {
+  ArrowLeft,
+  Columns2,
+  Footprints,
+  LayoutDashboard,
+  MapPin,
+  Maximize2,
+  MessageSquare,
+  ScanLine,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
@@ -237,7 +246,7 @@ export function PhotoDetails({
         )}
         {camera && <ToggleRow label="I checked this place" active={checked} disabled={busy} onClick={onChecked} />}
       </SidebarSection>
-      <SidebarSection title="Correction" icon={Flag}>
+      <SidebarSection title="Comments" icon={MessageSquare}>
         <div ref={form} className="scroll-mt-12">
           <FixForm correction={correction} onDraw={onDraw} onNote={onNote} />
         </div>
