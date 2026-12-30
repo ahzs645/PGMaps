@@ -155,6 +155,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/drillholes',
   },
   {
+    id: 'deep-wells',
+    label: 'Deep oil and gas wells',
+    detail: 'Formation tops read from the regulator’s file you opened in the BC drillhole explorer.',
+    role: 'work',
+    note: 'Open drill_csv.zip again to bring them back.',
+    databases: [{ name: 'pgmaps-deep-wells-v1' }],
+    href: '/dev/drillholes',
+  },
+  {
     id: 'visual-quality',
     label: 'Visual quality',
     detail:

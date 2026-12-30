@@ -64,6 +64,7 @@ it("finds each hole's highest sample, telling not detected from not assayed", ()
     )
   const data: DrillholePackage = {
     made: null,
+    sections: null,
     table: (name) => ({
       at,
       rows: name === 'assays-03' ? [row('7', '0.2', ''), row('7', '3', ''), row('8', '0', '')] : [],

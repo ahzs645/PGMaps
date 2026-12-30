@@ -31,6 +31,7 @@ files are ignored.
 | `coal.csv`                         | `year, lat, lon, name, prop, depth, rpt`                                                            |
 | `logs-00.csv` to `logs-15.csv`     | `id, from, to, group, unit`                                                                         |
 | `assays-00.csv` to `assays-15.csv` | `id, from, to, Au, Ag, Cu, Mo, Zn, Pb` (parts per million)                                          |
+| `sections.csv` (may be left out)   | `ar, section, line, kind, name, lon, lat, elev` ([Cross sections](#cross-sections))                 |
 
 - `ar` is the report number. **A hole's log and assays are in part `ar` mod 16**,
   not its own `id` mod 16.
@@ -155,6 +156,113 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 - **Highest sample** colours the map from every assay in the package. It reads
   them all once, the first time a metal is chosen.
 
+## Layers between holes
+
+`layers.ts` (its worker beside it, `spread.ts` for the interpolation) carries named layers from hole to hole: name the
+bed in each log, then fill in between, with faults where they are mapped. The idea came from two videos on the _UK
+Geological Model_, one person's own model built from British Geological Survey records. It is not the Survey's model.
+The method here is ours and far plainer, and none of theirs was seen or copied.
+
+- **A bed is a name met once per hole**, in the same order down most holes, in at least three holes and a tenth of
+  them. In most reports the names are rock types that come again and again; those are never joined up, and only the
+  loose ground is drawn.
+- **Inverse squared distance** (Shepard 1968) from the nearest 12 holes, out to the chosen reach, where at least two
+  speak, and only in the ground the holes surround. Loose ground goes by its **thickness below the ground**, rock beds by their **level**. Thickness was
+  chosen in a trial that hid one hole at a time: at Cow Mountain (602 holes) it missed by a median 1.6 m against
+  2.1 m for level, at Mink Creek by 2.4 against 20.4 m (41 holes) and 2.4 against 11.8 m (17 holes). The page's own
+  figures run a little higher, because it hides the rest of the pad too.
+- **Rock cannot start above loose ground** (`rockDepth`): a gap in the log, or a row that fits no kind of rock, is
+  passed over when more loose ground comes right below it. A row sorted as rock ends it, so a driller's "clay and
+  sandstone" still can.
+- **A hole that stops short is a limit**, not a missing value: the bed must lie below its end. So is a bed worn away
+  at the rock surface. Holes that pass through where a bed should be thin it out.
+- **Rock beds step at mapped faults** (below); loose ground lies over them. The Province's faults and rock units
+  (`mapped.ts`, on DataBC) are read only once layers are asked for. The request carries a box rounded out to 0.05°,
+  never a hole's place.
+- **Check it by hiding holes** (`LayerCheck`): each hole in turn with any within 10 m, so twins do not flatter it. The
+  note gives each layer's median miss. A layer is drawn faint where fewer than five holes could be checked or one
+  average for every hole did as well. Do not drop the figures: in folded ground a bed can be tens of metres out.
+- After changing the rules, run `npx tsx scripts/drillholes/check-layers.ts /path/to/package.zip`. It prints totals by
+  report, no holes.
+
+### Matching logs to formations
+
+**Matched formations** under the layers (`formations.ts`, `useStrata.ts`) names a log's rows by the units on the
+Province's geological map, so that holes logged by different people share their beds.
+
+- **Loose ground** is matched by what it is made of (till, gravel, lake clay and silt). Each hole keeps only the
+  thickest stretch of each, or a name would come again and again.
+- **Rock** is compared with the unit mapped at the hole and the older ones nearby. _Sure_: the log names the unit.
+  _Likely_: the rock is one the mapped unit is described as having. _A guess_: only an older neighbour has it, or
+  only the map speaks for it. Anything else is not matched, and its rows make no layer.
+- The note gives the share of metres in each, and the log says each row's unit and why. Never show a match without
+  its confidence.
+- On eleven reports (December 2026) most reports were matched _likely_ for 75 to 99% of their metres and Cow Mountain
+  was mostly guesses. Two did badly (59 and 95% not matched), where the hole sits on a unit the map does not describe.
+
+### Faults
+
+`faults.ts` gives a fault its name, kind and slope, and tilts the step in each bed with it.
+
+- The Province's map (`GEOL_FAULT_LINE`) has **neither names nor slopes**. A slope comes from the fault's own record
+  (`dip`, `dip_azimuth`) or from two or more cross sections. Failing those it is worked out from how the mapped
+  line bends over the hills (`slopeOfTrace`, a plane fitted to the line on the ground read by `useFaultGround.ts`).
+  It is given with its error, and only where it stands twice that clear of upright. The rest are upright.
+- They are drawn as dark sheets, with a label for the longest that have something to say.
+
+### Cross sections
+
+`sections.ts` takes lines traced on a report's own sections as further evidence, from `sections.csv` in the package
+or a CSV opened under View settings. Its columns are `ar, section, line, kind, name, lon, lat, elev`, one point in a
+row, in order along the line. `kind` is `top`, where the named bed starts, or `fault`. In a file for one report `ar`
+may be left out.
+
+- The check hides a **whole section** at a time. In a trial on one report with eight sections 50 m apart, contacts
+  were missed by 28 m where one average missed by 42 and 87.
+- **There is no BC counterpart to a national set of cross sections.** None was found as data (December 2026); they are
+  printed on maps and in reports, so they have to be traced.
+
+### Deep layers
+
+**Deep oil and gas wells** (`deepWells.ts`, `useDeepWells.ts`) draws formation tops from the BC Energy Regulator
+down to about 4 km, in northeast BC only.
+
+- **Never commit or serve the regulator's data**, or a fixture cut from it: it may not be passed on. The person
+  downloads `drill_csv.zip` and opens it. A worker keeps the tops in this browser (`pgmaps-deep-wells-v1`).
+- Only wells drilled straight down are used, the nearest 200. A formation missing from a well's list is unknown, not
+  absent (`topsOnly`).
+- Near Fort St John hidden wells were missed by 3 to 5 m, against 8 to 28 m for one average. In the foothills the beds
+  are folded, most are missed by hundreds of metres, and they are drawn faint.
+
+### Public water wells
+
+**Public wells** (`AreaDialog.tsx`, `publicWells.ts`) opens any square of BC up to 10 km across as if it were a
+package, from the drillers' logs on DataBC (Open Government Licence – British Columbia). The nearest 800 to the
+middle are used. Depths there are in feet, and most wells have no elevation, so they start from the ground. Never ask
+for an owner or an address. An area is not kept and never replaces the person's own package. It is one area at a
+time, not a model of the province.
+
+### Scanned logs
+
+**Scanned log** (`ScanDialog.tsx`, `readScan.ts`, `scanned.ts`) reads a typed log into rows beside its page, to
+correct and open.
+
+- A PDF's own text is tried first; most ARIS files have it. If that gives no rows, or the file is a photo, the picture
+  is read on the device with Tesseract (Apache-2.0) from this site's own files. **Always pass it our addresses**: by
+  default it fetches from another company's server.
+- The rock column is the first pair of depths with names beside them. Rows that do not follow on, or were hard to
+  read, say so. Nothing is opened until the person adds the hole and its place.
+- Checked against rows already digitized from the same pages (December 2026): the text of five files gave 942 of 1,080 beds, and 15 pages
+  read from the picture alone 24 of 25. Some of the misses are end-of-hole marks. Handwriting and poor typescript
+  cannot be read.
+
+### Showing the layers
+
+**Solid block** draws the layers as solid ground without the holes, the aerial photo (`usePhoto.ts`) can lie on the
+ground or on the block, and the play button fills the layers in from the deepest (one by one, without growing, where
+reduced motion is asked for). A layer its check does not bear out stays pale in the block. The dashed line on the log
+is where rock starts (`rockDepth`).
+
 ## Reading the 3D view and the log
 
 - **The key lists only what the holes shown have**, and names a direction only when
@@ -233,11 +341,11 @@ the open hole share one bar; what colours the map is in the map's own title bar.
 - `src/lib/drillholes/package.ts` reads and checks a package, `sites.ts` turns it
   into map records and logs (both free of DOM access), `packageStore.ts` keeps it.
 - `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts`, `geometry.ts`, `ground.ts`, `depthView.ts`,
-  `estimate.ts`, `shells.ts` (each run in a worker beside it) and `summary.ts` hold the rules
+  `estimate.ts`, `shells.ts`, `layers.ts` (each run in a worker beside it) and `summary.ts` hold the rules
   above, tested in `analysis.test.ts` and `summary.test.ts`.
 - `src/pages/dev-drillholes/` holds the opening screen and the explorer:
   `HoleBar.tsx` and `Findings.tsx` (the open record and its warnings),
-  `Underground.tsx`, `EstimateNote.tsx`, `ViewSettings.tsx`, `ViewKey.tsx`, `paints.ts` (colours and the key) and `holesScene.ts` (3D), `Geophysics.tsx`, `DepthLog.tsx` and
+  `Underground.tsx`, `EstimateNote.tsx`, `LayersNote.tsx`, `ViewSettings.tsx`, `LayerSettings.tsx`, `ViewKey.tsx`, `paints.ts` (colours and the key) and `holesScene.ts` (3D), `Geophysics.tsx`, `DepthLog.tsx` and
   `LogStrip.tsx` (best intervals and the log), and `ReportCharts.tsx`. The metal,
   colours and marked depth the panes share live in `useHoles.ts`. The table is
   `BcerTable`.
