@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, expect, it, vi } from 'vitest'
 import { FigureMenu } from '@/components/FigureMenu'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { Slider } from '@/components/ui/slider'
+import { PlaybackControls } from '@/components/ui/playback-controls'
 import { IDLE_SKETCH } from '@/lib/geo/mapSketch'
 import { paletteContrast } from '@/lib/paletteScale'
 import { figureArtwork, figureFile, readAnalysis } from '@/lib/reportFigure'
@@ -70,7 +70,7 @@ it('exports annual permit files separately from the cumulative cutoff on the map
   expect(svg).toContain(label)
   expect(svg).toContain(completions.asOf)
   expect(plot.props['aria-valuetext']).toBe(label)
-  expect(screen.root.findByType(Slider).props.formatValue(2025)).toBe(label)
+  expect(screen.root.findByType(PlaybackControls).props.valueText).toBe(label)
   expect(panel.unit).toBe('Permits')
   expect(panel.series[0].points).toContainEqual({ x: 2025, y: 7 })
 })
