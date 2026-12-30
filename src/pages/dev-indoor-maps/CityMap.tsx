@@ -85,8 +85,8 @@ import {
 import type { JourneyFloors } from './tripShape'
 import { reviewEntrances, type Entrance } from './entrances'
 import type { Walking, Stop, XY } from './walking'
+import { BuildingNumbers, type BuildingNumber } from './BuildingNumbers'
 import {
-  BuildingNumbers,
   createTrailData,
   groundTraces,
   TraceLines,
@@ -96,7 +96,6 @@ import {
   Pin,
   JourneyLayers,
   EntranceLayers,
-  type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
 import { markGroups, markKinds, onFloor, type CampusMark, type LabelGroup } from './campusMarks'

@@ -19,10 +19,14 @@ import { useRead } from '@/lib/state/web/hooks'
 import { appendSketchPoint, canFinishSketch, removeSketchVertex } from '@/lib/geo/mapSketch'
 import { viewerArcPoint, viewerConeFeatures } from '@/lib/geo/viewerCone'
 import { sweepOf } from '@/lib/photoMatching/photoPose'
+import type { MapLayersOverlay } from '@/components/ui/map'
+import { BuildingNumbers } from '../BuildingNumbers'
 import { CampusRoads } from '../CampusRoads'
 import { siteToMap } from '../campusSite'
 import { campusSiteAtom } from '../state/web'
 import { useDark } from '../useDark'
+import { useBuildingNames, useBuildingNumbers } from './useBuildingNumbers'
+import { buildingPlaces } from './handPlacing'
 import { levelName, placeOf, stateOf, states, type LibraryPhoto } from './library'
 import { stateColours, type PhotoColours } from './colourings'
 import type { Picking } from './ThingForm'
@@ -95,6 +99,17 @@ function Buildings({ dark }: { dark: boolean }) {
         lineWidth={1}
         interactive={false}
       />
+    )
+  )
+}
+
+/** Signs only: a click on one is a click on the building under it. */
+function Numbers({ names, placing }: { names: boolean; placing: boolean }) {
+  const { data: site } = useRead(campusSiteAtom)
+  const numbers = useMemo(() => site && buildingPlaces(site), [site])
+  return (
+    numbers && (
+      <BuildingNumbers numbers={numbers} names={names ? 'room' : 'hover'} cursor={placing ? 'crosshair' : undefined} />
     )
   )
 }
@@ -218,6 +233,7 @@ export function PhotoLibraryMap({
   onPlaceThing,
   onLine,
   onTurn,
+  overlays = [],
 }: {
   photos: readonly LibraryPhoto[]
   walks: readonly Walk[]
@@ -257,7 +273,11 @@ export function PhotoLibraryMap({
   /** A line as it is drawn, and whether it is done. */
   onLine: (points: LngLat[], done: boolean) => void
   onTurn: (bearing: number) => void
+  /** More switches for the map's layers button, after the building numbers. */
+  overlays?: readonly MapLayersOverlay[]
 }) {
+  const [numbered, setNumbered] = useBuildingNumbers()
+  const [withNames, setWithNames] = useBuildingNames()
   const placing = !!picking
   const line = picking?.what === 'line' ? picking.points : undefined
   const dark = useDark()
@@ -387,7 +407,24 @@ export function PhotoLibraryMap({
       maxZoom={21}
       controls={
         <MapControls position="bottom-right" showCompass>
-          <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={setBase} />
+          <MapBasemapControl
+            label="Map layers"
+            choices={IMAGERY_BASEMAPS}
+            value={base}
+            onChange={setBase}
+            overlays={[
+              { id: 'numbers', label: 'Building numbers', checked: numbered, onCheckedChange: setNumbered },
+              {
+                id: 'names',
+                label: 'Building names',
+                description: 'Off, a name shows as you point at its number',
+                checked: withNames && numbered,
+                disabled: !numbered,
+                onCheckedChange: setWithNames,
+              },
+              ...overlays,
+            ]}
+          />
         </MapControls>
       }
     >
@@ -398,6 +435,7 @@ export function PhotoLibraryMap({
           <Buildings dark={dark} />
         </>
       )}
+      {numbered && <Numbers names={withNames} placing={placing} />}
       {looked && (
         <MapFillLayer
           data={looked}

@@ -1,5 +1,6 @@
 /** The photos of a list as a table: what it is searched and sorted to is what the workplace goes through. */
 import { useEffect, useMemo, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
 import { textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, useMapTable, useMapTableState } from '@/components/map/useMapTable'
 import { fixLine, fixStates } from '../fixes'
@@ -10,6 +11,7 @@ export function PhotoTable({
   label,
   urls,
   open,
+  answered,
   loading,
   titleBar,
   onOpen,
@@ -22,6 +24,8 @@ export function PhotoTable({
   urls: ReadonlyMap<string, string>
   /** The photo that is open. */
   open?: string
+  /** Those that were answered since the list was opened, and are only still here to be looked at again. */
+  answered: ReadonlySet<string>
   loading: boolean
   /** The panel's own buttons, at the end of the table's bar. */
   titleBar: ReactNode
@@ -35,12 +39,12 @@ export function PhotoTable({
         id: 'picture',
         header: 'Photo',
         width: 118,
-        getValue: ({ id }: LibraryPhoto) =>
-          urls.has(id) ? (
-            <img src={urls.get(id)} alt="" loading="lazy" className="h-7 w-10 rounded object-cover" />
-          ) : (
-            ''
-          ),
+        getValue: ({ id }: LibraryPhoto) => (
+          <span className="flex items-center gap-2">
+            {urls.has(id) && <img src={urls.get(id)} alt="" loading="lazy" className="h-7 w-10 rounded object-cover" />}
+            {answered.has(id) && <Check className="size-4 shrink-0" role="img" aria-label="Done now" />}
+          </span>
+        ),
         getSearchValue: () => '',
         getExportValue: ({ id }: LibraryPhoto) => id,
         exportHeader: 'Id',
@@ -59,7 +63,7 @@ export function PhotoTable({
       textColumn<LibraryPhoto>('file', 'File', ({ name }) => name, { width: 200, defaultHidden: true }),
       textColumn<LibraryPhoto>('credit', 'Credit', ({ credit }) => credit, { width: 200, defaultHidden: true }),
     ],
-    [urls],
+    [urls, answered],
   )
   const sources = useMemo(
     () => [

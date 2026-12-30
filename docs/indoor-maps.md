@@ -5190,7 +5190,15 @@ from another. The panels can be resized, hidden or made full screen, and **View*
 
 - **Lists:** no place yet, only an area known, changed (please look), needs correction, placed now, and all photos (`desk/deskList.ts`).
 - **The table decides what comes next.** Search or sort it, and **Previous**, **Next** and **Save and next** follow what it shows. With the
-  table hidden they follow the list. A photo that leaves its list once answered is followed by the one that came up into its place.
+  table hidden they follow the list.
+- **A photo that was answered stays in the table**, ticked and at its place, until another list is opened or the workplace is left. It
+  can be opened again to put right, and **Save and next** passes over it. The number beside the list's name counts those that still wait.
+- **Hotkeys:** A saves and goes to the next, S skips, and the left and right arrows go through the photos. **Hotkeys** on the View tab sets
+  a letter, digit or sign for each command (`desk/deskKeys.ts`), kept in the browser. Keys that the map uses (N, U, R, ?) are refused. They
+  do nothing while something is typed. After a floor or direction is chosen they work at once.
+- **Building numbers** are on the map (`BuildingNumbers.tsx`, the same as the campus map's, and one switch for both), with each name as the
+  pointer is on its number. They are signs only: a click on one places the photo there. The ribbon and the map's layers button turn them off,
+  and the layers button can keep every name on (**Building names**) and bring in the other photos.
 - **Tabs:** _Place_ asks where it was taken, _About it_ has its words and floor, _Correction_ has what is off. The map takes a click only on _Place_.
 - **An answer that is not saved is kept** while the page is open, also when another photo is opened or the workplace is left.
 - Each panel has one line at its top. The photo's has its name, with **Open in a new tab** behind the three dots when it is narrow, and the

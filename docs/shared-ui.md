@@ -1288,7 +1288,10 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   this browser. `MapBasemapControl` is the Basemap button for a map's
   `MapControls`, given its `choices`, the page's `value` and `onChange`, and any
   `overlays` to list under them: every page that offers a basemap uses it,
-  never its own `MapLayersControl` of basemaps. `BASEMAP_CHOICES` adds None
+  never its own `MapLayersControl` of basemaps. Its list lies over whatever is beside a small map or
+  tile (`OverTheEdge`, `over-the-edge.tsx`, in the browser's top layer) and moves up to stay in the
+  window; a panel of `MapLayersControl` used directly takes `<OverTheEdge />` as a child for the same.
+  `BASEMAP_CHOICES` adds None
   (`PLAIN_BASEMAP`, choice type `BasemapChoice`) to Map and Satellite: a plain
   background in each theme, given to the map as `styles={basemapStyles(value)}`
   (`undefined` for Map and Satellite, which keep the app's own map). None

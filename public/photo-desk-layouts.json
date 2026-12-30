@@ -46,7 +46,7 @@
             },
             {
               "label": "Map",
-              "items": ["others"]
+              "items": ["numbers", "others"]
             },
             {
               "label": "Compare",
@@ -101,7 +101,7 @@
             },
             {
               "label": "Map",
-              "items": ["others"]
+              "items": ["numbers", "others"]
             },
             {
               "label": "Layout",
@@ -110,7 +110,7 @@
             {
               "label": "Workspace",
               "rows": 2,
-              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen", "keys"]
             }
           ]
         }

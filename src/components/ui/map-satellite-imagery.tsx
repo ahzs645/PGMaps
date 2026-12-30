@@ -4,6 +4,7 @@ import type { StyleSpecification } from 'maplibre-gl'
 import { BasemapThumbnailLabel } from '@/components/ui/basemap-thumbnail'
 import { MapLayersControl, useMap, type MapLayersBasemap, type MapLayersOverlay } from '@/components/ui/map'
 import { MapRasterLayer } from '@/components/ui/map-layers'
+import { OverTheEdge } from '@/components/ui/over-the-edge'
 import { PLAIN_MAP_RASTER_TILES } from '@/lib/geo/basemapThumbnail'
 import type { BasemapWithTopo, ImageryBasemap } from './imagery-basemap'
 
@@ -114,6 +115,7 @@ export function MapBasemapControl<T extends BasemapChoice | BasemapWithTopo>({
     >
       <MapLayersControl label={label} basemaps={choices} basemap={value} onBasemapChange={onChange} overlays={overlays}>
         {children}
+        <OverTheEdge />
       </MapLayersControl>
     </div>
   )

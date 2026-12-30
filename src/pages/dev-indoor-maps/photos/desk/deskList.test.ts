@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryPhoto } from '../library'
-import { around, listOf, photosOn, readDeskList } from './deskList'
+import { around, listOf, nextWaiting, photosOn, readDeskList, staying } from './deskList'
 
 const camera = { lng: -122.8, lat: 53.9, altitudeMeters: 780, bearing: 0, pitch: 0, roll: 0, hfov: 60 }
 const fix = (state: 'open' | 'look') => ({ state, about: 'camera' as const, asked: '' })
@@ -29,6 +29,25 @@ describe('the lists of the photo workplace', () => {
     expect(readDeskList('look')).toBe('look')
     expect(readDeskList('nonsense')).toBe('unplaced')
     expect(readDeskList(null)).toBe('unplaced')
+  })
+  it('keeps a photo that was answered at its place until the list is left', () => {
+    const [none, wrong, area] = photos
+    const seen = new Set(['none', 'wrong'])
+    const placed = { ...none, spot: { lng: -122.8, lat: 53.9 } }
+    const after = [placed, ...photos.slice(1)]
+    const left = photosOn('unplaced', after, [placed])
+    expect(left).toEqual([wrong])
+    expect(staying('unplaced', after, left, seen)).toEqual([placed, wrong])
+    expect(staying('unplaced', after, left, new Set(['wrong']))).toBe(left)
+    // A correction that is done stays where it was shown.
+    const fixed = photos.map((photo) => (photo === wrong ? { ...photo, fix: undefined } : photo))
+    expect(staying('open', fixed, [], new Set(['wrong'])).map(({ id }) => id)).toEqual(['wrong'])
+    expect(staying('placed', after, [placed], new Set(['area']))).toEqual([placed])
+    // What was answered is passed over.
+    const waits = (id: string) => id !== 'wrong'
+    expect(nextWaiting([none, wrong, area], 'none', waits)).toBe('area')
+    expect(nextWaiting([none, wrong, area], 'area', waits)).toBe('none')
+    expect(nextWaiting([none, wrong], 'none', waits)).toBeUndefined()
   })
   it('goes on from where a photo was once it has left the list', () => {
     const [a, b, c] = photos

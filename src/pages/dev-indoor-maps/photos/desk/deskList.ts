@@ -31,6 +31,30 @@ export function photosOn(list: DeskList, photos: readonly LibraryPhoto[], placed
 }
 
 /**
+ * The same with those that were on it since it was opened (`seen`), each at its place: a photo that was just answered
+ * stays to be looked at again, until the list is left. Only a list in the library's order is in that order again; the
+ * corrections have the order they were first shown in.
+ */
+export function staying(
+  list: DeskList,
+  photos: readonly LibraryPhoto[],
+  now: readonly LibraryPhoto[],
+  seen: ReadonlySet<string>,
+) {
+  const still = new Set(now.map(({ id }) => id))
+  if (list === 'all' || list === 'placed' || photos.every(({ id }) => still.has(id) || !seen.has(id))) return now
+  if (list === 'unplaced' || list === 'area') return photos.filter(({ id }) => still.has(id) || seen.has(id))
+  const byId = new Map(photos.map((photo) => [photo.id, photo]))
+  return [...new Set([...seen, ...still])].flatMap((id) => byId.get(id) ?? [])
+}
+
+/** The photo to ask about after this one was answered: the next that still waits, from the first again after the last. */
+export function nextWaiting(steps: readonly LibraryPhoto[], id: string, waits: (id: string) => boolean) {
+  const at = steps.findIndex((photo) => photo.id === id)
+  return [...steps.slice(at + 1), ...steps.slice(0, Math.max(at, 0))].find((photo) => waits(photo.id))?.id
+}
+
+/**
  * The photos before and after the open one. One that has left its list, because it was answered, is stood in for by the
  * place it had there (`was`): the one that came up into it is next.
  */

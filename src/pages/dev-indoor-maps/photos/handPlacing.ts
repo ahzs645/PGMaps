@@ -147,23 +147,28 @@ const plain = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? []
 const place = ([lng, lat]: readonly number[]): Place => ({ lng, lat })
 const onFloor = (floor: Storey, at: readonly [number, number]) => place(onMap({ floor, at: [at[0], at[1]] }))
 
-/** Whole buildings, each at a place inside it: the number on the campus drawing can stand in a courtyard. */
+/** Each building at a place inside it: the number on the campus drawing can stand in a courtyard. */
+export const buildingPlaces = (site: Pick<CampusSite, 'origin' | 'metres' | 'buildings'>) =>
+  site.buildings.flatMap(({ id, parts }) => {
+    const middle = interiorPoint({ type: 'MultiPolygon', coordinates: parts })
+    return middle ? [{ id, at: siteToMap(site, middle) }] : []
+  })
+
+/** Whole buildings, by name or number. */
 function buildingsNamed(site: CampusSite, query: string): NamedPlace[] {
   const asked = plain(query).filter((word) => word !== 'building')
   if (!asked.length) return []
-  return site.buildings.flatMap(({ id, parts }): NamedPlace[] => {
+  return buildingPlaces(site).flatMap(({ id, at }): NamedPlace[] => {
     const name = buildingNames[id]
     if (!name) return []
     const own = plain(name)
     if (!asked.every((word) => word.padStart(2, '0') === id || own.some((w) => w.startsWith(word)))) return []
-    const middle = interiorPoint({ type: 'MultiPolygon', coordinates: parts })
-    if (!middle) return []
     return [
       {
         id: 'building ' + id,
         name,
         detail: `Building ${Number(id)}, floor not known`,
-        at: place(siteToMap(site, middle)),
+        at: place(at),
         level: 'indoors',
         building: id,
       },

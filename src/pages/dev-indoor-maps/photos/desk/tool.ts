@@ -1,4 +1,16 @@
-import { Check, ChevronLeft, ChevronRight, Columns2, FileText, Flag, HelpCircle, Images, MapPin } from 'lucide-react'
+import {
+  Building2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  FileText,
+  Flag,
+  HelpCircle,
+  Images,
+  Keyboard,
+  MapPin,
+} from 'lucide-react'
 import { defineStepTool, sharedCommands, stepCommand, type OwnCommand } from '@/components/interfaces/stepTool'
 import type { CommandDef } from '@/components/interfaces/workspaceKit'
 import type { TileColumnSpec, TiledWorkspaceConfig } from '@/components/ui/tiled-workspace'
@@ -12,13 +24,22 @@ export const deskCommands = {
   about: stepCommand('about', 'About it', FileText, 'What it shows, its building, who took it, and notes.'),
   fix: stepCommand('fix', 'Correction', Flag, 'What is off in its match, and what was done about it.'),
   previous: { label: 'Previous', icon: ChevronLeft, description: 'The photo before, as the table has them.' },
-  next: { label: 'Next', icon: ChevronRight, description: 'The next photo of the table. This one stays as it was.' },
+  next: {
+    label: 'Next',
+    icon: ChevronRight,
+    description: 'Skips to the next photo of the table. This one stays as it was.',
+  },
   save: { label: 'Save and next', icon: Check, description: 'Keeps the place, and goes on to the next photo.' },
   cannot: {
     label: 'Cannot be placed',
     icon: HelpCircle,
     altLabels: ['It can be placed'],
     description: 'Nobody can tell where it was taken. It leaves the list.',
+  },
+  numbers: {
+    label: 'Building numbers',
+    icon: Building2,
+    description: 'Shows the number and name of each building on the map.',
   },
   others: {
     label: 'Other photos',
@@ -30,6 +51,7 @@ export const deskCommands = {
     icon: Columns2,
     description: 'Opens it on the photo map with the 3D model beside it, to see whether they agree.',
   },
+  keys: { label: 'Hotkeys', icon: Keyboard, description: 'Shows the key of each command, and sets another one.' },
 } satisfies Record<string, CommandDef>
 export type DeskCommand = OwnCommand<keyof typeof deskCommands, DeskStep>
 
@@ -86,8 +108,10 @@ export const DESK_TOOL = defineStepTool({
     'next',
     'save',
     'cannot',
+    'numbers',
     'others',
     'beside',
+    'keys',
     'presets',
     'interfaceSwitch',
     'fullscreen',
@@ -98,8 +122,10 @@ export const DESK_TOOL = defineStepTool({
     next: 'start',
     save: 'start',
     cannot: 'start',
+    numbers: 'view',
     others: 'view',
     beside: 'view',
+    keys: 'more',
   },
   phoneHeaderTools: ['previous', 'next', 'save'],
 })

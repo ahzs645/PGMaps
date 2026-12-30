@@ -3,7 +3,7 @@
  * and the form, as panels under a ribbon, to go through many photos one after another. It has the same library, answers
  * and form as the photo map (`PhotoPages.tsx`), and stands in for its sidebar's *Place by hand* where there is room.
  */
-import { useCallback, useEffect, useEffectEvent, useId, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { CommandButton } from '@/components/interfaces/CommandButton'
@@ -18,7 +18,6 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { TileBarePane, TilePane } from '@/components/ui/tiled-workspace'
 import { coloursFor } from '../colourings'
 import { FixForm } from '../FixForm'
-import { nextOf } from '../handPlacing'
 import type { LibraryPhoto } from '../library'
 import { AskSomeone } from '../PlaceByHand'
 import { serverAt } from '../photoServer'
@@ -29,22 +28,31 @@ import { PhotoWords } from '../PhotoWords'
 import { SecondLook } from '../SecondLook'
 import type { Picking } from '../ThingForm'
 import { useCorrection } from '../useCorrection'
+import { useBuildingNumbers } from '../useBuildingNumbers'
 import { useAnswer } from '../usePlacing'
 import { floorHint } from '../walks'
-import { around, deskListNames, deskLists, photosOn, readDeskList, type DeskList } from './deskList'
+import {
+  around,
+  deskListNames,
+  deskLists,
+  nextWaiting,
+  photosOn,
+  readDeskList,
+  staying,
+  type DeskList,
+} from './deskList'
+import { keyName, type KeyedCommand } from './deskKeys'
 import { PhotoPane } from './PhotoPane'
 import { PhotoTable } from './PhotoTable'
 import { DESK_TOOL, type DeskCommand } from './tool'
+import { useDeskKeys, useKeyPresses } from './useDeskKeys'
 import { useFullPhoto } from './useFullPhoto'
 
+const KeysDialog = lazy(() => import('./KeysDialog'))
 const PICK: Picking = { what: 'photo' }
 const NOTHING: readonly never[] = []
 const COLOURS = coloursFor('side')
 const nothing = () => undefined
-/** Where the arrow keys already have work to do. */
-const ARROWS =
-  'input, textarea, select, canvas, [contenteditable="true"], [role="menu"], [role="listbox"], [role="slider"], [role="tab"], [role="separator"], [role="dialog"], [role="grid"], table'
-
 export default function PhotoDesk(pages: LibraryPages) {
   return <StepToolGate tool={DESK_TOOL}>{(opened) => <Desk {...pages} opened={opened} />}</StepToolGate>
 }
@@ -61,9 +69,20 @@ function Desk({
   const workspace = useStepWorkspace(DESK_TOOL, opened)
   const { step } = workspace
   const form = useId()
+  const [numbered, setNumbered] = useBuildingNumbers()
   const [params, setParams] = useSearchParams()
   const list = readDeskList(params.get('desk'))
-  const onList = useMemo(() => photosOn(list, photos, placing.placed), [list, photos, placing.placed])
+  const waiting = useMemo(() => photosOn(list, photos, placing.placed), [list, photos, placing.placed])
+  /** All that were on the list since it was opened. */
+  const [seen, setSeen] = useState<{ list: DeskList; ids: ReadonlySet<string> }>({ list, ids: new Set() })
+  if (seen.list !== list) setSeen({ list, ids: new Set(waiting.map(({ id }) => id)) })
+  else if (waiting.some(({ id }) => !seen.ids.has(id)))
+    setSeen({ list, ids: new Set([...seen.ids, ...waiting.map(({ id }) => id)]) })
+  const onList = useMemo(() => staying(list, photos, waiting, seen.ids), [list, photos, waiting, seen.ids])
+  const answered = useMemo(() => {
+    const still = new Set(waiting.map(({ id }) => id))
+    return new Set(onList.flatMap(({ id }) => (still.has(id) ? [] : [id])))
+  }, [waiting, onList])
   /** The table's own order, while it is open. */
   const [shown, setShown] = useState<readonly LibraryPhoto[]>()
   const steps = useMemo(() => {
@@ -104,21 +123,11 @@ function Desk({
   const busy = !!reading || search.looking !== undefined
   const canSave = placingNow && !busy && !!answer?.draft.at
 
+  /** The next that waits for an answer. After the last one this one stays open. */
+  const goOn = ({ id }: LibraryPhoto) => nextWaiting(steps, id, (one) => !answered.has(one)) ?? id
   function save() {
     if (!photo || !answer || !canSave) return
-    // Asked before it is kept, as it leaves the list with it.
-    const next = nextOf(steps, photo.id)
-    if (placing.save(photo, answer)) go({ photo: next })
-  }
-  function run(id: DeskCommand) {
-    if (id === 'previous') open(before)
-    else if (id === 'next') open(after)
-    else if (id === 'save') save()
-    else if (id === 'others') placing.setOthersToo(!placing.othersToo)
-    else if (id === 'cannot' && photo) {
-      const next = nextOf(steps, photo.id)
-      if (placing.cannot(photo)) go({ photo: next })
-    } else if (id === 'beside' && photo) leave({ photo: photo.id, beside: 'pane' })
+    if (placing.save(photo, answer)) go({ photo: goOn(photo) })
   }
   const leave = (next: Record<string, string>) =>
     setParams(() => {
@@ -127,31 +136,43 @@ function Desk({
       for (const [key, value] of Object.entries(next)) now.set(key, value)
       return now
     })
+  const [keysOpen, setKeysOpen] = useState(false)
+  const [keys, setKeys] = useDeskKeys()
+  function run(id: DeskCommand) {
+    if (id === 'previous') open(before)
+    else if (id === 'next') open(after)
+    else if (id === 'save') save()
+    else if (id === 'numbers') setNumbered(!numbered)
+    else if (id === 'others') placing.setOthersToo(!placing.othersToo)
+    else if (id === 'cannot' && photo) {
+      if (placing.cannot(photo)) go({ photo: goOn(photo) })
+    } else if (id === 'keys') setKeysOpen(true)
+    else if (id === 'beside' && photo) leave({ photo: photo.id, beside: 'pane' })
+  }
   const none = { disabled: !photo, reason: 'No photo is open.' }
+  const shortcut = (id: KeyedCommand) => keys[id] && keyName(keys[id])
+  const withArrow = (id: KeyedCommand, arrow: string) => [shortcut(id), arrow].filter(Boolean).join(' or ')
   const commandStates: Record<DeskCommand, CommandState> = {
-    previous: { disabled: !before, shortcut: '←' },
-    next: { disabled: !after || after === photo, shortcut: '→' },
+    previous: { disabled: !before, shortcut: withArrow('previous', '←') },
+    next: { disabled: !after || after === photo, shortcut: withArrow('next', '→') },
     save: {
       disabled: !canSave,
       reason: placingNow ? 'Say first where it was taken.' : 'Open Place first.',
-      shortcut: 'Enter',
+      shortcut: [shortcut('save'), 'Enter'].filter(Boolean).join(' or '),
     },
-    cannot: { ...none, label: photo?.cannotPlace ? 'It can be placed' : undefined },
-    others: { pressed: placing.othersToo },
-    beside: { disabled: !photo?.camera, reason: 'It needs a place and a direction first.' },
+    cannot: { ...none, shortcut: shortcut('cannot'), label: photo?.cannotPlace ? 'It can be placed' : undefined },
+    numbers: { pressed: numbered, shortcut: shortcut('numbers') },
+    others: { pressed: placing.othersToo, shortcut: shortcut('others') },
+    beside: {
+      disabled: !photo?.camera,
+      reason: 'It needs a place and a direction first.',
+      shortcut: shortcut('beside'),
+    },
+    keys: {},
   }
-  const onArrow = useEffectEvent((event: KeyboardEvent) => {
-    const to = event.key === 'ArrowRight' ? after : event.key === 'ArrowLeft' ? before : undefined
-    if (!to || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return
-    if (event.target instanceof Element && event.target.closest(ARROWS)) return
-    event.preventDefault()
-    open(to)
+  useKeyPresses(keys, (id) => {
+    if (!commandStates[id].disabled) run(id)
   })
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => onArrow(event)
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
-  }, [])
 
   const button = (id: DeskCommand, primary = false) => (
     <CommandButton
@@ -195,131 +216,155 @@ function Desk({
     </Button>
   )
   return (
-    <StepWorkspace
-      state={workspace}
-      back={back}
-      place={deskLists[list]}
-      status={
-        reading
-          ? `${reading.doing} photos…`
-          : placing.placed.length
-            ? `${placing.placed.length} placed now`
-            : (count ?? 'No photo open')
-      }
-      notice={workspaceNotice(notes.length ? { text: notes[0], error: true } : undefined)}
-      widgets={{ list: picker('h-7 w-56 text-xs') }}
-      states={commandStates}
-      presentations={{ save: { captionFrom: 'lg', emphasis: 'primary' } }}
-      onCommand={run}
-      steps={{
-        place:
-          photo && answer ? (
-            <>
-              <PlaceForm id={form} photo={photo} answer={answer} busy={busy} goesOn onDraft={placing.say} onSave={save}>
-                {/* So that Enter in a field keeps it: the button itself runs the command. */}
-                <button type="submit" hidden />
-                {button('save', true)}
-                {button('cannot')}
-              </PlaceForm>
-              <SecondLook
-                placed={placing.placed}
-                search={search}
-                urls={urls}
-                open={photo.id}
+    <>
+      <StepWorkspace
+        state={workspace}
+        back={back}
+        place={deskLists[list]}
+        status={
+          reading
+            ? `${reading.doing} photos…`
+            : placing.placed.length
+              ? `${placing.placed.length} placed now`
+              : (count ?? 'No photo open')
+        }
+        notice={workspaceNotice(notes.length ? { text: notes[0], error: true } : undefined)}
+        widgets={{ list: picker('h-7 w-56 text-xs') }}
+        states={commandStates}
+        presentations={{ save: { captionFrom: 'lg', emphasis: 'primary' } }}
+        onCommand={run}
+        steps={{
+          place:
+            photo && answer ? (
+              <>
+                <PlaceForm
+                  id={form}
+                  photo={photo}
+                  answer={answer}
+                  busy={busy}
+                  goesOn
+                  onDraft={placing.say}
+                  onSave={save}
+                >
+                  {/* So that Enter in a field keeps it: the button itself runs the command. */}
+                  <button type="submit" hidden />
+                  {button('save', true)}
+                  {button('cannot')}
+                </PlaceForm>
+                <SecondLook
+                  placed={placing.placed}
+                  search={search}
+                  urls={urls}
+                  open={photo.id}
+                  busy={busy}
+                  onChoose={(id) => go({ photo: id })}
+                />
+                {serverAt && (
+                  <SidebarSection>
+                    <AskSomeone />
+                  </SidebarSection>
+                )}
+              </>
+            ) : (
+              nobody
+            ),
+          about: photo ? (
+            <SidebarSection title="About it" className="space-y-2">
+              <PhotoWords
+                key={photo.id}
+                photo={photo}
+                hint={floorHint(photo, photos)}
                 busy={busy}
-                onChoose={(id) => go({ photo: id })}
+                onChange={(patch) => change(photo.id, patch)}
               />
-              {serverAt && (
-                <SidebarSection>
-                  <AskSomeone />
-                </SidebarSection>
-              )}
-            </>
+            </SidebarSection>
           ) : (
             nobody
           ),
-        about: photo ? (
-          <SidebarSection title="About it" className="space-y-2">
-            <PhotoWords
-              key={photo.id}
-              photo={photo}
-              hint={floorHint(photo, photos)}
-              busy={busy}
-              onChange={(patch) => change(photo.id, patch)}
-            />
-          </SidebarSection>
-        ) : (
-          nobody
-        ),
-        fix: photo ? (
-          <SidebarSection title="Correction">
-            <FixForm key={photo.id} correction={correction} />
-          </SidebarSection>
-        ) : (
-          nobody
-        ),
-      }}
-      views={{
-        photo: (
-          <PhotoPane photo={photo} url={url} count={count}>
-            {nobody}
-          </PhotoPane>
-        ),
-        map: (
-          <TilePane
-            title="Map"
-            aside={
-              placingNow && photo
-                ? answer?.draft.at
-                  ? 'Click again to move it'
-                  : 'Click where it was taken'
-                : undefined
-            }
-          >
-            {() => (
-              <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
-                <PhotoLibraryMap
-                  photos={placing.othersToo ? photos : NOTHING}
-                  walks={NOTHING}
-                  things={NOTHING}
+          fix: photo ? (
+            <SidebarSection title="Correction">
+              <FixForm key={photo.id} correction={correction} />
+            </SidebarSection>
+          ) : (
+            nobody
+          ),
+        }}
+        views={{
+          photo: (
+            <PhotoPane photo={photo} url={url} count={count}>
+              {nobody}
+            </PhotoPane>
+          ),
+          map: (
+            <TilePane
+              title="Map"
+              aside={
+                placingNow && photo
+                  ? answer?.draft.at
+                    ? 'Click again to move it'
+                    : 'Click where it was taken'
+                  : undefined
+              }
+            >
+              {() => (
+                <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
+                  <PhotoLibraryMap
+                    photos={placing.othersToo ? photos : NOTHING}
+                    walks={NOTHING}
+                    things={NOTHING}
+                    urls={urls}
+                    colouring={COLOURS}
+                    showSeen={false}
+                    chosen={asPlaced}
+                    named={answer?.named?.id}
+                    shots={NOTHING}
+                    onShot={nothing}
+                    picking={placingNow && photo ? PICK : undefined}
+                    locked={!placingNow || busy}
+                    half={false}
+                    onChoose={([id]) => id && go({ photo: id })}
+                    onChooseThing={nothing}
+                    onPlace={(to) => placingNow && answer && !busy && placing.move(answer, to)}
+                    onPlaceThing={nothing}
+                    onLine={nothing}
+                    onTurn={(bearing) => answer && placing.turn(answer, bearing)}
+                    overlays={[
+                      {
+                        id: 'others',
+                        label: 'Other photos',
+                        checked: placing.othersToo,
+                        onCheckedChange: placing.setOthersToo,
+                      },
+                    ]}
+                  />
+                </div>
+              )}
+            </TilePane>
+          ),
+          table: (
+            <TileBarePane title="Table">
+              {(fullscreen) => (
+                <PhotoTable
+                  photos={onList}
+                  label={deskLists[list]}
                   urls={urls}
-                  colouring={COLOURS}
-                  showSeen={false}
-                  chosen={asPlaced}
-                  named={answer?.named?.id}
-                  shots={NOTHING}
-                  onShot={nothing}
-                  picking={placingNow && photo ? PICK : undefined}
-                  locked={!placingNow || busy}
-                  half={false}
-                  onChoose={([id]) => id && go({ photo: id })}
-                  onChooseThing={nothing}
-                  onPlace={(to) => placingNow && answer && !busy && placing.move(answer, to)}
-                  onPlaceThing={nothing}
-                  onLine={nothing}
-                  onTurn={(bearing) => answer && placing.turn(answer, bearing)}
+                  open={photo?.id}
+                  answered={answered}
+                  loading={!library.photos}
+                  titleBar={fullscreen}
+                  onOpen={(id) => go({ photo: id })}
+                  onShown={setShown}
                 />
-              </div>
-            )}
-          </TilePane>
-        ),
-        table: (
-          <TileBarePane title="Table">
-            {(fullscreen) => (
-              <PhotoTable
-                photos={onList}
-                label={deskLists[list]}
-                urls={urls}
-                open={photo?.id}
-                loading={!library.photos}
-                titleBar={fullscreen}
-                onOpen={(id) => go({ photo: id })}
-                onShown={setShown}
-              />
-            )}
-          </TileBarePane>
-        ),
-      }}
-    />
+              )}
+            </TileBarePane>
+          ),
+        }}
+      />
+      {keysOpen && (
+        <Suspense>
+          <KeysDialog keys={keys} onChange={setKeys} onClose={() => setKeysOpen(false)} />
+        </Suspense>
+      )}
+    </>
   )
 }

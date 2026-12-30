@@ -30,7 +30,8 @@ The kit has no keyboard shortcuts of its own. A command's `shortcut` only shows 
 tooltip. The campus editor listens for its keys in `editor/useEditorKeys.ts`, decides what they
 mean in `editor/editorKeys.ts` (no DOM), and gives the single letters to the map's own list with
 `MapPageKeyBindings`. Its search, checks and selection come from the steps through
-`editor/registry.ts`; see [indoor-maps.md](indoor-maps.md#the-campus-editor).
+`editor/registry.ts`; see [indoor-maps.md](indoor-maps.md#the-campus-editor). The photo workplace has
+keys that a person can set (`photos/desk/deskKeys.ts`, `useDeskKeys.ts`, `KeysDialog.tsx`).
 
 ## What is shared and what each tool brings
 
