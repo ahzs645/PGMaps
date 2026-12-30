@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Database, ExternalLink, UtilityPole, X } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { SidebarSection, MapSidebarShell, KeyValueRows } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -156,7 +157,7 @@ export function LineInfo({
             {nearby.name} · {nearby.asset}
           </p>
           <p className="text-xs text-muted-foreground">
-            <span style={{ color: status.color }}>{status.risk}</span> · {timeSteps[hour * 4].label}
+            <span style={{ color: cssPictureColour(status.color) }}>{status.risk}</span> · {timeSteps[hour * 4].label}
           </p>
         </SidebarSection>
       )}
@@ -257,7 +258,6 @@ export function SourcesDialog({ onClose, onView }: { onClose: () => void; onView
     : sources
   return (
     <DialogShell
-      theme="dark"
       title="Data sources and gaps"
       subtitle={pg ? 'Prince George, BC' : 'Robson Valley · McBride, BC'}
       onClose={onClose}

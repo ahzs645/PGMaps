@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { describe, expect, it } from 'vitest'
-import { HISTORY_ID, parserUrl, recoverParserRows, SourceFormatError } from './source'
-import { areaId, pstTime, STATION_COLUMNS, toArea, toHistory, toStation } from './records'
-import { aqhiIndex, aqhiLabel, classify, viewById, VIEWS } from './views'
+import { HISTORY_ID, parserUrl, recoverParserRows, SourceFormatError } from '@/lib/airQuality/source'
+import { areaId, pstTime, STATION_COLUMNS, toArea, toHistory, toStation } from '@/lib/airQuality/records'
+import { aqhiIndex, aqhiLabel } from '@/lib/airQuality/aqhi'
+import { classify, viewById, VIEWS } from './views'
 import { areaRecords, classCounts, classMatches, recordsCsv, startFrame, stationRecords, summarize } from './dashboard'
 import { legendValue } from './Legend'
 

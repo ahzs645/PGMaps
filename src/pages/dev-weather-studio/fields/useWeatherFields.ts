@@ -7,7 +7,7 @@ import { weatherAnnotations } from './annotations'
 import { windTrails } from './particles'
 import { readFieldView, softenOverCities, type FieldView } from './view'
 import type { FieldSettings } from './scales'
-import { usePictureLight } from '../picture'
+import { usePictureLight } from '@/lib/theme/picture'
 
 type MapFrame = ForecastFrame | MiltonWindFrame
 

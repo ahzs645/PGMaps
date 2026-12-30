@@ -1,3 +1,4 @@
+import { USGS_WEEK_URL } from '@/lib/feeds/services'
 import {
   features,
   number,
@@ -11,8 +12,6 @@ import {
   type Props,
 } from './records'
 import { readJson } from './transport'
-
-export const USGS_URL = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson'
 
 export interface Earthquake extends HazardRecord {
   eventId: string
@@ -97,6 +96,6 @@ export function readEarthquakes(data: Props, now: number): HazardFeed {
 }
 
 export async function earthquakes(signal: AbortSignal) {
-  const { json } = await readJson(USGS_URL, signal)
+  const { json } = await readJson(USGS_WEEK_URL, signal)
   return readEarthquakes(json, Date.now())
 }

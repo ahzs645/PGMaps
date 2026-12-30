@@ -17,7 +17,8 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { useRead } from '@/lib/state/web/hooks'
 import { historyAtom } from './state/air'
 import { historyFields, historyRows, maxObserved } from './dashboard'
-import { aqhiColor, fieldLabel, fieldUnit, OBJECTIVES, AQHI_COLORS } from './views'
+import { aqhiColor, AQHI_COLORS } from '@/lib/airQuality/aqhi'
+import { fieldLabel, fieldUnit, OBJECTIVES } from './views'
 import { dayTick, hourTip } from './time'
 
 const HOUR = 3_600_000

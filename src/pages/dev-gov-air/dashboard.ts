@@ -1,20 +1,9 @@
 import { toCsv } from '@pgmaps/geo-toolkit/export'
 import type { BBox } from '@pgmaps/geo-toolkit/calculations'
 import type { TimelineRow } from '@pgmaps/geo-toolkit/visualizations/react'
-import type { AqhiArea, History, Station } from './records'
-import {
-  aqhiCategory,
-  aqhiColor,
-  aqhiIndex,
-  aqhiLabel,
-  byFieldOrder,
-  classify,
-  FIELDS,
-  fieldLabel,
-  fieldUnit,
-  isDirection,
-  type AirView,
-} from './views'
+import type { AqhiArea, History, Station } from '@/lib/airQuality/records'
+import { aqhiCategory, aqhiColor, aqhiIndex, aqhiLabel } from '@/lib/airQuality/aqhi'
+import { byFieldOrder, classify, FIELDS, fieldLabel, fieldUnit, isDirection, type AirView } from './views'
 
 /** The AQHI period the map shows: the observation, or one of the four forecasts by position. */
 export type Period = 'now' | '0' | '1' | '2' | '3'

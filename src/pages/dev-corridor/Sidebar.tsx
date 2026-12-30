@@ -1,4 +1,5 @@
 import { ArrowLeft, Check, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Navigation, X } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { FormField, SelectField } from '@/components/ui/form-field'
@@ -7,9 +8,9 @@ import { ResultRow } from '@/components/ui/result-list'
 import { ConditionRow, RiskBadge, Trend, type Scene } from './ConditionUI'
 import { useLine } from './transmission'
 import { locationAt, reading, timeSteps, type Condition } from './scenario'
+import type { Plans } from './state/visit'
 
-type Plan = { method: string; time: string }
-export type Plans = Record<string, Plan>
+export type { Plans } from './state/visit'
 interface Props {
   scene: Scene
   onHover: (condition: Condition | null) => void
@@ -35,7 +36,6 @@ export function PlanDialog({
       title={plan ? 'Edit mission' : 'New mission'}
       subtitle={condition.action}
       onClose={onClose}
-      theme="dark"
       className="!max-w-md"
       footer={
         <div className="flex justify-end gap-2">
@@ -83,7 +83,7 @@ export function PlanDialog({
             name="time"
             required
             defaultValue={plan?.time ?? '14:00'}
-            className="w-full rounded-md border bg-background p-2 text-sm [color-scheme:dark]"
+            className="w-full rounded-md border bg-background p-2 text-sm"
           />
         </FormField>
         <p className="text-xs text-muted-foreground">
@@ -164,7 +164,7 @@ function Details({ scene, condition, plans, onPlan }: Props & { condition: Condi
         </div>
         <div className="cw-metric">
           <div>
-            <strong style={{ color }}>{value}</strong> {condition.unit}
+            <strong style={{ color: cssPictureColour(color) }}>{value}</strong> {condition.unit}
             <div>{condition.metric}</div>
           </div>
           <span>{timeSteps[hour * 4].label}</span>

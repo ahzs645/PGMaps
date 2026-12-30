@@ -1,4 +1,4 @@
-import { usePictureLight } from '../picture'
+import { usePictureLight } from '@/lib/theme/picture'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, CircleHelp, PanelLeftClose, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'

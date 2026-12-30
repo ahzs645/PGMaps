@@ -325,7 +325,6 @@ function SiteView({ condition, site, onBack }: { condition: TwinCondition; site:
         showLoadingOverlay={false}
         interactive={false}
         styles={satelliteRelief}
-        theme="dark"
       >
         <MapLineLayer
           data={lines}

@@ -1,4 +1,5 @@
-import { PatternZones, SECTION_TIP, SectionPlot, sectionFigure, type Layer, type Rule } from '@/lib/section'
+import { PatternZones, SECTION_TIP, sectionFigure, type Layer, type Rule } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { levelColors } from './model'
 import { isPast, yearKind, type LimitRecord, type RawYear } from './record'
 
@@ -106,7 +107,7 @@ export function RecordChart(props: Props) {
     return { value, label: String(value) }
   })
   return (
-    <SectionPlot
+    <CorridorPlot
       label={titleOf(props)}
       layers={[
         ...layersOf(record, past, { size }, hang),
@@ -127,15 +128,26 @@ export function RecordChart(props: Props) {
       ]}
       xAxis={{ ticks }}
       yAxis={{ ticks: [limits.high, limits.medium].map((value) => ({ value, label: String(value) })) }}
-      ink={{ text: '#8c9196' }}
       stops={years.map(([year]) => year)}
       describe={(at) => (at === null ? titleOf(props) : words(at))}
       tip={(at) => words(at)}
       tipClassName={`${SECTION_TIP} max-w-48`}
       within={(frame) => (
         <>
-          <PatternZones frame={frame} spans={spans('none')} pattern="hatch" color="#ffffff" opacity={0.45} />
-          <PatternZones frame={frame} spans={spans('part')} pattern="dots" color="#ffffff" opacity={0.45} />
+          <PatternZones
+            frame={frame}
+            spans={spans('none')}
+            pattern="hatch"
+            color="hsl(var(--foreground))"
+            opacity={0.45}
+          />
+          <PatternZones
+            frame={frame}
+            spans={spans('part')}
+            pattern="dots"
+            color="hsl(var(--foreground))"
+            opacity={0.45}
+          />
         </>
       )}
     />

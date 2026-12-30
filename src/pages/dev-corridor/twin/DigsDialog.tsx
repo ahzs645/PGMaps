@@ -1,3 +1,4 @@
+import { cssPictureColour } from '@/lib/theme/picture'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
@@ -23,15 +24,21 @@ function DigSection({ dig, wide, deep }: { dig: Dig; wide: number; deep: number 
       role="img"
       aria-label={`Dig ${dig.depthM} m deep, ${dig.distanceM} m from a pipe under ${dig.coverM} m of ground`}
     >
-      <rect x={0} y={y(0)} width={x(wide + 3)} height={y(deep)} fill="#1d211f" />
+      <rect x={0} y={y(0)} width={x(wide + 3)} height={y(deep)} fill="hsl(var(--muted))" />
       <path
         d={`M0 ${y(0)}H${x(dig.distanceM)}V${y(dig.depthM)}H${x(dig.distanceM + 2)}V${y(0)}H${x(wide + 3)}`}
         fill="none"
-        stroke="#9aa79c"
+        stroke="hsl(var(--muted-foreground))"
       />
-      <rect x={x(dig.distanceM)} y={y(0) - 1} width={2 * scale} height={dig.depthM * scale} fill="#0d0d0d" />
-      <circle cx={x(0)} cy={y(dig.coverM + pipe / 2)} r={(pipe / 2) * scale} fill="#ffc4d8" />
-      <line x1={x(0)} x2={x(dig.distanceM)} y1={y(-0.6)} y2={y(-0.6)} stroke="#8ce4ff" />
+      <rect
+        x={x(dig.distanceM)}
+        y={y(0) - 1}
+        width={2 * scale}
+        height={dig.depthM * scale}
+        fill="hsl(var(--background))"
+      />
+      <circle cx={x(0)} cy={y(dig.coverM + pipe / 2)} r={(pipe / 2) * scale} fill={cssPictureColour('#ffc4d8')} />
+      <line x1={x(0)} x2={x(dig.distanceM)} y1={y(-0.6)} y2={y(-0.6)} stroke={cssPictureColour('#8ce4ff')} />
       <text x={x(dig.distanceM / 2)} y={y(-0.9)} textAnchor="middle">
         {dig.distanceM} m
       </text>
@@ -77,7 +84,6 @@ export function DigsDialog() {
   ]
   return (
     <PanelDialog
-      theme="dark"
       open
       onOpenChange={(open) => !open && close()}
       title="Digs side by side"
