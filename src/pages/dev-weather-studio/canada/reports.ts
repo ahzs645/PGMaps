@@ -1,15 +1,9 @@
 import { haversineKm } from '@/lib/geo'
 import { validPoint, type WeatherPoint } from '../inspector/locations'
 import { HOUR } from '../time'
-import {
-  cityForecastsUrl,
-  readCityForecasts,
-  readRelay,
-  relayUrl,
-  type CityFeature,
-  type CityForecast,
-} from './cityForecasts'
-import { observationHour, observationsUrl, readObservations, type Observation } from './observations'
+import { cityForecastsUrl, readCityForecasts } from '@/lib/weather/cityForecasts'
+import { fromCityPage, readRelay, relayUrl, type CityFeature, type CityForecast } from './cityForecasts'
+import { observationHour, observationsUrl, readObservations, type Observation } from '@/lib/weather/observations'
 
 const STATION_LIMIT = 500
 const CITY_LIMIT = 150
@@ -88,7 +82,7 @@ export async function loadCity(point: WeatherPoint, signal: AbortSignal): Promis
   async function lookup(relay: boolean) {
     const url = (relay ? relayUrl : cityForecastsUrl)(bbox, CITY_LIMIT)
     const data = await collection(url, CITY_LIMIT, signal)
-    const cities = relay ? readRelay(data) : readCityForecasts(data)
+    const cities = relay ? readRelay(data) : readCityForecasts(data).map(fromCityPage)
     const now = Date.now()
     const valid = cities.filter(({ periods, updated }) => periods.length && updated <= now && now - updated < CITY_AGE)
     const city = nearest(point, valid)

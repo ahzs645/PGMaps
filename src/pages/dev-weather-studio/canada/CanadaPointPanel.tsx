@@ -4,7 +4,7 @@ import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import type { WeatherPoint } from '../inspector/locations'
 import { dateLabel } from '../time'
 import { RELAY_CREDIT } from './cityForecasts'
-import { compassPoint, OBSERVATION_UNITS, SWOB_ITEMS, type ObservationValue } from './observations'
+import { compassPoint, OBSERVATION_UNITS, SWOB_ITEMS, type ObservationValue } from '@/lib/weather/observations'
 import {
   CITY_AGE,
   CITY_WARNING_AGE,

@@ -65,7 +65,7 @@ describe('Independent Level III comparison', () => {
     expect(() => listing({ ...request, site: 'KATX/' })).toThrow(/station/)
   })
   it('preserves measured beam azimuths, scaling, missing flags and unsampled gaps', async () => {
-    const scan = await decodeStation(message('N0C'), key('N0C'), 'N0C')
+    const scan = decodeStation(message('N0C'), key('N0C'), 'N0C')
     expect(scan.time).toBe('2024-10-10T00:17:23.000Z')
     expect(stationGate(scan, -0.001, 0.81)).toBe(220)
     expect(stationGate(scan, 0.81, 0)).toBe(221)
@@ -76,15 +76,15 @@ describe('Independent Level III comparison', () => {
     expect(view.labels[220]).toBe('0.935')
     expect(view.pixels[11]).toBe(255)
     expect(view.pixels[91]).toBe(0)
-    const base = await decodeStation(message('N0G'), key('N0G'), 'N0G')
+    const base = decodeStation(message('N0G'), key('N0G'), 'N0G')
     expect(base.values[129]).toBe(0)
     expect(base.values[220]).toBe(45.5)
-    const hydro = await decodeStation(message('N0H'), key('N0H'), 'N0H')
+    const hydro = decodeStation(message('N0H'), key('N0H'), 'N0H')
     expect(stationScale(hydro).labels[150]).toBe('Range folded')
     expect(stationScale(hydro).labels[120]).toBe('Giant hail')
   })
   it('expands product 56 nibble runs into one-kilometre bins with signed knot-class labels', async () => {
-    const scan = await decodeStation(message('N0S'), key('N0S'), 'N0S')
+    const scan = decodeStation(message('N0S'), key('N0S'), 'N0S')
     expect(Array.from(scan.data)).toEqual([1, 1, 15, 15, 1, 1, 15, 15])
     expect(stationGate(scan, 0, 1.9)).toBe(1)
     const scale = stationScale(scan)
@@ -93,7 +93,7 @@ describe('Independent Level III comparison', () => {
     expect(scale.ticks.map((t) => t.value)).toEqual([-7, -4, 0, 3, 6])
     const invalid = message('N0S')
     invalid[invalid.length - 1] = 0xff
-    await expect(decodeStation(invalid, key('N0S'), 'N0S')).rejects.toThrow(/mismatched/)
+    expect(() => decodeStation(invalid, key('N0S'), 'N0S')).toThrow(/mismatched/)
   })
   it('requires the exact station, product and time when pairing, leaving a valid primary usable on mismatch', async () => {
     const get = vi.fn(async (url: string) => {
@@ -107,8 +107,8 @@ describe('Independent Level III comparison', () => {
     expect(result.warning).toContain('N0B')
     expect(get).toHaveBeenCalledTimes(3)
     expect(get.mock.calls[2][0]).toMatch(/ATX_N0B_2024_10_10_00_17_23$/)
-    await expect(decodeStation(message('N0C'), key('N0C').replace('ATX', 'TLX'), 'N0C')).rejects.toThrow(/station/)
-    await expect(decodeStation(message('N0C'), key('N0C').replace('_23', '_24'), 'N0C')).rejects.toThrow(/mismatched/)
+    expect(() => decodeStation(message('N0C'), key('N0C').replace('ATX', 'TLX'), 'N0C')).toThrow(/station/)
+    expect(() => decodeStation(message('N0C'), key('N0C').replace('_23', '_24'), 'N0C')).toThrow(/mismatched/)
     vi.stubGlobal('fetch', async () => new Response(new Uint8Array(193 * 1024)))
     await expect(loadStation(request)).rejects.toThrow(/too large/)
   })

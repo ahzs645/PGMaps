@@ -7,35 +7,40 @@
  * DOM-free: the bucket listing is read as text.
  */
 import { level3KeyPrefix, level3KeyTime, LEVEL3_LOWEST_TILT, type Level3Kind } from '@pgmaps/geo-toolkit/radar'
+import { ALL_NEXRAD_SITES, type NexradSite } from './nexradSites'
 
 export const LEVEL3_BUCKET = 'https://unidata-nexrad-level3.s3.amazonaws.com'
 export const NEXRAD_CREDIT = 'NOAA NWS NEXRAD Level 3 (public domain), via Unidata on the AWS Open Data registry'
 export const OPENGEO = 'https://opengeo.ncep.noaa.gov/geoserver'
 export const MOSAIC_CREDIT = 'NOAA NWS / NCEP radar mosaic (public domain)'
 
-export interface NexradSite {
-  /** The four-letter call sign; the bucket's keys drop the leading K or P. */
-  id: string
-  name: string
-  /** Where to put the site's marker; the drawing uses the position the product itself carries. */
-  latitude: number
-  longitude: number
+export type { NexradSite } from './nexradSites'
+
+/** The state in full where a name has room for it. */
+const STATES: Readonly<Record<string, string>> = {
+  AK: 'Alaska',
+  WA: 'Washington',
+  OR: 'Oregon',
+  MT: 'Montana',
 }
 
 /** The NEXRAD sites whose range reaches BC, Yukon or the border, west to east. */
 export const NEXRAD_SITES: readonly NexradSite[] = [
-  { id: 'PAHG', name: 'Kenai, Alaska', latitude: 60.726, longitude: -151.351 },
-  { id: 'PAIH', name: 'Middleton Island, Alaska', latitude: 59.461, longitude: -146.303 },
-  { id: 'PACG', name: 'Sitka, Alaska', latitude: 56.853, longitude: -135.529 },
-  { id: 'KLGX', name: 'Langley Hill, Washington', latitude: 47.117, longitude: -124.107 },
-  { id: 'KATX', name: 'Seattle, Washington', latitude: 48.195, longitude: -122.496 },
-  { id: 'KRTX', name: 'Portland, Oregon', latitude: 45.715, longitude: -122.965 },
-  { id: 'KPDT', name: 'Pendleton, Oregon', latitude: 45.691, longitude: -118.853 },
-  { id: 'KOTX', name: 'Spokane, Washington', latitude: 47.68, longitude: -117.627 },
-  { id: 'KMSX', name: 'Missoula, Montana', latitude: 47.041, longitude: -113.986 },
-  { id: 'KTFX', name: 'Great Falls, Montana', latitude: 47.46, longitude: -111.385 },
-  { id: 'KGGW', name: 'Glasgow, Montana', latitude: 48.206, longitude: -106.625 },
-]
+  'PAHG',
+  'PAIH',
+  'PACG',
+  'KLGX',
+  'KATX',
+  'KRTX',
+  'KPDT',
+  'KOTX',
+  'KMSX',
+  'KTFX',
+  'KGGW',
+].map((id) => {
+  const site = ALL_NEXRAD_SITES.find((entry) => entry.id === id)!
+  return { ...site, name: site.name.replace(/[A-Z]{2}$/, (state) => STATES[state] ?? state) }
+})
 
 export type NexradKind = Exclude<Level3Kind, 'kdp'>
 

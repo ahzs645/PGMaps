@@ -1,11 +1,25 @@
-// Layer and style pairs correspond to the PGMaps GeoMet forecast catalogue.
-// This checkout predates the weather page. Keep the service names here explicit
-// so a missing product never silently switches to another field or model.
-const GEOMET = 'https://geo.weather.gc.ca/geomet'
+// MSC GeoMet's layers, styles and units come from the catalogues the weather page and PGMaps Field
+// use (`@/lib/weather`), so a layer ECCC renames is corrected once. A field a model does not have
+// throws here: it never switches silently to another field or model.
+import {
+  FORECAST_LAYERS,
+  forecastSource,
+  type ForecastLayerKey,
+  type ForecastModelKey,
+} from '@/lib/weather/forecastLayers'
+import {
+  capabilitiesUrl,
+  GEOMET_LAYERS,
+  GEOMET_WMS as GEOMET,
+  legendUrl,
+  tileTemplate as geometTiles,
+  type GeometLayerKey,
+} from '@/lib/weather/geomet'
+import { MOSAICS, OPENGEO } from '@/lib/weather/nexrad'
+
 const CANADA = 'Data Source: Environment and Climate Change Canada · MSC GeoMet'
 const GIBS = 'https://gibs.earthdata.nasa.gov'
 const EUMETVIEW = 'https://view.eumetsat.int/geoserver/wms'
-const OPEN_GEO = 'https://opengeo.ncep.noaa.gov/geoserver'
 const HMS =
   'https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/NOAA_Satellite_Smoke_Detection_(v1)/FeatureServer/0'
 
@@ -42,8 +56,7 @@ function geomet<Id extends string>(
   label: string,
   description: string,
   unit: string,
-  layer: string,
-  style: string,
+  { layer, style }: { layer: string; style: string },
   options: { opacity?: number; cadence?: number; provider?: string; maxZoom?: number } = {},
 ): Product<Id> {
   const forecast = group !== 'Radar' && group !== 'Satellite'
@@ -57,7 +70,7 @@ function geomet<Id extends string>(
     defaultOpacity: options.opacity ?? 0.8,
     attribution: CANADA,
     sourceUrl: 'https://eccc-msc.github.io/open-data/en/msc-geomet/wms/',
-    legendUrl: `${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&SLD_VERSION=1.1.0&LAYER=${layer}${style ? `&STYLE=${style}` : ''}&FORMAT=image/png&LANG=en`,
+    legendUrl: legendUrl(layer, style),
     forecast,
     lagMinutes: forecast ? 18 * 60 : 30,
     cadenceMinutes: options.cadence ?? (forecast ? 60 : 6),
@@ -66,119 +79,31 @@ function geomet<Id extends string>(
   }
 }
 
-type ModelSpec = readonly [
-  field: string,
-  label: string,
-  description: string,
-  unit: string,
-  style: string,
-  hrdps: string,
-  rdps: string,
-  gdps: string,
-]
+/** Kept so saved scenes still open: the studio's name for each field, and the shared catalogue's. */
+type ModelSpec = readonly [field: string, key: ForecastLayerKey, label: string, description: string]
 
 const modelFields = [
-  [
-    'temperature',
-    'Air temperature',
-    'Temperature at 2 m.',
-    '°C',
-    'TEMPERATURE-LINEAR',
-    'HRDPS.CONTINENTAL_TT',
-    'RDPS_10km_AirTemp_2m',
-    'GDPS_15km_AirTemp_2m',
-  ],
-  [
-    'wind',
-    'Wind speed',
-    'Wind speed at 10 m.',
-    'km/h',
-    'WINDSPEEDKMH-LINEAR',
-    'HRDPS.CONTINENTAL_WSPD',
-    'RDPS_10km_WindSpeed_10m',
-    'GDPS_15km_WindSpeed_10m',
-  ],
-  [
-    'arrows',
-    'Wind arrows',
-    'Arrows point downwind at 10 m. Size indicates speed.',
-    'km/h',
-    'WINDARROWKMH',
-    'HRDPS.CONTINENTAL_UU',
-    'RDPS_10km_Winds_10m',
-    'GDPS_15km_Winds_10m',
-  ],
-  [
-    'gusts',
-    'Wind gusts',
-    'Estimated gust speed at 10 m.',
-    'km/h',
-    'GUST_MS2KMH-LINEAR',
-    'HRDPS.CONTINENTAL_WGE',
-    'RDPS_10km_WindGust_10m',
-    'GDPS_15km_WindGust_10m',
-  ],
-  [
-    'cloud',
-    'Cloud cover',
-    'Total cloud cover.',
-    '%',
-    'CLOUD',
-    'HRDPS.CONTINENTAL_NT',
-    'RDPS_10km_TotalCloudCover',
-    'GDPS_15km_TotalCloudCover',
-  ],
-  [
-    'precip24',
-    'Precipitation · 24 h',
-    'Water equivalent in the 24 hours ending at the frame time.',
-    'mm',
-    'PRECIPMM-LINEAR',
-    'HRDPS.CONTINENTAL.DIAG_PR_PT24H',
-    'RDPS_10km_Precip-Accum24h',
-    'GDPS_15km_Precip-Accum24h',
-  ],
-  [
-    'precip',
-    'Precipitation · run total',
-    'Water equivalent since this model run began.',
-    'mm',
-    'PRECIPMM-LINEAR',
-    'HRDPS.CONTINENTAL_PR',
-    'RDPS_10km_Precip-Accum',
-    'GDPS_15km_Precip-Accum',
-  ],
-  [
-    'snow24',
-    'Snowfall · 24 h',
-    'Estimated from water equivalent using a 10 to 1 snow ratio.',
-    'cm',
-    'Snow-Accum_0to100cm_BlueRed',
-    'HRDPS.CONTINENTAL.DIAG_SN_PT24H',
-    'RDPS_10km_Snow-Accum24h',
-    'GDPS_15km_Snow-Accum24h',
-  ],
-  [
-    'snowDepth',
-    'Snow depth',
-    'Snow on the ground.',
-    'cm',
-    'SNOWDEPTH-LINEAR',
-    'HRDPS.CONTINENTAL_SD',
-    'RDPS_10km_SnowDepth',
-    'GDPS_15km_SnowDepth',
-  ],
-  [
-    'snowLevel',
-    'Snow level',
-    'Rain to snow transition above sea level where precipitation is forecast.',
-    'm',
-    'SnowHeight_Dis',
-    'HRDPS-WEonG_2.5km_SnowLevelHeight',
-    'RDPS-WEonG_10km_SnowLevelHeight',
-    'GDPS-WEonG_15km_SnowLevelHeight',
-  ],
+  ['temperature', 'temperature', 'Air temperature', 'Temperature at 2 m.'],
+  ['wind', 'windSpeed', 'Wind speed', 'Wind speed at 10 m.'],
+  ['arrows', 'windArrows', 'Wind arrows', 'Arrows point downwind at 10 m. Size indicates speed.'],
+  ['gusts', 'gusts', 'Wind gusts', 'Estimated gust speed at 10 m.'],
+  ['cloud', 'cloud', 'Cloud cover', 'Total cloud cover.'],
+  ['precip24', 'precip24h', 'Precipitation · 24 h', 'Water equivalent in the 24 hours ending at the frame time.'],
+  ['precip', 'precipTotal', 'Precipitation · run total', 'Water equivalent since this model run began.'],
+  ['snow24', 'snowfall24h', 'Snowfall · 24 h', 'Estimated from water equivalent using a 10 to 1 snow ratio.'],
+  ['snowDepth', 'snowDepth', 'Snow depth', 'Snow on the ground.'],
+  ['snowLevel', 'snowLevel', 'Snow level', 'Rain to snow transition above sea level where precipitation is forecast.'],
 ] as const satisfies readonly ModelSpec[]
+
+function shared(key: ForecastLayerKey, model: ForecastModelKey) {
+  const source = forecastSource(key, model)
+  if (!source) throw new Error(`${model} has no ${key} layer.`)
+  return source
+}
+function observed(key: GeometLayerKey) {
+  const { name, style } = GEOMET_LAYERS[key]
+  return { layer: name, style }
+}
 
 const models = [
   ['HRDPS', '2.5 km · Canada', 9],
@@ -186,26 +111,25 @@ const models = [
   ['GDPS', '15 km · global', 7],
 ] as const
 
-const forecasts = models.flatMap(([model, region, maxZoom], index) =>
-  modelFields.map(([field, label, description, unit, style, ...layers]) => {
-    const experimental = field === 'snowLevel' && model !== 'HRDPS'
+const forecasts = models.flatMap(([model, region, maxZoom]) =>
+  modelFields.map(([field, name, label, description]) => {
+    const source = shared(name, model)
     const key = model.toLowerCase() as Lowercase<typeof model>
     return geomet(
       `${key}-${field}`,
       model,
       label,
-      `${region}. ${description}${experimental ? ' Experimental.' : ''}`,
-      unit,
-      layers[index],
-      style,
+      `${region}. ${description}${source.experimental ? ' Experimental.' : ''}`,
+      FORECAST_LAYERS[name].unit,
+      source,
       { provider: `ECCC ${model}`, maxZoom, opacity: field === 'arrows' ? 1 : 0.75 },
     )
   }),
 )
 
 function nexrad<Id extends string>(id: Id, workspace: 'conus' | 'alaska'): Product<Id> {
-  const layer = `${workspace}_bref_qcd`
-  const url = `${OPEN_GEO}/${workspace}/${layer}/ows`
+  const { layer } = MOSAICS.find((mosaic) => mosaic.workspace === workspace)!
+  const url = `${OPENGEO}/${workspace}/${layer}/ows`
   const conus = workspace === 'conus'
   return {
     id,
@@ -396,8 +320,7 @@ export const IMAGERY_LAYERS = [
     'Canadian radar',
     'North American composite at 1 km, converted to rain rate every 6 minutes.',
     'mm/h',
-    'RADAR_1KM_RRAI',
-    'Radar-Rain_14colors',
+    observed('radarRain'),
   ),
   geomet(
     'radar-snow',
@@ -405,8 +328,7 @@ export const IMAGERY_LAYERS = [
     'Snow radar',
     'Snowfall rate estimated from the 1 km reflectivity composite.',
     'cm/h',
-    'RADAR_1KM_RSNO',
-    'Radar-Snow_14colors',
+    observed('radarSnow'),
   ),
   geomet(
     'coverage',
@@ -414,8 +336,7 @@ export const IMAGERY_LAYERS = [
     'Radar blind spots',
     'Shading marks areas outside the radar network’s range.',
     '',
-    'RADAR_COVERAGE_RRAI.INV',
-    '',
+    observed('radarCoverage'),
     { opacity: 0.5 },
   ),
   geomet(
@@ -424,8 +345,7 @@ export const IMAGERY_LAYERS = [
     'Lightning density',
     'Canadian Lightning Detection Network flashes on a 2.5 km grid.',
     '',
-    'Lightning_2.5km_Density',
-    '',
+    observed('lightning'),
     { cadence: 10 },
   ),
   // NOAA describes this Level 5 derived product as suitable for public
@@ -631,8 +551,7 @@ export const IMAGERY_LAYERS = [
     'Surface PM2.5',
     'Regional FireWork forecast of surface fine particles, including smoke and other sources.',
     'µg/m³',
-    'RAQDPS.SFC_PM2.5',
-    'PM2.5_0to100ugm3_Dis',
+    shared('pm25', 'RAQDPS'),
     { provider: 'ECCC RAQDPS', maxZoom: 7 },
   ),
   gibs(
@@ -691,8 +610,7 @@ export const IMAGERY_LAYERS = [
     'Global waves',
     '25 km forecast of significant wave height from both wind waves and swell.',
     'm',
-    'GDWPS_25km_HTSGW_PT1H',
-    'MODELWAVEHEIGHT_OCEAN-LINEAR',
+    shared('waves', 'GDWPS'),
     { provider: 'ECCC GDWPS', maxZoom: 6 },
   ),
   geomet(
@@ -701,8 +619,7 @@ export const IMAGERY_LAYERS = [
     'Coastal waves',
     '2.5 km forecast of significant wave height off the Canadian coasts.',
     'm',
-    'RDWPS_2.5km_SignificantWaveHeight',
-    'MODELWAVEHEIGHT_OCEAN-LINEAR',
+    shared('waves', 'RDWPS'),
     { provider: 'ECCC RDWPS' },
   ),
   geomet(
@@ -711,8 +628,7 @@ export const IMAGERY_LAYERS = [
     'Global ocean temperature',
     'Forecast temperature in the top half metre of the ocean.',
     '°C',
-    'OCEAN.GIOPS.2D_TM2',
-    'SeaWaterPotentialTemp_Dis',
+    shared('seaTemperature', 'GIOPS'),
     { provider: 'ECCC GIOPS', cadence: 180, maxZoom: 6 },
   ),
   geomet(
@@ -721,8 +637,7 @@ export const IMAGERY_LAYERS = [
     'BC ocean temperature',
     '2 km forecast temperature in the top half metre off the BC coast.',
     '°C',
-    'CIOPS-West_2km_SeaWaterPotentialTemp_0.5m',
-    'SeaWaterPotentialTemp_Dis',
+    shared('seaTemperature', 'CIOPS-West'),
     { provider: 'ECCC CIOPS-West' },
   ),
   ...forecasts,
@@ -740,7 +655,9 @@ export function metadataUrl(product: ImageryLayer): string {
       // capabilities are ~6 MB and would need parsing for every refresh.
       return `${GIBS}/wmts/epsg3857/best/1.0.0/${source.layer}/default/GoogleMapsCompatible_Level${product.maxZoom}/all/1998-01-01.xml`
     case 'wms':
-      return `${source.url}?service=WMS&version=1.3.0&request=GetCapabilities${source.url === GEOMET ? `&layer=${source.layer}` : ''}`
+      return source.url === GEOMET
+        ? capabilitiesUrl(source.layer)
+        : `${source.url}?service=WMS&version=1.3.0&request=GetCapabilities`
     case 'hms':
       return `${HMS}/query?where=1%3D1&outFields=Start,End_,Density,Satellite&returnGeometry=true&outSR=4326&f=geojson`
   }
@@ -757,6 +674,11 @@ export function tileTemplate(product: ImageryLayer, time: number, run: number | 
     return `${GIBS}/wmts/epsg3857/best/${source.layer}/default/${date}/GoogleMapsCompatible_Level${product.maxZoom}/{z}/{y}/{x}.${source.extension}`
   }
   if (source.service !== 'wms') throw new Error('This product has no raster tiles.')
-  const cycle = run === null ? '' : `&DIM_REFERENCE_TIME=${encodeURIComponent(iso(run))}`
-  return `${source.url}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${source.layer}&STYLES=${source.style}&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE&TIME=${encodeURIComponent(iso(time))}${cycle}`
+  if (source.url === GEOMET)
+    return geometTiles(source.layer, {
+      style: source.style,
+      time: iso(time),
+      referenceTime: run === null ? null : iso(run),
+    })
+  return `${source.url}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${source.layer}&STYLES=${source.style}&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE&TIME=${encodeURIComponent(iso(time))}`
 }

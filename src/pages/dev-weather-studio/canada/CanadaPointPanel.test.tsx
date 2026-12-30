@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HOUR } from '../time'
 import { CanadaPointPanel } from './CanadaPointPanel'
 import { readRelay } from './cityForecasts'
-import { observationHour, readObservations } from './observations'
+import { observationHour, readObservations } from '@/lib/weather/observations'
 import { loadCity, loadStation, reportBounds } from './reports'
 
 const point = { lat: 53.9166, lng: -122.753 }

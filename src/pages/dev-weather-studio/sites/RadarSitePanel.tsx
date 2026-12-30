@@ -15,7 +15,7 @@ import {
   scanTime,
   siteImageUrl,
   type SiteImageKind,
-} from './ecccSites'
+} from '@/lib/weather/ecccSites'
 
 const licence = 'https://eccc-msc.github.io/open-data/en/licence/'
 const products = 'https://eccc-msc.github.io/open-data/en/msc-data/obs_radar/readme_radarimage-datamart/'
@@ -165,7 +165,7 @@ export function RadarSitePanel({ map, time }: { map: MapLibre | null; time: numb
           <TextButton
             onClick={() => {
               const { lat, lng } = map.getCenter()
-              setId(nearestSite(lat, lng).id)
+              setId(nearestSite(ECCC_RADAR_SITES, lat, lng)!.id)
             }}
           >
             <LocateFixed size={13} aria-hidden />

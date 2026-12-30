@@ -1,3 +1,4 @@
+import { ALERTS_API } from '@/lib/weather/alerts'
 import { arcFeatures, readJson } from './transport'
 import {
   features,
@@ -14,7 +15,8 @@ import {
 
 const NWS = 'https://mapservices.weather.noaa.gov/eventdriven/rest/services/WWA/watch_warn_adv/MapServer'
 const ECCC =
-  'https://api.weather.gc.ca/collections/weather-alerts/items?f=json&lang=en&limit=10000&properties=' +
+  ALERTS_API +
+  '?f=json&lang=en&limit=10000&properties=' +
   'alert_type,alert_name_en,alert_text_en,risk_colour_en,impact_en,confidence_en,feature_name_en,province,status_en,publication_datetime,expiration_datetime,event_end_datetime'
 const ECCC_MIRROR =
   'https://services.arcgis.com/wjcPoefzjpzCgffS/arcgis/rest/services/Environment_Canada_Live_Weather_Alerts_-_2.0/FeatureServer/0'

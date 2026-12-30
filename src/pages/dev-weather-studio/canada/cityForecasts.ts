@@ -1,10 +1,8 @@
 /**
- * Forecast-period subset of PGMaps 125fe8ab, src/lib/weather/cityForecasts.ts.
- * Keep actual station measurements separate from city-centred forecasts.
+ * City forecasts for the point inspector. ECCC's own collection is read by the shared
+ * `@/lib/weather/cityForecasts`; the dated Esri Canada relay below is the studio's fallback.
  */
-export const CITY_PAGE_ITEMS = 'https://api.weather.gc.ca/collections/citypageweather-realtime/items'
-export const cityForecastsUrl = (bbox: readonly [number, number, number, number], limit: number) =>
-  `${CITY_PAGE_ITEMS}?f=json&limit=${limit}&bbox=${bbox.join(',')}`
+import { readCityForecasts, type CityForecast as CityPage } from '@/lib/weather/cityForecasts'
 
 export interface CityForecast {
   name: string
@@ -13,45 +11,16 @@ export interface CityForecast {
   updated: number
   periods: { name: string; summary: string }[]
 }
+export type CityFeature = NonNullable<Parameters<typeof readCityForecasts>[0]['features']>[number]
 
-type Bilingual = { en?: unknown } | null | undefined
-const en = (value: unknown): string | null => {
-  const text = (value as Bilingual)?.en
-  return typeof text === 'string' && text.trim() ? text.trim() : null
-}
-const at = (value: unknown, ...path: string[]): unknown =>
-  path.reduce<unknown>(
-    (node, key) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[key] : undefined),
-    value,
-  )
-
-export interface CityFeature {
-  geometry?: { coordinates?: number[] } | null
-  properties?: Record<string, unknown> | null
-}
-
-export function readCityForecasts(answer: { features?: CityFeature[] }): CityForecast[] {
-  const cities: CityForecast[] = []
-  for (const feature of answer.features ?? []) {
-    const [longitude, latitude] = feature.geometry?.coordinates ?? []
-    const properties = feature.properties ?? {}
-    const name = en(properties.name)
-    if (!name || !Number.isFinite(longitude) || !Number.isFinite(latitude)) continue
-    const forecasts = at(properties.forecastGroup, 'forecasts')
-    const periods = (Array.isArray(forecasts) ? forecasts : []).flatMap((forecast) => {
-      const period = en(at(forecast, 'period', 'textForecastName')) ?? en(at(forecast, 'period', 'value'))
-      const summary = en(at(forecast, 'textSummary'))
-      return period && summary ? [{ name: period, summary }] : []
-    })
-    cities.push({
-      name,
-      longitude,
-      latitude,
-      periods,
-      updated: typeof properties.lastUpdated === 'string' ? Date.parse(properties.lastUpdated) : NaN,
-    })
+export function fromCityPage({ name, longitude, latitude, updated, periods }: CityPage): CityForecast {
+  return {
+    name,
+    longitude,
+    latitude,
+    updated: updated ? Date.parse(updated) : NaN,
+    periods: periods.map((period) => ({ name: period.name, summary: period.summary })),
   }
-  return cities
 }
 
 export const RELAY_CREDIT = 'https://www.arcgis.com/home/item.html?id=d4ed1027104447548e13d8767af2ca1e'

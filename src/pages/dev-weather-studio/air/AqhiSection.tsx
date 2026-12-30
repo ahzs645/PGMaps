@@ -93,7 +93,7 @@ function AreaReadings({ station }: { station?: AirStation }) {
               station
             </p>
           )}
-          <p className={stale ? 'text-amber-300' : 'text-muted-foreground'}>
+          <p className={stale ? 'text-warning' : 'text-muted-foreground'}>
             {stale ? 'Stale or uncertain time' : 'Observed'} · {utc(area.observed)}
           </p>
           <KeyValueRows rows={[{ label: 'Area AQHI', value: indexValue(area.index) }]} />

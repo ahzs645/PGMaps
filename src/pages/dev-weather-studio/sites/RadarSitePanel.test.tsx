@@ -2,7 +2,7 @@ import type { Map as MapLibre } from 'maplibre-gl'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToggleRow } from '@/components/ui/toggle-row'
-import { ECCC_RADAR_SITES, SCAN_STEP_MS, nearestSite, scanTime, siteImageUrl } from './ecccSites'
+import { ECCC_RADAR_SITES, SCAN_STEP_MS, nearestSite, scanTime, siteImageUrl } from '@/lib/weather/ecccSites'
 import { RadarSitePanel } from './RadarSitePanel'
 
 // Exercise the select contract in Node without mounting the Radix popover.
@@ -38,8 +38,8 @@ afterEach(() => {
 describe('Canadian radar site images', () => {
   it('identifies the nearest of all 32 Canadian sites across repeated map worlds', () => {
     expect(new Set(ECCC_RADAR_SITES.map((site) => site.id)).size).toBe(32)
-    expect(nearestSite(53.91, -122.78).id).toBe('CASPG')
-    expect(nearestSite(49.28, 360 - 123.12).id).toBe('CASAG')
+    expect(nearestSite(ECCC_RADAR_SITES, 53.91, -122.78)?.id).toBe('CASPG')
+    expect(nearestSite(ECCC_RADAR_SITES, 49.28, 360 - 123.12)?.id).toBe('CASAG')
   })
 
   it('uses six-minute UTC scans, the appropriate product height and only the supported accessible palettes', () => {
