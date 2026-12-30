@@ -3,7 +3,18 @@
  * and the form, as panels under a ribbon, to go through many photos one after another. It has the same library, answers
  * and form as the photo map (`PhotoPages.tsx`), and stands in for its sidebar's *Place by hand* where there is room.
  */
-import { lazy, Suspense, useCallback, useId, useMemo, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, X } from 'lucide-react'
 import { CommandButton } from '@/components/interfaces/CommandButton'
@@ -13,25 +24,30 @@ import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWor
 import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { Button } from '@/components/ui/button'
+import { takeInputFiles } from '@/components/ui/picked-files'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { TileBarePane, TilePane } from '@/components/ui/tiled-workspace'
+import { inertProps } from '@/lib/inertProps'
 import { cn } from '@/lib/utils'
 import type { Storey } from '../../mapFloors'
+import { AddedPhotos } from '../AddedPhotos'
 import type { Alike } from '../alike'
-import { photosAround } from '../around'
+import { photosAround, type Around } from '../around'
 import { MatchMatrix } from '../closer/MatchMatrix'
 import { rowsOf } from '../closer/matrix'
-import { pairKey, pairOf } from '../closer/pairs'
-import { PairView } from '../closer/PairView'
+import { pairKey } from '../closer/pairs'
+import type { Beside } from '../closer/PointsPane'
 import { SpotCompass } from '../closer/SpotCompass'
 import { usePairs } from '../closer/usePairs'
+import { usePointEdits } from '../closer/usePointEdits'
 import { coloursFor } from '../colourings'
 import { FindAlike } from '../FindAlike'
 import { FixForm } from '../FixForm'
+import { FOLDER, LIBRARY_FILES } from '../importFiles'
 import { lookingNorth, type HandDraft } from '../handPlacing'
 import {
   floorOf,
@@ -60,6 +76,7 @@ import { FROM_ALIKE } from '../useAlikeSearch'
 import { useBuildingNumbers } from '../useBuildingNumbers'
 import { useAnswer, type Answer } from '../usePlacing'
 import { floorHint } from '../walks'
+import { Working } from '../Working'
 import {
   around,
   deskListNames,
@@ -83,11 +100,14 @@ import { useDeskKeys, useKeyPresses } from './useDeskKeys'
 import { useFullPhoto } from './useFullPhoto'
 
 const KeysDialog = lazy(() => import('./KeysDialog'))
+const PointsPane = lazy(() => import('../closer/PointsPane'))
+/** How many photos a new pair is looked for in. */
+const PARTNERS = 5
 const PICK: Picking = { what: 'photo' }
 const NOTHING: readonly never[] = []
 const NOT_FOUND_YET: Found = { sightings: [], waits: 'Opening the model…' }
-/** What the photo's own panel shows in place of the photo. The two photos of a pair are of the open one. */
-type Closer = { show: 'space' | 'matrix' } | { show: 'pair'; of: string; other: string }
+/** What the photo's own panel shows in place of the photo. The other picture of a pair was chosen for one photo. */
+type Closer = { show: 'space' | 'matrix' } | { show: 'pair'; of: string; other?: Beside }
 const COLOURS = coloursFor('side')
 const nothing = () => undefined
 /** What the map can show: the campus from above, or a floor that is drawn. */
@@ -102,6 +122,7 @@ function Desk({
   ground,
   placing,
   search,
+  adding,
   opened,
 }: LibraryPages & { opened: Opened<typeof DESK_TOOL> }) {
   const { urls, change, reading, notes } = library
@@ -172,12 +193,17 @@ function Desk({
   const [cameFrom, setCameFrom] = useState<{ id: string; camera: PhotoCamera }>()
   const work = usePairs(library.pictures)
   const [asks, setCloser] = useState<Closer>()
-  const closer = asks?.show === 'pair' && asks.of !== photo?.id ? undefined : asks
+  const closer: Closer | undefined =
+    asks?.show === 'pair' && photo && asks.of !== photo.id
+      ? // From photo to photo the points stay on, each with its own likeliest. The model is beside any.
+        { show: 'pair', of: photo.id, other: asks.other === 'model' ? 'model' : undefined }
+      : asks
+  const edits = usePointEdits()
   const [compassOn, setCompassOn] = useState(false)
   const [spot, setSpot] = useState<AskedSpot>()
   const [seenBy, setSeenBy] = useState(NOT_FOUND_YET)
   const wholeList = !!finding && 'of' in finding
-  const busy = !!reading || !!trying || (search.looking !== undefined && !wholeList)
+  const busy = !!reading || !!trying || (search.looking !== undefined && !wholeList && !adding.lookingUp)
   const tick = useChecked(change, correction)
   /** A person checked its place: it stays until the tick is taken back. */
   const checked = photo?.check === 'checked' && !!photo.camera
@@ -261,13 +287,14 @@ function Desk({
     setCloser(undefined)
     showBeside(true)
   }
-  async function find() {
+  async function find(then?: 'points') {
     if (!photo) return
     const since = placing.answers.get(photo.id)
     if (!placingNow) workspace.showStep('place')
     setFinding({ one: photo.id })
     const all = await search.look([photo])
     setFinding(undefined)
+    if (then && all) return setCloser({ show: 'pair', of: photo.id })
     const solved = all && search.solvedOf(photo.id)
     if (solved) standAt(photo, { camera: solved.camera, level: solved.from.level, how: FROM_ALIKE }, since, solved.from)
   }
@@ -290,18 +317,41 @@ function Desk({
     setFinding(undefined)
   }
   const nearby = useMemo(() => (asPlaced ? photosAround(asPlaced, photos) : []), [asPlaced, photos])
-  const pairable = (id: string) => library.pictures.has(id) && !photos.find((one) => one.id === id)?.pano
   /** Two photos and the points in both, the first of them open. */
-  function showPair(id: string, next: string) {
+  function showPair(id: string, next: Beside) {
     // Of a table, the open photo is the one that stays open.
     const [of, to] = next === photo?.id ? [next, id] : [id, next]
     if (of !== photo?.id) go({ photo: of })
     setCloser({ show: 'pair', of, other: to })
-    if (!work.pairs.has(pairKey(of, to))) void work.compare([[of, to]])
   }
   const alikeNow = photo && search.found.get(photo.id)
-  /** The likeliest to share something: what a search found, or else the nearest that looks the same way. */
-  const partner = photo && !photo.pano && [...(alikeNow ?? []), ...nearby].map((one) => one.photo.id).find(pairable)
+  /** The likeliest to share something: what a search found, and then the nearest that look the same way. */
+  const partners = useMemo(() => {
+    if (!photo || photo.pano) return NOTHING
+    const all = [...(alikeNow ?? NOTHING), ...nearby].flatMap((one) =>
+      library.pictures.has(one.photo.id) && !one.photo.pano ? [one.photo] : [],
+    )
+    return [...new Map(all.map((one) => [one.id, one])).values()].slice(0, PARTNERS)
+  }, [photo, alikeNow, nearby, library.pictures])
+  /** Those to choose from beside it: the ones around it, or those that a search found where its place is not known. */
+  const besides = useMemo((): readonly Around[] => {
+    const near = nearby.filter((one) => library.pictures.has(one.photo.id) && !one.photo.pano)
+    return near.length ? near : partners.map((one) => ({ photo: one, metres: Infinity, matched: isMatched(one) }))
+  }, [nearby, partners, library.pictures])
+  const { compare } = work
+  /** What the pair in view has to be compared with, the one that was chosen first. */
+  const pairOff =
+    closer?.show === 'pair' && photo && !photo.pano && library.pictures.has(photo.id)
+      ? [...new Set([closer.other ?? '', ...partners.map(({ id }) => id)])].filter((id) => library.pictures.has(id))
+      : NOTHING
+  const comparePair = useEffectEvent(() => {
+    const missing = pairOff.filter((id) => !work.pairs.has(pairKey(photo!.id, id)))
+    if (missing.length) void compare(missing.map((id) => [photo!.id, id]))
+  })
+  const pairing = pairOff.length ? [photo!.id, ...pairOff].join(' ') : ''
+  useEffect(() => {
+    if (pairing) comparePair()
+  }, [pairing])
   const showsMatrix = closer?.show === 'matrix'
   const rows = useMemo(
     () =>
@@ -324,10 +374,14 @@ function Desk({
   }
   /** The matching page has the same panels, and comes back to this list. */
   const match = ({ id }: LibraryPhoto) => setParams({ view: 'photo', photos: id, desk: list })
+  const files = useRef<HTMLInputElement>(null)
+  const folder = useRef<HTMLInputElement>(null)
   const [keysOpen, setKeysOpen] = useState(false)
   const [keys, setKeys] = useDeskKeys()
   function run(id: DeskCommand) {
     if (id === 'previous') open(before)
+    else if (id === 'add') files.current?.click()
+    else if (id === 'addFolder') folder.current?.click()
     else if (id === 'next') open(after)
     else if (id === 'save') save()
     else if (id === 'numbers') setNumbered(!numbered)
@@ -342,7 +396,9 @@ function Desk({
       setCloser(undefined)
     } else if (id === 'points') {
       if (closer?.show === 'pair') setCloser(undefined)
-      else if (photo && partner) showPair(photo.id, partner)
+      // With nothing near it, its place is looked for first.
+      else if (photo && !partners.length && !asPlaced?.camera) void find('points')
+      else if (photo) setCloser({ show: 'pair', of: photo.id })
     } else if (id === 'space' || id === 'matrix') setCloser(closer?.show === id ? undefined : { show: id })
     else if (id === 'compass') {
       if (compassOn) return closeCompass()
@@ -359,6 +415,8 @@ function Desk({
   const shortcut = (id: KeyedCommand) => keys[id] && keyName(keys[id])
   const withArrow = (id: KeyedCommand, arrow: string) => [shortcut(id), arrow].filter(Boolean).join(' or ')
   const commandStates: Record<DeskCommand, CommandState> = {
+    add: { disabled: !adding.open || busy, reason: 'Photos are being read.' },
+    addFolder: { disabled: !adding.open || busy, reason: 'Photos are being read.' },
     previous: { disabled: !before, shortcut: withArrow('previous', '←') },
     next: { disabled: !after || after === photo, shortcut: withArrow('next', '→') },
     save: {
@@ -384,22 +442,24 @@ function Desk({
           : 'Its picture is not here.',
     },
     find: {
-      disabled: finding ? wholeList : !url || !!photo?.pano || checked || busy || !compared,
+      disabled: finding ? wholeList : !url || !!photo?.pano || checked || busy || adding.lookingUp || !compared,
       pressed: !!finding && !wholeList,
       label: finding && !wholeList ? 'Stop looking' : undefined,
-      reason: wholeList
-        ? 'The whole list is being looked up.'
-        : checked
-          ? 'A person checked this place.'
-          : photo?.pano
-            ? 'A panorama is not compared.'
-            : compared
-              ? 'Its picture is not here.'
-              : 'No other photo has a place yet.',
+      reason: adding.lookingUp
+        ? 'The new photos are being looked up.'
+        : wholeList
+          ? 'The whole list is being looked up.'
+          : checked
+            ? 'A person checked this place.'
+            : photo?.pano
+              ? 'A panorama is not compared.'
+              : compared
+                ? 'Its picture is not here.'
+                : 'No other photo has a place yet.',
       shortcut: shortcut('find'),
     },
     findAll: {
-      disabled: finding ? !wholeList : busy || !lost.length || !search.among.length,
+      disabled: finding ? !wholeList : busy || adding.lookingUp || !lost.length || !search.among.length,
       pressed: wholeList,
       label: wholeList ? 'Stop the list' : undefined,
       reason: finding
@@ -408,8 +468,19 @@ function Desk({
     },
     points: {
       pressed: closer?.show === 'pair',
-      disabled: closer?.show !== 'pair' && !partner,
-      reason: photo?.pano ? 'A panorama is not compared.' : 'No photo is near it. Look for its place first.',
+      disabled:
+        closer?.show !== 'pair' &&
+        (!url ||
+          !!photo?.pano ||
+          !!finding ||
+          (!partners.length && !asPlaced?.camera && (!compared || adding.lookingUp))),
+      reason: photo?.pano
+        ? 'A panorama is not compared.'
+        : finding
+          ? 'Its place is being looked for.'
+          : url
+            ? 'No other photo has a place yet.'
+            : 'Its picture is not here.',
       shortcut: shortcut('points'),
     },
     compass: { ...none, pressed: compassOn, shortcut: shortcut('compass') },
@@ -474,7 +545,7 @@ function Desk({
     >
       {answer?.draft.found && (
         <p role="status" className="text-xs">
-          Placed by the search, and not saved yet. If the photo and the model agree, save it.
+          It has a new place that is not saved yet. If the photo and the model agree, save it.
         </p>
       )}
       {search.found.get(photo.id)?.length === 0 && !answer?.draft.found && (
@@ -487,7 +558,26 @@ function Desk({
       {search.trouble && <p className="text-xs">{search.trouble}</p>}
     </FindAlike>
   )
-  const other = closer?.show === 'pair' ? photos.find(({ id }) => id === closer.other) : undefined
+  /** The open photo is being looked up: nothing in its panel moves until that is done or stopped. */
+  const looksUp = finding && 'one' in finding && finding.one === photo?.id
+  const covered = (panel: ReactNode) => (
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col" {...inertProps(looksUp || !!trying)}>
+        {panel}
+      </div>
+      {looksUp ? (
+        <Working
+          title="Looking for its place"
+          detail="Comparing it with the placed photos near it or most like it."
+          share={search.looking ?? 0}
+          picture={search.comparing && urls.get(search.comparing)}
+          onStop={search.stop}
+        />
+      ) : (
+        trying && <Working title="Working out its camera…" picture={urls.get(trying)} />
+      )}
+    </div>
+  )
   const closeCloser = (
     <Button size="icon-xs" variant="ghost" aria-label="Back to the photo" onClick={() => setCloser(undefined)}>
       <X />
@@ -519,6 +609,30 @@ function Desk({
         notice={workspaceNotice(notes.length ? { text: notes[0], error: true } : undefined)}
         widgets={{ list: picker('h-7 w-56 text-xs') }}
         states={commandStates}
+        offer={
+          <>
+            {[files, folder].map((input, i) => (
+              <input
+                key={i}
+                ref={input}
+                type="file"
+                multiple
+                hidden
+                aria-label={i ? 'Add a folder of photos' : 'Add photos or a library file'}
+                {...(i ? FOLDER : { accept: LIBRARY_FILES })}
+                onChange={(event) => {
+                  const chosen = takeInputFiles(event.target)
+                  if (chosen.length) void adding.add(chosen)
+                }}
+              />
+            ))}
+            <AddedPhotos
+              {...{ library, adding, search }}
+              className="mx-3 shrink-0 rounded-md bg-background p-2 text-foreground"
+              onLookOver={() => go({ desk: 'look' })}
+            />
+          </>
+        }
         presentations={{ save: { captionFrom: 'lg', emphasis: 'primary' } }}
         onCommand={run}
         steps={{
@@ -639,21 +753,29 @@ function Desk({
           ),
         }}
         views={{
-          photo:
-            photo && other ? (
+          photo: covered(
+            photo && closer?.show === 'pair' ? (
               <TilePane title="Matching points" actions={closeCloser}>
                 {() => (
-                  <PairView
-                    key={photo.id}
-                    photo={asPlaced ?? photo}
-                    other={other}
-                    points={pairOf(work.pairs, photo.id, other.id)}
-                    share={work.share}
-                    trouble={work.trouble}
-                    urls={urls}
-                    around={nearby.filter((one) => pairable(one.photo.id))}
-                    onOther={(id) => showPair(photo.id, id)}
-                  />
+                  <Suspense fallback={<p className="p-3 text-sm">Opening the points…</p>}>
+                    <PointsPane
+                      photo={asPlaced ?? photo}
+                      camera={asPlaced?.camera ?? north?.camera}
+                      beside={closer.other}
+                      among={partners}
+                      around={besides}
+                      urls={urls}
+                      work={work}
+                      edits={edits}
+                      locked={busy || checked}
+                      onBeside={(next) => showPair(photo.id, next)}
+                      onPlace={(found) => {
+                        if (asPlaced?.camera) setCameFrom({ id: photo.id, camera: asPlaced.camera })
+                        placing.found(photo, found, placing.answers.get(photo.id))
+                        if (!placingNow) workspace.showStep('compare')
+                      }}
+                    />
+                  </Suspense>
                 )}
               </TilePane>
             ) : photo && showsMatrix ? (
@@ -696,6 +818,7 @@ function Desk({
                 {nobody}
               </PhotoPane>
             ),
+          ),
           map: (
             <TilePane
               title="Map"

@@ -1,62 +1,91 @@
 /**
- * The open photo beside another one, with a line between each thing that the matcher found in both. The point under
- * the pointer is shown enlarged from both photos, to see whether it is the same thing.
+ * The open photo beside another picture, another photo or the model, with a line between each thing that is in both. A
+ * point can be moved, taken away or added, and many are chosen at once by drawing a loop round them. The one under the
+ * pointer is shown enlarged from both, to see whether it is the same thing.
  */
-import { useMemo, useRef, useState, type PointerEvent } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, LassoSelect, MapPinPlus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 import { SpotCrop } from '@/components/photo-matching/SpotCrop'
 import { Button } from '@/components/ui/button'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { fitBox } from '@/components/ui/zoomPanView'
 import { useElementSize } from '@/hooks/useElementSize'
-import type { Around } from '../around'
-import { useFullPhoto } from '../desk/useFullPhoto'
-import type { LibraryPhoto } from '../library'
-import { PhotosAround } from '../PhotosAround'
-import { middle, pointsOff, type PairPoints } from './pairs'
-import { dashOf, degrees, pointColours, stateOfPoint, type PointState } from './pointColours'
+import { inLoop, type End, type PairedPoint, type Share } from './points'
+import { dashOf, degrees, pointColours, stateOfPoint } from './pointColours'
 
 const GAP = 12
-/** How near the pointer must be to a point to take it up, pixels. */
+/** How near the pointer must be to a point to show it, and to take hold of it, pixels. */
 const NEAR = 28
+const GRAB = 14
+/** A hand may slip this far in a click, pixels. */
+const STILL = 4
 const GLASS = { width: 200, height: 132 }
 const ZOOMS = { least: 0.03, start: 0.08, most: 0.3 }
+const ENDS = ['a', 'b'] as const
+
+export interface PairSide {
+  name: string
+  src?: string
+  width: number
+  height: number
+}
+type Tool = 'choose' | 'add'
+type Drag =
+  | { what: 'loop'; line: [number, number][]; more: boolean }
+  | { what: 'move'; id: string; end: End; from: [number, number]; to?: Share }
 
 export function PairView({
-  photo,
-  other,
+  sides,
   points,
-  share,
-  trouble,
-  urls,
-  around,
-  onOther,
+  off,
+  said,
+  over,
+  locked,
+  onAdd,
+  onMove,
+  onRemove,
+  onUndo,
+  onRestart,
+  actions,
+  children,
 }: {
-  photo: LibraryPhoto
-  other: LibraryPhoto
-  /** What they share, the open photo first. None while it is worked out. */
-  points?: PairPoints
-  share?: number
-  trouble: string
-  urls: ReadonlyMap<string, string>
-  /** Others to compare it with. */
-  around: readonly Around[]
-  onOther: (id: string) => void
+  sides: readonly [PairSide, PairSide]
+  /** The strongest first. */
+  points: readonly PairedPoint[]
+  /** Degrees that each is off, where that can be told. */
+  off?: readonly number[]
+  /** What there is to say of them all. */
+  said: string
+  /** Lies over the pictures, as while they are compared. */
+  over?: ReactNode
+  locked: boolean
+  onAdd: (a: Share, b: Share) => void
+  onMove: (id: string, end: End, to: Share) => void
+  onRemove: (ids: ReadonlySet<string>) => void
+  /** Takes back the last change. */
+  onUndo?: () => void
+  /** Takes them all back. */
+  onRestart?: () => void
+  /** What can be done with them. */
+  actions?: ReactNode
+  /** Below it all. */
+  children?: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
   const space = useElementSize(box, { box: 'content' })
+  const [tool, setTool] = useState<Tool>('choose')
   const [most, setMost] = useState(60)
   const [onlyOff, setOnlyOff] = useState(false)
   const [glass, setGlass] = useState(ZOOMS.start)
   /** The point that is enlarged: under the pointer, or the one that was clicked. */
-  const [held, setHeld] = useState<{ of: PairPoints; at: number; pinned?: boolean }>()
-  const srcs = [useFullPhoto(photo.id) ?? urls.get(photo.id), useFullPhoto(other.id) ?? urls.get(other.id)]
-  const off = useMemo(
-    () => (points && photo.camera && other.camera ? pointsOff(points, photo.camera, other.camera) : undefined),
-    [points, photo.camera, other.camera],
-  )
-  const sizes = [photo, other].map(({ width = 3, height = 4 }, i) => points?.sizes[i] ?? { width, height })
-  const shapes = sizes.map(({ width, height }) => width / height)
+  const [held, setHeld] = useState<{ id: string; pinned?: boolean }>()
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
+  const [drag, setDrag] = useState<Drag>()
+  /** One end of a new point, before the other is said. */
+  const [begun, setBegun] = useState<{ end: End; at: Share }>()
+
+  const shapes = sides.map(({ width, height }) => width / height)
   // Beside each other or one over the other, whichever shows them larger.
   const across = shapes.map((shape) => fitBox({ width: (space.width - GAP) / 2, height: space.height }, shape))
   const down = shapes.map((shape) => fitBox({ width: space.width, height: (space.height - GAP) / 2 }, shape))
@@ -75,131 +104,290 @@ export function PairView({
         : space.height / 2 - GAP / 2 - one.height
       : (space.height - one.height) / 2,
   }))
-  const on = (which: 0 | 1, [x, y]: readonly [number, number]) => ({
-    x: boxes[which].left + (x / sizes[which].width) * boxes[which].width,
-    y: boxes[which].top + (y / sizes[which].height) * boxes[which].height,
-  })
-  const shown = useMemo(() => {
-    const all = (points?.matches ?? []).map((_, i) => i)
-    return (onlyOff && off ? all.filter((i) => stateOfPoint(off[i]) === 'off') : all).slice(0, most)
-  }, [points, off, onlyOff, most])
-  const at = held && held.of === points && shown.includes(held.at) ? held.at : shown[0]
-  const chosen = at === undefined ? undefined : points?.matches[at]
-  const step = (by: number) => {
-    if (!points || at === undefined) return
-    const next = shown[(shown.indexOf(at) + by + shown.length) % shown.length]
-    setHeld({ of: points, at: next, pinned: true })
+  const place = (end: End, { x, y }: Share): [number, number] => {
+    const { left, top, width, height } = boxes[end === 'a' ? 0 : 1]
+    return [left + x * width, top + y * height]
   }
-  const nearest = (event: PointerEvent<HTMLDivElement>) => {
+  /** Where the pointer is, and in which picture. One that was left while something is dragged stays at its edge. */
+  const share = (end: End, [x, y]: readonly [number, number]): Share => {
+    const { left, top, width, height } = boxes[end === 'a' ? 0 : 1]
+    const within = (value: number) => Math.min(1, Math.max(0, value))
+    return { x: within((x - left) / width), y: within((y - top) / height) }
+  }
+  const under = ([x, y]: readonly [number, number]) =>
+    ENDS.find((_, i) => {
+      const { left, top, width, height } = boxes[i]
+      return x >= left && y >= top && x <= left + width && y <= top + height
+    })
+
+  const offOf = useMemo(() => new Map(points.map(({ id }, i) => [id, off?.[i]])), [points, off])
+  const wrong = useMemo(
+    () => new Set(points.flatMap(({ id }) => (stateOfPoint(offOf.get(id)) === 'off' ? [id] : []))),
+    [points, offOf],
+  )
+  const shown = useMemo(() => {
+    const all = onlyOff && wrong.size ? points.filter(({ id }) => wrong.has(id)) : points
+    // A person's own are never among those left out.
+    return [...all.filter(({ own }) => own), ...all.filter(({ own }) => !own)].slice(0, most)
+  }, [points, wrong, onlyOff, most])
+  const at = shown.find(({ id }) => id === held?.id) ?? shown[0]
+  const picked = useMemo(() => shown.filter(({ id }) => chosen.has(id)), [shown, chosen])
+  const step = (by: number) => {
+    if (!at) return
+    setHeld({ id: shown[(shown.indexOf(at) + by + shown.length) % shown.length].id, pinned: true })
+  }
+  const remove = (ids: ReadonlySet<string>) => {
+    if (locked || !ids.size) return
+    onRemove(ids)
+    setChosen(new Set())
+    setHeld(undefined)
+  }
+
+  const where = (event: PointerEvent<HTMLDivElement>): [number, number] => {
     const rect = event.currentTarget.getBoundingClientRect()
-    const [x, y] = [event.clientX - rect.left, event.clientY - rect.top]
-    let best: number | undefined
-    let least = NEAR
-    for (const i of shown)
-      for (const which of [0, 1] as const) {
-        const end = on(which, points!.matches[i][which])
-        const away = Math.hypot(end.x - x, end.y - y)
-        if (away < least) [best, least] = [i, away]
+    return [event.clientX - rect.left, event.clientY - rect.top]
+  }
+  const nearest = ([x, y]: readonly [number, number], within: number) => {
+    let best: { id: string; end: End } | undefined
+    let least = within
+    for (const point of shown)
+      for (const end of ENDS) {
+        const spot = point[end]
+        if (!spot) continue
+        const [px, py] = place(end, spot)
+        const away = Math.hypot(px - x, py - y)
+        if (away < least) [best, least] = [{ id: point.id, end }, away]
       }
     return best
   }
-  const states = new Map<PointState, number>()
-  for (const one of off ?? []) states.set(stateOfPoint(one), (states.get(stateOfPoint(one)) ?? 0) + 1)
-  const wrong = states.get('off') ?? 0
-  const said = trouble
-    ? trouble
-    : !points
-      ? `Comparing the two photos…${share ? ` ${Math.round(share * 100)}%` : ''}`
-      : !points.matches.length
-        ? 'The matcher found nothing that is in both. Choose another photo below.'
-        : `${points.matches.length} points in both. ${
-            off
-              ? wrong
-                ? `The two cameras agree with ${points.matches.length - wrong || 'none'} of them. They are off by ${degrees(middle(off)!)} in the middle.`
-                : 'The two cameras agree with all of them.'
-              : 'Whether the cameras agree shows once both photos have a place and a direction.'
-          }`
+  function press(event: PointerEvent<HTMLDivElement>) {
+    if (event.button || over) return
+    event.currentTarget.focus({ preventScroll: true })
+    const pointer = where(event)
+    const more = event.shiftKey || event.metaKey || event.ctrlKey
+    const near = nearest(pointer, GRAB)
+    if (tool === 'add' && !locked) {
+      const end = under(pointer)
+      if (!end) return
+      const spot = share(end, pointer)
+      if (!begun || begun.end === end) return setBegun({ end, at: spot })
+      setBegun(undefined)
+      return end === 'b' ? onAdd(begun.at, spot) : onAdd(spot, begun.at)
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    if (!near) return setDrag({ what: 'loop', line: [pointer], more })
+    setHeld({ id: near.id, pinned: true })
+    if (more) {
+      const next = new Set(chosen)
+      if (!next.delete(near.id)) next.add(near.id)
+      return setChosen(next)
+    }
+    setChosen(new Set([near.id]))
+    if (!locked) setDrag({ what: 'move', ...near, from: pointer })
+  }
+  function follow(event: PointerEvent<HTMLDivElement>) {
+    const pointer = where(event)
+    if (drag?.what === 'loop') return setDrag({ ...drag, line: [...drag.line, pointer] })
+    if (drag?.what === 'move') {
+      const moved = drag.to || Math.hypot(pointer[0] - drag.from[0], pointer[1] - drag.from[1]) > STILL
+      return moved ? setDrag({ ...drag, to: share(drag.end, pointer) }) : undefined
+    }
+    if (held?.pinned) return
+    const near = nearest(pointer, NEAR)
+    if (near && near.id !== at?.id) setHeld({ id: near.id })
+  }
+  function release() {
+    if (drag?.what === 'move' && drag.to) onMove(drag.id, drag.end, drag.to)
+    if (drag?.what === 'loop') {
+      const { line, more } = drag
+      const [xs, ys] = [line.map(([x]) => x), line.map(([, y]) => y)]
+      const drawn = Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys) > 2 * STILL
+      const inside = drawn ? inLoop(shown, line, place) : []
+      setChosen(new Set([...(more ? chosen : []), ...inside]))
+      if (!drawn) setHeld(undefined)
+    }
+    setDrag(undefined)
+  }
+  function key(event: KeyboardEvent) {
+    const typed = event.target instanceof HTMLInputElement
+    if (typed) return
+    if (event.key === 'Delete' || event.key === 'Backspace') remove(chosen)
+    else if (event.key.toLowerCase() === 'z' && (event.metaKey || event.ctrlKey) && !event.shiftKey) onUndo?.()
+    else if (event.key === 'Escape' && (begun || chosen.size)) {
+      setBegun(undefined)
+      setChosen(new Set())
+    } else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  const ends = (point: PairedPoint) =>
+    drag?.what === 'move' && drag.to && drag.id === point.id ? { ...point, [drag.end]: drag.to } : point
+  const now = at && ends(at)
+  const hint = locked
+    ? undefined
+    : begun
+      ? `Now click the same thing in ${begun.end === 'a' ? 'the picture on the other side' : 'the open photo'}.`
+      : tool === 'add'
+        ? 'Click a thing in one picture, then the same thing in the other.'
+        : 'Draw a loop round points to choose them, or drag a point to move it.'
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2" onKeyDown={key}>
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedControl<Tool>
+          label="What a press on the pictures does"
+          size="sm"
+          value={tool}
+          onChange={(next) => {
+            setTool(next)
+            setBegun(undefined)
+          }}
+          options={[
+            {
+              value: 'choose',
+              label: 'Choose',
+              icon: LassoSelect,
+            },
+            {
+              value: 'add',
+              label: 'Add',
+              icon: MapPinPlus,
+            },
+          ]}
+        />
+        <Button size="xs" variant="outline" disabled={locked || !picked.length} onClick={() => remove(chosen)}>
+          <Trash2 /> Remove{picked.length ? ` ${picked.length}` : ''}
+        </Button>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={locked || !picked.length || picked.length === points.length}
+          onClick={() => remove(new Set(points.flatMap(({ id }) => (chosen.has(id) ? [] : [id]))))}
+        >
+          Keep only {picked.length || 'these'}
+        </Button>
+        <Button size="xs" variant="outline" disabled={locked || !wrong.size} onClick={() => remove(wrong)}>
+          Remove off ({wrong.size})
+        </Button>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label="Undo"
+          title="Undo the last change"
+          disabled={locked || !onUndo}
+          onClick={onUndo}
+        >
+          <Undo2 />
+        </Button>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label="Automatic points again"
+          title="The automatic points again, without your changes"
+          disabled={locked || !onRestart}
+          onClick={onRestart}
+        >
+          <RotateCcw />
+        </Button>
+        {actions}
+      </div>
       <div
         ref={box}
         data-testid="pair-view"
-        className="relative min-h-0 flex-1 cursor-crosshair overflow-hidden rounded-md bg-muted/60"
-        onPointerMove={(event) => {
-          if (!points || held?.pinned) return
-          const one = nearest(event)
-          if (one !== undefined && one !== at) setHeld({ of: points, at: one })
-        }}
-        onPointerDown={(event) => {
-          if (!points) return
-          const one = nearest(event)
-          setHeld(one === undefined ? undefined : { of: points, at: one, pinned: true })
-        }}
+        role="group"
+        aria-label="The two pictures and the points in both"
+        tabIndex={0}
+        className="relative min-h-0 flex-1 cursor-crosshair touch-none overflow-hidden rounded-md bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        onPointerDown={press}
+        onPointerMove={follow}
+        onPointerUp={release}
+        onPointerCancel={() => setDrag(undefined)}
       >
         {boxes.map(
-          ({ left, top, width, height }, i) =>
-            srcs[i] && (
+          (style, i) =>
+            sides[i].src && (
               <img
                 key={i}
-                src={srcs[i]}
-                alt={(i ? other : photo).title ?? (i ? other : photo).name}
+                src={sides[i].src}
+                alt={sides[i].name}
                 draggable={false}
                 className="absolute select-none rounded-sm"
-                style={{ left, top, width, height }}
+                style={style}
               />
             ),
         )}
-        {points && (
-          <svg aria-hidden className="pointer-events-none absolute inset-0 size-full">
-            {[...shown.filter((i) => i !== at), ...(at === undefined ? [] : [at])].map((i) => {
-              const [a, b] = [on(0, points.matches[i][0]), on(1, points.matches[i][1])]
-              const state = stateOfPoint(off?.[i])
-              const strong = i === at
-              return (
-                <g key={i} stroke={pointColours[state]} fill="none" opacity={strong ? 1 : 0.6}>
-                  {strong && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="white" strokeWidth={5} />}
-                  <line
-                    x1={a.x}
-                    y1={a.y}
-                    x2={b.x}
-                    y2={b.y}
-                    strokeWidth={strong ? 2.5 : 1}
-                    strokeDasharray={dashOf(state)}
-                  />
-                  {[a, b].map((end, j) => (
+        <svg aria-hidden className="pointer-events-none absolute inset-0 size-full">
+          {[...shown.filter((point) => point !== at), ...(at ? [at] : [])].map((point) => {
+            const { id, a, b, own } = ends(point)
+            const from = place('a', a)
+            const to = b && place('b', b)
+            const state = stateOfPoint(offOf.get(id))
+            const strong = point === at || chosen.has(id)
+            return (
+              <g key={id} stroke={pointColours[state]} fill="none" opacity={strong ? 1 : 0.6}>
+                {to &&
+                  [
+                    ...(strong ? [{ stroke: 'white', strokeWidth: 5 }] : []),
+                    { strokeWidth: strong ? 2.5 : 1, strokeDasharray: dashOf(state) },
+                  ].map((look, i) => <line key={i} x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} {...look} />)}
+                {[from, ...(to ? [to] : [])].map(([x, y], i) => (
+                  <g key={i}>
+                    {chosen.has(id) && <circle cx={x} cy={y} r={11} stroke="white" strokeWidth={5} />}
+                    {chosen.has(id) && <circle cx={x} cy={y} r={11} strokeWidth={2} />}
                     <circle
-                      key={j}
-                      cx={end.x}
-                      cy={end.y}
-                      r={strong ? 7 : 3}
-                      strokeWidth={strong ? 2.5 : 1.5}
-                      fill={strong ? 'none' : 'white'}
+                      cx={x}
+                      cy={y}
+                      r={own ? 5 : point === at ? 7 : 3}
+                      strokeWidth={own || strong ? 2.5 : 1.5}
+                      fill={own ? pointColours[state] : point === at ? 'none' : 'white'}
                     />
-                  ))}
-                </g>
-              )
-            })}
-          </svg>
-        )}
+                    {own && <circle cx={x} cy={y} r={6.5} stroke="white" strokeWidth={1.5} />}
+                  </g>
+                ))}
+              </g>
+            )
+          })}
+          {begun && (
+            <circle
+              cx={place(begun.end, begun.at)[0]}
+              cy={place(begun.end, begun.at)[1]}
+              r={8}
+              fill="none"
+              stroke="#d946ef"
+              strokeWidth={3}
+            />
+          )}
+          {drag?.what === 'loop' && drag.line.length > 1 && (
+            <polygon
+              points={drag.line.map((spot) => spot.join(',')).join(' ')}
+              fill="#d946ef"
+              fillOpacity={0.12}
+              stroke="#d946ef"
+              strokeWidth={2}
+              strokeDasharray="6 4"
+            />
+          )}
+        </svg>
+        {over}
       </div>
       <p role="status" className="text-xs text-muted-foreground">
-        {said}
+        {[said, hint].filter(Boolean).join(' ')}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        {[0, 1].map((which) => {
-          const pixel = chosen?.[which]
-          const { width, height } = sizes[which]
+        {sides.map(({ src, width, height }, i) => {
+          const end = ENDS[i]
+          const spot = (begun?.end === end ? begun.at : undefined) ?? (begun ? undefined : now?.[end])
           return (
             <SpotCrop
-              key={which}
+              key={end}
               box={GLASS}
               width={width}
               height={height}
-              x={pixel ? pixel[0] / width : 0.5}
-              y={pixel ? pixel[1] / height : 0.5}
+              x={spot?.x ?? 0.5}
+              y={spot?.y ?? 0.5}
               share={glass}
             >
-              {pixel && srcs[which] && <img src={srcs[which]} alt="" className="block size-full" />}
+              {spot && src && <img src={src} alt="" className="block size-full" />}
             </SpotCrop>
           )
         })}
@@ -209,25 +397,36 @@ export function PairView({
               size="icon-xs"
               variant="outline"
               aria-label="The point before"
-              disabled={!chosen}
+              disabled={!at}
               onClick={() => step(-1)}
             >
               <ChevronLeft />
             </Button>
-            <Button
-              size="icon-xs"
-              variant="outline"
-              aria-label="The next point"
-              disabled={!chosen}
-              onClick={() => step(1)}
-            >
+            <Button size="icon-xs" variant="outline" aria-label="The next point" disabled={!at} onClick={() => step(1)}>
               <ChevronRight />
             </Button>
             <span className="ml-1 tabular-nums">
-              {at === undefined
+              {!at
                 ? 'No point'
-                : `Point ${shown.indexOf(at) + 1} of ${shown.length}${off ? `, off by ${degrees(off[at])}` : ''}`}
+                : `Point ${shown.indexOf(at) + 1} of ${shown.length}${
+                    offOf.get(at.id) === undefined ? '' : `, off by ${degrees(offOf.get(at.id)!)}`
+                  }`}
             </span>
+            {at && (
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Remove this point"
+                disabled={locked}
+                onClick={() => {
+                  const next = shown[shown.indexOf(at) + 1]
+                  remove(new Set([at.id]))
+                  if (next) setHeld({ id: next.id, pinned: true })
+                }}
+              >
+                <Trash2 />
+              </Button>
+            )}
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <NumericRangeField
@@ -253,10 +452,10 @@ export function PairView({
               size="xs"
               variant={onlyOff ? 'default' : 'outline'}
               aria-pressed={onlyOff}
-              disabled={!wrong}
+              disabled={!wrong.size && !onlyOff}
               onClick={() => setOnlyOff(!onlyOff)}
             >
-              Only those off ({wrong})
+              Only those off
             </Button>
           </div>
         </div>
@@ -274,12 +473,12 @@ export function PairView({
                   strokeDasharray={dashOf(state)}
                 />
               </svg>
-              {state === 'agrees' ? 'The cameras agree' : state === 'off' ? 'More than 1° off' : 'In both photos'}
+              {state === 'agrees' ? 'The cameras agree' : state === 'off' ? 'More than 1° off' : 'In both pictures'}
             </li>
           ))}
         </ul>
       </div>
-      {!!around.length && <PhotosAround around={around} urls={urls} marked={[other.id]} onOpen={onOther} />}
+      {children}
     </div>
   )
 }

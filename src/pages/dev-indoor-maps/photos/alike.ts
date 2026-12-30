@@ -86,7 +86,8 @@ export async function findAlike(
   }: {
     /** `solved` is its camera, where photos whose cameras are known tell it. */
     found: (id: string, alike: Alike[], solved?: Solved) => void | Promise<void>
-    progress: (share: number) => void
+    /** With the photo that was compared last, while one is looked up. */
+    progress: (share: number, other?: string) => void
     signal: AbortSignal
     /** Goes on to the next photo as soon as a camera is found, and not after all that may show the same. */
     first?: boolean
@@ -198,7 +199,7 @@ export async function findAlike(
             of: other,
             matches,
           })
-        progress((i + (j + 1) / near.length) / asked.length)
+        progress((i + (j + 1) / near.length) / asked.length, other.photo.id)
         if (first && isTrusted(other.photo) && matches.length >= ENOUGH) solved = await solve(photo, alike)
         if (solved) break
       }

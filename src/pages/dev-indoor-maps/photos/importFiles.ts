@@ -29,6 +29,8 @@ import { sha256Hex } from '@/lib/sha256'
 const PHOTO = /\.(jpe?g|png|webp|heic|heif)$/i
 const WRITTEN = /\.(json|csv)$/i
 export const LIBRARY_FILES = 'image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif,.json,.csv,.zip'
+/** For a file input that takes a folder with all in it. */
+export const FOLDER = { webkitdirectory: '' } as object
 const MOST_PHOTOS = 5000
 const LARGEST = 40_000_000
 
@@ -118,6 +120,12 @@ export interface Read {
   updated: number
   /** Photos whose picture came with these files. */
   pictured: string[]
+  /** Those of them that had no record yet. */
+  fresh: string[]
+  /** Photos that were here with their picture, so their file was left. */
+  here: string[]
+  /** Files with the same contents as another one of these. */
+  twice: number
   problems: string[]
 }
 
@@ -146,7 +154,7 @@ export async function readIntoLibrary(
     signal: AbortSignal
   },
 ): Promise<Read> {
-  const read: Read = { added: 0, updated: 0, pictured: [], problems: [] }
+  const read: Read = { added: 0, updated: 0, pictured: [], fresh: [], here: [], twice: 0, problems: [] }
   const { problems } = read
   const newId = () => crypto.randomUUID()
   const all = await unpacked(files, problems)
@@ -219,12 +227,16 @@ export async function readIntoLibrary(
     const file = await source.open()
     const bytes = await file.arrayBuffer()
     const hash = await hashOf(bytes)
-    if (seen.has(hash)) return
+    if (seen.has(hash)) {
+      read.twice++
+      return
+    }
     seen.add(hash)
     const change = (id: string, patch: Partial<LibraryPhoto>) =>
       put(library().map((photo) => (photo.id === id ? { ...photo, ...patch } : photo)))
     const known = library().find((photo) => photo.hash === hash || photo.copy === hash)
     if (known && here.has(known.id)) {
+      read.here.push(known.id)
       // One added before the page kept all that the phone recorded gets it now.
       if (known.hash !== hash || (known.phone && known.time) || !known.width || !known.height) return
       const more = recorded(await readCampusTags(bytes, { width: known.width, height: known.height }))
@@ -276,6 +288,7 @@ export async function readIntoLibrary(
     else {
       put([...library(), { ...facts, id, changed: now }])
       read.added++
+      read.fresh.push(id)
     }
     if (!room) throw Error('Its place is on the map, but this browser has no room for its picture.')
     read.pictured.push(id)

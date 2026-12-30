@@ -17,12 +17,12 @@ import { LayerList } from '@/components/ui/layer-list'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { surfaceCamera, type Vec3 } from '@/lib/photoMatching/surfaceProjection'
+import { surfaceCamera } from '@/lib/photoMatching/surfaceProjection'
 import { cn } from '@/lib/utils'
 import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
 import { ModelView, type RealisticModel } from '../walk/ModelPicture'
-import { metres, placeOf } from '../walk/outdoors'
+import { placeOf } from '../walk/outdoors'
 import { ModelViewOptions } from '../walk/ModelViewOptions'
 import type { ModelSettingsInUse } from '../walk/useModelSettings'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
@@ -39,7 +39,7 @@ import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLaye
 import { seenShare, wholeShare } from './panoShares'
 import { PhotosAround } from './PhotosAround'
 import type { ModelSpot } from './sight'
-import { spotAt, spotsAt } from './sightings'
+import { eyeOf, spotAt, spotsAt } from './sightings'
 import { useBesideNotes, type Marking } from './useBesideNotes'
 import type { Correction } from './useCorrection'
 import { useModelLines, type LineDrawing } from './useModelLines'
@@ -60,11 +60,6 @@ const FIND = 'Click anything in either picture to find every photo of it.'
 
 /** One line on a phone, so the pictures do not move when a tool is taken up. */
 const DRAW = { with: 'Draw on either picture.', without: 'Choose a tool, then draw on either picture.' }
-
-const eyeOf = ({ lng, lat, altitudeMeters }: Pick<LibraryCamera, 'lng' | 'lat' | 'altitudeMeters'>): Vec3 => {
-  const [x, z] = metres.at([lng, lat])
-  return [x, altitudeMeters, z]
-}
 
 /** The lines in a box the size of the photo, at a weight for how large it is shown. */
 function Lines({ draw }: { draw: LineDrawing }) {

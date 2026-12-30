@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FolderPlus,
   Images,
   LayoutDashboard,
   Plus,
@@ -20,17 +21,16 @@ import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FileButton } from '@/components/ui/file-button'
-import { FileDropTarget } from '@/components/ui/file-drop-target'
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
-import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import type { GroundHeight } from '../campusGround'
 import type { Storey } from '../mapFloors'
+import { AddedPhotos } from './AddedPhotos'
 import type { Alike } from './alike'
 import { photosAround, type Around } from './around'
 import { nextOf, waiting } from './handPlacing'
-import { LIBRARY_FILES } from './importFiles'
+import { FOLDER, LIBRARY_FILES } from './importFiles'
 import { JoinServer } from './JoinServer'
 import {
   BY_HAND,
@@ -67,6 +67,7 @@ import { UnplacedList } from './UnplacedList'
 import type { Marking } from './useBesideNotes'
 import { useChecked } from './useChecked'
 import { useCorrection } from './useCorrection'
+import type { Adding } from './useAdding'
 import type { AlikeSearch } from './useAlikeSearch'
 import { useAnswer, type Placing } from './usePlacing'
 import type { PhotoLibrary as Library } from './usePhotoLibrary'
@@ -102,15 +103,15 @@ export interface LibraryPages {
   /** Every photo, by time. */
   photos: readonly LibraryPhoto[]
   ground?: GroundHeight
-  /** The heights of the ground are not here yet. */
-  waits: boolean
+  /** Files can be added on either page. */
+  adding: Adding
   placing: Placing
   search: AlikeSearch
   /** Opens the photo workplace at a photo. None on a phone, which has no room for it. */
   onDesk?: (photo?: string) => void
 }
 
-export function PhotoLibrary({ library, photos, ground, waits, placing, search, onDesk }: LibraryPages) {
+export function PhotoLibrary({ library, photos, ground, adding, placing, search, onDesk }: LibraryPages) {
   const { pictures, urls, reading, notes } = library
   const things = useMemo(() => library.things ?? [], [library.things])
   const [params, setParams] = useSearchParams()
@@ -345,24 +346,6 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
   )
   /** The next to match on the model. Its outside is what is searched, so photos from indoors are left out. */
   const next = lost.filter((photo) => stateOf(photo) === 'phone' && sideOf(photo) !== 'indoors').slice(0, TOGETHER)
-  /** Photos that were just added, looked up among those with a place as soon as their pictures are here. */
-  const [came, setCame] = useState<readonly string[]>()
-  const [arrived, setArrived] = useState<{ placed: number; left: number }>()
-  const lookUp = useEffectEvent((ids: readonly string[]) => {
-    const asked = photos.filter(
-      (photo) => ids.includes(photo.id) && !isMatched(photo) && !photo.pano && !photo.fix && pictures.has(photo.id),
-    )
-    if (asked.length && among.length) void look(asked, { came: setArrived })
-  })
-  useEffect(() => {
-    if (came) lookUp(came)
-  }, [came])
-  async function addPhotos(files: File[]) {
-    stop()
-    setArrived(undefined)
-    const ids = await library.add(files)
-    if (ids.length) setCame(ids)
-  }
   async function take(photo: LibraryPhoto, alike: Alike) {
     const other = alike.photo
     if (!other.camera) return
@@ -417,23 +400,25 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
       size="sm"
       label="Add photos or a library file"
       accept={LIBRARY_FILES}
-      disabled={!library.ready || busy || waits}
-      onFiles={(files) => void addPhotos(files)}
+      disabled={!adding.open || busy}
+      onFiles={(files) => void adding.add(files)}
     >
       <Plus /> Add photos
     </FileButton>
   )
-  const status = reading && (
-    <div className="flex items-center justify-between gap-2">
-      <p role="status" className="text-xs">
-        {reading.of ? `${reading.doing} ${reading.done} of ${reading.of}…` : `${reading.doing} files…`}
-      </p>
-      {reading.doing === 'Reading' && (
-        <Button size="xs" variant="outline" onClick={library.stop}>
-          Stop
-        </Button>
-      )}
-    </div>
+  const addFolder = (
+    <FileButton
+      multiple
+      size="icon"
+      label="Add a folder of photos"
+      aria-label="Add a folder"
+      title="Add a folder, with the folders in it"
+      inputProps={{ ...FOLDER }}
+      disabled={!adding.open || busy}
+      onFiles={(files) => void adding.add(files)}
+    >
+      <FolderPlus />
+    </FileButton>
   )
   const photoList = (
     <PhotoList
@@ -462,6 +447,7 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
       <SidebarSection className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {add}
+          {addFolder}
           {(!!photos.length || !!things.length) && (
             <ActionMenu
               label="Save the library"
@@ -517,25 +503,10 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
             </Button>
           )}
         </div>
-        {status}
-        {looking !== undefined && came && !reading && (
-          <div className="flex items-center justify-between gap-2">
-            <p role="status" className="text-xs">
-              Looking for where the new photos were taken… {Math.round(looking * 100)}%
-            </p>
-            <Button size="xs" variant="outline" onClick={stop}>
-              Stop
-            </Button>
-          </div>
-        )}
-        {arrived && (
-          <p role="status" className="text-xs">
-            {arrived.placed} placed by themselves, {arrived.left} still to place.{' '}
-            <TextButton onClick={() => open({ list: 'fixes' }, ['photo', 'thing', 'beside', 'spot'])}>
-              Look them over
-            </TextButton>
-          </p>
-        )}
+        <AddedPhotos
+          {...{ library, adding, search }}
+          onLookOver={() => open({ list: 'fixes' }, ['photo', 'thing', 'beside', 'spot'])}
+        />
         <JoinServer disabled={busy} />
         <ServerViews />
       </SidebarSection>
@@ -750,15 +721,7 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
               ? { to: 'half', key: chosen.id }
               : here && { to: 'half', key: here.join() }
   return (
-    // The whole page, as a photo dropped beside the target would take the page's place in the browser.
-    <FileDropTarget
-      className="h-full"
-      label="Drop photos, folders or a library file"
-      hint="Each new photo is looked up among those that have a place"
-      disabled={busy || !library.ready || waits}
-      onPickedFiles={(files) => void addPhotos(files.map(({ file }) => file))}
-      onError={() => setTrouble('The files could not be read. Try “Add photos”.')}
-    >
+    <>
       <MapSectionLayout
         desktopSidebarWidth={340}
         sidebar={
@@ -1059,6 +1022,6 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
           </div>
         </div>
       </MapSectionLayout>
-    </FileDropTarget>
+    </>
   )
 }

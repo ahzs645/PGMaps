@@ -27,6 +27,8 @@ export function useAlikeSearch(
     latest.current = photos
   }, [photos])
   const [looking, setLooking] = useState<number>()
+  /** The photo it compares with now. */
+  const [comparing, setComparing] = useState<string>()
   const [trouble, setTrouble] = useState('')
   const search = useRef<AbortController>(undefined)
   useEffect(() => () => search.current?.abort(), [])
@@ -87,7 +89,10 @@ export function useAlikeSearch(
             else left++
             came({ placed, left })
           },
-          progress: setLooking,
+          progress(share, other) {
+            setLooking(share)
+            setComparing(other)
+          },
           signal: control.signal,
         },
       )
@@ -98,6 +103,7 @@ export function useAlikeSearch(
       return false
     } finally {
       setLooking(undefined)
+      setComparing(undefined)
     }
   }
   async function solve(photo: LibraryPhoto, { photo: other }: Alike) {
@@ -140,6 +146,7 @@ export function useAlikeSearch(
     among,
     /** How far a search has come, from 0 to 1. */
     looking,
+    comparing,
     trouble,
     setTrouble,
     look,

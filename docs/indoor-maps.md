@@ -5210,11 +5210,30 @@ from another. The panels can be resized, hidden or made full screen, and **View*
   (`found` in `handPlacing.ts`). **Find all on the list** does the same for each photo of the table without a match, some 7 to 40
   seconds each. Those it can place are saved as _rough_ and go to **Changed, please look**; the others stay as they were, and so does one that
   someone placed in the meantime. The form stays free while a list is gone through.
+- **While its place is looked for**, a cover lies over the photo with how far it is, the photo it is at and **Stop** (`Working.tsx`). Nothing in that
+  panel moves until then.
+- **Adding photos:** drop photos, folders, archives or a library file anywhere on the workplace or the photo map (`PhotoPages.tsx`), or use **Add
+  photos** and **Add a folder**. New ones are looked up right after (`useAdding.ts`).
+- **A photo that is here already** is not added again, by the file's contents. A window tells which after the files are read
+  (`SamePhotos.tsx`). The same picture in another size or format is found too (`samePicture.ts`), and there one says which file stays: the
+  one here, the new one, the larger one or both, for all of them at once or pair by pair. One photo is left with the place, words and notes
+  that were here, and with what only the new file knew, such as its time. Closing the window keeps all. The check knows 95% of badly saved
+  copies, and took none of the 2,840 photos of the library for another.
 - **Compare** has the ways to look at a photo with others, and its form ranks the photos most like the open one: a picture of each with its
   strength, **See points** and **Use its place** (`photos/closer/`).
-  - **Matching points** puts another photo beside the open one, with a line between each thing that is in both. The point under the pointer
-    is enlarged from both. Blue lines are those that the two cameras agree with; orange and dashed ones are more than 1° off, so the cameras
-    or the pair are wrong (`pairs.ts`). Two taken from one spot are compared by direction alone.
+  - **Matching points** puts another photo, or the 3D model, beside the open one, with a line between each thing that is in both
+    (`PointsPane.tsx`, `PairView.tsx`). It compares the photo with the five likeliest by itself and shows the one that shares the most; the
+    strip below has the others with their numbers. It stays on from photo to photo. One with no place is looked for first.
+    - **Changing them:** draw a loop round points to choose them (Shift adds more), then **Remove** or **Keep only**, or the Delete key.
+      **Remove off** takes away all that disagree. Drag a point to move it. **Add** takes a click in each picture. Ctrl+Z goes back, and the
+      round arrow brings the automatic points again. Changes are kept per pair while the page is open (`usePointEdits.ts`).
+    - **The camera** is worked out from the points after each change (`cameraOn` in `points.ts`), and the photo is put there by **Place it from
+      these**, until it is saved or undone. Each thing gets its place on the campus from the model, as the other photo's camera sees it, so
+      the other photo must have a place. Wrong points count alike however far off they are. Two points only turn the camera, three or more move
+      it too, by some 5 m at most, and from six on the lens may change by a few degrees.
+    - **With the 3D model** the automatic points come by way of the photos near it: a matcher finds little to hold on to in the model itself.
+    - Blue lines are those that one camera agrees with; orange and dashed ones are more than 1° off. While the points tell no camera, the two
+      cameras are held against each other instead (`pointsOff` in `pairs.ts`), and two photos from one spot by direction alone.
   - **Compass of a spot:** click a thing in the photo or the model, and the photos that show it stand round it by the side they were taken
     from. An empty frame is a side without one. Whether a wall is between is asked of the model, not of the photo.
   - **Photos in 3D** hangs the photos around the open one in the model, each before its camera as large as it saw. One goes round the open

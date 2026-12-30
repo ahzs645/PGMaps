@@ -3,15 +3,18 @@
  * the matcher and what a person is saying of a photo are held here, over both, so going from one to the other neither
  * reads the library again nor loses anything.
  */
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useMemo, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { FileDropTarget } from '@/components/ui/file-drop-target'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useRead } from '@/lib/state/web/hooks'
 import { groundAtom } from '../state/web'
 import { listOf } from './desk/deskList'
 import { byTime } from './library'
 import { PhotoLibrary } from './PhotoLibrary'
+import { SamePhotos } from './SamePhotos'
 import { serverAddress, serverAt } from './photoServer'
+import { useAdding } from './useAdding'
 import { useAlikeSearch } from './useAlikeSearch'
 import { usePhotoLibrary } from './usePhotoLibrary'
 import { usePlacing } from './usePlacing'
@@ -24,6 +27,7 @@ export default function PhotoPages() {
   const photos = useMemo(() => byTime(library.photos ?? []), [library.photos])
   const placing = usePlacing(photos, library, ground)
   const search = useAlikeSearch(photos, library, ground)
+  const adding = useAdding(photos, library, search, loading)
   const [params, setParams] = useSearchParams()
   /** On a phone the photo map's own sheet asks, over the map. */
   const wide = useMediaQuery('(min-width: 768px)')
@@ -37,9 +41,41 @@ export default function PhotoPages() {
         Reading the photos…
       </p>
     )
-  const pages = { library, photos, ground, waits: loading, placing, search }
+  const { known } = library
+  const pages = { library, photos, ground, adding, placing, search }
+  // The whole page, as a photo dropped beside the target would take the page's place in the browser.
+  const takesFiles = (page: ReactNode) => (
+    <FileDropTarget
+      className="h-full"
+      label="Drop photos, folders or a library file"
+      hint="Those that are here already are left out. Each new photo is looked up among those that have a place."
+      disabled={!adding.open}
+      onPickedFiles={(files) => void adding.add(files.map(({ file }) => file))}
+      onError={adding.failed}
+    >
+      {page}
+      {(!!known.here.length || !!known.copies.length) && (
+        <SamePhotos
+          known={known}
+          photos={photos}
+          urls={library.urls}
+          onSettle={(choices) => void library.settleCopies(choices)}
+          onClose={library.forgetKnown}
+          onOpen={(id) => {
+            library.forgetKnown()
+            setParams(() => {
+              const now = new URLSearchParams(window.location.search)
+              for (const key of ['thing', 'spot', 'beside', 'list']) now.delete(key)
+              now.set('photo', id)
+              return now
+            })
+          }}
+        />
+      )}
+    </FileDropTarget>
+  )
   if (desk && photos.length)
-    return (
+    return takesFiles(
       <Suspense
         fallback={
           <p role="status" className="p-6">
@@ -48,9 +84,9 @@ export default function PhotoPages() {
         }
       >
         <PhotoDesk {...pages} />
-      </Suspense>
+      </Suspense>,
     )
-  return (
+  return takesFiles(
     <PhotoLibrary
       {...pages}
       onDesk={
@@ -67,6 +103,6 @@ export default function PhotoPages() {
               })
           : undefined
       }
-    />
+    />,
   )
 }

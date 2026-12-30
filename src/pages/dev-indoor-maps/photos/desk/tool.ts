@@ -9,9 +9,11 @@ import {
   Eye,
   FileText,
   Flag,
+  FolderPlus,
   GitCompareArrows,
   Grid3x3,
   HelpCircle,
+  ImagePlus,
   Images,
   Keyboard,
   MapPin,
@@ -33,6 +35,17 @@ export const deskCommands = {
   compare: stepCommand('compare', 'Compare', GitCompareArrows, 'The photos most like it, and every photo of one spot.'),
   about: stepCommand('about', 'About it', FileText, 'What it shows, its building, who took it, and notes.'),
   fix: stepCommand('fix', 'Correction', Flag, 'What is off in its match, and what was done about it.'),
+  add: {
+    label: 'Add photos',
+    icon: ImagePlus,
+    description:
+      'Photos, an archive of them or a library file. They can also be dropped anywhere on the page, with whole folders. Those that are here already are left out.',
+  },
+  addFolder: {
+    label: 'Add a folder',
+    icon: FolderPlus,
+    description: 'All photos of a folder, and of the folders in it.',
+  },
   previous: { label: 'Previous', icon: ChevronLeft, description: 'The photo before, as the table has them.' },
   next: {
     label: 'Next',
@@ -162,6 +175,8 @@ export const DESK_TOOL = defineStepTool({
   headerTools: [
     'controls',
     'list',
+    'add',
+    'addFolder',
     'previous',
     'next',
     'save',
@@ -184,6 +199,8 @@ export const DESK_TOOL = defineStepTool({
   ],
   headerGroups: {
     list: 'start',
+    add: 'start',
+    addFolder: 'start',
     previous: 'start',
     next: 'start',
     save: 'start',
