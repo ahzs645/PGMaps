@@ -10,6 +10,13 @@ import { staticLayers, vehicleLayers, type ModelScene, type Vehicle } from './mo
 const STEP_MS = 1000
 /** A jump this long is another mission or another place, not driving. */
 const JUMP_METRES = 6000
+const sameVehicle = (a: Vehicle, b: Vehicle) =>
+  a.id === b.id &&
+  a.kind === b.kind &&
+  a.bearing === b.bearing &&
+  a.point[0] === b.point[0] &&
+  a.point[1] === b.point[1]
+
 const between = (from: Vehicle, to: Vehicle, share: number): Vehicle => {
   const turn = ((((to.bearing - from.bearing) % 360) + 540) % 360) - 180
   return {
@@ -29,6 +36,7 @@ export default function TwinModels({
   trees,
   flying,
   hidden,
+  animate,
 }: {
   scene: ModelScene
   vehicles: readonly Vehicle[]
@@ -37,11 +45,13 @@ export default function TwinModels({
   flying: boolean
   /** Another page covers the map. */
   hidden: boolean
+  /** With motion off, show the reported position without animating between reports. */
+  animate: boolean
 }) {
   const { map, isLoaded } = useMap()
   const overlay = useDeckOverlay()
   const [canopy, setCanopy] = useState<ReturnType<typeof canopyRenderer> | null>(null)
-  const wanted = trees && scene.site.lines.some((line) => line.supports?.canopy)
+  const wanted = !hidden && trees && scene.site.lines.some((line) => line.supports?.canopy)
   useEffect(() => {
     if (!map || !wanted || canopy) return
     let current = true
@@ -65,7 +75,7 @@ export default function TwinModels({
     })
   }, [map, overlay])
   useEffect(() => {
-    if (!map || !isLoaded) return
+    if (!map || !isLoaded || hidden) return
     let drawn: { zoom: number; center: [number, number]; heights: string } | null = null
     let leaves: Layer | null = null
     const refresh = (event?: { type: string }) => {
@@ -103,18 +113,23 @@ export default function TwinModels({
       map.off('move', refresh)
       map.off('moveend', refresh)
     }
-  }, [map, isLoaded, push, scene, wanted, canopy, flying])
+  }, [map, isLoaded, push, scene, wanted, canopy, flying, hidden])
 
   useEffect(() => {
-    // Behind another page every step would redraw the whole scene for nobody. They catch up when it is seen again.
-    if (!isLoaded || hidden) return
-    const from = new Map(moving.current.map((item) => [item.id, item]))
+    if (!isLoaded || hidden) {
+      moving.current = vehicles
+      return
+    }
+    // A mission elsewhere also updates the list. Avoid resubmitting every layer for an unchanged map.
+    const previous = moving.current
+    if (previous.length === vehicles.length && vehicles.every((item, i) => sameVehicle(previous[i], item))) return
+    const from = new Map(previous.map((item) => [item.id, item]))
     const drives = vehicles.some((item) => {
       const last = from.get(item.id)
       const metres = last ? metresBetween(last.point, item.point) : 0
       return metres > 0.5 && metres < JUMP_METRES
     })
-    if (!drives || document.hidden) {
+    if (!animate || !drives || document.hidden) {
       moving.current = vehicles
       push()
       return
@@ -130,6 +145,6 @@ export default function TwinModels({
       if (share < 1) frame = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(frame)
-  }, [isLoaded, vehicles, push, hidden])
+  }, [isLoaded, vehicles, push, hidden, animate])
   return null
 }

@@ -81,20 +81,27 @@ interface SwobFeature {
 
 const numberOf = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
 
-/** One observation a station, its records merged (a later record's value wins where both have one). */
-export function readObservations(answer: { features?: SwobFeature[] }): Observation[] {
+/**
+ * One observation a station, its records merged (a later record's value wins where both have one). With `hour`,
+ * only records for exactly that hour are read and a station that sent no value is left out: a reading shown on its
+ * own must not mix hours.
+ */
+export function readObservations(answer: { features?: SwobFeature[] }, hour?: string): Observation[] {
   const stations = new Map<string, Observation>()
+  const expected = hour === undefined ? null : Date.parse(hour)
   for (const feature of answer.features ?? []) {
     const [longitude, latitude] = feature.geometry?.coordinates ?? []
     const properties = feature.properties ?? {}
     const name = typeof properties[FIELDS.name] === 'string' ? (properties[FIELDS.name] as string).trim() : ''
     if (!name || !Number.isFinite(longitude) || !Number.isFinite(latitude)) continue
+    const time = String(properties[FIELDS.time] ?? '')
+    if (expected !== null && Date.parse(time) !== expected) continue
     const id = `${name}|${longitude.toFixed(3)}|${latitude.toFixed(3)}`
     const station = stations.get(id) ?? {
       id,
       name,
       provider: typeof properties[FIELDS.provider] === 'string' ? (properties[FIELDS.provider] as string) : null,
-      time: String(properties[FIELDS.time] ?? ''),
+      time,
       longitude,
       latitude,
       values: {},
@@ -105,7 +112,8 @@ export function readObservations(answer: { features?: SwobFeature[] }): Observat
     }
     stations.set(id, station)
   }
-  return [...stations.values()].sort((a, b) => a.name.localeCompare(b.name))
+  const merged = [...stations.values()].sort((a, b) => a.name.localeCompare(b.name))
+  return expected === null ? merged : merged.filter((station) => Object.keys(station.values).length > 0)
 }
 
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']

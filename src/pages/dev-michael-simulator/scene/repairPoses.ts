@@ -76,15 +76,17 @@ export function createRepairPoses(red: Mower, ed: Mower) {
     const flat = replay >= 197 && replay < 202
     const jump = replay >= 219 && replay < 231
     const spin = replay >= 1738 && replay < 1752
+    // At 29:23 he stands at the nose of the mower, stretching his back.
+    const rest = replay >= 1762.8 && replay < 1765
     const axle = replay >= 970 && replay < 988
     const checks = (replay >= 907 && replay < 947) || (replay >= 952 && replay < 959) || (replay >= 964 && replay < 970)
-    if (!spin && !axle && !checks && !flat && !jump) return null
+    if (!spin && !axle && !checks && !flat && !jump && !rest) return null
     const rig = checks || flat || jump ? ed : red
-    const worker = spin ? red : ed
+    const worker = spin || rest ? red : ed
     const { root } = rig
     const time = settings.reduceMotion ? 0 : replay
     const height = (x: number, s: number) => floor(rig, x, s)
-    poseRider(worker.parts, spin ? white : flat || jump ? riding : edTee, 0, 0, false)
+    poseRider(worker.parts, spin || rest ? white : flat || jump ? riding : edTee, 0, 0, false)
     const shot = (shot: string, from: Point, aim: Point) => {
       root.localToWorld(target.set(...aim))
       root.localToWorld(eye.set(...from))
@@ -170,6 +172,11 @@ export function createRepairPoses(red: Mower, ed: Mower) {
       return spin
         ? shot('spin', [0.388, 0.069, -0.388], [-0.221, 0.173, -0.352])
         : shot('linkage', [0.225, 0.071, -0.523], [-0.267, 0.164, -0.307])
+    }
+
+    if (rest) {
+      standByMower(worker.parts, height, time, [-0.55, 0, -1.22])
+      return shot('stretch', [6.1, 1.35, -0.2], [0, 0.75, -0.35])
     }
 
     if (replay >= 937 && replay < 947) {

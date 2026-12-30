@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { Pixels } from '@/lib/photoMatching/skylineFit'
 import type { PhotoPose } from '@/lib/photoMatching/photoPose'
 import type { PairResidualRow } from '@/lib/photoMatching/pairResiduals'
@@ -9,6 +9,7 @@ import { PhotoLayersButton, photoLayerItem } from '@/components/photo-matching/P
 import { Picture } from './Picture'
 import { PhotoStage } from '@/components/photo-matching/PhotoStage'
 import type { CameraAngles, PhotoScene } from '@/components/photo-matching/photoScene'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { LayerList } from '@/components/ui/layer-list'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
@@ -61,10 +62,13 @@ export function FrameView({
   updating,
   marks,
   movePoint,
+  simulator,
 }: {
   pixels: Pixels | null
   pose: PhotoPose
   marks: PairResidualRow[]
+  /** Drawn in place of the terrain, when the reviewer asks for it. */
+  simulator?: ReactNode
   movePoint?: (id: string, pixel: [number, number]) => void
   turn: (angles: CameraAngles) => void
   view?: (Extract<TerrainResponse, { kind: 'view' }> & { pose: PhotoPose }) | null
@@ -73,6 +77,8 @@ export function FrameView({
   updating: boolean
 }) {
   const [mode, setMode] = useState<SharedCompareMode>('blend')
+  const [against, setAgainst] = useState<'terrain' | 'simulator'>('terrain')
+  const drawn = against === 'simulator' && !!simulator
   const comparison = usePhotoComparison()
   const [on, setOn] = useState(initial)
   const touch = useMediaQuery('(pointer: coarse)')
@@ -86,7 +92,9 @@ export function FrameView({
     live: false,
     askOnTouch: true,
     turn,
-    view: view ? (
+    view: drawn ? (
+      simulator
+    ) : view ? (
       <div className={cn('absolute inset-0', stale && 'opacity-35')}>
         <Picture pixels={view.model} />
       </div>
@@ -105,7 +113,7 @@ export function FrameView({
   }
   const hint =
     mode === 'blink'
-      ? 'Hold the button or B to reveal the terrain.'
+      ? 'Hold the button or B to reveal the ' + (drawn ? 'simulator.' : 'terrain.')
       : mode === 'swipe'
         ? 'Drag the divider to compare the ridge.'
         : comparison.zoomed
@@ -118,7 +126,7 @@ export function FrameView({
       <div className="ms-match-stage relative min-h-48 flex-1" data-testid="trip-frame-comparison">
         <PhotoStage
           className="absolute inset-0"
-          label="the film frame and the terrain"
+          label={'the film frame and the ' + (drawn ? 'simulator' : 'terrain')}
           testId="trip-frame"
           mode={mode}
           size={pose}
@@ -171,6 +179,23 @@ export function FrameView({
         </PhotoLayersButton>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {simulator && (
+          <SegmentedControl<'terrain' | 'simulator'>
+            label="Compare the film with"
+            size="sm"
+            fullWidth={false}
+            value={against}
+            onChange={(next) => {
+              // The point of the simulator view is to see both pictures whole.
+              if (next === 'simulator' && mode === 'blend') setMode('side')
+              setAgainst(next)
+            }}
+            options={[
+              { value: 'terrain', label: 'Terrain' },
+              { value: 'simulator', label: 'Simulator' },
+            ]}
+          />
+        )}
         <CompareModes<never> mode={mode} onMode={setMode} comparison={comparison} />
         <CompareSettings comparison={comparison} blink={mode === 'blink'} blend={mode === 'blend'} />
       </div>

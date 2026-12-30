@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { Button } from '@/components/ui/button'
 import { sendWords } from './actions'
 import {
@@ -74,7 +75,7 @@ export function CaseCard({ item }: { item: Live }) {
           )}
         </li>
         <li>
-          <strong style={{ color: levelColors[level] }}>{levelWords[level].split(' ')[0]}</strong>
+          <strong style={{ color: cssPictureColour(levelColors[level]) }}>{levelWords[level].split(' ')[0]}</strong>
           <span>risk at this time</span>
         </li>
       </ul>

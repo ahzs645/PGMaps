@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { Compass, Layers, Minus, Pause, Play, Plus, RotateCcw, UtilityPole, Waves, X } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { MapMenu } from '@/components/ui/map-essentials'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapEffects, type MapEffect } from '@pgmaps/geo-toolkit/map/map-effects'
@@ -56,6 +58,8 @@ import { TallTreeMarks } from './TallTreeMarks'
 import { treesAt, TREES_FROM, type TallTree } from './tallTrees'
 
 const TwinModels = lazy(() => import('./TwinModels'))
+const parcelColor = ['get', 'color'] as const
+const parcelOpacity = ['get', 'fill'] as const
 
 const lineData = (paths: readonly (readonly Point[])[]): GeoJSON.FeatureCollection => ({
   type: 'FeatureCollection',
@@ -292,6 +296,8 @@ export function TwinMap({
     tallTrees: null,
   })
   const orbit = useRef(true)
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const animate = effects && !reduced
 
   const take = useCallback(
     (next: MapRef | null) => {
@@ -393,8 +399,7 @@ export function TwinMap({
 
   // A slow turn round the asset while simulating, until the viewer takes the camera.
   useEffect(() => {
-    if (!map || !simulating || !effects || hidden) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!map || !simulating || !animate || hidden) return
     orbit.current = true
     let frame = 0
     let last = performance.now()
@@ -417,7 +422,7 @@ export function TwinMap({
       canvas.removeEventListener('pointerdown', stop)
       canvas.removeEventListener('wheel', stop)
     }
-  }, [map, simulating, effects, hidden, key])
+  }, [map, simulating, animate, hidden, key])
 
   const lives = useMemo(() => site.conditions.map((item) => live(item)), [site, live])
   const shown = useMemo(
@@ -841,7 +846,6 @@ export function TwinMap({
         maxZoom={18}
         maxPitch={74}
         styles={styles}
-        theme="dark"
       >
         <MapMenu />
         <MapSpotlight ring={site.aoi} />
@@ -850,9 +854,9 @@ export function TwinMap({
           <MapFillLayer
             data={parcels}
             sourceKey="parcels"
-            fillColor={['get', 'color'] as never}
-            fillOpacity={['get', 'fill'] as never}
-            lineColor={['get', 'color'] as never}
+            fillColor={parcelColor}
+            fillOpacity={parcelOpacity}
+            lineColor={parcelColor}
             lineWidth={1.1}
             lineOpacity={0.75}
             selectedId={parcel}
@@ -1007,6 +1011,7 @@ export function TwinMap({
               trees={towerView.trees}
               flying={flight === 'spans'}
               hidden={hidden}
+              animate={animate}
             />
           </Suspense>
         )}
@@ -1020,7 +1025,7 @@ export function TwinMap({
             onPick={pickTree}
           />
         )}
-        <MapEffects effects={drawings} paused={!effects || hidden} />
+        {!hidden && <MapEffects effects={drawings} paused={!effects} />}
         {showsTags &&
           tags.map((group) => {
             const id = group[0].condition.id
@@ -1338,7 +1343,7 @@ function Tag({
     <MapMarker longitude={condition.point[0]} latitude={condition.point[1]} anchor="bottom" opacityWhenCovered="1">
       <MarkerContent
         className={`tw-anchor is-${condition.kind}`}
-        style={{ color: levelColors[level], zIndex: open ? 5 : selected ? 4 : dot ? undefined : 2 }}
+        style={{ color: cssPictureColour(levelColors[level]), zIndex: open ? 5 : selected ? 4 : dot ? undefined : 2 }}
       >
         <div
           onPointerEnter={(event) => event.pointerType === 'mouse' && onHover(condition.id)}

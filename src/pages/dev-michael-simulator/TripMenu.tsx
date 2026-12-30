@@ -359,6 +359,12 @@ export function TripMenu({
                   description="Leave off for the original cut. Fitting stretches time uniformly and cannot match missing scenes."
                 />
                 <CheckboxField label="Video sound" checked={ui.sound} onCheckedChange={driver.audio} />
+                <CheckboxField
+                  label="Follow the film’s camera"
+                  checked={ui.filmCamera}
+                  onCheckedChange={driver.filmCamera}
+                  description="In Replay, shows the film beside the simulator from the same camera, for the shots matched to the ridges."
+                />
               </>
             )}
             <div className="ms-menu-grid">

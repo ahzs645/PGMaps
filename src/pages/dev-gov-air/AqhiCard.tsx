@@ -1,10 +1,11 @@
 import { PeriodStrip } from '@pgmaps/geo-toolkit/ui'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { cn } from '@/lib/utils'
-import { aqhiCategory, aqhiColor, viewById } from './views'
+import { aqhiCategory, aqhiColor } from '@/lib/airQuality/aqhi'
+import { viewById } from './views'
 import { ViewScale } from './Legend'
 import { observedText } from './time'
-import type { AqhiArea } from './records'
+import type { AqhiArea } from '@/lib/airQuality/records'
 import type { Period } from './dashboard'
 
 const aqhiView = viewById('aqhi')

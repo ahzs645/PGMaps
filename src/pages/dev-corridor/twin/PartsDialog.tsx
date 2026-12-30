@@ -42,7 +42,6 @@ export default function PartsDialog(props: Props) {
   const title = span ? `${supports.name(index)} to ${supports.name(index + 1)}` : supports.name(index)
   return (
     <DialogShell
-      theme="dark"
       size="xl"
       title={`${title}, ${supports.design}`}
       subtitle={`${line.name}, ${place}. ${source}`}

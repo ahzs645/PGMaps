@@ -338,6 +338,12 @@ export function aqmapApiPlugin(): Plugin {
           return
         }
 
+        // Let Vite serve the two public snapshots unchanged alongside the dynamic smoke API.
+        if (pathname === '/data/smoke/modelled.json' || pathname === '/data/smoke/visible.json') {
+          next()
+          return
+        }
+
         if (pathname === '/data/smoke' || pathname === '/data/smoke/' || pathname.startsWith('/data/smoke/')) {
           await handleSmokeRoute(res, pathname)
           return

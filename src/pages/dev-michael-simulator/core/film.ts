@@ -463,7 +463,7 @@ export function sceneSky({ stop, stage, s }: Location, time: number | null): Sky
     )
       return 'morning'
     // Blue sky above the shaded canyon walls, and broken cloud over the pass.
-    if ((time >= 196 && time < 219) || (time >= 2121 && time < 2175)) return 'sun'
+    if ((time >= 196 && time < 219) || (time >= 2121 && time < 2157)) return 'sun'
     if (time >= 1380 && time < 1392) return 'warm'
     if (time >= 456 && time < 505) return 'rain'
     // The clock on screen reads 7:32 pm at 09:20.
@@ -473,7 +473,15 @@ export function sceneSky({ stop, stage, s }: Location, time: number | null): Sky
     // Low sun as he leaves the rack at 33:18, then dusk on the road.
     if (time >= 1997 && time < 2004.5) return 'warm'
     if (time >= 2004.5 && time < 2009.5) return 'dusk'
-    if ((time >= 819 && time < 857) || (time >= 1217 && time < 1225) || (time >= 1392 && time < 1404)) return 'dusk'
+    if (
+      (time >= 819 && time < 857) ||
+      (time >= 1217 && time < 1225) ||
+      (time >= 1392 && time < 1404) ||
+      (time >= 1585.5 && time < 1592.5) ||
+      // The sun is down before Linus stops at 36:06.
+      (time >= 2157 && time < 2175)
+    )
+      return 'dusk'
   }
   if (stage.land === 'summit' && s > 365 && s < 419) return 'snow'
   if (stage.land === 'pass' && s > 402 && stop.id !== 'glow') return 'dusk'

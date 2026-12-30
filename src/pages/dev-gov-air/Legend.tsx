@@ -3,7 +3,8 @@ import { X } from 'lucide-react'
 import { createScaleLegend, type ResolvedScaleLegend } from '@pgmaps/geo-toolkit/scales'
 import { ScaleLegend } from '@pgmaps/geo-toolkit/ui'
 import { DialogShell } from '@/components/ui/dialog-shell'
-import { AQHI_CATEGORIES, AQHI_COLORS, AQHI_MISSING, aqhiCategory, aqhiLabel, type AirView } from './views'
+import { AQHI_CATEGORIES, AQHI_COLORS, AQHI_MISSING, aqhiCategory, aqhiLabel } from '@/lib/airQuality/aqhi'
+import { type AirView } from './views'
 
 /**
  * The view's classes as a toolkit legend with equal-width classes: the source legends are lists of

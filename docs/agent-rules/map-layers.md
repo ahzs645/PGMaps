@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Otway's winter map groups its OSM sections and dated report once in `nordicTrails.ts`. A trail colour change only switches the paint on the existing `ski-runs` layers. Rebuilding that source loses feature state and makes the map retile the network. Check with `scripts/map-loading/setups/ski-nordic.mjs`.
+
 - Michael Simulator’s frame and trip maps use one local road source per map below the route. A change of frame, zoom or selected marker must reuse it. The clipped roads help identify scenery and stay out of route picking, travel estimates and camera fitting. Test the Tonopah view with `scripts/map-loading/setups/michael-frames.mjs`.
 
 - Design Lab keeps the hillshade source in the map style. Do not remove it while the camera moves. Check a pan and zoom with `scripts/map-loading/setups/design-lab.mjs` and the `lab-shading` layer.

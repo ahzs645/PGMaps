@@ -27,6 +27,12 @@ The private stills set offers **32 estimated camera views**. One represents a vi
 
 A reproduction check used PGMaps' own horizon projection out to 75 km with the terrain and camera files supplied for the simulator. For 23 of the views, the local review supplied a trace of the visible portions of the skyline. Across those traces, **9,847 of 10,707 sampled columns** were within three vertical pixels at 1280 × 720. The columns are correlated and were used to estimate camera angles. This is a check on rendering the selected views, not a measure of location accuracy. Hide the model and compare the track, nearby ridge and distant peaks independently before keeping a view.
 
+## Following a shot
+
+A matched frame gives one camera. To follow it, each new picture is registered on the last by a strip round the ridgeline, then settled on the mapped ridge so that small errors cannot add up. Everything on the ridge is kilometres away, so only the direction and the zoom are solved. Following stops at a cut, a dissolve or when dust or a person covers most of the ridge.
+
+From the 32 matched frames this gives 24 shots and 76 seconds of the 41-minute film. Where two frames matched on their own fall in one shot, the two tracks can be compared. Their headings differ by 0.1° at 20:28, 0.8° at 17:16 and 2.0° at 15:04 (medians), and by about 4° in the fast pan at 20:39. The frames at 21:00 and 21:01 disagree by 66° on a nearly level ridge, so only the one that fits its picture better is used. Two frames could not be followed: a studio overlay covers the ridge at 16:36 and Michael stands in front of it at 34:34. The Google Earth view at 7:22 is left out.
+
 ## Repeating the review
 
 Open a selected still and choose **Match terrain**. Start from the proposed camera or from the rider. Compare the predicted ground, then alter the lens or heading to see whether another orientation works. Save measured landmark pairs separately from projected ground marks. Use one or more independent **check points** to test a fit. Low error on a flat horizon or a single distant ridge can be misleading.

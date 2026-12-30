@@ -168,6 +168,13 @@ A setup file (`scripts/map-loading/setups/`) holds what only that page knows: th
 the layer on, and any `actions` to measure as phases of their own (a period change, a release
 step). The script's header lists every option.
 
+If a panel overlaps the map, a MapLibre setup can also return `gestureBox(canvas)` alongside
+`layers`. This function runs in the page after settling and returns the exposed rectangle
+`{ x, y, width, height }` in viewport pixels. The [Ground setup](../scripts/map-loading/setups/corridor-twin.mjs)
+excludes Details and the timeline so the drag starts on the map. For setups that supply this
+rectangle, the script logs the map centre before and after a drag and fails if it stays put.
+Other setups use the full canvas.
+
 | Column                                    | Meaning                                                                       | Pass                                                                                              |
 | ----------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `framesWithoutLayer`                      | Frames where the layer or its source was not on the map                       | **0**, or the run fails                                                                           |
@@ -194,6 +201,26 @@ Rules for a run:
   read presence, requests and long frames only.
 
 ## What was measured
+
+### Otway Nordic trails, 29 December 2026
+
+On `/dev/ski-hills/?hill=otway&view=2d`, isolate `ski-run` and `ski-run-closed` and count
+`--host otway --host nordic-pulse.com`. For the [local report demo](ski-hills.md#try-the-dated-report),
+add `--setup scripts/map-loading/setups/ski-nordic.mjs`. It collapses the legend so the drag
+starts on the map, checks that the map receives the drag, then checks the same GeoJSON source
+and the new paint for Trackset, Status, Difficulty and Groomed.
+
+| Software Chromium, 1400 × 900 | Drag frames | Zoom in | Zoom out | Colour changes | Missing layer or source | Local Otway requests at startup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original OSM sections | 163 | 24 | 38 | — | 0 | 31 |
+| Consolidated with the saved report | 154 | 23 | 37 | 16 | 0 | 32 |
+
+The additional local request reads the private snapshot. Neither run requested Nordic Pulse
+data or fetched another Otway file during movement or colour changes. Both drags took the
+following zoom beyond the network. A second run over the trails with `--journey zoom-in,zoom-out`
+kept the layers for all 28 and 34 frames and all 16 colour-change frames. The sparse lines
+leave most pixels empty, so check the screenshots alongside the counts. These samples measure
+layer presence and requests. Software rendering cannot establish device frame rates.
 
 ### Mission workbench KML
 

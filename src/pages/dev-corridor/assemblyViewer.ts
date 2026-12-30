@@ -14,6 +14,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { disposeParts, sizeRenderer, viewPoint } from '@/lib/three/stage'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { PowerAssembly, PowerStage } from '@pgmaps/geo-toolkit/calculations/power-assembly'
 import { disposeModel, makeSolidModel } from './powerMesh'
@@ -25,7 +26,6 @@ export function assemblyViewer(
   pick: (role: PowerStage | null) => void,
 ) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true })
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
   const scene = new Scene()
   const model = makeSolidModel(plan)
   // A one-pixel centreline keeps subpixel wires continuous at full-span scale.
@@ -65,7 +65,7 @@ export function assemblyViewer(
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    renderer.setSize(w, h, false)
+    sizeRenderer(renderer, w, h)
     const half = plan.span
       ? Math.max((dimensions.z * h) / w, dimensions.y * 1.7) * 0.55
       : Math.max(dimensions.y, (dimensions.x * h) / w) * (h < 460 ? 0.72 : 0.64)
@@ -105,10 +105,7 @@ export function assemblyViewer(
         [-distance, 0],
         [distance, 0],
       ]) {
-        point.set(
-          (2 * (e.clientX + dx - rect.left)) / rect.width - 1,
-          1 - (2 * (e.clientY + dy - rect.top)) / rect.height,
-        )
+        viewPoint(e.clientX + dx - rect.left, e.clientY + dy - rect.top, rect.width, rect.height, point)
         ray.setFromCamera(point, camera)
         const hit = ray.intersectObjects(targets, false)[0]
         if (hit) return pick(hit.object === wires ? 'conductor' : hit.object.userData.role)
@@ -143,8 +140,7 @@ export function assemblyViewer(
       orbit.dispose()
       disposeModel(model)
       grid.dispose()
-      wires.geometry.dispose()
-      wires.material.dispose()
+      disposeParts([wires])
       renderer.dispose()
     },
   }

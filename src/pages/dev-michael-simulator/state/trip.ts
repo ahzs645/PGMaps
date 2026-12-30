@@ -30,6 +30,7 @@ export type Hud = {
   panel: Panel
   sound: boolean
   camera: Camera
+  filmCamera: boolean
   reduceMotion: boolean
   video: string
   frameAt: number | null
@@ -58,6 +59,7 @@ export function dashboard(): Hud {
     panel: null,
     sound: false,
     camera: 'Chase',
+    filmCamera: false,
     reduceMotion: false,
     video: '',
     mediaURL: '',

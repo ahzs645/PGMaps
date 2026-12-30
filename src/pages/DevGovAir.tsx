@@ -50,7 +50,7 @@ import {
 } from './dev-gov-air/dashboard'
 import { fieldLabel, fieldUnit, viewById, type ViewId } from './dev-gov-air/views'
 import { ageText, localHour } from './dev-gov-air/time'
-import type { AqhiArea, Station } from './dev-gov-air/records'
+import type { AqhiArea, Station } from '@/lib/airQuality/records'
 
 /** The source maps poll every 5 minutes for an hourly feed; 10 minutes keeps up without doubling the load. */
 const REFRESH_MS = 10 * 60_000
