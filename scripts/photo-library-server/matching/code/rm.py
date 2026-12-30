@@ -1,8 +1,8 @@
 """Photo against pictures of the model: draw the model from a guess, match the two, fit the camera to where the matches are on the model, draw again."""
 
 import sys, json, os, time, numpy as np, cv2, torch, poselib
-from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation as Ro
+import gl
 from cam import *
 
 D = os.environ.get("MATCH_DEVICE", "mps")
@@ -10,17 +10,26 @@ _M = {}
 FAR = 900
 
 
-def draw(c, level, W, H):
+def seen(c, level, W, H):
+    """The model from a camera: the picture, and how far along its ray each pixel's surface is."""
     m = mesh(level)
-    u, v = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
-    d = rays(c, np.stack([u.ravel(), v.ravel()], 1), (W, H))
     e = eye(c)
-    t, k = cast(m, e, d)
+    if gl.ready() and np.isfinite(e).all():
+        return gl.draw(c, e, rot(c["bearing"], c["pitch"], c["roll"]), level, m, W, H)
+    u, v = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
+    t, k = cast(m, e, rays(c, np.stack([u.ravel(), v.ravel()], 1), (W, H)))
     n = m.n[k]
     col = np.clip(m.rgb[k] * (0.5 + 0.5 * np.abs(n @ np.array([0.45, 0.8, 0.4])))[:, None], 0, 1)
     col[k < 0] = (0.8, 0.88, 0.96)
-    X = e + t[:, None] * d
-    return (col.reshape(H, W, 3) * 255).astype(np.uint8), X.reshape(H, W, 3).astype(np.float32), t.reshape(H, W)
+    return (col.reshape(H, W, 3) * 255).astype(np.uint8), t.reshape(H, W)
+
+
+def draw(c, level, W, H):
+    """The same, with where on the model each pixel is."""
+    g, t = seen(c, level, W, H)
+    u, v = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
+    X = eye(c) + t.reshape(-1, 1) * rays(c, np.stack([u.ravel(), v.ravel()], 1), (W, H))
+    return g, X.reshape(H, W, 3).astype(np.float32), t
 
 
 def lgm(n=2000):
@@ -85,15 +94,86 @@ def by_roma(a, b, n=3000):
 PRIOR = None
 
 
-def held(x, O):
-    if PRIOR is None:
-        return np.zeros(0)
-    e = O - Ro.from_rotvec(x[:3]).inv().apply(x[3:6])
-    a, b, s, y, sy = PRIOR
-    o = [(e[0] - a) / s, (e[2] - b) / s]
-    if y is not None:
-        o.append((e[1] - y) / sy)
-    return 4 * np.array(o)
+def fit(uv, X, wh, R, t, f, shift, weight, th, lens, w, prior):
+    """The camera that puts the places X on the points uv, from one near it: turn, place, lens and shift of the middle, all at once.
+
+    Residuals far out count less (soft L1). The derivatives are written out, which is many times faster than trying each number.
+    """
+    (W, H), (lf, lw) = wh, lens
+    centre = np.array([W / 2, H / 2])
+    size = np.array([W, H]) / 20
+    n = len(X)
+
+    def look(R, t, f, shift, slopes=False):
+        turned = X @ R.T
+        Y = turned + t
+        z = np.maximum(Y[:, 2], 0.05)
+        g = np.exp(f)
+        at = Y[:, :2] / z[:, None] * g
+        e = [(weight * (at + centre + shift * size - uv) / th).ravel(), [(f - lf) / lw], shift / w]
+        if prior is not None:
+            x0, z0, off, y0, high = prior
+            eye = -R.T @ t
+            e.append([4 * (eye[0] - x0) / off, 4 * (eye[2] - z0) / off] + ([] if y0 is None else [4 * (eye[1] - y0) / high]))
+        e = np.concatenate(e)
+        if not slopes:
+            return e
+        J = np.zeros((len(e), 9))
+        ahead = np.zeros((n, 2, 3))
+        ahead[:, 0, 0] = ahead[:, 1, 1] = g / z
+        ahead[:, :, 2] = np.where(Y[:, 2:] > 0.05, -at / z[:, None], 0)
+        # Turning by a little v moves each place by v x (where it is, turned).
+        x, y, d = turned.T
+        cross = np.zeros((n, 3, 3))
+        cross[:, 0, 1], cross[:, 0, 2], cross[:, 1, 0], cross[:, 1, 2], cross[:, 2, 0], cross[:, 2, 1] = d, -y, -d, x, y, -x
+        scale = (weight / th)[:, :, None]
+        J[: 2 * n, :3] = (scale * (ahead @ cross)).reshape(-1, 3)
+        J[: 2 * n, 3:6] = (scale * ahead).reshape(-1, 3)
+        J[: 2 * n, 6] = (weight / th * at).ravel()
+        J[: 2 * n : 2, 7] = (weight / th)[:, 0] * size[0]
+        J[1 : 2 * n : 2, 8] = (weight / th)[:, 0] * size[1]
+        J[2 * n, 6] = 1 / lw
+        J[2 * n + 1, 7] = J[2 * n + 2, 8] = 1 / w
+        if prior is not None:
+            # The eye is at -R't, and R't turns the other way.
+            a, b, c = t
+            by_turn = R.T @ np.array([[0, c, -b], [-c, 0, a], [b, -a, 0]])
+            rows = [(0, off), (2, off)] + ([] if y0 is None else [(1, high)])
+            for i, (axis, much) in enumerate(rows):
+                J[2 * n + 3 + i, :3] = 4 * by_turn[axis] / much
+                J[2 * n + 3 + i, 3:6] = -4 * R.T[axis] / much
+        return e, J
+
+    def cost(e):
+        return 2 * np.sum(np.sqrt(1 + e * e) - 1)
+
+    damp = 1e-4
+    e, J = look(R, t, f, shift, True)
+    now = cost(e)
+    for _ in range(40):
+        inner = 1 / np.sqrt(1 + e * e)
+        A = J.T @ (J * inner[:, None])
+        b = J.T @ (e * inner)
+        better = False
+        while damp < 1e8:
+            step = -np.linalg.solve(A + np.diag(damp * np.diag(A) + 1e-12), b)
+            turn = Ro.from_rotvec(step[:3]).as_matrix() @ R
+            next_one = turn, t + step[3:6], f + step[6], shift + step[7:]
+            new = cost(look(*next_one))
+            if new < now:
+                better = True
+                break
+            damp *= 8
+        if not better:
+            break
+        small = now - new < 1e-7 * now
+        R, t, f, shift = next_one
+        now = new
+        if small:
+            break
+        damp = max(damp / 8, 1e-9)
+        e, J = look(R, t, f, shift, True)
+    return R, t, f, shift
 
 
 def solve(uv, X, wh, start=None, shift=False, thr=0.006, lens=None):
@@ -117,25 +197,13 @@ def solve(uv, X, wh, start=None, shift=False, thr=0.006, lens=None):
         if best[0] < 10:
             return
         _, f, pose, k = best
-        x = np.r_[Ro.from_matrix(pose.R).as_rotvec(), pose.t, np.log(f), 0, 0]
+        R, t, f, middle = np.array(pose.R), np.array(pose.t), np.log(f), np.zeros(2)
     else:
         R = rot(start["bearing"], start["pitch"], start["roll"])
-        x = np.r_[
-            Ro.from_matrix(R).as_rotvec(),
-            R @ (O - eye(start)),
-            np.log(W / 2 / np.tan(np.radians(start["hfov"] / 2))),
-            start.get("shiftX", 0) * 20,
-            start.get("shiftY", 0) * 20,
-        ]
+        t = R @ (O - eye(start))
+        f = np.log(W / 2 / np.tan(np.radians(start["hfov"] / 2)))
+        middle = np.array([start.get("shiftX", 0) * 20, start.get("shiftY", 0) * 20])
         k = np.ones(len(X), bool)
-
-    def res(x):
-        Y = Ro.from_rotvec(x[:3]).apply(X - O) + x[3:6]
-        g = np.exp(x[6])
-        z = np.maximum(Y[:, 2], 0.05)
-        return np.stack([Y[:, 0] / z * g + W / 2 + x[7] / 20 * W - uv[:, 0], Y[:, 1] / z * g + H / 2 + x[8] / 20 * H - uv[:, 1]], 1), Y[
-            :, 2
-        ]
 
     w = 0.4 if shift else 1e-3
     # Every part of the picture counts alike, however many matches it has: the near things tell how far away one stands.
@@ -143,20 +211,22 @@ def solve(uv, X, wh, start=None, shift=False, thr=0.006, lens=None):
     key = ij[:, 0] * 100 + ij[:, 1]
     lf = np.log(W / 2 / np.tan(np.radians((lens or 54) / 2)))
     lw = 0.002 if lens else 0.8
+    # The places are taken from their middle, and so is where a person said it was.
+    prior = PRIOR and (PRIOR[0] - O[0], PRIOR[1] - O[2], PRIOR[2], PRIOR[3] if PRIOR[3] is None else PRIOR[3] - O[1], PRIOR[4])
     for it in range(6):
         cnt = dict(zip(*np.unique(key[k], return_counts=True)))
         q = np.sqrt(np.array([min(1, 4 / cnt[a]) for a in key[k]]))[:, None]
-        s = least_squares(lambda y: np.r_[(q * res(y)[0][k]).ravel() / th, (y[6] - lf) / lw, y[7:] / w, held(y, O)], x, loss="soft_l1")
-        x = s.x
-        r, z = res(x)
+        R, t, f, middle = fit(uv[k], X[k] - O, wh, R, t, f, middle, q, th, (lf, lw), w, prior)
+        Y = (X - O) @ R.T + t
+        z = Y[:, 2]
+        r = Y[:, :2] / np.maximum(z, 0.05)[:, None] * np.exp(f) + np.array([W, H]) * (0.5 + middle / 20) - uv
         r = np.linalg.norm(r, axis=1)
         k = (r < th) & (z > 0.3)
         if k.sum() < 10:
             return
-    R = Ro.from_rotvec(x[:3]).as_matrix()
-    c = back(O - R.T @ x[3:6], R, float(np.degrees(2 * np.arctan(W / 2 / np.exp(x[6])))))
+    c = back(O - R.T @ t, R, float(np.degrees(2 * np.arctan(W / 2 / np.exp(f)))))
     if shift:
-        c.update(shiftX=float(x[7] / 20), shiftY=float(x[8] / 20))
+        c.update(shiftX=float(middle[0] / 20), shiftY=float(middle[1] / 20))
     return c, k, r / W
 
 
@@ -165,10 +235,10 @@ def refine(im, c, level, rounds=4, W=704, how=by_lg, shift=False, say=False, thr
     a = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA)
     o = None
     for i in range(rounds):
-        g, X, t = draw(c, level, W, H)
+        g, t = seen(c, level, W, H)
         p, q, s = how(a, g)
         qi = np.clip(np.round(q).astype(int), 0, [W - 1, H - 1])
-        x = X[qi[:, 1], qi[:, 0]]
+        x = eye(c) + t[qi[:, 1], qi[:, 0]][:, None] * rays(c, qi + 0.5, (W, H))
         k = (s > 0.05) & np.isfinite(x).all(1) & (t[qi[:, 1], qi[:, 0]] < FAR)
         if k.sum() < 15:
             return
@@ -224,7 +294,7 @@ def lenses(im, c, level, grid=(28, 36, 44, 52, 60, 68, 78), rounds=2, say=False,
         at = base["camera"]
         for h in side:
             # Step back or forward along the view as the lens changes, so the middle of the scene keeps its size.
-            t = draw(at, level, 48, 36)[2]
+            t = seen(at, level, 48, 36)[1]
             d = np.nanmedian(np.where(t < 400, t, np.nan)) if np.isfinite(t).any() else 30
             r = tan(radians(at["hfov"] / 2)) / tan(radians(h / 2))
             e = eye(at) + rot(at["bearing"], at["pitch"], at["roll"])[2] * d * (1 - r)

@@ -38,6 +38,10 @@ for n, name in enumerate(names := open(f"{IN}/names.txt").read().split()):
 | `left()`                  | Seconds until the job is ended                                                                          |
 | `run(…)`, `pip(…)`        | Runs a command, or installs packages, and fails the job when it fails                                   |
 
+A T4 machine has a good graphics card and only two processor cores. When a job is slow, first look at what the processor does: matching photos spent half its time
+drawing a model there. Work that can go to the card should, and `os.cpu_count()` programs can run side by side. To draw without a screen, install `moderngl` and
+tell the drawing library about the card, as `scripts/photo-library-server/matching/job.py` does.
+
 A job has failed when `job.py` ends with an error. The last line of the log is then shown, and the whole log is in the job's folder.
 
 A command of its own for a job, such as `npm run photo-matching`, prepares the folder and calls `runJob` or `start` of `scripts/colab/reach.mjs`.

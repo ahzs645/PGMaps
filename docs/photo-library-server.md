@@ -180,6 +180,9 @@ Nothing is sent to the photo library.
 - **How it looks for a place:** near where the phone was, if it knows. It takes the 24 placed photos there that look most like the new one, finds the
   points they share, puts those on the campus model, and works out the camera. It then draws the model from there and matches the photo with that.
   Outdoors it also tries pictures of the model by themselves.
+- **The graphics card draws the model** (`code/gl.py`, OpenGL without a screen), in about 4 ms a picture instead of 700 ms by casting rays on the
+  processor, and the distances are the same to under a millimetre. A Colab T4 machine has only two processor cores, so whatever is left to them decides the
+  speed: photos are matched two at a time. Without such a card it casts rays, as before.
 - **A photo with GPS needs none of this to be on the map.** It goes to its GPS place as soon as it is added. Matching makes that place finer and gives the direction.
 - `photos.json` in the folder may say more of each photo: `[{ "file", "id", "spot": { "lng", "lat" }, "error", "inside" }]`.
 - **From Immich** it takes the photos of `IMMICH_NOTES` that show a place, one of each group alike, that were not tried yet. The cameras it finds go into the

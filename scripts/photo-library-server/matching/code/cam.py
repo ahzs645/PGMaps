@@ -1,6 +1,7 @@
-import json, math, numpy as np
+import json, math, os, numpy as np
 
-S = __import__("os").path.dirname(__import__("os").path.abspath(__file__)) + "/"
+# The folder it is run in: the kit, with the model and its pictures.
+S = os.getcwd() + "/"
 I = json.load(open(S + "model/index.json"))
 a0, a1 = np.array(I["at0"]), np.array(I["at1"])
 M = (a1 - a0) / 0.001

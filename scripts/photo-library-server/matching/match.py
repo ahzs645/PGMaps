@@ -1,12 +1,12 @@
 """Where photos were taken, from the placed photos of the library and the model of the campus (docs/photo-library-server.md, Matching on Colab).
 
-    python match.py <photos.json> <results.json> <seconds>
+    python match.py <photos.json> <results.json> <folder for the pictures> <seconds>
 
 photos.json has rows of {id, file beside it, inside?, spot?: {lng, lat}, error?, without?}. A photo with no spot there has the one its phone wrote in it,
 if any. `without` names placed photos to do as if they were not there, for a trial. Each photo is held against the placed photos that look most like
 it: those near its spot, where it has one, or any on its side of the walls. Their shared points are put on the model, a camera is
 worked out from all of them together, and then drawn and matched again with the model itself. Outdoors the model's own pictures are tried too.
-It runs in the kit's folder: rm.py, find2.py, cam.py and vidx.py are there, with the model and its pictures. Started again, it goes on after the
+It runs in the kit's folder: the model, its pictures and the placed photos are there. Started again, it goes on after the
 last photo it did, and one that hung or ended the program is not tried twice.
 """
 
@@ -26,16 +26,21 @@ from cam import cast, eye, mesh, rays
 from find2 import CAMS, NG, find, stored, views
 from lightglue.utils import rbd
 from PIL import Image, ImageOps
-from rm import by_lg, draw, feats, lgm, refine, solve
+from rm import by_lg, feats, lgm, refine, seen, solve
 from vidx import desc
 
 LONGEST = 832
 """Seconds one photo may take. The drawing has hung before."""
 STUCK = 180
 PHOTOS = os.path.dirname(os.path.abspath(sys.argv[1]))
-rows, out, seconds = json.load(open(sys.argv[1])), sys.argv[2], float(sys.argv[3])
+rows, out, pictures, seconds = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3], float(sys.argv[4])
 began = time.time()
+LOOK = f"/tmp/look-{os.getpid()}.png"
 results = json.load(open(out)) if os.path.exists(out) else {}
+for one in results.values():
+    # The program ended in the middle of it.
+    if one.get("fail") == "going on":
+        one["fail"] = "did not finish"
 records = {one["id"]: one for one in json.load(open("data/kit-records.json"))["photos"]}
 refs = [
     records[one] for one in json.load(open("data/kit-refs.json")) if os.path.exists(f"rf/p{one}.jpg") and os.path.exists(f"rf/f{one}.jpg")
@@ -47,7 +52,8 @@ if os.path.exists("rf/desc.npy") and len(looks := np.load("rf/desc.npy")) == len
     looks = looks.astype(np.float32)
 else:
     looks = desc([f"rf/p{one['id']}.jpg" for one in refs]).astype(np.float32)
-    np.save("rf/desc.npy", looks)
+    np.save("rf/next.npy", looks)
+    os.replace("rf/next.npy", "rf/desc.npy")
 outside_eyes = np.array([eye(one) for one in CAMS[:NG]])
 
 
@@ -96,8 +102,8 @@ def from_photos(image, near, like):
         pairs = found["matches"][found["scores"] > 0.2].cpu().numpy()
         if len(pairs) < 18:
             continue
-        there = small(read(file)).shape[:2]
-        ahead = rays(ref["camera"], theirs["keypoints"][0].cpu().numpy()[pairs[:, 1]], (there[1], there[0]))
+        there = theirs["image_size"][0].cpu().numpy()
+        ahead = rays(ref["camera"], theirs["keypoints"][0].cpu().numpy()[pairs[:, 1]], there)
         far, _ = cast(mesh(ref["level"]), eye(ref["camera"]), ahead)
         good = np.isfinite(far) & (far < 400)
         if good.sum() >= 10:
@@ -137,8 +143,8 @@ def match(row):
     apart_from = np.isin([one["id"] for one in refs], row.get("without") or [])
     near = np.flatnonzero((within == inside if inside is not None else True) & (away < 45 + loose) & ~apart_from)
     rm.PRIOR = (float(at[0]), float(at[1]), float(loose), None, 1.5) if spot else None
-    cv2.imwrite("/tmp/look.png", small(image, 640)[..., ::-1])
-    like = looks @ desc(["/tmp/look.png"])[0].astype(np.float32)
+    cv2.imwrite(LOOK, small(image, 640)[..., ::-1])
+    like = looks @ desc([LOOK])[0].astype(np.float32)
     photos = from_photos(view, near, like) if len(near) else None
     tries = []
     if photos:
@@ -160,11 +166,11 @@ def match(row):
     stands = eye(use["camera"])
     wide = 560
     high = round(wide * image.shape[0] / image.shape[1])
-    sheet = [cv2.resize(image, (wide, high), interpolation=cv2.INTER_AREA), draw(use["camera"], use["level"], wide, high)[0]]
+    sheet = [cv2.resize(image, (wide, high), interpolation=cv2.INTER_AREA), seen(use["camera"], use["level"], wide, high)[0]]
     if photos:
         best = read(f"rf/f{photos['from'][0][0]}.jpg")
         sheet.append(cv2.resize(best, (round(best.shape[1] * high / best.shape[0]), high), interpolation=cv2.INTER_AREA))
-    cv2.imwrite(f"{os.path.dirname(out)}/{row['id']}.jpg", np.hstack(sheet)[..., ::-1], [1, 80])
+    cv2.imwrite(f"{pictures}/{row['id']}.jpg", np.hstack(sheet)[..., ::-1], [1, 80])
     said = {name: use.get(name) for name in ("camera", "level", "by", "score", "cells", "agree", "share")}
     # What the two ways say by themselves, and how far apart they are: two that agree are worth more than one high score.
     apart = float(np.linalg.norm(eye(photos["camera"]) - eye(model["camera"]))) if photos and model else None
@@ -181,7 +187,7 @@ with torch.no_grad():
         if time.time() - began > seconds:
             print("out of time", flush=True)
             break
-        results[row["id"]] = {"fail": "did not finish"}
+        results[row["id"]] = {"fail": "going on"}
         keep()
         faulthandler.dump_traceback_later(STUCK, exit=True)
         start = time.time()

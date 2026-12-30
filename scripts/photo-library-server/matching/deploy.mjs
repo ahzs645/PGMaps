@@ -16,7 +16,7 @@
 import { Buffer } from 'node:buffer'
 import console from 'node:console'
 import { existsSync } from 'node:fs'
-import { copyFile, cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -51,6 +51,14 @@ async function meanwhile(work) {
   }
 }
 
+const codeFiles = async () => [
+  path.join(HERE, 'job.py'),
+  path.join(HERE, 'match.py'),
+  ...(await readdir(path.join(HERE, 'code')))
+    .filter((name) => name.endsWith('.py'))
+    .map((name) => path.join(HERE, 'code', name)),
+]
+
 /** A folder with the photos, and the rows of its photos.json. */
 async function match(folder, rows) {
   await writeFile(path.join(folder, 'photos.json'), JSON.stringify(rows))
@@ -60,7 +68,7 @@ async function match(folder, rows) {
     title: values.title ?? `${rows.length} photos`,
     gpu: values.gpu,
     minutes: Number(values.minutes),
-    code: { 'job.py': path.join(HERE, 'job.py'), 'match.py': path.join(HERE, 'match.py') },
+    code: Object.fromEntries((await codeFiles()).map((file) => [path.basename(file), file])),
     forget: true,
   })
   console.log(`${summed(await json(path.join(out, 'results.json')))}\nAnswers, and pictures to compare: ${out}`)
@@ -120,9 +128,7 @@ const start = (from) =>
 async function kit(folder) {
   const parts = ['model', 'v', 'rf', 'data/kit-records.json', 'data/kit-refs.json']
   for (const name of parts) if (!existsSync(path.join(folder, name))) throw Error(`The kit's folder has no ${name}.`)
-  const code = (await readdir(path.join(HERE, 'kit'))).filter((name) => name.endsWith('.py'))
-  for (const name of code) await copyFile(path.join(HERE, 'kit', name), path.join(folder, name))
-  await runner.sendKit('match', pack(folder, ...parts, ...code))
+  await runner.sendKit('match', pack(folder, ...parts))
 }
 
 const DO = { start, take, kit }
