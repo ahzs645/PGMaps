@@ -1,10 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'fflate'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { paletteContrast } from '@pgmaps/geo-toolkit/scales/paletteScale'
 import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
 import {
   formatMarks,
+  groupColour,
+  groupIds,
   isMark,
+  markColour,
+  markInk,
   markKinds,
   markProblems,
   noDirections,
@@ -17,6 +22,7 @@ import {
 import { indoors } from './campusJourney'
 import { campusStats, type StatsPacket } from './campusStats'
 import entrances from './entrances.json'
+import { groundTones } from './groundTones'
 import { markEnd } from './markEnds'
 import { createWalking } from './walking'
 
@@ -381,4 +387,18 @@ describe('walking to a mark', () => {
     expect(markEnd(one('cashier-windows-07'), campus)?.metres).toBeUndefined()
     expect(markEnd(one('bank-machine-07'), campus)).toBeUndefined()
   })
+})
+
+it.each([false, true])('has a symbol that reads on each colour (dark map %s)', (dark) => {
+  const colours = groupIds.map((id) => groupColour(id, dark))
+  for (const colour of colours) expect(paletteContrast(colour, markInk(dark))).toBeGreaterThanOrEqual(4.5)
+  expect(new Set(colours).size).toBe(groupIds.length)
+  expect(markColour({ kind: 'aed' }, dark)).toBe(groupColour('safety', dark))
+})
+
+it('has colours that stand off a dark map', () => {
+  // On pavement and garden beds, which are paler, the rim sets them off: it is what the symbol is drawn in.
+  const { grass, woods } = groundTones.simple.dark
+  for (const ground of ['#0e0e0e', grass, woods])
+    for (const id of groupIds) expect(paletteContrast(groupColour(id, true), ground)).toBeGreaterThanOrEqual(3)
 })

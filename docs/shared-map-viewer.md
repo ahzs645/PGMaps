@@ -10,6 +10,12 @@ https://pgmaps.ahmadjalil.com/dev/view#catalog=<URL-encoded HTTPS catalogue URL>
 
 The actual collection capability URLs are **not committed to this public repository**. Keep the local `PRIVATE_SHARE.json`, generated catalogues and publication receipts outside the checkout. The viewer sets `noindex, nofollow, noarchive` and `no-referrer`. This is unlisted, anyone-with-the-link access, not account authentication: recipients can forward their link and download the data it exposes. Do not put a real link in issues, PR bodies, fixtures or public build logs.
 
+## Read budget
+
+The [PGMaps R2 read budget](r2-read-budget.md) covers each collection GET or HEAD that reaches the private bucket, including catalogs and range requests. Keep the external `READ_BUDGET` binding on every deployment. A 503 can mean that delivery has paused. Check the counter before replacing a working share link. Health checks and uploads do not consume read reservations. Never paste a real capability into a probe log.
+
+From the repository root use `wrangler dev --local -c scripts/shared-maps-worker/wrangler.jsonc -c scripts/data-worker/wrangler.jsonc` to start the local reader and its counter together. Deploy the budget owner before deploying this Worker on a new account.
+
 ## Library and image previews
 
 Collection links open a scrolling image library, including older links that contain a `map` identifier. All raster representations are available by default; a separate selections tab shows curated stories. Search and the virtualized preview grid keep large catalogues usable without fetching every image or opening a basemap.

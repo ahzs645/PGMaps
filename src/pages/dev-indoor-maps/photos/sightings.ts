@@ -5,6 +5,7 @@
 import { surfaceCamera, type Vec3 } from '@/lib/photoMatching/surfaceProjection'
 import { lensCentre, type PhotoPose } from '@/lib/photoMatching/photoPose'
 import type { Storey } from '../mapFloors'
+import { metres } from '../walk/outdoors'
 import type { WalkStage } from '../walk/stage'
 import { bestShots, LOOK_SIDE, LOOK_WAYS, Patches, shownWell, wallArea, type Gaps, type Outlook } from './gaps'
 import { floorOf, type PhotoCamera } from './library'
@@ -113,6 +114,12 @@ export async function findGaps(
 
 /** Pixels on the longer side of the picture that a click is looked up in. */
 const PICK_SIDE = 720
+/** Where a camera stands, in the campus's own metres. */
+export const eyeOf = ({ lng, lat, altitudeMeters }: Pick<PhotoCamera, 'lng' | 'lat' | 'altitudeMeters'>): Vec3 => {
+  const [x, z] = metres.at([lng, lat])
+  return [x, altitudeMeters, z]
+}
+
 /**
  * The spots of the model that a camera has at places in its picture, shares from the left and top: one look for them
  * all. None in the sky.

@@ -3,6 +3,7 @@ import type { PlanTile } from '@/maps/project-story/editorial/adapters/praguePla
 import type { ProjectGlobeMap } from '@/lib/mapApps/projectMaps'
 import { atlasIndicators, flightLayers, linkedAreas, type Choice, type Filters } from './linkedViews'
 import { loadRecords, portalTiles } from './explorerData'
+import { powerDetails, powerPaint } from './bcPower'
 import { loadResearchLayer, type ResearchLayer } from './researchMaps'
 import { researchBoundaryData } from '@/maps/project-explorer/adapters/researchMap'
 import { areaLayer, type AreaPanel } from './areaData'
@@ -26,6 +27,7 @@ import { observationArchive, probeObservationTiles, type ObservationTiles } from
 
 export type StoryKeyEntry = LegendEntry
 export type PaintedLayer = {
+  minZoom?: number
   area?: AreaPanel
   style: SceneLayer
   tiles?: ObservationTiles
@@ -201,7 +203,7 @@ export class SceneSources {
         continue
       }
       if (!allowed(l.data)) throw Error('Unsupported project source.')
-      if (p?.researchMap) {
+      if (p?.researchMap && p.researchMap !== 'bc-power') {
         const paint = this.research.get(l.data) ?? (await loadResearchLayer(r, l.data))
         if (r.signal.aborted) throw Error('Cancelled')
         this.research.set(l.data, paint)
@@ -295,6 +297,10 @@ export class SceneSources {
           }
         }
         next.set(key, source)
+        if (p?.researchMap === 'bc-power') {
+          layers.push(powerPaint(style, source))
+          continue
+        }
         const level = w?.type === 'area-explorer' ? w.levels.find((level) => level.data === l.data) : undefined
         layers.push(
           level && w?.type === 'area-explorer' ? areaLayer(w, level, source, style, filters) : { style, source },
@@ -309,6 +315,10 @@ export class SceneSources {
 }
 export function featureDetails({ style, units, readings, scenario }: PaintedLayer, p: Record<string, unknown>) {
   const { layer: l } = style
+  if (l.data.startsWith('/data/bc-power/')) {
+    const info = powerDetails(l.data, p)
+    if (info) return info
+  }
   if (l.climate && typeof p.value === 'number' && typeof p.cellId === 'string') {
     const { title, period, method, cell, stored } = climateReading(
       { ...l.climate, value: p.value, cellId: p.cellId },

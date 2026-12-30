@@ -214,6 +214,13 @@ export function drawnRgb([red, green, blue]: readonly number[], dark: boolean): 
   ]
 }
 
+/** The plate of a sign over a room, like WC or a room's icon, with what is written or drawn on it. A logo is drawn for
+ * white and keeps the light one. */
+export const signPlate = (dark: boolean) =>
+  dark
+    ? { fill: '#2d5566', rim: '#7fb0c2', text: '#dfe9ec', icon: '#dfe9ec' }
+    : { fill: '#ffffff', rim: '#8fb3c2', text: '#2d6378', icon: '#1f4e5f' }
+
 /** The colour a floor drawing's own colour is shown as: itself in light, filtered in dark. */
 export function drawnColour(colour: string, dark: boolean) {
   if (!dark) return colour

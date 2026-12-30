@@ -1,0 +1,39 @@
+{
+  "id": "power-dnv-lights",
+  "label": "North Vancouver street lights",
+  "theme": "access",
+  "detail": "District street-light poles and material.",
+  "page": "https://www.geoweb.dnv.org/data/",
+  "credit": "Contains information from District of North Vancouver licensed under the Open Government Licence – North Vancouver.",
+  "licence": "Open Government Licence – North Vancouver",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "District of North Vancouver"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "North Vancouver",
+    "at": [-123.09946, 49.37033],
+    "zoom": 13
+  },
+  "caution": "Lighting inventory only. A light is not evidence of a distribution line.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/dnv-lights.geojson.gz",
+    "geometry": "point",
+    "color": "#bc6102",
+    "minZoom": 13,
+    "identify": [
+      {
+        "field": "ASSET_ID",
+        "label": "Asset"
+      },
+      {
+        "field": "POLE_TYPE_",
+        "label": "Type"
+      },
+      {
+        "field": "POLE_MATER",
+        "label": "Material"
+      }
+    ]
+  }
+}

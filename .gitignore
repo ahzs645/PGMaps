@@ -118,6 +118,7 @@ public/data/walkability/
 # Served from ahzs645/pgmaps-story-prague; the sync copies it from vendor/ only with VITE_DATA_HOSTS_LOCAL=1.
 public/data/story-documents/prague/
 # Generated from the canonical bcdatamapper WARS snapshot. Never force-add.
+public/data/bc-power/
 public/data/wars/
 public/data/traffic/
 public/data/enmods/
@@ -168,6 +169,9 @@ public/data/forest/visual-inventory/
 public/data/bc/laep/
 
 # Local Worker simulator/cache; upstream sessions never become source artifacts.
+scripts/data-worker/.wrangler/
+scripts/data-worker/.dev.vars*
+scripts/shared-maps-worker/.wrangler/
 scripts/carrier-worker/.wrangler/
 scripts/carrier-worker/__pycache__/
 scripts/nechako-worker/.wrangler/

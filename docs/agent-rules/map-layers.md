@@ -4,6 +4,10 @@
 
 ## Map layer loading
 
+- The gallery's GeoJSON snapshots start at their display zoom. Keep the source
+  mounted across camera changes and update opacity in the paint properties.
+  See [BC Power](../map-layer-loading.md#bc-power-30-december-2026) for the measurement.
+
 - Otway's winter map groups its OSM sections and dated report once in `nordicTrails.ts`. A trail colour change only switches the paint on the existing `ski-runs` layers. Rebuilding that source loses feature state and makes the map retile the network. Check with `scripts/map-loading/setups/ski-nordic.mjs`.
 
 - Michael Simulator’s frame and trip maps use one local road source per map below the route. A change of frame, zoom or selected marker must reuse it. The clipped roads help identify scenery and stay out of route picking, travel estimates and camera fitting. Test the Tonopah view with `scripts/map-loading/setups/michael-frames.mjs`.

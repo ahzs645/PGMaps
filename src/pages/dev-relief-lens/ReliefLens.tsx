@@ -332,7 +332,7 @@ export default function ReliefLens() {
         <MapPageKeyBindings group="Relief lens" keys={keys} />
         {mode === 'map' && relief}
         {reference}
-        {identify.active && <GalleryIdentifyClicks identify={identify} />}
+        {identify.active && <GalleryIdentifyClicks prefix="relief-gallery-" identify={identify} />}
         <SectionLayers {...section} />
         <ContextActions actions={menu} />
         <SkylineLayers tool={skyline} />

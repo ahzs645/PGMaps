@@ -2,7 +2,7 @@
  * The photos taken around the one that is matched, as a strip: how far off each is and which way it looks beside it. A
  * press opens one, and its point of view can be taken for the photo that is open.
  */
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { ArrowUp, Crosshair, ScanEye } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useHorizontalWheel } from '@/components/ui/horizontal-scroll'
@@ -11,13 +11,16 @@ import { turnWords, type Around } from './around'
 import { stateColours } from './colourings'
 import { stateOf, states } from './library'
 
+/** Nothing for one that is only alike, with no telling how far off it is. */
 const metresText = (metres: number) =>
-  metres < 0.5 ? 'here' : `${metres < 10 ? metres.toFixed(1) : Math.round(metres)} m`
+  !Number.isFinite(metres) ? '' : metres < 0.5 ? 'here' : `${metres < 10 ? metres.toFixed(1) : Math.round(metres)} m`
 
 export function PhotosAround({
   around,
   urls,
   marked,
+  first,
+  points,
   className,
   onOpen,
   onStand,
@@ -27,6 +30,10 @@ export function PhotosAround({
   urls: ReadonlyMap<string, string>
   /** Those that are open already, where more than one can be. */
   marked?: readonly string[]
+  /** What stands before them: an item of the list. */
+  first?: ReactNode
+  /** How many things each was found to share with the open one. */
+  points?: ReadonlyMap<string, number>
   className?: string
   onOpen: (id: string) => void
   /** Puts the open photo where one of these stands, looking the same way. Absent where it is not to be moved. */
@@ -43,7 +50,9 @@ export function PhotosAround({
       className={cn('flex shrink-0 gap-2 overflow-x-auto py-0.5', className)}
       onPointerLeave={() => onHint?.()}
     >
+      {first}
       {around.map((one) => {
+        const shared = points?.get(one.photo.id)
         const { photo, metres, turn, matched } = one
         const url = urls.get(photo.id)
         const name = photo.title ?? photo.name
@@ -51,6 +60,7 @@ export function PhotosAround({
           metresText(metres),
           photo.pano ? 'all round' : turnWords(turn),
           states[stateOf(photo)],
+          shared !== undefined && `${shared} points in both`,
           marked?.includes(photo.id) && 'open',
         ]
           .filter(Boolean)
@@ -69,6 +79,11 @@ export function PhotosAround({
               onClick={() => onOpen(photo.id)}
             >
               {url && <img src={url} alt="" loading="lazy" draggable={false} className="size-full object-cover" />}
+              {shared !== undefined && (
+                <span className="absolute left-0 top-0 rounded-br bg-background/85 px-1 text-2xs tabular-nums text-foreground">
+                  {shared}
+                </span>
+              )}
               <span
                 aria-hidden
                 className="absolute bottom-0.5 right-0.5 size-2.5 rounded-full ring-1 ring-white"

@@ -41,8 +41,8 @@ it('brings the head of a whole door down with its foot', () => {
 })
 
 it('puts the walls and rooms that the ground may hide before the windows', () => {
-  const [wall, window] = [0x8a9da9, 0x9ccbd2]
-  const tints = [wall, window, wall, window].flatMap((c) => [0, 1, 2].flatMap(() => [c >> 16, (c >> 8) & 255, c & 255]))
+  const [wall, window, slab] = [0x8a9da9, 0x9ccbd2, 0xaac3ce]
+  const tints = [wall, window, wall, slab].flatMap((c) => [0, 1, 2].flatMap(() => [c >> 16, (c >> 8) & 255, c & 255]))
   const shell: Shell = {
     positions: new Float32Array(36),
     colors: new Uint8Array(tints),
@@ -51,8 +51,8 @@ it('puts the walls and rooms that the ground may hide before the windows', () =>
     common: 3,
     solidEnd: 12,
   }
-  const { indices, rooted } = rootedWalls(shell)
-  // The first is the foot of a wall, which the ground always hides.
-  expect([...indices]).toEqual([0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11])
-  expect(rooted).toBe(6)
+  const { indices, common, rooms, rooted } = rootedWalls(shell)
+  // The first is the foot of a wall, which the ground always hides. Then come a room's slab, a wall and a window.
+  expect([...indices]).toEqual([0, 1, 2, 9, 10, 11, 6, 7, 8, 3, 4, 5])
+  expect([common, rooms, rooted]).toEqual([3, 6, 9])
 })

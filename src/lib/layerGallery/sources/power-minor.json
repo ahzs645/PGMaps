@@ -1,0 +1,56 @@
+{
+  "id": "power-minor",
+  "label": "Minor power lines · OSM",
+  "theme": "access",
+  "detail": "Ways tagged power=minor_line, including distribution circuits.",
+  "page": "https://download.geofabrik.de/north-america/canada/british-columbia/index.html",
+  "credit": "© OpenStreetMap contributors · ODbL 1.0 · via Geofabrik",
+  "licence": "ODbL 1.0",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "OpenStreetMap contributors"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.70853, 53.92687],
+    "zoom": 12
+  },
+  "caution": "Community mapping. Colour uses the highest reported voltage. Unknown values stay grey.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/minor.geojson.gz",
+    "geometry": "line",
+    "color": "#596474",
+    "minZoom": 9,
+    "identify": [
+      {
+        "field": "OSM_ID",
+        "label": "OSM way"
+      },
+      {
+        "field": "REF",
+        "label": "Reference"
+      },
+      {
+        "field": "NAME",
+        "label": "Name"
+      },
+      {
+        "field": "VOLTAGE",
+        "label": "Voltage (V)"
+      },
+      {
+        "field": "LOCATION",
+        "label": "Installation"
+      },
+      {
+        "field": "CIRCUITS",
+        "label": "Circuits"
+      },
+      {
+        "field": "CABLES",
+        "label": "Cables"
+      }
+    ],
+    "palette": "voltage"
+  }
+}

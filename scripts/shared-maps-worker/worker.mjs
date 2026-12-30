@@ -1,3 +1,6 @@
+/* global Response, TextEncoder, crypto, URL, Headers, console */
+import { allowRead } from '../data-worker/gate.mjs'
+
 // Capability URLs provide unlisted read access. The R2 bucket itself stays private.
 const COMMON = {
   'Access-Control-Allow-Origin': '*',
@@ -85,6 +88,7 @@ export async function handle(request, env) {
     if ((range.length !== undefined && range.length < 1) || (range.suffix !== undefined && range.suffix < 1))
       return reply('Invalid range', 416)
   }
+  if (!(await allowRead(env.READ_BUDGET))) return reply(null, 503, { 'Retry-After': '60' })
   const object =
     request.method === 'HEAD'
       ? await env.MAPS.head(key)

@@ -21,6 +21,7 @@
     { "id": "@/components/ui/map-styles", "file": "src/components/ui/map-styles.ts" },
     { "id": "@/features/relief-lens/reliefLensState", "file": "src/features/relief-lens/reliefLensState.ts" },
     { "id": "@pgmaps/geo-toolkit/scales/color", "file": "packages/geo-toolkit/src/scales/color.ts" },
+    { "id": "@pgmaps/geo-toolkit/scales/paletteScale", "file": "packages/geo-toolkit/src/scales/paletteScale.ts" },
     { "id": "@pgmaps/geo-toolkit/map-scale", "file": "packages/geo-toolkit/src/map/map-scale.ts" },
     { "id": "@pgmaps/geo-toolkit/map/wms-time", "file": "packages/geo-toolkit/src/map/wms-time.ts" },
     { "id": "@pgmaps/geo-toolkit/map/map-styles", "file": "packages/geo-toolkit/src/map/map-styles.ts" },
@@ -102,6 +103,12 @@
       "file": "packages/geo-toolkit/src/projects/storyTypes.ts",
       "only": "types",
       "why": "Imported with import type; nothing of it is bundled or run."
+    },
+    {
+      "id": "d3",
+      "file": "apps/mobile/node_modules/@types/d3/index.d.ts",
+      "only": "types",
+      "why": "Shared story diagrams and colour scales use Field's D3 when built without the web app's node_modules."
     },
     {
       "id": "react-native",

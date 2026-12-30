@@ -1,6 +1,7 @@
 import dataHostsConfig from '@/config/data-hosts.json'
 import { parseDataHosts, type DataHost } from './dataHosts'
 
+import { desktopBridge } from './desktop/environment'
 import { resolveDataPath } from './resolveDataPath'
 
 /**
@@ -32,6 +33,17 @@ export const DATA_HOSTS: readonly DataHost[] =
  * paths are returned untouched.
  */
 export function withBase(path: string, hosts: readonly DataHost[] = DATA_HOSTS): string {
+  // The native allowlist is compiled from the public scraper outputs. Respect explicit host
+  // overrides, versioned URLs and the local-data switch. Workers have no desktop bridge.
+  if (
+    hosts === DATA_HOSTS &&
+    path.startsWith('/data/') &&
+    !import.meta.env.VITE_DATA_HOSTS &&
+    import.meta.env.VITE_DATA_HOSTS_LOCAL !== '1'
+  ) {
+    const native = desktopBridge()?.bcDataUrl(path)
+    if (native) return native
+  }
   return resolveDataPath(path, import.meta.env.BASE_URL, hosts)
 }
 

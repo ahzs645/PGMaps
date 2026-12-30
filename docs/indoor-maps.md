@@ -1209,7 +1209,10 @@ python3 scripts/indoor-maps/wall_storeys.py
 
 Floor 1 of 08 and 10 is 1 m above the rest of the campus's (`RAISED_FLOOR`), but the exterior is cut at one height
 for every building. `raised-walls.json` lists the outside walls under those two, and Floor 1 draws them for that
-metre, so no gap shows under the floor. The terrain still hides them where the ground is higher. Write the file
+metre, so no gap shows under the floor. The terrain still hides them where the ground is higher. They are drawn after
+the exterior, whose slab at the cut would cover them. A face that ends at the raised floor, such as the side of a stairwell or of
+a step down, hangs from it and says nothing about the floor beside a wall: read as a wall of a lower floor, it kept the stair tower of
+10, the south end of 08 and the walls of the lecture theatres off the list. Write the file
 again after changing the exterior or Floor 1:
 
 ```bash
@@ -1466,7 +1469,8 @@ the drawing's heights. 06-215 and 09-270 are also moved along their wall, by 1.7
 
 The closed buildings' windows, decks and roofs are drawn over the ground, because the map's ground can run through them. Their walls and
 the rooms' slabs are not (`rootedWalls` in `exteriorShell.ts`): where the ground is higher than a storey's floor, as at the doors of Floor 2 and
-3 on the west side, it hides the wall under the door. While a floor is open, they are drawn over the ground too.
+3 on the west side, it hides the wall under the door. While a floor is open, the walls are drawn over the ground too. The slabs
+never are: with Floor 1 open, one of 04 lay on the car park as a blue plate.
 
 This is for looks only: slopes, climbs and step-free answers still come from
 `campus-ground.bin`. Write the files again after changing the exterior, `labLawn.ts`, an entrance, an outdoor flight or `dining-terrace.json`.
@@ -1583,6 +1587,16 @@ directions end it. `?view=outside` opens it, and `&building=10` at one building.
 and bikes, and other places. `labelGroupOf` in `campusMarks.ts` says which kind an outdoor place or a mark on a floor belongs
 to. A room's own label goes by its rank. The browser remembers what is off (`state/mapLabels.ts`). A place that is chosen, or
 safety points that were asked for, show whatever is off, and so do lifts. The editors show every label.
+
+Labels outdoors never cover each other. Buildings come first: `placeNumbers` puts a number at its building and the name
+to a side with room for it, and `numberBoxes` tells the marks what the two cover (`LabelRoom`). `layMarks` in `markLayout.ts`
+then places the chosen mark, and after it the others by `markOrder`:
+
+- A pin that a building's label would cover stands up to 16 px aside, the chosen one up to 48 px. With no room there it
+  waits until the map comes closer. The chosen one always shows.
+- Names come after all the pins. A name goes to the other side of its pin, or hides.
+- A place that is new needs 4 px more room than one already shown, so nothing blinks while the map moves.
+- On an open floor the chosen room's label counts as a building's, and the names of the other rooms hide under a pin outdoors.
 
 #### The outside of the buildings, part by part
 
@@ -2305,7 +2319,8 @@ Buildings 05, 09 and 10 open.
 - `floorOutside.ts` takes what the floor's own drawing has at a standing building out of it, so there are never two.
   The phone app has no closed exterior and keeps the drawing's pieces.
 - `basement-slab.json` is Floor 1 of the three buildings with a basement, as a plain slab round its rooms. The map's
-  grass is higher than the basement and showed there without it.
+  grass is higher than the basement and showed there without it. `lab-slab.json` is the same for Level 1 of Building 11,
+  under a Level 2 that is much smaller: it follows the outline of Level 1 in `facility-cells.json`.
 - The ground is up to a storey above some floors, and a floor is drawn over it. `floorSurround.ts` gives an open floor its
   sides: walls of earth from the floor up to the ground outside, read from the map's own terrain. From inside they are
   what you see beside the rooms. From outside, half a metre out, they only hold their depth, so the ground hides the rooms behind it and the
@@ -2317,14 +2332,27 @@ Buildings 05, 09 and 10 open.
 - Seen from the side, there was also grass under what stands higher than the floor beside it, like a ramp or the Floor 1
   of 08. So the `gaps` of Floor 1 run on under those, and up to 0.9 m under the lower floor. They lie 0.35 m under the
   floor beside them, whose height over the storey's lowest slab is the seventh number, in decimetres. Any lower and they
-  show past the walls outside. `floorGround.test.ts` names the cells that nothing closes.
+  show past the walls outside. A seventh number below zero is the floor of a hall that the closed exterior has no slab for, like
+  the Agora's entrance seen from Floor 2. Where a higher gap ends beside a lower one, `freeEdges` finds the edge and a side
+  goes down from it, except by the outline, where the outside walls close it and it would show from outside. `drops` are
+  the sides of such a hall, `x, z, x, z` and how far down they go, all in decimetres. `floorGround.test.ts` names the cells that nothing closes. The `gaps` go up to 10 cm past
+  the walls, so they are drawn 0.3 m behind their place (`GAPS_BEHIND`). None may lie outdoors, as some did
+  round the First Nations gallery and on the outdoor stairs beside 07.
+- From outside, nothing under an open floor may show. `floorSurround.ts` hangs a strip from the floor along its whole outline that
+  only holds its depth (`hides`), and `underFloors.test.ts` looks under every floor from outside, at two angles, for what no wall
+  hides. It has a limit for each floor, for the few lines of sight that slip in between a cut wall and the outside
+  wall. The same file looks down through every hole in an open floor and asks that something of the building is behind it,
+  not the grass (`OPEN` has its limits). Look at the place before you change a limit.
+- The ground hides the slabs of rooms that lie lower than it only with Floor 1 or the basement open. From a higher floor one
+  looks down into those rooms, and the ground covered their floors. `rootedWalls` gives the three sets: with the
+  campus closed, with the lowest floors open and with a higher one.
 - What stands outdoors is drawn once more over the floor, which knows nothing of the hill or the roof in front of it. So
   the wall that holds up a hill showed through the hill, and the dock's steps through its canopy. `hides` in `floorMesh.ts`
   is what is on the map already, for its depth only: the ground round the pieces that go down into it (`dugIn` in
   `outdoorPieces.ts`, `groundOver.ts`), and the roofs, decks and walls below the cut of the buildings that are open
   (`shellUnder`). `groundOver.test.ts` fails for a piece more than 0.6 m in the ground that is not in `dugIn`.
-- `exteriorWalls` has the strips of `raised-walls.json` on Floor 1. Without them, what stands in the rooms of 08 and 10
-  showed through the outside glass.
+- `exteriorWalls` has the strips of `raised-walls.json` on Floor 1, down to the lowest slab. Without them, what stands in the
+  rooms of 08 and 10 and the fill under them showed through the outside glass.
 - The seats on a terrace of the buildings are left out while Floor 1 or the basement is open, as the terrace is gone.
 - `behindBuildings.ts` leaves out the names, lifts and marks of an open floor that are behind a standing building, and
   a click on that building does not reach the room behind it.
@@ -3279,6 +3307,11 @@ where it comes from (which has to be filled in), and:
 | Lists, 32 px                  | Search, room cards and the directory             | `<name>-mark`, or else the whole        |
 | Map, 36 px and round outdoors | The badge outdoors, and the picture above a room | `<name>-map`, or else the one for lists |
 
+A logo that is an oval itself was small and lost in a round badge. `logo-pins.json` lists those by name, with the logo's own
+width and height, and `logoPins.ts` gives each an oval badge of the same area as a round one. The map, the lists, the pictures
+above rooms and the editor all take it from there, and so do the ring, the tap target and `layMarks`. The file is edited by hand.
+PGMaps Field draws an icon and no logo for a mark outdoors.
+
 - **Automatic** (lists) finds the symbol beside or above a logo's words and shows only that. A logo without one is shown
   whole. It is where a new logo starts, so nobody has to choose.
 - **As in lists** (map) is the other start.
@@ -4135,7 +4168,9 @@ says what kinds there are and checks the file.
   checks one mark and `formatMarks` writes the file. The campus editor's
   [Places step](#edit-the-places) uses them.
 - **On the map.** A round icon in the colour of its group: safety, services or
-  features. It shows on its own floor only, from the same zoom as **WC**
+  features. On a dark map the colours are brighter, with a near-black symbol and
+  rim (`markGroups` and `markInk` in `campusMarks.ts`), on the web and in PGMaps
+  Field. Printed plans and logos keep the light ones. It shows on its own floor only, from the same zoom as **WC**
   (features a little closer), and gives way to room names and washrooms. During a
   trip only marks beside the route show. `campusMarkIcons.ts` gives each kind
   its icon, for the page and for the canvas.
@@ -4552,7 +4587,8 @@ drawing review (`?review=1`).
 ## Run locally
 
 Use the normal PGMaps development setup with dependencies and pinned packages
-built. Place OpenIndoorMaps beside PGMaps or set `OPENINDOORMAPS_DIR` to the
+built. Without a build of OpenIndoorMaps the page uses the pinned visitor that the site publishes.
+To work on that project too, place it beside PGMaps or set `OPENINDOORMAPS_DIR` to the
 absolute path of its checkout for both Vite and the tests. From PGMaps run
 
 ```sh
@@ -4662,11 +4698,19 @@ the additional entrances show a site check specific to each approach.
 Open **Explore → Match a campus photo** on the development map, or go
 directly to `/dev/indoor-maps?view=photo`. Choose the main campus, EFL or
 Sport Centre and open one or more original photos. The photos, their
-cameras and paired points are kept in this browser and never uploaded.
+cameras and paired points are kept in this browser. They are uploaded only when
+**Save to the photo map** puts them on a photo map that is on a server.
 **Continue with the last photos** opens them again after a reload.
 Opening another set replaces them, and **Remove photos** deletes them.
 Keep photos, camera files and other location metadata outside the
 repository.
+
+From 768 px up the page is a workplace like that of the photo map (`matching/`, arranged by `public/photo-match-layouts.json`): the
+photo with the model over it and the campus model as panels, under a ribbon with _Photos_, _Match_ and _Camera_. Its commands are also
+buttons in the steps. **Beside the model** opens the same photo in the [photo workplace](#the-photo-workplace), and **Match to the model**
+there comes back. Both wait until a camera that was just found is saved, as the other page reads it from the photo map. The way back leads
+to the list the photo was opened from (`&desk=`). `CampusPhotoWorkspace.tsx` makes each part once: the workplace puts them in its steps and
+panels, and a phone in the sheet under the photo.
 
 1. Each photo with a nearby GPS fix starts 1.6 m above mapped ground.
    A photo without GPS starts a coarse search around the selected model
@@ -4957,6 +5001,15 @@ photo that shows no known place stays without one.
 SPVLoc, InLoc and Semantic Rays were considered and not used: they place photos indoors, while nearly all that were left are outdoors, and
 SPVLoc's licence is for research only.
 
+Looked at again in December 2026, with the projects like them. What each does, what is worth building and what to measure first is in
+[What the photo-to-model projects can teach PGMaps](research/photo-to-model-projects-2026-12-30.md). SPVLoc stays out for its licence. BIM-Tracker and PinSolver are GPL: only a
+reviewer who writes no code here opened theirs, and the fit to the lines is our own from the published idea (chamfer distance by direction). MeshLoc and CADLoc (BSD) match a photo to pictures drawn from a
+model, which is how our matching on the server works already, with 6,829 pictures outdoors and 12,250 indoors.
+
+A quick search for the likeliest places by one look at the whole photo (DINOv2 small, Apache-2.0, 24.5 MB) was tried against those pictures. Outdoors
+the right place was among the first five for 59% of the photos, and for 75% when the area was known to 60 m. Indoors it was barely better than guessing: the
+model has no furniture, posters or colours, and its halls look alike. It is not built in.
+
 ### How the information is stored
 
 The photos stay ordinary files in their owner's own folder, a Google Drive folder for instance. Beside them goes **one small
@@ -5162,15 +5215,16 @@ again. The matching page shows the photo or the campus from above, one at a time
 
 Some photos show too little for the matcher: a plain corridor, trees, the night sky, people. Someone who knows the campus can still say
 where they were taken. The tab **No place** lists them with their pictures (`photos/UnplacedList.tsx`, `list=unplaced` in the address).
-Choose one, or **Go through them all**, and the page asks about them one after another (`photos/PlaceByHand.tsx`, with what it decides in
-`photos/handPlacing.ts`). Meanwhile the other photos, the walks and the to-do pins are off the map, because their dots cover the ground
+Choose one, or **Go through them all**, and the page asks about them one after another: from 768 px in the
+[photo workplace](#the-photo-workplace), and on a phone in the sheet over the map (`photos/PlaceByHand.tsx`). Both have one form
+(`photos/PlaceForm.tsx`) and one set of answers (`photos/usePlacing.ts`, with what is decided in `photos/handPlacing.ts`). Meanwhile the other photos, the walks and the to-do pins are off the map, because their dots cover the ground
 that is to be clicked and show a card as the pointer passes. **Other photos on the map** brings them back, to compare with one nearby.
 
 1. **Where was it taken?** Type a room, a building or something on the campus map, or click the map. The floor follows: that of the room,
    outdoors beside a building, and _indoors, floor not known_ inside one. A floor picked from the list stays as it was picked.
 2. **Looks**, if that is known: one of eight directions, then the white dot for the exact one. Left at _not known_, the photo keeps a `spot`
    and no camera, so nothing is made up. With a direction it gets a _rough_ camera at a standing person's height.
-3. **Save and next**. **Skip** leaves it for another time. **Cannot be placed** takes it off the list (`cannotPlace`). Such a photo is found
+3. **Save and next**, or Enter in the empty search box. **Skip** (**Next** in the workplace) leaves it for another time. **Cannot be placed** takes it off the list (`cannotPlace`). Such a photo is found
    under _Cannot be placed_ in the filters, and **Place by hand** in its own panel still works.
 4. **Compare with photos nearby**, if wanted, once some are placed. The matcher then looks only among the matched photos within 60 m of what
    the person said and on the same side of the walls, so places that look alike elsewhere do not mislead it. A match gives a _rough_
@@ -5179,6 +5233,94 @@ that is to be clicked and show a card as the pointer passes. **Other photos on t
 A switch, here and on the tab, adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
 somebody else on its network, once they have joined. Saving a place, or saying that there is none, also closes a
 correction that asked for the photo's place. The address is `?view=photos&hand=1`; `hand=photo` asks about the open photo alone.
+
+### The photo workplace
+
+**Workplace**, beside **Add photos** and on each photo, opens `?view=photos&desk=<list>&photo=<id>` (`photos/desk/`): the photo as large as there is room
+for, the map, a table of the photos and the form, as panels under a ribbon. The sidebar's picture was too small to tell one corridor
+from another. The panels can be resized, hidden or made full screen, and **View** has arrangements to choose from. It is a step tool on the
+[shared interfaces](workspace-interfaces.md), arranged by `public/photo-desk-layouts.json`.
+
+- **Lists:** no place yet, only an area known, changed (please look), needs correction, with a place, placed now, and all photos
+  (`desk/deskList.ts`). A photo opens on the list that has it.
+- **Beside the model** (`&beside=pane`) puts the 3D model in the photo's panel (`desk/BesidePane.tsx`, with `BesideModel.tsx` as on the
+  photo map), and stays on from photo to photo. The model stands where the answer has the photo, before that is saved: drag the dot,
+  choose a floor, turn either picture or take the place of a photo around it, and see at once whether they agree. **Undo** goes back to
+  what is saved. **Save and next** keeps it. A camera that a match found keeps its lens, its crop and its height over the ground.
+  It opens for every photo. One of which only the area is known has the model look north from there (`lookingNorth` in
+  `handPlacing.ts`), and says so; nothing of that is kept until someone turns it. One with no place asks for that first.
+- **Find its place** compares the open photo with those that have a place, in this browser (`alike.ts`; nothing goes to a server). What it
+  works out shows on the map and beside the model, and is kept only by **Save**: with the lens and height that were found, unless it is moved
+  (`found` in `handPlacing.ts`). **Find all on the list** does the same for each photo of the table without a match, some 7 to 40
+  seconds each. Those it can place are saved as _rough_ and go to **Changed, please look**; the others stay as they were, and so does one that
+  someone placed in the meantime. The form stays free while a list is gone through.
+- **While its place is looked for**, a cover lies over the photo with how far it is, the photo it is at and **Stop** (`Working.tsx`). Nothing in that
+  panel moves until then.
+- **Adding photos:** drop photos, folders, archives or a library file anywhere on the workplace or the photo map (`PhotoPages.tsx`), or use **Add
+  photos** and **Add a folder**. New ones are looked up right after (`useAdding.ts`).
+- **A photo that is here already** is not added again, by the file's contents. A window tells which after the files are read
+  (`SamePhotos.tsx`). The same picture in another size or format is found too (`samePicture.ts`), and there one says which file stays: the
+  one here, the new one, the larger one or both, for all of them at once or pair by pair. One photo is left with the place, words and notes
+  that were here, and with what only the new file knew, such as its time. Closing the window keeps all. The check knows 95% of badly saved
+  copies, and took none of the 2,840 photos of the library for another.
+- **Compare** has the ways to look at a photo with others, and its form ranks the photos most like the open one: a picture of each with its
+  strength, **See points** and **Use its place** (`photos/closer/`).
+  - **Matching points** puts another photo, or the 3D model, beside the open one, with a line between each thing that is in both
+    (`PointsPane.tsx`, `PairView.tsx`). It compares the photo with the five likeliest by itself and shows the one that shares the most; the
+    strip below has the others with their numbers. It stays on from photo to photo. One with no place is looked for first.
+    - **Changing them:** draw a loop round points to choose them (Shift adds more), then **Remove** or **Keep only**, or the Delete key.
+      **Remove off** takes away all that disagree. Drag a point to move it. **Add** takes a click in each picture. Ctrl+Z goes back, and the
+      round arrow brings the automatic points again. Changes are kept per pair while the page is open (`usePointEdits.ts`).
+    - **The camera** is worked out from the points after each change (`cameraOn` in `points.ts`), and the photo is put there by **Place it from
+      these**, until it is saved or undone. Each thing gets its place on the campus from the model, as the other photo's camera sees it, so
+      the other photo must have a place. Wrong points count alike however far off they are. Two points only turn the camera, three or more move
+      it too, by some 5 m at most, and from six on the lens may change by a few degrees.
+    - **With the 3D model** the automatic points come by way of the photos near it: a matcher finds little to hold on to in the model itself.
+    - Blue lines are those that one camera agrees with; orange and dashed ones are more than 1° off. While the points tell no camera, the two
+      cameras are held against each other instead (`pointsOff` in `pairs.ts`), and two photos from one spot by direction alone.
+  - **Compass of a spot:** click a thing in the photo or the model, and the photos that show it stand round it by the side they were taken
+    from. An empty frame is a side without one. Whether a wall is between is asked of the model, not of the photo.
+  - **Photos in 3D** hangs the photos around the open one in the model, each before its camera as large as it saw. One goes round the open
+    photo and clicks on to the next. A photo right before the eye is left out.
+  - **Go along the walk** plays the photos of the open one's walk (`closer/walkPath.ts`, `usePlayWalk.ts`, `WalkPane.tsx`), with the walk on the map and,
+    under the photo, from the side by time and height. A line is whole between sure places and dashed to one known only from the phone or by its area.
+    Orange marks are photos that nobody could have walked to in the time: more than 2.2 m a second and 5 m, or 1 m a second and 2.5 m up or down, from
+    the best-known others. **Set it between the others** puts such a photo between the sure ones on either side, by the time; it is not saved until
+    somebody saves it. Of 1,702 photos in walks 21 do not fit (30 December 2026): in the walk of 965, 12, up to 35 m out within a second. A phone's clock and
+    one walker are assumed, so the UNBC panoramas say little. Above 2x it passes photos over: Safari refuses a page that changes its address too often.
+  - **Walk matrix:** up to 40 photos of the walk against each other, by the points they share, and where two in a row share nothing. It
+    compares those next to each other first, in this browser, and may take some minutes. A click on a square opens the pair.
+  - **After a search**, beside the model: **Play the move** goes from the camera it had to the one found, and **Off by** draws a line from
+    each matched thing to where the camera now puts it. Turn the photo and the lines follow. That number compares the photo with the ones
+    it was found by, not with the model: a mistake that they share does not show.
+- **I checked this place** is on _Place_ too. A checked photo does not move until the tick is taken back.
+- **The table decides what comes next.** Search or sort it, and **Previous**, **Next** and **Save and next** follow what it shows. With the
+  table hidden they follow the list.
+- **A photo that was answered stays in the table**, ticked and at its place, until another list is opened or the workplace is left. It
+  can be opened again to put right, and **Save and next** passes over it. The number beside the list's name counts those that still wait.
+- **Hotkeys:** A saves and goes to the next, S skips, and the left and right arrows go through the photos. **Hotkeys** on the View tab sets
+  a letter, digit or sign for each command (`desk/deskKeys.ts`), kept in the browser. Keys that the map uses (N, U, R, ?) are refused. They
+  do nothing while something is typed. After a floor or direction is chosen they work at once.
+- **The map has two uses:** _View photos_ shows all photos, and a click on a dot opens that photo (again, the next one at the same place).
+  _Place this one_ takes a click as the place of the open photo. A list of photos without a place starts on the second, the others on the
+  first. **Other photos** then brings the rest back to compare with.
+- **Outdoors or a floor.** The map draws the rooms, halls, walls and doors of the open photo's floor, and shows the photos of that floor only.
+  The list in the map's corner changes to another floor or to _Outdoors_, until the next photo. While a photo is being placed, it sets the
+  photo's floor. The photo map draws the floor of the open photo too. **Rooms of the floor**, behind the layers button, turns it off.
+- **One floor drawing for every page.** `state/storeyPlan.ts` reads a floor once, for the printed plans and for the maps from above;
+  `floorOnMap.ts` turns it into areas and `FloorRooms.tsx` draws them on any campus map. Draw a floor on another page with
+  `<FloorRooms storey dark />`, not with new shapes. `floorShapes.ts` is something else: the lines and corners an editor snaps to.
+- **Building numbers** are on the map (`BuildingNumbers.tsx`, the same as the campus map's, and one switch for both), with each name as the
+  pointer is on its number. They are signs only: a click on one places the photo there. The ribbon and the map's layers button turn them off,
+  and the layers button can keep every name on (**Building names**) and bring in the other photos.
+- **Tabs:** _Place_ asks where it was taken, _Compare_ has the photos like it, _About it_ has its words and floor, _Correction_ has what is off. The map takes a click only on _Place_.
+- **An answer that is not saved is kept** while the page is open, also when another photo is opened or the workplace is left.
+- Each panel has one line at its top. The photo's has its name, with **Open in a new tab** behind the three dots when it is narrow, and the
+  zoom is in the picture's corner. The table's has its search, its options and full screen.
+- The small picture shows at once, and the photo's own file takes its place when it is there. The zoom stays.
+- Left and right arrows go through the photos, except where they already do something: in a field, the map, the table or a tab.
+- `photos/PhotoPages.tsx` holds the library, the answers and the matcher over both pages, so going between them reads nothing again.
+  Below 768 px it shows the photo map instead.
 
 ### Placing a whole indoor walk
 
@@ -5208,6 +5350,16 @@ wrong there. If the lines are off everywhere, turn the camera. If one is off and
   **Lines behind things** shows the rest, dotted. Trees and glass hide nothing.
 - Lines stop at a distance of their own (`reach`), past which they are clutter: 40 m for walls indoors, 600 m for rooflines.
 - The browser keeps which layers are on.
+- **Lines by fit** colours every line by how it lies on the photo: green and whole on an edge, amber and dashed a little beside one, red
+  and dotted where the photo has none, with the share that is green on the button. Snow, trees and furniture hide edges too, so 40 to 70%
+  is usual for a camera that is right. A red line among green ones is a thing to look at: the model may lack a change, or has one too many.
+- **Snap to the lines** moves and turns the camera until the lines lie on the edges best (`src/lib/photoMatching/lineFit.ts`, `closer/lineLook.ts`).
+  It is for a camera that is about right. It tries 8° to each side and 4° up and down, then lets the place, the roll and the lens give a
+  little. Edges are kept apart by direction, and one in the middle of many, such as in brick or branches, counts for little. In the
+  workplace it is kept by **Save**; on the photo map it is saved at once, and **Undo** takes it back.
+  - Measured on 95 photos (28 outdoors, 67 indoors) from their own camera: the lines on an edge went from 37% to 49%, by a turn of 0.9° and a
+    move of 0.3 m. From a camera some 2° and 0.5 m off it does worse: half of them end over 2° from where they were. It
+    says when no other direction fits about as well, and then two starts ended 0.7° to 1° apart.
 
 **Panoramas.** A panorama opens beside the model too. Drag to look around, and the model and the lines turn with it.
 **Lens** is how wide the view is. Looking around changes nothing that is kept. To correct which way the panorama itself

@@ -171,7 +171,7 @@ export function LayerGalleryDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Layer gallery"
-      subtitle="Reference layers to draw on this map, read live from their publishers."
+      subtitle="Compare live services and saved snapshots on this map."
       size="xl"
       closeLabel="Close the layer gallery"
       portalContainer={portalContainer}

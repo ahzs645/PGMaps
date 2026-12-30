@@ -18,7 +18,7 @@ const across = (z: number) =>
   ])
 
 it('lists every line that the model has, each in a group and with its look', () => {
-  expect(photoLayerIds.filter((id) => id !== 'hiddenLines').sort()).toEqual([...lineLayers].sort())
+  expect(photoLayerIds.filter((id) => id !== 'hiddenLines' && id !== 'fit').sort()).toEqual([...lineLayers].sort())
   for (const id of photoLayerIds) {
     expect(layerGroups.map((group) => group.id)).toContain(photoLayers[id].group)
     expect(symbolOf(id)).toBe(photoLayers[id].symbol)

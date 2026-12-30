@@ -25,6 +25,7 @@ import { themes, topics, type Theme, type Mode } from './model'
 import type { Surface } from './Scene'
 
 const anchor: GalleryAnchor = (layers) => layers.find((l) => l.id === 'reference')?.id
+const galleryPrefix = 'resources-gallery-'
 
 export function useReferences(theme: Theme, open: boolean, map: MapRef | null) {
   const mining = useLayerGallery('corridor-mining')
@@ -42,13 +43,8 @@ export function useReferences(theme: Theme, open: boolean, map: MapRef | null) {
     gallery,
     layers: (
       <>
-        <GalleryMapLayers
-          prefix="resources-gallery-"
-          entries={state.entries}
-          anchor={anchor}
-          onPick={identify.takePick}
-        />
-        {open && <GalleryIdentifyClicks identify={identify} />}
+        <GalleryMapLayers prefix={galleryPrefix} entries={state.entries} anchor={anchor} onPick={identify.takePick} />
+        {open && <GalleryIdentifyClicks prefix={galleryPrefix} identify={identify} />}
       </>
     ),
     dialog: <LayerGalleryDialog open={browse} onOpenChange={setBrowse} gallery={state} />,

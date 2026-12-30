@@ -1,0 +1,48 @@
+{
+  "id": "power-tenures",
+  "label": "Crown power line tenures",
+  "theme": "access",
+  "detail": "Electric power line and transmission line land tenures and applications.",
+  "page": "https://open.canada.ca/data/en/dataset/3544ad91-0cf2-4926-a08a-bfe42d9a031d",
+  "credit": "Contains information from Province of British Columbia licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "Province of British Columbia"],
+  "opacity": 0.46,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.74184, 53.92693],
+    "zoom": 12
+  },
+  "caution": "Land interests only. Seven records in this snapshot lack geometry.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/tenures.geojson.gz",
+    "geometry": "polygon",
+    "color": "#995820",
+    "minZoom": 9,
+    "identify": [
+      {
+        "field": "INTRID_SID",
+        "label": "Interest"
+      },
+      {
+        "field": "TENURE_STAGE",
+        "label": "Stage"
+      },
+      {
+        "field": "TENURE_STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "TENURE_PURPOSE",
+        "label": "Purpose"
+      },
+      {
+        "field": "TENURE_SUBPURPOSE",
+        "label": "Subpurpose"
+      }
+    ],
+    "live": "tenures"
+  }
+}

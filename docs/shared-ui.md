@@ -809,6 +809,10 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   pane fills a container the page sizes in the map's place, with no corner
   button, grip, close button or phone card. It has no All/Visible either: the
   map is hidden, so there is no view to be inside, and it lists every row.
+- **One line for a panel and its table:** in a tiled workspace, frame the table with `TileBarePane` and pass its button as
+  `titleBar`. The table's bar is then the panel's title bar, with full screen at its end. In a `TilePane` it has two.
+- **Stepping through rows:** `onShownRows` is told the rows as the table lists them, searched and sorted, so a page's own
+  _Next_ follows the table (the UNBC photo workplace). Pass a function that stays the same from render to render.
 - **Camera:** rows fly by default. Pass `flyOnSelect: false` when `onSelectRow`
   already moves the camera, so the two do not fight.
 - **URL:** pass `url: false` on a page that writes its URL outside the router
@@ -965,7 +969,7 @@ In use: every preview in the road designer's and visual quality's Save & export,
 - `wheel="modified"` (every file preview) zooms only on a pinch or Ctrl/⌘ + wheel; a plain wheel then moves a zoomed picture and scrolls the page over a fitted one or at an edge. The default `zoom` zooms on any wheel, as a map does. A pinch zooms either way, Safari's gesture events included (`listenZoomGestures`). `doubleClick` and `keys` add the viewers' double click and `+`/`-`/`0`.
 - The arithmetic (`zoomAbout`, `clampView`, `fitBox`) is in `zoomPanView.ts`, free of DOM access, and tested there: the spot under the pointer stays under it, and a picture never leaves a gap at an edge of its box.
 
-In use: the own photo on `/dev/forestry/visual-quality`'s Camera tab (`PhotoWithOverlays`'s `fit`) and its comparison with the model view, overlaid or side by side (`PhotoCompare`).
+In use: the photo in the UNBC photo workplace (`PhotoPane`), the own photo on `/dev/forestry/visual-quality`'s Camera tab (`PhotoWithOverlays`'s `fit`) and its comparison with the model view, overlaid or side by side (`PhotoCompare`).
 
 ### Storage dialog
 
@@ -1287,7 +1291,10 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   this browser. `MapBasemapControl` is the Basemap button for a map's
   `MapControls`, given its `choices`, the page's `value` and `onChange`, and any
   `overlays` to list under them: every page that offers a basemap uses it,
-  never its own `MapLayersControl` of basemaps. `BASEMAP_CHOICES` adds None
+  never its own `MapLayersControl` of basemaps. Its list lies over whatever is beside a small map or
+  tile (`OverTheEdge`, `over-the-edge.tsx`, in the browser's top layer) and moves up to stay in the
+  window; a panel of `MapLayersControl` used directly takes `<OverTheEdge />` as a child for the same.
+  `BASEMAP_CHOICES` adds None
   (`PLAIN_BASEMAP`, choice type `BasemapChoice`) to Map and Satellite: a plain
   background in each theme, given to the map as `styles={basemapStyles(value)}`
   (`undefined` for Map and Satellite, which keep the app's own map). None
@@ -1518,6 +1525,8 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   all content and skips empty rows (keeping zero). Both share the themed surface,
   padding, border, shadow and wrapping. `.mapcn-tooltip` removes MapLibre's own
   chrome, so bare HTML there has no card. `MarkerTooltip` uses this surface too.
+  In a map that is a tile or a small panel, put `<HoverCardsOverTheEdge />` (`over-the-edge.tsx`) inside `<Map>`: the
+  cards of its layers then lie over whatever is beside the map and stay in the window, where the tile would cut them off.
 - Phone peek text: `mobilePeekTitle` / `mobilePeekSubtitle` on
   `MapSectionLayout`, parts separated with `·`.
 - Icon markers: `MapIconButton` (`map-icon-button.tsx`) is the square button a

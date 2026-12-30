@@ -29,6 +29,8 @@ import { sha256Hex } from '@/lib/sha256'
 const PHOTO = /\.(jpe?g|png|webp|heic|heif)$/i
 const WRITTEN = /\.(json|csv)$/i
 export const LIBRARY_FILES = 'image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif,.json,.csv,.zip'
+/** For a file input that takes a folder with all in it. */
+export const FOLDER = { webkitdirectory: '' } as object
 const MOST_PHOTOS = 5000
 const LARGEST = 40_000_000
 
@@ -40,12 +42,16 @@ export const COPY_SIDE = 1800
 /** A photo of all round has the same pixels to share among six times the view. */
 const PANO_SIDE = 4096
 
-interface Source {
+/** A photo that is fetched only when its turn comes, and what is known of it beforehand. */
+export interface Source {
   name: string
   size: number
   type: string
   open: () => Promise<File>
+  /** For its record, if it is a new one. */
+  said?: Pick<LibraryPhoto, 'from' | 'set' | 'title' | 'building' | 'level' | 'camera' | 'how' | 'check' | 'fix'>
 }
+const isSource = (file: File | Source): file is Source => 'open' in file
 const sourceOf = (file: File): Source => ({
   name: file.name,
   size: file.size,
@@ -54,9 +60,13 @@ const sourceOf = (file: File): Source => ({
 })
 
 /** The files, with each archive's own files in its place. */
-async function unpacked(files: readonly File[], problems: string[]): Promise<Source[]> {
+async function unpacked(files: readonly (File | Source)[], problems: string[]): Promise<Source[]> {
   const all: Source[] = []
   for (const file of files) {
+    if (isSource(file)) {
+      all.push(file)
+      continue
+    }
     if (!/\.zip$/i.test(file.name)) {
       all.push(sourceOf(file))
       continue
@@ -118,12 +128,18 @@ export interface Read {
   updated: number
   /** Photos whose picture came with these files. */
   pictured: string[]
+  /** Those of them that had no record yet. */
+  fresh: string[]
+  /** Photos that were here with their picture, so their file was left. */
+  here: string[]
+  /** Files with the same contents as another one of these. */
+  twice: number
   problems: string[]
 }
 
 /** Reads the files into the library, which is asked for and changed one photo at a time: a person may be at work in it. */
 export async function readIntoLibrary(
-  files: readonly File[],
+  files: readonly (File | Source)[],
   {
     library,
     put,
@@ -146,7 +162,7 @@ export async function readIntoLibrary(
     signal: AbortSignal
   },
 ): Promise<Read> {
-  const read: Read = { added: 0, updated: 0, pictured: [], problems: [] }
+  const read: Read = { added: 0, updated: 0, pictured: [], fresh: [], here: [], twice: 0, problems: [] }
   const { problems } = read
   const newId = () => crypto.randomUUID()
   const all = await unpacked(files, problems)
@@ -219,12 +235,16 @@ export async function readIntoLibrary(
     const file = await source.open()
     const bytes = await file.arrayBuffer()
     const hash = await hashOf(bytes)
-    if (seen.has(hash)) return
+    if (seen.has(hash)) {
+      read.twice++
+      return
+    }
     seen.add(hash)
     const change = (id: string, patch: Partial<LibraryPhoto>) =>
       put(library().map((photo) => (photo.id === id ? { ...photo, ...patch } : photo)))
     const known = library().find((photo) => photo.hash === hash || photo.copy === hash)
     if (known && here.has(known.id)) {
+      read.here.push(known.id)
       // One added before the page kept all that the phone recorded gets it now.
       if (known.hash !== hash || (known.phone && known.time) || !known.width || !known.height) return
       const more = recorded(await readCampusTags(bytes, { width: known.width, height: known.height }))
@@ -260,8 +280,9 @@ export async function readIntoLibrary(
     if (!record?.time) facts.time = phone.time
     if (!record?.phone) facts.phone = phone.phone
     const gps = photo.exif.position
-    if (!record?.camera && !record?.spot && gps) {
-      const elevation = eyeHeight(record?.level, ground?.([gps.lng, gps.lat]))
+    // A place that was worked out beforehand is better than the phone's.
+    if (!record?.camera && !record?.spot && gps && !(!record && source.said?.camera)) {
+      const elevation = eyeHeight((record ?? source.said)?.level, ground?.([gps.lng, gps.lat]))
       // A phone's own direction is often far out, so the match stays rough.
       if (photo.exif.heading)
         Object.assign(facts, {
@@ -274,8 +295,9 @@ export async function readIntoLibrary(
     if (!record?.taken && photo.exif.takenAt) facts.taken = photo.exif.takenAt
     if (record) put(library().map((one) => (one === record ? joined(record, facts) : one)))
     else {
-      put([...library(), { ...facts, id, changed: now }])
+      put([...library(), { ...source.said, ...facts, id, changed: now }])
       read.added++
+      read.fresh.push(id)
     }
     if (!room) throw Error('Its place is on the map, but this browser has no room for its picture.')
     read.pictured.push(id)

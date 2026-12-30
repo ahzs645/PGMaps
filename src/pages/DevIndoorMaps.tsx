@@ -231,7 +231,7 @@ const PlanEditLayers = lazy(() => import('./dev-indoor-maps/PlanEditLayers'))
 const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
 const WalkView = lazy(() => import('./dev-indoor-maps/walk/WalkView'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
-const PhotoLibrary = lazy(() => import('./dev-indoor-maps/photos/PhotoLibrary'))
+const PhotoPages = lazy(() => import('./dev-indoor-maps/photos/PhotoPages'))
 
 export default function DevIndoorMaps() {
   return (
@@ -270,7 +270,7 @@ function IndoorMaps() {
   if (params.get('view') === 'photos')
     return (
       <Suspense fallback={<p role="status">Opening the photo map…</p>}>
-        <PhotoLibrary />
+        <PhotoPages />
       </Suspense>
     )
   return <VisitorMap />

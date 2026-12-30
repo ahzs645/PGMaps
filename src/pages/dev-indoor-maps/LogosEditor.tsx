@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { EditorChanges, type EditorFile } from './EditorChanges'
 import { LogoCrop } from './LogoCrop.tsx'
 import { carriedBox } from './logoCrop'
+import { isOval, pinSize, pinWithin } from './logoPins'
 import { dropLogo, freshLogoName, logoProblems, logoWords, renameLogo, type LogoEdit } from './logoDraft'
 import { cropPicture, PICTURE_FILES, pictureBox, pictureUrl, readPicture } from './logoPictures'
 import {
@@ -35,7 +36,7 @@ import { automatic, logoChange, madeNow, newLogo } from './useLogoFile'
 const sizeNames: Record<LogoSize, { label: string; note: string }> = {
   page: { label: 'Whole logo', note: 'On an office’s own page' },
   lists: { label: 'Lists', note: 'Search, room cards and the directory' },
-  map: { label: 'Map', note: 'The round badge outdoors, and above a room' },
+  map: { label: 'Map', note: 'The badge outdoors, and above a room' },
 }
 const choices = {
   lists: [
@@ -60,10 +61,21 @@ const madeText = (made: Required<LogoRecord>) =>
 const message = (error: unknown) => (error instanceof Error ? error.message : 'The picture could not be used.')
 
 /** A logo as it is shown at one size. `box` is a part of the whole that is still being chosen. */
-function Shown({ url, size, crop }: { url?: string; size: LogoSize; crop?: { whole: Box; box: Box } }) {
+function Shown({
+  name,
+  url,
+  size,
+  crop,
+}: {
+  name: string
+  url?: string
+  size: LogoSize
+  crop?: { whole: Box; box: Box }
+}) {
   const map = size === 'map'
   const box = crop?.box
   const longest = box && Math.max(box[2], box[3])
+  const oval = size !== 'page' && isOval(name)
   return (
     <span
       className={cn(
@@ -71,9 +83,14 @@ function Shown({ url, size, crop }: { url?: string; size: LogoSize; crop?: { who
         size === 'page'
           ? 'h-16 w-36 rounded border p-1'
           : map
-            ? 'size-9 rounded-full border-2 p-0.5'
-            : 'size-8 rounded border',
+            ? oval
+              ? 'rounded-[50%] border-2'
+              : 'size-9 rounded-full border-2 p-0.5'
+            : oval
+              ? 'rounded-[50%]'
+              : 'size-8 rounded border',
       )}
+      style={oval ? (map ? pinSize(name, 36) : pinWithin(name, 32)) : undefined}
     >
       {url && box ? (
         <span
@@ -93,7 +110,13 @@ function Shown({ url, size, crop }: { url?: string; size: LogoSize; crop?: { who
           />
         </span>
       ) : (
-        url && <img src={url} alt="" className={cn('size-full object-contain', map && 'rounded-full')} />
+        url && (
+          <img
+            src={url}
+            alt=""
+            className={cn('size-full object-contain', map && (oval ? 'rounded-[50%]' : 'rounded-full'))}
+          />
+        )
       )}
     </span>
   )
@@ -168,8 +191,8 @@ function AllLogos({ desk }: { desk: LogoEditing }) {
               key={name}
               leading={
                 <span className="flex items-center gap-1.5">
-                  <Shown url={urlOf(name, 'lists')} size="lists" />
-                  <Shown url={urlOf(name, 'map')} size="map" />
+                  <Shown name={name} url={urlOf(name, 'lists')} size="lists" />
+                  <Shown name={name} url={urlOf(name, 'map')} size="map" />
                 </span>
               }
               title={titleOf(name)}
@@ -268,7 +291,7 @@ function OneLogo({ name, desk }: { name: string; desk: LogoEditing }) {
         <div className="space-y-3">
           <p className="text-xs text-muted-foreground">{sizeNames.page.note}</p>
           <div className="flex items-center gap-3">
-            <Shown url={url} size="page" />
+            <Shown name={name} url={url} size="page" />
             <FileButton
               size="xs"
               label={'New picture for ' + logoWords(name)}
@@ -375,7 +398,7 @@ function SmallLogo({
     <SidebarSection title={label}>
       <div className="space-y-3">
         <div className="flex items-center gap-3">
-          <Shown url={crop ? wholeUrl : url} size={size} crop={crop} />
+          <Shown name={name} url={crop ? wholeUrl : url} size={size} crop={crop} />
           <p className="text-xs text-muted-foreground">{note}</p>
         </div>
         <SegmentedControl
@@ -485,12 +508,12 @@ function Others({ name }: { name: string }) {
               title={titleOf(other)}
               className={cn(
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                size === 'map' ? 'rounded-full' : 'rounded',
+                size === 'map' || isOval(other) ? 'rounded-[50%]' : 'rounded',
                 other === name && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
               )}
               onClick={() => setOpen(other)}
             >
-              <Shown url={urlOf(other, size)} size={size} />
+              <Shown name={other} url={urlOf(other, size)} size={size} />
             </button>
           ))}
         </div>

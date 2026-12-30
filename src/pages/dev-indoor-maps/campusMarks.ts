@@ -55,13 +55,18 @@ export interface CampusMark {
 export type FloorMark = CampusMark & { floor: Storey }
 export const onFloor = (mark: CampusMark): mark is FloorMark => mark.floor !== 'outdoors'
 
-/** The colours of the marks, white in the middle in either appearance. */
+/** The marks' colours on light ground, printed plans and white, and brighter ones for a dark map: the light ones all but
+ * vanish there. `markInk` is what goes on them. */
 export const markGroups = {
-  safety: { label: 'Safety', colour: '#b42318' },
-  service: { label: 'Services', colour: '#1f5f8b' },
-  feature: { label: 'Features', colour: '#7a5230' },
+  safety: { label: 'Safety', colour: '#b42318', dark: '#e0483f' },
+  service: { label: 'Services', colour: '#1f5f8b', dark: '#3d8fd1' },
+  feature: { label: 'Features', colour: '#7a5230', dark: '#b9921c' },
 } as const
 export type MarkGroup = keyof typeof markGroups
+export const groupIds = Object.keys(markGroups) as MarkGroup[]
+export const groupColour = (group: MarkGroup, dark: boolean) => markGroups[group][dark ? 'dark' : 'colour']
+/** The symbol or number on a mark, and the rim that sets it off from the ground. */
+export const markInk = (dark: boolean) => (dark ? '#0d1013' : '#ffffff')
 
 interface KindInfo {
   label: string
@@ -222,7 +227,8 @@ export const plainMarks = (
   })
 export const isMarkKind = (value: unknown): value is MarkKind =>
   typeof value === 'string' && Object.keys(kinds).includes(value)
-export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
+export const markColour = (mark: Pick<CampusMark, 'kind'>, dark: boolean) =>
+  groupColour(markKinds[mark.kind].group, dark)
 
 const winds = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] as const
 /** The eight ways a sign can be said to face, by their degrees. */

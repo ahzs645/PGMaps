@@ -2,7 +2,7 @@ import type { GalleryLayer } from '@/lib/layerGallery/types'
 import type { LegendSwatch } from '@/lib/layerGallery/wms'
 import { useGalleryLegend } from './useGalleryLegend'
 
-function Swatch({ swatch }: { swatch: LegendSwatch }) {
+export function GallerySwatch({ swatch }: { swatch: LegendSwatch }) {
   const box = 'inline-block size-3 shrink-0 rounded-sm'
   switch (swatch.kind) {
     case 'area':
@@ -57,7 +57,7 @@ export function GalleryLegendList({
     <ul className="space-y-0.5" aria-label={`${layer.label} legend`}>
       {legend.rows.slice(0, limit).map((row, i) => (
         <li key={i} className="flex items-center gap-1.5">
-          <Swatch swatch={row.swatch} />
+          <GallerySwatch swatch={row.swatch} />
           <span className="min-w-0 truncate" title={row.label}>
             {row.label}
           </span>

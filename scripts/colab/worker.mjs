@@ -1,10 +1,11 @@
 /**
- * Makes Gaussian splats on a rented Colab machine, one at a time (`docs/photo-library-server.md`, _Making splats on Colab_).
+ * Does jobs on a rented Colab machine, one at a time (`docs/colab-jobs.md`).
  *
  *   node worker.mjs                    waits for jobs and does them
- *   node worker.mjs add '<options>'    a new job; the photos come on its input as a .tar.gz with images/ and sparse/0/
+ *   node worker.mjs add '<options>'    a new job; its folder comes on the input as a .tar.gz with job.py in it
  *   node worker.mjs stop               stops the job that is running, or waiting, and gives its machine back
  *   node worker.mjs status             the last jobs, as JSON
+ *   node worker.mjs forget <job>       deletes what a finished job left here
  *
  * It has no address of its own: whoever may run a command in its container may spend the account's compute units, and
  * nobody else. Every machine it starts is stopped again: when done, when it fails, when its time is up, and when this
@@ -19,6 +20,7 @@ import process from 'node:process'
 import { pipeline } from 'node:stream/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 /** Colab takes a file as one request, so a large one goes in parts. */
 const PART = 16 * 1024 * 1024
@@ -26,6 +28,7 @@ export const GPUS = ['T4', 'L4', 'A100']
 export const MOST_MINUTES = 180
 const FAR = '/content/job'
 const OPEN = ['waiting', 'running']
+const NAME = /^[a-z0-9-]{1,40}$/
 
 /** Runs the Colab command and gives what it says. */
 const colabCommand = (args, { input, seconds = 300 } = {}) =>
@@ -43,8 +46,12 @@ const colabCommand = (args, { input, seconds = 300 } = {}) =>
     run.stdin.end(input ?? '')
   })
 
-export function splatWorker({ data, views, code, viewer, colab = colabCommand, every = 15_000 }) {
+const unpack = (archive, to) => promisify(execFile)('tar', ['-xf', archive, '-C', to])
+
+export function colabWorker({ data, views, code, viewer, colab = colabCommand, every = 15_000 }) {
   const jobs = path.join(data, 'jobs')
+  /** Files too large to send from a person's computer for every job. */
+  const kitAt = (name) => path.join(data, 'kits', `${name}.tar.gz`)
   const at = (id, ...rest) => path.join(jobs, id, ...rest)
   const read = async (id) => JSON.parse(await readFile(at(id, 'job.json'), 'utf8'))
   async function save(job, changes) {
@@ -57,14 +64,15 @@ export function splatWorker({ data, views, code, viewer, colab = colabCommand, e
     return Promise.all(ids.filter((id) => existsSync(at(id, 'job.json'))).map(read))
   }
 
-  async function add(options, input) {
-    const { title, gpu = 'T4', minutes = 60, steps = 15_000, splats = 600_000, shrink = 2 } = options
-    const whole = (value, least, most) => Number.isInteger(value) && value >= least && value <= most
+  async function add(asked, input) {
+    const { title, kind = 'job', gpu = 'T4', minutes = 60, kit, view = false, options = {} } = asked
     if (typeof title !== 'string' || !/[a-z0-9]/i.test(title) || title.length > 80) throw Error('It needs a title.')
+    if (!NAME.test(kind) || (kit !== undefined && !NAME.test(kit)))
+      throw Error('A kind and a kit have a name of small letters, digits and dashes.')
     if (!GPUS.includes(gpu)) throw Error(`The GPU is one of ${GPUS.join(', ')}.`)
-    if (!whole(minutes, 15, MOST_MINUTES)) throw Error(`Minutes: 15 to ${MOST_MINUTES}.`)
-    if (!whole(steps, 1000, 60_000) || !whole(splats, 50_000, 3_000_000) || !whole(shrink, 1, 8))
-      throw Error('Steps: 1000 to 60000. Splats: 50000 to 3000000. Shrink: 1 to 8.')
+    if (!Number.isInteger(minutes) || minutes < 15 || minutes > MOST_MINUTES)
+      throw Error(`Minutes: 15 to ${MOST_MINUTES}.`)
+    if (kit && !existsSync(kitAt(kit))) throw Error(`There is no kit called ${kit} here yet.`)
     if ((await list()).some((job) => OPEN.includes(job.state))) throw Error('Another job is not finished yet.')
     const id = `${new Date()
       .toISOString()
@@ -72,8 +80,8 @@ export function splatWorker({ data, views, code, viewer, colab = colabCommand, e
       .replace(/[^0-9]/g, '')}-${randomBytes(2).toString('hex')}`
     await mkdir(at(id), { recursive: true })
     await pipeline(input, createWriteStream(at(id, 'input.tar.gz')))
-    if (!(await stat(at(id, 'input.tar.gz'))).size) throw Error('No photos came with it.')
-    const job = { id, title, gpu, minutes, steps, splats, shrink }
+    if (!(await stat(at(id, 'input.tar.gz'))).size) throw Error('Nothing came with it.')
+    const job = { id, kind, title, gpu, minutes, kit, view, options }
     // Written last: until then the job is not there for the loop below.
     await save(job, { state: 'waiting', step: 'Waiting', asked: new Date().toISOString() })
     return job
@@ -137,20 +145,24 @@ export function splatWorker({ data, views, code, viewer, colab = colabCommand, e
     if ((await stat(to)).size !== size) throw Error(`${name} did not come over whole.`)
   }
 
-  /** The finished splat as a page of its own among the server's 3D views. */
-  async function publish(job, result) {
+  /** A finished splat as a page of its own among the photo server's 3D views. */
+  async function publish(job) {
     const short = `splat-${job.id}`
     const next = path.join(views, '.splat')
+    const made = await readdir(at(job.id, 'out'))
+    const shown = made.find((name) => name.endsWith('.sog')) ?? made.find((name) => name.endsWith('.ply'))
+    if (!shown) throw Error('it left no splat.')
     await rm(next, { recursive: true, force: true })
     await cp(viewer, next, { recursive: true })
-    for (const { name } of result.files) await cp(at(job.id, name), path.join(next, name))
-    const shown =
-      result.files.find(({ name }) => name.endsWith('.sog')) ?? result.files.find(({ name }) => name.endsWith('.ply'))
-    await writeFile(path.join(next, 'splat.json'), JSON.stringify({ title: job.title, file: shown.name }))
+    await cp(at(job.id, 'out'), next, { recursive: true })
+    await writeFile(path.join(next, 'splat.json'), JSON.stringify({ title: job.title, file: shown }))
     await writeFile(path.join(next, 'view.json'), JSON.stringify({ title: job.title, page: 'index.html' }))
     await rename(next, path.join(views, short))
     return `${short}/index.html`
   }
+
+  /** What an earlier job of this sort built for this GPU. */
+  const kept = (job) => path.join(data, 'kept', job.kind, job.gpu)
 
   async function run(job) {
     const until = Date.now() + job.minutes * 60_000
@@ -170,22 +182,21 @@ export function splatWorker({ data, views, code, viewer, colab = colabCommand, e
       check()
       await colab(['new', '-s', job.session, '--gpu', job.gpu], { seconds: 600 })
       check()
-      await save(job, { step: 'Sending the photos' })
-      await ask(job, `import os\nos.makedirs('${FAR}/wheel', exist_ok=True)\nprint('{}')\n`)
+      await save(job, { step: 'Sending the files' })
+      await ask(job, `import os\nos.makedirs('${FAR}/kept', exist_ok=True)\nprint('{}')\n`)
       await sendInParts(job, at(job.id, 'input.tar.gz'), `${FAR}/input.tar.gz`)
-      // What an earlier job built for this kind of machine. The job builds it anew when it no longer fits.
-      const kept = path.join(data, 'wheels', job.gpu)
-      await mkdir(kept, { recursive: true })
-      const [wheel] = await readdir(kept)
-      if (wheel) await colab(['upload', '-s', job.session, path.join(kept, wheel), `${FAR}/wheel/${wheel}`])
-      await colab(['upload', '-s', job.session, code, `${FAR}/job.py`])
+      if (job.kit) await sendInParts(job, kitAt(job.kit), `${FAR}/kit.tar.gz`)
+      await mkdir(kept(job), { recursive: true })
+      for (const name of await readdir(kept(job)))
+        await colab(['upload', '-s', job.session, path.join(kept(job), name), `${FAR}/kept/${name}`])
+      for (const name of ['machine.py', 'start.py'])
+        await colab(['upload', '-s', job.session, path.join(code, name), `${FAR}/${name}`])
       check()
-      const left = Math.floor((until - Date.now()) / 1000)
-      const options = JSON.stringify({ steps: job.steps, splats: job.splats, shrink: job.shrink, seconds: left })
+      const given = JSON.stringify({ seconds: Math.floor((until - Date.now()) / 1000), options: job.options })
       // On its own there, so a lost line does not end it.
       await ask(
         job,
-        `import subprocess\nsubprocess.Popen(['python3', '${FAR}/job.py', ${JSON.stringify(options)}], stdout=open('${FAR}/log.txt', 'w'), stderr=subprocess.STDOUT, start_new_session=True)\nprint('{}')\n`,
+        `import subprocess\nsubprocess.Popen(['python3', '${FAR}/start.py', ${JSON.stringify(given)}], stdout=open('${FAR}/log.txt', 'w'), stderr=subprocess.STDOUT, start_new_session=True)\nprint('{}')\n`,
       )
       let missed = 0
       let built = false
@@ -207,16 +218,19 @@ export function splatWorker({ data, views, code, viewer, colab = colabCommand, e
         await writeFile(at(job.id, 'log.txt'), log ?? '')
         if (rest.failed) throw Error(rest.failed)
         await save(job, { step: rest.step ?? job.step, progress: rest.progress })
-        if (rest.wheel && !built) {
-          await fetchParts(job, rest.wheel)
-          await rm(kept, { recursive: true })
-          await mkdir(kept)
-          await rename(at(job.id, rest.wheel.name), path.join(kept, rest.wheel.name))
+        if (rest.keep && !built) {
+          await fetchParts(job, rest.keep)
+          await rm(kept(job), { recursive: true })
+          await mkdir(kept(job))
+          await rename(at(job.id, rest.keep.name), path.join(kept(job), rest.keep.name))
           built = true
         }
       }
-      await save(job, { step: 'Fetching the splat', progress: undefined })
-      for (const file of state.files) await fetchParts(job, file)
+      await save(job, { step: 'Fetching what it made', progress: undefined })
+      await fetchParts(job, state.files)
+      await mkdir(at(job.id, 'out'), { recursive: true })
+      await unpack(at(job.id, state.files.name), at(job.id, 'out'))
+      await rm(at(job.id, state.files.name))
       ended = { state: 'done', step: 'Done', result: state }
       delete ended.result.log
     } catch (error) {
@@ -225,11 +239,11 @@ export function splatWorker({ data, views, code, viewer, colab = colabCommand, e
     // The machine first: what is left needs none.
     const back = await giveBack(job)
     if (!back) ended.warning = 'Its Colab machine may still be on. Look at `colab sessions`.'
-    if (ended.state === 'done')
+    if (ended.state === 'done' && job.view)
       try {
-        ended.view = await publish(job, ended.result)
+        ended.view = await publish(job)
       } catch (error) {
-        ended.warning = `The splat is kept, but its page was not made: ${error.message}`
+        ended.warning = `What it made is kept, but its page was not made: ${error.message}`
       }
     await save(job, { ...ended, progress: undefined, ended: new Date().toISOString(), unitsAfter: await units() })
     await rm(at(job.id, 'input.tar.gz'), { force: true })
@@ -249,18 +263,25 @@ export function splatWorker({ data, views, code, viewer, colab = colabCommand, e
     if (job) await run(job)
     return job
   }
-  return { add, stop, list, tidy, next, units }
+  async function forget(id) {
+    const job = (await list()).find((one) => one.id === id)
+    if (!job || OPEN.includes(job.state)) throw Error('There is no finished job of that name.')
+    await rm(at(id), { recursive: true })
+    return job
+  }
+  return { add, stop, list, tidy, next, units, forget }
 }
 
 // Mounted from a ConfigMap, this file is a link to the real one.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { DATA_DIR = '/data', VIEWS_DIR = '/views', CODE = '/app/gsplat-job.py' } = process.env
-  const worker = splatWorker({ data: DATA_DIR, views: VIEWS_DIR, code: CODE, viewer: path.join(DATA_DIR, 'viewer') })
+  const { DATA_DIR = '/data', VIEWS_DIR = '/views', CODE = '/app' } = process.env
+  const worker = colabWorker({ data: DATA_DIR, views: VIEWS_DIR, code: CODE, viewer: path.join(DATA_DIR, 'viewer') })
   const [doing, options] = process.argv.slice(2)
   const say = (what) => process.stdout.write(`${JSON.stringify(what ?? null, null, 2)}\n`)
   if (doing === 'add') say(await worker.add(JSON.parse(options), process.stdin))
   else if (doing === 'stop') say(await worker.stop())
   else if (doing === 'status') say({ units: await worker.units(), jobs: (await worker.list()).slice(-5) })
+  else if (doing === 'forget') say(await worker.forget(options))
   else if (doing) throw Error(`Not known: ${doing}`)
   else {
     // Asked to end, it stops the job, which gives the machine back, and then ends.

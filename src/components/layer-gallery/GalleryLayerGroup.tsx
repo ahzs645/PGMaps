@@ -123,8 +123,8 @@ export function GalleryLayerGroup({
                 onClick={gallery.onBrowse}
               >
                 Add from the gallery
-              </button>
-              : BEC zones, tenures, parks, wildlife ranges, mines and more, read live for reference.
+              </button>{' '}
+              to see BEC zones, tenures, parks, wildlife ranges, power lines and more.
             </span>
             <GalleryAboutTip />
           </p>
