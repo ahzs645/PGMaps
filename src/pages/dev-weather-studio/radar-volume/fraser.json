@@ -1,0 +1,49 @@
+{
+  "source": "https://noaa-mrms-pds.s3.amazonaws.com/CONUS/MergedReflectivityQC_{km:05.2f}/20211115/MRMS_MergedReflectivityQC_{km:05.2f}_20211115-{time}.grib2.gz",
+  "credit": "NOAA MRMS, modified by PGMaps. Canadian radar data was provided courtesy of Environment Canada.",
+  "encoding": "Gzip uint8 [time, altitude, south to north, west to east], delta from previous altitude mod 256. 0 no coverage, 1 missing, else (code - 66) / 2 dBZ.",
+  "width": 256,
+  "height": 153,
+  "bounds": [
+    -123.68,
+    48.38,
+    -121.12,
+    49.91
+  ],
+  "levelsKm": [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    2.25,
+    2.5,
+    2.75,
+    3.0,
+    3.5,
+    4.0,
+    4.5,
+    5.0,
+    5.5,
+    6.0,
+    6.5,
+    7.0,
+    7.5,
+    8.0,
+    8.5,
+    9.0,
+    10.0,
+    11.0,
+    12.0
+  ],
+  "times": [
+    "2021-11-15T15:00:49.000Z",
+    "2021-11-15T15:20:34.000Z",
+    "2021-11-15T15:40:35.000Z",
+    "2021-11-15T16:00:50.000Z",
+    "2021-11-15T16:20:33.000Z",
+    "2021-11-15T16:38:36.000Z"
+  ]
+}
