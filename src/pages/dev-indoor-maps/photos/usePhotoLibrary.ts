@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { downloadBlob, downloadText, zipBlob } from '@/lib/download'
 import type { GroundHeight } from '../campusGround'
-import { readIntoLibrary } from './importFiles'
+import { readIntoLibrary, type Source } from './importFiles'
 import { libraryFile, libraryTable, type LibraryPhoto } from './library'
 import {
   keepPhotoFile,
@@ -211,7 +211,7 @@ export function usePhotoLibrary(ground?: GroundHeight) {
     return signal.aborted ? [] : copiesAmong(fresh, kept)
   }
   /** Tells the photos whose picture came with the files. */
-  async function add(files: File[]): Promise<string[]> {
+  async function add(files: readonly (File | Source)[]): Promise<string[]> {
     if (!ready || reading || !files.length) return []
     const control = new AbortController()
     stop.current = control

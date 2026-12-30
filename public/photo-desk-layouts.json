@@ -33,7 +33,7 @@
           "sections": [
             {
               "label": "Photos",
-              "items": ["list", "add", "addFolder"]
+              "items": ["list", "add", "addFolder", "immich"]
             },
             {
               "label": "Go through",

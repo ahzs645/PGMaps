@@ -127,6 +127,7 @@ function Desk({
   ground,
   placing,
   search,
+  onImmich,
   adding,
   opened,
 }: LibraryPages & { opened: Opened<typeof DESK_TOOL> }) {
@@ -408,6 +409,7 @@ function Desk({
     if (id === 'previous') open(before)
     else if (id === 'add') files.current?.click()
     else if (id === 'addFolder') folder.current?.click()
+    else if (id === 'immich') onImmich()
     else if (id === 'next') open(after)
     else if (id === 'save') save()
     else if (id === 'numbers') setNumbered(!numbered)
@@ -448,6 +450,7 @@ function Desk({
   const commandStates: Record<DeskCommand, CommandState> = {
     add: { disabled: !adding.open || busy, reason: 'Photos are being read.' },
     addFolder: { disabled: !adding.open || busy, reason: 'Photos are being read.' },
+    immich: { disabled: !adding.open || busy, reason: 'Photos are being read.' },
     previous: { disabled: !before, shortcut: withArrow('previous', '←') },
     next: { disabled: !after || after === photo, shortcut: withArrow('next', '→') },
     save: {

@@ -17,6 +17,7 @@ import { indoorLogosPlugin } from './scripts/indoor-logos-plugin'
 import { indoorMarksPlugin } from './scripts/indoor-marks-plugin'
 import { indoorPathsPlugin } from './scripts/indoor-paths-plugin'
 import { indoorPlanPlugin } from './scripts/indoor-plan-plugin'
+import { photoImmichPlugin } from './scripts/photo-immich-plugin'
 import { libraryPlugin } from './scripts/library-plugin'
 import { indoorAccessPlugin } from './scripts/indoor-access-plugin'
 import { pinnedVisitor } from './scripts/indoor-maps/visitor.mjs'
@@ -251,6 +252,7 @@ export default defineConfig({
     libraryPlugin(),
     indoorMarksPlugin(),
     indoorLogosPlugin(),
+    photoImmichPlugin(),
     indoorAccessPlugin(),
     indoorPlanPlugin(),
     remediationDevDataPlugin(),

@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  CloudDownload,
   Download,
   FolderPlus,
   Images,
@@ -108,11 +109,13 @@ export interface LibraryPages {
   adding: Adding
   placing: Placing
   search: AlikeSearch
+  /** Opens the photos of the person's own Immich. */
+  onImmich: () => void
   /** Opens the photo workplace at a photo. None on a phone, which has no room for it. */
   onDesk?: (photo?: string) => void
 }
 
-export function PhotoLibrary({ library, photos, ground, adding, placing, search, onDesk }: LibraryPages) {
+export function PhotoLibrary({ library, photos, ground, adding, placing, search, onImmich, onDesk }: LibraryPages) {
   const { pictures, urls, reading, notes } = library
   const things = useMemo(() => library.things ?? [], [library.things])
   const [params, setParams] = useSearchParams()
@@ -493,6 +496,15 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
               ]}
             />
           )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!adding.open || busy}
+            onClick={onImmich}
+            title="Choose photos from your own Immich"
+          >
+            <CloudDownload /> Immich
+          </Button>
           {onDesk && !!photos.length && (
             <Button
               size="sm"

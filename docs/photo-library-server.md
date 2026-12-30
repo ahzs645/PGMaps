@@ -92,6 +92,28 @@ putting a sign-in in front.
 
 The photos are on one disk. Back up the `pgmaps-photos` volume, or use **Save**, **Everything, with the photos** on the page.
 
+## Photos from Immich
+
+**Immich** on the photo map, or **From Immich** in the workplace, shows the photos of a person's own [Immich](https://immich.app): those
+taken on campus first, by day. The ones that are in the library already are marked, and open there. Choose others singly, by the day (Shift for a
+row of them), or all that have GPS, and **Bring in** adds a copy, as **Add photos** does. A photo with GPS goes on the map at that place at once.
+Immich's own search finds photos by what they show.
+
+A page may not ask Immich directly, since Immich answers its own page only. The photo server passes the question on:
+
+```bash
+npm run photo-server -- --public --immich https://<immich address>
+```
+
+- **Each person uses their own key**, made in Immich under Account settings, API keys. It needs `asset.read`, `asset.view` and `asset.download`, and
+  nothing that changes anything. It stays in that browser and goes along with each question. **Never give the key to the server:** it has no
+  sign-in, so everyone on the network would see all of those photos.
+- The server only reads: the list of photos, a search, and a photo in three sizes. It leaves out who is in a photo, and photos that were archived or locked.
+- `immich-notes.json` beside the projects, if there is one, says what photos show: `[{ "id", "building", "level", "where", "use", "same" }]`. Photos in it count as
+  taken on campus, and what it says goes into the record. `use` is `place`, `area` for a crowd or a close-up,
+  or `no` for one that shows no place, and `same` names the best of several alike. The list beside the filters goes by both.
+- In a page run with `npm run dev`, `IMMICH_URL` in `.env.local` does the same for a browser on that computer, and `IMMICH_NOTES` names the notes.
+
 ## Move photos to it
 
 Before you join: **Save**, **Everything, with the photos**. Then join, and **Add photos** with that file. Matches come with them.

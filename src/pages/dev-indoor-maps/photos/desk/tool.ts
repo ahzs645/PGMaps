@@ -9,6 +9,7 @@ import {
   Eye,
   FileText,
   Flag,
+  CloudDownload,
   FolderPlus,
   Footprints,
   GitCompareArrows,
@@ -47,6 +48,12 @@ export const deskCommands = {
     label: 'Add a folder',
     icon: FolderPlus,
     description: 'All photos of a folder, and of the folders in it.',
+  },
+  immich: {
+    label: 'From Immich',
+    icon: CloudDownload,
+    description:
+      'Photos of your own Immich, those taken on campus first. Those that are here already are marked, and the others can be brought in.',
   },
   previous: { label: 'Previous', icon: ChevronLeft, description: 'The photo before, as the table has them.' },
   next: {
@@ -191,6 +198,7 @@ export const DESK_TOOL = defineStepTool({
     'list',
     'add',
     'addFolder',
+    'immich',
     'previous',
     'next',
     'save',
@@ -217,6 +225,7 @@ export const DESK_TOOL = defineStepTool({
     list: 'start',
     add: 'start',
     addFolder: 'start',
+    immich: 'start',
     previous: 'start',
     next: 'start',
     save: 'start',

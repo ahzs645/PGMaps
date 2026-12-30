@@ -42,12 +42,16 @@ export const COPY_SIDE = 1800
 /** A photo of all round has the same pixels to share among six times the view. */
 const PANO_SIDE = 4096
 
-interface Source {
+/** A photo that is fetched only when its turn comes, and what is known of it beforehand. */
+export interface Source {
   name: string
   size: number
   type: string
   open: () => Promise<File>
+  /** For its record, if it is a new one. */
+  said?: Pick<LibraryPhoto, 'from' | 'set' | 'title' | 'building' | 'level'>
 }
+const isSource = (file: File | Source): file is Source => 'open' in file
 const sourceOf = (file: File): Source => ({
   name: file.name,
   size: file.size,
@@ -56,9 +60,13 @@ const sourceOf = (file: File): Source => ({
 })
 
 /** The files, with each archive's own files in its place. */
-async function unpacked(files: readonly File[], problems: string[]): Promise<Source[]> {
+async function unpacked(files: readonly (File | Source)[], problems: string[]): Promise<Source[]> {
   const all: Source[] = []
   for (const file of files) {
+    if (isSource(file)) {
+      all.push(file)
+      continue
+    }
     if (!/\.zip$/i.test(file.name)) {
       all.push(sourceOf(file))
       continue
@@ -131,7 +139,7 @@ export interface Read {
 
 /** Reads the files into the library, which is asked for and changed one photo at a time: a person may be at work in it. */
 export async function readIntoLibrary(
-  files: readonly File[],
+  files: readonly (File | Source)[],
   {
     library,
     put,
@@ -273,7 +281,7 @@ export async function readIntoLibrary(
     if (!record?.phone) facts.phone = phone.phone
     const gps = photo.exif.position
     if (!record?.camera && !record?.spot && gps) {
-      const elevation = eyeHeight(record?.level, ground?.([gps.lng, gps.lat]))
+      const elevation = eyeHeight((record ?? source.said)?.level, ground?.([gps.lng, gps.lat]))
       // A phone's own direction is often far out, so the match stays rough.
       if (photo.exif.heading)
         Object.assign(facts, {
@@ -286,7 +294,7 @@ export async function readIntoLibrary(
     if (!record?.taken && photo.exif.takenAt) facts.taken = photo.exif.takenAt
     if (record) put(library().map((one) => (one === record ? joined(record, facts) : one)))
     else {
-      put([...library(), { ...facts, id, changed: now }])
+      put([...library(), { ...source.said, ...facts, id, changed: now }])
       read.added++
       read.fresh.push(id)
     }

@@ -3,12 +3,13 @@
  * the matcher and what a person is saying of a photo are held here, over both, so going from one to the other neither
  * reads the library again nor loses anything.
  */
-import { lazy, Suspense, useMemo, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { FileDropTarget } from '@/components/ui/file-drop-target'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useRead } from '@/lib/state/web/hooks'
 import { groundAtom } from '../state/web'
+import { FromImmich } from './FromImmich'
 import { listOf } from './desk/deskList'
 import { byTime } from './library'
 import { PhotoLibrary } from './PhotoLibrary'
@@ -29,6 +30,7 @@ export default function PhotoPages() {
   const search = useAlikeSearch(photos, library, ground)
   const adding = useAdding(photos, library, search, loading)
   const [params, setParams] = useSearchParams()
+  const [immich, setImmich] = useState(false)
   /** On a phone the photo map's own sheet asks, over the map. */
   const wide = useMediaQuery('(min-width: 768px)')
   // A link to someone else's server is joined first, on the photo map.
@@ -42,7 +44,15 @@ export default function PhotoPages() {
       </p>
     )
   const { known } = library
-  const pages = { library, photos, ground, adding, placing, search }
+  const onImmich = () => setImmich(true)
+  const pages = { library, photos, ground, adding, placing, search, onImmich }
+  const openPhoto = (id: string) =>
+    setParams(() => {
+      const now = new URLSearchParams(window.location.search)
+      for (const key of ['thing', 'spot', 'beside', 'list']) now.delete(key)
+      now.set('photo', id)
+      return now
+    })
   // The whole page, as a photo dropped beside the target would take the page's place in the browser.
   const takesFiles = (page: ReactNode) => (
     <FileDropTarget
@@ -63,13 +73,23 @@ export default function PhotoPages() {
           onClose={library.forgetKnown}
           onOpen={(id) => {
             library.forgetKnown()
-            setParams(() => {
-              const now = new URLSearchParams(window.location.search)
-              for (const key of ['thing', 'spot', 'beside', 'list']) now.delete(key)
-              now.set('photo', id)
-              return now
-            })
+            openPhoto(id)
           }}
+        />
+      )}
+      {immich && (
+        <FromImmich
+          library={photos}
+          disabled={!adding.open}
+          onBring={(sources) => {
+            setImmich(false)
+            void adding.add(sources)
+          }}
+          onOpen={(id) => {
+            setImmich(false)
+            openPhoto(id)
+          }}
+          onClose={() => setImmich(false)}
         />
       )}
     </FileDropTarget>
