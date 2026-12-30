@@ -1,5 +1,14 @@
 /** What a trip comes to for a set of choices: its days, its costs and what is still missing. Pure and DOM-free. */
-import type { CostItem, DayPlan, DecisionKind, Lookup, TripDecision, TripOption, TripOptions } from './model'
+import type {
+  CostItem,
+  DayPlan,
+  DecisionKind,
+  Lookup,
+  TripDecision,
+  TripFinding,
+  TripOption,
+  TripOptions,
+} from './model'
 import { decisionApplies } from './applies'
 import { inTrip } from './currency'
 import { ruleCosts } from './rules'
@@ -39,6 +48,14 @@ export function tripDecisions(trip: TripOptions): TripDecision[] {
 
 export const findOption = (decision: TripDecision | undefined, id: string | undefined) =>
   decision?.options.find((option) => option.id === id)
+
+/** What was found out about a decision: what its source or research says, then what people and agents noted since. */
+export const findingsOf = (trip: TripOptions, decision: TripDecision): TripFinding[] => [
+  ...(decision.findings ?? []),
+  ...trip.work.notes
+    .filter(({ sure, about }) => sure && about?.split('/')[0] === decision.id)
+    .map(({ text, sure, url }) => ({ text, sure, url })),
+]
 
 /** The heading a cost of a decision falls under when it brings none of its own. */
 export const CATEGORY: Record<DecisionKind, string> = {
@@ -196,10 +213,12 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
     decisions.filter(({ id }) => taken.get(id)?.costs ?? taken.get(id)?.rules).map(({ id }) => id),
   )
 
+  // Borrowed days may hold the cost of a decision that only matters at the option they were made for.
+  const idle = new Set(decisions.filter((decision) => !decisionApplies(decision, chosen, party)).map(({ id }) => id))
   const listed = Array.from({ length: trip.dayCount }, (_, day) => [
     ...Object.values(trip.calendar[day]?.costs ?? {})
       .flatMap((lookup) => lookUp(lookup, key) ?? [])
-      .filter((item) => !(item.decision && replaced.has(item.decision)))
+      .filter((item) => !(item.decision && (replaced.has(item.decision) || idle.has(item.decision))))
       .map((item): CostItem => ({ ...item, day })),
     ...own.filter((item) => item.day === day),
   ]).flat()

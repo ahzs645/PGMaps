@@ -108,6 +108,7 @@ Work (writes the file)
   settle <decision> | reopen <decision>
   shortlist | rule-out | unmark <decision/option>
   note <text> [--about <decision or decision/option>]
+                                        [--sure confirmed|reported|check] [--link <url>]: something found out
   add-decision <title> [--kind stay|transport|activity|order|other] [--day <n>] [--nights <n>]
   add-option <decision> <title> --price <amount> [--currency] [--detail] [--note] [--link <url>] [--at <lng,lat>]
                                         [--like <option>] [--sleeps <n>] [--unit room|pod|cabin]
@@ -354,7 +355,7 @@ export async function runCli(args: string[], say: (text: string) => void = conso
       return save(markOption(trip, decision, option, mark, author), `${first}: ${command}.`)
     }
     case 'note':
-      return save(addNote(trip, first, flags.about, author), 'Note added.')
+      return save(addNote(trip, first, flags.about, author, { sure: flags.sure, url: flags.link }), 'Note added.')
     case 'add-decision': {
       const day = number(flags, 'day')
       const added = addDecision(

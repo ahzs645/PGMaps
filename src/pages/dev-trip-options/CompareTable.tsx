@@ -16,13 +16,18 @@ import { ChooseButton, OptionActions, OptionDetails } from './OptionParts'
 import { Change, Money, type Edit } from './shared'
 
 const MOST_FACTS = 4
+// Longer than this is a paragraph: read in the details of one option, not down a column.
+const LONGEST_FACT = 100
 
-/** The facts worth a column: known of at least a third of the options, and not said in another column already. */
+/** The facts worth a column: known of at least a third of the options, short, and not said in another column already. */
 export function factColumns(rows: OptionPrice[], needs: NonNullable<TripDecision['needs']> = []): string[] {
   const counts = new Map<string, number>()
+  const long = new Set<string>()
   for (const { option } of rows)
-    for (const [label, value] of option.facts ?? [])
+    for (const [label, value] of option.facts ?? []) {
+      if (value.length > LONGEST_FACT) long.add(label)
       if (!option.detail?.includes(value)) counts.set(label, (counts.get(label) ?? 0) + 1)
+    }
   const said = (label: string) =>
     needs.some((need) =>
       label
@@ -31,7 +36,7 @@ export function factColumns(rows: OptionPrice[], needs: NonNullable<TripDecision
         .every((word) => need.label.toLowerCase().includes(word)),
     )
   return [...counts]
-    .filter(([label, count]) => count >= rows.length / 3 && !said(label))
+    .filter(([label, count]) => count >= rows.length / 3 && !long.has(label) && !said(label))
     .sort((a, b) => b[1] - a[1])
     .slice(0, MOST_FACTS)
     .map(([label]) => label)
@@ -151,7 +156,13 @@ export function CompareTable({
                       <div className="max-w-2xl space-y-2">
                         {option.summary && <p>{option.summary}</p>}
                         <OptionActions trip={trip} decision={decision} option={option} chosen={chosen} edit={edit} />
-                        <OptionDetails trip={trip} option={option} far={reach} onTravel={onTravel} />
+                        <OptionDetails
+                          trip={trip}
+                          decision={decision}
+                          option={option}
+                          far={reach}
+                          onTravel={onTravel}
+                        />
                       </div>
                     </td>
                   </tr>

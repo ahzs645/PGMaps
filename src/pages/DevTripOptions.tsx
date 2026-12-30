@@ -51,7 +51,8 @@ import { putTrip } from '@/lib/trips/web/tripStore'
 import { BookingsPanel } from './dev-trip-options/BookingsPanel'
 import { DaysPanel } from './dev-trip-options/DaysPanel'
 import { DecisionList, whenOf } from './dev-trip-options/DecisionList'
-import { DecisionPanel, opensWide } from './dev-trip-options/DecisionPanel'
+import { DecisionPanel } from './dev-trip-options/DecisionPanel'
+import { opensWide } from './dev-trip-options/optionGroups'
 import { PartyControl } from './dev-trip-options/PartyControl'
 import { OptionsMap } from './dev-trip-options/OptionsMap'
 import { PlacesPanel } from './dev-trip-options/PlacesPanel'
@@ -110,6 +111,8 @@ function chosenPlace(trip: TripOptions, area?: string): string | undefined {
 const startOf = (trip: TripOptions) => chosenPlace(trip) ?? tripJourneys(trip)[0]?.from
 
 const onPhone = () => window.innerWidth < 768
+
+const opensWindow = (trip: TripOptions, id: string) => tripDecisions(trip).find((item) => item.id === id)?.window
 
 /** A file whose trip is already here with other work in it: the person says which work stays. */
 interface Clash {
@@ -445,6 +448,8 @@ function TripOptionsPage() {
     />
   )
 
+  const openDecision = (next: string) =>
+    go({ view: 'decide', decision: next, compare: trip ? opensWindow(trip, next) : undefined })
   const seeRates = () => go({ view: 'receipt', decision: null })
   const deciding = (at: TripDecision, current: ResolvedTrip) => ({
     trip: trip!,
@@ -530,7 +535,7 @@ function TripOptionsPage() {
             onCompare={() => go({ decision: decision.id, compare: true })}
           />
         ) : (
-          <DecisionList trip={trip} now={now} onOpen={(next) => go({ decision: next })} edit={edit} />
+          <DecisionList trip={trip} now={now} onOpen={openDecision} edit={edit} />
         ))}
       {view === 'places' && (
         <PlacesPanel

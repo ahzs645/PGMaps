@@ -41,7 +41,10 @@ export interface BuildInput {
   source: TripSource
   /** Choices a new file starts with. */
   chosen: Record<string, string>
-  /** The days of one whole plan: an option id for every decision. Must give the same answer every time. */
+  /**
+   * The days of one whole plan: an option id for every decision, never one that is `basedOn` another. Must give the
+   * same answer every time.
+   */
   evaluate: (chosen: Record<string, string>) => EvaluatedDay[]
   /** Research files (`research.ts`): decisions priced by rules, which no day depends on and the planner never hears of. */
   research?: unknown[]
@@ -154,8 +157,17 @@ export function buildTripOptions({
   dropped: string[]
   stats: { evaluated: number; checked: number; needs: Record<string, string[]> }
 } {
-  const decisions = source.decisions
   checkSize(source)
+  // An option that borrows the days of another is priced by its own costs, so the planner is never asked about it.
+  const decisions = source.decisions.map((decision) => {
+    const own = decision.options.filter(({ basedOn }) => !basedOn)
+    for (const { id, basedOn, costs, rules } of decision.options)
+      if (basedOn && (!own.some((option) => option.id === basedOn) || !(costs ?? rules)))
+        throw Error(
+          `${decision.id}/${id} is based on ${basedOn}: that must be an option with days, and it needs costs.`,
+        )
+    return { ...decision, options: own }
+  })
   for (const { id, options } of decisions)
     if (!options.some((option) => option.id === chosen[id])) throw Error(`The starting plan has no option for ${id}.`)
   const random = randomFrom(20270)

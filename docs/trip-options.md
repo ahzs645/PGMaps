@@ -28,7 +28,7 @@ A package is a zip with one `trip-options.json` in it, in any folder, beside wha
 - **Source**: everything outside `work`. Decisions and their options, the `calendar`, places, journeys, presets, scenarios. Written by hand or generated, and safe to generate again.
 - **`work`**: what people and agents did. Choices, statuses, shortlists, notes, added decisions and options, days written by hand, and a log of who changed what.
 
-The calendar holds a lookup for each day's plan and each of its cost tables: `needs` names the decisions it depends on, `pick` maps their options to an index in `values`. An option somebody adds has no tables, so it names the option whose travel and meals it borrows (`basedOn`) and brings its own `costs`.
+The calendar holds a lookup for each day's plan and each of its cost tables: `needs` names the decisions it depends on, `pick` maps their options to an index in `values`. An option somebody adds has no tables, so it names the option whose travel and meals it borrows (`basedOn`) and brings its own `costs`. A planner can list such options too, for places it knows prices of but has no days for: `evaluate` is never asked about them, so a hundred of them add nothing to the tables.
 
 An option marked `booked` is a real reservation. A plan that leaves it out says so, with what was paid: choosing another option cancels nothing.
 
@@ -73,9 +73,13 @@ An adapter can read the same files from a package's `research/` folder.
 
 A decision with more than four options that have facts but are nowhere on the map opens in a dialog, as a table (`CompareTable.tsx`). Its columns are the needs and the facts most options have. Any other decision has **Compare side by side** for the same.
 
+A decision with three or more places that have photos is looked through in a window instead (`PlaceBrowser.tsx`): every place in a list, the open one in full with its photos, what goes for all of its rates and then each rate, all of them on a map, every rate as a table, and what was found out. Its filters are the facts that sort the options into a few kinds (`factFilters`): short values without numbers, known of at least half of them. So to filter by something, give every option that fact with the same few words, such as `["Bath", "In the room"]`. `window: true` on a decision opens it there at once.
+
+What is learned that is not a price goes in a decision's `findings`: `{ "text", "sure", "url" }`, where `sure` is `confirmed` (read at its source), `reported` (somebody says so) or `check` (still to look up). A note with `sure` joins them, so people and agents add to the list as they go. They are in the panel, in `TRIP-PLAN.md` and in what the tools read, with everything still to check listed for the whole trip.
+
 ## Growing
 
-Limits are in `model.ts`: 60 days, 60 decisions, 80 options a decision, 5,000 places. A day's costs that change with several decisions at once are stored for every combination, up to 50,000, and the builder names the decisions when there would be more. Give such a cost its own rule instead. Decisions that do not affect each other only add up, so adding one is cheap.
+Limits are in `model.ts`: 60 days, 60 decisions, 200 options a decision, 5,000 places. A day's costs that change with several decisions at once are stored for every combination, up to 50,000, and the builder names the decisions when there would be more. Give such a cost its own rule instead. Decisions that do not affect each other only add up, so adding one is cheap.
 
 ## An adapter for a planner
 

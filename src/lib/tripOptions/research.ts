@@ -11,6 +11,7 @@ import { newKey } from './keys'
 import {
   DECISION_KINDS,
   MAX_DECISIONS,
+  MAX_FINDINGS,
   MAX_OPTIONS,
   isKey,
   readDecision,
@@ -54,6 +55,9 @@ export function readResearch(value: unknown, trip: TripOptions): TripDecision {
   if (file.kind !== undefined && !DECISION_KINDS.some((kind) => kind === file.kind))
     problems.push(`kind must be one of ${DECISION_KINDS.join(', ')}.`)
   if (decision.day !== undefined && decision.day >= trip.dayCount) problems.push(`This trip has ${trip.dayCount} days.`)
+  const findings = Array.isArray(file.findings) ? file.findings.length : 0
+  if (findings !== (decision.findings?.length ?? 0))
+    problems.push(`Each finding needs a text, and research holds up to ${MAX_FINDINGS}.`)
   const needs = new Set(decision.needs?.map(({ id }) => id))
   given.forEach((entry, index) => {
     const raw = asRecord(entry) ?? {}
@@ -187,6 +191,11 @@ const EXAMPLE = {
     },
   ],
   note: 'What goes for every option, and what is not certain.',
+  findings: [
+    { text: 'A setting to change before leaving.', sure: 'confirmed', url: 'https://example.com/help' },
+    { text: 'Travellers say the shop closes early.', sure: 'reported' },
+    { text: 'Whether both phones take an eSIM.', sure: 'check' },
+  ],
   links: [{ title: 'Where this comes from', url: 'https://example.com/' }],
   deadlines: [{ date: '2030-03-04', label: 'An offer ends' }],
 }
@@ -240,7 +249,10 @@ export function researchBrief(trip: TripOptions, topic: string): string {
     '  `wish` is good to have. `gives` answers each need: an amount, `"unlimited"`, `true` or `false`.',
     '- Every option needs `rules`, with amount 0 when it is free, and a link to where the price was seen. `basis` is',
     '  `"estimate"` for a price nobody saw.',
-    '- Include every option worth weighing, up to 80, the ones you would not take too. Mark one with `"badge": "Pick"`.',
+    '- `findings` is what you learned that is not a price: rules, closures, traps, things to do first. `sure` is',
+    '  `confirmed` when you read it at the source, `reported` when somebody else says so, `check` when it is still to be',
+    '  looked up. Never call a thing confirmed that you did not read at its source.',
+    `- Include every option worth weighing, up to ${MAX_OPTIONS}, the ones you would not take too. Mark one with \`"badge": "Pick"\`.`,
     '- Keep the same `id`s when you look again later: choices and notes on them are kept.',
     '- No names, account numbers or payment details.',
     '',

@@ -19,7 +19,7 @@ import {
   unitsNeeded,
 } from '@/lib/tripOptions/party'
 import type { StayReach } from '@/lib/tripOptions/places'
-import type { OptionPrice } from '@/lib/tripOptions/resolve'
+import { findOption, type OptionPrice } from '@/lib/tripOptions/resolve'
 import { optionFit, workRule } from '@/lib/tripOptions/rules'
 import { cn } from '@/lib/utils'
 import { AmountForm } from './AmountForm'
@@ -149,16 +149,19 @@ export function OptionActions({
 /** Everything else known of it. */
 export function OptionDetails({
   trip,
+  decision,
   option,
   far,
   onTravel,
 }: {
   trip: TripOptions
+  decision: TripDecision
   option: TripOption
   far: StayReach | undefined
   onTravel: (from: string, to: string) => void
 }) {
   if (!hasDetails(option, far)) return null
+  const base = findOption(decision, option.basedOn)
   return (
     <div className="space-y-2 text-xs">
       {option.rules && (
@@ -184,6 +187,11 @@ export function OptionDetails({
       {option.cancel && <p>{option.cancel}</p>}
       {option.note && <p className="text-muted-foreground">{option.note}</p>}
       {option.links && <ExternalLinks links={option.links} />}
+      {base && (
+        <p className="text-muted-foreground">
+          The days, fares and meals of the plan are worked out for {base.title}. With this one they may differ.
+        </p>
+      )}
       {option.checked && <p className="text-muted-foreground">Price seen {shortDate(option.checked)}.</p>}
     </div>
   )
@@ -273,7 +281,7 @@ export function OptionRow({
           </Button>
         )}
       </OptionActions>
-      {focused && <OptionDetails trip={trip} option={option} far={far} onTravel={onTravel} />}
+      {focused && <OptionDetails trip={trip} decision={decision} option={option} far={far} onTravel={onTravel} />}
     </li>
   )
 }

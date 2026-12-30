@@ -6,6 +6,7 @@ import { asRecord, cleanText, randomId } from '../library/model'
 import { localDayOf } from '../localDay'
 import { newKey } from './keys'
 import {
+  CERTAINTIES,
   MAX_DAYS,
   MAX_PARTY,
   MAX_DECISIONS,
@@ -21,6 +22,7 @@ import {
   readJourney,
   readOption,
   readPlace,
+  readSure,
   readUrl,
   type Booking,
   type CostItem,
@@ -129,10 +131,20 @@ export function markOption(
 }
 
 /** `about` is a decision id or `decision/option`; left out, the note is on the trip. */
-export function addNote(trip: TripOptions, text: string, about: string | undefined, author: Author) {
+/** A note, or with `found` something found out: how sure that is, and where it was read. */
+export function addNote(
+  trip: TripOptions,
+  text: string,
+  about: string | undefined,
+  author: Author,
+  found: { sure?: string; url?: string } = {},
+) {
   const words = cleanText(text, MAX_NOTE_LENGTH, true)
   if (!words) throw Error('Write something in the note.')
   if (trip.work.notes.length >= MAX_NOTES) throw Error(`A trip holds up to ${MAX_NOTES} notes.`)
+  const { sure, url } = readSure(found)
+  if (found.sure && !sure) throw Error(`How sure it is must be one of ${CERTAINTIES.join(', ')}.`)
+  if (found.url && !url) throw Error('The source must be a web address.')
   let where = trip.title
   if (about) {
     const [decisionId, optionId] = about.split('/')
@@ -140,8 +152,16 @@ export function addNote(trip: TripOptions, text: string, about: string | undefin
     where = optionId ? optionName(requireOption(decision, optionId)) : decision.title
   }
   const at = author.at ?? new Date().toISOString()
-  const note = { id: randomId(8), at, by: author.by, text: words, ...(about ? { about } : {}) }
-  return edited(trip, { notes: [...trip.work.notes, note] }, author, `Note on ${where}`)
+  const note = {
+    id: randomId(8),
+    at,
+    by: author.by,
+    text: words,
+    ...(about ? { about } : {}),
+    ...(sure ? { sure } : {}),
+    ...(url ? { url } : {}),
+  }
+  return edited(trip, { notes: [...trip.work.notes, note] }, author, `${sure ? 'Finding' : 'Note'} on ${where}`)
 }
 
 export const removeNote = (trip: TripOptions, id: string, author: Author) =>

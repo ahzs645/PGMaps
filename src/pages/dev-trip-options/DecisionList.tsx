@@ -78,7 +78,10 @@ export function DecisionList({
       </li>
     )
   }
-  const open = decisions.filter((decision) => decisionStatus(trip, decision) === 'open')
+  // What nothing is chosen for yet comes before what only waits to be confirmed.
+  const open = decisions
+    .filter((decision) => decisionStatus(trip, decision) === 'open')
+    .sort((a, b) => Number(!!trip.work.chosen[a.id]) - Number(!!trip.work.chosen[b.id]))
   const settled = decisions.filter((decision) => decisionStatus(trip, decision) === 'settled')
   const deadlines = tripDeadlines(trip)
   return (

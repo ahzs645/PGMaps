@@ -656,9 +656,48 @@ describe('growing', () => {
       checks: 5,
     })
 
+  it('takes options the planner has no days for, priced by themselves', () => {
+    const cost = { category: 'Other', label: 'Room', amount: 70 }
+    const [decision, other] = many(2, 3)
+    const make = (option: object) =>
+      buildTripOptions({
+        source: {
+          id: 'borrowed',
+          title: 'Borrowed',
+          startDate: '2030-03-04',
+          decisions: [
+            { ...decision, options: [...decision.options, { id: 'extra', title: 'Extra', ...option }] },
+            other,
+          ],
+        },
+        chosen: { d0: 'o0', d1: 'o1' },
+        evaluate: (chosen) => {
+          if (chosen.d0 === 'extra') throw Error('The planner does not know it.')
+          return [
+            {
+              plan: { title: `Day of ${chosen.d0}`, timeline: [] },
+              costs: {
+                all: Object.entries(chosen).map(([id, option]) => ({
+                  category: 'Other',
+                  label: id,
+                  amount: Number(option.slice(1)),
+                  decision: id,
+                })),
+              },
+            },
+          ]
+        },
+      }).trip
+    const plan = resolveTrip(make({ basedOn: 'o2', costs: [cost] }), { d0: 'extra', d1: 'o1' })
+    expect(plan.total).toBe(71)
+    expect(plan.days[0].plan?.title).toBe('Day of o2')
+    expect(() => make({ basedOn: 'nothing', costs: [cost] })).toThrow(/d0\/extra is based on nothing/)
+    expect(() => make({ basedOn: 'o2' })).toThrow(/needs costs/)
+  })
+
   it('says what is over a limit and drops nothing in silence', () => {
     expect(() => build(MAX_DECISIONS + 1, 1)).toThrow(/61 decisions. A file holds up to 60/)
-    expect(() => build(1, MAX_OPTIONS + 1)).toThrow(/81 options for d0/)
+    expect(() => build(1, MAX_OPTIONS + 1)).toThrow(/201 options for d0/)
     expect(() => build(5, 12)).toThrow(/Day 1 all changes with d0, d1.*248832 combinations/)
     expect(build(3, 10).trip.decisions).toHaveLength(3)
   })
@@ -771,6 +810,28 @@ describe('research and prices that follow the trip', () => {
     expect(unmet(more)).toEqual(['small', 'month', 'days', 'town'])
     expect(again(more)).toEqual(more)
     expect(() => setNeed(found, 'phone', 'number', 1, me)).toThrow(/no amount/)
+  })
+
+  it('keeps what was found out, with how sure it is and where it was read', () => {
+    const findings = [
+      { text: 'Turn roaming off first.', sure: 'confirmed', url: 'https://example.com/help' },
+      { text: 'Whether the phones take an eSIM.', sure: 'check' },
+    ]
+    const known = addResearch(sample, { ...research, findings }, me).trip
+    const noted = addNote(known, 'The shop closes at five.', research.id, me, { sure: 'reported' })
+    const plain = addNote(noted, 'Ask again on Monday.', research.id, me)
+    const decision = tripDecisions(plain).find(({ id }) => id === research.id)!
+    expect(describeDecision(plain, decision).findings.map(({ text, sure }) => [sure, text])).toEqual([
+      ['confirmed', findings[0].text],
+      ['check', findings[1].text],
+      ['reported', 'The shop closes at five.'],
+    ])
+    expect(describeTrip(plain).toCheck).toEqual([{ decision: research.id, text: findings[1].text }])
+    expect(tripMarkdown(plain)).toContain('- To check: Whether the phones take an eSIM.')
+    expect(readTripOptions(JSON.parse(tripJson(plain)))).toEqual(plain)
+    expect(() => addNote(sample, 'Yes', 'stay', me, { sure: 'maybe' })).toThrow(/confirmed, reported, check/)
+    expect(() => addNote(sample, 'Yes', 'stay', me, { sure: 'check', url: 'here' })).toThrow(/web address/)
+    expect(() => readResearch({ ...research, findings: [{ sure: 'check' }] }, sample)).toThrow(/finding needs a text/)
   })
 
   it('books and prices a researched option like any other', () => {

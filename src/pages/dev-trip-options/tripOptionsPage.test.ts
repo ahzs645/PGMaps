@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { addOption, markOption, takeRates } from '@/lib/tripOptions/edits'
-import type { TripOptions } from '@/lib/tripOptions/model'
+import type { TripOption, TripOptions } from '@/lib/tripOptions/model'
 import { compareOptions, resolveTrip, tripDecisions } from '@/lib/tripOptions/resolve'
 import { sampleTrip } from '@/lib/tripOptions/sample'
-import { groupRows } from './DecisionPanel'
+import { factColumns } from './CompareTable'
+import { factFilters, groupRows, sharedFacts, showsPlaces } from './optionGroups'
 import { readLines } from './DaysPanel'
 import { boundsOf, dayLines, optionPins, placePins, priceLabels, tripLines, type OptionPin } from './mapContent'
 import { optionRows, tableSources } from './tables'
@@ -79,6 +80,13 @@ describe('WebMCP tools', () => {
       url: 'https://example.com/',
     })
     await call('trip_add_note', { text: 'Opens at 11', decision, option })
+    await call('trip_add_note', {
+      text: 'Closed on Mondays',
+      decision,
+      sure: 'confirmed',
+      source: 'https://example.com',
+    })
+    await expect(call('trip_add_note', { text: 'Closed', sure: 'check' })).rejects.toThrow(/decision/)
     await call('trip_mark_option', { decision, option, mark: 'shortlist' })
     const read = await call('trip_compare_options', { decision })
     expect(read).toMatchObject({ options: [{ id: option, price: 45, changeInTotal: 45, mark: 'shortlist' }] })
@@ -213,6 +221,59 @@ describe('what the page draws', () => {
     expect(groupRows(rows, 'price').map(([row]) => row.option.id)).toEqual(['campsite', 'cabin', 'hotel'])
     const grouped = rows.map((row, i) => ({ ...row, option: { ...row.option, group: i === 1 ? undefined : 'one' } }))
     expect(groupRows(grouped, 'file').map((group) => group.length)).toEqual([2, 1])
+  })
+
+  it('gives short facts a column and leaves paragraphs to the details', () => {
+    const rows = compareOptions(trip, stay).map((row, i) => ({
+      ...row,
+      option: {
+        ...row.option,
+        detail: undefined,
+        facts: [
+          ['Baths', 'x'.repeat(101 - i)],
+          ['Meals', 'Breakfast'],
+        ] as [string, string][],
+      },
+    }))
+    expect(factColumns(rows)).toEqual(['Meals'])
+    expect(factColumns(rows.slice(1))).toEqual(['Baths', 'Meals'])
+  })
+
+  it('filters places by the facts that sort them into kinds, and says what they share once', () => {
+    const option = (id: string, group: string, facts: [string, string][]): TripOption => ({
+      id,
+      title: id,
+      group,
+      facts,
+      at: [0, 0],
+      photos: [{ src: 'a.jpg', title: 'A' }],
+    })
+    const options = [
+      option('a1', 'a', [
+        ['Meals', 'None'],
+        ['Walk', '5 min'],
+        ['Room', 'Twin'],
+        ['View', 'Garden'],
+      ]),
+      option('a2', 'a', [
+        ['Meals', 'Breakfast'],
+        ['Walk', '5 min'],
+        ['Room', 'Twin'],
+      ]),
+      option('b', 'b', [
+        ['Meals', 'None'],
+        ['Walk', '9 min'],
+        ['Room', 'Twin'],
+      ]),
+      option('c', 'c', [['Meals', 'None']]),
+    ]
+    expect(factFilters(options)).toEqual([{ label: 'Meals', values: ['None', 'Breakfast'] }])
+    expect(sharedFacts(options.slice(0, 2))).toEqual([
+      ['Walk', '5 min'],
+      ['Room', 'Twin'],
+    ])
+    expect(showsPlaces({ ...stay, options })).toBe(true)
+    expect(showsPlaces({ ...stay, options: options.slice(0, 3) })).toBe(false)
   })
 
   it('tables add up to the plan', () => {

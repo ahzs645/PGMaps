@@ -27,6 +27,7 @@ import {
   wantPlace,
 } from '@/lib/tripOptions/edits'
 import {
+  CERTAINTIES,
   DECISION_KINDS,
   VEHICLES,
   type DecisionKind,
@@ -457,15 +458,29 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
     tool(
       'trip_add_note',
       'Add a note',
-      'Leave a note on a decision, an option or the trip: why, the source, and when you saw a price. Never personal or payment details.',
-      { text: text('The note.', 2000), decision: DECISION, option: OPTION, agent: AGENT },
+      'Leave a note on a decision, an option or the trip: why, the source, and when you saw a price. With `sure` it is something you found out, listed with the decision: a rule, a closure, a trap. Never personal or payment details.',
+      {
+        text: text('The note.', 2000),
+        decision: DECISION,
+        option: OPTION,
+        sure: {
+          type: 'string',
+          enum: [...CERTAINTIES],
+          description:
+            'For a finding: confirmed when you read it at its source, reported when somebody else says so, check when it is still to be looked up.',
+        },
+        source: text('Web address it was read at.', 2000),
+        agent: AGENT,
+      },
       ['text'],
       async (input) => {
         const decision = optionalString(input, 'decision', 80)
         const option = optionalString(input, 'option', 80)
         if (option && !decision) throw Error('Name the decision of that option too.')
         const about = decision && (option ? `${decision}/${option}` : decision)
-        const next = await edit((t) => addNote(t, requiredString(input, 'text', 2000), about, author(input)))
+        const found = { sure: optionalString(input, 'sure', 20), url: optionalString(input, 'source', 2000) }
+        if (found.sure && !decision) throw Error('Name the decision it was found out for.')
+        const next = await edit((t) => addNote(t, requiredString(input, 'text', 2000), about, author(input), found))
         if (decision) host.show({ decision })
         return { done: true, id: next.work.notes.at(-1)?.id }
       },

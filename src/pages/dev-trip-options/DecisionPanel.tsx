@@ -18,6 +18,7 @@ import {
   decisionApplies,
   decisionStatus,
   findOption,
+  findingsOf,
   type OptionPrice,
   type ResolvedTrip,
 } from '@/lib/tripOptions/resolve'
@@ -30,42 +31,16 @@ import { NoteList } from './NoteList'
 import { NeedsList } from './NeedsList'
 import { NewOption } from './NewOption'
 import { OptionRow } from './OptionParts'
+import { FindingList } from './FindingList'
+import { PhotoStrip, type Photos } from './PhotoViews'
+import { PlaceBrowser } from './PlaceBrowser'
+import { groupRows, showsPlaces, type Sort } from './optionGroups'
 import { ExternalLinks, Money, YOU, plural, type Edit } from './shared'
 
-export type Sort = 'file' | 'price' | 'total' | 'travel' | 'near'
-const SORTS: Record<Exclude<Sort, 'file' | 'near'>, (row: OptionPrice) => number> = {
-  price: (row) => row.own,
-  total: (row) => row.total,
-  travel: (row) => row.travelMinutes,
-}
-
-export interface Photos {
-  load: (paths: string[]) => void
-  urlOf: (src: string) => string | undefined
-}
-
-/** Rows of one hotel together, each group where its first row falls in the chosen order. */
-export function groupRows(rows: OptionPrice[], sort: Sort, far?: Map<string, StayReach>): OptionPrice[][] {
-  const by =
-    sort === 'near'
-      ? (row: OptionPrice) => far?.get(row.option.id)?.average ?? 1e6
-      : sort === 'file'
-        ? null
-        : SORTS[sort]
-  const sorted = by ? [...rows].sort((a, b) => by(a) - by(b)) : rows
-  const groups = new Map<string, OptionPrice[]>()
-  for (const row of sorted) {
-    const key = row.option.group ?? '\0' + row.option.id
-    groups.set(key, [...(groups.get(key) ?? []), row])
-  }
-  return [...groups.values()]
-}
-
-/** Many options told apart by their facts and nowhere on the map: a table with room for them, not a column of cards. */
-export const opensWide = ({ options }: TripDecision) =>
-  options.length > 4 && options.some(({ facts }) => facts?.length) && !options.some(({ at }) => at)
-
-/** Beside the map as cards, or `wide` in a dialog: a table, and cards again on a phone. */
+/**
+ * Beside the map as cards, or `wide` in a dialog: places with pictures one at a time, anything else as a table, and as
+ * cards again on a phone.
+ */
 export function DecisionPanel({
   wide = false,
   onCompare,
@@ -123,7 +98,25 @@ export function DecisionPanel({
   }, [focused])
 
   const phone = useIsMobile()
+  const findings = findingsOf(trip, decision)
 
+  const alerts = (
+    <>
+      {!decisionApplies(decision, now.chosen, now.party) && (
+        <InlineAlert>
+          This does not apply to the plan as it is
+          {decision.onlyForParty && !decision.onlyForParty.includes(now.party) && `, for ${now.party} travelling`}.
+        </InlineAlert>
+      )}
+      {unused.map(({ option, paid }) => (
+        <InlineAlert key={option.id} tone="warning" title="A booking is not in this plan">
+          {optionName(option)}
+          {paid > 0 && `, ${shown(trip, paid)} paid`}. Choosing another option does not cancel it.
+          {option.cancel && ` ${option.cancel}`}
+        </InlineAlert>
+      ))}
+    </>
+  )
   const about = (
     <div className="space-y-3">
       {!wide && (
@@ -139,6 +132,12 @@ export function DecisionPanel({
       )}
       {decision.question && <p className="text-sm">{decision.question}</p>}
       {decision.note && <Note text={decision.note} />}
+      {!!findings.length && (
+        <div className="space-y-2 border-t pt-3">
+          <h3 className="text-xs font-semibold">What we found out</h3>
+          <FindingList findings={findings} first={wide ? undefined : 2} />
+        </div>
+      )}
       {!!decision.links?.length && (
         <div className="text-xs">
           <ExternalLinks links={decision.links} />
@@ -167,19 +166,7 @@ export function DecisionPanel({
           </button>
         </p>
       )}
-      {!decisionApplies(decision, now.chosen, now.party) && (
-        <InlineAlert>
-          This does not apply to the plan as it is
-          {decision.onlyForParty && !decision.onlyForParty.includes(now.party) && `, for ${now.party} travelling`}.
-        </InlineAlert>
-      )}
-      {unused.map(({ option, paid }) => (
-        <InlineAlert key={option.id} tone="warning" title="A booking is not in this plan">
-          {optionName(option)}
-          {paid > 0 && `, ${shown(trip, paid)} paid`}. Choosing another option does not cancel it.
-          {option.cancel && ` ${option.cancel}`}
-        </InlineAlert>
-      ))}
+      {alerts}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -263,6 +250,39 @@ export function DecisionPanel({
     </SidebarSection>
   )
 
+  if (wide && showsPlaces(decision))
+    return (
+      <PlaceBrowser
+        trip={trip}
+        decision={decision}
+        rows={visible}
+        groups={groups}
+        far={far}
+        photos={photos}
+        focused={focused}
+        onFocus={onFocus}
+        onTravel={onTravel}
+        onRates={onRates}
+        edit={edit}
+        phone={phone}
+        alerts={alerts}
+        order={order}
+        about={
+          <>
+            <SidebarSection>{about}</SidebarSection>
+            {(!!decision.needs?.length || short > 0) && (
+              <SidebarSection title="What you need">
+                <div className="space-y-3">{needs}</div>
+              </SidebarSection>
+            )}
+            <SidebarSection title="Another option">{more}</SidebarSection>
+            <Considered trip={trip} decision={decision} photos={photos} />
+            {notes}
+          </>
+        }
+      />
+    )
+
   if (wide && !phone)
     return (
       <div className="grid h-full min-h-0 grid-cols-[17rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
@@ -308,7 +328,8 @@ export function DecisionPanel({
         <div className="space-y-3">
           {onCompare && rows.length > 2 && (
             <Button size="sm" variant="outline" className="w-full" onClick={onCompare}>
-              <Maximize2 aria-hidden /> Compare side by side
+              <Maximize2 aria-hidden />{' '}
+              {showsPlaces(decision) ? 'Look through them in a window' : 'Compare side by side'}
             </Button>
           )}
           {wide && (
@@ -414,34 +435,6 @@ function OptionGroup({
           </Button>
         )}
       </div>
-    </div>
-  )
-}
-
-function PhotoStrip({ photos, list }: { photos: Photos; list?: { src: string; title: string; credit?: string }[] }) {
-  const { load, urlOf } = photos
-  const wanted = useMemo(() => (list ?? []).slice(0, 8), [list])
-  useEffect(() => {
-    if (wanted.length) load(wanted.map(({ src }) => src))
-  }, [wanted, load])
-  const ready = wanted.flatMap((photo) => {
-    const url = urlOf(photo.src)
-    return url ? [{ ...photo, url }] : []
-  })
-  if (!ready.length) return null
-  return (
-    <div className="flex snap-x gap-0.5 overflow-x-auto" tabIndex={0} role="group" aria-label="Photos">
-      {ready.map(({ src, title, credit, url }) => (
-        <img
-          key={src}
-          src={url}
-          alt={title}
-          title={[title, credit].filter(Boolean).join(' · ')}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className={cn('h-32 shrink-0 snap-start object-cover', ready.length > 1 ? 'w-44' : 'w-full')}
-        />
-      ))}
     </div>
   )
 }

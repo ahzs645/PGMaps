@@ -1,7 +1,7 @@
 /** A trip in words: Markdown that travels in the package, and the plain records an agent reads. Pure and DOM-free. */
 import { alsoIn, rateWords, readAlso } from './currency'
 import { duration, money, shortDate, signed } from './format'
-import type { TripDecision, TripOption, TripOptions } from './model'
+import type { Certainty, TripDecision, TripFinding, TripOption, TripOptions } from './model'
 import { optionName } from './edits'
 import { partyOf, bookingOf, groupsOf, sharingWords, unitSentence, unitsNeeded, type Sharing } from './party'
 import {
@@ -36,6 +36,7 @@ import {
   decisionApplies,
   decisionStatus,
   findOption,
+  findingsOf,
   resolveTrip,
   tripDate,
   tripDeadlines,
@@ -180,6 +181,11 @@ export function tripMarkdown(trip: TripOptions): string {
           return far ? ['', `${option.title}: ${reachSentence(far)}`] : []
         }),
     )
+  const learned = decisions.flatMap((decision) => {
+    const found = findingsOf(trip, decision)
+    return found.length ? ['', `### ${decision.title}`, '', ...found.map((item) => `- ${findingWords(item)}`)] : []
+  })
+  if (learned.length) lines.push('', '## What we found out', ...learned)
   if (trip.work.notes.length)
     lines.push(
       '',
@@ -192,6 +198,10 @@ export function tripMarkdown(trip: TripOptions): string {
     )
   return lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n'
 }
+
+const SURE_WORDS: Record<Certainty, string> = { confirmed: '', reported: 'Reported: ', check: 'To check: ' }
+const findingWords = ({ text, sure, url }: TripFinding) =>
+  `${sure ? SURE_WORDS[sure] : ''}${text.replace(/\s*\n\s*/g, ' ')}${url ? ` (${url})` : ''}`
 
 /** "24 min on average to 9 places, 58 min to the farthest, Meiji Shrine." */
 export const reachSentence = ({ average, farthest, to }: StayReach) =>
@@ -276,6 +286,11 @@ export function describeTrip(trip: TripOptions) {
       places: areaPlaces(trip, area).length,
       wanted: areaPlaces(trip, area).filter(({ wanted }) => wanted).length,
     })),
+    toCheck: tripDecisions(trip).flatMap((decision) =>
+      findingsOf(trip, decision)
+        .filter(({ sure }) => sure === 'check')
+        .map(({ text }) => ({ decision: decision.id, text })),
+    ),
     scenarios: trip.scenarios.length,
     notes: trip.work.notes.length,
   }
@@ -341,6 +356,7 @@ export function describeDecision(trip: TripOptions, decision: TripDecision) {
     ),
     consideredElsewhere: decision.considered?.map(({ photos: _photos, ...item }) => item),
     deadlines: decision.deadlines,
+    findings: findingsOf(trip, decision),
     notes: trip.work.notes.filter((note) => note.about?.split('/')[0] === decision.id),
   }
 }

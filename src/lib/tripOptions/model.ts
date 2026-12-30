@@ -18,7 +18,7 @@ export const TRIP_OPTIONS_FILE = 'trip-options.json'
 export const MAX_DAYS = 60
 export const MAX_PARTY = 100
 export const MAX_DECISIONS = 60
-export const MAX_OPTIONS = 80
+export const MAX_OPTIONS = 200
 export const MAX_PLACES = 5000
 export const MAX_JOURNEYS = 20_000
 export const MAX_NOTES = 500
@@ -155,7 +155,7 @@ export interface TripOption {
   rules?: CostRule[]
   /** What it gives, by the id of the decision's need. */
   gives?: Record<string, Given>
-  /** An added option borrows the day plans of this one. */
+  /** An option the planner has no days for borrows those of this one, and brings its own `costs` or `rules`. */
   basedOn?: string
   /** What the planner that made the file calls this choice. Opaque here. */
   set?: Record<string, unknown>
@@ -170,6 +170,17 @@ export interface ConsideredOption {
   at?: LngLat
   url?: string
   photos?: TripPhoto[]
+}
+
+/** How far to trust a finding: read at the source, only reported by somebody, or still to be checked. */
+export const CERTAINTIES = ['confirmed', 'reported', 'check'] as const
+export type Certainty = (typeof CERTAINTIES)[number]
+
+/** Something learned about a decision that is not a price or a fact of one option. */
+export interface TripFinding {
+  text: string
+  sure?: Certainty
+  url?: string
 }
 
 export interface AppliesWhen {
@@ -200,6 +211,9 @@ export interface TripDecision {
   /** What research found that goes for all of its options, and where. */
   note?: string
   links?: TripLink[]
+  findings?: TripFinding[]
+  /** Opens in a window of its own at once, for a choice that needs room for pictures. */
+  window?: true
   options: TripOption[]
   considered?: ConsideredOption[]
 }
@@ -309,6 +323,9 @@ export interface TripNote {
   text: string
   /** A decision id, or `decision/option`. Left out for the trip as a whole. */
   about?: string
+  /** Set on a note that is something found out, and where. */
+  sure?: Certainty
+  url?: string
 }
 
 /** A booking somebody recorded here, over what the file says. */
@@ -605,6 +622,12 @@ function unique<T extends { id: string }>(items: T[], used = new Set<string>()):
   return items.filter(({ id }) => !used.has(id) && used.add(id))
 }
 
+export const MAX_FINDINGS = 40
+export const readSure = (value: Record<string, unknown>): Pick<TripFinding, 'sure' | 'url'> => ({
+  sure: CERTAINTIES.find((sure) => sure === value.sure),
+  url: readUrl(value.url),
+})
+
 export function readDecision(decision: Record<string, unknown>): TripDecision | null {
   const name = title(decision.title)
   if (!isKey(decision.id) || !name) return null
@@ -656,6 +679,13 @@ export function readDecision(decision: Record<string, unknown>): TripDecision | 
     category: text(decision.category, TITLE),
     note: text(decision.note),
     links: some(readLinks(decision.links, 40)),
+    findings: some(
+      readAll(decision.findings, MAX_FINDINGS, (finding) => {
+        const words = text(finding.text)
+        return words ? filled<TripFinding>({ text: words, ...readSure(finding) }) : null
+      }),
+    ),
+    window: decision.window === true || undefined,
     options: unique(readAll(decision.options, MAX_OPTIONS, readOption)),
     considered: some(
       readAll(decision.considered, 60, (item) => {
@@ -866,6 +896,7 @@ function readWork(value: unknown, filed: number, exchange: string | undefined): 
             by: title(note.by) || 'Someone',
             text: words,
             about: text(note.about, 170),
+            ...readSure(note),
           })
         : null
     }),

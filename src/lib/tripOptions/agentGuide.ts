@@ -60,6 +60,8 @@ line, \`trip_research_brief\` on the page). It has the trip's facts and the form
 with \`add-research\` or \`trip_add_research\`. Prices are rules over the trip's facts, such as one each for every 30
 \`days\` or for the \`nights:Coast\`, so never multiply them out: they follow when the days or the people change. Say what
 each person needs, and every option is held against it. Handing in the same \`id\` again updates it and keeps the choice.
+Put what you learn that is not a price in \`findings\`: rules, closures, traps, what to do first. Each says how \`sure\` it
+is. Later ones go in as a note with \`sure\` and its source. Settle the ones still \`check\` before the person pays.
 A package can keep its research in \`research/*.json\` and read it in when it is built.
 
 ## Rules
