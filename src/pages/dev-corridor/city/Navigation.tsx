@@ -31,20 +31,20 @@ import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { DialogShell } from '@/components/ui/dialog-shell'
+import { CorridorHeader } from '../shell/CorridorShell'
+import { corridorLink, corridorViews } from '../shell/views'
 import type { CameraPreset } from './cityModel'
 import type { Tool } from './Dock'
 import type { useCityVR } from './xr/web'
 import type { usePresentation } from './usePresentation'
 
-const rooms = [
-  { to: '/dev/corridor', name: 'Corridor replay', icon: ArrowLeft },
-  { to: '?view=prince-george', name: 'Transmission spans', icon: Zap },
-  { to: '?view=mining', name: 'BC mining', icon: Pickaxe },
-  { to: '?view=forests', name: 'BC forests', icon: Trees },
-  { to: '?view=energy', name: 'BC energy', icon: Zap },
-  { to: '?view=screening', name: 'Wind & solar screening', icon: Sun },
-  { to: '?view=tabletop', name: 'Tabletop models', icon: Box },
-]
+const icons: Partial<Record<(typeof corridorViews)[number]['id'], typeof Box>> = {
+  replay: ArrowLeft,
+  mining: Pickaxe,
+  forests: Trees,
+  screening: Sun,
+  tabletop: Box,
+}
 
 function PreviewClock({ clock }: { clock: string }) {
   return (
@@ -75,15 +75,7 @@ export function TopBar({
 }) {
   const [links, setLinks] = useState(false)
   return (
-    <header className="city-bar">
-      <Link
-        className="city-back"
-        to="/dev/corridor"
-        aria-label="Back to corridor replay"
-        title="Back to corridor replay"
-      >
-        <ArrowLeft size={17} />
-      </Link>
+    <CorridorHeader className="city-bar">
       <div className="city-name">
         <h1>
           <Button
@@ -122,12 +114,17 @@ export function TopBar({
         >
           <Presentation size={15} /> Presentation view <kbd className="ml-auto">F</kbd>
         </Button>
-        {rooms.map(({ to, name, icon: Icon }) => (
-          <Link key={to} to={to}>
-            <Icon size={15} />
-            {name}
-          </Link>
-        ))}
+        {corridorViews
+          .filter(({ id }) => id !== 'city')
+          .map(({ id, label }) => {
+            const Icon = icons[id] ?? Zap
+            return (
+              <Link key={id} to={corridorLink(id)}>
+                <Icon size={15} />
+                {label}
+              </Link>
+            )
+          })}
       </AnchoredPopover>
       <Button
         variant="outline"
@@ -165,7 +162,7 @@ export function TopBar({
           <span>Sources</span>
         </Button>
       </div>
-    </header>
+    </CorridorHeader>
   )
 }
 
@@ -187,7 +184,6 @@ function CityShare({ share }: { share: () => string }) {
       </CopyButton>
       {copy && (
         <DialogShell
-          theme="dark"
           onClose={() => setCopy(null)}
           title="Copy a link to this city view"
           subtitle="Select and copy this link to share the camera and map settings."

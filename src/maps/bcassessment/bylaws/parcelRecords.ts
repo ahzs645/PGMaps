@@ -1,8 +1,8 @@
 import { normalizeStreet, parseCivicAddress, streetWords, type Address } from '@/lib/geo/civicAddress'
 export { parseCivicAddress } from '@/lib/geo/civicAddress'
+import { CITY_OPEN_DATA } from '@/lib/feeds/services'
 import type { BylawLink } from './sources'
 
-const openData = 'https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services'
 const commonFields = ['FolderNumber', 'Type', 'Status', 'Address', 'StreetName', 'DateCompleted']
 const sources = {
   permit: {
@@ -197,7 +197,7 @@ function rowRecord(kind: RecordKind, row: Attributes, addresses: Address[], lega
     status: asText(row.Status) || null,
     address: [row.Address, street].filter(Boolean).join(' '),
     basis: description ? 'legal-description' : 'civic-address',
-    source: { label: 'City record', url: `${openData}/${sources[kind].service}/query?${params}` },
+    source: { label: 'City record', url: `${CITY_OPEN_DATA}/${sources[kind].service}/query?${params}` },
   }
 }
 
@@ -215,7 +215,7 @@ export async function readParcelRecords(
   return Promise.all(
     (Object.keys(sources) as RecordKind[]).map(async (kind): Promise<ParcelRecordFeed> => {
       const { label, service, fields } = sources[kind]
-      const source = `${openData}/${service}`
+      const source = `${CITY_OPEN_DATA}/${service}`
       const empty: ParcelRecordFeed = { kind, label, source, version: null, readAt, status: 'unavailable', records: [] }
       const clauses = new Set(
         parsed.map(

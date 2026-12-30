@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
+import { useState } from 'react'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { extent, models, scaleText } from './catalogue'
+import { fetchBytes } from '@/lib/fetchJson'
+import { downloadBlob } from '@/lib/download'
+import { extent, models, scaleText, type Mine } from './catalogue'
 import { MineRecord } from './MineRecord'
 import { district, type Plate } from './model'
 import { mapUrl } from './state/web'
@@ -14,6 +17,28 @@ const cm = (n: number) => (n * 100).toFixed(1)
 const km = (n: number) => (n / 1000).toFixed(2)
 const metres = (n: number) => Math.round(n).toLocaleString('en-CA')
 const pc = (part: number, whole: number) => ((100 * part) / whole).toFixed(1) + '%'
+
+/** The data host is another origin, where a link's `download` opens the file instead of saving it. */
+function DownloadPaths({ site }: { site: Mine }) {
+  const [failed, setFailed] = useState(false)
+  const save = async () => {
+    try {
+      setFailed(false)
+      const { bytes } = await fetchBytes(mapUrl(site))
+      downloadBlob(new Blob([Uint8Array.from(bytes)], { type: 'application/json' }), 'map-' + site + '.json')
+    } catch {
+      setFailed(true)
+    }
+  }
+  return (
+    <>
+      <button type="button" className="underline underline-offset-2" onClick={() => void save()}>
+        Download clipped paths (JSON)
+      </button>
+      {failed && <span role="alert"> The file could not be loaded. Try again.</span>}
+    </>
+  )
+}
 
 export function Details({ plate, setHeight }: { plate: Plate; setHeight: (n: number) => void }) {
   const { subject, dimensions, vertical } = plate
@@ -132,13 +157,7 @@ export function Sources({ plate, close }: { plate: Plate; close: () => void }) {
   const grid = subject.kind === 'mine' ? subject.grid : null
   const licence = subject.kind === 'city' ? pg : subject.id === 'highland' ? federal : bc
   return (
-    <DialogShell
-      theme="dark"
-      size="md"
-      title={models[subject.id].name}
-      subtitle="Model sources and controls"
-      onClose={close}
-    >
+    <DialogShell size="md" title={models[subject.id].name} subtitle="Model sources and controls" onClose={close}>
       <div className="tt-dialog">
         <p>
           Drag to orbit, right-drag or use two fingers to pan, then scroll or pinch to zoom. With the model focused use
@@ -302,9 +321,7 @@ export function Sources({ plate, close }: { plate: Plate; close: () => void }) {
               grade reading. Profiles do not measure a road, structure or water surface.
             </p>
             <p>
-              <a href={mapUrl(grid.site)} download={'map-' + grid.site + '.json'}>
-                Download clipped paths (JSON)
-              </a>
+              <DownloadPaths site={grid.site} />
               {' · '}
               <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">
                 ODbL 1.0

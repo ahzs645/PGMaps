@@ -12,6 +12,7 @@ import {
 import type { CityData, XY, Utility } from './sceneData'
 import { NETWORKS, networkOf, networks, undatedMainColour, type Selection, type View } from './cityModel'
 import { placeCategories, placeLayer, placeKeys } from './placeLayers'
+import { pictureColour } from '@/lib/theme/picture'
 import { cutaway, type CityUniforms, type Ground } from './terrain'
 import { ribbonPicking } from './ribbonPicking'
 import { networkPath } from './networkPath'
@@ -127,7 +128,7 @@ function runs(data: CityData, ground: Ground, common: CityUniforms, kind: Utilit
           dash=mix(.24,1.,1.-step(.67,fract(station/stepM)));
         }
         vec3 colour=mix(tint,undatedTint,undated);
-        gl_FragColor=vec4(mix(colour,vec3(1.,.97,.78),pick),show*mix(dim*dash,1.,pick));
+        gl_FragColor=vec4(mix(colour,mix(vec3(1.,.97,.78),vec3(.78,.32,0.),paper),pick),show*mix(dim*dash,1.,pick));
       }`,
     }),
   )
@@ -190,13 +191,13 @@ function marks(
         if(r>1.)discard;
         float fade=horizon(depth);
         #if TREE
-        vec3 c=mix(vec3(.1,.38,.24),vec3(.45,.93,.60),.68-delta.y);
+        vec3 c=mix(mix(vec3(.1,.38,.24),vec3(.45,.93,.60),.68-delta.y),mix(vec3(.07,.34,.19),vec3(.30,.66,.42),.68-delta.y),paper);
         float a=(.5+.48*light)*(1.-.81*opening(at))*(1.-smoothstep(.65,1.,r));
         #elif LAMP
-        vec3 c=vec3(1.,.76,.34);
+        vec3 c=mix(vec3(1.,.76,.34),vec3(.80,.45,.02),paper);
         float a=(1.-.78*light)*(1.-opening(at)*.55)*(1.-smoothstep(.1,1.,r));
         #else
-        vec3 c=mix(tint*.24,tint,step(.42,r));
+        vec3 c=mix(mix(tint*.24,mix(tint,vec3(1.),.82),paper),tint,step(.42,r));
         float a=.97;
         #endif
         gl_FragColor=vec4(c,a*fade);
@@ -204,7 +205,7 @@ function marks(
     }),
   )
   mesh.renderOrder = 8
-  return { mesh, uniforms, layer }
+  return { mesh, uniforms, layer, tint }
 }
 
 export function cityNetworks(data: CityData, ground: Ground, common: CityUniforms) {
@@ -239,6 +240,16 @@ export function cityNetworks(data: CityData, ground: Ground, common: CityUniform
       fixtures?.resize(scale)
       for (const p of pipes) p.uniforms.canvas.value.set(w, h)
       for (const p of points) p.uniforms.scale.value = scale
+    },
+    setLight(light: boolean) {
+      const paint = (uniform: { value: Color }, colour: string) =>
+        uniform.value.set(pictureColour(colour, light)).convertLinearToSRGB()
+      for (const { kind, uniforms } of pipes) {
+        paint(uniforms.tint, NETWORKS[kind].colour)
+        paint(uniforms.undatedTint, undatedMainColour)
+      }
+      for (const { uniforms, tint } of points) paint(uniforms.tint, tint)
+      fixtures?.setLight(light)
     },
     show(view: View, pick: Selection | null, focus: Utility | null) {
       for (const p of pipes) {

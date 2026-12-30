@@ -3,7 +3,8 @@ import { Pause, Play, StepForward, X } from 'lucide-react'
 import { FigureMenu } from '@/components/FigureMenu'
 import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { SectionPlot, sectionFigure, frameTicks, type Layer } from '@/lib/section'
+import { sectionFigure, frameTicks, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { models, type Ground, type NodeXY, type Profile } from './catalogue'
 import { stationAt, traceDistance } from './profileTrace'
 
@@ -23,6 +24,8 @@ export function GroundProfile({
   const [position, setPosition] = useState<number | null>(null)
   const [start, playFrom] = useState<number | null>(null)
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  // Reduced motion turned on during a trace ends it, so turning it off later cannot resume it.
+  if (start !== null && reduced) playFrom(null)
   const playing = start !== null && !reduced
   const { points, length, grade, rise, low, high } = profile
   const layers = useMemo<Layer[]>(
@@ -41,11 +44,7 @@ export function GroundProfile({
   }, [position, profile])
 
   useEffect(() => {
-    if (start === null) return
-    if (reduced) {
-      playFrom(null)
-      return
-    }
+    if (start === null || reduced) return
     const began = performance.now()
     let frame = 0
     const advance = (now: number) => {
@@ -137,7 +136,7 @@ export function GroundProfile({
       <FigureMenu
         build={() => sectionFigure({ title, description, xLabel: 'Grid distance (m)', unit: 'Elevation (m)', layers })}
       >
-        <SectionPlot
+        <CorridorPlot
           label={title}
           layers={layers}
           x={[0, length]}
@@ -149,7 +148,6 @@ export function GroundProfile({
             ticks: frameTicks(frame, 'y').map((value) => ({ value, label: value + ' m' })),
             grid: true,
           })}
-          ink={{ text: '#b2c9d4', grid: '#ffffff', gridOpacity: 0.12, halo: '#0a1219' }}
           scan={{ step: 1, big: grid.step, page: length / 10 }}
           cursor={position}
           describe={describe}

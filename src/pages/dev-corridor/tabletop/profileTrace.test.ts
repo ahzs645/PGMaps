@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { type Grid, type NodeXY } from './catalogue'
 import type { SiteMap } from './landmarks'
 import { groundSection, sampleAt } from './measures'
 import { stationAt, traceDistance } from './profileTrace'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const load = <T>(name: string): T =>
-  JSON.parse(readFileSync(new URL('./grids/' + name + '.json', import.meta.url), 'utf8'))
+const load = <T>(name: string): T => corridorJson('tabletop/grids/' + name + '.json')
 const line: NodeXY[] = [
   [0, 0],
   [1, 0],

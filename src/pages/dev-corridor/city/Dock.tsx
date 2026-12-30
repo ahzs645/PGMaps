@@ -1,7 +1,8 @@
 import { useId, useMemo, type Dispatch } from 'react'
 import { Moon, RotateCcw, Sun, Sunrise, Sunset, Undo2, X } from 'lucide-react'
 import { FigureMenu } from '@/components/FigureMenu'
-import { frameTicks, SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { frameTicks, sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import type { SketchState, SketchAction } from '@/lib/geo/mapSketch'
 import { Slider } from '@/components/ui/slider'
 import { Button } from '@/components/ui/button'
@@ -189,7 +190,7 @@ export function ProfileDock({
             <span id={instructions} className="sr-only">
               Use the left and right arrows to read elevation at each point along the profile.
             </span>
-            <SectionPlot
+            <CorridorPlot
               label="Approximate elevation along the selected line in metres"
               describedBy={instructions}
               layers={layers}
@@ -202,7 +203,6 @@ export function ProfileDock({
                 ticks: frameTicks(f, 'y').map((value) => ({ value, label: value + ' m' })),
                 grid: true,
               })}
-              ink={{ text: '#adc4d2', grid: '#ffffff', gridOpacity: 0.12, halo: '#101c25' }}
               stops={profile.points.map((p) => p.x)}
               onCursor={onCursor}
               describe={describe}

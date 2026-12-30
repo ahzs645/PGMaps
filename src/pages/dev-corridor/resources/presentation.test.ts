@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { lngLatToMercator } from '@pgmaps/geo-toolkit/terrain'
 import { models, type Mine, type Point } from './model'
 import { labelSpace, provinceCamera } from './presentation'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const province: Point[][] = JSON.parse(readFileSync(new URL('./province.json', import.meta.url), 'utf8'))
-const mines: Mine[] = JSON.parse(readFileSync(new URL('./mines.json', import.meta.url), 'utf8'))
+const province: Point[][] = corridorJson('resources/province.json')
+const mines: Mine[] = corridorJson('resources/mines.json')
 
 function project(w: number, h: number, tilt: boolean) {
   const fov = (2 * Math.atan(1 / 3) * 180) / Math.PI

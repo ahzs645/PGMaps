@@ -13,7 +13,7 @@ import numpy as np
 from osgeo import gdal
 from PIL import Image
 
-GRIDS = Path(__file__).with_name("grids")
+GRIDS = Path(__file__).resolve().parents[4] / "vendor/bcdatamapper/datascrapers/corridor/output/tabletop/grids"
 COGS = "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/"
 SCENES = {
     "gibraltar": ["S2B_10UED_20190809_1_L2A", "S2A_10UED_20240807_0_L2A"],
@@ -64,7 +64,7 @@ def build(cache):
             image = Image.fromarray(np.moveaxis(rgb, 0, -1))
             image.save(GRIDS / f"photo-{scene}.jpg", quality=92, optimize=True)
             print(site, scene, image.size, f"{obscured:.3%} potentially obscured")
-    (GRIDS / "scenes.json").write_text(json.dumps(SCENES, indent=2) + "\n")
+    (Path(__file__).with_name("grids") / "scenes.json").write_text(json.dumps(SCENES, indent=2) + "\n")
 
 
 if __name__ == "__main__":

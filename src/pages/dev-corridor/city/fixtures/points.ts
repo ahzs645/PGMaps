@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, Vector3 } from 'three'
+import { pictureColour } from '@/lib/theme/picture'
 import { cutaway, type CityUniforms, type Ground } from '../terrain'
 import { fixtureKinds, fixtureMarkers, fixtureStyle, type FixtureKind, type FixtureSheet } from './index'
 
@@ -65,6 +66,11 @@ export function fixturePoints(sheet: FixtureSheet, ground: Ground, common: CityU
     mesh,
     resize(pixelRatio: number) {
       scale.value = pixelRatio
+    },
+    setLight(light: boolean) {
+      fixtureKinds.forEach((kind, i) =>
+        colours[i].set(pictureColour(fixtureStyle[kind].colour, light)).convertLinearToSRGB(),
+      )
     },
     show(shown: Record<FixtureKind, boolean>) {
       enabled.set(+shown.hydrants, +shown.catchBasins, +shown.covers)

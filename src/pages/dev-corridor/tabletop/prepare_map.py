@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from osgeo import ogr
 from pyproj import Transformer
 
-GRIDS = Path(__file__).with_name("grids")
+GRIDS = Path(__file__).resolve().parents[4] / "vendor/bcdatamapper/datascrapers/corridor/output/tabletop/grids"
 KINDS = ("gibraltar", "milligan", "willow", "highland", "fording")
 
 

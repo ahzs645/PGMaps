@@ -1,11 +1,11 @@
 .city-readings {
-  --reading-accent: #78e3d6;
-  --reading-muted: #a1b3bf;
+  --reading-accent: hsl(var(--link));
+  --reading-muted: hsl(var(--muted-foreground));
   font-variant-numeric: tabular-nums;
-  color: #e7edf3;
+  color: hsl(var(--foreground));
 }
 .city-readings-row + .city-readings-row {
-  border-top: 1px solid rgb(255 255 255 / 12%);
+  border-top: 1px solid hsl(var(--foreground) / 12%);
 }
 .city-readings-row > div:first-child {
   padding-right: 0;
@@ -17,7 +17,7 @@
 .city-readings-row button[aria-expanded] > span {
   flex: 1;
   min-width: 0;
-  color: #e7edf3;
+  color: hsl(var(--foreground));
 }
 .city-readings-row button[aria-expanded] > svg {
   color: inherit;
@@ -54,7 +54,7 @@
   grid-column: 2 / -1;
 }
 .city-readings-warning {
-  color: #ffbe76;
+  color: hsl(var(--warning));
   margin-right: 0.4rem;
 }
 .city-readings-info {

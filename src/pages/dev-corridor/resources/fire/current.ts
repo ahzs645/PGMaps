@@ -1,4 +1,5 @@
 import { distinct, int, list, object, text } from '@/lib/jsonGuards'
+import { activeFiresUrl } from '@/lib/feeds/services'
 import type { FetchFn } from '@/lib/state/services'
 import { reportSites, type StatusReport } from './reports'
 
@@ -9,14 +10,10 @@ export type StatusFeed = {
   year?: number
 }
 
-export const service =
-  'https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/BCWS_ActiveFires_PublicView/FeatureServer/0'
 const limit = 1000
-const params = new URLSearchParams({
+const query = activeFiresUrl({
   where: "FIRE_STATUS <> 'Out' AND FIRE_TYPE = 'Fire'",
   outFields: 'FIRE_YEAR,FIRE_NUMBER,FIRE_TYPE,FIRE_STATUS,FIRE_CAUSE,CURRENT_SIZE,INCIDENT_NAME,GEOGRAPHIC_DESCRIPTION',
-  outSR: '4326',
-  f: 'geojson',
   resultRecordCount: String(limit),
 })
 
@@ -67,7 +64,7 @@ export function activeReports(input: unknown, readAt: Date): StatusFeed {
 
 export async function requestStatus(fetch: FetchFn, signal: AbortSignal, checked: Date): Promise<StatusFeed> {
   const init = { signal, credentials: 'omit', cache: 'no-store' } as const
-  const response = await fetch(service + '/query?' + params, init)
+  const response = await fetch(query, init)
   if (!response.ok) throw Error('BCWS request failed.')
   return activeReports(await response.json(), checked)
 }

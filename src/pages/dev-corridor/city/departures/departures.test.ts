@@ -4,8 +4,9 @@ import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { fromGeo } from '../cityModel'
 import { checkedSchedule, nextDepartures, type Departure } from './index'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const raw = JSON.parse(readFileSync(new URL('./schedule.json', import.meta.url), 'utf8'))
+const raw = corridorJson('city/departures/schedule.json')
 const source: {
   sha256: string
   first: string

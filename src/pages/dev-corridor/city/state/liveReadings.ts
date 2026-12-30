@@ -1,9 +1,9 @@
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
-import { ReadFailure, readFailure, readFamily } from '@/lib/state/reads'
+import { notAsked, ReadFailure, readFailure, readFamily } from '@/lib/state/reads'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch, type FetchFn } from '@/lib/state/services'
-import { OBSERVATION_MAX_AGE, readers, type Reading, type ReadingId } from '../live/readings'
+import { modelWeather, OBSERVATION_MAX_AGE, readers, type Reading, type ReadingId } from '../live/readings'
 
 /** Recheck age and the local permit day without polling any data provider. */
 export const cityReadingTime = toolRuntime.atom(Clock.currentTimeMillis)
@@ -37,5 +37,19 @@ export const cityReadingAtom = readFamily('corridor:city-readings', (id: Reading
     }
     if (stale) return { reading: stale, checked: yield* Clock.currentTimeMillis }
     return yield* Effect.fail(new ReadFailure({ message: 'The source could not supply a complete reading.' }))
+  }),
+)
+
+type ModelWeather = Awaited<ReturnType<typeof modelWeather>>
+export const noModelWeather = notAsked<ModelWeather, ReadFailure>('corridor:no-model-weather')
+/** Open-Meteo's estimate. Its rules here allow a request only when the reader asks for one, and the answer is kept. */
+export const modelWeatherAtom = readFamily('corridor:model-weather', (_place: 'downtown') =>
+  Effect.gen(function* () {
+    const { fetch } = yield* Fetch
+    const now = yield* Clock.currentTimeMillis
+    return yield* Effect.tryPromise({
+      try: (signal) => modelWeather(observationFetch(fetch), signal, now),
+      catch: readFailure,
+    }).pipe(Effect.timeout('10 seconds'), Effect.mapError(readFailure))
   }),
 )

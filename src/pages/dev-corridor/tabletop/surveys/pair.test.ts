@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Grid, NodeXY } from '../catalogue'
 import { checkedPair, surveyAt, surveySection, surveySources, type SurveyFile } from './pair'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const grid: Grid = JSON.parse(readFileSync(new URL('../grids/milligan.json', import.meta.url), 'utf8'))
-const data: SurveyFile = JSON.parse(readFileSync(new URL('./milligan.json', import.meta.url), 'utf8'))
+const grid: Grid = corridorJson('tabletop/grids/milligan.json')
+const data: SurveyFile = corridorJson('tabletop/surveys/milligan.json')
 const pair = checkedPair(grid, data)
 
 describe('Mount Milligan survey overlap', () => {

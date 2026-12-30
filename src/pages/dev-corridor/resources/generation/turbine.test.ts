@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { dimensions, projectTurbine, turbineMesh, type Turbine } from './turbine'
 import { symbols } from './symbols'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
 vi.mock('@/components/ui/map', () => ({ useMap: vi.fn() }))
 
-const records: Turbine[] = JSON.parse(readFileSync(new URL('../energy.json', import.meta.url), 'utf8')).turbines
+const records: Turbine[] = corridorJson('resources/energy.json').turbines
 const at = (id: string) => records.find((record) => record.name === id)!
 
 describe('Measured-scale wind records', () => {

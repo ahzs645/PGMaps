@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Box, ChevronLeft, ChevronRight, LocateFixed, MapPin, X } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/ui/map-panels'
 import { Slider } from '@/components/ui/slider'
@@ -170,7 +171,7 @@ export function Filter({
       {[...groups.entries()].map(([name, { color, n, mw, solar }]) => {
         const text = (
           <>
-            <i data-symbol={siteShape(name)} style={{ background: color }} />
+            <i data-symbol={siteShape(name)} style={{ background: cssPictureColour(color) }} />
             {name}{' '}
             <b>
               {fmt(n)}
@@ -273,7 +274,7 @@ export function Record({
     <section className="rc-record" aria-label="Selected record">
       <header>
         <div>
-          <small style={{ color: row.tint }}>{row.group}</small>
+          <small style={{ color: cssPictureColour(row.tint) }}>{row.group}</small>
           <h2>{row.name}</h2>
         </div>
         <Button variant="ghost" size="icon-field" aria-label="Clear selection" onClick={close}>
@@ -392,7 +393,7 @@ export function Directory({
         ))}
         {results.slice(0, 60).map((row) => (
           <button type="button" key={row.id} aria-pressed={row.id === selected?.id} onClick={() => choose(row)}>
-            <i data-symbol={row.structure ?? siteShape(row.group)} style={{ background: row.tint }} />
+            <i data-symbol={row.structure ?? siteShape(row.group)} style={{ background: cssPictureColour(row.tint) }} />
             <span>
               {row.name}
               {row.structure && (

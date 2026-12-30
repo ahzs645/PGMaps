@@ -1,24 +1,17 @@
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Activity, ArrowUpRight, FileCheck2, Flame, RefreshCw, Thermometer, Wind } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CollapsibleSection } from '@/components/ui/map-panels'
 import { formatCurrency, formatNumber } from '@/lib/format'
+import { PERMIT_DAYS } from '@/lib/feeds/cityPermits'
 import { useOnline } from '@/lib/offline/useOnline'
 import { useRead } from '@/lib/state/web/hooks'
 import { CITY_PAGE_CREDIT } from '@/lib/weather/cityForecasts'
 import { POINT_FORECAST_CREDIT } from '@/lib/weather/pointForecast'
-import { aqhiCategory, aqhiLabel } from '@/pages/dev-gov-air/views'
-import { cityReadingAtom, cityReadingTime } from '../state/liveReadings'
-import { pgDay, pgTimeFormatter } from './pgTime'
-import {
-  FIRE_KM,
-  OBSERVATION_MAX_AGE,
-  PERMIT_DAYS,
-  QUAKE_DAYS,
-  QUAKE_KM,
-  type Reading,
-  type ReadingId,
-} from './readings'
+import { aqhiCategory, aqhiLabel } from '@/lib/airQuality/aqhi'
+import { cityReadingAtom, cityReadingTime, modelWeatherAtom, noModelWeather } from '../state/liveReadings'
+import { pgDay, pgTimeFormatter } from '@/lib/pgTime'
+import { FIRE_KM, OBSERVATION_MAX_AGE, QUAKE_DAYS, QUAKE_KM, type Reading, type ReadingId } from './readings'
 import './readings.css'
 
 const BC_LICENCE = 'Contains information licensed under the Open Government Licence – British Columbia.'
@@ -82,12 +75,11 @@ function describe(item: Reading, today: string) {
   const time = (at: number) => (pgDay(at) === today ? clock(at) : timestamp(at))
   switch (item.kind) {
     case 'weather': {
-      const model = item.via === 'model'
       const wind = item.wind === null ? '' : ` · Wind ${formatNumber(item.wind)} km/h`
       return {
         value: `${formatNumber(item.temperature, { maximumFractionDigits: 1 })} °C`,
-        brief: `${model ? 'Model' : 'Observed'} ${time(item.at)}${wind}`,
-        note: `${item.place} · ${timestamp(item.at)}.${model ? ' No recent station observation available.' : ''}`,
+        brief: `Observed ${time(item.at)}${wind}`,
+        note: `${item.place} · ${timestamp(item.at)}.`,
       }
     }
     case 'air':
@@ -147,28 +139,53 @@ function LargestEarthquake({ item }: { item: Extract<Reading, { kind: 'quakes' }
 }
 
 function Credit({ id, item }: { id: ReadingId; item?: Reading }) {
-  const model = item?.kind === 'weather' && item.via === 'model'
   const eccc = item?.kind === 'weather' && item.via === 'eccc'
-  const { source, link, licence } = model
-    ? { source: POINT_FORECAST_CREDIT.label, link: POINT_FORECAST_CREDIT.url, licence: '' }
-    : eccc
-      ? { source: 'Environment Canada', link: 'https://weather.gc.ca/', licence: CITY_PAGE_CREDIT }
-      : rows[id]
+  const { source, link, licence } = eccc
+    ? { source: 'Environment Canada', link: 'https://weather.gc.ca/', licence: CITY_PAGE_CREDIT }
+    : rows[id]
   return (
     <span>
       <a href={link} target="_blank" rel="noreferrer">
         {source} <ArrowUpRight size={12} aria-hidden="true" />
       </a>
       {licence && <span className="city-readings-licence">{licence}</span>}
-      {model && (
-        <>
-          {' '}
-          ·{' '}
-          <a href={POINT_FORECAST_CREDIT.licenceUrl} target="_blank" rel="noreferrer">
-            {POINT_FORECAST_CREDIT.licence}
-          </a>
-        </>
-      )}
+    </span>
+  )
+}
+
+/** Offered when no recent observation is available. Open-Meteo is asked only on this click. */
+function ModelEstimate() {
+  const [asked, setAsked] = useState(false)
+  const { data, error, loading, retry } = useRead(asked ? modelWeatherAtom('downtown') : noModelWeather)
+  // A read nobody asked for also reads as loading.
+  const waiting = asked && loading
+  if (!data)
+    return (
+      <span>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          touchSize="sm"
+          disabled={waiting}
+          onClick={() => (error ? retry() : setAsked(true))}
+        >
+          {waiting ? 'Asking Open-Meteo…' : 'Get a model estimate'}
+        </Button>
+        {error && !waiting && ' Open-Meteo could not supply one.'}
+      </span>
+    )
+  return (
+    <span>
+      <strong>Model estimate · {formatNumber(data.temperature, { maximumFractionDigits: 1 })} °C</strong>
+      {data.wind !== null && ` · Wind ${formatNumber(data.wind)} km/h`} · {timestamp(data.at)}. Not an observation.{' '}
+      <a href={POINT_FORECAST_CREDIT.url} target="_blank" rel="noreferrer">
+        {POINT_FORECAST_CREDIT.label} <ArrowUpRight size={12} aria-hidden="true" />
+      </a>{' '}
+      ·{' '}
+      <a href={POINT_FORECAST_CREDIT.licenceUrl} target="_blank" rel="noreferrer">
+        {POINT_FORECAST_CREDIT.licence}
+      </a>
     </span>
   )
 }
@@ -296,6 +313,7 @@ function ReadingRow({
       ) : item && 'modified' in item && item.modified !== null ? (
         <span>Response last modified {timestamp(item.modified)}.</span>
       ) : null}
+      {id === 'weather' && online && (error || old) && <ModelEstimate />}
       {data && <span>Last successful check {timestamp(data.checked)}. All times in Prince George.</span>}
       <span>
         Checks {minutes === 60 ? 'hourly' : `every ${minutes} minutes`}

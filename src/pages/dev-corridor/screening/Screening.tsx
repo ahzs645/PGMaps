@@ -9,23 +9,26 @@ import {
   useState,
 } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowUp, ArrowUpRight, CircleHelp, RotateCcw, SlidersHorizontal, Sun, Wind } from 'lucide-react'
-import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
+import { ArrowUp, ArrowUpRight, CircleHelp, RotateCcw, SlidersHorizontal, Sun, Wind } from 'lucide-react'
+import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from '../shell/CorridorShell'
+import { cssPictureColour } from '@/lib/theme/picture'
+import { formatNumber } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { CheckboxField } from '@/components/ui/form-field'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { ToolState } from '@/lib/state/web/ToolState'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useRead } from '@/lib/state/web/hooks'
 import { gridRead } from './state/web'
-import { ANY_SLOPE, defaults, fmt, fromLngLat, km2, screen, share, type Grid, type Limits, type Result } from './model'
+import { ANY_SLOPE, defaults, fromLngLat, km2, screen, share, type Grid, type Limits, type Result } from './model'
 import { settings, patch, type Settings } from './route'
 import { Board } from './Board'
 import { Story, Steps, Cell, Legend } from './Story'
 import { ReachPlot } from './ReachPlot'
 import { Sources } from './Sources'
-import gridUrl from './bc.bin.gz?url'
+import { corridorData } from '../corridorData'
+
+const gridUrl = corridorData('screening/bc.bin.gz')
 import './screening.css'
 
 const choices = [
@@ -84,7 +87,7 @@ function Criteria({
         max={1300}
         step={100}
         value={l.solar}
-        display={'≥ ' + fmt(l.solar) + ' kWh/kWp'}
+        display={'≥ ' + formatNumber(l.solar) + ' kWh/kWp'}
         inputClassName="accent-[var(--tone)]"
         disabled={l.resource === 'wind'}
         className="bc-range bc-solar"
@@ -142,20 +145,23 @@ function Summary({ result: r, limits: l, adjust }: { result: Result; limits: Lim
       </div>
       <div className="bc-strip" aria-hidden="true">
         {parts.map((p) => (
-          <i key={p.label} style={{ width: (p.n / Math.max(1, r.net)) * 100 + '%', background: p.color }} />
+          <i
+            key={p.label}
+            style={{ width: (p.n / Math.max(1, r.net)) * 100 + '%', background: cssPictureColour(p.color) }}
+          />
         ))}
       </div>
       <dl>
         {parts.map((p) => (
           <div key={p.label}>
             <dt>{p.label}</dt>
-            <dd style={{ color: p.color }}>{fmt(p.n)} km²</dd>
+            <dd style={{ color: cssPictureColour(p.color) }}>{formatNumber(p.n)} km²</dd>
           </div>
         ))}
       </dl>
       <p className="bc-soft text-xs flex items-center justify-between">
         <span>
-          {km2(r.area)} total · {fmt(r.unknown)} cells unscored
+          {km2(r.area)} total · {formatNumber(r.unknown)} cells unscored
         </span>
         {adjust && (
           <Button size="xs" variant="secondary" onClick={adjust} aria-label="Adjust screening criteria">
@@ -204,13 +210,8 @@ function Explore({ grid }: { grid: Grid }) {
   const story = { settings: current, result, go: (stage: Settings['stage']) => update({ stage }) }
   return (
     <main className="bc-screen" data-testid="bc-screening">
-      <header className="bc-header">
-        <Link to="/dev/corridor" className="bc-brand" title="Back to corridor">
-          <ArrowLeft size={16} />
-          <strong>PGMaps</strong>
-          <span>Corridor</span>
-        </Link>
-        <span className="bc-header-label">Energy screening</span>
+      <CorridorHeader className="bc-header">
+        <CorridorViewMenu view="screening" />
         <Link to="?view=energy" className="ml-auto">
           Energy atlas
           <ArrowUpRight size={14} />
@@ -219,7 +220,7 @@ function Explore({ grid }: { grid: Grid }) {
           <CircleHelp />
           <span>Data and method</span>
         </Button>
-      </header>
+      </CorridorHeader>
       <div className="bc-content" ref={body}>
         <aside className="bc-sidebar">
           <Summary
@@ -282,10 +283,8 @@ function Load() {
 
 export default function Screening() {
   return (
-    <WorkspaceProvider theme="dark" responsive="viewport" placement="viewport" className="h-full">
-      <ToolState>
-        <Load />
-      </ToolState>
-    </WorkspaceProvider>
+    <CorridorWorkspace className="h-full">
+      <Load />
+    </CorridorWorkspace>
   )
 }

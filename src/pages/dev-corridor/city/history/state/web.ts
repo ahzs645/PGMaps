@@ -1,7 +1,9 @@
 import { useRead } from '@/lib/state/web/hooks'
 import type { ArchiveFrame } from '..'
-import url from '../odb-v3.json?url'
 import { buildingArchiveRead, noBuildingArchive } from './archive'
+import { corridorData } from '../../../corridorData'
+
+const url = corridorData('city/history/odb-v3.json')
 
 /** Only mount the data read while the earlier building edition is requested. */
 export function useBuildingArchive(enabled: boolean, { origin, bounds }: ArchiveFrame) {

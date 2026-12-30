@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { sunPosition } from '@pgmaps/geo-toolkit/calculations/astronomy'
 import { describe, it, expect } from 'vitest'
 import {
@@ -24,8 +23,9 @@ import type { CityData, XY } from './sceneData'
 import { checkSheets } from './state/scene'
 import { checkArchive } from './history'
 import { withParcelYears } from './parcelYears'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const municipal: CityData = JSON.parse(readFileSync(new URL('./downtown.json', import.meta.url), 'utf8'))
+const municipal: CityData = corridorJson('city/downtown.json')
 // Exercise both date bounds even when a deployment omits the assessment supplement.
 const data = withParcelYears(municipal, {
   asOf: municipal.asOf,
@@ -35,7 +35,7 @@ const data = withParcelYears(municipal, {
     .slice(0, 3)
     .map((b, i) => [b.id, [1914, 2003, 2025][i]]),
 })
-const relief: Relief = JSON.parse(readFileSync(new URL('./relief.json', import.meta.url), 'utf8'))
+const relief: Relief = corridorJson('city/relief.json')
 const grid: Relief = { origin: data.origin, side: 3, spacing: 20, elevations: [1, 2, 3, 4, 5, 6, 7, 8, 9] }
 const search = makeSearch(data)
 const hall = search('city hall')[0]
@@ -211,7 +211,7 @@ describe('Prince George scene coordinates and light', () => {
 })
 describe('Finding, filtering and sharing features', () => {
   it('uses distinct inventory keys and rejects absent or hidden archive picks', () => {
-    const input = JSON.parse(readFileSync(new URL('./history/odb-v3.json', import.meta.url), 'utf8'))
+    const input = corridorJson('city/history/odb-v3.json')
     const frame = { ...data, archive: checkArchive(input, data).buildings }
     const view: View = { ...DEFAULT_VIEW, mode: 'surface', split: 67 }
     const item: Selection = { kind: 'archive', index: 12 }

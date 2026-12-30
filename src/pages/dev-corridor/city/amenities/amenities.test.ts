@@ -7,9 +7,10 @@ import { sharedView, startFrom } from '../position'
 import { placeKeys, placeLayer, placeLabel } from '../placeLayers'
 import type { CityData } from '../sceneData'
 import { isAmenity, placeDetails, withAmenities, type AmenityKind, type AmenitySheet } from './index'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const city: CityData = JSON.parse(readFileSync(new URL('../downtown.json', import.meta.url), 'utf8'))
-const sheet: AmenitySheet = JSON.parse(readFileSync(new URL('./places.json', import.meta.url), 'utf8'))
+const city: CityData = corridorJson('city/downtown.json')
+const sheet: AmenitySheet = corridorJson('city/amenities/places.json')
 const { places, bikeways } = withAmenities(city, sheet)
 const group = (type: AmenityKind) => places.filter(isAmenity).filter((p) => p.amenity === type)
 

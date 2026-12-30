@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { lastRead } from '@/lib/state/results'
 import { settled, settledValue, testRegistry } from '@/lib/state/testing'
+import { permitReport } from '@/lib/feeds/cityPermits'
 import { cityReadingAtom } from '../state/liveReadings'
-import { permitReport, type ReadingId } from './readings'
+import { modelWeather, type ReadingId } from './readings'
 
 const now = Date.parse('2026-12-29T18:30:00Z')
 const good = (data: unknown) => new Response(JSON.stringify(data))
@@ -67,18 +68,18 @@ describe('Prince George current observations', () => {
     registry.dispose()
   })
 
-  it('identifies a model fallback, rejects wrong units and never converts a missing wind to calm', async () => {
+  it('reads a model estimate only through its own request, with confirmed units and no invented calm', async () => {
     const model = {
       current_units: { temperature_2m: '°C', time: 'unixtime' },
       current: { temperature_2m: -3.2, time: now / 1000 },
     }
-    expect(await feed('weather', model)).toMatchObject({ via: 'model', temperature: -3.2, wind: null, at: now })
-    await expect(
-      feed('weather', { ...model, current_units: { temperature_2m: '°F', time: 'unixtime' } }),
-    ).rejects.toThrow()
+    const read = (data: unknown) => modelWeather(async () => good(data), new AbortController().signal, now)
+    expect(await read(model)).toEqual({ temperature: -3.2, wind: null, at: now })
+    await expect(read({ ...model, current_units: { temperature_2m: '°F', time: 'unixtime' } })).rejects.toThrow()
+    await expect(read({ ...model, current: { temperature_2m: 1, time: now / 1000 + 3600 } })).rejects.toThrow()
   })
 
-  it('checks alternatives before showing a stale station and preserves its original time if all fail', async () => {
+  it('checks ECCC before showing a stale station, keeps its original time and never asks a model by itself', async () => {
     const stale = [
       {
         ...at,
@@ -91,19 +92,18 @@ describe('Prince George current observations', () => {
         TEMP_UNIT: 'Deg.C',
       },
     ]
-    const model = {
-      current_units: { temperature_2m: '°C', time: 'unixtime' },
-      current: { temperature_2m: -1.8, time: now / 1000 },
-    }
+    const asked: string[] = []
     const registry = testRegistry({
       now,
-      fetch: async (url) => good(url.includes('open-meteo.com') ? model : stale),
+      fetch: async (url) => {
+        asked.push(new URL(url).hostname)
+        return good(stale)
+      },
     })
-    expect((await settledValue(registry, cityReadingAtom('weather'))).reading).toMatchObject({
-      via: 'model',
-      temperature: -1.8,
-    })
+    await settledValue(registry, cityReadingAtom('weather'))
     registry.dispose()
+    expect(asked).toHaveLength(2)
+    expect(asked).not.toContain('api.open-meteo.com')
     expect(await feed('weather', stale)).toMatchObject({
       via: 'station',
       temperature: 2,

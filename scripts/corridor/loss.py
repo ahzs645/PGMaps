@@ -33,7 +33,7 @@ ogr.UseExceptions()
 osr.UseExceptions()
 gdal.SetCacheMax(128 * 1024**2)
 
-OUT = Path(__file__).resolve().parents[2] / "src/pages/dev-corridor/resources/loss"
+OUT = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/corridor/output/resources/loss"
 BASE = ("https://storage.googleapis.com/earthenginepartners-hansen/"
         "GFC-2025-v1.13/Hansen_GFC-2025-v1.13_")
 NTS = ("https://openmaps.gov.bc.ca/geo/pub/ows?service=WFS&version=2.0.0"

@@ -11,8 +11,9 @@ import numpy as np
 from osgeo import gdal, ogr
 from pyproj import Transformer
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[4] / "scripts/corridor"))
+ROOT = Path(__file__).resolve().parents[5]
+DATA = ROOT / "vendor/bcdatamapper/datascrapers/corridor/output/tabletop"
+sys.path.insert(0, str(ROOT / "scripts/corridor"))
 from geology import CLASSES, read
 
 SITES = ("gibraltar", "highland", "fording", "milligan", "willow")
@@ -20,7 +21,7 @@ FIELDS = "UNIT,ROCK_CLASS,ROCK_TYPE_DESCRIPTION,STRATIGRAPHIC_AGE_NAME"
 
 
 def site_grid(site):
-    grid = json.loads((HERE.parent / "grids" / (site + ".json")).read_bytes())
+    grid = json.loads((DATA / "grids" / (site + ".json")).read_bytes())
     frame = {k: grid[k] for k in ("site", "epsg", "west", "north", "columns", "rows", "step")}
     nx, ny, step = grid["columns"], grid["rows"], grid["step"]
     if (grid["site"] != site or grid["epsg"] != (2955 if site == "fording" else 3157)
@@ -161,7 +162,7 @@ def main(cache):
     labels, date = survey(cache, grids)
     files = [encode(grid, labels, date) for grid in grids]
     for site, payload in zip(SITES, files):
-        path = HERE / (site+".json")
+        path = DATA / "bedrock" / (site+".json")
         if not path.exists() or path.read_bytes() != payload:
             pending = path.with_suffix(".partial")
             pending.write_bytes(payload)

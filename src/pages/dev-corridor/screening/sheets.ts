@@ -3,7 +3,7 @@ import { LAND, LINE, WIND, SOLAR, PARK, STEEP, NEAR, PASS, UNKNOWN, PV, stages, 
 /** Each value in a display sheet indexes one of sixteen 16-shade colour ramps.
  * The 3D stack and the 2D canvas use the same palette and class decisions.
  * At one byte per cell these six maps take 13 MB instead of 54 MB in RGBA. */
-const ramps = [
+const darkRamps = [
   [0, 0, 0], // exterior
   [0x06151c, 0x7ebdb5, 255], // terrain
   [0x0b1820, 0x375563, 38], // dim relief
@@ -22,16 +22,40 @@ const ramps = [
   [0x1a7992, 0x71dcfd, 218], // candidates in reach
 ]
 
-export const palette = new Uint8Array(256 * 4)
-for (let i = 0; i < 256; i++) {
-  const [dark, bright, opacity] = ramps[i >> 4]
-  const t = (i & 15) / 15
-  for (let c = 0; c < 3; c++) {
-    const shift = (2 - c) * 8
-    palette[i * 4 + c] = Math.round(((dark >> shift) & 255) * (1 - t) + ((bright >> shift) & 255) * t)
+// The same sixteen classes for a light page. What stood out by being bright stands out by being dark.
+const lightRamps = [
+  [0, 0, 0], // exterior
+  [0x5b7d84, 0xe8f0ed, 255], // terrain
+  [0x8fa3ad, 0xd6e0e4, 60], // dim relief
+  [0x4f7080, 0x7fa0ae, 204], // outlines
+  [0xa34f05, 0xd98a1f, 252], // wind
+  [0xa81750, 0xe0568a, 251], // solar
+  [0x3f3b28, 0x767154, 255], // both
+  [0x9fc4d3, 0x5f9fb8, 130], // line reach
+  [0x0b5c85, 0x1479a8, 255], // lines
+  [0xa32a20, 0xd9604a, 232], // protected
+  [0x5f35a0, 0x9470cf, 218], // slope
+  [0x0b6f66, 0x2ea392, 215], // survivors
+  [0x9aa3ab, 0xc3cacf, 170], // missing
+  [0xe9dccd, 0xcfa06b, 90], // below wind
+  [0xf0dde5, 0xd08aa8, 90], // below solar
+  [0x0c6d92, 0x3aa0cc, 225], // candidates in reach
+]
+
+function shades(ramps: number[][]) {
+  const palette = new Uint8Array(256 * 4)
+  for (let i = 0; i < 256; i++) {
+    const [dark, bright, opacity] = ramps[i >> 4]
+    const t = (i & 15) / 15
+    for (let c = 0; c < 3; c++) {
+      const shift = (2 - c) * 8
+      palette[i * 4 + c] = Math.round(((dark >> shift) & 255) * (1 - t) + ((bright >> shift) & 255) * t)
+    }
+    palette[i * 4 + 3] = opacity
   }
-  palette[i * 4 + 3] = opacity
+  return palette
 }
+export const palettes = { dark: shades(darkRamps), light: shades(lightRamps) }
 
 const tone = (value: number) => Math.max(0, Math.min(15, Math.round(value)))
 

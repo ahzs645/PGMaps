@@ -1,5 +1,7 @@
 # Completed new-build permits
 
+The generated file is in the `vendor/bcdatamapper` submodule, under `datascrapers/corridor/output/city/completions`, and loads from `/data/corridor/city/completions/`.
+
 Contains information licensed under the [Open Government License – City of Prince George](https://gishub.princegeorge.ca/portal/sharing/rest/content/items/fd1682fc05e043b39ef39e3c3ee7a31c/data). The City publishes [Building Permit Applications](https://www.arcgis.com/home/item.html?id=049db296451a4ec29d3de58858de871a) in [table 3](https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Building_Permit_Applications/FeatureServer/3).
 
 The 29 December 2026 extract has **2,181 completed new-build permits citywide**. Of these, 190 matched 140 distinct downtown civic labels. Matched completion dates ranged from 24 August 2012 to 21 July 2026. A completion year describes a permit. A civic label can represent multiple structures and permits, including mobile homes. These events cannot establish an outline’s age, occupancy or survival. The live layer separately shows permits issued over 90 local calendar days including today.

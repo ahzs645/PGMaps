@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { Compass, Layers, Minus, Pause, Play, Plus, RotateCcw, UtilityPole, Waves, X } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { MapMenu } from '@/components/ui/map-essentials'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
@@ -845,7 +846,6 @@ export function TwinMap({
         maxZoom={18}
         maxPitch={74}
         styles={styles}
-        theme="dark"
       >
         <MapMenu />
         <MapSpotlight ring={site.aoi} />
@@ -1343,7 +1343,7 @@ function Tag({
     <MapMarker longitude={condition.point[0]} latitude={condition.point[1]} anchor="bottom" opacityWhenCovered="1">
       <MarkerContent
         className={`tw-anchor is-${condition.kind}`}
-        style={{ color: levelColors[level], zIndex: open ? 5 : selected ? 4 : dot ? undefined : 2 }}
+        style={{ color: cssPictureColour(levelColors[level]), zIndex: open ? 5 : selected ? 4 : dot ? undefined : 2 }}
       >
         <div
           onPointerEnter={(event) => event.pointerType === 'mouse' && onHover(condition.id)}

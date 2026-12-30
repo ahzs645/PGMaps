@@ -1,5 +1,6 @@
 import { FigureMenu } from '@/components/FigureMenu'
-import { SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { useState } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { wireElevation } from '@pgmaps/geo-toolkit/calculations/power-lines'
@@ -92,7 +93,7 @@ export function SpanChart({ profile, name }: { profile: SpanProfile; name: strin
           })
         }
       >
-        <SectionPlot
+        <CorridorPlot
           label={`${name}: least clearance ${tight.gap.toFixed(1)} m between the wire and ${under}`}
           layers={layers}
           x={[0, profile.length]}

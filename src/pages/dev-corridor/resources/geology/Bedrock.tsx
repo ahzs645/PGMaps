@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { Crosshair, LocateFixed, X } from 'lucide-react'
 import type { MapMouseEvent } from 'maplibre-gl'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { Button } from '@/components/ui/button'
 import { MapMarker, MarkerContent, useMap } from '@/components/ui/map'
 import { MapImageLayer } from '@/components/ui/map-layers'
@@ -17,7 +18,9 @@ import {
   type Overview,
   type Reading,
 } from './grid'
-import overviewUrl from './bedrock.json?url'
+import { corridorData } from '../../corridorData'
+
+const overviewUrl = corridorData('resources/geology/bedrock.json')
 
 export function useBedrock(enabled: boolean, selected: string | null, omitted: string[]) {
   const register = useRegister<Overview>(enabled ? overviewUrl : null)
@@ -109,7 +112,9 @@ export function BedrockRecord({ reading, close }: { reading: Reading; close: () 
     <section className="rc-record" aria-label="Bedrock sample" aria-live="polite">
       <header>
         <div>
-          <small style={{ color: rock?.tint }}>{rock?.group ?? 'No mapped class'}</small>
+          <small style={{ color: rock ? cssPictureColour(rock.tint) : undefined }}>
+            {rock?.group ?? 'No mapped class'}
+          </small>
           <h2>{code ?? 'No bedrock reading'}</h2>
         </div>
         <Button variant="ghost" size="icon-field" aria-label="Clear bedrock sample" onClick={close}>

@@ -1,6 +1,8 @@
 import { useId } from 'react'
 import { FigureMenu } from '@/components/FigureMenu'
-import { SECTION_TIP, SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { usePictureLight } from '@/lib/theme/picture'
+import { SECTION_TIP, sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../../shell/CorridorPlot'
 import { inks, lostThrough, years, type Summary } from './grid'
 import { ha } from './Overview'
 
@@ -13,12 +15,13 @@ export function LossHistory({
   year: number
   onYear: (year: number) => void
 }) {
+  const light = usePictureLight()
   const instructions = useId()
   const title = 'Annual BC tree cover loss above 30% canopy in 2000'
   const annual = years.map((x, i) => ({ x, y: summary.lossHa[i] }))
   const layers: Layer[] = annual.map((point, i) => ({
     kind: 'stems',
-    color: point.x === year ? '#f8fcff' : inks[i],
+    color: point.x === year ? (light ? '#1f2937' : '#f8fcff') : inks[i],
     opacity: point.x > year ? 0.45 : 1,
     size: 10,
     points: [point],
@@ -53,7 +56,7 @@ export function LossHistory({
         <span id={instructions} className="sr-only">
           Use the left and right arrows to inspect annual losses. Press Enter or Space to select a year on the map.
         </span>
-        <SectionPlot
+        <CorridorPlot
           label={title}
           describedBy={instructions}
           className="has-[:focus-visible]:bg-white/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-white/60"
@@ -65,7 +68,6 @@ export function LossHistory({
           rules={rules}
           xAxis={{ ticks: [2000, 2005, 2010, 2015, 2020, 2025].map((value) => ({ value, label: String(value) })) }}
           yAxis={{ ticks: [] }}
-          ink={{ text: '#abb6be' }}
           stops={[2000, ...years]}
           describe={(x) => describe(x ?? year)}
           tip={describe}

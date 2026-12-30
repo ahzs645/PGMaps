@@ -20,8 +20,9 @@ import {
 } from './model'
 import { initial, patch, settings } from './route'
 import { makeSheets } from './sheets'
+import { corridorFile } from '@/pages/dev-corridor/testing/corridorFile'
 
-const packed = readFileSync('src/pages/dev-corridor/screening/bc.bin.gz')
+const packed = readFileSync(corridorFile('screening/bc.bin.gz'))
 const grid = decode(gunzipSync(packed))
 
 // Off-mask, wind only, solar only, both, distant, protected + steep, slope boundary,

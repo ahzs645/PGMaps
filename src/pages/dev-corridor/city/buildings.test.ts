@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { PlaneGeometry, Ray, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { cityBuildings } from './buildings'
@@ -6,11 +5,12 @@ import { meshIndex } from './meshIndex'
 import type { CityBuilding, CityData } from './sceneData'
 import type { BuildingArchive } from './history'
 import { makeGround, sceneUniforms } from './terrain'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const current: CityData = JSON.parse(readFileSync(new URL('./downtown.json', import.meta.url), 'utf8'))
-const archive: BuildingArchive = JSON.parse(readFileSync(new URL('./history/odb-v3.json', import.meta.url), 'utf8'))
+const current: CityData = corridorJson('city/downtown.json')
+const archive: BuildingArchive = corridorJson('city/history/odb-v3.json')
 const data = { ...current, archive: archive.buildings }
-const ground = makeGround(JSON.parse(readFileSync(new URL('./relief.json', import.meta.url), 'utf8')))
+const ground = makeGround(corridorJson('city/relief.json'))
 
 it.each([false, true])('every triangulated roof faces the sky (archive %s)', (archived) => {
   const { solids, lines } = cityBuildings(data, ground, sceneUniforms(), archived)

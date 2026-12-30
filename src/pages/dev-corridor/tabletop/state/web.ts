@@ -2,24 +2,25 @@ import * as Effect from 'effect/Effect'
 import { powerAssembly, type PowerAssembly } from '@pgmaps/geo-toolkit/calculations/power-assembly'
 import { readFamily, readFailure } from '@/lib/state/reads'
 import { DataFiles } from '@/lib/state/services'
-import downtown from '../../city/downtown.json?url'
 import type { CityData } from '../../city/sceneData'
-import gibraltar from '../grids/gibraltar.json?url'
-import milligan from '../grids/milligan.json?url'
-import willow from '../grids/willow.json?url'
-import highland from '../grids/highland.json?url'
-import fording from '../grids/fording.json?url'
-import gibraltarShade from '../grids/gibraltar.jpg?url'
-import milliganShade from '../grids/milligan.jpg?url'
-import willowShade from '../grids/willow.jpg?url'
-import fordingShade from '../grids/fording.jpg?url'
 import { checkedGrid, isMine, type Ground, type Grid, type Model, type Mine } from '../catalogue'
 import { checkedMap, frame, type SiteMap } from '../landmarks'
+import { corridorData } from '../../corridorData'
+
+const downtown = corridorData('city/downtown.json')
+const gibraltar = corridorData('tabletop/grids/gibraltar.json')
+const milligan = corridorData('tabletop/grids/milligan.json')
+const willow = corridorData('tabletop/grids/willow.json')
+const highland = corridorData('tabletop/grids/highland.json')
+const fording = corridorData('tabletop/grids/fording.json')
+const gibraltarShade = corridorData('tabletop/grids/gibraltar.jpg')
+const milliganShade = corridorData('tabletop/grids/milligan.jpg')
+const willowShade = corridorData('tabletop/grids/willow.jpg')
+const fordingShade = corridorData('tabletop/grids/fording.jpg')
 
 const paths: Record<Mine, string> = { gibraltar, milligan, willow, highland, fording }
-const maps = import.meta.glob<string>('../grids/map-*.json', { eager: true, import: 'default', query: '?url' })
-const photos = import.meta.glob<string>('../grids/photo-*.jpg', { eager: true, import: 'default', query: '?url' })
-export const mapUrl = (site: Mine) => maps['../grids/map-' + site + '.json']
+export const mapUrl = (site: Mine) => corridorData('tabletop/grids/map-' + site + '.json')
+const photoUrl = (scene: string) => corridorData('tabletop/grids/photo-' + scene + '.jpg')
 const shades: Partial<Record<Mine, string>> = {
   gibraltar: gibraltarShade,
   milligan: milliganShade,
@@ -56,7 +57,7 @@ export const photoAtom = readFamily('corridor:tabletop:photo', (scene: string | 
     if (!scene) return null
     const files = yield* DataFiles
     return yield* Effect.tryPromise({
-      try: async (signal) => lightImage(await files.bytes(photos['../grids/photo-' + scene + '.jpg'], signal)),
+      try: async (signal) => lightImage(await files.bytes(photoUrl(scene), signal)),
       catch: readFailure,
     })
   }),

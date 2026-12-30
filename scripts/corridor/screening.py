@@ -54,7 +54,7 @@ QUERIES = {
 PV = ("https://ftp.maps.canada.ca/pub/nrcan_rncan/Solar-energy_Energie-solaire/"
       "photovoltaic_canada_photovoltaique/PPSRMC_CEPESPC_FGP_PGF.zip")
 WIND = "https://globalwindatlas.info/api/gis/country/CAN/wind-speed/100"
-OUT = Path(__file__).resolve().parents[2] / "src/pages/dev-corridor/screening/bc.bin.gz"
+OUT = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/corridor/output/screening/bc.bin.gz"
 
 
 def fetch(path, url):

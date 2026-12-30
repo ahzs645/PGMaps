@@ -1,5 +1,6 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import { Eye, Grid2X2, Layers3, Map, Pin, PinOff, Waypoints, X, MapPin } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import {
   LayerSwitchGroup,
   LayersHideAllButton,
@@ -54,12 +55,16 @@ function layerAt(node: EventTarget | null) {
   return networks.find((k) => k === key) ?? null
 }
 
-export function Key({ items }: { items: readonly { label: string; colour: string }[] }) {
+export function Key({ items }: { items: readonly { label: string; colour: string; light?: string }[] }) {
   return (
     <ul className="city-key">
       {items.map((item) => (
         <li key={item.label}>
-          <i style={{ background: item.colour }} />
+          <i
+            style={{
+              background: item.light ? `light-dark(${item.light}, ${item.colour})` : cssPictureColour(item.colour),
+            }}
+          />
           {item.label}
         </li>
       ))}
@@ -82,14 +87,16 @@ export function CompactNetworkKey({ data, view }: { data: CityData; view: View }
           key={kind}
           className={'is-' + kind}
           style={{
-            color: view.installed === null || first <= view.installed ? NETWORKS[kind].colour : undatedMainColour,
+            color: cssPictureColour(
+              view.installed === null || first <= view.installed ? NETWORKS[kind].colour : undatedMainColour,
+            ),
           }}
         >
           {NETWORKS[kind].key}
         </span>
       ))}
       {view.installed !== null && visible.some(({ undated }) => undated) && (
-        <span style={{ color: undatedMainColour }}>No year</span>
+        <span style={{ color: cssPictureColour(undatedMainColour) }}>No year</span>
       )}
     </div>
   )
@@ -142,7 +149,7 @@ export function CityLayers({
         <svg width="19" height="7" aria-hidden="true">
           <path
             d="M0,3.5H20"
-            stroke={colour}
+            style={{ stroke: cssPictureColour(colour) }}
             strokeWidth="2"
             strokeDasharray={dash > 0 ? dash / 3 + ' 2' : undefined}
           />
@@ -167,7 +174,7 @@ export function CityLayers({
               ? formatNumber(data.archive.length) + ' / ' + formatNumber(data.buildings.length)
               : formatNumber(data[key].length),
     unavailable: key === 'shadows' && view.split !== null ? 'Building shadows pause during comparison' : undefined,
-    swatch: <span className="city-swatch" style={{ background: colour }} />,
+    swatch: <span className="city-swatch" style={{ background: cssPictureColour(colour) }} />,
     onVisibleChange: set(key),
   }))
   const permitLayer = view.completed !== null ? 'completions' : 'permits'
@@ -180,7 +187,7 @@ export function CityLayers({
       visible: view.shown.completions,
       onVisibleChange: set('completions'),
       status: view.shown.completions ? report.count + ' files' : undefined,
-      swatch: <span className="city-swatch" style={{ background: COMPLETION_COLOUR }} />,
+      swatch: <span className="city-swatch" style={{ background: cssPictureColour(COMPLETION_COLOUR) }} />,
     })
   else
     surface.push({
@@ -216,7 +223,7 @@ export function CityLayers({
     description,
     status: formatNumber(count),
     visible: view.shown[key],
-    swatch: <span className="city-swatch" style={{ background: colour }} />,
+    swatch: <span className="city-swatch" style={{ background: cssPictureColour(colour) }} />,
     onVisibleChange: set(key),
   }))
   if (data.bikeways?.length)
@@ -240,7 +247,7 @@ export function CityLayers({
       status: layer ? formatNumber(layer.cells.length) + ' cells' : 'Unavailable',
       visible: !!layer && view.shown[key],
       unavailable: layer ? undefined : 'The street fixture grid could not be loaded.',
-      swatch: <span className="city-swatch" style={{ background: colour }} />,
+      swatch: <span className="city-swatch" style={{ background: cssPictureColour(colour) }} />,
       onVisibleChange: set(key),
     }
   })

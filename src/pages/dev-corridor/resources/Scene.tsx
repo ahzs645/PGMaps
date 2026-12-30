@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { surroundMask } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { MapEffects, type MapEffect } from '@pgmaps/geo-toolkit/map/map-effects'
 import { glowingLine, lightBeam, marchingLine, pulseAt } from '@pgmaps/geo-toolkit/map/map-effect-drawings'
+import { lightPictureColour, usePictureLight } from '@/lib/theme/picture'
 import { useMap, type MapRef } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer, MapLineLayer, MapTerrain } from '@/components/ui/map-layers'
 import { SatelliteImagery, type ImageryBasemap } from '@/components/ui/map-satellite-imagery'
@@ -25,16 +26,63 @@ import { regionalStops } from './stops'
 import { useTurbineSymbols } from './generation/symbols'
 import type { Turbine } from './generation/turbine'
 
-const dark: maplibregl.StyleSpecification = {
+const ground = (colour: string, shade: string, opacity: number): maplibregl.StyleSpecification => ({
   version: 8,
   sources: {},
   layers: [
-    { type: 'background', id: 'ground', paint: { 'background-color': '#152229' } },
-    { type: 'background', id: 'shade', paint: { 'background-color': '#030711', 'background-opacity': 0.19 } },
+    { type: 'background', id: 'ground', paint: { 'background-color': colour } },
+    { type: 'background', id: 'shade', paint: { 'background-color': shade, 'background-opacity': opacity } },
     { type: 'background', id: 'reference', paint: { 'background-opacity': 0 } },
   ],
+})
+export const styles = { dark: ground('#152229', '#030711', 0.19), light: ground('#e3e9ec', '#ffffff', 0.08) }
+/** The relief, the land around B.C. and what is written over the map. */
+const DARK_MAP = {
+  shadow: '#00020c',
+  highlight: '#93afbd',
+  outside: '#04070c',
+  border: '#8cb7ca',
+  power: '#62b8e9',
+  ring: '#e4f2fb',
+  chosen: '#e9f6ff',
+  edge: '#0b1017',
+  dam: '#ffca78',
+  damEdge: '#171718',
+  label: 'rgba(7,13,18,0.93)',
+  town: 'rgba(7,13,18,0.66)',
+  dot: '#e3ebf0',
+  text: '#f6faff',
+  townText: '#c0d0db',
+  symbol: '#ecf9ff',
+  symbolHalo: '#071419',
+  river: ['#56c8ee', '#e1faff'],
 }
-export const styles = { dark, light: dark }
+const LIGHT_MAP: typeof DARK_MAP = {
+  shadow: '#41586a',
+  highlight: '#ffffff',
+  outside: '#f4f7f8',
+  border: '#5f8294',
+  power: '#1b73a6',
+  ring: '#ffffff',
+  chosen: '#10283d',
+  edge: '#ffffff',
+  dam: '#a35b05',
+  damEdge: '#ffffff',
+  label: 'rgba(255,255,255,0.95)',
+  town: 'rgba(255,255,255,0.78)',
+  dot: '#3f5563',
+  text: '#10283d',
+  townText: '#3f5563',
+  symbol: '#10283d',
+  symbolHalo: '#ffffff',
+  river: ['#1583b0', '#0b4f74'],
+}
+type MapInk = typeof DARK_MAP
+/** Marks over satellite imagery keep their bright colours: the photo is as dark on either page. */
+function useMapInk(satellite: boolean) {
+  const light = usePictureLight() && !satellite
+  return { light, ink: light ? LIGHT_MAP : DARK_MAP }
+}
 const dem = {
   tiles: [TERRARIUM_TILE_URL],
   encoding: 'terrarium' as const,
@@ -126,6 +174,7 @@ export function Landscape({
     mask.geometry.coordinates.push(...border.slice(1))
     return { type: 'FeatureCollection', features: [mask] }
   }, [border])
+  const { ink } = useMapInk(surface.base === 'satellite')
   const power = useMemo(() => lineData(grid?.paths ?? []), [grid])
   return (
     <>
@@ -136,17 +185,17 @@ export function Landscape({
         exaggeration={1.5}
         hillshade={surface.shown && surface.base === 'map'}
         terrain={surface.terrain}
-        hillshadeShadowColor="#00020c"
-        hillshadeHighlightColor="#93afbd"
+        hillshadeShadowColor={ink.shadow}
+        hillshadeHighlightColor={ink.highlight}
         hillshadeIntensity={0.76}
       />
       <SatelliteImagery visible={surface.shown && surface.base === 'satellite'} beforeId="shade" />
       <MapFillLayer
         data={boundary}
         sourceKey="resource-boundary"
-        fillColor="#04070c"
+        fillColor={ink.outside}
         fillOpacity={['interpolate', ['linear'], ['zoom'], 5, 0.84, 8, 0]}
-        lineColor="#8cb7ca"
+        lineColor={ink.border}
         lineOpacity={0.58}
         lineWidth={['interpolate', ['linear'], ['zoom'], 5, 1, 8, 0]}
         visible={surface.boundary}
@@ -156,7 +205,7 @@ export function Landscape({
       <MapLineLayer
         data={power}
         sourceKey="resource-transmission"
-        color="#62b8e9"
+        color={ink.power}
         width={['interpolate', ['linear'], ['zoom'], 4, 1, 11, 2.2]}
         opacity={0.82}
         visible={!!grid && surface.grid}
@@ -167,10 +216,17 @@ export function Landscape({
   )
 }
 
-type MarksProps = { year: number; rows: Site[]; selected?: Site; choose: (row: Site) => void; interactive: boolean }
+type MarksProps = {
+  year: number
+  rows: Site[]
+  selected?: Site
+  choose: (row: Site) => void
+  interactive: boolean
+  ink: MapInk
+}
 const sheetLayer = 'resource-mapsheets'
 /** Keep the geometry in place. A change of year touches only the affected columns' feature states. */
-function Columns({ cells, year, rows, selected, choose, interactive }: MarksProps & { cells: Cell[] }) {
+function Columns({ cells, year, rows, selected, choose, interactive, ink }: MarksProps & { cells: Cell[] }) {
   const { map, isLoaded } = useMap()
   const previous = useRef(new Map<string, string>())
   const current = useRef(new Map<string, Site>())
@@ -243,7 +299,7 @@ function Columns({ cells, year, rows, selected, choose, interactive }: MarksProp
     const latest = new Map<string, string>()
     current.current = new Map(rows.map((row) => [row.id, row]))
     for (const row of rows) {
-      const tint = selected?.id === row.id ? '#e9f6ff' : row.tint
+      const tint = selected?.id === row.id ? ink.chosen : row.tint
       const signature = tint + row.value
       latest.set(row.id, signature)
       if (previous.current.get(row.id) !== signature) {
@@ -254,7 +310,7 @@ function Columns({ cells, year, rows, selected, choose, interactive }: MarksProp
       if (!latest.has(id)) map.removeFeatureState({ source: sheetLayer, id })
     }
     previous.current = latest
-  }, [map, isLoaded, rows, selected, data])
+  }, [map, isLoaded, rows, selected, data, ink])
   useEffect(() => {
     if (!map || !isLoaded || !interactive) return
     const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, offset: 12, className: 'rc-tip' })
@@ -292,7 +348,7 @@ function Columns({ cells, year, rows, selected, choose, interactive }: MarksProp
   return null
 }
 
-function SitePoints({ rows, selected, choose, interactive }: Omit<MarksProps, 'rows'> & { rows: EnergyMarker[] }) {
+function SitePoints({ rows, selected, choose, interactive, ink }: Omit<MarksProps, 'rows'> & { rows: EnergyMarker[] }) {
   const data = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -322,7 +378,7 @@ function SitePoints({ rows, selected, choose, interactive }: Omit<MarksProps, 'r
         sourceKey="resource-sites"
         data={data}
         color={['get', 'tint']}
-        strokeColor="#e4f2fb"
+        strokeColor={ink.ring}
         radius={['get', 'radius']}
         strokeOpacity={0.73}
         strokeWidth={1}
@@ -352,7 +408,7 @@ function SitePoints({ rows, selected, choose, interactive }: Omit<MarksProps, 'r
 
 /** Exploration diamonds, smelter squares and the five model sites retain
  * the native circle layer for hit testing, highlighting and tooltips. */
-function miningSymbols(rows: Site[]): MapEffect {
+function miningSymbols(rows: Site[], ink: MapInk): MapEffect {
   const sites = rows.filter((row) => models[row.id] || siteShape(row.group))
   return ({ context: ctx, project }) => {
     for (const row of sites) {
@@ -366,7 +422,7 @@ function miningSymbols(rows: Site[]): MapEffect {
         if (shape === 'diamond') ctx.rotate(Math.PI / 4)
         const size = shape === 'diamond' ? 8 : 11
         ctx.fillStyle = row.tint
-        ctx.strokeStyle = '#0b1017'
+        ctx.strokeStyle = ink.edge
         ctx.lineWidth = 1.3
         ctx.fillRect(-size / 2, -size / 2, size, size)
         ctx.strokeRect(-size / 2, -size / 2, size, size)
@@ -384,10 +440,10 @@ function miningSymbols(rows: Site[]): MapEffect {
 
 /** The crest is a screen symbol at the recorded dam point. Its size and
  * orientation carry no surveyed height, length or flow information. */
-function damSymbols(dams: Site[]): MapEffect {
+function damSymbols(dams: Site[], ink: MapInk): MapEffect {
   return ({ context, project, width, height }) => {
-    context.fillStyle = '#ffca78'
-    context.strokeStyle = '#171718'
+    context.fillStyle = ink.dam
+    context.strokeStyle = ink.damEdge
     context.lineWidth = 1.5
     for (const dam of dams) {
       const point = project(...dam.at)
@@ -414,7 +470,14 @@ function damSymbols(dams: Site[]): MapEffect {
 
 /** Pin first, then featured records, then town names. The shared layout
  * tries several placements so close neighbours can both be identified. */
-function captions(focus: Site[], placesOn: boolean, selected?: Site, pinHeight?: () => number, mode?: Mode): MapEffect {
+function captions(
+  ink: MapInk,
+  focus: Site[],
+  placesOn: boolean,
+  selected?: Site,
+  pinHeight?: () => number,
+  mode?: Mode,
+): MapEffect {
   return ({ context: ctx, project, width, height, map }) => {
     const visible = map.getZoom() < 9 ? focus.filter((row) => row.id !== selected?.id) : []
     if (selected) visible.unshift(selected)
@@ -448,18 +511,18 @@ function captions(focus: Site[], placesOn: boolean, selected?: Site, pinHeight?:
         ctx.lineWidth = 1
         ctx.stroke()
       }
-      ctx.fillStyle = row ? 'rgba(7,13,18,0.93)' : 'rgba(7,13,18,0.66)'
+      ctx.fillStyle = row ? ink.label : ink.town
       ctx.fillRect(left, top, w, box.height)
       if (row) {
         ctx.fillStyle = row.tint
         ctx.fillRect(left, top, 2, box.height)
       } else {
-        ctx.fillStyle = '#e3ebf0'
+        ctx.fillStyle = ink.dot
         ctx.beginPath()
         ctx.arc(x, y, 2, 0, 2 * Math.PI)
         ctx.fill()
       }
-      ctx.fillStyle = row ? '#f6faff' : '#c0d0db'
+      ctx.fillStyle = row ? ink.text : ink.townText
       ctx.fillText(name, left + 6, top + 13)
       if (model) {
         ctx.fillStyle = '#9adeff'
@@ -482,23 +545,23 @@ function captions(focus: Site[], placesOn: boolean, selected?: Site, pinHeight?:
 }
 /** An energy-source symbol above the selected community. Its size and
  * animation are independent of turbine dimensions, weather and output. */
-function awardSymbol(project: Award): MapEffect {
+function awardSymbol(project: Award, ink: MapInk): MapEffect {
   return ({ context: ctx, project: pixel, time }) => {
     const point = pixel(...project.at)
     if (!point) return
     ctx.translate(point[0], point[1] - 85)
     ctx.lineCap = 'round'
-    ctx.shadowColor = '#071419'
+    ctx.shadowColor = ink.symbolHalo
     ctx.shadowBlur = 4
     ctx.lineWidth = 2
-    ctx.strokeStyle = '#ecf9ff'
+    ctx.strokeStyle = ink.symbol
     ctx.beginPath()
     ctx.moveTo(0, 0)
     ctx.lineTo(0, 25)
     ctx.stroke()
     if (project.kind === 'Wind') {
       ctx.rotate(time * 0.75)
-      ctx.fillStyle = '#effbff'
+      ctx.fillStyle = ink.symbol
       for (let i = 0; i < 3; i++) {
         ctx.rotate((2 * Math.PI) / 3)
         ctx.beginPath()
@@ -521,8 +584,11 @@ function awardSymbol(project: Award): MapEffect {
   }
 }
 
+const onLight = (row: Site): Site => ({ ...row, tint: lightPictureColour(row.tint) })
+
 export function Marks(
-  props: MarksProps & {
+  given: Omit<MarksProps, 'ink'> & {
+    satellite: boolean
     cells?: Cell[]
     mode: Mode
     labels: boolean
@@ -531,14 +597,24 @@ export function Marks(
     turbines?: Turbine[]
   },
 ) {
-  const { mode, cells, rows, selected, labels, year, playing } = props
-  const wind = useTurbineSymbols(props.turbines, selected?.id, rows, props.choose, props.interactive)
+  const { mode, cells, labels, year, playing, satellite, choose: chosen } = given
+  const { light, ink } = useMapInk(satellite)
+  // The register keeps each record's own colour. Only what this map draws is darkened for a light one.
+  const rows = useMemo(() => (light ? given.rows.map(onLight) : given.rows), [light, given.rows])
+  const selected = useMemo(
+    () => given.selected && (light ? onLight(given.selected) : given.selected),
+    [light, given.selected],
+  )
+  const records = useMemo(() => new Map(given.rows.map((row) => [row.id, row])), [given.rows])
+  const choose = useCallback((row: Site) => chosen(records.get(row.id) ?? row), [chosen, records])
+  const props = { ...given, rows, selected, choose, ink }
+  const wind = useTurbineSymbols(props.turbines, selected?.id, rows, choose, props.interactive, light)
   const points = useMemo(
     () => (mode === 'future' || mode === 'run-of-river' ? energyMarkers(rows, selected) : rows),
     [mode, rows, selected],
   )
   const effects = useMemo(() => {
-    if (wind && mode === 'turbines') return [wind.effect, captions([], labels, selected, wind.pinHeight)]
+    if (wind && mode === 'turbines') return [wind.effect, captions(ink, [], labels, selected, wind.pinHeight)]
     const focus =
       mode === 'mines' || mode === 'geology'
         ? rows.filter((r) => models[r.id])
@@ -566,21 +642,21 @@ export function Marks(
     for (const stream of selected?.river?.streams ?? []) {
       for (const line of stream.lines) {
         lights.push(
-          glowingLine(line, '#56c8ee', 2.8),
-          marchingLine(line, { color: '#e1faff', width: 1.6, speed: -18, dash: [7, 12] }),
+          glowingLine(line, ink.river[0], 2.8),
+          marchingLine(line, { color: ink.river[1], width: 1.6, speed: -18, dash: [7, 12] }),
         )
       }
     }
     if (selected) lights.push(lightBeam(selected.at, selected.tint), pulseAt(selected.at, selected.tint, 31))
-    if (selected?.award) lights.push(awardSymbol(selected.award))
-    if (mode === 'mines' || mode === 'geology') lights.push(miningSymbols(rows))
+    if (selected?.award) lights.push(awardSymbol(selected.award, ink))
+    if (mode === 'mines' || mode === 'geology') lights.push(miningSymbols(rows, ink))
     if (mode === 'stations') {
       const dams = rows.filter((row) => row.structure === 'dams')
-      if (dams.length) lights.push(damSymbols(dams))
+      if (dams.length) lights.push(damSymbols(dams, ink))
       if (wind) lights.push(wind.effect)
     }
-    return [...lights, captions(labels ? focus : [], labels, selected, wind?.pinHeight, mode)]
-  }, [mode, rows, points, selected, labels, year, playing, wind])
+    return [...lights, captions(ink, labels ? focus : [], labels, selected, wind?.pinHeight, mode)]
+  }, [mode, rows, points, selected, labels, year, playing, wind, ink])
   return (
     <>
       {cells ? <Columns {...props} cells={cells} /> : !props.hidePoints && <SitePoints {...props} rows={points} />}

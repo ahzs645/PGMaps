@@ -5,8 +5,9 @@ import { toGeo } from './cityModel'
 import { areaHa } from './features'
 import { withParcelYears, optionalParcelYears } from './parcelYears'
 import type { CityData, Outline, XY } from './sceneData'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const base: CityData = JSON.parse(readFileSync(new URL('./downtown.json', import.meta.url), 'utf8'))
+const base: CityData = corridorJson('city/downtown.json')
 const years = JSON.parse(readFileSync(new URL('./parcel-years.json', import.meta.url), 'utf8'))
 const city = withParcelYears(base, years)
 const [west, north, east, south] = city.bounds

@@ -1,5 +1,6 @@
 import { FigureMenu } from '@/components/FigureMenu'
-import { SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { levelColors, type TwinCondition } from './model'
 import { Section } from './parts'
 import { slopeGround } from './slope'
@@ -34,7 +35,7 @@ export function SlopeSection({ condition }: { condition: TwinCondition }) {
           sectionFigure({ title, xLabel: 'Offset from the pipe (m, left is negative)', unit: 'Elevation (m)', layers })
         }
       >
-        <SectionPlot
+        <CorridorPlot
           label={`${title}, falling ${Math.round(fall)} m`}
           layers={layers}
           x={[-200, 200]}
@@ -48,7 +49,6 @@ export function SlopeSection({ condition }: { condition: TwinCondition }) {
               { value: 200, label: '200 m right', anchor: 'end' },
             ],
           }}
-          ink={{ text: '#8c9196' }}
           stops={section.map(({ offset }) => offset)}
           describe={(at) => {
             const row = section.find(({ offset }) => offset === (at ?? 0)) ?? pipe

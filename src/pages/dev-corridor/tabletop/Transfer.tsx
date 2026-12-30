@@ -46,7 +46,7 @@ export function ExportDialog({ plate, close }: { plate: Plate; close: () => void
     }
   }
   return (
-    <DialogShell title="Download tabletop model" subtitle={name} theme="dark" size="md" onClose={close}>
+    <DialogShell title="Download tabletop model" subtitle={name} size="md" onClose={close}>
       <div className="tt-dialog">
         <SegmentedControl<Format>
           label="Model format"

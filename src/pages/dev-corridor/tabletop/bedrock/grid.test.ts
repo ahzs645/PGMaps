@@ -1,13 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { rockTypes } from '../../resources/geology/grid'
 import type { Grid, Mine, NodeXY } from '../catalogue'
 import { bedrockAt, bedrockPixels, bedrockSource, checkedBedrock, type BedrockFile } from './grid'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const terrain = (site: Mine): Grid =>
-  JSON.parse(readFileSync(new URL('../grids/' + site + '.json', import.meta.url), 'utf8'))
-const geology = (site: Mine): BedrockFile =>
-  JSON.parse(readFileSync(new URL('./' + site + '.json', import.meta.url), 'utf8'))
+const terrain = (site: Mine): Grid => corridorJson('tabletop/grids/' + site + '.json')
+const geology = (site: Mine): BedrockFile => corridorJson('tabletop/bedrock/' + site + '.json')
 
 // Stable picks independently checked against the BCGS polygons in the projected terrain frame.
 const fixtures: [Mine, number, number, NodeXY, number, string, string][] = [

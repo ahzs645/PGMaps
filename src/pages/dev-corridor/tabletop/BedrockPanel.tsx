@@ -5,12 +5,12 @@ import { bedrockAt, type Bedrock } from './bedrock/grid'
 import type { Grid, NodeXY } from './catalogue'
 import { bedrockRead, noBedrock } from './state/bedrock'
 import type { Viewpoint } from './landmarks'
+import { corridorData } from '../corridorData'
 
-const extracts = import.meta.glob<string>('./bedrock/*.json', { eager: true, import: 'default', query: '?url' })
 export function useBedrock(grid: Grid | null) {
   const read = useRead(
     useMemo(
-      () => (grid ? bedrockRead({ grid, url: extracts['./bedrock/' + grid.site + '.json'] }) : noBedrock),
+      () => (grid ? bedrockRead({ grid, url: corridorData('tabletop/bedrock/' + grid.site + '.json') }) : noBedrock),
       [grid],
     ),
   )

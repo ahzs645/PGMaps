@@ -27,7 +27,9 @@ import shapely as geo
 from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "src/pages/dev-corridor/city/downtown.json"
+OUT = ROOT / "vendor/bcdatamapper/datascrapers/corridor/output/city/downtown.json"
+# Kept in this repository, empty until BC Assessment permits publishing the years.
+PARCEL_YEARS = ROOT / "src/pages/dev-corridor/city/parcel-years.json"
 ASSESSMENT = (
     ROOT / "vendor/bcdatamapper/datascrapers/bc/assessment/output/parcels.geojson"
 )
@@ -497,5 +499,5 @@ if __name__ == "__main__":
     years = separate_years(scene)
     print("Parcel years", len(years["pairs"]))
     print("Utility paths", dict(Counter(m["kind"] for m in scene["mains"])))
-    write_data(OUT.with_name("parcel-years.json"), years)
+    write_data(PARCEL_YEARS, years)
     write_data(OUT, scene)

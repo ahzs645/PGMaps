@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAtom } from '@effect/atom-react'
 import type { StyleSpecification } from 'maplibre-gl'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { MapMenu } from '@/components/ui/map-essentials'
 import { Map, MapMarker, MarkerContent, useMap, type MapRef } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
@@ -317,7 +318,7 @@ function Alerts({ scene, highlight, openPanel, layers, compact, sidebar, frame }
           <MapMarker key={id} longitude={point[0]} latitude={point[1]} anchor="bottom">
             <MarkerContent
               className={`cw-anchor ${expanded ? 'cw-expanded' : ''} ${selected ? 'cw-selected' : ''}`}
-              style={{ color }}
+              style={{ color: cssPictureColour(color) }}
             >
               <div ref={labelMarker} className="cw-hit" onMouseEnter={enter} onMouseLeave={leave}>
                 {(!selected || !expanded) && (
@@ -374,7 +375,6 @@ export function CorridorBasemap({
       maxZoom={maxZoom}
       maxPitch={72}
       styles={pg ? pgStyles : styles}
-      theme="dark"
     >
       <MapMenu />
       {children}

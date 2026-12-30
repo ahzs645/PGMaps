@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { annotation, drawSelection } from './annotations'
@@ -8,9 +7,10 @@ import { networkPath } from './networkPath'
 import { cityPicking } from './picking'
 import type { CityData, CityMain, XY } from './sceneData'
 import { makeGround, meshHeight, sceneUniforms } from './terrain'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const current: CityData = JSON.parse(readFileSync(new URL('./downtown.json', import.meta.url), 'utf8'))
-const ground = makeGround(JSON.parse(readFileSync(new URL('./relief.json', import.meta.url), 'utf8')))
+const current: CityData = corridorJson('city/downtown.json')
+const ground = makeGround(corridorJson('city/relief.json'))
 
 it('sizes each ribbon after dropping duplicate points and avoids the reserved 16-bit restart index', () => {
   const flat = makeGround({ origin: current.origin, side: 2, spacing: 200, elevations: [0, 0, 0, 0] })

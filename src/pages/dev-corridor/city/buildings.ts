@@ -9,6 +9,7 @@ import {
   Vector2,
 } from 'three'
 import { colourYear } from './cityModel'
+import { lightPictureColour } from '@/lib/theme/picture'
 import { drapeFootprint } from './roofDrape'
 import type { CityData, XY } from './sceneData'
 import { cutaway, type CityUniforms, type Ground } from './terrain'
@@ -92,7 +93,7 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
       attribute vec3 info, ageColour;
       varying vec3 at, colour;
       varying float shade, depth, pick, isVisible;
-      uniform float cutoff, selected, age;
+      uniform float cutoff, selected, age, paper;
       uniform vec3 sun;
       void main(){
         at=position;
@@ -101,7 +102,8 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
         pick=1.-step(.25,abs(info.x-selected));
         isVisible=step(info.y,cutoff);
         shade=info.z*(.84+.32*smoothstep(0.,.05,sun.y)*max(dot(normal,sun),0.));
-        vec3 material=mix(vec3(.19,.41,.54),vec3(.36,.66,.78),smoothstep(.50,1.,info.z));
+        float roof=smoothstep(.50,1.,info.z);
+        vec3 material=mix(mix(vec3(.19,.41,.54),vec3(.36,.66,.78),roof),mix(vec3(.60,.70,.77),vec3(.90,.945,.97),roof),paper);
         colour=mix(material,ageColour,age);
         gl_Position=projectionMatrix*v;
       }`,
@@ -120,13 +122,14 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
         #endif
         float sliced = opening(at.xz);
         float far = horizon(depth);
-        vec3 emissive=vec3(1.,.83,.41);
+        vec3 emissive=mix(vec3(1.,.83,.41),vec3(.93,.52,.02),paper);
         #if WIRE
-          vec3 line=mix(vec3(.24,.70,.89),colour*1.23,age);
+          vec3 line=mix(mix(vec3(.24,.70,.89),vec3(.36,.52,.63),paper),colour*mix(1.23,.72,paper),age);
           vec3 c=mix(line,emissive,pick);
           float a=mix((.64+.20*light)*(1.-sliced*.77),1.,pick);
         #else
-          vec3 c=mix(colour*(.18+shade*(.42+.31*light)),emissive*(.4+.54*shade),pick);
+          float lit=mix(.18+shade*(.42+.31*light),(.66+.34*shade)*(.88+.12*light),paper);
+          vec3 c=mix(colour*lit,emissive*(.4+.54*shade),pick);
           float a=mix(.98-sliced*.88,.93,pick);
         #endif
         #if ARCHIVED
@@ -139,5 +142,22 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
   const lines = new LineSegments(outline, shader(true))
   solids.renderOrder = 6
   lines.renderOrder = 7
-  return { solids, lines }
+  /** The age colours of a light page are darker. The outlines share the attribute. */
+  function setLight(light: boolean) {
+    const tint = mesh.getAttribute('ageColour')
+    const year = mesh.getAttribute('info')
+    const shades = new Map<number, [number, number, number]>()
+    for (let i = 0; i < tint.count; i++) {
+      const built = year.getY(i)
+      let shade = shades.get(built)
+      if (!shade) {
+        const dark = colourYear(built || null)
+        const hex = parseInt((light ? lightPictureColour(dark) : dark).slice(1), 16)
+        shades.set(built, (shade = [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]))
+      }
+      tint.setXYZ(i, ...shade)
+    }
+    tint.needsUpdate = true
+  }
+  return { solids, lines, setLight }
 }

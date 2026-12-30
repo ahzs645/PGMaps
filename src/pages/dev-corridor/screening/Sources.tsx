@@ -15,7 +15,6 @@ export function Sources({ grid, result: r, close }: { grid: Grid; result: Result
     <DialogShell
       title="Data and method"
       subtitle={'British Columbia · Government layers retrieved ' + grid.date}
-      theme="dark"
       onClose={close}
       expandable
     >

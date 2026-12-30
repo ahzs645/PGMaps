@@ -1,5 +1,7 @@
 import { useLayoutEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, RotateCcw, X } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
+import { formatNumber } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { useElementSize } from '@/hooks/useElementSize'
 import {
@@ -16,7 +18,6 @@ import {
   MISSING,
   NO_HEIGHT,
   STEEP,
-  fmt,
   km2,
   share,
   centre,
@@ -44,9 +45,11 @@ export function Steps({ result: r, settings, go }: StoryProps) {
           aria-current={settings.stage === s ? 'step' : undefined}
           onClick={() => go(s)}
         >
-          <span style={{ color: accents[i] }}>{tag(i)}</span>
+          <span style={{ color: cssPictureColour(accents[i]) }}>{tag(i)}</span>
           <strong>{names[i]}</strong>
-          <small>{s === 'exclusions' ? '−' + fmt(r.parks + r.steep) + ' km²' : share(values[i], r.area)}</small>
+          <small>
+            {s === 'exclusions' ? '−' + formatNumber(r.parks + r.steep) + ' km²' : share(values[i], r.area)}
+          </small>
         </Button>
       ))}
     </nav>
@@ -82,7 +85,7 @@ export function Story({ result: r, settings: v, go }: StoryProps) {
       'Annual solar yield',
       km2(r.sunny) +
         ' reach ' +
-        fmt(v.solar) +
+        formatNumber(v.solar) +
         ' kWh per kWp installed. The threshold uses the lower edge of each yield band.',
     ],
     [
@@ -145,7 +148,7 @@ export function Story({ result: r, settings: v, go }: StoryProps) {
         {links.map(([title, body], index) => (
           <article key={title} aria-hidden={index !== i}>
             <h2>
-              <span style={{ color: accents[index] }}>{tag(index)} / 06</span> {title}
+              <span style={{ color: cssPictureColour(accents[index]) }}>{tag(index)} / 06</span> {title}
             </h2>
             <p>{body}</p>
           </article>
@@ -167,20 +170,20 @@ export function Story({ result: r, settings: v, go }: StoryProps) {
 export function Legend({ result: r, settings: v }: Omit<StoryProps, 'go'>) {
   const keys: Record<Stage, string[][]> = {
     terrain: [
-      ['#183b48', 'Lowland'],
-      ['#8ed0c8', 'High country'],
+      ['#183b48', 'Lowland', '#5b7d84'],
+      ['#8ed0c8', 'High country', '#dce7e3'],
     ],
     wind: [
-      ['#986538', 'Below threshold'],
+      ['#986538', 'Below threshold', '#e2c7a8'],
       [accents[1], 'Wind ≥ ' + v.wind.toFixed(1) + ' m/s'],
     ],
     solar: [
-      ['#994165', 'Below threshold'],
-      [accents[2], 'Solar ≥ ' + fmt(v.solar) + ' kWh/kWp'],
+      ['#994165', 'Below threshold', '#e8c0d0'],
+      [accents[2], 'Solar ≥ ' + formatNumber(v.solar) + ' kWh/kWp'],
     ],
     lines: [
       ['#cef3ff', 'Transmission'],
-      ['#326880', 'Within ' + v.distance + ' km'],
+      ['#326880', 'Within ' + v.distance + ' km', '#86b4c7'],
       [accents[3], 'Meets resource test'],
     ],
     exclusions: [
@@ -194,12 +197,12 @@ export function Legend({ result: r, settings: v }: Omit<StoryProps, 'go'>) {
       ...(v.resource === 'either' ? [['#fffada', 'Both']] : []),
     ],
   }
-  if (v.stage !== 'terrain' && r.unknown) keys[v.stage].push(['#969fa7', 'No data'])
+  if (v.stage !== 'terrain' && r.unknown) keys[v.stage].push(['#969fa7', 'No data', '#aeb7bd'])
   return (
     <div className="bc-legend" aria-label="Current layer key">
-      {keys[v.stage].map(([color, label]) => (
+      {keys[v.stage].map(([color, label, light]) => (
         <span key={label}>
-          <i style={{ background: color }} />
+          <i style={{ background: light ? `light-dark(${light}, ${color})` : cssPictureColour(color) }} />
           {label}
         </span>
       ))}
@@ -239,11 +242,11 @@ export function Cell({
             : 'Passes this screen'
   const rows = [
     ['Wind at 100 m', speed === MISSING ? 'No data' : (speed / 10).toFixed(1) + ' m/s', WIND],
-    ['Solar per year', pv ? fmt(pv) + '–' + fmt(pv + 100) + ' kWh/kWp' : 'No data', SOLAR],
+    ['Solar per year', pv ? formatNumber(pv) + '–' + formatNumber(pv + 100) + ' kWh/kWp' : 'No data', SOLAR],
     ['Nearest line', grid.reach[cell] > 1000 ? '>100 km' : '≤' + (grid.reach[cell] / 10).toFixed(1) + ' km', NEAR],
     ['Mean slope', slope === MISSING ? 'No data' : (slope / 2).toFixed(1) + '°', STEEP],
     ['BC protected', grid.flags[cell] & PROTECTED ? 'Inside' : 'Outside', PARK],
-    ['Elevation', grid.metres[cell] === NO_HEIGHT ? 'No data' : fmt(grid.metres[cell]) + ' m', 0],
+    ['Elevation', grid.metres[cell] === NO_HEIGHT ? 'No data' : formatNumber(grid.metres[cell]) + ' m', 0],
   ] as const
   return (
     <section className="bc-cell" aria-label="Grid cell inspection">

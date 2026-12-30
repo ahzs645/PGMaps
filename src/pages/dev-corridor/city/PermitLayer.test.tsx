@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { RegistryContext } from '@effect/atom-react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { Mesh, PerspectiveCamera, PlaneGeometry } from 'three'
@@ -12,6 +11,7 @@ import type { CityData } from './sceneData'
 import { completionSites, permitSites } from './state/permitSites'
 import { permitStems } from './stems'
 import { makeGround } from './terrain'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
 vi.mock('@/components/ui/styled-select', async (actual) => ({
   ...(await actual<typeof import('@/components/ui/styled-select')>()),
@@ -62,8 +62,8 @@ it('keeps duplicate files and orders addresses and completion years consistently
 })
 
 it('counts only downtown matches on the actual 2012–2026 extract', () => {
-  const base: CityData = JSON.parse(readFileSync(new URL('./downtown.json', import.meta.url), 'utf8'))
-  const raw = JSON.parse(readFileSync(new URL('./completions/completed.json', import.meta.url), 'utf8'))
+  const base: CityData = corridorJson('city/downtown.json')
+  const raw = corridorJson('city/completions/completed.json')
   const completions = readCompletions(base, raw)!
   const data = { ...base, completions }
   expect(completionSites(data, 2012)).toHaveLength(1)
@@ -102,10 +102,12 @@ it('uses colour and picking for the active permit mode, ignoring stale and hidde
     completed: 2021,
     shown: { ...DEFAULT_VIEW.shown, buildings: false, completions: true },
   }
-  drawing.update(completed)
+  drawing.update(completed, false)
   expect(drawing.tips.material.color.getHexString()).toBe('ff91b8')
   expect(drawing.stems.material.color.getHexString()).toBe('ff91b8')
   expect(drawing.tips.geometry.getAttribute('position').getY(0)).toBe(completed[0].height)
+  drawing.update(completed, true)
+  expect(drawing.tips.material.color.getHexString()).not.toBe('ff91b8')
   const point = pick.project(city.addresses[0].at, completed[0].height)
   const at = pick.locate(point)!
   const hit = (v: View) => pick.hit(point, at, v, [0, 0], false, completed)
@@ -114,14 +116,14 @@ it('uses colour and picking for the active permit mode, ignoring stale and hidde
   expect(hit({ ...view, shown: { ...view.shown, completions: false } })).toBeNull()
   const current = { ...view, completed: null, shown: { ...view.shown, permits: true } }
   expect(hit(current)).toBeNull()
-  drawing.update(issued)
+  drawing.update(issued, false)
   expect(drawing.stems.material.color.getHexString()).toBe('ffffff')
   expect(drawing.tips.material.color.getHexString()).toBe('ffffff')
   expect(pick.hit(pick.project(city.addresses[0].at), at, current, [0, 0], true, issued)).toEqual({
     kind: 'addresses',
     index: 0,
   })
-  drawing.update([])
+  drawing.update([], false)
   expect(drawing.stems.visible || drawing.tips.visible).toBe(false)
   camera.position.set(0, 20, 200)
   camera.lookAt(0, 0, 0)

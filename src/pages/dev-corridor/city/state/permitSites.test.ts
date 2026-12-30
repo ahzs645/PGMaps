@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { lastRead } from '@/lib/state/results'
 import { settled, settledValue, testRegistry } from '@/lib/state/testing'
-import { permitReport } from '../live/readings'
+import { permitReport } from '@/lib/feeds/cityPermits'
 import type { CityData } from '../sceneData'
 import { cityReadingTime } from './liveReadings'
 import { permitLocations, permitSites } from './permitSites'

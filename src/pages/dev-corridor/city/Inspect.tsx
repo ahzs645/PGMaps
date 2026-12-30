@@ -11,7 +11,7 @@ import type { CityData } from './sceneData'
 import { AtAddress } from './PermitLayer'
 import { Departures, type StopTimes } from './StopTimes'
 import { placeDetails, BIKEWAYS } from './amenities'
-import { pgDay } from './live/readings'
+import { pgDay } from '@/lib/pgTime'
 import { ARCHIVE_SOURCE } from './history'
 import type { PermitSite } from './state/permitSites'
 
@@ -20,7 +20,6 @@ export function FindPlace({ data, close, go }: { data: CityData; close: () => vo
   const search = useMemo(() => makeSearch(data), [data])
   return (
     <SearchPalette
-      theme="dark"
       open
       onOpenChange={(open) => {
         if (!open) close()
@@ -209,7 +208,7 @@ const cityLicence =
 export function Sources({ data, close }: { data: CityData; close: () => void }) {
   const count = data.buildings.filter((b) => b.year !== null).length
   return (
-    <DialogShell theme="dark" title="Prince George live city" subtitle="Sources, coverage and controls" onClose={close}>
+    <DialogShell title="Prince George live city" subtitle="Sources, coverage and controls" onClose={close}>
       <div className="city-notes">
         <h3>Explore downtown</h3>
         <p>

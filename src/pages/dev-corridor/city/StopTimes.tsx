@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Route } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { Button } from '@/components/ui/button'
 import { useRead } from '@/lib/state/web/hooks'
 import { isAmenity, type Place } from './amenities'
 import { nextDepartures, type Departure, type DepartureBoard } from './departures'
-import scheduleUrl from './departures/schedule.json?url'
 import { timetable, noTimetable } from './state/timetable'
 import { ROUTE_COLOUR } from './tripLine'
+import { corridorData } from '../corridorData'
+
+const scheduleUrl = corridorData('city/departures/schedule.json')
 
 function tripKey(id: string, ride: Departure) {
   return [id, ride.serviceDay, ride.time, ride.route, ride.headsign].join('|')
@@ -89,14 +92,19 @@ export function Departures({ times, reveal }: { times: NonNullable<StopTimes>; r
                   {item.route}
                   {item.headsign && ' · ' + item.headsign}
                 </span>
-                <Route size={14} aria-hidden="true" style={{ color: traced ? ROUTE_COLOUR : undefined }} />
+                <Route
+                  size={14}
+                  aria-hidden="true"
+                  style={{ color: traced ? cssPictureColour(ROUTE_COLOUR) : undefined }}
+                />
               </Button>
             )
           })}
           <p>
             {active ? (
               <>
-                <i style={{ background: ROUTE_COLOUR }} /> Route {active.route} from this stop within the city view.
+                <i style={{ background: cssPictureColour(ROUTE_COLOUR) }} /> Route {active.route} from this stop within
+                the city view.
               </>
             ) : (
               'Choose a departure to see its route where mapped.'

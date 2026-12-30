@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format'
 import { albersToLngLat, lngLatToAlbers } from '@pgmaps/geo-toolkit/bc-albers'
 
 /** See scripts/corridor/screening.py. BC Albers, top-left origin, one km per side. */
@@ -218,8 +219,6 @@ export function screen(grid: Grid, limits: Limits) {
   }
 }
 export type Result = ReturnType<typeof screen>
-const integer = new Intl.NumberFormat('en-CA')
-export const fmt = (value: number) => integer.format(value)
-export const km2 = (value: number) => fmt(value) + ' km²'
+export const km2 = (value: number) => formatNumber(value) + ' km²'
 export const share = (value: number, area: number) =>
   value > 0 && (value * 100) / area < 0.05 ? '<0.1%' : ((100 * value) / area).toFixed(1) + '%'

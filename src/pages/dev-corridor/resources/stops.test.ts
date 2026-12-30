@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { annual, sitesFor, type Data, type Mode } from './model'
 import { peakGross, regionalStops, related } from './stops'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const read = (file: string) => JSON.parse(readFileSync(new URL('./' + file + '.json', import.meta.url), 'utf8'))
+const read = (file: string) => corridorJson('resources/' + file + '.json')
 const data: Data = {
   mines: read('mines'),
   energy: read('energy'),

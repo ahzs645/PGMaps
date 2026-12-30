@@ -10,7 +10,7 @@ from pyproj import CRS
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from prepare import NRS, SITES, bc_samples, read_dem
+from prepare import DATA, NRS, SITES, bc_samples, read_dem
 
 OLD_TILE = "bc_093n020_xli1m_utm10_2021.tif"
 OLD_URL = f"{NRS}/093/093n/2021/dem/{OLD_TILE}"
@@ -89,7 +89,7 @@ def alignment_check(older, newer, full, step):
 def build(cache):
     site = "milligan"
     west, north, columns, rows, step, sheets = SITES[site]
-    grid = json.loads((HERE.parent/"grids/milligan.json").read_text())
+    grid = json.loads((DATA/"grids/milligan.json").read_text())
     frame = dict(site=site, west=west, north=north, columns=columns, rows=rows, step=step, epsg=3157)
     if grid["survey"] != 2025 or any(grid[k] != v for k, v in frame.items()):
         raise ValueError("Recheck the Mount Milligan grid.")
@@ -118,7 +118,7 @@ def build(cache):
     alignment_check(avg, current_avg, full, step)
     result = dict(**frame, olderTile=OLD_TILE, newerTiles=grid["tiles"], nativeCommon=counts[0], runs=runs)
     payload = (json.dumps(result, separators=(",", ":"))+"\n").encode("utf-8")
-    path = HERE/"milligan.json"
+    path = DATA/"surveys/milligan.json"
     if not path.is_file() or path.read_bytes() != payload:
         tmp = path.with_suffix(".tmp")
         tmp.write_bytes(payload)

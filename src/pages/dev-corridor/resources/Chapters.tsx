@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { Button } from '@/components/ui/button'
 import { mineSiteLink, models, type Mode, type Site } from './model'
 import { regions } from './stops'
@@ -97,7 +98,7 @@ export function Chapters({
                   aria-pressed={site === choice}
                   onClick={() => choose(site)}
                 >
-                  <i style={{ background: site.tint }} />
+                  <i style={{ background: cssPictureColour(site.tint) }} />
                   {region(site) ?? site.name.split(' · ')[0]}
                 </button>
                 {model && (

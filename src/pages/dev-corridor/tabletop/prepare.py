@@ -1,6 +1,6 @@
 """Build five PGMaps tabletop crops from open terrain. From this folder run
 python3 prepare.py /path/to/private-cache with GDAL, NumPy, Pillow and pyproj installed.
-Only the smaller display grids and their shade textures belong in git. Delete no source tiles.
+Only the smaller display grids and their shade textures belong in bcdatamapper. Delete no source tiles.
 
 The sites are independent display windows near the NRCan inventory points.
 LidarBC DEM sheets are dated deliveries. No two survey years are blended.
@@ -16,6 +16,8 @@ from PIL import Image
 from osgeo import gdal
 from pyproj import CRS, Transformer
 
+# bcdatamapper publishes the grids at /data/corridor/tabletop.
+DATA = Path(__file__).resolve().parents[4] / "vendor/bcdatamapper/datascrapers/corridor/output/tabletop"
 gdal.UseExceptions()
 gdal.SetConfigOption("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
 gdal.SetConfigOption("GDAL_HTTP_TIMEOUT", "90")
@@ -150,7 +152,7 @@ def compile_site(cache, name, west, north, columns, rows, step, sheets):
                 rows=rows,columns=columns,step=step,survey=survey,tiles=tiles,
                 supported=supported,total=total,
                 dm=[int(round(v*10)) if np.isfinite(v) else None for v in heights.flat])
-    path = Path(__file__).with_name("grids") / (name+".json")
+    path = DATA / "grids" / (name+".json")
     path.parent.mkdir(exist_ok=True)
     if sheets:
         shade(values, path)

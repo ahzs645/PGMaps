@@ -26,7 +26,9 @@ import type { CityData, XY } from '../../src/pages/dev-corridor/city/sceneData'
 
 const root = resolve(import.meta.dirname, '../..')
 const dataPath = createDataSourceResolver(root)
-const cityDir = join(root, 'src/pages/dev-corridor/city')
+const cityDir = join(root, 'vendor/bcdatamapper/datascrapers/corridor/output/city')
+// The lots and stops are inputs of this script alone, so they stay beside its tests.
+const inputs = join(root, 'src/pages/dev-corridor/city/amenities')
 const json = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8'))
 const city = json<CityData>(join(cityDir, 'downtown.json'))
 const { origin, bounds, asOf } = city
@@ -169,7 +171,7 @@ const lots: [string, string, Record<string, string>][] = [
   ],
   ['Canfor Leisure Pool', 'Canfor Leisure Pool', { Access: 'Accessible and senior parking · drop-off and pickup' }],
 ]
-const parkingFile = join(cityDir, 'amenities/parking-lots.json')
+const parkingFile = join(inputs, 'parking-lots.json')
 type Lot = { site: string; rings: Position[][] }
 async function refreshParking(): Promise<Lot[]> {
   const url = new URL(
@@ -210,7 +212,7 @@ for (const [site, label, facts] of lots) {
 
 // A static schedule is a union of stops with scheduled passenger service on at
 // least one day in this feed. The compact extract keeps default builds offline.
-const transitFile = join(cityDir, 'amenities/transit-schedule.json')
+const transitFile = join(inputs, 'transit-schedule.json')
 const gtfsSource = 'https://bct.tmix.se/Tmix.Cap.TdExport.WebApi/gtfs/?operatorIds=22'
 const transit = pg<Point>('transit_bus_stops').filter(
   (f) => inside(local(f.geometry.coordinates)) && clean(f.properties.StopName),

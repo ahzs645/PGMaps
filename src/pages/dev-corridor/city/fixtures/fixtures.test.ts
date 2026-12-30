@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_VIEW, home } from '../cityModel'
 import { itemFrom, sharedView, startFrom } from '../position'
@@ -14,9 +13,10 @@ import {
   type FixtureSheet,
 } from './index'
 import { fixturePoints } from './points'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const frame: CityData = JSON.parse(readFileSync(new URL('../downtown.json', import.meta.url), 'utf8'))
-const raw: unknown = JSON.parse(readFileSync(new URL('./surface.json', import.meta.url), 'utf8'))
+const frame: CityData = corridorJson('city/downtown.json')
+const raw: unknown = corridorJson('city/fixtures/surface.json')
 const sheet = readFixtures(frame, raw)
 
 describe('Street fixture display grid', () => {

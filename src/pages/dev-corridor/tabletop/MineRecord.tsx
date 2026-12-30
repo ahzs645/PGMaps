@@ -5,9 +5,11 @@ import { projectedCrsDefinition } from '@/lib/geo/projectedCrs'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useRegister } from '../resources/state/web'
-import mineRecords from '../resources/mines.json?url'
 import { group, type Mine as RegisterMine } from '../resources/model'
 import { isMine, mines, type Grid, type Mine, type Model, type NodeXY } from './catalogue'
+import { corridorData } from '../corridorData'
+
+const mineRecords = corridorData('resources/mines.json')
 
 export const recordLink = (id: Mine, geology = false) =>
   '?view=mining' + (geology ? '&mode=geology' : '') + '&feature=' + mines[id].feature

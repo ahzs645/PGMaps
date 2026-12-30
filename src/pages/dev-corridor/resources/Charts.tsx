@@ -5,13 +5,14 @@ import { FigureMenu } from '@/components/FigureMenu'
 import { Button } from '@/components/ui/button'
 import type { MapRef } from '@/components/ui/map'
 import type { MapSketchController } from '@/components/ui/map-sketch'
-import { SectionPlot, sectionFigure, SECTION_TIP, type Layer, type LayerPoint } from '@/lib/section'
+import { sectionFigure, SECTION_TIP, type Layer, type LayerPoint } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { historyChart, type HistoryOptions } from './historyChart'
+import { Slider } from '@/components/ui/slider'
 import { fmt, type Annual, type FireSize, type Mode } from './model'
 import { LossHistory } from './loss/History'
 import type { Summary } from './loss/grid'
 
-const ink = { text: '#abb6be' }
 const historyHeight = 76
 const measured = (n: number | null) => (n === null ? 'no record' : fmt(n) + ' ha')
 function History({ onYear, ...options }: HistoryOptions & { onYear: (year: number) => void }) {
@@ -38,7 +39,7 @@ function History({ onYear, ...options }: HistoryOptions & { onYear: (year: numbe
     .map((v) => ({ value: v.year, label: future ? '’' + String(v.year).slice(-2) : String(v.year) }))
   return (
     <FigureMenu build={figure}>
-      <SectionPlot
+      <CorridorPlot
         label={title}
         layers={layers}
         x={[first - 0.5, last + 0.5]}
@@ -48,7 +49,6 @@ function History({ onYear, ...options }: HistoryOptions & { onYear: (year: numbe
         rules={rules}
         xAxis={{ ticks }}
         yAxis={{ ticks: [] }}
-        ink={ink}
         stops={series.map((s) => s.year)}
         describe={(x) => (x === null ? title : describe(x))}
         tip={describe}
@@ -179,13 +179,12 @@ export function Timeline({
           />
         </>
       )}
-      <input
-        type="range"
+      <Slider
         aria-label={future ? 'Fiscal year ending March' : 'History year'}
         min={from}
         max={to}
-        value={year}
-        onChange={(e) => onYear(Number(e.target.value))}
+        value={[year]}
+        onValueChange={([next]) => onYear(next)}
       />
     </section>
   )
@@ -216,7 +215,7 @@ export function SolarPlot({ name, values }: { name: string; values: number[] }) 
         })
       }
     >
-      <SectionPlot
+      <CorridorPlot
         label={title}
         layers={layers}
         x={[0.35, 12.65]}
@@ -224,7 +223,6 @@ export function SolarPlot({ name, values }: { name: string; values: number[] }) 
         height={86}
         inset={{ left: 6, right: 6, bottom: 18, top: 3 }}
         yAxis={{ ticks: [] }}
-        ink={ink}
         xAxis={{ ticks: months.map((s, i) => ({ value: i + 1, label: s[0] })) }}
         stops={months.map((_, i) => i + 1)}
         describe={(x) => (x === null ? title : read(x))}
@@ -298,7 +296,7 @@ export function GroundProfile({
     <div className="rc-profile">
       <h3>Terrain profile</h3>
       <FigureMenu build={() => sectionFigure({ title, description, layers, unit: 'm', xLabel: 'Distance (m)' })}>
-        <SectionPlot
+        <CorridorPlot
           label={title}
           layers={layers}
           x={[0, last.x]}
@@ -306,7 +304,6 @@ export function GroundProfile({
           height={110}
           inset={{ left: 4, right: 4, bottom: 16, top: 6 }}
           yAxis={{ ticks: [] }}
-          ink={ink}
           xAxis={{
             ticks: [
               { value: 0, label: '0' },

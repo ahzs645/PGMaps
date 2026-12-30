@@ -1,0 +1,88 @@
+/* What the Corridor views share. Everything else is the site's own tokens (`src/index.css`): these are the two hues it
+   has no token for, both only for telling data apart. */
+:root {
+  --cv-violet: 262 52% 47%;
+  --cv-pink: 334 68% 41%;
+  --cv-shade: rgb(15 23 42 / 16%);
+}
+.dark {
+  --cv-violet: 261 90% 82%;
+  --cv-pink: 340 100% 76%;
+  --cv-shade: rgb(0 0 0 / 50%);
+}
+/* Words straight on satellite imagery, and the shade behind them: the photo is as dark on a light page. */
+.cw-heading,
+.cw .cw-place,
+.cw .maplibregl-canvas-container::before,
+.tw main:has(.tw-title)::before,
+.tw-title > :is(span, h1, p),
+.tw-name,
+.tw-target,
+.tw-scale {
+  --foreground: 0 0% 98%;
+  --background: 215 32% 7%;
+  color: hsl(var(--foreground));
+}
+.cv-bar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+}
+/* The actions sit at the far end, whatever comes before them. */
+.cv-bar > :last-child {
+  margin-left: auto;
+}
+.cv-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.85rem 0.3rem 0.25rem;
+  border-right: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.cv-back:hover {
+  color: hsl(var(--foreground));
+}
+.cv-bar h1 {
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.cv-view {
+  color: hsl(var(--foreground));
+  height: 2rem;
+  font-size: 0.75rem;
+}
+.cv-bar > :has(> .cv-view) {
+  flex: none;
+  width: 11.5rem;
+}
+@media (max-width: 760px) {
+  .cv-bar {
+    gap: 0.25rem;
+    padding-inline: 0.6rem;
+  }
+  .cv-back {
+    min-height: 2.5rem;
+    padding-inline: 0.2rem 0.5rem;
+  }
+  .cv-bar > :has(> .cv-view) {
+    flex: 0 1 9.5rem;
+    width: auto;
+    min-width: 0;
+  }
+}

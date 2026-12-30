@@ -1,17 +1,17 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { CityData } from '../sceneData'
 import { readCompletions, type CompletionData } from './index'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const city: CityData = JSON.parse(readFileSync(new URL('../downtown.json', import.meta.url), 'utf8'))
+const city: CityData = corridorJson('city/downtown.json')
 const raw: CompletionData & {
   labels: number
   addresses: number
   matched: number
   sceneAsOf: string
   checksum: string
-} = JSON.parse(readFileSync(new URL('./completed.json', import.meta.url), 'utf8'))
+} = corridorJson('city/completions/completed.json')
 
 describe('Municipal new-build permits marked completed', () => {
   it('keeps only civic indices, completion years and permit categories', () => {

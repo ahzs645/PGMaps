@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { NearestFilter } from 'three'
 import { type Grid } from './catalogue'
@@ -6,9 +5,10 @@ import { coverageTexture } from './comparisons'
 import { readDisplay } from './landmarks'
 import { checkedPair, type SurveyFile } from './surveys/pair'
 import { comparisonPlot, pairedTransect, surveyMarker } from './surveyPlot'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const grid: Grid = JSON.parse(readFileSync(new URL('./grids/milligan.json', import.meta.url), 'utf8'))
-const data: SurveyFile = JSON.parse(readFileSync(new URL('./surveys/milligan.json', import.meta.url), 'utf8'))
+const grid: Grid = corridorJson('tabletop/grids/milligan.json')
+const data: SurveyFile = corridorJson('tabletop/surveys/milligan.json')
 const pair = checkedPair(grid, data)
 
 describe('Milligan paired survey display', () => {

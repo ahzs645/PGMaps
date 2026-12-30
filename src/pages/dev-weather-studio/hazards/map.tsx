@@ -1,4 +1,4 @@
-import { usePictureLight } from '../picture'
+import { usePictureLight } from '@/lib/theme/picture'
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'

@@ -7,18 +7,18 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { readArcgisLayer } from '../../vendor/bcdatamapper/datascrapers/lib/arcgis-layer.mjs'
+import { CITY_PERMITS_LAYER } from '../../src/lib/feeds/services'
 import { normalizeStreet } from '../../src/lib/geo/civicAddress'
 import { completionKey, readCompletions, type CompletionData } from '../../src/pages/dev-corridor/city/completions'
-import { pgDay } from '../../src/pages/dev-corridor/city/live/pgTime'
-import type { PermitRecord } from '../../src/pages/dev-corridor/city/live/readings'
+import { pgDay } from '../../src/lib/pgTime'
+import type { PermitRecord } from '../../src/lib/feeds/cityPermits'
 import type { CityData } from '../../src/pages/dev-corridor/city/sceneData'
 import { permitSites } from '../../src/pages/dev-corridor/city/state/permitSites'
 
-const dir = resolve(import.meta.dirname, '../../src/pages/dev-corridor/city')
+const dir = resolve(import.meta.dirname, '../../vendor/bcdatamapper/datascrapers/corridor/output/city')
 const data: CityData = JSON.parse(readFileSync(join(dir, 'downtown.json'), 'utf8'))
 const file = join(dir, 'completions/completed.json')
-const layer =
-  'https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Building_Permit_Applications/FeatureServer/3'
+const layer = CITY_PERMITS_LAYER
 const categories = new Map([
   ['SFD NEW', 'Single-family'],
   ['MULTI NEW', 'Multi-family'],

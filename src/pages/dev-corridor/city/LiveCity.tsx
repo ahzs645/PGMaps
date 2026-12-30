@@ -1,22 +1,17 @@
 import { useEffect, useEffectEvent, useMemo, useReducer, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CloudSun, X } from 'lucide-react'
-import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
+import { CorridorWorkspace } from '../shell/CorridorShell'
 import { useAtomMount } from '@effect/atom-react'
+import { cssPictureColour, usePictureLight } from '@/lib/theme/picture'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { ToolState } from '@/lib/state/web/ToolState'
 import { useRead } from '@/lib/state/web/hooks'
 import { IDLE_SKETCH, sketchReducer } from '@/lib/geo/mapSketch'
 import { Button } from '@/components/ui/button'
 import { CityReadings } from './live/CityReadings'
 import { cityReadingAtom } from './state/liveReadings'
 import { citySceneRead } from './state/scene'
-import city from './downtown.json?url'
 import years from './parcel-years.json?url&no-inline'
-import completions from './completions/completed.json?url'
-import terrain from './relief.json?url'
-import amenities from './amenities/places.json?url'
-import fixtures from './fixtures/surface.json?url'
 import { CityLayers, CompactNetworkKey } from './CityLayers'
 import { usePermitLayer } from './PermitLayer'
 import { useStopTimes } from './StopTimes'
@@ -44,6 +39,13 @@ import {
   type Selection,
 } from './cityModel'
 import type { CityData, Utility, XY } from './sceneData'
+import { corridorData } from '../corridorData'
+
+const city = corridorData('city/downtown.json')
+const completions = corridorData('city/completions/completed.json')
+const terrain = corridorData('city/relief.json')
+const amenities = corridorData('city/amenities/places.json')
+const fixtures = corridorData('city/fixtures/surface.json')
 import './city.css'
 
 const destinations = [
@@ -142,9 +144,23 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
   const permits = report.sites
   const times = useStopTimes(selected?.kind === 'places' ? data.places[selected.index] : undefined, now)
   const trip = times?.paths ?? null
+  const paper = usePictureLight()
   const drawing = useMemo(
-    () => ({ current: data, view, light, selected, focus, measuring, section, cursor: spot, permits, orbit, trip }),
-    [data, view, light, selected, focus, measuring, section, spot, permits, orbit, trip],
+    () => ({
+      current: data,
+      view,
+      light,
+      paper,
+      selected,
+      focus,
+      measuring,
+      section,
+      cursor: spot,
+      permits,
+      orbit,
+      trip,
+    }),
+    [paper, data, view, light, selected, focus, measuring, section, spot, permits, orbit, trip],
   )
   const tour = useMemo(
     () =>
@@ -513,7 +529,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
           <Button size="xs" variant="secondary" className="city-show-record" onClick={() => setSheet('record')}>
             <span className="truncate">{itemTitle(data, selected)}</span>
             {times?.active && (
-              <span className="shrink-0" style={{ color: ROUTE_COLOUR }}>
+              <span className="shrink-0" style={{ color: cssPictureColour(ROUTE_COLOUR) }}>
                 Route {times.active.route}
               </span>
             )}
@@ -619,10 +635,8 @@ function Load() {
 }
 export default function LiveCity() {
   return (
-    <WorkspaceProvider theme="dark" responsive="viewport" placement="viewport" className="h-full">
-      <ToolState>
-        <Load />
-      </ToolState>
-    </WorkspaceProvider>
+    <CorridorWorkspace className="h-full">
+      <Load />
+    </CorridorWorkspace>
   )
 }

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { annual, ignition, route, sitesFor, type Data, type Fire } from '../model'
@@ -20,13 +19,14 @@ import { settledValue, settled, testRegistry } from '@/lib/state/testing'
 import { lastRead } from '@/lib/state/results'
 import { statusAtom, noStatusAtom, registerAtom, noRegisterAtom } from '../state/registers'
 import snapshot from './season.json'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const perimeters: Perimeter[] = JSON.parse(readFileSync(new URL('./perimeters.json', import.meta.url), 'utf8'))
-const small: Perimeter[] = JSON.parse(readFileSync(new URL('./small-outlines.json', import.meta.url), 'utf8'))
-const more: Fire[] = JSON.parse(readFileSync(new URL('./small-incidents.json', import.meta.url), 'utf8'))
-const season: FireSeason = JSON.parse(readFileSync(new URL('./reports-2026.json', import.meta.url), 'utf8'))
+const perimeters: Perimeter[] = corridorJson('resources/fire/perimeters.json')
+const small: Perimeter[] = corridorJson('resources/fire/small-outlines.json')
+const more: Fire[] = corridorJson('resources/fire/small-incidents.json')
+const season: FireSeason = corridorJson('resources/fire/reports-2026.json')
 const data: Data = {
-  fires: JSON.parse(readFileSync(new URL('../fires.json', import.meta.url), 'utf8')),
+  fires: corridorJson('resources/fires.json'),
   mines: null,
   solar: null,
   harvest: null,

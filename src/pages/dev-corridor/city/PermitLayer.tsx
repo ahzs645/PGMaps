@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { FileCheck2 } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { useRead } from '@/lib/state/web/hooks'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
@@ -134,7 +135,7 @@ export function AtAddress({ site }: { site: PermitSite }) {
     }
     return (
       <div className="city-files">
-        <p className="city-record-source" style={{ color: COMPLETION_COLOUR }}>
+        <p className="city-record-source" style={{ color: cssPictureColour(COMPLETION_COLOUR) }}>
           New-build permits completed through {site.through} · {site.files.length}
         </p>
         {Array.from(categories, ([label, count]) => (

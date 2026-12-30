@@ -2,6 +2,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import type { XY } from './sceneData'
+import { pictureColour } from '@/lib/theme/picture'
 import type { Ground } from './terrain'
 import { drapedPath } from './networkPath'
 
@@ -33,5 +34,6 @@ export function departureTrace(ground: Ground) {
     line.visible = positions.length > 0
     if (line.visible) line.geometry.setPositions(positions)
   }
-  return { line, update }
+  const setLight = (light: boolean) => line.material.color.set(pictureColour(ROUTE_COLOUR, light))
+  return { line, update, setLight }
 }

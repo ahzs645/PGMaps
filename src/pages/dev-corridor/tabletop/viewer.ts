@@ -15,6 +15,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { disposeParts, frameLoop, viewPoint } from '@/lib/three/stage'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { models, sampleAt, type NodeXY, type Profile } from './catalogue'
 import { type Plate, nodePoint } from './model'
@@ -84,7 +85,6 @@ export function viewer(
   const drape = grid && surface instanceof Mesh ? comparisons(grid, surface) : null
   let width = 0,
     height = 0,
-    id = 0,
     then = 0
   const pen = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: '#f9f5cf', depthTest: false }))
   pen.renderOrder = 1
@@ -101,8 +101,7 @@ export function viewer(
   controls.maxZoom = subject.id === 'span' ? 15 : 6
   controls.minPolarAngle = 0.005
   controls.maxPolarAngle = Math.PI * 0.495
-  const draw = (time: number) => {
-    id = 0
+  const loop = frameLoop((time) => {
     for (const marker of markers) marker.scale.setScalar(1 / Math.max(1, camera.zoom))
     if (controls.autoRotate) {
       controls.update(Math.min(0.08, Math.max(0, (time - then) / 1000)))
@@ -122,9 +121,9 @@ export function viewer(
       }
       renderer.render(scene, camera)
     }
-  }
+  })
   function wake() {
-    if (!id && !document.hidden) id = requestAnimationFrame(draw)
+    if (!document.hidden) loop.request()
   }
   let fitted: [NodeXY, NodeXY] | undefined
   function halt() {
@@ -171,10 +170,7 @@ export function viewer(
   const click = (e: MouseEvent) => {
     if (!grid || !surface || dragged || e.button !== 0) return
     const rect = canvas.getBoundingClientRect()
-    ray.setFromCamera(
-      new Vector2((2 * (e.clientX - rect.left)) / rect.width - 1, 1 - (2 * (e.clientY - rect.top)) / rect.height),
-      camera,
-    )
+    ray.setFromCamera(viewPoint(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height), camera)
     const hit = ray.intersectObject(surface, false)[0]
     if (!hit) return
     const k = models[grid.site].scale / grid.step
@@ -319,11 +315,8 @@ export function viewer(
       controls.removeEventListener('start', halt)
       controls.removeEventListener('change', wake)
       controls.dispose()
-      cancelAnimationFrame(id)
-      for (const part of [shadow, pen, ...markers]) {
-        part.geometry.dispose()
-        part.material.dispose()
-      }
+      loop.stop()
+      disposeParts([shadow, pen, ...markers])
       light.shadow.dispose()
       drape?.dispose()
       scene.remove(root)

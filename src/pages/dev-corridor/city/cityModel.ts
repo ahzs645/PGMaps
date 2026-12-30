@@ -3,7 +3,7 @@ import { solarEvents, sunPosition, zonedClock, zonedTime } from '@pgmaps/geo-too
 import type { CityBuilding, CityMain, Utility, XY } from './sceneData'
 import { placeKeys } from './placeLayers'
 import { fixtureKinds } from './fixtures'
-import { pgZoneAt } from './live/pgTime'
+import { pgZoneAt } from '@/lib/pgTime'
 
 export interface Relief {
   origin: XY

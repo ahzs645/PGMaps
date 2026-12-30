@@ -113,13 +113,13 @@ export function perimeterFilter(year: number, omitted: string[], previous: boole
   ]
 }
 
-export function perimeterPaint(year: number, omitted: string[], previous: boolean, overTen = false) {
+export function perimeterPaint(year: number, omitted: string[], previous: boolean, overTen = false, light = false) {
   const active = ['==', ['get', 'year'], year]
   return {
     filter: perimeterFilter(year, omitted, previous, overTen),
-    fillColor: ['case', active, ['get', 'tint'], '#9bafba'],
+    fillColor: ['case', active, ['get', 'tint'], light ? '#7c909c' : '#9bafba'],
     fillOpacity: ['interpolate', ['linear'], ['get', 'year'], year - 5, 0.09, year - 1, 0.31, year, 0.58],
-    lineColor: ['case', active, '#ffdf9a', '#a2adba'],
+    lineColor: ['case', active, ...(light ? ['#7a3b06', '#8496a3'] : ['#ffdf9a', '#a2adba'])],
     lineWidth: ['case', active, 1.3, 0.3],
   }
 }

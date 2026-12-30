@@ -1,11 +1,12 @@
-import { MathUtils, Scene, WebGLRenderer } from 'three'
+import { Color, MathUtils, Scene, SRGBColorSpace, WebGLRenderer } from 'three'
+import { disposeParts, frameLoop, pixelRatio, sizeRenderer } from '@/lib/three/stage'
 import { cityCamera } from './camera'
 import { cityVR } from './xr'
 import { cityBuildings } from './buildings'
 import { cityNetworks } from './networks'
 import { surroundings } from './horizon'
 import { roofShadows } from './shadows'
-import { makeGround, sceneUniforms, terrain } from './terrain'
+import { makeGround, PAPER, sceneUniforms, terrain } from './terrain'
 import { annotation, drawSelection, lettering } from './annotations'
 import { cityPicking } from './picking'
 import { permitStems } from './stems'
@@ -22,6 +23,8 @@ export interface Drawing {
   view: View
   selected: Selection | null
   light: { azimuth: number; altitude: number }
+  /** The city on a light page. */
+  paper: boolean
   focus: Utility | null
   measuring: boolean
   orbit: boolean
@@ -61,21 +64,17 @@ export function mountCity(
   pick: (item: Selection | null, at: XY, pin: boolean) => void,
   failure: () => void,
 ) {
-  let raf = 0,
-    alive = true,
-    width = 0,
+  let width = 0,
     height = 0
-  function paint() {
-    if (alive && !raf) raf = requestAnimationFrame(frame)
-  }
+  const loop = frameLoop(frame)
+  const paint = loop.request
   const scene = new Scene()
   const renderer = new WebGLRenderer({ canvas, alpha: false, antialias: true })
-  renderer.setClearColor(0x050a0e)
   const ground = makeGround(grid)
   const controls = cityCamera(canvas, ground, initial.camera, paint)
   const { camera } = controls
   const u = sceneUniforms()
-  const { solids, lines } = cityBuildings(data, ground, u)
+  const { solids, lines, setLight: lightAges } = cityBuildings(data, ground, u)
   const sizes = cityTextureSizes(canvas.clientWidth, canvas.clientHeight, renderer.capabilities.maxTextureSize)
   const shadows = roofShadows(solids.geometry, u, grid.spacing * (grid.side - 1), sizes.shadows)
   const sheet = terrain(data, ground, u, sizes.terrain, shadows.uniforms)
@@ -101,9 +100,8 @@ export function mountCity(
     if (!earlier) return
     for (const part of [earlier.solids, earlier.lines]) {
       scene.remove(part)
-      part.geometry.dispose()
-      part.material.dispose()
     }
+    disposeParts([earlier.solids, earlier.lines])
     earlier = null
     picking.archive(null)
   }
@@ -123,6 +121,15 @@ export function mountCity(
   ]
   scene.add(...objects)
   let drawing: Drawing | undefined
+  const paperSky = new Color().setRGB(...PAPER, SRGBColorSpace)
+  /** Repaint what is there: a new scheme moves nothing. */
+  function setPaper(paper: boolean) {
+    u.paper.value = +paper
+    renderer.setClearColor(paper ? paperSky : 0x050a0e)
+    lightAges(paper)
+    earlier?.setLight(paper)
+    for (const part of [networks, transit, select, section]) part.setLight(paper)
+  }
   let pointer: XY | null = initial.lens ?? null
   let pending: XY | null = null
   let pressed: { start: XY; id: number } | null = null
@@ -171,8 +178,7 @@ export function mountCity(
     canvas.style.cursor = 'pointer'
   }
   function frame(now: number) {
-    raf = 0
-    if (!drawing || width < 1 || height < 1 || !alive || vr.busy()) return
+    if (!drawing || width < 1 || height < 1 || vr.busy()) return
     controls.frame(now, drawing.orbit)
     const { view, selected } = drawing
     if (pending && !controls.busy()) {
@@ -285,25 +291,25 @@ export function mountCity(
       if (w === width && h === height) return
       width = w
       height = h
-      const dpr = Math.min(1.75, window.devicePixelRatio, Math.sqrt(3100000 / (width * height)))
+      const dpr = pixelRatio(w, h, 1.75, 3100000)
       if (vr.busy()) vr.resize(w, h, dpr)
-      else {
-        renderer.setPixelRatio(dpr)
-        renderer.setSize(w, h, false)
-      }
+      else sizeRenderer(renderer, w, h, 1.75, 3100000)
       networks.resize(w, h, dpr)
       picking.resize(w, h)
       paint()
     },
     draw(next: Drawing) {
       if (next.orbit && !drawing?.orbit) clearPointer()
-      if (next.permits !== drawing?.permits) markers.update(next.permits)
+      const repaint = next.paper !== drawing?.paper
+      if (repaint) setPaper(next.paper)
+      if (repaint || next.permits !== drawing?.permits) markers.update(next.permits, next.paper)
       if (next.trip !== drawing?.trip) transit.update(next.trip)
       const { view, light, selected } = next
       if (next.current.archive !== drawing?.current.archive) {
         releaseEarlier()
         if (next.current.archive) {
           earlier = cityBuildings(next.current, ground, earlierUniforms, true)
+          earlier.setLight(next.paper)
           picking.archive(earlier.solids)
           scene.add(earlier.solids, earlier.lines)
         }
@@ -315,10 +321,10 @@ export function mountCity(
         if (next.cursor) dots.push(next.cursor)
         section.update(path, dots, 3)
       }
-      if (!drawing || drawing.view !== view || drawing.measuring !== next.measuring) {
+      if (repaint || !drawing || drawing.view !== view || drawing.measuring !== next.measuring) {
         if (drawing?.view.locked && !view.locked) pointer = drawing.view.locked
         if (drawing && drawing.view.mode !== view.mode) pointer = null
-        sheet.update(view)
+        sheet.update(view, next.paper)
       }
       drawing = next
       resetTip()
@@ -338,20 +344,16 @@ export function mountCity(
       paint()
     },
     dispose() {
-      alive = false
+      loop.stop()
       vr.dispose()
       events.abort()
-      cancelAnimationFrame(raf)
       window.clearTimeout(inspectTimer)
       controls.dispose()
       releaseEarlier()
       names.dispose()
       shadows.dispose()
       sheet.dispose()
-      for (const obj of objects) {
-        obj.geometry.dispose()
-        obj.material.dispose()
-      }
+      disposeParts(objects)
       renderer.dispose()
       delete canvas.dataset.ready
     },

@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { sitesFor, type Data, type Mode } from './model'
 import { networkFor, shows, structures, toggleStructure } from './network'
 import { related } from './stops'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
 const data: Data = {
-  energy: JSON.parse(readFileSync(new URL('./energy.json', import.meta.url), 'utf8')),
+  energy: corridorJson('resources/energy.json'),
   mines: null,
   harvest: null,
   fires: null,

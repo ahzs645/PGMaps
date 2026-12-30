@@ -12,17 +12,20 @@ import Papa from 'papaparse'
 import { checkedSchedule, pgOffsetMinutes, type CallRow } from '../../src/pages/dev-corridor/city/departures'
 import { fromGeo } from '../../src/pages/dev-corridor/city/cityModel'
 import type { XY } from '../../src/pages/dev-corridor/city/sceneData'
-import { pgDay, PG_ZONE } from '../../src/pages/dev-corridor/city/live/readings'
+import { pgDay, PG_ZONE } from '../../src/lib/pgTime'
 import type { AmenitySheet } from '../../src/pages/dev-corridor/city/amenities'
 
-const city = resolve(import.meta.dirname, '../../src/pages/dev-corridor/city')
+const city = resolve(import.meta.dirname, '../../vendor/bcdatamapper/datascrapers/corridor/output/city')
 const sheet: AmenitySheet = JSON.parse(readFileSync(join(city, 'amenities/places.json'), 'utf8'))
 const { origin, bounds } = sheet
 const ids = new Set(
   sheet.places.filter((p) => p.amenity === 'transit').map((p) => Object.fromEntries(p.facts)['Stop ID']),
 )
 const pinned: { first: string; last: string; sha256: string; stops: Record<string, { routes: string[] }> } = JSON.parse(
-  readFileSync(join(city, 'amenities/transit-schedule.json'), 'utf8'),
+  readFileSync(
+    resolve(import.meta.dirname, '../../src/pages/dev-corridor/city/amenities/transit-schedule.json'),
+    'utf8',
+  ),
 )
 const file = process.argv[2]
 if (!file || file.startsWith('--')) throw Error('Pass the Prince George static GTFS ZIP path, then optionally --check.')

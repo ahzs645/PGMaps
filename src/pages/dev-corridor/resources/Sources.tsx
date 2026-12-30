@@ -1,6 +1,6 @@
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { themes, type Theme } from './model'
-import { service as fireStatus } from './fire/current'
+import { BCWS_ACTIVE_FIRES_LAYER as fireStatus } from '@/lib/feeds/services'
 
 const ca = 'https://open.canada.ca/data/en/dataset/'
 const bc = 'https://catalogue.data.gov.bc.ca/dataset/'
@@ -58,12 +58,7 @@ const common: [string, string][] = [
 ]
 export function Sources({ theme, onClose }: { theme: Theme; onClose: () => void }) {
   return (
-    <DialogShell
-      title="How to read this map"
-      subtitle={themes[theme].title + ' · British Columbia'}
-      theme="dark"
-      onClose={onClose}
-    >
+    <DialogShell title="How to read this map" subtitle={themes[theme].title + ' · British Columbia'} onClose={onClose}>
       <div className="space-y-4 px-5 pb-6 text-sm leading-relaxed">
         <p>
           Choose a topic and select a map feature or search the list. The table exports the visible categories. Layers

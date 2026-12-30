@@ -6,7 +6,7 @@ import sys
 import numpy as np
 from osgeo import gdal, ogr, osr
 
-from build import HERE, SITES
+from build import DATA, SITES
 
 
 def reference(layer, grid):
@@ -53,10 +53,10 @@ def verify(cache):
     labels = json.loads((cache / "labels.json").read_bytes())["features"]
     unknown = [f["properties"]["BEDROCK_UNIT_ID"] for f in labels if not f["properties"]["ROCK_CLASS"]]
     for site in SITES:
-        grid = json.loads((HERE.parent / "grids" / (site+".json")).read_bytes())
+        grid = json.loads((DATA / "grids" / (site+".json")).read_bytes())
         expected = reference(source.GetLayer(), grid)
         expected[np.isin(expected, unknown)] = 0
-        file = json.loads((HERE / (site+".json")).read_bytes())
+        file = json.loads((DATA / "bedrock" / (site+".json")).read_bytes())
         ids = np.array([0] + [unit["id"] for unit in file["units"]])
         indexes = np.array([np.repeat(r[1::2], np.diff([0]+r[::2])) for r in file["runs"]])
         mismatch = np.count_nonzero(ids[indexes] != expected)

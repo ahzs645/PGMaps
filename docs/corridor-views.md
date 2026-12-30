@@ -1,5 +1,7 @@
 # Corridor maps and tabletop models
 
+> **Generated files.** The generators below write into the `vendor/bcdatamapper` submodule, under `datascrapers/corridor/output`, and the site loads them from `/data/corridor/` ([data hosts](data-hosts.md)). A file name without a folder means the one there. Commit and publish a new edition in bcdatamapper before PGMaps asks for it. The small manifests and `parcel-years.json` stay beside their readers in `src/pages/dev-corridor`.
+
 Use **Explore BC maps** in the [corridor](/dev/corridor) sidebar, **More** on a phone, or the search palette. Leaving the [corridor replay](corridor-twin.md) also leaves its scenario clock.
 
 | View                                             | Start here                                                                          | Try this                                                                                                                                   |

@@ -1,22 +1,10 @@
 .geo-toolkit .bc-screen {
-  --background: 207 33% 5%;
-  --foreground: 190 23% 95%;
-  --secondary: 205 22% 14%;
-  --secondary-foreground: 195 27% 95%;
-  --muted-foreground: 208 12% 68%;
-  --accent: 205 20% 19%;
-  --accent-foreground: 190 20% 95%;
-  --border: 207 18% 19%;
-  --input: 207 24% 22%;
-  --primary: 165 65% 71%;
-  --primary-foreground: 195 40% 9%;
   --bc-line: hsl(var(--border));
-  --bc-mint: #87e9d3;
-  --bc-note: #a3b4bf;
-  --bc-panel: #0b1319;
+  --bc-mint: hsl(var(--link));
+  --bc-note: hsl(var(--muted-foreground));
+  --bc-panel: hsl(var(--card));
   color: hsl(var(--foreground));
-  color-scheme: dark;
-  background: #060d12;
+  background: hsl(var(--card));
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
@@ -63,27 +51,11 @@
   align-items: center;
 }
 .bc-header {
-  min-height: 54px;
-  gap: 1.25rem;
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--bc-line);
-  background: #091016;
   color: var(--bc-note);
-  font-size: 12px;
 }
 .bc-header a,
 .bc-point-link {
   gap: 0.5rem;
-}
-.bc-header .bc-brand strong {
-  font-size: 15px;
-  font-weight: 620;
-  letter-spacing: -0.025em;
-  color: hsl(var(--foreground));
-}
-.bc-header-label {
-  padding-left: 1.25rem;
-  border-left: 1px solid var(--bc-line);
 }
 .bc-content {
   display: grid;
@@ -182,16 +154,16 @@
   gap: clamp(9px, 1.55vh, 18px);
 }
 .bc-filters .bc-wind {
-  --tone: #ffb454;
+  --tone: hsl(var(--warning));
 }
 .bc-filters .bc-solar {
-  --tone: #ff81ae;
+  --tone: hsl(var(--cv-pink));
 }
 .bc-filters .bc-reach {
-  --tone: #88cef8;
+  --tone: hsl(var(--link));
 }
 .bc-filters .bc-slope {
-  --tone: #c4a9ff;
+  --tone: hsl(var(--cv-violet));
 }
 .bc-range label,
 .bc-range label + span {
@@ -223,7 +195,12 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: radial-gradient(ellipse 75% 60% at 47% 42%, #0e2932 0%, #091820 44%, #060d12 92%);
+  background: radial-gradient(
+    ellipse 75% 60% at 47% 42%,
+    hsl(var(--secondary)) 0%,
+    hsl(var(--card)) 44%,
+    hsl(var(--card)) 92%
+  );
 }
 .bc-map-controls,
 .bc-legend,
@@ -272,17 +249,17 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #fff;
+  background: hsl(var(--foreground));
   box-shadow:
-    0 0 0 2px #0a1a20,
-    0 0 0 3px #bcfff3,
-    0 0 14px #88ffee;
+    0 0 0 2px var(--cv-shade),
+    0 0 0 3px hsl(var(--link)),
+    0 0 14px hsl(var(--link));
 }
 .bc-pin i::after {
   content: '';
   height: var(--fall, 0);
   width: 1px;
-  background: linear-gradient(#fff, #ddfff770);
+  background: linear-gradient(hsl(var(--foreground)), hsl(var(--foreground) / 44%));
   position: absolute;
   top: 50%;
   left: 50%;
@@ -296,8 +273,8 @@
   padding: 0.3rem 0.4rem;
   border-radius: 0.25rem;
   font-size: 11px;
-  color: #f3fffc;
-  background: #041419db;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background) / 86%);
 }
 .bc-scale {
   position: absolute;
@@ -356,8 +333,8 @@
 }
 .bc-steps button[aria-current] {
   border-left-color: var(--bc-mint);
-  background: #88ecd512;
-  color: #f2fffc;
+  background: hsl(var(--link) / 7%);
+  color: hsl(var(--foreground));
 }
 .bc-steps button span {
   font-size: 11px;
@@ -375,7 +352,7 @@
   justify-content: center;
   gap: 0.4rem 1.25rem;
   flex-wrap: wrap;
-  color: #bbcad0;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   padding: 10px 12px 16px;
 }
@@ -434,7 +411,7 @@
 }
 .bc-captions p {
   font-size: 13px;
-  color: #bdcbd3;
+  color: hsl(var(--muted-foreground));
   max-width: 85ch;
 }
 .bc-board footer {
@@ -453,9 +430,9 @@
   width: 285px;
   padding: 14px 16px;
   border-radius: 0.5rem;
-  border: 1px solid #344952;
-  background: #0b171ff7;
-  box-shadow: 0 8px 36px #0006;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background) / 97%);
+  box-shadow: 0 8px 36px var(--cv-shade);
   font-size: 12px;
 }
 .bc-cell header,
@@ -493,7 +470,7 @@
   color: var(--bc-mint);
 }
 .bc-cell .no {
-  color: #fe9a87;
+  color: hsl(var(--danger));
 }
 @media (min-width: 881px) and (min-height: 541px) {
   .bc-board:has(.bc-cell) {
@@ -692,9 +669,6 @@
   }
   .bc-map-controls {
     padding: 10px 12px 2px;
-  }
-  .bc-header-label {
-    display: none;
   }
 }
 @media (max-width: 570px) {

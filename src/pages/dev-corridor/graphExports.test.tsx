@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import type { ReactElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -9,6 +8,7 @@ import { IDLE_SKETCH } from '@/lib/geo/mapSketch'
 import { paletteContrast } from '@/lib/paletteScale'
 import { figureArtwork, figureFile, readAnalysis } from '@/lib/reportFigure'
 import { SectionPlot } from '@/lib/section'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { CompactNetworkKey } from './city/CityLayers'
 import { DEFAULT_VIEW, sectionOf, toGeo, undatedMainColour, type Relief, type View } from './city/cityModel'
 import { readCompletions } from './city/completions'
@@ -20,10 +20,10 @@ import { LossHistory } from './resources/loss/History'
 import { SurveyPanel } from './tabletop/SurveyPanel'
 import { pairedTransect } from './tabletop/surveyPlot'
 import { checkedPair, surveySources } from './tabletop/surveys/pair'
+import { corridorJson } from './testing/corridorFile'
 
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 
-const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 let screen: ReactTestRenderer
 afterEach(() => act(() => screen.unmount()))
 
@@ -46,8 +46,8 @@ function report() {
   return { figure, panel: figure.panels[0], svg }
 }
 
-const base: CityData = read('./city/downtown.json')
-const completions = readCompletions(base, read('./city/completions/completed.json'))!
+const base: CityData = corridorJson('city/downtown.json')
+const completions = readCompletions(base, corridorJson('city/completions/completed.json'))!
 function years(view: Partial<View>, data: CityData = { ...base, completions }) {
   return mount(
     <AgeDock
@@ -114,7 +114,7 @@ it('shows the compact grey key only for undated sections in the visible, year-fi
   expect(unknown()).toBeUndefined()
   const view = { ...DEFAULT_VIEW, installed: 1955 }
   act(() => screen.update(key(view)))
-  expect(unknown()?.props.style.color).toBe(undatedMainColour)
+  expect(unknown()?.props.style.color).toBe(cssPictureColour(undatedMainColour))
   const shown = { ...view.shown, water: false, storm: false }
   act(() => screen.update(key({ ...view, installed: 2025, shown })))
   expect(unknown()).toBeUndefined()
@@ -141,7 +141,7 @@ it('counts current outlines by parcel year without implying separate constructio
 })
 
 it('writes one elevation per station to CSV even though the profile also shades the ground', async () => {
-  const grid: Relief = read('./city/relief.json')
+  const grid: Relief = corridorJson('city/relief.json')
   const profile = sectionOf(grid, [grid.origin, toGeo([140, 0], grid.origin)])!
   mount(
     <ProfileDock
@@ -162,7 +162,7 @@ it('writes one elevation per station to CSV even though the profile also shades 
 })
 
 it.each([2000, 2024])('keeps the %i loss marker and licences with no invented observation for 2000', (year) => {
-  const summary: Summary = read('./resources/loss/canopy-loss.json')
+  const summary: Summary = corridorJson('resources/loss/canopy-loss.json')
   const onYear = vi.fn()
   const plot = mount(<LossHistory summary={summary} year={year} onYear={onYear} />)
   const { figure, panel, svg } = report()
@@ -183,7 +183,10 @@ it.each([2000, 2024])('keeps the %i loss marker and licences with no invented ob
 it.each(['', 'line-25-110-25-150'])(
   'exports paired and difference surveys for section "%s" with gaps intact',
   (focus) => {
-    const data = checkedPair(read('./tabletop/grids/milligan.json'), read('./tabletop/surveys/milligan.json'))
+    const data = checkedPair(
+      corridorJson('tabletop/grids/milligan.json'),
+      corridorJson('tabletop/surveys/milligan.json'),
+    )
     const transect = pairedTransect(data, focus)!
     const survey = { data, transect, loading: false, failure: undefined, error: '', retry: vi.fn() }
     const setDifference = vi.fn()

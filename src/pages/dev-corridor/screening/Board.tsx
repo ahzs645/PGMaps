@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type P
 import { Navigation2, Layers3, Map as MapIcon, Minus, Plus, Scan, LocateFixed } from 'lucide-react'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { usePictureLight } from '@/lib/theme/picture'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { stages, at, type Grid, type Result } from './model'
@@ -29,6 +30,7 @@ export function Board({
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [fallback, setFallback] = useState(false)
   const { width, height } = useElementSize(host)
+  const light = usePictureLight()
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
   const canvas = useRef<HTMLCanvasElement>(null)
   const map = useRef<HTMLCanvasElement>(null)
@@ -40,7 +42,7 @@ export function Board({
   const tier = stages.indexOf(settings.stage)
   const plan = settings.plan || fallback
   const show = useEffectEvent(() => {
-    display.current?.change({ width, height, tier, focus, plan, result, motion: !reduced })
+    display.current?.change({ width, height, tier, focus, plan, result, light, motion: !reduced })
   })
   useEffect(() => {
     if (!canvas.current || !map.current || !north.current || !bar.current || !pin.current) return
@@ -57,7 +59,7 @@ export function Board({
   }, [grid])
   useEffect(() => {
     show()
-  }, [width, height, tier, focus, plan, result, reduced])
+  }, [width, height, tier, focus, plan, result, reduced, light])
 
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
   function start(e: PointerEvent<HTMLDivElement>) {

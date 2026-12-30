@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, LocateFixed, Pause, Play, X } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { formatNumber } from '@/lib/format'
 import { FigureMenu } from '@/components/FigureMenu'
-import { SectionPlot, sectionFigure, SECTION_TIP, type Layer } from '@/lib/section'
+import { sectionFigure, SECTION_TIP, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { Slider } from '@/components/ui/slider'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -219,7 +221,7 @@ export function AgeDock({
       {mains && expanded && (
         <div className="city-year-legend">
           {annual.map(({ kind: key }) => (
-            <span key={key} className={'is-' + key} style={{ color: NETWORKS[key].colour }}>
+            <span key={key} className={'is-' + key} style={{ color: cssPictureColour(NETWORKS[key].colour) }}>
               {NETWORKS[key].key}
             </span>
           ))}
@@ -245,7 +247,7 @@ export function AgeDock({
               <span id={instructions} className="sr-only">
                 Use the left and right arrows to inspect annual counts. Press Enter or Space to set the cutoff year.
               </span>
-              <SectionPlot
+              <CorridorPlot
                 label={title}
                 describedBy={instructions}
                 layers={layers}
@@ -260,7 +262,6 @@ export function AgeDock({
                     .map((p) => ({ value: p.x, label: String(p.x) })),
                 }}
                 yAxis={{ ticks: [] }}
-                ink={{ text: '#b6cbd5' }}
                 stops={years.map((p) => p.x)}
                 describe={(x) => (x === null ? through(selected) : describe(x))}
                 tip={describe}

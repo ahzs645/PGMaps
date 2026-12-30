@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { useEffect } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -7,6 +6,7 @@ import { sitesFor, type Data } from '../model'
 import { TurbineView } from './TurbineView'
 import type { Turbine } from './turbine'
 import { useTurbineSymbols } from './symbols'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
 const motion = vi.hoisted(() => ({ reduce: false }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => motion.reduce }))
@@ -18,7 +18,7 @@ const map = vi.hoisted(() => ({
   getZoom: () => 5,
 }))
 vi.mock('@/components/ui/map', () => ({ useMap: () => ({ map, isLoaded: true }) }))
-const energy = JSON.parse(readFileSync(new URL('../energy.json', import.meta.url), 'utf8'))
+const energy = corridorJson('resources/energy.json')
 const records: Turbine[] = energy.turbines
 let view: ReactTestRenderer
 
@@ -96,7 +96,7 @@ it('picks a rotor on its visible symbol and releases clicks for measurement tool
   const choose = vi.fn()
   const shown: ReturnType<typeof useTurbineSymbols>[] = []
   function Layer({ active }: { active: boolean }) {
-    const model = useTurbineSymbols(records, rows[0].id, rows, choose, active)
+    const model = useTurbineSymbols(records, rows[0].id, rows, choose, active, false)
     useEffect(() => {
       shown.push(model)
     }, [model])

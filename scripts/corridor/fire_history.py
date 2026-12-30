@@ -23,7 +23,10 @@ from osgeo import ogr, osr
 
 ogr.UseExceptions()
 osr.UseExceptions()
-DEST = Path(__file__).resolve().parents[2] / 'src/pages/dev-corridor/resources/fire'
+ROOT = Path(__file__).resolve().parents[2]
+DEST = ROOT / 'vendor/bcdatamapper/datascrapers/corridor/output/resources/fire'
+# The page bundles the short list of fires still burning; the rest loads from the data host.
+BUNDLED = ROOT / 'src/pages/dev-corridor/resources/fire'
 WFS = ('https://openmaps.gov.bc.ca/geo/pub/ows?service=WFS&version=2.0.0&request=GetFeature'
        '&outputFormat=json&srsName=EPSG:3005&typeNames=pub:WHSE_LAND_AND_NATURAL_RESOURCE.')
 HISTORY = WFS + 'PROT_HISTORICAL_FIRE_POLYS_SP'
@@ -65,11 +68,11 @@ def rows(path):
     return data['features'], data['timeStamp']
 
 
-def write(name, data, max_bytes):
+def write(name, data, max_bytes, folder=DEST):
     payload = (json.dumps(data, separators=(',', ':'), allow_nan=False, ensure_ascii=False) + '\n').encode()
     if len(payload) > max_bytes:
         raise ValueError(f'Review asset size before replacing {name}')
-    path = DEST / name
+    path = folder / name
     if not path.exists() or path.read_bytes() != payload:
         pending = path.with_suffix('.partial')
         pending.write_bytes(payload)
@@ -113,7 +116,7 @@ def season(cache):
         raise ValueError('Fewer reports than the 29 December 2026 snapshot, check the BCWS edition')
     write(f'reports-{SEASON}.json', dict(year=SEASON, asOf=timestamp, reports=sorted(reports)), 512 * 1024)
     write('season.json', dict(count=len(keys), year=SEASON, asOf=timestamp,
-                              active=sorted(active, key=lambda f: f['code'])), 512 * 1024)
+                              active=sorted(active, key=lambda f: f['code'])), 512 * 1024, BUNDLED)
 
 
 def coordinates(ring):

@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { pointInRings } from '@/lib/geo/pointInRing'
 import { settledValue, testRegistry } from '@/lib/state/testing'
 import { ARCHIVE_SOURCE, checkArchive, type ArchiveFrame, type BuildingArchive } from '.'
 import { buildingArchiveRead, noBuildingArchive } from './state/archive'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const raw: BuildingArchive = JSON.parse(readFileSync(new URL('./odb-v3.json', import.meta.url), 'utf8'))
+const raw: BuildingArchive = corridorJson('city/history/odb-v3.json')
 const frame: ArchiveFrame = { origin: [-122.746, 53.916], bounds: [-2000, -2000, 2000, 2000] }
 
 describe('Statistics Canada downtown building archive', () => {

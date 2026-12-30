@@ -77,7 +77,6 @@ export function DigsDialog() {
   ]
   return (
     <PanelDialog
-      theme="dark"
       open
       onOpenChange={(open) => !open && close()}
       title="Digs side by side"

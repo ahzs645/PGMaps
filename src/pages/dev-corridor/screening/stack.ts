@@ -11,12 +11,12 @@ import {
   RedFormat,
   Scene,
   ShaderMaterial,
-  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { disposeParts, sizeRenderer, viewPoint } from '@/lib/three/stage'
 import { at, fromLngLat, LAND, type Grid } from './model'
-import { palette } from './sheets'
+import { palettes } from './sheets'
 
 export interface Frame {
   width: number
@@ -28,6 +28,7 @@ export interface Frame {
   yaw: number
   pitch: number
   focus: number
+  light: boolean
 }
 export interface Projection {
   scale: number
@@ -87,15 +88,15 @@ export function makeStack(canvas: HTMLCanvasElement, grid: Grid, sheets: Uint8Ar
     const i = at(grid, position.getX(j) + w / 2, position.getZ(j) + h / 2)
     if (i !== null) position.setY(j, Math.max(0, metres[i]) * 0.01)
   }
-  const colours = new DataTexture(palette, 256, 1)
-  colours.needsUpdate = true
+  const colours = { dark: new DataTexture(palettes.dark, 256, 1), light: new DataTexture(palettes.light, 256, 1) }
+  colours.dark.needsUpdate = colours.light.needsUpdate = true
   const planes = sheets.map((sheet, index) => {
     const map = new DataTexture(sheet, w, h, RedFormat)
     map.needsUpdate = true
     const material = new ShaderMaterial({
       uniforms: {
         sheet: { value: map },
-        colours: { value: colours },
+        colours: { value: colours.dark },
         emphasis: { value: 1 },
         visibleFraction: { value: 1 },
       },
@@ -149,7 +150,7 @@ export function makeStack(canvas: HTMLCanvasElement, grid: Grid, sheets: Uint8Ar
   )
   guides.renderOrder = 7
   scene.add(guides)
-  const lattice = new GridHelper(2200, 22, 0x28505b, 0x28505b)
+  const lattice = new GridHelper(2200, 22, 0xffffff, 0xffffff)
   lattice.material.transparent = true
   lattice.material.opacity = 0.16
   lattice.position.y = -13
@@ -158,10 +159,9 @@ export function makeStack(canvas: HTMLCanvasElement, grid: Grid, sheets: Uint8Ar
   let lastWidth = 0,
     lastHeight = 0
   function draw(frame: Frame): Projection {
-    const { width, height, tier, zoom, panX, panY, yaw, pitch, focus } = frame
+    const { width, height, tier, zoom, panX, panY, yaw, pitch, focus, light } = frame
     if (width !== lastWidth || height !== lastHeight) {
-      renderer.setPixelRatio(Math.min(1.6, window.devicePixelRatio))
-      renderer.setSize(width, height, false)
+      sizeRenderer(renderer, width, height, 1.6)
       lastWidth = width
       lastHeight = height
     }
@@ -196,12 +196,15 @@ export function makeStack(canvas: HTMLCanvasElement, grid: Grid, sheets: Uint8Ar
     camera.updateProjectionMatrix()
     for (const [i, { mesh, material }] of planes.entries()) {
       mesh.visible = i < tier + 1
+      material.uniforms.colours.value = colours[light ? 'light' : 'dark']
       mesh.position.y = Math.min(i, tier) * gap
       material.uniforms.emphasis.value = i === 0 ? 1 : Math.max(0, 1 - Math.abs(tier - i))
       material.uniforms.visibleFraction.value =
         i === 0 ? 1 - 0.25 * Math.min(1, tier) : Math.min(1, Math.max(0, tier + 1 - i))
     }
     guides.scale.y = lift
+    guides.material.color.set(light ? 0x2f7d8a : 0x89d0db)
+    lattice.material.color.set(light ? 0x7f9aa6 : 0x28505b)
     guides.visible = tier > 0
     renderer.render(scene, camera)
     const pin = new Vector3((focus % w) + 0.5 - w / 2, lift, Math.floor(focus / w) + 0.5 - h / 2)
@@ -217,7 +220,7 @@ export function makeStack(canvas: HTMLCanvasElement, grid: Grid, sheets: Uint8Ar
       y: ((1 - pin.y) * height) / 2,
       groundY: ((1 - foot.y) * height) / 2,
       hit: (x, y) => {
-        ray.setFromCamera(new Vector2((x * 2) / width - 1, 1 - (y * 2) / height), camera)
+        ray.setFromCamera(viewPoint(x, y, width, height), camera)
         for (let i = Math.round(tier); i >= 0; i--) {
           const hit = ray.intersectObject(planes[i].mesh, false)[0]
           if (hit) {
@@ -241,10 +244,10 @@ export function makeStack(canvas: HTMLCanvasElement, grid: Grid, sheets: Uint8Ar
       }
       ground.dispose()
       geometry.dispose()
-      guides.geometry.dispose()
-      guides.material.dispose()
+      disposeParts([guides])
       lattice.dispose()
-      colours.dispose()
+      colours.dark.dispose()
+      colours.light.dispose()
       renderer.dispose()
     },
   }

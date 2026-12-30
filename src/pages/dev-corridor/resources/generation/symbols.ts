@@ -43,7 +43,11 @@ export function symbols(
   return visible
 }
 
-function drawings(records: Turbine[], selected?: string) {
+const DARK = { halo: '#06141f', chosen: '#86ffe7', mast: '#e0f4fa', sweep: 'rgba(118,255,225,0.65)' }
+const LIGHT = { halo: '#ffffff', chosen: '#0b7a69', mast: '#23465a', sweep: 'rgba(11,122,105,0.6)' }
+
+function drawings(records: Turbine[], light: boolean, selected?: string) {
+  const ink = light ? LIGHT : DARK
   let drawn: WindSymbol[] = []
   const effect: MapEffect = ({ context, project, width, height, map }) => {
     drawn = symbols(records, selected, project, width, height, map.getZoom())
@@ -51,8 +55,8 @@ function drawings(records: Turbine[], selected?: string) {
       context.save()
       context.translate(s.x, s.y - s.height)
       context.shadowBlur = 3
-      context.shadowColor = '#06141f'
-      context.fillStyle = s.id === selected ? '#86ffe7' : '#e0f4fa'
+      context.shadowColor = ink.halo
+      context.fillStyle = s.id === selected ? ink.chosen : ink.mast
       const r = s.radius
       context.beginPath()
       context.moveTo(-0.55, 0)
@@ -61,7 +65,7 @@ function drawings(records: Turbine[], selected?: string) {
       context.lineTo(0.55, 0)
       context.fill()
       if (s.id === selected) {
-        context.strokeStyle = 'rgba(118,255,225,0.65)'
+        context.strokeStyle = ink.sweep
         context.beginPath()
         context.arc(0, 0, r, 0, Math.PI * 2)
         context.stroke()
@@ -99,9 +103,10 @@ export function useTurbineSymbols(
   rows: Site[],
   choose: (row: Site) => void,
   interactive: boolean,
+  light: boolean,
 ) {
   const { map, isLoaded } = useMap()
-  const drawing = useMemo(() => records && drawings(records, selected), [records, selected])
+  const drawing = useMemo(() => records && drawings(records, light, selected), [records, light, selected])
   useEffect(() => {
     if (!map || !isLoaded || !drawing || !interactive) return
     const canvas = map.getCanvas()

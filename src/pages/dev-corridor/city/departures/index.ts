@@ -1,5 +1,5 @@
 import { bool, distinct, int, list, strictObject, text } from '@/lib/jsonGuards'
-import { pgDay, PG_ZONE } from '../live/readings'
+import { pgDay, PG_ZONE } from '@/lib/pgTime'
 import type { XY } from '../sceneData'
 
 const minute = 60_000

@@ -31,7 +31,7 @@ from osgeo import ogr, osr
 ogr.UseExceptions()
 osr.UseExceptions()
 CACHE: Path
-OUT = Path(__file__).resolve().parents[2] / "src/pages/dev-corridor/resources"
+OUT = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/corridor/output/resources"
 FTP = "https://ftp.maps.canada.ca/pub/"
 NRCAN = "https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/"
 WFS = ("https://openmaps.gov.bc.ca/geo/pub/ows?service=WFS&version=2.0.0"

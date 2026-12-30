@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Box, ChevronLeft, ChevronRight, CircleHelp, Download, Link2, Mountain, QrCode } from 'lucide-react'
-import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
+import { Box, ChevronLeft, ChevronRight, CircleHelp, Download, Link2, Mountain, QrCode } from 'lucide-react'
+import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from '../shell/CorridorShell'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { CopyButton } from '@/components/ui/copy-button'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { ToolState } from '@/lib/state/web/ToolState'
 import { useRead } from '@/lib/state/web/hooks'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { city, ids, isMine, mines, modelId, models, scaleText, type Model } from './catalogue'
@@ -123,15 +122,10 @@ function Browser() {
   const switchView = () => change(query(id, vertical, display, !site), { state: replace.state })
   return (
     <div className="tt" data-site={site || undefined}>
-      <header className="tt-bar">
-        <Link
-          to={origin ?? '/dev/corridor'}
-          aria-label={origin ? 'Open in BC mining' : 'Back to corridor replay'}
-          title={origin ? 'Back to the selected record' : 'Back to corridor replay'}
-        >
-          <ArrowLeft size={17} />
-          {origin && 'BC map'}
-        </Link>
+      <CorridorHeader
+        className="tt-bar"
+        back={origin ? { to: origin, label: 'Open in BC mining', text: 'BC map' } : undefined}
+      >
         {site ? (
           <>
             <h1 className="sr-only">Inspect {models[id].name}</h1>
@@ -159,12 +153,10 @@ function Browser() {
             </StyledSelect>
           </>
         ) : (
-          <h1>
-            <Box size={17} />{' '}
-            <span>
-              Tabletop<span className="tt-long-title"> models</span>
-            </span>
-          </h1>
+          <>
+            <h1 className="sr-only">Tabletop models</h1>
+            <CorridorViewMenu view="tabletop" />
+          </>
         )}
         {!origin && isMine(id) && (
           <Link
@@ -224,7 +216,7 @@ function Browser() {
             <span>Sources</span>
           </Button>
         </div>
-      </header>
+      </CorridorHeader>
       <div className="tt-body">
         {!site && (
           <aside className="tt-aside">
@@ -285,7 +277,6 @@ function Browser() {
       {dialog === 'share' && (
         <DialogShell
           size="md"
-          theme="dark"
           title={models[id].name}
           subtitle={site ? 'Mine site · 3D terrain' : scaleText(id) + ' · Tabletop model'}
           onClose={() => open(null)}
@@ -306,10 +297,8 @@ function Browser() {
 
 export default function Tabletop() {
   return (
-    <ToolState>
-      <WorkspaceProvider theme="dark" responsive="viewport" placement="viewport" className="h-full">
-        <Browser />
-      </WorkspaceProvider>
-    </ToolState>
+    <CorridorWorkspace className="h-full">
+      <Browser />
+    </CorridorWorkspace>
   )
 }

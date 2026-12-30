@@ -6,6 +6,9 @@ const render = (page: Page) => expect(page.locator(ready)).toBeVisible({ timeout
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const feed = (page: Page, name: string) => page.locator('[data-city-feed="' + name + '"]')
 
+/** The parcel years as data. The dev server keeps `?no-inline` on the address, and asks for its module with `?import`. */
+const parcelYears = /\/parcel-years(?:-[-\w]+)?\.json(?:\?no-inline)?$/i
+
 /** Exercise the mounted atom registry without depending on any public service or a station value. */
 async function fixtures(page: Page, failAir = false) {
   await page.clock.setFixedTime(new Date('2026-12-29T18:30:00Z'))
@@ -320,9 +323,14 @@ test.describe('Corridor · Prince George', () => {
   }) => {
     await fixtures(page)
     await context.grantPermissions(['clipboard-write', 'clipboard-read'])
-    await page.route(/\/parcel-years(?:-[-\w]+)?\.json$/i, (route) => route.fulfill({ status: 503 }))
+    let refused = 0
+    await page.route(parcelYears, (route) => {
+      refused++
+      return route.fulfill({ status: 503 })
+    })
     await page.goto(open + '&colour=year&built=1981&pick=b-148053')
     await render(page)
+    expect(refused).toBeGreaterThan(0)
     await expect(page.locator('.city-age')).toBeHidden()
     await expect(page.getByRole('complementary', { name: 'Selected feature' })).toContainText(
       'Unavailable in this edition',
@@ -438,7 +446,7 @@ test.describe('Corridor · Prince George', () => {
       await page.setViewportSize({ width: 390, height: 844 })
       await fixtures(page)
       // Synthetic dates exercise the optional parcel edition without publishing assessment matches.
-      await page.route(/\/parcel-years(?:-[-\w]+)?\.json$/i, (route) =>
+      await page.route(parcelYears, (route) =>
         route.fulfill({
           json: {
             asOf: '2026-12-29',

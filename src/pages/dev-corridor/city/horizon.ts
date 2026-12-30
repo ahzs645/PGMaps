@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, ShaderMaterial } from 'three'
 import { elevationAt } from './cityModel'
-import type { Ground, CityUniforms } from './terrain'
+import { PAPER, type Ground, type CityUniforms } from './terrain'
 
 /** A real topographic backdrop. The outer grid has no hit targets, no invented streets and no buildings.
  * Match the inner boundary to the finer grid and keep the two meshes disjoint. */
@@ -44,7 +44,7 @@ export function surroundings({ grid, surface }: Ground, u: CityUniforms) {
     fragmentShader: `
       varying vec3 p,n;
       varying float depth;
-      uniform float base,inner,outer,light,distanceM;
+      uniform float base,inner,outer,light,distanceM,paper;
       uniform vec3 sun;
       void main(){
         float d=max(abs(p.x),abs(p.z));
@@ -56,7 +56,9 @@ export function surroundings({ grid, surface }: Ground, u: CityUniforms) {
         float tone=.30+.35*smoothstep(0.,.05,sun.y)*max(0.,dot(sun,normalize(n)))+.22*light;
         vec3 background=vec3(.018,.038,.055);
         vec3 tint=vec3(.017,.052,.070)*tone+vec3(.062,.215,.264)*iso;
-        gl_FragColor=vec4(background+tint*f*visibility,1.);
+        vec3 sheet=vec3(${PAPER.join(',')});
+        vec3 shaded=vec3(.115,.095,.075)*(1.15-tone)+vec3(.20,.155,.12)*iso;
+        gl_FragColor=vec4(mix(background+tint*f*visibility,sheet-shaded*f*visibility,paper),1.);
       }`,
   })
   return [new Mesh(mesh, material)]

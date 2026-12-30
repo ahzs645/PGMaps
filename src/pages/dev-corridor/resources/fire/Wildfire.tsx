@@ -1,3 +1,4 @@
+import { usePictureLight } from '@/lib/theme/picture'
 import { useMemo } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -19,12 +20,14 @@ import {
   type Perimeter,
 } from './history'
 import { includeSmaller, reportSites, seasonReports, seasonTotals, type FireSeason } from './reports'
-import incidentUrl from '../fires.json?url'
-import smallIncidentUrl from './small-incidents.json?url'
-import smallOutlineUrl from './small-outlines.json?url'
-import seasonUrl from './reports-2026.json?url'
-import perimeterUrl from './perimeters.json?url'
 import dated from './season.json'
+import { corridorData } from '../../corridorData'
+
+const incidentUrl = corridorData('resources/fires.json')
+const smallIncidentUrl = corridorData('resources/fire/small-incidents.json')
+const smallOutlineUrl = corridorData('resources/fire/small-outlines.json')
+const seasonUrl = corridorData('resources/fire/reports-2026.json')
+const perimeterUrl = corridorData('resources/fire/perimeters.json')
 
 const empty: Perimeter[] = []
 
@@ -329,6 +332,7 @@ type PerimeterLayerProps = Omit<Parameters<typeof Perimeters>[0], 'fire'> & { re
 function LocatorLayer({ records, smaller, year, omitted, visible, interactive, selected, pick }: PerimeterLayerProps) {
   const data = useMemo(() => locatorSource(records), [records])
   const filter = useMemo(() => perimeterFilter(year, omitted, false, smaller === 'over10'), [year, omitted, smaller])
+  const light = usePictureLight()
   return (
     <MapCircleLayer
       data={data}
@@ -339,13 +343,13 @@ function LocatorLayer({ records, smaller, year, omitted, visible, interactive, s
       visible={visible}
       maxZoom={locatorZoom}
       radius={3.5}
-      color="#10212c"
+      color={light ? '#ffffff' : '#10212c'}
       opacity={0}
       strokeColor={['get', 'tint']}
       strokeWidth={1.5}
       strokeOpacity={locatorOpacity}
       selectedId={selected}
-      selectionColor="#ffffff"
+      selectionColor={light ? '#10283d' : '#ffffff'}
       hoverEnabled={interactive}
       hoverHtml={
         interactive
@@ -374,9 +378,10 @@ function PerimeterLayer({
   pick,
 }: PerimeterLayerProps) {
   const data = useMemo(() => perimeterSource(records), [records])
+  const light = usePictureLight()
   const paint = useMemo(
-    () => perimeterPaint(year, omitted, previous, smaller === 'over10'),
-    [year, omitted, previous, smaller],
+    () => perimeterPaint(year, omitted, previous, smaller === 'over10', light),
+    [year, omitted, previous, smaller, light],
   )
   return (
     <MapFillLayer
@@ -388,7 +393,7 @@ function PerimeterLayer({
       {...paint}
       lineOpacity={0.85}
       selectedId={selected}
-      selectionColor="#ffffff"
+      selectionColor={light ? '#10283d' : '#ffffff'}
       selectionWidth={2.5}
       hoverHtml={
         interactive

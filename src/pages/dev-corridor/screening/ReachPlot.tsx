@@ -1,6 +1,8 @@
 import { FigureMenu } from '@/components/FigureMenu'
-import { SectionPlot, sectionFigure, SECTION_TIP, type Layer } from '@/lib/section'
-import { km2, fmt, ANY_SLOPE, type Limits, type Result } from './model'
+import { formatNumber } from '@/lib/format'
+import { sectionFigure, SECTION_TIP, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
+import { km2, ANY_SLOPE, type Limits, type Result } from './model'
 
 const stops = Array.from({ length: 100 }, (_, i) => i + 1)
 const ticks = [0, 25, 50, 75, 100].map((value) => ({ value, label: String(value) }))
@@ -29,7 +31,7 @@ export function ReachPlot({
   ]
   const read = (n: number) => n + ' km · ' + km2(result.distanceCurve[n])
   const wind = 'wind ≥ ' + limits.wind.toFixed(1) + ' m/s at 100 m'
-  const solar = 'annual solar ≥ ' + fmt(limits.solar) + ' kWh/kWp'
+  const solar = 'annual solar ≥ ' + formatNumber(limits.solar) + ' kWh/kWp'
   const resources = limits.resource === 'either' ? wind + ' or ' + solar : limits.resource === 'solar' ? solar : wind
   return (
     <div className="bc-chart">
@@ -57,7 +59,7 @@ export function ReachPlot({
           })
         }
       >
-        <SectionPlot
+        <CorridorPlot
           label={title}
           layers={layers}
           x={[0, 100]}
@@ -76,7 +78,6 @@ export function ReachPlot({
           describe={(x) => read(x ?? limits.distance)}
           tip={read}
           tipClassName={SECTION_TIP}
-          ink={{ text: '#9eb1bf' }}
           onSelect={choose}
         />
       </FigureMenu>

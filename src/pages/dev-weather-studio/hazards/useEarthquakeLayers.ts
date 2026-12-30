@@ -1,4 +1,4 @@
-import { pictureInk, usePictureLight } from '../picture'
+import { pictureInk, usePictureLight } from '@/lib/theme/picture'
 import { useEffect, useMemo, useState } from 'react'
 import type { LayerSpecification, Map as MapLibre } from 'maplibre-gl'
 import { destination } from '@/features/terrain-viewshed/model'

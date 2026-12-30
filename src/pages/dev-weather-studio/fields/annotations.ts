@@ -1,4 +1,4 @@
-import { pictureInk } from '../picture'
+import { pictureInk } from '@/lib/theme/picture'
 import type { ForecastFrame, ForecastGrid } from '../forecast'
 import { displayContours, pressureCenters, type Isobar, type PressureCenter } from './pressure'
 import type { FieldSettings } from './scales'

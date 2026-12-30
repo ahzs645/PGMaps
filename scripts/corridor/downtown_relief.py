@@ -21,7 +21,7 @@ SIZE = 256
 ORIGIN = (-122.746, 53.916)
 SCALE = (65707.719203, 111303.437026)
 TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
-TARGET = Path(__file__).resolve().parents[2] / "src/pages/dev-corridor/city/relief.json"
+TARGET = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/corridor/output/city/relief.json"
 
 
 def compile_grid(cache, zoom, half, step):

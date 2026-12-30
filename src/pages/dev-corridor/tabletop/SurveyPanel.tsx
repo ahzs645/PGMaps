@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { FigureMenu } from '@/components/FigureMenu'
 import { formatNumber } from '@/lib/format'
-import { SectionPlot, sectionFigure, frameTicks } from '@/lib/section'
+import { sectionFigure, frameTicks } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { useRead } from '@/lib/state/web/hooks'
 import type { Grid } from './catalogue'
 import { surveyRead, noSurvey } from './state/surveys'
@@ -16,7 +17,9 @@ import {
   type SurveyCursor,
   type SurveyLine,
 } from './surveyPlot'
-import url from './surveys/milligan.json?url'
+import { corridorData } from '../corridorData'
+
+const url = corridorData('tabletop/surveys/milligan.json')
 
 export function useSurveys(grid: Grid | null, key: string) {
   const read = useRead(useMemo(() => (grid ? surveyRead({ grid, url }) : noSurvey), [grid]))
@@ -111,7 +114,7 @@ function SurveyFigure({ line, cursor, difference: delta, setDifference }: ChartC
         <span id={instructions} className="sr-only">
           Use the left and right arrows to inspect both elevations and the difference. Gaps have no shared coverage.
         </span>
-        <SectionPlot
+        <CorridorPlot
           label={title}
           describedBy={instructions}
           className="has-[:focus-visible]:bg-white/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-white/60"
@@ -125,7 +128,6 @@ function SurveyFigure({ line, cursor, difference: delta, setDifference }: ChartC
             ticks: frameTicks(frame, 'y').map((value) => ({ value, label: value + ' m' })),
             grid: true,
           })}
-          ink={{ text: '#c5d5dc', grid: '#ffffff', gridOpacity: 0.14, halo: '#0a1219' }}
           stops={stations.map((p) => p.x)}
           describe={describe}
           onCursor={(x) => {

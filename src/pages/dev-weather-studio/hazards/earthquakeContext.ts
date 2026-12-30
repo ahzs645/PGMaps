@@ -1,3 +1,4 @@
+import { usgsEventDetailUrl } from '@/lib/feeds/services'
 import { haversineKm } from '@/lib/geo'
 import type { Earthquake } from './earthquakes'
 import { features, number, officialLink, text, timestamp, type Props } from './records'
@@ -65,10 +66,7 @@ export function parseShaking(detail: Props, eventId: string) {
 
 export async function shaking(eventId: string, signal: AbortSignal) {
   if (!/^[a-z0-9_-]{3,50}$/i.test(eventId)) throw new Error('Unknown USGS event')
-  const { json } = await readJson(
-    'https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/' + eventId + '.geojson',
-    signal,
-  )
+  const { json } = await readJson(usgsEventDetailUrl(eventId), signal)
   const meta = parseShaking(json, eventId)
   const contours = meta.url ? readLines((await readJson(meta.url, signal)).json, 'mmi') : null
   return { ...meta, contours }

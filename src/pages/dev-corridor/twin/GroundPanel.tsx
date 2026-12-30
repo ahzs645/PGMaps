@@ -1,5 +1,6 @@
 import { FigureMenu } from '@/components/FigureMenu'
-import { SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { useMemo, useState } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
@@ -277,7 +278,7 @@ function CrossSection({
           })
         }
       >
-        <SectionPlot
+        <CorridorPlot
           label={`Ground across ${name} at km ${km.toFixed(1)}, from ${Math.round(low + 14)} to ${Math.round(high - 4)} m`}
           layers={layers}
           x={[-400, 400]}
@@ -290,7 +291,6 @@ function CrossSection({
               { value: 400, label: '400 m right', anchor: 'end' },
             ],
           }}
-          ink={{ text: '#8c9196' }}
           stops={points.map((row) => row.metres)}
           onCursor={setHover}
           describe={(at) => {

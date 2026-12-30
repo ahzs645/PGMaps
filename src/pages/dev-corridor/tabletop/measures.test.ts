@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, it, expect } from 'vitest'
@@ -8,9 +7,9 @@ import { groundSection, measureWay, nearestPiece } from './measures'
 import { markerPosition, miningOrigin, recordLink } from './MineRecord'
 import { WayPanel } from './WayPanel'
 import type { Mine as RegisterMine } from '../resources/model'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const load = <T>(name: string): T =>
-  JSON.parse(readFileSync(new URL('./grids/' + name + '.json', import.meta.url), 'utf8'))
+const load = <T>(name: string): T => corridorJson('tabletop/grids/' + name + '.json')
 const plane: Grid = {
   ...load<Grid>('gibraltar'),
   rows: 4,
@@ -211,9 +210,7 @@ describe('Terrain under mapped ways', () => {
 
 describe('Provincial mine return', () => {
   it('projects the published point into the crop or states the actual offset without clamping', () => {
-    const records: RegisterMine[] = JSON.parse(
-      readFileSync(new URL('../resources/mines.json', import.meta.url), 'utf8'),
-    )
+    const records: RegisterMine[] = corridorJson('resources/mines.json')
     for (const id of Object.keys(mines) as Mine[]) {
       const grid = load<Grid>(id)
       const record = records.find((item) => item.name === mines[id].name)!

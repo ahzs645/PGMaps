@@ -1,5 +1,7 @@
 # Regional bedrock on the five mine plates
 
+The generated files are in the `vendor/bcdatamapper` submodule, under `datascrapers/corridor/output/tabletop/bedrock`, and load from `/data/corridor/tabletop/bedrock/`.
+
 The British Columbia Geological Survey (BCGS) compiles bedrock mapping at **1:50,000 to 1:250,000** from sources of varying age and detail. A pick describes the mapped unit at a nearby model node. The terrain spacing does not improve the geological resolution. Contacts are approximate. These data cannot establish local exposures, bedrock depth, ore, a fault or the conditions in a particular bench.
 
 ## Source and dates
@@ -10,10 +12,10 @@ The generator uses the same [WFS reader](../../../../../scripts/corridor/geology
 
 The cached response has 2,668 records. The compiler checks the WFS total, unique object and bedrock IDs, shape count, source CRS, published classes and the correspondence of geometry, unit ID and age code. The two original files have these SHA-256 digests.
 
-| Cached source | SHA-256 |
-| --- | --- |
+| Cached source | SHA-256                                                            |
+| ------------- | ------------------------------------------------------------------ |
 | `labels.json` | `130383d746bfc27664f5040ff0bf1942340ee5a6b3d95b78314dd821a0bd6a71` |
-| `shapes.zip` | `12937ac13e4ca2dcc1710c98915ec054cf49325a5dfa073322825962f3a0a4f9` |
+| `shapes.zip`  | `12937ac13e4ca2dcc1710c98915ec054cf49325a5dfa073322825962f3a0a4f9` |
 
 ## Sampling and reading
 
@@ -27,13 +29,13 @@ A node needs terrain support and a unique classified polygon containing its cent
 
 ## Checked snapshot
 
-| Plate | Step | Mapped nodes | Terrain gaps | Units | Classes | Example stop | BCGS code |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| Gibraltar | 16 m | 46,898 | 80 | 2 | 1 | [204, 116] | EJGMM |
-| Highland Valley Copper | 30 m | 52,205 | 0 | 6 | 3 | [66, 129] | LTrJGB |
-| Fording River | 14 m | 43,120 | 0 | 3 | 1 | [120, 133] | JFe |
-| Mount Milligan | 12 m | 64,743 | 3,182 | 5 | 3 | [47, 71] | uTrTW |
-| Willow Creek | 12 m | 59,605 | 43 | 6 | 1 | [99, 150] | lKBuGe |
+| Plate                  | Step | Mapped nodes | Terrain gaps | Units | Classes | Example stop | BCGS code |
+| ---------------------- | ---: | -----------: | -----------: | ----: | ------: | ------------ | --------- |
+| Gibraltar              | 16 m |       46,898 |           80 |     2 |       1 | [204, 116]   | EJGMM     |
+| Highland Valley Copper | 30 m |       52,205 |            0 |     6 |       3 | [66, 129]    | LTrJGB    |
+| Fording River          | 14 m |       43,120 |            0 |     3 |       1 | [120, 133]   | JFe       |
+| Mount Milligan         | 12 m |       64,743 |        3,182 |     5 |       3 | [47, 71]     | uTrTW     |
+| Willow Creek           | 12 m |       59,605 |           43 |     6 |       1 | [99, 150]    | lKBuGe    |
 
 The five JSON files total 30,588 bytes. All 266,571 supported nodes were classified. A second check projects the original polygon rings to UTM, subdividing long segments at 100 m, and rasterizes them at the plate centres using GDAL. Its raw unit IDs and mask agreed with the point queries at all 269,876 nodes. Future disagreement, including points on shared boundaries, needs review before replacing the files.
 

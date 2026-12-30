@@ -11,6 +11,7 @@ import {
 import type { CityData, CityMain, Utility, XY } from './sceneData'
 import { focusOf, isShown, itemTitle } from './features'
 import { meshHeight, type Ground } from './terrain'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { networkPath } from './networkPath'
 import { NETWORKS, networkOf, mainInventory, undatedMainColour, type Selection, type View } from './cityModel'
 
@@ -55,7 +56,12 @@ export function annotation(ground: Ground) {
   function main(run: CityMain) {
     draw(networkPath(ground.grid, run), [])
   }
-  return { line, marks, update, main }
+  /** Gold on the dark city, rust on the light one. */
+  function setLight(light: boolean) {
+    line.material.color.set(light ? '#b45309' : '#ffda82')
+    marks.material.color.set(light ? '#7c2d12' : '#fff3ce')
+  }
+  return { line, marks, update, main, setLight }
 }
 
 export function drawSelection(data: CityData, item: Selection | null, trace: ReturnType<typeof annotation>) {
@@ -168,7 +174,7 @@ function lensKey(
       if (row.hidden) continue
       count++
       if (view.installed !== null && undated) showUnknown = true
-      row.style.color = dated ? NETWORKS[kind].colour : undatedMainColour
+      row.style.color = cssPictureColour(dated ? NETWORKS[kind].colour : undatedMainColour)
       row.style.opacity = focus && focus !== kind ? '0.42' : '1'
     }
     unknown.hidden = !showUnknown

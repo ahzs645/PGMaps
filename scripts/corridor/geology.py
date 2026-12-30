@@ -20,7 +20,7 @@ import numpy as np
 from osgeo import gdal
 
 gdal.UseExceptions()
-DEST = Path(__file__).resolve().parents[2] / 'src/pages/dev-corridor/resources/geology/bedrock.json'
+DEST = Path(__file__).resolve().parents[2] / 'vendor/bcdatamapper/datascrapers/corridor/output/resources/geology/bedrock.json'
 WFS = ('https://openmaps.gov.bc.ca/geo/pub/ows?service=WFS&version=2.0.0&request=GetFeature'
        '&outputFormat={fmt}&srsName=EPSG:3005&typeNames=pub:WHSE_MINERAL_TENURE.GEOL_BEDROCK_UNIT_POLY_SVW'
        '&count=3000&sortBy=OBJECTID&propertyName=OBJECTID,')

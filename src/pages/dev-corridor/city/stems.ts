@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Points, PointsMaterial } from 'three'
 import type { CityData } from './sceneData'
 import { COMPLETION_COLOUR, type PermitSite } from './state/permitSites'
+import { pictureColour } from '@/lib/theme/picture'
 import type { Ground } from './terrain'
 
 /** A single active permit layer, coloured by the metric on its address labels. */
@@ -25,8 +26,8 @@ export function permitStems(data: CityData, ground: Ground) {
   return {
     stems,
     tips,
-    update(sites: PermitSite[]) {
-      const colour = sites[0]?.kind === 'completed' ? COMPLETION_COLOUR : '#ffffff'
+    update(sites: PermitSite[], light: boolean) {
+      const colour = pictureColour(sites[0]?.kind === 'completed' ? COMPLETION_COLOUR : '#ffffff', light)
       stems.material.color.set(colour)
       tips.material.color.set(colour)
       const lines: number[] = [],

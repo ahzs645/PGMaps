@@ -1,5 +1,5 @@
 import { at, type Grid, type Result } from './model'
-import { palette, makeSheets } from './sheets'
+import { palettes, makeSheets } from './sheets'
 import { makeStack, type Frame, type Projection } from './stack'
 
 /** The north-up map also works without WebGL. Keep its full-resolution
@@ -12,17 +12,18 @@ function makePlan(canvas: HTMLCanvasElement, grid: Grid, sheets: Uint8Array[]) {
   const ctx = canvas.getContext('2d')!
   const pixels = target.createImageData(grid.width, grid.height)
   const rgba = new Uint32Array(pixels.data.buffer)
-  const values = new Uint32Array(palette.buffer)
   let shown = -1
-  function draw({ width, height, zoom, panX, panY, tier, focus }: Frame): Projection {
+  function draw({ width, height, zoom, panX, panY, tier, focus, light }: Frame): Projection {
     const ratio = Math.min(window.devicePixelRatio, 2)
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
     }
-    if (shown !== tier) {
-      shown = tier
+    const key = tier + (light ? 0.5 : 0)
+    if (shown !== key) {
+      shown = key
       const cells = sheets[tier]
+      const values = new Uint32Array(palettes[light ? 'light' : 'dark'].buffer)
       for (let j = 0; j < cells.length; j++) {
         if (cells[j]) rgba[j] = values[cells[j]] | 0xff000000
       }
@@ -60,6 +61,7 @@ export type RenderState = {
   plan: boolean
   focus: number
   motion: boolean
+  light: boolean
   result: Result
 }
 
@@ -97,6 +99,7 @@ export function mountDisplay(dom: Elements, grid: Grid, fallback: () => void) {
     yaw: -0.29,
     pitch: 0.49,
     focus: 0,
+    light: false,
   }
 
   function reset() {
@@ -174,6 +177,7 @@ export function mountDisplay(dom: Elements, grid: Grid, fallback: () => void) {
     frame.width = next.width
     frame.height = next.height
     frame.focus = next.focus
+    frame.light = next.light
     schedule()
   }
 

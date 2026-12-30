@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft,
   ChevronRight,
   CircleHelp,
   House,
@@ -14,7 +13,7 @@ import {
   TreePine,
   Zap,
 } from 'lucide-react'
-import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
+import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from '../shell/CorridorShell'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Map, MapMarker, MarkerContent, MapScaleBar, type MapRef } from '@/components/ui/map'
@@ -71,14 +70,16 @@ import { rockId, rockPoint } from './geology/grid'
 import { LossPanel, useLoss } from './loss/Overview'
 import { asOf } from './fire/current'
 import { perimeterSeries } from './fire/history'
-import borderUrl from './province.json?url'
-import minesUrl from './mines.json?url'
-import harvestUrl from './harvest.json?url'
-import energyUrl from './energy.json?url'
-import riversUrl from './rivers.json?url'
-import futureUrl from './future.json?url'
-import solarUrl from './solar.json?url'
-import gridUrl from './grid.json?url'
+import { corridorData } from '../corridorData'
+
+const borderUrl = corridorData('resources/province.json')
+const minesUrl = corridorData('resources/mines.json')
+const harvestUrl = corridorData('resources/harvest.json')
+const energyUrl = corridorData('resources/energy.json')
+const riversUrl = corridorData('resources/rivers.json')
+const futureUrl = corridorData('resources/future.json')
+const solarUrl = corridorData('resources/solar.json')
+const gridUrl = corridorData('resources/grid.json')
 import './resources.css'
 
 const SatelliteLoss = lazy(() => import('./SatelliteLoss'))
@@ -519,15 +520,8 @@ function Explorer() {
   const interactive = tool !== 'measure' && !refs.gallery.identify.active
   return (
     <main ref={main} className="rc" data-task-columns="" data-testid="resource-explorer">
-      <header className="rc-nav">
-        <Link to="/dev/corridor" className="rc-brand" title="Back to corridor">
-          <ArrowLeft size={15} /> <strong>PGMaps</strong>
-          <span>Corridor</span>
-        </Link>
-        <nav aria-label="Corridor scenes">
-          <Link to="?view=city">Live city</Link>
-          <Link to="?view=prince-george">PG line</Link>
-        </nav>
+      <CorridorHeader className="rc-nav">
+        <CorridorViewMenu view={theme} />
         <SegmentedControl
           value={theme}
           label="Resource view"
@@ -547,7 +541,7 @@ function Explorer() {
         >
           <CircleHelp size={18} />
         </Button>
-      </header>
+      </CorridorHeader>
       <div className="rc-body">
         <div className="rc-stage">
           <div className="rc-scene" data-testid="resource-scene">
@@ -560,7 +554,6 @@ function Explorer() {
               minZoom={2}
               maxZoom={16}
               maxPitch={70}
-              theme="dark"
               controls={null}
               styles={styles}
               showLoadingOverlay={false}
@@ -600,6 +593,7 @@ function Explorer() {
                 />
               )}
               <Marks
+                satellite={surface.base === 'satellite'}
                 turbines={turbines}
                 hidePoints={perimeters}
                 year={year}
@@ -800,7 +794,7 @@ function Explorer() {
                     onChange={(next) => switchTo(theme, next)}
                   />
                   {theme === 'energy' && (
-                    <Button asChild variant="outline" size="field" className="text-sky-300">
+                    <Button asChild variant="outline" size="field" className="text-primary">
                       <Link to="?view=screening&resource=wind&plan=1">
                         Open wind &amp; solar screening <ChevronRight size={14} />
                       </Link>
@@ -1000,8 +994,8 @@ export default function Resources() {
   // DevCorridor owns the registry above Suspense. Starting a second one here
   // would repeat in-flight register reads if React retries the initial render.
   return (
-    <WorkspaceProvider theme="dark" responsive="viewport" placement="viewport">
+    <CorridorWorkspace>
       <Explorer />
-    </WorkspaceProvider>
+    </CorridorWorkspace>
   )
 }

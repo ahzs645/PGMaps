@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Mine, Point } from '../model'
 import { colours, corners, decodeOverview, rockId, rockPoint, rockTypes, sample, type Overview } from './grid'
+import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const overview: Overview = JSON.parse(readFileSync(new URL('./bedrock.json', import.meta.url), 'utf8'))
+const overview: Overview = corridorJson('resources/geology/bedrock.json')
 const grid = decodeOverview(overview)
 
 describe('BC Geological Survey overview', () => {
@@ -65,7 +65,7 @@ describe('BC Geological Survey overview', () => {
   })
 
   it('retains the independently queried mine points even when the cell centre differs', () => {
-    const mines: Mine[] = JSON.parse(readFileSync(new URL('../mines.json', import.meta.url), 'utf8'))
+    const mines: Mine[] = corridorJson('resources/mines.json')
     const points = mines.filter((m) => m.geology)
     expect(points).toHaveLength(25)
     expect(points.filter((m) => sample(grid, m.at)?.[1] !== m.rock)).toHaveLength(5)

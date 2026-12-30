@@ -23,7 +23,7 @@ import {
   TreePine,
   TriangleAlert,
 } from 'lucide-react'
-import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
+import { CorridorHeader, CorridorWorkspace } from '../shell/CorridorShell'
 import { HorizonTimeline } from '@pgmaps/geo-toolkit/ui/horizon-timeline'
 import { forecastTrust } from '@pgmaps/geo-toolkit/calculations/watch'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
@@ -368,7 +368,7 @@ function Shell() {
         <span className="tw-live" title="Replay running" />
       </nav>
 
-      <header className="tw-bar">
+      <CorridorHeader back={null} className="tw-bar">
         <Switcher />
         {!compact && (
           <Link to="?view=city" className="tw-city-link">
@@ -403,7 +403,7 @@ function Shell() {
             {panel ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
           </button>
         )}
-      </header>
+      </CorridorHeader>
 
       <main>
         {visitedMap && <TwinMap onMap={setMap} padding={padding} filter={filter} hidden={!onMap} steer={onMap} />}
@@ -588,7 +588,6 @@ function Shell() {
       </main>
 
       <SearchPalette
-        theme="dark"
         open={searching}
         onOpenChange={(next) => {
           setSearching(next)
@@ -915,7 +914,7 @@ function SaveDialog() {
   const [name, setName] = useState(`Branch ${branch}, ${items.length} added`)
   const close = () => setDialog(null)
   return (
-    <DialogShell open onOpenChange={(open) => !open && close()} title="Save simulation" size="md" theme="dark">
+    <DialogShell open onOpenChange={(open) => !open && close()} title="Save simulation" size="md">
       <form
         className="tw-form"
         onSubmit={(event) => {
@@ -945,7 +944,6 @@ function SourcesDialog() {
     .join(' or ')
   return (
     <DialogShell
-      theme="dark"
       open
       onOpenChange={(open) => !open && setDialog(null)}
       title="Sources and method"
@@ -1014,11 +1012,7 @@ function SourcesDialog() {
   )
 }
 
-const Frame = ({ children }: { children: ReactNode }) => (
-  <WorkspaceProvider theme="dark" responsive="viewport" placement="viewport">
-    {children}
-  </WorkspaceProvider>
-)
+const Frame = ({ children }: { children: ReactNode }) => <CorridorWorkspace>{children}</CorridorWorkspace>
 
 export default function TwinRoot() {
   const { twin, failed, retry } = useTwinData()

@@ -20,10 +20,10 @@ import {
 } from './landmarks'
 import { checkedGrid, displayGrid, extent, mines, modelId, sampleAt, transect, type Mine, type Grid } from './catalogue'
 import { baseM, makePlate, releasePlate } from './model'
+import { corridorFile, corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const load = (id: Mine): Grid => JSON.parse(readFileSync(new URL('./grids/' + id + '.json', import.meta.url), 'utf8'))
-const loadMap = (id: Mine): SiteMap =>
-  JSON.parse(readFileSync(new URL('./grids/map-' + id + '.json', import.meta.url), 'utf8'))
+const load = (id: Mine): Grid => corridorJson('tabletop/grids/' + id + '.json')
+const loadMap = (id: Mine): SiteMap => corridorJson('tabletop/grids/map-' + id + '.json')
 const demo: Grid = {
   ...load('gibraltar'),
   rows: 3,
@@ -112,7 +112,7 @@ describe('Independent mine comparisons', () => {
     expect(sceneDate(photos(id)[0])).toMatch(/^2019-0[78]-/)
     expect(sceneDate(photos(id)[1])).toMatch(/^202[45]-08-/)
     for (const scene of photos(id)) {
-      const data = readFileSync(new URL('./grids/photo-' + scene + '.jpg', import.meta.url))
+      const data = readFileSync(corridorFile('tabletop/grids/photo-' + scene + '.jpg'))
       expect(data.readUInt16BE(0)).toBe(0xffd8)
     }
   })

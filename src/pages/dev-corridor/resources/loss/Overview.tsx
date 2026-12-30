@@ -5,7 +5,9 @@ import type { MapRef } from '@/components/ui/map'
 import { useRegister } from '../state/web'
 import { fmt, type Point } from '../model'
 import { baseline, colours, decode, inks, lostThrough, peakYear, position, sample, type Archive } from './grid'
-import overviewUrl from './canopy-loss.json?url'
+import { corridorData } from '../../corridorData'
+
+const overviewUrl = corridorData('resources/loss/canopy-loss.json')
 
 export function useLoss(enabled: boolean, map: MapRef | null, year: number) {
   const register = useRegister<Archive>(enabled ? overviewUrl : null)
@@ -53,7 +55,7 @@ function Preview({ loss, open }: { loss: Loss; open: () => void }) {
   return (
     <button
       type="button"
-      className="group relative flex min-w-0 flex-col items-center overflow-hidden rounded border bg-black/40 text-xs"
+      className="group relative flex min-w-0 flex-col items-center overflow-hidden rounded border bg-muted/60 text-xs"
       onClick={open}
     >
       <span className="relative block w-full">
@@ -66,7 +68,7 @@ function Preview({ loss, open }: { loss: Loss; open: () => void }) {
           />
         )}
       </span>
-      <span className="w-full border-t bg-muted p-1 group-hover:text-sky-300">BC overview</span>
+      <span className="w-full border-t bg-muted p-1 group-hover:text-primary">BC overview</span>
     </button>
   )
 }
@@ -93,12 +95,12 @@ export function LossPanel({
             <div className="space-y-2">
               <div>
                 <p className="rc-muted">BC above 30% · 2000</p>
-                <strong className="text-emerald-300">{ha(grid.canopyHa)}</strong>
+                <strong className="text-success">{ha(grid.canopyHa)}</strong>
               </div>
               {year > 2000 && (
                 <div>
                   <p className="rc-muted">BC loss through {year}</p>
-                  <strong className="text-amber-200">{ha(lostThrough(grid, year))}</strong>
+                  <strong className="text-warning">{ha(lostThrough(grid, year))}</strong>
                 </div>
               )}
             </div>

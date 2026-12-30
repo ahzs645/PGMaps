@@ -6,10 +6,10 @@ from this site.
 
 ## Current hosts
 
-| Host                  | Base URL                                                   | Folders                                                                                                                              |
-| --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `bcdatamapper`        | `https://projects.ahmadjalil.com/bcdatamapper/data`        | `cciss`, `census`, `citypg`, `drought`, `fish-access`, `fish-passage-crossings`, `forest`, `network-availability`, `weather-replays` |
-| `pgmaps-story-prague` | `https://projects.ahmadjalil.com/pgmaps-story-prague/data` | `story-documents/prague`                                                                                                             |
+| Host                  | Base URL                                                   | Folders                                                                                                                                          |
+| --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bcdatamapper`        | `https://projects.ahmadjalil.com/bcdatamapper/data`        | `cciss`, `census`, `citypg`, `corridor`, `drought`, `fish-access`, `fish-passage-crossings`, `forest`, `network-availability`, `weather-replays` |
+| `pgmaps-story-prague` | `https://projects.ahmadjalil.com/pgmaps-story-prague/data` | `story-documents/prague`                                                                                                                         |
 
 A host is named after its repository, checked out as `vendor/<name>`, whose
 `pages/site.mjs` exports `readSite` and `folderFingerprints`.

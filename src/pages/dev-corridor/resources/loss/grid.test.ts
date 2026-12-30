@@ -14,8 +14,9 @@ import {
   sample,
   type Archive,
 } from './grid'
+import { corridorFile } from '@/pages/dev-corridor/testing/corridorFile'
 
-const raw = readFileSync(new URL('./canopy-loss.json', import.meta.url), 'utf8')
+const raw = readFileSync(corridorFile('resources/loss/canopy-loss.json'), 'utf8')
 const archive: Archive = JSON.parse(raw)
 const grid = decode(archive)
 

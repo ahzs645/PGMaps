@@ -1,15 +1,17 @@
 # Mount Milligan survey comparison
 
+The generated files are in the `vendor/bcdatamapper` submodule, under `datascrapers/corridor/output/tabletop/surveys`, and load from `/data/corridor/tabletop/surveys/`.
+
 Only the western edge of this tabletop window has two independently dated terrain surveys. Use the paired section to inspect their published heights. Neither a difference in height nor the absence of data establishes excavation, a water level, a change in operations or a volume.
 
 ## Surveys
 
 Contains information licensed under the [Open Government Licence – British Columbia](https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc). GeoBC provides the [LidarBC data](https://catalogue.data.gov.bc.ca/dataset/lidarbc-open-lidar-data-portal). The [official index](https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer) links each sheet to a contract through the DEM and point-cloud records in layers 5, 6 and 4.
 
-| Survey | Date evidence | Source |
-| --- | --- | --- |
-| BCTS Skeena and Stuart-Nechako | 19 June to 6 October 2021 for the project. The exact flight day at each sample is unknown. | [OP22BMRS011](https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2021/op22bmrs011_summary.pdf) and [093n020 terrain](https://nrs.objectstore.gov.bc.ca/gdwuts/093/093n/2021/dem/bc_093n020_xli1m_utm10_2021.tif) |
-| Provincial Lidar Program | 22 August to 5 September 2025 across the plate's files. The programme report directs readers to the date pairs in the filenames. | [OP24BMRS001](https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2024/op24bmrs001_summary.pdf) and 12 sheets listed in [the source manifest](sources.sha256) |
+| Survey                         | Date evidence                                                                                                                    | Source                                                                                                                                                                                                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BCTS Skeena and Stuart-Nechako | 19 June to 6 October 2021 for the project. The exact flight day at each sample is unknown.                                       | [OP22BMRS011](https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2021/op22bmrs011_summary.pdf) and [093n020 terrain](https://nrs.objectstore.gov.bc.ca/gdwuts/093/093n/2021/dem/bc_093n020_xli1m_utm10_2021.tif) |
+| Provincial Lidar Program       | 22 August to 5 September 2025 across the plate's files. The programme report directs readers to the date pairs in the filenames. | [OP24BMRS001](https://nrs.objectstore.gov.bc.ca/gdwuts/metadata/accuracy_rpts/2024/op24bmrs001_summary.pdf) and 12 sheets listed in [the source manifest](sources.sha256)                                                     |
 
 The two projects report NAD83(CSRS), the CGVD2013 vertical datum and the CGG2013 geoid. The 2025 programme explicitly identifies epoch 2010. The 2021 project report does not specify the same epoch. Both DEMs have 1 m area cells on the same UTM zone 10N lattice (EPSG 3157). The 2021 GeoTIFF records only the horizontal CRS and metre units. The contract report and the companion 2021 LAZ headers for `093n020_2_1_2`, `093n020_2_1_4` and `093n020_2_3_2` support the vertical identification. Their GeoKey 4096 is 6647, which also appears in the 2025 DEM vertical CRS.
 
