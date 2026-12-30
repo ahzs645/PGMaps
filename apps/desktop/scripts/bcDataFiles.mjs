@@ -41,7 +41,7 @@ function profile({ name, source, bytes }) {
   if (
     !/\.(geojson|json|csv)(\.gz)?$/.test(name) ||
     !bytes ||
-    /(?:^|\/)(?:release|raw-rebuild-seed|cciss|weather-replays)(?:\/|$)/.test(name)
+    /(?:^|\/)(?:release|raw-rebuild-seed|cciss|corridor|weather-replays)(?:\/|$)/.test(name)
   )
     return
   const raw = readFileSync(source)

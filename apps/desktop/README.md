@@ -71,8 +71,8 @@ links always give the saved files. A failed power request uses the gallery's exi
 visible fallback. Saved-only mode also prevents those power requests.
 
 The build derives the list from `scripts/lib/bcdatamapper-mappings.mjs` and the
-submodule's `pages/site.json`. It stages the latter's nine folders in
-`dist-electron/bc-data` (about 597 MiB) for the installer. The remaining local files
+submodule's `pages/site.json`. It stages the hosted folders in
+`dist-electron/bc-data` (about 619 MiB) for the installer. The remaining local files
 come from the web build. The public web build does not gain a second copy. Rebuild
 Desktop after a data sync changes paths or schemas.
 
@@ -81,7 +81,7 @@ accepts only named GETs from the trusted app origin and constructs its own HTTPS
 requests without credentials or redirects. Explicit data-host overrides, versioned
 URLs, direct third-party URLs, workers without a bridge, app-owned files, private
 opt-ins and other vendors keep their normal loading paths. A worker can use a
-resolved URL passed to it by the page. Indexed products such as CCISS and weather
+resolved URL passed to it by the page. CCISS, Corridor editions and weather
 replays stay on one bundled version. There is no background scraper or disk cache
 of live replies.
 

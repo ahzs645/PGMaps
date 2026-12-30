@@ -67,6 +67,7 @@ function mime(name: string) {
     '.gz': 'application/gzip',
     '.csv': 'text/csv',
     '.tif': 'image/tiff',
+    '.jpg': 'image/jpeg',
   }
   return types[path.extname(name)] ?? 'application/octet-stream'
 }
