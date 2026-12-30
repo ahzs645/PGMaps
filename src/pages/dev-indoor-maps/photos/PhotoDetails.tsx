@@ -1,15 +1,17 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Columns2, Footprints, MapPin, Maximize2, ScanLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, Columns2, Flag, Footprints, MapPin, Maximize2, ScanLine, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { Alike } from './alike'
 import type { BesidePlace } from './BesideModel'
+import { FixForm } from './FixForm'
 import {
   compass,
   compassOf,
@@ -23,6 +25,7 @@ import {
 } from './library'
 import { PhotoThings } from './PhotoThings'
 import type { Thing } from './things'
+import type { Correction } from './useCorrection'
 
 type Words = 'title' | 'building' | 'set' | 'taken' | 'credit' | 'notes'
 const fields: [Words, string][] = [
@@ -44,6 +47,10 @@ export function PhotoDetails({
   stepper,
   hint,
   things,
+  correction,
+  onDraw,
+  onNote,
+  writing,
   beside,
   placing,
   alike,
@@ -77,6 +84,13 @@ export function PhotoDetails({
   hint?: { level: PhotoLevel; from: number }
   /** Everything seen in any photo. */
   things: readonly Thing[]
+  /** What is said to be wrong with its match. */
+  correction: Correction
+  /** Opens the picture to draw on, or one of the notes on it. None while there is no picture. */
+  onDraw?: () => void
+  onNote?: (id: string) => void
+  /** The picture is open to be drawn on in the pane, so the comment that goes with it is brought into view here. */
+  writing: boolean
   /** Where the model is open beside it. */
   beside: BesidePlace | false
   placing: boolean
@@ -110,6 +124,12 @@ export function PhotoDetails({
   onOpen: () => void
   onRemove: () => void
 }) {
+  const form = useRef<HTMLDivElement>(null)
+  // On a phone it is in the sheet, which stays as it is.
+  const besideMap = useMediaQuery('(min-width: 768px)')
+  useEffect(() => {
+    if (writing && besideMap) form.current?.scrollIntoView({ block: 'start' })
+  }, [writing, besideMap])
   const { camera, phone } = photo
   const state = stateOf(photo)
   const checked = photo.check === 'checked' && !!camera
@@ -225,6 +245,11 @@ export function PhotoDetails({
           </p>
         )}
         {camera && <ToggleRow label="I checked this place" active={checked} disabled={busy} onClick={onChecked} />}
+      </SidebarSection>
+      <SidebarSection title="Correction" icon={Flag}>
+        <div ref={form} className="scroll-mt-12">
+          <FixForm correction={correction} onDraw={onDraw} onNote={onNote} />
+        </div>
       </SidebarSection>
       <PhotoThings photo={photo} things={things} onAdd={onMissing} onOpen={onThing} onChange={onThingChange} />
       {url && !checked && !photo.pano && (

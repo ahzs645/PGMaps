@@ -11,7 +11,8 @@ const BESIDE = 0.12
 const { leaves }: DoorHeights = heights
 const parts = new Set([FRAME, ...others])
 
-/** The same shell with each of those doors reaching down to its ground. The head stays, in line with the glass beside it. */
+/** The same shell with each of those doors reaching down to its ground. The head stays, in line with the glass beside it,
+ * but for a `whole` door, which the model has too high. */
 export function leavesOnGround<T extends Shell>(shell: T): T {
   const { positions: p, colors, indices } = shell
   const positions = p.slice()
@@ -29,7 +30,8 @@ export function leavesOnGround<T extends Shell>(shell: T): T {
           p[v + 1] < floor + HEAD,
       ),
     )
-    if (own) for (const v of k) positions[v + 1] = p[v + 1] + own.lift * (1 - (p[v + 1] - own.floor) / HEAD)
+    if (own)
+      for (const v of k) positions[v + 1] = p[v + 1] + own.lift * (own.whole ? 1 : 1 - (p[v + 1] - own.floor) / HEAD)
   }
   return { ...shell, positions }
 }

@@ -160,6 +160,10 @@ const LEAF = 0x4e8794
 const LIFT = 0.8
 /** These two are level with the ground in street photos, though the model has them this far over it at most. */
 const LOWER: Record<string, number> = { '09-260': 3, '10-B500': 2 }
+/** So is this door of the model itself, by the bike shelter of McCaffray Hall. It was given a mound of earth up to its sill. */
+const LOWER_LEAF = { at: [47.78, 179.35], most: 1.5 }
+/** The most cells between the cleared ground by a wall and the paving beside it, at a corner. */
+const WEDGE = 4
 /** The lawn beside a walk comes level with it over this many metres. */
 const BESIDE = 1.5
 /** The ground at a door is this far under its sill. */
@@ -345,6 +349,19 @@ export function buildGrade(
       if (Math.abs(heights[cell] - sill) < WALL && sill - (beneath.get(cell) ?? sill) > 1) beneath.delete(cell)
     })
   }
+  // Straight out from two walls leaves a wedge at the corner between them, where the roof's edge stood as a lump of earth.
+  for (const [cell, height] of [...beneath])
+    for (const by of [1, -1, columns, -columns]) {
+      const wedge: number[] = []
+      let next = cell + by
+      while (wedge.length < WEDGE && !inside[next] && !beneath.has(next) && Number.isNaN(paving[next])) {
+        wedge.push(next)
+        next += by
+      }
+      if (!(Math.abs(paving[next] - height) < 0.5)) continue
+      for (const own of wedge)
+        if ((covered.get(own) ?? 0) > height + 2 && heights[own] > height + 0.5) beneath.set(own, height)
+    }
   for (const [cell, height] of beneath) {
     if (!(heights[cell] > height)) continue
     heights[cell] = height
@@ -521,11 +538,13 @@ export function buildGrade(
   for (const { ends, height: drawn, at, floor } of leaves) {
     const face = outward(ends)
     if (!face) continue
-    const lift = liftOf(face.out, drawn)
+    const [x, z] = [(at[0] + at[1]) / 2, (at[2] + at[3]) / 2]
+    const level = Math.hypot(x - LOWER_LEAF.at[0], z - LOWER_LEAF.at[1]) < 1
+    const lift = liftOf(face.out, drawn, level ? LOWER_LEAF.most : LIFT)
     const height = drawn + lift
     // The ground covers the foot of the others.
     if (lift < 0 && !onGround.leaves.some((known) => known.at.every((v, k) => v === at[k])))
-      onGround.leaves.push({ at, floor, lift })
+      onGround.leaves.push({ at, floor, lift, ...(level && { whole: true }) })
     if (landings.some(([x, y]) => Math.hypot(x - face.out(0)[0], y - face.out(0)[1]) < 8)) continue
     if (onTerrace(cellOf(face.out(1)), height)) continue
     strip(face.out(-0.5), face.out(1.5), face.half + 0.3, height - UNDER, height - UNDER, (cell, h) => {

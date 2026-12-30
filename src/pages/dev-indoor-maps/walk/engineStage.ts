@@ -103,11 +103,11 @@ export function createEngineStage(
   session.hello.catch(() => {})
   session.onReady(tell.drawn)
   session.onFailure(tell.failed)
-  const camera = ({ eye, bearing, pitch }: Looking): LiveCamera => ({
+  const camera = ({ eye, bearing, pitch }: Looking, fov?: number): LiveCamera => ({
     position: toPackage(frame, eye),
     bearingDegrees: bearing,
     pitchDegrees: pitch,
-    verticalFovDegrees: box.clientWidth < box.clientHeight ? 78 : 62,
+    verticalFovDegrees: fov ?? (box.clientWidth < box.clientHeight ? 78 : 62),
   })
   const side = 2 * half + 1
   const groundAt = (east: number, north: number) => {
@@ -126,7 +126,8 @@ export function createEngineStage(
         skyColour: [1, 1, 1],
       })
     },
-    draw(looking: Looking) {
+    /** `fov` is the lens, degrees from top to bottom, for a view that has one of its own. */
+    draw(looking: Looking, fov?: number) {
       if (!begun) {
         begun = true
         session.setScene(
@@ -141,7 +142,7 @@ export function createEngineStage(
             }),
             trees: drawnTrees(campusTrees(trees, origin, middle), (_, i) => drawnAs(trees, i)),
             treeSource: 'measured',
-            camera: camera(looking),
+            camera: camera(looking, fov),
           }),
           parts
             .filter(({ ground, months }) => ground !== 'woods' && (!months || inSeason(months, month)))
@@ -149,7 +150,7 @@ export function createEngineStage(
         )
       }
       session.frame({
-        camera: camera(looking),
+        camera: camera(looking, fov),
         near: 0.1,
         ...(burning && { lamps: frameLamps(lamps, looking, burning, (at) => toPackage(frame, at)) }),
       })

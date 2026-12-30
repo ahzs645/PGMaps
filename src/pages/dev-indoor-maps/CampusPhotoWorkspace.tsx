@@ -10,6 +10,7 @@ import { SaveCheckSheet } from '@/components/photo-matching/SaveCheckSheet'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { CopyButton } from '@/components/ui/copy-button'
+import { FileDropTarget } from '@/components/ui/file-drop-target'
 import { FileButton } from '@/components/ui/file-button'
 import { MapSidebarShell, SidebarSection, InlineAlert } from '@/components/ui/map-panels'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
@@ -50,6 +51,7 @@ import type { GroundHeight } from './campusGround'
 import type { OverlapRequest } from './campusOverlap'
 import type { Venue } from './mapFloors'
 import { belowToolbar } from './mobileToolbar'
+import { AroundShot } from './photos/AroundShot'
 import { server } from './photos/photoServer'
 import { libraryShots, sendToLibrary, type LibraryShots } from './photos/matchLibrary'
 import {
@@ -64,6 +66,7 @@ import {
 } from './state/web'
 import { useCampusSession } from './useCampusSession'
 import { useRealisticModel } from './walk/ModelPicture'
+import { useModelSettings } from './walk/useModelSettings'
 import { WindowComparisonDialog } from './WindowComparisonDialog'
 
 function LoadShot({
@@ -340,6 +343,8 @@ function Workspace({
   ground,
   shots,
   setShots,
+  ids,
+  onAdd,
   chooser,
   cameraFileToOpen,
   openCameras,
@@ -350,6 +355,10 @@ function Workspace({
   ground?: GroundHeight
   shots: Shot[]
   setShots: React.Dispatch<React.SetStateAction<Shot[]>>
+  /** The photos' records on the photo map, in the order of `shots`. */
+  ids?: readonly string[]
+  /** Opens another photo of the photo map after the last. */
+  onAdd: (id: string) => Promise<boolean>
   chooser: ReactNode
 }) {
   const [index, select] = useState(0)
@@ -360,6 +369,19 @@ function Workspace({
   const [windows, setWindows] = useState(false)
   const [manual, setManual] = useState(false)
   const [message, setMessage] = useState('')
+  const [adding, setAdding] = useState(false)
+  async function openAround(id: string) {
+    const at = ids?.indexOf(id) ?? -1
+    if (at >= 0) {
+      select(at)
+      return
+    }
+    setAdding(true)
+    const last = shots.length
+    if (await onAdd(id)) select(last)
+    else setMessage('That photo did not open.')
+    setAdding(false)
+  }
   const estimates = shots.flatMap((s) => (s.pose ? [{ name: s.file.name, pose: s.pose }] : []))
   function restore(views: MatchedCamera[], error?: string) {
     openCameras(undefined)
@@ -414,7 +436,8 @@ function Workspace({
   const photo = active?.photo
   const [look, setLook] = useState<ModelLook>('realistic')
   // Built once for all the photos of the set.
-  const realistic = useRealisticModel(active?.floor, false, look === 'realistic' && !!pose)
+  const modelView = useModelSettings()
+  const realistic = useRealisticModel(active?.floor, false, look === 'realistic' && !!pose, modelView.plan)
   const landmarks = useMemo(() => {
     const layer = (name: 'edges' | 'revit') =>
       model.venue === 'main'
@@ -578,6 +601,27 @@ function Workspace({
             </p>
           )}
         </SidebarSection>
+      )}
+      {ids?.[index] && (
+        <AroundShot
+          id={ids[index]}
+          pose={active?.pose}
+          open={ids}
+          busy={adding}
+          onOpen={(id) => void openAround(id)}
+          onStand={({ photo: { camera } }) => {
+            if (!photo || !camera) return
+            const { bearing, pitch, roll } = camera
+            // Its own lens stays: only where it was taken from, and which way, comes from the other photo.
+            const hfov = pose?.hfov ?? photo.exif.fov?.horizontal ?? camera.hfov
+            update({
+              pose: cameraFromEye(photo, spot(camera), { bearing, pitch, roll, hfov }),
+              source: 'adjusted',
+              request: undefined,
+              error: undefined,
+            })
+          }}
+        />
       )}
       {evidence.frames.length > 0 && (
         <SidebarSection title="Edge review" className="space-y-1">
@@ -807,6 +851,7 @@ function Workspace({
                 look={look}
                 onLook={setLook}
                 realistic={realistic}
+                view={modelView}
                 floor={active.floor}
                 onFloor={(floor) => update({ floor })}
                 adjust={(p) => update({ pose: p, request: undefined, source: 'adjusted' })}
@@ -920,6 +965,13 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
     setBatch('')
     void session.remove()
   }
+  async function add(id: string) {
+    const found = await libraryShots([id]).catch(() => null)
+    if (!found) return false
+    setShots((now) => [...now, ...found.shots])
+    setIds((now) => now && [...now, ...found.ids])
+    return true
+  }
   async function send() {
     setSent('')
     try {
@@ -1014,15 +1066,23 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
   )
   if (terrain.loading) return <p role="status">Preparing campus model…</p>
   return (
-    <Workspace
-      key={batch}
-      cameraFileToOpen={cameraFileToOpen}
-      openCameras={openCameras}
-      model={model}
-      ground={terrain.data}
-      shots={shots}
-      setShots={setShots}
-      chooser={chooser}
-    />
+    <FileDropTarget
+      className="h-full"
+      label={shots.length ? 'Drop photos to open them instead of these' : 'Drop campus photos'}
+      onFiles={open}
+    >
+      <Workspace
+        key={batch}
+        cameraFileToOpen={cameraFileToOpen}
+        openCameras={openCameras}
+        model={model}
+        ground={terrain.data}
+        shots={shots}
+        setShots={setShots}
+        ids={ids}
+        onAdd={add}
+        chooser={chooser}
+      />
+    </FileDropTarget>
   )
 }
