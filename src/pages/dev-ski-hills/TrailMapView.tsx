@@ -16,7 +16,7 @@ import { PosterSave } from './poster/PosterSave'
 import { usePoster, type PosterSource } from './poster/usePoster'
 import { TREE_CREDIT } from './SkiForest'
 import { SkiMapLayers } from './SkiMapLayers'
-import { BARE_MAP } from './bareMap'
+import { BARE_MAP, LAYERS_BESIDE_BUTTON } from './mapControls'
 import { SkiFloodlights } from './SkiFloodlights'
 import { SkiPlaces } from './SkiPlaces'
 import { SkiSnowfall } from './SkiSnowfall'
@@ -540,7 +540,9 @@ export function TrailMapView({
           bare ? null : (
             <MapControls position="top-right" showZoom={!isMobile}>
               {controls}
-              <MapLayersControl overlays={overlays}>{options}</MapLayersControl>
+              <MapLayersControl className={LAYERS_BESIDE_BUTTON} overlays={overlays}>
+                {options}
+              </MapLayersControl>
             </MapControls>
           )
         }
