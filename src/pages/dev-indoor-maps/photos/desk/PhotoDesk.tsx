@@ -14,13 +14,12 @@ import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { Button } from '@/components/ui/button'
 import { SidebarSection } from '@/components/ui/map-panels'
-import { PicturePreview } from '@/components/ui/picture-preview'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { TilePane } from '@/components/ui/tiled-workspace'
+import { TileBarePane, TilePane } from '@/components/ui/tiled-workspace'
 import { coloursFor } from '../colourings'
 import { FixForm } from '../FixForm'
 import { nextOf } from '../handPlacing'
-import { stateOf, states, type LibraryPhoto } from '../library'
+import type { LibraryPhoto } from '../library'
 import { AskSomeone } from '../PlaceByHand'
 import { serverAt } from '../photoServer'
 import { PlaceForm } from '../PlaceForm'
@@ -33,6 +32,7 @@ import { useCorrection } from '../useCorrection'
 import { useAnswer } from '../usePlacing'
 import { floorHint } from '../walks'
 import { around, deskListNames, deskLists, photosOn, readDeskList, type DeskList } from './deskList'
+import { PhotoPane } from './PhotoPane'
 import { PhotoTable } from './PhotoTable'
 import { DESK_TOOL, type DeskCommand } from './tool'
 import { useFullPhoto } from './useFullPhoto'
@@ -177,7 +177,6 @@ function Desk({
     </StyledSelect>
   )
   const count = at >= 0 ? `${(at + 1).toLocaleString()} of ${steps.length.toLocaleString()}` : undefined
-  const title = photo && (photo.title ?? photo.name)
   const nobody = (
     <p className="p-3 text-sm">
       {list === 'unplaced'
@@ -262,29 +261,9 @@ function Desk({
       }}
       views={{
         photo: (
-          <TilePane title="Photo" aside={count}>
-            {() =>
-              photo && url ? (
-                <PicturePreview
-                  title={title!}
-                  src={url}
-                  alt={title}
-                  wheel="zoom"
-                  resetKey={photo.id}
-                  className="min-h-0 flex-1"
-                  toolbarStart={
-                    <span className="truncate text-xs" title={photo.name}>
-                      {[title, photo.taken, states[stateOf(photo)]].filter(Boolean).join(' · ')}
-                    </span>
-                  }
-                />
-              ) : photo ? (
-                <p className="p-3 text-sm">Its picture is not kept here. Add the photo file to see it.</p>
-              ) : (
-                nobody
-              )
-            }
-          </TilePane>
+          <PhotoPane photo={photo} url={url} count={count}>
+            {nobody}
+          </PhotoPane>
         ),
         map: (
           <TilePane
@@ -325,21 +304,20 @@ function Desk({
           </TilePane>
         ),
         table: (
-          <TilePane title="Table">
-            {() => (
-              <div className="min-h-0 flex-1 overflow-hidden rounded-md border">
-                <PhotoTable
-                  photos={onList}
-                  label={deskLists[list]}
-                  urls={urls}
-                  open={photo?.id}
-                  loading={!library.photos}
-                  onOpen={(id) => go({ photo: id })}
-                  onShown={setShown}
-                />
-              </div>
+          <TileBarePane title="Table">
+            {(fullscreen) => (
+              <PhotoTable
+                photos={onList}
+                label={deskLists[list]}
+                urls={urls}
+                open={photo?.id}
+                loading={!library.photos}
+                titleBar={fullscreen}
+                onOpen={(id) => go({ photo: id })}
+                onShown={setShown}
+              />
             )}
-          </TilePane>
+          </TileBarePane>
         ),
       }}
     />

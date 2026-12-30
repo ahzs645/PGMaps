@@ -172,6 +172,8 @@ export interface MapTableOptions {
   fill?: boolean
   /** Page controls that filter the table's source, next to the table search. */
   toolbarFilters?: ReactNode
+  /** With `fill`: the table's bar is its panel's title bar, and these controls of the panel end it. */
+  titleBar?: ReactNode
   /** Match the surrounding Button size. Defaults to sm. */
   buttonSize?: MapTableButtonSize
   buttonTouchSize?: ButtonProps['touchSize']
@@ -232,6 +234,7 @@ export function useMapTable({
   inlineButton = false,
   fill = false,
   toolbarFilters,
+  titleBar,
   buttonSize,
   buttonTouchSize,
   buttonClassName,
@@ -384,6 +387,7 @@ export function useMapTable({
       resizable={!fill}
       fill={fill}
       toolbarFilters={toolbarFilters}
+      titleBar={titleBar}
       collapsibleSearch
       sortable
       renderColumnStats={renderColumnStats}

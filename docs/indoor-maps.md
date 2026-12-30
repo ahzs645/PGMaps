@@ -5193,6 +5193,8 @@ from another. The panels can be resized, hidden or made full screen, and **View*
   table hidden they follow the list. A photo that leaves its list once answered is followed by the one that came up into its place.
 - **Tabs:** _Place_ asks where it was taken, _About it_ has its words and floor, _Correction_ has what is off. The map takes a click only on _Place_.
 - **An answer that is not saved is kept** while the page is open, also when another photo is opened or the workplace is left.
+- Each panel has one line at its top. The photo's has its name, with **Open in a new tab** behind the three dots when it is narrow, and the
+  zoom is in the picture's corner. The table's has its search, its options and full screen.
 - The small picture shows at once, and the photo's own file takes its place when it is there. The zoom stays.
 - Left and right arrows go through the photos, except where they already do something: in a field, the map, the table or a tab.
 - `photos/PhotoPages.tsx` holds the library, the answers and the matcher over both pages, so going between them reads nothing again.

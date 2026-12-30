@@ -1,5 +1,5 @@
 /** The photos of a list as a table: what it is searched and sorted to is what the workplace goes through. */
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, useMapTable, useMapTableState } from '@/components/map/useMapTable'
 import { fixLine, fixStates } from '../fixes'
@@ -11,6 +11,7 @@ export function PhotoTable({
   urls,
   open,
   loading,
+  titleBar,
   onOpen,
   onShown,
 }: {
@@ -22,6 +23,8 @@ export function PhotoTable({
   /** The photo that is open. */
   open?: string
   loading: boolean
+  /** The panel's own buttons, at the end of the table's bar. */
+  titleBar: ReactNode
   onOpen: (id: string) => void
   /** The photos as the table has them, searched and sorted. None once the table is closed. */
   onShown: (photos?: readonly LibraryPhoto[]) => void
@@ -83,6 +86,7 @@ export function PhotoTable({
     onShownRows: onShown,
     flyOnSelect: false,
     fill: true,
+    titleBar,
   })
   useEffect(() => () => onShown(undefined), [onShown])
   return table.layout.bottomPane
