@@ -44,6 +44,8 @@ export function parseNativeManifest(value: unknown): NativeTrack[] {
   )
     return invalid('Unsupported native track manifest.')
   const ids = new Set<string>()
+  const hashes = new Map<string, { bytes: number; blocks: string[] }>()
+  let uniqueBytes = 0
   return doc.tracks.map((entry: unknown) => {
     const t = obj(entry)
     if (
@@ -72,6 +74,14 @@ export function parseNativeManifest(value: unknown): NativeTrack[] {
         'Invalid or unqualified native track. Verified depth orientation, grid and block checksums are required.',
       )
     ids.add(t.track_id)
+    const prior = hashes.get(t.payload_sha256)
+    if (prior && (prior.bytes !== t.positions * 4 || prior.blocks.join(',') !== t.block_sha256.join(',')))
+      return invalid('Conflicting content-addressed native track metadata.')
+    if (!prior) {
+      uniqueBytes += t.positions * 4
+      if (uniqueBytes > 2_000_000_000) return invalid('Native collection exceeds approved size.')
+      hashes.set(t.payload_sha256, { bytes: t.positions * 4, blocks: t.block_sha256 as string[] })
+    }
     return {
       track_id: t.track_id,
       payload_sha256: t.payload_sha256,
@@ -132,6 +142,84 @@ export async function openNativeManifest(input: string, signal?: AbortSignal) {
   const tracks = parseNativeManifest(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)))
   return { url, tracks }
 }
+
+export const NATIVE_BLOCK_SAMPLES = BLOCK
+export async function verifyNativeBlocks(
+  track: NativeTrack,
+  first: number,
+  last: number,
+  bytes: Uint8Array<ArrayBuffer>,
+) {
+  if (
+    !integer(first) ||
+    !integer(last) ||
+    first < 0 ||
+    last < first ||
+    last >= track.block_sha256.length ||
+    last - first >= 256
+  )
+    return invalid('Invalid bounded native block group.')
+  const lo = first * BLOCK * 4,
+    hi = Math.min(track.bytes, (last + 1) * BLOCK * 4)
+  if (bytes.byteLength !== hi - lo) return invalid('The native block group is truncated.')
+  for (let block = first; block <= last; block++) {
+    const offset = (block - first) * BLOCK * 4
+    const part = bytes.slice(offset, Math.min(bytes.byteLength, offset + BLOCK * 4))
+    const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', part)), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('')
+    if (digest !== track.block_sha256[block]) return invalid('Native block checksum does not match.')
+  }
+}
+export async function fetchNativeBlocks(
+  track: NativeTrack,
+  manifest: URL,
+  first: number,
+  last: number,
+  signal?: AbortSignal,
+  bulk = false,
+) {
+  if (
+    !integer(first) ||
+    !integer(last) ||
+    first < 0 ||
+    last < first ||
+    last >= track.block_sha256.length ||
+    last - first >= 256
+  )
+    return invalid('Invalid bounded native block group.')
+  const safe = nativeManifestUrl(manifest.href)
+  const asset = new URL('payloads/' + track.payload_sha256 + '.f32', safe)
+  const lo = first * BLOCK * 4,
+    hi = Math.min(track.bytes, (last + 1) * BLOCK * 4) - 1
+  const response = await fetch(asset, {
+    credentials: 'omit',
+    redirect: 'error',
+    cache: 'force-cache',
+    signal,
+    headers: {
+      Range: `bytes=${lo}-${hi}`,
+      ...(bulk && safe.hostname === 'data.map.ahmad.sh' && safe.pathname.startsWith('/mining/v1/')
+        ? { 'X-PGMaps-Download': 'bulk' }
+        : {}),
+    },
+  })
+  if (response.status === 429 || response.status === 503)
+    return invalid('The data host reached its usage allowance. Try later.')
+  if (response.status !== 206 || response.headers.get('Content-Range') !== `bytes ${lo}-${hi}/${track.bytes}`)
+    return invalid('The host did not return the requested partial range.')
+  const bytes = await bounded(response, hi - lo + 1)
+  await verifyNativeBlocks(track, first, last, bytes)
+  return bytes
+}
+export type NativeBlockReader = (
+  track: NativeTrack,
+  manifest: URL,
+  first: number,
+  last: number,
+  signal?: AbortSignal,
+) => Promise<Uint8Array<ArrayBuffer>>
+
 const missing = new Set(
   [-999, -999.25, -1e32].map((v) => {
     const d = new DataView(new ArrayBuffer(4))
@@ -145,35 +233,18 @@ export async function readNativeWindow(
   start: number,
   stop: number,
   signal?: AbortSignal,
+  blockReader: NativeBlockReader = fetchNativeBlocks,
 ): Promise<TrackPoint[]> {
   if (!integer(start) || !integer(stop) || start < 0 || stop > track.positions || stop <= start || stop - start > 1024)
     return invalid('Choose a depth window with at most 1,024 samples.')
-  // A manifest can only reference checksum-named objects under its own directory, not arbitrary endpoints.
-  const safe = nativeManifestUrl(manifest.href)
-  const asset = new URL('payloads/' + track.payload_sha256 + '.f32', safe)
   const reverse = track.raw_order === 'descending_depth'
   const rawStart = reverse ? track.positions - stop : start,
     rawStop = reverse ? track.positions - start : stop
   const points: TrackPoint[] = []
   for (let block = Math.floor(rawStart / BLOCK); block <= Math.floor((rawStop - 1) / BLOCK); block++) {
-    const lo = block * BLOCK * 4,
-      hi = Math.min(track.bytes, lo + BLOCK * 4) - 1
-    const response = await fetch(asset, {
-      credentials: 'omit',
-      redirect: 'error',
-      cache: 'force-cache',
-      signal,
-      headers: { Range: `bytes=${lo}-${hi}` },
-    })
-    if (response.status === 429) return invalid('The data host reached its usage allowance. Try later.')
-    if (response.status !== 206 || response.headers.get('Content-Range') !== `bytes ${lo}-${hi}/${track.bytes}`)
-      return invalid('The host did not return the requested partial range.')
-    const bytes = await bounded(response, hi - lo + 1)
-    if (bytes.byteLength !== hi - lo + 1) return invalid('The native block is truncated.')
-    const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-      b.toString(16).padStart(2, '0'),
-    ).join('')
-    if (digest !== track.block_sha256[block]) return invalid('Native block checksum does not match.')
+    const bytes = await blockReader(track, manifest, block, block, signal)
+    // The reader may use disk, but no unverified bytes reach the decoder.
+    await verifyNativeBlocks(track, block, block, bytes)
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     for (let raw = Math.max(rawStart, block * BLOCK); raw < Math.min(rawStop, (block + 1) * BLOCK); raw++) {
       const offset = (raw - block * BLOCK) * 4,

@@ -3,6 +3,15 @@ import { Button } from '@/components/ui/button'
 import { DashboardFrame } from '@/components/ui/dashboard-workspace'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { openNativeManifest, readNativeWindow, type NativeTrack, type TrackPoint } from '@/lib/drillholes/nativeTrack'
+import {
+  checkNativeOfflineSpace,
+  downloadNativeOffline,
+  missingNativeOfflineBytes,
+  nativeOfflineReader,
+  offlineCollectionBytes,
+  openNativeDiskStore,
+  openPinnedNativeCatalog,
+} from '@/lib/drillholes/nativeOffline'
 
 function DepthPlot({ points }: { points: TrackPoint[] }) {
   const recorded = points.filter((p) => p.flag === 'recorded' && p.value !== null)
@@ -62,6 +71,10 @@ export default function NativeTrackPreview({ onClose }: { onClose: () => void })
   const [points, setPoints] = useState<TrackPoint[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [offline, setOffline] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [savedStatus, setSavedStatus] = useState('')
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
   const track = catalog?.tracks.find((t) => t.track_id === selected)
@@ -80,13 +93,18 @@ export default function NativeTrackPreview({ onClose }: { onClose: () => void })
     if (!c.signal.aborted && pending.current === c)
       setError(e instanceof Error ? e.message : 'Native depth read failed.')
   }
-  async function open() {
+  async function open(saved = false) {
     const c = begin()
     setCatalog(null)
     setPoints([])
     setSelected('')
+    setOffline(saved)
+    setSavedStatus('')
+    setProgress(null)
     try {
-      const next = await openNativeManifest(input, c.signal)
+      const next = saved
+        ? await openPinnedNativeCatalog(await openNativeDiskStore(), input)
+        : await openNativeManifest(input, c.signal)
       if (!c.signal.aborted && pending.current === c) {
         setCatalog(next)
         setSelected(next.tracks[0].track_id)
@@ -104,7 +122,8 @@ export default function NativeTrackPreview({ onClose }: { onClose: () => void })
     setPoints([])
     setStart(at)
     try {
-      const next = await readNativeWindow(track, catalog.url, at, Math.min(at + 256, track.positions), c.signal)
+      const reader = offline ? nativeOfflineReader(await openNativeDiskStore()) : undefined
+      const next = await readNativeWindow(track, catalog.url, at, Math.min(at + 256, track.positions), c.signal, reader)
       if (!c.signal.aborted && pending.current === c) setPoints(next)
     } catch (e) {
       failed(e, c)
@@ -112,6 +131,47 @@ export default function NativeTrackPreview({ onClose }: { onClose: () => void })
       finish(c)
     }
   }
+  async function save(all: boolean) {
+    if (!track || !catalog || offline) return
+    const c = begin()
+    setSaving(true)
+    setSavedStatus('')
+    setProgress(null)
+    try {
+      const selected = all ? catalog.tracks : [track]
+      const store = await openNativeDiskStore()
+      const missing = await missingNativeOfflineBytes(store, selected, c.signal)
+      const persistent = await checkNativeOfflineSpace(missing)
+      await downloadNativeOffline(
+        store,
+        catalog,
+        selected,
+        (done, total) => {
+          if (pending.current === c) setProgress({ done, total })
+        },
+        c.signal,
+      )
+      setSavedStatus(
+        persistent
+          ? 'Selected qualified data saved and verified. Open the saved catalog to use it without a network.'
+          : 'Selected qualified data saved and verified, but browser storage is not persistent and may be evicted. Keep an offline package if needed.',
+      )
+    } catch (e) {
+      if (c.signal.aborted)
+        setSavedStatus('Download paused. Verified blocks are retained; choose the same selection to resume.')
+      else {
+        failed(e, c)
+        setSavedStatus(
+          'Downloaded verified blocks are retained. No automatic retry. Reopen the online catalog to resume.',
+        )
+      }
+    } finally {
+      setSaving(false)
+      finish(c)
+    }
+  }
+  const formatBytes = (bytes: number) =>
+    bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KiB`
   return (
     <DashboardFrame className="px-3">
       <section className="rounded-xl border bg-card p-4">
@@ -123,7 +183,8 @@ export default function NativeTrackPreview({ onClose }: { onClose: () => void })
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
           Open an approved, direct no-login HTTPS manifest. Only qualified grids and orientation are accepted. Data is
-          not included with PGMaps; this network preview is not a replacement for the offline ZIP.
+          not included with PGMaps. Download qualified tracks explicitly or use the existing offline ZIP. Saved browser
+          data can be evicted.
         </p>
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
@@ -145,6 +206,9 @@ export default function NativeTrackPreview({ onClose }: { onClose: () => void })
           <Button disabled={busy || !input.trim()} type="submit">
             Open tracks
           </Button>
+          <Button variant="outline" disabled={busy || !input.trim()} type="button" onClick={() => void open(true)}>
+            Open saved catalog
+          </Button>
         </form>
         {error && (
           <p role="alert" className="mt-2 text-sm text-danger">
@@ -153,7 +217,7 @@ export default function NativeTrackPreview({ onClose }: { onClose: () => void })
         )}
         {busy && (
           <p role="status" className="mt-2 text-sm">
-            Reading verified data…
+            {saving ? 'Checking and saving verified blocks…' : 'Reading verified data…'}
           </p>
         )}
       </section>
@@ -191,6 +255,35 @@ export default function NativeTrackPreview({ onClose }: { onClose: () => void })
             Recovery: {track.recovery} · {track.positions.toLocaleString()} values · source order{' '}
             {track.raw_order.replace('_', ' ')} · {track.depth_reference} · unit {track.unit ?? 'unavailable'}
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-sm">{offline ? 'Offline only (no network fetch)' : 'Online preview'}</span>
+            {!offline && (
+              <>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => void save(false)}>
+                  Save track ({formatBytes(track.bytes)})
+                </Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => void save(true)}>
+                  Save all listed tracks ({formatBytes(offlineCollectionBytes(catalog.tracks))})
+                </Button>
+              </>
+            )}
+            {saving && (
+              <Button variant="outline" size="sm" onClick={() => pending.current?.abort()}>
+                Pause download
+              </Button>
+            )}
+          </div>
+          {progress && (
+            <div className="mt-2 text-xs" role="status">
+              Verified {formatBytes(progress.done)} of {formatBytes(progress.total)}
+              <progress className="block w-full" value={progress.done} max={progress.total} />
+            </div>
+          )}
+          {savedStatus && (
+            <p role="status" className="mt-2 text-sm text-muted-foreground">
+              {savedStatus}
+            </p>
+          )}
           <details className="mt-1 text-xs">
             <summary>Payload evidence</summary>
             <p className="break-all">SHA-256: {track.payload_sha256}</p>
