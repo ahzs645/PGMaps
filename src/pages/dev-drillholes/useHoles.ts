@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react'
 import { checkHole, footingOf, isDoubtful } from '@/lib/drillholes/checks'
 import type { DrillholePackage } from '@/lib/drillholes/package'
-import { readHole, type Site } from '@/lib/drillholes/sites'
+import { readHole, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { ROCK, type Paint } from './paints'
 import { createPointing } from './pointing'
 import type { Mark } from './Underground'
 import { useGround } from './useGround'
 import { useRockColors } from './useRockColors'
+import { useStrata } from './useStrata'
 
-/** The open hole with the rest of its report, and what its panes share: the metal, the colours, the ground and the marked depth. */
+type Hole = HoleData & { site: Site }
+
+/** The open hole of a data package with the rest of its report. */
 export function useHoles(
   data: DrillholePackage,
   sites: readonly Site[],
@@ -25,13 +28,30 @@ export function useHoles(
             .map((other) => ({ site: other, ...readHole(data, other) })),
     [data, sites, report],
   )
+  return { holes, ...useHoleSet(holes, sites, site, onSelect, report) }
+}
+
+const NOWHERE: readonly Site[] = []
+
+/**
+ * What the panes of holes read together share: the metal, the colours, the ground and the marked depth. `set` names
+ * the holes, such as their report. `located` is false for holes that are nowhere real, which have no ground to read.
+ */
+export function useHoleSet<H extends Hole>(
+  holes: readonly H[],
+  sites: readonly Site[],
+  site: Site | null,
+  onSelect: (id: string) => void,
+  set: string | null,
+  located = true,
+) {
   const reported = useMemo(() => holes.map((each) => each.site), [holes])
-  const ground = useGround(reported)
+  const ground = useGround(located ? reported : NOWHERE)
   const hole = holes.find((each) => each.site.id === site?.id) ?? null
   const footing = useMemo(() => (ground ? footingOf(reported, ground.heightAt) : null), [reported, ground])
-  const [chosen, setChosen] = useState<{ report: string | null; onGround: boolean } | null>(null)
+  const [chosen, setChosen] = useState<{ set: string | null; onGround: boolean } | null>(null)
   // Off unless the mistake in the elevations is known: elsewhere the hole's place may be what is wrong.
-  const onGround = !!footing && (chosen?.report === report ? chosen.onGround : footing.factor !== 1)
+  const onGround = !!footing && (chosen?.set === set ? chosen.onGround : footing.factor !== 1)
   const findings = useMemo(
     () => (hole ? checkHole(hole.site, hole, sites, footing, onGround) : []),
     [hole, sites, footing, onGround],
@@ -41,15 +61,16 @@ export function useHoles(
   const [paint, setPaint] = useState<Paint>(ROCK)
   const [mark, setMark] = useState<Mark | null>(null)
   const [pointing] = useState(createPointing)
+  const strata = useStrata(holes, reported, set, located)
   return {
-    holes,
     hole,
+    strata,
     pointing,
     findings,
     ground,
     /** Whether 3D starts the holes from the ground, not their recorded elevations; null where there is no reason to. */
     onGround: footing && isDoubtful(footing, reported) ? onGround : null,
-    chooseOnGround: (next: boolean) => setChosen({ report, onGround: next }),
+    chooseOnGround: (next: boolean) => setChosen({ set, onGround: next }),
     metal,
     paint,
     rocks: useRockColors(),

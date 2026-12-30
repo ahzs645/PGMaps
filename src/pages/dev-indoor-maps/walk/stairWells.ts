@@ -17,10 +17,12 @@ export interface Well {
   upper: Floor
   foot: Spot
   head: Spot
+  /** The faces of its steps and half landings, as the drawings have them, from the lowest. */
+  faces: readonly Face[]
 }
-type Face = [Spot, Spot, Spot]
+type Face = readonly [Spot, Spot, Spot]
 
-const floors: Floor[] = ['B', '1', '2', '3', '4']
+export const floors: readonly Floor[] = ['B', '1', '2', '3', '4']
 /** One step, and how far apart two of a flight may be on the plan. */
 const [RISE, GAP] = [0.45, 0.35]
 /** A half landing is no longer than this. */
@@ -54,7 +56,8 @@ function look(drawing: FloorDrawing, floor: Storey) {
   const standing = new Map<number, Face[]>()
   const solid = new Map<number, Face[]>()
   const stepped = new Map<number, Face[]>()
-  const steps: Spot[] = []
+  /** By their middles. */
+  const treads = new Map<Spot, Face>()
   const heights = levels(floor)
   const file = (list: Map<number, Face[]>, face: Face) => {
     const [[west, east], [north, south]] = [0, 2].map((k) => [
@@ -74,7 +77,7 @@ function look(drawing: FloorDrawing, floor: Storey) {
     const face: Face = [a, b, c]
     if (high - low < 0.01) {
       if (tread) {
-        steps.push(middle(face))
+        treads.set(middle(face), face)
         if (heights.some((height) => low > height + 0.05 && low < height + RISE)) file(stepped, face)
       } else if (heights.some((height) => low > height - 0.05 && low < height + 0.1)) file(standing, face)
     }
@@ -114,7 +117,7 @@ function look(drawing: FloorDrawing, floor: Storey) {
     return false
   }
   const fits = (x: number, z: number, y: number) => free(x, z, y, ROOM) && open(x, z, y)
-  return { steps, under, free, fits, heights }
+  return { treads, under, free, fits, heights }
 }
 type Survey = ReturnType<typeof survey>
 
@@ -237,7 +240,7 @@ function landing(
 
 const known = new WeakMap<FloorDrawing, Well[]>()
 /** The stairs from a floor down to the one under it. */
-function wellsUnder(upper: Floor, drawings: Drawings): Well[] {
+export function wellsUnder(upper: Floor, drawings: Drawings): Well[] {
   const lower = floors[floors.indexOf(upper) - 1]
   const [over, below] = [drawings[upper], lower && drawings[lower]]
   if (!over || !below) return []
@@ -248,7 +251,7 @@ function wellsUnder(upper: Floor, drawings: Drawings): Well[] {
   const floorUnder = Math.min(...levels(lower))
   // Each drawing cuts a flight at its own height, so they have it together.
   const both = new Map<string, Spot>()
-  for (const step of [...top.steps, ...bottom.steps])
+  for (const step of [...top.treads.keys(), ...bottom.treads.keys()])
     if (step[1] < limit && step[1] > floorUnder) both.set(step.map((v) => Math.round(v * 5)).join(), step)
   // The measured stairs, as one of them is beside the rows of a theatre.
   const own = halls.filter(({ id, floors: of }) => id.startsWith('stair-') && lower in of && upper in of)
@@ -264,7 +267,9 @@ function wellsUnder(upper: Floor, drawings: Drawings): Well[] {
     })
     if (steps.at(-1)![1] - steps[0][1] < 1.5 || Math.max(...size) > WIDEST) return []
     const [foot, head] = [landing(bottom, steps, 'foot'), landing(top, steps, 'head')]
-    return foot && head && head[1] - foot[1] > 1.5 ? [{ lower, upper, foot, head }] : []
+    return foot && head && head[1] - foot[1] > 1.5
+      ? [{ lower, upper, foot, head, faces: steps.map((step) => (top.treads.get(step) ?? bottom.treads.get(step))!) }]
+      : []
   })
   known.set(over, wells)
   return wells

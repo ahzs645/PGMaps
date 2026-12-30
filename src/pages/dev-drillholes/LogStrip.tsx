@@ -11,6 +11,7 @@ import { Blocks, Maximize, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useElementSize } from '@/hooks/useElementSize'
 import { fitView, panView, showDepth, zoomView, type DepthView } from '@/lib/drillholes/depthView'
+import type { Match } from '@/lib/drillholes/formations'
 import { formatGrade } from '@/lib/drillholes/grades'
 import type { Sample, Span } from '@/lib/drillholes/intervals'
 import { GROUPS, METALS, type Interval } from '@/lib/drillholes/sites'
@@ -42,6 +43,10 @@ export interface Track {
   samples: readonly Sample[]
 }
 
+type Matches = readonly (Match | null)[] | null
+const SURE = { high: 'sure', medium: 'likely', low: 'a guess' } as const
+const matchWords = (match: Match) => `${match.name} (${SURE[match.confidence]}: ${match.why})`
+
 const highestOf = (samples: readonly Sample[]) => samples.reduce((most, { value }) => Math.max(most, value), 0)
 /** Where samples overlap the shortest speaks for the depth, as in the averages. */
 const sampleAt = (samples: readonly Sample[], depth: number) =>
@@ -53,6 +58,8 @@ export function LogStrip({
   length,
   deepest,
   log,
+  rock,
+  matches,
   rocks,
   pointing,
   tracks,
@@ -67,6 +74,10 @@ export function LogStrip({
   /** The last depth logged or assayed. */
   deepest: number
   log: readonly Interval[]
+  /** Where rock starts, metres down the hole. */
+  rock: number | null
+  /** The unit of each entry of the log, once asked for. */
+  matches: Matches
   rocks: RockColors
   pointing: Pointing
   /** The metals drawn, side by side, each to its own highest sample. */
@@ -176,7 +187,7 @@ export function LogStrip({
   const zoomed = view.span < fit.span
   return (
     <div className="flex flex-1 flex-col text-xs">
-      <Readout depth={read} view={view} length={length} log={log} tracks={tracks} onMetal={onMetal} />
+      <Readout depth={read} view={view} length={length} log={log} matches={matches} tracks={tracks} onMetal={onMetal} />
       <div
         ref={box}
         onPointerDown={press}
@@ -201,7 +212,7 @@ export function LogStrip({
           aria-valuemin={0}
           aria-valuemax={Math.round(length)}
           aria-valuenow={Math.round(mark ?? 0)}
-          aria-valuetext={mark === null ? 'No depth chosen' : describe(mark, log, tracks)}
+          aria-valuetext={mark === null ? 'No depth chosen' : describe(mark, log, tracks, matches)}
           onKeyDown={markByKey}
           className="absolute inset-y-0 left-0 w-10 rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         />
@@ -211,6 +222,8 @@ export function LogStrip({
           length={length}
           deepest={deepest}
           log={log}
+          rock={rock}
+          matches={matches}
           rocks={rocks}
           tracks={tracks}
           best={best}
@@ -286,6 +299,7 @@ function Readout({
   view,
   length,
   log,
+  matches,
   tracks,
   onMetal,
 }: {
@@ -293,10 +307,13 @@ function Readout({
   view: DepthView
   length: number
   log: readonly Interval[]
+  matches: Matches
   tracks: readonly Track[]
   onMetal: (metal: number) => void
 }) {
-  const rock = depth === null ? undefined : log.find(covers(depth))
+  const index = depth === null ? -1 : log.findIndex(covers(depth))
+  const rock = log[index]
+  const match = matches?.[index]
   const end = view.top + view.span
   const where =
     depth === null
@@ -304,13 +321,14 @@ function Readout({
       : [
           `${metres.format(depth)} m`,
           log.length > 0 && (rock ? rock.unit || GROUPS[rock.group].label : 'No geology logged'),
+          match && `${match.name} (${SURE[match.confidence]})`,
         ]
           .filter(Boolean)
           .join(' · ')
   const many = tracks.length > 1
   return (
     <div data-log-head="" className={cn('relative shrink-0', !tracks.length ? 'h-6' : many ? 'h-[4.5rem]' : 'h-11')}>
-      <p className="truncate font-medium tabular-nums leading-6" title={where}>
+      <p className="truncate font-medium tabular-nums leading-6" title={match ? `${where}: ${match.why}` : where}>
         {where}
       </p>
       <dl className={cn('absolute bottom-1 right-0 top-6 flex gap-2', many ? TRACKS.all : TRACKS.one)}>
@@ -367,6 +385,8 @@ function Columns({
   length,
   deepest,
   log,
+  rock,
+  matches,
   rocks,
   tracks,
   best,
@@ -376,6 +396,8 @@ function Columns({
   length: number
   deepest: number
   log: readonly Interval[]
+  rock: number | null
+  matches: Matches
   rocks: RockColors
   tracks: readonly Track[]
   best: readonly Span[]
@@ -414,14 +436,23 @@ function Columns({
         </div>
       ))}
       <div className="absolute inset-y-0 left-14 w-8">
-        {log.filter(inView).map((interval, index) => (
-          <div
-            key={index}
-            className="absolute inset-x-0"
-            style={{ ...band(interval), ...rockFill(interval.group, rocks.colors[interval.group], rocks.marked) }}
-            title={`${interval.from} to ${interval.to} m: ${interval.unit || GROUPS[interval.group].label}`}
-          />
-        ))}
+        {log.map((interval, index) => {
+          if (!inView(interval)) return null
+          const match = matches?.[index]
+          return (
+            <div
+              key={index}
+              className="absolute inset-x-0"
+              style={{ ...band(interval), ...rockFill(interval.group, rocks.colors[interval.group], rocks.marked) }}
+              title={[
+                `${interval.from} to ${interval.to} m: ${interval.unit || GROUPS[interval.group].label}`,
+                match && matchWords(match),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
+          )
+        })}
       </div>
       {(only || !tracks.length) &&
         names.map(({ at, unit }) => (
@@ -446,6 +477,22 @@ function Columns({
           />
         ))}
       </div>
+      {rock !== null && rock >= view.top && rock <= end && (
+        <div
+          data-rock-line=""
+          className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-foreground/70"
+          style={{ top: `${percent(rock)}%` }}
+        >
+          <span
+            className={cn(
+              'absolute right-0 rounded-sm bg-card/90 px-1 text-2xs font-medium tabular-nums',
+              percent(rock) > 50 ? 'bottom-0.5' : 'top-0.5',
+            )}
+          >
+            Rock at {metres.format(rock)} m
+          </span>
+        </div>
+      )}
       {deepest < length && deepest < end && (
         <div
           className="pointer-events-none absolute inset-x-0 border-t border-dashed border-muted-foreground"
@@ -489,11 +536,14 @@ function MetalTrack({
 }
 
 /** A depth in words, for a screen reader. */
-function describe(depth: number, log: readonly Interval[], tracks: readonly Track[]): string {
-  const rock = log.find(covers(depth))
+function describe(depth: number, log: readonly Interval[], tracks: readonly Track[], matches: Matches): string {
+  const index = log.findIndex(covers(depth))
+  const rock = log[index]
+  const match = matches?.[index]
   const said = [
     `${metres.format(depth)} m`,
     log.length > 0 && (rock ? rock.unit || GROUPS[rock.group].label : 'no geology logged'),
+    match && matchWords(match),
     ...tracks.map(({ metal, samples }) => {
       const sample = sampleAt(samples, depth)
       const label = METALS[metal].label.toLowerCase()

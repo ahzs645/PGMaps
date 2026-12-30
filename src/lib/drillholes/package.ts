@@ -19,6 +19,7 @@ const COLUMNS = {
   coal: ['year', 'lat', 'lon', 'name', 'prop', 'depth', 'rpt'],
   logs: ['id', 'from', 'to', 'group', 'unit'],
   assays: ['id', 'from', 'to', 'Au', 'Ag', 'Cu', 'Mo', 'Zn', 'Pb'],
+  sections: ['ar', 'section', 'line', 'kind', 'name', 'lon', 'lat', 'elev'],
 } as const
 type TableKind = keyof typeof COLUMNS
 
@@ -36,6 +37,8 @@ export interface DrillholePackage {
   made: string | null
   /** A table is kept once read, unless it is only being passed through. */
   table: (name: string, keep?: boolean) => Table
+  /** Traced cross sections, which few reports have. */
+  sections: Table | null
 }
 
 const part = (index: number) => String(index).padStart(2, '0')
@@ -48,6 +51,9 @@ const TABLES: [string, TableKind][] = [
   ...Array.from({ length: PARTS }, (_, index): [string, TableKind] => [`logs-${part(index)}`, 'logs']),
   ...Array.from({ length: PARTS }, (_, index): [string, TableKind] => [`assays-${part(index)}`, 'assays']),
 ]
+
+/** Read where a package has it. */
+const EXTRA: [string, TableKind] = ['sections', 'sections']
 
 const WRONG_FILE = 'This is not the drillhole data package. Choose bc-drillholes-package.zip.'
 
@@ -87,7 +93,8 @@ export function readPackage(bytes: Uint8Array): DrillholePackage {
       `This package is version ${String(manifest.version)}; this page reads version ${PACKAGE_VERSION}.`,
     )
 
-  for (const [name, kind] of TABLES) {
+  const hasSections = !!files[`${folder}${EXTRA[0]}.csv`]
+  for (const [name, kind] of hasSections ? [...TABLES, EXTRA] : TABLES) {
     const file = files[`${folder}${name}.csv`]
     if (!file) throw new PackageError(`The package is incomplete: ${name}.csv is missing. Download it again.`)
     const end = file.indexOf(10)
@@ -97,17 +104,19 @@ export function readPackage(bytes: Uint8Array): DrillholePackage {
   }
 
   const parsed = new Map<string, Table>()
+  const table: DrillholePackage['table'] = (name, keep = true) => {
+    let read = parsed.get(name)
+    if (!read) {
+      const [heading = [], ...rows] = parseCsvRows(strFromU8(files[`${folder}${name}.csv`]))
+      read = { rows, at: Object.fromEntries(heading.map((column, index) => [column, index])) }
+      if (keep) parsed.set(name, read)
+    }
+    return read
+  }
   return {
     made: typeof manifest.made === 'string' ? manifest.made : null,
-    table: (name, keep = true) => {
-      let table = parsed.get(name)
-      if (!table) {
-        const [heading = [], ...rows] = parseCsvRows(strFromU8(files[`${folder}${name}.csv`]))
-        table = { rows, at: Object.fromEntries(heading.map((column, index) => [column, index])) }
-        if (keep) parsed.set(name, table)
-      }
-      return table
-    },
+    table,
+    sections: hasSections ? table(EXTRA[0]) : null,
   }
 }
 

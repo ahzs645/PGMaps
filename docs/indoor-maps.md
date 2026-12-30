@@ -3734,9 +3734,13 @@ A worker builds them once (`walk/world.ts`):
 SmartImposter, the engine of the ski ride, draws it where the browser has
 WebGPU (`docs/engine-live-scenes.md`). Until its first picture, and
 wherever it cannot run, the view's own picture shows, and "View" says
-why. The engine traces shadows and grows the woods' floor. It takes
-meshes with one colour a corner, so stone, brick and pavers have their
-patterns only in the own picture. "View" also has the time of day and the
+why. The engine traces shadows and grows the woods' floor. It has the same
+materials as the own picture where it lists `mesh-surfaces-v1`: each
+building mesh goes with its patterns (stone, brick, siding), and the ground with
+its repeating picture (`walk/groundPictures.ts`, the one source for both).
+An older engine gets one colour a corner and draws them plain. The engine's
+sky light is blue already, so the walk sends it no sky tint of its own: with
+both, everything in shade was navy. "View" also has the time of day and the
 weather.
 
 The street lamps burn when the sun is down (`walk/lamps.ts`): from 1° over
@@ -3772,7 +3776,14 @@ made just over it (`hallCeilings`). A measured ceiling over an open stair names 
 floor under its own in `under`, so it is also what someone sees who looks up from
 the foot of that stair. The drawings' flights rise 3 m, and the floors are
 4.2 m and more apart: `flightShift` draws each flight, its railing and its
-landing out to reach from floor to floor. A hall with a `gallery` in
+landing out to reach from floor to floor. The upper half of a flight is only in the drawing of the floor
+above, so a flight is taken from there whole (`flightsOf` in `walk/indoors.ts`), also where this floor has
+no slab under it, as in a stair well that goes through several floors. It is drawn out as one piece, by its own place
+and not by each corner's: a building's outline that crosses it would bend its steps. Every
+face of a step that lies flat has the tread's colour and every other the riser's (`steps` in
+`walk/indoorFloor.ts`). The plain floor that fills gaps stays out of wells.
+`walk/indoors.test.ts` walks every flight of the main building from both ends and fails where a step is
+missing, tilted or in the wrong colour. A hall with a `gallery` in
 `indoor-halls.json`, the Winter Garden, ends the walls under its galleries
 and landings there. `clears` gives boxes (from and to along, across and up) in
 which the closed building shows nothing: it has an outside door and its canopy

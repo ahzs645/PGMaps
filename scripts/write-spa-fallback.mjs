@@ -146,6 +146,7 @@ const spaRoutes = [
   'dev/weather',
   'dev/bcer',
   'dev/drillholes',
+  'dev/goldflow',
   'dev/color-palettes',
   'dev/illustrated-map',
   'dev/poster',
