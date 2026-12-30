@@ -12,6 +12,7 @@ Run from the repository root:
 ```sh
 git submodule update --init --recursive
 npm ci
+npm run data:sync-from-bcdatamapper
 npm --prefix apps/desktop install
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
@@ -44,8 +45,58 @@ npm --prefix apps/desktop start
 Build with the normal root base path (/); an alternate Pages subpath is not a desktop build.
 The packaged origin is pgmaps://app, not file:// or the public website. Standard routes,
 range requests, WebAssembly, workers and secure-origin features are supported by the asset
-handler; remote datasets still use PGMaps' existing data hosts. CORS, service-worker
+handler. Other vendors still use PGMaps' existing data hosts. CORS, service-worker
 caching and map/engine behaviour must be verified in a real Electron runtime.
+
+## BCDataMapper
+
+**BCDataMapper → Prefer current data** is on at launch. The app requests each file when
+a page needs it. Open **Recent data sources** to check the last 20 files. Choose
+**Use saved snapshots only** to work offline or reproduce the bundled release.
+Selections affect new requests in the current session. Reload a page to refresh data
+it already holds. Save any unfinished work before reloading.
+
+| Source | What the page received |
+| --- | --- |
+| live | A named provider read using BCDataMapper's own GIS or snow survey reader |
+| published | The latest compatible file served by the configured BCDataMapper or PGMaps site. Its data can be older than the request. |
+| fallback | The copy bundled with the app after the provider or publication failed a read or validation |
+| saved | A bundled copy selected explicitly, used offline or needed for an indexed product or a range read |
+| unavailable | The saved file was missing or unreadable |
+
+The first release supports 46 new provider paths. They cover city GIS, school
+catchments, heat and shade inputs, roads, two paths for the same child care data and
+two snow survey CSVs. BC Power keeps its eight explicit layer controls. Its download
+links always give the saved files. A failed power request uses the gallery's existing
+visible fallback. Saved-only mode also prevents those power requests.
+
+The build derives the list from `scripts/lib/bcdatamapper-mappings.mjs` and the
+submodule's `pages/site.json`. It stages the latter's nine folders in
+`dist-electron/bc-data` (about 597 MiB) for the installer. The remaining local files
+come from the web build. The public web build does not gain a second copy. Rebuild
+Desktop after a data sync changes paths or schemas.
+
+The preload resolves exact public file names through `withBase`. The main process
+accepts only named GETs from the trusted app origin and constructs its own HTTPS
+requests without credentials or redirects. Explicit data-host overrides, versioned
+URLs, direct third-party URLs, workers without a bridge, app-owned files, private
+opt-ins and other vendors keep their normal loading paths. A worker can use a
+resolved URL passed to it by the page. Indexed products such as CCISS and weather
+replays stay on one bundled version. There is no background scraper or disk cache
+of live replies.
+
+At most four automatic reads run together. The provider deadline is 20 seconds
+and the publication deadline is 8 seconds. Reads are capped at 64 MiB with a
+96 MiB decoded gzip limit. Checks include a matching CSV header or JSON shape,
+GeoJSON geometry and field checks, and a guard against losing over 20% of
+array or feature rows. A seasonal snow feed can start over. Failed reads back
+off for 30 seconds. Concurrent callers share the request and successful reads
+stay in memory for up to five minutes, with a 64 MiB total limit.
+
+To add a provider, register a fixed read in BCDataMapper's
+`datascrapers/live/sources.mjs` and test the shape against the public file.
+The Desktop build verifies every direct read has a saved file. Keep outputs
+requiring preprocessing or joining several sources on the publication path.
 
 ## Mini maps
 

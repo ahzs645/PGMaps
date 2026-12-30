@@ -1,6 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createBcDataMapperHandler } from './bcDataMapper.ts'
+import { createBcDataMapperHandler as createHandler } from './bcDataMapper.ts'
+
+const createBcDataMapperHandler = (origin: string, read: Parameters<typeof createHandler>[1]) =>
+  createHandler(origin, read, ['pg-poles'])
 
 const origin = 'pgmaps://app'
 const url = 'pgmaps://bcdatamapper/power/pg-poles'

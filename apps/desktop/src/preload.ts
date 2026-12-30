@@ -5,6 +5,7 @@
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
+  createBcDataResolver,
   DESKTOP_BRIDGE_VERSION,
   DESKTOP_CHANNELS as C,
   isLidarBcCacheUrl,
@@ -13,7 +14,10 @@ import {
   type LidarBcFetchProgress,
 } from '../../../src/lib/desktop/contract.ts'
 
+declare const __BC_DATA_PATHS__: string[]
+
 const bridge: DesktopBridge = {
+  bcDataUrl: createBcDataResolver(__BC_DATA_PATHS__),
   version: DESKTOP_BRIDGE_VERSION,
   getDiagnostics: () => ipcRenderer.invoke(C.diagnostics),
   lidarBc: {

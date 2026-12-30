@@ -33,9 +33,11 @@
     },
     "files": [
       "dist-electron/**/*",
+      "!dist-electron/bc-data/**",
       "package.json"
     ],
     "extraResources": [
+      { "from": "dist-electron/bc-data", "to": "bc-data" },
       {
         "from": "../../dist",
         "to": "web",

@@ -12,7 +12,7 @@
  */
 
 /** Bumped when the bridge changes shape; a page uses only a bridge of this version. */
-export const DESKTOP_BRIDGE_VERSION = 2
+export const DESKTOP_BRIDGE_VERSION = 3
 
 export const DESKTOP_CHANNELS = {
   diagnostics: 'pgmaps:diagnostics',
@@ -28,6 +28,11 @@ export const DESKTOP_CHANNELS = {
 export const DESKTOP_SCHEME = 'pgmaps'
 export const BC_DATA_MAPPER_HOST = 'bcdatamapper'
 export const BC_DATA_MAPPER_ORIGIN = `${DESKTOP_SCHEME}://${BC_DATA_MAPPER_HOST}`
+export function createBcDataResolver(paths: readonly string[]) {
+  const files = new Set(paths.map((name) => '/data/' + name))
+  return (path: string) => (files.has(path) ? BC_DATA_MAPPER_ORIGIN + path : null)
+}
+
 export const LIDAR_BC_CACHE_HOST = 'lidarbc-cache'
 export const LIDAR_BC_CACHE_ORIGIN = `${DESKTOP_SCHEME}://${LIDAR_BC_CACHE_HOST}`
 
@@ -102,6 +107,8 @@ export interface DesktopDiagnostics {
 
 export interface DesktopBridge {
   version: typeof DESKTOP_BRIDGE_VERSION
+  /** Resolve only known public files. This synchronous lookup never makes a request. */
+  bcDataUrl(path: string): string | null
   getDiagnostics(): Promise<DesktopDiagnostics>
   lidarBc: {
     /** Downloads the tiles not already on disk, one at a time, and lists where to read each. */
