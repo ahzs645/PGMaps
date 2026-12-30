@@ -5,6 +5,7 @@ import { useAtomValue } from '@effect/atom-react'
 import { groundChanges } from '@pgmaps/geo-toolkit/map/map-ground'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { sceneLayer, type SurfacePattern } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import { runCooperatively, runToCompletion } from '../dev-forestry-roads/cooperative'
@@ -38,6 +39,7 @@ import { lngLat } from './mercator'
 import standingGrounds from './standing-grounds.json'
 import { SPORT_SKIRT } from './sportCentre'
 import { groundBeside, likelyGround } from './standingGround'
+import { LOWEST_ROAD, raiseCreekNames } from './creekNames'
 import { groundSlack, thingDrawer, type StandingThing } from './standing'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
@@ -49,6 +51,9 @@ import type { CampusMark } from './campusMarks'
 import { CURBS_FROM, useCurbs } from './useCurbs'
 import type { Walking, XY } from './walking'
 
+/** The side of the ground's textures while a phone's or tablet's map moves, a quarter of the full 21 MB each. */
+const MOVING_TEXTURE = 1024
+
 /**
  * Keep Mapterhorn terrain for placement even when drawings hide its relief shading.
  * Shadows from the smoothed ground can resemble walls through a cutaway.
@@ -56,6 +61,10 @@ import type { Walking, XY } from './walking'
  */
 export function CampusGround({ shaded, dark, open }: { shaded: boolean; dark: boolean; open: boolean }) {
   const { map, isLoaded } = useMap()
+  const touch = useMediaQuery('(pointer: coarse)')
+  useEffect(() => {
+    if (map && isLoaded) raiseCreekNames(map)
+  }, [map, isLoaded])
   useEffect(() => {
     // After the ground's own effects, which start it closed again for another style or for the dark.
     if (map && isLoaded) return openGround(map, open)
@@ -65,6 +74,9 @@ export function CampusGround({ shaded, dark, open }: { shaded: boolean; dark: bo
       id="unbc-ground"
       dem={CAMPUS_DEM}
       terrain
+      // The dark basemap has its first name over the roads, which is where the relief goes without this.
+      beforeId={dark ? undefined : LOWEST_ROAD}
+      movingTextureSize={touch ? MOVING_TEXTURE : undefined}
       hillshade={shaded}
       hillshadeIntensity={dark ? 0.35 : 0.3}
       hillshadeShadowColor={dark ? '#000000' : '#3d4a44'}
