@@ -4,7 +4,7 @@
  * browser and goes along with each: neither server nor library keeps it.
  */
 import type { Source } from './importFiles'
-import { readLevel, type LibraryPhoto, type PhotoLevel } from './library'
+import { cameraOf, readLevel, type LibraryPhoto, type PhotoCamera, type PhotoLevel } from './library'
 import { serverAt } from './photoServer'
 
 export interface ImmichPhoto {
@@ -30,6 +30,8 @@ export interface ImmichNote {
   use?: 'place' | 'area' | 'no'
   /** The best of several alike, where it is not this one. */
   same?: string
+  /** Where it was found to be taken, by `npm run photo-matching`. Nobody has looked at it yet. */
+  camera?: PhotoCamera
 }
 export type Look = 'small' | 'large' | 'original'
 
@@ -71,8 +73,13 @@ export async function findImmich(
 }
 
 const words = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
+const CAMERA = ['lng', 'lat', 'altitudeMeters', 'bearing', 'pitch', 'roll', 'hfov'] as const
+function readCamera(raw: unknown) {
+  const camera = (raw ?? {}) as PhotoCamera
+  return CAMERA.every((key) => Number.isFinite(camera[key])) ? cameraOf(camera) : undefined
+}
 function readNote(raw: unknown): ImmichNote[] {
-  const { id, building, level, where, use, same } = (raw ?? {}) as Record<string, unknown>
+  const { id, building, level, where, use, same, camera } = (raw ?? {}) as Record<string, unknown>
   if (typeof id !== 'string') return []
   return [
     {
@@ -82,6 +89,7 @@ function readNote(raw: unknown): ImmichNote[] {
       where: words(where),
       use: use === 'place' || use === 'area' || use === 'no' ? use : undefined,
       same: words(same),
+      camera: readCamera(camera),
     },
   ]
 }
@@ -166,5 +174,16 @@ export const sourceOf = (photo: ImmichPhoto, { picture }: Pick<Immich, 'picture'
     ...(note?.where && { title: note.where }),
     ...(note?.building && { building: note.building }),
     ...(note?.level && { level: note.level }),
+    ...(note?.camera && {
+      camera: note.camera,
+      how: 'Matched to the photos here and the campus model',
+      check: 'rough' as const,
+      fix: {
+        state: 'look' as const,
+        about: 'camera' as const,
+        asked: new Date().toISOString(),
+        answer: 'Placed by itself. See whether it sits right on the model.',
+      },
+    }),
   },
 })

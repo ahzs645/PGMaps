@@ -96,7 +96,7 @@ The photos are on one disk. Back up the `pgmaps-photos` volume, or use **Save**,
 
 **Immich** on the photo map, or **From Immich** in the workplace, shows the photos of a person's own [Immich](https://immich.app): those
 taken on campus first, by day. The ones that are in the library already are marked, and open there. Choose others singly, by the day (Shift for a
-row of them), or all that have GPS, and **Bring in** adds a copy, as **Add photos** does. A photo with GPS goes on the map at that place at once.
+row of them), or all that have a place, and **Bring in** adds a copy, as **Add photos** does. A photo with GPS goes on the map at that place at once.
 Immich's own search finds photos by what they show.
 
 A page may not ask Immich directly, since Immich answers its own page only. The photo server passes the question on:
@@ -152,28 +152,42 @@ title again replaces it.
 
 ## Making splats on Colab
 
-`npm run splats` puts a second container beside the server, the splat maker. For each job it rents one GPU machine from Google Colab with
-[Google's own command](https://github.com/googlecolab/google-colab-cli), sends the photos, trains with
-[gsplat](https://github.com/nerfstudio-project/gsplat) (Apache-2.0), fetches the splat, and gives the machine back. The splat then
-appears among the project's 3D views. The computer that asked for it can be turned off meanwhile.
-
 ```sh
-npm run splats -- set-up        # puts it there, or brings it up to date
-npm run splats -- sign-in       # the first time: a link to open, and the code Google shows
 npm run splats -- start <folder> --title "Courtyard" --gpu T4 --minutes 60
-npm run splats -- status        # what it is doing, and the compute units left
-npm run splats -- stop          # stops the job and gives the machine back
-npm run splats -- get <job> <folder>
+npm run colab -- status         # how far it is, and the compute units left
+npm run colab -- get <job> <folder>
 ```
 
-The folder is a COLMAP one: `images/` without lens distortion, and `sparse/0/`. The splat keeps the metres its cameras are in.
+It rents a GPU machine from Google through the [Colab runner](colab-jobs.md), trains with
+[gsplat](https://github.com/nerfstudio-project/gsplat) (Apache-2.0), and gives the machine back. The splat then appears among the project's
+3D views. The computer that asked for it can be turned off meanwhile.
 
-- **A machine costs compute units while it is on.** It is given back when the job is done, fails, is stopped, or runs past `--minutes`
-  (60 unless said, 180 at most), and when the splat maker itself was restarted. `status` warns when it could not be sure. One job at a time.
-- **It has no address.** Only someone who may run commands on the cluster can start a job, because the photo server has no password.
-- The Google sign-in is kept on its own disk. Of the photo server's disk it sees the 3D views only.
+- The folder is a COLMAP one: `images/` without lens distortion, and `sparse/0/`. The splat keeps the metres its cameras are in.
 - The photos of a job are sent to Google while it runs.
-- The Colab command is held at 0.7.5: later ones keep the sign-in in the system's keyring, which a container has none of.
+- Of the photo server's disk the runner sees the 3D views only.
+
+## Matching on Colab
+
+```sh
+npm run photo-matching -- start <folder>       # a folder of photos
+npm run photo-matching -- immich --gps         # photos of UNBC in one's own Immich
+```
+
+This finds where photos were taken, all in one go, through the same [Colab runner](colab-jobs.md). It sends them, waits, and brings
+home `results.json` and one picture per photo to compare: the photo, the model from the place it found, and the placed photo that helped most.
+Nothing is sent to the photo library.
+
+- **How it looks for a place:** near where the phone was, if it knows. It takes the 24 placed photos there that look most like the new one, finds the
+  points they share, puts those on the campus model, and works out the camera. It then draws the model from there and matches the photo with that.
+  Outdoors it also tries pictures of the model by themselves.
+- **A photo with GPS needs none of this to be on the map.** It goes to its GPS place as soon as it is added. Matching makes that place finer and gives the direction.
+- `photos.json` in the folder may say more of each photo: `[{ "file", "id", "spot": { "lng", "lat" }, "error", "inside" }]`.
+- **From Immich** it takes the photos of `IMMICH_NOTES` that show a place, one of each group alike, that were not tried yet. The cameras it finds go into the
+  notes, so a photo brought into the library later has its place already, marked to be looked at.
+- **The kit** has the model, its pictures and the placed photos (0.5 GB). It is kept on the cluster, not here, and is as old as the day it was made.
+  Make it again after many photos were placed or the model changed: `npm run photo-matching -- kit <folder>`, with `model/`, `v/`, `rf/` and `data/` as in
+  the `model-matching` folder on the cluster's work disk.
+- Photos are sent to Google while a job runs. None stays there or on the cluster.
 
 ## Corrections people asked for
 

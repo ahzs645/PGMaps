@@ -108,8 +108,11 @@ const Tile = memo(function Tile({
           In the library
         </span>
       )}
-      {!inLibrary && photo.lat !== undefined && (
-        <span className="absolute bottom-1 left-1 rounded bg-background/90 p-0.5" title="It has its place from GPS">
+      {!inLibrary && (note?.camera || photo.lat !== undefined) && (
+        <span
+          className="absolute bottom-1 left-1 rounded bg-background/90 p-0.5"
+          title={note?.camera ? 'Its place was found from the photo' : 'It has its place from GPS'}
+        >
           <MapPin className="size-3" />
         </span>
       )}
@@ -246,7 +249,7 @@ export function FromImmich({
     return [...days].map(([title, photos]) => ({ title, photos }))
   }, [shown, most, found])
   const free = useMemo(() => shown.filter(({ id }) => !kept.has(id)), [shown, kept])
-  const placed = useMemo(() => free.filter(({ lat }) => lat !== undefined), [free])
+  const placed = useMemo(() => free.filter(({ id, lat }) => lat !== undefined || notes.get(id)?.camera), [free, notes])
   const bring = photos.filter(({ id }) => chosen.has(id) && !kept.has(id))
   const counts = useMemo(
     () => ({ campus: photos.filter((photo) => atCampus(photo, notes)).length, all: photos.length }),
@@ -361,7 +364,7 @@ export function FromImmich({
               {reading
                 ? `Reading Immich: ${count(photos.length)} photos so far…`
                 : bring.length
-                  ? `${count(bring.length)} chosen. Those with GPS go on the map there; the others are looked up among the photos here.`
+                  ? `${count(bring.length)} chosen. Those that have a place go on the map there; the others are looked up among the photos here.`
                   : `${count(shown.length)} shown.`}
             </p>
             {chosen.size > 0 && (
@@ -371,7 +374,7 @@ export function FromImmich({
             )}
             {placed.length > 0 && placed.length < free.length && (
               <Button variant="outline" disabled={reading} onClick={() => choose(placed, true)}>
-                <MapPin /> Choose the {count(placed.length)} with GPS
+                <MapPin /> Choose the {count(placed.length)} that have a place
               </Button>
             )}
             {free.length > 0 && (

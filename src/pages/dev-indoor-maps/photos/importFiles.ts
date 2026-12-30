@@ -49,7 +49,7 @@ export interface Source {
   type: string
   open: () => Promise<File>
   /** For its record, if it is a new one. */
-  said?: Pick<LibraryPhoto, 'from' | 'set' | 'title' | 'building' | 'level'>
+  said?: Pick<LibraryPhoto, 'from' | 'set' | 'title' | 'building' | 'level' | 'camera' | 'how' | 'check' | 'fix'>
 }
 const isSource = (file: File | Source): file is Source => 'open' in file
 const sourceOf = (file: File): Source => ({
@@ -280,7 +280,8 @@ export async function readIntoLibrary(
     if (!record?.time) facts.time = phone.time
     if (!record?.phone) facts.phone = phone.phone
     const gps = photo.exif.position
-    if (!record?.camera && !record?.spot && gps) {
+    // A place that was worked out beforehand is better than the phone's.
+    if (!record?.camera && !record?.spot && gps && !(!record && source.said?.camera)) {
       const elevation = eyeHeight((record ?? source.said)?.level, ground?.([gps.lng, gps.lat]))
       // A phone's own direction is often far out, so the match stays rough.
       if (photo.exif.heading)

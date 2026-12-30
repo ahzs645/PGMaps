@@ -73,3 +73,16 @@ it('fetches a photo only when its turn comes, and its record keeps where it is f
   const [back] = readLibraryFile(libraryFile([{ id: 'x', name: photo.name, ...source.said }], ''))
   expect(back.from).toBe('immich:a1')
 })
+
+it('brings the camera that was found for a photo, to be looked at', async () => {
+  const camera = { lng: -122.8, lat: 53.9, altitudeMeters: 790, bearing: 10, pitch: 0, roll: 0, hfov: 65 }
+  const notes = await immich('/door', 'key', async () =>
+    json([
+      { id: 'a1', use: 'place', camera },
+      { id: 'a2', camera: { lng: 1 } },
+    ]),
+  ).notes()
+  expect(notes.get('a2')?.camera).toBeUndefined()
+  const { said } = sourceOf(photo, { picture: async () => new Blob() }, notes.get('a1'))
+  expect(said).toMatchObject({ camera, check: 'rough', fix: { state: 'look', about: 'camera' } })
+})

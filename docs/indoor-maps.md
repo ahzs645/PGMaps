@@ -4976,8 +4976,9 @@ photo that shows no known place stays without one.
 SPVLoc, InLoc and Semantic Rays were considered and not used: they place photos indoors, while nearly all that were left are outdoors, and
 SPVLoc's licence is for research only.
 
-Looked at again in December 2026, with the projects like them. SPVLoc stays out for its licence. BIM-Tracker and PinSolver are GPL: nobody here opened their
-code, and the fit to the lines is our own from the published idea (chamfer distance by direction). MeshLoc and CADLoc (BSD) match a photo to pictures drawn from a
+Looked at again in December 2026, with the projects like them. What each does, what is worth building and what to measure first is in
+[What the photo-to-model projects can teach PGMaps](research/photo-to-model-projects-2026-12-30.md). SPVLoc stays out for its licence. BIM-Tracker and PinSolver are GPL: only a
+reviewer who writes no code here opened theirs, and the fit to the lines is our own from the published idea (chamfer distance by direction). MeshLoc and CADLoc (BSD) match a photo to pictures drawn from a
 model, which is how our matching on the server works already, with 6,829 pictures outdoors and 12,250 indoors.
 
 A quick search for the likeliest places by one look at the whole photo (DINOv2 small, Apache-2.0, 24.5 MB) was tried against those pictures. Outdoors

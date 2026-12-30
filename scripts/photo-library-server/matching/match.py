@@ -1,0 +1,201 @@
+"""Where photos were taken, from the placed photos of the library and the model of the campus (docs/photo-library-server.md, Matching on Colab).
+
+    python match.py <photos.json> <results.json> <seconds>
+
+photos.json has rows of {id, file beside it, inside?, spot?: {lng, lat}, error?, without?}. A photo with no spot there has the one its phone wrote in it,
+if any. `without` names placed photos to do as if they were not there, for a trial. Each photo is held against the placed photos that look most like
+it: those near its spot, where it has one, or any on its side of the walls. Their shared points are put on the model, a camera is
+worked out from all of them together, and then drawn and matched again with the model itself. Outdoors the model's own pictures are tried too.
+It runs in the kit's folder: rm.py, find2.py, cam.py and vidx.py are there, with the model and its pictures. Started again, it goes on after the
+last photo it did, and one that hung or ended the program is not tried twice.
+"""
+
+import faulthandler
+import json
+import os
+import sys
+import time
+
+import cv2
+import find2
+import numpy as np
+import rm
+import torch
+from cam import I as MODEL
+from cam import cast, eye, mesh, rays
+from find2 import CAMS, NG, find, stored, views
+from lightglue.utils import rbd
+from PIL import Image, ImageOps
+from rm import by_lg, draw, feats, lgm, refine, solve
+from vidx import desc
+
+LONGEST = 832
+"""Seconds one photo may take. The drawing has hung before."""
+STUCK = 180
+PHOTOS = os.path.dirname(os.path.abspath(sys.argv[1]))
+rows, out, seconds = json.load(open(sys.argv[1])), sys.argv[2], float(sys.argv[3])
+began = time.time()
+results = json.load(open(out)) if os.path.exists(out) else {}
+records = {one["id"]: one for one in json.load(open("data/kit-records.json"))["photos"]}
+refs = [
+    records[one] for one in json.load(open("data/kit-refs.json")) if os.path.exists(f"rf/p{one}.jpg") and os.path.exists(f"rf/f{one}.jpg")
+]
+refs = [one for one in refs if one.get("level") == "outdoors" or str(one.get("level")) in MODEL["parts"]]
+stand = np.array([eye(one["camera"]) for one in refs])
+within = np.array([one.get("level") != "outdoors" for one in refs])
+if os.path.exists("rf/desc.npy") and len(looks := np.load("rf/desc.npy")) == len(refs):
+    looks = looks.astype(np.float32)
+else:
+    looks = desc([f"rf/p{one['id']}.jpg" for one in refs]).astype(np.float32)
+    np.save("rf/desc.npy", looks)
+outside_eyes = np.array([eye(one) for one in CAMS[:NG]])
+
+
+def keep():
+    json.dump(results, open(out + ".next", "w"), default=float)
+    os.replace(out + ".next", out)
+
+
+def small(image, most=LONGEST):
+    by = most / max(image.shape[:2])
+    return cv2.resize(image, None, fx=by, fy=by, interpolation=cv2.INTER_AREA) if by < 1 else image
+
+
+def read(file):
+    return cv2.imread(file)[..., ::-1].copy()
+
+
+def phone_spot(file):
+    """Where the phone says it was, if it wrote that in the file."""
+    said = Image.open(file).getexif().get_ifd(0x8825)
+    try:
+        lat, lng = (float(d) + float(m) / 60 + float(s) / 3600 for d, m, s in (said[2], said[4]))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return None, 0
+    spot = {"lng": -lng if said.get(3) == "W" else lng, "lat": -lat if said.get(1) == "S" else lat}
+    return (spot if lat or lng else None), float(said.get(31) or 0)
+
+
+def spread(uv, wide, high):
+    """How many matches count, when no part of the picture may count for more than four, and in how many parts there are any."""
+    parts = np.unique(np.floor(uv / np.array([wide / 12, high / 9])).astype(int), axis=0, return_counts=True)[1]
+    return int(np.minimum(parts, 4).sum()), len(parts)
+
+
+def from_photos(image, near, like):
+    """A camera from the placed photos that look most like it, by the places on the model that they share."""
+    high, wide = image.shape[:2]
+    mine = feats(image, 1300)
+    points = mine["keypoints"][0].cpu().numpy()
+    shared = []
+    for at in sorted(near, key=lambda one: -like[one])[:24]:
+        ref = refs[at]
+        file = f"rf/f{ref['id']}.jpg"
+        theirs = stored("r" + ref["id"], 1300, lambda: small(read(file)))
+        found = rbd(lgm(1300)[1]({"image0": mine, "image1": theirs}))
+        pairs = found["matches"][found["scores"] > 0.2].cpu().numpy()
+        if len(pairs) < 18:
+            continue
+        there = small(read(file)).shape[:2]
+        ahead = rays(ref["camera"], theirs["keypoints"][0].cpu().numpy()[pairs[:, 1]], (there[1], there[0]))
+        far, _ = cast(mesh(ref["level"]), eye(ref["camera"]), ahead)
+        good = np.isfinite(far) & (far < 400)
+        if good.sum() >= 10:
+            shared.append((at, points[pairs[:, 0]][good], (eye(ref["camera"]) + far[:, None] * ahead)[good]))
+    shared.sort(key=lambda one: -len(one[1]))
+    shared = shared[:12]
+    if sum(len(one[1]) for one in shared) < 20:
+        return None
+    uv, places = np.concatenate([one[1] for one in shared]), np.concatenate([one[2] for one in shared])
+    whose = np.concatenate([[n] * len(one[1]) for n, one in enumerate(shared)])
+    answer = solve(uv, places, (wide, high), thr=0.012)
+    if not answer:
+        return None
+    camera, agrees, _ = answer
+    counts = [int((agrees & (whose == n)).sum()) for n in range(len(shared))]
+    order = [n for n in np.argsort(counts)[::-1] if counts[n] >= 8]
+    if not order:
+        return None
+    score, parts = spread(uv[agrees], wide, high)
+    return {
+        "camera": camera, "level": refs[shared[order[0]][0]]["level"], "by": "photos", "score": score, "cells": parts,
+        "agree": int(agrees.sum()), "share": float(agrees.mean()), "from": [(refs[shared[n][0]]["id"], counts[n]) for n in order],
+    }  # fmt: skip
+
+
+def match(row):
+    photo = os.path.join(PHOTOS, row["file"])
+    # Upright, as the camera was held.
+    image = np.asarray(ImageOps.exif_transpose(Image.open(photo)).convert("RGB")).copy()
+    view = small(image)
+    inside = row.get("inside")
+    spot, error = (row["spot"], row.get("error") or 0) if row.get("spot") else phone_spot(photo)
+    at = eye({**spot, "altitudeMeters": 0})[[0, 2]] if spot else None
+    # A phone's own place is worst indoors.
+    loose = max(error, 12 if inside is False else 20)
+    away = np.linalg.norm(stand[:, [0, 2]] - at, axis=1) if spot else np.zeros(len(refs))
+    apart_from = np.isin([one["id"] for one in refs], row.get("without") or [])
+    near = np.flatnonzero((within == inside if inside is not None else True) & (away < 45 + loose) & ~apart_from)
+    rm.PRIOR = (float(at[0]), float(at[1]), float(loose), None, 1.5) if spot else None
+    cv2.imwrite("/tmp/look.png", small(image, 640)[..., ::-1])
+    like = looks @ desc(["/tmp/look.png"])[0].astype(np.float32)
+    photos = from_photos(view, near, like) if len(near) else None
+    tries = []
+    if photos:
+        again = refine(image, photos["camera"], photos["level"], rounds=3, how=lambda a, b: by_lg(a, b, 1600))
+        if again:
+            tries.append({**again, "by": "photos, then the model"})
+    if not inside and (not tries or tries[0]["score"] < 80):
+        only = np.zeros(len(find2.CAMS), bool)
+        only[:NG] = np.linalg.norm(outside_eyes[:, [0, 2]] - at, axis=1) < 60 if spot else True
+        likely = views(image, 48, only)[0][: int(only.sum())]
+        alone = find(image, cand=likely) if len(likely) else None
+        if alone:
+            tries.append({**alone, "by": "the model"})
+    model = max(tries, key=lambda one: one["score"], default=None)
+    # The model is the surer witness when it says nearly as much.
+    use = model if model and model["score"] >= 0.7 * (photos["score"] if photos else 0) else photos
+    if not use:
+        return {"fail": "no match", "near": len(near)}
+    stands = eye(use["camera"])
+    wide = 560
+    high = round(wide * image.shape[0] / image.shape[1])
+    sheet = [cv2.resize(image, (wide, high), interpolation=cv2.INTER_AREA), draw(use["camera"], use["level"], wide, high)[0]]
+    if photos:
+        best = read(f"rf/f{photos['from'][0][0]}.jpg")
+        sheet.append(cv2.resize(best, (round(best.shape[1] * high / best.shape[0]), high), interpolation=cv2.INTER_AREA))
+    cv2.imwrite(f"{os.path.dirname(out)}/{row['id']}.jpg", np.hstack(sheet)[..., ::-1], [1, 80])
+    said = {name: use.get(name) for name in ("camera", "level", "by", "score", "cells", "agree", "share")}
+    # What the two ways say by themselves, and how far apart they are: two that agree are worth more than one high score.
+    apart = float(np.linalg.norm(eye(photos["camera"]) - eye(model["camera"]))) if photos and model else None
+    return {
+        **said, "photos": photos and photos["score"], "model": model and model["score"], "apart": apart, "near": len(near),
+        "from": photos and photos["from"][:5], "off": float(np.hypot(stands[0] - at[0], stands[2] - at[1])) if spot else None,
+    }  # fmt: skip
+
+
+with torch.no_grad():
+    for row in rows:
+        if row["id"] in results:
+            continue
+        if time.time() - began > seconds:
+            print("out of time", flush=True)
+            break
+        results[row["id"]] = {"fail": "did not finish"}
+        keep()
+        faulthandler.dump_traceback_later(STUCK, exit=True)
+        start = time.time()
+        try:
+            answer = match(row)
+        except Exception as error:
+            answer = {"fail": repr(error)[:200]}
+        faulthandler.cancel_dump_traceback_later()
+        results[row["id"]] = {**answer, "secs": round(time.time() - start, 1)}
+        keep()
+        print(
+            row["id"],
+            {name: answer.get(name) for name in ("fail", "score", "by", "photos", "model", "apart", "off")},
+            results[row["id"]]["secs"],
+            flush=True,
+        )
+print("done", len(results), "of", len(rows), flush=True)

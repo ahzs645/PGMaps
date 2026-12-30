@@ -177,6 +177,8 @@
     "setup:check": "node scripts/check-setup.mjs",
     "photo-corrections": "node scripts/photo-library-server/corrections.mjs",
     "photo-server": "node --max-old-space-size=8192 scripts/photo-library-server/deploy.mjs",
+    "colab": "node scripts/colab/cli.mjs",
+    "photo-matching": "node scripts/photo-library-server/matching/deploy.mjs",
     "splats": "node scripts/photo-library-server/splats/deploy.mjs",
     "ski:generate": "node scripts/ski-hills/register.mjs && node apps/mobile/scripts/ski-packages.mjs",
     "ski:field-files": "node scripts/ski-hills/build-field-files.mjs",
