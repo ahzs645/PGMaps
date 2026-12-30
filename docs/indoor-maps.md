@@ -1693,6 +1693,22 @@ with a timber cap was these pipes, misread.) The rails there and at the south-ea
 thin ledges between, and a plain band of boards between the floors. The foot is concrete, with timber slats on the east.
 The tile block on the north ends under the upper windows. The tall east window has bars and two thin shades.
 
+The east front, on the car park side (`health-porch`, `health-seat-steps`, `health-north`), was measured in December 2026 from six photographs,
+solved together on 60 corners of the building that the model already had, to 3 to 6 pixels in 1,000. Two lamp posts seen in five of them, which
+were left free, came out within about 1.3 m of the map's. What was drawn before came from street pictures taken far off.
+
+- The porch is a bent roof, 3.8 m wide, timber underneath, on two bent beams that reach through it to almost 8 m before the door. They stand on
+  steel tubes on two pairs of leaning posts on concrete feet, 2.62 m apart, with the door in the middle. It was a flat slab, 1.4 m too far south.
+- Below the tall glass are five tiers of concrete seats, about 0.4 m each and turned some 26° to the front, and a stair of 14 risers between
+  them and the north wing. The glass starts at -0.75; it was drawn from -1.78 with grass against it. The sills of the tower's north window step up
+  with the seats.
+- The timber slats are the front of a block that stands 1.8 m out from the wall, between two concrete end walls.
+- Good to 0.3 m, and to 0.7 m at the north end of the slats. Assumed: that the block is closed on top, the number of risers, the kerb beside
+  the stair, and the inner end of the porch roof.
+- Not changed: the waved roof's east edge, which the photographs put about 0.8 m further out than LiDAR did, and the two lamps and the walk, which
+  lie about a metre off in them. Still missing: the stepped block walls at the north-east corner of Building 10.
+- A corner of a part at exactly 0 is taken for the foot of a wall and drawn down into the ground: use 0.01.
+
 **Upper court by the Library** (`outside/courts.json`, `outside/student-services.json`, photos 9439–9600). The upper flight has a grey block wall with a concrete cap on its south side, not a railing (the survey's "railing" was the top of that wall): 1.1 m over the court, from the stone pier to 1.7 m past the top step. Its treads are 0.29 m. Both flights have a steel handrail on brackets on the wall, and lights set in the wall (Real materials only); a level steel guard fills the gap between the pier and the lower wall. Entrance 05-200 stands in a recess: door wall 2.18 m wide between two angled block walls with three-pane windows, a dark timber beam over them, a sloping timber soffit and a band of upright timber slats (`timber-slats`) with a metal cap, which carries the UNBC letters. The glazed walk is 46.0 m long (`t` 8.85 to 54.85 in its group): the sloping glass has laser points from 8.8 to 54.95. Its east side was measured by fitting four photographs (9572, 9573, 9574, 9577) together with the survey's roof edge, to about 3 pixels. It has 18 triangles of dark ribbed metal, one every 2.50 m, that stand on the kerb with their point 0.44 of the way north, so both sides lean; the glass hangs between them. The wall leans in more towards the ends. White boards lie between the glass and the dark roof edge. The lawn, the cobbles and the concrete band lie on the deck in `05-deck-lawns`. The lawn's north and east edges are not seen in the photos. The court's deck has `grey-pavers`: 10 by 20 cm in running bond, as the building patterns have no herringbone (`materialPatterns.ts`); the ground's pavers have. `05-east-foot` has the cobble strip along the east wing and the kerbs of the steps to 05-180.
 
 **Entrance 05-165.** One glazed door with a narrow light on its left; the wall round it is block.
@@ -5145,8 +5161,10 @@ again. The matching page shows the photo or the campus from above, one at a time
 ### Place photos by hand
 
 Some photos show too little for the matcher: a plain corridor, trees, the night sky, people. Someone who knows the campus can still say
-where they were taken. **Place by hand**, under **No place yet** on the list, asks about them one after another
-(`photos/PlaceByHand.tsx`, with what it decides in `photos/handPlacing.ts`):
+where they were taken. The tab **No place** lists them with their pictures (`photos/UnplacedList.tsx`, `list=unplaced` in the address).
+Choose one, or **Go through them all**, and the page asks about them one after another (`photos/PlaceByHand.tsx`, with what it decides in
+`photos/handPlacing.ts`). Meanwhile the other photos, the walks and the to-do pins are off the map, because their dots cover the ground
+that is to be clicked and show a card as the pointer passes. **Other photos on the map** brings them back, to compare with one nearby.
 
 1. **Where was it taken?** Type a room, a building or something on the campus map, or click the map. The floor follows: that of the room,
    outdoors beside a building, and _indoors, floor not known_ inside one. A floor picked from the list stays as it was picked.
@@ -5158,7 +5176,7 @@ where they were taken. **Place by hand**, under **No place yet** on the list, as
    the person said and on the same side of the walls, so places that look alike elsewhere do not mislead it. A match gives a _rough_
    camera; the others stay where the person put them.
 
-A switch adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
+A switch, here and on the tab, adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
 somebody else on its network, once they have joined. Saving a place, or saying that there is none, also closes a
 correction that asked for the photo's place. The address is `?view=photos&hand=1`; `hand=photo` asks about the open photo alone.
 
