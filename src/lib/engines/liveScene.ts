@@ -557,6 +557,14 @@ export type LocalMesh = {
   reshaped?: true
   unlit?: true
   roughness?: number
+  /**
+   * What its faces are made of (`mesh-surfaces-v1`), over its vertices' colours: `places` holds each vertex's metres
+   * along and up its face and its row in `table`, whose rows are a pattern's number, the width and height of one of its
+   * pieces in metres, and its strength.
+   */
+  patterns?: { places: Float32Array; table: Float32Array }
+  /** In place of its colours, a picture (RGBA as on a screen) that repeats every `metres` over the ground. */
+  picture?: { width: number; height: number; metres: number; data: Uint8Array }
 }
 
 /**

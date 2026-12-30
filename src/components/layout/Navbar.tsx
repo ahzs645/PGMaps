@@ -109,6 +109,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/boundaries/bcer': 'BCER Compare',
   '/dev/bcer': 'BCER Wells',
   '/dev/drillholes': 'BC Drillholes',
+  '/dev/goldflow': 'Creek Gold Model',
   '/dev/design': 'Design',
   '/dev/load': 'Map Loader',
   '/dev/view': 'Map viewer',

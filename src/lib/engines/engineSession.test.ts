@@ -11,6 +11,7 @@ import {
   LIGHT_COLOUR,
   LIVE_FRAMES,
   MESH_SHAPES,
+  MESH_SURFACES,
   NIGHT_LIGHT,
   RENDER_OPTIONS,
   SCENE_MESHES,
@@ -577,6 +578,32 @@ describe('marks, shapes and light for a live scene', () => {
     session.frame({ camera, near: 0.3 })
     const all = frames(engine)
     expect(all[all.length - 1].marks).toBeUndefined()
+  })
+
+  it('sends what a mesh is made of only to an engine that takes it', () => {
+    const made: LiveMesh[] = [
+      { ...mesh, id: 'wall', patterns: { places: new Float32Array(9), table: new Float32Array([1, 0.4, 0.2, 1]) } },
+      { ...mesh, id: 'road', picture: { width: 1, height: 1, metres: 4, data: new Uint8Array(4) } },
+    ]
+    for (const takes of [false, true]) {
+      const { engine, session } = open()
+      engine.say({ type: 'pgmaps-engine-hello', accepts: takes ? [...NEEDS, MESH_SURFACES] : NEEDS })
+      session.setScene(scene())
+      session.setMeshes(made)
+      const sent = engine.posted.find((p) => p.data.type === 'pgmaps-meshes')!.data.meshes as LiveMesh[]
+      expect(sent.map(({ patterns, picture }) => [!!patterns, !!picture])).toEqual(
+        takes
+          ? [
+              [true, false],
+              [false, true],
+            ]
+          : [
+              [false, false],
+              [false, false],
+            ],
+      )
+    }
+    expect(made[0].patterns).toBeDefined()
   })
 
   it('sends marks and shapes only to an engine that takes them, and holds only the newest shape of each mesh', () => {
