@@ -128,7 +128,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider'
 import { SkiConditions, SnowSummary, useSkiWeather } from './dev-ski-hills/SkiConditions'
 import { TREE_CREDIT_PLAIN } from './dev-ski-hills/SkiForest'
 import { PICTURE_STYLES, pictureLight, pictureStyle, type PictureLight } from './dev-ski-hills/trailMap'
-import { BARE_MAP } from './dev-ski-hills/bareMap'
+import { BARE_MAP, LAYERS_BESIDE_BUTTON } from './dev-ski-hills/mapControls'
 import { BareMapExit } from './dev-ski-hills/BareMapExit'
 import type { SkiDay } from './dev-ski-hills/skiDay'
 import { SkiDaySection } from './dev-ski-hills/SkiDaySection'
@@ -1587,6 +1587,7 @@ function SkiHillMap({
                 </MapControlButton>
                 {menu}
                 <MapLayersControl
+                  className={LAYERS_BESIDE_BUTTON}
                   basemaps={IMAGERY_BASEMAPS}
                   basemap={basemap}
                   onBasemapChange={setBasemap}

@@ -78,8 +78,11 @@ test('the made-up skiers are off until asked for, and on the map in 3D only', as
   )
   const switches = async (count: number) => {
     const control = page.locator('[data-map-layers-control]')
-    await control.getByRole('button', { name: 'Layers', exact: true }).click()
+    const button = control.getByRole('button', { name: 'Layers', exact: true })
+    await button.click()
     await expect(control.getByLabel('Moving lifts')).toBeVisible()
+    // The open panel must leave its button reachable, even with the pointer still on it.
+    await button.click({ trial: true })
     await expect(control.getByLabel(/^Skiers/)).toHaveCount(count)
     if (count) {
       await expect(control.getByLabel(/^Skiers/)).not.toBeChecked()

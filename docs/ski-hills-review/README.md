@@ -2,7 +2,7 @@
 
 [Watch the 29-second walkthrough](walkthrough.mp4?raw=true) · [See all 141 sections](sections.csv) · [Read the method](../ski-hills.md#fall-lines) · [Compare eight related projects](../ski-hills.md#the-reference)
 
-This review uses the [PGMaps feature branch at a6b2170c4](https://github.com/ahzs645/PGMaps/tree/a6b2170c4f1191d2b2406ef58aaf66b22559cd30). The recording and images are from the production build in Chromium. The recording highlights the pointer and uses a fixed frame interval to show the motion clearly.
+This branch includes the [PGMaps feature through 21fbfc85f](https://github.com/ahzs645/PGMaps/tree/21fbfc85f9e2118ecfc4bb56c3c4d4a4552d8938). The images and recording show the [production build at a6b2170c4](https://github.com/ahzs645/PGMaps/tree/a6b2170c4f1191d2b2406ef58aaf66b22559cd30) in Chromium. The later change keeps the Layers button accessible on wide maps. The recording highlights the pointer and uses a fixed frame interval to show the motion clearly.
 
 ## Try a run
 
