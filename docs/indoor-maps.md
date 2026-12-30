@@ -712,6 +712,24 @@ map. Walking time is the whole distance at 1.2 m a second.
 - `trail-terrain.json` holds approach samples. The surface model masks
   covered ground under the three City outlines. It generates no buildings.
 
+### Graphics memory on a phone
+
+MapLibre paints the ground's flat layers into one 21 MB texture for each tile, and into another for
+each label or 3D layer between two of them. On 29 December 2026 the map held up to 949 MB of them
+while zooming at a tilt in WebKit on an iPhone 17 simulator. A phone short of memory may take the
+graphics away for that, or reload the page. It now peaks at about 200 to 330 MB with the same
+gestures. These are the sizes of the textures the page asks for, not a measurement on a phone.
+
+- `raiseCreekNames` (`creekNames.ts`) moves the light basemap's creek names over the roads. Relief and
+  imagery go under `LOWEST_ROAD`, where those names used to mark the place. Never add a label or a
+  custom layer among the flat ones.
+- On a touch screen the ground is drawn with 1024 px textures while the map moves
+  (`movingTextureSize`) and is sharp again about 0.4 s after it stops. Do not use 1024 px at rest: path edges blur.
+- When the graphics are lost anyway, the toolkit's `Map` takes the layers off, puts them on again and
+  keeps the view. Losing them over and over makes WebKit end the page itself, which no page can stop.
+- `campus-curbs.json` loads once the map settles, not on the first zoom in. A tab left open across a
+  deploy reloads itself when it asks for a file that is gone, and that looked like a refresh from zooming.
+
 ### Rebuild the main campus from Revit
 
 The model covers the main complex (03–10). The Sport Centre and lab keep

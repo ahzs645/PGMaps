@@ -13,6 +13,7 @@ import type { Theatre } from './hallFrames'
 import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
 import { CampusGround, CampusModel } from './CampusModel'
+import { LOWEST_ROAD } from './creekNames'
 import { campusThen, PLANNED } from './campusHistory'
 import { stallColours } from './groundLook'
 import { historyColours } from './historyColours'
@@ -994,7 +995,7 @@ export default function CityMap({
           {/* Keep relief shading in Paths and slopes. Toggling it on indoor
             zooms also reloads elevation tiles at every floor transition. */}
           <CampusGround shaded={base === 'map' && !!planner} dark={dark} open={floor1Open} />
-          <SatelliteImagery visible={base === 'satellite'} />
+          <SatelliteImagery visible={base === 'satellite'} beforeId={dark ? undefined : LOWEST_ROAD} />
           {/* Before the views that frame a route, whose own camera move then has the last word. */}
           <CampusTilt flat={flat || outline || !!planEditor} flight={flight} />
           <InsideWatch aim={looking} onChange={setSeen} />
