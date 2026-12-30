@@ -69,7 +69,7 @@ describe('StyledSelect', () => {
     expect(select.props.value).toBe('a')
     expect(select.props.triggerAriaLabel).toBe('Source')
     expect(select.props.className).toContain('w-40')
-    expect(select.props.triggerClassName).toBe('text-xs')
+    expect(select.props.triggerClassName).toContain('text-xs')
     act(() => select.props.onValueChange('a'))
     expect(change).not.toHaveBeenCalled()
     act(() => select.props.onValueChange('b'))
@@ -77,6 +77,18 @@ describe('StyledSelect', () => {
       target: { value: 'b', name: 'source' },
       currentTarget: { value: 'b', name: 'source' },
     })
+  })
+
+  it('keeps the shared field look when only sized or placed, and hands it over to a class with a box of its own', () => {
+    const look = (className?: string) =>
+      render(<StyledSelect className={className} aria-label="Look" options={[{ value: 'a', label: 'A' }]} />)
+        .root.findByType(AppSelect)
+        .props.triggerClassName.split(' ')
+    for (const plain of [undefined, 'w-full', 'mt-1 min-w-0 flex-1', 'w-52 md:text-xs'])
+      expect(look(plain)).toEqual(expect.arrayContaining(['border', 'bg-background', 'px-2']))
+    expect(look('w-52 md:text-xs')).toContain('md:text-xs')
+    expect(look('w-40 rounded border-0 px-1')).not.toContain('bg-background')
+    expect(look('ws-select')).toEqual(['ws-select'])
   })
 
   it('keeps its own value when uncontrolled and shows the first option for an unmatched value', () => {

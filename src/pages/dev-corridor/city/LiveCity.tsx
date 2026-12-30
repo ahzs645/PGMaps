@@ -7,6 +7,7 @@ import { cssPictureColour, usePictureLight } from '@/lib/theme/picture'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useRead } from '@/lib/state/web/hooks'
 import { IDLE_SKETCH, sketchReducer } from '@/lib/geo/mapSketch'
+import { PictureScaleBar } from '@/components/ui/map-scale-bar'
 import { Button } from '@/components/ui/button'
 import { CityReadings } from './live/CityReadings'
 import { cityReadingAtom } from './state/liveReadings'
@@ -412,7 +413,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
           key={version}
           onPointerDown={presentation.pause}
           onWheel={presentation.pause}
-          aria-label="Downtown Prince George in 3D. Drag to turn, right drag to pan, scroll to zoom. Use search to find a place."
+          aria-label="Downtown Prince George in 3D. Drag to move, Shift and drag to turn, scroll to zoom. Use search to find a place."
         />
         <div className="city-labels" ref={labels} aria-hidden="true" />
         {compact && !poster && !sheet && !selected && !error && <CompactNetworkKey data={data} view={view} />}
@@ -420,7 +421,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
           <div className="city-divider" aria-hidden="true" style={{ left: view.split + '%' }} />
         )}
         <div className="city-tip city-panel" ref={tip} hidden />
-        <span className="city-scale" ref={scale} title="Approximate scale at the centre of the view" />
+        <PictureScaleBar ref={scale} className="city-scale" />
         {poster && (
           <PresentationBar mode={presentation} preview={preview?.clock} step={() => move('turn')} share={share} />
         )}

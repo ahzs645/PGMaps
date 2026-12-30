@@ -326,8 +326,8 @@ lesson's anchor (`data-tutorial-id`) on the trigger itself
 
 `className` is read as a native select's: width, flex, grid, margin and display
 classes (`splitSelectClasses`) size the wrapper and the rest style the trigger,
-which brings no border, height or padding of its own. An omitted class gives
-`FORM_INPUT_CLASS`. Page CSS that styled `select` reaches the trigger through
+which brings no border, height or padding of its own. With no class left for the
+trigger, or only text ones (`text-xs`, `font-medium`), it keeps `FORM_INPUT_CLASS`. Page CSS that styled `select` reaches the trigger through
 `[data-select-trigger]`. `SelectField` is `FormField` around it: its
 `className` styles the trigger, `fieldClassName` the wrapper and `menuClassName`
 the menu. A wrapping `<label>` or `htmlFor` names the trigger button, so
@@ -1390,6 +1390,11 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   and menu rows keep their own layout. The app counts each visible map with controls once,
   even with several toolbars. Fullscreen counts only maps inside the fullscreen element.
   Use `comparison` when a single stack drives multiple panes with their own controls off.
+  Buttons for a picture that is not a map (a 3D model, a drawn province) and a page's own column of
+  map tools are `MapControlStack`, `MapControlGroup` and `MapControlItem` (`map-control-button.tsx`):
+  a named stack in the top-right corner, one group per kind of tool, each button an icon with a
+  `label` and, for a switch, `pressed`. `MapControlButton` is a group of one. The corridor maps, mine
+  models and energy screening use them.
   For a custom camera strip outside the map context, put `map-pane-controls` on the flex or grid
   row of icon buttons. Add `map-pane-controls--comparison` when it drives multiple views. Keep
   text buttons, menus and form fields outside the row and leave room for taps at its edges.
@@ -1416,7 +1421,10 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   bar measured great-circle across the map's middle (so Mercator's stretch at
   our latitude, 1.7×, is not read off the zoom), in the app's theme. It hides
   itself on a map pitched past 60°. Any page reporting areas or distances
-  should show one.
+  should show one. A picture that is not a map takes `PictureScaleBar` (`map-scale-bar.tsx`): its
+  `ref` is a function the scene calls with the metres in a pixel, each time it draws.
+- Credits on such a picture: `PictureCredits` (`picture-credits.tsx`), with MapLibre's look and the
+  same folding on a narrow picture.
 
 - Legends: `MapLegendPanel` with `defaultCollapsed="mobile"` (or the same rule
   for a controlled legend: `useState(isMobileViewport)`), `LegendItem`,

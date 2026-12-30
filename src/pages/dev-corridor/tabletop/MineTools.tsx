@@ -1,4 +1,4 @@
-import { Check, Layers3 } from 'lucide-react'
+import { Check, Layers3, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StyledSelect } from '@/components/ui/styled-select'
@@ -10,13 +10,26 @@ import {
   photos,
   sceneDate,
   slopeRamp,
+  truckNote,
   type Display,
   type LayerKey,
   type SiteMap,
   type Viewpoint,
 } from './landmarks'
 
-function LayerList({ map, active, change }: { map: SiteMap; active: LayerKey[]; change: (keys: LayerKey[]) => void }) {
+function LayerList({
+  map,
+  active,
+  change,
+  trucks,
+  setTrucks,
+}: {
+  map: SiteMap
+  active: LayerKey[]
+  change: (keys: LayerKey[]) => void
+  trucks: boolean
+  setTrucks: (on: boolean) => void
+}) {
   const choices = keys.filter((key) => map.features.some((way) => way.layer === key))
   return (
     <ToolbarPopover
@@ -56,6 +69,15 @@ function LayerList({ map, active, change }: { map: SiteMap; active: LayerKey[]; 
         <p>
           OpenStreetMap · {map.retrieved}. Choose a layer, then tap a line or use the viewpoint list. Coverage varies.
         </p>
+        <div>
+          <strong>Illustration</strong>
+        </div>
+        <Button size="sm" touchSize="default" variant="ghost" aria-pressed={trucks} onClick={() => setTrucks(!trucks)}>
+          <Truck />
+          Haul trucks
+          {trucks && <Check />}
+        </Button>
+        <p>{truckNote}</p>
       </div>
     </ToolbarPopover>
   )
@@ -69,6 +91,7 @@ export function MineTools({
   stops,
   focus,
   whole,
+  trucks,
 }: {
   grid: Ground
   display: Display
@@ -77,6 +100,7 @@ export function MineTools({
   stops: Viewpoint[]
   focus: (v: Viewpoint | undefined) => void
   whole?: () => void
+  trucks: boolean
 }) {
   const { surface } = display
   const paired = surface === 'surveys'
@@ -109,7 +133,7 @@ export function MineTools({
         />
         {!paired && (
           <StyledSelect
-            className="w-52 text-xs"
+            className="w-52 md:text-xs"
             aria-label="Site viewpoint"
             title="Jump to a site viewpoint"
             value={
@@ -156,6 +180,8 @@ export function MineTools({
           <LayerList
             map={map}
             active={display.layers}
+            trucks={trucks}
+            setTrucks={(on) => setDisplay({ ...display, trucks: on })}
             change={(active) => {
               const selected = stops.find((stop) => stop.key === display.focus)?.way
               setDisplay({

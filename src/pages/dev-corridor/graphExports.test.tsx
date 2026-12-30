@@ -21,6 +21,7 @@ import { SurveyPanel } from './tabletop/SurveyPanel'
 import { pairedTransect } from './tabletop/surveyPlot'
 import { checkedPair, surveySources } from './tabletop/surveys/pair'
 import { corridorJson } from './testing/corridorFile'
+import { GroundProfile } from './twin/SurveyPlanner'
 
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 
@@ -225,3 +226,14 @@ it.each(['', 'line-25-110-25-150'])(
     expect(panel.series[0].points).toEqual(delta)
   },
 )
+
+it('draws the ground under a survey and the height flown over it as a report figure', () => {
+  const samples: [number, number][] = Array.from({ length: 21 }, (_, i) => [i * 100, 600 + (i % 7) * 12])
+  act(() => {
+    screen = create(<GroundProfile run={{ samples, low: 600, high: 672 }} height={60} />)
+  })
+  const { svg } = report()
+  expect(svg).toContain('Ground under the survey route')
+  expect(svg).toContain('Elevation (m)')
+  expect(svg).toContain('Flight, 60 m over the ground')
+})

@@ -1,3 +1,4 @@
+import { DRAG_HELP } from '@/lib/three/stage'
 import { useMemo, useState } from 'react'
 import { Crosshair, MapPin, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -212,9 +213,9 @@ export function Sources({ data, close }: { data: CityData; close: () => void }) 
       <div className="city-notes">
         <h3>Explore downtown</h3>
         <p>
-          Drag to turn, right-drag or use two fingers to pan, and scroll or pinch to zoom. Move the lens or tap to place
-          it. Hover a utility layer to isolate it visually. Select a feature for its public record. Overview reveals the
-          networks everywhere. Surface closes the cutaway.
+          {DRAG_HELP} Scroll or pinch to zoom. Move the lens or tap to place it. Hover a utility layer to isolate it
+          visually. Select a feature for its public record. Overview reveals the networks everywhere. Surface closes the
+          cutaway.
         </p>
         <p>
           Press H for home, T for top view, + or − to zoom, / to search and Escape to close. Shift-click to pin the lens

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useImperativeHandle, useState, useSyncExternalStore, type Ref } from 'react'
 import { useMap } from '@pgmaps/geo-toolkit/map/map-context'
 import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { cn } from '@/lib/utils'
@@ -52,6 +52,13 @@ type Props = {
   className?: string
 }
 
+const useScaleSettings = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => defaultScale,
+  )
+
 /** Measure the same mid-screen span as MapLibre Native, even on rotated maps. */
 export function MapScaleBar({
   position = 'bottom-left',
@@ -61,11 +68,6 @@ export function MapScaleBar({
 }: Props) {
   const { map, isLoaded } = useMap()
   const [metric, setMetric] = useState<ScaleBar | null>(null)
-  const settings = useSyncExternalStore(
-    subscribe,
-    () => current,
-    () => defaultScale,
-  )
   useEffect(() => {
     if (!map || !isLoaded) return
     function measure() {
@@ -86,8 +88,43 @@ export function MapScaleBar({
       map.off('resize', measure)
     }
   }, [map, isLoaded, maxWidth, hideAbovePitch])
+  if (!isLoaded || !map) return null
+  return <ScaleControl metric={metric} position={position} maxWidth={maxWidth} className={className} />
+}
+
+/** Told how many metres of ground are across one of the picture's pixels. */
+export type PictureScale = (metresPerPixel: number) => void
+
+/**
+ * The same scale, units and menu for a picture no `Map` draws: a three.js scene or a canvas with a level view. The
+ * picture calls the `ref` with its scale whenever it is drawn, so a zoom renders the bar and not the page.
+ */
+export function PictureScaleBar({
+  ref,
+  position = 'bottom-left',
+  maxWidth = defaultScaleWidth,
+  className,
+}: Omit<Props, 'hideAbovePitch'> & { ref: Ref<PictureScale> }) {
+  const [metresPerPixel, setScale] = useState(0)
+  useImperativeHandle(ref, () => setScale, [])
+  const metric = metresPerPixel > 0 ? scaleBarFor(metresPerPixel, maxWidth) : null
+  return <ScaleControl metric={metric} position={position} maxWidth={maxWidth} className={className} />
+}
+
+function ScaleControl({
+  metric,
+  position,
+  maxWidth,
+  className,
+}: {
+  metric: ScaleBar | null
+  position: keyof typeof corners
+  maxWidth: number
+  className?: string
+}) {
+  const settings = useScaleSettings()
   const bar = scaleReading(metric, settings.unit, scaleBarFor, maxWidth)
-  if (!isLoaded || !map || !bar) return null
+  if (!bar) return null
   const items: ActionMenuItem[] = []
   for (const group of scaleGroups(settings, save)) {
     if (items.length) items.push({ id: 'divider', type: 'separator' })

@@ -37,7 +37,8 @@ export interface Stage {
   labels: HTMLElement
   tip: HTMLElement
   heading: HTMLElement
-  scale: HTMLElement
+  /** Told the metres of ground across a pixel at the centre of the view. */
+  scale: (metresPerPixel: number) => void
 }
 
 /** Size both textures once at mount. Landscape phones can be wide but have a short canvas. */
@@ -198,10 +199,7 @@ export function mountCity(
       heading.style.setProperty('--city-heading', -direction + 'deg')
       heading.title = 'Face north · ' + direction + '°'
     }
-    const metres = (2 * pose.distance * Math.tan(MathUtils.degToRad(camera.fov / 2))) / height
-    const unit = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1].find((n) => n / metres <= 94) ?? 1
-    scale.style.width = unit / metres + 'px'
-    scale.textContent = unit === 1000 ? '1 km' : unit + ' m'
+    scale((2 * pose.distance * Math.tan(MathUtils.degToRad(camera.fov / 2))) / height)
     canvas.dataset.ready = 'true'
   }
   const local = (e: PointerEvent): XY => {

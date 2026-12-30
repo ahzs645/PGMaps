@@ -122,7 +122,30 @@ function Criteria({
   )
 }
 
-function Summary({ result: r, limits: l, adjust }: { result: Result; limits: Limits; adjust?: () => void }) {
+/** What passes, over the picture as every view's heading is. */
+function Heading({ result: r, adjust }: { result: Result; adjust?: () => void }) {
+  return (
+    <section className="cv-heading" aria-label="Final screening result">
+      <span>British Columbia · 1 km grid</span>
+      <h1>Wind &amp; solar</h1>
+      <p aria-live="polite">
+        <strong>{share(r.net, r.area)}</strong> · {km2(r.net)} pass the screen
+      </p>
+      <small>
+        {km2(r.area)} total · {formatNumber(r.unknown)} cells unscored
+      </small>
+      <small>Regional comparison only</small>
+      {adjust && (
+        <Button size="xs" variant="outline" onClick={adjust} aria-label="Adjust screening criteria">
+          <SlidersHorizontal />
+          Adjust
+        </Button>
+      )}
+    </section>
+  )
+}
+
+function Breakdown({ result: r, limits: l }: { result: Result; limits: Limits }) {
   const parts = [
     ...(l.resource !== 'solar'
       ? [{ label: l.resource === 'either' ? 'Wind only' : 'Wind', n: r.netWind - r.both, color: '#ffb454' }]
@@ -133,16 +156,8 @@ function Summary({ result: r, limits: l, adjust }: { result: Result; limits: Lim
     ...(l.resource === 'either' ? [{ label: 'Both', n: r.both, color: '#fffada' }] : []),
   ]
   return (
-    <section className="bc-summary" aria-label="Final screening result">
-      <span className="bc-eyebrow">British Columbia · 1 km grid</span>
-      <h1>Wind &amp; solar</h1>
-      <div className="bc-total" aria-live="polite">
-        <strong>{share(r.net, r.area)}</strong>
-        <span>
-          {km2(r.net)}
-          <small>pass the screen</small>
-        </span>
-      </div>
+    <section className="bc-breakdown" aria-label="Passing area by resource">
+      <h2>Passing area</h2>
       <div className="bc-strip" aria-hidden="true">
         {parts.map((p) => (
           <i
@@ -159,17 +174,6 @@ function Summary({ result: r, limits: l, adjust }: { result: Result; limits: Lim
           </div>
         ))}
       </dl>
-      <p className="bc-soft text-xs flex items-center justify-between">
-        <span>
-          {km2(r.area)} total · {formatNumber(r.unknown)} cells unscored
-        </span>
-        {adjust && (
-          <Button size="xs" variant="secondary" onClick={adjust} aria-label="Adjust screening criteria">
-            <SlidersHorizontal />
-            Adjust
-          </Button>
-        )}
-      </p>
     </section>
   )
 }
@@ -177,9 +181,9 @@ function Summary({ result: r, limits: l, adjust }: { result: Result; limits: Lim
 function Explore({ grid }: { grid: Grid }) {
   const [params, setParams] = useSearchParams()
   const [sources, showSources] = useState(false)
-  const body = useRef<HTMLDivElement>(null)
+  const page = useRef<HTMLElement>(null)
   const filters = useRef<HTMLElement>(null)
-  const compact = useMediaQuery('(max-width: 880px), (max-height: 540px)')
+  const compact = useMediaQuery('(max-width: 760px)')
   const route = useMemo(() => settings(params, grid), [params, grid])
   const [current, preview] = useOptimistic(route)
   const latest = useRef(setParams)
@@ -209,51 +213,53 @@ function Explore({ grid }: { grid: Grid }) {
   const pg = fromLngLat(grid, -122.7497, 53.9171)!
   const story = { settings: current, result, go: (stage: Settings['stage']) => update({ stage }) }
   return (
-    <main className="bc-screen" data-testid="bc-screening">
-      <CorridorHeader className="bc-header">
+    <main ref={page} className="bc-screen" data-testid="bc-screening">
+      <CorridorHeader>
         <CorridorViewMenu view="screening" />
-        <Link to="?view=energy" className="ml-auto">
+        <Link to="?view=energy" className="bc-link">
           Energy atlas
           <ArrowUpRight size={14} />
         </Link>
-        <Button variant="ghost" size="sm" onClick={() => showSources(true)} aria-label="Data and method">
-          <CircleHelp />
-          <span>Data and method</span>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          onClick={() => showSources(true)}
+          aria-label="Data and method"
+          title="Data and method"
+        >
+          <CircleHelp size={18} />
         </Button>
       </CorridorHeader>
-      <div className="bc-content" ref={body}>
-        <aside className="bc-sidebar">
-          <Summary
-            result={result}
-            limits={current}
-            adjust={compact ? () => filters.current?.scrollIntoView({ block: 'start' }) : undefined}
-          />
-          <Criteria
-            limits={current}
-            update={update}
-            host={filters}
-            back={compact ? () => body.current?.scrollTo(0, 0) : undefined}
-          />
-          <ReachPlot result={result} limits={current} choose={(distance) => update({ distance })} />
-          <Link className="bc-point-link" to="?view=energy&mode=solar">
-            Compare municipal solar estimates <ArrowUpRight size={14} />
-          </Link>
-        </aside>
-        <section className="bc-board" aria-label="British Columbia wind and solar screening">
-          <Board grid={grid} result={result} settings={current} pg={pg} update={update} />
-          <Steps {...story} />
-          {cell !== null && (
-            <Cell cell={cell} grid={grid} pg={pg} result={result} close={() => update({ cell: null })} />
-          )}
+      <div className="cv-body">
+        <section className="cv-stage" aria-label="British Columbia wind and solar screening">
+          <Board grid={grid} result={result} settings={current} pg={pg} update={update}>
+            <Heading
+              result={result}
+              adjust={compact ? () => filters.current?.scrollIntoView({ block: 'start' }) : undefined}
+            />
+          </Board>
           <Legend result={result} settings={current} />
+          <Steps {...story} />
           <Story {...story} />
-          <footer>
-            <Button size="2xs" variant="ghost" onClick={() => showSources(true)}>
-              Global Wind Atlas 4.0 · NRCan · BC · Mapzen
-            </Button>
-            <span>Regional comparison only</span>
-          </footer>
         </section>
+        <aside className="cv-side" aria-label="Screening controls">
+          <div className="cv-scroll">
+            {cell !== null && (
+              <Cell cell={cell} grid={grid} pg={pg} result={result} close={() => update({ cell: null })} />
+            )}
+            <Breakdown result={result} limits={current} />
+            <Criteria
+              limits={current}
+              update={update}
+              host={filters}
+              back={compact ? () => page.current?.scrollTo(0, 0) : undefined}
+            />
+            <ReachPlot result={result} limits={current} choose={(distance) => update({ distance })} />
+            <Link className="bc-link" to="?view=energy&mode=solar">
+              Compare municipal solar estimates <ArrowUpRight size={14} />
+            </Link>
+          </div>
+        </aside>
       </div>
       {sources && <Sources grid={grid} result={result} close={() => showSources(false)} />}
     </main>

@@ -21,10 +21,11 @@ export function Sources({ grid, result: r, close }: { grid: Grid; result: Result
       <div className="space-y-3 px-5 pb-6 text-sm leading-relaxed">
         <h3 className="font-semibold">How to read the layers</h3>
         <p>
-          Choose a step or scroll the caption. Layers adds each test above the last. Drag to rotate, or zoom in and drag
-          to pan. Map shows just the current step, with grid north up. Select the uppermost sheet under the pointer or
-          switch to Map for a single layer. Select the grid, then use arrow keys to move one kilometre or Shift and an
-          arrow to move ten. Home fits the province.
+          Choose a step or scroll the caption. Layers adds each test above the last. Drag to move, and hold Shift and
+          drag, or right-drag, to turn and tilt the layers. On a touch screen a finger turns them until you zoom in. Map
+          shows just the current step, with grid north up. Select the uppermost sheet under the pointer or switch to Map
+          for a single layer. Select the grid, then use arrow keys to move one kilometre or Shift and an arrow to move
+          ten. Home fits the province.
         </p>
         <p>
           Each square covers 1 km² in NAD83 / BC Albers (EPSG:3005). The denominator is {km2(r.area)} with centres in

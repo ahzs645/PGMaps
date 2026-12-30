@@ -12,7 +12,7 @@ import { pipeLayers } from './pipeLayers'
 import { powerLayers, powerLines } from './powerLayers'
 import { tallTreeLayers } from './tallTreeLayers'
 import { TREES_FROM } from './tallTrees'
-import { bucketReach, droneModel, excavatorModel, pickupModel } from './vehicles'
+import { bucketReach, droneModel, excavatorModel, pickupModel } from '../vehicles'
 
 export type { ModelScene } from './drawing'
 export interface Vehicle {

@@ -1,14 +1,16 @@
-import { cssPictureColour } from '@/lib/theme/picture'
 import { useEffect, useMemo, useState } from 'react'
 import { Pentagon, RotateCcw, Undo2 } from 'lucide-react'
 import { bestBearing } from '@pgmaps/geo-toolkit/calculations/area-survey'
 import { MapEffects } from '@pgmaps/geo-toolkit/map/map-effects'
 import { marchingLine } from '@pgmaps/geo-toolkit/map/map-effect-drawings'
+import { FigureMenu } from '@/components/FigureMenu'
 import { Button } from '@/components/ui/button'
 import { MapMenu } from '@/components/ui/map-essentials'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapKeyboardPlacement, MapSketchDraft } from '@/components/ui/map-sketch'
+import { sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import { useGround } from './ground'
 import type { Point, TwinSite } from './model'
 import { satelliteGrey as styles } from './styles'
@@ -34,6 +36,7 @@ const ringOf = (area: readonly Point[]): GeoJSON.FeatureCollection => ({
       ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...area, area[0]]] } }]
       : [],
 })
+const distance = (metres: number) => (metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(1)} km`)
 const minutes = (value: number) =>
   value >= 60 ? `${Math.floor(value / 60)} h ${Math.round(value % 60)} min` : `${Math.max(1, Math.round(value))} min`
 
@@ -426,42 +429,55 @@ function PlaceStart({
 }
 
 /** The ground under the passes and the height flown over it, one after another. */
-function GroundProfile({ run, height }: { run: GroundRun; height: number }) {
-  const [wide, tall] = [600, 70]
+export function GroundProfile({ run, height }: { run: GroundRun; height: number }) {
   const end = run.samples[run.samples.length - 1][0]
-  const [low, high] = [run.low - 5, run.high + height + 10]
-  const x = (along: number) => ((along / end) * wide).toFixed(1)
-  const y = (z: number) => (tall - ((z - low) / (high - low)) * tall).toFixed(1)
-  const ground = run.samples.map(([along, z]) => `${x(along)},${y(z)}`).join(' ')
-  const flight = run.samples.map(([along, z]) => `${x(along)},${y(z + height)}`).join(' ')
-  const relief = run.high - run.low
+  const ground = run.samples.map(([x, y]) => ({ x, y }))
+  const layers: Layer[] = [
+    { kind: 'area', color: '#1d2021', points: ground },
+    { kind: 'line', name: 'Ground', color: '#8c9196', print: '#57534e', size: 1.4, points: ground },
+    {
+      kind: 'line',
+      name: `Flight, ${height} m over the ground`,
+      color: '#8ce4ff',
+      print: '#0369a1',
+      size: 1.4,
+      points: ground.map(({ x, y }) => ({ x, y: y + height })),
+    },
+  ]
+  const title = 'Ground under the survey route'
+  const read = (x: number) => {
+    const at = ground.reduce((near, point) => (Math.abs(point.x - x) < Math.abs(near.x - x) ? point : near))
+    return `${distance(at.x)}: ground ${at.y.toFixed(0)} m, flown at ${(at.y + height).toFixed(0)} m`
+  }
   // Flown level over the highest ground, how far it is above the lowest.
-  const level = relief + height
+  const level = run.high - run.low + height
   return (
-    <figure className="tw-profile">
-      <svg viewBox={`0 0 ${wide} ${tall}`} preserveAspectRatio="none" role="img" aria-label="Ground under the route">
-        <polygon points={`0,${tall} ${ground} ${wide},${tall}`} fill="hsl(var(--muted))" />
-        <polyline
-          points={ground}
-          fill="none"
-          stroke="hsl(var(--muted-foreground))"
-          strokeWidth="1"
-          vectorEffect="non-scaling-stroke"
+    <div className="tw-profile">
+      <FigureMenu build={() => sectionFigure({ title, xLabel: 'Along the route (m)', unit: 'Elevation (m)', layers })}>
+        <CorridorPlot
+          label={title}
+          layers={layers}
+          x={[0, end]}
+          y={[run.low - 5, run.high + height + 10]}
+          height={96}
+          inset={{ left: 0, right: 0, bottom: 18 }}
+          xAxis={{
+            ticks: [
+              { value: 0, label: 'Start', anchor: 'start' },
+              { value: end, label: distance(end), anchor: 'end' },
+            ],
+          }}
+          stops={ground.map(({ x }) => x)}
+          describe={(x) => read(x ?? 0)}
+          tip={read}
         />
-        <polyline
-          points={flight}
-          fill="none"
-          stroke={cssPictureColour('#8ce4ff')}
-          strokeWidth="1.4"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      <figcaption>
+      </FigureMenu>
+      <p>
         The ground under it runs from {run.low.toFixed(0)} to {run.high.toFixed(0)} m above sea level.{' '}
         {level > HEIGHT_LIMIT
           ? `Flown level it would be up to ${level.toFixed(0)} m over the low ground, past the ${HEIGHT_LIMIT} m limit, so it must follow the ground.`
           : 'Following the ground keeps the detail even.'}
-      </figcaption>
-    </figure>
+      </p>
+    </div>
   )
 }
