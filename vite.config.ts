@@ -336,6 +336,12 @@ export default defineConfig({
       'exceljs',
       'exifr',
       'tesseract.js',
+      'h5wasm',
+      '@cornerstonejs/codec-openjpeg/decodewasmjs',
+      'mediabunny',
+      '@openpgp/unbzip2-stream',
+      'three',
+      'three/addons/controls/OrbitControls.js',
     ],
     // Vite scans every HTML file for imports to pre-bundle. The visual tools
     // trial bench is a separate project with its own packages (EZ-Tree,
