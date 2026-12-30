@@ -10,8 +10,11 @@ import { linesInView } from '@/lib/photoMatching/surfaceLines'
 import type { Vec3 } from '@/lib/photoMatching/surfaceProjection'
 import { lineLayers, type CampusLines, type LineLayer } from '../walk/lines'
 
-/** `hiddenLines` is the shared drawing's own: what is behind something, dotted. */
-export type CampusPhotoLayer = LineLayer | 'hiddenLines'
+/**
+ * `hiddenLines` is the shared drawing's own: what is behind something, dotted. `fit` draws every line in the colour of
+ * how it lies on the photo, in place of its own (`closer/useLineFit.ts`).
+ */
+export type CampusPhotoLayer = LineLayer | 'hiddenLines' | 'fit'
 export type LayerGroup = 'ground' | 'buildings' | 'reading'
 export const layerGroups: readonly { id: LayerGroup; title: string }[] = [
   { id: 'ground', title: 'On the ground' },
@@ -40,6 +43,15 @@ export interface LayerFacts {
   reach: number
 }
 export const photoLayers: Record<CampusPhotoLayer, LayerFacts> = {
+  fit: {
+    label: 'Coloured by fit',
+    group: 'reading',
+    usual: false,
+    source:
+      'Every line of the model, green where it lies on an edge of the photo, amber and dashed a little beside one, red and dotted where the photo has none. Snow, trees and furniture hide edges too.',
+    symbol: line('Coloured by fit', '#00d08a', 1.4),
+    reach: Infinity,
+  },
   roads: {
     label: 'Roads and parking',
     group: 'ground',
@@ -122,6 +134,10 @@ export const photoLayers: Record<CampusPhotoLayer, LayerFacts> = {
   },
 }
 export const photoLayerIds = Object.keys(photoLayers) as CampusPhotoLayer[]
+/** Every line there is. */
+export const everyLine = Object.fromEntries(lineLayers.map((layer) => [layer, true])) as Record<LineLayer, boolean>
+/** Those that the outdoors' lines are needed for. */
+export const isOutdoors = (layer: CampusPhotoLayer) => layer !== 'walls' && layer !== 'hiddenLines'
 const isLayer = (layer: string): layer is CampusPhotoLayer => layer in photoLayers
 export const symbolOf = (layer: string) => (isLayer(layer) ? photoLayers[layer].symbol : null)
 

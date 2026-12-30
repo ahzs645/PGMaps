@@ -84,7 +84,7 @@ export default function PhotoModel({
   const [on, setOn] = useState(() => layersOn(keptLayerChoices(LAYERS_KEY)))
   const floor = beside ? floorOf(beside.photo.level) : spot ? spot.floor : gapsOn
   const view = useModelSettings()
-  const model = useRealisticModel(floor, !!beside && !!floor && (on.walls || on.stairs), true, view.plan)
+  const model = useRealisticModel(floor, !!beside && !!floor && (on.walls || on.stairs || on.fit), true, view.plan)
   const { picture, indoors, note } = model
   const views = useMemo(() => photos.flatMap((photo) => viewsOf(photo, metres.at)), [photos])
   const tell = useEffectEvent((found: Found) => onFound?.(found))

@@ -5310,6 +5310,16 @@ wrong there. If the lines are off everywhere, turn the camera. If one is off and
   **Lines behind things** shows the rest, dotted. Trees and glass hide nothing.
 - Lines stop at a distance of their own (`reach`), past which they are clutter: 40 m for walls indoors, 600 m for rooflines.
 - The browser keeps which layers are on.
+- **Lines by fit** colours every line by how it lies on the photo: green and whole on an edge, amber and dashed a little beside one, red
+  and dotted where the photo has none, with the share that is green on the button. Snow, trees and furniture hide edges too, so 40 to 70%
+  is usual for a camera that is right. A red line among green ones is a thing to look at: the model may lack a change, or has one too many.
+- **Snap to the lines** moves and turns the camera until the lines lie on the edges best (`src/lib/photoMatching/lineFit.ts`, `closer/lineLook.ts`).
+  It is for a camera that is about right. It tries 8° to each side and 4° up and down, then lets the place, the roll and the lens give a
+  little. Edges are kept apart by direction, and one in the middle of many, such as in brick or branches, counts for little. In the
+  workplace it is kept by **Save**; on the photo map it is saved at once, and **Undo** takes it back.
+  - Measured on 95 photos (28 outdoors, 67 indoors) from their own camera: the lines on an edge went from 37% to 49%, by a turn of 0.9° and a
+    move of 0.3 m. From a camera some 2° and 0.5 m off it does worse: half of them end over 2° from where they were. It
+    says when no other direction fits about as well, and then two starts ended 0.7° to 1° apart.
 
 **Panoramas.** A panorama opens beside the model too. Drag to look around, and the model and the lines turn with it.
 **Lens** is how wide the view is. Looking around changes nothing that is kept. To correct which way the panorama itself

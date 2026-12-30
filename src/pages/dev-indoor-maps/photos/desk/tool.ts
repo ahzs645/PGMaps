@@ -16,6 +16,7 @@ import {
   ImagePlus,
   Images,
   Keyboard,
+  Magnet,
   MapPin,
   ListChecks,
   ScanLine,
@@ -98,6 +99,12 @@ export const deskCommands = {
     label: 'Match to the model',
     icon: ScanLine,
     description: 'Finds its exact place and direction with the 3D model: a search, paired landmarks and fine controls.',
+  },
+  snap: {
+    label: 'Snap to the lines',
+    icon: Magnet,
+    description:
+      'Moves and turns the camera a little, until the lines of the model lie on the edges of the photo. It has to be about right before.',
   },
   points: {
     label: 'Matching points',
@@ -188,6 +195,7 @@ export const DESK_TOOL = defineStepTool({
     'findAll',
     'beside',
     'match',
+    'snap',
     'points',
     'compass',
     'space',
@@ -212,6 +220,7 @@ export const DESK_TOOL = defineStepTool({
     findAll: 'view',
     beside: 'view',
     match: 'view',
+    snap: 'view',
     points: 'view',
     compass: 'view',
     space: 'view',

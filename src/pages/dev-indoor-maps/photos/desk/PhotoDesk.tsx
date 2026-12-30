@@ -40,6 +40,7 @@ import { photosAround, type Around } from '../around'
 import { MatchMatrix } from '../closer/MatchMatrix'
 import { rowsOf } from '../closer/matrix'
 import { pairKey } from '../closer/pairs'
+import { FROM_LINES } from '../closer/lineLook'
 import type { Beside } from '../closer/PointsPane'
 import { SpotCompass } from '../closer/SpotCompass'
 import { usePairs } from '../closer/usePairs'
@@ -199,6 +200,9 @@ function Desk({
         { show: 'pair', of: photo.id, other: asks.other === 'model' ? 'model' : undefined }
       : asks
   const edits = usePointEdits()
+  /** The photo that is to be laid on the model's lines, once those are there. */
+  const [snapAsked, setSnapAsked] = useState<string>()
+  const snapHeard = useCallback(() => setSnapAsked(undefined), [])
   const [compassOn, setCompassOn] = useState(false)
   const [spot, setSpot] = useState<AskedSpot>()
   const [seenBy, setSeenBy] = useState(NOT_FOUND_YET)
@@ -394,6 +398,10 @@ function Desk({
     else if (id === 'beside') {
       showBeside(!!closer || !beside)
       setCloser(undefined)
+    } else if (id === 'snap' && photo) {
+      setCloser(undefined)
+      showBeside(true)
+      setSnapAsked(photo.id)
     } else if (id === 'points') {
       if (closer?.show === 'pair') setCloser(undefined)
       // With nothing near it, its place is looked for first.
@@ -465,6 +473,17 @@ function Desk({
       reason: finding
         ? 'The open photo is being looked up.'
         : 'Every photo in the table has a match, or cannot have one.',
+    },
+    snap: {
+      disabled: !url || !!photo?.pano || !asPlaced?.camera || !!north || checked || busy,
+      reason: checked
+        ? 'A person checked this place.'
+        : photo?.pano
+          ? 'A panorama is not compared.'
+          : !url
+            ? 'Its picture is not here.'
+            : 'It needs a place and a direction that are about right first.',
+      shortcut: shortcut('snap'),
     },
     points: {
       pressed: closer?.show === 'pair',
@@ -809,6 +828,17 @@ function Desk({
                   say({ at: { lng, lat }, bearing, pitch, roll, level: answer.draft.level ?? level })
                 }}
                 onHint={setHint}
+                snapAsked={photo && snapAsked === photo.id ? snapHeard : undefined}
+                onSnap={(camera) => {
+                  if (!photo) return
+                  setCameFrom(asPlaced?.camera && { id: photo.id, camera: asPlaced.camera })
+                  placing.found(
+                    photo,
+                    { camera, level: asPlaced?.level, how: FROM_LINES },
+                    placing.answers.get(photo.id),
+                  )
+                  if (!placingNow) workspace.showStep('compare')
+                }}
                 onUndo={photo && placing.answers.has(photo.id) ? () => placing.forget(photo.id) : undefined}
               >
                 {nobody}

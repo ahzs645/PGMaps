@@ -54,7 +54,7 @@
             },
             {
               "label": "Compare",
-              "items": ["beside", "match"]
+              "items": ["beside", "match", "snap"]
             }
           ]
         },
@@ -73,7 +73,7 @@
             },
             {
               "label": "With the model",
-              "items": ["beside", "match"]
+              "items": ["beside", "match", "snap"]
             },
             {
               "label": "With other photos",
@@ -96,7 +96,7 @@
             },
             {
               "label": "Compare",
-              "items": ["beside", "match"]
+              "items": ["beside", "match", "snap"]
             }
           ]
         },
@@ -115,7 +115,7 @@
             },
             {
               "label": "Compare",
-              "items": ["beside", "match"]
+              "items": ["beside", "match", "snap"]
             }
           ]
         },

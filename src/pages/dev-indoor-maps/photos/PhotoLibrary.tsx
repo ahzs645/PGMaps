@@ -48,6 +48,7 @@ import { photosToFix } from './fixes'
 import { photoFile } from './libraryStore'
 import { server, serverAddress, serverAt } from './photoServer'
 import type { BesidePlace } from './BesideModel'
+import { FROM_LINES } from './closer/lineLook'
 import { PhotoDetails } from './PhotoDetails'
 import { coloursFor, onSides, overGround, unhidden, type Colouring, type Hidden } from './colourings'
 import { PhotoLibraryMap } from './PhotoLibraryMap'
@@ -967,6 +968,7 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
                         urls,
                         onOpen: choose,
                         onStand: (one) => stand(chosen, one),
+                        onSnap: (camera) => move(chosen, { camera, how: FROM_LINES }),
                         onHint: setHint,
                         onUndo: back && takeBack,
                         onAdd: () => {

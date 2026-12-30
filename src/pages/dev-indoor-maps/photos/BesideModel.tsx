@@ -4,8 +4,29 @@
  * It is built once and one renderer stays open; only its camera changes, or the place it is shown in: a pane over the
  * map, or a window of its own. In a panorama one looks around, and the model turns with it.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Images, Maximize2, MessageSquarePlus, Move3d, Play, Spline, Undo2, X } from 'lucide-react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import {
+  Images,
+  LineSquiggle,
+  Magnet,
+  Maximize2,
+  MessageSquarePlus,
+  Move3d,
+  Play,
+  Spline,
+  Undo2,
+  X,
+} from 'lucide-react'
 import { CompareModes, CompareSettings, type SharedCompareMode } from '@/components/photo-matching/CompareControls'
 import { usePhotoComparison } from '@/components/photo-matching/PhotoComparison'
 import { PHOTO_WINDOW_CLASS, photoLayerItem, PhotoLayersButton } from '@/components/photo-matching/PhotoLayers'
@@ -28,14 +49,24 @@ import type { ModelSettingsInUse } from '../walk/useModelSettings'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
 import type { Around } from './around'
 import { cameraBetween, middle, pointErrors, type KnownPoint } from './closer/pairs'
+import { LineFitMarks } from './closer/LineFitMarks'
 import { degrees } from './closer/pointColours'
 import { PointErrors } from './closer/PointErrors'
+import { useLineFit } from './closer/useLineFit'
 import { useRun } from './closer/useRun'
 import { FixForm } from './FixForm'
 import type { Share } from './fixes'
 import { cameraOf, floorOf, monthOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
 import { photoFile } from './libraryStore'
-import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLayer, type LayersOn } from './photoLines'
+import {
+  isOutdoors,
+  layerGroups,
+  layersOn,
+  photoLayerIds,
+  photoLayers,
+  type CampusPhotoLayer,
+  type LayersOn,
+} from './photoLines'
 import { seenShare, wholeShare } from './panoShares'
 import { PhotosAround } from './PhotosAround'
 import type { ModelSpot } from './sight'
@@ -72,6 +103,12 @@ function Lines({ draw }: { draw: LineDrawing }) {
     </div>
   )
 }
+
+/** The share of the lines that a camera has to lay on edges more, to be moved to. */
+const WORTH = 0.02
+/** The form keeps a camera's numbers a little shorter. */
+const sameCamera = (a: LibraryCamera, b?: LibraryCamera) =>
+  !!b && Math.abs(a.bearing - b.bearing) < 0.1 && Math.abs(a.pitch - b.pitch) < 0.1
 
 /** The photo at a size to read signs in, once it is open; its small picture until then. */
 function useLargePicture(id: string, small: string | undefined) {
@@ -155,6 +192,10 @@ export interface BesideProps {
   /** Puts it where one of those stands. */
   onStand: (one: Around) => void
   onHint: (id?: string) => void
+  /** Moves it to the camera that lays the model's lines on the photo. */
+  onSnap?: (camera: LibraryCamera) => void
+  /** Asked for from elsewhere, until this tells that it was heard. */
+  snapAsked?: () => void
   /** Takes back the last change of its camera that was made here. */
   onUndo?: () => void
   /** Leaves the pane or the window. */
@@ -189,6 +230,8 @@ export function BesideModel({
   onOpen,
   onStand,
   onHint,
+  onSnap,
+  snapAsked,
   onUndo,
   onClose,
 }: BesideProps & {
@@ -220,7 +263,7 @@ export function BesideModel({
   const touch = useMediaQuery('(pointer: coarse)')
   const floor = floorOf(photo.level)
   const [missed, setMissed] = useState(false)
-  const outdoors = useOutdoorLines(photoLayerIds.some((id) => id !== 'walls' && id !== 'hiddenLines' && on[id]))
+  const outdoors = useOutdoorLines(photoLayerIds.some((id) => isOutdoors(id) && on[id]))
   const src = useLargePicture(photo.id, url)
   const [measured, setMeasured] = useState<{ id: string; width: number; height: number }>()
   const id = photo.id
@@ -253,11 +296,68 @@ export function BesideModel({
     // What is seen of it stays, and the model is what turns.
     if (lining && camera && pose) onTurn({ bearing: (camera.bearing + bearing - pose.bearing + 360) % 360 })
   }
+  const outdoorLines = outdoors && 'lines' in outdoors ? outdoors.lines : undefined
+  const fit = useLineFit({
+    on: on.fit && !pano,
+    id,
+    src,
+    // Which way it looks is only a guess: no line is where it should be.
+    pose: moving || undirected ? undefined : pose,
+    stage: picture?.stage,
+    indoors,
+    outdoors: outdoorLines,
+    inside,
+  })
+  /** What came of laying the lines on the photo, for as long as its camera stays the one that did. */
+  const [snapped, setSnapped] = useState<{ id: string; camera?: LibraryCamera; said: string }>()
+  const [snapWaits, setSnapWaits] = useState<string>()
+  async function snap() {
+    if (!onSnap) return
+    const found = await fit.snap()
+    if (!found) return
+    if (found === 'none')
+      return setSnapped({
+        id,
+        said: 'Too few lines of the model are in sight, or none lie on the photo from near here.',
+      })
+    const { camera: next, before, after, clear } = found
+    const shares = `${Math.round(100 * after)}% of the model’s lines lie on edges of the photo, ${Math.round(100 * before)}% before.`
+    if (after < before + WORTH)
+      return setSnapped({
+        id,
+        said: `No camera near it fits better: ${Math.round(100 * before)}% of the lines lie on edges.`,
+      })
+    setSnapped({
+      id,
+      camera: next,
+      said: `${shares} ${clear ? 'Nothing else near it fits as well.' : 'Another direction fits about as well, so look closely, and undo it if it is wrong.'}`,
+    })
+    onSnap(next)
+  }
+  const snapNow = useEffectEvent(() => {
+    setSnapWaits(undefined)
+    void snap()
+  })
+  const askSnap = () => {
+    if (!on.fit) choose({ ...on, fit: true })
+    setSnapWaits(id)
+  }
+  const askedElsewhere = useEffectEvent(askSnap)
+  useEffect(() => {
+    if (!snapAsked) return
+    snapAsked()
+    askedElsewhere()
+  }, [snapAsked])
+  // The first time, the photo has to be read and the lines made.
+  const goSnap = snapWaits === id && fit.ready && !moving
+  useEffect(() => {
+    if (goSnap) snapNow()
+  }, [goSnap])
   const drawing = useModelLines({
     stage: picture?.stage,
     // Worked out again at each step of a movement, they would hold it up.
-    pose: moving ? undefined : pose,
-    outdoors: outdoors && 'lines' in outdoors ? outdoors.lines : undefined,
+    pose: moving || fit.fitted ? undefined : pose,
+    outdoors: outdoorLines,
     inside,
     indoors,
     on,
@@ -317,10 +417,10 @@ export function BesideModel({
     turn: pano || !locked ? turn : undefined,
     // Looking around in a panorama keeps nothing. Any other drag is saved, on a server for everyone.
     askOnTouch: !pano || lining,
-    guides: (drawing || ring || errors.length > 0) && (
+    guides: (drawing || fit.fitted || ring || errors.length > 0) && (
       <>
         {showErrors && <PointErrors errors={errors} />}
-        {drawing && <Lines draw={drawing} />}
+        {fit.fitted ? <LineFitMarks fitted={fit.fitted} /> : drawing && <Lines draw={drawing} />}
         {ring && <SpotRing at={ring} hidden={!shows} />}
       </>
     ),
@@ -340,6 +440,8 @@ export function BesideModel({
   const why = (layer: CampusPhotoLayer) => {
     if (layer === 'walls' && !floor) return { unavailable: 'Indoors only' }
     if (layer === 'hiddenLines') return {}
+    if (layer === 'fit')
+      return pano ? { unavailable: 'Not on a panorama' } : on.fit && !fit.ready ? { status: 'Being made' } : {}
     if (layer !== 'walls' && failed) return { unavailable: 'Not made' }
     return on[layer] && !(layer === 'walls' ? inside : outdoors) ? { status: 'Being made' } : {}
   }
@@ -441,6 +543,35 @@ export function BesideModel({
           <Play /> Play the move
         </Button>
       )}
+      {onSnap && camera && !pano && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant="outline"
+          disabled={locked || undirected || !picture || !!snapWaits || fit.snapping}
+          title={
+            undirected
+              ? 'Turn it first until it looks about the right way.'
+              : 'Moves and turns the camera a little, until the lines of the model lie on the edges of the photo.'
+          }
+          onClick={askSnap}
+        >
+          <Magnet /> {snapWaits || fit.snapping ? 'Snapping…' : 'Snap to the lines'}
+        </Button>
+      )}
+      {camera && !pano && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant="outline"
+          aria-pressed={on.fit}
+          className={cn('tabular-nums', on.fit && 'bg-accent text-accent-foreground')}
+          title="Colours the lines of the model by how they lie on the photo: green on an edge, amber beside one, red where there is none."
+          onClick={() => choose({ ...on, fit: !on.fit })}
+        >
+          <LineSquiggle /> Lines{fit.fitted ? ` ${Math.round(100 * fit.fitted.share)}%` : ' by fit'}
+        </Button>
+      )}
       {out !== undefined && (
         <Button
           size="sm"
@@ -507,6 +638,8 @@ export function BesideModel({
       </div>
       <p role="status" className={cn('text-xs text-muted-foreground', inPane && 'md:pl-6')}>
         {note ||
+          ((snapWaits || fit.snapping) && 'Laying the lines of the model on the photo…') ||
+          (snapped?.id === id && (!snapped.camera || sameCamera(snapped.camera, camera)) && snapped.said) ||
           (missed && 'The model has nothing there. Click a wall, a door or the ground.') ||
           (notes.drawing ? DRAW.with : marking.open ? DRAW.without : onSpot ? `${FIND} ${hint}` : hint)}
       </p>

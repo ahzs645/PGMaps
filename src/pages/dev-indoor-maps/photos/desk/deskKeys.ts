@@ -11,6 +11,7 @@ export const keyedCommands = [
   'others',
   'find',
   'beside',
+  'snap',
   'points',
   'compass',
   'space',

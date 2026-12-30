@@ -864,6 +864,7 @@ src/lib/photoMatching/windowComparison.ts
 src/lib/photoMatching/photoPose.ts
 src/lib/photoMatching/photoHitBuffer.ts
 src/lib/photoMatching/photoOverlay.ts
+src/lib/photoMatching/lineFit.ts
 src/lib/photoMatching/surfaceLines.ts
 src/lib/photoMatching/photoDraw.ts
 src/lib/photoMatching/refineAngles.ts
