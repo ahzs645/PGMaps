@@ -33,17 +33,18 @@ export interface LayerGalleryState {
   move: (id: string, delta: -1 | 1) => void
 }
 
-function readStored(key: string): GalleryChoice[] {
+function readStored(key: string, initial: readonly GalleryChoice[]): GalleryChoice[] {
   try {
-    return parseGalleryChoices(JSON.parse(localStorage.getItem(key) ?? '[]'), galleryLayer)
+    const stored = localStorage.getItem(key)
+    return parseGalleryChoices(stored === null ? initial : JSON.parse(stored), galleryLayer)
   } catch {
-    return []
+    return [...initial]
   }
 }
 
-export function useLayerGallery(storage: string): LayerGalleryState {
+export function useLayerGallery(storage: string, initial: readonly GalleryChoice[] = []): LayerGalleryState {
   const key = galleryStorageKey(storage)
-  const [choices, setChoices] = useState(() => readStored(key))
+  const [choices, setChoices] = useState(() => readStored(key, initial))
   const change = useCallback(
     (next: (current: GalleryChoice[]) => GalleryChoice[]) =>
       setChoices((current) => {

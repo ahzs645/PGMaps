@@ -1,0 +1,55 @@
+{
+  "id": "power-cables",
+  "label": "Power cables · OSM",
+  "theme": "access",
+  "detail": "Electrical cables with the installation tag where known. Includes underground and underwater routes.",
+  "page": "https://download.geofabrik.de/north-america/canada/british-columbia/index.html",
+  "credit": "© OpenStreetMap contributors · ODbL 1.0 · via Geofabrik",
+  "licence": "ODbL 1.0",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "OpenStreetMap contributors"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Bulkley Valley",
+    "at": [-126.24714, 54.9241],
+    "zoom": 12
+  },
+  "caution": "A cable without a location tag has an unknown installation.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/cables.geojson.gz",
+    "geometry": "line",
+    "color": "#078296",
+    "minZoom": 6,
+    "identify": [
+      {
+        "field": "OSM_ID",
+        "label": "OSM way"
+      },
+      {
+        "field": "REF",
+        "label": "Reference"
+      },
+      {
+        "field": "NAME",
+        "label": "Name"
+      },
+      {
+        "field": "VOLTAGE",
+        "label": "Voltage (V)"
+      },
+      {
+        "field": "LOCATION",
+        "label": "Installation"
+      },
+      {
+        "field": "CIRCUITS",
+        "label": "Circuits"
+      },
+      {
+        "field": "CABLES",
+        "label": "Cables"
+      }
+    ]
+  }
+}

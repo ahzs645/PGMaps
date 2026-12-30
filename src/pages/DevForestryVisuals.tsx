@@ -10208,7 +10208,9 @@ function DevForestryVisuals({
                             anchor={planGalleryAnchor}
                             onPick={galleryIdentify.takePick}
                           />
-                          {galleryIdentify.active && <GalleryIdentifyClicks identify={galleryIdentify} />}
+                          {galleryIdentify.active && (
+                            <GalleryIdentifyClicks prefix="visuals-gallery-" identify={galleryIdentify} />
+                          )}
                           <VisualQualityLayers mode="plan" data={layerData} />
                           <PlanBlockFocus
                             targets={scene.targets}

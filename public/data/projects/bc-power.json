@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "slug": "bc-power",
+  "title": "BC Power",
+  "kind": "research-pack",
+  "theme": "blue",
+  "owner": "PGMaps",
+  "updated": "December 2026",
+  "region": "British Columbia",
+  "status": "Reference mapping",
+  "summary": "Compare power lines, towers, poles and cables across BC. Inspect voltage tags, municipal inventories, proposed routes and land interests.",
+  "sourceNote": "The Geofabrik BC extract of 29 December 2026 includes some features across the border. Municipal and provincial records overlap it. The source review covers 48 resources as of 30 December 2026.",
+  "catalogMetrics": [
+    { "label": "OSM supports", "value": "111,743" },
+    { "label": "OSM line and cable ways", "value": "8,721" },
+    { "label": "Map layers", "value": "18" }
+  ],
+  "layers": [
+    { "id": "power-towers", "label": "Transmission towers · OSM", "type": "point", "checked": true },
+    { "id": "power-poles", "label": "Power poles · OSM", "type": "point", "checked": true },
+    { "id": "power-pg-poles", "label": "Prince George power poles", "type": "point", "checked": true },
+    { "id": "power-cables", "label": "Power cables · OSM", "type": "line", "checked": true },
+    { "id": "power-minor", "label": "Minor power lines · OSM", "type": "line", "checked": true },
+    { "id": "power-lines", "label": "Major power lines · OSM", "type": "line", "checked": true }
+  ],
+  "legend": [],
+  "scenes": [],
+  "files": [
+    {
+      "label": "BCDataMapper power snapshots",
+      "detail": "Independent GeoJSON layers with download links, data sources and licence notes in the Sources tab."
+    }
+  ],
+  "researchMap": "bc-power"
+}

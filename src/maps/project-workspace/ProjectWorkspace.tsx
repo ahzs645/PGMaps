@@ -87,6 +87,7 @@ const ProjectGlobe = lazy(() => import('./ProjectGlobe'))
 const ClimateVulnerability = lazy(() => import('./ClimateVulnerability'))
 const EmergencyWaitTimes = lazy(() => import('./wait-times/EmergencyWaitTimes'))
 const SurgerySpecialists = lazy(() => import('./wait-times/SurgerySpecialists'))
+const BcPower = lazy(() => import('./bc-power/BcPower'))
 const FalloutSites = lazy(() => import('./FalloutSites'))
 const MspFacilityPayments = lazy(() => import('./MspFacilityPayments'))
 
@@ -991,6 +992,7 @@ export default function ProjectWorkspace(props: { project: ProjectPackage; onBac
   if (project.researchMap === 'climate-vulnerability')
     return <ClimateVulnerability title={project.title} onBack={onBack} />
   if (project.researchMap === 'wait-times') return <WaitTimes onBack={onBack} />
+  if (project.researchMap === 'bc-power') return <BcPower layers={project.layers} onBack={onBack} />
   if (project.researchMap === 'fallout') return <FalloutSites title={project.title} onBack={onBack} />
   if (project.researchMap === 'msp') return <MspFacilityPayments title={project.title} onBack={onBack} />
   return project.workspace ? <ConfiguredProjectWorkspace {...props} /> : <LoadedProjectWorkspace {...props} />

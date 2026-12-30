@@ -4,6 +4,7 @@
  * (`GalleryLayerSettings`, `GalleryIdentifyControl`) are what a map's own Layers list shows under a
  * gallery row (the road designer's); `LayerGalleryPanel` is the card for a map without such a list.
  */
+import { desktopBridge } from '@/lib/desktop/bridge'
 import { tileStyle, tileValues } from '@/lib/layerGallery/tileChoices'
 import { useContext, useEffect, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
@@ -27,7 +28,8 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { cn } from '@/lib/utils'
-import { GalleryLegendList } from './GalleryLegendList'
+import { snapshotLegend } from '@/lib/layerGallery/snapshot'
+import { GalleryLegendList, GallerySwatch } from './GalleryLegendList'
 import type { GalleryIdentify, IdentifyResult } from './useGalleryIdentify'
 import type { GalleryEntry, LayerGalleryState } from './useLayerGallery'
 
@@ -51,7 +53,7 @@ export function GalleryLayerSettings({
 }) {
   const { choice, layer } = entry
   const access = layer.access
-  const styles = access.kind === 'tiles' ? [] : access.styles
+  const styles = access.kind === 'tiles' || (access.kind === 'snapshot' && !desktopBridge()) ? [] : access.styles
   return (
     <div className="space-y-2 py-1 text-xs" data-testid={`gallery-settings-${layer.id}`}>
       {access.kind === 'tiles' &&
@@ -127,7 +129,7 @@ export function GalleryLayerSettings({
   )
 }
 
-function LayerRow({
+export function LayerRow({
   entry,
   index,
   count,
@@ -164,6 +166,11 @@ function LayerRow({
         >
           {choice.visible ? <Eye className="size-3" /> : <EyeOff className="size-3 text-muted-foreground" />}
         </Button>
+        {layer.access.kind === 'snapshot' && !layer.access.palette && (
+          <span className="mr-1 inline-flex">
+            <GallerySwatch swatch={snapshotLegend(layer.access, layer.label)[0].swatch} />
+          </span>
+        )}
         <span className={cn('min-w-0 flex-1 truncate', !choice.visible && 'text-muted-foreground')} title={layer.label}>
           {layer.label}
         </span>
@@ -282,9 +289,8 @@ export function GalleryIdentifyControl({
 export function GalleryAboutTip() {
   return (
     <InfoTip label="About gallery layers" bubbleClassName="max-w-72">
-      Reference layers from the layer gallery, read live from their publishers (DataBC&apos;s map service, the prepared
-      CCISS map). For reference only: they are never a constraint, never feed a search, a run or a figure, and never go
-      in a project or scene file. Each layer&apos;s legend and credit are under its row.
+      The gallery includes live services and saved snapshots. These layers are for reference only. They do not affect
+      searches, calculations or figures. Your selections stay in this browser. Expand a row for its legend and credit.
     </InfoTip>
   )
 }

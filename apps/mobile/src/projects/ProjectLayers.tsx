@@ -133,6 +133,7 @@ function FeatureLayer({
     } else Alert.alert(title, detail)
   }
   const props = {
+    minzoom: entry.minZoom,
     beforeId: l.geometry === 'point' ? above.points : above.shapes,
     'source-layer': entry.tiles?.sourceLayer ?? l.sourceLayer,
     filter: (entry.area && opened ? ['!=', ['to-string', ['get', l.idProperty]], opened] : style.filter) as

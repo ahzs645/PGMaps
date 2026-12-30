@@ -1,0 +1,40 @@
+{
+  "id": "power-abbotsford",
+  "label": "Abbotsford street lights",
+  "theme": "access",
+  "detail": "Municipal street lights and hydro poles.",
+  "page": "https://services8.arcgis.com/ZYlQy38aWlfDG1Qh/arcgis/rest/services/Engineering_Layers_External_Feature/FeatureServer/176",
+  "credit": "Contains information from City of Abbotsford licensed under the City of Abbotsford Open Data Licence.",
+  "licence": "City of Abbotsford Open Data Licence",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "City of Abbotsford"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Abbotsford",
+    "at": [-122.45107, 49.1659],
+    "zoom": 13
+  },
+  "caution": "Lighting inventory only. A light is not evidence of a distribution line.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/abbotsford.geojson.gz",
+    "geometry": "point",
+    "color": "#c26801",
+    "minZoom": 13,
+    "identify": [
+      {
+        "field": "ASSET_ID",
+        "label": "Asset"
+      },
+      {
+        "field": "LAMP_TYPE",
+        "label": "Lamp"
+      },
+      {
+        "field": "WATTAGE",
+        "label": "Lamp watts"
+      }
+    ],
+    "live": "abbotsford"
+  }
+}

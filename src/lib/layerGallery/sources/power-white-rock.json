@@ -1,0 +1,35 @@
+{
+  "id": "power-white-rock",
+  "label": "White Rock power poles",
+  "theme": "access",
+  "detail": "City power poles with lamp-only records excluded.",
+  "page": "https://data.whiterockcity.ca/maps/7e0ac487841b4b069ad751667b83f913/explore",
+  "credit": "Contains information from City of White Rock licensed under the Open Government Licence – White Rock.",
+  "licence": "Open Government Licence – White Rock",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "City of White Rock"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "White Rock",
+    "at": [-122.7791, 49.03117],
+    "zoom": 12
+  },
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/white-rock.geojson.gz",
+    "geometry": "point",
+    "color": "#0c7599",
+    "minZoom": 12,
+    "identify": [
+      {
+        "field": "OBJECTID",
+        "label": "Record"
+      },
+      {
+        "field": "POLE_TYPE",
+        "label": "Type"
+      }
+    ],
+    "live": "white-rock"
+  }
+}

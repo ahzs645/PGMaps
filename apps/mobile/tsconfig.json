@@ -35,6 +35,7 @@
       "@pgmaps/geo-toolkit/export": ["../../packages/geo-toolkit/src/export/csv.ts"],
       "@pgmaps/geo-toolkit/export/csv": ["../../packages/geo-toolkit/src/export/csv.ts"],
       "@pgmaps/geo-toolkit/scales/color": ["../../packages/geo-toolkit/src/scales/color.ts"],
+      "@pgmaps/geo-toolkit/scales/paletteScale": ["../../packages/geo-toolkit/src/scales/paletteScale.ts"],
       "@pgmaps/geo-toolkit/index-lab/scoring": ["../../packages/geo-toolkit/src/index-lab/scoring.ts"],
       "@pgmaps/geo-toolkit/index-lab/metricRecipes": ["../../packages/geo-toolkit/src/index-lab/metricRecipes.ts"],
       "@pgmaps/geo-toolkit/format": ["../../packages/geo-toolkit/src/format/index.ts"],
@@ -71,6 +72,7 @@
       "@pgmaps/geo-toolkit/calculations/geomagnetism": ["../../packages/geo-toolkit/src/calculations/geomagnetism.ts"],
       "@pgmaps/geo-toolkit/calculations/travel-time": ["../../packages/geo-toolkit/src/calculations/travel-time.ts"],
       "@pgmaps/geo-toolkit/calculations/route-camera": ["../../packages/geo-toolkit/src/calculations/route-camera.ts"],
+      "d3": ["../../apps/mobile/node_modules/@types/d3/index.d.ts"],
       "react-native": ["../../apps/mobile/node_modules/react-native/types_generated/index.d.ts"],
       "react": ["../../apps/mobile/node_modules/@types/react/index.d.ts"],
       "react-native-svg": ["../../apps/mobile/node_modules/react-native-svg/lib/typescript/index.d.ts"]

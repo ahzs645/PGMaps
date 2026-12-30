@@ -14,9 +14,8 @@ that offer it today: the road designer's plan and the visual quality page's plan
 - **Kept in this browser.** A map's chosen layers, their order, style, opacity and visibility are
   kept in `localStorage` under `pgmaps-<storage>-layer-gallery` (`road`, `visuals`), never in a
   project, scene, saved file or export.
-- **Read live.** Nothing is stored or bundled. DataBC layers are DataBC's WMS
-  (`https://openmaps.gov.bc.ca/geo/pub/wms`); CCISS is the CCISS page's own prepared maps, resolved
-  through `withBase` like every data URL.
+- **Sources.** The gallery reads DataBC's WMS and CCISS's prepared maps. It also draws
+  [BCDataMapper snapshots](#geojson-snapshots). All local data paths respect the deploy base.
 
 ## Adding a layer
 
@@ -86,6 +85,21 @@ source (special purpose areas held no features on 23 December 2026).
 
 A style can filter on codes the data no longer holds (grizzly units by conservation concern, all pests by
 severity), so the first style is one seen to draw.
+
+### GeoJSON snapshots
+
+Use `kind: "snapshot"` for a single-geometry GeoJSON file in `/data/` with a `.geojson.gz`
+suffix. Set `geometry` to `point`, `line` or `polygon`, plus `color`, `minZoom` and the
+same `identify` list as a WMS entry. The optional voltage palette uses the precomputed
+`BAND` value and leaves unclassified lines in the base colour. See `power-lines.json`.
+Each layer waits for its display zoom before it reads the file. Identify reads only
+listed fields from rendered features at the pointer. Multiple tile fragments of the same
+record produce one result. Changing opacity leaves the source in place.
+
+Search for **BC power** in the gallery on the road, visual quality, block planning,
+relief and LiDAR maps. A page that already reserves clicks, including LiDAR, keeps
+its existing identify policy. The [BC Power project](bc-power.md) uses the same
+entries. Its initial list applies only before the first local edit.
 
 ### Tiles with choices
 
@@ -206,8 +220,8 @@ Each was looked for on 7 December 2026; add it when what stopped it changes.
   the public boundaries of the rated recreation areas.
 - **Landslide inventories.** DataBC publishes none on the WMS; terrain stability mapping is the
   gallery's landslide layer where a project has mapped it.
-- **Layers without a browser-readable host.** A source that sends no CORS headers is not offered,
-  never read through a proxy, as for the raster sources (`docs/raster-sources.md`).
+- **Direct web reads without CORS.** Use a licensed snapshot where available. The optional
+  Desktop reader accepts a fixed list of BCDataMapper source names. It never accepts a URL.
 
 ## Measuring
 
