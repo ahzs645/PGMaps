@@ -183,7 +183,7 @@ export function* hallMeshSteps(
         gl.deleteShader(shader)
       }
       gl.linkProgram(program)
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost())
         throw Error(gl.getProgramInfoLog(program) ?? 'The halls could not be drawn')
       const vao = gl.createVertexArray()!
       const buffer = gl.createBuffer()!

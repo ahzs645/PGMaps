@@ -222,30 +222,62 @@ Choosing **Trail map** closes the weather overlay.
 
 #### The poster
 
-**Poster** (`picture=poster`, beside Whole hill and Closer look) is a tall sheet laid out as resorts print theirs: names
-along the runs with the rating at the start, heights in black boxes, a key, and an inset for the runs the hill hides. It is
-painted in the reader's browser, by a worker (`src/pages/dev-ski-hills/poster/`), so it can look any way they choose and be
-exported. Nothing in it is taken from a resort's map.
+Choose **Export trail map** in the winter sidebar or map menu to open the square **Sign**. On **Trail map** the picture
+switch offers both **Sign** and the tall **Poster**. For example, the address for Troll's sign is
+[`/dev/ski-hills?hill=troll&show=trail&picture=sign`](/dev/ski-hills?hill=troll&show=trail&picture=sign).
+Both sheets have names along the runs, difficulty symbols, heights, a key and an inset where needed. A worker paints
+them in the browser from the hill's own data (`src/pages/dev-ski-hills/poster/`). No resort artwork ships with the site.
 
-- `view.ts` picks where to look from as `build_trail_map.py` does, for a taller page; **Best view** can be changed to one of
-  eight directions. `page.ts` says where each line falls and what is hidden, in the same form as `<hill>-trail-map.json`.
+| Picture                   | Printed size                                | PNG                                              |
+| ------------------------- | ------------------------------------------- | ------------------------------------------------ |
+| Sign (`picture=sign`)     | 36 × 36 inches (3 × 3 feet) on every screen | Web at 2700 × 2700 px or Print at 5400 × 5400 px |
+| Poster (`picture=poster`) | 24 × 27 inches, or 16 × 18 on a phone       | 3600 × 4050 px, or 2400 × 2700 on a phone        |
+
+1. Pick **Best view** or a compass direction. The sign fits the outline and draws its frame, snowy edge, trees and
+   mountain title procedurally. A dashed **Approximate model extent** marks the footprint of the data where no ski area
+   boundary is mapped. The soft edge around the woods is decoration.
+2. **Edit sign** accepts your own logo (PNG, JPEG or SVG up to 2 MB). Use **Place** to add text or facility symbols.
+   For a building with several services, choose **Callout**, enter its name, select the services and click
+   the building followed by the position for its label. **Add callout** draws an arrow, the name and its
+   symbols. The legend includes each symbol once. Use **Trail** to draw a line point by point, then **Finish trail**.
+   A proposed line is labelled and dashed. Zoom in before placing small details. Choose **Edit** beside an addition
+   to move or rename a place, undo points or extend a trail. **Apply changes** updates the sheet. Cancelling leaves
+   the previous version intact.
+3. **Export** writes the entire sheet, independent of screen zoom, filters or the selected run. Choose PDF for a print
+   at actual size, SVG to edit the layers, or PNG for a single image. The print PNG redraws the lettering and paths at
+   150 dpi over the same painted terrain. Use PDF on devices without room for a large canvas.
+
+The additions are positions on one sign in one direction. Choose **Download draft** in the editor before leaving the
+trail map, then **Open draft** to resume on the same hill and view. The JSON holds only the additions, logo and
+alignment information. Check placement if the drawing has changed. Otherwise the edits last only while this hill's
+trail map is open. They never enter the URL, the shared painting cache, the hill's files, the route planner or the
+ride. The sign labels personal additions as an unverified draft. It shows no live closures. Check missing runs,
+facilities, boundaries and conditions with the resort before using the drawing for publication.
+
+- `signDraft.ts` allows 200 additions (`MAX_MARKS`), 256 points per trail (`MAX_POINTS`) and 48 characters per
+  name (`MAX_LABEL`). `SignEditor.tsx` reads drafts up to 4 MB. The logo limit is `MAX_UPLOADED_LOGO_BYTES`.
+- `usePoster.ts` stops a worker when its sheet or direction is superseded. `TrailMapView.tsx` keeps the last
+  drawing and its layers together until the next one is ready. Only the requested sheet with its current edits
+  can be exported. Changing details or zooming needs no new terrain tiles.
+- `view.ts` scores how much of the hill can be seen and how far apart its runs are. The sign looks down more steeply.
+  `layout.ts` finds room for the title and key. `page.ts` says where each line falls and what is hidden, in the same
+  form as `<hill>-trail-map.json`.
 - `paint.ts` paints the ground, woods, roads and buildings from the page's own files, the ride package and Mapterhorn's tiles.
   `sheet.ts` draws the lines and names in the colours of `skiHill.ts`. `poster.worker.ts` puts the sheet together.
-- **Export** is the printed map sheets' own form and writer (`MapSheetOutput`, `sheetFile` in `src/lib/mapSheet`): PDF, SVG or
-  PNG at 24 by 27 inches (16 by 18 from a phone). `pen.ts` writes down everything it draws as the sheet's operations, so a
-  PDF or SVG has the runs, lifts, names and key as lines and text, in named layers, over the painted ground as a picture.
-  Its text is Helvetica, as on every sheet; the PNG is the painting itself, in Inter.
+- **Export** uses the printed map sheets' own form and writer (`MapSheetOutput` and `sheetFile`). `pen.ts` records paths
+  and text for PDF and SVG, with named SVG layers. The terrain and any supplied logo are embedded pictures. The sign's
+  PDF embeds Inter SemiBold when available. The web PNG uses the preview's lettering. The print PNG uses the SVG's lettering.
 - Lines lie on the painted ground, not at their own heights, which are true only at their corners. One less than a tree's height
   under the crest in front of it is drawn along that crest. Land that stands above a
   low hill moves the hill down the page until the title has sky behind it.
 - The inset is made only for runs that are hidden or too crowded to tell apart. Those runs are pressed and framed there.
-- Black boxes are the named buildings OpenStreetMap has, or the top of the highest lift and the base. Summits and
-  services are not marked: the page has no data for them.
+- Heights mark named buildings, the top of the highest lift and the base. The sign also names other visible lift tops
+  and access roads where there is space. The painter assigns no services to an unnamed building.
 - The names are in the picture, so the page puts only the chosen run, a planned route and the profile's marker over it
   (`PosterMarks`). A filter or a closure does not change it, and the sheet says it shows no closures. If a run has no room
   for its name, the page says which.
-- It takes about 5 s for Hart and 10 s for Revelstoke on a laptop-sized machine without a graphics card, and needs
-  Mapterhorn's tiles, so it is not there offline. The last one painted is kept until the page is closed.
+- The tall poster takes about 5 s for Hart and 10 s for Revelstoke on a laptop-sized machine without a graphics card.
+  Painting either sheet needs Mapterhorn's tiles and an internet connection. The page keeps the last unedited painting.
 
 ### Moving lifts
 

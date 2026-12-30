@@ -40,7 +40,8 @@ import { MapIconButton } from '@/components/ui/map-icon-button'
 import { PlanLegend } from './PlanLegend'
 import { RoadMapTools } from './RoadMapTools'
 import { PlanFields } from '@/components/field-notes/PlanFields'
-import { NOTE_LAYER_IDS, NotesLayer, NotesToolbar, type NoteTool } from './PlanNotes'
+import { NotesToolbar, type NoteTool } from '@/components/notes/NotesToolbar'
+import { NOTE_LAYER_IDS, NotesLayer } from './PlanNotes'
 import {
   REFERENCE_FILL_OPACITY,
   REFERENCE_ICON_LAYER_ID,

@@ -5,7 +5,7 @@ description: Detect or rank individual treetops, grow crowns, find the tallest t
 
 # Individual trees and forest structure
 
-Read the [trial instructions](../../../scripts/lidar/pavics-pilot/treetops/README.md), [method comparison](../../../docs/research/prince-george-treetops-2026-12-20.md) and [ledger](../../../docs/research/lidar-analysis-workflows.md). Keep model execution on PAVICS within its shared CPU allowance. Use an authorized remote GPU only for a scoped comparison. Use the results skill for an existing atlas.
+Read the [trial instructions](../../../scripts/lidar/pavics-pilot/treetops/README.md), [method comparison](../../../docs/research/prince-george-treetops-2026-12-20.md) and [ledger](../../../docs/research/lidar-analysis-workflows.md). Keep model execution on PAVICS within its shared CPU allowance. Use an authorized remote GPU only for a scoped comparison. Use the results skill for an existing atlas. For live or dead trees, City photos, or conifer and broadleaf from leaf-off LiDAR, use the [tree health skill](../pgmaps-tree-health/SKILL.md).
 
 ## Choose the cheapest sufficient input
 

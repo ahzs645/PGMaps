@@ -712,6 +712,24 @@ map. Walking time is the whole distance at 1.2 m a second.
 - `trail-terrain.json` holds approach samples. The surface model masks
   covered ground under the three City outlines. It generates no buildings.
 
+### Graphics memory on a phone
+
+MapLibre paints the ground's flat layers into one 21 MB texture for each tile, and into another for
+each label or 3D layer between two of them. On 29 December 2026 the map held up to 949 MB of them
+while zooming at a tilt in WebKit on an iPhone 17 simulator. A phone short of memory may take the
+graphics away for that, or reload the page. It now peaks at about 200 to 330 MB with the same
+gestures. These are the sizes of the textures the page asks for, not a measurement on a phone.
+
+- `raiseCreekNames` (`creekNames.ts`) moves the light basemap's creek names over the roads. Relief and
+  imagery go under `LOWEST_ROAD`, where those names used to mark the place. Never add a label or a
+  custom layer among the flat ones.
+- On a touch screen the ground is drawn with 1024 px textures while the map moves
+  (`movingTextureSize`) and is sharp again about 0.4 s after it stops. Do not use 1024 px at rest: path edges blur.
+- When the graphics are lost anyway, the toolkit's `Map` takes the layers off, puts them on again and
+  keeps the view. Losing them over and over makes WebKit end the page itself, which no page can stop.
+- `campus-curbs.json` loads once the map settles, not on the first zoom in. A tab left open across a
+  deploy reloads itself when it asks for a file that is gone, and that looked like a refresh from zooming.
+
 ### Rebuild the main campus from Revit
 
 The model covers the main complex (03–10). The Sport Centre and lab keep
@@ -1414,7 +1432,8 @@ the map's ground follow it. If the file does not load, the plain ground is drawn
 - 5 cm under the terraces, the steps and the windows;
 - over the foot of the outside walls;
 - under a walk or a roof, the height of the open ground in front, and the same in the loading bay (`yard` in
-  `loading-bay.json`);
+  `loading-bay.json`). That ground is cleared straight out from each wall, so the wedge at an outer corner, up to the paving beside
+  it (`WEDGE`), is cleared too: the roof's edge in the smooth survey stood there as a lump of earth, by the west doors of 08;
 - from there a slope of 1:4 up or 1:2.5 down until it meets the survey. Beside a real bank that is steeper, as west of 10, it climbs with it.
 
 The model's other ground-floor doors (the dark green ones) get the same level pad, but not those that open on a
@@ -1440,7 +1459,9 @@ too low there, which left the porch standing on a plinth above the steps.
 west side about 0.6 m under it. The walk is right, so the closed buildings' doors are drawn on it: `door-heights.json`
 has how far each is moved (`lift` in `exteriorDoors.ts`), and the model's own dark green doors that reach down to the ground
 (`groundDoors.ts`). A door moves by at most 0.8 m, but for two that are level with the ground in street photos: 09-260 is
-2.5 m under the model's sill and 10-B500 1.5 m. A door on a terrace of the model stays with the terrace. The floors, the routes and the step-free answers keep
+2.5 m under the model's sill and 10-B500 1.5 m. A third is a green door of the model itself, at the corner of McCaffray Hall by the bike
+shelter (`LOWER_LEAF`): two photos have it on the flat lawn, 1.07 m under the model's sill, where the ground used to rise to it as a
+mound. Its head comes down as well (`whole` in `door-heights.json`); the others keep theirs in line with the glass beside it. A door on a terrace of the model stays with the terrace. The floors, the routes and the step-free answers keep
 the drawing's heights. 06-215 and 09-270 are also moved along their wall, by 1.7 m and 0.9 m, to where street photos show them.
 
 The closed buildings' windows, decks and roofs are drawn over the ground, because the map's ground can run through them. Their walls and
@@ -1672,6 +1693,22 @@ with a timber cap was these pipes, misread.) The rails there and at the south-ea
 thin ledges between, and a plain band of boards between the floors. The foot is concrete, with timber slats on the east.
 The tile block on the north ends under the upper windows. The tall east window has bars and two thin shades.
 
+The east front, on the car park side (`health-porch`, `health-seat-steps`, `health-north`), was measured in December 2026 from six photographs,
+solved together on 60 corners of the building that the model already had, to 3 to 6 pixels in 1,000. Two lamp posts seen in five of them, which
+were left free, came out within about 1.3 m of the map's. What was drawn before came from street pictures taken far off.
+
+- The porch is a bent roof, 3.8 m wide, timber underneath, on two bent beams that reach through it to almost 8 m before the door. They stand on
+  steel tubes on two pairs of leaning posts on concrete feet, 2.62 m apart, with the door in the middle. It was a flat slab, 1.4 m too far south.
+- Below the tall glass are five tiers of concrete seats, about 0.4 m each and turned some 26° to the front, and a stair of 14 risers between
+  them and the north wing. The glass starts at -0.75; it was drawn from -1.78 with grass against it. The sills of the tower's north window step up
+  with the seats.
+- The timber slats are the front of a block that stands 1.8 m out from the wall, between two concrete end walls.
+- Good to 0.3 m, and to 0.7 m at the north end of the slats. Assumed: that the block is closed on top, the number of risers, the kerb beside
+  the stair, and the inner end of the porch roof.
+- Not changed: the waved roof's east edge, which the photographs put about 0.8 m further out than LiDAR did, and the two lamps and the walk, which
+  lie about a metre off in them. Still missing: the stepped block walls at the north-east corner of Building 10.
+- A corner of a part at exactly 0 is taken for the foot of a wall and drawn down into the ground: use 0.01.
+
 **Upper court by the Library** (`outside/courts.json`, `outside/student-services.json`, photos 9439–9600). The upper flight has a grey block wall with a concrete cap on its south side, not a railing (the survey's "railing" was the top of that wall): 1.1 m over the court, from the stone pier to 1.7 m past the top step. Its treads are 0.29 m. Both flights have a steel handrail on brackets on the wall, and lights set in the wall (Real materials only); a level steel guard fills the gap between the pier and the lower wall. Entrance 05-200 stands in a recess: door wall 2.18 m wide between two angled block walls with three-pane windows, a dark timber beam over them, a sloping timber soffit and a band of upright timber slats (`timber-slats`) with a metal cap, which carries the UNBC letters. The glazed walk is 46.0 m long (`t` 8.85 to 54.85 in its group): the sloping glass has laser points from 8.8 to 54.95. Its east side was measured by fitting four photographs (9572, 9573, 9574, 9577) together with the survey's roof edge, to about 3 pixels. It has 18 triangles of dark ribbed metal, one every 2.50 m, that stand on the kerb with their point 0.44 of the way north, so both sides lean; the glass hangs between them. The wall leans in more towards the ends. White boards lie between the glass and the dark roof edge. The lawn, the cobbles and the concrete band lie on the deck in `05-deck-lawns`. The lawn's north and east edges are not seen in the photos. The court's deck has `grey-pavers`: 10 by 20 cm in running bond, as the building patterns have no herringbone (`materialPatterns.ts`); the ground's pavers have. `05-east-foot` has the cobble strip along the east wing and the kerbs of the steps to 05-180.
 
 **Entrance 05-165.** One glazed door with a narrow light on its left; the wall round it is block.
@@ -1707,7 +1744,9 @@ The door of the link (08-260) and the one at the landing (04-260) get their heig
   lights, the concrete landing, the block terrace to the north and the boulders and gravel to the south. Sizes come from the
   user's photos of December 2026, fitted together as one measured set; the ridge and eaves keep the height of LiDAR 2024, so the
   photos' 11.08 m is 11.2 m. The hall is 0.4 m wider on each side than before and has blue-grey ribbed metal, not block. Five windows
-  under its south eaves are measured. Assumed: the north side as its mirror, two older windows further east, the west edge of
+  under its south eaves are measured. An open floor shows this group (`whole`) but not the hall's walls, so the windows under the eaves, their
+  sills and posts are in `07-winter-garden` with those walls: on Floor 2 they hung in the air beside the stairs. Put a window in the group of
+  its wall. Assumed: the north side as its mirror, two older windows further east, the west edge of
   the landing (under snow), the last leg of the terrace and where each boulder lies. The survey's ground is up to 0.3 m over the
   terrace's foot and hides part of its wall.
 - **The two stair pavilions and the mound** are in `07-winter-garden` (`student-services.json`). Each pavilion has two glass doors at
@@ -1851,6 +1890,12 @@ Cameras were solved from corners of the building first, then the shape's own num
   column repeated, and none of the names on the glass is copied.
 - **Winter Garden pavilions**: thin wires hold the small roofs from the corner post; the roof stands about 0.25 m past the glass. The south
   pavilion is the mirror of the north one.
+- **Fuel pump by the Power Plant** (`power-plant-pump` in `outside/north-east.json`): three dark ribbed screens in a row between black posts 3.1 m
+  apart, 2.4 m high, a side screen at their east end, and in front of the middle one a pump 2 m high and 0.8 m wide with a post on each side. It is a fuel pump, with
+  a hose and nozzle on each side, not a car charger; the charger of Lot B is another thing, 180 m away. Four photos place it to about 0.3 m
+  from the edges of Buildings 02 and 20, and their ground agrees with the survey to 5 cm. Assumed: how deep the pump is
+  (0.5 m) and how its hoses hang. The side screen's length (5.2 m) is good to 0.8 m. What the grey pedestal west of the screens is for is not known.
+  The pipes and tank behind the screens and the fire extinguishers are not modelled.
 - **Reflections**: nothing seen in or through glass places a camera or a part here. The end glass of the walk was measured again from its posts, boards
   and roof edge, and the crossed ties on the pavilions' lower glass were taken out, since they pass behind the mullion.
 
@@ -3734,9 +3779,13 @@ A worker builds them once (`walk/world.ts`):
 SmartImposter, the engine of the ski ride, draws it where the browser has
 WebGPU (`docs/engine-live-scenes.md`). Until its first picture, and
 wherever it cannot run, the view's own picture shows, and "View" says
-why. The engine traces shadows and grows the woods' floor. It takes
-meshes with one colour a corner, so stone, brick and pavers have their
-patterns only in the own picture. "View" also has the time of day and the
+why. The engine traces shadows and grows the woods' floor. It has the same
+materials as the own picture where it lists `mesh-surfaces-v1`: each
+building mesh goes with its patterns (stone, brick, siding), and the ground with
+its repeating picture (`walk/groundPictures.ts`, the one source for both).
+An older engine gets one colour a corner and draws them plain. The engine's
+sky light is blue already, so the walk sends it no sky tint of its own: with
+both, everything in shade was navy. "View" also has the time of day and the
 weather.
 
 The street lamps burn when the sun is down (`walk/lamps.ts`): from 1° over
@@ -3772,7 +3821,14 @@ made just over it (`hallCeilings`). A measured ceiling over an open stair names 
 floor under its own in `under`, so it is also what someone sees who looks up from
 the foot of that stair. The drawings' flights rise 3 m, and the floors are
 4.2 m and more apart: `flightShift` draws each flight, its railing and its
-landing out to reach from floor to floor. A hall with a `gallery` in
+landing out to reach from floor to floor. The upper half of a flight is only in the drawing of the floor
+above, so a flight is taken from there whole (`flightsOf` in `walk/indoors.ts`), also where this floor has
+no slab under it, as in a stair well that goes through several floors. It is drawn out as one piece, by its own place
+and not by each corner's: a building's outline that crosses it would bend its steps. Every
+face of a step that lies flat has the tread's colour and every other the riser's (`steps` in
+`walk/indoorFloor.ts`). The plain floor that fills gaps stays out of wells.
+`walk/indoors.test.ts` walks every flight of the main building from both ends and fails where a step is
+missing, tilted or in the wrong colour. A hall with a `gallery` in
 `indoor-halls.json`, the Winter Garden, ends the walls under its galleries
 and landings there. `clears` gives boxes (from and to along, across and up) in
 which the closed building shows nothing: it has an outside door and its canopy
@@ -4765,12 +4821,17 @@ Visual Quality and the campus match photos with one set of parts.
 | Which part of a line something hides, from the distance each pixel sees    | `photoOverlay.ts`, `photoHitBuffer.ts`            |
 | Lines of a local model as the photo's camera sees them                     | `surfaceLines.ts`                                 |
 | Looking around inside a panorama                                           | `PanoramaView`                                    |
+| Heading, tilt and roll from the skyline, searched over every heading       | `wideOrientation.ts`, `skylineFit.ts`             |
+| The camera's place, searched round a rough one                             | `photoLocationSearch.ts`                          |
+| The terrain from a camera, a photo laid on the ground, a pixel's ground    | `photoViews.ts`                                   |
+| When a camera solved from paired points can be trusted                     | `pointSolve.ts`                                   |
 
 Each place has its own list of layers and symbols: `photoLayers.ts` in `src/pages/dev-forestry`, and
 `photos/photoLines.ts` on campus.
 
 Components are in `src/components/photo-matching`, logic without a page in
-`src/lib/photoMatching`. A new place fills in `PhotoScene` and passes it to
+`src/lib/photoMatching`. The Michael Simulator and Field notes import it from there too, never from
+`src/pages/dev-forestry`, whose files of the same names only pass it on. A new place fills in `PhotoScene` and passes it to
 `PhotoStage`. The interface asks for no sky, compass or GPS, so a photo
 taken inside a building can use it with an indoor scene.
 
@@ -4916,6 +4977,7 @@ versions can be compared.
 | `time`                                                          | the exact time, with seconds and the zone the camera wrote: `2026-12-26T17:22:00.432-07:00`                                                                                                                   |
 | `phone`                                                         | what the phone itself recorded, which stays when the place is corrected: `lng`, `lat`, `error` (metres), `height`, `bearing`, `pitch`, `roll`, `hfov`, `g`, and `compass` where its north is not the true one |
 | `copy`                                                          | the hash of a smaller copy, where one is kept in the photo's place                                                                                                                                            |
+| `fix`                                                           | what a person says is wrong with the match, and what was done about it: see **Corrections** below                                                                                                             |
 | `id`, `changed`                                                 | which record it is, and when it last changed                                                                                                                                                                  |
 
 A photo whose uprights were straightened, or that was cropped on one side, does not look at its own middle. No tilt makes up for it: with
@@ -4955,6 +5017,16 @@ Each photo is kept as soon as it is read. **Stop** ends the reading, and what wa
 again to go on: the ones already here are skipped, also after the tab was closed. Past 300 photos, or when they would take more than
 60% of the room the browser has left, a smaller copy is kept in place of each photo (a JPEG 1800 pixels long), and the page
 says so. The record keeps the original's hash and size, so the original still finds it. ZIPs past 4 GB must be unpacked first.
+
+**They are placed as they come.** The page looks up each new photo among the photos that have a place, in the browser. One
+that can be solved gets a _rough_ camera. Both kinds go to **Corrections** (`photos/arrivals.ts`): as **Changed, please look**
+where a camera was found, and as **Needs correction** where none was. None is called right until a person has seen it. **Stop** ends
+the search, and what was found stays.
+
+A photo with no GPS would have to be compared with every other photo. So they are put in order first, by which colours are where in the
+picture (`photos/glance.ts`), and only the 60 likeliest are compared point by point. Of 485 matched photos with a neighbour that looks the
+same way, 96% had one among those 60, and 93% of 123 whose neighbour is from another day. Two photos tried with their cameras
+held back came within 0.03 and 0.16 m, in about 19 seconds each.
 
 A library made before `time` and `phone` were kept gets them when its photos are added again.
 
@@ -5007,6 +5079,34 @@ A script can make the list. Add its file like any other: `{"things": […]}`, a 
 | `id`           | use the same one again to bring a thing up to date. Without one it is added anew each time                                                                                                                                                    |
 | `changed`      | the later of two versions wins. A file without it does not undo what a person changed on the page                                                                                                                                             |
 
+### Corrections
+
+A photo whose match is not right can say so. **Correction** on an open photo, or **Needs correction** in **Beside the model**, asks what
+is off (the photo's point of view, the model of the campus, or not sure) and takes a comment.
+
+**Notes on the picture.** The bar over the picture is the road designer's: **Pen**, **Pin**, **Line** (with or without an arrow) and
+**Area**, colours, words, Undo and Remove (`src/components/notes/`). A note is on the photo and on the model at the same place, as both have
+the same frame. A note on a panorama turns with it. While a tool is chosen a drag draws, and does not turn the camera. Escape puts the
+tool down first.
+
+**The list.** **Corrections** beside **To do** lists them by state. **Changed, please look** comes first, then those that wait longest.
+A comment or a note on one that was done opens it again. **It is right now** closes one, and where the camera was in question it also
+says that a person checked the place.
+
+| In `fix`         | What it is                                                                                                                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state`          | `open` (needs correction), `look` (changed, a person should look) or `done`                                                                                                                    |
+| `about`          | `camera`, `model` or `unsure`                                                                                                                                                                  |
+| `text`, `answer` | the person's comment, and what was done about it                                                                                                                                               |
+| `asked`          | when it was asked for                                                                                                                                                                          |
+| `notes`          | up to 60. Each has a `kind` (`sketch`, `pin`, `line` or `area`), `points` as shares of the picture from its left and top, `text`, `color`, and `on`: which of the two pictures it was drawn on |
+| `notes[].spots`  | where each point is on the model: longitude, latitude and metres above the sea, or `null` in the sky. They were found with `notes[].camera`, so they are out if that camera was                |
+
+**For an AI agent.** `npm run photo-corrections -- list` shows what waits. `get <folder>` writes a folder for each: `correction.json`, the
+photo, the photos around it, and `marked.png`, the photo beside the model with the notes numbered on both. `answer <id> --text "…"`
+sends back what was done, as **Changed, please look**. It can carry a new camera, but not for a place that a person checked, and it cannot
+close a correction: only a person does that. The steps are in the skill `.agents/skills/pgmaps-campus-photo-corrections/SKILL.md`.
+
 ### On the map
 
 Blue photos were taken outdoors and orange ones indoors; grey ones have neither recorded. **Colours show** changes to how well
@@ -5041,6 +5141,15 @@ place and the collection.
 - **Full screen** opens the same view in a large window. The arrow keys go to the next photo there as well, and Escape goes back.
 - **Stand here** opens the walk at the photo's place and direction, for a look at the model from there.
 
+- **Photos around it.** A strip under the pictures, in **Beside the model** and on the matching page, has the photos taken near this one,
+  the nearest that look the same way first (`photos/around.ts`). The dot says how well each is placed, and a press on one opens it.
+  The cross-hair under a placed one gives this photo its point of view, to go on from, and **Undo** takes it back. On the matching page a photo of
+  the strip can be opened beside the ones that are there.
+- **Model view** (`walk/ModelViewOptions.tsx`) says how the model is lit and what draws it. The light is an even
+  daylight, the light at the time the photo was taken, or one chosen here: time, date, cloud and snow. An even light is best to compare
+  edges in. The more realistic renderer is the walk's, takes longer to start, and has no rooms, so it is for outdoor photos. The browser keeps the
+  choice, and it changes nothing in the library.
+
 Only a person marks a place as checked.
 
 **On a phone.** A tap on a dot brings the sheet up with the photo, or with the list where a dot has several, and the map moves so
@@ -5052,8 +5161,10 @@ again. The matching page shows the photo or the campus from above, one at a time
 ### Place photos by hand
 
 Some photos show too little for the matcher: a plain corridor, trees, the night sky, people. Someone who knows the campus can still say
-where they were taken. **Place by hand**, under **No place yet** on the list, asks about them one after another
-(`photos/PlaceByHand.tsx`, with what it decides in `photos/handPlacing.ts`):
+where they were taken. The tab **No place** lists them with their pictures (`photos/UnplacedList.tsx`, `list=unplaced` in the address).
+Choose one, or **Go through them all**, and the page asks about them one after another (`photos/PlaceByHand.tsx`, with what it decides in
+`photos/handPlacing.ts`). Meanwhile the other photos, the walks and the to-do pins are off the map, because their dots cover the ground
+that is to be clicked and show a card as the pointer passes. **Other photos on the map** brings them back, to compare with one nearby.
 
 1. **Where was it taken?** Type a room, a building or something on the campus map, or click the map. The floor follows: that of the room,
    outdoors beside a building, and _indoors, floor not known_ inside one. A floor picked from the list stays as it was picked.
@@ -5065,8 +5176,9 @@ where they were taken. **Place by hand**, under **No place yet** on the list, as
    the person said and on the same side of the walls, so places that look alike elsewhere do not mislead it. A match gives a _rough_
    camera; the others stay where the person put them.
 
-A switch adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
-somebody else on its network, once they have joined. The address is `?view=photos&hand=1`; `hand=photo` asks about the open photo alone.
+A switch, here and on the tab, adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
+somebody else on its network, once they have joined. Saving a place, or saying that there is none, also closes a
+correction that asked for the photo's place. The address is `?view=photos&hand=1`; `hand=photo` asks about the open photo alone.
 
 ### Placing a whole indoor walk
 

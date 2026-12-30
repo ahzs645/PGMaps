@@ -55,6 +55,11 @@ export interface PhotoScene {
   pick?: (at: FramePoint, on: 'photo' | 'model') => void
   /** Lines over the photo and the scene, in a box the size of the photo. They take no clicks. */
   guides?: ReactNode
+  /**
+   * What is laid over each picture and takes presses itself, such as notes. It lies over all the rest, in a box the size
+   * of the photo, and lets through what it does not want.
+   */
+  over?: (on: 'photo' | 'model') => ReactNode
   /** A CSS clip that leaves only part of the view: the building without its background. */
   clip?: string
 }

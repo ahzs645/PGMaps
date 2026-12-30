@@ -1,4 +1,4 @@
-import { readExif } from '@/pages/dev-forestry/exifPose'
+import { readExif } from '@/lib/photoMatching/exifPose'
 import { validCapture, type Capture } from '@/lib/fieldNotes/alignment'
 
 /** Keep only the positioning and optics needed to register this attachment. */

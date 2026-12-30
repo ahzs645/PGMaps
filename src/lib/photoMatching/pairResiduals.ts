@@ -7,7 +7,7 @@
  * Free of DOM and network access.
  */
 import type { ControlPair, ControlSolveResult } from './controlPose'
-import { cameraDistance, projectToPhoto } from './photoPose'
+import { cameraDistance, projectToPhoto, type PhotoPose } from './photoPose'
 
 export type PairResidualRow = {
   id: string
@@ -35,19 +35,21 @@ export function pairResiduals(
   pairs: readonly ControlPair[],
   off: readonly string[],
   solve: ControlSolveResult | null,
+  /** Project the current camera even before there is a point fit. */
+  preview?: PhotoPose,
 ): PairResidualRow[] {
+  const camera = solve?.pose ?? preview
   const offSet = new Set(off)
   const solved = new Map(solve?.pairs.map((row) => [row.id, row]))
   return pairs.map((pair, index) => {
     const on = !offSet.has(pair.id)
     const row = solved.get(pair.id)
-    const projected = solve ? projectToPhoto(solve.pose, pair.lng, pair.lat, pair.elevation) : null
+    const projected = camera ? projectToPhoto(camera, pair.lng, pair.lat, pair.elevation) : null
     const solvedPixel = projected ? { x: projected.x, y: projected.y } : null
     const residualPx = solvedPixel ? Math.hypot(solvedPixel.x - pair.pixel[0], solvedPixel.y - pair.pixel[1]) : null
     // Metres a pixel spans at the spot: the solve's own figure for its pairs, else range over focal length.
     const metresPerPx =
-      row?.metresPerPx ??
-      (solve ? cameraDistance(solve.pose, pair.lng, pair.lat, pair.elevation) / solve.pose.focalPx : null)
+      row?.metresPerPx ?? (camera ? cameraDistance(camera, pair.lng, pair.lat, pair.elevation) / camera.focalPx : null)
     return {
       id: pair.id,
       n: index + 1,

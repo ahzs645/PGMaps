@@ -437,7 +437,10 @@ export default function WalkView() {
               <Settings2 /> View
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-80 space-y-3">
+          <PopoverContent
+            align="start"
+            className="max-h-[var(--radix-popover-content-available-height)] w-80 space-y-3 overflow-y-auto"
+          >
             <SelectField label="Go to" value="" onValueChange={go}>
               <option value="">Choose a place</option>
               {spots.map(({ id, name }) => (

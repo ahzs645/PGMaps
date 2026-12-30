@@ -16,6 +16,7 @@ import { parseCsvRows } from '@/lib/parseCsv'
 import { storeys } from '../campusMarks'
 import { storeyElevation, storeyName, venueNames, venueOf, type Storey } from '../mapFloors'
 import { csvPlain } from '@/lib/csv'
+import { fixLine, fixStates, readFix, type PhotoFix } from './fixes'
 
 export type PhotoCamera = Pick<
   MatchedCamera,
@@ -95,6 +96,8 @@ export interface LibraryPhoto {
   check?: PhotoCheck
   /** What was paired with the model, so a match can be done again. */
   points?: PointPairs
+  /** What a person says is wrong with its match, and what was done about it. */
+  fix?: PhotoFix
   /** ISO time of the last change. The later of two records of a photo is kept. */
   changed?: string
 }
@@ -269,6 +272,7 @@ function readPhoto(raw: unknown): (PhotoFacts & { id?: string }) | undefined {
   if (spot && finite(spot.lng) && finite(spot.lat) && onCampus(spot)) facts.spot = { lng: spot.lng, lat: spot.lat }
   const points = readPairs(value.points)
   if (points?.pairs.length) facts.points = points
+  facts.fix = readFix(value.fix)
   return Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== undefined)) as typeof facts
 }
 
@@ -338,6 +342,8 @@ type Column =
   | 'pitch'
   | 'roll'
   | 'hfov'
+  | 'correction'
+  | 'correction state'
   | keyof LensShift
 /** Headings a table may use, by how they start. The table saved from here uses the first of each. */
 const HEADINGS: [Column, readonly string[]][] = [
@@ -363,6 +369,9 @@ const HEADINGS: [Column, readonly string[]][] = [
   ['time', ['exact time', 'time']],
   ...PHONE.map(([key, , title]): [Column, readonly string[]] => [`phone ${key}`, [title]]),
   ['phone compass', ['phone compass']],
+  // Written for people. They are not read back: a correction has more to it than its words.
+  ['correction', ['correction']],
+  ['correction state', ['state of correction']],
 ]
 const columnOf = (heading: string): Column | undefined => {
   const text = heading.toLowerCase().replace(/[_-]+/g, ' ').trim()
@@ -442,6 +451,8 @@ export function libraryTable(photos: readonly LibraryPhoto[]) {
         number | undefined
       >),
       'phone compass': photo.phone?.compass,
+      correction: photo.fix && fixLine(photo.fix),
+      'correction state': photo.fix && fixStates[photo.fix.state],
     }
     return HEADINGS.map(([column]) =>
       typeof cells[column] === 'number' ? cells[column] : csvPlain(cells[column]),

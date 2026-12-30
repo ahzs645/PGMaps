@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Camera, Ellipsis, EyeOff, Route } from 'lucide-react'
+import { Camera, Download, Ellipsis, EyeOff, Route } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { useMap } from '@/components/ui/map'
 import { useNotifications } from '@/components/ui/notification'
@@ -10,6 +10,7 @@ export function SkiMapMenu({
   name,
   fileName,
   onTour,
+  onExport,
   onHide,
   pictures,
 }: {
@@ -17,6 +18,7 @@ export function SkiMapMenu({
   fileName: string
   /** Undefined where the hill has no tour. */
   onTour?: () => void
+  onExport?: () => void
   onHide: () => void
   /** False where the browser cannot save a file, as in Field's web view. */
   pictures: boolean
@@ -53,6 +55,13 @@ export function SkiMapMenu({
             description: 'The camera goes round the hill',
             icon: <Route className="size-4" />,
             onSelect: onTour,
+          },
+          onExport && {
+            id: 'print',
+            label: 'Export trail map',
+            description: 'Square sign or poster · PDF, SVG or PNG',
+            icon: <Download className="size-4" />,
+            onSelect: onExport,
           },
           pictures && {
             id: 'picture',

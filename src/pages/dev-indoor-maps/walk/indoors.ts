@@ -17,6 +17,7 @@ import { NO_SEAT, seatPart, seatParts } from './seats'
 import type { RoomWindows } from './roomWindows'
 import { clearOfRound, notRound, roundCeiling } from './roundRoom'
 import { CELL, flightShift, heightGrid, SLAB, slabOf, storeysWith, zeroOf, type HeightGrid } from './storeys'
+import { floors as mainFloors, wellsUnder } from './stairWells'
 import { isLevel, STOREY } from './venueFloor'
 
 export { indoorWays, type IndoorWay } from './indoorWays'
@@ -54,11 +55,17 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
   /** The other two buildings are small, and nearly all of theirs is open to a hall: their levels are drawn whole. */
   const small = isLevel(floor)
   const { faces, line } = doorways(collector(venueOf(floor), zeroOf(floor), dark), doors, floor)
+  const flights = isLevel(floor) ? [] : flightsOf(drawings)
   const stack = storeysWith(floor).flatMap((name) => {
     const drawing = drawings[name]
     if (!drawing) return []
     /** How far a floor over or under this one is from where its own drawing has it. A flight goes from floor to floor. */
-    const shift = (x: number, z: number, y?: number) => flightShift(floor, name, x, z, y)
+    const shift = (x: number, z: number, y?: number) => {
+      // A flight goes as one, also where it stands across the line between two buildings.
+      const own = y !== undefined && flights.find(({ low, high, cells }) => y > low && y < high && cells.has(x, z))
+      const [u, w] = own ? own.at : [x, z]
+      return flightShift(floor, name, u, w, y)
+    }
     const slabs = heightGrid()
     const shapes = plates(drawing, name).map((shape) => {
       const [x, z] = [0, 2].map((k) => (shape[0][k] + shape[1][k] + shape[2][k]) / 3)
@@ -202,7 +209,9 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
     const gaps = standing.gaps()
     // Between the rows of a theatre they would stand out over the lower one.
     const covered = coveredBy(floor)
-    gaps.each((x, z, height) => !covered(x, z) && patch(x, z, height, 1.5 * CELL))
+    /** The opening for the stair down, which can have another one right under it and no floor. */
+    const well = (x: number, z: number) => flights.some(({ upper, cells }) => upper === floor && cells.has(x, z))
+    gaps.each((x, z, height) => !covered(x, z) && !well(x, z) && patch(x, z, height, 1.5 * CELL))
     // It stops short of many outside walls, and the ground outdoors would show there. Not into a stair well.
     const indoors = (x: number, z: number) => roofs.has(x, z) || !!stack[start + 1]?.slabs.has(x, z)
     const laid = hallFloors(floor)
@@ -213,7 +222,7 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
         return storey === floor && dx * out[0] + dz * out[1] > -CELL && Math.hypot(dx, dz) < 2.5
       })
     standing.round(1).each((x, z) => {
-      if (outOfDoor(x, z)) return
+      if (outOfDoor(x, z) || well(x, z)) return
       if (around.some(([dx, dz]) => laid.has(x + dx, z + dz))) return
       if (gaps.has(x, z) || !indoors(x, z) || stack.some(({ slabs }, level) => level <= start && slabs.has(x, z)))
         return
@@ -234,8 +243,10 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
       next.each(below.set)
     }
     const open = wide(next)
-    // The flight up from this floor shows in its well. The ones over that hardly do.
+    // The flight up from this floor shows in its well.
     if (level === start + 1) next.round(1).each(open.set)
+    // Where one stands over the other, the well has no floor under it either.
+    for (const { upper, cells } of flights) if (upper === stack[level].name) cells.each(open.set)
     if (!open.size()) break
     add(level, open)
   }
@@ -249,6 +260,9 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
       if (!hidden.has(x, z) && !(lids.at(x, z) < slabOf(floor) + 2)) next.set(x, z, height)
     })
     const open = wide(next)
+    // The flight down to this floor hides it, but not the walls that the flight stands between.
+    for (const { upper, cells } of flights)
+      if (upper === stack[level].name || upper === stack[level + 1].name) cells.each(open.set)
     if (open.size()) add(level, open)
   }
   if (closed) addShell(faces, shell, floor, standing, topOf(start))
@@ -257,6 +271,22 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
   line()
   return faces.parts({ glass: 0.75, 'outside-glass': 0.75, 'yard-glass': 0.75 }, ['doors', ...seatParts])
 }
+
+/** Each stair: what it takes up of the plan, with a cell round it for its railing, between which heights, and its head. */
+const flightsOf = (drawings: Drawings) =>
+  mainFloors.flatMap((upper) =>
+    wellsUnder(upper, drawings).map(({ foot, head, faces }) => {
+      const cells = heightGrid()
+      for (const face of faces) cells.add(face, 'low')
+      return {
+        upper,
+        cells: cells.round(1),
+        low: foot[1] - 0.05,
+        high: head[1] - 0.05,
+        at: [head[0], head[2]] as const,
+      }
+    }),
+  )
 
 /** Ways in whose vestibule no floor drawing has: the middle of the door, the way out of it, how deep and how wide. */
 const vestibules = [

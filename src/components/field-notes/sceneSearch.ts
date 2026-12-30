@@ -1,13 +1,13 @@
 /** Use the same readers, full-circle search and ambiguity policy as Visual Quality.
  * This computes a suggestion only. The person reviewing the photo chooses whether to keep it. */
-import { horizontalFovFromVertical, verticalFovFromHorizontal } from '@/pages/dev-forestry/exifPose'
+import { horizontalFovFromVertical, verticalFovFromHorizontal } from '@/lib/photoMatching/exifPose'
 import {
   fitSkyline,
   readPhotoSkyline,
   believableSkyline,
   SKYLINE_READERS,
   terrainProfile,
-} from '@/pages/dev-forestry/skylineFit'
+} from '@/lib/photoMatching/skylineFit'
 import {
   searchOrientation,
   LENS_STEP_DEGREES,
@@ -18,7 +18,7 @@ import {
   MIN_SKYLINE_COLUMNS,
   RUNNER_UP_MIN_DEGREES,
   type WideSearchResult,
-} from '@/pages/dev-forestry/wideOrientation'
+} from '@/lib/photoMatching/wideOrientation'
 import { correctedSkyline, maxRadial } from '@/lib/fieldNotes/lens'
 import type { Match, Suggestion } from './matchTypes'
 import { heightAt, rad, toGround } from '@/lib/fieldNotes/alignment'

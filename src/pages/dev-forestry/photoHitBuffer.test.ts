@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildHitBuffer, hitAt, inSight, photoPoseKey } from './photoHitBuffer'
-import { cameraDistance, projectToPhoto, type PhotoPose } from './photoPose'
+import { cameraDistance, inverseRadial, projectToPhoto, radialScale, type PhotoPose } from './photoPose'
 import { castRay } from './photoViews'
+import { projectDirection } from './skylineFit'
 
 const RAD = Math.PI / 180
 // A made-up place; nothing here is a real photo's.
@@ -71,6 +72,58 @@ function agreement(pose: PhotoPose, source: { elevationAt: (lng: number, lat: nu
 }
 
 describe('the hit buffer', () => {
+  it('uses a single inverse on the monotonic branch of barrel and pincushion lenses', () => {
+    expect(inverseRadial(camera())).toBeNull()
+    for (const lens of [
+      { k1: -0.24, k2: 0.05 },
+      { k1: 0.12, k2: 0.012 },
+      { k1: 0.08, k2: -0.04 },
+      { k1: -0.33, k2: 0 },
+      { k1: -0.4, k2: 0.05 },
+    ]) {
+      const undo = inverseRadial(lens)!
+      expect(undo(0, 0)).toBe(1)
+      for (const radius of [0.001, 0.3, 0.5, 0.8, 0.95, 1.3, 1.7]) {
+        const scale = radialScale(lens, radius * radius)
+        if (!Number.isFinite(scale)) continue
+        const distorted = scale * radius
+        expect(undo(0.8 * distorted, -0.6 * distorted) * distorted).toBeCloseTo(radius, 9)
+      }
+    }
+  })
+
+  it.each([{}, { shiftX: 0.08, shiftY: -0.07 }])(
+    'casts a wide-angle corner back to its terrain pixel for %j',
+    (shift) => {
+      const pose = camera({ ...shift, k1: -0.24, k2: 0.05, pitch: -35, roll: 4, bearing: 27, focalPx: 307 })
+      const buf = buildHitBuffer(pose, plane, { width: 120 })
+      for (const x of [2.5, 297.5, 597.5]) {
+        const y = 437.5
+        const ray = castRay(pose, plane, x, y)!
+        const hit = hitAt(buf, x, y)!
+        for (const point of [ray, hit]) {
+          const projected = projectToPhoto(pose, point.lng, point.lat, point.elevation)!
+          expect(Math.abs(projected.x - x)).toBeLessThan(0.5)
+          expect(Math.abs(projected.y - y)).toBeLessThan(0.5)
+        }
+      }
+      expect(agreement(pose, hill)).toBeGreaterThan(0.95)
+    },
+  )
+
+  it('leaves pixels beyond a turning point empty and never projects a folded direction onto the photo', () => {
+    const pose = camera({ k1: -0.4, k2: 0.05, pitch: 0, focalPx: 300 })
+    const buf = buildHitBuffer(pose, plane, { width: 120 })
+    expect(castRay(pose, plane, 300, 340)).not.toBeNull()
+    expect(hitAt(buf, 300, 340)).not.toBeNull()
+    expect(castRay(pose, plane, 598, 340)).toBeNull()
+    expect(hitAt(buf, 598, 340)).toBeNull()
+    expect(projectDirection(pose, 55, 0)).toBeNull()
+    expect(projectToPhoto(pose, ...toLngLat(1400, 1000), 1500)).toBeNull()
+    // The derivative turns positive again here, on an unrelated outer branch.
+    expect(projectDirection(pose, 70, 0)).toBeNull()
+  })
+
   it('meets level ground where the ray meets it, and keeps sky above the horizon empty', () => {
     const pose = camera({ pitch: -5 })
     const buf = buildHitBuffer(pose, plane, { width: 200 })

@@ -1,13 +1,17 @@
 import { ToggleRow } from './toggle-row'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { drylandKey, drylandKeys, drylandNames, type DrylandKey } from '@/lib/trees/dryland'
 import { fetchJson } from '@/lib/fetchJson'
 import { baseline, catalog, mortalityFraction, type ForestScenario } from '@/lib/forestry/forestSimulation'
 import { StyledSelect, FORM_INPUT_CLASS } from './form-field'
 import { Button } from './button'
 
+const CatalogueModel = lazy(async () => ({ default: (await import('./dryland-viewer')).CatalogueModel }))
+
 type Plant = { id: number; name: string; botanicalName: string; kind: string }
 const regional = [...catalog.entries].sort((a, b) => a.name.localeCompare(b.name))
 function Catalogue({ choose }: { choose: (key: string) => void }) {
+  const [preview, inspect] = useState<DrylandKey>()
   const [query, setQuery] = useState('')
   const [plants, setPlants] = useState<Plant[]>()
   const [failed, setFailed] = useState(false)
@@ -29,11 +33,12 @@ function Catalogue({ choose }: { choose: (key: string) => void }) {
   return (
     <details
       onToggle={(e) => {
-        if (e.currentTarget.open && !plants) void load()
+        if (!e.currentTarget.open) inspect(undefined)
+        else if (!plants) void load()
       }}
     >
       <summary className="cursor-pointer py-1 font-medium">
-        Browse {catalog.total.toLocaleString('en-CA')} plants
+        Browse {catalog.total.toLocaleString('en-CA')} TreeGen entries
       </summary>
       <div className="space-y-1.5 pt-1">
         <input
@@ -42,40 +47,72 @@ function Catalogue({ choose }: { choose: (key: string) => void }) {
           aria-label="Search TreeGen catalogue"
           placeholder="Common or scientific name"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            inspect(undefined)
+          }}
         />
         {!matches ? (
           <p role="status">{failed ? 'Catalogue unavailable. Reopen to retry.' : 'Loading catalogue…'}</p>
         ) : (
           <>
             <p className="text-muted-foreground" role="status">
-              {matches.length.toLocaleString('en-CA')} matches · {regional.length} regional models available
+              {matches.length.toLocaleString('en-CA')} matches · {regional.length} regional models ·{' '}
+              {drylandKeys.length} dryland previews
             </p>
             <ul className="max-h-40 divide-y overflow-y-auto overscroll-contain">
               {matches.slice(0, 50).map((p) => {
                 const model = regional.find((x) => x.id === p.id)
+                const subject = drylandKey(p.name)
                 return (
                   <li key={p.id} className="flex items-center justify-between gap-2 py-1.5">
                     <span>
                       {p.name}
                       <span className="block text-muted-foreground italic">{p.botanicalName}</span>
                     </span>
-                    {model ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={'Use ' + p.name}
-                        onClick={() => choose(model.key)}
-                      >
-                        Use
-                      </Button>
-                    ) : (
-                      <span className="text-muted-foreground">Reference</span>
-                    )}
+                    <span className="flex shrink-0 flex-wrap items-center gap-1">
+                      {subject && (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          aria-label={'Preview ' + p.name}
+                          aria-pressed={preview === subject}
+                          onClick={() => inspect(subject === preview ? undefined : subject)}
+                        >
+                          3D
+                        </Button>
+                      )}
+                      {model ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={'Use ' + p.name}
+                          onClick={() => choose(model.key)}
+                        >
+                          Use
+                        </Button>
+                      ) : (
+                        !subject && <span className="text-muted-foreground">Reference</span>
+                      )}
+                    </span>
                   </li>
                 )
               })}
             </ul>
+            {preview && (
+              <div className="space-y-1 rounded-md border p-2">
+                <div className="flex items-center justify-between gap-1">
+                  <strong>{drylandNames[preview]}</strong>
+                  <Button size="xs" variant="ghost" onClick={() => inspect(undefined)}>
+                    Close preview
+                  </Button>
+                </div>
+                <Suspense fallback={<span role="status">Opening model…</span>}>
+                  <CatalogueModel selected={preview} />
+                </Suspense>
+                <p className="text-muted-foreground">Dryland scenery preview. Survey settings stay unchanged.</p>
+              </div>
+            )}
             {matches.length > 50 && (
               <p className="text-muted-foreground">Showing the first 50. Refine your search for more.</p>
             )}

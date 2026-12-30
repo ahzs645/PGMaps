@@ -25,6 +25,9 @@ export type MatchedCamera = {
   roll: number
   /** Degrees across the photo's width. */
   hfov: number
+  /** Optional PhotoPose radial terms on the focal-length-normalised image plane. */
+  k1?: number
+  k2?: number
   /** How far the lens looks off the picture's middle, where it was cropped or straightened: see `LensShift`. */
   shiftX?: number
   shiftY?: number
@@ -46,6 +49,12 @@ export const MOST_SHIFT = 1
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+
+/** Rectilinear cameras keep the original case format. A missing term means zero. */
+function radialTerms(k1: unknown = 0, k2: unknown = 0) {
+  if (!finite(k1) || !finite(k2)) throw Error('The camera’s radial lens coefficients must be finite numbers.')
+  return k1 === 0 && k2 === 0 ? {} : { k1, k2 }
+}
 
 /**
  * Reads a bench case file (or a bare `{ lng, lat, alt, bearing, pitch, roll, hfov }` camera). Throws with a reason a
@@ -97,6 +106,7 @@ export function parseMatchedCamera(text: string): MatchedCamera {
     pitch,
     roll,
     hfov,
+    ...radialTerms(pose.k1, pose.k2),
     ...shiftOf({ shiftX: shift('shiftX'), shiftY: shift('shiftY') }),
     method: typeof pose.source === 'string' ? pose.source.slice(0, 120) : 'not stated',
     trusted:
@@ -153,13 +163,27 @@ export function matchedCameraChecks(
 // can read an individual camera. Never serialise the original photo or EXIF.
 type SavedView = {
   name: string
-  pose: Pick<MatchedCamera, 'lng' | 'lat' | 'altitudeMeters' | 'bearing' | 'pitch' | 'roll' | 'hfov' | keyof LensShift>
+  pose: Pick<
+    MatchedCamera,
+    'lng' | 'lat' | 'altitudeMeters' | 'bearing' | 'pitch' | 'roll' | 'hfov' | 'k1' | 'k2' | keyof LensShift
+  >
 }
 export function cameraCase({ name, pose }: SavedView) {
   const { lng, lat, altitudeMeters: alt, bearing, pitch, roll, hfov } = pose
   return {
     photo: name,
-    pose: { lng, lat, alt, bearing, pitch, roll, hfov, ...shiftOf(pose), source: 'review-candidate' },
+    pose: {
+      lng,
+      lat,
+      alt,
+      bearing,
+      pitch,
+      roll,
+      hfov,
+      ...shiftOf(pose),
+      ...radialTerms(pose.k1, pose.k2),
+      source: 'review-candidate',
+    },
   }
 }
 

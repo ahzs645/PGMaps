@@ -35,8 +35,9 @@ export interface WallDoor {
 export interface DoorHeights {
   /** By the id of the entrance. */
   doors: Record<string, number>
-  /** The model's own door leaves over the real ground: from and to along x, then z, and the floor, in the drawing's metres. */
-  leaves: { at: number[]; floor: number; lift: number }[]
+  /** The model's own door leaves over the real ground: from and to along x, then z, and the floor, in the drawing's metres.
+   * The head of a `whole` one comes down too. */
+  leaves: { at: number[]; floor: number; lift: number; whole?: boolean }[]
 }
 
 interface Way {

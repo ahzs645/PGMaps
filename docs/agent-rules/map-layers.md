@@ -6,6 +6,8 @@
 
 - Otway's winter map groups its OSM sections and dated report once in `nordicTrails.ts`. A trail colour change only switches the paint on the existing `ski-runs` layers. Rebuilding that source loses feature state and makes the map retile the network. Check with `scripts/map-loading/setups/ski-nordic.mjs`.
 
+- Michael Simulator’s frame and trip maps use one local road source per map below the route. A change of frame, zoom or selected marker must reuse it. The clipped roads help identify scenery and stay out of route picking, travel estimates and camera fitting. Test the Tonopah view with `scripts/map-loading/setups/michael-frames.mjs`.
+
 - Design Lab keeps the hillshade source in the map style. Do not remove it while the camera moves. Check a pan and zoom with `scripts/map-loading/setups/design-lab.mjs` and the `lab-shading` layer.
 
 - Traffic surveys share one point per location. Keep the source independent of the camera and time window. Changing a quarter-hour only changes the selected survey's figures. Test `/dev/traffic?view=active` with `scripts/map-loading/setups/traffic.mjs`.
@@ -13,6 +15,16 @@
 - The IEA explorer streams power lines as vector tiles. Leave the two fibre files and the hub file independent of the camera. Fetching them on each pan would reload the full networks and clear the map. Test with `scripts/map-loading/setups/iea-data-centres.mjs` after `npm run projects:iea`.
 
 - Ski conditions reuse one `MapImageLayer` below the trails. Keep the packaged grid independent of the camera and update the same image on an hour or layer change. Test with `scripts/map-loading/setups/ski-conditions.mjs`. Never fill gaps in model snowfall from adjacent cells or infer a lift opening from a mapped lift.
+- Ski trail maps keep one `MapImageLayer` and the last complete drawing while the next picture, poster or square sign loads. Terminate a superseded painter and enable export only for the requested sheet, direction and edits. Keep personal additions out of the shared painting cache. Check with `scripts/map-loading/setups/ski-poster.mjs`.
+
+- In the mission workbench Earth panel, keep vector sources in place during
+  time playback. Filter the indexed places and switch image visibility.
+  Rebuilding the source on each frame makes a large time series disappear
+  while MapLibre tiles it again. Re-evaluate local SuperOverlay regions on
+  move end and retain the parent image as more detailed tiles load.
+  Keep the image layer mounted on a NetworkLink refresh. Decode the new
+  pixels before swapping them with their corners. Removing the previous
+  layer broke the refresh in `scripts/map-loading/setups/mmgis-linked-overlay.mjs`.
 
 - In Sentinel-2 Lab, keep the last complete scene and comparison together while a replacement loads. Identify the displayed choice and withhold the download until the new pair is ready so an export cannot describe the wrong map. Check both layers with `scripts/map-loading/setups/sentinel-lab.mjs`.
 
@@ -35,6 +47,7 @@
 - Test the property path with `scripts/map-loading/setups/property-inventory.mjs`. Read the selected rasters and model on Run only. Camera changes and thematic switches reuse that result.
 
 - On the UNBC web map keep the prepared exteriors and each building's current floor mounted across zooms. Let each floor control its own exterior. Unmounting them when the main floor opened left a gap on zoom-out and repeated the roof downloads. Check with `scripts/map-loading/setups/indoor-maps.mjs` and `indoor-sport.mjs`.
+- On 3D ground keep labels and custom layers out of the run of flat layers: each one between them costs another 21 MB texture for every tile on show. For touch screens pass `movingTextureSize` to `MapTerrain`. A custom layer's `onAdd` must not throw when `gl.isContextLost()`. See [graphics memory on a phone](../indoor-maps.md#graphics-memory-on-a-phone).
 - Never redraw all of the UNBC map's outdoor pieces because one height changed. Every zoom reads the ground from other tiles, so go through `thingDrawer` with `groundSlack` (`standing.ts`), and give an open floor its copy through `standingPieces`, which makes it on demand. Drawing everything twice at each `idle` stalled the map for 129 to 149 ms on a desktop.
 - Code that runs on a map's every `render` or `move` takes its size from the toolkit's `mapSize(map)` (`map/map-size`), never from `clientWidth` or `getBoundingClientRect`: markers have just moved, so each such read makes the browser work out the page's styles again in the middle of the frame. A layer that reads the 3D ground's heights at `idle` asks `groundChanges(map)` (`map/map-ground`) first, one for each reader, because a map is often idle twice after one move. Whatever else it depends on (the zoom, its own data) it still checks itself.
 - On the UNBC web map work the ground's tiles out in `groundTiles.worker.ts`, and change them for an open floor only once the map stands still (`openGround`). Both ran on the page in the middle of a zoom: two tasks of 94 and 55 ms held the page while the 200 ms zoom went on by the clock, so it arrived in one jump.

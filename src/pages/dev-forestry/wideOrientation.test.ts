@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { appleTilt, gpsTimeUtc } from './exifPose'
 import type { PhotoPose } from './photoPose'
 import { projectDirection, type ProfilePoint } from './skylineFit'
-import { horizonSlice, horizonTable, searchOrientation, sunCheck, sunPosition } from './wideOrientation'
+import {
+  frameHalfDiagonal,
+  horizonSlice,
+  horizonTable,
+  searchOrientation,
+  sunCheck,
+  sunPosition,
+} from './wideOrientation'
 
 // An invented horizon: a few ridges of different heights and widths, so one heading fits best.
 const ridge = (azimuth: number) =>
@@ -47,6 +54,40 @@ function skylineOf(pose: PhotoPose, columns = 200, horizon = profile) {
 }
 
 describe('camera search over every heading', () => {
+  it('recovers a radial camera using the whole visible horizon, including the wide edges', () => {
+    const truth = { ...camera(165, -5, 2), focalPx: 525, k1: -0.24, k2: 0.05 }
+    const skyline = skylineOf(truth)
+    const result = searchOrientation({
+      pose: { ...truth, bearing: 63, pitch: 0, roll: 0 },
+      profile,
+      skyline,
+      pitchRange: [-7, -3],
+      rollRange: [0, 4],
+    })!
+    expect(result.bearing).toBeCloseTo(165, 1)
+    expect(result.pitch).toBeCloseTo(-5, 1)
+    expect(result.roll).toBeCloseTo(2, 1)
+    expect(result.meanLoss).toBeLessThan(0.01)
+    expect(result.fit.agreeing).toBeGreaterThan(195)
+    const nominal = { width: truth.width, height: truth.height, focalPx: truth.focalPx }
+    expect(frameHalfDiagonal(nominal)).toBeCloseTo((Math.atan(Math.hypot(525, 394) / 525) * 180) / Math.PI)
+    expect(frameHalfDiagonal(truth)).toBeGreaterThan(frameHalfDiagonal(nominal) + 6)
+    expect(frameHalfDiagonal({ ...truth, k1: 0.2 })).toBeLessThan(frameHalfDiagonal(nominal))
+  })
+
+  it('rejects invalid corner rays, including when their visible neighbours fit', () => {
+    const pose = { ...camera(165, -2, 0), focalPx: 525, k1: -1 / 3 }
+    expect(frameHalfDiagonal(pose)).toBeCloseTo(45, 9)
+    const visible = skylineOf(pose).filter((p) => p && Math.abs(p.x - 525) < 310)
+    const corners = Array.from({ length: 12 }, (_, i) => ({ x: i, y: 0 }))
+    const input = { pose, profile, headingSpan: 3, pitchRange: [-2, -2], rollRange: [0, 0] } as const
+    expect(searchOrientation({ ...input, skyline: corners })).toBeNull()
+    const clean = searchOrientation({ ...input, skyline: visible })!
+    const partial = searchOrientation({ ...input, skyline: [...corners, ...visible] })!
+    expect(partial.fit.columns).toBe(visible.length)
+    expect(partial.meanLoss * partial.columns).toBeCloseTo(clean.meanLoss * clean.columns + corners.length, 7)
+  })
+
   it('recovers heading, pitch and roll from a skyline, starting from a heading 130° out', () => {
     const truth = camera(165, -2, 3)
     const skyline = skylineOf(truth)

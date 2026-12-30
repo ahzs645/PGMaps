@@ -13,6 +13,7 @@ import { AIRBORNE_ABOVE_GROUND_METERS, type HighGround } from './highGround'
 import { photoReasons, type PhotoFailureReason, type PhotoOptionKind, type PhotoQueueStatus } from './photoOptions'
 import { imageryTileRange } from './photoViews'
 import type { WideSearchInput, WideSearchResult } from './wideOrientation'
+export { controlSolveSuspect } from '@/lib/photoMatching/pointSolve'
 
 /** The overlay's terrain: zoom 11 out to 25 km, as many tiles as that takes up to 160. */
 export const SKYLINE_RADIUS_METERS = 25000
@@ -339,21 +340,6 @@ export function sourcesForOption(
     case 'matched':
       return { heading: 'matched', pitch: 'matched', roll: 'matched', position: 'matched' }
   }
-}
-
-/**
- * A point solve that is probably mis-paired: rolled over, or moved far from where the photo says it was. The rule the
- * camera tools' `solveLooksWrong` shows.
- */
-export function controlSolveSuspect(solve: {
-  pose: { roll: number }
-  shift: { east: number; north: number; up: number }
-}): boolean {
-  return (
-    Math.abs(solve.pose.roll) > 30 ||
-    Math.hypot(solve.shift.east, solve.shift.north) > 150 ||
-    Math.abs(solve.shift.up) > 100
-  )
 }
 
 /** What the queue learned about a photo on its way to a camera. */

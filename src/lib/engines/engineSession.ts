@@ -72,6 +72,8 @@ export const RENDER_OPTIONS = 'render-options-v1'
 export const GROUND_MARKS = 'ground-marks-v1'
 /** In an engine's hello: it takes meshes declared `reshaped` and a frame's `shapes`. */
 export const MESH_SHAPES = 'mesh-shapes-v1'
+/** In an engine's hello: it takes a mesh's `patterns` and `picture`. */
+export const MESH_SURFACES = 'mesh-surfaces-v1'
 /** In an engine's hello: it takes `canopySnow` in `pgmaps-environment`. */
 export const CANOPY_SNOW = 'canopy-snow-v1'
 /** In an engine's hello: it takes `sunColour` and `skyColour` in `pgmaps-environment`. */
@@ -216,7 +218,8 @@ export interface EngineSession {
   setCamera: (camera: StillCamera) => void
   /**
    * Replaces every mesh. Kept, and sent again after each new scene; not handed over. A mesh's `reshaped` goes only to an
-   * engine listing `mesh-shapes-v1`; to any other the mesh is as declared.
+   * engine listing `mesh-shapes-v1`, its `patterns` and `picture` only to one listing `mesh-surfaces-v1`; to any other
+   * the mesh is in its colours, as declared.
    */
   setMeshes: (meshes: readonly LiveMesh[]) => void
   /**
@@ -375,15 +378,17 @@ export function createEngineSession(
   }
   const postMeshes = () => {
     if (!live() || !sceneSent || !meshes || !has(SCENE_MESHES)) return
-    const shaped = has(MESH_SHAPES)
-    const sent = shaped
-      ? meshes
-      : meshes.map((mesh) => {
-          if (!mesh.reshaped) return mesh
-          const plain = { ...mesh }
-          delete plain.reshaped
-          return plain
-        })
+    const [shaped, surfaced] = [has(MESH_SHAPES), has(MESH_SURFACES)]
+    const sent = meshes.map((mesh) => {
+      if ((shaped || !mesh.reshaped) && (surfaced || !(mesh.patterns || mesh.picture))) return mesh
+      const plain = { ...mesh }
+      if (!shaped) delete plain.reshaped
+      if (!surfaced) {
+        delete plain.patterns
+        delete plain.picture
+      }
+      return plain
+    })
     channel.post({ type: 'pgmaps-meshes', meshes: sent })
   }
   /** Holds a call's marks until a frame goes. */
@@ -512,7 +517,7 @@ export function createEngineSession(
         return
       case 'pgmaps-engine-frame': {
         const id = typeof data.id === 'number' ? data.id : NaN
-        if (!(id > lastAnswered && id <= lastSent)) return
+        if (!Number.isInteger(id) || !(id > lastAnswered && id <= lastSent)) return
         lastAnswered = id
         silentMs = 0
         building = false
@@ -603,13 +608,13 @@ export function createEngineSession(
           return false
         }
       }
-      // Give up on answers that never came, oldest first.
+      // Free slots without manufacturing a reply. A late answer still
+      // proves the renderer is alive until a newer one arrives.
       for (const [id, time] of sentAt) {
         if (at - time < ANSWER_GIVE_UP_MS) break
-        lastAnswered = Math.max(lastAnswered, id)
         sentAt.delete(id)
       }
-      if (lastSent - lastAnswered >= MAX_UNANSWERED) return false
+      if (sentAt.size >= MAX_UNANSWERED) return false
       lastSent += 1
       sentAt.set(lastSent, at)
       const message: Record<string, unknown> = { type: 'pgmaps-frame', id: lastSent, camera: view, near }

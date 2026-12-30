@@ -1,6 +1,7 @@
 /** The photos that show one spot of the model: how sharp each is there, from how far, and when. */
 import { useMemo, useState } from 'react'
 import { ArrowLeft, Focus, ListTodo, Plus } from 'lucide-react'
+import { SpotCrop } from '@/components/photo-matching/SpotCrop'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
@@ -18,7 +19,6 @@ type Order = keyof typeof orders
 const ROUND = 5
 /** At the least this share of the photo, or it is a blur. */
 const LEAST_CROP = 0.16
-const BOX = { width: 80, height: 64 }
 
 export const yearOf = ({ time, taken }: Pick<LibraryPhoto, 'time' | 'taken'>) => /\d{4}/.exec(time ?? taken ?? '')?.[0]
 
@@ -29,28 +29,10 @@ const clearness = (sharp: number) =>
 export function Crop({ sighting: { photo, x, y, metre }, url }: { sighting: Sighting; url?: string }) {
   const [width, height] = [photo.width ?? 3, photo.height ?? 4]
   const share = Math.min(1, Math.max(photo.pano ? LEAST_CROP / 2 : LEAST_CROP, ROUND * metre))
-  const wide = BOX.width / share
-  const high = (wide * height) / width
-  const left = Math.min(0, Math.max(BOX.width - wide, BOX.width / 2 - x * wide))
-  const top =
-    high < BOX.height ? (BOX.height - high) / 2 : Math.min(0, Math.max(BOX.height - high, BOX.height / 2 - y * high))
   return (
-    <span className="relative block shrink-0 overflow-hidden rounded bg-muted" style={BOX}>
-      {url && (
-        <img
-          src={url}
-          alt=""
-          loading="lazy"
-          className="absolute max-w-none"
-          style={{ width: wide, height: high, left, top }}
-        />
-      )}
-      <span
-        aria-hidden
-        className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-fuchsia-500 shadow-[0_0_0_1px_white]"
-        style={{ left: left + x * wide, top: top + y * high }}
-      />
-    </span>
+    <SpotCrop width={width} height={height} x={x} y={y} share={share}>
+      {url && <img src={url} alt="" loading="lazy" className="block h-full w-full" />}
+    </SpotCrop>
   )
 }
 

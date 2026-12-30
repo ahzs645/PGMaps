@@ -12,6 +12,7 @@ import { cameraFromEye } from '../campusPhoto'
 import { picturePixels } from '../campusPhotoFile'
 import type { Model } from '../campusPhotoScene'
 import { spot } from '../campusShot'
+import { glanceOf, likeness, type Glance } from './glance'
 import { cameraOf, isTrusted, placeOf, sideOf, type LibraryPhoto, type PhotoCamera } from './library'
 import { cameraFrom, seenTwice, type Seen } from './seenTwice'
 import { metresBetween, whereOf } from './walks'
@@ -31,6 +32,11 @@ const MOST = 6
 const REACH = 60
 /** Compared with one photo at most, so a long walk ends the same day. */
 const COMPARED = 40
+/**
+ * The same for one that nobody knows the place of: the likeliest at a glance, of all there are. First those that a
+ * camera can be worked out from, then a few that can still tell about where it is.
+ */
+const LIKELIEST = { trusted: 40, others: 20 }
 /** The matched photos worth comparing one with: the nearest to where the phone was, and on its side of the walls. */
 export function worthComparing<P extends { photo: LibraryPhoto }>(asked: LibraryPhoto, among: readonly P[]): P[] {
   const at = whereOf(asked)
@@ -69,11 +75,14 @@ export async function findAlike(
     found,
     progress,
     signal,
+    first = asked.length > 1,
   }: {
     /** `solved` is its camera, where photos whose cameras are known tell it. */
     found: (id: string, alike: Alike[], solved?: { camera: PhotoCamera; from: LibraryPhoto }) => void | Promise<void>
     progress: (share: number) => void
     signal: AbortSignal
+    /** Goes on to the next photo as soon as a camera is found, and not after all that may show the same. */
+    first?: boolean
   },
 ): Promise<void> {
   const matcher = openPhotoFeatureMatcher(signal)
@@ -85,6 +94,26 @@ export async function findAlike(
       const pixels = await picturePixels(picture)
       sent.set(id, { width: pixels.width, height: pixels.height })
       return { key: id, pixels }
+    }
+    const glances = new Map<string, Glance>()
+    const glance = async ({ photo: { id }, picture }: Pictured) => {
+      const known = glances.get(id) ?? glanceOf(await picturePixels(picture))
+      glances.set(id, known)
+      return known
+    }
+    /** The likeliest first, so that a camera is found after a few. */
+    async function likeliest(one: Pictured, near: readonly Pictured[]) {
+      const mine = await glance(one)
+      const rated: { other: Pictured; like: number }[] = []
+      for (const other of near) {
+        signal.throwIfAborted()
+        rated.push({ other, like: likeness(mine, await glance(other)) })
+      }
+      const best = rated.sort((a, b) => b.like - a.like).map(({ other }) => other)
+      return [
+        ...best.filter(({ photo }) => isTrusted(photo)).slice(0, LIKELIEST.trusted),
+        ...best.filter(({ photo }) => !isTrusted(photo)).slice(0, LIKELIEST.others),
+      ]
     }
     const shared = async (one: Pictured, other: Pictured) =>
       matcher.match({ reference: await frame(one), target: await frame(other) })
@@ -141,7 +170,8 @@ export async function findAlike(
     for (const [i, one] of asked.entries()) {
       const { photo } = one
       const alike: Found[] = []
-      const near = worthComparing(photo, among).sort(
+      const all = worthComparing(photo, among)
+      const near = (first ? await likeliest(one, all) : all).sort(
         (a, b) => Number(before.has(b.photo.id)) - Number(before.has(a.photo.id)),
       )
       let solved: Awaited<ReturnType<typeof solve>>
@@ -158,12 +188,12 @@ export async function findAlike(
             matches,
           })
         progress((i + (j + 1) / near.length) / asked.length)
-        if (asked.length > 1 && isTrusted(other.photo) && matches.length >= ENOUGH) solved = await solve(photo, alike)
+        if (first && isTrusted(other.photo) && matches.length >= ENOUGH) solved = await solve(photo, alike)
         if (solved) break
       }
       progress((i + 1) / asked.length)
       const best = alike.sort((a, b) => b.strength - a.strength)
-      solved ??= asked.length > 1 ? undefined : await solve(photo, best)
+      solved ??= first ? undefined : await solve(photo, best)
       if (best.length) before = new Set(best.map(({ photo: other }) => other.id))
       await found(
         photo.id,

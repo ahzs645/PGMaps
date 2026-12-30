@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl'
-import { Eye, EyeOff, Hexagon, MapPin, MoveUpRight, PenLine, Trash2, X } from 'lucide-react'
+import { NoteFields } from '@/components/notes/NoteFields'
+import type { NoteTool } from '@/components/notes/NotesToolbar'
 import { MapMarker, MapPopup, MarkerContent, useMap } from '@/components/ui/map'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import {
-  MAP_NOTE_COLORS,
   MAX_MAP_NOTES,
   MAX_NOTE_POINTS,
-  MAX_NOTE_TEXT,
   mapNotesGeoJson,
   noteAnchor,
   noteMeasure,
@@ -19,17 +16,9 @@ import {
 } from './mapNotes'
 import type { Coordinate } from './types'
 
-export type NoteTool = MapNoteKind | null
-
 /** Layers a click on a note hits; the plan's own click handling stands aside for them. */
 export const NOTE_LAYER_IDS = ['road-notes-fill', 'road-notes-line', 'road-notes-pin'] as const
 
-const TOOLS: { tool: MapNoteKind; label: string; hint: string; icon: typeof PenLine }[] = [
-  { tool: 'sketch', label: 'Pen', hint: 'Drag on the map to draw.', icon: PenLine },
-  { tool: 'pin', label: 'Pin', hint: 'Click where the pin goes.', icon: MapPin },
-  { tool: 'line', label: 'Line', hint: 'Click points; double-click or Enter to finish.', icon: MoveUpRight },
-  { tool: 'area', label: 'Area', hint: 'Click corners; double-click or Enter to finish.', icon: Hexagon },
-]
 const KIND_LABELS: Record<MapNoteKind, string> = { sketch: 'Sketch', pin: 'Pin', line: 'Line', area: 'Area' }
 const MIN_POINTS: Record<MapNoteKind, number> = { sketch: 2, pin: 1, line: 2, area: 3 }
 
@@ -359,157 +348,20 @@ export function NotesLayer({
             onClose={() => onSelect(null)}
             closeLabel="Close note"
           >
-            <div className="space-y-2" data-testid="road-note-card">
-              <textarea
-                aria-label="Note text"
-                className="min-h-16 w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-base md:text-xs"
-                placeholder="Write a note…"
-                maxLength={MAX_NOTE_TEXT}
-                ref={(field) => {
-                  if (!field || focusNote.current !== selected.id) return
-                  focusNote.current = null
-                  requestAnimationFrame(() => field.focus({ preventScroll: true }))
-                }}
-                disabled={!onChange}
-                value={selected.text}
-                onChange={(event) => update(selected.id, { text: event.target.value })}
-              />
-              <div className="flex items-center justify-between gap-2">
-                <NoteColors value={selected.color} onChange={(color) => update(selected.id, { color })} />
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label="Delete note"
-                  title="Delete note"
-                  disabled={!onChange}
-                  onClick={() => {
-                    onChange?.(notes.filter((note) => note.id !== selected.id))
-                    onSelect(null)
-                  }}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-              {selected.kind === 'line' && (
-                <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={!!selected.arrow}
-                    disabled={!onChange}
-                    onChange={(event) =>
-                      update(selected.id, event.target.checked ? { arrow: true } : { arrow: undefined })
-                    }
-                  />
-                  Arrow at the end
-                </label>
-              )}
-            </div>
+            <NoteFields
+              testId="road-note-card"
+              note={selected}
+              disabled={!onChange}
+              focusRef={focusNote}
+              onChange={(patch) => update(selected.id, patch)}
+              onRemove={() => {
+                onChange?.(notes.filter((note) => note.id !== selected.id))
+                onSelect(null)
+              }}
+            />
           </MapPopupCard>
         </MapPopup>
       )}
     </>
-  )
-}
-
-function NoteColors({ value, onChange }: { value: string; onChange: (color: string) => void }) {
-  return (
-    <div role="radiogroup" aria-label="Note colour" className="flex items-center gap-1">
-      {MAP_NOTE_COLORS.map((color) => (
-        <button
-          key={color}
-          type="button"
-          role="radio"
-          aria-checked={value === color}
-          aria-label={`Colour ${color}`}
-          className={cn(
-            'size-5 rounded-full border-2 border-background shadow-[0_0_0_1px_rgb(0_0_0/0.2)]',
-            value === color && 'ring-2 ring-ring ring-offset-1',
-          )}
-          style={{ backgroundColor: color }}
-          onClick={() => onChange(color)}
-        />
-      ))}
-    </div>
-  )
-}
-
-/**
- * The notes bar under the plan's top-left controls: a tool, its colour, the arrow option for lines,
- * and showing or hiding every note.
- */
-export function NotesToolbar({
-  tool,
-  onTool,
-  color,
-  onColor,
-  arrow,
-  onArrow,
-  visible,
-  onVisible,
-  count,
-  exchange,
-  onClose,
-  disabled,
-}: {
-  tool: NoteTool
-  onTool: (tool: NoteTool) => void
-  color: string
-  onColor: (color: string) => void
-  arrow: boolean
-  onArrow: (arrow: boolean) => void
-  visible: boolean
-  onVisible: (visible: boolean) => void
-  count: number
-  exchange?: React.ReactNode
-  onClose: () => void
-  disabled?: boolean
-}) {
-  return (
-    <div
-      role="toolbar"
-      aria-label="Map notes"
-      className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-md border bg-background/95 p-1 text-xs shadow-sm backdrop-blur-sm"
-      data-map-export-ignore
-    >
-      {/* How to use a tool is its button's title, so picking one does not grow the bar a line. */}
-      {TOOLS.map(({ tool: entry, label, hint, icon: Icon }) => (
-        <Button
-          key={entry}
-          size="xs"
-          variant="ghost"
-          className={cn('gap-1', tool === entry && 'bg-accent text-accent-foreground')}
-          title={`${label} · ${hint} Esc to stop.`}
-          aria-pressed={tool === entry}
-          disabled={disabled}
-          onClick={() => onTool(tool === entry ? null : entry)}
-        >
-          <Icon className="size-3.5" />
-          {label}
-        </Button>
-      ))}
-      <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />
-      <NoteColors value={color} onChange={onColor} />
-      {tool === 'line' && (
-        <label className="ml-1 flex items-center gap-1">
-          <input type="checkbox" checked={arrow} onChange={(event) => onArrow(event.target.checked)} />
-          Arrow
-        </label>
-      )}
-      <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />
-      <Button
-        size="icon-xs"
-        variant="ghost"
-        aria-label={visible ? 'Hide map notes' : 'Show map notes'}
-        title={`${visible ? 'Hide' : 'Show'} ${count} note${count === 1 ? '' : 's'}`}
-        aria-pressed={!visible}
-        onClick={() => onVisible(!visible)}
-      >
-        {visible ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
-      </Button>
-      {exchange}
-      <Button size="icon-xs" variant="ghost" aria-label="Close notes bar" onClick={onClose}>
-        <X className="size-3.5" />
-      </Button>
-    </div>
   )
 }

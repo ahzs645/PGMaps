@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
+import { fitCampus, original } from './alignment'
 import { materials } from './buildingMaterials'
+import grid from './campus-ground.json'
+import { readPaving } from './groundGradeBuild'
+import { gradeGrid } from './groundLimits'
+import { venueFrame } from './mapFloors'
 import {
   emptyShell,
   fromPlan,
@@ -161,5 +168,20 @@ describe('what photographs show of single buildings', () => {
     expect(tower.find(({ what }) => what.startsWith('White box'))).toMatchObject({ shape: 'block', to: 22.85 })
     const glass = tower.filter(({ what }) => what.startsWith('Glass corner'))
     expect(glass.map((part) => part.shape === 'panes' && part.panes[0].slice(2))).toEqual(Array(3).fill([3.07, 17.2]))
+  })
+
+  it('stands the fuel pump and its screens on the gravel by the Power Plant', () => {
+    const { west, north, step, columns } = gradeGrid
+    const paving = readPaving(gunzipSync(readFileSync(new URL('./campus-paved.bin', import.meta.url))))
+    const group = outsideGroups.find(({ id }) => id === 'power-plant-pump')!
+    const ground = (t: number, u: number) => {
+      const [lng, lat] = venueFrame('main', fitCampus(original)).at(...toPlan(group, [t, u]))
+      return paving[Math.floor((north - lat) / step[1]) * columns + Math.floor((lng - west) / step[0])] - grid.floor1
+    }
+    for (const t of [0, 3.1, 6.2, 9.3]) expect(Math.abs(ground(t, 0) + 2.4 - 8.62)).toBeLessThan(0.2)
+    const cabinet = partsOf('power-plant-pump').find(({ what }) => what === 'Fuel pump, pale cabinet')!
+    if (cabinet.shape !== 'box') throw Error('The cabinet is a box.')
+    const [from, to, back, front, , top] = cabinet.boxes[0]
+    expect(Math.abs(top - ground((from + to) / 2, (back + front) / 2) - 1.95)).toBeLessThan(0.2)
   })
 })

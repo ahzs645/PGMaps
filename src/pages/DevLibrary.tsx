@@ -36,6 +36,7 @@ import {
   Frame,
   Globe2,
   MountainSnow,
+  Tractor,
 } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
@@ -256,6 +257,21 @@ const devEntries: DevEntry[] = [
     subpages: [{ label: 'Interpolation checks', href: '/dev/drillholes?check=1' }],
   },
   {
+    title: 'Creek gold model',
+    description:
+      'Let gold grains go in a creek and see where the water leaves them, in steady flows and through a season of floods. With drillholes in 3D, a section along the creek and repeat runs, for a made-up creek, Lightning Creek at Wingdam or your own files.',
+    href: '/dev/goldflow',
+    icon: Waves,
+    color: 'bg-yellow-700',
+    label: '/dev/goldflow',
+    subpages: [
+      { label: 'Lightning Creek at Wingdam', href: '/dev/goldflow?study=wingdam' },
+      { label: 'Floods and storage', href: '/dev/goldflow?view=storage' },
+      { label: 'Underground', href: '/dev/goldflow?view=ground' },
+      { label: 'Sensitivity', href: '/dev/goldflow?view=trials' },
+    ],
+  },
+  {
     title: 'City access',
     description:
       'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, who misses out, what would help, which proposed cycle links to build first, and how many ride each bus route.',
@@ -442,6 +458,15 @@ const devEntries: DevEntry[] = [
     icon: MountainSnow,
     color: 'bg-sky-700',
     label: '/dev/ski-hills',
+  },
+  {
+    title: 'Michael Simulator',
+    description:
+      'Drive a red riding mower across Nevada. Follow the film on the map, tow Ed through the mountains and make camp on the way to Las Vegas.',
+    href: '/dev/michael-simulator',
+    icon: Tractor,
+    color: 'bg-amber-700',
+    label: '/dev/michael-simulator',
   },
   {
     title: 'Interface',

@@ -581,6 +581,7 @@ In Forestry, open Visual quality, choose **Roadside demo drive** and open
 **View options → Trees → Preview TreeGen forest** with the PGMaps renderer.
 The foreground uses the same TreeGen catalogue and mortality model as the
 comparison. It samples the local 2020 and 2023 Sentinel plots when enabled.
+Tall shrub cover keeps its usual drawing when you change the tree species or mortality.
 The first band fades into the regular forest between 250 and 300 metres.
 Its trees keep the models' own colours: *Species brightness* and treatment colours
 do not apply to them. With *Burnt stands: Dead*, a burnt tree stands as a bare snag.

@@ -59,7 +59,7 @@ its observations and clears their match.
 
 The crew records observations on a layer of their own, with the check's label (`C-03`) in the
 point's name, note or a `check` attribute, and returns that layer as KML or KMZ. **Import
-observations** reads it through `readSpatialFile` and keeps every **point** as a pending
+observations** reads it through `readFieldReturn` and keeps every **point** as a pending
 observation (`readObservations`). This release counts lines and areas as "not read" rather than
 importing them.
 
@@ -68,9 +68,14 @@ importing them.
   `TimeSpan/begin` as `timestamp`, as text properties the way a shapefile's attributes arrive. An
   attribute named like one of the reader's own properties (`name`, `description`, `source`) is
   kept as `kml_<name>`. Before this, the reader dropped every attribute.
-- An observation's key is its placemark id, else a hash of its name, position and time
-  (`observationKey`). Importing the same file again adds nothing and says how many were already
-  held.
+- The observation key combines the placemark ID with its content. PGMaps Field
+  uses an XML-safe ID and keeps the original in `obs_id`. The reader recognizes
+  both old and new exports. An unchanged retry keeps the review decision.
+- A KMZ can supply the missing photo on a prior KML return. The reader resolves
+  `photo` in the sending archive and saves JPEG, PNG, GIF or WebP bytes with
+  the observation. Reviewers can open the thumbnail to download the photo.
+  The project now carries the image, including any embedded location metadata.
+  Review it before sharing. Conflicting and unrelated files stay in the KMZ.
 - An observation joins a check only by the check's label or id written in the file
   (`namedCheck`: attributes first, then name, then note), and only when exactly one check
   matches. A label two issues share matches nothing until the file names the issue. Otherwise the
@@ -123,6 +128,10 @@ do.
 
 ## Limits and budgets
 
+Field photos use up to 12 million data URL characters each and 48 million
+per project (`FIELD_REVIEW_LIMITS.photoChars` and `projectPhotoChars`).
+The importer reports any files left in the archive.
+
 | Limit                                                         | Value          | Constant                                 |
 | ------------------------------------------------------------- | -------------- | ---------------------------------------- |
 | Issues a project keeps                                        | 50             | `FIELD_REVIEW_LIMITS.issues`             |
@@ -162,7 +171,7 @@ The published FOM is a reference, not construction approval or as-built geometry
    points must survive, even when their files reuse a placemark ID, and the retry must add no
    observations. A return explicitly naming another project's issue must stay pending and unmatched.
 5. Check issued and current station readings, save/reopen, and confirm the design did not change
-   from importing notes. PGMaps reports embedded KMZ files it did not save; keep the original KMZ
-   alongside the project. Open it separately to retrieve the placeholder photo.
+   from importing notes. Check that the referenced photo is available after
+   reopening. Keep the original KMZ for any files the importer reports as skipped.
 
 This is an acceptance checklist, not a completed offline device test.

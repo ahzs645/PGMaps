@@ -17,6 +17,8 @@ export type SheetFacts = {
   /** When the photo was taken, as the file says. */
   takenAt?: string | null
   solve?: Pick<ControlSolveResult, 'rmsPx' | 'heldOutMetresMax' | 'pairs'> | null
+  /** Pairs drawn for review before fitting a camera, or on a manual camera. */
+  pairedCount?: number
   checks?: { px: number; meters: number | null } | null
   /** The outline's agreement in words (`gapsLine`). */
   outline?: string | null
@@ -50,6 +52,7 @@ export function sheetRows(facts: SheetFacts, { place }: { place: boolean }): She
         solve.heldOutMetresMax === null ? '' : `, worst held out ${solve.heldOutMetresMax.toFixed(1)} m`
       }`,
     })
+  else if (facts.pairedCount) rows.push({ label: 'Paired points', value: facts.pairedCount + ' marked for comparison' })
   if (checks)
     rows.push({
       label: 'Worst check point',
@@ -58,7 +61,7 @@ export function sheetRows(facts: SheetFacts, { place }: { place: boolean }): She
   if (facts.outline) rows.push({ label: 'Outline', value: facts.outline })
   const doubts = [...(facts.doubts ?? [])]
   if (solve && !checks) doubts.push('No check point was kept out of the solve.')
-  if (!solve) doubts.push('No points were paired.')
+  if (!solve && !facts.pairedCount) doubts.push('No points were paired.')
   rows.push({ label: 'Still open', value: doubts.join(' ') })
   return doubts.length ? rows : rows.slice(0, -1)
 }

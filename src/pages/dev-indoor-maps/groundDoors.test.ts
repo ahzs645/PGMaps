@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import heights from './door-heights.json'
-import { FRAME } from './exteriorDoors'
+import { FRAME, type DoorHeights } from './exteriorDoors'
 import { rootedWalls } from './exteriorShell'
 import { leavesOnGround } from './groundDoors'
 import type { Shell } from './shellFaces'
@@ -22,6 +22,22 @@ it('brings a door of the model down to the ground and leaves its head and the wa
   expect(after[1]).toBeCloseTo(floor + lift, 3)
   expect(Math.abs(after[4] - before.positions[4])).toBeLessThan(0.03)
   expect(leavesOnGround(shell([240, 240, 240])).positions).toEqual(before.positions)
+})
+
+it('brings the head of a whole door down with its foot', () => {
+  const { at, floor, lift } = (heights as DoorHeights).leaves.find(({ whole }) => whole)!
+  const [x, z] = [(at[0] + at[1]) / 2, (at[2] + at[3]) / 2]
+  const colour = [FRAME >> 16, (FRAME >> 8) & 255, FRAME & 255]
+  const { positions } = leavesOnGround<Shell>({
+    positions: new Float32Array([x, floor, z, x, floor + 2.2, z, x, floor + 1.2, z]),
+    colors: new Uint8Array([...colour, ...colour, ...colour]),
+    indices: new Uint32Array([0, 1, 2]),
+    labels: [],
+    common: 3,
+    solidEnd: 3,
+  })
+  expect(positions[1]).toBeCloseTo(floor + lift, 3)
+  expect(positions[4]).toBeCloseTo(floor + 2.2 + lift, 3)
 })
 
 it('puts the walls and rooms that the ground may hide before the windows', () => {

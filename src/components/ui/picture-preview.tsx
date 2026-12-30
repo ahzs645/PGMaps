@@ -27,6 +27,8 @@ export type ZoomablePreviewProps = {
   /** A click on the picture (not a drag) opens what sets it, e.g. the sheet setup; `pickLabel` names it. */
   onPick?: () => void
   pickLabel?: string
+  /** Lets a canvas redraw at the resolution currently displayed. */
+  onScaleChange?: (scale: number) => void
   /** Left of the bar: a caption, such as which page of a series this is. */
   toolbarStart?: ReactNode
   /** Right of the bar, before the zoom: a copy button. */
@@ -53,6 +55,7 @@ export function ZoomablePreview({
   open,
   onPick,
   pickLabel,
+  onScaleChange,
   toolbarStart,
   toolbarEnd,
   resetKey = null,
@@ -118,6 +121,7 @@ export function ZoomablePreview({
           label={title}
           view={view}
           onViewChange={setView}
+          onScaleChange={onScaleChange}
           controls={false}
           maxScale={MAX_SCALE}
           wheel={wheel}

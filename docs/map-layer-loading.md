@@ -215,6 +215,86 @@ kept the layers for all 28 and 34 frames and all 16 colour-change frames. The sp
 leave most pixels empty, so check the screenshots alongside the counts. These samples measure
 layer presence and requests. Software rendering cannot establish device frame rates.
 
+### Mission workbench KML
+
+The same local polygon was opened with Add data in software-rendered Chromium
+at 1400 × 900. The Earth run made zero HTTPS requests during the gestures.
+Both runs ended every gesture with zero empty share. Software rendering tests
+presence and requests. Frame counts here are sample sizes.
+
+| Import path | Drag frames | Zoom in | Zoom out | Missing layer frames | Fully empty frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vector importer | 60 | 28 | 39 | 0 | 0 |
+| Earth document | 131 | 28 | 38 | 0 | 0 |
+
+Use `scripts/map-loading/setups/mmgis-kml.mjs` with `measure.mjs` at
+`/dev/mmgis` and `--host https://`. The comparison covers polygon continuity.
+The browser test in `tests/e2e/mmgis-earth.spec.ts` separately checks overlay
+visibility, interaction, explicit network access and saving.
+
+The linked imagery check uses `scripts/map-loading/setups/mmgis-linked-overlay.mjs`
+with `--host example.invalid` and the same route. A mocked HTTPS link returns
+a KMZ containing a regional child KML and a blue raster. The next response
+is delayed by 350 ms and replaces the image with a green one. The previous
+implementation removed the tracked image layer and added a different one.
+The replacement now passes the decoded bitmap and corners to the same
+`MapImageLayer`. The browser test also checks a failed refresh.
+
+| Linked imagery | Drag frames | Zoom in | Zoom out | Refresh frames | Missing during refresh | Requests during gestures / refresh |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original layer | 169 | 34 | 46 | 6 | 6 | 0 / 1 |
+| In-place image update | 161 | 34 | 50 | 5 | 0 | 0 / 1 |
+
+The second run had zero fully empty frames in all four phases. The test
+tracks the same feature path across responses. Frame times on this
+software renderer do not predict device performance.
+
+### Michael Simulator frame map, 29 December 2026
+
+The frame map and the route map share a static
+[OpenStreetMap road extract](../public/licenses/michael-roads/Field-references.md).
+MapLibre indexes the GeoJSON in its worker. The source stays independent of frame selection
+and playback. Major roads appear above zoom 7, dashed tracks above 9 and lighter roads
+and streets above 10. The local file contains 33,675 polylines in three classes and is
+800,130 bytes gzipped. The portable build embeds the same data.
+
+Run `scripts/map-loading/measure.mjs` with
+`--url 'http://127.0.0.1:42320/dev/michael-simulator?view=photos&t=1140'`,
+`--map '.mf-geo .maplibregl-map' --setup scripts/map-loading/setups/michael-frames.mjs`,
+`--layer roads-street --layer roads-track --layer roads-highway` and
+`--host roads.geojson --host openstreetmap.org --host geofabrik.de --host glyphs`.
+The setup uses public landmarks at Tonopah. It needs no footage or saved camera files.
+
+Software Chromium at 1400 × 900 started at zoom 14.5 in Tonopah. Before the roads
+were added it sampled 123, 24 and 35 frames of relief for the drag, zoom in and
+zoom out. The same gestures sampled 123, 21 and 34 frames of the isolated roads.
+Five more frames covered two changes of selection from the motel sign through
+the lobby to the cemetery. The map reused its road source. No frame lost the layer
+or went entirely blank, and the sampler recorded no tracked requests during these
+phases. Blank pixels between roads are expected. A second check from the default
+zoom of 12.8 also retained the road layers through all three gestures. These runs
+check continuity and requests only.
+
+A separate request trace recorded one local GeoJSON read on opening the map. Changing
+from the motel to the mill reused that source. Returning a 404 for the GeoJSON still
+left the relief, route and marker selection working. A standalone style check kept the
+same road source through seven changes of place and zoom with all external requests
+blocked.
+
+Both maps keep the regional relief visible below the local `terrain-detail` raster.
+It reads 17 USGS 3DEP windows from `ridges.png`, draws 256 px tiles at source zooms
+10–14 and caches the most recent 24 tiles (6 MiB of RGBA). The edges fade into
+the overview. In overlapping windows the more interior sample wins. Switching
+from route stops to photo pins changes only the `markers` data.
+
+With `--layer terrain --layer terrain-detail` at Tonopah, all 123 drag, 15 zoom-in,
+32 zoom-out and nine adjacent-frame samples had continuous coverage. Another 54
+samples covered Pine Nut, the Brunswick overlap, Potosi Pass and a zoom out to 8.
+There were no blank pixels or extra monitored requests on those journeys. Isolating
+the fine layer at snow camp showed the expected edge of the window on zoom out,
+with up to 1.5% additional empty area while moving. The regional layer fills it.
+A forced 404 for `ridges.png` left the overview, roads, route and markers available.
+
 ### Design Lab hillshade, 29 December 2026
 
 Use `--setup scripts/map-loading/setups/design-lab.mjs --layer lab-shading --host elevation-tiles-prod --host cartocdn.com` on `/dev/design`. In software Chromium at 1400 × 900, the original editor sampled 130 drag, 26 zoom-in and 38 zoom-out frames. The MapLibre 6 build sampled 126, 27 and 40. Both kept the layer and its source on every frame, with no fully blank gesture frame. The first run made 91 elevation and 5 CARTO requests and the second made 115 and 6. These counts include startup. The runs used a built preview and a development server respectively, so they do not isolate the cost of the renderer change.
@@ -258,6 +338,30 @@ recorded a missing layer or an empty gesture frame. The drag and release picture
 or raster. Requests to `api.open-meteo.com` and `api.weather.gc.ca` during each gesture were zero.
 The initial warning request failed upstream. These are presence checks. The single-frame zoom
 samples and software rendering say little about smoothness on a device.
+
+### Ski trail sign, 29 December 2026
+
+At Troll, the published tall poster and the new square sign both kept their raster layer and
+its source throughout the gestures. The pictures taken mid-drag and after release retained
+the drawing. The empty margins extend outside the sheet. None of the runs had a fully empty
+gesture frame or recorded a terrain request in page resource timing during a gesture.
+
+| Picture | Drag frames | Zoom in | Zoom out | Switch to poster | Missing layer | Fully empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Published poster | 123 | 25 | 30 | n/a | 0 | 0 |
+| Sign in development | 123 | 26 | 35 | 20 | 0 | 0 |
+| Production sign | 123 | 23 | 35 | 15 | 0 | 0 |
+
+The worker makes its own requests, which page resource timing omits. Both sign tests also
+counted them with Playwright. Each saw no Mapterhorn requests during the three gestures and
+38 requests when changing sheets, including retries at coarser coverage. A request can hit
+the browser cache. The weather alert request failed independently in all three runs.
+
+Use `setups/ski-poster.mjs` with `--host tiles.mapterhorn.com` and
+`/dev/ski-hills?hill=troll&show=trail&picture=sign`. The test follows the image layer's
+generated ID. All three runs used 1400 × 900 software-rendered Chromium and measure coverage
+only. On this renderer, clipping every tree against the mountain outline exceeded the 90 s
+setup limit. Mask the finished painting once before adding the snowy rim.
 
 ### Sentinel-2 Lab
 
@@ -1653,7 +1757,17 @@ Cancelling another 093B096 import left the four images and three numeric grids i
 
 ## Not built
 
+- Earth image refresh keeps a layer when its document path and drawing
+  order stay stable. A server that rearranges its feature tree can still
+  replace individual layers. Remote SuperOverlay requests follow explicit
+  consent and a settled map view to limit requests to public servers.
+
 Known gaps, so nobody assumes they are covered.
+
+- Michael Simulator’s road extract covers just the trip corridor. Streets and tracks
+  can end at a clip boundary and quiet stretches can have no roads in view.
+  The map gives no directions or evidence of access. The continuity test covers an
+  area of Tonopah with known road detail.
 
 - Design Lab uses the map renderer's native elevation tiles. During a fast zoom out, the isolated hillshade test saw up to 83% additional uncovered pixels until the next tiles arrived. Unshaded areas also show the background. The measurement checks layer presence and does not establish complete coverage or GPU performance.
 

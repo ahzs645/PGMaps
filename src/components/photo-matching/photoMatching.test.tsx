@@ -60,6 +60,15 @@ describe('paired points', () => {
     expect(cells.slice(6)).toEqual(['4', 'yes · farthest off', '5.0', '0.4', 'lost', ''])
   })
 
+  it('leaves removal to the map when the comparison only switches check points', () => {
+    const onSwitch = vi.fn()
+    const root = show(createElement(PointPairsTable, { rows: [row], onSwitch }))
+    expect(root.findAllByType('td').map(words)).toEqual(['2', 'yes', '5.0', '0.4', '–'])
+    expect(root.findAllByType('button')).toHaveLength(0)
+    act(() => named(root, 'Use point 2 in the solve').props.onChange({ target: { checked: false } }))
+    expect(onSwitch).toHaveBeenCalledWith('p4', false)
+  })
+
   it('moves a mark with the arrow keys and keeps it on the photo', () => {
     const onMove = vi.fn()
     const root = show(
@@ -87,7 +96,19 @@ describe('paired points', () => {
     ])
   })
 
-  it('takes no clicks when the marks cannot be moved', () => {
+  it('selects a detail without letting a click alter its coordinates', () => {
+    const onSelect = vi.fn()
+    const root = show(
+      createElement(PairMarks, { size: { width: 200, height: 100 }, marks: [row], onSelect, selectedId: 'p4' }),
+    )
+    const point = named(root, 'Select point 2')
+    expect(point.props['aria-pressed']).toBe(true)
+    expect(point.props.onPointerDown).toBeUndefined()
+    act(() => point.props.onClick({ stopPropagation: vi.fn() }))
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('p4')
+  })
+
+  it('takes no clicks when the marks are passive', () => {
     const root = show(createElement(PairMarks, { size: { width: 200, height: 100 }, marks: [row] }))
     expect(root.findAllByType('button')).toHaveLength(0)
   })

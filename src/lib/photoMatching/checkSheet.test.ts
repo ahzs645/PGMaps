@@ -33,6 +33,13 @@ describe('the check sheet', () => {
     expect(words).toContain('Still open: No points were paired.')
   })
 
+  it('can show pairs on a preview without implying a point fit', () => {
+    const words = text(sheetRows({ ...facts, pairedCount: 2 }, { place: false }))
+    expect(words).toContain('2 marked for comparison')
+    expect(words).not.toContain('No points')
+    expect(words).not.toContain('in the solve')
+  })
+
   it('gives the held-out and check errors of a solve, and leaves no doubt row when none is left', () => {
     const solve = { rmsPx: 2.34, heldOutMetresMax: 0.61, pairs: Array(7) } as unknown as SheetFacts['solve']
     const rows = sheetRows(

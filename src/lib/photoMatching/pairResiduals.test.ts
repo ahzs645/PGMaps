@@ -43,6 +43,13 @@ const solve: ControlSolveResult = {
 }
 
 describe('pairResiduals', () => {
+  it('can check a preview camera without implying a point fit', () => {
+    const rows = pairResiduals(pairs, ['p2'], null, pose)
+    expect(rows[2].residualPx).toBeCloseTo(10, 6)
+    expect(rows.every((row) => row.heldOutPx === null && !row.stale)).toBe(true)
+    expect(pairResiduals(pairs, [], solve, { ...pose, bearing: 180 })[0].residualPx).toBeCloseTo(0, 6)
+  })
+
   it('numbers the pairs and measures each against the solved camera', () => {
     const rows = pairResiduals(pairs, ['p2'], solve)
     expect(rows.map((row) => row.n)).toEqual([1, 2, 3])

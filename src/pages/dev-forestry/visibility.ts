@@ -8,8 +8,9 @@ import {
   type GeoPoint,
   type GroundPoint,
 } from '@pgmaps/geo-toolkit/terrain/sightline'
-import { type ElevationSource } from '@/lib/forestry/terrain/terrain'
+import type { Vector3 } from '@/lib/forestry/terrain/terrainNormal'
 import { pointInRing } from '@/lib/geo/pointInRing'
+export { terrainNormal, type Vector3 } from '@/lib/forestry/terrain/terrainNormal'
 export {
   bearingDegrees,
   DEFAULT_SIGHTLINE_OPTIONS,
@@ -301,21 +302,6 @@ export function polygonGridSamples(geometry: PolygonGeometry, spacingMeters: num
 }
 export function spacingForSampleBudget(geometry: PolygonGeometry, budget: number, minSpacingMeters: number): number {
   return Math.max(minSpacingMeters, Math.sqrt(polygonAreaMeters(geometry) / Math.max(1, budget)))
-}
-export type Vector3 = [x: number, y: number, z: number]
-export function terrainNormal(source: ElevationSource, lng: number, lat: number, spacingMeters: number): Vector3 {
-  const scale = metersPerDegree(lat),
-    dx = spacingMeters / Math.max(1, scale.lng),
-    dy = spacingMeters / scale.lat
-  const e = source.elevationAt(lng + dx, lat),
-    w = source.elevationAt(lng - dx, lat),
-    n = source.elevationAt(lng, lat + dy),
-    s = source.elevationAt(lng, lat - dy)
-  if (![e, w, n, s].every(Number.isFinite)) return [NaN, NaN, NaN]
-  const x = (e - w) / (2 * spacingMeters),
-    y = (n - s) / (2 * spacingMeters),
-    length = Math.hypot(x, y, 1)
-  return [-x / length, -y / length, 1 / length]
 }
 /** Small-facet solid angle. Input area is HORIZONTAL, so dA_surface = dA_plan / normal.z. */
 export function apparentSolidAngle(

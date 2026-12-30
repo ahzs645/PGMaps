@@ -8,6 +8,8 @@ import { conditionsEnvironment, type ResolvedLight } from '@/lib/engines/conditi
 import { drawnTrees } from '@/lib/engines/drawnTrees'
 import { DRAW_WAIT_MS, LIVE_FRAMES, SCENE_MESHES, startEngineSession, type LiveMesh } from '@/lib/engines/engineSession'
 import { buildLiveScene, meshToPackage, toPackage, type LiveCamera, type LocalFrame } from '@/lib/engines/liveScene'
+import { GROUND_PERIOD } from '../groundTextures'
+import { groundPicture } from './groundPictures'
 import { frameLamps, lampsBurn } from './lamps'
 import { placeOf } from './outdoors'
 import { inSeason } from '../outsideGroups'
@@ -26,7 +28,8 @@ const linear = Float32Array.from({ length: 256 }, (_, i) => {
 })
 
 /** A part for the engine, which draws one side of a face: each has both, or a thin rail would be half gone. */
-function mesh({ id, ground, positions, normals, colours, indices }: Solid, frame: LocalFrame): LiveMesh {
+function mesh({ id, ground, positions, normals, colours, indices, surface }: Solid, frame: LocalFrame): LiveMesh {
+  const picture = ground && groundPicture(ground)
   if (ground)
     return meshToPackage(frame, {
       id,
@@ -35,6 +38,14 @@ function mesh({ id, ground, positions, normals, colours, indices }: Solid, frame
       colors: Float32Array.from(colours, (v) => linear[v]),
       indices: upward(positions, indices),
       roughness: 0.95,
+      ...(picture && {
+        picture: {
+          width: picture.width,
+          height: picture.height,
+          metres: GROUND_PERIOD,
+          data: new Uint8Array(picture.data.buffer, picture.data.byteOffset, picture.data.byteLength),
+        },
+      }),
     })
   const count = positions.length / 3
   const twice = <T extends Float32Array>(list: T, sign = 1) => {
@@ -57,6 +68,7 @@ function mesh({ id, ground, positions, normals, colours, indices }: Solid, frame
     colors: twice(Float32Array.from(colours, (v) => linear[v])),
     indices: faces,
     roughness: 0.85,
+    ...(surface && { patterns: { places: twice(surface.values), table: surface.table } }),
   })
 }
 /** The ground's faces, each turned so that it is seen from over it. */
@@ -91,11 +103,11 @@ export function createEngineStage(
   session.hello.catch(() => {})
   session.onReady(tell.drawn)
   session.onFailure(tell.failed)
-  const camera = ({ eye, bearing, pitch }: Looking): LiveCamera => ({
+  const camera = ({ eye, bearing, pitch }: Looking, fov?: number): LiveCamera => ({
     position: toPackage(frame, eye),
     bearingDegrees: bearing,
     pitchDegrees: pitch,
-    verticalFovDegrees: box.clientWidth < box.clientHeight ? 78 : 62,
+    verticalFovDegrees: fov ?? (box.clientWidth < box.clientHeight ? 78 : 62),
   })
   const side = 2 * half + 1
   const groundAt = (east: number, north: number) => {
@@ -108,9 +120,14 @@ export function createEngineStage(
     size() {},
     light(light: ResolvedLight) {
       burning = lampsBurn(light.elevationDegrees)
-      session.setEnvironment(conditionsEnvironment(light, { place: origin, renderer: plan.engine }))
+      session.setEnvironment({
+        ...conditionsEnvironment(light, { place: origin, renderer: plan.engine }),
+        // The engine's own sky light is already blue. Tinted with the page's as well, everything in shade came out navy.
+        skyColour: [1, 1, 1],
+      })
     },
-    draw(looking: Looking) {
+    /** `fov` is the lens, degrees from top to bottom, for a view that has one of its own. */
+    draw(looking: Looking, fov?: number) {
       if (!begun) {
         begun = true
         session.setScene(
@@ -125,7 +142,7 @@ export function createEngineStage(
             }),
             trees: drawnTrees(campusTrees(trees, origin, middle), (_, i) => drawnAs(trees, i)),
             treeSource: 'measured',
-            camera: camera(looking),
+            camera: camera(looking, fov),
           }),
           parts
             .filter(({ ground, months }) => ground !== 'woods' && (!months || inSeason(months, month)))
@@ -133,7 +150,7 @@ export function createEngineStage(
         )
       }
       session.frame({
-        camera: camera(looking),
+        camera: camera(looking, fov),
         near: 0.1,
         ...(burning && { lamps: frameLamps(lamps, looking, burning, (at) => toPackage(frame, at)) }),
       })

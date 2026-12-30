@@ -142,7 +142,7 @@ function Bar({ open, reported }: { open: OpenTool; reported: string | null }) {
                   caption={<ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />}
                 >
                   {(close) => (
-                    <div className="grid gap-3 p-1">
+                    <div className="grid gap-3 p-3">
                       {[blockChoice, scheduleChoice].map((choice) => (
                         <div key={choice['aria-label']} className="grid gap-1 text-xs">
                           <span className="font-medium">{choice['aria-label']}</span>

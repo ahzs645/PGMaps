@@ -16,7 +16,9 @@
  * Free of DOM and network access: records are validated by hand, with no schema library.
  */
 
+import { pointsHeldOutLimit } from '@/lib/photoMatching/pointSolve'
 import type { PoseSource } from './exifPose'
+export { POINTS_MAX_HELD_OUT_PX, POINTS_REFERENCE_WIDTH, pointsHeldOutLimit } from '@/lib/photoMatching/pointSolve'
 
 const RAD = Math.PI / 180
 
@@ -81,17 +83,6 @@ export const ACCEPTANCE_ANGLE_DEGREES = 0.5
 export const ACCEPTANCE_POSITION_METERS = 5
 /** Altitudes within this many metres are the same camera. */
 export const ACCEPTANCE_ALTITUDE_METERS = 1
-
-/**
- * The worst held-out pair a point-solved camera may have, in pixels of a frame `POINTS_REFERENCE_WIDTH` wide. The
- * photo-matching bench's held-out groups landed 2–9 px off at that width on right cameras (`docs/research/
- * landscape-photo-matching-2026-11-14.md`, stage 4), with 2 px of placing error per click (`controlPose.ts`). A pair
- * four times the worst of those is a mis-paired spot or a wrong camera, not a person's placing: refuse it, as
- * Smapshot refuses validation over its residual.
- */
-export const POINTS_MAX_HELD_OUT_PX = 40
-/** The frame width `POINTS_MAX_HELD_OUT_PX` is measured at: the bench's and the skyline reader's working width. */
-export const POINTS_REFERENCE_WIDTH = 1050
 
 /** The longest initials kept; anything longer is a name, which the record does not want. */
 const MAX_INITIALS = 12
@@ -175,11 +166,6 @@ export interface AcceptGateInput {
 }
 
 export type AcceptGateResult = { ok: true } | { ok: false; reason: string }
-
-/** The largest held-out pair a points camera may have, in the photo's own pixels. */
-export function pointsHeldOutLimit(photoWidth?: number): number {
-  return POINTS_MAX_HELD_OUT_PX * (photoWidth && photoWidth > 0 ? photoWidth / POINTS_REFERENCE_WIDTH : 1)
-}
 
 /**
  * Whether *Accept* may be pressed. A placeholder direction and a measured held-out failure cannot be accepted.

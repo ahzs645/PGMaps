@@ -9,7 +9,7 @@ import { editVertex, geometryHandles } from './geometryEditing'
 
 export type Coordinate = [number, number]
 export type Tool = 'inspect' | 'point' | 'line' | 'polygon' | 'measure' | 'viewshed'
-export type Panel = 'layers' | 'search' | 'draw' | 'terrain' | 'raster' | 'workspace'
+export type Panel = 'earth' | 'layers' | 'search' | 'draw' | 'terrain' | 'raster' | 'workspace'
 export interface MissionLayer extends DataLayer {
   data: FeatureCollection
   timeProperty: string

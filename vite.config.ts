@@ -354,6 +354,7 @@ export default defineConfig({
       'html2canvas',
       'exceljs',
       'exifr',
+      'tesseract.js',
     ],
     // Vite scans every HTML file for imports to pre-bundle. The visual tools
     // trial bench is a separate project with its own packages (EZ-Tree,

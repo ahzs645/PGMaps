@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import type { GroundPoint, ScreenInsets } from '@/lib/geo/terrainFraming'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { PosterSave } from './poster/PosterSave'
+import type { PosterLayout } from './poster/messages'
 import { usePoster, type PosterSource } from './poster/usePoster'
 import { TREE_CREDIT } from './SkiForest'
 import { SkiMapLayers } from './SkiMapLayers'
@@ -199,7 +200,13 @@ const hiddenColor = (dark: boolean) => [
 const HIDDEN_BY_DAY = hiddenColor(false)
 const HIDDEN_AT_NIGHT = hiddenColor(true)
 
-/** One picture and everything on it. Mounted anew for each picture, so the camera starts from that picture's own view. */
+/** Start from each new picture's home view, keeping the map and image source in place. */
+function PictureFraming(props: Pick<Parameters<typeof useTerrainFraming>[0], 'home' | 'subject' | 'margin'>) {
+  useTerrainFraming({ ...props, flat: true, exaggeration: 1 })
+  return null
+}
+
+/** One picture and everything on it. */
 function Picture({
   picture,
   image,
@@ -313,10 +320,14 @@ function Picture({
     const line = drawnRoute?.line ?? []
     return line.length > 1 && !selected ? { key: `route:${line[0]}:${line.length}`, points: flat(line), ...view } : null
   }, [chosen, selected, drawnRoute, whole, home])
-  useTerrainFraming({ home, subject, flat: true, exaggeration: 1, margin })
-
   return (
     <>
+      <PictureFraming
+        key={`${hill.season ?? 'winter'}:${picture.id}:${picture.bearing}:${picture.w}`}
+        home={home}
+        subject={subject}
+        margin={margin}
+      />
       <MapFillLayer
         data={poster ? NOTHING : page}
         fillColor={['get', 'color']}
@@ -431,7 +442,8 @@ export function TrailMapView({
   deferResize,
   isMobile,
   posterSource,
-  posterOpen,
+  posterLayout,
+  canExport,
   onPoster,
   children,
   ...rest
@@ -446,10 +458,11 @@ export function TrailMapView({
   /** A tour or a replay has its bar along the foot. */
   barOpen: boolean
   posterSource: PosterSource
-  /** Whether the poster is asked for; the address holds it. */
-  posterOpen: boolean
+  /** The sheet requested in the address, if any. */
+  posterLayout: PosterLayout | null
+  canExport: boolean
   /** Left out in summer: a poster is painted with snow on the ground. */
-  onPoster?: (open: boolean) => void
+  onPoster?: (layout: PosterLayout | null) => void
   /** The street map's font server, which the page has already read. */
   glyphs?: StyleSpecification['glyphs']
   /** The way back to the ground map. */
@@ -464,6 +477,8 @@ export function TrailMapView({
 }) {
   const { data, error, retry } = useFetchData<TrailMap>(url)
   const map = data?.version === TRAIL_MAP_VERSION ? data : null
+  const posterOpen = posterLayout !== null
+  const sheetName = posterLayout === 'sign' ? 'sign' : 'poster'
   const id = selected?.id ?? null
   // Which picture is open, and the choice it was opened for: a new choice opens the picture that shows it best.
   const [open, setOpen] = useState<{ id: TrailPicture['id']; item: string | null }>({ id: 'hill', item: null })
@@ -474,26 +489,27 @@ export function TrailMapView({
   const baked = usePicture(posterOpen ? null : picture, paintingFor(style, light), of)
   const { failed, retry: again } = baked
   const [way, setWay] = useState('best')
-  // Sharp enough to print and to read when enlarged; a phone has neither the memory nor the screen for it.
-  const poster = usePoster(posterSource, posterOpen, way === 'best' ? null : Number(way), isMobile ? 1 : 1.5)
+  const poster = usePoster(posterSource, posterLayout, way === 'best' ? null : Number(way), isMobile)
   const posterPicture = useMemo<TrailPicture | null>(
     () => poster.poster && { ...poster.poster.picture, id: 'poster', images: NO_IMAGES },
     [poster.poster],
   )
-  const shown = posterOpen
-    ? posterPicture &&
-      poster.poster && {
-        picture: posterPicture,
-        image: poster.poster.images,
-        colors: POSTER_PAGE,
-        light: 'day' as PictureLight,
-        of: { hill, items },
-      }
-    : baked.shown && {
-        ...baked.shown,
-        colors: baked.shown.of.map.colors[baked.shown.style],
-        light: paintedLight(baked.shown.style),
-      }
+  // A direct link to a sheet has no decoded trail picture to return to yet. Keep the sheet in place until it arrives.
+  const showingSheet = !!posterPicture && (posterOpen || (!baked.shown && !hill.season))
+  const shown =
+    showingSheet && poster.poster
+      ? {
+          picture: posterPicture,
+          image: poster.poster.images,
+          colors: POSTER_PAGE,
+          light: 'day' as PictureLight,
+          of: { hill, items },
+        }
+      : baked.shown && {
+          ...baked.shown,
+          colors: baked.shown.of.map.colors[baked.shown.style],
+          light: paintedLight(baked.shown.style),
+        }
   const [firstGlyphs] = useState(glyphs)
   const styles = useMemo(() => {
     const blank: StyleSpecification = { version: 8, glyphs: firstGlyphs, sources: {}, layers: [] }
@@ -511,12 +527,14 @@ export function TrailMapView({
         </InlineAlert>
       </div>
     )
-  const lost = shown && (!posterOpen || poster.ready) && selected && !pictureShows(shown.picture, selected)
+  const lost =
+    shown && (posterOpen ? poster.ready : !showingSheet) && selected && !pictureShows(shown.picture, selected)
   return (
     <div
       className="h-full"
       data-testid="ski-trail-map"
       data-picture={shown?.picture.id}
+      data-layout={showingSheet ? poster.poster?.layout : undefined}
       data-light={shown?.light}
       data-season={shown?.of.hill.season ?? 'winter'}
     >
@@ -540,14 +558,13 @@ export function TrailMapView({
           bare ? null : (
             <MapControls position="top-right" showZoom={!isMobile}>
               {controls}
-              <MapLayersControl overlays={overlays}>{options}</MapLayersControl>
+              {!posterOpen && <MapLayersControl overlays={overlays}>{options}</MapLayersControl>}
             </MapControls>
           )
         }
       >
         {shown && (
           <Picture
-            key={`${shown.of.hill.season ?? 'winter'}:${shown.picture.id}:${shown.picture.bearing}`}
             picture={shown.picture}
             image={shown.image}
             colors={shown.colors}
@@ -559,24 +576,33 @@ export function TrailMapView({
             {...rest}
           />
         )}
-        {map && !bare && (onPoster || map.pictures.length > 1) && (
+        {!bare && (onPoster || (map && map.pictures.length > 1)) && (
           <div className="absolute left-3 top-[calc(var(--map-mobile-toolbar-height,0px)_+_3.75rem)] z-10 max-w-[calc(100%-5rem)] space-y-1.5 md:left-auto md:right-14 md:top-2">
-            <div className="w-72 max-w-full rounded-md bg-background shadow-sm">
+            <div className="w-80 max-w-full rounded-md bg-background shadow-sm">
               <SegmentedControl
                 label="Picture"
+                size={isMobile ? 'sm' : 'md'}
                 options={[
-                  ...map.pictures.map(({ id: each }) => ({ value: each, label: PICTURE_NAMES[each] })),
-                  ...(onPoster ? [{ value: 'poster' as const, label: PICTURE_NAMES.poster }] : []),
+                  ...(map?.pictures ?? []).map(({ id: each }) => ({ value: each, label: PICTURE_NAMES[each] })),
+                  ...(onPoster
+                    ? [
+                        { value: 'poster' as const, label: PICTURE_NAMES.poster },
+                        { value: 'sign' as const, label: 'Sign', title: 'Square trail sign · 3 × 3 ft' },
+                      ]
+                    : []),
                 ]}
-                value={posterOpen ? 'poster' : (wanted ?? 'hill')}
+                value={posterLayout ?? wanted ?? 'hill'}
                 onChange={(next) => {
-                  onPoster?.(next === 'poster')
-                  if (next !== 'poster') setOpen({ id: next, item: id })
+                  if (next === 'poster' || next === 'sign') onPoster?.(next)
+                  else {
+                    onPoster?.(null)
+                    setOpen({ id: next, item: id })
+                  }
                 }}
               />
             </div>
             {posterOpen && (
-              <div className="flex w-72 max-w-full gap-1.5">
+              <div className="flex w-80 max-w-full gap-1.5">
                 <div className="min-w-0 flex-1 rounded-md bg-background shadow-sm">
                   <StyledSelect aria-label="Look from" value={way} onChange={(event) => setWay(event.target.value)}>
                     <option value="best">Best view</option>
@@ -587,7 +613,14 @@ export function TrailMapView({
                     ))}
                   </StyledSelect>
                 </div>
-                <PosterSave poster={poster.ready ? poster.poster : null} hillId={hill.id} title={posterSource.name} />
+                {canExport && (
+                  <PosterSave
+                    poster={poster.ready ? poster.poster : null}
+                    hillId={hill.id}
+                    title={posterSource.name}
+                    sign={posterLayout === 'sign' ? poster : undefined}
+                  />
+                )}
               </div>
             )}
           </div>
@@ -603,11 +636,18 @@ export function TrailMapView({
             data-testid="ski-poster-status"
             className="absolute left-1/2 top-1/2 z-10 w-72 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-background p-4 text-center text-sm shadow-md"
           >
-            <p className="font-medium">{poster.error ? 'Could not paint the poster' : 'Painting the poster'}</p>
+            <p className="font-medium">
+              {poster.error ? `Could not paint the ${sheetName}` : `Painting the ${sheetName}`}
+            </p>
             <p className="mt-1 text-muted-foreground">{poster.error ?? `${poster.stage}…`}</p>
             {poster.error && (
               <Button size="sm" variant="outline" className="mt-3" onClick={poster.retry}>
                 Try again
+              </Button>
+            )}
+            {poster.error && posterLayout === 'sign' && poster.edits && (
+              <Button size="sm" variant="outline" className="ml-2 mt-3" onClick={() => poster.setEdits(null)}>
+                Remove details
               </Button>
             )}
           </div>
@@ -623,9 +663,10 @@ export function TrailMapView({
             {selected.title} is out of sight in this picture
           </p>
         )}
-        {snowfall && !posterOpen && <SkiSnowfall />}
+        {snowfall && !posterOpen && !showingSheet && <SkiSnowfall />}
         {shown &&
           !posterOpen &&
+          !showingSheet &&
           !bare &&
           legend(looking(shown.picture.bearing), legendHill(shown.of.hill, shown.picture))}
         {children}
