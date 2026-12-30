@@ -1,7 +1,10 @@
+/* global Buffer, ReadableStream, Request, Response */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, webcrypto, timingSafeEqual } from 'node:crypto'
-import { handle, objectKey } from './worker.mjs'
+import { handle as serve, objectKey } from './worker.mjs'
+const READ_BUDGET = { getByName: () => ({ reserve: async () => ({ granted: true }) }) }
+const handle = (request, env) => serve(request, { READ_BUDGET, ...env })
 
 const subtle = webcrypto.subtle
 subtle.timingSafeEqual = (a, b) => timingSafeEqual(Buffer.from(a), Buffer.from(b))
@@ -236,4 +239,13 @@ test('Conditional catalog uploads retain owner authentication and bounded checks
   const preflight = await handle(new Request(base + `/__upload/${capability}/catalog.json`, { method: 'OPTIONS' }), env)
   assert.equal(preflight.headers.get('Access-Control-Allow-Methods'), 'GET, HEAD, OPTIONS')
   assert.equal(preflight.headers.get('Access-Control-Allow-Headers').includes('Authorization'), false)
+})
+
+test('capability GET and HEAD fail closed when the shared budget denies reads', async () => {
+  const env = { READ_BUDGET: { getByName: () => ({ reserve: async () => ({ granted: false }) }) } }
+  for (const method of ['HEAD', 'GET']) {
+    const result = await serve(new Request(base + path, { method }), env)
+    assert.equal(result.status, 503)
+    assert.equal(result.headers.get('Retry-After'), '60')
+  }
 })

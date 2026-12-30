@@ -26,7 +26,7 @@ const { pmtilesPrefix, pmtilesTileId } = await tsImport('../../src/lib/offlinePa
 const inventory = JSON.stringify({ providers: { bell: 1 }, dates: { bell: '2026-06-24' } })
 const RELEASE = createHash('sha256').update(inventory).digest('hex').slice(0, 24)
 const tile = Uint8Array.of(1, 2, 3)
-function local(providers, marker = inventory) {
+function local(providers, marker = inventory, reserve = async () => ({ granted: true })) {
   const prefix = pmtilesPrefix([{ id: pmtilesTileId(4, 2, 3), length: tile.length }], {
     tileType: 'png',
     bounds: [-180, -85, 180, 85],
@@ -43,7 +43,7 @@ function local(providers, marker = inventory) {
     const { offset, length } = options.range
     return new Response(data.slice(offset, offset + length))
   }
-  const env = { PROVIDERS: providers, RELEASE, COVERAGE: { get } }
+  const env = { PROVIDERS: providers, RELEASE, COVERAGE: { get }, READ_BUDGET: { getByName: () => ({ reserve }) } }
   return {
     reads,
     request: (path, method = 'GET') => worker.fetch(new Request('https://test.invalid/' + path, { method }), env),
@@ -113,4 +113,13 @@ test('serves only the requested bytes, a blank image in sparse areas, and a dist
   const failed = await request('bell/output/tiles/hspa/4/2/3.png')
   assert.equal(failed.status, 503)
   assert.equal(failed.headers.get('cache-control'), 'no-store')
+})
+
+test('a carrier tile cannot read the archive after using the last grant on the marker', async () => {
+  let grants = 1
+  const { request, reads } = local(['bell'], inventory, async () => ({ granted: grants-- > 0 }))
+  const result = await request('bell/output/tiles/lte/4/2/3.png')
+  assert.equal(result.status, 503)
+  assert.equal(result.headers.get('Retry-After'), '60')
+  assert.deepEqual(reads, [RELEASE + '/inventory.json'])
 })
