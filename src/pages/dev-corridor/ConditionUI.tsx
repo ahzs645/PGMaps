@@ -1,3 +1,4 @@
+import { cssPictureColour } from '@/lib/theme/picture'
 import { linePath, Point } from '@/lib/chartMarks'
 import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
@@ -23,7 +24,10 @@ interface ReadingProps {
 export function RiskBadge({ condition, hour }: ReadingProps) {
   const { color, risk } = reading(condition, hour)
   return (
-    <Badge className="cw-risk" style={{ color, borderColor: color + '40', background: color + '12' }}>
+    <Badge
+      className="cw-risk"
+      style={{ color: cssPictureColour(color), borderColor: color + '40', background: color + '12' }}
+    >
       {risk}
     </Badge>
   )
@@ -42,15 +46,21 @@ export function Trend({ condition, hour, large = false }: ReadingProps & { large
       preserveAspectRatio="none"
       className={large ? 'cw-chart' : 'cw-spark'}
       aria-hidden="true"
-      style={{ color }}
+      style={{ color: cssPictureColour(color) }}
     >
       {large && (
         <>
           {[5, 20, 35].map((y) => (
-            <path key={y} d={`M2 ${y}H98`} stroke="#ffffff23" strokeWidth=".3" strokeDasharray="1 1" />
+            <path
+              key={y}
+              d={`M2 ${y}H98`}
+              stroke="hsl(var(--foreground) / 14%)"
+              strokeWidth=".3"
+              strokeDasharray="1 1"
+            />
           ))}
           {path && <path fill="currentColor" opacity=".07" d={`${path} L98,38 H2 Z`} />}
-          <path d={`M${x} 1V39`} stroke="white" strokeWidth=".35" />
+          <path d={`M${x} 1V39`} stroke="hsl(var(--foreground))" strokeWidth=".35" />
         </>
       )}
       <path
@@ -66,7 +76,7 @@ export function Trend({ condition, hour, large = false }: ReadingProps & { large
         cy={y(interpolated)}
         r={large ? 1.4 : 4}
         fill="currentColor"
-        stroke="#17181a"
+        stroke="hsl(var(--card))"
         strokeWidth={large ? 0.5 : 1}
       />
     </svg>
@@ -95,7 +105,7 @@ export function ConditionRow({
         </span>
       }
       leading={
-        <span className="cw-icon" style={{ color, background: color + '18' }}>
+        <span className="cw-icon" style={{ color: cssPictureColour(color), background: color + '18' }}>
           <Icon size={17} />
         </span>
       }

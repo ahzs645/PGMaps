@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { FigureMenu } from '@/components/FigureMenu'
 import { Button } from '@/components/ui/button'
-import { frameTicks, SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { frameTicks, sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from '../shell/CorridorPlot'
 import type { TwinSupports } from './model'
 import { Section } from './parts'
 import { useTwin } from './store'
@@ -52,7 +54,7 @@ function FallFigure({ tree, trees, name }: { tree: TallTree; trees: SpanTrees; n
         sectionFigure({ title, xLabel: 'From the foot of the tree towards the wire (m)', unit: 'Height (m)', layers })
       }
     >
-      <SectionPlot
+      <CorridorPlot
         label={`${title}, ${tree.nearest.distance.toFixed(1)} m apart. ${reachWords(tree)}.`}
         layers={layers}
         x={x}
@@ -67,7 +69,6 @@ function FallFigure({ tree, trees, name }: { tree: TallTree; trees: SpanTrees; n
           ticks: frameTicks(frame, 'y').map((value) => ({ value, label: `${value}` })),
           grid: true,
         })}
-        ink={{ text: '#8c9196', grid: '#ffffff', gridOpacity: 0.08, halo: '#111111' }}
         notes={[{ x: near[0].x, y: near[0].y + 0.8, text: 'Nearest wire', short: 'Wire', color: '#fff6de' }]}
       />
     </FigureMenu>
@@ -133,7 +134,7 @@ export function SpanTallTrees({ trees, name, taken }: { trees: SpanTrees; name: 
       {tree && (
         <>
           <div className="tw-treepick">
-            <b style={{ color: reachColors[tree.reach] }}>
+            <b style={{ color: cssPictureColour(reachColors[tree.reach]) }}>
               {tree.height.toFixed(1)} m tree, {tree.nearest.distance.toFixed(1)} m from the wire
             </b>
             {trees.trees.length > 1 && (

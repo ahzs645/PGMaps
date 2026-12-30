@@ -59,6 +59,8 @@ import {
 } from './skiHill'
 import type { BoundarySign } from './skiDestinations'
 import type { RunReport } from './runReport'
+import type { NordicColour } from './nordicReport'
+import { operators } from './snowReports'
 
 /** The lowest of the hill's layers, so imagery can go under all of them. */
 export const SKI_LAYER_ANCHOR = 'ski-areas'
@@ -138,9 +140,10 @@ function addLayers(
       ...(attribution && { attribution }),
     })
   source('ski-areas', areaFeatures(hill))
-  source('ski-boundary', boundaryFeature(hill))
+  source('ski-boundary', boundaryFeature(hill), hill.nordicReport ? credit : undefined)
   source('ski-boundary-signs', boundarySigns(hill))
-  source('ski-runs', runFeatures(hill, report, titles), credit)
+  const trailCredit = hill.nordicReport ? `<a href="${operators.otway.operationsUrl}">Data by Nordic Pulse</a>` : credit
+  source('ski-runs', runFeatures(hill, report, titles), trailCredit)
   source('ski-lifts', liftFeatures(hill, titles))
   source('ski-stations', stationFeatures(hill))
   source('ski-route', NOTHING)
@@ -557,6 +560,7 @@ const setData = (map: maplibregl.Map, id: string, data: GeoJSON.GeoJSON) =>
 /** The two ends of a line and their heights, so the drop can be read off the map. */
 function endFeatures(item: SkiItem | null): GeoJSON.FeatureCollection {
   if (item?.type !== 'run' && item?.type !== 'lift') return NOTHING
+  if (item.type === 'run' && item.run.nordicTrail && !item.run.profile) return NOTHING
   const line = item.type === 'lift' ? [...item.lift.line].reverse() : (item.run.profile ?? item.run.parts[0].line)
   const color = item.type === 'lift' ? LIFT_COLOR : ratingColor(hardestRating(item.run))
   const end = (point: GroundPoint): GeoJSON.Feature => ({
@@ -570,6 +574,7 @@ function endFeatures(item: SkiItem | null): GeoJSON.FeatureCollection {
 export function SkiMapLayers({
   hill,
   report,
+  nordicColour = 'difficulty',
   boundarySign,
   items,
   selected,
@@ -584,6 +589,7 @@ export function SkiMapLayers({
   hill: SkiHill
   /** What the resort last reported, if it has a report on file. */
   report: RunReport | null
+  nordicColour?: NordicColour
   boundarySign: BoundarySign
   items: readonly SkiItem[]
   selected: SkiItem | null
@@ -717,6 +723,13 @@ export function SkiMapLayers({
     }
   }, [map, isLoaded, hill, report, boundarySign])
 
+  // Keep the same features, hit targets and hover state when only the meaning of colour changes.
+  useEffect(() => {
+    if (!map || !isLoaded || !hill.nordicReport || !map.getLayer('ski-run')) return
+    const paint: Expression = nordicColour === 'difficulty' ? ratingPaint : ['get', nordicColour]
+    for (const layer of ['ski-run', 'ski-run-closed', 'ski-run-halo']) map.setPaintProperty(layer, 'line-color', paint)
+  }, [map, isLoaded, hill, report, boundarySign, nordicColour])
+
   useEffect(() => {
     if (map && isLoaded) paintState(map, selected, ratings)
   }, [map, isLoaded, hill, report, boundarySign, selected, ratings])
@@ -740,12 +753,22 @@ export function SkiMapLayers({
     )
   }, [map, isLoaded, hill, cursor])
 
+  const sharedRoute = selected?.type === 'run' && selected.run.nordicTrail?.route ? selected.run : null
   useEffect(() => {
     if (!map || !isLoaded) return
+    if (sharedRoute) {
+      // The supplied section IDs need not be in travel order. Never draw across a gap.
+      setData(map, 'ski-route', {
+        type: 'MultiLineString',
+        coordinates: sharedRoute.parts.map((part) => part.line.map(([x, y]) => [x, y])),
+      })
+      setData(map, 'ski-route-ends', NOTHING)
+      return
+    }
     const [line, ends] = routeFeatures(route)
     setData(map, 'ski-route', line)
     setData(map, 'ski-route-ends', ends)
-  }, [map, isLoaded, hill, report, route])
+  }, [map, isLoaded, hill, report, route, sharedRoute])
 
   useEffect(() => {
     if (!map || !isLoaded) return

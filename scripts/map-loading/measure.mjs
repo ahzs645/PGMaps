@@ -15,6 +15,8 @@
 //                          Optional `beforeMap({page})` opens a file on pages that first need one.
 //                          `setup` may return `{ layers: [ids] }` to follow ids only known once the
 //                          layer is on (the toolkit's generated `fill-layer-…` ids).
+//                          A MapLibre setup may also return `gestureBox(canvas)`, evaluated in the
+//                          page after settling, to aim the same gestures within the exposed map.
 //                          For a transparent 2D overlay, return `{ canvas: cssSelector }` instead.
 //                          A standalone WebGL scene supplies webglCanvas, settle and its own
 //                          setup sampler (window.__samples and window.__mark) instead of a MapLibre layer.
@@ -32,6 +34,7 @@
 //
 // It prints one row per phase and exits 1 when a layer was missing on any frame or the whole view
 // went empty during a gesture. Everything else is a number to compare with a baseline run.
+/* global process, console, window, document, performance, PerformanceObserver, setTimeout, clearTimeout */
 import { chromium } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -266,7 +269,8 @@ await page.evaluate(
 await settle()
 await page.waitForTimeout(500)
 
-const box = await page.locator(steps.webglCanvas ?? `${mapSelector} .maplibregl-canvas`).first().boundingBox()
+const canvas = page.locator(steps.webglCanvas ?? `${mapSelector} .maplibregl-canvas`).first()
+const box = found?.gestureBox ? await canvas.evaluate(found.gestureBox) : await canvas.boundingBox()
 const cx = box.x + box.width / 2
 const cy = box.y + box.height / 2
 const mark = (name) => page.evaluate((name) => window.__mark(name), name)
@@ -318,7 +322,14 @@ const gestures = {
 }
 for (const step of journey) {
   if (!gestures[step]) throw Error(`Unknown journey step "${step}". Known: ${Object.keys(gestures).join(', ')}`)
+  const start =
+    found?.gestureBox && step === 'drag' ? await page.evaluate(() => window.__m.getCenter().toArray()) : null
   await phase(step, gestures[step])
+  if (start) {
+    const end = await page.evaluate(() => window.__m.getCenter().toArray())
+    console.error('Drag within', box, 'moved the centre from', start, 'to', end)
+    if (end[0] === start[0] && end[1] === start[1]) throw Error('Drag did not move the map. Check the gesture box.')
+  }
 }
 for (const action of steps.actions ?? []) await phase(action.name, () => action.run({ page }), action.holdMs)
 

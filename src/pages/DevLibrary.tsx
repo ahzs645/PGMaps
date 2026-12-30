@@ -15,6 +15,7 @@ import {
   CarFront,
   Building2,
   Satellite,
+  CloudLightning,
   CloudRain,
   CloudSun,
   CircleDot,
@@ -98,6 +99,12 @@ const devEntries: DevEntry[] = [
       { label: 'Prince George, tower by tower', href: '/dev/corridor?site=beaverley&tower=beaverley:1' },
       { label: 'LiDAR spans', href: '/dev/corridor?site=mcbride-2021&tower=scanned-line:0' },
       { label: 'Teare Creek fire', href: '/dev/corridor?condition=fire-teare-creek' },
+      { label: 'Live city, Prince George', href: '/dev/corridor?view=city' },
+      { label: 'BC mining', href: '/dev/corridor?view=mining' },
+      { label: 'BC forests', href: '/dev/corridor?view=forests' },
+      { label: 'BC energy', href: '/dev/corridor?view=energy' },
+      { label: 'Wind and solar screening', href: '/dev/corridor?view=screening' },
+      { label: 'Tabletop models', href: '/dev/corridor?view=tabletop' },
     ],
   },
   {
@@ -220,6 +227,25 @@ const devEntries: DevEntry[] = [
     subpages: [
       { label: 'Weather stations', href: '/dev/water-temperature?view=weather' },
       { label: 'Streamflow', href: '/dev/water-temperature?view=flow' },
+    ],
+  },
+  {
+    title: 'Weather Studio',
+    description:
+      'Follow a Pacific cyclone, inspect a storm in 3D, and combine weather, satellite, air quality and hazard layers on a shared timeline.',
+    href: '/dev/weather-studio',
+    icon: CloudLightning,
+    color: 'bg-cyan-700',
+    label: '/dev/weather-studio',
+    subpages: [
+      { label: '3D storm', href: '/dev/weather-studio?scene=storm' },
+      { label: 'Fraser Valley radar', href: '/dev/weather-studio?scene=fraser' },
+      { label: 'Prince George humidity', href: '/dev/weather-studio?scene=interior' },
+      { label: 'Milton radar and GOES', href: '/dev/weather-studio?scene=milton-radar' },
+      { label: '3D cloud tops', href: '/dev/weather-studio?scene=clouds' },
+      { label: '3D city', href: '/dev/weather-studio?scene=city' },
+      { label: 'BC air replay', href: '/dev/weather-studio?scene=smoke-replay' },
+      { label: 'BC smoke and wind', href: '/dev/weather-studio?scene=smoke' },
     ],
   },
   {

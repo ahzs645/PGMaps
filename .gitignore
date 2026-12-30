@@ -79,6 +79,7 @@ public/data/citypg/
 public/data/climate-areas/
 public/data/climate-health/
 public/data/commuting/
+public/data/corridor/
 public/data/climate-vulnerability/
 public/data/drought/
 public/data/environmental-burden/
@@ -104,6 +105,7 @@ public/data/monitors/
 public/data/ski-hills/
 public/data/snow-survey/
 public/data/network-availability/
+public/data/weather-replays/
 public/data/nechako-portal/
 public/data/open-litter-map/
 public/data/restaurant-classifications.json
@@ -166,6 +168,9 @@ public/data/forest/visual-inventory/
 public/data/bc/laep/
 
 # Local Worker simulator/cache; upstream sessions never become source artifacts.
+scripts/data-worker/.wrangler/
+scripts/data-worker/.dev.vars*
+scripts/shared-maps-worker/.wrangler/
 scripts/carrier-worker/.wrangler/
 scripts/carrier-worker/__pycache__/
 scripts/nechako-worker/.wrangler/

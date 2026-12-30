@@ -1,6 +1,6 @@
 import { seededRandom } from '@/lib/seededRandom'
 import { clamp, legs, locate, mix, stages, station } from './route'
-import { stops, type Landscape, type Stop } from './trip'
+import { stops, type Landscape, type Stop, type StopId } from './trip'
 import { jobFor, type Item } from './jobs'
 
 export type Obstacle = { x: number; s: number; size: number; kind: 'rock' | 'rut' | 'puddle' | 'log' }
@@ -156,6 +156,63 @@ const pads = stops.flatMap((stop, i) => {
   ]
 })
 
+// How high the banks beside the road stand, against a hilly stage. Taken from
+// the slope of the USGS ground 200 to 1500 m round each stop. On the open
+// plains the film looks straight over the brush to the distant ranges.
+const banks: Partial<Record<StopId, number>> = {
+  minden: 0.4,
+  ludwig: 0.55,
+  yerington: 0.35,
+  walker: 0.65,
+  hawthorne: 0.35,
+  basin: 0.45,
+  mina: 0.3,
+  table: 0.35,
+  tonopah: 0.75,
+  gem: 0.55,
+  goldfield: 0.5,
+  goldpoint: 0.4,
+  rice: 0.15,
+  dune: 0.4,
+  market: 0.25,
+  fuel: 0.25,
+  cow: 0.25,
+  bolt: 0.25,
+  crystal: 0.15,
+  rainbow: 0.2,
+  pulley: 0.2,
+  epoxy: 0.2,
+  spacer: 0.3,
+  lee: 0.15,
+  pahrump: 0.35,
+  rack: 0.4,
+  chili: 0.2,
+  winch: 0.25,
+  pickup: 0.4,
+}
+const bankRows = Object.fromEntries(
+  stages.map(({ land, first, last, size }) => {
+    const rows = new Float32Array(Math.ceil(size / 4) + 2)
+    for (let j = 0; j < rows.length; j++) {
+      const s = Math.min(j * 4, size)
+      let i = first
+      while (i < last && station[i] < s) i++
+      const to = banks[stops[i].id] ?? 1
+      const from = i > first ? (banks[stops[i - 1].id] ?? 1) : to
+      const start = i > first ? station[i - 1] : 0
+      const t = clamp((s - start) / Math.max(1, station[i] - start))
+      rows[j] = mix(from, to, t * t * (3 - 2 * t))
+    }
+    return [land, rows]
+  }),
+) as Record<Landscape, Float32Array>
+export function bankHeight(land: Landscape, s: number) {
+  const rows = bankRows[land]
+  const k = clamp(s / 4, 0, rows.length - 1)
+  const j = Math.floor(k)
+  return mix(rows[j], rows[Math.min(rows.length - 1, j + 1)], k - j)
+}
+
 export function ground(land: Landscape, x: number, s: number) {
   if (land === 'shop' || (land === 'vegas' && s > boulevard)) return 0
   const lateral = x - center(land, s)
@@ -203,7 +260,7 @@ export function ground(land: Landscape, x: number, s: number) {
   const height =
     grade(land, s) +
     cut +
-    slope * mix(track, rolling * (0.12 + r) + dunes * clamp(side / 11) + cliffs + bank, shoulders)
+    slope * mix(track, rolling * (0.12 + r) * bankHeight(land, s) + dunes * clamp(side / 11) + cliffs + bank, shoulders)
   // A broad level shoulder connects the hot spring to the riverbank.
   if (land === 'river' && lateral < 0)
     return mix(height, grade(land, 220), clamp((s - 211) / 7) * clamp((-lateral - 1) / 2))

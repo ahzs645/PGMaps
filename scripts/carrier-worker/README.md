@@ -8,6 +8,10 @@ The service is [pgmaps-coverage.ahmadjalil.com](https://pgmaps-coverage.ahmadjal
 
 Treat each carrier's snapshots, derived layers and Bell polygons as separate from the government data. Confirm the right to redistribute the specific products, the required credits and the release date before enabling a carrier. The Worker exposes enabled products publicly. Do not use this setup for access restricted to individual subscribers.
 
+## Read budget
+
+The [shared R2 budget](../../docs/r2-read-budget.md) covers the inventory, individual files and each PMTiles range. One tile can require several grants. Keep the `READ_BUDGET` binding to `pgmaps-data` when deploying an approved release. A 503 indicates unavailable data and must never be converted to a transparent tile. The offline review command reads local files and consumes no reservations.
+
 ## Prepare and test locally
 
 Start from the repository root with the [authorized local inputs](../../README.md#optional-local-data), the root npm dependencies, Python 3.11+ and an isolated Python environment. Use only the carriers approved for the intended release. To inspect a candidate offline, omit the upload flag.
@@ -28,7 +32,7 @@ node scripts/carrier-worker/check.mjs --review "$RELEASE"
 
 This reads the staged files and runs the Worker against a local read-only bucket adapter. It checks the completion marker, every release object digest, provider counts and capture dates, one tile per layer at each saved zoom and every Bell polygon file. Nothing is uploaded or served. The report separately flags layers missing from source metadata, count differences and zooms beyond the recorded request. A source manifest may describe only one run in a multi-run archive. Reconcile these differences with the source owner and confirm dates, credits and permitted products before publishing.
 
-Use Wrangler 4 with `scripts/carrier-worker/wrangler.jsonc`. For integration tests, use a temporary local config with the printed release as `RELEASE` and a JSON array of lower-case carrier IDs as `PROVIDERS`. Put the files under their release prefix in the local R2 simulator, including `inventory.json` last. Run `wrangler dev --local --config <local-config>` with the same persistence directory. Against this service run the check below, which compares one tile at every layer and zoom and all enabled polygon files with the original files on disk.
+Use Wrangler 4 with `scripts/carrier-worker/wrangler.jsonc`. For integration tests, use a temporary local config with the printed release as `RELEASE` and a JSON array of lower-case carrier IDs as `PROVIDERS`. Put the files under their release prefix in the local R2 simulator, including `inventory.json` last. Run `wrangler dev --local --config <local-config> --config scripts/data-worker/wrangler.jsonc` with the same persistence directory. The second config supplies the local read counter. Against this service run the check below, which compares one tile at every layer and zoom and all enabled polygon files with the original files on disk.
 
 ```sh
 node scripts/carrier-worker/check.mjs http://127.0.0.1:8787/ bell telus rogers
@@ -44,4 +48,4 @@ node scripts/carrier-worker/check.mjs http://127.0.0.1:8787/ bell telus rogers
 
 On both platforms, local development first looks for a local catalogue unless a staging override is set. Empty or unreachable local catalogues fall back to site discovery. A missing discovery file (HTTP 404) or a site response of `{"service":null}` leaves only the public coverage and site data. A service failure offers a retry. Older sites using `/__dev_network_data/` need the client changes as well as the discovery file. Never expose that development directory in production. Clients with discovery support pick it up when they open the network map. Existing app binaries released before discovery support require an app update first.
 
-To roll back, restore the previous Worker release and allowlist. To withdraw a carrier, remove it from the Worker allowlist. Setting the site's service to `null` disables client discovery only. Catalogue responses can be cached for a minute and tiles for five minutes. Previously delivered data may remain on clients.
+To roll back, restore the previous approved release and allowlist on a Worker that still enforces the read budget. To withdraw a carrier, remove it from the Worker allowlist. Setting the site's service to `null` disables client discovery only. Catalogue responses can be cached for a minute and tiles for five minutes. Previously delivered data may remain on clients.

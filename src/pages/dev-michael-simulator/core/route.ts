@@ -129,6 +129,14 @@ const pauses: Partial<Record<StopId, Pause[]>> = {
   beatty: [[alongLeg(indexOf('beatty'), [-116.72583, 36.9371]), 1275, 1276]],
   winch: [[alongLeg(indexOf('winch'), [-115.7644, 36.0041]), 2082, 2082]],
 }
+// Two seconds of the lakebed chapter look down the road towards Beatty.
+const roadAhead = { index: indexOf('belt'), fraction: alongLeg(indexOf('belt'), [-116.91478, 37.10903]) }
+/** Where the film stops for a shot partway along a leg. */
+export const pausesOn = (index: number) =>
+  [
+    ...(pauses[stops[index].id] ?? []).map(([fraction]) => fraction),
+    ...(roadAhead.index === index ? [roadAhead.fraction] : []),
+  ].sort((a, b) => a - b)
 type Cue = { time: number; index: number; fraction: number; cut: boolean; anchor: number }
 const cues: Cue[] = montage.map(([time, id]) => ({ time, index: indexOf(id), fraction: 1, cut: true, anchor: time }))
 const segments = stops.map((stop, index) => {
@@ -157,8 +165,7 @@ const segments = stops.map((stop, index) => {
 // the lakebed. Do not count this distance twice in Drive.
 cues.push({
   time: 1259.5,
-  index: indexOf('belt'),
-  fraction: alongLeg(indexOf('belt'), [-116.91478, 37.10903]),
+  ...roadAhead,
   cut: true,
   anchor: 1259.5,
 })

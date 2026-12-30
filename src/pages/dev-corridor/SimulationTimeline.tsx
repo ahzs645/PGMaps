@@ -1,3 +1,4 @@
+import { cssPictureColour } from '@/lib/theme/picture'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { useMemo, useState } from 'react'
 import { MapTimeline } from '@pgmaps/geo-toolkit/ui/map-timeline'
@@ -119,7 +120,10 @@ export function SimulationTimeline({ suspended, step, setStep, onSelect }: Timel
               aria-label={event.label}
               title={event.label}
               aria-current={event.step === step ? 'time' : undefined}
-              style={{ left: ((event.step - start + 0.5) / buckets.length) * 100 + '%', color: event.color }}
+              style={{
+                left: ((event.step - start + 0.5) / buckets.length) * 100 + '%',
+                color: cssPictureColour(event.color),
+              }}
               onClick={() => jump(event.step, event.condition)}
             />
           ))}

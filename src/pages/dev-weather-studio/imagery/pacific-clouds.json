@@ -1,0 +1,92 @@
+{
+  "product": "NOAA GOES-18 ABI L2 Cloud Top Height (ABI-L2-ACHAF)",
+  "description": "November 2024 Pacific cyclone offshore British Columbia",
+  "method": "Nearest fixed-grid cell, good retrievals only (DQF = 0). Native resolution 10 km at nadir. No parallax correction.",
+  "encoding": "Gzip, little-endian float32 geopotential metres ASL, south row first. NaN denotes no valid retrieval.",
+  "frames": [
+    {
+      "time": "2024-11-20T00:00:00.000Z",
+      "startTime": "2024-11-20T00:00:21.6Z",
+      "endTime": "2024-11-20T00:09:52.4Z",
+      "source": "goes",
+      "sourceUrl": "https://noaa-goes18.s3.amazonaws.com/ABI-L2-ACHAF/2024/325/00/OR_ABI-L2-ACHAF-M6_G18_s20243250000216_e20243250009524_c20243250011583.nc",
+      "site": "GOES-18",
+      "width": 256,
+      "height": 223,
+      "bounds": [-146, 37, -112, 57],
+      "retrievedAt": "2026-12-29T19:59:57Z",
+      "sha256": "d69505e2aee2940ce9d4a8e087af175b9b3263badf9fec375d3a54672d52406a",
+      "validSamples": 54421
+    },
+    {
+      "time": "2024-11-20T00:10:00.000Z",
+      "startTime": "2024-11-20T00:10:21.6Z",
+      "endTime": "2024-11-20T00:19:52.4Z",
+      "source": "goes",
+      "sourceUrl": "https://noaa-goes18.s3.amazonaws.com/ABI-L2-ACHAF/2024/325/00/OR_ABI-L2-ACHAF-M6_G18_s20243250010216_e20243250019524_c20243250021569.nc",
+      "site": "GOES-18",
+      "width": 256,
+      "height": 223,
+      "bounds": [-146, 37, -112, 57],
+      "retrievedAt": "2026-12-29T20:07:57Z",
+      "sha256": "f0353af0525defbadcebbe3fb268994c261221b26c6ba6f4a204833075e790d1",
+      "validSamples": 54518
+    },
+    {
+      "time": "2024-11-20T00:20:00.000Z",
+      "startTime": "2024-11-20T00:20:21.6Z",
+      "endTime": "2024-11-20T00:29:52.4Z",
+      "source": "goes",
+      "sourceUrl": "https://noaa-goes18.s3.amazonaws.com/ABI-L2-ACHAF/2024/325/00/OR_ABI-L2-ACHAF-M6_G18_s20243250020216_e20243250029524_c20243250031555.nc",
+      "site": "GOES-18",
+      "width": 256,
+      "height": 223,
+      "bounds": [-146, 37, -112, 57],
+      "retrievedAt": "2026-12-29T20:08:11Z",
+      "sha256": "476a7b37e6fecf821b8c1730e09882e257bd6f6f17a73b24a65d00f5b0be72a7",
+      "validSamples": 54429
+    },
+    {
+      "time": "2024-11-20T00:30:00.000Z",
+      "startTime": "2024-11-20T00:30:21.6Z",
+      "endTime": "2024-11-20T00:39:52.4Z",
+      "source": "goes",
+      "sourceUrl": "https://noaa-goes18.s3.amazonaws.com/ABI-L2-ACHAF/2024/325/00/OR_ABI-L2-ACHAF-M6_G18_s20243250030216_e20243250039524_c20243250041542.nc",
+      "site": "GOES-18",
+      "width": 256,
+      "height": 223,
+      "bounds": [-146, 37, -112, 57],
+      "retrievedAt": "2026-12-29T20:08:12Z",
+      "sha256": "81e25487331376ebf010e9f68e25acb1124b89a3b13e40ed6d7aaa192e76027b",
+      "validSamples": 54252
+    },
+    {
+      "time": "2024-11-20T00:40:00.000Z",
+      "startTime": "2024-11-20T00:40:21.6Z",
+      "endTime": "2024-11-20T00:49:52.4Z",
+      "source": "goes",
+      "sourceUrl": "https://noaa-goes18.s3.amazonaws.com/ABI-L2-ACHAF/2024/325/00/OR_ABI-L2-ACHAF-M6_G18_s20243250040216_e20243250049524_c20243250051541.nc",
+      "site": "GOES-18",
+      "width": 256,
+      "height": 223,
+      "bounds": [-146, 37, -112, 57],
+      "retrievedAt": "2026-12-29T20:08:13Z",
+      "sha256": "17490dedb18b4ecc21bcb37b0d0d5b31095f3ab907efa2381957898599127c22",
+      "validSamples": 54090
+    },
+    {
+      "time": "2024-11-20T00:50:00.000Z",
+      "startTime": "2024-11-20T00:50:21.6Z",
+      "endTime": "2024-11-20T00:59:52.4Z",
+      "source": "goes",
+      "sourceUrl": "https://noaa-goes18.s3.amazonaws.com/ABI-L2-ACHAF/2024/325/00/OR_ABI-L2-ACHAF-M6_G18_s20243250050216_e20243250059524_c20243250101525.nc",
+      "site": "GOES-18",
+      "width": 256,
+      "height": 223,
+      "bounds": [-146, 37, -112, 57],
+      "retrievedAt": "2026-12-29T20:08:15Z",
+      "sha256": "9ded254b135bdeea44cff5ed91c56bb5f396b9e4339acd19f3895d33e7b0a00b",
+      "validSamples": 54111
+    }
+  ]
+}

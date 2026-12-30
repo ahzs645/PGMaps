@@ -1,3 +1,4 @@
+import { cssPictureColour } from '@/lib/theme/picture'
 import { useEffect, useMemo, useState } from 'react'
 import { Pentagon, RotateCcw, Undo2 } from 'lucide-react'
 import { bestBearing } from '@pgmaps/geo-toolkit/calculations/area-survey'
@@ -168,7 +169,6 @@ export function SurveyPlanner({
           controls={null}
           showLoadingOverlay={false}
           styles={styles}
-          theme="dark"
           dragRotate={false}
           pitchWithRotate={false}
         >
@@ -440,9 +440,21 @@ function GroundProfile({ run, height }: { run: GroundRun; height: number }) {
   return (
     <figure className="tw-profile">
       <svg viewBox={`0 0 ${wide} ${tall}`} preserveAspectRatio="none" role="img" aria-label="Ground under the route">
-        <polygon points={`0,${tall} ${ground} ${wide},${tall}`} fill="#2f3633" />
-        <polyline points={ground} fill="none" stroke="#9aa79c" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        <polyline points={flight} fill="none" stroke="#8ce4ff" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
+        <polygon points={`0,${tall} ${ground} ${wide},${tall}`} fill="hsl(var(--muted))" />
+        <polyline
+          points={ground}
+          fill="none"
+          stroke="hsl(var(--muted-foreground))"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <polyline
+          points={flight}
+          fill="none"
+          stroke={cssPictureColour('#8ce4ff')}
+          strokeWidth="1.4"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
       <figcaption>
         The ground under it runs from {run.low.toFixed(0)} to {run.high.toFixed(0)} m above sea level.{' '}

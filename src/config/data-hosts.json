@@ -3,7 +3,18 @@
     {
       "name": "bcdatamapper",
       "baseUrl": "https://projects.ahmadjalil.com/bcdatamapper/data",
-      "folders": ["cciss", "census", "citypg", "drought", "fish-access", "fish-passage-crossings", "forest", "network-availability"]
+      "folders": [
+        "cciss",
+        "census",
+        "citypg",
+        "corridor",
+        "drought",
+        "fish-access",
+        "fish-passage-crossings",
+        "forest",
+        "network-availability",
+        "weather-replays"
+      ]
     },
     {
       "name": "pgmaps-story-prague",

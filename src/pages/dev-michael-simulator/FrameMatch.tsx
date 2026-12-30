@@ -16,6 +16,7 @@ import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { CheckboxField } from '@/components/ui/form-field'
 import { failureText, lastRead, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun } from '@/lib/state/web/hooks'
+import type { DrylandBank } from '@/lib/trees/dryland'
 import type { PhotoPose } from '@/lib/photoMatching/photoPose'
 import { pairsInSolve, NO_PAIRS, withPairOn, withPixel, type PointPairs } from '@/lib/photoMatching/pointPairs'
 import { resizedCamera } from '@/lib/photoMatching/surfaceProjection'
@@ -29,6 +30,7 @@ import { comparisonRuns, keptCamerasAtom, videoFrameAtom } from './state/frames'
 import { personalAtom } from './state/atlas'
 import { linksAt } from './matching/links'
 import { FrameView } from './matching/FrameView'
+import { SimulatorView } from './matching/SimulatorView'
 import { AdjustCamera } from './matching/AdjustCamera'
 import { resolutionAt } from './matching/terrainElevation'
 import { CameraLibrary } from './matching/CameraLibrary'
@@ -53,6 +55,7 @@ import './matching/frames.css'
 type Props = {
   video: Pick<HTMLVideoElement, 'src' | 'videoWidth' | 'videoHeight'>
   grid: Elevations
+  plants: DrylandBank | null
   time: number
   feature?: string
   mediaScale?: number
@@ -69,6 +72,7 @@ type Props = {
 export default function FrameMatch({
   video,
   grid,
+  plants,
   time: opening,
   feature,
   mediaScale = 1,
@@ -274,6 +278,7 @@ export default function FrameMatch({
             line={result?.kind === 'search' && result.line.length ? result.line : undefined}
             movePoint={onPairs ? (id, pixel) => changePairs(withPixel(points, id, pixel)) : undefined}
             updating={model.loading}
+            simulator={aboveGround && <SimulatorView {...{ time, pose, grid, plants }} />}
             error={readError || model.error}
           />
           {readError && (

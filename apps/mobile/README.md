@@ -18,6 +18,12 @@ the build to both TestFlight groups. [Manual starts on main](TESTFLIGHT.md#manua
 remain available. The Mac mini (`ios-mini`) is the fallback
 for releases and the default for simulator tests. Do not use EAS Build.
 
+## Map data delivery
+
+Field accepts vector archives under `https://data.map.ahmad.sh/` in [project sources](src/projects/sources.ts). Keep that hostname and the PMTiles byte range contract. Field shares [one R2 read budget with web and desktop](../../docs/r2-read-budget.md). The team receives warnings at 500,000 and 800,000 reservations. After 1,000,000, new origin reads return 503 until the 18th at 00:00 UTC. Counter failures can also return 503.
+
+Check Remediation results, the CANUE map, ParcelMap and a Canada administrative divisions story on the simulator. Test an uncached area as well as a repeat visit. A saved area may still work when live reads fail. Keep existing downloads and avoid aggressive retries or alternate bucket URLs. From the repository root run `PGMAPS_LIVE_MAPS=1 npm --prefix apps/mobile test -- liveMaps`, then follow the iOS verification instructions.
+
 ## What this version does
 
 **Maps → Experiments → Cloudburst** opens a 3D relief map. Search Maps for

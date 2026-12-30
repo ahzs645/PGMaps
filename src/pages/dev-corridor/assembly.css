@@ -1,9 +1,5 @@
 .geo-toolkit .assembly-shell {
-  --background: 217 13% 10%;
-  --border: 216 11% 22%;
-  --secondary: 216 14% 19%;
-  --muted-foreground: 214 11% 69%;
-  color: #f2f4f7;
+  color: hsl(var(--foreground));
 }
 .geo-toolkit .assembly-shell .assembly-body {
   padding: 0;
@@ -13,7 +9,7 @@
   grid-template-columns: minmax(0, 1fr) 304px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  background: #15181d;
+  background: hsl(var(--card));
 }
 .assembly button {
   cursor: pointer;
@@ -26,8 +22,13 @@
   position: relative;
   min-width: 0;
   min-height: min(63vh, 560px);
-  background: radial-gradient(ellipse at 48% 45%, #2d3945 0%, #1c2631 48%, #11171e 98%);
-  border-right: 1px solid #ffffff18;
+  background: radial-gradient(
+    ellipse at 48% 45%,
+    hsl(var(--secondary)) 0%,
+    hsl(var(--secondary)) 48%,
+    hsl(var(--card)) 98%
+  );
+  border-right: 1px solid hsl(var(--foreground) / 9%);
 }
 .assembly-stage canvas {
   position: absolute;
@@ -69,10 +70,10 @@
 .assembly .assembly-reset {
   width: 34px;
   height: 34px;
-  border: 1px solid #ffffff23;
+  border: 1px solid hsl(var(--foreground) / 14%);
   border-radius: 8px;
   justify-content: center;
-  background: #11171ebd;
+  background: hsl(var(--background) / 74%);
 }
 .assembly-hint,
 .assembly-error {
@@ -81,11 +82,11 @@
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
-  color: #d6e2ed;
-  background: #10151cd9;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background) / 85%);
   font-size: 12px;
   padding: 6px 12px;
-  border: 1px solid #ffffff14;
+  border: 1px solid hsl(var(--foreground) / 8%);
   border-radius: 18px;
   white-space: nowrap;
 }
@@ -108,7 +109,7 @@
 .assembly-measures span,
 .assembly-note,
 .assembly-section span {
-  color: #b9c2cc;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 .assembly-measures strong {
@@ -120,7 +121,7 @@
 }
 .assembly-steps {
   padding: 14px 0;
-  border-block: 1px solid #ffffff1f;
+  border-block: 1px solid hsl(var(--foreground) / 12%);
 }
 .assembly-section strong {
   font-weight: 600;
@@ -131,21 +132,21 @@
 }
 .assembly-play button {
   justify-content: center;
-  background: #f6d395;
-  color: #161616;
+  background: hsl(var(--warning));
+  color: hsl(var(--background));
   width: 30px;
   height: 30px;
   border-radius: 50%;
 }
 .assembly .assembly-play input {
-  accent-color: #f6d395;
+  accent-color: hsl(var(--warning));
   min-width: 0;
   flex: 1;
   cursor: pointer;
 }
 .assembly-section button {
   font-size: 12px;
-  color: #f6d395;
+  color: hsl(var(--warning));
 }
 .assembly-part {
   gap: 4px;
@@ -158,11 +159,11 @@
 }
 .assembly .assembly-part button:hover:not(:disabled),
 .assembly-reset:hover {
-  background: #ffffff10;
+  background: hsl(var(--foreground) / 6%);
 }
 .assembly .assembly-part button[aria-pressed='true'] {
-  color: #f8d28f;
-  background: #ffcc761b;
+  color: hsl(var(--warning));
+  background: hsl(var(--warning) / 11%);
 }
 .assembly-part button:first-child {
   flex: 1;
@@ -175,7 +176,7 @@
 .assembly-part span {
   margin-left: auto;
   font-size: 12px;
-  color: #c1c8ce;
+  color: hsl(var(--muted-foreground));
 }
 .assembly-note {
   line-height: 1.55;
@@ -185,13 +186,13 @@
   justify-content: center;
   gap: 8px;
   font-weight: 600;
-  background: #f3f4f5;
-  color: #1b2027;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   padding: 11px;
   border-radius: 8px;
 }
 .assembly .assembly-export:hover {
-  background: #f6d395;
+  background: hsl(var(--warning));
 }
 @media (max-width: 740px) {
   .assembly {

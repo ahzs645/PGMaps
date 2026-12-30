@@ -32,6 +32,7 @@ export interface RunPiece {
   rating: Rating | null
   line: GroundPoint[]
   state: RunState | null
+  conditions?: SkiRun['parts'][number]['conditions']
   /** The name on the map: the run's, and its section where the resort has more than one. */
   label: string
 }
@@ -68,8 +69,14 @@ function rowsFor(run: SkiRun, report: RunReport | null) {
  * closed: being wrong that way round is the safe one.
  */
 export function runPieces(run: SkiRun, report: RunReport | null): RunPiece[] {
-  const rows = rowsFor(run, report)
   const name = run.name ?? ''
+  if (run.nordicTrail) {
+    return run.parts.map(({ rating, line, conditions }) => {
+      const status = conditions?.status
+      return { rating, line, conditions, state: status === 'open' || status === 'closed' ? status : null, label: name }
+    })
+  }
+  const rows = rowsFor(run, report)
   return run.parts.flatMap(({ rating, line }): RunPiece[] => {
     if (rows.length < 2) {
       const row = rows[0]

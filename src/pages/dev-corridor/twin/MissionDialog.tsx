@@ -143,7 +143,6 @@ export function MissionDialog() {
       : null
   return (
     <PanelDialog
-      theme="dark"
       open
       onOpenChange={(open) => !open && close()}
       title="New mission"

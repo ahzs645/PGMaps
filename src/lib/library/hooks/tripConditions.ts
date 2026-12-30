@@ -1,17 +1,16 @@
 import { forecastUrl, readForecast } from '../../mapApps/localWeather'
+import { activeFiresUrl } from '../../feeds/services'
 import { nearestSegment } from '../../routeTools/edit'
 import type { LngLat } from '../../routeTools/geometry'
 import { clock } from '../hikeTrip'
 
-const fireUrl =
-  'https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/BCWS_ActiveFires_PublicView/FeatureServer/0/query?where=FIRE_STATUS+%3C%3E+%27Out%27&outFields=*&outSR=4326&f=geojson'
 async function get(url: string, signal: AbortSignal) {
   const r = await fetch(url, { signal, cache: 'no-store' })
   if (!r.ok) throw Error()
   return r.json()
 }
 async function fires(points: LngLat[], signal: AbortSignal) {
-  const data = await get(fireUrl, signal)
+  const data = await get(activeFiresUrl(), signal)
   if (!Array.isArray(data.features) || data.exceededTransferLimit || data.properties?.exceededTransferLimit)
     throw Error()
   const found: string[] = []

@@ -2,7 +2,9 @@
 
 [The corridor twin](/dev/corridor) watches B.C. power lines and pipelines through events that happened. Each place is a replay: a clock stops at a stated hour, everything before it is the public record, and everything after it is simulated from that hour with the weather forecast of that day. Never use it to dispatch a crew, order an evacuation or judge a pipe, slope or clearance.
 
-The four line studies are places in the twin. Their first screens still open at `?view=prince-george`, `mcbride`, `lidar` and `fire`, but nothing links to them. See [their notes](corridor-data.md).
+The four line studies are places in the twin. Their first screens still open at `?view=prince-george`, `mcbride`, `lidar` and `fire`. Choose **Transmission lines** in **Explore BC maps** for the Prince George line, then change studies in the site list. See [their notes](corridor-data.md).
+
+The folded map in the sidebar opens **Explore BC maps**. On phones, choose **More**. The menu opens [Live city](corridor-live-city.md), the [BC maps, site screening and tabletop models](corridor-views.md). These pages have independent clocks and sources. A current reading in Prince George has no effect on a replay or simulated outlook.
 
 ## The replays
 

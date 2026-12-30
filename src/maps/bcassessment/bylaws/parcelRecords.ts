@@ -1,6 +1,8 @@
+import { normalizeStreet, parseCivicAddress, streetWords, type Address } from '@/lib/geo/civicAddress'
+export { parseCivicAddress } from '@/lib/geo/civicAddress'
+import { CITY_OPEN_DATA } from '@/lib/feeds/services'
 import type { BylawLink } from './sources'
 
-const openData = 'https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services'
 const commonFields = ['FolderNumber', 'Type', 'Status', 'Address', 'StreetName', 'DateCompleted']
 const sources = {
   permit: {
@@ -21,7 +23,6 @@ const sources = {
 } as const
 type RecordKind = keyof typeof sources
 type Attributes = Record<string, unknown>
-type Address = { number: number; street: string; unit?: string }
 export interface CivicParcelCandidate {
   pid: string
   aliases: string[]
@@ -57,38 +58,6 @@ export const CITY_PROPERTY_RECORDS: BylawLink = {
 const asText = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().toUpperCase() : '')
 const safeValue = (value: string) => "'" + value.replace(/'/g, "''") + "'"
 
-const streetWords: Record<string, string> = {
-  STREET: 'ST',
-  ROAD: 'RD',
-  AVENUE: 'AVE',
-  DRIVE: 'DR',
-  CRESCENT: 'CRES',
-  CR: 'CRES',
-  PLACE: 'PL',
-  BOULEVARD: 'BLVD',
-  HIGHWAY: 'HWY',
-  COURT: 'CRT',
-  CT: 'CRT',
-  LANE: 'LN',
-  TERRACE: 'TER',
-  CLOSE: 'CL',
-  CIRCLE: 'CIR',
-  WAY: 'WAY',
-  NORTH: 'N',
-  SOUTH: 'S',
-  EAST: 'E',
-  WEST: 'W',
-}
-
-function normalizeStreet(value: string) {
-  const words = value.toUpperCase().trim().replace(/\./g, '').split(/\s+/)
-  const last = words.length - 1
-  for (const i of [last - 1, last]) {
-    if (i > 0 && streetWords[words[i]]) words[i] = streetWords[words[i]]
-  }
-  return words.join(' ')
-}
-
 function streetVariants(street: string) {
   const words = street.split(' ')
   const final = words.length - 1
@@ -101,19 +70,6 @@ function streetVariants(street: string) {
     (paths, next) => paths.flatMap((path) => next.map((word) => [path, word].filter(Boolean).join(' '))),
     [''],
   )
-}
-
-export function parseCivicAddress(value: string): Address | null {
-  const match = value
-    .toUpperCase()
-    .trim()
-    .replace(/[, ]+PRINCE GEORGE(?:[, ]+B\.?C\.?)?(?:\s+[A-Z]\d[A-Z] ?\d[A-Z]\d)?$/, '')
-    .match(
-      /^(?:(?:UNIT|APT|SUITE|STE|#)\s*([A-Z0-9]+)\s*[- ]+|(\d+[A-Z]?)\s*(?:-\s*|\s+(?=\d+\s)))?(\d+)\s+([A-Z0-9][A-Z0-9 .'-]*)$/,
-    )
-  if (!match || Number(match[3]) === 0) return null
-  const unit = match[1] || match[2]
-  return { number: Number(match[3]), street: normalizeStreet(match[4]), ...(unit ? { unit } : {}) }
 }
 
 function matchesAddress(a: Address, b: Address) {
@@ -241,7 +197,7 @@ function rowRecord(kind: RecordKind, row: Attributes, addresses: Address[], lega
     status: asText(row.Status) || null,
     address: [row.Address, street].filter(Boolean).join(' '),
     basis: description ? 'legal-description' : 'civic-address',
-    source: { label: 'City record', url: `${openData}/${sources[kind].service}/query?${params}` },
+    source: { label: 'City record', url: `${CITY_OPEN_DATA}/${sources[kind].service}/query?${params}` },
   }
 }
 
@@ -259,7 +215,7 @@ export async function readParcelRecords(
   return Promise.all(
     (Object.keys(sources) as RecordKind[]).map(async (kind): Promise<ParcelRecordFeed> => {
       const { label, service, fields } = sources[kind]
-      const source = `${openData}/${service}`
+      const source = `${CITY_OPEN_DATA}/${service}`
       const empty: ParcelRecordFeed = { kind, label, source, version: null, readAt, status: 'unavailable', records: [] }
       const clauses = new Set(
         parsed.map(

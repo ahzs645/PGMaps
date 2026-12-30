@@ -49,7 +49,7 @@ export function hillTours(hill: SkiHill, items: readonly SkiItem[], name: string
   const noun = lineNoun(hill)
   const of = <T extends SkiItem['type']>(type: T) => items.filter((item): item is Of<T> => item.type === type)
   const lifts = of('lift')
-  const runs = of('run')
+  const runs = of('run').filter(({ run }) => !run.nordicTrail?.route)
   const named = runs.some(({ run }) => run.name) ? runs.filter(({ run }) => run.name) : runs
   const heights = (hill.runs.length ? hill.runs : hill.lifts).flatMap(({ topM, bottomM }) => [topM, bottomM])
   const count = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`
@@ -80,7 +80,7 @@ export function hillTours(hill: SkiHill, items: readonly SkiItem[], name: string
   const longest = most(named, ({ run }) => run.lengthM)
   const steepest = range ? undefined : most(named, ({ run }) => run.steepestGrade ?? 0)
   const lit = most(
-    named.filter(({ run }) => run.parts.some((part) => part.lit)),
+    named.filter(({ run }) => run.nordicTrail?.lit ?? run.parts.some((part) => part.lit)),
     ({ run }) => run.lengthM,
   )
   const glade = most(
@@ -89,7 +89,7 @@ export function hillTours(hill: SkiHill, items: readonly SkiItem[], name: string
   )
   const highlights = [
     highest && liftStop(highest, 'The biggest climb: '),
-    longest && runStop(longest, `The longest ${hill.nordic ? 'section' : noun}:`),
+    longest && runStop(longest, `The longest ${noun}:`),
     steepest && runStop(steepest, 'The steepest:'),
     lit && runStop(lit, 'Mapped as lit after dark:'),
     glade && { item: glade.id, title: glade.title, caption: `${glade.subtitle}.` },
@@ -121,7 +121,7 @@ export function hillTours(hill: SkiHill, items: readonly SkiItem[], name: string
     {
       id: 'ratings',
       label: 'Easiest to hardest',
-      description: `The longest ${hill.nordic ? 'section' : noun} of each rating`,
+      description: `The longest ${noun} of each rating`,
       stops: [whole, ...ratings],
     },
   ]

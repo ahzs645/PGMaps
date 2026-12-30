@@ -41,7 +41,6 @@ export default function AssemblyDialog({ index, terrain, onClose }: Props) {
   const design = support.design === 'delta' ? 'Delta frame' : support.design === 'lattice' ? 'Lattice tower' : 'Pole'
   return (
     <DialogShell
-      theme="dark"
       size="xl"
       title={title + ' · ' + design}
       subtitle={name + ' / ' + ground.source}

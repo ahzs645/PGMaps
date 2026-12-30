@@ -230,7 +230,6 @@ export function MissionsPage() {
           controls={null}
           showLoadingOverlay={false}
           styles={styles}
-          theme="dark"
           dragRotate={false}
           pitchWithRotate={false}
         >
