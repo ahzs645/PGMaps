@@ -10,6 +10,7 @@
  * Only the separately loaded forestry editor needs the road engine to fit and issue a new road.
  */
 export {
+  fieldPlacemarkId,
   FIELD_CHECK_KINDS,
   FIELD_PACK_TICK_M,
   FIELD_REVIEW_LIMITS,

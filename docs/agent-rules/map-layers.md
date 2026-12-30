@@ -11,6 +11,16 @@
 - The IEA explorer streams power lines as vector tiles. Leave the two fibre files and the hub file independent of the camera. Fetching them on each pan would reload the full networks and clear the map. Test with `scripts/map-loading/setups/iea-data-centres.mjs` after `npm run projects:iea`.
 
 - Ski conditions reuse one `MapImageLayer` below the trails. Keep the packaged grid independent of the camera and update the same image on an hour or layer change. Test with `scripts/map-loading/setups/ski-conditions.mjs`. Never fill gaps in model snowfall from adjacent cells or infer a lift opening from a mapped lift.
+- Ski trail maps keep one `MapImageLayer` and the last complete drawing while the next picture, poster or square sign loads. Terminate a superseded painter and enable export only for the requested sheet, direction and edits. Keep personal additions out of the shared painting cache. Check with `scripts/map-loading/setups/ski-poster.mjs`.
+
+- In the mission workbench Earth panel, keep vector sources in place during
+  time playback. Filter the indexed places and switch image visibility.
+  Rebuilding the source on each frame makes a large time series disappear
+  while MapLibre tiles it again. Re-evaluate local SuperOverlay regions on
+  move end and retain the parent image as more detailed tiles load.
+  Keep the image layer mounted on a NetworkLink refresh. Decode the new
+  pixels before swapping them with their corners. Removing the previous
+  layer broke the refresh in `scripts/map-loading/setups/mmgis-linked-overlay.mjs`.
 
 - In Sentinel-2 Lab, keep the last complete scene and comparison together while a replacement loads. Identify the displayed choice and withhold the download until the new pair is ready so an export cannot describe the wrong map. Check both layers with `scripts/map-loading/setups/sentinel-lab.mjs`.
 
@@ -33,7 +43,10 @@
 - Test the property path with `scripts/map-loading/setups/property-inventory.mjs`. Read the selected rasters and model on Run only. Camera changes and thematic switches reuse that result.
 
 - On the UNBC web map keep the prepared exteriors and each building's current floor mounted across zooms. Let each floor control its own exterior. Unmounting them when the main floor opened left a gap on zoom-out and repeated the roof downloads. Check with `scripts/map-loading/setups/indoor-maps.mjs` and `indoor-sport.mjs`.
+- On 3D ground keep labels and custom layers out of the run of flat layers: each one between them costs another 21 MB texture for every tile on show. For touch screens pass `movingTextureSize` to `MapTerrain`. A custom layer's `onAdd` must not throw when `gl.isContextLost()`. See [graphics memory on a phone](../indoor-maps.md#graphics-memory-on-a-phone).
 - Never redraw all of the UNBC map's outdoor pieces because one height changed. Every zoom reads the ground from other tiles, so go through `thingDrawer` with `groundSlack` (`standing.ts`), and give an open floor its copy through `standingPieces`, which makes it on demand. Drawing everything twice at each `idle` stalled the map for 129 to 149 ms on a desktop.
+- Code that runs on a map's every `render` or `move` takes its size from the toolkit's `mapSize(map)` (`map/map-size`), never from `clientWidth` or `getBoundingClientRect`: markers have just moved, so each such read makes the browser work out the page's styles again in the middle of the frame. A layer that reads the 3D ground's heights at `idle` asks `groundChanges(map)` (`map/map-ground`) first, one for each reader, because a map is often idle twice after one move. Whatever else it depends on (the zoom, its own data) it still checks itself.
+- On the UNBC web map work the ground's tiles out in `groundTiles.worker.ts`, and change them for an open floor only once the map stands still (`openGround`). Both ran on the page in the middle of a zoom: two tasks of 94 and 55 ms held the page while the 200 ms zoom went on by the clock, so it arrived in one jump.
 - On a UNBC floor change keep the last floor until the new one is opaque, then fade it (`floorReplaced`). The floors differ in outline, so removing it at once changed up to 7% of the map's pixels in one frame. Start the campus map's camera moves through `campusFlight.ts`, never a bare `easeTo` to a place: Plan or 3D pressed on the way, or a phone's panel closing, otherwise stops the map short of it.
 - Keep the active UNBC instruction when previewing either landing. Use `useLanding` on both clients so a manual choice cancels the automatic floor change. Draw only the matching floor of the transfer, and pair a following segment only within the same indoor leg. Check Lift 10 West with [the transfer setup](../map-layer-loading.md#unbc-campus).
 - Work out a UNBC floor only through `mainFloorAtom` (`state/mainFloor.ts`), never in a render or an effect: in one go it holds a phone for up to a second and a half. Its builders are generators named `…Steps` that pause (`pause.ts`), driven by `runCooperatively`; a new loop over a floor's corners needs its own `yield`. The names without `Steps` run the same work at once, for Field, the campus walk and tests. No floor is built before the materials it will wear are read, or it is built twice.

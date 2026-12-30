@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { ToggleChip } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
+import type { Match } from '@/lib/drillholes/formations'
 import { formatGrade, metalToShow, samplesOf, scaleOf } from '@/lib/drillholes/grades'
 import { bestIntervals, BRIDGE_M, usefulCutoffs } from '@/lib/drillholes/intervals'
+import { rockDepth } from '@/lib/drillholes/layers'
 import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { LogStrip } from './LogStrip'
 import type { Pointing } from './pointing'
@@ -22,6 +24,8 @@ export function DepthLog({
   onMetal,
   mark,
   onMark,
+  matches,
+  rock = hole.site.underground ? null : rockDepth(hole.log),
 }: {
   hole: HoleData & { site: Site }
   rocks: RockColors
@@ -31,6 +35,10 @@ export function DepthLog({
   onMetal: (metal: number) => void
   mark: number | null
   onMark: (depth: number) => void
+  /** The unit of each entry of the log, once the layers ask for them. */
+  matches: readonly (Match | null)[] | null
+  /** Where rock starts, in metres down the hole, when a study says; otherwise read off the log. */
+  rock?: number | null
 }) {
   const { site, log, assays } = hole
   const available = METALS.map((_, metal) => metal).filter((metal) =>
@@ -62,6 +70,9 @@ export function DepthLog({
           <p className="mt-2">
             With all metals, each is drawn to its own highest sample, to show which rise together. Press a metal’s name
             to see it alone.
+          </p>
+          <p className="mt-2">
+            The dashed line is where rock starts: the end of the overburden or casing logged from the surface.
           </p>
           <p className="mt-2">
             Best intervals are lengths along the hole, not true thickness. Up to {BRIDGE_M} m of lower rock can be
@@ -101,6 +112,8 @@ export function DepthLog({
               length={Math.max(1, site.length ?? 0, deepest)}
               deepest={deepest}
               log={log}
+              rock={rock}
+              matches={matches}
               id={site.id}
               rocks={rocks}
               pointing={pointing}

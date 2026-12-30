@@ -13,7 +13,9 @@ import {
   type SkiHill,
 } from '../skiHill'
 import type { PictureLine, TrailPicture } from '../trailMap'
-import { stretchesOf } from './paint'
+import { SIGN_SIDE } from './messages'
+import type { Page } from './page'
+import { stretchesOf, type Scenery } from './paint'
 import type { Box, Lettering, Pen, Point } from './pen'
 
 const INK = '#16202b'
@@ -126,6 +128,49 @@ const lengths = (path: readonly Point[]) => {
   return at
 }
 
+/** Keep a long user label inside the sign's frame, including on a short trail near either edge. */
+export function signLabel(pen: Pen, name: string, x: number, y: number, size: number, color: string) {
+  const inset = 120 + pen.width(name, size) / 2
+  pen.write(
+    name,
+    Math.max(inset, Math.min(SIGN_SIDE - inset, x)),
+    Math.max(129, Math.min(SIGN_SIDE - 220, y)),
+    size,
+    color,
+    5,
+    'center',
+  )
+}
+
+/** Keep the same lettering and badges for a line the reader draws on their copy. */
+export function writeSketch(pen: Pen, path: Point[], name: string, color: string, rating: Rating | null) {
+  if (path.length < 2) return
+  const at = lengths(path)
+  const length = at[at.length - 1]
+  if (!length) return
+  const badge = rating ? 29 : 0
+  for (const size of [22, 19, 16]) {
+    const from = (length - badge - pen.width(name, size)) / 2
+    const fit = along(pen, name, size, path, at, from, badge)
+    if (!fit || fit.bend > 0.45) continue
+    pen.stroke(
+      fit.letters.map(({ x, y }) => [x, y]),
+      '#ffffff',
+      size * 0.55,
+    )
+    pen.along(fit, size, color, true)
+    if (rating) pen.badge(rating, ...fit.start, size)
+    return
+  }
+  const i = at.findIndex((d) => d >= length / 2)
+  const [a, b] = path[i - 1]
+  const t = (length / 2 - at[i - 1]) / (at[i] - at[i - 1])
+  const x = a + (path[i][0] - a) * t
+  const y = b + (path[i][1] - b) * t
+  signLabel(pen, name, x, y - 20, 19, color)
+  if (rating) pen.badge(rating, x, y, 21)
+}
+
 function bestLettering(
   pen: Pen,
   taken: Taken,
@@ -170,6 +215,7 @@ export function drawLines(
   h: number,
   size: number,
   elsewhere: ReadonlySet<string> = new Set(),
+  sign = false,
 ) {
   const width = size * 0.24
   if (lines.boundary)
@@ -187,11 +233,14 @@ export function drawLines(
       line,
       id: run.id,
       slow: run.slow,
+      park: run.park,
       rating: run.parts[i].rating,
     })),
   )
-  for (const { line, slow } of runs)
-    if (slow) for (const part of stretchesOf(line)) pen.stroke(part, SLOW_COLOR, width * 4.6, [], 0.75)
+  for (const { line, slow, park } of runs)
+    if (slow || (sign && park))
+      for (const part of stretchesOf(line))
+        pen.stroke(part, slow ? SLOW_COLOR : AREA_COLORS.park, width * 4.6, [], 0.75)
   for (const { line, rating, id } of runs)
     if (!elsewhere.has(id))
       for (const part of hiddenOf(line, w, h))
@@ -241,6 +290,7 @@ export function writeNames(
   lines: Lines,
   size: number,
   elsewhere: ReadonlySet<string> = new Set(),
+  sign = false,
 ): string[] {
   const claim = ({ boxes }: Lettering) => boxes.forEach((box) => taken.addBox(box))
   hill.lifts.forEach((lift, i) => {
@@ -270,7 +320,8 @@ export function writeNames(
     .sort((a, b) => a.long - b.long)
   for (const { run, owner, stretches, long } of runs) {
     const rating = hardest(hill, run.id)
-    if (!run.name) {
+    const label = run.name ?? (sign && run.park ? AREA_LABELS.park : null)
+    if (!label) {
       const path = stretches.reduce((a, b) => (b.length > a.length ? b : a))
       const [x, y] = path[path.length >> 1]
       const box = { x: x - size / 2, y: y - size / 2, w: size, h: size }
@@ -280,7 +331,7 @@ export function writeNames(
       }
       continue
     }
-    const name = run.name.toUpperCase()
+    const name = sign ? label : label.toUpperCase()
     const written: Point[] = []
     // A long run is named again further on.
     for (let again = 0; again < Math.max(1, Math.min(4, Math.floor(long / 850))); again++) {
@@ -321,7 +372,7 @@ export function writeNames(
     })
     const spot = spots.reduce((a, b) => (b.cost < a.cost ? b : a))
     if (spot.cost > 45) {
-      missed.push(run.name)
+      missed.push(label)
       continue
     }
     const { box } = spot
@@ -382,6 +433,29 @@ export interface Landmark {
   y: number
 }
 
+/** Name the visible part of each road, after the runs and lift stations have had their choice of space. */
+export function writeRoads(pen: Pen, taken: Taken, roads: Scenery['roads'], page: Page, rim: Path2D, size: number) {
+  const written = new Set<string>()
+  for (const { line, name } of roads) {
+    if (!name || written.has(name)) continue
+    const paths: Point[][] = []
+    for (const stretch of stretchesOf(page.path(line))) {
+      let inside = false
+      for (const point of stretch) {
+        const fits = pen.ink.isPointInPath(rim, ...point)
+        if (fits && !inside) paths.push([])
+        if (fits) paths[paths.length - 1].push(point)
+        inside = fits
+      }
+    }
+    const best = bestLettering(pen, taken, name, size, paths, 0, 0, [])
+    if (!best || best.cost > 8) continue
+    pen.along(best.lettering, size, '#575049', true)
+    best.lettering.boxes.forEach((box) => taken.addBox(box))
+    written.add(name)
+  }
+}
+
 const metres = (m: number) => `${Math.round(m).toLocaleString('en-CA')} m`
 
 /** Boxes with a landmark's name and height, each off to the side with a line to its place. */
@@ -412,7 +486,7 @@ export function writeCallouts(pen: Pen, taken: Taken, landmarks: readonly Landma
 
 export const KEY_ROW = 34
 type KeyEntry = { label: string; draw: (x: number, y: number) => void }
-function keyEntries(pen: Pen, hill: SkiHill): KeyEntry[] {
+function keyEntries(pen: Pen, hill: SkiHill, sign: boolean): KeyEntry[] {
   const ratings = new Set(hill.runs.flatMap(({ parts }) => parts.map(({ rating }) => rating)))
   const line = (x: number, y: number, color: string, width = 5, dash: number[] = [], opacity = 1) =>
     pen.stroke(
@@ -436,26 +510,33 @@ function keyEntries(pen: Pen, hill: SkiHill): KeyEntry[] {
     ...RATINGS.filter(({ id }) => ratings.has(id)).map(({ id, label }) => run(id, label)),
     ...(ratings.has(null) ? [run(null, 'Not rated')] : []),
     ...(hill.lifts.length ? [{ label: 'Lift', draw: (x: number, y: number) => line(x, y, LIFT_COLOR) }] : []),
-    ...(hill.approximateExtent
+    ...(!hill.boundary.length || (hill.approximateExtent && !sign)
       ? []
-      : [{ label: 'Ski area boundary', draw: (x: number, y: number) => line(x, y, BOUNDARY_COLOR, 4, [12, 7]) }]),
+      : [
+          {
+            label: hill.approximateExtent ? 'Approximate model extent' : 'Ski area boundary',
+            draw: (x: number, y: number) => line(x, y, BOUNDARY_COLOR, 4, [12, 7]),
+          },
+        ]),
     ...(hill.runs.some(({ slow }) => slow)
       ? [{ label: 'Slow zone', draw: (x: number, y: number) => line(x, y, SLOW_COLOR, 18) }]
       : []),
-    ...(hill.areas.some(({ kind }) => kind === 'park')
+    ...(hill.areas.some(({ kind }) => kind === 'park') || (sign && hill.runs.some((run) => run.park))
       ? [{ label: AREA_LABELS.park, draw: (x: number, y: number) => line(x, y, AREA_COLORS.park, 18, [], 0.5) }]
       : []),
     { label: 'Behind the ridge', draw: (x, y) => line(x, y, '#475569', 4, [4, 8]) },
   ]
 }
-export const keyHeight = (pen: Pen, hill: SkiHill) => Math.ceil(keyEntries(pen, hill).length / 2) * KEY_ROW + 36
+export const keyHeight = (pen: Pen, hill: SkiHill, sign = false) =>
+  Math.ceil(keyEntries(pen, hill, sign).length / 2) * KEY_ROW + (sign ? 82 : 36)
 
-export function drawKey(pen: Pen, hill: SkiHill, box: Box) {
-  const entries = keyEntries(pen, hill)
+export function drawKey(pen: Pen, hill: SkiHill, box: Box, sign = false) {
+  const entries = keyEntries(pen, hill, sign)
+  if (sign) pen.write('LEGEND', box.x + box.w / 2, box.y + 34, 28, INK, 0, 'center')
   const rows = Math.ceil(entries.length / 2)
   entries.forEach(({ label, draw }, i) => {
     const x = box.x + 26 + Math.floor(i / rows) * (box.w / 2 - 6)
-    const y = box.y + 18 + ((i % rows) + 0.5) * KEY_ROW
+    const y = box.y + (sign ? 64 : 18) + ((i % rows) + 0.5) * KEY_ROW
     draw(x, y)
     pen.write(label, x + 62, y + 1, 20, INK)
   })

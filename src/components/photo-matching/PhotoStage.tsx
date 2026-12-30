@@ -55,7 +55,7 @@ export function PhotoStage({
   // Where the pointer is over either picture set side by side, as a share of the picture: marked on both.
   const [cursor, setCursor] = useState<FramePoint | null>(null)
   const { zoomView, setZoomView, zoomed, photoStyle } = comparison
-  const { view, guides, clip, pick } = scene
+  const { view, guides, clip, pick, over } = scene
   const turns = TURNS.includes(mode) && !zoomed
   const touch = useMediaQuery('(pointer: coarse)')
   const [armed, setArmed] = useState(false)
@@ -150,6 +150,7 @@ export function PhotoStage({
                     aria-hidden
                   />
                 )}
+                {over?.(which)}
               </div>
             </ZoomPan>
           ))}
@@ -195,6 +196,7 @@ export function PhotoStage({
               {mode === 'swipe' && view && <PhotoDivider {...comparison} />}
             </div>
           </div>
+          {over?.(mode === 'view' ? 'model' : 'photo')}
         </div>
       </ZoomPan>
       {turnButton}

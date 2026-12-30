@@ -67,9 +67,9 @@ export class Pen {
     draw()
     this.ops.push({ op: 'endGroup' })
   }
-  picture(url: string, { x, y, w, h }: Box, width: number, height: number) {
+  picture(url: string, { x, y, w, h }: Box, width: number, height: number, format: 'JPEG' | 'PNG' = 'JPEG') {
     const [left, top] = this.to([x, y])
-    const image = { kind: 'url' as const, url, format: 'JPEG' as const, width, height }
+    const image = { kind: 'url' as const, url, format, width, height }
     this.ops.push({ op: 'image', x: left, y: top, w: w * this.points, h: h * this.points, image })
   }
 

@@ -22,11 +22,11 @@ browser kept itself, which stay as they were.
 
 The server also has the page itself, at `https://<address>/dev/indoor-maps?view=photos`. Nothing has to be joined there.
 
-| Part | Where |
-| --- | --- |
-| The server: one file, Node only | `scripts/photo-library-server/server.mjs` |
-| Putting it on a cluster, and updating it | `scripts/photo-library-server/deploy.mjs` (`npm run photo-server`) |
-| The page's side of it | `src/pages/dev-indoor-maps/photos/photoServer.ts`, used by `libraryStore.ts`, and `JoinServer.tsx` |
+| Part                                     | Where                                                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| The server: one file, Node only          | `scripts/photo-library-server/server.mjs`                                                          |
+| Putting it on a cluster, and updating it | `scripts/photo-library-server/deploy.mjs` (`npm run photo-server`)                                 |
+| The page's side of it                    | `src/pages/dev-indoor-maps/photos/photoServer.ts`, used by `libraryStore.ts`, and `JoinServer.tsx` |
 
 ## Bring in new features
 
@@ -37,10 +37,10 @@ are real ones.
 
 The page that the server itself shows is the public one as well, unless you send it another:
 
-| Command | What it does |
-| --- | --- |
-| `npm run photo-server` | builds the page as it is in your checkout, committed or not, and sends it with `server.mjs` |
-| `npm run photo-server -- --public` | sends `server.mjs` alone, and shows the public page from then on |
+| Command                            | What it does                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| `npm run photo-server`             | builds the page as it is in your checkout, committed or not, and sends it with `server.mjs` |
+| `npm run photo-server -- --public` | sends `server.mjs` alone, and shows the public page from then on                            |
 
 Use the first to let others try something that is not on `main` yet. Such a page stays as it was sent, so go back with
 `--public` when it is released: until then the server goes on showing the old page, however many releases follow. Only files the server does not have are sent. Run either one when `server.mjs` itself
@@ -152,6 +152,13 @@ The folder is a COLMAP one: `images/` without lens distortion, and `sparse/0/`. 
 - The Google sign-in is kept on its own disk. Of the photo server's disk it sees the 3D views only.
 - The photos of a job are sent to Google while it runs.
 - The Colab command is held at 0.7.5: later ones keep the sign-in in the system's keyring, which a container has none of.
+
+## Corrections people asked for
+
+People mark photos on the page that need correction, with a comment and notes on the picture. `npm run photo-corrections -- list`
+shows them, `get <folder>` fetches what is needed to work on them, and `answer <id> --text "…" --go` sends back what was done. The
+address comes from `PHOTO_SERVER_NAME` in `.env.local`. It backs up each record before it changes it, and refuses a folder inside the
+repository. See [Corrections](indoor-maps.md#corrections).
 
 ## Matching many photos at once on the cluster
 

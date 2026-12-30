@@ -155,8 +155,11 @@ export function floorMesh(
         gl.deleteShader(shader)
       }
       gl.linkProgram(program)
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        // The graphics context went while the floor was added. It is added again on the next one.
+        if (gl.isContextLost()) return
         throw Error(gl.getProgramInfoLog(program) ?? 'The floor could not be drawn')
+      }
       const vao = gl.createVertexArray()!
       gl.bindVertexArray(vao)
       const attribute = (

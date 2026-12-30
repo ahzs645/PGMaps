@@ -18,6 +18,7 @@ import { spotText } from '../photos/sight'
 import { readSpot, spotAddress, spots, type Spot } from './address'
 import { aimed, firstHit } from './aim'
 import { listen, STICK } from './controls'
+import { seatShows } from './seats'
 import {
   WALK_CONDITIONS,
   WALK_CONDITIONS_KEY,
@@ -52,6 +53,8 @@ interface Stage {
   dispose: () => void
 }
 type OwnStage = ReturnType<typeof createWalkStage>
+/** The month that the light is of: today's, unless a date was chosen. */
+const monthOf = ({ moment }: ResolvedLight) => new Date(moment.instant).getMonth() + 1
 /** Where someone is on their way to on a floor: the other end of a door, a stair or a lift, or a spot. */
 type Going = { floor: Storey; way: IndoorWay; walked?: boolean } | { floor: Storey; spot: Spot }
 /** The lens, degrees from top to bottom, as each stage has it. */
@@ -69,6 +72,7 @@ function setDown(spot: Spot, world: World, feet: ReturnType<typeof footing>): Wa
   return standing([x, feet.under(x, z, ground.under(x, z, 900, 0, 300) ?? 760, 0.6) ?? 760, z], spot.bearing)
 }
 
+const slabAt = (floor: Storey, x: number, z: number) => standsAt(floor, ...drawnSpot(venueOf(floor), [x, z]))
 /** The same on a floor of a building. */
 function setInside(going: Going, feet: ReturnType<typeof footing>, bearing: number): Walker {
   if ('way' in going) {
@@ -79,8 +83,10 @@ function setInside(going: Going, feet: ReturnType<typeof footing>, bearing: numb
     )
   }
   const [x, z] = metres.at([going.spot.lng, going.spot.lat])
-  const slab = standsAt(going.floor, ...drawnSpot(venueOf(going.floor), [x, z]))
-  return standing([x, feet.under(x, z, slab, 1.6, 3) ?? slab, z], going.spot.bearing)
+  const slab = slabAt(going.floor, x, z)
+  const { up } = going.spot
+  const foot = up === undefined ? feet.under(x, z, slab, 1.6, 3) : feet.under(x, z, slab + up, 0.3, 3)
+  return standing([x, foot ?? slab, z], going.spot.bearing)
 }
 
 export default function WalkView() {
@@ -116,10 +122,12 @@ export default function WalkView() {
   const walker = useRef<Walker>(undefined)
   const lit = useRef(light)
   const stages = useRef<Stage[]>([])
+  const ownStage = useRef<OwnStage>(undefined)
   const first = useRef(params.get('at'))
   useEffect(() => {
     lit.current = light
     for (const stage of stages.current) stage.light(light)
+    ownStage.current?.season(monthOf(light))
   }, [light])
   const feet = useMemo(() => world && footing(world.parts, world.footholds), [world])
 
@@ -129,12 +137,15 @@ export default function WalkView() {
   })
   const { indoors, trouble: shutOut } = useIndoors(going?.floor)
   const [near, setNear] = useState<IndoorWay[]>([])
+  const [bySeats, setBySeats] = useState(false)
   const here = useRef<{ rooms?: Indoors; feet?: ReturnType<typeof footing>; ways: readonly IndoorWay[] }>({ ways: [] })
   /** Has the stages show where the viewer is now. */
   const arrange = useRef<() => void>(undefined)
   const [inside, setInsideOf] = useState<Storey>()
   const [theatre, setTheatre] = useState<Theatre>('seats')
   const seats = useRef(theatre)
+  /** Whether a click looks for photos, and so opens no table. */
+  const seeking = useRef(false)
   const goOutside = useCallback(
     (to: (feet: ReturnType<typeof footing>, world: World) => Walker) => {
       if (!world || !feet) return
@@ -220,6 +231,8 @@ export default function WalkView() {
       }
       own?.show(rooms)
       own?.theatre(seats.current)
+      own?.season(monthOf(lit.current))
+      ownStage.current = own
       engineBox.classList.toggle('invisible', needed)
       stages.current = [own, ready && needed ? undefined : engine].filter((stage) => !!stage)
       for (const stage of stages.current) stage.light(lit.current)
@@ -250,7 +263,15 @@ export default function WalkView() {
     settle()
     const watch = new ResizeObserver(fit)
     watch.observe(host)
-    const controls = listen(host, stick.current, knob.current, () => lensOf(host))
+    const controls = listen(
+      host,
+      stick.current,
+      knob.current,
+      () => lensOf(host),
+      (across, up) => {
+        if (!seeking.current && own?.turnTable(across, up)) shown = ''
+      },
+    )
     let frame = 0
     let last = performance.now()
     let shownAt = 0
@@ -297,7 +318,9 @@ export default function WalkView() {
       const at = walker.current
       if (!at) return
       const [lng, lat] = placeOf(at.foot[0], at.foot[2])
-      const address = spotAddress({ lng, lat, bearing: at.bearing, floor: here.current.rooms?.floor })
+      const floor = here.current.rooms?.floor
+      const up = floor && at.foot[1] - slabAt(floor, at.foot[0], at.foot[2])
+      const address = spotAddress({ lng, lat, bearing: at.bearing, floor, up })
       if (address === told) return
       const moved = told !== ''
       told = address
@@ -319,6 +342,7 @@ export default function WalkView() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (!walker.current) return
+      setBySeats(!!ownStage.current?.bySeats(looking(walker.current).eye))
       const found = waysNear(here.current.ways, walker.current.foot)
       nearest.current = found[0]
       setNear((was) => (was.length === found.length && was.every((way, i) => way === found[i]) ? was : found))
@@ -338,6 +362,9 @@ export default function WalkView() {
 
   /** The next click is for the photos of what is there. */
   const [finding, setFinding] = useState(false)
+  useEffect(() => {
+    seeking.current = finding
+  }, [finding])
   const [missed, setMissed] = useState(false)
   const pressed = useRef<[number, number]>(undefined)
   function find(event: { clientX: number; clientY: number }) {
@@ -349,7 +376,8 @@ export default function WalkView() {
     const at = { x: (event.clientX - left) / width, y: (event.clientY - top) / height }
     const view = looking(walker.current)
     const { rooms } = here.current
-    const hit = firstHit((rooms ?? world).parts, view.eye, aimed(view, at, width / height, lensOf(host)))
+    const there = (rooms ?? world).parts.filter(({ id }) => seatShows(id, theatre))
+    const hit = firstHit(there, view.eye, aimed(view, at, width / height, lensOf(host)))
     if (!hit) return setMissed(true)
     const [lng, lat] = placeOf(hit.at[0], hit.at[2])
     setParams({
@@ -409,7 +437,10 @@ export default function WalkView() {
               <Settings2 /> View
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-80 space-y-3">
+          <PopoverContent
+            align="start"
+            className="max-h-[var(--radix-popover-content-available-height)] w-80 space-y-3 overflow-y-auto"
+          >
             <SelectField label="Go to" value="" onValueChange={go}>
               <option value="">Choose a place</option>
               {spots.map(({ id, name }) => (
@@ -477,7 +508,12 @@ export default function WalkView() {
           ) : opening ? (
             <p>Opening {storeyName(going.floor)}…</p>
           ) : (
-            inside && <p>{storeyName(inside)}</p>
+            inside && (
+              <p>
+                {storeyName(inside)}
+                {bySeats && ` · ${touch ? 'Tap' : 'Click'} a seat to open its table or put it away`}
+              </p>
+            )
           )}
         </div>
       )}

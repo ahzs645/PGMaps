@@ -43,6 +43,11 @@ Residuals describe agreement with the selected points, not survey accuracy. Pref
 
 ## Download and continue editing
 
+**Google Earth preview (KMZ)** packages the sampled rectified PNG with a
+KML GroundOverlay. Its WGS84 bounds come from the preview's outer corners.
+Open it in the mission workbench's Earth panel or Google Earth. Keep the
+project file for editing control points and the native output for analysis.
+
 | Action                            | What you receive                                                                                                                                                                                     |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Download edit file**            | Portable JSON containing source identity, native dimensions, point roles, transformation, and notes. Recovered v2 files also retain the native matrix and evidence. Reimport it to continue editing. |

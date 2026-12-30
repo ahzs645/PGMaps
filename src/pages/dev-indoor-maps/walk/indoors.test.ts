@@ -9,7 +9,7 @@ import ground from '../campus-ground.json'
 import { closedDoors, closedFaces, floorDoors } from '../closedBuildings'
 import { mainOpenings } from '../doorOpenings'
 import type { WallDoor } from '../exteriorDoors'
-import { fromHall } from '../hallFrames'
+import { fromHall, type Theatre } from '../hallFrames'
 import { halls } from '../indoorMaterials'
 import { indoorRow } from '../indoorPalette'
 import { venueOf, type Storey } from '../mapFloors'
@@ -26,8 +26,9 @@ import { mainFrame } from './outdoors'
 import type { Part } from './part'
 import type { RoomWindows } from './roomWindows'
 import { solids } from './solid'
-import { seatParts, seatShows } from './seats'
-import { slabOf, standsAt, zeroOf } from './storeys'
+import { NO_SEAT, seatParts, seatShows, tablesShown } from './seats'
+import { stairWells } from './stairWells'
+import { flightShift, slabOf, standsAt, zeroOf } from './storeys'
 import { campusSpot, drawnSpot } from './venueFrames'
 import { doorAhead, facing } from './ways'
 import { buffersOf } from './world'
@@ -134,7 +135,7 @@ describe('a floor for someone who stands on it', () => {
       triangles += positions.length / 9
     }
     expect(triangles).toBeGreaterThan(200_000)
-    expect(triangles).toBeLessThan(520_000)
+    expect(triangles).toBeLessThan(560_000)
   })
 
   it('has a ceiling under Floor 2, with walls up to it', () => {
@@ -292,6 +293,33 @@ describe('the way out of a floor', () => {
     // The walls under its landing end there.
     const [from, to] = [fromHall(garden, 6.4, -2), fromHall(garden, 4.4, -2)].map((at) => spot(...at))
     expect(between(built['2'], from, to, ground.floor1 + 5)).toEqual([])
+  })
+  it('has the whole roof of the Winter Garden from Floor 1 and from Floor 2', () => {
+    const garden = halls.find(({ id }) => id === 'winter-garden')!
+    // Beside the skylight over the stairs, and past its end.
+    for (const at of [
+      [8, 3],
+      [11, 0.5],
+      [11, -3],
+    ])
+      for (const of of [parts, built['2']]) {
+        const [x, z] = spot(...fromHall(garden, at[0], at[1]))
+        const boards = levels('halls', x, z, of).filter((height) => height > 9)
+        expect(boards.length, String(at)).toBeGreaterThan(0)
+        for (const id of ['outside', 'ceiling'])
+          expect(
+            levels(id, x, z, of).filter((height) => height > 6 && height < Math.max(...boards)),
+            `${id} at ${at}`,
+          ).toEqual([])
+      }
+  })
+  it('has nothing under the roof of the Student Street', () => {
+    const street = halls.find(({ id }) => id === 'student-street')!
+    // The drawings of the upper floors have the first exterior's skylight there.
+    for (const t of [-9, -4, 1]) {
+      const [x, z] = spot(...fromHall(street, t, 0.4))
+      expect(levels('glass', x, z).filter((height) => height > 3)).toEqual([])
+    }
   })
 })
 
@@ -684,6 +712,62 @@ describe('a window or an opening between two rooms', () => {
   const third = indoorParts({ floor: '3', drawings, closed, doors, inner })
   const fourth = indoorParts({ floor: '4', drawings, closed, doors, inner })
   const built = { '1': parts, '2': second, '3': third, '4': fourth }
+  it.each([
+    ['1', '2', 19],
+    ['2', '3', 20],
+    ['3', '4', 14],
+  ] as const)('leaves every flight from Floor %s to %s whole, from both ends', (lower, upper, count) => {
+    const wells = stairWells(drawings, upper).filter((well) => well.upper === upper)
+    expect(wells).toHaveLength(count)
+    const [tread, riser] = [indoorRow('stair-tread'), indoorRow('stair-riser')]
+    const gone: string[] = []
+    for (const floor of [lower, upper]) {
+      const by = near(built[floor].filter(({ id }) => id === 'floor'))
+      for (const { foot, head, faces } of wells) {
+        const heights = new Map<string, { want: number; met: boolean }>()
+        for (const [a, b, c] of faces) {
+          // The tops of its steps, not their undersides.
+          if ((b[0] - a[0]) * (c[2] - a[2]) >= (c[0] - a[0]) * (b[2] - a[2])) continue
+          if (a[1] < foot[1] + 0.03 || a[1] > head[1] - 0.03) continue
+          const [x, z] = [0, 2].map((k) => (a[k] + b[k] + c[k]) / 3)
+          const want = a[1] + flightShift(floor, upper, head[0], head[2], a[1])
+          const [step, at] = [a[1].toFixed(2), spot(x, z)]
+          const known = heights.get(step) ?? { want, met: false }
+          known.met ||= levels('floor', ...at, by(...at)).some((y) => Math.abs(y - want) < 0.03)
+          heights.set(step, known)
+        }
+        const all = [...heights.values()].sort((a, b) => a.want - b.want)
+        // Each drawing can have a step where the other has the next one, so one alone is no gap.
+        const ends = [foot, head].map(([, y]) => y + flightShift(floor, upper, head[0], head[2], y))
+        const met = [ends[0], ...all.filter((one) => one.met).map((one) => one.want), ends[1]]
+        const jump = Math.max(...met.slice(1).map((y, i) => y - met[i]))
+        if (!(jump < 0.45))
+          gone.push(`${foot.map((v) => v.toFixed(1)).join()} from Floor ${floor}: ${jump.toFixed(2)} m`)
+      }
+    }
+    expect(gone).toEqual([])
+    // The map gives every second step the colour of the fronts, and then steps look twice as high as they are.
+    const { positions: p, surface } = built[lower].find(({ id }) => id === 'floor')!
+    let tops = 0
+    for (let i = 0; i < p.length; i += 9) {
+      const row = Math.round(surface!.values[i + 2])
+      if (row !== tread && row !== riser) continue
+      const level = Math.max(p[i + 1], p[i + 4], p[i + 7]) - Math.min(p[i + 1], p[i + 4], p[i + 7]) < 0.01
+      if (row === tread) tops++
+      if (row === tread) expect(level).toBe(true)
+    }
+    expect(tops).toBeGreaterThan(100)
+  })
+  it('is open across the atrium of Building 03 from each of its floors', () => {
+    const atrium = halls.find(({ id }) => id === 'mccaffray-atrium')!
+    for (const floor of ['2', '3', '4'] as const)
+      for (const t of [3, 9, 15, 26])
+        for (const height of [10.3, 14.5]) {
+          const up = height + atrium.floors[floor]
+          const [from, to] = [-4.2, 4.2].map((u) => spot(...fromHall(atrium, t, u)))
+          expect(across(built[floor], up, [...from], [...to]), `Floor ${floor}, ${t} m, ${height} m up`).toEqual([])
+        }
+  })
   it.each(['1', '2', '3', '4'] as const)('has no wall in front of its glass on Floor %s', (floor) => {
     const shut: string[] = []
     const by = near(built[floor].filter(({ id }) => ['floor', 'walls', 'glass'].includes(id)))
@@ -855,6 +939,25 @@ describe('a window or an opening between two rooms', () => {
       expect(seatParts.filter((part) => seatShows(part, 'tablets'))).toEqual(['seats', 'tablets-out'])
       expect(seatParts.filter((part) => seatShows(part, 'steps'))).toEqual([])
       expect(seatShows('walls', 'steps')).toBe(true)
+    })
+    it('opens the table of one seat and leaves the others', () => {
+      const [seats, away, open] = seatParts.map((part) => second.find(({ id }) => id === part)!)
+      for (const { ones, positions } of [seats, away, open]) {
+        expect(ones).toHaveLength(positions.length / 9)
+        expect(new Set(ones!.filter((one) => one !== NO_SEAT)).size).toBe(312)
+      }
+      const [put, out] = solids([away, open])
+      const turned = new Set([7])
+      const shown = (theatre: Theatre) =>
+        [put, out].map((part) => [...new Set(tablesShown(part, theatre, turned).ones)].sort((a, b) => a - b))
+      expect(shown('seats').map(({ length }) => length)).toEqual([311, 1])
+      expect(shown('seats')[1]).toEqual([7])
+      expect(shown('tablets').map(({ length }) => length)).toEqual([1, 311])
+      // The corners that show are those of that seat.
+      const { indices } = tablesShown(out, 'seats', turned)
+      const own = [...open.ones!.keys()].filter((i) => open.ones![i] === 7)
+      expect(indices).toHaveLength(3 * own.length)
+      expect(out.positions[3 * indices[0]]).toBeCloseTo(open.positions[9 * own[0]], 3)
     })
   })
   it('has no post of the drawing in the panes of the screen round stair 06-309', () => {

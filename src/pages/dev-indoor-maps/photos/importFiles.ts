@@ -117,7 +117,7 @@ export interface Read {
   /** Records that were here and that a file knew more of. */
   updated: number
   /** Photos whose picture came with these files. */
-  pictured: number
+  pictured: string[]
   problems: string[]
 }
 
@@ -146,7 +146,7 @@ export async function readIntoLibrary(
     signal: AbortSignal
   },
 ): Promise<Read> {
-  const read: Read = { added: 0, updated: 0, pictured: 0, problems: [] }
+  const read: Read = { added: 0, updated: 0, pictured: [], problems: [] }
   const { problems } = read
   const newId = () => crypto.randomUUID()
   const all = await unpacked(files, problems)
@@ -278,7 +278,7 @@ export async function readIntoLibrary(
       read.added++
     }
     if (!room) throw Error('Its place is on the map, but this browser has no room for its picture.')
-    read.pictured++
+    read.pictured.push(id)
   }
 
   const waiting = [...photos]

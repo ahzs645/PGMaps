@@ -2,8 +2,10 @@ import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
 import type { Map as MapGL } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
+import { groundChanges } from '@pgmaps/geo-toolkit/map/map-ground'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { sceneLayer, type SurfacePattern } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import { runCooperatively, runToCompletion } from '../dev-forestry-roads/cooperative'
@@ -37,16 +39,20 @@ import { lngLat } from './mercator'
 import standingGrounds from './standing-grounds.json'
 import { SPORT_SKIRT } from './sportCentre'
 import { groundBeside, likelyGround } from './standingGround'
+import { LOWEST_ROAD, raiseCreekNames } from './creekNames'
 import { groundSlack, thingDrawer, type StandingThing } from './standing'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
 import { emptyShell, withOutside } from './outside'
-import { outsideOf } from './outsideGroups'
+import { inSeason, outsideOf, seasonalGroups } from './outsideGroups'
 import { buildingLookAtom, useBuildingMaterials, useMaterialsComing } from './state/buildingLook'
 import { CAMPUS_DEM, openGround, standingHeight } from './groundGrade'
 import type { CampusMark } from './campusMarks'
 import { CURBS_FROM, useCurbs } from './useCurbs'
 import type { Walking, XY } from './walking'
+
+/** The side of the ground's textures while a phone's or tablet's map moves, a quarter of the full 21 MB each. */
+const MOVING_TEXTURE = 1024
 
 /**
  * Keep Mapterhorn terrain for placement even when drawings hide its relief shading.
@@ -55,15 +61,22 @@ import type { Walking, XY } from './walking'
  */
 export function CampusGround({ shaded, dark, open }: { shaded: boolean; dark: boolean; open: boolean }) {
   const { map, isLoaded } = useMap()
+  const touch = useMediaQuery('(pointer: coarse)')
+  useEffect(() => {
+    if (map && isLoaded) raiseCreekNames(map)
+  }, [map, isLoaded])
   useEffect(() => {
     // After the ground's own effects, which start it closed again for another style or for the dark.
-    if (map && isLoaded) openGround(map, open)
+    if (map && isLoaded) return openGround(map, open)
   }, [map, isLoaded, dark, open])
   return (
     <MapTerrain
       id="unbc-ground"
       dem={CAMPUS_DEM}
       terrain
+      // The dark basemap has its first name over the roads, which is where the relief goes without this.
+      beforeId={dark ? undefined : LOWEST_ROAD}
+      movingTextureSize={touch ? MOVING_TEXTURE : undefined}
       hillshade={shaded}
       hillshadeIntensity={dark ? 0.35 : 0.3}
       hillshadeShadowColor={dark ? '#000000' : '#3d4a44'}
@@ -163,7 +176,10 @@ function useOthers(
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
-    const groups = outsideOf('site').filter(({ id, building }) => !left?.has(building) && !pieces?.has(id))
+    const month = new Date().getMonth() + 1
+    const groups = [...outsideOf('site'), ...seasonalGroups.filter(({ months }) => inSeason(months!, month))].filter(
+      ({ id, building }) => !left?.has(building) && !pieces?.has(id),
+    )
     if (!groups.length) return
     const plain = withOutside(emptyShell(), groups, materials ? 'real' : 'simple')
     const real = materials?.dressShell(plain, 'main')
@@ -232,14 +248,17 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: OnStanding, left?
   useEffect(() => {
     if (!map || !isLoaded) return
     let heights: number[] = []
+    let next: number[] = []
+    const changed = groundChanges(map)
     const update = () => {
       // Until the terrain there arrives, the survey's height.
-      const next = standingPlaces.map((at, i) => standingHeight(map, at) || heights[i] || standingGrounds[i])
+      if (changed()) next = standingPlaces.map((at, i) => standingHeight(map, at) || heights[i] || standingGrounds[i])
       const slack = groundSlack(map.getZoom(), map.getCenter().lat)
       if (next.every((h, i) => Math.abs(h - heights[i]) < slack)) return
       heights = next
       let own: Float32Array | undefined
-      onStanding(COURTYARD, () => (own ??= standingVertices(frame, dark, next, 0, left)))
+      const read = next
+      onStanding(COURTYARD, () => (own ??= standingVertices(frame, dark, read, 0, left)))
       addStanding(map, COURTYARD, frame, standingVertices(frame, dark, next, BURIED, left))
     }
     update()
@@ -299,12 +318,23 @@ function useThings(
     // There are thousands of places, so the page has turns between them. The map asks again after a move.
     let reading: AbortController | undefined
     const stop = () => reading?.abort()
+    /** What was read of the ground that is still there. None after a reading that was stopped. */
+    let last: { next: (number | undefined)[]; done: boolean } | undefined
+    const changed = groundChanges(map)
     const update = () => {
+      if (changed() || last?.done !== done) last = undefined
+      if (last) return draw(last.next)
       stop()
       const { signal } = (reading = new AbortController())
-      runCooperatively(read(), { signal }).then(draw, (error: unknown) => {
-        if (!signal.aborted) throw error
-      })
+      runCooperatively(read(), { signal }).then(
+        (next) => {
+          last = { next, done }
+          draw(next)
+        },
+        (error: unknown) => {
+          if (!signal.aborted) throw error
+        },
+      )
     }
     // A slow map is busy for long after the ground is there. Look now and then until it is done, and once more after
     // the last frame.

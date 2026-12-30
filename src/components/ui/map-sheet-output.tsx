@@ -36,6 +36,7 @@ export function MapSheetOutput({
   blocks = [],
   formats = SHEET_FORMATS,
   showFormat = true,
+  formatDescription,
   mask = true,
   disabled,
 }: {
@@ -50,6 +51,8 @@ export function MapSheetOutput({
    * `value.format`), so the choice is not shown twice; the series still follows `value.format`.
    */
   showFormat?: boolean
+  /** Override when the tool supplies its own raster resolution or a different use for this format. */
+  formatDescription?: string
   /** Offer the mask outside the block. */
   mask?: boolean
   disabled?: boolean
@@ -69,9 +72,13 @@ export function MapSheetOutput({
   }
   return (
     <fieldset disabled={disabled} className="grid min-w-0 gap-3 text-xs" data-testid="map-sheet-output">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className={showFormat && mask ? 'grid gap-2 sm:grid-cols-2' : 'grid gap-2'}>
         {showFormat && (
-          <FormField label="Format" htmlFor="map-sheet-format" description={SHEET_FORMAT_INFO[format].description}>
+          <FormField
+            label="Format"
+            htmlFor="map-sheet-format"
+            description={formatDescription ?? SHEET_FORMAT_INFO[format].description}
+          >
             <StyledSelect
               id="map-sheet-format"
               className={FORM_INPUT_CLASS}

@@ -88,6 +88,46 @@ describe('parseKmlText', () => {
     const polygon = collection.features[1].geometry as GeoJSON.Polygon
     expect(polygon.coordinates).toHaveLength(2)
   })
+
+  it.each([
+    ['a byte order mark', (kml: string) => `\uFEFF${kml}`],
+    ['a blank line before the declaration', (kml: string) => `\n${kml}`],
+    [
+      'an undeclared gx: element',
+      (kml: string) => kml.replace('<Point>', '<gx:balloonVisibility>1</gx:balloonVisibility><Point>'),
+    ],
+    ['an undeclared xsi: attribute', (kml: string) => kml.replace('<kml ', '<kml xsi:schemaLocation="a b" ')],
+    ['an HTML entity', (kml: string) => kml.replace('Camp', 'Camp&nbsp;')],
+    ['the KML 2.3 namespace', (kml: string) => kml.replace('kml/2.2', 'kml/2.3')],
+    ['a comma after the coordinates', (kml: string) => kml.replace('53.9', '53.9,')],
+  ])('opens a file with %s, as Google Earth does', (_what, change) => {
+    const kml =
+      '<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><name>Camp</name><Point><coordinates>-122.7,53.9</coordinates></Point></Placemark></kml>'
+    const { collection, skipped } = parseKmlText(change(kml))
+    expect(skipped).toBe(0)
+    expect(collection.features[0].properties?.name).toBe('Camp')
+    expect(collection.features[0].geometry).toEqual({ type: 'Point', coordinates: [-122.7, 53.9] })
+  })
+
+  it('closes an open polygon ring, and counts a line with an unreadable vertex as skipped', () => {
+    const { collection, skipped } = parseKmlText(
+      '<kml><Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>0,0 0,1 1,1</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><LineString><coordinates>0,0 x,y 1,1</coordinates></LineString></Placemark></kml>',
+    )
+    expect(collection.features.map((feature) => feature.geometry)).toEqual([
+      {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0, 0],
+            [0, 1],
+            [1, 1],
+            [0, 0],
+          ],
+        ],
+      },
+    ])
+    expect(skipped).toBe(1)
+  })
 })
 
 describe('KMZ', () => {

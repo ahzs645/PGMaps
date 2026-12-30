@@ -6,7 +6,7 @@ import { seededRandom } from '@/lib/seededRandom'
 
 export type Ink = OffscreenCanvasRenderingContext2D
 export interface Scenery {
-  roads: Spot[][]
+  roads: Array<{ line: Spot[]; name: string | null }>
   buildings: Array<{ outline: Spot[]; high: number }>
 }
 
@@ -106,7 +106,7 @@ export const trace = (ink: Ink, points: ReadonlyArray<readonly [number, number]>
 }
 
 /** One tree, `tall` pixels high: boughs in tiers, lit from the left, some with snow on them. */
-function conifer(tall: number, kind: number, glow: number, dull: number): OffscreenCanvas {
+export function conifer(tall: number, kind: number, glow: number, dull: number): OffscreenCanvas {
   const random = seededRandom(kind * 7919 + 13)
   const wide = tall * 0.52
   const ink = sketch(wide + 2, tall + 2)
@@ -195,6 +195,7 @@ export function paintGround(
   lines: ReturnType<Page['lines']>,
   tree: number,
   dots: number,
+  sign = false,
 ) {
   const { view, w, h, frame, skyline } = page
   const { land } = view
@@ -245,7 +246,7 @@ export function paintGround(
     for (const run of page.hill.runs)
       for (const { line } of run.parts) stroke(line.map(frame.local), clear * (run.gladed ? 0.55 : 1))
     for (const { line } of page.hill.lifts) stroke(line.map(frame.local), clear * 0.6)
-    for (const road of scenery.roads) stroke(road, Math.max(20, 9 / page.scale))
+    for (const { line } of scenery.roads) stroke(line, Math.max(20, 9 / page.scale))
     for (const { outline } of scenery.buildings) {
       on.lineWidth = width(Math.max(14, 14 / page.scale))
       trace(on, outline.map(spot), true)
@@ -315,9 +316,11 @@ export function paintGround(
             body,
           )
       } else {
-        const tone = clamp(
+        let tone = clamp(
           interpolate(lit[k], levels, [0.1, 0.68, 1]) + (grain(c, r) - 0.5) * 0.18 + (patches(c, r) - 0.5) * 0.35,
         )
+        // Flatter light on a sign keeps the snow white and the woods green under its smaller lettering.
+        if (sign) tone = 0.5 + tone * 0.5
         lit[k] = tone
         color = blend(COLORS.deep, COLORS.shade, clamp(tone * 3))
         color = blend(color, COLORS.snow, clamp(tone * 2.6 - 0.75))
@@ -327,11 +330,13 @@ export function paintGround(
         const north = view.north(s, u)
         const wood = land.woods(e, north, land.height(e, north)) * (1 - cutAt(e, north))
         if (wood > 0.44)
-          color = blend(
-            color,
-            blend(blend([0, 0, 0], COLORS.floor, 0.8), COLORS.floor, tone),
-            clamp(wood * 1.7 - 0.75, 0, 0.55),
-          )
+          color = sign
+            ? blend(color, [164, 193, 164], clamp(wood * 1.6 - 0.7, 0, 0.73))
+            : blend(
+                color,
+                blend(blend([0, 0, 0], COLORS.floor, 0.8), COLORS.floor, tone),
+                clamp(wood * 1.7 - 0.75, 0, 0.55),
+              )
         const away = s - L * 1.05
         if (away > 0) {
           color = blend(color, blend(COLORS.far, COLORS.farlit, clamp(tone * 1.5 - 0.25)), clamp(away / (L * 3)) * 0.85)
@@ -354,8 +359,8 @@ export function paintGround(
     [ROAD_EDGE, 1.6],
     [ROAD, 0],
   ] as const)
-    for (const road of scenery.roads)
-      for (const part of stretchesOf(page.path(road))) {
+    for (const { line } of scenery.roads)
+      for (const part of stretchesOf(page.path(line))) {
         ink.strokeStyle = color
         ink.lineWidth = clamp(9 * page.scale, 3.2, 9) + extra
         trace(ink, part)
@@ -432,7 +437,7 @@ export function paintGround(
       )
       shade.fill()
     }
-  ink.globalAlpha = 0.42
+  ink.globalAlpha = sign ? 0.18 : 0.42
   ink.drawImage(shade.canvas, 0, 0, w, h)
   ink.globalAlpha = 1
 
@@ -449,7 +454,7 @@ export function paintGround(
     .sort((a, b) => a.off - b.off)
   const sprites = new Map<string, OffscreenCanvas>()
   trees.forEach(({ x, y, tall, lid, s, glow }, i) => {
-    while (houses.length && houses[houses.length - 1].off >= s) building(ink, page, houses.pop() as House)
+    while (houses.length && houses[houses.length - 1].off >= s) building(ink, page, houses.pop() as House, sign)
     const dull = Math.min(5, Math.floor((1 - Math.exp(-Math.max(0, s - L * 1.05) / (view.depth * 2.6))) * 8))
     const size = Math.max(4, Math.round((tall * dots) / 2) * 2)
     const key = `${i % 11}/${size}/${dull}/${glow}`
@@ -462,7 +467,7 @@ export function paintGround(
     if (y0 + highAt <= lid + 3) ink.drawImage(sprite, x - wideAt / 2, y0, wideAt, highAt)
     else if (shown > 2) ink.drawImage(sprite, 0, 0, sprite.width, shown * dots, x - wideAt / 2, y0, wideAt, shown)
   })
-  while (houses.length) building(ink, page, houses.pop() as House)
+  while (houses.length) building(ink, page, houses.pop() as House, sign)
   ink.restore()
   return trees.length
 }
@@ -470,9 +475,9 @@ export function paintGround(
 type House = { outline: Spot[]; high: number; mid: Spot; off: number }
 
 /** One building, at least large enough to see: walls round its outline, and deep snow on the roof. */
-function building(ink: Ink, page: Page, { outline, high, mid, off }: House) {
+function building(ink: Ink, page: Page, { outline, high, mid, off }: House, sign: boolean) {
   const span = Math.max(1, ...outline.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1]) * 2))
-  const grow = clamp(15 / (span * page.scale), 1, 4)
+  const grow = clamp((sign ? 22 : 15) / (span * page.scale), 1, 4)
   const on = outline.map(([e, n]): [number, number] => {
     const [x, y] = page.view.project([mid[0] + (e - mid[0]) * grow, mid[1] + (n - mid[1]) * grow, mid[2]])
     return [page.px(x), page.py(y)]
@@ -506,7 +511,7 @@ function building(ink: Ink, page: Page, { outline, high, mid, off }: House) {
     ])
   }
   fill(
-    air('#ffffff'),
+    air(sign ? '#966542' : '#ffffff'),
     on.map(([x, y]) => [x, y - up - snow]),
   )
 }

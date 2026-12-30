@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DASHBOARD_QUERY } from '@/components/ui/dashboard-workspace'
 import { directionOf, type Finding } from '@/lib/drillholes/checks'
+import { AREA_REPORT } from '@/lib/drillholes/publicWells'
 import type { Site } from '@/lib/drillholes/sites'
 import { cn } from '@/lib/utils'
 import { Findings } from './Findings'
@@ -35,12 +36,13 @@ function factsOf(site: Site): [string, string][] {
     site.dip === null
       ? NOT_GIVEN
       : `${site.azimuth === null ? '' : `${whole.format(site.azimuth)}°, `}dip ${whole.format(site.dip)}°`
-  return [
+  const facts: [string, string][] = [
     ['Length', metres(site.length)],
     [DIRECTION, direction],
     ['Drilled', year],
-    [REPORT, `AR ${report}`],
   ]
+  // Public wells and scanned logs come from no assessment report.
+  return site.report === AREA_REPORT ? facts : [...facts, [REPORT, site.report ? `AR ${report}` : report]]
 }
 
 /** The open record: what it is, what to know before trusting it, and the way out of it. */
@@ -75,7 +77,8 @@ export function HoleBar({
           <h2 className="truncate text-sm font-semibold">{site.name}</h2>
           <p className="truncate text-xs text-muted-foreground">
             {site.property}
-            {holes > 0 && ` · ${holes} ${holes === 1 ? 'hole' : 'holes'} in this report`}
+            {holes > 0 &&
+              ` · ${holes} ${holes === 1 ? 'hole' : 'holes'}${site.report === AREA_REPORT ? '' : ' in this report'}`}
           </p>
         </div>
         <dl className="flex flex-wrap gap-x-5 gap-y-1 max-sm:contents">

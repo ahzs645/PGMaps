@@ -195,6 +195,40 @@ Rules for a run:
 
 ## What was measured
 
+### Mission workbench KML
+
+The same local polygon was opened with Add data in software-rendered Chromium
+at 1400 × 900. The Earth run made zero HTTPS requests during the gestures.
+Both runs ended every gesture with zero empty share. Software rendering tests
+presence and requests. Frame counts here are sample sizes.
+
+| Import path | Drag frames | Zoom in | Zoom out | Missing layer frames | Fully empty frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vector importer | 60 | 28 | 39 | 0 | 0 |
+| Earth document | 131 | 28 | 38 | 0 | 0 |
+
+Use `scripts/map-loading/setups/mmgis-kml.mjs` with `measure.mjs` at
+`/dev/mmgis` and `--host https://`. The comparison covers polygon continuity.
+The browser test in `tests/e2e/mmgis-earth.spec.ts` separately checks overlay
+visibility, interaction, explicit network access and saving.
+
+The linked imagery check uses `scripts/map-loading/setups/mmgis-linked-overlay.mjs`
+with `--host example.invalid` and the same route. A mocked HTTPS link returns
+a KMZ containing a regional child KML and a blue raster. The next response
+is delayed by 350 ms and replaces the image with a green one. The previous
+implementation removed the tracked image layer and added a different one.
+The replacement now passes the decoded bitmap and corners to the same
+`MapImageLayer`. The browser test also checks a failed refresh.
+
+| Linked imagery | Drag frames | Zoom in | Zoom out | Refresh frames | Missing during refresh | Requests during gestures / refresh |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original layer | 169 | 34 | 46 | 6 | 6 | 0 / 1 |
+| In-place image update | 161 | 34 | 50 | 5 | 0 | 0 / 1 |
+
+The second run had zero fully empty frames in all four phases. The test
+tracks the same feature path across responses. Frame times on this
+software renderer do not predict device performance.
+
 ### Design Lab hillshade, 29 December 2026
 
 Use `--setup scripts/map-loading/setups/design-lab.mjs --layer lab-shading --host elevation-tiles-prod --host cartocdn.com` on `/dev/design`. In software Chromium at 1400 × 900, the original editor sampled 130 drag, 26 zoom-in and 38 zoom-out frames. The MapLibre 6 build sampled 126, 27 and 40. Both kept the layer and its source on every frame, with no fully blank gesture frame. The first run made 91 elevation and 5 CARTO requests and the second made 115 and 6. These counts include startup. The runs used a built preview and a development server respectively, so they do not isolate the cost of the renderer change.
@@ -238,6 +272,30 @@ recorded a missing layer or an empty gesture frame. The drag and release picture
 or raster. Requests to `api.open-meteo.com` and `api.weather.gc.ca` during each gesture were zero.
 The initial warning request failed upstream. These are presence checks. The single-frame zoom
 samples and software rendering say little about smoothness on a device.
+
+### Ski trail sign, 29 December 2026
+
+At Troll, the published tall poster and the new square sign both kept their raster layer and
+its source throughout the gestures. The pictures taken mid-drag and after release retained
+the drawing. The empty margins extend outside the sheet. None of the runs had a fully empty
+gesture frame or recorded a terrain request in page resource timing during a gesture.
+
+| Picture | Drag frames | Zoom in | Zoom out | Switch to poster | Missing layer | Fully empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Published poster | 123 | 25 | 30 | n/a | 0 | 0 |
+| Sign in development | 123 | 26 | 35 | 20 | 0 | 0 |
+| Production sign | 123 | 23 | 35 | 15 | 0 | 0 |
+
+The worker makes its own requests, which page resource timing omits. Both sign tests also
+counted them with Playwright. Each saw no Mapterhorn requests during the three gestures and
+38 requests when changing sheets, including retries at coarser coverage. A request can hit
+the browser cache. The weather alert request failed independently in all three runs.
+
+Use `setups/ski-poster.mjs` with `--host tiles.mapterhorn.com` and
+`/dev/ski-hills?hill=troll&show=trail&picture=sign`. The test follows the image layer's
+generated ID. All three runs used 1400 × 900 software-rendered Chromium and measure coverage
+only. On this renderer, clipping every tree against the mountain outline exceeded the 90 s
+setup limit. Mask the finished painting once before adding the snowy rim.
 
 ### Sentinel-2 Lab
 
@@ -1633,6 +1691,11 @@ Cancelling another 093B096 import left the four images and three numeric grids i
 
 ## Not built
 
+- Earth image refresh keeps a layer when its document path and drawing
+  order stay stable. A server that rearranges its feature tree can still
+  replace individual layers. Remote SuperOverlay requests follow explicit
+  consent and a settled map view to limit requests to public servers.
+
 Known gaps, so nobody assumes they are covered.
 
 - Design Lab uses the map renderer's native elevation tiles. During a fast zoom out, the isolated hillshade test saw up to 83% additional uncovered pixels until the next tiles arrived. Unshaded areas also show the background. The measurement checks layer presence and does not establish complete coverage or GPU performance.
@@ -1715,6 +1778,7 @@ toolkit (`docs/toolkit-extraction.md`):
 | Image layer that takes pixels and a credit                            | `layers/canvas.tsx`, `layers/image-pixels.ts`                                                                  | `@/components/ui/map-layers`         |
 | Generated hatch as tiles (worker, area mask, `pgmaps-hatch` protocol) | `layers/hatch.tsx`, `layers/hatch-tile-renderer.ts`, `layers/hatch-tiles.worker.ts`, `patterns/hatch-tiles.ts` | `@/components/ui/map-layers`         |
 | `map.transform` for deck.gl on MapLibre 6                             | `map-transform.ts`, called by `useDeckOverlay`                                                                 | `@/components/ui/map-deck`           |
+| The map's size and whether its ground changed, for code run each frame or `idle` | `map-size.ts`, `map-ground.ts`                                                                      | the toolkit's own paths              |
 
 A change to any of these goes to the `ahzs645/geo-toolkit` repository first, through its CI, and
 then the submodule pointer moves. The toolkit has no component tests, so the hand-off's is here

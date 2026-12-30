@@ -722,9 +722,21 @@ export default function DevGeoreference() {
       setBusy('')
     }
   }
-  const exportPreview = async () => {
+  const exportPreview = async (earth = false) => {
     if (!preview || !project || previewBusy || busy) return
     try {
+      if (earth) {
+        const { groundArchive } = await import('@/lib/earth/edit')
+        const { archiveBytes } = await import('@/lib/earth/archive')
+        const name = projectFilename(project).replace('.georeference.json', '')
+        const png = new Uint8Array(await (await canvasBlob(preview.canvas)).arrayBuffer())
+        const earthFile = groundArchive(name, preview.coordinates, png)
+        download(
+          new Blob([new Uint8Array(await archiveBytes(earthFile))], { type: 'application/vnd.google-earth.kmz' }),
+          earthFile.name,
+        )
+        return
+      }
       const { default: JSZip } = await import('jszip'),
         zip = new JSZip()
       zip.file('rectified-preview.png', await canvasBlob(preview.canvas))
@@ -1332,6 +1344,15 @@ export default function DevGeoreference() {
               menuOrder: 4,
               disabled: !preview || previewBusy || Boolean(busy),
               onSelect: () => void exportPreview(),
+            },
+            {
+              id: 'earth',
+              label: 'Google Earth preview (KMZ)',
+              icon: FileImage,
+              iconOrder: 4,
+              menuOrder: 6,
+              disabled: !preview || previewBusy || Boolean(busy),
+              onSelect: () => void exportPreview(true),
             },
           ]}
         />

@@ -5,7 +5,8 @@ import { hillItems, type SkiHill } from '../skiHill'
 import { skiDestinations } from '../skiDestinations'
 import { chosenLines, copyFor, pressLines, wholePicture, withinPicture, type TrailPicture } from '../trailMap'
 import { frameOf, Land, Raster, readLand } from './ground'
-import { POSTER_H, POSTER_W } from './messages'
+import { layOut, FRAME } from './layout'
+import { POSTER_H, POSTER_W, posterSize, SIGN_SIDE } from './messages'
 import { grazing, Page } from './page'
 import { chooseView } from './view'
 
@@ -29,6 +30,45 @@ it('keeps a line whole along a crest, and hides what is well behind it', () => {
   expect(grazing(seen, [0, 9, 31, 0, 30, 52, 20], 46)).toEqual([true, true, true, true, false, false, false])
   // Past the edge of the page nothing is known to be in view.
   expect(grazing([true, false], [0, Infinity], 46)).toEqual([true, false])
+})
+
+it('keeps the sign at three feet square on either screen and preserves both portrait sizes', () => {
+  for (const dots of [1, 1.5]) {
+    const sign = posterSize('sign', dots)
+    expect([sign.w, sign.h]).toEqual([2700, 2700])
+    expect(sign.w * sign.points).toBe(36 * 72)
+    const poster = posterSize('poster', dots)
+    expect([poster.w * poster.points, poster.h * poster.points]).toEqual([16 * 72 * dots, 18 * 72 * dots])
+  }
+})
+
+describe.each(hills)('the sign of $name', ({ id }) => {
+  it(
+    'fits the full outline and all runs inside the frame, with room for the title and key',
+    { timeout: 20_000 },
+    () => {
+      const { hill, land } = coarse(id)
+      const { page, lines, title, box } = layOut(hill, land, 'sign', null, 218)
+      expect(Object.keys(lines.runs)).toEqual(hill.runs.map((run) => run.id))
+      expect(Object.keys(lines.lifts)).toEqual(hill.lifts.map((lift) => lift.id))
+      for (const { xy } of [
+        page.line(hill.boundary),
+        ...Object.values(lines.runs).flatMap(({ parts }) => parts),
+        ...Object.values(lines.lifts),
+      ]) {
+        expect(xy.every((n) => Number.isInteger(n) && n > FRAME * 10 && n < (SIGN_SIDE - FRAME) * 10)).toBe(true)
+        for (const { x, y, w, h } of [title, box]) {
+          expect(
+            xy.some(
+              (v, i) => i % 2 === 0 && v / 10 >= x && v / 10 <= x + w && xy[i + 1] / 10 >= y && xy[i + 1] / 10 <= y + h,
+            ),
+          ).toBe(false)
+        }
+      }
+      // A model footprint may be drawn with its own key but never becomes an interactive ski area boundary.
+      if (hill.approximateExtent) expect(lines.boundary).toBeUndefined()
+    },
+  )
 })
 
 describe.each(hills)('the poster of $name', ({ id, name }) => {

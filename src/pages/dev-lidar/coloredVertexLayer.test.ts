@@ -31,6 +31,7 @@ function context() {
     linkProgram: vi.fn(),
     getProgramParameter: vi.fn(() => true),
     getProgramInfoLog: vi.fn(() => 'link failed'),
+    isContextLost: vi.fn(() => false),
     deleteProgram: vi.fn(),
     createVertexArray: vi.fn(() => ({ id: ++id })),
     createBuffer: vi.fn(() => ({ id: ++id })),
@@ -160,6 +161,16 @@ describe('LiDAR colored vertex layer lifetime', () => {
     expect(() => item.onAdd?.({} as Map, gl)).toThrow('compile failed')
     expect(calls.deleteShader).toHaveBeenCalledTimes(2)
     expect(calls.createProgram).not.toHaveBeenCalled()
+  })
+
+  it('is not an error when the graphics context went while the layer was added', () => {
+    const { gl, calls } = context(),
+      item = layer('triangles')
+    calls.getShaderParameter.mockReturnValue(false)
+    calls.isContextLost.mockReturnValue(true)
+    expect(() => item.onAdd?.({} as Map, gl)).not.toThrow()
+    item.render(gl, {} as never)
+    expect(calls.drawArrays).not.toHaveBeenCalled()
   })
 
   it('releases a failed program and its shaders when linking fails', () => {

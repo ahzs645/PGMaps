@@ -3,7 +3,7 @@
  * the model (`sight` in `walk/stage.ts`), so a wall between them hides the spot however near the camera stands. All in
  * the campus's own metres: x east, y up, z south. No DOM and no map.
  */
-import { cameraAxes } from '@/lib/photoMatching/photoPose'
+import { cameraAxes, lensCentre, shiftOf, type LensShift } from '@/lib/photoMatching/photoPose'
 import type { Vec3 } from '@/lib/photoMatching/surfaceProjection'
 import { floorOf, isMatched, isTrusted, onCampus, readLevel, type LibraryPhoto, type PhotoCamera } from './library'
 import type { Storey } from '../mapFloors'
@@ -32,7 +32,7 @@ const SIDE = 128
 const SIDES = [0, 90, 180, 270]
 
 /** A photo's camera, or one side of a panorama. */
-export interface PhotoView {
+export interface PhotoView extends LensShift {
   photo: LibraryPhoto
   /** Which side of a panorama, degrees from the middle of its picture. */
   side: number
@@ -91,7 +91,8 @@ export function viewsOf(photo: LibraryPhoto, place: (at: readonly number[]) => r
   const small = view(0, camera, Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)))
   const long = copy ? Math.min(KEPT, Math.max(width, height)) : Math.max(width, height)
   const { bearing, pitch, roll } = camera
-  return [{ photo, eye, slack, sharp: (small.focal * long) / SIDE, bearing, pitch, roll, ...small }]
+  const sharp = (small.focal * long) / SIDE
+  return [{ photo, eye, slack, sharp, bearing, pitch, roll, ...small, ...shiftOf(camera) }]
 }
 
 /** The lens of a view from top to bottom, degrees, as the model's camera takes it. */
@@ -109,8 +110,9 @@ export function lookAt(view: PhotoView, [px, py, pz]: Vec3): Look | undefined {
   const [dx, dy, dz] = [px - eye[0], py - eye[1], pz - eye[2]]
   const depth = dx * ahead[0] + dy * ahead[1] + dz * ahead[2]
   if (depth < 0.1) return
-  const x = 0.5 + ((dx * right[0] + dy * right[1] + dz * right[2]) * focal) / depth / width
-  const y = 0.5 + ((dx * down[0] + dy * down[1] + dz * down[2]) * focal) / depth / height
+  const [cx, cy] = lensCentre(view)
+  const x = (cx + ((dx * right[0] + dy * right[1] + dz * right[2]) * focal) / depth) / width
+  const y = (cy + ((dx * down[0] + dy * down[1] + dz * down[2]) * focal) / depth) / height
   return x > 0 && x < 1 && y > 0 && y < 1 ? { x, y, far: Math.hypot(dx, dy, dz) } : undefined
 }
 

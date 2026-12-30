@@ -3,7 +3,7 @@
  * own in `indoor-halls.json`, with boards or a skylight, keeps that one, and theirs goes. No DOM, no map.
  */
 import { fromHall, hallFaces, toHall, within } from '../hallFrames'
-import { halls } from '../indoorMaterials'
+import { halls } from './halls'
 import type { Storey } from '../mapFloors'
 import type { Point } from '../shellSurfaces'
 import type { Spot } from './indoorFaces'
@@ -65,6 +65,21 @@ export function hallRoofs(floor: Storey) {
     return own.map((roof) => ({ ...roof, low: eaves, plates }))
   })
 }
+
+/**
+ * Whether a place is right under a hall's own roof. The drawings of the upper floors have the first exterior's roofs over
+ * the halls, such as the glass of the Student Street's skylight, which hung there in front of the measured one.
+ */
+export const underRoofs = (roofs: ReturnType<typeof hallRoofs>) => (at: Point) =>
+  roofs.some(
+    ({ box, planes, low }) =>
+      at[1] > low &&
+      at[0] > box[0] &&
+      at[0] < box[1] &&
+      at[2] > box[2] &&
+      at[2] < box[3] &&
+      planes.every((plane) => plane(at) > 0),
+  )
 
 /** How high the measured ceilings of a floor's halls are, which lie level over it. */
 export function hallCeilings(floor: Storey) {

@@ -5,6 +5,7 @@
  * The model is in the local metres of `surfaceProjection.ts`: x east, y up, z south. Free of DOM access.
  */
 import type { ProjectedPoint } from './photoOverlay'
+import { lensCentre } from './photoPose'
 import { surfaceCamera, visibleSegment, type SurfaceCamera, type Vec3 } from './surfaceProjection'
 
 /** Many lines as two lists, which a worker hands over without a copy. */
@@ -45,6 +46,7 @@ export function* linesInView(
 ): Generator<{ points: (ProjectedPoint | null)[] }> {
   const { transform, pixel } = surfaceCamera({ eye, pose })
   const { width, height } = pose
+  const [cx, cy] = lensCentre(pose)
   /** Both ends past the same side of the picture. */
   const outside = (a: Vec3, b: Vec3) =>
     (a[0] < 0 && b[0] < 0) ||
@@ -81,7 +83,7 @@ export function* linesInView(
         const y = a[1] + (b[1] - a[1]) * t
         // Straight from the camera: the depth, by how far off the middle the point is.
         const depth = 1 / (n + (m - n) * t)
-        const stretch = Math.hypot(1, (x - width / 2) / pose.focalPx, (y - height / 2) / pose.focalPx)
+        const stretch = Math.hypot(1, (x - cx) / pose.focalPx, (y - cy) / pose.focalPx)
         line.push({ x, y, range: k === 0 ? r / n : k === count ? s / m : depth * stretch })
       }
       if (cut[1] !== here) line.push(null)

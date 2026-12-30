@@ -51,8 +51,19 @@ export function useCurbs(
       map.off('zoom', read)
     }
   }, [map, isLoaded, near])
-  const loaded = useAtomValue(near && there ? curbsAtom : curbsIdle)
-  const curbs = AsyncResult.isSuccess(loaded) ? loaded.value.curbs : undefined
+  // The file comes once the map has settled, not on the first zoom in: a deploy in between replaces it, and the page then
+  // reloads itself in the reader's hands to get the new one.
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!map || !isLoaded || settled) return
+    const read = () => setSettled(true)
+    map.on('idle', read)
+    return () => {
+      map.off('idle', read)
+    }
+  }, [map, isLoaded, settled])
+  const loaded = useAtomValue((near || settled) && there ? curbsAtom : curbsIdle)
+  const curbs = near && AsyncResult.isSuccess(loaded) ? loaded.value.curbs : undefined
   // Most years change no curb.
   const shown = useMemo(
     () => JSON.stringify(curbs && there && curbs.flatMap((curb, i) => (there(curbMiddle(curb)) ? i : []))),

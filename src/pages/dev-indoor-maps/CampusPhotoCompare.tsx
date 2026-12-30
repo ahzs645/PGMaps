@@ -24,7 +24,7 @@ import { bestOutlineGaps, gapsLine, readOutlines, topOfDepth } from '@/lib/photo
 import { resizedCamera } from '@/lib/photoMatching/surfaceProjection'
 import { useRead } from '@/lib/state/web/hooks'
 import { storeys } from './campusMarks'
-import { photoCamera, type Camera as Pose } from './campusPhoto'
+import { frameOver, photoCamera, type Camera as Pose } from './campusPhoto'
 import { BuildingOverlay, EdgeLegend, FacadeOverlay, TerrainOverlay } from './CampusPhotoReview'
 import { renderPerspective, type Model } from './campusPhotoScene'
 import type { Photo } from './campusShot'
@@ -32,6 +32,8 @@ import { venueOf, type Storey } from './mapFloors'
 import { levelName } from './photos/library'
 import { horizonAtom, horizonCheckAtom, horizonCheckIdle, horizonIdle } from './state/web'
 import { ModelView, type RealisticModel } from './walk/ModelPicture'
+import { ModelViewOptions } from './walk/ModelViewOptions'
+import type { ModelSettingsInUse } from './walk/useModelSettings'
 
 function PhotoImage({ photo, alt }: { photo: Photo; alt: string }) {
   const attach = useCallback(
@@ -50,7 +52,8 @@ function PhotoImage({ photo, alt }: { photo: Photo; alt: string }) {
 function Projection({ pose, model, status }: { pose: Pose; model: Model; status: (note: string) => void }) {
   const host = useRef<HTMLDivElement>(null)
   const display = useRef<ReturnType<typeof renderPerspective>>(undefined)
-  const { scale, camera } = useMemo(() => photoCamera(model, pose), [model, pose])
+  const frame = useMemo(() => photoCamera(model, pose), [model, pose])
+  const { camera } = frame
   const firstCamera = useEffectEvent(() => camera)
   useEffect(() => {
     if (!host.current) return
@@ -64,17 +67,7 @@ function Projection({ pose, model, status }: { pose: Pose; model: Model; status:
   useEffect(() => {
     display.current?.move(camera)
   }, [camera])
-  return (
-    <div
-      ref={host}
-      className="pointer-events-none absolute left-1/2 top-1/2"
-      style={{
-        width: scale * 100 + '%',
-        height: scale * 100 + '%',
-        transform: 'translate(-50%, -50%) rotate(' + pose.roll + 'deg)',
-      }}
-    />
-  )
+  return <div ref={host} className="pointer-events-none absolute" style={frameOver(frame, pose.roll)} />
 }
 
 type Extra = 'model' | 'terrain' | 'edges'
@@ -89,6 +82,7 @@ export function CampusPhotoCompare({
   look,
   onLook,
   realistic,
+  view,
   floor,
   onFloor,
   adjust,
@@ -101,6 +95,8 @@ export function CampusPhotoCompare({
   look: ModelLook
   onLook: (look: ModelLook) => void
   realistic: RealisticModel
+  /** Its light, and what draws it. */
+  view: ModelSettingsInUse
   /** Where it was taken: the model's rooms are drawn a floor at a time. */
   floor?: Storey
   onFloor: (floor?: Storey) => void
@@ -146,10 +142,13 @@ export function CampusPhotoCompare({
 
   // The terrain and edge checks draw lines over the photo alone; the terrain's may bring the building back.
   const stage: CompareMode = masked ? 'blend' : terrain || mode === 'edges' ? 'photo' : mode === 'model' ? 'view' : mode
+  const time = photo.exif.takenExactly ?? photo.exif.takenAt ?? undefined
+  const { lightFor } = view
+  const sunlight = useMemo(() => lightFor(time), [lightFor, time])
   const scene: PhotoScene = {
     // The plain one is there at once, and stays until the other is built.
     view: !pose ? null : real?.picture ? (
-      <ModelView picture={real.picture} pose={pose} indoors={real.indoors} />
+      <ModelView picture={real.picture} engine={real.engine} pose={pose} indoors={real.indoors} light={sunlight} />
     ) : (
       <Projection pose={pose} model={model} status={setEngine} />
     ),
@@ -233,6 +232,7 @@ export function CampusPhotoCompare({
               </SelectContent>
             </Select>
           )}
+          {real && <ModelViewOptions model={view} time={time} indoors={!!floor} trouble={real.engineTrouble} />}
           {real?.note && <span role="status">{real.note}</span>}
           {mode === 'edges' &&
             (result ? (

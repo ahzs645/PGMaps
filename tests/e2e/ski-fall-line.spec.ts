@@ -103,6 +103,7 @@ test('opens a selected unnamed run, follows it and returns to that run on the wi
   await expect(button(page, 'Explore fall line')).toBeVisible()
   await button(page, 'Back to the list').click()
   await expect(button(page, 'Explore fall lines')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Export trail map/ })).toBeVisible()
   expect(errors).toEqual([])
 })
 

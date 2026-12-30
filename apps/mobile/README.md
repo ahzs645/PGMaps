@@ -562,8 +562,10 @@ wabt`; `WASM2C` names another binary of that release); `npm run native:cable-c:c
 
 ### The exported KML
 
-One point placemark per observation: `id` is the phone's observation id (the designer's `kmlId`);
-`<name>` is the issue, check (or "note") and UTC minute; `<TimeStamp><when>` the instant;
+Each observation has a point placemark with an XML-safe `obs-` ID. The original
+phone ID stays in `obs_id`. Road Design recognizes returns from both versions
+and can attach the KMZ photo to a point already imported from KML.
+`<name>` gives the issue, check (or "note") and UTC minute. `<TimeStamp><when>` gives the instant.
 `ExtendedData` holds `obs_id`, `issue_id`, `issue_label`, `check` and `check_id` when a check was
 chosen, `note`, `position` (`GPS` or `Placed on map`), `accuracy_m` and `photo`
 (`photos/<file>` inside the KMZ). No `<description>` is written, so the designer's note is exactly

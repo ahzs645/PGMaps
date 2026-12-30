@@ -6,6 +6,7 @@ import { groundReader } from './campusGround'
 import { beside, besideWell, edgePoints, evened, floorSurround } from './floorSurround'
 import outlines from './floor-outlines.json'
 import { RAISED_FLOOR, storeyElevation, venueFrame } from './mapFloors'
+import raisedWalls from './raised-walls.json'
 
 const frame = venueFrame('main', fitCampus(original))
 const survey = groundReader(grid, new Uint8Array(readFileSync(new URL('./campus-ground.bin', import.meta.url))))
@@ -140,6 +141,19 @@ describe('the ground beside an open floor', () => {
     expect(long).toBeGreaterThan(300)
     expect(raised.every(([a, b]) => a.up === RAISED_FLOOR && b.up === RAISED_FLOOR)).toBe(true)
     expect(edgePoints('2').some(([a]) => a.up)).toBe(false)
+    // The rule in full, for every piece against every wall: along it, and no further from it than its outside wall.
+    const walls = raisedWalls.map((wall) => wall.map((v) => v / 1000))
+    const found = edgePoints('1').filter(([a, b]) =>
+      walls.some(([cx, cz, dx, dz]) => {
+        const [u, v] = [dx - cx, dz - cz]
+        const [x, z] = [(a.x + b.x) / 2 - cx, (a.z + b.z) / 2 - cz]
+        const across = Math.abs((b.x - a.x) * v - (b.z - a.z) * u)
+        if (across > 0.2 * Math.hypot(b.x - a.x, b.z - a.z) * Math.hypot(u, v)) return false
+        const t = Math.max(0, Math.min(1, (x * u + z * v) / (u * u + v * v)))
+        return Math.hypot(x - t * u, z - t * v) < 0.7
+      }),
+    )
+    expect(raised).toEqual(found)
     const [piece] = raised
     const level = storeyElevation('1') + RAISED_FLOOR
     const sides = (height: number) => floorSurround(frame, '1', false, [piece], [[height, height]]).sides

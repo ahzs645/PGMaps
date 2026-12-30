@@ -73,6 +73,25 @@ describe.each(['simple', 'real'] as const)('the outside of an open floor, %s', (
     }
   })
 
+  it('hangs no window on Floor 2 whose wall it leaves out', () => {
+    // The long walls of the Winter Garden go with its roof. Their windows once hung in the air beside the stairs.
+    const [origin, along] = [
+      [-25, 75.3],
+      [0.965633, -0.259909],
+    ]
+    const { drawing, own } = now('2')
+    const { positions: p } = drawing.details.mesh!
+    const first = load('2').details.mesh!.positions.length / 3
+    const hanging = own!.materials.filter((name, i) => {
+      if (!name) return false
+      const [x, y, z] = [0, 1, 2].map((c) => p[3 * (first + i) + c])
+      const t = (x - origin[0]) * along[0] + (z - origin[1]) * along[1]
+      const u = (x - origin[0]) * along[1] - (z - origin[1]) * along[0]
+      return t > 4.9 && t < 29 && Math.abs(Math.abs(u) - 6.27) < 0.12 && y > 6.1
+    })
+    expect(hanging).toEqual([])
+  })
+
   it('leaves the closed exterior to show what ends under the open floor', () => {
     const { drawing } = now('4')
     for (const [x, z] of tents) {
