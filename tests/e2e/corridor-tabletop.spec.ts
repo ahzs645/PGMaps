@@ -12,6 +12,18 @@ const ready = async (page: Page, id: string) => {
   return canvas
 }
 
+const readShareLink = async (page: Page) => {
+  await button(page, 'Share QR code').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('img', { name: 'QR code for this model', exact: true })).toBeVisible()
+  const field = dialog.getByRole('textbox', { name: 'Model link', exact: true })
+  await expect(field).toBeVisible()
+  const address = new URL(await field.inputValue())
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  return address
+}
+
 test('a relief model, profile, scale and phone address follow the same selection', async ({ page }) => {
   const grids: string[] = []
   page.on('request', (r) => {
@@ -58,13 +70,7 @@ test('a relief model, profile, scale and phone address follow the same selection
   await button(page, 'True height').click()
   await expect(page.getByText('8.9 cm', { exact: true })).toBeVisible()
   expect(grids).toHaveLength(1)
-  await button(page, 'Share QR code').click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('img', { name: 'QR code for this model' })).toBeVisible()
-  expect(new URL(await dialog.getByLabel('Model link').inputValue()).search).toBe(
-    '?view=tabletop&model=gibraltar&height=1',
-  )
-  await page.keyboard.press('Escape')
+  expect((await readShareLink(page)).search).toBe('?view=tabletop&model=gibraltar&height=1')
   await button(page, 'Mount Milligan').click()
   await ready(page, 'milligan')
   await expect(page.getByRole('link', { name: 'Open in BC mining' })).toHaveAttribute(
@@ -98,11 +104,9 @@ test('Mount Milligan compares only matching blocks and reopens the selected sect
   await expect(panel).toContainText('144 m')
   await expect(difference).toBeVisible()
   await button(page, 'Long section').click()
-  await button(page, 'Share QR code').click()
-  const query = new URL(await page.getByLabel('Model link').inputValue()).searchParams
+  const query = (await readShareLink(page)).searchParams
   expect(query.get('focus')).toBe('long')
   expect(query.get('difference')).toBe('1')
-  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 375, height: 784 })
   await button(page, 'Inspect mine site').click()
   await expect(page).toHaveURL(/site=1.*focus=long&difference=1/)
@@ -263,8 +267,7 @@ test('mine viewpoints and dated imagery share a fixed survey and survive an opti
   await expect(canvas).toHaveAttribute('data-surface', 'earlier')
   await expect(page.getByText(/Fixed 2024 terrain/)).toBeVisible()
   await expectSelected(picker, '1117936076')
-  await button(page, 'Share QR code').click()
-  const address = new URL(await page.getByLabel('Model link').inputValue())
+  const address = await readShareLink(page)
   expect(Object.fromEntries(address.searchParams)).toEqual({
     view: 'tabletop',
     model: 'gibraltar',
@@ -272,7 +275,6 @@ test('mine viewpoints and dated imagery share a fixed survey and survive an opti
     layers: 'belt',
     focus: '1117936076',
   })
-  await page.keyboard.press('Escape')
   await button(page, 'Reset view').click()
   await expectSelected(picker, 'all')
   await button(page, 'Map layers, 1 active').click()
@@ -296,10 +298,8 @@ test('a clipped road keeps its section in links and the site has a separate whol
   await expect(page).toHaveURL(/part=2/)
   const panel = page.getByRole('region', { name: 'Mapped feature' })
   await expect(panel).toContainText('+5.5% mean ground grade')
-  await button(page, 'Share QR code').click()
-  const address = new URL(await page.getByLabel('Model link').inputValue())
+  const address = await readShareLink(page)
   expect(address.searchParams.get('part')).toBe('2')
-  await page.keyboard.press('Escape')
   await button(page, 'Open tabletop and AR').click()
   await expectSelected(section, '1')
   await expect(panel).toContainText('+5.5% mean ground grade')

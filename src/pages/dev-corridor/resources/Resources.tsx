@@ -25,7 +25,6 @@ import { MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { GalleryIdentifyControl } from '@/components/layer-gallery/LayerGalleryPanel'
 import { RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
 import { useRegister } from './state/web'
-import { ToolState } from '@/lib/state/web/ToolState'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import {
   annual,
@@ -749,6 +748,7 @@ function Explorer() {
           )}
           {hasTimeline && !unavailable && (
             <Timeline
+              loading={loading}
               omitted={omitted}
               loss={loss.grid}
               series={loading || (mode === 'future' && !surface.sites) ? [] : series}
@@ -997,11 +997,11 @@ function Explorer() {
 }
 
 export default function Resources() {
+  // DevCorridor owns the registry above Suspense. Starting a second one here
+  // would repeat in-flight register reads if React retries the initial render.
   return (
     <WorkspaceProvider theme="dark" responsive="viewport" placement="viewport">
-      <ToolState>
-        <Explorer />
-      </ToolState>
+      <Explorer />
     </WorkspaceProvider>
   )
 }

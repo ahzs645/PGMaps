@@ -12,6 +12,7 @@ import { LossHistory } from './loss/History'
 import type { Summary } from './loss/grid'
 
 const ink = { text: '#abb6be' }
+const historyHeight = 76
 const measured = (n: number | null) => (n === null ? 'no record' : fmt(n) + ' ha')
 function History({ onYear, ...options }: HistoryOptions & { onYear: (year: number) => void }) {
   const { series, fires, future } = options
@@ -43,7 +44,7 @@ function History({ onYear, ...options }: HistoryOptions & { onYear: (year: numbe
         x={[first - 0.5, last + 0.5]}
         y={[0, top * 1.06]}
         inset={{ left: 15, right: 15, top: 2, bottom: 18 }}
-        height={76}
+        height={historyHeight}
         rules={rules}
         xAxis={{ ticks }}
         yAxis={{ ticks: [] }}
@@ -58,6 +59,7 @@ function History({ onYear, ...options }: HistoryOptions & { onYear: (year: numbe
   )
 }
 export function Timeline({
+  loading,
   series,
   mode,
   sheet,
@@ -72,6 +74,7 @@ export function Timeline({
   playing,
   toggle,
 }: {
+  loading: boolean
   series: Annual[]
   mode: Mode
   sheet?: string
@@ -144,6 +147,8 @@ export function Timeline({
           ))}
         </div>
       </div>
+      {/* Fit the province to the final map height even if its register arrives after the map. */}
+      {loading && !loss && <p style={{ paddingBottom: historyHeight }}>Loading timeline…</p>}
       {mode === 'loss' && loss && <LossHistory summary={loss} year={year} onYear={onYear} />}
       {annual && (
         <>

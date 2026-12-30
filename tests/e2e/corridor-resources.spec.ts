@@ -122,9 +122,9 @@ test('the mine map, geology, table, gallery, measurements and model use the same
 
 test('dated outlines, live fire reports and service failures remain separate', async ({ page }) => {
   let calls = 0
-  let outlines = 0
+  const outlines: string[] = []
   page.on('request', (r) => {
-    if (/\/perimeters(?:-[-\w]+)?\.json$/i.test(r.url())) outlines++
+    if (/\/perimeters(?:-[-\w]+)?\.json$/i.test(r.url())) outlines.push(r.url())
   })
   await page.route('https://services6.arcgis.com/**/BCWS_ActiveFires_PublicView/**', (route) => {
     if (++calls !== 2) return route.fulfill({ status: 503 })
@@ -152,9 +152,11 @@ test('dated outlines, live fire reports and service failures remain separate', a
   await expect(page.getByText(/^248 perimeters/)).toBeVisible()
   await page.waitForFunction(() => !!window.resourceMap.getSource('fill-shared-resource-fire-perimeters'))
   expect(calls).toBe(0)
+  expect(outlines).toHaveLength(1)
   await button(page, '2017').click()
   await expect(page).toHaveURL(/year=2017/)
-  expect(outlines).toBe(1)
+  await expect(page.getByText(/^89 perimeters/)).toBeVisible()
+  expect(outlines).toHaveLength(1)
   await button(page, 'Current').click()
   await expect(page.getByText(/Refresh unavailable/)).toBeVisible()
   await expect(page.getByText(/4 of 1,482 reports/)).toBeVisible()
@@ -167,7 +169,7 @@ test('dated outlines, live fire reports and service failures remain separate', a
   expect(calls).toBe(3)
   await button(page, 'Incidents').click()
   await expect(page.getByText(/^252 fires/)).toBeVisible()
-  expect(outlines).toBe(1)
+  expect(outlines).toHaveLength(1)
 })
 
 test('the 2026 snapshot includes closed reports and does not query Current or historical outlines', async ({

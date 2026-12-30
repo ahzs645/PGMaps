@@ -39,9 +39,14 @@ test('marker, card and sidebar follow one simulated reading', async ({ page }) =
   test.slow()
   await page.goto('/dev/corridor?view=mcbride')
   const sidebar = page.getByRole('complementary')
+  // On return the pointer may also open a hover preview for a different marker.
+  const pinned = page.getByRole('group').filter({
+    has: page.getByRole('button', { name: 'Unpin reading', exact: true, pressed: true }),
+  })
+  const flyTo = pinned.getByRole('button', { name: 'Fly to', exact: true })
   await pinWestRidge(page)
   await page.mouse.move(0, 0)
-  await page.getByRole('button', { name: 'Fly to' }).click()
+  await flyTo.click()
   await expect(sidebar.getByText('Burn area')).toBeVisible()
   await expect(sidebar.getByText('34', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Unpin reading' })).toBeInViewport()
@@ -64,7 +69,9 @@ test('marker, card and sidebar follow one simulated reading', async ({ page }) =
   await page.goBack()
   await expect(slider).toHaveAttribute('aria-valuenow', at!)
   await expect(page.getByRole('button', { name: 'Unpin reading' })).toBeVisible()
-  await page.getByRole('button', { name: 'Fly to' }).click()
+  await expect(pinned.getByText('West ridge', { exact: true })).toBeVisible()
+  await expect(pinned.getByRole('button', { name: 'Acknowledged', pressed: true })).toBeVisible()
+  await flyTo.click()
   await expect(sidebar.getByText('102', { exact: true })).toBeVisible()
   await expect(sidebar.getByText(/Field inspection/)).toBeVisible()
 })
