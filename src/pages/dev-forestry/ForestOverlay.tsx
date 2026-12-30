@@ -455,7 +455,6 @@ export function ForestOverlay(props: ForestOverlayProps) {
             preview.render(gl, args)
           }
           for (const layer of distantLayers) {
-            if (preview && layer === distantLayers[0]) continue
             layer.setEye(placedEye)
             layer.setGap(gap)
             layer.setNearCut(still ? detailRadiusMeters - DETAIL_BLEND_METERS : 0)
@@ -587,7 +586,10 @@ export function ForestOverlay(props: ForestOverlayProps) {
     const updatePreview = (trees: TreeInstance[]) => {
       if (!preview) return
       appliedScenario = scenarioRef.current
-      preview.setTrees(previewStems(trees, appliedScenario))
+      const stand = previewStems(trees, appliedScenario)
+      preview.setTrees(stand.trees)
+      // The regular foreground layer keeps only the thickets, including when the last one leaves the band.
+      if (stand.shrubs.length || distantLayers[0].treeCount) distantLayers[0].setTrees(stand.shrubs)
     }
     // The placed patches are shared between phases and kept across mounts, so what burnt is coloured on the way to the
     // layers, once a patch: the same array back each time keeps its upload buffer.

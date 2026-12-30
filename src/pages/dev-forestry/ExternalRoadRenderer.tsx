@@ -344,11 +344,12 @@ export function ExternalRoadRenderer({
       replies.delete(raw.id)
       reply?.(raw)
     })
-    session.on('pgmaps-engine-hello', () => {
+    const connected = () => {
       listening = true
       sendRenderOptions()
       sendScene()
-    })
+    }
+    session.on('pgmaps-engine-hello', connected)
     session.on('pgmaps-engine-ready', (raw) => {
       if (raw.generation !== current?.liveTreeTiles?.generation) return
       tileReady = !!tiles
@@ -371,6 +372,12 @@ export function ExternalRoadRenderer({
       setPhase('error')
       setMessage(`no answer from ${new URL(url, window.location.href).origin}. Is it running?`)
     })
+
+    // A buffered hello or startup failure can precede these listeners.
+    if (session.failed) {
+      setPhase('error')
+      setMessage(session.failed)
+    } else if (session.accepted) connected()
 
     // The camera, once a frame at most; a new package once the eye has left the old one's stand.
     const map = mapRef.current

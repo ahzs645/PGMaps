@@ -198,10 +198,13 @@ function useCaptureBridge(
       const step = readCaptureProgress(message)
       if (step && replies.has(step.id)) progress?.(step)
     })
-    session.on('pgmaps-engine-hello', () => {
+    const connected = () => {
       postOptions()
       resolveHello()
-    })
+    }
+    session.on('pgmaps-engine-hello', connected)
+    // The channel may have drained a buffered hello into the new session.
+    if (session.accepted) connected()
     session.on('pgmaps-engine-scene-needed', () => {
       if (sentAs !== 'key' || session.sceneSentAs !== 'packed') return
       sentAs = 'packed'

@@ -54,7 +54,7 @@ import { cn } from '@/lib/utils'
 import { useMapOptions } from '@/lib/mapOptions/useMapOptions'
 import { chooseEngine, type EnginePlan, type EnginePreference } from '@/lib/engines/chooseEngine'
 import { warmEngineWorker } from '@/lib/engines/engineChannel'
-import { rendererInfo } from '@/lib/engines/catalogue'
+import { MESH_OPTIONS } from '@/lib/engines/meshPlayback'
 import { uphillView } from '@/lib/geo/terrainFraming'
 import { hillById, SKI_MAPS } from './dev-ski-hills/hills'
 import { fieldMapHost, postToField } from './dev-ski-hills/fieldMap'
@@ -570,7 +570,7 @@ function SkiHillMap({
       <RendererChoiceField
         label="Ride drawn by"
         ownLabel={RIDE_OWN_PICTURE}
-        engines={RIDE_ENGINES.map((id) => ({ id, label: rendererInfo(id).label }))}
+        engines={MESH_OPTIONS}
         value={renderer}
         onChange={(next) => {
           setRideFellBack(null)

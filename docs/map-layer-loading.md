@@ -229,6 +229,52 @@ The second run had zero fully empty frames in all four phases. The test
 tracks the same feature path across responses. Frame times on this
 software renderer do not predict device performance.
 
+### Michael Simulator frame map, 29 December 2026
+
+The frame map and the route map share a static
+[OpenStreetMap road extract](../public/licenses/michael-roads/Field-references.md).
+MapLibre indexes the GeoJSON in its worker. The source stays independent of frame selection
+and playback. Major roads appear above zoom 7, dashed tracks above 9 and lighter roads
+and streets above 10. The local file contains 33,675 polylines in three classes and is
+800,130 bytes gzipped. The portable build embeds the same data.
+
+Run `scripts/map-loading/measure.mjs` with
+`--url 'http://127.0.0.1:42320/dev/michael-simulator?view=photos&t=1140'`,
+`--map '.mf-geo .maplibregl-map' --setup scripts/map-loading/setups/michael-frames.mjs`,
+`--layer roads-street --layer roads-track --layer roads-highway` and
+`--host roads.geojson --host openstreetmap.org --host geofabrik.de --host glyphs`.
+The setup uses public landmarks at Tonopah. It needs no footage or saved camera files.
+
+Software Chromium at 1400 × 900 started at zoom 14.5 in Tonopah. Before the roads
+were added it sampled 123, 24 and 35 frames of relief for the drag, zoom in and
+zoom out. The same gestures sampled 123, 21 and 34 frames of the isolated roads.
+Five more frames covered two changes of selection from the motel sign through
+the lobby to the cemetery. The map reused its road source. No frame lost the layer
+or went entirely blank, and the sampler recorded no tracked requests during these
+phases. Blank pixels between roads are expected. A second check from the default
+zoom of 12.8 also retained the road layers through all three gestures. These runs
+check continuity and requests only.
+
+A separate request trace recorded one local GeoJSON read on opening the map. Changing
+from the motel to the mill reused that source. Returning a 404 for the GeoJSON still
+left the relief, route and marker selection working. A standalone style check kept the
+same road source through seven changes of place and zoom with all external requests
+blocked.
+
+Both maps keep the regional relief visible below the local `terrain-detail` raster.
+It reads 17 USGS 3DEP windows from `ridges.png`, draws 256 px tiles at source zooms
+10–14 and caches the most recent 24 tiles (6 MiB of RGBA). The edges fade into
+the overview. In overlapping windows the more interior sample wins. Switching
+from route stops to photo pins changes only the `markers` data.
+
+With `--layer terrain --layer terrain-detail` at Tonopah, all 123 drag, 15 zoom-in,
+32 zoom-out and nine adjacent-frame samples had continuous coverage. Another 54
+samples covered Pine Nut, the Brunswick overlap, Potosi Pass and a zoom out to 8.
+There were no blank pixels or extra monitored requests on those journeys. Isolating
+the fine layer at snow camp showed the expected edge of the window on zoom out,
+with up to 1.5% additional empty area while moving. The regional layer fills it.
+A forced 404 for `ridges.png` left the overview, roads, route and markers available.
+
 ### Design Lab hillshade, 29 December 2026
 
 Use `--setup scripts/map-loading/setups/design-lab.mjs --layer lab-shading --host elevation-tiles-prod --host cartocdn.com` on `/dev/design`. In software Chromium at 1400 × 900, the original editor sampled 130 drag, 26 zoom-in and 38 zoom-out frames. The MapLibre 6 build sampled 126, 27 and 40. Both kept the layer and its source on every frame, with no fully blank gesture frame. The first run made 91 elevation and 5 CARTO requests and the second made 115 and 6. These counts include startup. The runs used a built preview and a development server respectively, so they do not isolate the cost of the renderer change.
@@ -1697,6 +1743,11 @@ Cancelling another 093B096 import left the four images and three numeric grids i
   consent and a settled map view to limit requests to public servers.
 
 Known gaps, so nobody assumes they are covered.
+
+- Michael Simulator’s road extract covers just the trip corridor. Streets and tracks
+  can end at a clip boundary and quiet stretches can have no roads in view.
+  The map gives no directions or evidence of access. The continuity test covers an
+  area of Tonopah with known road detail.
 
 - Design Lab uses the map renderer's native elevation tiles. During a fast zoom out, the isolated hillshade test saw up to 83% additional uncovered pixels until the next tiles arrived. Unshaded areas also show the background. The measurement checks layer presence and does not establish complete coverage or GPU performance.
 

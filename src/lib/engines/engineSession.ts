@@ -517,7 +517,7 @@ export function createEngineSession(
         return
       case 'pgmaps-engine-frame': {
         const id = typeof data.id === 'number' ? data.id : NaN
-        if (!(id > lastAnswered && id <= lastSent)) return
+        if (!Number.isInteger(id) || !(id > lastAnswered && id <= lastSent)) return
         lastAnswered = id
         silentMs = 0
         building = false
@@ -608,13 +608,13 @@ export function createEngineSession(
           return false
         }
       }
-      // Give up on answers that never came, oldest first.
+      // Free slots without manufacturing a reply. A late answer still
+      // proves the renderer is alive until a newer one arrives.
       for (const [id, time] of sentAt) {
         if (at - time < ANSWER_GIVE_UP_MS) break
-        lastAnswered = Math.max(lastAnswered, id)
         sentAt.delete(id)
       }
-      if (lastSent - lastAnswered >= MAX_UNANSWERED) return false
+      if (sentAt.size >= MAX_UNANSWERED) return false
       lastSent += 1
       sentAt.set(lastSent, at)
       const message: Record<string, unknown> = { type: 'pgmaps-frame', id: lastSent, camera: view, near }

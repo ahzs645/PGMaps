@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Michael Simulator’s frame and trip maps use one local road source per map below the route. A change of frame, zoom or selected marker must reuse it. The clipped roads help identify scenery and stay out of route picking, travel estimates and camera fitting. Test the Tonopah view with `scripts/map-loading/setups/michael-frames.mjs`.
+
 - Design Lab keeps the hillshade source in the map style. Do not remove it while the camera moves. Check a pan and zoom with `scripts/map-loading/setups/design-lab.mjs` and the `lab-shading` layer.
 
 - Traffic surveys share one point per location. Keep the source independent of the camera and time window. Changing a quarter-hour only changes the selected survey's figures. Test `/dev/traffic?view=active` with `scripts/map-loading/setups/traffic.mjs`.

@@ -63,6 +63,66 @@ export function sweepOf({ bearing, hfov, shiftX = 0 }: LensShift & { bearing: nu
   return { bearing: normalizeBearing(bearing + (left + right) / 2), hfov: right - left }
 }
 
+/** Camera radii use units of focal length. Keep only the branch connected
+ * to the optical axis: past the first maximum of r (1 + k1 r² + k2 r⁴),
+ * directions can fold back into the picture and even reverse. */
+function radialLimitSquared(k1: number, k2: number) {
+  // First positive root of the derivative 1 + b r² + a r⁴ at a sign change.
+  const b = 3 * k1,
+    a = 5 * k2
+  const discriminant = b * b - 4 * a
+  if (discriminant <= 0 || (a >= 0 && b >= 0)) return Infinity
+  const root = Math.sqrt(discriminant)
+  return b > 0 ? (-b - root) / (2 * a) : 2 / (root - b)
+}
+
+/** Scale of an ideal perspective ray on the image plane, or NaN outside the lens. */
+export function radialScale({ k1, k2 }: Pick<PhotoPose, 'k1' | 'k2'>, r2: number) {
+  if (!k1 && !k2) return 1
+  return r2 < radialLimitSquared(k1, k2) ? 1 + k1 * r2 + k2 * r2 * r2 : NaN
+}
+
+/** Undo radial distortion on normalised pixel offsets before casting a ray.
+ * Prepare once per buffer. Plain perspective lenses need no work. */
+export function inverseRadial({ k1, k2 }: Pick<PhotoPose, 'k1' | 'k2'>) {
+  if (!k1 && !k2) return null
+  const limit = Math.sqrt(radialLimitSquared(k1, k2))
+  const imageRadius = (r: number) => r * (1 + r * r * (k1 + k2 * r * r))
+  const max = Number.isFinite(limit) ? imageRadius(limit) : Infinity
+  return (x: number, y: number) => {
+    const radius = Math.sqrt(x * x + y * y)
+    if (radius === 0) return 1
+    if (!(radius < max)) return NaN
+    let lo = 0,
+      hi = Math.min(radius, limit)
+    while (hi < limit && imageRadius(hi) < radius) hi = Math.min(hi * 2, limit)
+    // Keep Newton steps bracketed, even near a stationary point.
+    let r = Math.min(radius, hi)
+    for (let i = 0; i < 40; i++) {
+      const error = imageRadius(r) - radius
+      if (Math.abs(error) <= radius * 1e-12) return r / radius
+      if (error > 0) hi = r
+      else lo = r
+      const step = r - error / (1 + r * r * (3 * k1 + 5 * k2 * r * r))
+      r = step > lo && step < hi ? step : (lo + hi) / 2
+    }
+    return NaN
+  }
+}
+
+/** Angle from the optical axis to a pixel radius. When the image extends
+ * beyond the calibrated lens, bound the angle at the last valid ray. */
+export function lensHalfAngle(
+  { focalPx, k1 = 0, k2 = 0 }: Pick<PhotoPose, 'focalPx'> & Partial<Pick<PhotoPose, 'k1' | 'k2'>>,
+  radiusPx: number,
+) {
+  const radius = radiusPx / focalPx
+  if (!k1 && !k2) return Math.atan(radius) / RAD
+  const factor = inverseRadial({ k1, k2 })!(radius, 0)
+  const ideal = Number.isFinite(factor) ? radius * factor : Math.sqrt(radialLimitSquared(k1, k2))
+  return Math.atan(ideal) / RAD
+}
+
 /** The shift alone, and nothing for a picture without one. */
 export const shiftOf = ({ shiftX, shiftY }: LensShift): LensShift => ({
   ...(shiftX && { shiftX }),
@@ -192,7 +252,8 @@ export function projectToPhoto(
   const x = dot(v, right) / z
   const y = dot(v, down) / z
   const r2 = x * x + y * y
-  const d = 1 + pose.k1 * r2 + pose.k2 * r2 * r2
+  const d = radialScale(pose, r2)
+  if (!Number.isFinite(d)) return null
   const [cx, cy] = lensCentre(pose)
   return { x: cx + pose.focalPx * d * x, y: cy + pose.focalPx * d * y, depth: z }
 }
@@ -214,13 +275,18 @@ export function terrainSkyline(
   }: { columns?: number; maxDistanceMeters?: number; nearMeters?: number } = {},
 ): Array<{ x: number; y: number; reachMeters: number }> {
   const { right, forward } = cameraAxes(pose)
+  const undo = inverseRadial(pose)
+  const [cx] = lensCentre(pose)
   const out: Array<{ x: number; y: number; reachMeters: number }> = []
   const lngPerMetre = 1 / (METRES_PER_DEGREE_LNG_AT_EQUATOR * Math.cos(pose.lat * RAD))
   for (let column = 0; column < columns; column += 1) {
     const u = ((column + 0.5) / columns) * pose.width
-    const nx = (u - lensCentre(pose)[0]) / pose.focalPx
-    // Horizontal direction of this column's ray (distortion is small at the
-    // horizon line and ignored for choosing the azimuth).
+    let nx = (u - cx) / pose.focalPx
+    if (undo) {
+      nx *= undo(nx, 0)
+      if (!Number.isFinite(nx)) continue
+    }
+    // Horizontal direction of the ray through the centre of this column.
     const ray: Vec3 = [forward[0] + nx * right[0], forward[1] + nx * right[1], 0]
     const length = Math.hypot(ray[0], ray[1])
     if (length < 1e-9) continue

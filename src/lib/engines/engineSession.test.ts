@@ -248,6 +248,35 @@ describe('a live session with an engine', () => {
     expect(engine.posted.filter((p) => p.data.type === 'pgmaps-frame').map((p) => p.data.id)).toEqual([1, 2, 3, 4, 5])
   })
 
+  it('counts a slow frame once even after freeing its slot, without dropping newer frames', () => {
+    const { engine, session } = open({ answerWaitMs: 3000 })
+    engine.say({ type: 'pgmaps-engine-hello', accepts: NEEDS })
+    session.setScene(scene())
+    engine.say({ type: 'pgmaps-engine-ready' })
+    const frame = () => session.frame({ camera, near: 0.3 })
+    expect(frame()).toBe(true)
+    expect(frame()).toBe(true)
+    for (let i = 1; i <= 6; i++) {
+      for (let j = 0; j < 12; j++) {
+        clock += 100
+        frame()
+      }
+      frame()
+      engine.say({ type: 'pgmaps-engine-frame', id: 2 * i, ms: 1200 })
+      engine.say({ type: 'pgmaps-engine-frame', id: 2 * i, ms: 0 })
+      engine.say({ type: 'pgmaps-engine-frame', id: 2 * i + 0.5, ms: 0 })
+      expect(frame()).toBe(false)
+      expect(session.frameMs).toBe(1200)
+      expect(session.failed).toBeNull()
+    }
+    for (let j = 0; j < 33; j++) {
+      clock += 100
+      engine.say({ type: 'pgmaps-engine-frame', id: 12, ms: 0 })
+      frame()
+    }
+    expect(session.failed).toBe('Test engine stopped answering.')
+  })
+
   it('fails once, in plain words, on a hello without what the page needs', async () => {
     const { engine, session } = open()
     const reasons: string[] = []

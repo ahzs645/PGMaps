@@ -12,8 +12,15 @@
  *
  * Free of DOM and network access: the horizon profile and the photo's skyline are passed in.
  */
-import { cameraAxes, type PhotoPose } from './photoPose'
-import { fitSkyline, MIN_SKYLINE_COLUMNS, skylineRank, type ProfilePoint, type SkylineFit } from './skylineFit'
+import { cameraAxes, lensCentre, inverseRadial, lensHalfAngle, type PhotoPose } from './photoPose'
+import {
+  fitSkyline,
+  MIN_SKYLINE_COLUMNS,
+  projectDirection,
+  skylineRank,
+  type ProfilePoint,
+  type SkylineFit,
+} from './skylineFit'
 
 const RAD = Math.PI / 180
 /** Horizon table spacing, degrees of azimuth. */
@@ -124,8 +131,11 @@ export function horizonTable(profile: readonly ProfilePoint[]): Float64Array {
 export const FINE_MARGIN_DEGREES = 10
 
 /** Half the frame's diagonal field of view, degrees. */
-export function frameHalfDiagonal(pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx'>): number {
-  return Math.atan(Math.hypot(pose.width, pose.height) / 2 / pose.focalPx) / RAD
+export function frameHalfDiagonal(
+  pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx' | 'shiftX' | 'shiftY'> & Partial<Pick<PhotoPose, 'k1' | 'k2'>>,
+): number {
+  const [cx, cy] = lensCentre(pose)
+  return lensHalfAngle(pose, Math.hypot(Math.max(cx, pose.width - cx), Math.max(cy, pose.height - cy)))
 }
 
 /** The horizon within `half` degrees of `bearing`, its azimuths kept continuous across north. */
@@ -195,10 +205,27 @@ function searchAtLens(input: WideSearchInput): WideSearchResult | null {
   const skyline = input.skyline.filter((point): point is { x: number; y: number } => !!point)
   if (skyline.length < MIN_SKYLINE_COLUMNS) return null
   const horizon = horizonTable(profile)
-  const n = skyline.length
   // Each column's direction in camera space: right and down offsets on a unit focal plane.
-  const nx = skyline.map((point) => (point.x - pose.width / 2) / pose.focalPx)
-  const ny = skyline.map((point) => (point.y - pose.height / 2) / pose.focalPx)
+  const [cx, cy] = lensCentre(pose)
+  const nx = skyline.map((point) => (point.x - cx) / pose.focalPx)
+  const ny = skyline.map((point) => (point.y - cy) / pose.focalPx)
+  // Correct once per lens, outside both angular sweeps. A lens that cannot
+  // see a column pays the full loss for it, even when comparing lenses.
+  const undo = inverseRadial(pose)
+  const observed = skyline.length
+  if (undo) {
+    let usable = 0
+    for (let i = 0; i < observed; i++) {
+      const factor = undo(nx[i], ny[i])
+      if (!Number.isFinite(factor)) continue
+      nx[usable] = nx[i] * factor
+      ny[usable] = ny[i] * factor
+      skyline[usable++] = skyline[i]
+    }
+    if (usable < MIN_SKYLINE_COLUMNS) return null
+    skyline.length = usable
+  }
+  const n = skyline.length
   const offset = new Float64Array(n)
   const elevation = new Float64Array(n)
   const slots = new Int32Array(n)
@@ -305,13 +332,18 @@ function searchAtLens(input: WideSearchInput): WideSearchResult | null {
   if (runnerUp && runnerUp.meanLoss < best.meanLoss) [best, runnerUp] = [runnerUp, best]
   if (cancelled?.()) return null
   const slice = horizonSlice(profile, best.bearing, frameHalfDiagonal(pose) + FINE_MARGIN_DEGREES)
-  const fit = fitSkyline({ ...pose, ...best }, slice, input.skyline, { bearingRange: 0, pitchRange: 0 })
+  const fit = fitSkyline({ ...pose, ...best }, slice, skyline, { bearingRange: 0, pitchRange: 0 })
   if (!fit) return null
+  if (observed > n) {
+    const penalise = (loss: number) => (loss * n + (observed - n)) / observed
+    best.meanLoss = penalise(best.meanLoss)
+    if (runnerUp) runnerUp.meanLoss = penalise(runnerUp.meanLoss)
+  }
   return withRunnerUp(
     {
       ...best,
       fit,
-      columns: n,
+      columns: observed,
       runnerUp: null,
       ambiguous: false,
       trustworthy: false,
@@ -353,18 +385,7 @@ export interface SunCheck {
  */
 export function sunCheck(pose: PhotoPose, utc: Date): SunCheck {
   const sun = sunPosition(pose.lng, pose.lat, utc)
-  const sx = Math.sin(sun.azimuth * RAD) * Math.cos(sun.elevation * RAD),
-    sy = Math.cos(sun.azimuth * RAD) * Math.cos(sun.elevation * RAD),
-    sz = Math.sin(sun.elevation * RAD)
-  const { right, down, forward } = cameraAxes(pose)
-  const z = sx * forward[0] + sy * forward[1] + sz * forward[2]
-  const pixel =
-    z > 0
-      ? {
-          x: pose.width / 2 + (pose.focalPx * (sx * right[0] + sy * right[1] + sz * right[2])) / z,
-          y: pose.height / 2 + (pose.focalPx * (sx * down[0] + sy * down[1] + sz * down[2])) / z,
-        }
-      : null
+  const pixel = projectDirection(pose, sun.azimuth, sun.elevation)
   return {
     ...sun,
     pixel,

@@ -449,6 +449,8 @@ export type Axis = 'east' | 'west' | 'north' | 'south' | 'up' | 'down'
 export type LocalFrame = {
   /** Which way each of the local frame's three axes points. */
   axes: readonly [Axis, Axis, Axis]
+  /** Clockwise bearing of local north from true north. Defaults to aligned axes. */
+  bearingDegrees?: number
   /**
    * The package's origin in local coordinates. Package heights are absolute, so the local frame's vertical part is the
    * local value at height 0 (0 when the page's heights are absolute too).
@@ -471,7 +473,20 @@ function turnOf(frame: LocalFrame): number[][] {
   const used = columns.map((column) => column.findIndex((v) => v !== 0))
   if (new Set(used).size !== 3)
     throw new Error('A local frame needs one axis east or west, one north or south, one up or down.')
-  return [0, 1, 2].map((row) => columns.map((column) => column[row]))
+  const rows = [0, 1, 2].map((row) => columns.map((column) => column[row]))
+  if (frame.bearingDegrees !== undefined) {
+    if (!Number.isFinite(frame.bearingDegrees)) throw new Error('A local bearing must be finite.')
+    const angle = (frame.bearingDegrees * Math.PI) / 180
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle)
+    for (let i = 0; i < 3; i++) {
+      const east = rows[0][i],
+        north = rows[1][i]
+      rows[0][i] = east * cos + north * sin
+      rows[1][i] = north * cos - east * sin
+    }
+  }
+  return rows
 }
 
 /** The 4 × 4 matrix, column-major, from the local frame to the package's. */
@@ -496,7 +511,7 @@ export function toPackage(frame: LocalFrame, point: readonly [number, number, nu
 /** A package point in the local frame. */
 export function fromPackage(frame: LocalFrame, point: readonly [number, number, number]): [number, number, number] {
   const turn = turnOf(frame)
-  // The turn is a signed permutation: its inverse is its transpose.
+  // The turn is orthogonal, so its inverse is its transpose.
   return [0, 1, 2].map(
     (column) =>
       turn[0][column] * point[0] + turn[1][column] * point[1] + turn[2][column] * point[2] + frame.origin[column],

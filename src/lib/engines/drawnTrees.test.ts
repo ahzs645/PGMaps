@@ -3,7 +3,7 @@ import { treeSet, treesWith, type TreeRecord } from '@/lib/trees/treeRecord'
 import { drawnTrees } from './drawnTrees'
 import { buildLiveScene, CROWN_PROFILE_FIELDS, type LiveSceneInput } from './liveScene'
 import { parseScenePackage } from './scenePackage'
-import { sceneForEngine } from './sceneComponents'
+import { finalStandForEngine, ACCEPTS_STAND_COMPONENTS, ACCEPTS_STAND_FIELDS, sceneForEngine } from './sceneComponents'
 
 const FACTS: Partial<TreeRecord>[] = [
   { east: 10, height: 20, crownWidth: 5, species: 'fir', found: 'detected' },
@@ -29,6 +29,29 @@ const rows = (table: { fields: readonly string[]; data: ArrayLike<number> }) =>
   )
 
 describe('recorded trees in a live scene', () => {
+  it('keeps fallback species in sparse landscapes valid for the live and capture tables', () => {
+    const components = [ACCEPTS_STAND_COMPONENTS, ACCEPTS_STAND_FIELDS]
+    const source = live([
+      { east: 0, north: 0, height: 12, crownWidth: 4, species: 'ponderosaPine' },
+      { east: 3, north: 0, height: 15, crownWidth: 7, species: 'cottonwood' },
+    ])
+    for (const [accepts, broadleaf] of [
+      [components, 'cottonwood'],
+      [[], 'aspen'],
+    ] as const) {
+      const copy = sceneForEngine(source, accepts)
+      const final = finalStandForEngine(source.trees, accepts)
+      for (const table of [copy.trees, final]) {
+        expect(rows(table).map((tree) => table.species[tree.species])).toEqual(['pine', broadleaf])
+      }
+      expect(copy.species.pine).toBeDefined()
+      expect(copy.species[broadleaf]).toBeDefined()
+      expect(copy.species.ponderosaPine).toBeUndefined()
+    }
+    expect(source.trees.species).toEqual(['ponderosaPine', 'cottonwood'])
+    expect(source.species.pine).toBeUndefined()
+  })
+
   it('draws an unknown species as the page says and an unknown crown at that species’ own width', () => {
     const scene = live(drawnTrees(trees, spruce))
     expect(scene.trees.species).toEqual(['fir', 'spruce'])

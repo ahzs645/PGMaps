@@ -9,6 +9,30 @@ test.use({ serviceWorkers: 'block', viewport: { width: 1110, height: 710 }, laun
 const surveyBuild = 'Requires the optional survey build of SmartImposter and WebGPU'
 const url = '/dev/lidar/change/?site=forest&left=2018-trees&right=2021-trees&dots=1'
 
+test('TreeGen can inspect dryland variants without changing survey settings', async ({ page }) => {
+  test.setTimeout(160000)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(url)
+  await page.locator('summary').filter({ hasText: 'TreeGen & mortality' }).click({ timeout: 60000 })
+  const species = page.getByLabel('TreeGen species', { exact: true })
+  await expectSelected(species, '')
+  await page.getByText(/Browse [\d,]+ TreeGen entries/).click()
+  const catalogue = page.getByLabel('Search TreeGen catalogue')
+  await catalogue.fill('Artemisia tridentata')
+  await page.getByRole('button', { name: 'Preview Big Sagebrush' }).click({ timeout: 35000 })
+  await page.getByRole('button', { name: 'Next seed' }).click({ timeout: 35000 })
+  await expect(page.getByText('2 / 4', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Live mesh' }).click()
+  await page.getByRole('button', { name: 'Rotate model left' }).click()
+  await page.getByRole('button', { name: 'Close preview' }).click()
+  await expectSelected(species, '')
+  await expect(page.locator('canvas.maplibregl-canvas').last()).toHaveAttribute('data-return-count', '71596', {
+    timeout: 45000,
+  })
+  expect(errors).toEqual([])
+})
+
 test('native survey remains usable if the WebGPU worker is missing', async ({ page }) => {
   await page.route('**/engines/smartimposter/pgmaps-engine.js*', (route) => route.abort())
   await page.goto(url + '&renderer=compare')
@@ -27,11 +51,11 @@ test('SmartImposter compares one survey, switches dates and independently toggle
   await page.goto(url)
   const scenario = page.locator('summary').filter({ hasText: 'TreeGen & mortality' })
   await scenario.click({ timeout: 30000 })
-  await page.getByText(/Browse 1,536 plants/).click()
+  await page.getByText(/Browse [\d,]+ TreeGen entries/).click()
   await page.getByLabel('Search TreeGen catalogue').fill('Picea engelmannii')
   await page.getByRole('button', { name: 'Use Engelmann Spruce' }).click()
   await expectSelected(page.getByLabel('TreeGen species', { exact: true }), 'engelmannSpruce')
-  await page.getByText(/Browse 1,536 plants/).click()
+  await page.getByText(/Browse [\d,]+ TreeGen entries/).click()
   await choose(page.getByLabel('Annual mortality', { exact: true }), '2')
   await expect(page.getByText(/Expected standing dead after 10 years · 18.3%/)).toBeVisible()
   await page.getByText('Use Sentinel-2 changes', { exact: true }).click()

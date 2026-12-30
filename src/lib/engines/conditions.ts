@@ -350,6 +350,7 @@ export function conditionsEnvironment(
     ground = light.ground,
     look = 'photo',
     canopySnow,
+    forestLight = NEUTRAL_FOREST_LIGHT,
     colourScale = 1,
   }: {
     place: { lng: number; lat: number }
@@ -358,6 +359,8 @@ export function conditionsEnvironment(
     ground?: 'bare' | 'snow'
     look?: EngineLook
     canopySnow?: number
+    /** Optional material overrides in stops, sent only where supported. */
+    forestLight?: ForestLight
     /**
      * How far the light's colours are taken for this engine, 0 (its own white light) to 1 (as resolved): an engine
      * whose own light already has some colour needs less.
@@ -367,8 +370,7 @@ export function conditionsEnvironment(
 ): EngineEnvironment {
   const environment = lightEnvironment({ ...light, ground }, place, {
     look,
-    // The engine's own forest light, as a page that sets none sends it to any engine.
-    ...(renderer === 'pgmaps' ? {} : { forestLight: { ...NEUTRAL_FOREST_LIGHT } }),
+    ...(renderer === 'pgmaps' ? {} : { forestLight: { ...forestLight } }),
   })
   const towards = (c: Rgb): Rgb => round(c.map((v) => 1 + (v - 1) * colourScale) as Rgb)
   // Below the horizon the sun's colour is black; the engine's own darkness takes over there.

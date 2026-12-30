@@ -36,6 +36,7 @@ import {
   Frame,
   Globe2,
   MountainSnow,
+  Tractor,
 } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
@@ -457,6 +458,15 @@ const devEntries: DevEntry[] = [
     icon: MountainSnow,
     color: 'bg-sky-700',
     label: '/dev/ski-hills',
+  },
+  {
+    title: 'Michael Simulator',
+    description:
+      'Drive a red riding mower across Nevada. Follow the film on the map, tow Ed through the mountains and make camp on the way to Las Vegas.',
+    href: '/dev/michael-simulator',
+    icon: Tractor,
+    color: 'bg-amber-700',
+    label: '/dev/michael-simulator',
   },
   {
     title: 'Interface',

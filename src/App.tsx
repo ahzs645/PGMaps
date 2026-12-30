@@ -107,6 +107,7 @@ const Library = lazy(() => import('@/pages/Library'))
 const SharedLink = lazy(() => import('@/pages/SharedLink'))
 const Trips = lazy(() => import('@/pages/Trips'))
 const DevSkiHills = lazy(() => import('@/pages/DevSkiHills'))
+const DevMichaelSimulator = lazy(() => import('@/pages/DevMichaelSimulator'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
@@ -336,6 +337,7 @@ function Application() {
             <Route path="/dev/flatten/pg" element={<DevFlatten key="pg" cityId="pg" />} />
             <Route path="/dev/outdoors" element={<DevOutdoors />} />
             <Route path="/dev/ski-hills" element={<DevSkiHills />} />
+            <Route path="/dev/michael-simulator" element={<DevMichaelSimulator />} />
             <Route path="/dev/cambio" element={<DevCambio />} />
             <Route path="/dev/voyage" element={<DevVoyage />} />
             <Route path="/dev/water-temperature" element={<DevWaterTemperature />} />

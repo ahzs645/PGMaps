@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { baseline } from '@/lib/forestry/forestSimulation'
 import { BURNT_TINT } from './burntStands'
-import type { TreeInstance } from './forest'
+import { treeDrawing, type TreeInstance } from './forest'
 import { previewStems } from './treeGenPreview'
 
 const tree: TreeInstance = {
@@ -17,7 +17,7 @@ const tree: TreeInstance = {
 
 describe('the TreeGen preview’s stems', () => {
   it('names each stem’s regional model and keeps its species, place and size', () => {
-    const stems = previewStems(
+    const { trees: stems } = previewStems(
       [tree, { ...tree, inventoryModel: 'engelmannSpruce' }, { ...tree, species: 'cottonwood' }],
       baseline,
     )
@@ -28,7 +28,9 @@ describe('the TreeGen preview’s stems', () => {
   })
 
   it('stands a burnt tree dead, and leaves colours made for the usual drawings behind', () => {
-    const [burnt, bright] = previewStems(
+    const {
+      trees: [burnt, bright],
+    } = previewStems(
       [
         { ...tree, state: 'dead', tint: BURNT_TINT },
         { ...tree, lift: 1.68 },
@@ -39,7 +41,20 @@ describe('the TreeGen preview’s stems', () => {
     expect(bright).toMatchObject({ drawing: 'spruce', lift: undefined })
   })
 
-  it('kills every stem at certain mortality', () => {
-    expect(previewStems([tree], { mortalityPercent: 100, years: 1 })[0].drawing).toBe('snag')
+  const shrub: TreeInstance = { ...tree, species: 'aspen', form: 'shrub', heightMeters: 3, slenderness: 0.8 }
+
+  it('keeps tall shrub cover in its native drawing when a real aspen takes the selected model', () => {
+    const aspen: TreeInstance = { ...tree, species: 'aspen' }
+    const stand = previewStems([shrub, aspen], { ...baseline, preset: 'westernLarch' })
+    expect(stand.trees).toEqual([{ ...aspen, drawing: 'westernLarch' }])
+    expect(stand.shrubs).toEqual([shrub])
+    expect(treeDrawing(stand.shrubs[0].species, stand.shrubs[0].form)).toBe('shrub')
+  })
+
+  it('applies tree mortality only to trees and preserves the colour of burnt brush', () => {
+    const burnt = { ...shrub, state: 'dead' as const, tint: BURNT_TINT }
+    const stand = previewStems([tree, shrub, burnt], { mortalityPercent: 100, years: 1, sentinel: true })
+    expect(stand.trees.map((stem) => stem.drawing)).toEqual(['snag'])
+    expect(stand.shrubs).toEqual([shrub, burnt])
   })
 })
