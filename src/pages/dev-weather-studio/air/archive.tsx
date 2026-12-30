@@ -1,4 +1,4 @@
-import { usePictureLight } from '../picture'
+import { usePictureLight } from '@/lib/theme/picture'
 import { memo, useEffect, useMemo, useState } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
 import { SelectField } from '@/components/ui/form-field'

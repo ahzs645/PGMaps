@@ -1,3 +1,4 @@
+import { cssPictureColour } from '@/lib/theme/picture'
 import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import type { ComponentProps, ReactNode } from 'react'
@@ -54,7 +55,7 @@ export function ConditionIcon({ kind, size = 14 }: { kind: ConditionKind; size?:
 }
 
 export const LevelBadge = ({ level }: { level: RiskLevel }) => (
-  <span className="tw-level" style={{ color: levelColors[level] }}>
+  <span className="tw-level" style={{ color: cssPictureColour(levelColors[level]) }}>
     <Dot level={level} />
     {levelWords[level]}
   </span>

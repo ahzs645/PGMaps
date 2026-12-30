@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { disposeParts, sizeRenderer, viewPoint } from '@/lib/three/stage'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cityBuildings } from './buildings'
 import { backdrop } from './backdrop'
@@ -151,8 +152,7 @@ export function createDistrict(
       height = Math.max(1, h)
       camera.aspect = width / height
       camera.updateProjectionMatrix()
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75, Math.sqrt(3000000 / (width * height))))
-      renderer.setSize(width, height, false)
+      sizeRenderer(renderer, width, height, 1.75, 3000000)
       if (!customView) setCamera(false)
       draw()
     },
@@ -166,7 +166,7 @@ export function createDistrict(
       draw()
     },
     pick(x, y) {
-      bounds.setFromCamera(new T.Vector2((2 * x) / width - 1, 1 - (2 * y) / height), camera)
+      bounds.setFromCamera(viewPoint(x, y, width, height), camera)
       const [hit] = bounds.intersectObjects([skyline.mesh, ground.surface], false)
       if (!hit) return null
       const p = hit.object === skyline.mesh ? skyline.footprint(hit) : hit.point
@@ -178,8 +178,7 @@ export function createDistrict(
       controls.removeEventListener('change', draw)
       controls.removeEventListener('start', moveByHand)
       controls.dispose()
-      probe.geometry.dispose()
-      probe.material.dispose()
+      disposeParts([probe])
       skyline.dispose()
       ground.dispose()
       weather.dispose()

@@ -1,3 +1,4 @@
+import { cssPictureColour } from '@/lib/theme/picture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Slider } from '@/components/ui/slider'
@@ -102,9 +103,16 @@ export function LineScope({
       {ruler && (
         <div className="tw-ruler" ref={box}>
           <svg aria-hidden="true" height="22">
-            <rect x="0" width="100%" y="9" height="4" rx="2" fill="#ffffff2e" />
+            <rect x="0" width="100%" y="9" height="4" rx="2" fill="hsl(var(--foreground) / 18%)" />
             {chosen.length === 2 && (
-              <rect x={x(chosen[0])} width={wide(chosen[0], chosen[1])} y="7" height="8" rx="2" fill="#8ce4ff" />
+              <rect
+                x={x(chosen[0])}
+                width={wide(chosen[0], chosen[1])}
+                y="7"
+                height="8"
+                rx="2"
+                fill={cssPictureColour('#8ce4ff')}
+              />
             )}
             {threats.map((item) => (
               <rect
@@ -117,7 +125,7 @@ export function LineScope({
               />
             ))}
             {marks.map((at) => (
-              <line key={at} x1={x(at)} x2={x(at)} y1="17" y2="22" stroke="#ffffff70" />
+              <line key={at} x1={x(at)} x2={x(at)} y1="17" y2="22" stroke="hsl(var(--foreground) / 44%)" />
             ))}
           </svg>
           <Slider

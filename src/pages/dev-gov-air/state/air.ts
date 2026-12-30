@@ -6,7 +6,7 @@ import { toolRuntime } from '@/lib/state/runtime'
 import { notAsked, readFamily } from '@/lib/state/reads'
 import { capabilitiesUrl, parseTimeDimension } from '@/lib/weather/geomet'
 import { DataFiles, Fetch } from '@/lib/state/services'
-import { HISTORY_ID, historySource, readSource, STREAMS, type SourceRow } from '../source'
+import { HISTORY_ID, historySource, readSource, STREAMS, type SourceRow } from '@/lib/airQuality/source'
 import {
   AQHI_COLUMNS,
   AQHI_HISTORY_COLUMNS,
@@ -18,7 +18,7 @@ import {
   type AqhiArea,
   type History,
   type Station,
-} from '../records'
+} from '@/lib/airQuality/records'
 
 /** The scraper's copy of the station CSV, shown with its age when the live parser cannot be reached. */
 export const STATION_SNAPSHOT = '/data/bc/bc_air_monitoring_stations.csv'

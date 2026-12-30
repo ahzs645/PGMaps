@@ -15,7 +15,7 @@ import type { FieldLegend, FieldSettings } from './fields/scales'
 import { ImageryLegend, type ImageryLayer } from './imagery'
 import type { WeatherPoint } from './inspector/locations'
 import { sampleRadarColumn, velocityStatus, type RadarVolume } from './radar-volume'
-import { usePictureLight } from './picture'
+import { usePictureLight } from '@/lib/theme/picture'
 import { pacific, overlaps, type Camera } from './studio'
 
 export function showArea(map: MapLibre | null, bounds: ForecastBounds, maxZoom = 12, duration = 500) {

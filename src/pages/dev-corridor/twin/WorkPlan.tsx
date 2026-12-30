@@ -202,7 +202,6 @@ export function WorkPlan({ condition, site }: { condition: TwinCondition; site: 
           showLoadingOverlay={false}
           interactive={false}
           styles={satelliteFlat}
-          theme="dark"
         >
           <MapFillLayer
             data={area(shapes.row)}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FigureMenu } from '@/components/FigureMenu'
-import { SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from './shell/CorridorPlot'
 import { wireElevation } from '@pgmaps/geo-toolkit/calculations/power-lines'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { study } from './transmission'
@@ -66,7 +67,7 @@ export function GapProfile({ index, visible, toggle }: { index: number; visible:
           })
         }
       >
-        <SectionPlot
+        <CorridorPlot
           label="Vertical profile of fitted wires, possible vegetation and ground"
           layers={layers}
           x={[0, 100]}
@@ -84,7 +85,7 @@ export function GapProfile({ index, visible, toggle }: { index: number; visible:
       </FigureMenu>
 
       <div className="flex justify-between text-xs">
-        <span className="text-[#ffc566]">
+        <span className="text-warning">
           {read
             ? `Gap at ${Math.round(100 * read.t)}%: ${read.gap.toFixed(1)} m`
             : points.length

@@ -100,6 +100,12 @@ const devEntries: DevEntry[] = [
       { label: 'Prince George, tower by tower', href: '/dev/corridor?site=beaverley&tower=beaverley:1' },
       { label: 'LiDAR spans', href: '/dev/corridor?site=mcbride-2021&tower=scanned-line:0' },
       { label: 'Teare Creek fire', href: '/dev/corridor?condition=fire-teare-creek' },
+      { label: 'Live city, Prince George', href: '/dev/corridor?view=city' },
+      { label: 'BC mining', href: '/dev/corridor?view=mining' },
+      { label: 'BC forests', href: '/dev/corridor?view=forests' },
+      { label: 'BC energy', href: '/dev/corridor?view=energy' },
+      { label: 'Wind and solar screening', href: '/dev/corridor?view=screening' },
+      { label: 'Tabletop models', href: '/dev/corridor?view=tabletop' },
     ],
   },
   {

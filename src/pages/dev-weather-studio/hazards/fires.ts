@@ -1,3 +1,4 @@
+import { BCWS_ACTIVE_FIRES_LAYER, BCWS_FIRE_PERIMETERS_LAYER } from '@/lib/feeds/services'
 import { FIRE_PERIMETERS_VECTOR_URL, getActiveFiresVectorUrl } from '@/maps/aqmap/lib/aqMapConstants'
 import {
   DAY,
@@ -16,7 +17,6 @@ import {
 } from './records'
 import { arcFeatures, readJson } from './transport'
 
-const BCWS = 'https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services'
 const HMS =
   'https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/NOAA_Satellite_Fire_Detections_(v1)/FeatureServer/0'
 
@@ -77,8 +77,8 @@ export async function fires(perimeter: boolean, signal: AbortSignal): Promise<Ha
     }
   } catch {
     signal.throwIfAborted()
-    const layer = perimeter ? 'BCWS_FirePerimeters_PublicView' : 'BCWS_ActiveFires_PublicView'
-    const { items, modified, partial } = await arcFeatures(`${BCWS}/${layer}/FeatureServer/0`, signal, {
+    const layer = perimeter ? BCWS_FIRE_PERIMETERS_LAYER : BCWS_ACTIVE_FIRES_LAYER
+    const { items, modified, partial } = await arcFeatures(layer, signal, {
       where: "FIRE_STATUS <> 'Out'",
     })
     return {

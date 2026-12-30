@@ -1,4 +1,5 @@
 import { lineBetween, nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { activeFiresUrl } from '@/lib/feeds/services'
 import { simplifyToBudget } from '@/lib/routeTools/edit'
 import { boxAround, mergeAreas } from './shapes'
 import type { Region } from './regions'
@@ -425,12 +426,7 @@ async function roadEvents(type: string, options: SourceOptions, now: Date): Prom
 }
 
 async function activeFires(options: SourceOptions): Promise<LayerItem[]> {
-  const query = new URLSearchParams({ where: "FIRE_STATUS <> 'Out'", outFields: '*', outSR: '4326', f: 'geojson' })
-  const reply = await getJson<Partial<GeoJSON.FeatureCollection>>(
-    'The wildfire service',
-    `https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/BCWS_ActiveFires_PublicView/FeatureServer/0/query?${query}`,
-    options,
-  )
+  const reply = await getJson<Partial<GeoJSON.FeatureCollection>>('The wildfire service', activeFiresUrl(), options)
   if (!reply.features) throw new AskError('The wildfire service could not answer that.')
   return reply.features.map(({ geometry, properties }) => ({
     id: String(properties?.FIRE_NUMBER),

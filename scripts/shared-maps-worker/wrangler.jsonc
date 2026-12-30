@@ -5,6 +5,9 @@
   "workers_dev": true,
   "preview_urls": false,
   "cache": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "READ_BUDGET", "class_name": "ReadBudget", "script_name": "pgmaps-data" }]
+  },
   "r2_buckets": [{ "binding": "MAPS", "bucket_name": "pgmaps-shared-maps" }],
   "observability": {
     "enabled": true,

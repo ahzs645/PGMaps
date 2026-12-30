@@ -1,5 +1,5 @@
 import type { LayerSpecification } from 'maplibre-gl'
-import { pictureInk } from '../picture'
+import { pictureInk } from '@/lib/theme/picture'
 import type { HazardId } from './catalog'
 
 export const sourceId = (id: HazardId) => 'weather-studio-hazards-' + id

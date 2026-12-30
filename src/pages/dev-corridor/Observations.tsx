@@ -1,5 +1,6 @@
 import { FigureMenu } from '@/components/FigureMenu'
-import { SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { sectionFigure, type Layer } from '@/lib/section'
+import { CorridorPlot } from './shell/CorridorPlot'
 import { useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, ExternalLink, Minus, Plus, X } from 'lucide-react'
 import { MapTimeline } from '@pgmaps/geo-toolkit/ui/map-timeline'
@@ -70,7 +71,7 @@ function SpanProfile({ index }: { index: number }) {
         })
       }
     >
-      <SectionPlot
+      <CorridorPlot
         label="Centre wire fit, observed return medians and ground elevation"
         layers={layers}
         x={[0, 100]}

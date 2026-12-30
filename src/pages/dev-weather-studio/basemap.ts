@@ -1,4 +1,4 @@
-import { pictureInk } from './picture'
+import { pictureInk } from '@/lib/theme/picture'
 import type { GeoJSONSource, Map as MapLibre, RasterTileSource, StyleSpecification } from 'maplibre-gl'
 import { geojsonBasemapStyle } from '@pgmaps/geo-toolkit/map/offline-basemap'
 import { fetchJson } from '@/lib/fetchJson'

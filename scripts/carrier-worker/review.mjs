@@ -70,6 +70,12 @@ export async function reviewRelease(release, groups) {
     },
   }
   const { default: worker } = await tsImport('./worker.mjs', import.meta.url)
-  const env = { RELEASE: release, PROVIDERS: providers, COVERAGE }
+  const env = {
+    RELEASE: release,
+    PROVIDERS: providers,
+    COVERAGE,
+    // Local filesystem fixture only. The deployed Worker always requires its binding.
+    READ_BUDGET: { getByName: () => ({ reserve: async () => ({ granted: true }) }) },
+  }
   return { info, request: (url) => worker.fetch(new Request(url), env) }
 }

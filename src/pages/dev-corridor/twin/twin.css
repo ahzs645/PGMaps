@@ -1,61 +1,23 @@
-/* The corridor twin: near-black, thin type, hairlines. Popovers and dialogs render outside `.tw`, so their
+/* The corridor twin: thin type and hairlines in the site's colours. Popovers and dialogs render outside `.tw`, so their
    classes stand on their own. */
-.geo-toolkit .tw {
-  --background: 0 0% 3%;
-  --foreground: 0 0% 96%;
-  --card: 0 0% 5%;
-  --popover: 0 0% 7%;
-  --popover-foreground: 0 0% 96%;
-  --primary: 0 0% 98%;
-  --primary-foreground: 0 0% 5%;
-  --secondary: 0 0% 12%;
-  --secondary-foreground: 0 0% 96%;
-  --muted: 0 0% 11%;
-  --muted-foreground: 0 0% 63%;
-  --accent: 0 0% 14%;
-  --accent-foreground: 0 0% 98%;
-  --border: 0 0% 17%;
-  --input: 0 0% 20%;
-}
-/* What opens over the page (dialogs, search, the lists of selects) is drawn outside `.tw` and would take the site's
-   lighter grey. It gets the twin's colours, on the one raised black that sheets and menus use too. */
-body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='tooltip']):not(.tw *) {
-  --background: 0 0% 5%;
-  --foreground: 0 0% 96%;
-  --card: 0 0% 7%;
-  --card-foreground: 0 0% 96%;
-  --popover: 0 0% 5%;
-  --popover-foreground: 0 0% 96%;
-  --primary: 0 0% 98%;
-  --primary-foreground: 0 0% 5%;
-  --secondary: 0 0% 12%;
-  --secondary-foreground: 0 0% 96%;
-  --muted: 0 0% 11%;
-  --muted-foreground: 0 0% 63%;
-  --accent: 0 0% 14%;
-  --accent-foreground: 0 0% 98%;
-  --border: 0 0% 17%;
-  --input: 0 0% 20%;
-}
 .tw,
 .tw-switchlist,
 .tw-form,
 .tw-method {
-  --line: rgb(255 255 255 / 11%);
-  --raised: hsl(0 0% 5%);
-  --soft: #a1a1a1;
-  --high: #ff5a4d;
-  --medium: #f3b04c;
-  color-scheme: dark;
+  --line: hsl(var(--foreground) / 11%);
+  --raised: hsl(var(--card));
+  --soft: hsl(var(--muted-foreground));
+  --high: hsl(var(--danger));
+  --medium: hsl(var(--warning));
 }
 .tw {
   position: relative;
   display: grid;
-  grid-template: 48px minmax(0, 1fr) / 48px minmax(0, 1fr);
+  grid-template: 3.25rem minmax(0, 1fr) / 48px minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
-  background: #070707;
-  color: #f4f4f4;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
   font-size: 13px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
@@ -65,8 +27,8 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   cursor: pointer;
 }
 .tw :is(button, a, summary, textarea, input):focus-visible,
-.tw-switchlist button:focus-visible {
-  outline: 2px solid #fff;
+.tw-switchlist :is(button, a):focus-visible {
+  outline: 2px solid hsl(var(--foreground));
   outline-offset: 1px;
 }
 :where(.tw, .tw-switchlist) :where(h1, h2, h3, p, ul, ol, dl, dd, figure) {
@@ -103,7 +65,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   flex: 1;
 }
 .tw-card {
-  background: rgb(10 10 10 / 90%);
+  background: hsl(var(--background) / 90%);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -117,7 +79,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   gap: 4px;
   padding: 10px 0;
   border-right: 1px solid var(--line);
-  background: #070707;
+  background: hsl(var(--background));
   z-index: 6;
 }
 .tw-rail > :is(a, button) {
@@ -126,17 +88,56 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  color: #a3a3a3;
+  color: hsl(var(--muted-foreground));
 }
-.tw-rail > button:hover {
-  color: #fff;
+.tw-rail > :is(button, a):hover {
+  color: hsl(var(--foreground));
+}
+.tw-rail {
+  overflow-y: auto;
+}
+.tw-rail > :is(button, a) {
+  flex-shrink: 0;
+}
+.tw-explore span {
+  display: none;
+}
+@media (min-height: 580px) {
+  .tw-rail > .tw-explore {
+    height: auto;
+    gap: 2px;
+    padding-block: 4px;
+  }
+  .tw-explore span {
+    display: block;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+}
+.tw-city-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: hsl(var(--link));
+  font-size: 0.75rem;
+  white-space: nowrap;
+  border-left: 1px solid var(--line);
+  padding-inline-start: 0.75rem;
+}
+.tw-city-link:hover {
+  color: hsl(var(--foreground));
+}
+@media (max-width: 1180px) {
+  .tw-city-link {
+    display: none;
+  }
 }
 .tw-rail > [aria-current='page'] {
-  color: #fff;
-  background: #222;
+  color: hsl(var(--foreground));
+  background: hsl(var(--secondary));
 }
 .tw-rail > .tw-logo {
-  color: #fff;
+  color: hsl(var(--foreground));
   margin-bottom: 8px;
 }
 .tw-live {
@@ -144,15 +145,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   height: 6px;
   margin: 8px;
   border-radius: 50%;
-  background: #7fd6a1;
-}
-.tw-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--line);
-  z-index: 6;
+  background: hsl(var(--success));
 }
 .tw-switch {
   display: flex;
@@ -185,8 +178,8 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   white-space: nowrap;
 }
 .tw-search:hover {
-  color: #fff;
-  border-color: rgb(255 255 255 / 25%);
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--foreground) / 25%);
 }
 .tw-search kbd {
   font: inherit;
@@ -199,10 +192,10 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  color: #c9c9c9;
+  color: hsl(var(--muted-foreground));
 }
 .tw-iconbtn:hover {
-  background: #1b1b1b;
+  background: hsl(var(--secondary));
 }
 .tw-iconbtn em {
   position: absolute;
@@ -212,7 +205,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding: 0 4px;
   border-radius: 8px;
   background: var(--high);
-  color: #160301;
+  color: hsl(var(--background));
   font-size: 10px;
   font-style: normal;
   font-weight: 600;
@@ -233,7 +226,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 10px;
-  color: #f4f4f4;
+  color: hsl(var(--foreground));
   font-size: 13px;
 }
 .tw-switchlist h3 {
@@ -260,7 +253,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding-left: 18px;
 }
 .tw-switchlist :is(button, a):is(:hover, [aria-current]) {
-  background: #1c1c1c;
+  background: hsl(var(--secondary));
 }
 .tw-switchlist b {
   font-weight: 500;
@@ -280,7 +273,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-map {
   position: absolute;
   inset: 0;
-  background: #050505;
+  background: hsl(var(--background));
 }
 .tw-tools {
   position: absolute;
@@ -298,11 +291,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   height: 30px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: rgb(12 12 12 / 88%);
-  color: #d6d6d6;
+  background: hsl(var(--background) / 88%);
+  color: hsl(var(--foreground));
 }
 .tw-tools > button:hover {
-  background: #242424;
+  background: hsl(var(--secondary));
 }
 .tw-layers {
   position: absolute;
@@ -324,14 +317,14 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   color: var(--soft);
 }
 .tw input[type='checkbox'] {
-  accent-color: #fff;
+  accent-color: hsl(var(--foreground));
 }
 .tw main:has(.tw-title)::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;
   height: 220px;
-  background: linear-gradient(rgb(5 5 5 / 78%), transparent);
+  background: linear-gradient(hsl(var(--background) / 78%), transparent);
   pointer-events: none;
   z-index: 1;
 }
@@ -341,11 +334,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   top: 18px;
   max-width: min(440px, calc(100% - 470px));
   z-index: 2;
-  text-shadow: 0 1px 14px rgb(0 0 0 / 80%);
+  text-shadow: 0 1px 14px hsl(var(--background) / 80%);
   animation: tw-rise 0.5s ease-out;
 }
 .tw-title > span {
-  color: #cfcfcf;
+  color: hsl(var(--foreground));
 }
 .tw-title h1 {
   font-size: 38px;
@@ -353,7 +346,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-title > p {
   margin-top: 6px;
-  color: #d5d5d5;
+  color: hsl(var(--foreground));
 }
 .tw-title > p i {
   display: inline-block;
@@ -361,7 +354,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   height: 7px;
   margin-right: 4px;
   border-radius: 50%;
-  background: #fff;
+  background: hsl(var(--foreground));
 }
 .tw-title .tw-filters {
   margin-top: 12px;
@@ -381,20 +374,20 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding: 4px 9px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: rgb(12 12 12 / 82%);
-  color: #cfcfcf;
+  background: hsl(var(--background) / 82%);
+  color: hsl(var(--foreground));
   font-size: 12px;
   text-shadow: none;
 }
 .tw-filters > button:hover,
 .tw-follow button:hover,
 .tw-questions button:hover {
-  border-color: rgb(255 255 255 / 34%);
-  color: #fff;
+  border-color: hsl(var(--foreground) / 34%);
+  color: hsl(var(--foreground));
 }
 .tw-filters > button[aria-pressed='true'] {
-  background: #2a2a2a;
-  color: #fff;
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
 }
 .tw-cards {
   position: absolute;
@@ -413,11 +406,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: grid;
   align-content: start;
   padding: 12px;
-  background: rgb(10 10 10 / 94%);
+  background: hsl(var(--background) / 94%);
   text-align: left;
 }
 .tw-cards > button:hover {
-  border-color: rgb(255 255 255 / 34%);
+  border-color: hsl(var(--foreground) / 34%);
 }
 .tw .tw-missionlist h1 {
   font-size: 24px;
@@ -427,7 +420,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-cards p {
   margin-top: 6px;
-  color: #c6c6c6;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 .tw-weather {
@@ -439,7 +432,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding: 5px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgb(10 10 10 / 82%);
+  background: hsl(var(--background) / 82%);
   font-size: 12px;
   white-space: nowrap;
   z-index: 2;
@@ -486,7 +479,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   top: 4px;
   height: 6px;
   border-radius: 2px;
-  background: #8fc4ff;
+  background: hsl(var(--link));
 }
 .tw-plannedwork span {
   position: absolute;
@@ -514,7 +507,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding: 18px 18px 24px;
   overflow: auto;
   border-left: 1px solid var(--line);
-  background: rgb(13 13 13 / 95%);
+  background: hsl(var(--background) / 95%);
   z-index: 4;
   animation: tw-in 0.28s ease-out;
 }
@@ -531,7 +524,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-panel p,
 .tw-riskside p {
-  color: #cdcdcd;
+  color: hsl(var(--foreground));
 }
 
 /* Panel pieces */
@@ -555,16 +548,16 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   place-items: center;
   width: 30px;
   height: 30px;
-  border: 1px solid #ffffff24;
+  border: 1px solid hsl(var(--foreground) / 14%);
   border-radius: 7px;
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-stepper > span {
   flex: 1;
 }
 .tw-stepper > div {
   display: flex;
-  border: 1px solid #ffffff24;
+  border: 1px solid hsl(var(--foreground) / 14%);
   border-radius: 7px;
   overflow: hidden;
 }
@@ -573,20 +566,20 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   place-items: center;
   width: 32px;
   height: 28px;
-  color: #d8d8d8;
+  color: hsl(var(--foreground));
   transition:
     background 0.15s,
     color 0.15s;
 }
 .tw-stepper button + button {
-  border-left: 1px solid #ffffff24;
+  border-left: 1px solid hsl(var(--foreground) / 14%);
 }
 .tw-stepper button:hover:not(:disabled) {
-  background: #ffffff1c;
-  color: #fff;
+  background: hsl(var(--foreground) / 11%);
+  color: hsl(var(--foreground));
 }
 .tw-stepper button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid hsl(var(--foreground));
   outline-offset: -2px;
 }
 .tw-stepper button:disabled {
@@ -626,13 +619,13 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   width: 14px;
   height: 22px;
   margin: 0 3px;
-  border: 2px solid #0d0d0d;
+  border: 2px solid hsl(var(--border));
   border-radius: 6px;
-  background: #fff;
+  background: hsl(var(--foreground));
   cursor: ew-resize;
 }
 .tw-ruler [role='slider']:focus-visible {
-  outline: 2px solid #8ce4ff;
+  outline: 2px solid hsl(var(--link));
   outline-offset: 1px;
 }
 .tw-ruler p {
@@ -640,11 +633,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   justify-content: space-between;
   gap: 8px;
   margin-top: 6px;
-  color: #a5a5a5;
+  color: hsl(var(--muted-foreground));
   font-size: 11.5px;
 }
 .tw-ruler p b {
-  color: #e8e8e8;
+  color: hsl(var(--foreground));
   font-weight: 500;
 }
 /* Counts by kilometre along a line, under the same kind of ends as the ruler. */
@@ -671,7 +664,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 11.5px;
 }
 .tw-near .tw-here {
-  color: #8ce4ff;
+  color: hsl(var(--link));
 }
 .tw-link.tw-most {
   text-align: left;
@@ -680,12 +673,12 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   margin-top: 10px;
 }
 .tw-how summary {
-  color: #c4c4c4;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
   cursor: pointer;
 }
 .tw-how summary:hover {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-how p {
   margin-top: 8px;
@@ -694,11 +687,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #c4c4c4;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 .tw-link:hover {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw :is(.tw-place, .tw-muted, .tw-legend, .tw-sources, .tw-empty) {
   color: var(--soft);
@@ -710,22 +703,22 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   margin-top: 5px;
 }
 .tw-sources a {
-  color: #c4c4c4;
+  color: hsl(var(--muted-foreground));
   text-decoration: underline;
-  text-decoration-color: rgb(255 255 255 / 25%);
+  text-decoration-color: hsl(var(--foreground) / 25%);
   text-underline-offset: 2px;
 }
 .tw-prov {
   padding: 1px 6px;
   border: 1px solid var(--line);
   border-radius: 5px;
-  color: #cfcfcf;
+  color: hsl(var(--foreground));
   font-size: 11px;
 }
 .tw-pill {
   padding: 2px 8px;
   border-radius: 6px;
-  background: #242424;
+  background: hsl(var(--secondary));
   font-size: 11.5px;
   white-space: nowrap;
 }
@@ -761,14 +754,14 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 12px;
 }
 .tw-hero > strong {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 34px;
   font-weight: 300;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
 .tw-hero b {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 14px;
 }
 .tw-hero .tw-right {
@@ -820,7 +813,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   justify-content: space-between;
 }
 .tw-list > li:not(.tw-do) > button:is(:hover, [aria-pressed='true']) {
-  background: #1a1a1a;
+  background: hsl(var(--secondary));
 }
 .tw-list li span:not(.tw-right) {
   min-width: 0;
@@ -843,7 +836,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   text-align: left;
 }
 .tw-next:not(:disabled):hover {
-  background: #181818;
+  background: hsl(var(--card));
 }
 .tw-next > span {
   flex: 1;
@@ -884,12 +877,12 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   margin-top: 6px;
 }
 .tw-impact[data-level='high'] {
-  border-color: rgb(255 90 77 / 42%);
-  background: rgb(255 90 77 / 9%);
+  border-color: hsl(var(--danger) / 42%);
+  background: hsl(var(--danger) / 9%);
 }
 .tw-impact[data-level='medium'] {
-  border-color: rgb(243 176 76 / 34%);
-  background: rgb(243 176 76 / 7%);
+  border-color: hsl(var(--warning) / 34%);
+  background: hsl(var(--warning) / 7%);
 }
 .tw-impact h3 {
   color: var(--soft);
@@ -916,13 +909,13 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: block;
   height: 3px;
   border-radius: 2px;
-  background: #2a2a2a;
+  background: hsl(var(--secondary));
   overflow: hidden;
 }
 .tw :is(.tw-meter, .tw-tracker, .tw-phases span) > i > i {
   display: block;
   height: 100%;
-  background: #f1f1f1;
+  background: hsl(var(--foreground));
   transition: width 0.4s ease-out;
 }
 .tw-evidence {
@@ -956,7 +949,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 11.5px;
 }
 .tw-evidence figcaption b {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw .tw-evidence > p {
   grid-column: 1 / -1;
@@ -985,7 +978,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #a5dcb9;
+  color: hsl(var(--success));
   font-size: 12px;
 }
 .tw-chips {
@@ -1005,7 +998,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   align-items: center;
   gap: 0 10px;
   padding: 6px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 6%);
+  border-bottom: 1px solid hsl(var(--foreground) / 6%);
 }
 .tw-readings.is-plain li {
   grid-template-columns: 1fr auto;
@@ -1036,7 +1029,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   align-content: start;
   gap: 4px;
   padding: 9px 10px;
-  background: #0b0b0b;
+  background: hsl(var(--background));
 }
 .tw-tiles li > span:first-child {
   color: var(--soft);
@@ -1060,10 +1053,10 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-bars i {
   width: 3px;
   height: 10px;
-  background: #3a3a3a;
+  background: hsl(var(--secondary));
 }
 .tw-bars .is-on {
-  background: #f1f1f1;
+  background: hsl(var(--foreground));
 }
 .tw-facts {
   display: grid;
@@ -1077,7 +1070,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 
 /* The chosen row is lit like every other chosen thing here: red means high risk. */
 .tw table tbody tr[aria-selected='true'] {
-  background: rgb(255 255 255 / 10%);
+  background: hsl(var(--foreground) / 10%);
 }
 
 /* On the map */
@@ -1095,7 +1088,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   margin: 0;
   padding: 2px 10px 4px 14px;
   background: none;
-  color: #a1a1a1;
+  color: hsl(var(--muted-foreground));
   font-size: 9.5px;
   line-height: 13px;
 }
@@ -1108,16 +1101,16 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   align-items: center;
 }
 .tw-textlink {
-  color: #fff;
+  color: hsl(var(--foreground));
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .tw-drill {
   display: inline-block;
   padding: 0 5px;
-  border: 1px dashed #8d8d8d;
+  border: 1px dashed hsl(var(--muted-foreground));
   border-radius: 4px;
-  color: #cfcfcf;
+  color: hsl(var(--foreground));
   font-size: 10px;
   font-style: normal;
   font-weight: 400;
@@ -1154,11 +1147,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   width: 100%;
   padding: 3px 5px;
   border-radius: 5px;
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 11.5px;
 }
 .tw-tag li button:is(:hover, [aria-pressed='true']) {
-  background: #2a2a2a;
+  background: hsl(var(--secondary));
 }
 .tw-tag li small {
   margin-left: auto;
@@ -1176,22 +1169,22 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   place-items: center;
   width: 20px;
   height: 20px;
-  border: 1px solid #ffc4d8;
+  border: 1px solid hsl(var(--foreground));
   border-radius: 50%;
-  background: rgb(10 10 10 / 88%);
-  color: #ffc4d8;
+  background: hsl(var(--background) / 88%);
+  color: hsl(var(--foreground));
 }
 .tw-crossing button[data-kind='river'] {
-  border-color: #7db9e8;
-  color: #a9d5f7;
+  border-color: hsl(var(--link));
+  color: hsl(var(--link));
 }
 .tw-crossing button[data-kind='power'] {
-  border-color: #fff3cf;
-  color: #fff3cf;
+  border-color: hsl(var(--foreground));
+  color: hsl(var(--foreground));
 }
 .tw-crossing button:is(:hover, [aria-pressed='true']) {
-  background: #fff;
-  color: #111;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
 }
 .tw-stages {
   display: flex;
@@ -1207,10 +1200,10 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: block;
   height: 3px;
   border-radius: 2px;
-  background: #2a2a2a;
+  background: hsl(var(--secondary));
 }
 .tw-stages li:is([data-state='done'], [data-state='on']) > i {
-  background: #f1f1f1;
+  background: hsl(var(--foreground));
 }
 .tw-stages b {
   display: block;
@@ -1246,7 +1239,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   gap: 6px;
   align-items: start;
   padding: 2px 0;
-  color: #d6d6d6;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 .tw-clues svg {
@@ -1257,7 +1250,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   align-items: center;
   gap: 6px;
   margin-top: 4px;
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 12.5px;
 }
 .tw-siblings button:hover {
@@ -1300,7 +1293,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-tag {
   border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
   border-radius: 8px;
-  background: rgb(10 10 10 / 88%);
+  background: hsl(var(--background) / 88%);
   color: inherit;
   text-align: left;
   white-space: nowrap;
@@ -1314,7 +1307,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
 .tw-tag > b {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 12px;
   line-height: 1.25;
 }
@@ -1327,14 +1320,14 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding: 2px;
 }
 .tw-tag.is-on {
-  background: #1d1d1d;
+  background: hsl(var(--secondary));
   border-color: currentColor;
 }
 .tw-reading {
   width: 236px;
   margin-bottom: 6px;
   padding: 11px;
-  color: #f4f4f4;
+  color: hsl(var(--foreground));
   white-space: normal;
   animation: tw-rise 0.16s ease-out;
 }
@@ -1359,11 +1352,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 11.5px;
 }
 .tw-reading button {
-  color: #cfcfcf;
+  color: hsl(var(--foreground));
   font-size: 11.5px;
 }
 .tw-reading button:hover {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-reading footer .tw-prov {
   margin-right: auto;
@@ -1374,8 +1367,8 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding: 3px 7px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: rgb(8 8 8 / 85%);
-  color: #ddd;
+  background: hsl(var(--background) / 85%);
+  color: hsl(var(--foreground));
   font-size: 11.5px;
   white-space: nowrap;
   pointer-events: none;
@@ -1392,20 +1385,20 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   margin-top: 12px;
 }
 .tw-name {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-align: center;
   text-shadow:
-    0 0 4px #000,
-    0 0 10px #000;
+    0 0 4px hsl(var(--background)),
+    0 0 10px hsl(var(--background));
   white-space: nowrap;
   pointer-events: none;
 }
 .tw-name small {
   display: block;
-  color: #c9c9c9;
+  color: hsl(var(--muted-foreground));
   font-size: 10px;
   font-weight: 400;
   letter-spacing: 0;
@@ -1425,7 +1418,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-variant-numeric: tabular-nums;
 }
 .tw-passes button:is(:hover, [aria-pressed='true']) {
-  background: #ffffff18;
+  background: hsl(var(--foreground) / 9%);
 }
 .tw-look {
   display: grid;
@@ -1435,12 +1428,12 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #cfcfcf;
+  color: hsl(var(--foreground));
   font-size: 12px;
   cursor: pointer;
 }
 .tw-ahead {
-  border-color: rgb(255 180 120 / 50%);
+  border-color: hsl(var(--warning) / 50%);
 }
 
 /* Simulating */
@@ -1468,7 +1461,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   gap: 7px;
 }
 .tw-docknow b {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-seg {
   display: inline-flex;
@@ -1481,12 +1474,12 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-seg button {
   padding: 3px 9px;
   border-radius: 6px;
-  color: #bdbdbd;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 .tw-seg button:is(:hover, [aria-pressed='true']) {
-  background: #2a2a2a;
-  color: #fff;
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
 }
 .tw-kinds {
   display: flex;
@@ -1516,7 +1509,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   text-align: left;
 }
 .tw-kinds button:hover {
-  background: #202020;
+  background: hsl(var(--secondary));
 }
 .tw-dock > ul {
   display: flex;
@@ -1544,11 +1537,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   border-radius: 6px;
 }
 .tw-dock li button:hover {
-  background: #202020;
+  background: hsl(var(--secondary));
 }
 .tw-dock :is(button, li).is-work {
-  border-color: rgb(120 180 255 / 45%);
-  color: #a9cfff;
+  border-color: hsl(var(--link) / 45%);
+  color: hsl(var(--link));
 }
 .tw-waits {
   display: grid;
@@ -1564,9 +1557,9 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: flex;
   gap: 9px;
   padding: 10px 12px;
-  border: 1px solid rgb(255 90 77 / 55%);
+  border: 1px solid hsl(var(--danger) / 55%);
   border-radius: 9px;
-  background: rgb(255 90 77 / 9%);
+  background: hsl(var(--danger) / 9%);
 }
 .tw-fail svg {
   flex: none;
@@ -1575,11 +1568,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-fail b {
   display: block;
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw .tw-slides {
   display: block;
-  color: #ff9d94;
+  color: hsl(var(--danger));
   font-style: normal;
 }
 .tw-chartevent {
@@ -1595,8 +1588,8 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   left: 4px;
   padding: 0 4px;
   border-radius: 4px;
-  background: rgb(13 13 13 / 85%);
-  color: #ffc1bb;
+  background: hsl(var(--background) / 85%);
+  color: hsl(var(--danger));
   font-size: 10.5px;
   line-height: 1.5;
   white-space: nowrap;
@@ -1619,13 +1612,13 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   border-radius: 9px;
 }
 .tw-verdict > b {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 14px;
 }
 .tw-abchart,
 .tw-ablegend {
-  --a: #5b9dff;
-  --b: #1fb58a;
+  --a: hsl(var(--link));
+  --b: hsl(var(--success));
 }
 /* The chart draws B as a band with no width, then the outlook, then A. */
 .tw-abchart svg > path:nth-of-type(1) {
@@ -1648,11 +1641,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
-  color: #cdcdcd;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 .tw-ablegend b {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-variant-numeric: tabular-nums;
 }
 .tw-ablegend svg {
@@ -1661,7 +1654,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   vertical-align: 1px;
 }
 .tw-ablegend path {
-  stroke: rgb(255 255 255 / 60%);
+  stroke: hsl(var(--foreground) / 60%);
   stroke-dasharray: 4 3;
   stroke-width: 2;
 }
@@ -1724,7 +1717,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-weight: 400;
 }
 .tw-abtable tbody[data-chosen] {
-  background: rgb(255 255 255 / 5%);
+  background: hsl(var(--foreground) / 5%);
 }
 .tw-abtable td {
   padding: 0 6px 8px 0;
@@ -1735,7 +1728,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: block;
 }
 .tw-abtable td > b {
-  color: #f4f4f4;
+  color: hsl(var(--foreground));
 }
 .tw-abtable td.is-same > :is(b, small) {
   display: inline;
@@ -1756,7 +1749,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-changechip:hover,
 .tw-changechip[aria-expanded='true'] {
-  background: #202020;
+  background: hsl(var(--secondary));
 }
 .tw-changes {
   position: absolute;
@@ -1766,7 +1759,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   flex-direction: column;
   width: 340px;
   max-height: min(280px, calc(100vh - var(--dock) - 250px));
-  background: rgb(10 10 10 / 96%);
+  background: hsl(var(--background) / 96%);
 }
 .tw-changes > header {
   display: flex;
@@ -1804,26 +1797,26 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   gap: 0 8px;
 }
 .tw-changes .tw-was > span {
-  color: #cdcdcd;
+  color: hsl(var(--foreground));
   white-space: nowrap;
 }
 .tw-changes .tw-was > span b {
   display: inline;
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-confirm {
   width: min(300px, calc(100vw - 16px));
   padding: 14px;
-  border: 1px solid rgb(255 255 255 / 14%);
+  border: 1px solid hsl(var(--foreground) / 14%);
   border-radius: 10px;
-  background: hsl(0 0% 5%);
-  color: #cdcdcd;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
   font-size: 13px;
 }
 .tw-confirm b {
   display: block;
   margin-bottom: 4px;
-  color: #fff;
+  color: hsl(var(--foreground));
   font-weight: 500;
 }
 .tw-confirm footer {
@@ -1851,7 +1844,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #cfcfcf;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 .tw-spans strong {
@@ -1865,7 +1858,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   inset: 0;
   padding: 26px 32px 40px;
   overflow: auto;
-  background: #070707;
+  background: hsl(var(--background));
   z-index: 5;
   animation: tw-rise 0.25s ease-out;
 }
@@ -1928,7 +1921,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   text-align: left;
 }
 .tw-brief button:hover:enabled {
-  border-color: #555;
+  border-color: hsl(var(--border));
 }
 .tw-brief strong {
   font-size: 32px;
@@ -2010,7 +2003,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   z-index: 2;
   height: 28px;
   padding: 0 8px;
-  background: #070707;
+  background: hsl(var(--background));
   color: var(--soft);
   font-size: 11px;
   font-weight: 400;
@@ -2046,7 +2039,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-style: normal;
 }
 .tw-axis i:first-child {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-axis i:last-child {
   transform: translateX(-100%);
@@ -2072,10 +2065,10 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   cursor: pointer;
 }
 .tw-riskrow:hover {
-  background: rgb(255 255 255 / 5%);
+  background: hsl(var(--foreground) / 5%);
 }
 .tw-riskrow[data-on] {
-  background: rgb(255 255 255 / 11%);
+  background: hsl(var(--foreground) / 11%);
 }
 .tw-riskrow td {
   height: 38px;
@@ -2091,7 +2084,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   border-radius: 0 6px 6px 0;
 }
 .tw-riskrow :is([data-cell='when'], [data-cell='name'] b) {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-weight: 500;
 }
 .tw-riskrow [data-cell='when'] .tw-dot {
@@ -2101,7 +2094,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   color: var(--medium);
 }
 .tw-riskrow [data-cell='strip'] {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-riskrow [data-cell='name'] button {
   position: relative;
@@ -2123,8 +2116,8 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   right: 0;
   padding: 1px 6px;
   border-radius: 4px;
-  background: rgb(255 255 255 / 13%);
-  color: #e6e6e6;
+  background: hsl(var(--foreground) / 13%);
+  color: hsl(var(--foreground));
   font-size: 11px;
   font-style: normal;
 }
@@ -2158,7 +2151,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-riskkey [data-key='low'] {
   height: 1.5px;
-  background: rgb(255 255 255 / 35%);
+  background: hsl(var(--foreground) / 35%);
 }
 .tw-riskkey [data-key='report'] {
   height: 0;
@@ -2168,7 +2161,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-riskkey [data-key='mark'] {
   width: 2px;
   height: 14px;
-  background: #fff;
+  background: hsl(var(--foreground));
 }
 .tw-riskout {
   display: flex;
@@ -2178,13 +2171,13 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   width: 100%;
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgb(255 255 255 / 8%);
+  background: hsl(var(--foreground) / 8%);
   color: var(--soft);
   font-size: 12px;
   text-align: left;
 }
 .tw-riskout b {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-weight: 500;
 }
 .tw-riskdone {
@@ -2279,8 +2272,8 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   width: 14px;
   height: 14px;
   transform: rotate(45deg);
-  border: 1.5px solid #fff;
-  background: rgb(0 0 0 / 60%);
+  border: 1.5px solid hsl(var(--foreground));
+  background: hsl(var(--background) / 60%);
 }
 .tw-target > span {
   position: absolute;
@@ -2290,7 +2283,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   align-items: center;
   font-size: 12px;
   white-space: nowrap;
-  text-shadow: 0 0 6px #000;
+  text-shadow: 0 0 6px hsl(var(--background));
 }
 .tw-phases {
   display: flex;
@@ -2310,7 +2303,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: flex;
   gap: 10px;
   padding: 5px 0 5px 16px;
-  border-left: 1px solid #333;
+  border-left: 1px solid hsl(var(--border));
   margin-left: 4px;
 }
 .tw-plan li::before {
@@ -2321,14 +2314,14 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #4a4a4a;
+  background: hsl(var(--secondary));
 }
 .tw-plan [aria-current]::before {
-  outline: 2px solid #fff;
+  outline: 2px solid hsl(var(--foreground));
   outline-offset: 1px;
 }
 .tw-plan .is-on::before {
-  background: #fff;
+  background: hsl(var(--foreground));
 }
 .tw-plan li > span {
   color: var(--soft);
@@ -2365,24 +2358,24 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   height: 22px;
 }
 .tw-ganttrow:is(:hover, [aria-pressed='true']) {
-  background: #171717;
+  background: hsl(var(--card));
 }
 .tw-ganttrow > [data-state='stopped'] {
-  background: repeating-linear-gradient(120deg, #6b6b6b 0 3px, #2c2c2c 3px 6px);
+  background: repeating-linear-gradient(120deg, hsl(var(--muted)) 0 3px, hsl(var(--secondary)) 3px 6px);
 }
 .tw-ganttrow > span {
   position: absolute;
   top: 5px;
   height: 10px;
   border-radius: 3px;
-  background: #6b6b6b;
+  background: hsl(var(--muted));
 }
 .tw-ganttrow > [data-state='on'] {
-  background: #fff;
+  background: hsl(var(--foreground));
 }
 .tw-ganttrow > [data-state='plan'] {
   background: none;
-  border: 1px solid #a5a5a5;
+  border: 1px solid hsl(var(--muted-foreground));
 }
 .tw-ganttrow > small {
   position: absolute;
@@ -2394,7 +2387,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   top: 0;
   bottom: 0;
   width: 1px;
-  background: #fff;
+  background: hsl(var(--foreground));
 }
 
 /* Forms in dialogs */
@@ -2418,7 +2411,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 13px;
 }
 .tw-form :is(button, textarea, input):focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid hsl(var(--foreground));
   outline-offset: 1px;
 }
 .tw-form :is(textarea, input) {
@@ -2427,7 +2420,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   border: 1px solid var(--line);
   border-radius: 8px;
   background: transparent;
-  color: #f4f4f4;
+  color: hsl(var(--foreground));
   font: inherit;
   font-size: 13px;
   resize: vertical;
@@ -2463,11 +2456,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   text-align: left;
 }
 .tw-choices button:hover:not([aria-checked='true']) {
-  border-color: rgb(255 255 255 / 34%);
+  border-color: hsl(var(--foreground) / 34%);
 }
 .tw-choices button[aria-checked='true'] {
-  border-color: #fff;
-  background: rgb(255 255 255 / 6%);
+  border-color: hsl(var(--foreground));
+  background: hsl(var(--foreground) / 6%);
 }
 .tw-choices b {
   font-weight: 500;
@@ -2497,12 +2490,12 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   grid-template-columns: 15px minmax(0, 1fr);
   gap: 9px;
   padding: 10px 11px;
-  border: 1px solid rgb(243 176 76 / 45%);
+  border: 1px solid hsl(var(--warning) / 45%);
   border-radius: 9px;
   font-size: 12px;
 }
 .tw-hazards li[data-stop] {
-  border-color: rgb(255 90 77 / 60%);
+  border-color: hsl(var(--danger) / 60%);
 }
 .tw-hazards svg {
   margin-top: 1px;
@@ -2512,7 +2505,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   color: var(--high);
 }
 .tw-hazards b {
-  color: #f4f4f4;
+  color: hsl(var(--foreground));
   font-weight: 500;
 }
 .tw-hazards p {
@@ -2528,7 +2521,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-clearance p {
   margin: 0;
-  color: #f4f4f4;
+  color: hsl(var(--foreground));
   font-size: 12px;
 }
 .tw-plannedform {
@@ -2548,12 +2541,12 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   flex: 1;
   min-width: 200px;
   margin: 0;
-  color: #a1a1a1;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 .tw-dialogfoot p b {
   display: block;
-  color: #f4f4f4;
+  color: hsl(var(--foreground));
   font-size: 13px;
   font-weight: 500;
 }
@@ -2568,7 +2561,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-weight: 500;
 }
 .tw-method p {
-  color: #c6c6c6;
+  color: hsl(var(--muted-foreground));
 }
 .tw-method a {
   text-decoration: underline;
@@ -2589,7 +2582,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-watch code {
   padding: 8px 10px;
   border-radius: 7px;
-  background: #151515;
+  background: hsl(var(--card));
 }
 .tw-chances {
   display: grid;
@@ -2640,13 +2633,13 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-days i {
   width: 100%;
   border-radius: 2px 2px 0 0;
-  background: #5b5b5b;
+  background: hsl(var(--muted));
 }
 .tw-days .is-on {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-days .is-on i {
-  background: #fff;
+  background: hsl(var(--foreground));
 }
 .tw-days small {
   font-size: 10px;
@@ -2676,7 +2669,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 12px;
 }
 .tw-spanpick button[aria-pressed='true'] {
-  border-color: #fff;
+  border-color: hsl(var(--foreground));
 }
 .tw-spanpick small {
   display: block;
@@ -2755,9 +2748,9 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   position: relative;
   display: flex;
   flex: none;
-  border: 1px solid rgb(255 255 255 / 20%);
+  border: 1px solid hsl(var(--foreground) / 20%);
   border-radius: 12px;
-  background: #101010;
+  background: hsl(var(--card));
 }
 .tw-askpage:not(.is-empty) .tw-ask {
   position: sticky;
@@ -2767,7 +2760,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   flex: 1;
   padding: 13px 14px;
   background: none;
-  color: #fff;
+  color: hsl(var(--foreground));
   resize: none;
   outline: none;
   border-radius: 12px;
@@ -2780,12 +2773,12 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   height: 30px;
   margin-right: 9px;
   border-radius: 50%;
-  background: #fff;
-  color: #000;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
 }
 .tw-ask button:disabled {
-  background: #333;
-  color: #888;
+  background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground));
 }
 .tw-questions {
   display: grid;
@@ -2803,12 +2796,12 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   max-width: 80%;
   padding: 9px 13px !important;
   border-radius: 12px;
-  background: #232323;
+  background: hsl(var(--secondary));
 }
 .tw-says {
   font-size: 14.5px;
   line-height: 1.55;
-  color: #e3e3e3;
+  color: hsl(var(--foreground));
 }
 .tw-code {
   display: flex;
@@ -2818,7 +2811,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #0d0d0d;
+  background: hsl(var(--card));
 }
 .tw-code span {
   display: flex;
@@ -2832,7 +2825,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 11.5px;
 }
 .tw-code button:hover {
-  color: #fff;
+  color: hsl(var(--foreground));
 }
 .tw-gauges {
   display: flex;
@@ -2855,7 +2848,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   grid-template-columns: 1fr auto 190px;
   gap: 14px;
   padding: 7px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 7%);
+  border-bottom: 1px solid hsl(var(--foreground) / 7%);
 }
 .tw-follow {
   display: flex;
@@ -2915,7 +2908,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   left: 12px;
   bottom: 10px;
   font-size: 11.5px;
-  text-shadow: 0 0 6px #000;
+  text-shadow: 0 0 6px hsl(var(--background));
 }
 .tw-siteview > button {
   position: absolute;
@@ -2924,7 +2917,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   padding: 4px 9px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: rgb(8 8 8 / 85%);
+  background: hsl(var(--background) / 85%);
   font-size: 12px;
 }
 .tw-reticle > i {
@@ -2947,7 +2940,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     Menlo,
     monospace;
   white-space: nowrap;
-  text-shadow: 0 0 6px #000;
+  text-shadow: 0 0 6px hsl(var(--background));
 }
 .tw-actions li {
   display: flex;
@@ -2955,7 +2948,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   justify-content: space-between;
   gap: 16px;
   padding: 9px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 7%);
+  border-bottom: 1px solid hsl(var(--foreground) / 7%);
 }
 .tw-actions :is(b, small) {
   display: block;
@@ -2989,7 +2982,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   gap: 10px;
 }
 .tw-draft > ul {
-  color: #cdcdcd;
+  color: hsl(var(--foreground));
 }
 .tw-tracker {
   padding: 11px 12px;
@@ -3003,7 +2996,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #7d7d7d;
+  color: hsl(var(--muted-foreground));
   font-size: 12px;
 }
 .tw-tracker li svg {
@@ -3013,7 +3006,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   margin-left: auto;
 }
 .tw-tracker .is-on {
-  color: #eee;
+  color: hsl(var(--foreground));
 }
 .tw-notice > * + * {
   margin-top: 12px;
@@ -3040,17 +3033,17 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-north i {
   border: 5px solid transparent;
   border-top: 0;
-  border-bottom: 12px solid #fff;
+  border-bottom: 12px solid hsl(var(--foreground));
 }
 .tw-scale {
   position: absolute;
   left: 14px;
   bottom: 42px;
-  border: solid #fff;
+  border: solid hsl(var(--foreground));
   border-width: 0 1.5px 1.5px;
   font-size: 11px;
   text-align: center;
-  text-shadow: 0 0 4px #000;
+  text-shadow: 0 0 4px hsl(var(--background));
 }
 .tw-sheetbtn {
   position: absolute !important;
@@ -3112,7 +3105,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   margin: 0;
   padding: 4px 9px;
   border-radius: 7px;
-  background: rgb(8 8 8 / 82%);
+  background: hsl(var(--background) / 82%);
   font-size: 12px;
 }
 .tw-plannerside,
@@ -3133,8 +3126,8 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   text-align: left;
 }
 .tw-kits button[aria-checked='true'] {
-  border-color: #fff;
-  background: rgb(255 255 255 / 6%);
+  border-color: hsl(var(--foreground));
+  background: hsl(var(--foreground) / 6%);
 }
 .tw-kits b {
   display: flex;
@@ -3151,7 +3144,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-form .tw-height input {
   padding: 0;
   border: 0;
-  accent-color: #8ce4ff;
+  accent-color: hsl(var(--link));
 }
 .tw-height small {
   opacity: 0.8;
@@ -3168,7 +3161,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   color: var(--soft);
 }
 .tw-plannertime strong {
-  color: #f4f4f4;
+  color: hsl(var(--foreground));
   font-size: 22px;
   font-weight: 300;
 }
@@ -3176,18 +3169,18 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: block;
   width: 14px;
   height: 14px;
-  border: 2px solid #0a0a0a;
+  border: 2px solid hsl(var(--border));
   border-radius: 50%;
-  background: #8ce4ff;
-  box-shadow: 0 0 0 1px #8ce4ff;
+  background: hsl(var(--link));
+  box-shadow: 0 0 0 1px hsl(var(--link));
   cursor: grab;
 }
 .tw-launch b {
   display: block;
   padding: 2px 8px;
   border-radius: 6px;
-  background: #fff;
-  color: #0a0a0a;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   font-size: 11.5px;
   font-weight: 600;
   cursor: grab;
@@ -3231,26 +3224,26 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   flex: 1;
   height: 9px;
   border-radius: 1px;
-  background: rgb(255 255 255 / 7%);
+  background: hsl(var(--foreground) / 7%);
   cursor: pointer;
 }
 .tw-windowrows i[data-state='over'] {
   background: var(--medium);
 }
 .tw-windowrows [data-row='dark'] i[data-state='over'] {
-  background: #4c5a78;
+  background: hsl(var(--link));
 }
 .tw-windowrows i[data-state='unknown'] {
-  background: repeating-linear-gradient(45deg, #555 0 1px, transparent 1px 4px);
+  background: repeating-linear-gradient(45deg, hsl(var(--muted)) 0 1px, transparent 1px 4px);
 }
 .tw-windowrows [data-row='go'] i {
   height: 15px;
 }
 .tw-windowrows i[data-state='open'] {
-  background: #58b987;
+  background: hsl(var(--success));
 }
 .tw-windowrows i[data-on] {
-  box-shadow: 0 0 0 1.5px #fff;
+  box-shadow: 0 0 0 1.5px hsl(var(--foreground));
   z-index: 1;
 }
 /* Under a finger: hours wide and tall enough to tap, and the strip scrolls sideways past its labels. */
@@ -3293,7 +3286,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 12px;
 }
 .tw-windowpicks > [aria-pressed='true'] {
-  border-color: #fff;
+  border-color: hsl(var(--foreground));
 }
 .tw-windowpicks b {
   font-weight: 500;
@@ -3309,11 +3302,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: block;
   width: 100%;
   border-radius: 7px;
-  background: #0d0d0d;
+  background: hsl(var(--card));
 }
 .tw-crossover text,
 .tw-digs svg text {
-  fill: #cfeefb;
+  fill: hsl(var(--foreground));
   font-size: 11px;
 }
 .tw-crossover figcaption {
@@ -3365,7 +3358,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   display: block;
   width: 100%;
   border-radius: 6px;
-  background: #0d0d0d;
+  background: hsl(var(--card));
 }
 .tw-digs [data-answer='wrong'] {
   color: var(--high);
@@ -3444,7 +3437,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   grid-template-columns: 46px minmax(0, 1fr) auto;
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 6%);
+  border-bottom: 1px solid hsl(var(--foreground) / 6%);
 }
 .tw-entries li.tw-empty {
   display: grid;
@@ -3459,7 +3452,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   text-align: center;
 }
 .tw-entries .tw-empty b {
-  color: #e8ecef;
+  color: hsl(var(--foreground));
 }
 .tw-entries time {
   color: var(--soft);
@@ -3524,7 +3517,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   }
   .tw-rail > [aria-current='page'] {
     background: none;
-    box-shadow: inset 0 2px #fff;
+    box-shadow: inset 0 2px hsl(var(--foreground));
   }
   .tw-rail > :is(.tw-logo, .tw-grow, .tw-live, [aria-label='Sources and method']) {
     display: none;
@@ -3536,11 +3529,14 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     min-height: 42px;
   }
   .tw-more {
-    width: 250px;
+    width: min(292px, calc(100vw - 16px));
   }
   .tw-more :is(button, a) {
     justify-content: flex-start;
     min-height: 44px;
+  }
+  .tw-more a:has(small) {
+    justify-content: space-between;
   }
   .tw-more hr {
     margin: 6px 8px;
@@ -3719,7 +3715,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     position: absolute;
     right: 0;
     bottom: calc(100% + 8px);
-    background: rgb(10 10 10 / 97%);
+    background: hsl(var(--background) / 97%);
   }
   .tw-bottom > .tw-changechip[aria-expanded='true'] {
     display: none;
@@ -3752,7 +3748,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   }
   .tw-dock,
   .tw-timeline {
-    background: rgb(10 10 10 / 97%);
+    background: hsl(var(--background) / 97%);
   }
   .tw main > .tw-map .maplibregl-ctrl-bottom-right,
   .tw main:has(.tw-panel) > .tw-map .maplibregl-ctrl-bottom-right {
@@ -3763,7 +3759,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     min-height: 28px;
     padding: 6px 32px 6px 10px;
     border-radius: 14px;
-    background: rgb(12 12 12 / 88%);
+    background: hsl(var(--background) / 88%);
   }
   .tw .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
     width: 28px;
@@ -3775,13 +3771,13 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     right: 2px;
     border-radius: 50%;
     background-color: transparent;
-    color: #e8e8e8;
+    color: hsl(var(--foreground));
   }
   .tw-cards {
     inset: 106px 0 var(--dock);
     z-index: 4;
     padding: 4px 10px 10px;
-    background: #070707;
+    background: hsl(var(--background));
   }
   .tw-panel {
     --slim: 0px;
@@ -3826,7 +3822,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     height: 4px;
     margin-left: -20px;
     border-radius: 2px;
-    background: #5a5a5a;
+    background: hsl(var(--muted));
   }
   /* One row of equal buttons, not three and a stray. */
   :is(.tw-panel, .tw-riskside) .tw-foot {
@@ -4020,11 +4016,11 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     place-items: center;
     border-radius: 8px;
     background: hsl(var(--secondary));
-    color: #c9c9c9;
+    color: hsl(var(--muted-foreground));
   }
   .tw-filterbtn[aria-expanded='true'] {
-    background: #3a3a3a;
-    color: #fff;
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
   }
   .tw-filterbtn[data-used]::after {
     content: '';
@@ -4034,7 +4030,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #fff;
+    background: hsl(var(--foreground));
   }
   .tw-risktools > .tw-ticks {
     display: grid;
@@ -4055,7 +4051,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     top: 0;
     z-index: 2;
     display: block;
-    background: #070707;
+    background: hsl(var(--background));
   }
   .tw-risklist thead tr,
   .tw-risklist thead th:nth-child(3) {
@@ -4080,7 +4076,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     grid-template-columns: 88px minmax(0, 1fr) auto;
     align-items: center;
     padding: 8px 0;
-    border-bottom: 1px solid rgb(255 255 255 / 7%);
+    border-bottom: 1px solid hsl(var(--foreground) / 7%);
   }
   .tw-riskrow td {
     height: auto;

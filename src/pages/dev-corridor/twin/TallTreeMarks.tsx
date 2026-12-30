@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { circleRing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { cssPictureColour } from '@/lib/theme/picture'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
 import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { reachColors, reachWords, type TallTree } from './tallTrees'
@@ -85,7 +86,7 @@ export function TallTreeMarks({
           <MarkerContent className="tw-measure tw-treecard">
             <b>{shown.height.toFixed(1)} m tree</b>, {shown.nearest.distance.toFixed(1)} m from its foot to the nearest
             wire
-            <span style={{ color: reachColors[shown.reach] }}>{reachWords(shown)}</span>
+            <span style={{ color: cssPictureColour(reachColors[shown.reach]) }}>{reachWords(shown)}</span>
             <small>
               {shown.side[0].toUpperCase() + shown.side.slice(1)} side
               {shown.outside !== null && `, ${shown.outside ? 'outside' : 'inside'} the cleared strip`}. Scanned {taken}

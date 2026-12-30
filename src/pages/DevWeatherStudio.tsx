@@ -11,7 +11,7 @@ import { StudioMap, flyTo, showArea, visibleBounds } from './dev-weather-studio/
 import { Timeline } from './dev-weather-studio/Timeline'
 import { type WeatherPoint } from './dev-weather-studio/inspector'
 import { MILTON_CLOUD_TIMES } from './dev-weather-studio/imagery/cloudReplay'
-import { usePictureLight } from './dev-weather-studio/picture'
+import { usePictureLight } from '@/lib/theme/picture'
 import { usePresentation } from './dev-weather-studio/presentation'
 import { type RadarSelection } from './dev-weather-studio/radar-volume'
 import { StormScene, type StormCamera, type StormCameraHandle } from './dev-weather-studio/storm'

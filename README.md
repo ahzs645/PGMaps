@@ -2,6 +2,12 @@
 
 PGMaps includes a React and MapLibre website, PGMaps Field for phones, and an experimental desktop client. The [agent guide](AGENTS.md) directs contributors to the rules for each area.
 
+## Map data delivery
+
+Web maps read JSON and PMTiles from `https://data.map.ahmad.sh/`. The website, Field, desktop, shared maps and carrier delivery share the [R2 read budget and recovery procedure](docs/r2-read-budget.md). Warnings go out at 500,000 and 800,000 reservations. After 1,000,000, fresh cache hits can still work while new reads return 503 until the 18th at 00:00 UTC.
+
+Keep byte ranges, ETag and CORS intact. Test a pan and zoom on ParcelMap and the Canada administrative divisions story, then open Remediation. Run `node scripts/data-worker/check.mjs` for live delivery checks. A 503 means data is temporarily unavailable. Do not treat it as an empty layer or retry in a tight loop.
+
 ## Local setup
 
 From the checkout root use Node 22 (see `.nvmrc`) and npm. A fresh checkout needs the pinned submodules. Field has its own lockfile and installation.

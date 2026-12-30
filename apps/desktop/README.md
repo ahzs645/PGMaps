@@ -4,6 +4,12 @@ A locally installed Electron shell for the existing PGMaps React/Vite applicatio
 The web deployment, root npm workspace and existing source of truth remain unchanged.
 No hosted PGMaps page gets native privileges.
 
+## Map data delivery
+
+The Electron renderer uses the same `https://data.map.ahmad.sh/` requests and [R2 read budget](../../docs/r2-read-budget.md) as web and Field. Warnings apply to the combined 500,000 and 800,000 reservations. After 1,000,000, fresh cache hits can work while new reads return 503 until the 18th at 00:00 UTC.
+
+For delivery changes, open a PMTiles layer in the desktop app and pan into a new area. Check for 206 responses and matching Content-Range values. If requests return 503, follow the runbook before clearing caches. Keep bucket credentials out of both the renderer and the main process.
+
 ## Prerequisites and development
 
 Use Node 22 (root .nvmrc), npm and Git with the repository's recursive submodules.

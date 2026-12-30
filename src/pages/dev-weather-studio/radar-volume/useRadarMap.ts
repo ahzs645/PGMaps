@@ -1,4 +1,4 @@
-import { pictureInk, usePictureLight } from '../picture'
+import { pictureInk, usePictureLight } from '@/lib/theme/picture'
 import { useEffect, useRef } from 'react'
 import type { CanvasSource, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import fraser from './fraser.json'

@@ -58,7 +58,6 @@ export function MissionEdit({
   const move = (start: number) => setForm({ ...form, start })
   return (
     <PanelDialog
-      theme="dark"
       open
       onOpenChange={(open) => !open && onClose()}
       title={`Change ${mission.id}`}
