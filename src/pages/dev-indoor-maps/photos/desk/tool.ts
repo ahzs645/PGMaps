@@ -4,12 +4,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
+  Eye,
   FileText,
   Flag,
   HelpCircle,
   Images,
   Keyboard,
   MapPin,
+  ScanLine,
 } from 'lucide-react'
 import { defineStepTool, sharedCommands, stepCommand, type OwnCommand } from '@/components/interfaces/stepTool'
 import type { CommandDef } from '@/components/interfaces/workspaceKit'
@@ -41,16 +43,26 @@ export const deskCommands = {
     icon: Building2,
     description: 'Shows the number and name of each building on the map.',
   },
+  view: {
+    label: 'View photos',
+    icon: Eye,
+    description: 'Shows every photo that has a place on the map. A click on one opens it, and nothing is moved.',
+  },
   others: {
     label: 'Other photos',
     icon: Images,
-    description: 'Shows the photos that have a place on the map, to compare with one nearby.',
+    description: 'While one is placed, shows the others on the map too, to compare with one nearby.',
   },
   beside: {
     label: 'Beside the model',
     icon: Columns2,
     description:
       'Shows the 3D model from the same place beside the photo, to compare the two and turn it until they agree.',
+  },
+  match: {
+    label: 'Match to the model',
+    icon: ScanLine,
+    description: 'Finds its exact place and direction with the 3D model: a search, paired landmarks and fine controls.',
   },
   keys: { label: 'Hotkeys', icon: Keyboard, description: 'Shows the key of each command, and sets another one.' },
 } satisfies Record<string, CommandDef>
@@ -110,8 +122,10 @@ export const DESK_TOOL = defineStepTool({
     'save',
     'cannot',
     'numbers',
+    'view',
     'others',
     'beside',
+    'match',
     'keys',
     'presets',
     'interfaceSwitch',
@@ -124,8 +138,10 @@ export const DESK_TOOL = defineStepTool({
     save: 'start',
     cannot: 'start',
     numbers: 'view',
+    view: 'view',
     others: 'view',
     beside: 'view',
+    match: 'view',
     keys: 'more',
   },
   phoneHeaderTools: ['previous', 'next', 'save'],

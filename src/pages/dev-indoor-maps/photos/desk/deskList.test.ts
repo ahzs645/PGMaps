@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryPhoto } from '../library'
-import { around, listOf, nextWaiting, photosOn, readDeskList, staying } from './deskList'
+import {
+  around,
+  deskListNames,
+  listOf,
+  mapUseOf,
+  nextAt,
+  nextWaiting,
+  onFloorMap,
+  photosOn,
+  readDeskList,
+  staying,
+} from './deskList'
 
 const camera = { lng: -122.8, lat: 53.9, altitudeMeters: 780, bearing: 0, pitch: 0, roll: 0, hfov: 60 }
 const fix = (state: 'open' | 'look') => ({ state, about: 'camera' as const, asked: '' })
@@ -31,6 +42,16 @@ describe('the lists of the photo workplace', () => {
     expect(readDeskList('nonsense')).toBe('unplaced')
     expect(readDeskList(null)).toBe('unplaced')
   })
+  it('opens one after another of the photos on one dot', () => {
+    expect(nextAt(['a', 'b', 'c'])).toBe('a')
+    expect(nextAt(['a', 'b', 'c'], 'elsewhere')).toBe('a')
+    expect(nextAt(['a', 'b', 'c'], 'a')).toBe('b')
+    expect(nextAt(['a', 'b', 'c'], 'c')).toBe('a')
+    expect(nextAt([], 'a')).toBeUndefined()
+  })
+  it('places on the lists that wait for a place, and looks on the others', () => {
+    expect(deskListNames.filter((name) => mapUseOf(name) === 'place')).toEqual(['unplaced', 'area'])
+  })
   it('keeps a photo that was answered at its place until the list is left', () => {
     const [none, wrong, area] = photos
     const seen = new Set(['none', 'wrong'])
@@ -58,4 +79,15 @@ describe('the lists of the photo workplace', () => {
     expect(around([a, c], 'gone from the end', 2)).toEqual({ at: -1, before: c, after: a })
     expect(around([], undefined, 0)).toEqual({ at: -1, before: undefined, after: undefined })
   })
+})
+
+it('shows the photos of a floor with those whose floor is not known, and all of them from outdoors', () => {
+  const some: LibraryPhoto[] = [
+    { id: 'out', name: 'a.jpg', level: 'outdoors' },
+    { id: 'one', name: 'b.jpg', level: '1' },
+    { id: 'two', name: 'c.jpg', level: '2' },
+    { id: 'in', name: 'd.jpg', level: 'indoors' },
+  ]
+  expect(onFloorMap(some, '1').map(({ id }) => id)).toEqual(['one', 'in'])
+  expect(onFloorMap(some, null)).toBe(some)
 })

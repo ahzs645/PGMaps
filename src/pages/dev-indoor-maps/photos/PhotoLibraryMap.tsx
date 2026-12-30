@@ -22,12 +22,14 @@ import { sweepOf } from '@/lib/photoMatching/photoPose'
 import type { MapLayersOverlay } from '@/components/ui/map'
 import { BuildingNumbers } from '../BuildingNumbers'
 import { CampusRoads } from '../CampusRoads'
+import { FloorRooms } from '../FloorRooms'
 import { siteToMap } from '../campusSite'
+import type { Storey } from '../mapFloors'
 import { campusSiteAtom } from '../state/web'
 import { useDark } from '../useDark'
-import { useBuildingNames, useBuildingNumbers } from './useBuildingNumbers'
+import { useBuildingNames, useBuildingNumbers, useFloorRooms } from './useBuildingNumbers'
 import { buildingPlaces } from './handPlacing'
-import { levelName, placeOf, stateOf, states, type LibraryPhoto } from './library'
+import { floorOf, levelName, placeOf, stateOf, states, type LibraryPhoto } from './library'
 import { stateColours, type PhotoColours } from './colourings'
 import type { Picking } from './ThingForm'
 import { kinds, pointOf, stateColours as thingColours, thingName, thingStates, type LngLat, type Thing } from './things'
@@ -233,6 +235,7 @@ export function PhotoLibraryMap({
   onPlaceThing,
   onLine,
   onTurn,
+  storey = floorOf(chosen?.level),
   overlays = [],
 }: {
   photos: readonly LibraryPhoto[]
@@ -273,11 +276,14 @@ export function PhotoLibraryMap({
   /** A line as it is drawn, and whether it is done. */
   onLine: (points: LngLat[], done: boolean) => void
   onTurn: (bearing: number) => void
+  /** The floor whose rooms are drawn: that of the chosen photo, or another one, or `null` for none. */
+  storey?: Storey | null
   /** More switches for the map's layers button, after the building numbers. */
   overlays?: readonly MapLayersOverlay[]
 }) {
   const [numbered, setNumbered] = useBuildingNumbers()
   const [withNames, setWithNames] = useBuildingNames()
+  const [withRooms, setWithRooms] = useFloorRooms()
   const placing = !!picking
   const line = picking?.what === 'line' ? picking.points : undefined
   const dark = useDark()
@@ -422,6 +428,13 @@ export function PhotoLibraryMap({
                 disabled: !numbered,
                 onCheckedChange: setWithNames,
               },
+              {
+                id: 'rooms',
+                label: 'Rooms of the floor',
+                description: 'For a photo whose floor is known',
+                checked: withRooms,
+                onCheckedChange: setWithRooms,
+              },
               ...overlays,
             ]}
           />
@@ -435,6 +448,7 @@ export function PhotoLibraryMap({
           <Buildings dark={dark} />
         </>
       )}
+      {storey && withRooms && <FloorRooms storey={storey} dark={dark} />}
       {numbered && <Numbers names={withNames} placing={placing} />}
       {looked && (
         <MapFillLayer

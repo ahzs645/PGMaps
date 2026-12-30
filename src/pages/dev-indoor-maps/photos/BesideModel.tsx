@@ -345,7 +345,7 @@ export function BesideModel({
         ? 'A person checked this place, so it does not turn.'
         : touch
           ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
-          : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'window' ? '' : ', or the red dot to move it'}.`
+          : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
   const name = photo.title ?? photo.name
   const inPane = place === 'pane'
   const inWindow = place === 'window'

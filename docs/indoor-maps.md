@@ -4552,7 +4552,8 @@ drawing review (`?review=1`).
 ## Run locally
 
 Use the normal PGMaps development setup with dependencies and pinned packages
-built. Place OpenIndoorMaps beside PGMaps or set `OPENINDOORMAPS_DIR` to the
+built. Without a build of OpenIndoorMaps the page uses the pinned visitor that the site publishes.
+To work on that project too, place it beside PGMaps or set `OPENINDOORMAPS_DIR` to the
 absolute path of its checkout for both Vite and the tests. From PGMaps run
 
 ```sh
@@ -5202,6 +5203,15 @@ from another. The panels can be resized, hidden or made full screen, and **View*
 - **Hotkeys:** A saves and goes to the next, S skips, and the left and right arrows go through the photos. **Hotkeys** on the View tab sets
   a letter, digit or sign for each command (`desk/deskKeys.ts`), kept in the browser. Keys that the map uses (N, U, R, ?) are refused. They
   do nothing while something is typed. After a floor or direction is chosen they work at once.
+- **The map has two uses:** _View photos_ shows all photos, and a click on a dot opens that photo (again, the next one at the same place).
+  _Place this one_ takes a click as the place of the open photo. A list of photos without a place starts on the second, the others on the
+  first. **Other photos** then brings the rest back to compare with.
+- **Outdoors or a floor.** The map draws the rooms, halls, walls and doors of the open photo's floor, and shows the photos of that floor only.
+  The list in the map's corner changes to another floor or to _Outdoors_, until the next photo. While a photo is being placed, it sets the
+  photo's floor. The photo map draws the floor of the open photo too. **Rooms of the floor**, behind the layers button, turns it off.
+- **One floor drawing for every page.** `state/storeyPlan.ts` reads a floor once, for the printed plans and for the maps from above;
+  `floorOnMap.ts` turns it into areas and `FloorRooms.tsx` draws them on any campus map. Draw a floor on another page with
+  `<FloorRooms storey dark />`, not with new shapes. `floorShapes.ts` is something else: the lines and corners an editor snaps to.
 - **Building numbers** are on the map (`BuildingNumbers.tsx`, the same as the campus map's, and one switch for both), with each name as the
   pointer is on its number. They are signs only: a click on one places the photo there. The ribbon and the map's layers button turn them off,
   and the layers button can keep every name on (**Building names**) and bring in the other photos.

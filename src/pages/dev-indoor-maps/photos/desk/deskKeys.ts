@@ -1,7 +1,7 @@
 /** The keys of the photo workplace, which a person can set (`KeysDialog.tsx`). No DOM. */
 import { mapCameraAction, type KeyLike } from '@/lib/geo/mapCameraKeys'
 
-export const keyedCommands = ['save', 'next', 'previous', 'cannot', 'numbers', 'others', 'beside'] as const
+export const keyedCommands = ['save', 'next', 'previous', 'cannot', 'numbers', 'view', 'others', 'beside'] as const
 export type KeyedCommand = (typeof keyedCommands)[number]
 /** One key each, as `KeyboardEvent.key` has it, letters small. */
 export type DeskKeys = Partial<Record<KeyedCommand, string>>

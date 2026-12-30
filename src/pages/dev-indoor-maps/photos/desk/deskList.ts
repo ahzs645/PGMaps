@@ -1,4 +1,5 @@
 /** The lists of photos that the photo workplace goes through, and the way through one. No DOM. */
+import type { Storey } from '../../mapFloors'
 import { photosToFix } from '../fixes'
 import { stateOf, type LibraryPhoto } from '../library'
 
@@ -23,6 +24,21 @@ export function listOf(photo?: LibraryPhoto): DeskList {
   if (!state || state === 'none') return 'unplaced'
   return state === 'area' ? 'area' : state === 'cannot' ? 'all' : 'have'
 }
+
+/** What the map of a list is for at first: to place its photos, or to look at all that have a place. */
+export type MapUse = 'view' | 'place'
+export const mapUseOf = (list: DeskList): MapUse => (list === 'unplaced' || list === 'area' ? 'place' : 'view')
+
+/**
+ * The photos on a map that shows one floor: those of that floor, and those indoors whose floor is not known. From
+ * outdoors all are there, as dots over the buildings too.
+ */
+export const onFloorMap = (photos: readonly LibraryPhoto[], floor: Storey | null) =>
+  floor ? photos.filter(({ level }) => level === floor || level === 'indoors') : photos
+
+/** Of photos that stand on one dot, the one a click opens: the first, and at each click more the next. */
+export const nextAt = (ids: readonly string[], open?: string): string | undefined =>
+  ids[(open === undefined ? 0 : ids.indexOf(open) + 1) % ids.length]
 
 /** The photos of a list. `placed` are those that were placed since the page was opened. */
 export function photosOn(list: DeskList, photos: readonly LibraryPhoto[], placed: readonly LibraryPhoto[]) {

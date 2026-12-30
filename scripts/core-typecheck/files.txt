@@ -988,6 +988,7 @@ src/lib/bytes.ts
 src/lib/csv.ts
 src/lib/escapeXml.ts
 src/lib/geo/pointInRing.ts
+src/lib/geo/nestRings.ts
 src/lib/localDay.ts
 src/lib/median.ts
 src/lib/seededRandom.ts

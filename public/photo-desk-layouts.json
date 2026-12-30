@@ -46,11 +46,11 @@
             },
             {
               "label": "Map",
-              "items": ["numbers", "others"]
+              "items": ["view", "others", "numbers"]
             },
             {
               "label": "Compare",
-              "items": ["beside"]
+              "items": ["beside", "match"]
             }
           ]
         },
@@ -69,7 +69,7 @@
             },
             {
               "label": "Compare",
-              "items": ["beside"]
+              "items": ["beside", "match"]
             }
           ]
         },
@@ -88,7 +88,7 @@
             },
             {
               "label": "Compare",
-              "items": ["beside"]
+              "items": ["beside", "match"]
             }
           ]
         },
@@ -101,7 +101,7 @@
             },
             {
               "label": "Map",
-              "items": ["numbers", "others"]
+              "items": ["view", "others", "numbers"]
             },
             {
               "label": "Layout",

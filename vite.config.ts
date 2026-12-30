@@ -19,9 +19,11 @@ import { indoorPathsPlugin } from './scripts/indoor-paths-plugin'
 import { indoorPlanPlugin } from './scripts/indoor-plan-plugin'
 import { libraryPlugin } from './scripts/library-plugin'
 import { indoorAccessPlugin } from './scripts/indoor-access-plugin'
+import { pinnedVisitor } from './scripts/indoor-maps/visitor.mjs'
 import { localReview } from './scripts/local-review'
 
 // The sibling visitor build owns its workers and their same-origin, checksum-verified drawings.
+// Without that build, the pinned package that the site publishes is served.
 // Never expose a checkout, its public directory, source models or arbitrary paths through Vite.
 function indoorVisitorPlugin(): Plugin {
   return {
@@ -29,6 +31,7 @@ function indoorVisitorPlugin(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const root = path.resolve(__dirname, process.env.OPENINDOORMAPS_DIR || '../openindoormaps', 'build/campus')
+      let pinned: ReturnType<typeof pinnedVisitor>['files'] | undefined
       server.middlewares.use(`${server.config.base}__indoor`, (req, res) => {
         const file = (req.url ?? '').split('?')[0]
         // Optional private reference. Even a LAN-bound dev server cannot serve
@@ -72,14 +75,28 @@ function indoorVisitorPlugin(): Plugin {
           res.writeHead(404).end()
           return
         }
+        const head = () => {
+          res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
+          res.setHeader('Cache-Control', 'no-store')
+        }
+        if (!fs.existsSync(root)) {
+          pinned ??= pinnedVisitor().files
+          const bytes = pinned[file.slice(1)]
+          if (!bytes) {
+            res.writeHead(404).end('Build the OpenIndoorMaps visitor with npm run build:campus.')
+            return
+          }
+          head()
+          res.end(bytes)
+          return
+        }
         const stream = fs.createReadStream(path.join(root, file))
         stream.on('error', () => {
           if (res.headersSent) res.destroy()
           else res.writeHead(404).end('Build the OpenIndoorMaps visitor with npm run build:campus.')
         })
         stream.on('open', () => {
-          res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
-          res.setHeader('Cache-Control', 'no-store')
+          head()
           stream.pipe(res)
         })
       })

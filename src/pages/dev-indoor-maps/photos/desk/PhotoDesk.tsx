@@ -13,14 +13,16 @@ import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWor
 import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { TileBarePane, TilePane } from '@/components/ui/tiled-workspace'
+import type { Storey } from '../../mapFloors'
 import { coloursFor } from '../colourings'
 import { FixForm } from '../FixForm'
 import type { HandDraft } from '../handPlacing'
-import type { LibraryPhoto } from '../library'
+import { floorOf, levelName, levels, type LibraryPhoto, type PhotoLevel } from '../library'
 import { AskSomeone } from '../PlaceByHand'
 import { serverAt } from '../photoServer'
 import { PlaceForm } from '../PlaceForm'
@@ -39,11 +41,15 @@ import {
   around,
   deskListNames,
   deskLists,
+  mapUseOf,
+  nextAt,
   nextWaiting,
+  onFloorMap,
   photosOn,
   readDeskList,
   staying,
   type DeskList,
+  type MapUse,
 } from './deskList'
 import { BesidePane } from './BesidePane'
 import { keyName, type KeyedCommand } from './deskKeys'
@@ -58,6 +64,8 @@ const PICK: Picking = { what: 'photo' }
 const NOTHING: readonly never[] = []
 const COLOURS = coloursFor('side')
 const nothing = () => undefined
+/** What the map can show: the campus from above, or a floor that is drawn. */
+const FLOORS = levels.filter((level) => level !== 'indoors')
 export default function PhotoDesk(pages: LibraryPages) {
   return <StepToolGate tool={DESK_TOOL}>{(opened) => <Desk {...pages} opened={opened} />}</StepToolGate>
 }
@@ -140,6 +148,25 @@ function Desk({
     setHint(undefined)
   }
   const beside = params.has('beside')
+  /** What the map is for on each list, once it was said. */
+  const [uses, setUses] = useState<Partial<Record<DeskList, MapUse>>>({})
+  const use = uses[list] ?? mapUseOf(list)
+  const viewing = use === 'view'
+  const setUse = (next: MapUse) => {
+    setUses((was) => ({ ...was, [list]: next }))
+    if (next === 'place' && !placingNow) workspace.showStep('place')
+  }
+  /** The floor on the map is that of the open photo, until another one is looked at. */
+  const [looked, setLooked] = useState<{ of?: string; floor: Storey | null }>()
+  const floor = viewing && looked && looked.of === photo?.id ? looked.floor : (floorOf(asPlaced?.level) ?? null)
+  const setFloor = (level: PhotoLevel) => {
+    if (viewing || !answer) setLooked({ of: photo?.id, floor: floorOf(level) ?? null })
+    // Where it is being placed, that is the photo's floor.
+    else say({ level, levelSaid: true })
+  }
+  const mapped = useMemo(() => onFloorMap(photos, floor), [photos, floor])
+  /** The map takes a click as the place of the open photo. */
+  const taking = placingNow && !viewing && !checked && !!photo
   /** Turned or moved against the model. It is kept with the rest of the answer, so its form is brought up. */
   const say = (patch: Partial<HandDraft>) => {
     if (!answer || checked || busy) return
@@ -168,6 +195,8 @@ function Desk({
       },
       { replace: true },
     )
+  /** The matching page has the same panels, and comes back to this list. */
+  const match = ({ id }: LibraryPhoto) => setParams({ view: 'photo', photos: id, desk: list })
   const [keysOpen, setKeysOpen] = useState(false)
   const [keys, setKeys] = useDeskKeys()
   function run(id: DeskCommand) {
@@ -175,6 +204,8 @@ function Desk({
     else if (id === 'next') open(after)
     else if (id === 'save') save()
     else if (id === 'numbers') setNumbered(!numbered)
+    else if (id === 'view') setUse(viewing ? 'place' : 'view')
+    else if (id === 'match' && photo) match(photo)
     else if (id === 'others') placing.setOthersToo(!placing.othersToo)
     else if (id === 'cannot' && photo) {
       if (placing.cannot(photo)) go({ photo: goOn(photo) })
@@ -194,7 +225,21 @@ function Desk({
     },
     cannot: { ...none, shortcut: shortcut('cannot'), label: photo?.cannotPlace ? 'It can be placed' : undefined },
     numbers: { pressed: numbered, shortcut: shortcut('numbers') },
-    others: { pressed: placing.othersToo, shortcut: shortcut('others') },
+    view: { pressed: viewing, shortcut: shortcut('view') },
+    others: {
+      pressed: viewing || placing.othersToo,
+      disabled: viewing,
+      reason: 'They are all on the map while you view the photos.',
+      shortcut: shortcut('others'),
+    },
+    match: {
+      disabled: !url || !!photo?.pano || placing.answers.size > 0,
+      reason: photo?.pano
+        ? 'A panorama has no single view to match.'
+        : placing.answers.size
+          ? 'Save or undo first: a place that is not saved yet would be lost.'
+          : 'Its picture is not here.',
+    },
     beside: {
       pressed: beside,
       disabled: !beside && !asPlaced?.camera,
@@ -387,19 +432,50 @@ function Desk({
             <TilePane
               title="Map"
               aside={
-                checked
-                  ? 'A person checked this place'
-                  : placingNow && photo
-                    ? answer?.draft.at
-                      ? 'Click again to move it'
-                      : 'Click where it was taken'
-                    : undefined
+                viewing
+                  ? undefined
+                  : checked
+                    ? 'A person checked this place'
+                    : taking
+                      ? answer?.draft.at
+                        ? 'Click again to move it'
+                        : 'Click where it was taken'
+                      : undefined
+              }
+              actions={
+                <SegmentedControl<MapUse>
+                  label="What the map is for"
+                  size="sm"
+                  className="ml-2"
+                  value={use}
+                  onChange={setUse}
+                  options={[
+                    { value: 'view', label: 'View photos' },
+                    { value: 'place', label: 'Place this one' },
+                  ]}
+                />
               }
             >
               {() => (
                 <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
+                  <div className="absolute left-2 top-2 z-10">
+                    <StyledSelect
+                      aria-label="Floor on the map"
+                      className="h-8 w-32 bg-background text-xs shadow-sm"
+                      value={floor ?? 'outdoors'}
+                      disabled={!viewing && (busy || checked)}
+                      onChange={(event) => setFloor(event.target.value as PhotoLevel)}
+                    >
+                      {FLOORS.map((level) => (
+                        <option key={level} value={level}>
+                          {levelName(level)}
+                        </option>
+                      ))}
+                    </StyledSelect>
+                  </div>
                   <PhotoLibraryMap
-                    photos={placing.othersToo ? photos : NOTHING}
+                    photos={viewing || placing.othersToo ? mapped : NOTHING}
+                    storey={floor}
                     walks={NOTHING}
                     things={NOTHING}
                     urls={urls}
@@ -409,13 +485,16 @@ function Desk({
                     named={answer?.named?.id}
                     shots={NOTHING}
                     onShot={nothing}
-                    picking={placingNow && photo && !checked ? PICK : undefined}
-                    locked={!placingNow || busy || checked}
+                    picking={taking ? PICK : undefined}
+                    locked={!taking || busy}
                     hint={beside ? photos.find(({ id }) => id === hint) : undefined}
                     half={false}
-                    onChoose={([id]) => id && go({ photo: id })}
+                    onChoose={(ids) => {
+                      const id = nextAt(ids, photo?.id)
+                      if (id) go({ photo: id })
+                    }}
                     onChooseThing={nothing}
-                    onPlace={(to) => placingNow && answer && !busy && !checked && placing.move(answer, to)}
+                    onPlace={(to) => taking && answer && !busy && placing.move(answer, to)}
                     onPlaceThing={nothing}
                     onLine={nothing}
                     onTurn={(bearing) => answer && placing.turn(answer, { bearing })}
@@ -423,7 +502,8 @@ function Desk({
                       {
                         id: 'others',
                         label: 'Other photos',
-                        checked: placing.othersToo,
+                        checked: viewing || placing.othersToo,
+                        disabled: viewing,
                         onCheckedChange: placing.setOthersToo,
                       },
                     ]}
