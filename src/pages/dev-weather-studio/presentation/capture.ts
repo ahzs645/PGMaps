@@ -177,10 +177,12 @@ export function makeFrame(
     ctx.fillRect(0, 0, frame.width, frame.height)
     ctx.translate((frame.width - width * scale) / 2, (frame.height - height * scale) / 2)
     ctx.scale(scale, scale)
-    // Archive exports use a repeatable phase for the storm's wind, even
-    // when a software renderer spends seconds on a single volume.
-    const projected =
-      next.mode === 'storm' && phaseMs !== undefined && next.stormCameraRef?.current?.drawForExport?.(ctx, phaseMs)
+    // The page shows the storm's scale in a legend over the canvas, so an
+    // export draws the picture again with the scale in it. Archive exports
+    // use a repeatable phase for the storm's wind, even when a software
+    // renderer spends seconds on a single volume.
+    const storm = next.mode === 'storm' ? next.stormCameraRef?.current : null
+    const projected = (phaseMs !== undefined && storm?.drawForExport?.(ctx, phaseMs)) || storm?.drawForExport?.(ctx)
     if (!projected) ctx.drawImage(surface, 0, 0, width, height)
     if (next.mode === 'map' && next.map) {
       const overlays = next.map.getCanvasContainer().querySelectorAll<HTMLCanvasElement>('canvas[data-weather-capture]')

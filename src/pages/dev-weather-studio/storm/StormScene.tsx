@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, Focus, Minus, Orbit, Plan
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { flightAnnouncement } from './flightOverlay'
+import type { StormLegend as Legend } from './legend'
+import { StormLegend } from './StormLegend'
 import { usePictureLight } from '../picture'
 import { DEFAULT_CAMERA } from './projection'
 import { mountScene } from './scene'
@@ -58,17 +60,34 @@ export function StormScene({
   const [announcement, announce] = useState('')
   const [reading, setReading] = useState(0)
   const [flight, setFlight] = useState(false)
+  const [key, setKey] = useState<{ legend: Legend | null; creditSpace: number }>({ legend: null, creditSpace: 0 })
+  const card = useRef<HTMLDivElement>(null)
   const description = useId()
   const light = usePictureLight()
 
   useLayoutEffect(() => {
-    const instance = mountScene(canvas.current!, announce, setFlight)
+    const instance = mountScene(canvas.current!, announce, setFlight, (legend, creditSpace) =>
+      setKey({ legend, creditSpace }),
+    )
     scene.current = instance
     return () => {
       instance.dispose()
       scene.current = null
     }
   }, [])
+  // Tell the picture what the legend covers, so its labels and flight readout stay clear of it.
+  const hasLegend = !presentation && !!key.legend
+  useLayoutEffect(() => {
+    const panel = card.current?.firstElementChild as HTMLElement | null | undefined
+    if (!panel) return scene.current?.setCard(null, presentation)
+    const measure = () =>
+      scene.current?.setCard({ right: panel.offsetLeft + panel.offsetWidth, top: panel.offsetTop }, false)
+    const observer = new ResizeObserver(measure)
+    observer.observe(panel)
+    observer.observe(canvas.current!)
+    measure()
+    return () => observer.disconnect()
+  }, [hasLegend, presentation, key.creditSpace])
   useLayoutEffect(() => scene.current?.update(volume, settings, playing, light), [volume, settings, playing, light])
   useLayoutEffect(() => {
     if (initialCamera) scene.current?.setCamera(initialCamera)
@@ -79,7 +98,7 @@ export function StormScene({
     () => ({
       getCamera: () => scene.current?.getCamera() ?? DEFAULT_CAMERA,
       setCamera: (next: StormCamera) => scene.current?.setCamera(next),
-      drawForExport: (ctx: CanvasRenderingContext2D, phaseMs: number) =>
+      drawForExport: (ctx: CanvasRenderingContext2D, phaseMs?: number) =>
         scene.current?.drawForExport(ctx, phaseMs) ?? false,
     }),
     [],
@@ -143,6 +162,11 @@ export function StormScene({
       >
         <span key={reading}>{announcement}</span>
       </span>
+      {hasLegend && key.legend && (
+        <div ref={card} className="contents">
+          <StormLegend legend={key.legend} creditSpace={key.creditSpace} />
+        </div>
+      )}
       {!volume && (empty ?? <MissingVolume />)}
       {!presentation && (!empty || volume) && (
         <div

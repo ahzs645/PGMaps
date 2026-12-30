@@ -21,6 +21,7 @@
 - The picture follows the scheme too. CSS can't colour a canvas, a shader or a map layer, so each one calls `usePictureLight()` (`picture.ts`) and passes `light` to what it draws, exports included. Never read the class on `<html>` instead: the provider sets it after a child's effects have run. Keep both sets of colours beside each other (`pictureInk`, `stormInk`, `groundInk`, `DARK_ATLAS` and `LIGHT_ATLAS`).
 - Changing the scheme repaints the map in place (`applyMapScheme`). A new map style would drop the weather layers and reload them.
 - A colour scale keeps its thresholds in both schemes. One that opens in navy, which reads as calm only on a dark map, starts pale on a light one (`paleStart`). Night in the 3D city is dark in both.
+- A scale on the page is a `MapLegendPanel` holding `ScaleRamp` (`fields/ScaleRamp.tsx`), in the map, the 3D storm and the 3D city alike. The storm's wording, ramp and wind key come from `stormLegend` (`storm/legend.ts`), which the page's legend and the scale drawn into exports, the clean output and presenting share. The picture on the page leaves the scale out and keeps its labels and flight readout clear of the legend (`setCard`), so an export draws the storm through `drawForExport`, never by copying the canvas.
 - A warning is `text-warning` or `InlineAlert`. A pair of series, and the velocity key, use `--ws-cyan`, `--ws-amber` and `--ws-violet`, which darken on a light panel. Check a change in light, dark and at 390 px: the studio hides the navbar, so its header holds the colour scheme button.
 
 ## Replay files

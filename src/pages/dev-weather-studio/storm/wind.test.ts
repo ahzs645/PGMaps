@@ -5,6 +5,7 @@ import { FORECAST_FIELDS, GFS_SOURCE, type ForecastFrame } from '../forecast/typ
 import fraser from '../radar-volume/fraser.json'
 import type { RadarVolume, StormSurfaceFlow } from '../radar-volume/types'
 import { annotate } from './annotations'
+import { stormLegend } from './legend'
 import { DEFAULT_CAMERA, domainKm, projection } from './projection'
 import { StormControls } from './StormControls'
 import { DEFAULT_STORM_SETTINGS } from './types'
@@ -131,24 +132,36 @@ describe('Wind on observed volumes', () => {
         lineTo.mockClear()
         expect(drawWind(ctx, p, volume, options, 200)).toBe(true)
         expect(lineTo.mock.calls[0]).not.toEqual(first)
-        annotate(ctx, p, volume, options, { places: [], gridKm: 10, selected: null, attribution: '', message: '' })
+        const legend = stormLegend(volume, options, p, 10)
+        const notes = { places: [], gridKm: 10, selected: null, attribution: '', message: '', legend }
+        annotate(ctx, p, volume, options, notes)
         const text = fillText.mock.calls.map(([label]) => label)
         expect(text).toContain('10 m wind / gust · km/h')
         expect(text).toContain(field.provider + ' · 2024-10-09 19:00 UTC')
         expect(text.some((line) => /^\d+ \/ \d+$/.test(line))).toBe(true)
+        expect(text).toContain(legend.title)
+        // The page's own legend carries the scale and wind key, so the picture leaves them out.
+        fillText.mockClear()
+        annotate(ctx, p, volume, options, { ...notes, card: { right: 326, top: 480 } })
+        const drawn = fillText.mock.calls.map(([label]) => label)
+        for (const label of [legend.title, legend.detail, '10 m wind / gust · km/h', '20', '80'])
+          expect(drawn).not.toContain(label)
+        expect(fillText.mock.calls.filter(([, x, y]) => x < 326 && y > 480)).toEqual([])
       }
       const attribution = 'NOAA ETOPO 2022 · ' + fraser.credit
       const volume = { ...radar, site: 'MRMS', datum: 'asl' as const, surfaceFlow: undefined }
+      const calm = { ...options, wind: false }
       for (const width of [320, 750]) {
         const p = projection(domainKm(volume, 1), DEFAULT_CAMERA, width, 360)
         fillText.mockClear()
-        annotate(
-          ctx,
-          p,
-          volume,
-          { ...options, wind: false },
-          { places: [], gridKm: 10, selected: null, attribution, message: '' },
-        )
+        annotate(ctx, p, volume, calm, {
+          places: [],
+          gridKm: 10,
+          selected: null,
+          attribution,
+          message: '',
+          legend: stormLegend(volume, calm, p, 10),
+        })
         const calls = fillText.mock.calls
         const first = calls.findIndex(([text]) => text.startsWith('NOAA ETOPO'))
         expect(first).toBeGreaterThan(0)

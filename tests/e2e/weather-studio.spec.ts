@@ -261,6 +261,9 @@ test('offers the software storm viewer if the map cannot start', async ({ page }
   await button(page, 'View storm').click()
   const canvas = page.getByLabel('Interactive 3D storm volume')
   await expect(canvas).toHaveAttribute('data-renderer', 'software', { timeout: 40_000 })
+  // The scale is in the legend every map uses, not only in the picture.
+  await expect(page.locator('.ws-legend')).toContainText('dBZ')
+  await expect(page.locator('.ws-legend .ws-ramp')).toHaveCount(1)
   await expect.poll(() => painted(canvas), { timeout: 40_000 }).toBeGreaterThan(100)
   await button(page, 'Next frame').click()
   await expect(time(page)).toHaveText('31 May 2013 23:37')

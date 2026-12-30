@@ -502,10 +502,14 @@
   line-height: 14px;
   font-variant-numeric: tabular-nums;
 }
-.ws-ramp > div {
-  height: 8px;
-  border-radius: 3px;
-  border: 1px solid #b4cad347;
+.ws-ramp-masked {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  height: 10px;
+  background: var(--ws-card);
+  opacity: 0.8;
+  border-right: 2px solid var(--ws-text);
 }
 .ws-ramp > span {
   position: absolute;

@@ -122,7 +122,7 @@ function Snapshot({ scan, reference, warning }: StationPair) {
           </div>
           {gradient ? (
             <div className="ws-ramp">
-              <div style={{ background: gradient }} />
+              <div className="h-2 rounded-sm" style={{ background: gradient }} />
               {ticks.map(({ position, value }) => (
                 <span key={position} style={{ left: position + '%' }}>
                   {Number(value.toFixed(2))}

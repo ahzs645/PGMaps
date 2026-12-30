@@ -1,6 +1,6 @@
 import { BookOpen, Database, MousePointer2 } from 'lucide-react'
 import { DialogShell } from '@/components/ui/dialog-shell'
-import { MapSteppedLegend } from '@/components/ui/map-panels'
+import { MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
 import { ExternalLink } from '@/components/ui/text-button'
 import { licence, SiteNotes, siteCredit } from './CitySettings'
 import { MUNICIPAL_CREDIT, MUNICIPAL_LICENSE, MUNICIPAL_SOURCE } from './municipal'
@@ -13,22 +13,27 @@ export function CityLegend({ frame }: { frame: CityFrame }) {
   const scale = mode === 'wind' ? WIND_SCALE : RAIN_SCALE
   if (!frame.showField && mode === 'rain') return null
   return (
-    <div className="ws-city-legend">
+    <MapLegendPanel
+      className="ws-city-legend"
+      title={
+        mode === 'quake'
+          ? 'Simulated S wave · Sway ×' + CITY_SWAY_GAIN
+          : mode === 'wind'
+            ? 'Street wind · km/h'
+            : 'Surface water · mm'
+      }
+    >
       {mode === 'quake' ? (
-        <>
-          <strong>Simulated S wave · Sway ×{CITY_SWAY_GAIN}</strong>
-          <span>{frame.showField ? 'Gold crest · Purple behind first arrival' : 'Gold crests show wave travel'}</span>
-        </>
+        <p className="text-xs text-muted-foreground">
+          {frame.showField ? 'Gold crest · Purple behind first arrival' : 'Gold crests show wave travel'}
+        </p>
       ) : (
-        <>
-          <strong>{mode === 'wind' ? 'Street wind · km/h' : 'Surface water · mm'}</strong>
-          <MapSteppedLegend
-            showBandLabels={false}
-            bands={scale.map(([n, color], i) => ({ label: n + (i === scale.length - 1 ? '+' : ''), color }))}
-          />
-        </>
+        <MapSteppedLegend
+          showBandLabels={false}
+          bands={scale.map(([n, color], i) => ({ label: n + (i === scale.length - 1 ? '+' : ''), color }))}
+        />
       )}
-    </div>
+    </MapLegendPanel>
   )
 }
 

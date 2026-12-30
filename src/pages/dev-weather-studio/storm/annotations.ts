@@ -1,28 +1,33 @@
-import { fieldLegend } from '../fields/scales'
 import type { RadarVolume } from '../radar-volume/types'
-import { CLOUD_HEIGHT_STOPS } from '../satellite/types'
 import { flightMap, flightSample, flightTerrain, flightUpperWind } from './flightOverlay'
 import { terrainFraction } from './profile'
 import { clipping, geoFraction, geoPosition, inFront, project, sectionPlane, type Projection } from './projection'
 import { columnReading, sectionCaption, sliceReading } from './section'
-import { REFLECTIVITY_STOPS } from './transfer'
 import { stormInk, type StormInk } from './ink'
+import type { StormLegend } from './legend'
 import { clamp, type StormSettings, type Vec3 } from './types'
-import { cellCenter, isEstimated, levelKm, stormWind, verticalScale, voxelHeightKm } from './volume'
-import { aboveWindCut, sampleWind, windFraction, windLegend, windSpeedLabel, windTime, windVector } from './wind'
+import { cellCenter, isEstimated, levelKm, stormWind, voxelHeightKm } from './volume'
+import { sampleWind, windFraction, windSpeedLabel, windVector } from './wind'
 
 type Context = CanvasRenderingContext2D
 
 /** Set by `annotate` for the picture it is drawing, on screen or into an export. */
 let ink: StormInk = stormInk(false)
 type Pixel = { x: number; y: number }
+export type LegendCard = { right: number; top: number }
 export type Place = { name: string; longitude: number; latitude: number }
 // Keep in step with the storm footer reserved by presentation/captions.ts.
 const FLIGHT_STACK_WIDTH = 600
-const HUMIDITY_STOPS = fieldLegend('humidity')!.stops.map(({ value, color }) => [value, color] as const)
+const SCALE_LEFT = 22
+
+/** Set by `annotate`: the page's legend over this picture, or null where the scale is drawn into it. */
+let card: LegendCard | null = null
+// Leaves room for the value printed below a mark.
+const underCard = (point: Pixel) => !!card && point.x < card.right + 8 && point.y > card.top - 22
 
 function overFlightReadout(p: Projection, point: Pixel) {
   const compact = p.width <= FLIGHT_STACK_WIDTH
+  if (card) return p.flightMix > 0.98 && point.y > card.top - 72 && (compact || point.x < 540)
   return p.flightMix > 0.98 && point.y > p.height - (compact ? 198 : 144) && (compact || point.x < 540)
 }
 
@@ -73,7 +78,7 @@ function axes(ctx: Context, p: Projection, volume: RadarVolume, legendTop: numbe
     for (let km = Math.ceil(volume.bottomKm / spacing) * spacing; km <= volume.topKm; km += spacing) {
       const z = (km - volume.bottomKm) / (volume.topKm - volume.bottomKm)
       const tick = project(p, x, y, z)
-      if (tick.y > legendTop || tick.y < 8) continue
+      if (tick.y > legendTop || tick.y < 8 || underCard(tick)) continue
       line(ctx, tick, { x: tick.x + 5 * labelOffset, y: tick.y }, ink.axis)
       text(ctx, km + ' km', tick.x + 9 * labelOffset, tick.y, labelOffset < 0 ? 'right' : 'left')
     }
@@ -85,7 +90,14 @@ function axes(ctx: Context, p: Projection, volume: RadarVolume, legendTop: numbe
     const [x1, y1] = corners[(i + 1) % 4]
     const mark = project(p, 0.5 + (x0 + x1 - 1) * 0.54, 0.5 + (y0 + y1 - 1) * 0.54, 0)
     line(ctx, project(p, x0, y0, 0), project(p, x1, y1, 0), ink.edge)
-    if (mark.x > 8 && mark.x < p.width - 8 && mark.y > 8 && mark.y < legendTop && (i === 1 || p.width > 520)) {
+    if (
+      mark.x > 8 &&
+      mark.x < p.width - 8 &&
+      mark.y > 8 &&
+      mark.y < legendTop &&
+      !underCard(mark) &&
+      (i === 1 || p.width > 520)
+    ) {
       text(ctx, directions[i], mark.x, mark.y, 'center', i === 1 ? ink.accent : ink.soft, '700 11px system-ui')
       occupied.push(mark)
     }
@@ -167,7 +179,7 @@ function towns(
     const point = project(p, x, y, terrainFraction(volume, x, y) ?? 0)
     if (!inFront(p, point) || point.x < 40 || point.x > p.width - 40 || point.y < 72 || point.y > p.height - 60)
       continue
-    if (overFlightReadout(p, point)) continue
+    if (overFlightReadout(p, point) || underCard(point)) continue
     if (drawn.some((a) => Math.abs(point.x - a.x) < 100 && Math.abs(point.y - a.y) < 36)) continue
     if (occupied.some((a) => Math.abs(point.x - a.x) < 82 && Math.abs(point.y - a.y) < 36)) continue
     if (directions.some((a) => Math.abs(point.x - a.x) < 10 && Math.abs(point.y - a.y) < 10)) continue
@@ -211,87 +223,73 @@ function creditLayout(ctx: Context, width: number, attribution: string) {
   return { rows, extra, inset: extra + (width < 750 || span > width - 300 ? 28 : 14) }
 }
 
-function legend(
+/** The scale drawn into exports and the clean output. On the page `StormLegend` shows it instead. */
+function drawScale(
+  ctx: Context,
+  { title, detail, simulated, scale, masked }: StormLegend,
+  height: number,
+  width: number,
+) {
+  const x = SCALE_LEFT
+  if (scale) {
+    const gradient = ctx.createLinearGradient(x, 0, x + width, 0)
+    for (const { position, color } of scale.stops) gradient.addColorStop(position / 100, color)
+    ctx.fillStyle = gradient
+    ctx.fillRect(x, height - 19, width, 6)
+    if (masked > 0) {
+      const gap = (masked / 100) * width
+      ctx.fillStyle = ink.masked
+      ctx.fillRect(x, height - 19, gap, 6)
+      line(ctx, { x: x + gap, y: height - 21 }, { x: x + gap, y: height - 11 }, ink.strong, 1.5)
+    }
+    for (const { value, position } of scale.ticks) text(ctx, String(value), x + (position / 100) * width, height - 3)
+  }
+  text(ctx, title, x, height - (scale ? 32 : 4), 'left', ink.strong, '600 12px system-ui', width + 12)
+  text(ctx, detail, x, height - (scale ? 50 : 22), 'left', ink.soft)
+  if (simulated) text(ctx, 'Simulated ' + simulated, x, height - (scale ? 68 : 40), 'left', ink.amber)
+}
+
+function footer(
   ctx: Context,
   p: Projection,
   volume: RadarVolume,
   settings: StormSettings,
-  gridKm: number,
+  key: StormLegend,
   credits: ReturnType<typeof creditLayout>,
 ) {
   const height = p.height - credits.inset
   const flight = p.flightMix > 0.98
-  const field = settings.wind && stormWind(volume)
+  const { scale, wind: source } = key
   const upper = flight && volume.upperWind
-  const source = field || upper
   const stacked = p.width <= (flight ? FLIGHT_STACK_WIDTH : 540)
   const margin = flight && !stacked ? (p.height < 540 ? 186 : 148) : p.height < (flight ? 600 : 420) ? 66 : 14
   // Leave room for the wind key and locator on narrow landscape views.
   const reserve = flight && source && !stacked ? margin + 228 : flight ? 146 : 44
   const width = Math.max(1, Math.min(248, p.width - reserve))
-  const x = 22
-  const satellite = !!volume.satellite
-  const humidity = !!volume.atmosphere
-  const paired = settings.cloudTops && volume.companion
-  const colors =
-    (satellite
-      ? settings.satelliteStyle === 'height'
-      : humidity
-        ? settings.humidityStyle === 'humidity'
-        : settings.style === 'reflectivity') || settings.section !== 'none'
-  const scale = verticalScale(volume, settings.exaggeration)
-  const style = settings.style === 'reflectivity' ? 'dBZ' : colors ? 'Clouds · section dBZ' : 'Cloud rendering'
-  const estimate = isEstimated(volume) ? volume.estimate : null
-  const period = estimate ? 'Est. ' + estimate.frame.accumulationHours + ' h' : volume.site
-  const gaps = estimate?.missingRates
-    ? estimate.missingRates === volume.width * volume.height
-      ? ' · no rates'
-      : ' · partial rates'
-    : ''
-  const threshold = satellite ? settings.minimumTopKm : humidity ? settings.humidityThreshold : settings.threshold
-  const label = satellite
-    ? volume.site + ' · Tops, km ASL'
-    : humidity
-      ? volume.site + ' · RH ≥ ' + threshold + '% · km ASL'
-      : paired
-        ? volume.site + (colors ? ' dBZ' : '') + ' + ' + paired.site + ' tops ' + paired.time.slice(11, 16) + 'Z'
-        : period + ' · ' + style + gaps + (volume.datum === 'asl' ? ' · km ASL' : '')
-  if (colors) {
-    const start = threshold < 0 ? -10 : 0
-    const fraction = (value: number) => (value - start) / ((satellite ? 20 : humidity ? 100 : 80) - start)
-    const gradient = ctx.createLinearGradient(x, 0, x + width, 0)
-    for (const [value, color] of satellite ? CLOUD_HEIGHT_STOPS : humidity ? HUMIDITY_STOPS : REFLECTIVITY_STOPS)
-      if (value >= start) gradient.addColorStop(fraction(value), color)
-    ctx.fillStyle = gradient
-    ctx.fillRect(x, height - 19, width, 6)
-    if (threshold > start) {
-      const gap = fraction(threshold) * width
-      ctx.fillStyle = ink.masked
-      ctx.fillRect(x, height - 19, gap, 6)
-      line(ctx, { x: x + gap, y: height - 21 }, { x: x + gap, y: height - 11 }, ink.strong, 1.5)
-    }
-    for (const tick of satellite ? [0, 5, 10, 15, 20] : humidity ? [0, 25, 50, 75, 100] : [start, 20, 40, 60, 80])
-      text(ctx, String(tick), x + fraction(tick) * width, height - 3)
-  }
-  text(ctx, label, x, height - (colors ? 32 : 4), 'left', ink.strong, '600 12px system-ui', width + 12)
-  const distance = (satellite || isEstimated(volume) ? '~' : '') + gridKm + ' km grid · '
-  const detail = (settings.grid ? distance : '') + scale + '× height'
-  text(ctx, detail, x, height - (colors ? 50 : 22), 'left', ink.soft)
-  const simulations = [settings.rain ? 'rain' : '', settings.lightning ? 'lightning' : ''].filter(Boolean)
-  if (simulations.length)
-    text(ctx, 'Simulated ' + simulations.join(' and '), x, height - (colors ? 68 : 40), 'left', ink.amber)
+  const x = SCALE_LEFT
+  if (!card) drawScale(ctx, key, height, width)
   if (flight) {
-    const right = flightMap(ctx, p, volume, threshold, settings.style === 'cloud', credits.extra, ink)
+    // An open legend on a phone reaches the locator, which then stands above it.
+    const lift = card && card.right > p.width - 112 ? p.height - card.top - 26 : 0
+    const right = flightMap(
+      ctx,
+      p,
+      volume,
+      volume.satellite ? settings.minimumTopKm : volume.atmosphere ? settings.humidityThreshold : settings.threshold,
+      settings.style === 'cloud',
+      Math.max(credits.extra, lift),
+      ink,
+    )
     const eyeX = p.eye[0] / p.size[0]
     const eyeY = p.eye[1] / p.size[1]
     const eyeZ = p.eye[2] / p.size[2]
     const altitude = levelKm(volume, eyeZ)
     const heading = Math.round((Math.atan2(p.forward[0], p.forward[1]) * 180) / Math.PI + 360) % 360
-    const spacing = upper || credits.extra ? 15 : field && p.width <= FLIGHT_STACK_WIDTH ? 16 : 18
-    const y = height - (colors ? 50 : 22) - spacing * (simulations.length ? 2 : 1)
+    const spacing = upper || credits.extra ? 15 : source && p.width <= FLIGHT_STACK_WIDTH ? 16 : 18
+    const y = card ? card.top - 14 : height - (scale ? 50 : 22) - spacing * (key.simulated ? 2 : 1)
     const datum = volume.satellite || volume.datum === 'asl' ? ' ASL' : isEstimated(volume) ? '' : ' above radar'
     const headingText = 'Flight · ' + String(heading).padStart(3, '0') + '° · ' + altitude.toFixed(1) + ' km' + datum
-    const headingWidth = source && !stacked && !colors ? width + 6 : right - x
+    const headingWidth = !card && source && !stacked && !scale ? width + 6 : right - x
     text(
       ctx,
       headingText,
@@ -306,7 +304,7 @@ function legend(
     if (terrain) {
       const left = x + ctx.measureText(headingText).width + 14
       ctx.font = '500 11px system-ui'
-      const terrainRight = source && !colors ? p.width - margin - 222 : right
+      const terrainRight = !card && source && !scale ? p.width - margin - 222 : right
       if (left + ctx.measureText(terrain).width <= terrainRight) text(ctx, terrain, left, y, 'left', ink.amber)
     }
     const [lng, lat] = geoPosition(volume, eyeX, eyeY)
@@ -322,26 +320,25 @@ function legend(
       if (aloft) text(ctx, aloft, x, row - spacing, 'left', ink.accent, '600 11px system-ui', right - x)
     }
   }
-  if (source) {
+  if (source && !card) {
     // The profile and surface arrows have the same provider and valid time.
     // Keep the model clock visible when the arrows are disabled.
     const left = stacked ? x : x + width + 16
     const right = p.width - margin
     const room = right - left
     const split = !stacked && room < 220
-    const stackOffset = Math.min(upper && simulations.length ? 148 : 128, 177 - credits.inset)
-    const y = stacked ? height - (flight ? stackOffset : colors ? 88 : 60) : height - (flight && split ? 8 : 24)
+    const stackOffset = Math.min(upper && key.simulated ? 148 : 128, 177 - credits.inset)
+    const y = stacked ? height - (flight ? stackOffset : scale ? 88 : 60) : height - (flight && split ? 8 : 24)
     const align = stacked ? 'left' : 'right'
     const anchor = stacked ? left : right
-    if (field) {
-      const { title } = windLegend(field, aboveWindCut(volume, field, clipping(volume, settings, p).max[2]))
-      const arrowLabel = flight && (estimate || upper) ? 'Arrows · ' + title : title
+    if (source.title) {
+      const arrowLabel = flight && (isEstimated(volume) || upper) ? 'Arrows · ' + source.title : source.title
       text(ctx, arrowLabel, anchor, y - (split ? 30 : 15), align, ink.accent, '600 11px system-ui', room)
     }
     if (split) text(ctx, source.provider, anchor, y - 15, align, ink.text, '500 11px system-ui', room)
     text(
       ctx,
-      (split ? '' : source.provider + ' · ') + windTime(source.time),
+      (split ? '' : source.provider + ' · ') + source.time,
       anchor,
       y,
       align,
@@ -378,7 +375,14 @@ function probe(ctx: Context, p: Projection, volume: RadarVolume, index: number, 
   const labels = probeLabel(volume, index, settings)
   const width = Math.min(volume.satellite ? 164 : volume.datum === 'asl' ? 268 : 218, p.width - 8)
   const height = labels.length * 17 + 12
-  const bottom = overFlightReadout(p, point) ? p.height - (p.width <= FLIGHT_STACK_WIDTH ? 190 : 144) : p.height - 4
+  const compact = p.width <= FLIGHT_STACK_WIDTH
+  const bottom = overFlightReadout(p, point)
+    ? card
+      ? card.top - 72
+      : p.height - (compact ? 190 : 144)
+    : card && point.x - 134 < card.right
+      ? card.top - 4
+      : p.height - 4
   const top = clamp(point.y > height + 108 ? point.y - height - 14 : point.y + 12, 104, bottom - height)
   const right = top < 350 && p.width >= width + 62 ? 58 : 4
   const left = clamp(point.x - width / 2, 4, p.width - width - right)
@@ -420,7 +424,7 @@ function wind(ctx: Context, p: Projection, volume: RadarVolume, towns: Pixel[], 
         a.y > p.height - (p.width <= 540 ? 160 : 94)
       )
         continue
-      if (overFlightReadout(p, a)) continue
+      if (overFlightReadout(p, a) || underCard(a)) continue
       if (towns.some((town) => Math.abs(a.x - town.x) < 64 && Math.abs(a.y - town.y) < 38)) continue
       if (arrows.some((other) => Math.abs(a.x - other.x) < spacing && Math.abs(a.y - other.y) < 34)) continue
       const sample = sampleWind(volume, x, y, field)
@@ -458,8 +462,12 @@ export interface AnnotationOptions {
   attribution: string
   message: string
   light?: boolean
+  legend: StormLegend
+  /** Where the page's legend covers the picture. Leave out to draw the scale into the picture. */
+  card?: LegendCard
 }
 
+/** Returns the space the credits need at the foot of the picture. */
 export function annotate(
   ctx: Context,
   p: Projection,
@@ -468,18 +476,22 @@ export function annotate(
   options: AnnotationOptions,
 ) {
   ink = stormInk(!!options.light)
+  card = options.card ?? null
   const credits = creditLayout(ctx, p.width, options.attribution)
   const legendTop =
-    p.height - credits.inset - (settings.wind && p.width <= 540 ? 118 : settings.rain || settings.lightning ? 83 : 65)
+    p.height -
+    credits.inset -
+    (card ? 0 : settings.wind && p.width <= 540 ? 118 : settings.rain || settings.lightning ? 83 : 65)
   const directions = settings.grid && p.flightMix < 0.5 ? axes(ctx, p, volume, legendTop) : []
   if (settings.section !== 'none') section(ctx, p, volume, settings)
   const markers = settings.cores ? coreTrails(ctx, p, volume, settings.threshold) : []
   const labels = settings.places ? towns(ctx, p, volume, options.places, markers, directions) : []
   if (settings.wind) wind(ctx, p, volume, [...labels, ...directions, ...markers], settings)
   if (options.selected !== null) probe(ctx, p, volume, options.selected, settings)
-  legend(ctx, p, volume, settings, options.gridKm, credits)
+  footer(ctx, p, volume, settings, options.legend, credits)
   if (options.message) {
     const y = p.flightMix > 0.98 && p.width <= 600 ? Math.min(p.height * 0.5, p.height - 198) : p.height * 0.5
     text(ctx, options.message, p.width / 2, Math.max(14, y), 'center', ink.strong, '600 13px system-ui')
   }
+  return credits.inset
 }

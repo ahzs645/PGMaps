@@ -3,8 +3,9 @@ import { loadGeography } from '../basemap'
 import fraser from '../radar-volume/fraser.json'
 import { radarPlaces } from '../radar-volume/replay'
 import type { RadarVolume } from '../radar-volume/types'
-import { annotate, probeLabel, type AnnotationOptions, type Place } from './annotations'
+import { annotate, probeLabel, type AnnotationOptions, type LegendCard, type Place } from './annotations'
 import { regionalExtent, regionalGround } from './atlasGround'
+import { stormLegend, type StormLegend } from './legend'
 import { interiorPlaces, fraserPlaces, tampaPlaces, samePlace } from './places'
 import { stormEffects } from './effects'
 import { enterFlight, fly } from './flight'
@@ -49,6 +50,8 @@ export function mountScene(
   canvas: HTMLCanvasElement,
   announce: (value: string) => void,
   setFlight?: (active: boolean) => void,
+  /** Called when the scale's wording or the room for the credits below it changes. */
+  setLegend?: (legend: StormLegend | null, creditSpace: number) => void,
 ) {
   const context = canvas.getContext('2d', { alpha: false })!
   const abort = new AbortController()
@@ -66,6 +69,11 @@ export function mountScene(
   let orbit = DEFAULT_CAMERA
   let p: Projection | null = null
   let overlay: AnnotationOptions | undefined
+  // The picture on screen, which an unsettled export repeats with the scale drawn in.
+  let shown: { volume: RadarVolume; settings: StormSettings; time: number } | undefined
+  let card: LegendCard | undefined
+  let bakeScale = true
+  let announced = ''
   let selected: number | null = null
   let missTimer = 0
   let maximum: number | null = null
@@ -195,16 +203,19 @@ export function mountScene(
     source: RadarVolume,
     options: AnnotationOptions,
     time: number,
+    look = settings,
   ) {
     const reduce = reducedMotion.matches
     let animating = false
-    if (settings.rain || settings.lightning) {
-      effects ??= stormEffects(source, settings.threshold)
-      animating = effects(target, view, settings, reduce ? 0 : time, light) && !reduce
+    if (look.rain || look.lightning) {
+      const current = source === volume && look === settings
+      const draw = (current && effects) || stormEffects(source, look.threshold)
+      if (current) effects = draw
+      animating = draw(target, view, look, reduce ? 0 : time, !!options.light) && !reduce
     }
-    const flowing = settings.wind && !reduce && drawWind(target, view, source, settings, time, light)
-    annotate(target, view, source, settings, options)
-    return flowing || animating
+    const flowing = look.wind && !reduce && drawWind(target, view, source, look, time, !!options.light)
+    const creditSpace = annotate(target, view, source, look, options)
+    return { animating: flowing || animating, creditSpace }
   }
 
   function render(time: number) {
@@ -306,8 +317,17 @@ export function mountScene(
     const attribution = [local, natural, credits, names, volume.site === 'MRMS' && fraser.credit]
       .filter(Boolean)
       .join(' · ')
-    overlay = { places: labels, selected, gridKm, message, attribution, light }
-    const animating = drawOverlay(context, p, volume, overlay, time)
+    const legend = stormLegend(volume, settings, p, gridKm)
+    overlay = { places: labels, selected, gridKm, message, attribution, light, legend }
+    shown = { volume, settings, time }
+    // Off the page's legend until it has been measured, so the scale never flashes on the picture.
+    const covered = bakeScale ? undefined : (card ?? { right: 0, top: height })
+    const { animating, creditSpace } = drawOverlay(context, p, volume, { ...overlay, card: covered }, time)
+    const key = creditSpace + JSON.stringify(legend)
+    if (key !== announced) {
+      announced = key
+      setLegend?.(legend, creditSpace)
+    }
     canvas.dataset.terrain = surface ? 'elevated' : 'flat'
     canvas.dataset.volumeTime = volume.time
     canvas.dataset.volumeSettled = quick ? '0' : '1'
@@ -399,19 +419,26 @@ export function mountScene(
 
   return {
     ...handle,
-    drawForExport(target: CanvasRenderingContext2D, phaseMs: number) {
+    /** Where the page's legend covers the picture. With `bake` the scale is drawn into the picture instead. */
+    setCard(next: LegendCard | null, bake: boolean) {
+      if (bake === bakeScale && next?.right === card?.right && next?.top === card?.top) return
+      card = next ?? undefined
+      bakeScale = bake
+      schedule(false)
+    },
+    drawForExport(target: CanvasRenderingContext2D, phaseMs?: number) {
+      if (abort.signal.aborted || !p || !overlay || !shown) return false
       // Reuse the retained ray march. Drawing directly into the compositor
       // leaves the on-screen wind, camera, animation clock and timers alone.
+      const live = phaseMs === undefined
       if (
-        abort.signal.aborted ||
-        dirty ||
-        !p ||
-        !overlay ||
-        !volume ||
-        canvas.dataset.volumeSettled !== '1' ||
-        canvas.dataset.volumeTime !== volume.time ||
-        !Number.isFinite(phaseMs) ||
-        phaseMs < 0
+        !live &&
+        (dirty ||
+          !volume ||
+          canvas.dataset.volumeSettled !== '1' ||
+          canvas.dataset.volumeTime !== volume.time ||
+          !Number.isFinite(phaseMs) ||
+          phaseMs < 0)
       )
         return false
       target.save()
@@ -421,7 +448,7 @@ export function mountScene(
         target.rect(0, 0, p.width, p.height)
         target.clip()
         target.drawImage(buffer, 0, 0, p.width, p.height)
-        drawOverlay(target, p, volume, overlay, phaseMs)
+        drawOverlay(target, p, shown.volume, overlay, phaseMs ?? shown.time, shown.settings)
         return true
       } finally {
         target.restore()
@@ -455,6 +482,9 @@ export function mountScene(
       setSurface()
       settings = options
       if (!volume) {
+        shown = undefined
+        announced = ''
+        setLegend?.(null, 0)
         context.resetTransform()
         context.fillStyle = light ? '#dfe9f1' : '#0a111b'
         context.fillRect(0, 0, canvas.width, canvas.height)

@@ -12,6 +12,7 @@ vi.mock('./scene', () => ({
     let camera = DEFAULT_CAMERA
     return {
       update: vi.fn(),
+      setCard: vi.fn(),
       dispose: vi.fn(),
       getCamera: () => camera,
       setCamera(next: StormCamera) {

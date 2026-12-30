@@ -72,8 +72,8 @@ export function exportCredits(scene: Scene, { surface, upper } = visibleStormWin
   return combineCredits(credits.join(' · '), base)
 }
 
-// The storm bakes the scale, location, flight readout and navigator into
-// its canvas. Translate their footprint into caption coordinates when the
+// An exported storm has the scale, location, flight readout and navigator in
+// its picture. Translate their footprint into caption coordinates when the
 // export has a different size or orientation from the screen.
 function stormFootroom(scene: Scene, width: number, height: number, panelHeight: number) {
   const canvas = scene.stormCanvasRef.current

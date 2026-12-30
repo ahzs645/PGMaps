@@ -19,9 +19,9 @@ export interface StormCamera {
 export interface StormCameraHandle {
   getCamera: () => StormCamera
   setCamera: (camera: StormCamera) => void
-  /** Draw a settled scene in source CSS pixels with the requested animation phase.
-   * Return false if the caller should use the visible canvas instead. */
-  drawForExport?: (ctx: CanvasRenderingContext2D, phaseMs: number) => boolean
+  /** Draw the scene and its scale in source CSS pixels: settled at the requested animation phase, or as
+   * last shown without one. Return false if the caller should use the visible canvas instead. */
+  drawForExport?: (ctx: CanvasRenderingContext2D, phaseMs?: number) => boolean
 }
 
 export interface StormSettings {

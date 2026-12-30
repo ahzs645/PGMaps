@@ -10,6 +10,7 @@ import { CAMS_FIELDS, type SmokeFrame } from './air/cams'
 import { sampleField, sampleWind, windSpeedKmh } from './forecast/sample'
 import type { ForecastBounds, ForecastFrame } from './forecast/types'
 import type { MiltonWindFrame } from './forecast/milton'
+import { ScaleRamp } from './fields/ScaleRamp'
 import type { FieldLegend, FieldSettings } from './fields/scales'
 import { ImageryLegend, type ImageryLayer } from './imagery'
 import type { WeatherPoint } from './inspector/locations'
@@ -310,19 +311,6 @@ function ScaleHeading({ legend, probe }: { legend: FieldLegend; probe: number })
         <span className="whitespace-nowrap text-muted-foreground">{legend.unit}</span>
       )}
     </span>
-  )
-}
-
-function ScaleRamp({ legend }: { legend: FieldLegend }) {
-  return (
-    <div className="ws-ramp" role="group" aria-label={legend.label + ' · ' + legend.unit}>
-      <div style={{ background: legend.gradient }} />
-      {legend.ticks.map((tick) => (
-        <span key={tick.value} style={{ left: tick.position + '%' }}>
-          {tick.value}
-        </span>
-      ))}
-    </div>
   )
 }
 

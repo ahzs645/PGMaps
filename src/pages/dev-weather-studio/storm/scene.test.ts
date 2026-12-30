@@ -115,6 +115,14 @@ it('exports repeatable storm streaks from the settled buffer without changing th
     expect(exportAt(500)).toHaveLength(0)
     scene.setCamera({ ...camera, yaw: 18 })
     expect(scene.drawForExport(context(), 500)).toBe(false)
+    // A still or live recording repeats the picture on screen, with the scale drawn in.
+    scene.setCard({ right: 326, top: 400 }, false)
+    raf.mock.lastCall![0](4800)
+    expect(vi.mocked(annotate).mock.lastCall?.[4].card).toEqual({ right: 326, top: 400 })
+    const still = context()
+    expect(scene.drawForExport(still)).toBe(true)
+    expect(vi.mocked(annotate).mock.lastCall?.[0]).toBe(still)
+    expect(vi.mocked(annotate).mock.lastCall?.[4].card).toBeUndefined()
     expect(loadAtlasDetail).toHaveBeenCalledOnce()
   } finally {
     scene.dispose()

@@ -143,12 +143,9 @@
   width: min(255px, calc(100% - 40px));
   font-size: 12px;
 }
-.ws-city-legend > span {
-  font-size: 11px;
-  color: var(--ws-dim);
-}
-.ws-city-legend strong {
-  font-weight: 600;
+.ws-city-legend {
+  right: auto;
+  max-width: none;
 }
 .ws-city-credit {
   position: absolute;
