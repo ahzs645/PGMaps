@@ -1341,7 +1341,7 @@ The aerial photos show the society's shed, its fence and its gravel yard from 20
   top. The map's ground is smoothed there, so about two thirds of a real wall shows.
 - "Simple" has plain walls. "Real materials" has courses of blocks, the boulders, the boards in the Thyme Garden's bed
   and the river stones by the Rotary Pavilion.
-- A boulder's place and size across are measured. Its shape is a drawing.
+- A boulder's place and size across are measured. Its shape is a drawing ([Rocks](rocks.md)).
 - The terrace takes its level from the path west of it. Two round steps of 0.15 m go down on the east side.
 - The older garden's north steps are ten treads almost 1 m deep, and two more below the landing.
 - The signs are marks of kind `sign` with their own shapes: `welcome`, `round`, `society`, `donors`, `gabled`, `stand`.
@@ -1661,7 +1661,9 @@ in street photos. The heights are in metres above Floor 1.
 - `04-south-east-entrance`: landing, three risers, ramp, rails and planting bed at 04-S202. The drawing has no steps there, so `door-looks.json` has `up` (metres over the drawing's floor) for that door.
 - `07-lawn-beds`: three round beds on the lawn. `05-patio`: square concrete planters and a litter bin; its trees are in `campus-trees.json` only.
 - South tip of the glazed walk: an open timber lattice, finer in Real materials.
-- Only in Real materials: baskets, lamps on the piers, bollard lights, litter bins, paving stones, cobbles, the row of boulders on the north stair, the strips of block and the letters on the Library's front.
+- `07-north-stair`: 17 boulders on the steps and 45 on the walls beside them, each as wide and as high as in a photograph of the stair
+  ([Rocks](rocks.md)). The blocks they lie on follow it too.
+- Only in Real materials: baskets, lamps on the piers, bollard lights, litter bins, paving stones, cobbles, the boulders on the walls of the north stair, the strips of block and the letters on the Library's front.
 - Three sign shapes: `wall-map`, `wall-board`, `rail-board`.
 - `groundGradeBuild.ts` lowers the ground under the round stair and under the Library's low roofs (`lower`), where it stood through them.
 - A walk up to 0.4 m and a lawn up to 0.8 m over a deck come down under it within one cell of its edge (`FLUSH`), and all ground within three cells

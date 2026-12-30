@@ -1,4 +1,5 @@
 /** Simple solids for the things that stand outdoors on the campus map: turned shapes and straight bars. */
+import { rockFaces } from '@/lib/rocks/rocks'
 import type { Frame } from './mapFloors'
 import { drawnRgb } from './presentation'
 
@@ -56,6 +57,19 @@ export function turned(add: Piece, profile: readonly Ring[], colour: RGB, sides:
         add(s * cosA, s * sinA, j, colour, light)
       }
     }
+  }
+}
+
+/** A rock (docs/rocks.md) about the piece's own middle, from `low` up to `high`. */
+export function rock(add: Piece, across: number, low: number, high: number, turn: number, colour: RGB, plain = false) {
+  for (const face of rockFaces({ kind: 'stone', at: [0, 0, low], size: [across, across, high - low], turn }, plain)) {
+    const [a, b, c] = face
+    const [u, v] = [b, c].map((p) => p.map((n, k) => n - a[k]))
+    const facing = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    const size = Math.hypot(...facing) || 1
+    const above = Math.max(0, facing[2] / size)
+    const light = above + (1 - above) * shade(facing[0] / size, facing[1] / size)
+    for (const [x, y, up] of face) add(x, y, up, colour, light)
   }
 }
 

@@ -221,7 +221,7 @@ export function clearOfFlights(faces: readonly Face[], floors: HeightGrid): Face
     }
     const [x, z] = middle(face)
     const under = tops.at(x, z) - UNDER
-    if (face.material !== 'concrete' || !(low < under) || !floors.has(x, z)) return [face]
+    if (!/^(concrete|boulder)$/.test(face.material) || !(low < under) || !floors.has(x, z)) return [face]
     return leftOf(face, without(shape, [(p) => under - p[1]]))
   })
 }
