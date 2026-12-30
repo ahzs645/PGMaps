@@ -1,0 +1,325 @@
+/**
+ * Changes to a trip's `work`, each a new trip and a line in its log saying who did what. The page, the WebMCP tools and
+ * the command line all go through these, so a person and an agent leave the same record. Pure and DOM-free.
+ */
+import { asRecord, cleanText, randomId } from '../library/model'
+import { newKey } from './keys'
+import {
+  MAX_DAYS,
+  MAX_PARTY,
+  MAX_DECISIONS,
+  MAX_LOG,
+  MAX_NOTES,
+  MAX_NOTE_LENGTH,
+  MAX_OPTIONS,
+  readBooking,
+  readDayPlan,
+  readDecision,
+  readOption,
+  readUrl,
+  type Booking,
+  type CostItem,
+  type DecisionStatus,
+  type OptionMark,
+  type TripDecision,
+  type TripOption,
+  type TripOptions,
+  type TripWork,
+} from './model'
+import { optionKey, partyOf } from './party'
+import { CATEGORY, findOption, resolveTrip, tripDecisions } from './resolve'
+
+export interface Author {
+  by: string
+  /** ISO time; now by default. */
+  at?: string
+}
+
+function edited(trip: TripOptions, work: Partial<TripWork>, { by, at }: Author, text: string): TripOptions {
+  const entry = { at: at ?? new Date().toISOString(), by, text: text.slice(0, 200) }
+  return { ...trip, work: { ...trip.work, ...work, log: [...trip.work.log, entry].slice(-MAX_LOG) } }
+}
+
+const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([entry]) => entry !== key))
+
+export function requireDecision(trip: TripOptions, id: string): TripDecision {
+  const decisions = tripDecisions(trip)
+  const found = decisions.find((decision) => decision.id === id)
+  if (!found)
+    throw Error(`No decision "${id}". Decisions: ${decisions.map((item) => item.id).join(', ') || 'none yet'}.`)
+  return found
+}
+
+export function requireOption(decision: TripDecision, id: string): TripOption {
+  const found = findOption(decision, id)
+  if (!found)
+    throw Error(
+      `No option "${id}" for ${decision.id}. Options: ${decision.options.map((item) => item.id).join(', ') || 'none yet'}.`,
+    )
+  return found
+}
+
+export const optionName = (option: TripOption) => option.title + (option.detail ? ` · ${option.detail}` : '')
+
+/** Takes an option, or with null leaves the decision undecided. */
+export function chooseOption(trip: TripOptions, decisionId: string, optionId: string | null, author: Author) {
+  const decision = requireDecision(trip, decisionId)
+  if (optionId === null)
+    return edited(trip, { chosen: without(trip.work.chosen, decision.id) }, author, `${decision.title}: undecided`)
+  const option = requireOption(decision, optionId)
+  if (trip.work.chosen[decision.id] === option.id) return trip
+  const chosen = { ...trip.work.chosen, [decision.id]: option.id }
+  return edited(trip, { chosen }, author, `${decision.title}: ${optionName(option)}`)
+}
+
+/** Several choices at once, checked together, so an unknown one changes nothing. */
+export function chooseAll(trip: TripOptions, choices: Record<string, string>, label: string, author: Author) {
+  for (const [decision, option] of Object.entries(choices)) requireOption(requireDecision(trip, decision), option)
+  return edited(trip, { chosen: { ...trip.work.chosen, ...choices } }, author, label)
+}
+
+export function setStatus(trip: TripOptions, decisionId: string, status: DecisionStatus, author: Author) {
+  const decision = requireDecision(trip, decisionId)
+  const next = { ...trip.work.status, [decision.id]: status }
+  return edited(trip, { status: next }, author, `${decision.title}: ${status === 'settled' ? 'settled' : 'reopened'}`)
+}
+
+export function markOption(
+  trip: TripOptions,
+  decisionId: string,
+  optionId: string,
+  mark: OptionMark | null,
+  author: Author,
+) {
+  const decision = requireDecision(trip, decisionId)
+  const option = requireOption(decision, optionId)
+  const before = trip.work.marks[decision.id] ?? {}
+  const marks = mark ? { ...before, [option.id]: mark } : without(before, option.id)
+  const words = mark === 'shortlist' ? 'shortlisted' : mark === 'out' ? 'ruled out' : 'mark cleared'
+  return edited(
+    trip,
+    { marks: { ...trip.work.marks, [decision.id]: marks } },
+    author,
+    `${optionName(option)}: ${words}`,
+  )
+}
+
+/** `about` is a decision id or `decision/option`; left out, the note is on the trip. */
+export function addNote(trip: TripOptions, text: string, about: string | undefined, author: Author) {
+  const words = cleanText(text, MAX_NOTE_LENGTH, true)
+  if (!words) throw Error('Write something in the note.')
+  if (trip.work.notes.length >= MAX_NOTES) throw Error(`A trip holds up to ${MAX_NOTES} notes.`)
+  let where = trip.title
+  if (about) {
+    const [decisionId, optionId] = about.split('/')
+    const decision = requireDecision(trip, decisionId)
+    where = optionId ? optionName(requireOption(decision, optionId)) : decision.title
+  }
+  const at = author.at ?? new Date().toISOString()
+  const note = { id: randomId(8), at, by: author.by, text: words, ...(about ? { about } : {}) }
+  return edited(trip, { notes: [...trip.work.notes, note] }, author, `Note on ${where}`)
+}
+
+export const removeNote = (trip: TripOptions, id: string, author: Author) =>
+  edited(trip, { notes: trip.work.notes.filter((note) => note.id !== id) }, author, 'Note removed')
+
+/** What a person or an agent gives for a new option: `price` is one cost for the whole party. */
+export type OptionDraft = Partial<Omit<TripOption, 'id'>> & { title: string; price?: number; paid?: number }
+
+/**
+ * An option the file did not come with. Where days come from tables it borrows those of `basedOn`, by default the
+ * option chosen now, so a hotel on the next street changes the price and not the day.
+ */
+export function addOption(trip: TripOptions, decisionId: string, draft: OptionDraft, author: Author) {
+  const decision = requireDecision(trip, decisionId)
+  if (decision.options.length >= MAX_OPTIONS) throw Error(`A decision holds up to ${MAX_OPTIONS} options.`)
+  const { price, paid, ...given } = draft
+  const like = given.basedOn ?? trip.work.chosen[decision.id] ?? decision.options[0]?.id
+  const base = like ? requireOption(decision, like) : undefined
+  const costs =
+    given.costs ??
+    (price === undefined ? undefined : [{ category: CATEGORY[decision.kind], label: given.title, amount: price, paid }])
+  const option = readOption({
+    ...given,
+    id: newKey(
+      given.title,
+      decision.options.map(({ id }) => id),
+    ),
+    costs,
+    basedOn: trip.decisions.some(({ id }) => id === decision.id) ? (base?.basedOn ?? base?.id) : undefined,
+    pricedFor: given.pricedFor ?? (partyOf(trip) === trip.party ? undefined : partyOf(trip)),
+    checked: given.checked ?? (author.at ?? new Date().toISOString()).slice(0, 10),
+  } satisfies Record<keyof TripOption, unknown> | Record<string, unknown>)
+  if (!option) throw Error('An option needs a title.')
+  if (!option.costs) throw Error('Give the option a price for the whole party, 0 when it is free.')
+  const options = { ...trip.work.options, [decision.id]: [...(trip.work.options[decision.id] ?? []), option] }
+  return { trip: edited(trip, { options }, author, `${decision.title}: added ${optionName(option)}`), option }
+}
+
+/** Only an added option can go; one that came with the file is ruled out instead. */
+export function removeOption(trip: TripOptions, decisionId: string, optionId: string, author: Author) {
+  const added = trip.work.options[decisionId]?.find(({ id }) => id === optionId)
+  if (!added) throw Error('Only options added here can be removed. Rule it out instead.')
+  const { chosen, marks } = trip.work
+  return edited(
+    trip,
+    {
+      options: { ...trip.work.options, [decisionId]: trip.work.options[decisionId].filter((o) => o !== added) },
+      chosen: chosen[decisionId] === optionId ? without(chosen, decisionId) : chosen,
+      marks: { ...marks, [decisionId]: without(marks[decisionId] ?? {}, optionId) },
+      notes: trip.work.notes.filter((note) => note.about !== `${decisionId}/${optionId}`),
+      bookings: without(trip.work.bookings, optionKey(decisionId, optionId)),
+      prices: without(trip.work.prices, optionKey(decisionId, optionId)),
+    },
+    author,
+    `Removed ${optionName(added)}`,
+  )
+}
+
+export type DecisionDraft = Partial<Omit<TripDecision, 'id' | 'options'>> & { title: string }
+
+export function addDecision(trip: TripOptions, draft: DecisionDraft, author: Author) {
+  const taken = tripDecisions(trip).map(({ id }) => id)
+  if (taken.length >= MAX_DECISIONS) throw Error(`A trip holds up to ${MAX_DECISIONS} decisions.`)
+  if (draft.day !== undefined && draft.day >= trip.dayCount) throw Error(`This trip has ${trip.dayCount} days.`)
+  const decision = readDecision({ ...draft, id: newKey(draft.title, taken), options: [] })
+  if (!decision) throw Error('A decision needs a title.')
+  return {
+    trip: edited(trip, { decisions: [...trip.work.decisions, decision] }, author, `Added decision: ${decision.title}`),
+    decision,
+  }
+}
+
+export function removeDecision(trip: TripOptions, id: string, author: Author) {
+  const added = trip.work.decisions.find((decision) => decision.id === id)
+  if (!added) throw Error('Only decisions added here can be removed.')
+  const { decisions, options, chosen, marks, status, notes, bookings, prices } = trip.work
+  const others = <T>(record: Record<string, T>) =>
+    Object.fromEntries(Object.entries(record).filter(([key]) => key.split('/')[0] !== id))
+  return edited(
+    trip,
+    {
+      decisions: decisions.filter((decision) => decision !== added),
+      options: without(options, id),
+      chosen: without(chosen, id),
+      marks: without(marks, id),
+      status: without(status, id),
+      notes: notes.filter((note) => note.about?.split('/')[0] !== id),
+      bookings: others(bookings),
+      prices: others(prices),
+    },
+    author,
+    `Removed decision: ${added.title}`,
+  )
+}
+
+/** Writes a day by hand, or with null goes back to the day that came with the file. */
+export function setDay(trip: TripOptions, index: number, plan: unknown, author: Author) {
+  if (!Number.isInteger(index) || index < 0 || index >= Math.min(trip.dayCount, MAX_DAYS))
+    throw Error(`Day must be from 1 to ${trip.dayCount}.`)
+  if (plan === null)
+    return edited(trip, { days: without(trip.work.days, String(index)) }, author, `Day ${index + 1} reset`)
+  const read = asRecord(plan) && readDayPlan(plan)
+  if (!read) throw Error('A day needs a title and a timeline.')
+  return edited(trip, { days: { ...trip.work.days, [index]: read } }, author, `Day ${index + 1} written`)
+}
+
+export const setAssumption = (trip: TripOptions, patch: Pick<TripWork, 'reserve' | 'rate'>, author: Author) =>
+  edited(trip, patch, author, patch.rate === undefined ? 'Reserve changed' : 'Exchange rate changed')
+
+// --- Party, bookings and prices ------------------------------------------------------------------
+
+/** Any number of people: rooms, tickets and totals follow. */
+export function setParty(trip: TripOptions, people: number, author: Author) {
+  if (!Number.isInteger(people) || people < 1 || people > MAX_PARTY)
+    throw Error(`The number of people must be from 1 to ${MAX_PARTY}.`)
+  if (people === partyOf(trip)) return trip
+  return edited(trip, { party: people === trip.party ? undefined : people }, author, `Travelling: ${people}`)
+}
+
+/** What a booking or a price can be recorded on: an option of a decision, or `buy/id` for something bought ahead. */
+function requireThing(trip: TripOptions, key: string): { name: string; amount: number; paid: number } {
+  const [head, id = '', more] = key.split('/')
+  if (more !== undefined || !id) throw Error('Name it as decision/option, or buy/id for a purchase.')
+  const own = (now: ReturnType<typeof resolveTrip>, of: (item: CostItem) => boolean) => {
+    const items = [...now.days.flatMap((day) => day.costs), ...now.other].filter(of)
+    return {
+      amount: items.reduce((n, item) => n + item.amount, 0),
+      paid: items.reduce((n, item) => n + (item.paid ?? 0), 0),
+      items,
+    }
+  }
+  if (head === 'buy') {
+    const { amount, paid, items } = own(resolveTrip(trip), (item) => item.buy === id && !item.decision)
+    if (!items.length) throw Error(`This plan has nothing to buy called "${id}".`)
+    return { name: items[0].label, amount, paid }
+  }
+  const decision = requireDecision(trip, head)
+  const option = requireOption(decision, id)
+  const taken = resolveTrip(trip, { ...trip.work.chosen, [decision.id]: option.id })
+  const { amount, paid } = own(taken, (item) => item.decision === decision.id)
+  return { name: optionName(option), amount, paid }
+}
+
+/** Records a reservation a person made: what it costs, what is paid of it and for how many. It books nothing itself. */
+export function recordBooking(
+  trip: TripOptions,
+  key: string,
+  { price, paid, party = partyOf(trip) }: { price?: number; paid?: number; party?: number },
+  author: Author,
+) {
+  const thing = requireThing(trip, key)
+  const cost = price ?? thing.amount
+  const booking = readBooking({
+    price: cost,
+    paid: paid ?? cost,
+    party,
+    at: author.at ?? new Date().toISOString(),
+    by: author.by,
+  })
+  if (!booking) throw Error('A booking needs a price, what is paid of it, and how many people it is for.')
+  if (paid !== undefined && paid > cost) throw Error('More is paid than it costs. Give the full price too.')
+  const bookings = { ...trip.work.bookings, [key]: booking }
+  return edited(trip, { bookings }, author, `Booked: ${thing.name}`)
+}
+
+/** Takes a booking back. One that came with the file is kept as cancelled, with its money returned. */
+export function cancelBooking(trip: TripOptions, key: string, author: Author) {
+  const { name, amount } = requireThing(trip, key)
+  const [head, id] = key.split('/')
+  const inFile = head === 'buy' ? false : requireOption(requireDecision(trip, head), id).booked
+  const { [key]: recorded, ...rest } = trip.work.bookings
+  if (recorded?.cancelled || (!recorded && !inFile)) throw Error(`${name} is not booked.`)
+  const cancelled: Booking = {
+    price: amount,
+    paid: 0,
+    party: partyOf(trip),
+    at: author.at ?? new Date().toISOString(),
+    by: author.by,
+    cancelled: true,
+  }
+  return edited(trip, { bookings: inFile ? { ...rest, [key]: cancelled } : rest }, author, `Booking cancelled: ${name}`)
+}
+
+/** Records a price somebody saw for everyone travelling now, in place of the estimate. Null forgets it. */
+export function setPrice(
+  trip: TripOptions,
+  key: string,
+  amount: number | null,
+  author: Author,
+  { link, party = partyOf(trip) }: { link?: string; party?: number } = {},
+) {
+  const { name } = requireThing(trip, key)
+  const before = trip.work.prices[key] ?? {}
+  if (amount === null) {
+    const left = without(before, String(party))
+    const prices = Object.keys(left).length ? { ...trip.work.prices, [key]: left } : without(trip.work.prices, key)
+    return edited(trip, { prices }, author, `${name}: price for ${party} forgotten`)
+  }
+  if (!Number.isFinite(amount) || amount < 0) throw Error('The price must be 0 or more.')
+  if (link && !readUrl(link)) throw Error('The link must start with https:// or http://.')
+  const price = { amount, at: author.at ?? new Date().toISOString(), by: author.by, ...(link ? { link } : {}) }
+  const prices = { ...trip.work.prices, [key]: { ...before, [party]: price } }
+  return edited(trip, { prices }, author, `${name}: price for ${party} seen`)
+}

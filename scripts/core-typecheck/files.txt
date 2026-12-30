@@ -776,6 +776,7 @@ src/lib/activity/fixtures/*.ts
 src/lib/siteConfig.ts
 src/lib/library/*.ts
 src/lib/trips/*.ts
+src/lib/tripOptions/*.ts
 src/lib/share/*.ts
 src/maps/explorer/state/fieldNotes.ts
 src/lib/resolveDataPath.ts

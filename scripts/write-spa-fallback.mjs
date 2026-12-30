@@ -111,6 +111,7 @@ const spaRoutes = [
   'dev/tree-change',
   'dev/isochrone',
   'dev/trip-planner',
+  'dev/trip-options',
   'dev/ask-map',
   'dev/flatten',
   'dev/flatten/pg',

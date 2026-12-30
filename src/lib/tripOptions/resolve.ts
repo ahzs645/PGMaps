@@ -1,0 +1,304 @@
+/** What a trip comes to for a set of choices: its days, its costs and what is still missing. Pure and DOM-free. */
+import type { CostItem, DayPlan, DecisionKind, Lookup, TripDecision, TripOption, TripOptions } from './model'
+import { bookingOf, costsForParty, optionKey, partyOf, purchaseKey, roundMoney } from './party'
+
+/** The decisions in the file and the ones people added, each with its added options. */
+export function tripDecisions(trip: TripOptions): TripDecision[] {
+  return [...trip.decisions, ...trip.work.decisions].map((decision) => {
+    const added = trip.work.options[decision.id]
+    return added ? { ...decision, options: [...decision.options, ...added] } : decision
+  })
+}
+
+export const findOption = (decision: TripDecision | undefined, id: string | undefined) =>
+  decision?.options.find((option) => option.id === id)
+
+/**
+ * Whether the decision matters for these choices and this many people: an extra that needs one hotel is idle at another,
+ * and which areas two pods are in is no question for a room.
+ */
+export const decisionApplies = (
+  { appliesWhen, onlyForParty }: TripDecision,
+  chosen: Record<string, string>,
+  people: number,
+) =>
+  (!appliesWhen || [appliesWhen].flat().some(({ decision, options }) => options.includes(chosen[decision]))) &&
+  (!onlyForParty || onlyForParty.includes(people))
+
+/** The heading a cost of a decision falls under when it brings none of its own. */
+export const CATEGORY: Record<DecisionKind, string> = {
+  stay: 'Lodging',
+  transport: 'Transport',
+  activity: 'Activities',
+  order: 'Other',
+  other: 'Other',
+}
+
+export const decisionStatus = (trip: TripOptions, decision: TripDecision) =>
+  trip.work.status[decision.id] ?? decision.status ?? 'open'
+
+export interface ResolvedDay {
+  index: number
+  /** "YYYY-MM-DD", or '' when the trip has no start. */
+  date: string
+  plan: DayPlan | null
+  costs: CostItem[]
+  total: number
+}
+
+export interface ResolvedTrip {
+  chosen: Record<string, string>
+  /** How many are travelling. Every amount here is for all of them. */
+  party: number
+  days: ResolvedDay[]
+  /** Costs that fall on no day. */
+  other: CostItem[]
+  categories: { category: string; total: number }[]
+  /** Everything but the reserve. */
+  total: number
+  paid: number
+  remaining: number
+  /** The part of `remaining` that is a guess, not a price somebody saw. */
+  estimated: number
+  reserve: number
+  withReserve: number
+  travelMinutes: number
+  /** Decisions with nothing chosen, that these choices need. */
+  undecided: string[]
+  /** Bookings already made that this plan does not use. */
+  unused: { decision: TripDecision; option: TripOption; paid: number }[]
+}
+
+export const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+const sum = (items: CostItem[], value: (item: CostItem) => number) => items.reduce((n, item) => n + value(item), 0)
+
+export function tripDate(trip: Pick<TripOptions, 'startDate'>, index: number): string {
+  if (!trip.startDate) return ''
+  return new Date(Date.parse(trip.startDate + 'T00:00:00Z') + index * 86_400_000).toISOString().slice(0, 10)
+}
+
+const lookUp = <T>({ needs, pick, values }: Lookup<T>, key: (decision: string) => string | undefined): T | undefined =>
+  values[pick[needs.map((need) => key(need) ?? '').join('|')]]
+
+/** The paid part of an option as the file prices it, whatever is chosen elsewhere now. */
+function paidFor(trip: TripOptions, decision: TripDecision, option: TripOption): number {
+  const recorded = trip.work.bookings[optionKey(decision.id, option.id)]
+  if (recorded) return recorded.paid
+  if (option.costs) return sum(option.costs, (item) => item.paid ?? 0)
+  const most = trip.calendar.flatMap((day) =>
+    Object.values(day.costs ?? {}).flatMap(({ needs, pick, values }) => {
+      const at = needs.indexOf(decision.id)
+      if (at < 0) return []
+      return Object.entries(pick)
+        .filter(([key]) => key.split('|')[at] === option.id)
+        .map(([, index]) =>
+          sum(
+            values[index].filter((item) => item.decision === decision.id),
+            (item) => item.paid ?? 0,
+          ),
+        )
+    }),
+  )
+  return most.reduce((a, b) => Math.max(a, b), 0)
+}
+
+/** Every cost for this many people, each thing priced as a whole: an option's costs together, a purchase's together. */
+function priceForParty(
+  trip: TripOptions,
+  items: CostItem[],
+  decisions: TripDecision[],
+  taken: Map<string, TripOption>,
+  party: number,
+): CostItem[] {
+  const things = new Map<string, CostItem[]>()
+  const about = new Map<string, Parameters<typeof costsForParty>[3]>()
+  const add = (key: string, item: CostItem) => things.set(key, [...(things.get(key) ?? []), item])
+  const kinds = new Map(tripDecisions(trip).map(({ id, kind }) => [id, kind]))
+  for (const decision of decisions) {
+    const option = taken.get(decision.id)
+    if (!option) continue
+    const key = optionKey(decision.id, option.id)
+    about.set(key, { key, option, stay: decision.kind === 'stay' })
+    // Somebody booked or priced an option that the file lists no cost for.
+    const known = trip.work.bookings[key] ?? trip.work.prices[key]?.[party]
+    if (known && !items.some((item) => item.decision === decision.id))
+      add(key, {
+        category: CATEGORY[decision.kind],
+        label: option.title,
+        amount: 0,
+        decision: decision.id,
+        day: decision.day,
+      })
+  }
+  items.forEach((item, index) => {
+    const option = item.decision ? taken.get(item.decision) : undefined
+    const key =
+      item.decision && option ? optionKey(item.decision, option.id) : item.buy ? purchaseKey(item.buy) : `cost ${index}`
+    if (item.decision && option && !about.has(key))
+      about.set(key, { key, option, stay: kinds.get(item.decision) === 'stay' })
+    else if (item.buy && !about.has(key)) about.set(key, { key })
+    add(key, item)
+  })
+  return [...things].flatMap(([key, group]) => costsForParty(trip, group, party, about.get(key)))
+}
+
+export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = trip.work.chosen): ResolvedTrip {
+  const decisions = tripDecisions(trip)
+  const party = partyOf(trip)
+  const taken = new Map(
+    decisions.flatMap((decision) => {
+      const option = findOption(decision, chosen[decision.id])
+      return option ? [[decision.id, option] as const] : []
+    }),
+  )
+  // An added option has no days of its own: it borrows those of the option it is based on.
+  const key = (decision: string) => {
+    const option = taken.get(decision)
+    return option?.basedOn ?? option?.id
+  }
+  // Options that carry their own costs replace what the tables say for that decision.
+  const own = decisions.flatMap((decision) => {
+    const option = taken.get(decision.id)
+    if (!option?.costs || !decisionApplies(decision, chosen, party)) return []
+    return option.costs.map((item): CostItem => ({ ...item, decision: decision.id, day: item.day ?? decision.day }))
+  })
+  const replaced = new Set(decisions.filter(({ id }) => taken.get(id)?.costs).map(({ id }) => id))
+
+  const listed = Array.from({ length: trip.dayCount }, (_, day) => [
+    ...Object.values(trip.calendar[day]?.costs ?? {})
+      .flatMap((lookup) => lookUp(lookup, key) ?? [])
+      .filter((item) => !(item.decision && replaced.has(item.decision)))
+      .map((item): CostItem => ({ ...item, day })),
+    ...own.filter((item) => item.day === day),
+  ]).flat()
+  const priced = priceForParty(
+    trip,
+    [...listed, ...own.filter((item) => item.day === undefined || item.day >= trip.dayCount)],
+    decisions.filter((decision) => decisionApplies(decision, chosen, party)),
+    taken,
+    party,
+  )
+
+  const days = Array.from({ length: trip.dayCount }, (_, index): ResolvedDay => {
+    const day = trip.calendar[index]
+    const costs = priced.filter((item) => item.day === index)
+    return {
+      index,
+      date: tripDate(trip, index),
+      plan: trip.work.days[index] ?? (day?.plan && lookUp(day.plan, key)) ?? null,
+      costs,
+      total: sum(costs, (item) => item.amount),
+    }
+  })
+  const other = priced.filter((item) => item.day === undefined || item.day >= trip.dayCount)
+  const all = [...days.flatMap((day) => day.costs), ...other]
+  const categories = new Map<string, number>()
+  for (const item of all) categories.set(item.category, (categories.get(item.category) ?? 0) + item.amount)
+  const total = sum(all, (item) => item.amount)
+  const paid = sum(all, (item) => item.paid ?? 0)
+  // The file's reserve is for its own party. One somebody typed stays as typed.
+  const reserve = trip.work.reserve ?? roundMoney((trip.reserve * party) / trip.party, trip.currency)
+  return {
+    chosen,
+    party,
+    days,
+    other,
+    categories: [...categories].map(([category, amount]) => ({ category, total: amount })),
+    total,
+    paid,
+    remaining: total - paid,
+    estimated: sum(all, (item) => (item.basis === 'estimate' ? item.amount - (item.paid ?? 0) : 0)),
+    reserve,
+    withReserve: total + reserve,
+    travelMinutes: days.reduce(
+      (n, day) =>
+        n +
+        (day.plan?.timeline ?? []).reduce(
+          (m, step) => m + (step.kind === 'travel' ? minutesOf(step.to) - minutesOf(step.from) : 0),
+          0,
+        ),
+      0,
+    ),
+    undecided: decisions
+      .filter(
+        (decision) => decision.options.length && decisionApplies(decision, chosen, party) && !taken.has(decision.id),
+      )
+      .map(({ id }) => id),
+    unused: decisions.flatMap((decision) =>
+      decision.options
+        .filter((option) => taken.get(decision.id)?.id !== option.id && bookingOf(trip, decision.id, option))
+        .map((option) => ({ decision, option, paid: paidFor(trip, decision, option) })),
+    ),
+  }
+}
+
+export interface OptionPrice {
+  option: TripOption
+  chosen: boolean
+  /** What this decision itself costs with the option taken. */
+  own: number
+  paid: number
+  /** Part of what is left to pay of it is a guess. */
+  estimate: boolean
+  /** The whole trip with it, everything else as chosen, and the difference to the plan now. */
+  total: number
+  change: number
+  travelMinutes: number
+  travelChange: number
+}
+
+/** Every option of a decision, each worked through the whole trip. */
+export function compareOptions(
+  trip: TripOptions,
+  decision: TripDecision,
+  chosen: Record<string, string> = trip.work.chosen,
+): OptionPrice[] {
+  const now = resolveTrip(trip, chosen)
+  return decision.options.map((option): OptionPrice => {
+    const with_ = resolveTrip(trip, { ...chosen, [decision.id]: option.id })
+    const own = [...with_.days.flatMap((day) => day.costs), ...with_.other].filter(
+      (item) => item.decision === decision.id,
+    )
+    return {
+      option,
+      chosen: chosen[decision.id] === option.id,
+      own: sum(own, (item) => item.amount),
+      paid: sum(own, (item) => item.paid ?? 0),
+      estimate: own.some((item) => item.basis === 'estimate' && item.amount > (item.paid ?? 0)),
+      total: with_.total,
+      change: with_.total - now.total,
+      travelMinutes: with_.travelMinutes,
+      travelChange: with_.travelMinutes - now.travelMinutes,
+    }
+  })
+}
+
+export interface TripDeadline {
+  date: string
+  label: string
+  decision: string
+}
+
+/** Dates to act by, soonest first: a chosen option's free cancellation and what a decision names itself. */
+export function tripDeadlines(trip: TripOptions, chosen: Record<string, string> = trip.work.chosen): TripDeadline[] {
+  return tripDecisions(trip)
+    .flatMap((decision): TripDeadline[] => {
+      const option = findOption(decision, chosen[decision.id])
+      const named = (decision.deadlines ?? []).map((deadline) => ({ ...deadline, decision: decision.id }))
+      return option?.freeUntil && !named.some(({ date }) => date === option.freeUntil)
+        ? [
+            ...named,
+            { date: option.freeUntil, label: `Last free cancellation: ${option.title}`, decision: decision.id },
+          ]
+        : named
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** The options that differ between two sets of choices, for saying what a preset would change. */
+export function choiceChanges(trip: TripOptions, from: Record<string, string>, to: Record<string, string>) {
+  return tripDecisions(trip).flatMap((decision) => {
+    const [before, after] = [from, to].map((chosen) => findOption(decision, chosen[decision.id]))
+    return before?.id === after?.id ? [] : [{ decision, before, after }]
+  })
+}

@@ -1,0 +1,100 @@
+# Trip options
+
+`/dev/trip-options` works through what a trip still has to decide: which hotel, which order of days, whether to add an extra. Every option is priced through the whole trip, so a hotel with breakfast on a longer train ride shows what it really changes. A trip is a file. The page has nothing about any one trip in it.
+
+**This repository and its site are public. Never commit a real trip**: its dates, hotels, prices paid or bookings. Open its package on the page instead. The page keeps it in that browser and uploads nothing. Tests and the example use `src/lib/tripOptions/sample.ts`, whose prices are invented.
+
+## Where it lives
+
+| Part                                                                         | Where                                                         |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Format, pricing, edits, builder, packages, summary (pure, core-typechecked)  | `src/lib/tripOptions/`                                        |
+| Web storage (IndexedDB `pgmaps-trip-options-v1`), live trip and undo, photos | `src/lib/tripOptions/web/`                                    |
+| The page and its panels                                                      | `src/pages/DevTripOptions.tsx`, `src/pages/dev-trip-options/` |
+| WebMCP tools                                                                 | `src/pages/dev-trip-options/useTripOptionsTools.ts`           |
+| Command line, and the bundle a package carries                               | `scripts/trip-options/`                                       |
+
+## A new trip
+
+Pick the way that fits what you have:
+
+1. **Nothing yet.** Choose **Start a trip** on the page, or run `node trip-options.mjs new <folder> --title "Coast" --days 5`. Add decisions, then options with a price for everyone. Write the days by hand.
+2. **A planner that can price a plan.** Write a small adapter (below). The page can then price any combination.
+
+## The format
+
+A package is a zip with one `trip-options.json` in it, in any folder, beside whatever else belongs to the trip (photos, notes, the planner). `model.ts` is the contract, and `readTripOptions` checks every value of a file, which may come from anyone. The file has two halves:
+
+- **Source**: everything outside `work`. Decisions and their options, the `calendar`, places, journeys, presets, scenarios. Written by hand or generated, and safe to generate again.
+- **`work`**: what people and agents did. Choices, statuses, shortlists, notes, added decisions and options, days written by hand, and a log of who changed what.
+
+The calendar holds a lookup for each day's plan and each of its cost tables: `needs` names the decisions it depends on, `pick` maps their options to an index in `values`. An option somebody adds has no tables, so it names the option whose travel and meals it borrows (`basedOn`) and brings its own `costs`.
+
+An option marked `booked` is a real reservation. A plan that leaves it out says so, with what was paid: choosing another option cancels nothing.
+
+## How many are travelling
+
+`party` in the file is how many people its prices are for. `work.party` is how many are going, any number from 1 to 100, set with the + and − on the page. Rooms, totals and the cost by day are all worked out from it (`party.ts`):
+
+- A cost grows by how many of it the party needs. `covers` on a cost says how many people one is for: 1 for a ticket or a meal (the default), 2 for a private bath, 5 for a car.
+- A stay's option says how many one of it `sleeps` and what it is called (`unit`). A pod sleeps 1, so three people need three pods. A double sleeps 2, so they need two rooms with a bed spare.
+- A stay priced that way for another number is marked an estimate. **Set price** records what somebody saw for that many instead.
+- `onlyForParty` on a decision hides a question that fits only some numbers, such as how two people split between two pod areas. `appliesWhen` takes one rule, or a list of which any will do.
+
+## Bookings and the receipt
+
+**Book** lists what is reserved and what is not (`receipt.ts`): every stay and transport option in the plan, any option marked `booked`, and costs with a `buy` id, which are things to buy ahead such as timed tickets. Costs with the same id are one purchase. A booking recorded on the page goes in `work.bookings` with its price, what is paid and for how many. When more people join, it says how many rooms or pods are still missing.
+
+**Receipt** has the estimated total, what is paid, what is left at a price somebody saw and what is a guess (`basis: 'estimate'` on a cost), the cost by day, and the same plan for other group sizes. A stay is spread over its nights there. The Days table's **Charged** column has the whole stay on the day it starts.
+
+## An adapter for a planner
+
+```bash
+node scripts/trip-options/bundle.mjs <package>/scripts/trip-options.mjs
+```
+
+That one file has the library and the command line in it and needs only Node. The adapter imports it:
+
+```js
+import { buildTripOptions, tripJson } from './trip-options.mjs'
+
+const { trip, dropped } = buildTripOptions({
+  source: {
+    id: 'coast-2030',
+    title: 'Coast',
+    startDate: '2030-06-01',
+    party: 2,
+    currency: 'CAD',
+    decisions,
+    places,
+    journeys,
+    paths,
+  },
+  chosen: { stay: 'cabin' },
+  // One whole plan: an option id for each decision in, its days out. The same answer every time.
+  evaluate: (chosen) =>
+    days.map((day) => ({
+      plan: { title, timeline, journeys },
+      costs: {
+        lodging: [{ category: 'Lodging', label, amount, decision: 'stay' }],
+        tickets: [{ category: 'Tickets', label, amount, buy: 'ferry' }],
+      },
+    })),
+  // The last file, so its choices and notes carry over.
+  previous,
+})
+```
+
+`buildTripOptions` asks `evaluate` about combinations to find what each day depends on, stores each distinct day once, then prices hundreds of random plans both ways and throws when one differs. `sample.ts` is a complete adapter in one file.
+
+**Run the adapter again whenever prices or bookings change.** The source is replaced and `work` is kept. A choice whose option is gone is dropped and named in `dropped`, never swapped for another. Keep `id` the same, since the page uses it to recognise the trip: opening a package whose trip is already in the browser asks whose choices to keep.
+
+## For agents
+
+- **On the page**, WebMCP tools named `trip_*` read the overview, bookings and receipt, compare options and group sizes, preview, choose, mark, note, record bookings and prices, add options and decisions, write days and export the package. They use the same edits as the buttons, so each change shows at once, is logged under the agent's name and can be undone. Only a person can open a file.
+- **On files**, `node trip-options.mjs help` lists the same work as commands for the JSON file, its folder or the zip.
+- Every export writes `TRIP-OPTIONS-AGENTS.md` (`agentGuide.ts`) into the package with these rules, and `TRIP-PLAN.md`, the plan in words. Both are generated: change the source, never the files.
+
+## Exporting
+
+**Export package** gives back the zip that was opened with only those three files replaced. **JSON only** gives the trip file. **Send to Trips** makes a day-by-day list on `/trips` to tick off and share.
