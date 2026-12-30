@@ -70,7 +70,7 @@ The 29 December 2026 assembly covers 4 × 4 km centred at 53.916° N, 122.746° 
 
 The [City's water layer](https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/OpenData_WaterInfrastructure/FeatureServer/21) distinguishes transmission and distribution within the Water Main subtype (`ASSETGROUP=1`). The short legend uses **Trunk water** for transmission (`ASSETTYPE=1`) and **Local water** for distribution (`ASSETTYPE=2`). Other codes have their own category when present. The current downtown extract has none. Diameter does not determine the label. [Compare the two water layers](/dev/corridor?view=city&mode=overview&layers=water,transmission,buildings,roads,rivers) by toggling each in Layers.
 
-A line record can carry material, nominal size and installation year. A blank value stays unknown. Vertical tiers separate the four utility layers schematically. The layer does not carry surveyed utility depths, service connections, condition or controls. Mapped lengths count the clipped paths including multiple parts of a feature.
+A line record can carry material, nominal size and installation year. A blank value stays unknown. Vertical tiers separate the four utility layers schematically. The layer does not carry surveyed utility depths, condition or controls. Mapped lengths count the clipped paths including multiple parts of a feature.
 
 **Zoning.** A selected building or zone shows the height limit for a new main building in its zone, with the clause and a link to the bylaw. It comes from the same catalogue as the BC Assessment page's municipal review (`docs/municipal-bylaw-engine.md`), loaded at the first selection. It never says whether a building complies: older buildings, site-specific rules and the use all change that.
 
@@ -91,7 +91,15 @@ The 4 km download is 4.4 MB before compression, so 6 km is about 8 MB and 8 km a
 - Water: the depth field is 0 or blank on all 1,237 mains, so nothing is known.
 - A few values are typing errors, such as an invert of 4,262 m. Check each against the terrain before drawing it.
 
-The same services publish water, sanitary and storm service laterals. The GIS Hub's `District_Energy` service has the downtown hot-water pipes. Gas, buried power and telecom belong to their companies and are not in these services.
+**Lines read on request.** Three rows under Underground are off until the reader switches them on. Each is then read from its owner's service in the browser (`city/connections`), whole or not at all, and nothing of it is in the build or in bcdatamapper. "Show all layers" leaves them alone. The request asks only for the shape and, where there is one, the installation date: no asset number, lot or account. The lines cannot be selected.
+
+| Row             | Source                                                               | In the frame, 30 December 2026   |
+| --------------- | -------------------------------------------------------------------- | -------------------------------- |
+| Service lines   | City open data: active water, sanitary and storm laterals            | 74.8 km in about 7,900 lines     |
+| District Energy | GIS Hub `District_Energy`, layer 2: hot-water supply and return      | 6.8 km in 1,000 pipes, no dates  |
+| Gas mains       | Province: active pipeline segments with a BC Energy Regulator permit | 1.8 km in four FortisBC segments |
+
+The three together are about 140 KB in 12 requests. Local gas distribution, buried power and telecom are not published by their owners. The City also publishes valves, fittings, manholes and catch basins; the last two, with hydrants, are already the street fixtures' 25 m cells, and the rest would add thousands of marks without saying anything new at this scale.
 
 The [New permits timeline](/dev/corridor?view=city&completed=2020) uses [City new-build records marked completed](../src/pages/dev-corridor/city/completions/README.md). The 29 December 2026 edition matches 190 of 2,181 citywide files to 140 downtown civic labels. The years run from 2012 to 2026. The chart counts downtown matches completed in each year. Each file through the selected year adds 16 display metres to the pink stem at its civic label. **Show address** cycles through the matches. Twenty-two labels have several files. These dates describe recorded permit completions and cannot establish building ages.
 

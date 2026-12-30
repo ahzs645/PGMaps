@@ -3,6 +3,7 @@ import { solarEvents, sunPosition, zonedClock, zonedTime } from '@pgmaps/geo-too
 import type { CityBuilding, CityMain, Utility, XY } from './sceneData'
 import { placeKeys } from './placeLayers'
 import { fixtureKinds } from './fixtures'
+import { connectionKeys } from './connections/kinds'
 import { pgZoneAt } from '@/lib/pgTime'
 
 export interface Relief {
@@ -51,10 +52,14 @@ export const layerKeys = [
   'permits',
   'completions',
   ...networks,
+  ...connectionKeys,
 ] as const
 export type CityLayer = (typeof layerKeys)[number]
 /** Whether a Layers row is one of the pipe networks, not something above ground. */
 export const isUtility = (layer: CityLayer | null): layer is Utility => networks.some((kind) => kind === layer)
+/** Whether a Layers row is drawn below the streets: a main, or a line read from its public service. */
+export const isUnderground = (layer: CityLayer | null) =>
+  isUtility(layer) || connectionKeys.some((kind) => kind === layer)
 export type Visibility = Record<CityLayer, boolean>
 export type Mode = 'lens' | 'overview' | 'surface'
 export type CameraPreset = 'home' | 'top' | 'drone' | 'street'
@@ -139,6 +144,9 @@ export const DEFAULT_VIEW: View = {
     otherWater: true,
     storm: true,
     sanitary: true,
+    services: false,
+    districtEnergy: false,
+    gas: false,
   },
   colourYears: false,
   through: null,

@@ -14,7 +14,7 @@ import { meshHeight, type Ground } from './terrain'
 import { cssPictureColour } from '@/lib/theme/picture'
 import { networkPath } from './networkPath'
 import {
-  isUtility,
+  isUnderground,
   NETWORKS,
   networkOf,
   mainInventory,
@@ -184,7 +184,7 @@ function lensKey(
       count++
       if (view.installed !== null && undated) showUnknown = true
       row.style.color = cssPictureColour(dated ? NETWORKS[kind].colour : undatedMainColour)
-      row.style.opacity = isUtility(focus) && focus !== kind ? '0.42' : '1'
+      row.style.opacity = isUnderground(focus) && focus !== kind ? '0.42' : '1'
     }
     unknown.hidden = !showUnknown
     if (showUnknown) count++

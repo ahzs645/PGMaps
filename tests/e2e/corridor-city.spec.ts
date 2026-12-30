@@ -215,6 +215,47 @@ test.describe('Corridor · Prince George', () => {
     await expect(button(page, 'Show Issued permits')).toBeVisible()
   })
 
+  test('service lines are read only when switched on, and can be asked for again after a failure', async ({ page }) => {
+    await fixtures(page)
+    let asked = 0
+    let failing = true
+    await page.route(/District_Energy\/MapServer\/2\/query/, (route) => {
+      asked++
+      if (failing) return route.fulfill({ status: 503 })
+      if (route.request().url().includes('returnCountOnly')) return route.fulfill({ json: { count: 1 } })
+      return route.fulfill({
+        json: {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: { OBJECTID: 1 },
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [-122.75, 53.915],
+                  [-122.74, 53.915],
+                ],
+              },
+            },
+          ],
+        },
+      })
+    })
+    await page.goto(open + '&mode=overview')
+    await render(page)
+    const row = page.locator('[data-base-layer="districtEnergy"]')
+    await expect(button(page, 'Show District Energy')).toBeVisible()
+    expect(asked).toBe(0)
+    await row.getByText('District Energy', { exact: true }).click()
+    await expect(row).toContainText('Unavailable')
+    failing = false
+    await button(page, 'Try again').click()
+    await expect(row).toContainText('0.7 km')
+    await row.getByText('District Energy', { exact: true }).click()
+    await expect(row).not.toContainText('km')
+  })
+
   test('earlier outlines load on demand, recover separately and are picked only on their side', async ({
     page,
     context,

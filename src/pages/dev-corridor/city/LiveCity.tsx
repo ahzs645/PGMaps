@@ -15,6 +15,7 @@ import { citySceneRead } from './state/scene'
 import years from './parcel-years.json?url&no-inline'
 import { CityLayers, CompactNetworkKey } from './CityLayers'
 import { usePermitLayer } from './PermitLayer'
+import { useConnections } from './connections/useConnections'
 import { useStopTimes } from './StopTimes'
 import { ROUTE_COLOUR } from './tripLine'
 import { AgeDock, subjectFor, type YearSubject } from './Years'
@@ -144,6 +145,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
   const mappingPermits = view.completed === null ? view.shown.permits : view.shown.completions
   const report = usePermitLayer(data, mappingPermits, view.completed)
   const permits = report.sites
+  const connections = useConnections(data, view)
   const times = useStopTimes(selected?.kind === 'places' ? data.places[selected.index] : undefined, now)
   const trip = times?.paths ?? null
   const paper = usePictureLight()
@@ -161,8 +163,9 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
       permits,
       orbit,
       trip,
+      connections: connections.lines,
     }),
-    [paper, data, view, light, selected, focus, measuring, section, spot, permits, orbit, trip],
+    [paper, data, view, light, selected, focus, measuring, section, spot, permits, orbit, trip, connections.lines],
   )
   const tour = useMemo(
     () =>
@@ -440,6 +443,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
             <CityLayers
               data={data}
               report={report}
+              connections={connections.rows}
               visitAddress={(index) => fly({ kind: 'addresses', index })}
               view={view}
               change={change}

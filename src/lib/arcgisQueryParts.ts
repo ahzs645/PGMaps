@@ -71,3 +71,41 @@ export async function readQueryInParts(
     throw Error(`The map service returned ${features.length} of its ${ids.length} records.`)
   return { type: 'FeatureCollection', features }
 }
+
+/**
+ * One ArcGIS GeoJSON query read by page: the count first, then every page at once. For a layer whose
+ * ids would make too long an address (ArcGIS Online answers 404 past about 2,000 characters). The
+ * answer is whole or an error, as above.
+ */
+export async function readQueryInPages(
+  url: string,
+  readJson: (url: string, signal: AbortSignal) => Promise<unknown>,
+  signal: AbortSignal,
+  pageSize = 2000,
+): Promise<FeatureCollection> {
+  const { count } = answer(await readJson(withParams(url, { returnCountOnly: 'true', f: 'json' }), signal))
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
+    throw Error('The map service did not count its records.')
+  const pages = Array.from({ length: Math.ceil(count / pageSize) }, (_, i) => i * pageSize)
+  const answers = await Promise.all(
+    pages.map(async (offset) => {
+      const raw = await readJson(
+        pages.length === 1
+          ? url
+          : withParams(url, {
+              orderByFields: 'OBJECTID',
+              resultOffset: String(offset),
+              resultRecordCount: String(pageSize),
+            }),
+        signal,
+      )
+      const r = raw as Partial<FeatureCollection> | null
+      if (r?.type !== 'FeatureCollection' || !Array.isArray(r.features))
+        throw Error('The map service did not return GeoJSON features.')
+      return r.features
+    }),
+  )
+  const features = answers.flat()
+  if (features.length !== count) throw Error(`The map service returned ${features.length} of its ${count} records.`)
+  return { type: 'FeatureCollection', features }
+}

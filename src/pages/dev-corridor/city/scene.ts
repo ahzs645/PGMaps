@@ -11,10 +11,11 @@ import { annotation, drawSelection, lettering } from './annotations'
 import { cityPicking } from './picking'
 import { permitStems } from './stems'
 import { departureTrace } from './tripLine'
+import type { Connections } from './connections'
 import type { PermitSite } from './state/permitSites'
 import {
   clamp,
-  isUtility,
+  isUnderground,
   type CityLayer,
   type CityStart,
   type Pose,
@@ -36,6 +37,7 @@ export interface Drawing {
   paper: boolean
   /** The Layers row under the pointer. */
   focus: CityLayer | null
+  connections: Connections
   measuring: boolean
   orbit: boolean
   section: XY[]
@@ -130,7 +132,7 @@ export function mountCity(
     section.line,
     section.marks,
   ]
-  scene.add(...objects)
+  scene.add(...objects, networks.connections)
   let drawing: Drawing | undefined
   const paperSky = new Color().setRGB(...PAPER, SRGBColorSpace)
   /** Repaint what is there: a new scheme moves nothing. */
@@ -311,6 +313,7 @@ export function mountCity(
       const repaint = next.paper !== drawing?.paper
       if (repaint) setPaper(next.paper)
       if (repaint || next.permits !== drawing?.permits) markers.update(next.permits, next.paper)
+      if (next.connections !== drawing?.connections) networks.connect(next.connections)
       if (next.trip !== drawing?.trip) transit.update(next.trip)
       const { view, light, selected } = next
       if (next.current.archive !== drawing?.current.archive) {
@@ -351,7 +354,7 @@ export function mountCity(
       // Only what is on the map can be picked out: a hidden row, or a shadow after sunset, leaves the scene alone.
       const focus =
         next.focus && view.shown[next.focus] && (next.focus !== 'shadows' || light.altitude > 0) ? next.focus : null
-      const surface = isUtility(focus) ? null : focus
+      const surface = isUnderground(focus) ? null : focus
       const rest = (layer: CityLayer) => (surface && surface !== layer ? FADED : 1)
       u.dimBuildings.value = rest('buildings')
       markers.fade(Math.max(rest('permits'), rest('completions')))
@@ -370,6 +373,7 @@ export function mountCity(
       shadows.dispose()
       sheet.dispose()
       disposeParts(objects)
+      networks.disposeConnections()
       renderer.dispose()
       delete canvas.dataset.ready
     },

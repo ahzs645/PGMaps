@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, Vector3 } from 'three'
 import { pictureColour } from '@/lib/theme/picture'
-import { isUtility, type CityLayer } from '../cityModel'
+import { isUnderground, type CityLayer } from '../cityModel'
 import { cutaway, FADED, type CityUniforms, type Ground } from '../terrain'
 import { fixtureKinds, fixtureMarkers, fixtureStyle, type FixtureKind, type FixtureSheet } from './index'
 
@@ -82,7 +82,7 @@ export function fixturePoints(sheet: FixtureSheet, ground: Ground, common: CityU
       )
     },
     show(shown: Record<FixtureKind, boolean>, focus: CityLayer | null = null) {
-      const fade = focus !== null && !isUtility(focus)
+      const fade = focus !== null && !isUnderground(focus)
       dims.fromArray(fixtureKinds.map((kind) => (fade && kind !== focus ? FADED : 1)))
       enabled.set(+shown.hydrants, +shown.catchBasins, +shown.covers)
       mesh.visible = enabled.lengthSq() > 0

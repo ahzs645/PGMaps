@@ -30,6 +30,9 @@ import { placeCategories, placeKeys, placeLayer } from './placeLayers'
 import { cellSize, fixtureKinds, fixtureStyle } from './fixtures'
 import { PermitKey, type PermitMarkers } from './PermitLayer'
 import { COMPLETION_COLOUR } from './state/permitSites'
+import { CONNECTIONS } from './connections'
+import { connectionKeys } from './connections/kinds'
+import type { ConnectionRows } from './connections/useConnections'
 import type { CityData } from './sceneData'
 
 export type ChangeView = Dispatch<SetStateAction<View>>
@@ -106,6 +109,7 @@ export function CompactNetworkKey({ data, view }: { data: CityData; view: View }
 export function CityLayers({
   data,
   report,
+  connections,
   visitAddress,
   view,
   change,
@@ -115,6 +119,7 @@ export function CityLayers({
 }: {
   data: CityData
   report: PermitMarkers
+  connections: ConnectionRows
   visitAddress: (index: number) => void
   view: View
   change: ChangeView
@@ -160,6 +165,31 @@ export function CityLayers({
       onVisibleChange: set(key),
     }
   })
+  for (const key of connectionKeys) {
+    const { label, description, colour } = CONNECTIONS[key]
+    const { loading, error, kilometres } = connections[key]
+    underground.push({
+      key,
+      name: label,
+      // Asking its service is a choice of its own, never part of Show all.
+      alone: true,
+      description,
+      visible: view.shown[key],
+      unavailable: view.mode === 'surface' ? 'Switch to Lens or Overview to inspect the lines' : undefined,
+      status: !view.shown[key]
+        ? undefined
+        : loading
+          ? 'Loading'
+          : error
+            ? 'Unavailable'
+            : kilometres !== undefined
+              ? kilometres.toFixed(1) + ' km'
+              : undefined,
+      swatch: <span className="city-swatch" style={{ background: cssPictureColour(colour) }} />,
+      onVisibleChange: set(key),
+    })
+  }
+  const lost = connectionKeys.filter((key) => view.shown[key] && connections[key].error && !connections[key].loading)
   const surface: MapLayerSwitch[] = context.map(([key, name, colour, description]) => ({
     key,
     name,
@@ -380,10 +410,24 @@ export function CityLayers({
           of mapped water{view.shown.rivers ? ' (hatched)' : ''}. Planning context only.
         </p>
       )}
+      {view.mode !== 'surface' && view.shown.gas && (
+        <p className="city-layer-key">
+          Gas · FortisBC segments permitted by the BC Energy Regulator. Local gas lines are not published. Contains
+          information licensed under the Open Government Licence – British Columbia.
+        </p>
+      )}
+      {view.mode !== 'surface' && lost.length > 0 && (
+        <p className="city-layer-key" role="alert">
+          {lost.map((key) => CONNECTIONS[key].label).join(' and ')} could not be read.{' '}
+          <Button size="xs" variant="outline" onClick={() => lost.forEach((key) => connections[key].retry())}>
+            Try again
+          </Button>
+        </p>
+      )}
       {view.mode !== 'surface' && (
         <div className="city-footnote">
           <Eye size={13} />
-          Schematic depths. For display only.
+          Schematic depths. For display only: contact BC 1 Call before digging.
         </div>
       )}
     </>
