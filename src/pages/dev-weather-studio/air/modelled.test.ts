@@ -4,6 +4,7 @@ import type { Map as MapLibre } from 'maplibre-gl'
 import { createElement, useState } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as jsonLoader from '@/lib/fetchJson'
 import { SMOKE_LAYERS } from '@/maps/aqmap/lib/smokeLayers'
 import { isSmokeSource, ModelledSmokePanel, parseModelledSmoke, useModelledSmoke, type SmokeSource } from './modelled'
 import { parseNativePm25, parseVisibleSmoke } from './smokeArchives'
@@ -292,11 +293,17 @@ describe('AQMap smoke archive choices', () => {
     expect(latest().status.credit).toBe('')
     expect(latest().fit).toBeUndefined()
     expect(sources.size).toBe(0)
-    await act(async () => latest().retry())
-    // Native gzip decompression can finish on the next event-loop turn.
-    await act(async () => {
-      await vi.waitFor(() => expect(latest().status.state).toBe('ready'))
-    })
+    // Wait for the real gzip decoder inside act, then let React commit before reading the status.
+    const request = vi.spyOn(jsonLoader, 'fetchJson')
+    try {
+      await act(async () => latest().retry())
+      await act(async () => {
+        await request.mock.results[0].value
+      })
+    } finally {
+      request.mockRestore()
+    }
+    expect(latest().status.state).toBe('ready')
     expect(latest().status.credit).toMatch(/ECCC RAQDPS.*17:00 UTC.*12:00 UTC/)
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
       '/data/smoke/visible.json',

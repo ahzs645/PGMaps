@@ -13,6 +13,12 @@ import { pointCsv } from './pointCsv'
 import { PointInspector } from './PointInspector'
 import { airProfile } from './profileSample'
 
+// Exercise the select contract in Node without mounting the Radix popover.
+vi.mock('@/components/ui/styled-select', async (actual) => ({
+  ...(await actual<typeof import('@/components/ui/styled-select')>()),
+  StyledSelect: (await import('@/components/ui/styledSelectTestDouble')).StyledSelectTestDouble,
+}))
+
 vi.mock('@pgmaps/geo-toolkit/visualizations/react', () => ({
   SizedChart: ({ children }: { children: (width: number) => unknown }) => children(280),
 }))

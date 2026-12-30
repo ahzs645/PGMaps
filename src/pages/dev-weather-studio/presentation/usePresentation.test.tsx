@@ -4,6 +4,12 @@ import { preset } from '../studio'
 import type { ReplayControls } from './types'
 import { usePresentation } from './usePresentation'
 
+// Exercise the select contract in Node without mounting the Radix popover.
+vi.mock('@/components/ui/styled-select', async (actual) => ({
+  ...(await actual<typeof import('@/components/ui/styled-select')>()),
+  StyledSelect: (await import('@/components/ui/styledSelectTestDouble')).StyledSelectTestDouble,
+}))
+
 it('keeps a single-frame GFS presentation and its capture controls disabled until that time has a volume', () => {
   const state = preset('storm')
   state.request.model = 'gfs_native'
