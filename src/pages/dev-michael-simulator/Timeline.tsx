@@ -1,6 +1,7 @@
 import { useAtomValue } from '@effect/atom-react'
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent, type RefObject } from 'react'
 import {
+  Columns2,
   ScanLine,
   ArrowUpRight,
   CornerUpLeft,
@@ -53,11 +54,18 @@ export function Clip({ driver, video }: Props & { video: RefObject<HTMLVideoElem
   const { small, large, show: reveal, hide, resize } = useClipSize(state.map, state.mediaURL)
   const [waiting, wait] = useState(false)
   const show = state.video && state.replay
+  const beside = state.filmCamera && !state.map
+  const tucked = small && !beside
   return (
     <>
       {state.replay && !state.video && <ReplayStill driver={driver} time={state.time} map={state.map} />}
       <div
-        className={'ms-clip' + (large ? ' is-large' : '') + (state.map ? ' on-map' : '') + (small ? ' is-tucked' : '')}
+        className={
+          'ms-clip' +
+          (large && !beside ? ' is-large' : '') +
+          (state.map ? ' on-map' : '') +
+          (tucked ? ' is-tucked' : '')
+        }
         hidden={!show}
       >
         <video
@@ -74,13 +82,13 @@ export function Clip({ driver, video }: Props & { video: RefObject<HTMLVideoElem
           onPlaying={() => wait(false)}
           onCanPlay={() => wait(false)}
         />
-        {show && !small && waiting && (
+        {show && !tucked && waiting && (
           <b role="status" className="ms-buffer">
             Loading {clockText(state.time)}…
           </b>
         )}
         <div>
-          {small ? (
+          {tucked ? (
             <Button size="sm" touchSize="default" aria-label="Show linked video" variant="ghost" onClick={reveal}>
               <PanelBottomOpen />
               {clockText(state.time)}
@@ -91,12 +99,25 @@ export function Clip({ driver, video }: Props & { video: RefObject<HTMLVideoElem
               <IconButton action={() => driver.frames(state.time, true)} title="Match frame to terrain">
                 <ScanLine />
               </IconButton>
-              <IconButton action={hide} title="Hide video picture">
-                <PanelBottomClose />
-              </IconButton>
-              <IconButton action={resize} title={large ? 'Shrink video' : 'Enlarge video'}>
-                {large ? <Minimize2 /> : <Maximize2 />}
-              </IconButton>
+              {!state.map && (
+                <IconButton
+                  action={() => driver.filmCamera()}
+                  title="Follow the film’s camera"
+                  pressed={state.filmCamera}
+                >
+                  <Columns2 />
+                </IconButton>
+              )}
+              {!beside && (
+                <>
+                  <IconButton action={hide} title="Hide video picture">
+                    <PanelBottomClose />
+                  </IconButton>
+                  <IconButton action={resize} title={large ? 'Shrink video' : 'Enlarge video'}>
+                    {large ? <Minimize2 /> : <Maximize2 />}
+                  </IconButton>
+                </>
+              )}
               <IconButton action={driver.detach} title="Unlink video">
                 <X />
               </IconButton>

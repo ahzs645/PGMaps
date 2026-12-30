@@ -1,3 +1,4 @@
+import { onCow, onEd, placeFilmCamera, type FilmedFrom } from './filmCamera'
 import { approachShot, approachView } from './approach'
 import { createRepairPoses } from './repairPoses'
 import { remainingKit } from './vehicle/cargo'
@@ -34,7 +35,13 @@ export const views = ['Chase', 'Driver', 'Drone', 'Side'] as const
 import type { Camera } from '../state/trip'
 export type { Camera } from '../state/trip'
 export type RenderSettings = { habitat: Habitat; camera: Camera; orbit: number; pitch: number; reduceMotion: boolean }
-export type RenderState = { run: Run; replay: number | null; settings: RenderSettings }
+export type RenderState = {
+  run: Run
+  replay: number | null
+  settings: RenderSettings
+  /** Look through the film's matched camera in place of the chosen view. */
+  filmed?: FilmedFrom | null
+}
 export type RendererStatus = { name: string; reason: string | null; failure?: boolean }
 
 // Reuse a dry shoulder for the outtake without assigning it a location.
@@ -128,6 +135,7 @@ export function createView(
   let lastHabitat: Habitat | undefined
   let pickups: ReturnType<typeof landmarks> = []
   let skyline: T.Object3D | undefined
+  let ranges: T.Object3D | undefined
   let strip: T.Object3D[] = []
   let renderer: T.WebGLRenderer | undefined
   let engine: ReturnType<typeof rideEngine> | undefined
@@ -251,7 +259,7 @@ export function createView(
   const anchor = new T.Vector3(),
     lead = new T.Vector3(),
     flameAt = new T.Vector3()
-  function update({ run: r, replay, settings }: RenderState, now: number, playing = false) {
+  function update({ run: r, replay, settings, filmed }: RenderState, now: number, playing = false) {
     if (disposed || !box.clientWidth) return
     const outtake = replay !== null && replay >= epilogue.outtake
     const loc = replay === null ? position(r) : sceneAt(replay)
@@ -284,6 +292,7 @@ export function createView(
       red.surface.height = ed.surface.height = road.getObjectByName('Dirt and tyre tracks')?.userData.height
       pickups = landmarks(road, stage, bank, settings.habitat)
       skyline = road.getObjectByName('Reno skyline')
+      ranges = road.getObjectByName('Mountain skylines')
       strip =
         land === 'vegas'
           ? road.children.filter((obj) => obj.name === 'strip' || obj.name === 'sign' || obj.userData.strip)
@@ -293,6 +302,7 @@ export function createView(
       if (!drawing) lite?.apply(road)
     }
     if (skyline) skyline.visible = stop.id === 'reno'
+    ranges?.userData.show(loc)
     for (const item of strip) item.visible = stop.id !== 'overlook' && stop.id !== 'highway'
     const meal = !isFilm && r.task && jobStep(r)?.choices.some((c) => c.benefit === 'food')
     const breakfast = meal && (stop.id === 'glow' || stop.id === 'playa')
@@ -313,7 +323,14 @@ export function createView(
     const rs = winchStation(loc, replay, r.pull)
     const x = center(land, rs) + (isFilm ? 0 : r.lateral)
     const stopCam = !isFilm && r.task ? jobStep(r)?.camera : undefined
-    const packed = isFilm && ((stop.id === 'canyon' && replay >= 261) || (stop.id === 'basin' && replay >= 999.6))
+    const packed =
+      isFilm &&
+      ((stop.id === 'canyon' && replay >= 261) ||
+        (stop.id === 'basin' && replay >= 999.6) ||
+        // From the map at 24:16 the tent is packed and he sets off.
+        (stop.id === 'rice' && replay >= 1455) ||
+        // Day 4 opens on the bare gravel, with the tent already away.
+        (stop.id === 'epoxy' && replay >= 1736))
     const inCamp = stop.kind === 'camp' && (isFilm ? loc.fraction >= 0.96 && !packed : r.task)
     const discarded = isFilm ? replay >= 1993 && replay < 2009 : r.packed && index === afterRack && r.distance < 21
     const visibleRack = isFilm ? replay < 1993 || outtake : !r.packed
@@ -800,6 +817,12 @@ export function createView(
     }
     camera.updateProjectionMatrix()
     camera.lookAt(focus)
+    if (filmed && replay !== null) {
+      const cow = onCow(replay) ? road.getObjectByName('cow')?.position : undefined
+      const subject = cow ?? (onEd(replay) && ed.root.visible ? ed.root.position : red.root.position)
+      placeFilmCamera(camera, filmed, loc.stage, subject, inCamp || !!cow)
+      camera.getWorldDirection(focus).multiplyScalar(5).add(camera.position)
+    }
     actors.updateMatrixWorld(true)
     sun.update(
       camera,

@@ -1,3 +1,5 @@
+import { FilmCamera } from './dev-michael-simulator/FilmCamera'
+import { filmBindings } from './dev-michael-simulator/state/web/film'
 import { FramePanels } from './dev-michael-simulator/FramePanels'
 import { photoBindings } from './dev-michael-simulator/state/web/atlas'
 import { portable } from './dev-michael-simulator/portable'
@@ -22,8 +24,9 @@ import './dev-michael-simulator/simulator.css'
 
 import RouteView from './dev-michael-simulator/RouteView'
 const initialValues = () =>
-  [...photoBindings(), [gridReaderAtom, { read: readTerrain }], [drylandPathAtom, vegetation]] as const
+  [...photoBindings(), ...filmBindings, [gridReaderAtom, { read: readTerrain }], [drylandPathAtom, vegetation]] as const
 const displayMap = (state: Hud) => state.map
+const sideBySide = (state: Hud) => state.filmCamera && state.replay && !state.map && !!state.mediaURL
 
 function Game() {
   const registry = useToolRegistry()
@@ -36,10 +39,12 @@ function Game() {
   const plants = useRead(drylandBankAtom)
   const grid = data ?? null
   const showMap = useAtomValue(hudAtom, displayMap)
+  const beside = useAtomValue(hudAtom, sideBySide)
   return (
     <div
       className="michael dark"
       data-mode={showMap ? 'map' : 'scene'}
+      data-beside={beside || undefined}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) e.preventDefault()
       }}
@@ -64,10 +69,17 @@ function Game() {
         <Dashboard driver={driver} grid={grid} status={status} />
         {showMap && <RouteView driver={driver} grid={grid} />}
         <Clip video={file.video} driver={driver} />
+        <FilmCamera driver={driver} grid={grid} />
       </div>
       <Timeline driver={driver} openFile={file.openFile} />
       <FilePicker input={file.input} driver={driver} />
-      <FramePanels driver={driver} grid={grid} openFile={file.openFile} video={file.video} />
+      <FramePanels
+        driver={driver}
+        grid={grid}
+        plants={plants.data ?? null}
+        openFile={file.openFile}
+        video={file.video}
+      />
       <TripMenu
         driver={driver}
         openFile={file.openFile}

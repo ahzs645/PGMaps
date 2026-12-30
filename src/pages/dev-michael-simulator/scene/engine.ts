@@ -130,6 +130,7 @@ export function rideEngine(plan: Plan, box: HTMLElement, drawn: () => void, fail
               container === actors ||
               obj.parent?.name === 'Trail part' ||
               obj.name === 'Reno skyline' ||
+              !!obj.userData.ranges ||
               !!obj.userData.strip
             meshes.push(packageMesh(obj, frame, active, meshes.length))
             if (active) moving.push(obj)
