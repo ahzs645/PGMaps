@@ -7,7 +7,7 @@ import type { TerrainBand } from './terrainOptions'
  * - `forest`: the zone its package names (`forest.zone` in its `hill.json`; `rideScene.test.ts` holds the two equal), here
  *   so an engine can be told which trees are coming before the package is read (`rideWarmScene`).
  */
-export type RideEntry = { package: string; forest: ForestZone }
+export type RideEntry = { package: string; forest: ForestZone; groundSpacingM: number }
 
 /** The hills on the page. `build_hills.py`, `build_forest.py`, `build_horizon.py`, `build_summer.py` and `build_trail_map.py` build their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
 const assets = import.meta.glob<string>(

@@ -75,6 +75,8 @@ describe('Ski Hills in Field', () => {
     expect(skiMapPath({ hill: 'otway' }, 'ride')).toBe('/dev/ski-hills/?field=1&hill=otway')
     expect(skiMapPath(target, 'plan')).toBe('/dev/ski-hills/?field=1&hill=revelstoke&plan=1')
     expect(skiMapPath(target, 'ride')).toBe(skiMapPath(target) + '&show=ride')
+    expect(skiMapPath(target, 'fall-line')).toBe(skiMapPath(target) + '&show=fall-line')
+    expect(skiMapPath({ hill: 'otway' }, 'fall-line')).toBe('/dev/ski-hills/?field=1&hill=otway')
     expect(skiMapPath({ ...target, item: 'abc&hill=hart' })).toContain('item=abc%26hill%3Dhart')
     expect(fieldMapHost(new URLSearchParams('field=1'))).toBeUndefined()
   })

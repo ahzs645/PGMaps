@@ -23,7 +23,7 @@ type Props = {
 // still give us an empty shell if the site's JavaScript failed to load.
 const mapReady = `
   (function checkMap() {
-    const map = document.querySelector('canvas.maplibregl-canvas');
+    const map = document.querySelector('canvas.maplibregl-canvas, [data-ski-fall-line]');
     if (map && map.clientWidth && map.clientHeight) window.ReactNativeWebView.postMessage('ski-document');
     else setTimeout(checkMap, 150);
   })();
@@ -147,7 +147,15 @@ export function OnlineSkiMap({ initial, tool, close }: Props) {
                   <>
                     <ActivityIndicator color={theme.tint} />
                     <Text style={{ color: theme.label }}>
-                      Opening {tool === 'ride' ? 'the ride' : tool === 'plan' ? 'the route planner' : 'the 3D map'}…
+                      Opening{' '}
+                      {tool === 'ride'
+                        ? 'the ride'
+                        : tool === 'plan'
+                          ? 'the route planner'
+                          : tool === 'fall-line'
+                            ? 'fall lines'
+                            : 'the 3D map'}
+                      …
                     </Text>
                   </>
                 ) : (

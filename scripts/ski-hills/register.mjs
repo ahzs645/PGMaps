@@ -17,13 +17,18 @@ for (const [id, { package: folder, build, sampleRun, ...fields }] of Object.entr
   assert.equal(config.id, folder)
   assert.equal(config.out, 'public/hills/' + folder)
   assert(build.forest && fields.name && fields.place && config.forest.zone, 'Incomplete settings for ' + id)
-  const { center } = read('vendor/hart-ski-hill/' + config.out + '/hill.json')
+  const { center, terrain } = read('vendor/hart-ski-hill/' + config.out + '/hill.json')
   destinations[id] = {
     forecastPoint: [center.lon, center.lat],
     id,
     ...fields,
     treeSource: config.trees.canopy ? 'chmv2' : 'hrdem',
-    ride: { package: folder, forest: config.forest.zone },
+    // MRDEM is interpolated to a smaller grid for riding. Its underlying samples remain 30 m apart.
+    ride: {
+      package: folder,
+      forest: config.forest.zone,
+      groundSpacingM: config.dem.from === 'mrdem' ? 30 : terrain.pixelSize,
+    },
   }
 }
 assert(packages.size, 'Register at least one ski hill')

@@ -369,6 +369,78 @@ browser for each hill (`pgmaps-ski-hills-map-options-<hill>`): a hill's band mea
   in front keep their clicks; Escape or a blank click closes the forecast. The legend carries Avalanche Canada's
   credit and the danger scale. The forecast is a day's outlook, not a substitute for avalanche training.
 
+### Fall lines
+
+Choose **Explore fall lines** on a downhill hill in winter, or **Explore fall line** on a
+run. [007 at Revelstoke](/dev/ski-hills/?hill=revelstoke&show=fall-line&item=007) is an
+example. A link keeps the hill, the run's usual `item` and, when a section is picked, its
+OpenStreetMap `way`. **Back to map** keeps the selected run. **Ride this run** uses the
+existing ride start for the run. A ride can start higher up than the section being inspected.
+
+The fall line points in the direction of steepest descent. The purple and orange band
+shows how steeply the surface tilts across the run. Left and right are the skier's, facing
+downhill. The strip below the model straightens out the selected section, from start to
+end, with skier's left along its upper edge. Drag it or use the arrow keys to inspect any
+point. The reading shows the pitch along the run and the pull across it in degrees.
+A negative pitch marks a local climb in the direction of travel.
+The summary above the shape buttons shows how much of the selected centre line pulls to
+each side. Tilts under 4° count as mild. Open **Details** on a phone for these numbers.
+**Whole hill** shows every centre line. Select one to examine it. The four percentages
+also open rankings by shape on that hill, including short and unnamed runs.
+
+The page loads `fallLine/` on demand. The model, strip, rankings, ball paths and snow
+scenario all run in the browser using the hill files that already supply the planner and
+ride. There is no analysis service, terrain tile provider, API key or per-run data build.
+Opening a new hill needs its static files. Once a hill is loaded, exploring it works
+offline without downloading more data. The model uses a metre grid separate from the geographic
+map. Three.js draws the relief. A browser without WebGL gets a plan view with the same
+measurements. Single trees follow the map's setting.
+
+#### Measurements and limits
+
+- `prepareRuns` joins each mapped section to the hill package by way ID and orients it
+  downhill. It samples at intervals of at most 5 horizontal metres. Each section keeps
+  its own profile and ball paths, even when it touches another one. Shape shares weight
+  every section by distance. Branches count separately, so their combined length can
+  exceed that of a single descent. Missing sections are flagged.
+- In the grid, east is positive x and south is positive z. The skier's right is the unit
+  tangent rotated clockwise. The negative elevation gradient projected on these two
+  directions gives the along-run and cross-run slopes. Their arctangents are the angles.
+  The colours reach full strength at 25° of cross slope. The gradient spans 10 m or the
+  source spacing if larger, shortened at a grid edge. The ground is sampled at 2 m at
+  Hart and 4 m at Revelstoke. Troll's 4 m simulation grid comes from 30 m MRDEM. Its
+  fine-scale changes and the positions of narrow ridges and troughs are especially uncertain.
+- A mapped width takes precedence. Elsewhere, pairs of nearby tree crowns within 32 m
+  of the centre can suggest an edge. The intervening widths are smoothed along the run.
+  Glades and gaps use the map's assumed groomed width for the rating. Dashes mark those
+  estimates. Sampling stops at the edge of the elevation grid. A minimum display width
+  helps at a distance and has no effect on the numbers.
+- A sample is **sideways** when the fall line is at least 20° off course and the middle
+  tilts sideways by at least 4° and at least half the absolute difference between the
+  two signed edge tilts. Otherwise, both edges leaning inward by at least 5° make a
+  **trough**, both leaning outward by at least 5° make a **ridge**, and the rest is
+  **straight**. These thresholds are conventions for exploration.
+- **Drop balls** releases rows of five about 30 m apart, up to 40 rows. They follow the
+  steepest descent for up to 100 horizontal metres or to the end, stopping at flat ground
+  or the grid boundary. A ball leaves the run if its distance to the nearest point on
+  the section exceeds the width on that side. At the outside of a bend, distance is
+  measured from the shared corner. The count depends on the estimated edges. Balls
+  have no steering or momentum. **Follow run** uses the shared flight plan and the section's height
+  profile to tilt the camera down on steeper ground. On slower devices the model can
+  draw fewer trees and a lighter mesh during movement while retaining every measurement.
+- **Snow** starts with an illustrative metre of cover. The depth selector offers
+  0.5, 1, 2 and 3 m. Where the latest saved report in `snowReports.ts` has a positive
+  base depth, that dated value is also available. It is a starting depth for the model.
+  The model adjusts it by up to 75% more in hollows and 75% less over local highs,
+  then recomputes slopes, shapes and traces. It has no live measurements along a run.
+  Wind, grooming, surface hazards and current closures cannot be inferred from it.
+
+Register another downhill package as described below. `register.mjs` derives the ground
+spacing from the source and grid. The registry-driven tests in `fallLine/analysis.test.ts`
+exercise both surfaces and the ball paths on every section. Run
+`npx vitest run src/pages/dev-ski-hills/fallLine` and
+`npx playwright test tests/e2e/ski-fall-line.spec.ts` to check the calculations and the controls.
+
 ## The data
 
 `python3 scripts/ski-hills/build_hills.py [hill …] [--refresh]` writes
@@ -479,7 +551,8 @@ date. Do not schedule it without the resort's agreement.
 
 1. Build and publish the ride package in the game repository. Pin that commit here. The game config supplies the OSM boundary, exclusions, forest zone and default search box.
 2. Add one keyed entry to [hills.json](../scripts/ski-hills/hills.json). Supply the package, map settings, forest margins and a named `sampleRun` away from a station for the offline test. Use `build.box` only for a wider search. Review `treesShown` against the forest builder's output.
-3. From the repository root run the following, replacing `troll` with the new ID. The last two commands verify generated references and compare all hills.
+3. Add the hill's report and operations links under the same ID in [snowReports.ts](../src/pages/dev-ski-hills/snowReports.ts). Use `reports: []` until a dated observation is available. The explorer offers simulated depths even without a report.
+4. From the repository root run the following, replacing `troll` with the new ID. The last two commands verify generated references and compare all hills.
 
 ```sh
 python3 scripts/ski-hills/build_hills.py troll
@@ -784,9 +857,11 @@ and close the gap on the online-only layers before retiring the hosted viewer.
 #### How Field shares the online tools
 
 `OnlineSkiMap` hosts the existing Ski Hills page in a full-screen Expo web view
-for the full online layers, advanced game and the 3D shortcut on builds without
-native terrain. The local map stays mounted underneath. For a map request
-Field waits for a visible MapLibre canvas. After 12 seconds it requests a
+for the full online layers, fall lines, advanced game and the 3D shortcut on builds without
+native terrain. The local map stays mounted underneath. **Map options → Explore fall lines**
+and the same action on a downhill run open the hosted view with the current selection.
+Saving a hill for offline use does not install the online viewer. For a map request
+Field waits for a visible MapLibre canvas or the fall-line view. After 12 seconds it requests a
 fresh copy of the page once, allowing another 18 seconds before offering
 retry and return. The back button remains available throughout.
 
@@ -999,6 +1074,24 @@ SmartImposter's.
 - The phone layouts were checked on a simulated phone, upright and sideways, never on a real one.
 
 ## The reference
+
+The fall-line explorer follows the published measurement approach in Brian Busch's
+[Utah Ski Runs in 3D](https://buschbrian.github.io/projects/utah-ski-runs-3d/).
+PGMaps uses its own hill packages and analyses every mapped section on the device.
+The example's Utah measurements, imagery, snow records and source code are not bundled.
+
+Related projects reviewed for the explorer
+
+| Example | What to look for | Code or method |
+| --- | --- | --- |
+| [OpenPiste3D](https://alexeymtv.github.io/openpiste3d/viewer/) | Terrain-following run surfaces and the sources of width estimates | [GitHub](https://github.com/alexeymtv/openpiste3d) |
+| [Obertauern Atlas](https://obertauern-atlas.pages.dev/?area=resort) | A profile linked to terrain and a flight down a run | [GitHub](https://github.com/zigaplahutar/obertauern-atlas) |
+| [Swiss Slopes and Trails](https://dtenwolde.github.io/ski-slope-visualizer/) | Comparing gradient, aspect and sun using queries in the browser | [GitHub](https://github.com/Dtenwolde/ski-slope-visualizer) |
+| [Piste3D](https://www.piste3d.com/) | Select runs and lifts on forested 3D terrain to see their length, drop and steepness | [Terrain sources](https://www.piste3d.com/about) |
+| [whiteworlds](https://whiteworlds.app/) | Switch between posted grades and measured gradients, or compare the steepest 100 m of each run | [Measurements](https://whiteworlds.app/about/) |
+| [Piste off](https://pisteoff.app/) | Explore modelled downhill lines in a chosen area and see how pitch, aspect and snowline affect the result | [Data and limits](https://pisteoff.app/sources.html) |
+| [OpenSkiMap](https://openskimap.org/) | Worldwide coverage of mapped runs and lifts | [GitHub](https://github.com/russellporter/openskimap.org) |
+| [OpenSkiStats](https://openskistats.org/) | Orientation statistics by ski area | [GitHub](https://github.com/dhimmel/openskistats) |
 
 The behaviour was studied from a capture of SteepDeep's Revelstoke map, a commercial product with no
 licence to reuse. Only the behaviour was taken. Never bring in its code, map style, icons, data or

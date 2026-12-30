@@ -5,7 +5,18 @@ import { readShareLink, SHARE_FRAGMENT } from '@/lib/share/envelope'
 import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
-import { ArrowLeft, ChevronDown, CloudSun, Mountain, Signpost, Snowflake, Sun, TentTree, TreePine } from 'lucide-react'
+import {
+  ArrowLeft,
+  ChevronDown,
+  CloudSun,
+  Mountain,
+  MountainSnow,
+  Signpost,
+  Snowflake,
+  Sun,
+  TentTree,
+  TreePine,
+} from 'lucide-react'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
@@ -144,9 +155,10 @@ const SkiDayReplay = lazy(() => import('./dev-ski-hills/SkiDayReplay').then((m) 
 const LibraryPanel = lazy(() => import('@/components/ui/library-panel').then((m) => ({ default: m.LibraryPanel })))
 const loadRide = () => import('./dev-ski-hills/SkiRide').then((m) => ({ default: m.SkiRide }))
 const SkiRide = lazy(loadRide)
+const FallLineExplorer = lazy(() => import('./dev-ski-hills/fallLine/FallLineExplorer'))
 
-/** The ways to see a hill: its map, its painted trail map, or riding it. The address holds which, in `show`. */
-type Show = 'map' | 'trail' | 'ride'
+/** The fall line is a run detail that can also open from the hill. */
+type Show = 'map' | 'trail' | 'ride' | 'fall-line'
 const SHOWS = [
   { value: 'map', label: 'Map', icon: Mountain },
   { value: 'trail', label: 'Trail map', icon: Signpost },
@@ -345,6 +357,7 @@ function LoadedSkiHill({ hillEntry, initialRoute }: { hillEntry: HillEntry; init
   const [params] = useSearchParams()
   const setParams = useSetUrlParams()
   const riding = params.get('show') === 'ride' && !!hillEntry.ride
+  const exploring = params.get('show') === 'fall-line' && !!hillEntry.ride && params.get('season') !== 'summer'
   // On the way from the map into the ride: its files start now, while the camera goes down.
   const [diving, setDiving] = useState(false)
   const wantsRide = riding || diving
@@ -381,7 +394,7 @@ function LoadedSkiHill({ hillEntry, initialRoute }: { hillEntry: HillEntry; init
   const { data: hill, error, retry } = useFetchData<SkiHill>(hillEntry.url)
   // Without the report the map is whole, only unmarked.
   const report = useFetchData<RunReport>(hillEntry.reportUrl)
-  const style = useFetchData<StyleSpecification>(MAP_STYLES.light)
+  const style = useFetchData<StyleSpecification>(MAP_STYLES.light, { enabled: !exploring })
   // Summer is the same map with another hill on it. Until its trails are read the winter one stays, but a page that opens
   // in summer waits for them. The ride is always in winter.
   const wantsSummer = params.get('season') === 'summer' && !riding
@@ -498,13 +511,14 @@ function SkiHillMap({
   const [firstLook] = useState(look)
   const firstStyle = useMemo(() => style && { base: style, look: firstLook }, [style, firstLook])
   const [forecastPick, setForecastPick] = useState<string | null>(null)
-  const avalanche = useAvalancheRegions(avalancheOn)
+  const asked = params.get('show')
+  const show: Show = asked === 'trail' || (rideable && (asked === 'ride' || asked === 'fall-line')) ? asked : 'map'
+  const exploring = show === 'fall-line'
+  const avalanche = useAvalancheRegions(avalancheOn && !exploring)
   const forecastRegion = forecastPick ? (avalanche.data?.regions.get(forecastPick) ?? null) : null
   const terrainLabels = skiTerrainLabels(mapOptions)
-  const weather = useSkiWeather(hill, entry.id)
+  const weather = useSkiWeather(hill, entry.id, !exploring)
   const flat = params.get('view') === '2d'
-  const asked = params.get('show')
-  const show: Show = asked === 'trail' || (rideable && asked === 'ride') ? asked : 'map'
   // Conditions use geographic coordinates. The illustrated trail map has its own projection.
   const conditionsOpen = show === 'map' && params.get('conditions') === '1' && !summer
   const [tour, setTour] = useState<TourPlace | null>(null)
@@ -591,17 +605,24 @@ function SkiHillMap({
   } = useWinterHill(
     items,
     ride?.package ?? null,
-    show === 'ride' || planning || !!dive || conditionsOpen,
+    show === 'ride' || exploring || planning || !!dive || conditionsOpen,
     hill.floodlights,
   )
   const plan = useRoutePlan(planning ? winter : null, planning, setPlanning, shared)
-  const go = (next: Show, alongRoute = false) => {
-    if (next === 'ride') closeBars()
+  const go = (next: Show, alongRoute = false, item?: string) => {
+    if (next === 'ride' || next === 'fall-line') closeBars()
     setRidesRoute(alongRoute)
     setCursor(null)
     setRouteCursor(null)
     setDivePicture(null)
-    setParams({ show: next === 'map' ? null : next, from: null, picture: null, conditions: null })
+    setParams({
+      show: next === 'map' ? null : next,
+      from: null,
+      picture: null,
+      conditions: null,
+      way: null,
+      ...(item && { item }),
+    })
   }
   /** The other season, on whichever map is open. A lift stays chosen: it is there all year. */
   const goToSeason = (next: 'winter' | 'summer') => {
@@ -775,7 +796,7 @@ function SkiHillMap({
     if (field) postToField(field, { type: 'ski-selection', hill: entry.id, item })
   }, [field, entry.id, selectedId, summer, selected?.type])
   useEffect(() => {
-    if ((!selectedId && !forecastPick && !bare) || show === 'ride') return
+    if ((!selectedId && !forecastPick && !bare) || show === 'ride' || show === 'fall-line') return
     // Read on the way down, before an open menu or dialog has closed itself with the same key.
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -900,6 +921,7 @@ function SkiHillMap({
       onSelect={select}
       onCursor={setCursor}
       onRide={rideable ? () => go('ride') : undefined}
+      onFallLine={rideable ? () => go('fall-line') : undefined}
     />
   )
   const counts = (rating: Rating) => hill.runs.filter((run) => run.parts.some((part) => part.rating === rating)).length
@@ -1017,6 +1039,11 @@ function SkiHillMap({
               value={show}
               onChange={(next) => go(next)}
             />
+            {rideable && (
+              <Button variant="outline" size="sm" className="w-full" onClick={() => go('fall-line')}>
+                <MountainSnow aria-hidden="true" /> Explore fall lines
+              </Button>
+            )}
             {!summer && <SnowSummary weather={weather} active={conditionsOpen && !plan.picking} open={toggleWeather} />}
             {rideSettings}
             <SearchInput
@@ -1239,7 +1266,7 @@ function SkiHillMap({
   )
   const waiting = winterError ? (
     <div className="flex h-full items-center justify-center p-6">
-      <InlineAlert tone="error" title="Could not load the ride">
+      <InlineAlert tone="error" title={exploring ? 'Could not load the terrain' : 'Could not load the ride'}>
         <p className="mb-2">{winterError}</p>
         <Button size="sm" variant="outline" onClick={() => go('map')}>
           Back to map
@@ -1249,6 +1276,14 @@ function SkiHillMap({
         </Button>
       </InlineAlert>
     </div>
+  ) : exploring ? (
+    <div className="flex h-full flex-col items-center justify-center gap-3">
+      <MountainSnow className="size-8 text-muted-foreground" aria-hidden="true" />
+      <p role="status">Loading terrain and runs for {name}…</p>
+      <Button size="sm" variant="outline" onClick={() => go('map')}>
+        Back to map
+      </Button>
+    </div>
   ) : (
     <RideLoading
       hill={name}
@@ -1257,6 +1292,32 @@ function SkiHillMap({
       onClose={() => go('map')}
     />
   )
+
+  if (exploring && ride && rideId)
+    return (
+      <div className="h-full pt-[var(--pgmaps-toolbar-top)] md:pt-0" data-ski-fall-line="">
+        <Suspense fallback={waiting}>
+          {winter ? (
+            <FallLineExplorer
+              hillId={rideId}
+              hill={winter.hill}
+              items={items}
+              report={report}
+              itemId={selectedId}
+              way={Number(params.get('way'))}
+              trees={trees}
+              onTrees={toggleTrees}
+              onHill={(hill) => setParams({ hill, item: null, way: null, table: null, row: null, plan: null })}
+              onSelect={(item, way) => setParams({ item, way: way ? String(way) : null })}
+              onMap={(item) => go('map', false, item)}
+              onRide={(item) => go('ride', false, item)}
+            />
+          ) : (
+            waiting
+          )}
+        </Suspense>
+      </div>
+    )
 
   // Over the page's own header on a phone, where there is no room for both.
   if (show === 'ride')

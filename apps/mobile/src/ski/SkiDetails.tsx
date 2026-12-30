@@ -84,6 +84,7 @@ export function SkiDetails({
   report,
   profile,
   select,
+  fallLine,
 }: {
   item: SkiItem
   items: SkiItem[]
@@ -91,6 +92,7 @@ export function SkiDetails({
   report: RunReport | null
   profile?: Profile
   select(item: SkiItem): void
+  fallLine?(): void
 }) {
   const run = item.type === 'run' ? item.run : undefined
   const lift = item.type === 'lift' ? item.lift : undefined
@@ -108,6 +110,15 @@ export function SkiDetails({
         {run && report && <Text>{'Resort report, ' + reportDate(report) + ' · ' + reportedState(run, report)}</Text>}
         {lift && !lift.runs.length && <Text>No runs mapped from the top</Text>}
         {lift?.rideMinutes != null && <Text>{lift.rideMinutes + ' min to the top'}</Text>}
+        {run && fallLine && (
+          <ListItem
+            testID="ski-run-fall-line"
+            onPress={fallLine}
+            supportingText={<Supporting>Online terrain view</Supporting>}
+          >
+            Explore fall line
+          </ListItem>
+        )}
         <FieldGroup.SectionFooter>
           <Text>Check signs at the hill for current closures.</Text>
         </FieldGroup.SectionFooter>

@@ -564,10 +564,18 @@ function HillMap({
     closePanel()
     list()
   }
-  function openFromOptions(next: SkiTool) {
+  function openFromSheet(next: SkiTool) {
     // Wait for the platform sheet to finish dismissing before presenting a modal.
     pendingTool.current = next
     closePanel()
+  }
+  function presentTool() {
+    const next = pendingTool.current
+    pendingTool.current = undefined
+    if (next === 'plan') {
+      select(undefined)
+      showPlan(true)
+    } else if (next) setTool(next)
   }
   function returnToTrails(next: SkiSelection) {
     setTool(undefined)
@@ -859,28 +867,26 @@ function HillMap({
         visible={panel === 'details' && !!selection}
         title={selection?.title ?? 'Trail details'}
         onClose={closePanel}
+        onDismiss={presentTool}
         onRest={setSheetTop}
         compactHeight={PROFILE_SHEET_HEIGHT}
       >
         {selection && (
-          <SkiDetails item={selection} items={items} hill={data} report={report} profile={profile} select={focus} />
+          <SkiDetails
+            item={selection}
+            items={items}
+            hill={data}
+            report={report}
+            profile={profile}
+            select={focus}
+            fallLine={() => openFromSheet('fall-line')}
+          />
         )}
       </Sheet>
       <Sheet visible={panel === 'forecast'} title="Avalanche forecast" onClose={closePanel}>
         <SkiForecastControls state={forecast} full />
       </Sheet>
-      <Sheet
-        visible={panel === 'options'}
-        title="Map options"
-        onClose={closePanel}
-        onDismiss={() => {
-          if (pendingTool.current === 'plan') {
-            select(undefined)
-            showPlan(true)
-          } else if (pendingTool.current) setTool(pendingTool.current)
-          pendingTool.current = undefined
-        }}
-      >
+      <Sheet visible={panel === 'options'} title="Map options" onClose={closePanel} onDismiss={presentTool}>
         <FieldGroup.Section title={destination.name}>
           <Switch
             testID="ski-satellite"
@@ -890,7 +896,7 @@ function HillMap({
           />
           <ListItem
             testID="ski-plan"
-            onPress={() => openFromOptions('plan')}
+            onPress={() => openFromSheet('plan')}
             supportingText={<Supporting>Connect runs and lifts, see the profile and ride your route</Supporting>}
           >
             Plan a route
@@ -939,21 +945,29 @@ function HillMap({
         <RideWeather conditions={conditions} changeConditions={changeConditions} />
         <FieldGroup.Section title="Online alternatives">
           <ListItem
+            testID="ski-online-fall-line"
+            leading={<RowIcon name={ROW_ICONS.online} />}
+            supportingText={<Supporting>See where the slope pulls left or right on each run</Supporting>}
+            onPress={() => openFromSheet('fall-line')}
+          >
+            Explore fall lines
+          </ListItem>
+          <ListItem
             testID="ski-online-conditions"
             leading={<RowIcon name={ROW_ICONS.online} />}
             supportingText={<Supporting>Sun, wind, snow maps and the 7-day forecast</Supporting>}
-            onPress={() => openFromOptions('conditions')}
+            onPress={() => openFromSheet('conditions')}
           >
             Snow and weather
           </ListItem>
           <ListItem
             leading={<RowIcon name={ROW_ICONS.online} />}
             supportingText={<Supporting>Explore the online trail map and alternative terrain coverage</Supporting>}
-            onPress={() => openFromOptions('map')}
+            onPress={() => openFromSheet('map')}
           >
             Full online map
           </ListItem>
-          <ListItem testID="ski-online-ride" onPress={() => openFromOptions('ride')}>
+          <ListItem testID="ski-online-ride" onPress={() => openFromSheet('ride')}>
             Online ride
           </ListItem>
         </FieldGroup.Section>

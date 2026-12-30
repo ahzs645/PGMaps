@@ -429,7 +429,7 @@ export function steepestPart(line: readonly GroundPoint[]): { fromM: number; mid
 const lngLat = (line: readonly GroundPoint[]) => line.map((p) => [p[0], p[1]])
 
 /** How wide a run is drawn on the snow, in metres: the widths the ride grooms. Glades and ungroomed runs have none. */
-const GROOMED_WIDTH: Record<Rating, number> = { easy: 16, intermediate: 14, advanced: 11, expert: 9 }
+export const GROOMED_WIDTH: Record<Rating, number> = { easy: 16, intermediate: 14, advanced: 11, expert: 9 }
 const groomedWidth = (run: SkiRun, rating: Rating | null) =>
   run.groomed === false || run.gladed ? 0 : GROOMED_WIDTH[rating ?? 'intermediate']
 

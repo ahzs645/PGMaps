@@ -3,17 +3,17 @@ import type { LibraryItemInput } from '@/lib/library/model'
 
 /** The hosted map and Field use the same URL. The phone owns its header and back action. */
 export const SKI_PATH = '/dev/ski-hills'
-export type SkiTool = 'map' | 'plan' | 'ride' | 'conditions'
+export type SkiTool = 'map' | 'plan' | 'ride' | 'conditions' | 'fall-line'
 export type SkiSelection = { hill: SkiMapId; item?: string }
 export type FieldSkiMessage =
   | ({ type: 'ski-selection' } & SkiSelection)
   | { type: 'ski-save-route'; hill: SkiId; route: LibraryItemInput }
 
 export function skiMapPath({ hill, item }: SkiSelection, tool: SkiTool = 'map') {
-  if (!hasRide(hill) && (tool === 'ride' || tool === 'plan')) tool = 'map'
+  if (!hasRide(hill) && (tool === 'ride' || tool === 'plan' || tool === 'fall-line')) tool = 'map'
   const selection = item && tool !== 'plan' && tool !== 'conditions' ? '&item=' + encodeURIComponent(item) : ''
   const action =
-    tool === 'conditions' ? '&conditions=1' : tool === 'plan' ? '&plan=1' : tool === 'ride' ? '&show=ride' : ''
+    tool === 'conditions' ? '&conditions=1' : tool === 'plan' ? '&plan=1' : tool === 'map' ? '' : '&show=' + tool
   return SKI_PATH + '/?field=1&hill=' + hill + selection + action
 }
 

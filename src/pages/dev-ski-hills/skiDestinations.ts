@@ -19,7 +19,7 @@ export const skiDestinations = {
       read: '2026-12-28',
     },
     treeSource: 'hrdem',
-    ride: { package: 'revelstoke', forest: 'ICH' },
+    ride: { package: 'revelstoke', forest: 'ICH', groundSpacingM: 4 },
   },
   hart: {
     forecastPoint: [-122.7939647, 53.9835313],
@@ -38,7 +38,7 @@ export const skiDestinations = {
     },
     summer: null,
     treeSource: 'hrdem',
-    ride: { package: 'hart-highlands', forest: 'SBS' },
+    ride: { package: 'hart-highlands', forest: 'SBS', groundSpacingM: 2 },
   },
   troll: {
     forecastPoint: [-121.9450112, 53.0765549],
@@ -53,7 +53,7 @@ export const skiDestinations = {
     nightSkiing: null,
     summer: null,
     treeSource: 'chmv2',
-    ride: { package: 'troll', forest: 'SBS' },
+    ride: { package: 'troll', forest: 'SBS', groundSpacingM: 30 },
   },
 } as const
 export const nordicDestinations = {

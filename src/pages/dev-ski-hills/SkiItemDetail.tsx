@@ -1,7 +1,7 @@
 import { FigureMenu } from '@/components/FigureMenu'
 import { profilePlotFigure } from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
-import { CableCar, ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
+import { CableCar, ChevronLeft, ChevronRight, MountainSnow, Snowflake } from 'lucide-react'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { Button } from '@/components/ui/button'
 import { KeyValueRows } from '@/components/ui/map-panels'
@@ -94,6 +94,7 @@ export function SkiItemDetail({
   onSelect,
   onCursor,
   onRide,
+  onFallLine,
 }: {
   item: SkiItem
   hill: SkiHill
@@ -104,6 +105,7 @@ export function SkiItemDetail({
   onCursor: (at: [number, number] | null) => void
   /** Given where the hill can be ridden. */
   onRide?: () => void
+  onFallLine?: () => void
 }) {
   const { resolvedTheme, forcedTheme } = useTheme()
   const profile = useMemo(() => itemProfile(item), [item])
@@ -251,6 +253,12 @@ export function SkiItemDetail({
       {profile && !hill.season && <SunToday url={horizonUrl} id={item.id} hill={place} />}
       <KeyValueRows rows={rows} />
       {links}
+      {item.type === 'run' && onFallLine && (
+        <Button size="sm" variant="outline" onClick={onFallLine}>
+          <MountainSnow className="size-4" aria-hidden="true" />
+          Explore fall line
+        </Button>
+      )}
       {item.type === 'run' && onRide && (
         <Button size="sm" onClick={onRide}>
           <Snowflake className="size-4" aria-hidden="true" />

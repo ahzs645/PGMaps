@@ -67,18 +67,19 @@ const WINDOWS: Record<SnowWindow, string> = {
 const warningsPage = 'https://weather.gc.ca/warnings/index_e.html?prov=bc'
 const empty: SnowPoint[] = []
 
-export function useSkiWeather(hill: SkiHill, id: SkiMapId) {
+export function useSkiWeather(hill: SkiHill, id: SkiMapId, enabled = true) {
   const [checked, setChecked] = useState(() => Date.now())
   const source = useMemo(() => skiWeather(id, hill, checked), [id, hill, checked])
-  const alerts = useFetchData(source.warnings.url, { transform: source.warnings.read, cache: false })
+  const alerts = useFetchData(source.warnings.url, { transform: source.warnings.read, cache: false, enabled })
   const refresh = alerts.retry
   useEffect(() => {
+    if (!enabled) return
     const timer = setInterval(() => {
       setChecked(Date.now())
       refresh()
     }, ALERTS_REFRESH_MS)
     return () => clearInterval(timer)
-  }, [refresh])
+  }, [enabled, refresh])
   return { source, alerts }
 }
 type Weather = ReturnType<typeof useSkiWeather>
