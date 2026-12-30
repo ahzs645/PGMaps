@@ -6,13 +6,14 @@ import { groundChanges } from '@pgmaps/geo-toolkit/map/map-ground'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import labSlab from './lab-slab.json'
 import { sceneLayer, type SurfacePattern } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import { runCooperatively, runToCompletion } from '../dev-forestry-roads/cooperative'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import { campusShells, closedDoors, closedWith, type Materials } from './closedBuildings'
 import { BURIED } from './courtyard'
-import { basementSlab, inParts, shellUnder, standingWhole, type PartedShell } from './buildingParts'
+import { inParts, plainSlab, shellUnder, standingWhole, type PartedShell } from './buildingParts'
 import { onDeck } from './benches'
 import { standingPlaces, standingVertices } from './outdoorPieces'
 import type { CampusHistory, CampusThen } from './campusHistory'
@@ -376,13 +377,13 @@ function useExterior(
     center: [number, number]
     vertices: Float32Array
     base?: number
-    shell: (typeof campusShells)['11'] & { hidden?: number; rooted?: number }
+    shell: (typeof campusShells)['11'] & { hidden?: number; rooms?: number; rooted?: number }
     frame: Frame
     walk?: { upperWalk: DeckWalk; dark: boolean }
     /** Walls under the part of Floor 1 that stands above the cut. */
     raised?: Float32Array
-    /** Floor 1 round the basement. */
-    slab?: Float32Array
+    /** A plain floor under or round an open one that is smaller than the building. */
+    slab?: { of: DisplayStorey; vertices: Float32Array }
     /** Which part of the buildings each corner belongs to. */
     parts?: PartedShell
     /** The patterns of their real materials. */
@@ -414,10 +415,12 @@ function useExterior(
       // The DEM can run through the walk, steps and lower roofs. Keep the
       // buried wall bases outside this range so the ground still cuts them.
       // On a closed building it hides the other walls and the rooms as well, where it is higher than their floor.
-      replaceTerrain: () => [
-        cut() === undefined ? (mesh.shell.rooted ?? mesh.shell.common) : mesh.shell.common,
-        mesh.vertices.length / 6,
-      ],
+      replaceTerrain: () => {
+        const { common, rooms, rooted } = mesh.shell
+        const storey = floors.current?.storey(venue)
+        const hidden = cut() === undefined ? rooted : storey === '1' || storey === 'B' ? rooms : common
+        return [hidden ?? common, mesh.vertices.length / 6]
+      },
       groups: mesh.parts && {
         of: mesh.parts.groups,
         ends: mesh.parts.ends,
@@ -428,7 +431,7 @@ function useExterior(
       surface: mesh.surface,
       slopeBias: true,
     })
-    // Before the exterior, which replaces the terrain's depth: the ground has to hide these where it is higher.
+    // After the exterior, whose slab at the cut is drawn over the ground and over all that came before it.
     const raised =
       mesh.raised &&
       sceneLayer('unbc-raised-walls', mesh.center, mesh.raised, 0, {
@@ -437,17 +440,17 @@ function useExterior(
         verticalUnit: mesh.frame.metre,
         surface: mesh.raisedSurface,
       })
+    const under = mesh.slab
     const slab =
-      mesh.slab &&
-      sceneLayer('unbc-basement-slab', mesh.center, mesh.slab, 0, {
-        opacity: () => (floors.current?.storey(venue) === 'B' ? floors.current.cover(venue) : 0),
+      under &&
+      sceneLayer(id + '-slab', mesh.center, under.vertices, 0, {
+        opacity: () => (floors.current?.storey(venue) === under.of ? floors.current.cover(venue) : 0),
         offsetMetres,
         verticalUnit: mesh.frame.metre,
-        replaceTerrain: [0, mesh.slab.length / 6],
+        replaceTerrain: [0, under.vertices.length / 6],
       })
     const before = aboveExterior(map)
     if (slab) map.addLayer(slab, before)
-    if (raised) map.addLayer(raised, before)
     const walk =
       mesh.walk &&
       deckLayers(
@@ -465,6 +468,7 @@ function useExterior(
       )
     if (walk) map.addLayer(walk.ground, before)
     map.addLayer(layer, before)
+    if (raised) map.addLayer(raised, before)
     if (walk) map.addLayer(walk.deck, before)
     return () => {
       if (walk && map.getLayer(walk.deck.id)) map.removeLayer(walk.deck.id)
@@ -491,7 +495,8 @@ function facilityShell(
   const foot = base - (venue === '11' ? 2 : SPORT_SKIRT)
   const vertices = shellVertices(shell, frame, dark, { base, foot })
   const surface = real && materials.paintMaterials(vertices, real, dark, foot - base)
-  return { center: lngLat(frame.origin), frame, shell, surface, vertices }
+  const slab = venue === '11' ? { of: '11-2' as const, vertices: plainSlab(frame, dark, base, labSlab) } : undefined
+  return { center: lngLat(frame.origin), frame, shell, slab, surface, vertices }
 }
 
 function Model({
@@ -566,11 +571,17 @@ function Model({
       ? shellVertices(real.raised, frame, dark, { base, foot: base - 0.02 })
       : raisedWallVertices(raisedWalls, frame, dark, ground?.base)
     const surface = real && materials.paintMaterials(vertices, real.main, dark, foot - base)
-    const { hidden = 0, common, rooted = common } = shell
-    const parts = inParts(vertices, frame, foot, [hidden, common, rooted], surface?.values, dark)
+    const { hidden = 0, common, rooms = common, rooted = common } = shell
+    const parts = inParts(vertices, frame, foot, [hidden, common, rooms, rooted], surface?.values, dark)
     return {
       center: frame.at(0, 0),
-      shell: { ...shell, hidden: parts.marks[0], common: parts.marks[1], rooted: parts.marks[2] },
+      shell: {
+        ...shell,
+        hidden: parts.marks[0],
+        common: parts.marks[1],
+        rooms: parts.marks[2],
+        rooted: parts.marks[3],
+      },
       vertices: parts.vertices,
       parts,
       surface: surface && { ...surface, values: parts.extra! },
@@ -578,7 +589,7 @@ function Model({
       frame,
       walk: upperWalk && { upperWalk, dark },
       raised,
-      slab: basementSlab(frame, dark, base),
+      slab: { of: 'B' as const, vertices: plainSlab(frame, dark, base) },
       raisedSurface: real && materials.paintMaterials(raised, real.raised, dark, 0),
     }
   }, [frame, dark, ground, doors, upperWalk, materials])

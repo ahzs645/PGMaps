@@ -1,41 +1,22 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Columns2, Flag, Footprints, MapPin, Maximize2, ScanLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, Columns2, Flag, Footprints, LayoutDashboard, MapPin, Maximize2, ScanLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { Alike } from './alike'
+import { FindAlike } from './FindAlike'
 import type { BesidePlace } from './BesideModel'
 import { FixForm } from './FixForm'
-import {
-  compass,
-  compassOf,
-  levelName,
-  levels,
-  standAt,
-  stateOf,
-  states,
-  type LibraryPhoto,
-  type PhotoLevel,
-} from './library'
+import { compass, compassOf, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
 import { PhotoThings } from './PhotoThings'
+import { PhotoWords } from './PhotoWords'
 import type { Thing } from './things'
 import type { Correction } from './useCorrection'
-
-type Words = 'title' | 'building' | 'set' | 'taken' | 'credit' | 'notes'
-const fields: [Words, string][] = [
-  ['title', 'What it shows'],
-  ['building', 'Building'],
-  ['taken', 'Taken'],
-  ['set', 'Collection'],
-  ['credit', 'Credit and permission'],
-  ['notes', 'Notes'],
-]
 
 const toTop = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest' })
 
@@ -54,6 +35,7 @@ export function PhotoDetails({
   beside,
   placing,
   alike,
+  urls,
   looking,
   placed,
   trying,
@@ -64,6 +46,7 @@ export function PhotoDetails({
   onPlacing,
   onByHand,
   onBeside,
+  onDesk,
   onMissing,
   onThing,
   onThingChange,
@@ -96,6 +79,8 @@ export function PhotoDetails({
   placing: boolean
   /** Photos found that show the same things. */
   alike?: readonly Alike[]
+  /** Each photo's small picture. */
+  urls: ReadonlyMap<string, string>
   /** How far the search has come, from 0 to 1. */
   looking?: number
   /** How many photos it can be compared with. */
@@ -113,6 +98,8 @@ export function PhotoDetails({
   onByHand: () => void
   /** Opens it beside the model there, or closes that. */
   onBeside: (place?: BesidePlace) => void
+  /** Opens it in the photo workplace, where there is room for that. */
+  onDesk?: () => void
   /** Starts something new for the to-do list. */
   onMissing: () => void
   onThing: (id: string) => void
@@ -133,7 +120,6 @@ export function PhotoDetails({
   const { camera, phone } = photo
   const state = stateOf(photo)
   const checked = photo.check === 'checked' && !!camera
-  const [edited, setEdited] = useState<Partial<Record<Words, string>>>({})
   const at = standAt(photo)
   return (
     <>
@@ -230,6 +216,11 @@ export function PhotoDetails({
               <Maximize2 /> Full screen
             </Button>
           )}
+          {onDesk && (
+            <Button size="sm" variant="outline" onClick={onDesk}>
+              <LayoutDashboard /> Workplace
+            </Button>
+          )}
           {at && (
             <Button size="sm" variant="outline" asChild>
               <Link to={`?view=walk&at=${at}`}>
@@ -253,71 +244,20 @@ export function PhotoDetails({
       </SidebarSection>
       <PhotoThings photo={photo} things={things} onAdd={onMissing} onOpen={onThing} onChange={onThingChange} />
       {url && !checked && !photo.pano && (
-        <SidebarSection title="Find it by photos alike" icon={Sparkles} className="space-y-2">
-          {looking !== undefined ? (
-            <div className="flex items-center justify-between gap-2">
-              <p role="status" className="text-xs">
-                Comparing… {Math.round(looking * 100)}%
-              </p>
-              <Button size="xs" variant="outline" onClick={onStop}>
-                Stop
-              </Button>
-            </div>
-          ) : (
-            <Button size="sm" variant="outline" disabled={busy || !placed} onClick={onLook}>
-              Compare with {placed} placed {placed === 1 ? 'photo' : 'photos'}
-            </Button>
-          )}
-          {alike && !alike.length && <p className="text-xs">No photo here shows the same things.</p>}
-          {!!alike?.length && (
-            <ul className="space-y-2">
-              {alike.map((one) => (
-                <AlikeRow key={one.photo.id} alike={one} trying={trying} onUse={() => onUse(one)} />
-              ))}
-            </ul>
-          )}
-        </SidebarSection>
+        <FindAlike
+          alike={alike}
+          urls={urls}
+          looking={looking}
+          placed={placed}
+          trying={trying}
+          busy={busy}
+          onLook={onLook}
+          onStop={onStop}
+          onUse={onUse}
+        />
       )}
       <SidebarSection title="About it" className="space-y-2">
-        <SelectField
-          label="Floor"
-          value={photo.level ?? ''}
-          disabled={busy}
-          onChange={(event) => onChange({ level: (event.target.value || undefined) as PhotoLevel | undefined })}
-        >
-          <option value="">Not known</option>
-          {levels.map((level) => (
-            <option key={level} value={level}>
-              {levelName(level)}
-            </option>
-          ))}
-        </SelectField>
-        {hint && !busy && (
-          <p className="text-xs text-muted-foreground">
-            The phone’s height suggests {levelName(hint.level)}, beside {hint.from} photos taken near it.{' '}
-            <TextButton onClick={() => onChange({ level: hint.level })}>Use it</TextButton>
-          </p>
-        )}
-        {fields.map(([key, label]) => {
-          const Input = key === 'notes' ? 'textarea' : 'input'
-          return (
-            <FormField key={key} label={label} htmlFor={`photo-${key}`}>
-              <Input
-                id={`photo-${key}`}
-                className={FORM_INPUT_CLASS}
-                disabled={busy}
-                value={edited[key] ?? photo[key] ?? ''}
-                onChange={(event) => setEdited({ ...edited, [key]: event.target.value })}
-                onBlur={() => {
-                  const text = edited[key]?.trim()
-                  if (text === undefined) return
-                  setEdited({ ...edited, [key]: undefined })
-                  if (text !== (photo[key] ?? '')) onChange({ [key]: text || undefined })
-                }}
-              />
-            </FormField>
-          )
-        })}
+        <PhotoWords photo={photo} hint={hint} busy={busy} onChange={onChange} />
         <ConfirmRemoveButton
           label="Remove this photo from the library"
           disabled={busy}
@@ -329,21 +269,5 @@ export function PhotoDetails({
         </ConfirmRemoveButton>
       </SidebarSection>
     </>
-  )
-}
-
-function AlikeRow({ alike: { photo, shared }, trying, onUse }: { alike: Alike; trying?: string; onUse: () => void }) {
-  return (
-    <li className="flex items-center justify-between gap-2 text-xs">
-      <span className="min-w-0">
-        <span className="line-clamp-2">{photo.title ?? photo.name}</span>
-        <span className="text-muted-foreground">
-          {shared} points in both{photo.level && ' · ' + levelName(photo.level)}
-        </span>
-      </span>
-      <Button size="xs" variant="outline" disabled={!!trying} onClick={onUse}>
-        {trying === photo.id ? 'Working…' : 'Use its place'}
-      </Button>
-    </li>
   )
 }

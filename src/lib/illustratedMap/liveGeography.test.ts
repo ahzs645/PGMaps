@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { nestRings } from '@/lib/geo/nestRings'
 import { geographyWithPaths as data } from './geographyTesting'
 import { landPath, PLACE_LABELS, VANCOUVER_ISLAND_HIGHWAY_1 } from './geographic'
 import {
@@ -11,7 +12,6 @@ import {
   liveIllustrations,
   liveLandGeoJson,
   liveRoadsGeoJson,
-  nestRings,
   svgPathLines,
   svgPathRings,
 } from './liveGeography'

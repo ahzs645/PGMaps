@@ -13,7 +13,7 @@ import { createEngineStage } from './engineStage'
 import type { Indoors } from './indoor.worker'
 import { CAMPUS, MODEL_SETTINGS, modelLight } from './modelSettings'
 import { metres } from './outdoors'
-import { createWalkStage, type WalkStage } from './stage'
+import { createWalkStage, type HungPhoto, type WalkStage } from './stage'
 import { useIndoors } from './useIndoors'
 import { useWorld } from './useWorld'
 import type { World } from './world'
@@ -139,6 +139,7 @@ export function ModelView({
   indoors,
   month,
   light,
+  hung,
 }: {
   picture: ModelPicture
   /** Drawn over it once it can, but for a room. */
@@ -148,6 +149,8 @@ export function ModelView({
   /** When the photo is from, 1 to 12, for what is only out for part of the year. */
   month?: number
   light: ResolvedLight
+  /** Photos that hang in it. An engine does not have them. */
+  hung?: readonly HungPhoto[]
 }) {
   const host = useRef<HTMLDivElement>(null)
   // Its own size: on screen it is turned, and the box round a turned picture has another shape.
@@ -161,6 +164,13 @@ export function ModelView({
     over?.box.classList.toggle('opacity-0', !over.drawn)
   }, [picture, over])
   useEffect(() => picture.stage.light(light), [picture, light])
+  const [pictures, setPictures] = useState(0)
+  useEffect(() => {
+    if (!hung) return
+    const { stage } = picture
+    stage.hang(hung, () => setPictures((count) => count + 1))
+    return () => stage.hang([], () => undefined)
+  }, [picture, hung])
   const engineStage = over?.stage
   useEffect(() => engineStage?.light(light), [engineStage, light])
   useEffect(() => {
@@ -177,6 +187,6 @@ export function ModelView({
     draw()
     const timer = window.setInterval(draw, STILL)
     return () => window.clearInterval(timer)
-  }, [picture, engineStage, pose, camera, indoors, month, light, width, height])
+  }, [picture, engineStage, pose, camera, indoors, month, light, width, height, hung, pictures])
   return <div ref={host} className="pointer-events-none absolute" style={frameOver(frame, pose.roll)} />
 }

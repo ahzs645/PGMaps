@@ -8,21 +8,20 @@ import boldUrl from '../fonts/bold.woff?url'
 import condensedBoldUrl from '../fonts/condensed-bold.woff?url'
 import condensedItalicUrl from '../fonts/condensed-italic.woff?url'
 import lightItalicUrl from '../fonts/light-italic.woff?url'
-import { floorPage, planOrder, readPlan, sitePage, type PlanFloor, type PlanPaper, type PlanSymbol } from '../floorPlan'
-import { outsideDoors, planExits, planSite } from '../floorPlanSource'
-import { facilityFloorScene, mainFloorScene, venueFrame, venueOf, type Storey } from '../mapFloors'
+import { floorPage, planOrder, sitePage, type PlanFloor, type PlanPaper, type PlanSymbol } from '../floorPlan'
+import { outsideDoors, planSite } from '../floorPlanSource'
+import type { Storey } from '../mapFloors'
 import { campusPage, campusTargets } from '../campusPage'
 import { mapToSite, type CampusSite } from '../campusSite'
 import cityUrl from '../campus-region.json?url'
 import { planMaps } from '../planMaps'
 import { planPage, type CityBase } from '../planPage'
-import type { Floor } from '../campus'
 import { faceIds, faceOf, type ChosenFonts, type FaceId } from '../overheadFaces'
 import { overheadPage } from '../overheadPage'
-import type { FacilityLevel } from '../facilityRoutes'
 import roadsUrl from '../unbc-roads.geojson?url'
 import { planAtom } from './plan'
-import { campusAtom, campusSiteAtom, floorAtom, interiorAtom } from './web'
+import { storeyPlanAtom } from './storeyPlan'
+import { campusAtom, campusSiteAtom } from './web'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The floor plans could not be drawn.'))
 
@@ -186,22 +185,9 @@ export const floorPlansAtom = toolRuntime
       const fontFiles = overhead ? yield* get.result(fontFilesAtom) : undefined
       const chosenFonts = get(chosenFontsAtom)
       const order = planOrder(storeys) as Storey[]
-      const interiors = order.some((storey) => venueOf(storey) !== 'main') ? yield* get.result(interiorAtom) : undefined
-      const fit = fitCampus(original)
-      const exits = planExits(campus.network)
       const plans: PlanFloor[] = []
       for (const storey of order) {
-        const venue = venueOf(storey)
-        const frame = venueFrame(venue, fit)
-        const doors = { showRooms: true, framePassages: false }
-        if (venue === 'main') {
-          const drawing = yield* get.result(floorAtom(storey as Floor))
-          plans.push(readPlan(mainFloorScene(storey as Floor, drawing, campus.directory, frame, false, doors), exits))
-        } else {
-          const floor = interiors?.buildings.flatMap((b) => b.floors).find((f) => f.id === storey)
-          if (!floor) return yield* Effect.fail(new Error('This floor has no drawing.'))
-          plans.push(readPlan(facilityFloorScene(storey as FacilityLevel, floor, frame, false, doors), exits))
-        }
+        plans.push(yield* get.result(storeyPlanAtom(storey)))
         // Each floor is up to half a second of work. Let the page draw in between.
         yield* Effect.sleep(0)
       }
@@ -225,7 +211,7 @@ export const floorPlansAtom = toolRuntime
               : []),
             ...(roads
               ? [
-                  sitePage(planSite(campus, fit, roads, symbols), {
+                  sitePage(planSite(campus, fitCampus(original), roads, symbols), {
                     ...options,
                     page: 1 + first,
                   }),

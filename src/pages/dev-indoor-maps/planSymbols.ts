@@ -158,7 +158,8 @@ export const planSymbols = (marks: readonly CampusMark[], groups: ReadonlySet<Ma
         label: avoid ? label + ', only in an emergency' : label,
         icon: label[0],
         outline: outlineOf(mark.kind),
-        colour: markColour(mark),
+        // Paper is always light.
+        colour: markColour(mark, false),
         number: markNumber(mark),
         // Never to be taken for one of the usual ways out, which say EXIT.
         caption: avoid ? label.toUpperCase().split(' ') : undefined,

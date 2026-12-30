@@ -10,7 +10,7 @@ import {
 import { X } from 'lucide-react'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { Button } from '@/components/ui/button'
-import { FullscreenPanel } from '@/components/ui/fullscreen-panel'
+import { FullscreenButton, FullscreenPanel, useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { PanelCorner } from '@/components/ui/panel-corner'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { cn } from '@/lib/utils'
@@ -305,6 +305,24 @@ function TiledWorkspaceContent<P extends string>({
         }))}
       />
     </div>
+  )
+}
+
+/**
+ * A pane whose contents have a title bar of their own, such as the map table with `titleBar`, so that it has one line
+ * and not two. `children` gets the full-screen button, to end that bar with.
+ */
+export function TileBarePane({ title, children }: { title: string; children: (button: ReactNode) => ReactNode }) {
+  const { ref, fullscreen, toggle } = useElementFullscreen<HTMLElement>()
+  return (
+    <section
+      ref={ref}
+      aria-label={title}
+      data-fullscreen={fullscreen || undefined}
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1400] [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:rounded-none [&[data-fullscreen]]:bg-background"
+    >
+      {children(<FullscreenButton compact title={title.toLowerCase()} fullscreen={fullscreen} onClick={toggle} />)}
+    </section>
   )
 }
 

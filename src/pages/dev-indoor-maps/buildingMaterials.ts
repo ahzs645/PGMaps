@@ -112,6 +112,7 @@ export type DressedShell = Outline & {
   solidEnd: number
   hidden?: number
   rooted?: number
+  rooms?: number
   /** For each vertex: metres across and up the face for the pattern, then its place in `materialTable`. */
   surface: Float32Array
   /** For each vertex: how much light its face gets. */
@@ -122,6 +123,7 @@ type Shell = Outline & {
   solidEnd: number
   hidden?: number
   rooted?: number
+  rooms?: number
   own?: OwnFaces
   walls?: WallPieces
 }
@@ -138,8 +140,8 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
   const tints: number[] = []
   const surface: number[] = []
   const light: number[] = []
-  const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0, shell.rooted ?? 0]
-  const moved = [0, 0, 0, 0]
+  const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0, shell.rooted ?? 0, shell.rooms ?? 0]
+  const moved = [0, 0, 0, 0, 0]
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = [0, 1, 2].map((k): Point => {
       const v = 3 * indices[i + k]
@@ -239,6 +241,7 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
     solidEnd: moved[1],
     ...(shell.hidden === undefined ? {} : { hidden: moved[2] }),
     ...(shell.rooted === undefined ? {} : { rooted: moved[3] }),
+    ...(shell.rooms === undefined ? {} : { rooms: moved[4] }),
     surface: new Float32Array(surface),
     light: new Float32Array(light),
   }

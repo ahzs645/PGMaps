@@ -68,6 +68,8 @@ export interface LibraryPhoto {
   hash?: string
   /** The same of a smaller copy that is kept in its place, so the copy finds this record too. */
   copy?: string
+  /** Where it was chosen from, when that was not a file: `immich:` and its id there. */
+  from?: string
   /** The collection it came with. */
   set?: string
   /** What it shows, or where it was taken from, in words. */
@@ -253,6 +255,7 @@ function readPhoto(raw: unknown): (PhotoFacts & { id?: string }) | undefined {
   facts.id = words(value.id, 64)
   facts.hash = words(value.hash, 64)
   facts.copy = words(value.copy, 64)
+  facts.from = words(value.from, 80)
   facts.time = readTime(value.time)
   facts.phone = phoneOf(value.phone)
   facts.level = readLevel(value.level)

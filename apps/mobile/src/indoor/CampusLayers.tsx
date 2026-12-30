@@ -504,6 +504,7 @@ export const CampusLayers = memo(function CampusLayers({
           place={overlay.mark || trip || overlay.building ? undefined : target}
           numbers={!trip && !floor && !overlay.labelsOff.has('buildings') ? data.buildings : undefined}
           view={view}
+          dark={dark}
           pick={overlay.pickMark}
         />
       ) : null}

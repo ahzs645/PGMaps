@@ -29,11 +29,16 @@ export function visitorFiles(bytes, checksum) {
   return files
 }
 
-/** Extract only the ten verified public files, for the published site or an isolated test server. */
-export function writeVisitor(destination) {
+/** The ten verified public files of the pinned package. */
+export function pinnedVisitor() {
   const { sha256 } = JSON.parse(readFileSync(pin, 'utf8'))
+  return { sha256, files: visitorFiles(readFileSync(archive), sha256) }
+}
+
+/** Extract only those files, for the published site or an isolated test server. */
+export function writeVisitor(destination) {
+  const { sha256, files } = pinnedVisitor()
   const folder = destination(sha256)
-  const files = visitorFiles(readFileSync(archive), sha256)
   for (const [name, bytes] of Object.entries(files)) {
     const target = join(folder, name)
     mkdirSync(dirname(target), { recursive: true })

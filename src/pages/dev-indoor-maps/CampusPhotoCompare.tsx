@@ -3,7 +3,7 @@
  * running engine, so a drag turns the camera as it goes; the model's silhouette as a clip, for the building without its
  * background; and the walls, windows and rooflines as guides.
  */
-import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import {
   CompareModes,
@@ -87,8 +87,11 @@ export function CampusPhotoCompare({
   onFloor,
   adjust,
   result,
+  frame,
 }: {
   result?: FacadeResult
+  /** A panel to put it in, which has the title line that the ways to compare go on. */
+  frame?: (modes: ReactNode, body: ReactNode) => ReactNode
   photo: Photo
   pose?: Pose
   model: Model
@@ -177,23 +180,20 @@ export function CampusPhotoCompare({
       </>
     ),
   }
-  return (
-    <div className="flex size-full min-h-0 flex-col bg-background">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-        <h2 className="text-sm font-semibold max-lg:sr-only">Camera view</h2>
-        {pose && (
-          <CompareModes<Extra>
-            mode={mode}
-            onMode={setMode}
-            comparison={compare}
-            more={[
-              { value: 'model', label: 'Model' },
-              { value: 'terrain', label: 'Terrain' },
-              ...(model.venue === 'main' ? [{ value: 'edges' as const, label: 'Edges' }] : []),
-            ]}
-          />
-        )}
-      </div>
+  const modes = pose && (
+    <CompareModes<Extra>
+      mode={mode}
+      onMode={setMode}
+      comparison={compare}
+      more={[
+        { value: 'model', label: 'Model' },
+        { value: 'terrain', label: 'Terrain' },
+        ...(model.venue === 'main' ? [{ value: 'edges' as const, label: 'Edges' }] : []),
+      ]}
+    />
+  )
+  const body = (
+    <>
       <PhotoStage
         className="min-h-0 flex-1 bg-muted"
         photo={<PhotoImage photo={photo} alt="Campus reference" />}
@@ -334,6 +334,16 @@ export function CampusPhotoCompare({
           {!real?.picture && <span className="ml-auto">{engine}</span>}
         </div>
       )}
+    </>
+  )
+  if (frame) return frame(modes, body)
+  return (
+    <div className="flex size-full min-h-0 flex-col bg-background">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+        <h2 className="text-sm font-semibold max-lg:sr-only">Camera view</h2>
+        {modes}
+      </div>
+      {body}
     </div>
   )
 }

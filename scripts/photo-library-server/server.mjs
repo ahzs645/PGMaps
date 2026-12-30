@@ -7,8 +7,10 @@
  *   UPSTREAM   the public site, for whatever is not kept here     (default https://pgmaps.ahmadjalil.com)
  *   ORIGINS    other sites whose pages may join, with commas between (default none: the public site and a page run on
  *              one's own computer always may)
+ *   IMMICH     an Immich to choose photos from, by its address (optional). Its key is each person's own and is not kept here
  *   PORT       (default 8080)
  */
+/* global AbortSignal, fetch */
 import { Buffer } from 'node:buffer'
 import console from 'node:console'
 import { createHash } from 'node:crypto'
@@ -18,6 +20,7 @@ import http from 'node:http'
 import https from 'node:https'
 import path from 'node:path'
 import process from 'node:process'
+import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -185,7 +188,101 @@ const TYPES = {
 export const withLibrary = (html) =>
   html.replace(/<head>/i, `<head>\n    <meta name="pgmaps-photo-library" content="${PREFIX}" />`)
 
-export function photoLibraryServer({ data, site, upstream = 'https://pgmaps.ahmadjalil.com', origins = [] }) {
+/** Where the pages of all projects find Immich. No project can have this name. */
+const IMMICH = '-/immich'
+const ASSET = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const PICTURES = { small: 'thumbnail?size=thumbnail', large: 'thumbnail?size=preview', original: 'original' }
+const PAGE = 1000
+
+/**
+ * A way to an Immich (immich.app) for a page of ours, which its own server lets no other site's page ask. It only reads,
+ * and only what is written here. Whoever asks sends their own key each time, in `x-immich-key`: this server has no
+ * sign-in, so a key kept here would show those photos to everyone on the network.
+ *
+ * `notes` is a file that says what photos show, made beforehand: `[{ id, building, level, where, use }]`.
+ */
+export function immichDoor({ address, notes }) {
+  const api = `${address.replace(/\/+$/, '').replace(/\/api$/, '')}/api/`
+  async function ask(request, to, body) {
+    const key = request.headers['x-immich-key']
+    if (typeof key !== 'string' || !/^[\w-]{16,200}$/.test(key)) throw new Refused(401, 'Immich needs a key.')
+    const answer = await fetch(api + to, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'x-api-key': key, ...(body && { 'content-type': 'application/json' }) },
+      body: body && JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(60_000),
+    }).catch(() => {
+      throw new Refused(502, 'Immich did not answer.')
+    })
+    if (answer.ok) return answer
+    if (answer.status === 401) throw new Refused(401, 'Immich did not take this key.')
+    if (answer.status === 403)
+      throw new Refused(403, 'This key may not do that. It needs asset.read, asset.view and asset.download.')
+    throw new Refused(
+      answer.status === 404 ? 404 : 502,
+      answer.status === 404 ? 'It is not in Immich.' : 'Immich could not do that.',
+    )
+  }
+  const found = async (request, how, body) => (await (await ask(request, `search/${how}`, body)).json()).assets
+  /** Only what is needed to choose by: not who is in it, nor where its file lies. */
+  const about = ({ id, originalFileName, originalMimeType, localDateTime, width, height, exifInfo }) => ({
+    id,
+    name: originalFileName,
+    type: originalMimeType,
+    time: localDateTime,
+    width,
+    height,
+    size: exifInfo?.fileSizeInByte ?? undefined,
+    camera: exifInfo?.model ?? undefined,
+    lat: exifInfo?.latitude ?? undefined,
+    lng: exifInfo?.longitude ?? undefined,
+  })
+  return async (request, response, [kind, id, size, ...more], query) => {
+    if (request.method !== 'GET') throw new Refused(405, 'Immich is only read.')
+    if (!kind) return send(response, 200, { service: 'immich' })
+    if (kind === 'notes' && !id) {
+      // They say which photos a person has, so only somebody with a key may read them.
+      await ask(request, 'search/metadata', { size: 1 })
+      const text = notes && (await readFile(notes, 'utf8').catch(() => undefined))
+      return send(response, 200, text ?? '[]', { 'content-type': 'application/json' })
+    }
+    if (kind === 'photos' && !id) {
+      const page = Number(query.get('page') ?? 1)
+      if (!Number.isInteger(page) || page < 1) throw new Refused(400, 'There is no such page.')
+      const { items, nextPage } = await found(request, 'metadata', { type: 'IMAGE', withExif: true, size: PAGE, page })
+      const photos = items.filter(({ visibility = 'timeline' }) => visibility === 'timeline').map(about)
+      return send(response, 200, { photos, next: nextPage ? Number(nextPage) : undefined })
+    }
+    if (kind === 'search' && !id) {
+      const words = (query.get('words') ?? '').trim().slice(0, 200)
+      if (!words) throw new Refused(400, 'Say what to look for.')
+      const { items } = await found(request, 'smart', { type: 'IMAGE', query: words, size: 250 })
+      return send(response, 200, { ids: items.map((item) => item.id) })
+    }
+    if (kind !== 'photos' || more.length || !ASSET.test(id) || !Object.hasOwn(PICTURES, size ?? ''))
+      throw new Refused(404, 'There is nothing here.')
+    const picture = await ask(request, `assets/${id}/${PICTURES[size]}`)
+    response.writeHead(200, {
+      'content-type': picture.headers.get('content-type') ?? 'application/octet-stream',
+      'cache-control': size === 'original' ? 'no-store' : 'private, max-age=86400',
+      vary: 'Origin, x-immich-key',
+      'x-content-type-options': 'nosniff',
+    })
+    await pipeline(Readable.fromWeb(picture.body), response)
+  }
+}
+
+/** Tells what went wrong, where nothing was sent yet. */
+export function refuse(request, response, error) {
+  if (response.headersSent) return void response.destroy()
+  const status = error instanceof Refused ? error.status : 500
+  if (status === 500) console.error(request.method, request.url, error)
+  send(response, status, { error: error instanceof Refused ? error.message : 'The server could not do that.' })
+}
+
+export function photoLibraryServer({ data, site, upstream = 'https://pgmaps.ahmadjalil.com', origins = [], immich }) {
+  const toImmich = immich && immichDoor({ address: immich, notes: path.join(data, 'immich-notes.json') })
   const welcome = new Set([new URL(upstream).origin, ...origins])
   const projects = new Map()
   const folderOf = (project) => path.join(data, project)
@@ -245,7 +342,7 @@ export function photoLibraryServer({ data, site, upstream = 'https://pgmaps.ahma
     if (request.method === 'OPTIONS') {
       response.writeHead(204, {
         'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE',
-        'access-control-allow-headers': 'content-type',
+        'access-control-allow-headers': 'content-type, x-immich-key',
         'access-control-allow-private-network': 'true',
         'access-control-max-age': '600',
       })
@@ -264,6 +361,8 @@ export function photoLibraryServer({ data, site, upstream = 'https://pgmaps.ahma
         page: build ?? 'public',
       })
     }
+    if (toImmich && `${parts[0]}/${parts[1]}` === IMMICH)
+      return toImmich(request, response, parts.slice(2), url.searchParams)
     const [name, kind, id] = parts
     if (!PROJECT.test(name ?? '')) throw new Refused(404, 'There is no such project.')
     const folder = folderOf(name)
@@ -389,22 +488,20 @@ export function photoLibraryServer({ data, site, upstream = 'https://pgmaps.ahma
       if (url.pathname === '/photo-library' || url.pathname.startsWith(PREFIX)) await library(request, response, url)
       else await theSite(request, response, url)
     } catch (error) {
-      if (response.headersSent) return void response.destroy()
-      const status = error instanceof Refused ? error.status : 500
-      if (status === 500) console.error(request.method, request.url, error)
-      send(response, status, { error: error instanceof Refused ? error.message : 'The server could not do that.' })
+      refuse(request, response, error)
     }
   })
 }
 
 // Kubernetes mounts the file as a link, so the names are compared once followed.
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const { DATA_DIR = 'data', SITE_DIR, UPSTREAM, ORIGINS = '', PORT = '8080' } = process.env
+  const { DATA_DIR = 'data', SITE_DIR, UPSTREAM, ORIGINS = '', IMMICH: immich, PORT = '8080' } = process.env
   const server = photoLibraryServer({
     data: path.resolve(DATA_DIR),
     site: SITE_DIR && path.resolve(SITE_DIR),
     upstream: UPSTREAM,
     origins: ORIGINS.split(',').filter(Boolean),
+    immich,
   })
   server.listen(Number(PORT), () => console.log(`Photo library on port ${PORT}`))
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close(() => process.exit(0)))

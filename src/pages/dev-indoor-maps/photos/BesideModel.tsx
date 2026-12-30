@@ -4,8 +4,29 @@
  * It is built once and one renderer stays open; only its camera changes, or the place it is shown in: a pane over the
  * map, or a window of its own. In a panorama one looks around, and the model turns with it.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Images, Maximize2, MessageSquarePlus, Move3d, Undo2, X } from 'lucide-react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import {
+  Images,
+  LineSquiggle,
+  Magnet,
+  Maximize2,
+  MessageSquarePlus,
+  Move3d,
+  Play,
+  Spline,
+  Undo2,
+  X,
+} from 'lucide-react'
 import { CompareModes, CompareSettings, type SharedCompareMode } from '@/components/photo-matching/CompareControls'
 import { usePhotoComparison } from '@/components/photo-matching/PhotoComparison'
 import { PHOTO_WINDOW_CLASS, photoLayerItem, PhotoLayersButton } from '@/components/photo-matching/PhotoLayers'
@@ -17,25 +38,39 @@ import { LayerList } from '@/components/ui/layer-list'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { surfaceCamera, type Vec3 } from '@/lib/photoMatching/surfaceProjection'
+import { surfaceCamera } from '@/lib/photoMatching/surfaceProjection'
 import { cn } from '@/lib/utils'
 import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
 import { ModelView, type RealisticModel } from '../walk/ModelPicture'
-import { metres, placeOf } from '../walk/outdoors'
+import { placeOf } from '../walk/outdoors'
 import { ModelViewOptions } from '../walk/ModelViewOptions'
 import type { ModelSettingsInUse } from '../walk/useModelSettings'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
 import type { Around } from './around'
+import { cameraBetween, middle, pointErrors, type KnownPoint } from './closer/pairs'
+import { LineFitMarks } from './closer/LineFitMarks'
+import { degrees } from './closer/pointColours'
+import { PointErrors } from './closer/PointErrors'
+import { useLineFit } from './closer/useLineFit'
+import { useRun } from './closer/useRun'
 import { FixForm } from './FixForm'
 import type { Share } from './fixes'
 import { cameraOf, floorOf, monthOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
 import { photoFile } from './libraryStore'
-import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLayer, type LayersOn } from './photoLines'
+import {
+  isOutdoors,
+  layerGroups,
+  layersOn,
+  photoLayerIds,
+  photoLayers,
+  type CampusPhotoLayer,
+  type LayersOn,
+} from './photoLines'
 import { seenShare, wholeShare } from './panoShares'
 import { PhotosAround } from './PhotosAround'
 import type { ModelSpot } from './sight'
-import { spotAt, spotsAt } from './sightings'
+import { eyeOf, spotAt, spotsAt } from './sightings'
 import { useBesideNotes, type Marking } from './useBesideNotes'
 import type { Correction } from './useCorrection'
 import { useModelLines, type LineDrawing } from './useModelLines'
@@ -57,11 +92,6 @@ const FIND = 'Click anything in either picture to find every photo of it.'
 /** One line on a phone, so the pictures do not move when a tool is taken up. */
 const DRAW = { with: 'Draw on either picture.', without: 'Choose a tool, then draw on either picture.' }
 
-const eyeOf = ({ lng, lat, altitudeMeters }: Pick<LibraryCamera, 'lng' | 'lat' | 'altitudeMeters'>): Vec3 => {
-  const [x, z] = metres.at([lng, lat])
-  return [x, altitudeMeters, z]
-}
-
 /** The lines in a box the size of the photo, at a weight for how large it is shown. */
 function Lines({ draw }: { draw: LineDrawing }) {
   const box = useRef<HTMLDivElement>(null)
@@ -73,6 +103,12 @@ function Lines({ draw }: { draw: LineDrawing }) {
     </div>
   )
 }
+
+/** The share of the lines that a camera has to lay on edges more, to be moved to. */
+const WORTH = 0.02
+/** The form keeps a camera's numbers a little shorter. */
+const sameCamera = (a: LibraryCamera, b?: LibraryCamera) =>
+  !!b && Math.abs(a.bearing - b.bearing) < 0.1 && Math.abs(a.pitch - b.pitch) < 0.1
 
 /** The photo at a size to read signs in, once it is open; its small picture until then. */
 function useLargePicture(id: string, small: string | undefined) {
@@ -121,23 +157,30 @@ export interface BesideProps {
   photo: LibraryPhoto
   /** Its small picture. */
   url?: string
+  /** Its place is known and its direction is not: the camera looks north, until someone turns it. */
+  undirected?: boolean
+  /** The camera it had before a search gave it this one: the model goes from there to here, to see what changed. */
+  cameFrom?: LibraryCamera
+  /** Things in it whose place is known, to show what the camera is out by. */
+  points?: readonly KnownPoint[]
   /** Its camera is not to be turned. */
   locked: boolean
-  /** Over the map, or in a window as large as the screen has room for. */
-  place: BesidePlace
+  /** Over the map, in a window as large as the screen has room for, or in a panel of the workplace, which has its own title bar. */
+  place: BesidePlace | 'panel'
   /** The way to the photos before and after it. */
-  steps: ReactNode
+  steps?: ReactNode
   /** For the pane. */
   className?: string
   /** The spot whose photos are looked for, and whether this photo is one that shows it. */
   spot?: ModelSpot
   shows?: boolean
   /** Asks for the photos of a spot that was clicked. */
-  onSpot: (spot: ModelSpot) => void
+  onSpot?: (spot: ModelSpot) => void
   /** From the pane to the window. */
-  onEnlarge: () => void
+  onEnlarge?: () => void
   onTurn: (angles: Partial<CameraAngles> & Pick<CameraAngles, 'bearing'>) => void
-  onAdd: () => void
+  /** Something it shows is not in the model. */
+  onAdd?: () => void
   /** What is said to be wrong with it, and whether that is being written or drawn. */
   correction: Correction
   marking: Marking
@@ -149,16 +192,23 @@ export interface BesideProps {
   /** Puts it where one of those stands. */
   onStand: (one: Around) => void
   onHint: (id?: string) => void
+  /** Moves it to the camera that lays the model's lines on the photo. */
+  onSnap?: (camera: LibraryCamera) => void
+  /** Asked for from elsewhere, until this tells that it was heard. */
+  snapAsked?: () => void
   /** Takes back the last change of its camera that was made here. */
   onUndo?: () => void
   /** Leaves the pane or the window. */
-  onClose: () => void
+  onClose?: () => void
 }
 
 export function BesideModel({
   photo,
   url,
-  locked,
+  undirected,
+  cameFrom,
+  points,
+  locked: held,
   place,
   steps,
   className,
@@ -180,6 +230,8 @@ export function BesideModel({
   onOpen,
   onStand,
   onHint,
+  onSnap,
+  snapAsked,
   onUndo,
   onClose,
 }: BesideProps & {
@@ -190,7 +242,20 @@ export function BesideModel({
   on: LayersOn
   onLayers: (on: LayersOn) => void
 }) {
-  const { camera, width, height, pano } = photo
+  const { width, height, pano } = photo
+  const { share: moved, start: goThere } = useRun(1600)
+  const moving = moved !== undefined
+  // Once the model is there to be seen moving.
+  const shown = !!picture
+  useEffect(() => {
+    if (cameFrom && shown) goThere()
+  }, [cameFrom, shown, goThere])
+  const camera = useMemo(
+    () => (moving && cameFrom && photo.camera ? cameraBetween(cameFrom, photo.camera, moved) : photo.camera),
+    [moving, moved, cameFrom, photo.camera],
+  )
+  const locked = held || moving
+  const [showErrors, setShowErrors] = useState(true)
   const [asked, setMode] = useState<SharedCompareMode>('side')
   // With no camera there is no model to hold the photo against.
   const mode = camera ? asked : 'photo'
@@ -198,7 +263,7 @@ export function BesideModel({
   const touch = useMediaQuery('(pointer: coarse)')
   const floor = floorOf(photo.level)
   const [missed, setMissed] = useState(false)
-  const outdoors = useOutdoorLines(photoLayerIds.some((id) => id !== 'walls' && id !== 'hiddenLines' && on[id]))
+  const outdoors = useOutdoorLines(photoLayerIds.some((id) => isOutdoors(id) && on[id]))
   const src = useLargePicture(photo.id, url)
   const [measured, setMeasured] = useState<{ id: string; width: number; height: number }>()
   const id = photo.id
@@ -231,10 +296,68 @@ export function BesideModel({
     // What is seen of it stays, and the model is what turns.
     if (lining && camera && pose) onTurn({ bearing: (camera.bearing + bearing - pose.bearing + 360) % 360 })
   }
+  const outdoorLines = outdoors && 'lines' in outdoors ? outdoors.lines : undefined
+  const fit = useLineFit({
+    on: on.fit && !pano,
+    id,
+    src,
+    // Which way it looks is only a guess: no line is where it should be.
+    pose: moving || undirected ? undefined : pose,
+    stage: picture?.stage,
+    indoors,
+    outdoors: outdoorLines,
+    inside,
+  })
+  /** What came of laying the lines on the photo, for as long as its camera stays the one that did. */
+  const [snapped, setSnapped] = useState<{ id: string; camera?: LibraryCamera; said: string }>()
+  const [snapWaits, setSnapWaits] = useState<string>()
+  async function snap() {
+    if (!onSnap) return
+    const found = await fit.snap()
+    if (!found) return
+    if (found === 'none')
+      return setSnapped({
+        id,
+        said: 'Too few lines of the model are in sight, or none lie on the photo from near here.',
+      })
+    const { camera: next, before, after, clear } = found
+    const shares = `${Math.round(100 * after)}% of the model’s lines lie on edges of the photo, ${Math.round(100 * before)}% before.`
+    if (after < before + WORTH)
+      return setSnapped({
+        id,
+        said: `No camera near it fits better: ${Math.round(100 * before)}% of the lines lie on edges.`,
+      })
+    setSnapped({
+      id,
+      camera: next,
+      said: `${shares} ${clear ? 'Nothing else near it fits as well.' : 'Another direction fits about as well, so look closely, and undo it if it is wrong.'}`,
+    })
+    onSnap(next)
+  }
+  const snapNow = useEffectEvent(() => {
+    setSnapWaits(undefined)
+    void snap()
+  })
+  const askSnap = () => {
+    if (!on.fit) choose({ ...on, fit: true })
+    setSnapWaits(id)
+  }
+  const askedElsewhere = useEffectEvent(askSnap)
+  useEffect(() => {
+    if (!snapAsked) return
+    snapAsked()
+    askedElsewhere()
+  }, [snapAsked])
+  // The first time, the photo has to be read and the lines made.
+  const goSnap = snapWaits === id && fit.ready && !moving
+  useEffect(() => {
+    if (goSnap) snapNow()
+  }, [goSnap])
   const drawing = useModelLines({
     stage: picture?.stage,
-    pose,
-    outdoors: outdoors && 'lines' in outdoors ? outdoors.lines : undefined,
+    // Worked out again at each step of a movement, they would hold it up.
+    pose: moving || fit.fitted ? undefined : pose,
+    outdoors: outdoorLines,
     inside,
     indoors,
     on,
@@ -250,6 +373,8 @@ export function BesideModel({
     return at.every((share) => share > 0 && share < 1) ? at : undefined
   }, [pose, sought, floor])
   const [showAround, setShowAround] = useState(true)
+  const errors = useMemo(() => (pose && points?.length && !pano ? pointErrors(pose, points) : []), [pose, points, pano])
+  const out = middle(errors.map(({ off }) => off))
   const notes = useBesideNotes({
     correction,
     marking,
@@ -262,7 +387,8 @@ export function BesideModel({
         toSeen: (at: Share) => seenShare(pose, camera, at),
       }),
     spotsOf: (points) => {
-      if (!pose || !picture || !camera) return {}
+      // From a direction that nobody gave, a drawing is on nothing of the model.
+      if (!pose || !picture || !camera || undirected) return {}
       const { stage } = picture
       stage.show(indoors)
       const found = spotsAt(
@@ -291,14 +417,15 @@ export function BesideModel({
     turn: pano || !locked ? turn : undefined,
     // Looking around in a panorama keeps nothing. Any other drag is saved, on a server for everyone.
     askOnTouch: !pano || lining,
-    guides: (drawing || ring) && (
+    guides: (drawing || fit.fitted || ring || errors.length > 0) && (
       <>
-        {drawing && <Lines draw={drawing} />}
+        {showErrors && <PointErrors errors={errors} />}
+        {fit.fitted ? <LineFitMarks fitted={fit.fitted} /> : drawing && <Lines draw={drawing} />}
         {ring && <SpotRing at={ring} hidden={!shows} />}
       </>
     ),
     pick:
-      pose && picture
+      pose && picture && onSpot
         ? (at) => {
             const { stage } = picture
             stage.show(indoors)
@@ -313,6 +440,8 @@ export function BesideModel({
   const why = (layer: CampusPhotoLayer) => {
     if (layer === 'walls' && !floor) return { unavailable: 'Indoors only' }
     if (layer === 'hiddenLines') return {}
+    if (layer === 'fit')
+      return pano ? { unavailable: 'Not on a panorama' } : on.fit && !fit.ready ? { status: 'Being made' } : {}
     if (layer !== 'walls' && failed) return { unavailable: 'Not made' }
     return on[layer] && !(layer === 'walls' ? inside : outdoors) ? { status: 'Being made' } : {}
   }
@@ -336,17 +465,20 @@ export function BesideModel({
   )
 
   const note = !camera ? 'This photo has no direction yet. Place it on the map to see the model from there.' : waiting
-  const hint = lining
-    ? 'Drag either picture until the model is where the panorama has it.'
-    : pano
-      ? 'Drag either picture to look around. The model turns with you.'
-      : locked
-        ? 'A person checked this place, so it does not turn.'
-        : touch
-          ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
-          : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
+  const hint = undirected
+    ? 'Which way it looks is not known, so the model looks north from its place. Drag either picture until the two agree, then save.'
+    : lining
+      ? 'Drag either picture until the model is where the panorama has it.'
+      : pano
+        ? 'Drag either picture to look around. The model turns with you.'
+        : locked
+          ? 'A person checked this place, so it does not turn.'
+          : touch
+            ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
+            : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
   const name = photo.title ?? photo.name
   const inPane = place === 'pane'
+  const inWindow = place === 'window'
   const controls = (
     <>
       {camera && (
@@ -406,21 +538,70 @@ export function BesideModel({
           <Images /> Around it ({around.length})
         </Button>
       )}
+      {cameFrom && !pano && (
+        <Button size="sm" touchSize="default" variant="outline" disabled={moving || !picture} onClick={goThere}>
+          <Play /> Play the move
+        </Button>
+      )}
+      {onSnap && camera && !pano && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant="outline"
+          disabled={locked || undirected || !picture || !!snapWaits || fit.snapping}
+          title={
+            undirected
+              ? 'Turn it first until it looks about the right way.'
+              : 'Moves and turns the camera a little, until the lines of the model lie on the edges of the photo.'
+          }
+          onClick={askSnap}
+        >
+          <Magnet /> {snapWaits || fit.snapping ? 'Snapping…' : 'Snap to the lines'}
+        </Button>
+      )}
+      {camera && !pano && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant="outline"
+          aria-pressed={on.fit}
+          className={cn('tabular-nums', on.fit && 'bg-accent text-accent-foreground')}
+          title="Colours the lines of the model by how they lie on the photo: green on an edge, amber beside one, red where there is none."
+          onClick={() => choose({ ...on, fit: !on.fit })}
+        >
+          <LineSquiggle /> Lines{fit.fitted ? ` ${Math.round(100 * fit.fitted.share)}%` : ' by fit'}
+        </Button>
+      )}
+      {out !== undefined && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant="outline"
+          aria-pressed={showErrors}
+          className={cn('tabular-nums', showErrors && 'bg-accent text-accent-foreground')}
+          title={`${errors.length} known points. Each line goes from a thing in the photo to where this camera puts it.`}
+          onClick={() => setShowErrors(!showErrors)}
+        >
+          <Spline /> Off by {degrees(out)}
+        </Button>
+      )}
       {onUndo && (
         <Button size="sm" touchSize="default" variant="outline" disabled={locked} onClick={onUndo}>
           <Undo2 /> Undo
         </Button>
       )}
-      <Button
-        size="sm"
-        touchSize="default"
-        variant={inPane ? 'default' : 'outline'}
-        // A phone's pane has no room for it over the picture. The photo's own panel has it too.
-        className={inPane ? 'max-md:hidden' : undefined}
-        onClick={onAdd}
-      >
-        Something is missing here
-      </Button>
+      {onAdd && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant={inPane ? 'default' : 'outline'}
+          // A phone's pane has no room for it over the picture. The photo's own panel has it too.
+          className={inPane ? 'max-md:hidden' : undefined}
+          onClick={onAdd}
+        >
+          Something is missing here
+        </Button>
+      )}
     </>
   )
   const compared = (
@@ -457,11 +638,13 @@ export function BesideModel({
       </div>
       <p role="status" className={cn('text-xs text-muted-foreground', inPane && 'md:pl-6')}>
         {note ||
+          ((snapWaits || fit.snapping) && 'Laying the lines of the model on the photo…') ||
+          (snapped?.id === id && (!snapped.camera || sameCamera(snapped.camera, camera)) && snapped.said) ||
           (missed && 'The model has nothing there. Click a wall, a door or the ground.') ||
-          (notes.drawing ? DRAW.with : marking.open ? DRAW.without : `${FIND} ${hint}`)}
+          (notes.drawing ? DRAW.with : marking.open ? DRAW.without : onSpot ? `${FIND} ${hint}` : hint)}
       </p>
       {/* The sidebar has it beside the pane. */}
-      {!inPane && marking.open && (
+      {inWindow && marking.open && (
         // One height, so the pictures stay where they are once there is more to write in.
         <div className="max-h-48 shrink-0 overflow-y-auto border-t pt-2 md:h-36">
           <FixForm wide correction={correction} onNote={(note) => onMarking({ open: true, note })} />
@@ -480,7 +663,14 @@ export function BesideModel({
       )}
     </>
   )
-  if (place === 'window')
+  if (place === 'panel')
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">{controls}</div>
+        {compared}
+      </div>
+    )
+  if (inWindow)
     return (
       <DialogShell
         title={name}
@@ -489,7 +679,7 @@ export function BesideModel({
         // On a phone the whole picture is in view under the window's name and buttons, with nothing to scroll.
         bodyClassName="flex h-[max(18rem,calc(96dvh-17rem))] flex-col gap-2 sm:h-auto workspace-sm:min-h-0"
         expandable
-        onClose={onClose}
+        onClose={() => onClose?.()}
         toolbar={
           // The arrow keys go through the photos here too (`PhotoLibrary.tsx`).
           <div data-photo-steps className="flex flex-wrap items-center gap-2">

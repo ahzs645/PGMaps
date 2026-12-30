@@ -5,6 +5,8 @@
  *   npm run photo-server -- --public     sends the server, and shows the public page from then on
  *   npm run photo-server -- --view <folder> --page <page.html> --title <its name> [--project unbc]
  *                                        puts a 3D view beside a project's photos: a page and all it needs
+ *   npm run photo-server -- --public --immich <address>
+ *                                        also lets people choose photos from that Immich, each with their own key
  *   npm run photo-server -- --print      shows what would be applied and changes nothing
  *
  * The first time also takes `--ssh <host>`, a machine whose `kubectl` may change the cluster, and `--name <address>`,
@@ -27,13 +29,14 @@ try {
 } catch {
   // Nothing is remembered yet.
 }
-const { PHOTO_SERVER_SSH, PHOTO_SERVER_NAME } = process.env
+const { PHOTO_SERVER_SSH, PHOTO_SERVER_NAME, IMMICH_URL } = process.env
 const { values } = parseArgs({
   options: {
     ssh: { type: 'string', default: PHOTO_SERVER_SSH },
     name: { type: 'string', default: PHOTO_SERVER_NAME },
     public: { type: 'boolean' },
     print: { type: 'boolean' },
+    immich: { type: 'string', default: IMMICH_URL },
     view: { type: 'string' },
     page: { type: 'string', default: 'index.html' },
     title: { type: 'string' },
@@ -43,7 +46,7 @@ const { values } = parseArgs({
     image: { type: 'string', default: 'node:24-alpine' },
   },
 })
-const { ssh, name, storage, namespace, image } = values
+const { ssh, name, storage, namespace, image, immich } = values
 if (!/^[a-z0-9.-]+$/.test(name ?? '') || !/^[a-z0-9-]+$/.test(namespace) || (!ssh && !values.print)) {
   console.error('The first time: npm run photo-server -- --ssh <host> --name <address of the server>')
   process.exit(2)
@@ -88,6 +91,7 @@ const items = [
               env: [
                 { name: 'DATA_DIR', value: '/data' },
                 { name: 'SITE_DIR', value: '/data/.site' },
+                ...(immich ? [{ name: 'IMMICH', value: immich }] : []),
               ],
               ports: [{ containerPort: 8080 }],
               readinessProbe: { httpGet: { path: '/photo-library/', port: 8080 } },
@@ -236,6 +240,7 @@ if (site) {
   await inside('rm -rf /data/.site')
   console.log('It now shows the public page.')
 }
+if (immich && immich !== IMMICH_URL) await appendFile(REMEMBERED, `\nIMMICH_URL=${immich}\n`)
 if (ssh !== PHOTO_SERVER_SSH || name !== PHOTO_SERVER_NAME)
   await appendFile(REMEMBERED, `\nPHOTO_SERVER_SSH=${ssh}\nPHOTO_SERVER_NAME=${name}\n`)
 console.log(`https://${name}/dev/indoor-maps?view=photos`)

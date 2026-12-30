@@ -7,6 +7,8 @@ export type Shell = Outline & {
   hidden?: number
   /** The end of what the ground hides while the building is closed (`rootedWalls`). */
   rooted?: number
+  /** The end of what the ground hides while Floor 1 is open. */
+  rooms?: number
   walls?: WallPieces
 }
 /** For each piece of a wall that was cut, by the number of its first corner: the middle of the whole wall in the

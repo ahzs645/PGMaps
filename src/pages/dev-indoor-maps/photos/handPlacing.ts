@@ -23,6 +23,7 @@ import {
   placeOf,
   stateOf,
   type LibraryPhoto,
+  type PhotoCamera,
   type PhotoLevel,
 } from './library'
 import type { Place } from './walks'
@@ -37,7 +38,17 @@ export interface HandDraft {
   building?: string
   /** The way it looks. Left out where only the area is known. */
   bearing?: number
+  /** Said by turning it against the model. */
+  pitch?: number
+  roll?: number
   title?: string
+  /** The camera that a search worked out: its lens and height stay as they were found, wherever it is turned. */
+  found?: FoundCamera
+}
+export interface FoundCamera {
+  camera: PhotoCamera
+  level?: PhotoLevel
+  how: string
 }
 
 /** Photos that wait for someone who knows the place: those with none, and if asked those with no more than an area. */
@@ -55,8 +66,17 @@ export const draftOf = (photo: LibraryPhoto): HandDraft => {
     level: photo.level,
     building: photo.building,
     bearing: photo.camera?.bearing,
+    pitch: photo.camera?.pitch,
+    roll: photo.camera?.roll,
     title: photo.title,
   }
+}
+
+/** A draft that stands where a search has the photo. A floor that a person said stays. */
+export function atFound(draft: HandDraft, found: FoundCamera): HandDraft {
+  const { lng, lat, bearing, pitch, roll } = found.camera
+  const level = draft.level && draft.level !== 'indoors' ? draft.level : (found.level ?? draft.level)
+  return { ...draft, at: { lng, lat }, bearing, pitch, roll, level, found: { ...found, level } }
 }
 
 /** The number of the building over a place on the map. */
@@ -78,23 +98,67 @@ export function movedTo(draft: HandDraft, at: Place, site?: CampusSite): HandDra
   return { ...next, building, level: floor && venueOf(floor) === venue ? floor : 'indoors' }
 }
 
+type Ground = (at: [number, number]) => number | null
+
+/** How high its eye is. One that a match found stays as far over the ground as it was: it may be on a balcony. */
+function heightAt(photo: LibraryPhoto, { lng, lat }: Place, level: PhotoLevel | undefined, ground?: Ground) {
+  const known = photo.camera
+  const here = ground?.([lng, lat])
+  if (!known || photo.level !== level || !isMatched(photo)) return eyeHeight(level, here)
+  const there = floorOf(level) ? null : ground?.([known.lng, known.lat])
+  return known.altitudeMeters + (here != null && there != null ? here - there : 0)
+}
+
+/**
+ * The photo as it would look north from its place, to turn it against the model from there. Only of one whose place is
+ * known and whose direction is not, and never kept: it is the turning that says which way it looks.
+ */
+export function lookingNorth(photo: LibraryPhoto, draft: HandDraft, ground?: Ground): LibraryPhoto | undefined {
+  if (draft.bearing !== undefined) return
+  const patch = handPatch(photo, { ...draft, bearing: 0 }, ground)
+  return patch?.camera && { ...photo, ...patch }
+}
+
+/** Written as the rest of the library has it: 7, not 07. */
+const buildingFor = (photo: LibraryPhoto, { level, building }: Pick<HandDraft, 'level' | 'building'>) =>
+  building && level !== 'outdoors' ? building.replace(/^0/, '') : photo.building
+
 /** What is kept of an answer. Nothing while it has no place. */
-export function handPatch(
-  photo: LibraryPhoto,
-  { at, level, bearing, building, title }: HandDraft,
-  ground?: (at: [number, number]) => number | null,
-): Partial<LibraryPhoto> | undefined {
+export function handPatch(photo: LibraryPhoto, draft: HandDraft, ground?: Ground): Partial<LibraryPhoto> | undefined {
+  const { at, level, bearing, pitch = photo.camera?.pitch, roll = photo.camera?.roll, building, title, found } = draft
   if (!at) return
+  if (found) {
+    // As if the photo had that camera already, and was then left there, moved or turned by hand.
+    const there = { camera: found.camera, level: found.level, how: found.how, check: 'rough' } as const
+    const after = handPatch({ ...photo, ...there }, { ...draft, found: undefined }, ground)
+    return after && 'how' in after
+      ? after
+      : {
+          ...there,
+          building: buildingFor(photo, draft),
+          spot: undefined,
+          points: undefined,
+          cannotPlace: undefined,
+          ...after,
+        }
+  }
   const { lng, lat } = at
   const known = photo.camera
   const words = title?.trim() || undefined
   // A camera that a match found is not put back to a person's height because its words were changed.
-  if (known && known.lng === lng && known.lat === lat && known.bearing === bearing && photo.level === level)
+  if (
+    known &&
+    known.lng === lng &&
+    known.lat === lat &&
+    known.bearing === bearing &&
+    known.pitch === pitch &&
+    known.roll === roll &&
+    photo.level === level
+  )
     return { title: words }
   return {
     level,
-    // Written as the rest of the library has it: 7, not 07.
-    building: building && level !== 'outdoors' ? building.replace(/^0/, '') : photo.building,
+    building: buildingFor(photo, { level, building }),
     title: words,
     how: BY_HAND,
     points: undefined,
@@ -105,13 +169,15 @@ export function handPatch(
           spot: undefined,
           check: 'rough',
           camera: {
+            hfov: photo.phone?.hfov ?? LENS,
+            // Its lens, and how the picture was cropped.
+            ...known,
             lng,
             lat,
-            altitudeMeters: eyeHeight(level, ground?.([lng, lat])),
+            altitudeMeters: heightAt(photo, { lng, lat }, level, ground),
             bearing,
-            pitch: known?.pitch ?? 0,
-            roll: known?.roll ?? 0,
-            hfov: known?.hfov ?? photo.phone?.hfov ?? LENS,
+            pitch: pitch ?? 0,
+            roll: roll ?? 0,
           },
         }),
   }
@@ -147,23 +213,28 @@ const plain = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? []
 const place = ([lng, lat]: readonly number[]): Place => ({ lng, lat })
 const onFloor = (floor: Storey, at: readonly [number, number]) => place(onMap({ floor, at: [at[0], at[1]] }))
 
-/** Whole buildings, each at a place inside it: the number on the campus drawing can stand in a courtyard. */
+/** Each building at a place inside it: the number on the campus drawing can stand in a courtyard. */
+export const buildingPlaces = (site: Pick<CampusSite, 'origin' | 'metres' | 'buildings'>) =>
+  site.buildings.flatMap(({ id, parts }) => {
+    const middle = interiorPoint({ type: 'MultiPolygon', coordinates: parts })
+    return middle ? [{ id, at: siteToMap(site, middle) }] : []
+  })
+
+/** Whole buildings, by name or number. */
 function buildingsNamed(site: CampusSite, query: string): NamedPlace[] {
   const asked = plain(query).filter((word) => word !== 'building')
   if (!asked.length) return []
-  return site.buildings.flatMap(({ id, parts }): NamedPlace[] => {
+  return buildingPlaces(site).flatMap(({ id, at }): NamedPlace[] => {
     const name = buildingNames[id]
     if (!name) return []
     const own = plain(name)
     if (!asked.every((word) => word.padStart(2, '0') === id || own.some((w) => w.startsWith(word)))) return []
-    const middle = interiorPoint({ type: 'MultiPolygon', coordinates: parts })
-    if (!middle) return []
     return [
       {
         id: 'building ' + id,
         name,
         detail: `Building ${Number(id)}, floor not known`,
-        at: place(siteToMap(site, middle)),
+        at: place(at),
         level: 'indoors',
         building: id,
       },

@@ -654,7 +654,8 @@ describe('walls below the floor cut', () => {
       if (level === '1') {
         let over = 0
         for (let i = 0; i < p.length; i += 3) over += Number(p[i + 1] + grid.floor1 >= storeyElevation(level))
-        expect(over).toBe(raisedWalls.length * 6)
+        // The three upper corners of the two triangles of each. The others are below the lowest slab.
+        expect(over).toBe(raisedWalls.length * 3)
       }
       const upright = (i: number, j: number) => p[i] === p[j] && p[i + 2] === p[j + 2]
       for (let i = 0; i < p.length; i += 9)
