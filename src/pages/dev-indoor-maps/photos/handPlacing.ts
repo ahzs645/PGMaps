@@ -23,6 +23,7 @@ import {
   placeOf,
   stateOf,
   type LibraryPhoto,
+  type PhotoCamera,
   type PhotoLevel,
 } from './library'
 import type { Place } from './walks'
@@ -41,6 +42,13 @@ export interface HandDraft {
   pitch?: number
   roll?: number
   title?: string
+  /** The camera that a search worked out: its lens and height stay as they were found, wherever it is turned. */
+  found?: FoundCamera
+}
+export interface FoundCamera {
+  camera: PhotoCamera
+  level?: PhotoLevel
+  how: string
 }
 
 /** Photos that wait for someone who knows the place: those with none, and if asked those with no more than an area. */
@@ -62,6 +70,13 @@ export const draftOf = (photo: LibraryPhoto): HandDraft => {
     roll: photo.camera?.roll,
     title: photo.title,
   }
+}
+
+/** A draft that stands where a search has the photo. A floor that a person said stays. */
+export function atFound(draft: HandDraft, found: FoundCamera): HandDraft {
+  const { lng, lat, bearing, pitch, roll } = found.camera
+  const level = draft.level && draft.level !== 'indoors' ? draft.level : (found.level ?? draft.level)
+  return { ...draft, at: { lng, lat }, bearing, pitch, roll, level, found: { ...found, level } }
 }
 
 /** The number of the building over a place on the map. */
@@ -104,13 +119,29 @@ export function lookingNorth(photo: LibraryPhoto, draft: HandDraft, ground?: Gro
   return patch?.camera && { ...photo, ...patch }
 }
 
+/** Written as the rest of the library has it: 7, not 07. */
+const buildingFor = (photo: LibraryPhoto, { level, building }: Pick<HandDraft, 'level' | 'building'>) =>
+  building && level !== 'outdoors' ? building.replace(/^0/, '') : photo.building
+
 /** What is kept of an answer. Nothing while it has no place. */
-export function handPatch(
-  photo: LibraryPhoto,
-  { at, level, bearing, pitch = photo.camera?.pitch, roll = photo.camera?.roll, building, title }: HandDraft,
-  ground?: Ground,
-): Partial<LibraryPhoto> | undefined {
+export function handPatch(photo: LibraryPhoto, draft: HandDraft, ground?: Ground): Partial<LibraryPhoto> | undefined {
+  const { at, level, bearing, pitch = photo.camera?.pitch, roll = photo.camera?.roll, building, title, found } = draft
   if (!at) return
+  if (found) {
+    // As if the photo had that camera already, and was then left there, moved or turned by hand.
+    const there = { camera: found.camera, level: found.level, how: found.how, check: 'rough' } as const
+    const after = handPatch({ ...photo, ...there }, { ...draft, found: undefined }, ground)
+    return after && 'how' in after
+      ? after
+      : {
+          ...there,
+          building: buildingFor(photo, draft),
+          spot: undefined,
+          points: undefined,
+          cannotPlace: undefined,
+          ...after,
+        }
+  }
   const { lng, lat } = at
   const known = photo.camera
   const words = title?.trim() || undefined
@@ -127,8 +158,7 @@ export function handPatch(
     return { title: words }
   return {
     level,
-    // Written as the rest of the library has it: 7, not 07.
-    building: building && level !== 'outdoors' ? building.replace(/^0/, '') : photo.building,
+    building: buildingFor(photo, { level, building }),
     title: words,
     how: BY_HAND,
     points: undefined,

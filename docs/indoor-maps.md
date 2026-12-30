@@ -5205,6 +5205,11 @@ from another. The panels can be resized, hidden or made full screen, and **View*
   what is saved. **Save and next** keeps it. A camera that a match found keeps its lens, its crop and its height over the ground.
   It opens for every photo. One of which only the area is known has the model look north from there (`lookingNorth` in
   `handPlacing.ts`), and says so; nothing of that is kept until someone turns it. One with no place asks for that first.
+- **Find its place** compares the open photo with those that have a place, in this browser (`alike.ts`; nothing goes to a server). What it
+  works out shows on the map and beside the model, and is kept only by **Save**: with the lens and height that were found, unless it is moved
+  (`found` in `handPlacing.ts`). **Find all on the list** does the same for each photo of the table without a match, about 20 seconds
+  each. Those it can place are saved as _rough_ and go to **Changed, please look**; the others stay as they were, and so does one that
+  someone placed in the meantime. The form stays free while a list is gone through.
 - **I checked this place** is on _Place_ too. A checked photo does not move until the tick is taken back.
 - **The table decides what comes next.** Search or sort it, and **Previous**, **Next** and **Save and next** follow what it shows. With the
   table hidden they follow the list.

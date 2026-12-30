@@ -4,11 +4,14 @@ import { photoModel } from '../campusPhotoScene'
 import { picturePixels } from '../campusPhotoFile'
 import type { GroundHeight } from '../campusGround'
 import { cameraFromAlike, findAlike, type Alike } from './alike'
-import { areaOf, arrivalFix } from './arrivals'
+import { areaOf, arrivalFix, foundFix } from './arrivals'
 import { isMatched, isTrusted, type LibraryPhoto, type PhotoCamera } from './library'
 import type { PhotoLibrary } from './usePhotoLibrary'
 
 export const FROM_ALIKE = 'Worked out from photos alike'
+
+/** Where only the photo beside it is known, and not its own camera. */
+const NEXT_TO = 'Beside a photo alike'
 
 export function useAlikeSearch(
   photos: readonly LibraryPhoto[],
@@ -17,7 +20,12 @@ export function useAlikeSearch(
 ) {
   const [found, setFound] = useState<ReadonlyMap<string, readonly Alike[]>>(new Map())
   /** Cameras worked out while comparing, for photos opened one by one. */
-  const solved = useRef(new Map<string, PhotoCamera>())
+  const solved = useRef(new Map<string, { camera: PhotoCamera; from: LibraryPhoto }>())
+  /** As they are now: a person can go on placing photos while a list is gone through. */
+  const latest = useRef(photos)
+  useEffect(() => {
+    latest.current = photos
+  }, [photos])
   const [looking, setLooking] = useState<number>()
   const [trouble, setTrouble] = useState('')
   const search = useRef<AbortController>(undefined)
@@ -29,14 +37,20 @@ export function useAlikeSearch(
   })
   /**
    * Whether it went through them all. `settles` keeps each camera that is found. `came` is for photos just added: each
-   * is put on the list of corrections, with what was found of it, and it is told how many have a place so far.
+   * is put on the list of corrections, with what was found of it, and it is told how many have a place so far. `onFound`
+   * is for a list of photos that were here: those that got a camera are to be looked at, and the others stay as they were.
    */
   async function look(
     asked: readonly LibraryPhoto[],
     {
       came,
-      settles = !!came || asked.length > 1,
-    }: { came?: (so: { placed: number; left: number }) => void; settles?: boolean } = {},
+      onFound,
+      settles = !!came || !!onFound || asked.length > 1,
+    }: {
+      came?: (so: { placed: number; left: number }) => void
+      onFound?: (id: string) => void
+      settles?: boolean
+    } = {},
   ) {
     let placed = 0
     let left = 0
@@ -52,10 +66,17 @@ export function useAlikeSearch(
           first: settles,
           async found(id, alike, camera) {
             setFound((was) => new Map(was).set(id, alike))
-            if (camera) solved.current.set(id, camera.camera)
+            if (camera) solved.current.set(id, camera)
             const photo = asked.find((one) => one.id === id)
             if (!photo || !settles) return
+            const now = latest.current.find((one) => one.id === id)
+            // Someone placed it, or took it away, in the meantime.
+            if (onFound && (!now || now.camera !== photo.camera || now.spot !== photo.spot || now.cannotPlace)) return
             const from = alike.length ? await settle(photo, alike, camera) : undefined
+            if (from && onFound) {
+              change(id, { fix: foundFix(photo.fix, from, new Date().toISOString()) })
+              onFound(id)
+            }
             if (!came) return
             const area = from ? undefined : areaOf(photo, alike)
             change(id, {
@@ -123,9 +144,14 @@ export function useAlikeSearch(
     setTrouble,
     look,
     stop: () => search.current?.abort(),
-    /** The camera of a photo beside one alike, as far as it can be worked out. */
-    cameraBeside: async (photo: LibraryPhoto, alike: Alike) =>
-      solved.current.get(photo.id) ?? (await solve(photo, alike))?.camera,
+    /** The camera of a photo beside one alike, or else that one's own. */
+    placeBeside: async (photo: LibraryPhoto, alike: Alike) => {
+      const own = solved.current.get(photo.id)?.camera ?? (await solve(photo, alike))?.camera
+      const camera = own ?? alike.photo.camera
+      return camera && { camera, level: alike.photo.level, how: own ? FROM_ALIKE : NEXT_TO }
+    },
+    /** What the search worked out of a photo that was looked up alone, and the photo it is measured from. */
+    solvedOf: (id: string) => solved.current.get(id),
   }
 }
 export type AlikeSearch = ReturnType<typeof useAlikeSearch>

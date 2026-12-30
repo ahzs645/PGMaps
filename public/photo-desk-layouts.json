@@ -49,6 +49,10 @@
               "items": ["view", "others", "numbers"]
             },
             {
+              "label": "Find it",
+              "items": ["find", "findAll"]
+            },
+            {
               "label": "Compare",
               "items": ["beside", "match"]
             }

@@ -20,6 +20,15 @@ export function areaOf(
   return at && { spot: { lng: at.lng, lat: at.lat } }
 }
 
+/** Of a photo that was here already and was placed by the search over a list. What was asked about it is kept. */
+export const foundFix = (fix: PhotoFix | undefined, from: LibraryPhoto, now: string): PhotoFix => ({
+  about: 'camera',
+  asked: now,
+  ...fix,
+  state: 'look',
+  answer: `Placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
+})
+
 export function arrivalFix(
   photo: Pick<LibraryPhoto, 'camera' | 'spot'>,
   /** The photo that its camera was worked out from, and the one most like it. */

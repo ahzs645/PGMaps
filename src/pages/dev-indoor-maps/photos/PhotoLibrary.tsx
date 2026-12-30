@@ -67,7 +67,7 @@ import { UnplacedList } from './UnplacedList'
 import type { Marking } from './useBesideNotes'
 import { useChecked } from './useChecked'
 import { useCorrection } from './useCorrection'
-import { FROM_ALIKE, type AlikeSearch } from './useAlikeSearch'
+import type { AlikeSearch } from './useAlikeSearch'
 import { useAnswer, type Placing } from './usePlacing'
 import type { PhotoLibrary as Library } from './usePhotoLibrary'
 import { floorHint, walksOf, type Walk } from './walks'
@@ -369,12 +369,13 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
     setTrying(other.id)
     setTrouble('')
     try {
-      const camera = await search.cameraBeside(photo, alike)
+      const at = await search.placeBeside(photo, alike)
+      if (!at) return
       move(photo, {
-        camera: camera ?? other.camera,
+        camera: at.camera,
         level: photo.level ?? other.level,
         building: photo.building ?? other.building,
-        how: camera ? FROM_ALIKE : 'Beside a photo alike',
+        how: at.how,
       })
     } finally {
       setTrying(undefined)

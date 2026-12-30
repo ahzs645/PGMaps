@@ -66,7 +66,7 @@ const ENOUGH = 12
 
 /**
  * Looks each photo up among the ones that have a place, and gives what it finds as it goes. One alone is compared with
- * all that may show the same, for a person to choose from. Of many, each is done with as soon as its camera is found.
+ * all near it that may show the same, or with the likeliest of all, for a person to choose from. Of many, each is done with as soon as its camera is found.
  */
 export async function findAlike(
   asked: readonly Pictured[],
@@ -171,7 +171,8 @@ export async function findAlike(
       const { photo } = one
       const alike: Found[] = []
       const all = worthComparing(photo, among)
-      const near = (first ? await likeliest(one, all) : all).sort(
+      // One that nobody knows the place of may be like any of them, and going through them all takes many minutes.
+      const near = (first || !whereOf(photo) ? await likeliest(one, all) : all).sort(
         (a, b) => Number(before.has(b.photo.id)) - Number(before.has(a.photo.id)),
       )
       let solved: Awaited<ReturnType<typeof solve>>

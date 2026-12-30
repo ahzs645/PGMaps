@@ -1,17 +1,7 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowLeft,
-  Columns2,
-  Flag,
-  Footprints,
-  LayoutDashboard,
-  MapPin,
-  Maximize2,
-  ScanLine,
-  Sparkles,
-} from 'lucide-react'
+import { ArrowLeft, Columns2, Flag, Footprints, LayoutDashboard, MapPin, Maximize2, ScanLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
@@ -19,9 +9,10 @@ import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { Alike } from './alike'
+import { FindAlike } from './FindAlike'
 import type { BesidePlace } from './BesideModel'
 import { FixForm } from './FixForm'
-import { compass, compassOf, levelName, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
+import { compass, compassOf, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
 import { PhotoThings } from './PhotoThings'
 import { PhotoWords } from './PhotoWords'
 import type { Thing } from './things'
@@ -250,30 +241,16 @@ export function PhotoDetails({
       </SidebarSection>
       <PhotoThings photo={photo} things={things} onAdd={onMissing} onOpen={onThing} onChange={onThingChange} />
       {url && !checked && !photo.pano && (
-        <SidebarSection title="Find it by photos alike" icon={Sparkles} className="space-y-2">
-          {looking !== undefined ? (
-            <div className="flex items-center justify-between gap-2">
-              <p role="status" className="text-xs">
-                Comparing… {Math.round(looking * 100)}%
-              </p>
-              <Button size="xs" variant="outline" onClick={onStop}>
-                Stop
-              </Button>
-            </div>
-          ) : (
-            <Button size="sm" variant="outline" disabled={busy || !placed} onClick={onLook}>
-              Compare with {placed} placed {placed === 1 ? 'photo' : 'photos'}
-            </Button>
-          )}
-          {alike && !alike.length && <p className="text-xs">No photo here shows the same things.</p>}
-          {!!alike?.length && (
-            <ul className="space-y-2">
-              {alike.map((one) => (
-                <AlikeRow key={one.photo.id} alike={one} trying={trying} onUse={() => onUse(one)} />
-              ))}
-            </ul>
-          )}
-        </SidebarSection>
+        <FindAlike
+          alike={alike}
+          looking={looking}
+          placed={placed}
+          trying={trying}
+          busy={busy}
+          onLook={onLook}
+          onStop={onStop}
+          onUse={onUse}
+        />
       )}
       <SidebarSection title="About it" className="space-y-2">
         <PhotoWords photo={photo} hint={hint} busy={busy} onChange={onChange} />
@@ -288,21 +265,5 @@ export function PhotoDetails({
         </ConfirmRemoveButton>
       </SidebarSection>
     </>
-  )
-}
-
-function AlikeRow({ alike: { photo, shared }, trying, onUse }: { alike: Alike; trying?: string; onUse: () => void }) {
-  return (
-    <li className="flex items-center justify-between gap-2 text-xs">
-      <span className="min-w-0">
-        <span className="line-clamp-2">{photo.title ?? photo.name}</span>
-        <span className="text-muted-foreground">
-          {shared} points in both{photo.level && ' · ' + levelName(photo.level)}
-        </span>
-      </span>
-      <Button size="xs" variant="outline" disabled={!!trying} onClick={onUse}>
-        {trying === photo.id ? 'Working…' : 'Use its place'}
-      </Button>
-    </li>
   )
 }

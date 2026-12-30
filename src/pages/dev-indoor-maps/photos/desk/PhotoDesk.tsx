@@ -21,10 +21,12 @@ import { ToggleRow } from '@/components/ui/toggle-row'
 import { TileBarePane, TilePane } from '@/components/ui/tiled-workspace'
 import { cn } from '@/lib/utils'
 import type { Storey } from '../../mapFloors'
+import type { Alike } from '../alike'
 import { coloursFor } from '../colourings'
+import { FindAlike } from '../FindAlike'
 import { FixForm } from '../FixForm'
 import { lookingNorth, type HandDraft } from '../handPlacing'
-import { floorOf, levelName, levels, type LibraryPhoto, type PhotoLevel } from '../library'
+import { floorOf, isMatched, levelName, levels, placeOf, type LibraryPhoto, type PhotoLevel } from '../library'
 import { AskSomeone } from '../PlaceByHand'
 import { serverAt } from '../photoServer'
 import { PlaceForm } from '../PlaceForm'
@@ -36,8 +38,9 @@ import type { Picking } from '../ThingForm'
 import type { Marking } from '../useBesideNotes'
 import { useChecked } from '../useChecked'
 import { useCorrection } from '../useCorrection'
+import { FROM_ALIKE } from '../useAlikeSearch'
 import { useBuildingNumbers } from '../useBuildingNumbers'
-import { useAnswer } from '../usePlacing'
+import { useAnswer, type Answer } from '../usePlacing'
 import { floorHint } from '../walks'
 import {
   around,
@@ -140,7 +143,11 @@ function Desk({
   )
   const correction = useCorrection(photo, change)
   const placingNow = step === 'place'
-  const busy = !!reading || search.looking !== undefined
+  /** What the search is for: the open photo, or how many of a list it found. The list leaves the form free. */
+  const [finding, setFinding] = useState<{ one: string } | { of: number; found: number }>()
+  const [trying, setTrying] = useState<string>()
+  const wholeList = !!finding && 'of' in finding
+  const busy = !!reading || !!trying || (search.looking !== undefined && !wholeList)
   const tick = useChecked(change, correction)
   /** A person checked its place: it stays until the tick is taken back. */
   const checked = photo?.check === 'checked' && !!photo.camera
@@ -202,6 +209,46 @@ function Desk({
       },
       { replace: true },
     )
+  const compared = search.among.filter((one) => one.photo.id !== photo?.id).length
+  /** Those of the table that nothing placed yet, and that nobody is placing now. */
+  const lost = steps.filter(
+    (one) => !isMatched(one) && !one.cannotPlace && !one.pano && urls.has(one.id) && !placing.answers.has(one.id),
+  )
+  /** Where a search has the photo: on the map and beside the model, to be seen before it is saved. */
+  function standAt(one: LibraryPhoto, at: Parameters<typeof placing.found>[1], since?: Answer) {
+    placing.found(one, at, since)
+    // Another one may be open by now.
+    const open = new URLSearchParams(window.location.search).get('photo')
+    if (!open || open === one.id) showBeside(true)
+  }
+  async function find() {
+    if (!photo) return
+    const since = placing.answers.get(photo.id)
+    if (!placingNow) workspace.showStep('place')
+    setFinding({ one: photo.id })
+    const all = await search.look([photo])
+    setFinding(undefined)
+    const solved = all && search.solvedOf(photo.id)
+    if (solved) standAt(photo, { camera: solved.camera, level: solved.from.level, how: FROM_ALIKE }, since)
+  }
+  async function take(alike: Alike) {
+    if (!photo) return
+    const since = placing.answers.get(photo.id)
+    setTrying(alike.photo.id)
+    try {
+      const at = await search.placeBeside(photo, alike)
+      if (at) standAt(photo, at, since)
+    } finally {
+      setTrying(undefined)
+    }
+  }
+  async function findAll() {
+    setFinding({ of: lost.length, found: 0 })
+    await search.look(lost, {
+      onFound: () => setFinding((was) => (was && 'of' in was ? { ...was, found: was.found + 1 } : was)),
+    })
+    setFinding(undefined)
+  }
   /** The matching page has the same panels, and comes back to this list. */
   const match = ({ id }: LibraryPhoto) => setParams({ view: 'photo', photos: id, desk: list })
   const [keysOpen, setKeysOpen] = useState(false)
@@ -218,6 +265,10 @@ function Desk({
       if (placing.cannot(photo)) go({ photo: goOn(photo) })
     } else if (id === 'keys') setKeysOpen(true)
     else if (id === 'beside') showBeside(!beside)
+    else if (id === 'find' || id === 'findAll') {
+      if (search.looking !== undefined) search.stop()
+      else void (id === 'find' ? find() : findAll())
+    }
   }
   const none = { disabled: !photo, reason: 'No photo is open.' }
   const shortcut = (id: KeyedCommand) => keys[id] && keyName(keys[id])
@@ -246,6 +297,29 @@ function Desk({
         : placing.answers.size
           ? 'Save or undo first: a place that is not saved yet would be lost.'
           : 'Its picture is not here.',
+    },
+    find: {
+      disabled: finding ? wholeList : !url || !!photo?.pano || checked || busy || !compared,
+      pressed: !!finding && !wholeList,
+      label: finding && !wholeList ? 'Stop looking' : undefined,
+      reason: wholeList
+        ? 'The whole list is being looked up.'
+        : checked
+          ? 'A person checked this place.'
+          : photo?.pano
+            ? 'A panorama is not compared.'
+            : compared
+              ? 'Its picture is not here.'
+              : 'No other photo has a place yet.',
+      shortcut: shortcut('find'),
+    },
+    findAll: {
+      disabled: finding ? !wholeList : busy || !lost.length || !search.among.length,
+      pressed: wholeList,
+      label: wholeList ? 'Stop the list' : undefined,
+      reason: finding
+        ? 'The open photo is being looked up.'
+        : 'Every photo in the table has a match, or cannot have one.',
     },
     beside: { ...none, disabled: !beside && !photo, pressed: beside, shortcut: shortcut('beside') },
     keys: {},
@@ -345,14 +419,47 @@ function Desk({
                     />
                   </SidebarSection>
                 )}
-                <SecondLook
-                  placed={placing.placed}
-                  search={search}
-                  urls={urls}
-                  open={photo.id}
-                  busy={busy}
-                  onChoose={(id) => go({ photo: id })}
-                />
+                {url && !checked && !photo.pano && (
+                  <FindAlike
+                    alike={search.found.get(photo.id)}
+                    looking={finding && search.looking}
+                    doing={
+                      finding && 'of' in finding
+                        ? `Comparing ${finding.of} photos, ${finding.found} found so far…`
+                        : undefined
+                    }
+                    placed={compared}
+                    trying={trying}
+                    busy={busy}
+                    onLook={() => void find()}
+                    onStop={search.stop}
+                    onUse={(alike) => void take(alike)}
+                  >
+                    {answer.draft.found && (
+                      <p role="status" className="text-xs">
+                        Placed by the search, and not saved yet. If the photo and the model agree, save it.
+                      </p>
+                    )}
+                    {search.found.get(photo.id)?.length === 0 && !answer.draft.found && (
+                      <p className="text-xs">
+                        {asPlaced && placeOf(asPlaced)
+                          ? 'Open Beside the model and turn it until the two agree, or use Match to the model.'
+                          : 'Click the map where it was taken, then turn it beside the model.'}
+                      </p>
+                    )}
+                    {search.trouble && <p className="text-xs">{search.trouble}</p>}
+                  </FindAlike>
+                )}
+                {!finding && (
+                  <SecondLook
+                    placed={placing.placed}
+                    search={search}
+                    urls={urls}
+                    open={photo.id}
+                    busy={busy}
+                    onChoose={(id) => go({ photo: id })}
+                  />
+                )}
                 {serverAt && (
                   <SidebarSection>
                     <AskSomeone />

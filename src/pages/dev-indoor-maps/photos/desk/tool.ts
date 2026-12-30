@@ -11,7 +11,9 @@ import {
   Images,
   Keyboard,
   MapPin,
+  ListChecks,
   ScanLine,
+  Sparkles,
 } from 'lucide-react'
 import { defineStepTool, sharedCommands, stepCommand, type OwnCommand } from '@/components/interfaces/stepTool'
 import type { CommandDef } from '@/components/interfaces/workspaceKit'
@@ -52,6 +54,20 @@ export const deskCommands = {
     label: 'Other photos',
     icon: Images,
     description: 'While one is placed, shows the others on the map too, to compare with one nearby.',
+  },
+  find: {
+    label: 'Find its place',
+    icon: Sparkles,
+    altLabels: ['Stop looking'],
+    description:
+      'Compares the open photo with those that have a place, in this browser. What it finds shows beside the model, and is kept once you save it.',
+  },
+  findAll: {
+    label: 'Find all on the list',
+    icon: ListChecks,
+    altLabels: ['Stop the list'],
+    description:
+      'The same for every photo in the table that has no match yet, some 20 seconds each. Those it finds are saved, and go to Changed, please look.',
   },
   beside: {
     label: 'Beside the model',
@@ -124,6 +140,8 @@ export const DESK_TOOL = defineStepTool({
     'numbers',
     'view',
     'others',
+    'find',
+    'findAll',
     'beside',
     'match',
     'keys',
@@ -140,6 +158,8 @@ export const DESK_TOOL = defineStepTool({
     numbers: 'view',
     view: 'view',
     others: 'view',
+    find: 'view',
+    findAll: 'view',
     beside: 'view',
     match: 'view',
     keys: 'more',

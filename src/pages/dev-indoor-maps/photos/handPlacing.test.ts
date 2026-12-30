@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { readMarks } from '../campusMarks'
 import { readCampusSite } from '../campusSite'
 import {
+  atFound,
   atNamed,
   buildingAt,
   comparable,
@@ -97,6 +98,25 @@ describe('what is kept', () => {
     expect(stateOf({ ...area, ...handPatch(area, draftOf(area)) })).toBe('area')
     expect(lookingNorth(old('a'), { id: 'a' })).toBeUndefined()
     expect(lookingNorth(old('a', { camera }), draftOf(old('a', { camera })))).toBeUndefined()
+  })
+  it('is the camera that a search found, with its own lens and height, until it is moved', () => {
+    const area = old('a', { spot: at, level: 'outdoors' })
+    const found = { camera: { ...camera, hfov: 71 }, level: 'outdoors', how: 'Alike' } as const
+    const draft = atFound(draftOf(area), found)
+    const ground = ([lng]: [number, number]) => (lng === at.lng ? 766 : 768)
+    const kept = { ...area, ...handPatch(area, draft, ground) }
+    expect(kept).toMatchObject({ camera: found.camera, how: 'Alike', check: 'rough' })
+    expect(kept.spot).toBeUndefined()
+    const turned = handPatch(area, { ...draft, bearing: 90 }, ground)
+    expect(turned).toMatchObject({ how: BY_HAND, camera: { hfov: 71, altitudeMeters: 770, bearing: 90 } })
+    const there = { lng: at.lng + 0.0001, lat: at.lat }
+    expect(handPatch(area, { ...draft, at: there }, ground)?.camera).toMatchObject({ ...there, altitudeMeters: 772 })
+  })
+  it('stands on the floor that a person said, and else on that of the photo it was found from', () => {
+    const found = { camera, level: '2', how: 'Alike' } as const
+    expect(atFound({ id: 'a' }, found).level).toBe('2')
+    expect(atFound({ id: 'a', level: 'indoors' }, found).level).toBe('2')
+    expect(atFound({ id: 'a', level: '1' }, found).level).toBe('1')
   })
   it('is nothing without a place, and only the words where the place did not change', () => {
     expect(handPatch(old('a'), { id: 'a', title: 'A hall' })).toBeUndefined()

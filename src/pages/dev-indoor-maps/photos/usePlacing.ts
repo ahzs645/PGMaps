@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { useRead } from '@/lib/state/web/hooks'
 import type { GroundHeight } from '../campusGround'
 import { campusSiteAtom } from '../state/web'
-import { draftOf, handPatch, movedTo, type HandDraft, type NamedPlace } from './handPlacing'
+import { atFound, draftOf, handPatch, movedTo, type FoundCamera, type HandDraft, type NamedPlace } from './handPlacing'
 import { placeOf, type LibraryPhoto } from './library'
 import type { PhotoLibrary } from './usePhotoLibrary'
 import type { Place } from './walks'
@@ -61,6 +61,13 @@ export function usePlacing(
     move: ({ draft }: Answer, to: Place) => say(movedTo(draft, to, site)),
     turn: ({ draft, named }: Answer, angles: Pick<HandDraft, 'bearing' | 'pitch' | 'roll'>) =>
       say({ ...draft, ...angles }, named),
+    /** A search has it there. Not where a person said something else since it began (`since`). */
+    found: (photo: LibraryPhoto, found: FoundCamera, since?: Answer) =>
+      setAnswers((was) => {
+        const given = was.get(photo.id)
+        if (given !== since) return was
+        return new Map(was).set(photo.id, { draft: atFound(given?.draft ?? draftOf(photo), found) })
+      }),
     /** Keeps an answer. Tells whether there was one to keep. */
     save(photo: LibraryPhoto, { draft }: Answer) {
       const patch = handPatch(photo, draft, ground)
