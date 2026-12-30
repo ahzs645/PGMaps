@@ -8,6 +8,8 @@ it('takes two ways that agree, or one that is strong, and neither far from where
   expect(sure({ camera, score: 80, photos: 80, model: null, apart: null, off: null })).toBe(true)
   expect(sure({ camera, score: 80, off: 200 })).toBe(false)
   expect(sure({ fail: 'no match' })).toBe(false)
+  expect(sure({ camera, score: 150, ahead: 0.3 })).toBe(false)
+  expect(sure({ camera: { ...camera, roll: 175 }, score: 80, ahead: 20 })).toBe(false)
 })
 
 it('sends a photo with what is known of it only', () => {

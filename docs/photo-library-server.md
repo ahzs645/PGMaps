@@ -185,6 +185,8 @@ Nothing is sent to the photo library.
   speed: photos are matched two at a time. Without such a card it casts rays, as before.
 - **A photo with GPS needs none of this to be on the map.** It goes to its GPS place as soon as it is added. Matching makes that place finer and gives the direction.
 - `photos.json` in the folder may say more of each photo: `[{ "file", "id", "spot": { "lng", "lat" }, "error", "inside" }]`.
+- **Which answers are taken** (`sure` in `rows.mjs`): a score of 60, or enough points on both photos and model that agree, and no more than 60 m from the
+  phone's place. A camera behind a wall or on its side is refused. Look through the pictures all the same: 16 of the first 119 taken were wrong.
 - **From Immich** it takes the photos of `IMMICH_NOTES` that show a place, one of each group alike, that were not tried yet. The cameras it finds go into the
   notes, so a photo brought into the library later has its place already, marked to be looked at.
 - **The kit** has the model, its pictures and the placed photos (0.5 GB). It is kept on the cluster, not here, and is as old as the day it was made.

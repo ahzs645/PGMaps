@@ -2,10 +2,14 @@
 
 /** Two ways of matching that put the photo within this many metres of each other are taken to agree. */
 const AGREE = 2
+/** Half of what a camera sees on the model has to be at least this many metres away. */
+const CLEAR = 1
 
 /** Whether an answer is good enough to show somebody as the photo's place. It still waits for a look. */
-export function sure({ camera, score = 0, photos, model, apart, off }) {
+export function sure({ camera, score = 0, photos, model, apart, off, ahead = Infinity }) {
   if (!camera) return false
+  // It ended up behind a wall, or on its side: the points agree, but nobody took a photo there.
+  if (ahead < CLEAR || Math.abs(camera.roll) > 60) return false
   // Far from where the phone put it: one of the two is wrong, and it is more often the match.
   if (off > 60) return false
   if (photos >= 30 && model >= 30 && apart <= AGREE) return true

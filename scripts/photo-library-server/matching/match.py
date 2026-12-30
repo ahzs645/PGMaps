@@ -166,7 +166,8 @@ def match(row):
     stands = eye(use["camera"])
     wide = 560
     high = round(wide * image.shape[0] / image.shape[1])
-    sheet = [cv2.resize(image, (wide, high), interpolation=cv2.INTER_AREA), seen(use["camera"], use["level"], wide, high)[0]]
+    shown, far = seen(use["camera"], use["level"], wide, high)
+    sheet = [cv2.resize(image, (wide, high), interpolation=cv2.INTER_AREA), shown]
     if photos:
         best = read(f"rf/f{photos['from'][0][0]}.jpg")
         sheet.append(cv2.resize(best, (round(best.shape[1] * high / best.shape[0]), high), interpolation=cv2.INTER_AREA))
@@ -175,7 +176,7 @@ def match(row):
     # What the two ways say by themselves, and how far apart they are: two that agree are worth more than one high score.
     apart = float(np.linalg.norm(eye(photos["camera"]) - eye(model["camera"]))) if photos and model else None
     return {
-        **said, "photos": photos and photos["score"], "model": model and model["score"], "apart": apart, "near": len(near),
+        **said, "ahead": float(np.median(np.where(np.isfinite(far), far, 1e3))), "photos": photos and photos["score"], "model": model and model["score"], "apart": apart, "near": len(near),
         "from": photos and photos["from"][:5], "off": float(np.hypot(stands[0] - at[0], stands[2] - at[1])) if spot else None,
     }  # fmt: skip
 
