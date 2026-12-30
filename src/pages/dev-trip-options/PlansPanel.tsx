@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button'
 import { DisclosureCard } from '@/components/ui/disclosure'
 import { insetBox } from '@/components/ui/inset-box'
 import { SidebarSection } from '@/components/ui/map-panels'
+import { shown } from '@/lib/tripOptions/currency'
 import { chooseAll } from '@/lib/tripOptions/edits'
-import { duration, money } from '@/lib/tripOptions/format'
+import { duration } from '@/lib/tripOptions/format'
 import type { TripOptions, TripPreset, TripScenario } from '@/lib/tripOptions/model'
 import { choiceChanges, resolveTrip, type ResolvedTrip } from '@/lib/tripOptions/resolve'
 import { cn } from '@/lib/utils'
@@ -71,9 +72,9 @@ function Preset({ trip, now, preset, edit }: { trip: TripOptions; now: ResolvedT
         </div>
         <div className="shrink-0 text-right">
           <p className="font-semibold">
-            <Money amount={then.total} currency={trip.currency} />
+            <Money trip={trip} amount={then.total} />
           </p>
-          {!!changes.length && <Change amount={then.total - now.total} currency={trip.currency} />}
+          {!!changes.length && <Change trip={trip} amount={then.total - now.total} />}
         </div>
       </div>
       {changes.length ? (
@@ -137,7 +138,7 @@ function ScenarioGroup({
             >
               <span className="flex justify-between gap-2">
                 <span className="font-medium">{item.title}</span>
-                {item.total !== undefined && <Money amount={item.total} currency={trip.currency} />}
+                {item.total !== undefined && <Money trip={trip} amount={item.total} />}
               </span>
               {item.total !== undefined && (
                 <span className="block h-1.5 rounded-full bg-muted" aria-hidden>
@@ -167,7 +168,7 @@ function ScenarioGroup({
           </li>
         ))}
       </ul>
-      <span className="sr-only">Bars compare totals up to {money(most, trip.currency)}.</span>
+      <span className="sr-only">Bars compare totals up to {shown(trip, most)}.</span>
     </DisclosureCard>
   )
 }

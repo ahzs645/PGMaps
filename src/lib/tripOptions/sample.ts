@@ -3,14 +3,16 @@
  * decisions, price one whole plan in `evaluate`, and `buildTripOptions` does the rest. Places are real, prices are not.
  */
 import { buildTripOptions, type EvaluatedDay } from './build'
-import type { CostItem, LngLat, TripDecision, TripOptions, TripPlace } from './model'
+import type { CostItem, LngLat, TripDecision, TripJourney, TripOptions, TripPlace } from './model'
 
+const AREA = 'Barkerville and Bowron'
 const PLACES: Record<string, TripPlace> = {
-  pg: { name: 'Prince George', at: [-122.7497, 53.9171] },
-  quesnel: { name: 'Quesnel', at: [-122.4926, 52.9784] },
-  wells: { name: 'Wells', at: [-121.5669, 53.1019] },
-  barkerville: { name: 'Barkerville', at: [-121.5172, 53.0661] },
-  bowron: { name: 'Bowron Lake', at: [-121.41, 53.241] },
+  pg: { name: 'Prince George', at: [-122.7497, 53.9171], kind: 'sight', area: 'Prince George' },
+  quesnel: { name: 'Quesnel', at: [-122.4926, 52.9784], kind: 'food', area: 'Quesnel' },
+  wells: { name: 'Wells', at: [-121.5669, 53.1019], kind: 'sight', area: AREA },
+  barkerville: { name: 'Barkerville', at: [-121.5172, 53.0661], kind: 'sight', area: AREA },
+  bowron: { name: 'Bowron Lake', at: [-121.41, 53.241], kind: 'sight', area: AREA },
+  stop: { name: 'Wells bus stop', at: [-121.5631, 53.1027], kind: 'station', area: AREA },
 }
 const at = (id: string): LngLat => PLACES[id].at
 const STAYS: Record<string, { place: string; price: number; toTown: number; breakfast: boolean }> = {
@@ -26,6 +28,7 @@ const DECISIONS: TripDecision[] = [
     question: 'One place for both nights: in town, by the lake, or in a tent?',
     day: 0,
     nights: 2,
+    area: AREA,
     options: [
       {
         id: 'hotel',
@@ -34,6 +37,7 @@ const DECISIONS: TripDecision[] = [
         sleeps: 2,
         badge: 'Shortest drive',
         summary: 'Breakfast is included and Barkerville is ten minutes away.',
+        place: 'wells',
         at: at('wells'),
         cancel: 'Free cancellation up to three days before',
         freeUntil: '2027-07-28',
@@ -44,6 +48,7 @@ const DECISIONS: TripDecision[] = [
         sleeps: 6,
         unit: 'cabin',
         summary: 'On the water, with a kitchen, and a longer drive each day.',
+        place: 'bowron',
         at: at('bowron'),
       },
       {
@@ -52,6 +57,7 @@ const DECISIONS: TripDecision[] = [
         sleeps: 4,
         unit: 'site',
         summary: 'The least money, if it does not rain.',
+        place: 'barkerville',
         at: at('barkerville'),
       },
     ],
@@ -91,6 +97,32 @@ const ROADS = [
   { from: 'wells', to: 'barkerville', minutes: 10, km: 8, via: [] },
   { from: 'bowron', to: 'barkerville', minutes: 35, km: 28, via: [] },
 ]
+
+/** Another way to go that no day uses, to compare with the drive. */
+const SHUTTLE: TripJourney = {
+  from: 'wells',
+  to: 'barkerville',
+  minutes: 27,
+  title: 'Shuttle bus',
+  fare: 6,
+  departures: ['09:30', '11:30', '13:30', '15:30'],
+  note: 'Saturdays in summer.',
+  steps: [
+    { mode: 'walk', label: 'Walk to the stop', minutes: 5 },
+    { mode: 'wait', label: 'Be there early', minutes: 10 },
+    {
+      mode: 'ride',
+      label: 'Shuttle to Barkerville',
+      minutes: 12,
+      line: 'Shuttle bus',
+      colour: '#9333ea',
+      vehicle: 'bus',
+      from: 'stop',
+      to: 'barkerville',
+      path: ROADS.length,
+    },
+  ],
+}
 
 function evaluate(chosen: Record<string, string>): EvaluatedDay[] {
   const stay = STAYS[chosen.stay]
@@ -195,14 +227,21 @@ export function sampleTrip(previous?: unknown): TripOptions {
       generator: 'src/lib/tripOptions/sample.ts',
       decisions: DECISIONS,
       places: PLACES,
-      paths: ROADS.map(({ from, to, via }) => [from, ...via, to].map(at)),
-      journeys: ROADS.map(({ from, to, minutes, km }, index) => ({
-        from,
-        to,
-        minutes,
-        km,
-        steps: [{ mode: 'ride', label: 'Drive', line: 'Car', colour: '#2563eb', minutes, path: index }],
-      })),
+      paths: [...ROADS.map(({ from, to, via }) => [from, ...via, to].map(at)), ['stop', 'barkerville'].map(at)],
+      journeys: [
+        ...ROADS.map(
+          ({ from, to, minutes, km }, index): TripJourney => ({
+            from,
+            to,
+            minutes,
+            km,
+            steps: [
+              { mode: 'ride', label: 'Drive', line: 'Car', colour: '#2563eb', vehicle: 'car', minutes, path: index },
+            ],
+          }),
+        ),
+        SHUTTLE,
+      ],
       presets: [
         {
           id: 'easy',

@@ -19,6 +19,8 @@ export const MAX_DAYS = 60
 export const MAX_PARTY = 100
 export const MAX_DECISIONS = 60
 export const MAX_OPTIONS = 80
+export const MAX_PLACES = 5000
+export const MAX_JOURNEYS = 20_000
 export const MAX_NOTES = 500
 export const MAX_LOG = 300
 export const MAX_NOTE_LENGTH = 2000
@@ -30,6 +32,11 @@ export type DecisionKind = 'stay' | 'transport' | 'activity' | 'order' | 'other'
 export const DECISION_KINDS: readonly DecisionKind[] = ['stay', 'transport', 'activity', 'order', 'other']
 export type DecisionStatus = 'open' | 'settled'
 export type OptionMark = 'shortlist' | 'out'
+/** `stay` is somewhere to sleep, and `sight` anything to go to that is none of the others. */
+export type PlaceKind = 'sight' | 'food' | 'shop' | 'station' | 'pier' | 'stay'
+export const PLACE_KINDS: readonly PlaceKind[] = ['sight', 'food', 'shop', 'station', 'pier', 'stay']
+export type Vehicle = 'train' | 'bus' | 'tram' | 'boat' | 'car' | 'bike' | 'plane'
+export const VEHICLES: readonly Vehicle[] = ['train', 'bus', 'tram', 'boat', 'car', 'bike', 'plane']
 
 export interface TripLink {
   title: string
@@ -44,8 +51,23 @@ export interface TripPhoto {
   source?: string
 }
 
-/** Money for the whole party (`TripOptions.party`), in the trip's currency. */
-export interface CostItem {
+/** The currency an amount was found in, when it is not the trip's, and its rate that day as a last resort. */
+export interface MoneyIn {
+  currency?: string
+  rate?: number
+}
+
+/** A rate kept with the trip: what one of the currency costs in the trip's. */
+export interface KeptRate {
+  rate: number
+  date: string
+  by: string
+  /** Somebody typed it, so the daily rates leave it alone. */
+  set?: true
+}
+
+/** Money for the whole party (`TripOptions.party`), in the trip's currency unless it says another. */
+export interface CostItem extends MoneyIn {
   category: string
   label: string
   amount: number
@@ -67,6 +89,38 @@ export interface CostItem {
   day?: number
 }
 
+/** An amount that follows the trip: so much, for every so many of one of its facts, such as each day or each 30 days. */
+export interface Quantity {
+  amount: number
+  /** The name of a fact (`tripFacts`): `days`, `nights`, `nights:Coast`. Left out, it is a single amount. */
+  per?: string
+  /** One of it does for this many of them, and a part counts as a whole: a 15-day pass on a 20-day trip is two. */
+  every?: number
+}
+
+/** A price worked out from the trip, so it is right again when the days or the people change. */
+export interface CostRule extends Quantity, MoneyIn {
+  label: string
+  /** One each when left out, one for everyone, or one for everyone but one person. */
+  who?: 'each' | 'party' | 'others'
+  /** With one each, how many people one is for. */
+  covers?: number
+  category?: string
+  basis?: 'estimate'
+  link?: string
+}
+
+/** Something an option should give each person: 1 GB a day, or simply a local phone number. */
+export interface DecisionNeed extends Partial<Quantity> {
+  id: string
+  label: string
+  unit?: string
+  /** Good to have. An option without it still fits. */
+  wish?: true
+}
+/** What an option gives for a need: an amount, all there is of it, or yes or no. */
+export type Given = Quantity | 'unlimited' | boolean
+
 export interface TripOption {
   id: string
   title: string
@@ -78,6 +132,8 @@ export interface TripOption {
   summary?: string
   note?: string
   at?: LngLat
+  /** Key into `places`, so its journeys to everything else are known. */
+  place?: string
   links?: TripLink[]
   photos?: TripPhoto[]
   facts?: [string, string][]
@@ -95,6 +151,10 @@ export interface TripOption {
   unit?: string
   /** Its own costs, for a trip without generated day tables or an option someone added. */
   costs?: CostItem[]
+  /** Its costs as rules over the trip's facts, in place of `costs`. */
+  rules?: CostRule[]
+  /** What it gives, by the id of the decision's need. */
+  gives?: Record<string, Given>
   /** An added option borrows the day plans of this one. */
   basedOn?: string
   /** What the planner that made the file calls this choice. Opaque here. */
@@ -125,12 +185,21 @@ export interface TripDecision {
   /** First day it touches, from 0, and for a stay its nights. */
   day?: number
   nights?: number
+  /** The part of the trip it is in, such as a city: the same word its places have. */
+  area?: string
   status?: DecisionStatus
   /** Only matters while another decision has one of these options, or any one of several decisions. */
   appliesWhen?: AppliesWhen | AppliesWhen[]
   /** Only matters for these numbers of people, such as how two people split between two areas. */
   onlyForParty?: number[]
   deadlines?: { date: string; label: string }[]
+  /** What its options are held against. */
+  needs?: DecisionNeed[]
+  /** The heading its costs fall under, when it is not that of its kind. */
+  category?: string
+  /** What research found that goes for all of its options, and where. */
+  note?: string
+  links?: TripLink[]
   options: TripOption[]
   considered?: ConsideredOption[]
 }
@@ -176,6 +245,10 @@ export interface JourneyStep {
   minutes: number
   line?: string
   colour?: string
+  vehicle?: Vehicle
+  /** The stations or piers of a ride: keys into `places`. */
+  from?: string
+  to?: string
   /** Index into `paths`. */
   path?: number
 }
@@ -186,12 +259,26 @@ export interface TripJourney {
   minutes: number
   km?: number
   url?: string
+  /** What to call this way of going, when its lines do not say it. */
+  title?: string
+  /** One way for one adult, in the trip's currency. */
+  fare?: number
+  /** When it leaves, for something that does not run every few minutes, and on which days in `note`. */
+  departures?: string[]
+  note?: string
+  /** Only on one that somebody added here. */
+  id?: string
   steps: JourneyStep[]
 }
 
 export interface TripPlace {
   name: string
   at: LngLat
+  kind?: PlaceKind
+  /** The part of the trip it is in, such as a city. Places and stays with the same area are weighed together. */
+  area?: string
+  note?: string
+  url?: string
   photo?: TripPhoto
 }
 
@@ -225,11 +312,13 @@ export interface TripNote {
 }
 
 /** A booking somebody recorded here, over what the file says. */
-export interface Booking {
+export interface Booking extends MoneyIn {
   /** What it costs in all, what of that is paid, and for how many people. */
   price: number
   paid: number
   party: number
+  /** Rooms booked, when it is not what that many people usually take. */
+  units?: number
   at: string
   by: string
   /** The booking in the file was cancelled and its money came back. */
@@ -237,7 +326,7 @@ export interface Booking {
 }
 
 /** A price somebody checked for one number of people. */
-export interface CheckedPrice {
+export interface CheckedPrice extends MoneyIn {
   amount: number
   at: string
   by: string
@@ -247,9 +336,11 @@ export interface CheckedPrice {
 export interface TripWork {
   /** How many are travelling, when it is not the number the prices were checked for. */
   party?: number
+  /** Who shares a room, as the size of each group: [2, 1] is a couple and a single. Couples when left out. */
+  groups?: number[]
   /** By `decision/option`, or `buy/id` for a purchase. */
   bookings: Record<string, Booking>
-  /** By `decision/option`, then by the number of people. */
+  /** By `decision/option`, then by the number of people, or `3x3` for three people in three rooms. */
   prices: Record<string, Record<string, CheckedPrice>>
   chosen: Record<string, string>
   status: Record<string, DecisionStatus>
@@ -258,10 +349,20 @@ export interface TripWork {
   /** Decisions and options people added, kept apart from generated ones. */
   decisions: TripDecision[]
   options: Record<string, TripOption[]>
+  /** Places people added, those they want to go to, and ways to travel they added. */
+  places: Record<string, TripPlace>
+  wants: string[]
+  journeys: TripJourney[]
+  /** By `decision/need`, how much people want of it instead of what the research took. */
+  needs?: Record<string, number>
   /** Days written or rewritten by hand, by index. */
   days: Record<string, DayPlan>
   reserve?: number
-  rate?: number
+  /** Exchange rates by currency, and the day the daily ones were last asked for. */
+  rates?: Record<string, KeptRate>
+  ratesOn?: string
+  /** The currency to show everything in, when it is not the trip's. */
+  show?: string
   log: { at: string; by: string; text: string }[]
 }
 
@@ -302,6 +403,9 @@ export const emptyWork = (): TripWork => ({
   notes: [],
   decisions: [],
   options: {},
+  places: {},
+  wants: [],
+  journeys: [],
   days: {},
   log: [],
 })
@@ -345,7 +449,7 @@ const whole = (value: unknown, low: number, high: number) => {
 }
 const text = (value: unknown, max = TEXT) => cleanText(value, max, true) || undefined
 const title = (value: unknown) => cleanText(value, TITLE)
-const isKey = (value: unknown): value is string =>
+export const isKey = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^[\w.-]{1,80}$/.test(value) &&
   !['__proto__', 'constructor', 'prototype'].includes(value)
@@ -407,6 +511,11 @@ function readPhoto(photo: Record<string, unknown>): TripPhoto | null {
   return filled({ src, title: title(photo.title), credit: text(photo.credit, TITLE), source: readUrl(photo.source) })
 }
 
+const readMoneyIn = (value: Record<string, unknown>): MoneyIn => ({
+  currency: readCurrency(value.currency),
+  rate: inside(value.rate, 1e-6, 1e6),
+})
+
 export function readCost(cost: Record<string, unknown>): CostItem | null {
   const amount = inside(cost.amount, -1e10, 1e10)
   const label = title(cost.label)
@@ -415,6 +524,7 @@ export function readCost(cost: Record<string, unknown>): CostItem | null {
     category: title(cost.category) || 'Other',
     label,
     amount,
+    ...readMoneyIn(cost),
     basis: cost.basis === 'estimate' ? 'estimate' : undefined,
     covers: whole(cost.covers, 1, MAX_PARTY),
     buy: isKey(cost.buy) ? cost.buy : undefined,
@@ -438,6 +548,7 @@ export function readOption(option: Record<string, unknown>): TripOption | null {
     summary: text(option.summary),
     note: text(option.note),
     at: readLngLat(option.at),
+    place: isKey(option.place) ? option.place : undefined,
     links: some(readLinks(option.links)),
     photos: some(readAll(option.photos, 30, readPhoto)),
     facts: some(
@@ -454,9 +565,40 @@ export function readOption(option: Record<string, unknown>): TripOption | null {
     pricedFor: whole(option.pricedFor, 1, MAX_PARTY),
     unit: text(option.unit, 40),
     costs: some(readAll(option.costs, 40, readCost)),
+    rules: some(readAll(option.rules, 20, readRule)),
+    gives: ((given) => (Object.keys(given).length ? given : undefined))(readMap(option.gives, 20, readGiven)),
     basedOn: isKey(option.basedOn) ? option.basedOn : undefined,
     set: asRecord(option.set) ?? undefined,
   })
+}
+
+const readQuantity = (value: Record<string, unknown>): Quantity | undefined => {
+  const amount = inside(value.amount, 0, 1e10)
+  return amount === undefined
+    ? undefined
+    : filled<Quantity>({ amount, per: text(value.per, 80), every: inside(value.every, 1e-3, 1e6) })
+}
+
+function readRule(rule: Record<string, unknown>): CostRule | null {
+  const [quantity, label] = [readQuantity(rule), title(rule.label)]
+  if (!quantity || !label) return null
+  return filled<CostRule>({
+    label,
+    ...quantity,
+    ...readMoneyIn(rule),
+    who: rule.who === 'party' || rule.who === 'others' ? rule.who : undefined,
+    covers: whole(rule.covers, 1, MAX_PARTY),
+    category: text(rule.category, TITLE),
+    basis: rule.basis === 'estimate' ? 'estimate' : undefined,
+    link: readUrl(rule.link),
+  })
+}
+
+const readGiven = (value: unknown): Given | undefined => {
+  if (value === 'unlimited' || typeof value === 'boolean') return value
+  if (typeof value === 'number') return readQuantity({ amount: value })
+  const record = asRecord(value)
+  return record ? readQuantity(record) : undefined
 }
 
 function unique<T extends { id: string }>(items: T[], used = new Set<string>()): T[] {
@@ -481,6 +623,7 @@ export function readDecision(decision: Record<string, unknown>): TripDecision | 
     question: text(decision.question),
     day: whole(decision.day, 0, MAX_DAYS - 1),
     nights: whole(decision.nights, 1, MAX_DAYS),
+    area: text(decision.area, 60),
     status: decision.status === 'settled' ? 'settled' : undefined,
     appliesWhen: some(when),
     onlyForParty: some(
@@ -495,6 +638,24 @@ export function readDecision(decision: Record<string, unknown>): TripDecision | 
         return date ? { date, label: title(deadline.label) } : null
       }),
     ),
+    needs: some(
+      unique(
+        readAll(decision.needs, 20, (need) =>
+          isKey(need.id) && title(need.label)
+            ? filled<DecisionNeed>({
+                id: need.id,
+                label: title(need.label),
+                ...readQuantity(need),
+                unit: text(need.unit, 40),
+                wish: need.wish === true || undefined,
+              })
+            : null,
+        ),
+      ),
+    ),
+    category: text(decision.category, TITLE),
+    note: text(decision.note),
+    links: some(readLinks(decision.links, 40)),
     options: unique(readAll(decision.options, MAX_OPTIONS, readOption)),
     considered: some(
       readAll(decision.considered, 60, (item) => {
@@ -568,6 +729,17 @@ function readPairs<T>(value: unknown, read: (entry: Record<string, unknown>) => 
   return out
 }
 
+function readAmounts(value: unknown): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(asRecord(value) ?? {})
+      .slice(0, 500)
+      .flatMap(([key, entry]) => {
+        const amount = inside(entry, 0, 1e10)
+        return amount !== undefined && key.split('/').length === 2 && key.split('/').every(isKey) ? [[key, amount]] : []
+      }),
+  )
+}
+
 const signature = (entry: Record<string, unknown>) => ({
   at: text(entry.at, 40) ?? '',
   by: title(entry.by) || 'Someone',
@@ -581,6 +753,8 @@ export function readBooking(booking: Record<string, unknown>): Booking | undefin
     price: Math.max(price, paid),
     paid,
     party,
+    units: whole(booking.units, 1, MAX_PARTY),
+    ...readMoneyIn(booking),
     ...signature(booking),
     cancelled: booking.cancelled === true || undefined,
   })
@@ -590,15 +764,90 @@ const readPrices = (prices: Record<string, unknown>) =>
   readMap(prices, MAX_PARTY, (entry, people): CheckedPrice | undefined => {
     const price = asRecord(entry)
     const amount = inside(price?.amount, 0, 1e10)
-    return price && amount !== undefined && whole(Number(people), 1, MAX_PARTY)
-      ? filled<CheckedPrice>({ amount, ...signature(price), link: readUrl(price.link) })
+    return price && amount !== undefined && /^\d{1,3}(x\d{1,3})?$/.test(people)
+      ? filled<CheckedPrice>({ amount, ...readMoneyIn(price), ...signature(price), link: readUrl(price.link) })
       : undefined
   })
 
-function readWork(value: unknown): TripWork {
+export function readPlace(value: unknown): TripPlace | undefined {
+  const place = asRecord(value)
+  const at = readLngLat(place?.at)
+  const photo = asRecord(place?.photo)
+  return place && at
+    ? filled<TripPlace>({
+        name: title(place.name),
+        at,
+        kind: PLACE_KINDS.find((kind) => kind === place.kind),
+        area: text(place.area, 60),
+        note: text(place.note),
+        url: readUrl(place.url),
+        photo: (photo && readPhoto(photo)) ?? undefined,
+      })
+    : undefined
+}
+
+export function readJourney(value: unknown): TripJourney {
+  const journey = asRecord(value) ?? {}
+  return filled<TripJourney>({
+    from: isKey(journey.from) ? journey.from : '',
+    to: isKey(journey.to) ? journey.to : '',
+    minutes: inside(journey.minutes, 0, 1e5) ?? 0,
+    km: inside(journey.km, 0, 1e5),
+    url: readUrl(journey.url),
+    title: text(journey.title, TITLE),
+    fare: inside(journey.fare, 0, 1e8),
+    departures: some(list(journey.departures, 200).flatMap((time) => clock(time) ?? [])),
+    note: text(journey.note),
+    id: isKey(journey.id) ? journey.id : undefined,
+    steps: readAll<JourneyStep>(journey.steps, 80, (step) =>
+      filled<JourneyStep>({
+        mode: step.mode === 'walk' || step.mode === 'wait' ? step.mode : 'ride',
+        label: title(step.label),
+        minutes: inside(step.minutes, 0, 1e5) ?? 0,
+        line: text(step.line, TITLE),
+        colour: typeof step.colour === 'string' && /^#[\da-f]{6}$/i.test(step.colour) ? step.colour : undefined,
+        vehicle: VEHICLES.find((vehicle) => vehicle === step.vehicle),
+        from: isKey(step.from) ? step.from : undefined,
+        to: isKey(step.to) ? step.to : undefined,
+        path: whole(step.path, 0, 1e6),
+      }),
+    ),
+  })
+}
+
+/** The groups that share rooms, or nothing when they do not add up to the people travelling. */
+function readGroups(value: unknown, party: number): number[] | undefined {
+  const groups = list(value, MAX_PARTY).map((size) => whole(size, 1, MAX_PARTY) ?? 0)
+  return groups.length && groups.every(Boolean) && groups.reduce((n, size) => n + size, 0) === party
+    ? groups.sort((a, b) => b - a)
+    : undefined
+}
+
+function readRates(value: unknown): Record<string, KeptRate> {
+  return readMap(value, 200, (entry, currency): KeptRate | undefined => {
+    const kept = asRecord(entry)
+    const rate = inside(kept?.rate, 1e-6, 1e6)
+    return kept && rate && readCurrency(currency)
+      ? filled<KeptRate>({
+          rate,
+          date: readDate(kept.date) ?? '',
+          by: title(kept.by) || 'Someone',
+          set: kept.set === true || undefined,
+        })
+      : undefined
+  })
+}
+
+function readWork(value: unknown, filed: number, exchange: string | undefined): TripWork {
   const work = asRecord(value) ?? {}
-  return filled({
-    party: whole(work.party, 1, MAX_PARTY),
+  const party = whole(work.party, 1, MAX_PARTY)
+  // A file from before there were several currencies has one rate, that of the file's second currency.
+  const typed = inside(work.rate, 1e-6, 1e6)
+  const old = exchange && typed ? { [exchange]: { rate: typed, date: '', by: 'You', set: true } } : {}
+  const rates = readRates({ ...old, ...asRecord(work.rates) })
+  return filled<TripWork>({
+    party,
+    groups: readGroups(work.groups, party ?? filed),
     bookings: readPairs(work.bookings, readBooking),
     prices: readPairs(work.prices, readPrices),
     chosen: readMap(work.chosen, MAX_DECISIONS, (id) => (isKey(id) ? id : undefined)),
@@ -622,9 +871,17 @@ function readWork(value: unknown): TripWork {
     }),
     decisions: unique(readAll(work.decisions, MAX_DECISIONS, readDecision)),
     options: readMap(work.options, MAX_DECISIONS, (options) => some(unique(readAll(options, MAX_OPTIONS, readOption)))),
+    places: readMap(work.places, MAX_PLACES, readPlace),
+    wants: [...new Set(list(work.wants, MAX_PLACES).filter(isKey))],
+    journeys: list(work.journeys, 2000)
+      .map(readJourney)
+      .filter(({ id, from, to }) => id && from && to),
+    needs: ((needs) => (Object.keys(needs).length ? needs : undefined))(readAmounts(work.needs)),
     days: readMap(work.days, MAX_DAYS, readDayPlan),
     reserve: inside(work.reserve, 0, 1e10),
-    rate: inside(work.rate, 1e-6, 1e6),
+    rates: Object.keys(rates).length ? rates : undefined,
+    ratesOn: readDate(work.ratesOn),
+    show: readCurrency(work.show),
     log: readAll(list(work.log, 10_000).slice(-MAX_LOG), MAX_LOG, (entry) => ({
       at: text(entry.at, 40) ?? '',
       by: title(entry.by) || 'Someone',
@@ -651,6 +908,7 @@ export function readTripOptions(value: unknown): TripOptions {
     })
   })
   const exchange = asRecord(file.exchange)
+  const party = whole(file.party, 1, MAX_PARTY) ?? 1
   const rate = inside(exchange?.rate, 1e-6, 1e6)
   return filled({
     format: TRIP_OPTIONS_FORMAT,
@@ -660,7 +918,7 @@ export function readTripOptions(value: unknown): TripOptions {
     description: text(file.description),
     startDate: readDate(file.startDate) ?? '',
     dayCount: whole(file.dayCount, 1, MAX_DAYS) ?? Math.max(1, calendar.length),
-    party: whole(file.party, 1, MAX_PARTY) ?? 1,
+    party,
     currency: readCurrency(file.currency) ?? 'CAD',
     exchange: exchange && rate ? { currency: readCurrency(exchange.currency) ?? 'CAD', rate } : undefined,
     reserve: inside(file.reserve, 0, 1e10) ?? 0,
@@ -668,36 +926,10 @@ export function readTripOptions(value: unknown): TripOptions {
     generator: text(file.generator, TITLE),
     decisions: unique(readAll(file.decisions, MAX_DECISIONS, readDecision)),
     calendar,
-    places: readMap(file.places, 5000, (entry) => {
-      const place = asRecord(entry)
-      const at = readLngLat(place?.at)
-      const photo = asRecord(place?.photo)
-      return place && at
-        ? filled({ name: title(place.name), at, photo: (photo && readPhoto(photo)) ?? undefined })
-        : undefined
-    }),
+    places: readMap(file.places, MAX_PLACES, readPlace),
     // Kept one for one: a day names its journeys, and a journey its paths, by position.
-    journeys: list(file.journeys, 20_000).map((entry): TripJourney => {
-      const journey = asRecord(entry) ?? {}
-      return filled({
-        from: isKey(journey.from) ? journey.from : '',
-        to: isKey(journey.to) ? journey.to : '',
-        minutes: inside(journey.minutes, 0, 1e5) ?? 0,
-        km: inside(journey.km, 0, 1e5),
-        url: readUrl(journey.url),
-        steps: readAll<JourneyStep>(journey.steps, 80, (step) =>
-          filled<JourneyStep>({
-            mode: step.mode === 'walk' || step.mode === 'wait' ? step.mode : 'ride',
-            label: title(step.label),
-            minutes: inside(step.minutes, 0, 1e5) ?? 0,
-            line: text(step.line, TITLE),
-            colour: typeof step.colour === 'string' && /^#[\da-f]{6}$/i.test(step.colour) ? step.colour : undefined,
-            path: whole(step.path, 0, 1e6),
-          }),
-        ),
-      })
-    }),
-    paths: list(file.paths, 20_000).map((path) =>
+    journeys: list(file.journeys, MAX_JOURNEYS).map(readJourney),
+    paths: list(file.paths, MAX_JOURNEYS).map((path) =>
       list(path, 20_000).flatMap((point) => {
         const at = readLngLat(point)
         return at ? [at] : []
@@ -743,7 +975,7 @@ export function readTripOptions(value: unknown): TripOptions {
       ),
     ),
     sources: readLinks(file.sources, 100),
-    work: readWork(file.work),
+    work: readWork(file.work, party, exchange && rate ? (readCurrency(exchange.currency) ?? 'CAD') : undefined),
   })
 }
 

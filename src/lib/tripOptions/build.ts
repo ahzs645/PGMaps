@@ -7,6 +7,10 @@
  * options carry over (`carryWork`). Pure and DOM-free.
  */
 import {
+  MAX_DECISIONS,
+  MAX_JOURNEYS,
+  MAX_OPTIONS,
+  MAX_PLACES,
   TRIP_OPTIONS_FORMAT,
   TRIP_OPTIONS_VERSION,
   readTripOptions,
@@ -17,6 +21,7 @@ import {
   type TripOptions,
   type TripWork,
 } from './model'
+import { readResearch } from './research'
 import { resolveTrip } from './resolve'
 
 export interface EvaluatedDay {
@@ -38,6 +43,8 @@ export interface BuildInput {
   chosen: Record<string, string>
   /** The days of one whole plan: an option id for every decision. Must give the same answer every time. */
   evaluate: (chosen: Record<string, string>) => EvaluatedDay[]
+  /** Research files (`research.ts`): decisions priced by rules, which no day depends on and the planner never hears of. */
+  research?: unknown[]
   /** The file this replaces, to keep the work done in it. */
   previous?: unknown
   /** Random plans to try when looking for what a day depends on, and when checking the result. */
@@ -54,7 +61,18 @@ export interface CarriedWork {
 /** The work of an old file on a new source. A choice whose option is gone is dropped and said, never guessed. */
 export function carryWork(previous: TripOptions, next: TripOptions): CarriedWork {
   const dropped: string[] = []
-  const { work } = previous
+  // A decision added by hand that the source now brings itself is the source's from here on.
+  const own = new Map(next.decisions.map(({ id, options }) => [id, new Set(options.map((option) => option.id))]))
+  const work: TripWork = {
+    ...previous.work,
+    decisions: previous.work.decisions.filter(({ id }) => !own.has(id)),
+    options: Object.fromEntries(
+      Object.entries(previous.work.options).map(([decision, options]) => [
+        decision,
+        options.filter(({ id }) => !own.get(decision)?.has(id)),
+      ]),
+    ),
+  }
   const added = new Set(work.decisions.map(({ id }) => id))
   const known = new Map(
     [...next.decisions, ...work.decisions].map((decision) => [
@@ -87,8 +105,30 @@ export function carryWork(previous: TripOptions, next: TripOptions): CarriedWork
     if (decision !== 'buy' && !known.get(decision)?.has(option))
       dropped.push(`The booking of ${option} for ${decision} is kept, but the option is no longer offered`)
   }
-  return { work: { ...work, chosen: { ...next.work.chosen, ...chosen }, options }, dropped }
+  const placed = (id: string) => Object.hasOwn(next.places, id) || Object.hasOwn(work.places, id)
+  const wants = work.wants.filter((id) => placed(id) || (dropped.push(`Wanted ${id}: the place is gone`), false))
+  const journeys = work.journeys.filter(
+    ({ from, to, title }) =>
+      (placed(from) && placed(to)) || (dropped.push(`Added way ${title}: one of its places is gone`), false),
+  )
+  return { work: { ...work, chosen: { ...next.work.chosen, ...chosen }, options, wants, journeys }, dropped }
 }
+
+/** A file is read with limits, so what is over them is said here and never cut off in silence. */
+function checkSize({ decisions, places = {}, journeys = [], paths = [] }: TripSource) {
+  const over = [
+    [decisions.length, MAX_DECISIONS, 'decisions'],
+    ...decisions.map(({ id, options }) => [options.length, MAX_OPTIONS, `options for ${id}`] as const),
+    [Object.keys(places).length, MAX_PLACES, 'places'],
+    [journeys.length, MAX_JOURNEYS, 'journeys'],
+    [paths.length, MAX_JOURNEYS, 'paths'],
+  ] as const
+  for (const [count, most, what] of over)
+    if (count > most) throw Error(`This trip has ${count} ${what}. A file holds up to ${most}.`)
+}
+
+/** The most combinations one table may hold: the reader stops at this many, and a build past it would take minutes. */
+const MAX_COMBINATIONS = 50_000
 
 /** mulberry32: the same probes on every run, so a build is repeatable. */
 function randomFrom(seed: number) {
@@ -101,12 +141,21 @@ function randomFrom(seed: number) {
   }
 }
 
-export function buildTripOptions({ source, chosen, evaluate, previous, probes = 40, checks = 400 }: BuildInput): {
+export function buildTripOptions({
+  source,
+  chosen,
+  evaluate,
+  research = [],
+  previous,
+  probes = 40,
+  checks = 400,
+}: BuildInput): {
   trip: TripOptions
   dropped: string[]
   stats: { evaluated: number; checked: number; needs: Record<string, string[]> }
 } {
   const decisions = source.decisions
+  checkSize(source)
   for (const { id, options } of decisions)
     if (!options.some((option) => option.id === chosen[id])) throw Error(`The starting plan has no option for ${id}.`)
   const random = randomFrom(20270)
@@ -146,6 +195,13 @@ export function buildTripOptions({ source, chosen, evaluate, previous, probes = 
 
   const table = <T>(index: number, name: string): Lookup<T> => {
     const depends = decisions.filter(({ id }) => needs[index][name].has(id))
+    const combinations = depends.reduce((n, { options }) => n * options.length, 1)
+    if (combinations > MAX_COMBINATIONS)
+      throw Error(
+        `Day ${index + 1} ${name.replace('cost:', '')} changes with ${depends.map(({ id }) => id).join(', ')}: ` +
+          `${combinations} combinations, over ${MAX_COMBINATIONS}. Give costs that change with different decisions ` +
+          'their own names in `costs`, so each table depends on fewer.',
+      )
     const values: string[] = []
     const at = new Map<string, number>()
     const pick: Record<string, number> = {}
@@ -171,7 +227,9 @@ export function buildTripOptions({ source, chosen, evaluate, previous, probes = 
     }),
   )
 
-  const file = readTripOptions({
+  // Evaluating the days may have added to these.
+  checkSize(source)
+  let file = readTripOptions({
     ...source,
     format: TRIP_OPTIONS_FORMAT,
     version: TRIP_OPTIONS_VERSION,
@@ -198,6 +256,14 @@ export function buildTripOptions({ source, chosen, evaluate, previous, probes = 
     })
   }
 
+  if (research.length) {
+    const found = research.map((entry) => readResearch(entry, file))
+    const all = [...file.decisions, ...found]
+    const twice = all.find(({ id }, index) => all.findIndex((other) => other.id === id) !== index)
+    if (twice) throw Error(`Two decisions are called ${twice.id}. Give the research another id.`)
+    checkSize({ ...source, decisions: all })
+    file = { ...file, decisions: all }
+  }
   const old = previous === undefined ? null : readTripOptions(previous)
   const carried = old ? carryWork(old, file) : { work: file.work, dropped: [] }
   return {

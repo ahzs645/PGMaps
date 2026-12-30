@@ -1,10 +1,15 @@
+import { addResearch, readResearch, readResearchText, researchBrief } from './research'
+import { convertTo, fetchRates, readBankOfCanada, readEcb, shown, shownCurrency, usedCurrencies } from './currency'
+import { optionFit, tripFacts, unmetNeeds, workRule } from './rules'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { buildTripOptions } from './build'
+import { buildTripOptions, carryWork } from './build'
 import {
   addDecision,
   addNote,
   addOption,
+  addPlace,
+  addWay,
   cancelBooking,
   chooseAll,
   chooseOption,
@@ -12,11 +17,18 @@ import {
   recordBooking,
   removeDecision,
   removeOption,
+  removePlace,
+  removeWay,
   setAssumption,
   setDay,
+  setNeed,
   setParty,
   setPrice,
+  setRate,
   setStatus,
+  showIn,
+  takeRates,
+  wantPlace,
 } from './edits'
 import {
   GUIDE_FILE,
@@ -27,12 +39,42 @@ import {
   readPackageFiles,
   tripJson,
 } from './files'
-import { TRIP_OPTIONS_FILE, createTripOptions, readTripOptions, type TripOptions } from './model'
-import { unitSentence, unitsNeeded } from './party'
+import {
+  MAX_DECISIONS,
+  MAX_OPTIONS,
+  TRIP_OPTIONS_FILE,
+  createTripOptions,
+  readTripOptions,
+  type TripOptions,
+} from './model'
+import { groupsOf, partyOf, readSharing, sharingWords, unitSentence, unitsFor, unitsNeeded } from './party'
+import {
+  areaPlaces,
+  destinations,
+  kmBetween,
+  reach,
+  staysByReach,
+  tripStations,
+  wantedPlaces,
+  wayName,
+  waysBetween,
+} from './places'
 import { comparePartySizes, receiptCsv, tripBookings, tripReceipt } from './receipt'
 import { compareOptions, decisionApplies, resolveTrip, tripDeadlines, tripDecisions } from './resolve'
 import { sampleTrip } from './sample'
-import { describeBookings, describeDay, describeDecision, describePreview, describeTrip, tripMarkdown } from './summary'
+import {
+  describeArea,
+  describeBookings,
+  describeDay,
+  describeDecision,
+  describeGroups,
+  describePreview,
+  describeReceipt,
+  describeStations,
+  describeTrip,
+  describeWays,
+  tripMarkdown,
+} from './summary'
 import { toTrip } from './toTrip'
 
 const me = { by: 'Test', at: '2027-01-01T00:00:00.000Z' }
@@ -309,8 +351,9 @@ describe('how many are travelling', () => {
   })
 
   it('compares sizes round the one now, and any others asked for', () => {
-    expect(comparePartySizes(sample).map(({ party }) => party)).toEqual([1, 2, 3, 4])
-    expect(comparePartySizes(setParty(sample, 7, me)).map(({ party }) => party)).toEqual([6, 7, 8, 9])
+    // The number now comes twice: sharing as they do, and a room each.
+    expect(comparePartySizes(sample).map(({ party }) => party)).toEqual([1, 2, 2, 3, 4])
+    expect(comparePartySizes(setParty(sample, 7, me)).map(({ party }) => party)).toEqual([6, 7, 7, 8, 9])
     const [two, three] = comparePartySizes(sample, [2, 3])
     expect(two.total).toBe(resolveTrip(sample).total)
     expect(three).toMatchObject({ total: for_(3).total, units: [{ decision: 'stay', words: '2 rooms' }] })
@@ -395,7 +438,471 @@ describe('the receipt', () => {
   it('is in the plan in words and as a spreadsheet', () => {
     expect(tripMarkdown(setParty(sample, 3, me))).toMatch(/## Still to book[\s\S]*2 rooms[\s\S]*## Receipt\n\nFor 3\./)
     const csv = receiptCsv(sample).trim().split('\r\n')
-    expect(csv).toHaveLength(1 + tripReceipt(sample).days.reduce((n, day) => n + day.lines.length, 0) + 1)
-    expect(csv.at(-1)).toContain('Total for 2')
+    expect(csv).toHaveLength(1 + tripReceipt(sample).days.reduce((n, day) => n + day.lines.length, 0) + 2)
+    expect(csv.at(-2)).toContain('Total for 2: 1 couple')
+    expect(csv.at(-1)).toContain('Split evenly')
+  })
+})
+
+describe('who shares a room', () => {
+  const each = (trip: TripOptions) =>
+    Object.fromEntries(tripReceipt(trip).shares.map(({ size, perPerson }) => [size, perPerson]))
+
+  it('pairs people up unless told otherwise', () => {
+    expect([1, 2, 3, 4].map((people) => sharingWords(people))).toEqual([
+      '1 single',
+      '1 couple',
+      '1 couple and 1 single',
+      '2 couples',
+    ])
+    expect(sharingWords([3, 2, 1, 1])).toBe('1 group of 3, 1 couple and 2 singles')
+    expect([readSharing('4'), readSharing('2+1')]).toEqual([4, [2, 1]])
+    for (const wrong of ['', '2+', '0', '1.5', '60+60']) expect(() => readSharing(wrong)).toThrow(/Give a number/)
+    expect(setParty(sample, 3, me).work).toMatchObject({ party: 3 })
+    expect(setParty(sample, [1, 2], me).work.groups).toBeUndefined()
+    const friends = setParty(sample, [1, 1], me)
+    expect(friends.work.groups).toEqual([1, 1])
+    expect(again(friends)).toEqual(friends)
+    // Another friend sleeps alone too. Going back to couples is said with groups.
+    expect(groupsOf(setParty(friends, 3, me))).toEqual([1, 1, 1])
+    expect(groupsOf(setParty(friends, [2], me))).toEqual([2])
+    expect(partyOf(setParty(friends, [2], me))).toBe(2)
+    // Groups that do not add up to the party are not believed.
+    expect(readTripOptions({ ...sample, work: { groups: [2, 2] } }).work.groups).toBeUndefined()
+  })
+
+  it('counts rooms by group, pods by person and a cabin for everyone', () => {
+    expect([[2, 2], [2, 1, 1], [1, 1, 1, 1], [3, 1], [4]].map((groups) => unitsFor(groups, 2))).toEqual([2, 3, 4, 3, 2])
+    expect(unitsFor([1, 1, 1], 1)).toBe(3)
+    expect(unitsFor([1, 1, 1], 6)).toBe(1)
+    const lodging = (groups: number[]) =>
+      resolveTrip(setParty(sample, groups, me)).categories.find(({ category }) => category === 'Lodging')?.total
+    expect([[2], [1, 1], [2, 2], [1, 1, 1, 1]].map(lodging)).toEqual([360, 720, 720, 1440])
+  })
+
+  it('gives a couple what two alone would pay, and the single the rest', () => {
+    const two = tripReceipt(sample)
+    expect(two.shares).toMatchObject([{ size: 2, count: 1 }])
+    expect(two.shares[0].perPerson).toBeCloseTo(two.total / 2, 9)
+    // Fuel is for the whole car, so with nothing shared across groups the couple pays the same with a third along.
+    const three = setParty(sample, 3, me)
+    const fuel = 72
+    expect(each(three)[2]).toBeCloseTo((two.total - fuel) / 2 + fuel / 3, 9)
+    expect(each(three)[1] - each(three)[2]).toBeCloseTo(180, 9)
+    expect(tripReceipt(three).perPerson).toBeCloseTo(tripReceipt(three).total / 3, 1)
+  })
+
+  it('always adds up to the whole receipt, by category and by day', () => {
+    for (const groups of [[2, 2], [2, 1], [1, 1, 1], [3, 2, 2, 1], [5]])
+      for (const stay of ['hotel', 'cabin', 'campsite']) {
+        const trip = chooseOption(setParty(sample, groups, me), 'stay', stay, me)
+        const paid = recordBooking(trip, `stay/${stay}`, { price: 501, paid: 100 }, me)
+        for (const { total, shares, days } of [tripReceipt(trip), tripReceipt(paid)]) {
+          const all = (value: (share: (typeof shares)[number]) => number) =>
+            shares.reduce((n, share) => n + value(share) * share.size * share.count, 0)
+          expect(all(({ perPerson }) => perPerson)).toBeCloseTo(total, 6)
+          expect(all(({ categories }) => categories.reduce((n, item) => n + item.perPerson, 0))).toBeCloseTo(total, 6)
+          days.forEach((day, index) => expect(all((share) => share.days[index])).toBeCloseTo(day.total, 6))
+        }
+      }
+  })
+
+  it('keeps prices and bookings for the way people shared when they were made', () => {
+    const friends = setParty(sample, [1, 1], me)
+    const priced = setPrice(friends, 'stay/hotel', 500, me)
+    expect(priced.work.prices['stay/hotel']).toMatchObject({ '2x2': { amount: 500 } })
+    expect(again(priced)).toEqual(priced)
+    expect(resolveTrip(priced).total - resolveTrip(sample).total).toBe(140)
+    expect(resolveTrip(setParty(priced, [2], me)).total).toBe(resolveTrip(sample).total)
+    const booked = recordBooking(friends, 'stay/hotel', {}, me)
+    expect(booked.work.bookings['stay/hotel']).toMatchObject({ party: 2, units: 2, price: 720 })
+    expect(again(booked)).toEqual(booked)
+    expect(tripBookings(booked)[0]).toMatchObject({ state: 'booked', unitsToBook: 0 })
+    // One room booked for the couple is one short when they want a room each.
+    const couple = setParty(recordBooking(sample, 'stay/hotel', {}, me), [1, 1], me)
+    expect(tripBookings(couple)[0]).toMatchObject({ state: 'part', unitsToBook: 1, amount: 720, paid: 360 })
+  })
+
+  it('is said to agents and in the plan', () => {
+    const three = setParty(sample, 3, me)
+    expect(describeReceipt(three)).toMatchObject({
+      sharing: '1 couple and 1 single',
+      paidByRoom: [{ who: 'In a couple' }, { who: 'On your own' }],
+    })
+    expect(describeGroups(sample, [[1, 1]]).sizes[0]).toMatchObject({
+      sharing: '2 singles',
+      needs: { stay: '2 rooms' },
+    })
+    expect(tripMarkdown(three)).toMatch(/In a couple, each \| On your own, each/)
+  })
+})
+
+describe('places and ways', () => {
+  const AREA = 'Barkerville and Bowron'
+  const stay = (trip: TripOptions) => tripDecisions(trip)[0]
+
+  it('weighs stays by every place of the area, then only by the wanted ones', () => {
+    expect(wantedPlaces(sample, AREA).map(({ id }) => id)).toEqual(['barkerville', 'bowron', 'wells'])
+    const canoe = wantPlace(sample, 'bowron', true, me)
+    expect(again(canoe)).toEqual(canoe)
+    const far = staysByReach(canoe, stay(canoe))
+    expect(far.get('cabin')).toMatchObject({ average: 0, known: 1 })
+    // The one journey is known from the lake. It takes as long from town.
+    expect(far.get('campsite')).toMatchObject({ average: 35, known: 1 })
+    expect(far.get('hotel')?.to[0]).toMatchObject({ id: 'bowron' })
+    expect(far.get('hotel')?.to[0].how).not.toBe('known')
+    expect(wantPlace(canoe, 'bowron', false, me).work.wants).toEqual([])
+    expect(() => wantPlace(sample, 'moon', true, me)).toThrow(/No place/)
+  })
+
+  it('takes a new place into its area, and a new stay by what is next door', () => {
+    const { trip, id } = addPlace(sample, { name: 'Gold panning', at: [-121.516, 53.067] }, me)
+    expect(trip.work.places[id]).toMatchObject({ area: AREA, kind: 'sight' })
+    expect(trip.work.wants).toEqual([id])
+    expect(again(trip)).toEqual(trip)
+    expect(reach(trip, { place: 'bowron' }, id)).toMatchObject({ how: 'near', by: 'Barkerville' })
+    const near = addOption(trip, 'stay', { title: 'Guesthouse', price: 200, at: [-121.565, 53.1025] }, me).trip
+    const guest = staysByReach(near, stay(near)).get('guesthouse')
+    expect(guest?.to[0]).toMatchObject({ how: 'near', name: 'Gold panning' })
+    expect(guest?.average).toBeLessThan(25)
+    const gone = removePlace(trip, id, me)
+    expect(gone.work).toMatchObject({ places: {}, wants: [] })
+    expect(() => removePlace(sample, 'wells', me)).toThrow(/Only places added/)
+    expect(() => addPlace(sample, { name: 'Nowhere', at: [400, 0] }, me)).toThrow(/longitude/)
+    expect(kmBetween([-121.5669, 53.1019], [-121.5172, 53.0661])).toBeCloseTo(5.2, 0)
+  })
+
+  it('compares the ways between two places, with their time, fare and hours', () => {
+    const ways = waysBetween(sample, 'wells', 'barkerville')
+    expect(ways.map(({ journey }) => [wayName(journey), journey.minutes])).toEqual([
+      ['Car', 10],
+      ['Shuttle bus', 27],
+    ])
+    expect(waysBetween(sample, 'barkerville', 'wells').every(({ back }) => back)).toBe(true)
+    expect(describeWays(setParty(sample, 3, me), 'wells', 'barkerville').to).toBe('Barkerville')
+    expect(describeWays(setParty(sample, 3, me), 'wells', 'barkerville')).toMatchObject({
+      ways: [
+        {},
+        { fareEach: 6, fareForAll: 18, minutes: { walk: 5, wait: 10, ride: 12 }, departures: expect.any(Array) },
+      ],
+    })
+    expect(destinations(sample, 'wells').map(({ id }) => id)).toEqual(['barkerville', 'pg'])
+    expect(tripStations(sample)).toMatchObject([{ id: 'stop', lines: [{ name: 'Shuttle bus' }] }])
+    expect(describeStations(sample, AREA)).toMatchObject([{ name: 'Wells bus stop' }])
+    expect(describeWays(sample, 'wells', 'bowron')).toMatchObject({ ways: [], noneLookedUp: expect.any(String) })
+  })
+
+  it('adds a way, which the stays use, and takes it off again', () => {
+    const boat = { from: 'wells', to: 'bowron', title: 'Water taxi', minutes: 30, wait: 10, fare: 20, vehicle: 'boat' }
+    const { trip, id } = addWay(sample, { ...boat, vehicle: 'boat' }, me)
+    expect(again(trip)).toEqual(trip)
+    expect(waysBetween(trip, 'wells', 'bowron')[0].journey).toMatchObject({ title: 'Water taxi', fare: 20 })
+    expect(reach(trip, { place: 'wells' }, 'bowron')).toMatchObject({ minutes: 30, how: 'known', fare: 20 })
+    expect(removeWay(trip, id, me).work.journeys).toEqual([])
+    expect(() => addWay(sample, { ...boat, vehicle: 'boat', wait: 40 }, me)).toThrow(/minutes/)
+    expect(() => addWay(sample, { ...boat, vehicle: 'boat', to: 'moon' }, me)).toThrow(/No place/)
+    // A place that leaves the source takes what was built on it along, and says so.
+    const places = Object.fromEntries(Object.entries(sample.places).filter(([key]) => key !== 'bowron'))
+    const carried = carryWork(wantPlace(trip, 'bowron', true, me), { ...sample, places })
+    expect(carried.work).toMatchObject({ wants: [], journeys: [] })
+    expect(carried.dropped).toHaveLength(2)
+  })
+
+  it('tells agents about an area', () => {
+    const area = describeArea(sample, AREA)
+    expect(area.stays[0].closestFirst.map(({ averageMinutes }) => averageMinutes)).toEqual(
+      [...area.stays[0].closestFirst.map(({ averageMinutes }) => averageMinutes)].sort((a, b) => a - b),
+    )
+    expect(() => describeArea(sample, 'Mars')).toThrow(/Areas: Barkerville/)
+    expect(areaPlaces(sample, AREA).at(-1)?.kind).toBe('station')
+    expect(describeDecision(sample, stay(sample)).options[0]).toHaveProperty('toWantedPlaces')
+  })
+})
+
+describe('growing', () => {
+  const many = (decisions: number, options: number) =>
+    Array.from({ length: decisions }, (_, d) => ({
+      id: `d${d}`,
+      title: `Decision ${d}`,
+      kind: 'other' as const,
+      options: Array.from({ length: options }, (_, o) => ({ id: `o${o}`, title: `Option ${o}` })),
+    }))
+  const build = (decisions: number, options: number) =>
+    buildTripOptions({
+      source: { id: 'big', title: 'Big', startDate: '2027-01-01', decisions: many(decisions, options) },
+      chosen: Object.fromEntries(many(decisions, options).map(({ id }) => [id, 'o0'])),
+      evaluate: (chosen) => [
+        {
+          plan: { title: 'Day', timeline: [] },
+          costs: {
+            all: Object.values(chosen).map((option, i) => ({
+              category: 'Other',
+              label: `Cost ${i}`,
+              amount: Number(option.slice(1)),
+            })),
+          },
+        },
+      ],
+      probes: 2,
+      checks: 5,
+    })
+
+  it('says what is over a limit and drops nothing in silence', () => {
+    expect(() => build(MAX_DECISIONS + 1, 1)).toThrow(/61 decisions. A file holds up to 60/)
+    expect(() => build(1, MAX_OPTIONS + 1)).toThrow(/81 options for d0/)
+    expect(() => build(5, 12)).toThrow(/Day 1 all changes with d0, d1.*248832 combinations/)
+    expect(build(3, 10).trip.decisions).toHaveLength(3)
+  })
+
+  it('keeps every added option and decision in the total, the bookings and the receipt', () => {
+    let trip = sample
+    for (let i = 0; i < 20; i++) {
+      const added = addDecision(trip, { title: `Extra ${i}`, kind: 'transport', day: i % 3 }, me)
+      trip = added.trip
+      for (let o = 0; o < 10; o++)
+        trip = addOption(trip, added.decision.id, { title: `Way ${o}`, price: 10 + o }, me).trip
+      trip = chooseOption(trip, added.decision.id, 'way-5', me)
+    }
+    const total = resolveTrip(sample).total + 20 * 15
+    expect(resolveTrip(trip).total).toBe(total)
+    expect(tripReceipt(trip).total).toBe(total)
+    expect(tripBookings(trip)).toHaveLength(22)
+    expect(again(trip)).toEqual(trip)
+    expect(tripReceipt(trip).shares[0].perPerson).toBeCloseTo(total / 2, 6)
+  })
+})
+
+describe('research and prices that follow the trip', () => {
+  const plan = (id: string, gb: number, amount: number, every: number, more = {}) => ({
+    id,
+    title: id,
+    gives: { data: { amount: gb, per: 'days', every }, number: false },
+    rules: [{ label: id, amount, per: 'days', every, ...more }],
+  })
+  const research = {
+    format: 'trip-research',
+    version: 1,
+    id: 'phone',
+    title: 'Phone and data',
+    kind: 'other',
+    category: 'Phone and data',
+    needs: [
+      { id: 'data', label: 'Data each', amount: 1, per: 'days', unit: 'GB' },
+      { id: 'number', label: 'Local number', wish: true },
+    ],
+    options: [
+      plan('small', 2, 8, 30),
+      plan('month', 20, 20, 30),
+      plan('days', 5, 4, 2),
+      {
+        id: 'mix',
+        title: 'One voice line',
+        gives: { data: 'unlimited', number: true },
+        rules: [
+          { label: 'Voice', amount: 60, who: 'party' },
+          { label: 'Data', amount: 20, who: 'others' },
+        ],
+      },
+      { id: 'town', title: 'Hotel wifi', rules: [{ label: 'Wifi', amount: 5, per: 'nights:Barkerville and Bowron' }] },
+    ],
+  }
+  const found = addResearch(sample, research, me).trip
+  const phone = (trip: TripOptions) => tripDecisions(trip).find(({ id }) => id === 'phone')!
+  const price = (trip: TripOptions, option: string) =>
+    resolveTrip(chooseOption(trip, 'phone', option, me)).categories.find(
+      ({ category }) => category === 'Phone and data',
+    )?.total
+
+  it('prices options from the days, the nights and the people of the trip', () => {
+    expect(Object.fromEntries(tripFacts(sample).map(({ id, value }) => [id, value]))).toEqual({
+      days: 3,
+      nights: 2,
+      people: 2,
+      'nights:Barkerville and Bowron': 2,
+    })
+    expect(['small', 'month', 'days', 'mix', 'town'].map((id) => price(found, id))).toEqual([16, 40, 16, 80, 20])
+    const three = setParty(found, 3, me)
+    expect(['month', 'days', 'mix'].map((id) => price(three, id))).toEqual([60, 24, 100])
+    expect(['days', 'mix'].map((id) => price({ ...found, dayCount: 5 }, id))).toEqual([24, 80])
+    expect(price(setParty(found, 1, me), 'mix')).toBe(60)
+    const voice = chooseOption(three, 'phone', 'mix', me)
+    const { shares, total } = tripReceipt(voice)
+    expect(shares.reduce((n, share) => n + share.perPerson * share.size * share.count, 0)).toBeCloseTo(total, 6)
+    expect(resolveTrip(voice).undecided).toEqual([])
+  })
+
+  it('changes other currencies at the trip’s rate, or the rule’s', () => {
+    const trip = { ...sample, exchange: { currency: 'USD', rate: 1.4 } }
+    expect(workRule(trip, { label: 'a', amount: 10, currency: 'USD' }).amount).toBe(28)
+    expect(workRule(sample, { label: 'a', amount: 10, currency: 'EUR', rate: 1.6 }).amount).toBe(32)
+    const euros = { ...research, options: [plan('a', 1, 1, 1, { currency: 'EUR' })] }
+    expect(() => readResearch(euros, sample)).toThrow(/what 1 EUR costs in CAD/)
+  })
+
+  it('holds options against what each person needs, and lets people change it', () => {
+    const unmet = (trip: TripOptions) =>
+      phone(trip)
+        .options.filter((option) => unmetNeeds(trip, phone(trip), option).length)
+        .map(({ id }) => id)
+    expect(unmet(found)).toEqual(['small', 'town'])
+    expect(optionFit(found, phone(found), phone(found).options[0]).map(({ words }) => words)).toEqual([
+      '2 GB of 3 GB',
+      'No',
+    ])
+    const more = setNeed(found, 'phone', 'data', 8, me)
+    expect(unmet(more)).toEqual(['small', 'month', 'days', 'town'])
+    expect(again(more)).toEqual(more)
+    expect(() => setNeed(found, 'phone', 'number', 1, me)).toThrow(/no amount/)
+  })
+
+  it('books and prices a researched option like any other', () => {
+    const taken = recordBooking(chooseOption(found, 'phone', 'month', me), 'phone/month', { price: 38, paid: 38 }, me)
+    expect(price(taken, 'month')).toBe(38)
+    expect(tripBookings(taken).find(({ key }) => key === 'phone/month')).toMatchObject({ state: 'booked' })
+    expect(price(cancelBooking(taken, 'phone/month', me), 'month')).toBe(40)
+    expect(again(found)).toEqual(found)
+  })
+
+  it('takes newer research over the old and keeps the choice', () => {
+    const chosen = chooseOption(found, 'phone', 'month', me)
+    const cheaper = { ...research, options: [plan('month', 20, 15, 30), plan('new', 9, 9, 30)] }
+    const next = addResearch(chosen, cheaper, me)
+    expect(next).toMatchObject({ updated: true, options: 2, dropped: undefined })
+    expect(price(next.trip, 'month')).toBe(30)
+    const gone = addResearch(chosen, { ...research, options: [plan('new', 9, 9, 30)] }, me)
+    expect(gone.dropped).toMatch(/month/)
+    expect(gone.trip.work.chosen.phone).toBeUndefined()
+    // For a decision of the file it only adds.
+    const cabins = {
+      ...research,
+      id: 'stay',
+      kind: 'stay',
+      needs: undefined,
+      options: [{ id: 'hut', title: 'Hut', rules: [{ label: 'Hut', amount: 50, per: 'nights', who: 'party' }] }],
+    }
+    const hut = chooseOption(addResearch(sample, cabins, me).trip, 'stay', 'hut', me)
+    expect(resolveTrip(hut).categories.find(({ category }) => category === 'Phone and data')).toBeUndefined()
+    expect(
+      resolveTrip(hut)
+        .days.flatMap(({ costs }) => costs)
+        .find(({ label }) => label.startsWith('Hut'))?.amount,
+    ).toBe(100)
+  })
+
+  it('says everything that is wrong at once and changes nothing', () => {
+    const wrong = {
+      ...research,
+      options: [
+        { title: 'No price' },
+        plan('moon', 1, 1, 1, { per: 'moons' }),
+        { ...plan('odd', 1, 1, 1), gives: { colour: true } },
+      ],
+    }
+    expect(() => addResearch(sample, wrong, me)).toThrow(/No price: give it rules.*moon.*Count by days.*gives\.colour/)
+    expect(() => readResearch({}, sample)).toThrow(/trip-research/)
+  })
+
+  it('briefs any agent, whose answer goes straight in', () => {
+    const brief = researchBrief(sample, 'eSIM')
+    expect(brief).toContain('`nights:Barkerville and Bowron`: 2')
+    expect(brief).toMatch(/- 2 travelling: 1 couple/)
+    // The example in the brief is itself a valid answer.
+    expect(readResearch(readResearchText(brief), sample).options).toHaveLength(2)
+    expect(readResearchText('Here you go: {"a": 1} Enjoy')).toEqual({ a: 1 })
+    expect(() => readResearchText('nothing')).toThrow(/no JSON/)
+  })
+
+  it('comes with a built file, and gives way when the source brings it too', () => {
+    const { trip } = buildTripOptions({
+      source: { id: 'x', title: 'X', startDate: '2027-01-01', decisions: [] },
+      chosen: {},
+      evaluate: () => [{ plan: { title: 'Day', timeline: [] }, costs: {} }],
+      research: [{ ...research, options: research.options.slice(0, 2) }],
+    })
+    expect(trip.decisions).toMatchObject([{ id: 'phone', options: [{}, {}] }])
+    const mine = chooseOption(found, 'phone', 'month', me)
+    const { work } = carryWork(mine, { ...sample, decisions: [...sample.decisions, trip.decisions[0]] })
+    expect(work).toMatchObject({ decisions: [], chosen: { phone: 'month' } })
+    expect(work.options.phone.map(({ id }) => id)).toEqual(['days', 'mix', 'town'])
+  })
+})
+
+describe('money in other currencies', () => {
+  const table = { worth: { CAD: 1, JPY: 0.008, USD: 1.4 }, date: '2030-01-02', by: 'A bank' }
+  const rated = () => takeRates(sampleTrip(), table, '2030-01-02')
+
+  it('keeps a price as it was found and follows the rate', () => {
+    const trip = setPrice(rated(), 'stay/cabin', 100, me, { currency: 'USD' })
+    expect(Object.values(trip.work.prices['stay/cabin'])[0]).toMatchObject({ amount: 100, currency: 'USD', rate: 1.4 })
+    const price = (at: TripOptions) =>
+      compareOptions(at, tripDecisions(at)[0]).find(({ option }) => option.id === 'cabin')?.own
+    const before = price(trip)!
+    const after = price(setRate(trip, 'USD', 1.5, me))!
+    expect(after - before).toBeCloseTo(10)
+    // A file read where no rates are known still has the one the price was saved with.
+    const alone = { ...trip, work: { ...trip.work, rates: undefined } }
+    expect(price(readTripOptions(JSON.parse(tripJson(alone))))).toBe(before)
+  })
+
+  it('books and adds options in another currency', () => {
+    const booked = recordBooking(rated(), 'stay/hotel', { price: 200, paid: 50, currency: 'USD' }, me)
+    const line = tripBookings(booked).find(({ key }) => key === 'stay/hotel')
+    expect(line).toMatchObject({ amount: 280, paid: 70 })
+    const added = addOption(rated(), 'stay', { title: 'Lodge', price: 10_000, currency: 'JPY' }, me)
+    expect(added.option.costs).toMatchObject([{ amount: 10_000, currency: 'JPY' }])
+    expect(compareOptions(added.trip, tripDecisions(added.trip)[0]).at(-1)?.option.title).toBe('Lodge')
+    expect(usedCurrencies(added.trip)).toContain('JPY')
+    expect(() => setPrice(rated(), 'stay/hotel', 5, me, { currency: 'CHF' })).toThrow(/No rate for CHF/)
+  })
+
+  it('shows everything in another currency without touching a price', () => {
+    const trip = showIn(rated(), 'JPY', me)
+    expect(shownCurrency(trip)).toBe('JPY')
+    expect(resolveTrip(trip).total).toBe(resolveTrip(rated()).total)
+    expect(shown(trip, 8)).toBe('¥1,000')
+    expect(convertTo(trip, 8, 'CAD')).toBe(8)
+    expect(receiptCsv(trip)).toContain('Amount (JPY)')
+    expect(tripMarkdown(trip)).toContain('1 JPY = 0.008 CAD, A bank, 2030-01-02')
+    expect(showIn(trip, 'CAD', me).work.show).toBeUndefined()
+    expect(() => showIn(trip, 'CHF', me)).toThrow(/No rate/)
+  })
+
+  it('leaves a rate set by hand alone until it is given back', () => {
+    const mine = setRate(rated(), 'USD', 1.5, me)
+    const log = mine.work.log.length
+    const later = takeRates(mine, { ...table, worth: { ...table.worth, USD: 1.3, JPY: 0.009 } }, '2030-01-03')
+    expect(later.work.rates).toMatchObject({ USD: { rate: 1.5, set: true }, JPY: { rate: 0.009 } })
+    expect(later.work.log).toHaveLength(log)
+    expect(setRate(later, 'USD', null, me).work.ratesOn).toBeUndefined()
+    expect(() => setRate(later, 'CAD', 2, me)).toThrow()
+    expect(() => setRate(later, 'USD', 0, me)).toThrow()
+  })
+
+  it('reads the daily rates, and goes to the second source when the first fails', async () => {
+    const bank = {
+      observations: [
+        { d: '2030-01-02', FXUSDCAD: { v: '1.4' }, FXJPYCAD: { v: '0.008' } },
+        { d: '2022-04-30', FXRUBCAD: { v: '0.018' } },
+      ],
+    }
+    expect(readBankOfCanada(bank)).toMatchObject({ date: '2030-01-02', worth: { CAD: 1, USD: 1.4, JPY: 0.008 } })
+    expect(readBankOfCanada(bank).worth.RUB).toBeUndefined()
+    const ecb = { base: 'CAD', date: '2030-01-02', rates: { USD: 0.5 } }
+    expect(readEcb(ecb).worth).toEqual({ CAD: 1, USD: 2 })
+    const asked: string[] = []
+    const table = await fetchRates((url) => {
+      asked.push(url)
+      return Promise.resolve({ ok: asked.length > 1, json: () => Promise.resolve(ecb) })
+    }, 'USD')
+    expect([asked.length, table.by]).toEqual([2, 'European Central Bank'])
+    // In a trip counted in dollars a Canadian one costs half of one.
+    expect(takeRates({ ...sampleTrip(), currency: 'USD' }, table).work.rates?.CAD.rate).toBe(0.5)
+    await expect(fetchRates(() => Promise.reject(Error('offline')), 'CAD')).rejects.toThrow('offline')
+  })
+
+  it('reads the one rate of an older file as set by hand', () => {
+    const old = { ...sampleTrip(), exchange: { currency: 'USD', rate: 1.3 } }
+    const read = readTripOptions({ ...old, work: { ...old.work, rate: 1.45 } })
+    expect(read.work.rates).toMatchObject({ USD: { rate: 1.45, set: true } })
   })
 })

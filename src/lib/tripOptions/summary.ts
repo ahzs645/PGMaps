@@ -1,9 +1,36 @@
 /** A trip in words: Markdown that travels in the package, and the plain records an agent reads. Pure and DOM-free. */
-import { converted, duration, money, shortDate, signed } from './format'
+import { alsoIn, rateWords, readAlso } from './currency'
+import { duration, money, shortDate, signed } from './format'
 import type { TripDecision, TripOption, TripOptions } from './model'
 import { optionName } from './edits'
-import { partyOf, bookingOf, unitSentence, unitsNeeded } from './party'
-import { STATUS_WORDS, comparePartySizes, tripBookings, tripReceipt, unitsInWords, type BookingLine } from './receipt'
+import { partyOf, bookingOf, groupsOf, sharingWords, unitSentence, unitsNeeded, type Sharing } from './party'
+import {
+  areaOf,
+  areaPlaces,
+  destinations,
+  minutesBy,
+  placeOf,
+  reach,
+  staysByReach,
+  tripAreas,
+  tripPlaces,
+  tripStations,
+  wantedPlaces,
+  wayName,
+  waysBetween,
+  type StayReach,
+  type Way,
+} from './places'
+import { optionFit, tripFacts, unmetNeeds, workRule } from './rules'
+import {
+  STATUS_WORDS,
+  comparePartySizes,
+  shareWords,
+  tripBookings,
+  tripReceipt,
+  unitsInWords,
+  type BookingLine,
+} from './receipt'
 import {
   compareOptions,
   decisionApplies,
@@ -24,6 +51,7 @@ const heading = (cells: string[]) => [row(cells), `|${cells.map(() => ' --- |').
 export function tripMarkdown(trip: TripOptions): string {
   const now = resolveTrip(trip)
   const cash = (amount: number) => money(amount, trip.currency)
+  const also = alsoIn(trip)
   const decisions = tripDecisions(trip)
   const nameOf = (id: string) => decisions.find((decision) => decision.id === id)?.title ?? id
   const lines = [
@@ -40,14 +68,15 @@ export function tripMarkdown(trip: TripOptions): string {
     '',
     '## Budget',
     '',
-    ...heading(['', trip.currency, ...(trip.exchange ? [trip.exchange.currency] : [])]),
+    ...heading(['', trip.currency, ...(also ? [also] : [])]),
     ...[
       ...now.categories.map(({ category, total }) => [category, total] as const),
       ['Total', now.total] as const,
       ['Already paid', now.paid] as const,
       ['Still to pay', now.remaining] as const,
       ['Reserve', now.reserve] as const,
-    ].map(([label, amount]) => row([label, cash(amount), ...(trip.exchange ? [converted(trip, amount)] : [])])),
+    ].map(([label, amount]) => row([label, cash(amount), ...(also ? [readAlso(trip, amount, also)] : [])])),
+    ...(also ? ['', `${rateWords(trip, also)}.`] : []),
     '',
     '## Decisions',
     '',
@@ -105,13 +134,52 @@ export function tripMarkdown(trip: TripOptions): string {
     ),
     row(['', '**Total**', ...[receipt.total, receipt.paid, receipt.seen, receipt.estimated].map(cash)]),
     '',
-    `${cash(receipt.perPerson)} each. ${cash(receipt.perDay)} a day for everyone, ${cash(receipt.perPersonPerDay)} a day each.`,
+    `Split evenly: ${cash(receipt.perPerson)} each, ${cash(receipt.perPersonPerDay)} a day. ${cash(receipt.perDay)} a day for everyone.`,
     '',
-    ...heading(['Travelling', 'Total', 'Each', 'A day', 'To sleep in']),
+    `Paid by who shares a room (${sharingWords(receipt.groups)}):`,
+    '',
+    ...heading(['', ...receipt.shares.map(({ size }) => `${shareWords(size)}, each`)]),
+    ...now.categories.map(({ category }) =>
+      row([
+        category,
+        ...receipt.shares.map(({ categories }) =>
+          cash(Math.round(categories.find((item) => item.category === category)?.perPerson ?? 0)),
+        ),
+      ]),
+    ),
+    row(['**Whole trip**', ...receipt.shares.map(({ perPerson }) => cash(Math.round(perPerson)))]),
+    row(['A day', ...receipt.shares.map(({ perPersonPerDay }) => cash(Math.round(perPersonPerDay)))]),
+    '',
+    ...heading(['Travelling', 'Total', 'Each, split evenly', 'Each, by room', 'A day', 'To sleep in']),
     ...comparePartySizes(trip).map((size) =>
-      row([String(size.party), cash(size.total), cash(size.perPerson), cash(size.perDay), unitsInWords(size.units)]),
+      row([
+        `${size.party}: ${sharingWords(size.groups)}`,
+        cash(size.total),
+        cash(size.perPerson),
+        size.shares
+          .map((share) => `${shareWords(share.size).toLowerCase()} ${cash(Math.round(share.perPerson))}`)
+          .join(', '),
+        cash(size.perDay),
+        unitsInWords(size.units),
+      ]),
     ),
   )
+  const areas = tripAreas(trip).filter((area) => trip.work.wants.some((id) => tripPlaces(trip)[id]?.area === area))
+  if (areas.length) lines.push('', '## Places we want to go')
+  for (const area of areas)
+    lines.push(
+      '',
+      `### ${area}`,
+      '',
+      ...wantedPlaces(trip, area).map(({ name, note }) => `- ${name}${note ? `: ${note}` : ''}`),
+      ...decisions
+        .filter((decision) => decision.kind === 'stay' && areaOf(trip, decision) === area)
+        .flatMap((decision) => {
+          const option = findOption(decision, now.chosen[decision.id])
+          const far = option && staysByReach(trip, decision).get(option.id)
+          return far ? ['', `${option.title}: ${reachSentence(far)}`] : []
+        }),
+    )
   if (trip.work.notes.length)
     lines.push(
       '',
@@ -124,6 +192,10 @@ export function tripMarkdown(trip: TripOptions): string {
     )
   return lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n'
 }
+
+/** "24 min on average to 9 places, 58 min to the farthest, Meiji Shrine." */
+export const reachSentence = ({ average, farthest, to }: StayReach) =>
+  `${duration(average)} on average to ${to.length} ${to.length === 1 ? 'place' : 'places'}, ${duration(farthest.minutes)} to the farthest, ${farthest.name}.`
 
 function bookingWords(trip: TripOptions, item: BookingLine): string {
   const cash = (amount: number) => money(amount, trip.currency)
@@ -153,7 +225,7 @@ const totals = (trip: TripOptions, now: ResolvedTrip) => ({
   reserve: now.reserve,
   totalWithReserve: now.withReserve,
   byCategory: Object.fromEntries(now.categories.map(({ category, total }) => [category, total])),
-  ...(trip.exchange ? { totalRead: converted(trip, now.total) } : {}),
+  ...(alsoIn(trip) ? { totalRead: readAlso(trip, now.total), rate: rateWords(trip, alsoIn(trip) ?? '') } : {}),
   travelTime: duration(now.travelMinutes),
 })
 
@@ -166,6 +238,7 @@ export function describeTrip(trip: TripOptions) {
     startDate: trip.startDate || null,
     days: trip.dayCount,
     party: now.party,
+    sharing: { groups: now.groups, words: sharingWords(now.groups) },
     pricesAreFor: trip.party,
     pricesChecked: trip.checked,
     budget: totals(trip, now),
@@ -197,6 +270,12 @@ export function describeTrip(trip: TripOptions) {
       .map(({ key, title, state }) => ({ key, title, state })),
     deadlines: tripDeadlines(trip),
     presets: trip.presets.map(({ id, title, note }) => ({ id, title, note })),
+    facts: Object.fromEntries(tripFacts(trip).map(({ id, value }) => [id, value])),
+    areas: tripAreas(trip).map((area) => ({
+      area,
+      places: areaPlaces(trip, area).length,
+      wanted: areaPlaces(trip, area).filter(({ wanted }) => wanted).length,
+    })),
     scenarios: trip.scenarios.length,
     notes: trip.work.notes.length,
   }
@@ -209,8 +288,21 @@ const describeOption = ({ photos, set: _set, costs: _costs, booked: _booked, ...
 
 const words = (needed: ReturnType<typeof unitsNeeded>) => (needed ? unitSentence(needed) : undefined)
 
+const describeReach = ({ average, farthest, to, known }: StayReach) => ({
+  averageMinutes: average,
+  farthest: `${farthest.name}, ${farthest.minutes} min`,
+  lookedUp: `${known} of ${to.length}`,
+  oneWayMinutes: Object.fromEntries(
+    to.map(({ name, minutes, how, by }) => [
+      name,
+      how === 'known' ? minutes : `about ${minutes}${by ? `, by ${by}` : ', guessed from the distance'}`,
+    ]),
+  ),
+})
+
 export function describeDecision(trip: TripOptions, decision: TripDecision) {
   const marks = trip.work.marks[decision.id] ?? {}
+  const far = staysByReach(trip, decision)
   return {
     id: decision.id,
     title: decision.title,
@@ -233,6 +325,18 @@ export function describeDecision(trip: TripOptions, decision: TripDecision) {
         tripTotal: total,
         changeInTotal: change,
         changeInTravelMinutes: travelChange,
+        ...(option.rules
+          ? { pricedAs: option.rules.map((rule) => `${rule.label}: ${workRule(trip, rule).words}`) }
+          : {}),
+        ...(decision.needs
+          ? {
+              needs: Object.fromEntries(
+                optionFit(trip, decision, option).map(({ need, words }) => [need.label, words]),
+              ),
+              unmet: unmetNeeds(trip, decision, option).map(({ need }) => need.label),
+            }
+          : {}),
+        ...(far.has(option.id) ? { toWantedPlaces: describeReach(far.get(option.id)!) } : {}),
       }),
     ),
     consideredElsewhere: decision.considered?.map(({ photos: _photos, ...item }) => item),
@@ -309,23 +413,111 @@ export function describeBookings(trip: TripOptions) {
 
 /** The bill, by day, with how sure each amount is. */
 export function describeReceipt(trip: TripOptions) {
-  const { days, ...receipt } = tripReceipt(trip)
+  const { days, shares, groups, perPerson, perPersonPerDay, ...receipt } = tripReceipt(trip)
   return {
     ...receipt,
+    sharing: sharingWords(groups),
+    splitEvenly: { perPerson, perPersonPerDay },
+    // Rooms paid by who sleeps in them, everything else each their own.
+    paidByRoom: shares.map((share) => ({
+      who: shareWords(share.size),
+      groups: share.count,
+      perPerson: Math.round(share.perPerson),
+      perPersonPerDay: Math.round(share.perPersonPerDay),
+      perGroup: Math.round(share.perGroup),
+      perPersonByCategory: Object.fromEntries(
+        share.categories.map(({ category, perPerson: amount }) => [category, Math.round(amount)]),
+      ),
+    })),
     days: days.map(({ index, lines, ...day }) => ({
       ...day,
       day: index === null ? null : index + 1,
-      lines: lines.map(({ status, guess: _guess, ...line }) => ({ ...line, status: STATUS_WORDS[status] })),
+      lines: lines.map(({ status, guess: _guess, covers: _covers, ...line }) => ({
+        ...line,
+        status: STATUS_WORDS[status],
+      })),
     })),
   }
 }
 
-export const describeGroups = (trip: TripOptions, sizes?: number[]) => ({
+export const describeGroups = (trip: TripOptions, sizes?: Sharing[]) => ({
   currency: trip.currency,
   pricesAreFor: trip.party,
-  now: partyOf(trip),
-  sizes: comparePartySizes(trip, sizes).map(({ units, ...size }) => ({
+  now: { people: partyOf(trip), sharing: sharingWords(groupsOf(trip)) },
+  sizes: comparePartySizes(trip, sizes).map(({ units, groups, shares, perPerson, ...size }) => ({
     ...size,
+    sharing: sharingWords(groups),
+    splitEvenlyEach: perPerson,
+    paidByRoomEach: Object.fromEntries(shares.map((share) => [shareWords(share.size), Math.round(share.perPerson)])),
     needs: Object.fromEntries(units.map(({ decision, words }) => [decision, words])),
   })),
 })
+
+/** An area: what there is, what is wanted, and how each stay sits to it. */
+export function describeArea(trip: TripOptions, area: string) {
+  const places = areaPlaces(trip, area)
+  if (!places.length && !tripAreas(trip).includes(area))
+    throw Error(`No area "${area}". Areas: ${tripAreas(trip).join(', ') || 'none yet'}.`)
+  const picked = places.some(({ wanted }) => wanted)
+  return {
+    area,
+    places: places.map(({ photo: _photo, area: _area, ...place }) => place),
+    staysAreWeighedBy: picked ? 'the wanted places' : 'every place but the stations, as none is picked',
+    stays: tripDecisions(trip)
+      .filter((decision) => decision.kind === 'stay' && areaOf(trip, decision) === area)
+      .map((decision) => {
+        const far = staysByReach(trip, decision)
+        return {
+          decision: decision.id,
+          closestFirst: decision.options
+            .flatMap((option) => {
+              const found = far.get(option.id)
+              return found ? [{ option: option.id, name: option.title, ...describeReach(found) }] : []
+            })
+            .sort((a, b) => a.averageMinutes - b.averageMinutes),
+        }
+      }),
+  }
+}
+
+const describeWay = (trip: TripOptions, { journey, back }: Way) => ({
+  way: wayName(journey),
+  id: journey.id,
+  oneWayMinutes: journey.minutes,
+  minutes: minutesBy(journey),
+  fareEach: journey.fare,
+  fareForAll: journey.fare === undefined ? undefined : journey.fare * partyOf(trip),
+  departures: journey.departures,
+  note: journey.note,
+  url: journey.url,
+  ...(back ? { workedOutTheOtherWay: true } : {}),
+  steps: journey.steps.map(({ label, minutes }) => `${minutes} min: ${label}`),
+})
+
+/** Every way from one place to another, or without the second, the quickest way to everywhere known. */
+export function describeWays(trip: TripOptions, from: string, to?: string) {
+  const start = { from: placeOf(trip, from).name, currency: trip.currency }
+  if (!to)
+    return {
+      ...start,
+      to: destinations(trip, from).map(({ id, place, ways }) => ({
+        id,
+        name: place.name,
+        ways: ways.length,
+        quickest: `${ways[0].journey.minutes} min, ${wayName(ways[0].journey)}`,
+      })),
+    }
+  const ways = waysBetween(trip, from, to)
+  const guess = ways.length ? null : reach(trip, { place: from }, to)
+  return {
+    ...start,
+    to: placeOf(trip, to).name,
+    ways: ways.map((way) => describeWay(trip, way)),
+    ...(guess ? { noneLookedUp: `About ${guess.minutes} min${guess.by ? `, by ${guess.by}` : ''}` } : {}),
+  }
+}
+
+export const describeStations = (trip: TripOptions, area?: string) =>
+  tripStations(trip)
+    .filter(({ place }) => !area || place.area === area)
+    .map(({ id, place, lines }) => ({ id, name: place.name, area: place.area, lines: lines.map(({ name }) => name) }))

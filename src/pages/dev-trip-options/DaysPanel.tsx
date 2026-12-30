@@ -69,9 +69,7 @@ export function DaysPanel({
                   Day {day.index + 1}
                   {day.date && ` · ${shortDate(day.date)}`}
                 </span>
-                {!!receipt.days[day.index].total && (
-                  <Money amount={receipt.days[day.index].total} currency={trip.currency} />
-                )}
+                {!!receipt.days[day.index].total && <Money trip={trip} amount={receipt.days[day.index].total} />}
               </span>
               <span className="block text-sm font-medium">{day.plan?.title || 'Nothing planned'}</span>
               {!!day.plan?.timeline.length && <DayBar day={day} />}
@@ -139,7 +137,7 @@ function DayDetail({
       })}
       {!!lines.length && (
         <div className="border-t pt-2">
-          <ReceiptLines lines={lines} currency={trip.currency} />
+          <ReceiptLines lines={lines} trip={trip} />
         </div>
       )}
       <div className="flex gap-2">

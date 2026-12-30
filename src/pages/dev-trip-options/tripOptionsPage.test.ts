@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { addOption, markOption } from '@/lib/tripOptions/edits'
+import { addOption, markOption, takeRates } from '@/lib/tripOptions/edits'
 import type { TripOptions } from '@/lib/tripOptions/model'
 import { compareOptions, resolveTrip, tripDecisions } from '@/lib/tripOptions/resolve'
 import { sampleTrip } from '@/lib/tripOptions/sample'
 import { groupRows } from './DecisionPanel'
 import { readLines } from './DaysPanel'
-import { boundsOf, dayLines, optionPins, placePins, tripLines } from './mapContent'
+import { boundsOf, dayLines, optionPins, placePins, priceLabels, tripLines, type OptionPin } from './mapContent'
 import { optionRows, tableSources } from './tables'
 import { tripOptionsTools, type ToolHost } from './useTripOptionsTools'
 
@@ -18,6 +18,10 @@ function session(start: TripOptions | null = sampleTrip()) {
     kept: state.trip ? [{ id: state.trip.id, title: state.trip.title, updatedAt: '' }] : [],
     edit: (change) => Promise.resolve((state.trip = change(state.trip!))),
     show,
+    updateRates: () => {
+      state.trip = takeRates(state.trip!, { worth: { CAD: 1, USD: 1.4 }, date: '2030-01-02', by: 'A bank' })
+      return Promise.resolve(state.trip)
+    },
     open: vi.fn(),
     start: (trip) => {
       state.trip = trip
@@ -87,7 +91,10 @@ describe('WebMCP tools', () => {
   it('works out rooms and the bill for any party, and records bookings', async () => {
     const { state, call, show } = session()
     const groups = await call('trip_compare_group_sizes', { sizes: [2, 5] })
-    expect(groups).toMatchObject({ now: 2, sizes: [{ party: 2 }, { party: 5, needs: { stay: '3 rooms' } }] })
+    expect(groups).toMatchObject({
+      now: { people: 2, sharing: '1 couple' },
+      sizes: [{ party: 2 }, { party: 5, needs: { stay: '3 rooms' } }],
+    })
     expect(state.trip?.work.party).toBeUndefined()
     expect(await call('trip_set_party', { people: 5 })).toMatchObject({ needs: { stay: '3 rooms' } })
     await call('trip_set_price', { key: 'stay/hotel', amount: 800 })
@@ -103,6 +110,69 @@ describe('WebMCP tools', () => {
     expect(await call('trip_list_bookings')).toMatchObject({ booked: [] })
     await expect(call('trip_set_party', { people: 0 })).rejects.toThrow(/1 to 100/)
     await expect(call('trip_compare_group_sizes', { sizes: ['two'] })).rejects.toThrow()
+  })
+
+  it('sets who shares a room, and says what each pays', async () => {
+    const { call } = session()
+    const set = await call('trip_set_party', { sharing: [2, 1] })
+    const each = set.paidByRoomEach as Record<string, number>
+    expect(each['On your own']).toBeGreaterThan(each['In a couple'])
+    const groups = await call('trip_compare_group_sizes', { sizes: [[2, 2], 4] })
+    const [couples, four] = groups.sizes as { total: number }[]
+    expect(couples.total).toBe(four.total)
+    await expect(call('trip_set_party', { sharing: [2.5] })).rejects.toThrow(/group sizes/)
+    await expect(call('trip_set_party', {})).rejects.toThrow(/people or sharing/)
+  })
+
+  it('adds a place and a way to it, which the stays are then weighed by', async () => {
+    const { call, show } = session()
+    const { areas } = (await call('trip_list_places')) as { areas: { area: string }[] }
+    expect(areas.length).toBeGreaterThan(0)
+    const { place, area } = await call('trip_add_place', { name: 'Lake', lng: -121.55, lat: 53.1, kind: 'sight' })
+    expect(show).toHaveBeenLastCalledWith({ view: 'places', area })
+    const ways = await call('trip_add_way', { from: 'wells', to: place, name: 'Bus', minutes: 12, wait: 4, fare: 3 })
+    expect(ways).toMatchObject({ to: 'Lake', ways: [{ way: 'Bus', oneWayMinutes: 12, fareEach: 3, fareForAll: 6 }] })
+    expect(await call('trip_compare_ways', { from: 'wells' })).toMatchObject({ from: 'Wells' })
+    await call('trip_want_place', { place, wanted: false })
+    expect((await call('trip_list_stations')).stations).toBeTruthy()
+    await expect(call('trip_compare_ways', { from: 'nowhere' })).rejects.toThrow(/No place/)
+  })
+
+  it('takes research in from a brief, and follows the trip', async () => {
+    const { call, show } = session()
+    const { brief } = await call('trip_research_brief', { topic: 'Phones' })
+    expect(brief).toContain('trip-research')
+    const research = {
+      format: 'trip-research',
+      version: 1,
+      id: 'phones',
+      title: 'Phones',
+      needs: [{ id: 'data', label: 'Data each', unit: 'GB', amount: 1, per: 'days' }],
+      options: [
+        { id: 'small', title: 'Small', gives: { data: { amount: 2 } }, rules: [{ label: 'Small', amount: 10 }] },
+        { id: 'big', title: 'Big', gives: { data: 'unlimited' }, rules: [{ label: 'Big', amount: 15 }] },
+      ],
+    }
+    const added = await call('trip_add_research', { research })
+    expect(added).toMatchObject({ decision: 'phones', options: 2 })
+    expect(show).toHaveBeenLastCalledWith({ decision: 'phones' })
+    const small = async () =>
+      ((await call('trip_compare_options', { decision: 'phones' })).options as { unmet: string[]; price: number }[])[0]
+    expect(await small()).toMatchObject({ unmet: ['Data each'], price: 20 })
+    await call('trip_set_need', { decision: 'phones', need: 'data', amount: 0.5 })
+    expect((await small()).unmet).toEqual([])
+  })
+
+  it('shows another currency and keeps prices as they were found', async () => {
+    const { call, state } = session()
+    const read = await call('trip_set_currency', { daily: true, show: 'usd' })
+    expect(read).toMatchObject({ tripCurrency: 'CAD', shownIn: 'USD', rates: ['1 USD = 1.4 CAD, A bank, 2030-01-02'] })
+    await call('trip_set_price', { key: 'stay/hotel', amount: 100, currency: 'USD' })
+    expect(Object.values(state.trip!.work.prices['stay/hotel'])[0]).toMatchObject({ amount: 100, currency: 'USD' })
+    expect(await call('trip_set_currency', { currency: 'USD', rate: 1.5 })).toMatchObject({
+      rates: [expect.stringContaining('by hand') as string],
+    })
+    await expect(call('trip_set_currency', { rate: 2 })).rejects.toThrow(/Name the currency/)
   })
 
   it('writes a day and puts it back', async () => {
@@ -159,5 +229,32 @@ describe('what the page draws', () => {
     ])
     expect(() => readLines('noon lunch', before)).toThrow(/noon lunch/)
     expect(() => readLines('12:00-11:00 lunch', before)).toThrow(/ends before/)
+  })
+})
+
+describe('prices on the map', () => {
+  const pin = (id: string, lng: number, amount: number, more: Partial<OptionPin> = {}): OptionPin => ({
+    ...{ id, title: id, at: [lng, 53], label: `$${amount}`, amount, words: '', chosen: false, out: false },
+    ...more,
+  })
+  const close = [
+    pin('a', -122, 300),
+    pin('b', -121.999, 200),
+    pin('c', -121.998, 100, { out: true }),
+    pin('d', -121, 50),
+  ]
+
+  it('are one label where they would cover each other, and come apart on zooming in', () => {
+    const [far, near] = [priceLabels(close, 11, null), priceLabels(close, 18, null)]
+    expect(far.map(({ text }) => text)).toEqual(['3 from $200', '$50'])
+    expect(near.map(({ text }) => text)).toEqual(['$300', '$200', '$100', '$50'])
+    expect(near.every(({ shift }) => shift === 0)).toBe(true)
+  })
+
+  it('keep the chosen and the open one apart, with room made for them', () => {
+    const chosen = close.map((item) => (item.id === 'a' ? { ...item, chosen: true } : item))
+    const labels = priceLabels(chosen, 11, 'b')
+    expect(labels.map(({ text }) => text)).toEqual(['$300', '$200', '$100', '$50'])
+    expect(new Set(labels.slice(0, 3).map(({ shift }) => shift)).size).toBe(3)
   })
 })

@@ -1,25 +1,19 @@
 /** One decision: its options side by side, each priced through the whole trip, with rates of one place folded together. */
-import { ArrowLeft, Check, EyeOff, Star } from 'lucide-react'
+import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { DisclosureCard } from '@/components/ui/disclosure'
-import { StyledSelect } from '@/components/ui/form-field'
+import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
 import { insetBox } from '@/components/ui/inset-box'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import {
-  chooseOption,
-  markOption,
-  optionName,
-  removeDecision,
-  removeOption,
-  setPrice,
-  setStatus,
-} from '@/lib/tripOptions/edits'
-import { duration, money, shortDate } from '@/lib/tripOptions/format'
+import { shown } from '@/lib/tripOptions/currency'
+import { chooseOption, optionName, removeDecision, setStatus } from '@/lib/tripOptions/edits'
+import { shortDate } from '@/lib/tripOptions/format'
 import type { TripDecision, TripOptions } from '@/lib/tripOptions/model'
-import { bookingOf, optionKey, partyOf, unitSentence, unitsNeeded } from '@/lib/tripOptions/party'
+import { areaOf, staysByReach, wantedPlaces, type StayReach } from '@/lib/tripOptions/places'
+import { unmetNeeds } from '@/lib/tripOptions/rules'
 import {
   decisionApplies,
   decisionStatus,
@@ -27,15 +21,18 @@ import {
   type OptionPrice,
   type ResolvedTrip,
 } from '@/lib/tripOptions/resolve'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { cn } from '@/lib/utils'
-import { AmountForm } from './AmountForm'
+import { CompareTable } from './CompareTable'
 import { whenOf } from './DecisionList'
 import { NoteList } from './NoteList'
+import { NeedsList } from './NeedsList'
 import { NewOption } from './NewOption'
-import { Change, ExternalLinks, Money, YOU, plural, type Edit } from './shared'
+import { OptionRow } from './OptionParts'
+import { ExternalLinks, Money, YOU, plural, type Edit } from './shared'
 
-export type Sort = 'file' | 'price' | 'total' | 'travel'
-const SORTS: Record<Exclude<Sort, 'file'>, (row: OptionPrice) => number> = {
+export type Sort = 'file' | 'price' | 'total' | 'travel' | 'near'
+const SORTS: Record<Exclude<Sort, 'file' | 'near'>, (row: OptionPrice) => number> = {
   price: (row) => row.own,
   total: (row) => row.total,
   travel: (row) => row.travelMinutes,
@@ -47,8 +44,14 @@ export interface Photos {
 }
 
 /** Rows of one hotel together, each group where its first row falls in the chosen order. */
-export function groupRows(rows: OptionPrice[], sort: Sort): OptionPrice[][] {
-  const sorted = sort === 'file' ? rows : [...rows].sort((a, b) => SORTS[sort](a) - SORTS[sort](b))
+export function groupRows(rows: OptionPrice[], sort: Sort, far?: Map<string, StayReach>): OptionPrice[][] {
+  const by =
+    sort === 'near'
+      ? (row: OptionPrice) => far?.get(row.option.id)?.average ?? 1e6
+      : sort === 'file'
+        ? null
+        : SORTS[sort]
+  const sorted = by ? [...rows].sort((a, b) => by(a) - by(b)) : rows
   const groups = new Map<string, OptionPrice[]>()
   for (const row of sorted) {
     const key = row.option.group ?? '\0' + row.option.id
@@ -57,7 +60,14 @@ export function groupRows(rows: OptionPrice[], sort: Sort): OptionPrice[][] {
   return [...groups.values()]
 }
 
+/** Many options told apart by their facts and nowhere on the map: a table with room for them, not a column of cards. */
+export const opensWide = ({ options }: TripDecision) =>
+  options.length > 4 && options.some(({ facts }) => facts?.length) && !options.some(({ at }) => at)
+
+/** Beside the map as cards, or `wide` in a dialog: a table, and cards again on a phone. */
 export function DecisionPanel({
+  wide = false,
+  onCompare,
   trip,
   now,
   decision,
@@ -67,7 +77,12 @@ export function DecisionPanel({
   onFocus,
   edit,
   onBack,
+  onTravel,
+  onPlaces,
 }: {
+  wide?: boolean
+  /** Opens the options in the dialog. */
+  onCompare?: () => void
   trip: TripOptions
   now: ResolvedTrip
   decision: TripDecision
@@ -78,6 +93,8 @@ export function DecisionPanel({
   onFocus: (id: string | null) => void
   edit: Edit
   onBack: () => void
+  onTravel: (from: string, to: string) => void
+  onPlaces: (area: string) => void
 }) {
   const [sort, setSort] = useState<Sort>('file')
   const [showOut, setShowOut] = useState(false)
@@ -85,10 +102,16 @@ export function DecisionPanel({
   const status = decisionStatus(trip, decision)
   const chosen = findOption(decision, now.chosen[decision.id])
   const out = rows.filter(({ option }) => marks?.[option.id] === 'out').length
-  const groups = groupRows(
-    showOut ? rows : rows.filter(({ option, chosen }) => chosen || marks?.[option.id] !== 'out'),
-    sort,
+  const [fitting, setFitting] = useState(false)
+  const far = useMemo(() => staysByReach(trip, decision), [trip, decision])
+  const area = decision.kind === 'stay' ? areaOf(trip, decision) : undefined
+  const wanted = area ? wantedPlaces(trip, area) : []
+  const visible = rows.filter(
+    ({ option, chosen }) =>
+      chosen || ((showOut || marks?.[option.id] !== 'out') && (!fitting || !unmetNeeds(trip, decision, option).length)),
   )
+  const short = decision.needs ? rows.filter(({ option }) => unmetNeeds(trip, decision, option).length).length : 0
+  const groups = groupRows(visible, sort, far)
   const addedHere = trip.work.decisions.some(({ id }) => id === decision.id)
   const unused = now.unused.filter((item) => item.decision.id === decision.id)
 
@@ -96,10 +119,12 @@ export function DecisionPanel({
     if (focused) document.getElementById(`option-${focused}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [focused])
 
-  return (
-    <>
-      <SidebarSection>
-        <div className="space-y-3">
+  const phone = useIsMobile()
+
+  const about = (
+    <div className="space-y-3">
+      {!wide && (
+        <>
           <Button size="sm" variant="ghost" className="-ml-2" onClick={onBack}>
             <ArrowLeft aria-hidden /> All decisions
           </Button>
@@ -107,97 +132,204 @@ export function DecisionPanel({
             <h2 className="text-base font-semibold">{decision.title}</h2>
             <p className="text-xs text-muted-foreground">{whenOf(trip, decision)}</p>
           </div>
-          {decision.question && <p className="text-sm">{decision.question}</p>}
-          {!decisionApplies(decision, now.chosen, now.party) && (
-            <InlineAlert>
-              This does not apply to the plan as it is
-              {decision.onlyForParty && !decision.onlyForParty.includes(now.party) && `, for ${now.party} travelling`}.
-            </InlineAlert>
-          )}
-          {unused.map(({ option, paid }) => (
-            <InlineAlert key={option.id} tone="warning" title="A booking is not in this plan">
-              {optionName(option)}
-              {paid > 0 && `, ${money(paid, trip.currency)} paid`}. Choosing another option does not cancel it.
-              {option.cancel && ` ${option.cancel}`}
-            </InlineAlert>
-          ))}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant={status === 'settled' ? 'outline' : 'default'}
-              disabled={status === 'open' && !chosen}
-              onClick={() =>
-                void edit((t) => setStatus(t, decision.id, status === 'settled' ? 'open' : 'settled', YOU))
-              }
-            >
-              {status === 'settled' ? 'Reopen' : 'Mark settled'}
-            </Button>
-            {chosen && status === 'open' && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void edit((t) => chooseOption(t, decision.id, null, YOU))}
-              >
-                Clear choice
-              </Button>
-            )}
-            {addedHere && (
-              <ConfirmRemoveButton
-                label={`Remove ${decision.title}`}
-                question="Remove this decision?"
-                detail="Its options and notes go with it."
-                onConfirm={() => {
-                  onBack()
-                  void edit((t) => removeDecision(t, decision.id, YOU))
-                }}
-              />
-            )}
-          </div>
+        </>
+      )}
+      {decision.question && <p className="text-sm">{decision.question}</p>}
+      {decision.note && <Note text={decision.note} />}
+      {!!decision.links?.length && (
+        <div className="text-xs">
+          <ExternalLinks links={decision.links} />
         </div>
-      </SidebarSection>
-      <SidebarSection
-        title={plural(rows.length, 'option')}
-        actions={
-          rows.length > 2 && (
-            <StyledSelect
-              aria-label="Order of the options"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as Sort)}
-            >
-              <option value="file">Suggested order</option>
-              <option value="price">Lowest price</option>
-              <option value="total">Lowest trip total</option>
-              <option value="travel">Least travel</option>
-            </StyledSelect>
-          )
-        }
-      >
-        <div className="space-y-3">
-          {groups.map((group) => (
-            <OptionGroup
-              key={group[0].option.id}
-              trip={trip}
-              decision={decision}
-              rows={group}
-              photos={photos}
-              focused={focused}
-              onFocus={onFocus}
-              edit={edit}
-            />
+      )}
+      {!!decision.deadlines?.length && (
+        <ul className="space-y-0.5 text-xs">
+          {decision.deadlines.map(({ date, label }) => (
+            <li key={date + label}>
+              <span className="font-medium">{shortDate(date)}</span>{' '}
+              <span className="text-muted-foreground">{label}</span>
+            </li>
           ))}
-          {out > 0 && (
-            <Button size="sm" variant="ghost" onClick={() => setShowOut(!showOut)}>
-              {showOut ? 'Hide ruled out' : `Show ${out} ruled out`}
+        </ul>
+      )}
+      {area && !!wanted.length && (
+        <p className="text-xs text-muted-foreground">
+          Weighed by {wanted.some((place) => place.wanted) ? 'the' : 'all'} {plural(wanted.length, 'place')}
+          {wanted.some((place) => place.wanted) ? ' you want' : ''} in {area}.{' '}
+          <button
+            type="button"
+            className="text-primary underline-offset-2 hover:underline"
+            onClick={() => onPlaces(area)}
+          >
+            Change places
+          </button>
+        </p>
+      )}
+      {!decisionApplies(decision, now.chosen, now.party) && (
+        <InlineAlert>
+          This does not apply to the plan as it is
+          {decision.onlyForParty && !decision.onlyForParty.includes(now.party) && `, for ${now.party} travelling`}.
+        </InlineAlert>
+      )}
+      {unused.map(({ option, paid }) => (
+        <InlineAlert key={option.id} tone="warning" title="A booking is not in this plan">
+          {optionName(option)}
+          {paid > 0 && `, ${shown(trip, paid)} paid`}. Choosing another option does not cancel it.
+          {option.cancel && ` ${option.cancel}`}
+        </InlineAlert>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant={status === 'settled' ? 'outline' : 'default'}
+          disabled={status === 'open' && !chosen}
+          onClick={() => void edit((t) => setStatus(t, decision.id, status === 'settled' ? 'open' : 'settled', YOU))}
+        >
+          {status === 'settled' ? 'Reopen' : 'Mark settled'}
+        </Button>
+        {chosen && status === 'open' && (
+          <Button size="sm" variant="ghost" onClick={() => void edit((t) => chooseOption(t, decision.id, null, YOU))}>
+            Clear choice
+          </Button>
+        )}
+        {addedHere && (
+          <ConfirmRemoveButton
+            label={`Remove ${decision.title}`}
+            question="Remove this decision?"
+            detail="Its options and notes go with it."
+            onConfirm={() => {
+              onBack()
+              void edit((t) => removeDecision(t, decision.id, YOU))
+            }}
+          />
+        )}
+      </div>
+    </div>
+  )
+  const order = rows.length > 2 && (
+    <StyledSelect
+      aria-label="Order of the options"
+      value={sort}
+      onChange={(event) => setSort(event.target.value as Sort)}
+    >
+      <option value="file">Suggested order</option>
+      <option value="price">Lowest price</option>
+      <option value="total">Lowest trip total</option>
+      <option value="travel">Least travel</option>
+      {far.size > 0 && <option value="near">Closest to your places</option>}
+    </StyledSelect>
+  )
+  const needs = (
+    <>
+      <NeedsList trip={trip} decision={decision} edit={edit} />
+      {short > 0 && (
+        <CheckboxField
+          label={`Hide ${short} that ${short === 1 ? 'is' : 'are'} not enough`}
+          checked={fitting}
+          onCheckedChange={setFitting}
+        />
+      )}
+    </>
+  )
+  const more = (
+    <>
+      {out > 0 && (
+        <Button size="sm" variant="ghost" onClick={() => setShowOut(!showOut)}>
+          {showOut ? 'Hide ruled out' : `Show ${out} ruled out`}
+        </Button>
+      )}
+      <NewOption trip={trip} decision={decision} edit={edit} onAdded={onFocus} />
+    </>
+  )
+  const cards = groups.map((group) => (
+    <OptionGroup
+      key={group[0].option.id}
+      trip={trip}
+      decision={decision}
+      rows={group}
+      photos={photos}
+      focused={focused}
+      onFocus={onFocus}
+      far={far}
+      onTravel={onTravel}
+      edit={edit}
+    />
+  ))
+  const notes = (
+    <SidebarSection title="Notes">
+      <NoteList trip={trip} about={decision.id} edit={edit} />
+    </SidebarSection>
+  )
+
+  if (wide && !phone)
+    return (
+      <div className="grid h-full min-h-0 grid-cols-[17rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
+        <div className="overflow-y-auto border-r">
+          <SidebarSection>{about}</SidebarSection>
+          {(!!decision.needs?.length || short > 0) && (
+            <SidebarSection title="What you need">
+              <div className="space-y-3">{needs}</div>
+            </SidebarSection>
+          )}
+          {notes}
+        </div>
+        <div className="flex min-h-0 flex-col gap-3 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">{plural(rows.length, 'option')}</h3>
+            <span className="w-52">{order}</span>
+          </div>
+          <CompareTable
+            trip={trip}
+            decision={decision}
+            rows={groups.flat()}
+            far={far}
+            focused={focused}
+            onFocus={onFocus}
+            onTravel={onTravel}
+            edit={edit}
+          />
+          <div className="flex max-h-[40%] flex-wrap gap-2 overflow-y-auto">{more}</div>
+        </div>
+      </div>
+    )
+
+  return (
+    <>
+      <SidebarSection>{about}</SidebarSection>
+      <SidebarSection title={plural(rows.length, 'option')} actions={order}>
+        <div className="space-y-3">
+          {onCompare && rows.length > 2 && (
+            <Button size="sm" variant="outline" className="w-full" onClick={onCompare}>
+              <Maximize2 aria-hidden /> Compare side by side
             </Button>
           )}
-          <NewOption trip={trip} decision={decision} edit={edit} onAdded={onFocus} />
+          {needs}
+          {cards}
+          {more}
         </div>
       </SidebarSection>
       <Considered trip={trip} decision={decision} photos={photos} />
-      <SidebarSection title="Notes">
-        <NoteList trip={trip} about={decision.id} edit={edit} />
-      </SidebarSection>
+      {notes}
     </>
+  )
+}
+
+/** A long note keeps to its first lines until asked, so the options are not a page away. */
+function Note({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const long = text.length > 220
+  return (
+    <div className="text-xs leading-5 text-muted-foreground">
+      <p className={cn('whitespace-pre-line', long && !open && 'line-clamp-3')}>{text}</p>
+      {long && (
+        <button
+          type="button"
+          className="text-primary underline-offset-2 hover:underline"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Less' : 'Read all'}
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -208,6 +340,8 @@ function OptionGroup({
   photos,
   focused,
   onFocus,
+  far,
+  onTravel,
   edit,
 }: {
   trip: TripOptions
@@ -216,6 +350,8 @@ function OptionGroup({
   photos: Photos
   focused: string | null
   onFocus: (id: string | null) => void
+  far: Map<string, StayReach>
+  onTravel: (from: string, to: string) => void
   edit: Edit
 }) {
   const lead = rows.find((row) => row.chosen) ?? rows[0]
@@ -251,6 +387,8 @@ function OptionGroup({
               row={row}
               focused={focused === row.option.id}
               onFocus={onFocus}
+              far={far.get(row.option.id)}
+              onTravel={onTravel}
               edit={edit}
             />
           ))}
@@ -262,159 +400,6 @@ function OptionGroup({
         )}
       </div>
     </div>
-  )
-}
-
-function OptionRow({
-  trip,
-  decision,
-  row,
-  focused,
-  onFocus,
-  edit,
-}: {
-  trip: TripOptions
-  decision: TripDecision
-  row: OptionPrice
-  focused: boolean
-  onFocus: (id: string | null) => void
-  edit: Edit
-}) {
-  const { option, chosen, own, paid, change, travelChange } = row
-  const party = partyOf(trip)
-  const needed = unitsNeeded(trip, decision, option)
-  const booked = bookingOf(trip, decision.id, option)
-  const key = optionKey(decision.id, option.id)
-  const seen = trip.work.prices[key]?.[party]
-  // Local taxes are always a guess: only say so of the room when it was priced for another number of people.
-  const estimate = row.estimate && party !== trip.party
-  const [pricing, setPricing] = useState(false)
-  const mark = trip.work.marks[decision.id]?.[option.id]
-  const added = trip.work.options[decision.id]?.some(({ id }) => id === option.id)
-  const setMark = (next: 'shortlist' | 'out') =>
-    void edit((t) => markOption(t, decision.id, option.id, mark === next ? null : next, YOU))
-  const details = !!(option.facts?.length || option.links?.length || option.cancel || option.note || option.checked)
-  return (
-    <li
-      id={`option-${option.id}`}
-      data-testid={`option-${option.id}`}
-      className={cn('space-y-2 py-2.5 last:pb-0', mark === 'out' && 'opacity-60')}
-    >
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1 text-xs">
-          {option.detail && <p className="font-medium text-foreground">{option.detail}</p>}
-          <p className="flex flex-wrap gap-x-2">
-            <span className="font-semibold">
-              <Money amount={own} currency={trip.currency} />
-            </span>
-            {chosen ? (
-              <span className="text-muted-foreground">in the plan</span>
-            ) : (
-              <span>
-                <Change amount={change} currency={trip.currency} /> {!!change && 'for the trip'}
-              </span>
-            )}
-            {needed && <span className="text-muted-foreground">{unitSentence(needed)}</span>}
-            {!!travelChange && (
-              <span className="text-muted-foreground">
-                {duration(travelChange)} {travelChange > 0 ? 'more' : 'less'} travel
-              </span>
-            )}
-          </p>
-          <p className="mt-1 flex flex-wrap gap-1 empty:hidden">
-            {estimate && <Badge tone="warning">Estimate for {party}</Badge>}
-            {booked && <Badge tone="success">Booked</Badge>}
-            {paid > 0 && <Badge>{money(paid, trip.currency)} paid</Badge>}
-            {mark === 'shortlist' && <Badge tone="info">Shortlist</Badge>}
-            {mark === 'out' && <Badge>Ruled out</Badge>}
-          </p>
-        </div>
-        <Button
-          size="sm"
-          variant={chosen ? 'secondary' : 'outline'}
-          disabled={chosen}
-          onClick={() => void edit((t) => chooseOption(t, decision.id, option.id, YOU))}
-        >
-          {chosen ? (
-            <>
-              <Check aria-hidden /> Chosen
-            </>
-          ) : (
-            'Choose'
-          )}
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          aria-pressed={mark === 'shortlist'}
-          aria-label={`Shortlist ${optionName(option)}`}
-          title="Shortlist"
-          onClick={() => setMark('shortlist')}
-        >
-          <Star className={cn(mark === 'shortlist' && 'fill-current')} />
-        </Button>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          aria-pressed={mark === 'out'}
-          aria-label={`Rule out ${optionName(option)}`}
-          title="Rule out"
-          disabled={chosen}
-          onClick={() => setMark('out')}
-        >
-          <EyeOff />
-        </Button>
-        {details && (
-          <Button size="xs" variant="ghost" aria-expanded={focused} onClick={() => onFocus(focused ? null : option.id)}>
-            {focused ? 'Less' : 'Details'}
-          </Button>
-        )}
-        {(party !== trip.party || seen) && !booked && (
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => (seen ? void edit((t) => setPrice(t, key, null, YOU)) : setPricing(true))}
-          >
-            {seen ? `Forget price for ${party}` : `Set price for ${party}`}
-          </Button>
-        )}
-        {added && (
-          <ConfirmRemoveButton
-            label={`Remove ${optionName(option)}`}
-            question="Remove this option?"
-            onConfirm={() => void edit((t) => removeOption(t, decision.id, option.id, YOU))}
-          />
-        )}
-      </div>
-      {pricing && (
-        <AmountForm
-          fields={[{ label: `Price seen for ${party} (${trip.currency})`, value: '' }]}
-          action="Save price"
-          onSave={([amount]) => edit((t) => setPrice(t, key, amount, YOU))}
-          onClose={() => setPricing(false)}
-        />
-      )}
-      {focused && details && (
-        <div className="space-y-2 text-xs">
-          {!!option.facts?.length && (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-              {option.facts.map(([label, value]) => (
-                <div key={label} className="contents">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {option.cancel && <p>{option.cancel}</p>}
-          {option.note && <p className="text-muted-foreground">{option.note}</p>}
-          {option.links && <ExternalLinks links={option.links} />}
-          {option.checked && <p className="text-muted-foreground">Price seen {shortDate(option.checked)}.</p>}
-        </div>
-      )}
-    </li>
   )
 }
 
@@ -465,7 +450,7 @@ function Considered({ trip, decision, photos }: { trip: TripOptions; decision: T
                 <PhotoStrip photos={photos} list={item.photos?.slice(0, 3)} />
                 <p className="flex justify-between gap-2">
                   <span className="font-medium">{item.title}</span>
-                  {item.price !== undefined && <Money amount={item.price} currency={trip.currency} />}
+                  {item.price !== undefined && <Money trip={trip} amount={item.price} />}
                 </p>
                 {item.per && <p className="text-muted-foreground">Per {item.per}</p>}
                 {item.note && <p className="text-muted-foreground">{item.note}</p>}

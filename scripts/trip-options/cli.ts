@@ -13,31 +13,53 @@ import {
   addDecision,
   addNote,
   addOption,
+  addPlace,
+  addResearch,
+  addWay,
   cancelBooking,
   chooseAll,
   chooseOption,
   createTripOptions,
+  describeArea,
   describeBookings,
   describeDay,
   describeDecision,
   describeGroups,
   describePreview,
   describeReceipt,
+  describeStations,
   describeTrip,
+  describeWays,
   exportTripPackage,
+  fetchRates,
   markOption,
   openTripPackage,
+  readResearchText,
+  readSharing,
   receiptCsv,
   recordBooking,
+  rateWords,
+  removePlace,
+  removeWay,
+  researchBrief,
   requireDecision,
   setDay,
+  setNeed,
   setParty,
   setPrice,
+  setRate,
   setStatus,
+  showIn,
+  takeRates,
+  tripAreas,
   tripJson,
   tripMarkdown,
+  usedCurrencies,
+  wantPlace,
   type DecisionKind,
+  type PlaceKind,
   type TripOptions,
+  type Vehicle,
 } from '../../src/lib/tripOptions'
 
 export * from '../../src/lib/tripOptions'
@@ -55,23 +77,39 @@ Read
   preview <decision=option> ...         What choices would do, without taking them
   bookings                              Booked, still to book, and the rooms or pods each takes
   receipt [--csv <file>]                The bill by day: paid, price seen or estimate
-  groups [<people> ...]                 The same plan for other numbers of people
+  groups [<people> ...]                 The same plan for others: 4, or by who shares a room, 2+2 or 2+1+1
+  places [<area>]                       An area's places, and its stays by how close they are to the wanted ones
+  ways <from> [<to>]                    Every way between two places: one-way time, fare, steps, sailings
+  rates                                 The exchange rates used, their date and source
+  brief <topic>                         What to give any agent to research something for this trip, and how to answer
+  stations [<area>]                     Stations and piers, and the lines used there
   plan                                  The plan in words (Markdown)
   presets | scenarios | notes           Those lists
   check                                 Read the file and report its size and gaps
 
 Work (writes the file)
   choose <decision=option> ...          Take options; <decision=> leaves one undecided
-  party <people>                        How many are travelling; rooms, tickets and totals follow
-  booked <decision/option | buy/id>     Record a booking: [--price] [--paid] [--people]
+  party <people>                        Who is travelling: 4, or by who shares a room, 2+1. Rooms and totals follow
+  want <place> | unwant <place>         Places to go to, which the stays of that area are weighed by
+  add-research <file.json>              Take in an answer to a brief: a decision with every option. Again to update it
+  need <decision> <need> <amount>       How much of a need each person wants, such as GB a day
+  add-place <name> --at <lng,lat>       [--area] [--kind sight|food|shop|station|pier] [--note] [--link]
+  add-way <from> <to> <name> --minutes <n>
+                                        [--wait <n>] [--walk <n>] [--fare <each>] [--vehicle train|bus|boat|car]
+                                        [--departs 09:45,10:15] [--note] [--link]
+  remove-place <place> | remove-way <id>
+  booked <decision/option | buy/id>     Record a booking: [--price] [--paid] [--people] [--currency]
   unbook <decision/option | buy/id>
-  price <decision/option> <amount>      A price seen for everyone now [--link]; "none" forgets it
+  price <decision/option> <amount>      A price seen for everyone now [--link] [--currency]; "none" forgets it
+  show-in <currency>                    Give every total in another currency too. Prices stay as they were found
+  rate <currency> <amount>              What 1 of it costs in the trip's currency; "daily" goes back to the daily rate
+  update-rates                          Fetch the daily rates (Bank of Canada, else the European Central Bank)
   preset <id>                           Take a preset's choices
   settle <decision> | reopen <decision>
   shortlist | rule-out | unmark <decision/option>
   note <text> [--about <decision or decision/option>]
   add-decision <title> [--kind stay|transport|activity|order|other] [--day <n>] [--nights <n>]
-  add-option <decision> <title> --price <amount> [--detail] [--note] [--link <url>] [--at <lng,lat>]
+  add-option <decision> <title> --price <amount> [--currency] [--detail] [--note] [--link <url>] [--at <lng,lat>]
                                         [--like <option>] [--sleeps <n>] [--unit room|pod|cabin]
   set-day <number> <plan.json>          Write a day by hand; "reset" for the file's own
 
@@ -105,6 +143,13 @@ function number(flags: Flags, name: string): number | undefined {
   return Number(value)
 }
 
+function point(flags: Flags): [number, number] | undefined {
+  if (flags.at === undefined) return undefined
+  const [lng, lat] = flags.at.split(',').map((part) => Number(part.trim() || NaN))
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) throw Error('--at must be longitude,latitude.')
+  return [lng, lat]
+}
+
 function pairs(words: string[]) {
   if (!words.length) throw Error('Name choices as decision=option.')
   return words.map((word) => {
@@ -114,10 +159,10 @@ function pairs(words: string[]) {
   })
 }
 
-export function runCli(args: string[], say: (text: string) => void = console.log): void {
+export async function runCli(args: string[], say: (text: string) => void = console.log): Promise<void> {
   const { flags, words } = split(args)
   const [command = 'help', ...rest] = words
-  const [first = '', second = ''] = rest
+  const [first = '', second = '', third = ''] = rest
   if (command === 'help') return say(HELP)
   const show = (value: unknown) => say(typeof value === 'string' ? value : JSON.stringify(value, null, 2))
 
@@ -173,11 +218,40 @@ export function runCli(args: string[], say: (text: string) => void = console.log
       return say(`Wrote ${flags.csv}`)
     }
     case 'groups': {
-      const sizes = rest.map(Number)
-      if (sizes.some((size) => !Number.isInteger(size) || size < 1 || size > 100))
-        throw Error('Give whole numbers of people from 1 to 100.')
-      return show(describeGroups(trip, sizes.length ? sizes : undefined))
+      return show(describeGroups(trip, rest.length ? rest.map(readSharing) : undefined))
     }
+    case 'places':
+      return show(first ? describeArea(trip, first) : tripAreas(trip).map((area) => describeArea(trip, area)))
+    case 'ways':
+      return show(describeWays(trip, first, second || undefined))
+    case 'rates':
+      return show(usedCurrencies(trip).map((currency) => rateWords(trip, currency) || `No rate for ${currency}`))
+    case 'show-in':
+      return save(showIn(trip, first.toUpperCase(), author), `Totals are given in ${first.toUpperCase()} too.`)
+    case 'rate': {
+      const next = setRate(trip, first.toUpperCase(), second === 'daily' ? null : Number(second || NaN), author)
+      return save(next, `Rate of ${first.toUpperCase()}: ${second}.`)
+    }
+    case 'update-rates': {
+      const table = await fetchRates(fetch, trip.currency)
+      return save(takeRates(trip, table), `Rates of ${table.date} from the ${table.by}.`)
+    }
+    case 'brief':
+      return show(researchBrief(trip, first))
+    case 'add-research': {
+      const {
+        trip: next,
+        decision,
+        options,
+        updated,
+        dropped,
+      } = addResearch(trip, readResearchText(readFileSync(first, 'utf8')), author)
+      return save(next, [`${updated ? 'Updated' : 'Added'} ${decision}: ${options} options.`, dropped].join(' ').trim())
+    }
+    case 'need':
+      return save(setNeed(trip, first, second, third ? Number(third) : NaN, author), `${second}: ${third}.`)
+    case 'stations':
+      return show(describeStations(trip, first || undefined))
     case 'plan':
       return show(tripMarkdown(trip))
     case 'presets':
@@ -203,17 +277,63 @@ export function runCli(args: string[], say: (text: string) => void = console.log
       return save(next, `Chose ${rest.join(', ')}.`)
     }
     case 'party':
-      return save(setParty(trip, Number(first), author), `Travelling: ${first}.`)
+      return save(setParty(trip, readSharing(first), author), `Travelling: ${first}.`)
+    case 'want':
+    case 'unwant':
+      return save(wantPlace(trip, first, command === 'want', author), `${first}: ${command}.`)
+    case 'add-place': {
+      const at = point(flags)
+      if (!at) throw Error('Give --at as longitude,latitude.')
+      const added = addPlace(
+        trip,
+        {
+          name: first,
+          at,
+          area: flags.area,
+          kind: flags.kind as PlaceKind | undefined,
+          note: flags.note,
+          url: flags.link,
+        },
+        author,
+      )
+      return save(added.trip, `Added place ${added.id} in ${added.place.area ?? 'no area'}.`)
+    }
+    case 'remove-place':
+      return save(removePlace(trip, first, author), `Removed ${first}.`)
+    case 'add-way': {
+      const added = addWay(
+        trip,
+        {
+          from: first,
+          to: second,
+          title: third,
+          minutes: number(flags, 'minutes') ?? 0,
+          wait: number(flags, 'wait'),
+          walk: number(flags, 'walk'),
+          fare: number(flags, 'fare'),
+          vehicle: flags.vehicle as Vehicle | undefined,
+          departures: flags.departs?.split(','),
+          note: flags.note,
+          url: flags.link,
+        },
+        author,
+      )
+      return save(added.trip, `Added way ${added.id}.`)
+    }
+    case 'remove-way':
+      return save(removeWay(trip, first, author), `Removed ${first}.`)
     case 'booked': {
       const [price, paid, party] = ['price', 'paid', 'people'].map((name) => number(flags, name))
-      return save(recordBooking(trip, first, { price, paid, party }, author), `Booked ${first}.`)
+      const currency = flags.currency?.toUpperCase()
+      return save(recordBooking(trip, first, { price, paid, party, currency }, author), `Booked ${first}.`)
     }
     case 'unbook':
       return save(cancelBooking(trip, first, author), `${first} is not booked.`)
     case 'price': {
       if (!second) throw Error('Give the amount, or "none".')
       const amount = second === 'none' ? null : Number(second)
-      return save(setPrice(trip, first, amount, author, { link: flags.link }), `Price of ${first}: ${second}.`)
+      const how = { link: flags.link, currency: flags.currency?.toUpperCase() }
+      return save(setPrice(trip, first, amount, author, how), `Price of ${first}: ${second}.`)
     }
     case 'preset': {
       const preset = trip.presets.find(({ id }) => id === first)
@@ -250,20 +370,20 @@ export function runCli(args: string[], say: (text: string) => void = console.log
       return save(added.trip, `Added decision ${added.decision.id}.`)
     }
     case 'add-option': {
-      const at = flags.at?.split(',').map(Number)
       const added = addOption(
         trip,
         first,
         {
           title: second,
           price: number(flags, 'price'),
+          currency: flags.currency?.toUpperCase(),
           sleeps: number(flags, 'sleeps'),
           unit: flags.unit,
           detail: flags.detail,
           note: flags.note,
           basedOn: flags.like,
           links: flags.link ? [{ title: 'Source', url: flags.link }] : undefined,
-          at: at && [at[0], at[1]],
+          at: point(flags),
         },
         author,
       )
@@ -285,9 +405,7 @@ export function runCli(args: string[], say: (text: string) => void = console.log
 }
 
 if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-  try {
-    runCli(process.argv.slice(2))
-  } catch (error) {
+  runCli(process.argv.slice(2)).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1
-  }
+  })

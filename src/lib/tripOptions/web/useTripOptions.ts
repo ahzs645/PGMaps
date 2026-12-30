@@ -75,6 +75,18 @@ export function useTripOptions(id: string | null) {
     [id, write],
   )
 
+  /** A change that is nobody's, such as the day's exchange rates: kept, with no step to undo. */
+  const update = useCallback(
+    async (change: (trip: TripOptions) => TripOptions) => {
+      const now = latest.current
+      if (!now?.trip || now.id !== id) throw Error('Open a trip first.')
+      const trip = change(now.trip)
+      if (trip !== now.trip) await write({ ...now, trip })
+      return trip
+    },
+    [id, write],
+  )
+
   const undo = useCallback(() => {
     const now = latest.current
     const work = now?.undo.at(-1)
@@ -89,6 +101,7 @@ export function useTripOptions(id: string | null) {
     error: mine?.error ?? null,
     canUndo: !!mine?.undo.length,
     edit,
+    update,
     undo,
   }
 }

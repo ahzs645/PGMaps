@@ -41,11 +41,41 @@ An option marked `booked` is a real reservation. A plan that leaves it out says 
 - A stay priced that way for another number is marked an estimate. **Set price** records what somebody saw for that many instead.
 - `onlyForParty` on a decision hides a question that fits only some numbers, such as how two people split between two pod areas. `appliesWhen` takes one rule, or a list of which any will do.
 
+**Who shares a room** is `work.groups`, such as `[2, 1]` for a couple and a single. A double is shared only within a group, so 3 people as a couple and a single take two rooms. The receipt splits every cost by it (`shares` in `receipt.ts`): what each person in a couple pays, what a single pays, and an even split beside it, for the trip and by day.
+
 ## Bookings and the receipt
 
 **Book** lists what is reserved and what is not (`receipt.ts`): every stay and transport option in the plan, any option marked `booked`, and costs with a `buy` id, which are things to buy ahead such as timed tickets. Costs with the same id are one purchase. A booking recorded on the page goes in `work.bookings` with its price, what is paid and for how many. When more people join, it says how many rooms or pods are still missing.
 
 **Receipt** has the estimated total, what is paid, what is left at a price somebody saw and what is a guess (`basis: 'estimate'` on a cost), the cost by day, and the same plan for other group sizes. A stay is spread over its nights there. The Days table's **Charged** column has the whole stay on the day it starts.
+
+## Money
+
+A price keeps the currency it was found in: `currency` on a cost, rule, booking or checked price, the trip's own when left out. The trip adds up in `trip.currency`, and the page and the receipt can be read in any other (`work.show`). See `currency.ts`.
+
+`work.rates` holds what 1 of a currency costs in the trip's, with its date and source. The page fetches them once a day (`web/useDailyRates.ts`) from the Bank of Canada, or the European Central Bank through frankfurter.dev when that does not answer. The request holds no trip data. A rate set by hand stays until **Use daily rate**. With no connection the last rates are used, with their date. Card fees are not in them.
+
+## Places, travel and stations
+
+A place has an `area` (or takes that of the nearest one that has) and a `kind`. **Places** lists an area's. A star marks one as wanted (`work.wants`), and the area's stays are then ordered by their average one-way time to the wanted ones, or to all of them until one is. That time comes from `places.ts` in this order: a journey in the file, one from a place next door, then an estimate by distance, always written "about".
+
+**Travel** shows every way between two places: one-way time, walking, waiting, fare, steps and sailings. A line on the map opens its way. Stations come from the ends of the journeys' rides, so they show the lines this trip uses there and not every line that stops. People and agents can add places and ways.
+
+## Research: anything else to decide
+
+A phone plan, insurance or a rail pass is the same thing: options, prices that depend on the trip, and a need they have to meet. `research.ts` handles all of them, with nothing to code:
+
+1. `researchBrief(trip, topic)` writes the question for any agent: the dates, days, nights by area, people and money of this trip, and the format to answer in.
+2. The answer is a `trip-research` file. An option's price is `rules` over the trip's facts (`per: 'days'`, `'nights'`, `'people'`, `'nights:<area>'`, with `every` and `covers`) and what it `gives` is held against the decision's `needs`, such as 1 GB a day each. So it follows when the trip gets longer or more people join.
+3. `addResearch` checks all of it and lists every problem at once. The same `id` again updates it and keeps the choice.
+
+An adapter can read the same files from a package's `research/` folder.
+
+A decision with more than four options that have facts but are nowhere on the map opens in a dialog, as a table (`CompareTable.tsx`). Its columns are the needs and the facts most options have. Any other decision has **Compare side by side** for the same.
+
+## Growing
+
+Limits are in `model.ts`: 60 days, 60 decisions, 80 options a decision, 5,000 places. A day's costs that change with several decisions at once are stored for every combination, up to 50,000, and the builder names the decisions when there would be more. Give such a cost its own rule instead. Decisions that do not affect each other only add up, so adding one is cheap.
 
 ## An adapter for a planner
 
@@ -91,7 +121,7 @@ const { trip, dropped } = buildTripOptions({
 
 ## For agents
 
-- **On the page**, WebMCP tools named `trip_*` read the overview, bookings and receipt, compare options and group sizes, preview, choose, mark, note, record bookings and prices, add options and decisions, write days and export the package. They use the same edits as the buttons, so each change shows at once, is logged under the agent's name and can be undone. Only a person can open a file.
+- **On the page**, WebMCP tools named `trip_*` read the overview, bookings and receipt, compare options and group sizes, preview, choose, mark, note, record bookings and prices, add options and decisions, list and add places and ways, write a research brief and take the answer in, set needs and currencies, write days and export the package. They use the same edits as the buttons, so each change shows at once, is logged under the agent's name and can be undone. Only a person can open a file.
 - **On files**, `node trip-options.mjs help` lists the same work as commands for the JSON file, its folder or the zip.
 - Every export writes `TRIP-OPTIONS-AGENTS.md` (`agentGuide.ts`) into the package with these rules, and `TRIP-PLAN.md`, the plan in words. Both are generated: change the source, never the files.
 

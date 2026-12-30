@@ -5,8 +5,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { asFound, shown } from '@/lib/tripOptions/currency'
 import { cancelBooking, optionName, recordBooking } from '@/lib/tripOptions/edits'
-import { money, shortDate } from '@/lib/tripOptions/format'
+import { shortDate } from '@/lib/tripOptions/format'
 import type { TripOptions } from '@/lib/tripOptions/model'
 import { unitSentence } from '@/lib/tripOptions/party'
 import { tripBookings, type BookingLine } from '@/lib/tripOptions/receipt'
@@ -39,9 +40,9 @@ export function BookingsPanel({
         icon={CircleDashed}
         subtitle={
           left.length
-            ? `${plural(left.length, 'thing')}, ${about ? 'about ' : ''}${money(
+            ? `${plural(left.length, 'thing')}, ${about ? 'about ' : ''}${shown(
+                trip,
                 left.reduce((n, line) => n + line.remaining, 0),
-                trip.currency,
               )} left to pay`
             : 'Nothing left to book in this plan.'
         }
@@ -53,9 +54,9 @@ export function BookingsPanel({
         icon={Check}
         subtitle={
           booked.length
-            ? `${plural(booked.length, 'thing')}, ${money(
+            ? `${plural(booked.length, 'thing')}, ${shown(
+                trip,
                 booked.reduce((n, line) => n + line.paid, 0),
-                trip.currency,
               )} paid`
             : 'Nothing is booked yet.'
         }
@@ -65,7 +66,7 @@ export function BookingsPanel({
           {now.unused.map(({ decision, option, paid }) => (
             <InlineAlert key={option.id} tone="warning" title="Booked, but not in this plan">
               {optionName(option)}
-              {paid > 0 && `, ${money(paid, trip.currency)} paid`}.{option.cancel && ` ${option.cancel}.`}{' '}
+              {paid > 0 && `, ${shown(trip, paid)} paid`}.{option.cancel && ` ${option.cancel}.`}{' '}
               <button type="button" className="underline" onClick={() => onDecision(decision.id)}>
                 Look at {decision.title.toLowerCase()}
               </button>
@@ -91,8 +92,11 @@ function BookingRow({
   onDecision: (id: string) => void
 }) {
   const [recording, setRecording] = useState(false)
-  const cash = (amount: number) => money(amount, trip.currency)
+  const cash = (amount: number) => shown(trip, amount)
   const { units, unitsToBook, state } = line
+  const kept = trip.work.bookings[line.key]
+  const found =
+    kept && !kept.cancelled && asFound(trip, kept.price, kept) && `Booked for ${asFound(trip, kept.price, kept)}`
   const when =
     line.day === undefined
       ? ''
@@ -109,6 +113,7 @@ function BookingRow({
         {state !== 'choose' && <span className="shrink-0 font-semibold tabular-nums">{cash(line.amount)}</span>}
       </p>
       {units && <p>{unitSentence(units)}</p>}
+      {found && <p className="text-muted-foreground">{found}</p>}
       {state === 'part' && (
         <p className="text-warning">
           {unitsToBook
@@ -129,12 +134,13 @@ function BookingRow({
       {state === 'booked' && line.cancel && <p className="text-muted-foreground">{line.cancel}</p>}
       {recording ? (
         <AmountForm
+          trip={trip}
           fields={[
-            { label: `Full price for ${party} (${trip.currency})`, value: line.amount },
-            { label: `Paid so far (${trip.currency})`, value: line.amount },
+            { label: `Full price for ${party}`, value: line.amount },
+            { label: 'Paid so far', value: line.amount },
           ]}
           action="Save booking"
-          onSave={([price, paid]) => edit((t) => recordBooking(t, line.key, { price, paid }, YOU))}
+          onSave={([price, paid], currency) => edit((t) => recordBooking(t, line.key, { price, paid, currency }, YOU))}
           onClose={() => setRecording(false)}
         />
       ) : (

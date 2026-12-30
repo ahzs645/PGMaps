@@ -1,6 +1,6 @@
 /** Small pieces every panel of the trip options page uses. */
 import type { TripOptions } from '@/lib/tripOptions/model'
-import { money, signed } from '@/lib/tripOptions/format'
+import { shown, shownChange } from '@/lib/tripOptions/currency'
 import { cn } from '@/lib/utils'
 
 export type Edit = (change: (trip: TripOptions) => TripOptions) => Promise<TripOptions>
@@ -11,7 +11,7 @@ export const YOU = { by: 'You' }
 export const plural = (count: number, one: string, many = one + 's') => `${count} ${count === 1 ? one : many}`
 
 /** A difference to the plan: green when it saves, amber when it costs more, plain when it is the same. */
-export function Change({ amount, currency, className }: { amount: number; currency: string; className?: string }) {
+export function Change({ trip, amount, className }: { trip: TripOptions; amount: number; className?: string }) {
   return (
     <span
       className={cn(
@@ -20,13 +20,14 @@ export function Change({ amount, currency, className }: { amount: number; curren
         className,
       )}
     >
-      {amount ? signed(amount, currency) : 'same total'}
+      {amount ? shownChange(trip, amount) : 'same total'}
     </span>
   )
 }
 
-export function Money({ amount, currency }: { amount: number; currency: string }) {
-  return <span className="tabular-nums">{money(amount, currency)}</span>
+/** An amount of the trip's currency, in the one the page is read in. */
+export function Money({ trip, amount }: { trip: TripOptions; amount: number }) {
+  return <span className="tabular-nums">{shown(trip, amount)}</span>
 }
 
 export function ExternalLinks({ links }: { links: { title: string; url: string }[] }) {

@@ -18,6 +18,7 @@ import {
   tripDecisions,
   type ResolvedTrip,
 } from '@/lib/tripOptions/resolve'
+import { ResearchSection } from './ResearchSection'
 import { YOU, plural, type Edit } from './shared'
 
 const KIND_NAMES: Record<DecisionKind, string> = {
@@ -86,6 +87,7 @@ export function DecisionList({
         {!!open.length && <ul className="-mx-2">{open.map(row)}</ul>}
         <NewDecision trip={trip} edit={edit} onAdded={onOpen} />
       </SidebarSection>
+      <ResearchSection trip={trip} edit={edit} onAdded={onOpen} />
       {!!deadlines.length && (
         <SidebarSection title="Dates to act by">
           <ul className="space-y-1.5 text-xs">

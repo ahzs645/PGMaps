@@ -3,10 +3,13 @@
  * things a person can, through the same edits, so each shows on the page, is logged under its name and can be undone.
  */
 import { useMemo } from 'react'
+import { rateWords, shown, shownCurrency, usedCurrencies } from '@/lib/tripOptions/currency'
 import {
   addDecision,
   addNote,
   addOption,
+  addPlace,
+  addWay,
   cancelBooking,
   chooseAll,
   chooseOption,
@@ -15,25 +18,43 @@ import {
   removeNote,
   requireDecision,
   setDay,
+  setNeed,
   setParty,
   setPrice,
+  setRate,
   setStatus,
+  showIn,
+  wantPlace,
 } from '@/lib/tripOptions/edits'
-import { DECISION_KINDS, type DecisionKind, type TripOptions } from '@/lib/tripOptions/model'
+import {
+  DECISION_KINDS,
+  VEHICLES,
+  type DecisionKind,
+  type LngLat,
+  type PlaceKind,
+  type TripOptions,
+  type Vehicle,
+} from '@/lib/tripOptions/model'
+import { tripAreas, tripPlaces } from '@/lib/tripOptions/places'
+import { addResearch, researchBrief } from '@/lib/tripOptions/research'
 import { sampleTrip } from '@/lib/tripOptions/sample'
 import {
+  describeArea,
   describeBookings,
   describeDay,
   describeDecision,
   describeGroups,
   describePreview,
   describeReceipt,
+  describeStations,
   describeTrip,
+  describeWays,
   tripMarkdown,
 } from '@/lib/tripOptions/summary'
 import { createTripOptions } from '@/lib/tripOptions/model'
 import type { TripHead } from '@/lib/tripOptions/web/tripOptionsStore'
 import { optionalString, requiredString, useWebMCPTools, type WebMCPInput, type WebMCPTool } from '@/lib/webmcp'
+import type { TravelAt } from './TravelPanel'
 import type { Edit } from './shared'
 
 export interface ToolHost {
@@ -41,7 +62,15 @@ export interface ToolHost {
   kept: TripHead[] | null
   edit: Edit
   /** Shows a decision or a day on the page, so the person sees what the agent is on. */
-  show: (at: { decision?: string; day?: number; view?: 'bookings' | 'receipt' }) => void
+  show: (at: {
+    decision?: string
+    day?: number
+    view?: 'bookings' | 'receipt' | 'places' | 'travel'
+    area?: string
+    travel?: TravelAt
+  }) => void
+  /** Fetches the daily exchange rates now. */
+  updateRates: () => Promise<TripOptions>
   open: (id: string | null) => void
   start: (trip: TripOptions) => Promise<void>
   exportPackage: (kind: 'zip' | 'json') => Promise<{ fileName: string; bytes: number }>
@@ -54,6 +83,15 @@ const OPTION = text('Option id, from trip_compare_options.', 80)
 const AGENT = text('Your name, for the log and notes. "Agent" when left out.', 60)
 const THING = text('decision/option, or buy/id for something bought ahead: a key from trip_list_bookings.', 170)
 const PEOPLE = (description: string) => integer(description, 1, 100)
+const CURRENCY = text('Three-letter code of the currency the amount was found in. The trip’s own when left out.', 3)
+const PLACE = (what: string) => text(`${what}: a place id from trip_list_places or trip_compare_ways.`, 80)
+const SHARING = {
+  type: 'array',
+  items: integer('People who share a room.', 1, 100),
+  minItems: 1,
+  maxItems: 100,
+  description: 'Who shares a room, as group sizes: [2,2] for two couples, [2,1] for a couple and a single.',
+}
 const CHOICES = {
   type: 'object',
   description: 'Decision ids to option ids, such as {"stay":"cabin"}.',
@@ -81,6 +119,12 @@ function choices(input: WebMCPInput): Record<string, string> {
   for (const [decision, option] of entries)
     if (typeof option !== 'string') throw Error(`The choice for ${decision} must be an option id.`)
   return Object.fromEntries(entries) as Record<string, string>
+}
+const currencyIn = (input: WebMCPInput) => optionalString(input, 'currency', 3)?.toUpperCase()
+function sharing(value: unknown): number[] {
+  if (!Array.isArray(value) || !value.length || !value.every((n) => Number.isInteger(n) && n > 0 && n <= 100))
+    throw Error('sharing must list group sizes, such as [2,1].')
+  return value as number[]
 }
 const author = (input: WebMCPInput) => ({ by: optionalString(input, 'agent', 60) || 'Agent' })
 
@@ -243,40 +287,42 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
     tool(
       'trip_compare_group_sizes',
       'Compare group sizes',
-      'The same plan for other numbers of people: total, share, cost by day and rooms or pods needed. Changes nothing.',
+      'The same plan for other numbers of people, or others sharing rooms: total, what each pays in a couple, alone and split evenly, cost by day and rooms or pods needed. Changes nothing.',
       {
         sizes: {
           type: 'array',
-          items: { type: 'integer', minimum: 1, maximum: 100 },
+          items: { oneOf: [integer('People, in couples.', 1, 100), SHARING] },
           minItems: 1,
           maxItems: 12,
-          description: 'Numbers of people. The sizes round the one now when left out.',
+          description:
+            'Numbers of people such as 4, or who shares a room such as [2,1,1]. Those near now when left out.',
         },
       },
       [],
       (input) => {
         const { sizes } = input
         if (sizes === undefined) return describeGroups(trip)
-        if (
-          !Array.isArray(sizes) ||
-          !sizes.length ||
-          sizes.length > 12 ||
-          !sizes.every((n) => Number.isInteger(n) && n > 0 && n <= 100)
+        if (!Array.isArray(sizes) || !sizes.length || sizes.length > 12) throw Error('sizes must list up to 12 groups.')
+        return describeGroups(
+          trip,
+          sizes.map((size: unknown) => (Array.isArray(size) ? sharing(size) : sharing([size])[0])),
         )
-          throw Error('sizes must be up to 12 whole numbers from 1 to 100.')
-        return describeGroups(trip, sizes as number[])
       },
     ),
     tool(
       'trip_set_party',
       'Set how many travel',
-      'Change how many are travelling. Rooms, pods, tickets and totals follow. trip_compare_group_sizes looks without changing.',
-      { people: PEOPLE('How many people.'), agent: AGENT },
-      ['people'],
+      'Change how many are travelling, or who shares a room. Rooms, pods, tickets and totals follow. trip_compare_group_sizes looks without changing.',
+      { people: PEOPLE('How many people, in couples.'), sharing: SHARING, agent: AGENT },
+      [],
       async (input) => {
-        const people = optionalNumber(input, 'people') ?? 0
-        const next = await edit((t) => setParty(t, people, author(input)))
-        return { ...changed(next), needs: describeGroups(next, [people]).sizes[0].needs }
+        const people = optionalNumber(input, 'people')
+        if ((people === undefined) === (input.sharing === undefined))
+          throw Error('Give people or sharing, one of them.')
+        const who = people ?? sharing(input.sharing)
+        const next = await edit((t) => setParty(t, who, author(input)))
+        const { needs, paidByRoomEach, splitEvenlyEach } = describeGroups(next, [who]).sizes[0]
+        return { ...changed(next), needs, paidByRoomEach, splitEvenlyEach }
       },
       'write',
     ),
@@ -289,6 +335,7 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
         booked: { type: 'boolean', description: 'True when left out.' },
         price: { type: 'number', minimum: 0, description: 'Full price. What the plan says when left out.' },
         paid: { type: 'number', minimum: 0, description: 'Paid so far. All of it when left out.' },
+        currency: CURRENCY,
         people: PEOPLE('How many it is for. Everyone when left out.'),
         agent: AGENT,
       },
@@ -298,7 +345,9 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
         const by = author(input)
         const [price, paid, party] = ['price', 'paid', 'people'].map((name) => optionalNumber(input, name))
         const next = await edit((t) =>
-          input.booked === false ? cancelBooking(t, key, by) : recordBooking(t, key, { price, paid, party }, by),
+          input.booked === false
+            ? cancelBooking(t, key, by)
+            : recordBooking(t, key, { price, paid, party, currency: currencyIn(input) }, by),
         )
         host.show({ view: 'bookings' })
         return changed(next)
@@ -311,7 +360,8 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
       'Record a price you saw for everyone travelling now, in place of the estimate. Say where in the link, and in a note when it matters.',
       {
         key: THING,
-        amount: { type: 'number', minimum: 0, description: 'For everyone and every night, in the trip currency.' },
+        amount: { type: 'number', minimum: 0, description: 'For everyone and every night.' },
+        currency: CURRENCY,
         link: text('Where the price was seen.', 2000),
         agent: AGENT,
       },
@@ -319,7 +369,10 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
       async (input) => {
         const amount = optionalNumber(input, 'amount') ?? NaN
         const link = optionalString(input, 'link', 2000)
-        return changed(await edit((t) => setPrice(t, requiredString(input, 'key'), amount, author(input), { link })))
+        const currency = currencyIn(input)
+        return changed(
+          await edit((t) => setPrice(t, requiredString(input, 'key'), amount, author(input), { link, currency })),
+        )
       },
       'write',
     ),
@@ -439,7 +492,8 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
       {
         decision: DECISION,
         title: text('Name.'),
-        price: { type: 'number', minimum: 0, description: 'Total for everyone and every night, in the trip currency.' },
+        price: { type: 'number', minimum: 0, description: 'Total for everyone and every night.' },
+        currency: CURRENCY,
         sleeps: integer('For a stay, how many one room of it sleeps. 1 for a pod or a dorm bed.', 1, 100),
         unit: text('What one of it is called: room, pod, cabin, site.', 40),
         detail: text('Room, rate or seller.'),
@@ -464,6 +518,7 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
             {
               title: requiredString(input, 'title', 200),
               price: optionalNumber(input, 'price'),
+              currency: currencyIn(input),
               sleeps: optionalNumber(input, 'sleeps'),
               unit: optionalString(input, 'unit', 40),
               detail: optionalString(input, 'detail', 200),
@@ -517,6 +572,230 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
         })
         host.show({ decision: id })
         return { done: true, decision: id }
+      },
+      'write',
+    ),
+    tool(
+      'trip_list_places',
+      'List places',
+      'The places of an area, which of them are wanted, and its stays by one-way time to those. Every area when left out. Shows them on the page.',
+      { area: text('An area from trip_overview, such as a city.', 60) },
+      [],
+      (input) => {
+        const area = optionalString(input, 'area', 60)
+        const found = area ? [describeArea(trip, area)] : tripAreas(trip).map((name) => describeArea(trip, name))
+        host.show({ view: 'places', area })
+        return { areas: found }
+      },
+    ),
+    tool(
+      'trip_want_place',
+      'Want a place',
+      'Mark a place the person wants to go to, or not any more. The stays of its area are weighed by the wanted ones.',
+      { place: PLACE('The place'), wanted: { type: 'boolean', description: 'True when left out.' }, agent: AGENT },
+      ['place'],
+      async (input) => {
+        const place = requiredString(input, 'place', 80)
+        const next = await edit((t) => wantPlace(t, place, input.wanted !== false, author(input)))
+        const area = tripPlaces(next)[place].area
+        host.show({ view: 'places', area })
+        return area ? describeArea(next, area) : { done: true }
+      },
+      'write',
+    ),
+    tool(
+      'trip_add_place',
+      'Add a place',
+      'Add somewhere to go, with coordinates you looked up. It counts as wanted. Its area is that of the nearest known place when left out.',
+      {
+        name: text('Name.', 120),
+        lng: { type: 'number', minimum: -180, maximum: 180 },
+        lat: { type: 'number', minimum: -85, maximum: 85 },
+        area: text('The area, such as a city.', 60),
+        kind: { type: 'string', enum: ['sight', 'food', 'shop', 'station', 'pier'] },
+        note: text('What matters about it.', 500),
+        url: text('Its page.', 2000),
+        agent: AGENT,
+      },
+      ['name', 'lng', 'lat'],
+      async (input) => {
+        const at: LngLat = [optionalNumber(input, 'lng') ?? NaN, optionalNumber(input, 'lat') ?? NaN]
+        let id = ''
+        const next = await edit((t) => {
+          const added = addPlace(
+            t,
+            {
+              name: requiredString(input, 'name', 120),
+              at,
+              area: optionalString(input, 'area', 60),
+              kind: optionalString(input, 'kind', 20) as PlaceKind | undefined,
+              note: optionalString(input, 'note', 500),
+              url: optionalString(input, 'url', 2000),
+            },
+            author(input),
+          )
+          id = added.id
+          return added.trip
+        })
+        const { area } = tripPlaces(next)[id]
+        host.show({ view: 'places', area })
+        return { done: true, place: id, area }
+      },
+      'write',
+    ),
+    tool(
+      'trip_compare_ways',
+      'Compare ways to travel',
+      'Every known way between two places: one-way time, walking and waiting in it, fare, steps and sailings. Without the second place, the quickest way to everywhere from the first. Shows it on the page.',
+      { from: PLACE('Where from'), to: PLACE('Where to') },
+      ['from'],
+      (input) => {
+        const [from, to] = [requiredString(input, 'from', 80), optionalString(input, 'to', 80)]
+        const found = describeWays(trip, from, to)
+        host.show({ view: 'travel', travel: { from, to } })
+        return found
+      },
+    ),
+    tool(
+      'trip_list_stations',
+      'List stations',
+      'Stations and piers with the lines this trip uses there, and what is a walk away.',
+      { area: text('Only this area.', 60) },
+      [],
+      (input) => ({ stations: describeStations(trip, optionalString(input, 'area', 60)) }),
+    ),
+    tool(
+      'trip_add_way',
+      'Add a way to travel',
+      'Add a way between two places that you looked up, such as a ferry, with its one-way time door to door.',
+      {
+        from: PLACE('Where from'),
+        to: PLACE('Where to'),
+        name: text('What to call it: Ferry, JR Loop Line.', 120),
+        minutes: integer('One way, door to door, waiting and walking included.', 1, 6000),
+        wait: integer('Minutes of that spent waiting.', 0, 6000),
+        walk: integer('Minutes of that on foot.', 0, 6000),
+        fare: { type: 'number', minimum: 0, description: 'One way for one adult, in the trip currency.' },
+        vehicle: { type: 'string', enum: [...VEHICLES] },
+        departures: {
+          type: 'array',
+          maxItems: 60,
+          items: { type: 'string', pattern: '^\\d\\d:\\d\\d$' },
+          description: 'When it leaves, for something that seldom does.',
+        },
+        note: text('Which days it runs, what to know.', 500),
+        url: text('Where you found it.', 2000),
+        agent: AGENT,
+      },
+      ['from', 'to', 'name', 'minutes'],
+      async (input) => {
+        const [from, to] = [requiredString(input, 'from', 80), requiredString(input, 'to', 80)]
+        const departures = input.departures === undefined ? undefined : (input.departures as string[])
+        const next = await edit(
+          (t) =>
+            addWay(
+              t,
+              {
+                ...{ from, to, departures },
+                title: requiredString(input, 'name', 120),
+                minutes: optionalNumber(input, 'minutes') ?? 0,
+                wait: optionalNumber(input, 'wait'),
+                walk: optionalNumber(input, 'walk'),
+                fare: optionalNumber(input, 'fare'),
+                vehicle: optionalString(input, 'vehicle', 20) as Vehicle | undefined,
+                note: optionalString(input, 'note', 500),
+                url: optionalString(input, 'url', 2000),
+              },
+              author(input),
+            ).trip,
+        )
+        host.show({ view: 'travel', travel: { from, to } })
+        return describeWays(next, from, to)
+      },
+      'write',
+    ),
+    tool(
+      'trip_research_brief',
+      'Get a research brief',
+      'For anything else that needs deciding (phones, insurance, passes): this trip’s dates, days, nights by area, people and money, and the format to answer in. Research every option, then hand it in with trip_add_research.',
+      { topic: text('What to look into.', 300) },
+      ['topic'],
+      (input) => ({ brief: researchBrief(trip, requiredString(input, 'topic', 300)) }),
+    ),
+    tool(
+      'trip_add_research',
+      'Add research',
+      'Hand in the answer to a brief: a decision with all its options, prices as rules that follow the trip, and what each person needs. The same id again updates it and keeps the choice.',
+      { research: { type: 'object', description: 'The answer, in the format of the brief.' }, agent: AGENT },
+      ['research'],
+      async (input) => {
+        let report: Omit<ReturnType<typeof addResearch>, 'trip'> | undefined
+        const next = await edit((t) => {
+          const { trip: made, ...rest } = addResearch(t, input.research, author(input))
+          report = rest
+          return made
+        })
+        const decision = report?.decision ?? ''
+        host.show({ decision })
+        return { ...report, compared: describeDecision(next, requireDecision(next, decision)) }
+      },
+      'write',
+    ),
+    tool(
+      'trip_set_need',
+      'Set how much is needed',
+      'Change how much of a need of a decision each person has, such as GB a day. Every option is held against it.',
+      {
+        decision: DECISION,
+        need: text('Need id, from trip_compare_options.', 80),
+        amount: { type: 'number', minimum: 0 },
+        agent: AGENT,
+      },
+      ['decision', 'need', 'amount'],
+      async (input) => {
+        const [decision, need] = [requiredString(input, 'decision'), requiredString(input, 'need')]
+        const next = await edit((t) =>
+          setNeed(t, decision, need, optionalNumber(input, 'amount') ?? NaN, author(input)),
+        )
+        host.show({ decision })
+        return describeDecision(next, requireDecision(next, decision))
+      },
+      'write',
+    ),
+    tool(
+      'trip_set_currency',
+      'Show another currency or set a rate',
+      'Give every total on the page in another currency, set what one of a currency costs in the trip’s, or fetch the daily rates. Prices stay in the currency they were found in.',
+      {
+        show: text('Three-letter code to show amounts in.', 3),
+        currency: text('Three-letter code whose rate to set.', 3),
+        rate: { type: 'number', exclusiveMinimum: 0, description: 'What 1 of it costs in the trip currency.' },
+        daily: {
+          type: 'boolean',
+          description: 'True to fetch the daily rates, and to use the daily one for currency.',
+        },
+        agent: AGENT,
+      },
+      [],
+      async (input) => {
+        const by = author(input)
+        const [wanted, currency, rate] = [
+          optionalString(input, 'show', 3)?.toUpperCase(),
+          currencyIn(input),
+          optionalNumber(input, 'rate'),
+        ]
+        if (rate !== undefined && !currency) throw Error('Name the currency of that rate.')
+        let next = trip
+        if (currency && (rate !== undefined || input.daily === true))
+          next = await edit((t) => setRate(t, currency, rate ?? null, by))
+        if (input.daily === true) next = await host.updateRates()
+        if (wanted) next = await edit((t) => showIn(t, wanted, by))
+        return {
+          tripCurrency: next.currency,
+          shownIn: shownCurrency(next),
+          total: shown(next, describeTrip(next).budget.total),
+          rates: usedCurrencies(next).map((code) => rateWords(next, code) || `No rate for ${code}`),
+        }
       },
       'write',
     ),
@@ -578,11 +857,11 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
 }
 
 export function useTripOptionsTools(host: ToolHost) {
-  const { trip, kept, edit, show, open, start, exportPackage } = host
+  const { trip, kept, edit, show, updateRates, open, start, exportPackage } = host
   useWebMCPTools(
     useMemo(
-      () => tripOptionsTools({ trip, kept, edit, show, open, start, exportPackage }),
-      [trip, kept, edit, show, open, start, exportPackage],
+      () => tripOptionsTools({ trip, kept, edit, show, updateRates, open, start, exportPackage }),
+      [trip, kept, edit, show, updateRates, open, start, exportPackage],
     ),
   )
 }

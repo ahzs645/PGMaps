@@ -7,16 +7,23 @@ import { optionName } from './edits'
 import type { CostItem, DecisionKind, TripOptions } from './model'
 import {
   bookingOf,
+  groupsOf,
   optionKey,
+  peopleIn,
   partyOf,
   purchaseKey,
-  roundMoney,
+  shareEach,
+  sharingWords,
   sleepsOf,
+  withSharing,
+  type Sharing,
   unitWords,
   unitsFor,
   unitsNeeded,
   type UnitsNeeded,
 } from './party'
+import { roundMoney } from './round'
+import { shownAmount, shownCurrency } from './currency'
 import { decisionApplies, findOption, resolveTrip, tripDate, tripDecisions, type ResolvedTrip } from './resolve'
 
 // --- Bookings ------------------------------------------------------------------------------------
@@ -80,9 +87,9 @@ export function tripBookings(trip: TripOptions, now: ResolvedTrip = resolveTrip(
     const items = costs.filter((item) => item.decision === decision.id)
     const booking = bookingOf(trip, decision.id, option)
     if (!ahead && !booking && !items.some((item) => item.buy)) return []
-    const units = unitsNeeded(trip, decision, option, now.party) ?? undefined
+    const units = unitsNeeded(trip, decision, option, now.groups) ?? undefined
     const each = units ? sleepsOf(trip, option) : 1
-    const short = booking ? unitsFor(now.party, each) - unitsFor(booking.party, each) : 0
+    const short = booking ? unitsFor(now.groups, each) - (booking.units ?? unitsFor(booking.party, each)) : 0
     return [
       {
         key: optionKey(decision.id, option.id),
@@ -143,6 +150,8 @@ export interface ReceiptLine {
   /** What is not paid of it is a guess. */
   guess?: true
   link?: string
+  /** How many people one of it is for, which decides who carries how much of it. */
+  covers: number
 }
 interface Sums {
   total: number
@@ -159,10 +168,25 @@ export interface ReceiptDay extends Sums {
   title: string
   lines: ReceiptLine[]
 }
+/** What one person pays in a group of this size: their part of the group's rooms, and their own of everything else. */
+export interface GroupShare {
+  size: number
+  /** How many such groups there are. */
+  count: number
+  perPerson: number
+  perPersonPerDay: number
+  perGroup: number
+  categories: { category: string; perPerson: number }[]
+  /** Day by day, in the order of the receipt's days. */
+  days: number[]
+}
 export interface Receipt extends Sums {
   currency: string
   party: number
-  /** What each traveller's share comes to. */
+  /** Who shares a room, as group sizes, and what each size pays when rooms are paid by who sleeps in them. */
+  groups: number[]
+  shares: GroupShare[]
+  /** What each traveller's share comes to when everything is split evenly. */
   perPerson: number
   /** The average day, for everyone and for one. */
   perDay: number
@@ -180,12 +204,47 @@ function sumsOf(lines: ReceiptLine[]): Sums {
   return { total: all, paid, estimated, seen: all - paid - estimated }
 }
 
+/** Every line carried by those it is for. Not rounded, so the shares of everyone add up to the total. */
+function sharesOf(days: ReceiptDay[], groups: number[], dayCount: number): GroupShare[] {
+  return [...new Set(groups)]
+    .sort((a, b) => b - a)
+    .map((size): GroupShare => {
+      const share = (line: ReceiptLine) => line.amount * shareEach(groups, size, line.covers)
+      const categories = new Map<string, number>()
+      const byDay = days.map(({ lines }) =>
+        lines.reduce((n, line) => {
+          categories.set(line.category, (categories.get(line.category) ?? 0) + share(line))
+          return n + share(line)
+        }, 0),
+      )
+      const perPerson = byDay.reduce((n, amount) => n + amount, 0)
+      return {
+        size,
+        count: groups.filter((other) => other === size).length,
+        perPerson,
+        perPersonPerDay: perPerson / dayCount,
+        perGroup: perPerson * size,
+        categories: [...categories].map(([category, amount]) => ({ category, perPerson: amount })),
+        days: byDay,
+      }
+    })
+}
+
+export const shareWords = (size: number) =>
+  size === 1 ? 'On your own' : size === 2 ? 'In a couple' : `In a group of ${size}`
+
 export function tripReceipt(trip: TripOptions, now: ResolvedTrip = resolveTrip(trip)): Receipt {
   const round = (amount: number) => roundMoney(amount, trip.currency)
   const nights = new Map(
     tripDecisions(trip).flatMap((decision) =>
       decision.kind === 'stay' && decision.nights ? [[decision.id, decision.nights] as const] : [],
     ),
+  )
+  const sleeps = new Map(
+    tripDecisions(trip).flatMap((decision) => {
+      const option = decision.kind === 'stay' ? findOption(decision, now.chosen[decision.id]) : undefined
+      return option ? [[decision.id, sleepsOf(trip, option)] as const] : []
+    }),
   )
   const line = (item: CostItem, night?: ReceiptLine['night']): ReceiptLine => {
     const paid = item.paid ?? 0
@@ -199,6 +258,7 @@ export function tripReceipt(trip: TripOptions, now: ResolvedTrip = resolveTrip(t
       status: item.amount > 0 && paid >= item.amount ? 'paid' : paid > 0 ? 'part' : estimate ? 'estimate' : 'seen',
       ...(estimate ? { guess: true } : {}),
       ...(item.link ? { link: item.link } : {}),
+      covers: item.covers ?? sleeps.get(item.decision ?? '') ?? 1,
     }
   }
   const days: ReceiptLine[][] = now.days.map(() => [])
@@ -231,6 +291,8 @@ export function tripReceipt(trip: TripOptions, now: ResolvedTrip = resolveTrip(t
     ...all,
     currency: trip.currency,
     party: now.party,
+    groups: now.groups,
+    shares: sharesOf(list, now.groups, trip.dayCount),
     perPerson: round(all.total / now.party),
     perDay: round(all.total / trip.dayCount),
     perPersonPerDay: round(all.total / now.party / trip.dayCount),
@@ -241,25 +303,45 @@ export function tripReceipt(trip: TripOptions, now: ResolvedTrip = resolveTrip(t
   }
 }
 
-/** The receipt as a spreadsheet: a row for each line, then the totals. */
+/** The receipt as a spreadsheet, in the currency shown: a row for each line with each person's part of it, then the totals. */
 export function receiptCsv(trip: TripOptions): string {
   const receipt = tripReceipt(trip)
-  const { currency } = trip
+  const currency = shownCurrency(trip)
+  const sizes = receipt.shares.map(({ size }) => size)
+  const round = (amount: number) => shownAmount(trip, roundMoney(amount, trip.currency))
   const rows: unknown[][] = [
-    ['Day', 'Date', 'Category', 'What', `Amount (${currency})`, `Paid (${currency})`, 'Status', 'Link'],
+    [
+      ...['Day', 'Date', 'Category', 'What', `Amount (${currency})`, `Paid (${currency})`, 'Status'],
+      ...sizes.map((size) => `Each, ${shareWords(size).toLowerCase()} (${currency})`),
+      'Link',
+    ],
     ...receipt.days.flatMap((day) =>
       day.lines.map((line) => [
         day.index === null ? '' : day.index + 1,
         day.date,
         line.category,
         line.label + (line.night ? ` (night ${line.night.of} of ${line.night.nights})` : ''),
-        line.amount,
-        line.paid,
+        round(line.amount),
+        round(line.paid),
         STATUS_WORDS[line.status],
+        ...sizes.map((size) => round(line.amount * shareEach(receipt.groups, size, line.covers))),
         line.link ?? '',
       ]),
     ),
-    ['', '', '', `Total for ${receipt.party}`, receipt.total, receipt.paid, '', ''],
+    [
+      ...[
+        '',
+        '',
+        '',
+        `Total for ${receipt.party}: ${sharingWords(receipt.groups)}`,
+        round(receipt.total),
+        round(receipt.paid),
+        '',
+      ],
+      ...receipt.shares.map(({ perPerson }) => round(perPerson)),
+      '',
+    ],
+    ['', '', '', 'Split evenly, each', round(receipt.perPerson), '', '', ...sizes.map(() => ''), ''],
   ]
   return rows.map((row) => row.map(csvValue).join(',')).join('\r\n') + '\r\n'
 }
@@ -268,8 +350,11 @@ export function receiptCsv(trip: TripOptions): string {
 
 export interface PartyPrice {
   party: number
+  groups: number[]
   total: number
+  /** Split evenly, and by who shares a room. */
   perPerson: number
+  shares: { size: number; perPerson: number }[]
   perDay: number
   remaining: number
   /** Unpaid and a guess. */
@@ -278,15 +363,26 @@ export interface PartyPrice {
   units: { decision: string; title: string; words: string }[]
 }
 
-/** The same plan for other numbers of people. By default the sizes round the one now: one fewer to two more. */
-export function comparePartySizes(trip: TripOptions, sizes?: number[]): PartyPrice[] {
+/** One person fewer to two more, and for the number now also how they share and nobody sharing. */
+function nearbySizes(trip: TripOptions): Sharing[] {
   const now = partyOf(trip)
   const from = Math.max(1, now - 1)
-  return (sizes ?? [from, from + 1, from + 2, from + 3]).map((party): PartyPrice => {
-    const then = { ...trip, work: { ...trip.work, party } }
+  const alone = Array<number>(now).fill(1)
+  return [from, from + 1, from + 2, from + 3]
+    .flatMap((people): Sharing[] => (people === now ? [people, groupsOf(trip), alone] : [people]))
+    .filter((sharing, index, all) => all.findIndex((other) => sharingWords(other) === sharingWords(sharing)) === index)
+}
+
+/** The same plan for other numbers of people, or others sharing. */
+export function comparePartySizes(trip: TripOptions, sizes: Sharing[] = nearbySizes(trip)): PartyPrice[] {
+  return sizes.map((sharing): PartyPrice => {
+    const party = peopleIn(sharing)
+    const then = withSharing(trip, sharing)
     const plan = resolveTrip(then)
     return {
       party,
+      groups: plan.groups,
+      shares: tripReceipt(then, plan).shares.map(({ size, perPerson }) => ({ size, perPerson })),
       total: plan.total,
       perPerson: roundMoney(plan.total / party, trip.currency),
       perDay: roundMoney(plan.total / trip.dayCount, trip.currency),

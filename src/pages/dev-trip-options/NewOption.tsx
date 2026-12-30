@@ -6,6 +6,8 @@ import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-
 import { addOption, optionName } from '@/lib/tripOptions/edits'
 import { readUrl, type TripDecision, type TripOptions } from '@/lib/tripOptions/model'
 import { partyOf } from '@/lib/tripOptions/party'
+import { readTripPlace } from '@/lib/trips/place'
+import { CurrencySelect } from './CurrencyControls'
 import { YOU, type Edit } from './shared'
 
 export function NewOption({
@@ -24,6 +26,8 @@ export function NewOption({
   const [price, setPrice] = useState('')
   const party = partyOf(trip)
   const [link, setLink] = useState('')
+  const [currency, setCurrency] = useState(trip.currency)
+  const [where, setWhere] = useState('')
   const [sleeps, setSleeps] = useState('')
   const [note, setNote] = useState('')
   const chosen = trip.work.chosen[decision.id] ?? decision.options[0]?.id ?? ''
@@ -50,6 +54,9 @@ export function NewOption({
       onSubmit={(event) => {
         event.preventDefault()
         if (link && !readUrl(link)) return setError('The link must start with https:// or http://.')
+        const place = where.trim() ? readTripPlace(where) : null
+        if (place && place.kind !== 'point')
+          return setError(place.kind === 'wrong' ? place.reason : 'Paste a map link or "latitude, longitude".')
         const base = decision.options.find(({ id }) => id === like)
         let id = ''
         edit((now) => {
@@ -59,6 +66,8 @@ export function NewOption({
             {
               title,
               price: Number(price),
+              currency,
+              at: place ? [place.place.lng, place.place.lat] : undefined,
               ...(sleeps ? { sleeps: Number(sleeps), ...(sleeps === '1' ? { unit: 'pod' } : {}) } : {}),
               note: note || undefined,
               links: link ? [{ title: 'Listing', url: link }] : undefined,
@@ -74,6 +83,7 @@ export function NewOption({
             setTitle('')
             setPrice('')
             setLink('')
+            setWhere('')
             setSleeps('')
             setNote('')
             setError('')
@@ -93,17 +103,27 @@ export function NewOption({
           onChange={(event) => setTitle(event.target.value)}
         />
       </FormField>
-      <FormField label={`Total price for ${party === 1 ? '1 person' : `all ${party}`} (${trip.currency})`}>
-        <input
-          type="number"
-          step="any"
-          min={0}
-          className={FORM_INPUT_CLASS}
-          value={price}
-          required
-          onChange={(event) => setPrice(event.target.value)}
-        />
-      </FormField>
+      <div className="grid grid-cols-2 gap-2">
+        <FormField label={`Total for ${party === 1 ? '1 person' : `all ${party}`}`}>
+          <input
+            type="number"
+            step="any"
+            min={0}
+            className={FORM_INPUT_CLASS}
+            value={price}
+            required
+            onChange={(event) => setPrice(event.target.value)}
+          />
+        </FormField>
+        <FormField label="Currency">
+          <CurrencySelect trip={trip} value={currency} onChange={setCurrency} />
+        </FormField>
+      </div>
+      {decision.kind === 'stay' && (
+        <FormField label="Where" hint="A Google Maps link with the place open, or latitude, longitude.">
+          <input className={FORM_INPUT_CLASS} value={where} onChange={(event) => setWhere(event.target.value)} />
+        </FormField>
+      )}
       {decision.kind === 'stay' && (
         <FormField label="One room sleeps" hint="1 for a pod or a dorm bed. Left empty, one is enough for everyone.">
           <input
