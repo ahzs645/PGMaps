@@ -307,6 +307,8 @@ test('a clipped road keeps its section in links and the site has a separate whol
   await expect(page.getByRole('slider', { name: /Gibraltar Mine Road · Part 2/ })).toBeVisible()
   await button(page, 'Close profile').click()
   await button(page, 'Inspect mine site').click()
+  // The site view replaces this menu, so an earlier click would open the one going away.
+  await expect(button(page, 'Open tabletop and AR')).toBeVisible()
   await choose(viewpoint, { label: 'Whole model' })
   await expect(page).not.toHaveURL(/part=/)
   await expect(page).toHaveURL(/focus=whole/)

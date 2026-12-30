@@ -140,8 +140,7 @@ function useRegisters(theme: Theme, mode: Mode, showGrid: boolean, fires: Fire[]
 
 function Explorer() {
   const [params, setParams] = useSearchParams()
-  const { theme, mode, fireView, fireSize, from, to, year, forestYear, yieldMin, distance, passing, selected } =
-    route(params)
+  const { theme, mode, fireView, fireSize, from, to, year, yieldMin, distance, passing, selected } = route(params)
   const latest = useRef(setParams)
   useEffect(() => {
     latest.current = setParams
@@ -304,9 +303,11 @@ function Explorer() {
     showMap()
     leaveTool()
     change({ sites: true })
-    if (view === 'forests' && next === mode) return
+    // The address moves before the page redraws, so a year stepped just now is only there.
+    const now = route(new URLSearchParams(window.location.search))
+    if (view === 'forests' && next === now.mode) return
     update(
-      { ...discard, view, mode: next ?? null, feature: feature ?? null, ...forestComparison(next, forestYear) },
+      { ...discard, view, mode: next ?? null, feature: feature ?? null, ...forestComparison(next, now.forestYear) },
       false,
     )
   }

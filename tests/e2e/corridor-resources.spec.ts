@@ -582,6 +582,7 @@ test('Existing grid keeps plants, dams and wind units separate on one map', asyn
   await expect(page.getByRole('figure', { name: 'Turbine model · SKK1' })).toBeVisible()
   await button(page, 'Next record').click()
   await expect(page).toHaveURL(/feature=SKK2\b/)
+  await expect(page.getByRole('figure', { name: 'Turbine model · SKK2' })).toBeVisible()
   await expect(total).toBeVisible()
   await button(page, 'Open in Wind · 2025').click()
   await expect(page).toHaveURL(/mode=turbines/)
