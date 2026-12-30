@@ -4,7 +4,8 @@ import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { cn } from '@/lib/utils'
 import { markColour, markKinds, markNumber, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
 import type { LabelBox } from './campusLabels'
-import { clearMarks, markOrder, markSize, numberBox } from './markLayout'
+import { isOval, pinSize } from './logoPins'
+import { layMarks, markOrder, markSize, numberBox, type LabelRoom, type PlacedMark } from './markLayout'
 import { MarkPicture } from './MarkPicture'
 import { useLogoUrl } from './state/logoPictures'
 import { drawingColours } from './presentation'
@@ -46,11 +47,16 @@ function controlBoxes(canvas: HTMLElement): LabelBox[] {
   })
 }
 
+/** A logo needs more room than an icon to be told apart, and one that is an oval has an oval pin. */
+const pinOf = (mark: CampusMark, own: boolean, logo: boolean) =>
+  logo ? pinSize(mark.logo, own ? 44 : 36) : pinSize(undefined, markSize(own))
+
 /** The marks outdoors, standing on the ground. Those on a floor are drawn with it (`floorOverlay.ts`). */
 export function OutdoorMarks({
   marks,
   chosen,
   avoid,
+  room,
   onMark,
   onMove,
   passive,
@@ -58,8 +64,10 @@ export function OutdoorMarks({
 }: {
   marks: readonly CampusMark[]
   chosen?: string
-  /** Building numbers and the bus shelter already have a tap target. */
+  /** The bus shelter already has a tap target. */
   avoid?: readonly XY[]
+  /** What the building numbers and names cover. They come first. */
+  room?: LabelRoom
   onMark: (mark: CampusMark) => void
   /** The chosen one can be dragged. */
   onMove?: (mark: CampusMark, at: XY) => void
@@ -79,23 +87,29 @@ export function OutdoorMarks({
       ),
     [marks, chosen],
   )
-  const [shown, setShown] = useState('')
+  const [placed, setPlaced] = useState<readonly PlacedMark[]>([])
+  const last = useRef<readonly PlacedMark[]>([])
   useEffect(() => {
     if (!map || !isLoaded) return
     let controls: LabelBox[] = []
     const read = () => {
       const near = map.getZoom() >= OUTDOOR_ZOOM
       setClose(near)
-      if (!near || always || passive) return
-      setShown(
-        clearMarks(
-          outdoor,
-          chosen,
-          (mark) => map.project(mark.at),
-          [...controls, ...(avoid ?? []).map((at) => numberBox(map.project(at)))],
-          (mark, own) => (logoUrl(mark.logo) ? (own ? 44 : 36) : markSize(own)),
-        ),
-      )
+      if (always || passive) return
+      const next = layMarks(near ? outdoor : outdoor.filter((mark) => mark.id === chosen), chosen, {
+        project: (mark) => map.project(mark.at),
+        size: (mark, own) => pinOf(mark, own, !!logoUrl(mark.logo)),
+        labels: room?.boxes,
+        reserved: [...controls, ...(avoid ?? []).map((at) => numberBox(map.project(at)))],
+        shown: last.current,
+      })
+      if (JSON.stringify(next) === JSON.stringify(last.current)) return
+      last.current = next
+      setPlaced(next)
+    }
+    // The numbers move first and then call, so the marks never go round where they were.
+    const moved = () => {
+      if (!room?.boxes) read()
     }
     // Keep DOM layout reads out of camera animation. Moving the sheet changes the map's size.
     const measure = () => {
@@ -103,26 +117,33 @@ export function OutdoorMarks({
       read()
     }
     measure()
-    map.on('move', read)
+    const leave = room?.follow(read)
+    map.on('move', moved)
     map.on('resize', measure)
     map.on('idle', measure)
     return () => {
-      map.off('move', read)
+      leave?.()
+      map.off('move', moved)
       map.off('resize', measure)
       map.off('idle', measure)
     }
-  }, [map, isLoaded, outdoor, chosen, avoid, always, passive, logoUrl])
+  }, [map, isLoaded, outdoor, chosen, avoid, room, always, passive, logoUrl])
   const dragged = useRef(0)
   const [held, setHeld] = useState(false)
   // Later ones lie on top: a lot's name never covers the icon of something in the lot.
   const named = (mark: CampusMark) => (markKinds[mark.kind].landmark ? 1 : 0)
-  const ids = new Set(shown.split(' '))
+  const places = new Map(placed.map((at) => [at.id, at]))
   return outdoor
-    .filter((mark) => always || mark.id === chosen || (close && (passive || ids.has(mark.id))))
+    .filter((mark) => always || mark.id === chosen || (close && (passive || places.has(mark.id))))
     .sort((a, b) => named(b) - named(a))
     .map((mark) => {
       const own = mark.id === chosen
       const logo = !!logoUrl(mark.logo)
+      const free = always || passive
+      const at = free ? undefined : places.get(mark.id)
+      const round = !logo || !isOval(mark.logo)
+      // In the editor every name shows.
+      const name = free ? (own ? 'above' : close && named(mark) ? 'under' : undefined) : at?.name
       return (
         <Fragment key={mark.id + (passive ? ' passive' : '') + (own ? ' chosen' : '')}>
           {/* It would stay behind while its mark is dragged. */}
@@ -149,12 +170,16 @@ export function OutdoorMarks({
                 data-testid="outdoor-mark"
                 tabIndex={passive ? -1 : undefined}
                 className={cn(
-                  'relative grid place-items-center rounded-full border-2 border-white text-white shadow-md',
-                  // A logo needs more room than an icon to be told apart.
-                  logo ? (own ? 'size-11' : 'size-9') : own ? 'size-8' : 'size-6 [&>svg]:size-3.5',
+                  'relative grid place-items-center border-2 border-white text-white shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  // Half of each side makes an oval of what is not square.
+                  round ? 'rounded-full' : 'rounded-[50%]',
+                  !logo && !own && '[&>svg]:size-3.5',
                   own && onMove && 'cursor-grab',
                 )}
                 style={{
+                  ...pinOf(mark, own, logo),
+                  left: at?.x,
+                  top: at?.y,
                   backgroundColor: logo ? 'white' : markColour(mark),
                   borderColor: logo ? markColour(mark) : undefined,
                 }}
@@ -168,18 +193,30 @@ export function OutdoorMarks({
                 {markNumber(mark) ? (
                   <span className="text-xs font-bold">{markNumber(mark)}</span>
                 ) : (
-                  <MarkPicture mark={mark} size="map" className="size-full rounded-full p-0.5" />
+                  <MarkPicture
+                    mark={mark}
+                    size="map"
+                    className={cn('size-full', round ? 'rounded-full p-0.5' : 'rounded-[50%]')}
+                  />
                 )}
-                {own && (
+                {own && name && (
                   <span
-                    className="absolute bottom-full mb-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold"
+                    className={cn(
+                      'absolute whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold',
+                      name === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
+                    )}
                     style={{ backgroundColor: drawingColours.selection }}
                   >
                     {mark.name}
                   </span>
                 )}
-                {!own && close && markKinds[mark.kind].landmark && (
-                  <span className="pointer-events-none absolute top-full mt-0.5 w-max max-w-[170px] rounded bg-background/85 px-1 text-xs font-medium text-foreground">
+                {!own && name && (
+                  <span
+                    className={cn(
+                      'pointer-events-none absolute w-max max-w-[170px] rounded bg-background/85 px-1 text-xs font-medium text-foreground',
+                      name === 'above' ? 'bottom-full mb-0.5' : 'top-full mt-0.5',
+                    )}
+                  >
                     {mark.name}
                   </span>
                 )}

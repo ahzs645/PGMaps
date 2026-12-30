@@ -1588,6 +1588,15 @@ and bikes, and other places. `labelGroupOf` in `campusMarks.ts` says which kind 
 to. A room's own label goes by its rank. The browser remembers what is off (`state/mapLabels.ts`). A place that is chosen, or
 safety points that were asked for, show whatever is off, and so do lifts. The editors show every label.
 
+Labels outdoors never cover each other. Buildings come first: `placeNumbers` puts a number at its building and the name
+to a side with room for it, and `numberBoxes` tells the marks what the two cover (`LabelRoom`). `layMarks` in `markLayout.ts`
+then places the chosen mark, and after it the others by `markOrder`:
+
+- A pin that a building's label would cover stands up to 16 px aside, the chosen one up to 48 px. With no room there it
+  waits until the map comes closer. The chosen one always shows.
+- Names come after all the pins. A name goes to the other side of its pin, or hides.
+- A place that is new needs 4 px more room than one already shown, so nothing blinks while the map moves.
+
 #### The outside of the buildings, part by part
 
 The prepared drawings have the walls, floors and surveyed roofs. What they lack is in the files of `outside/`: buildings
@@ -2321,13 +2330,20 @@ Buildings 05, 09 and 10 open.
 - Seen from the side, there was also grass under what stands higher than the floor beside it, like a ramp or the Floor 1
   of 08. So the `gaps` of Floor 1 run on under those, and up to 0.9 m under the lower floor. They lie 0.35 m under the
   floor beside them, whose height over the storey's lowest slab is the seventh number, in decimetres. Any lower and they
-  show past the walls outside. `floorGround.test.ts` names the cells that nothing closes. The `gaps` go up to 10 cm past
+  show past the walls outside. A seventh number below zero is the floor of a hall that the closed exterior has no slab for, like
+  the Agora's entrance seen from Floor 2. Where a higher gap ends beside a lower one, `freeEdges` finds the edge and a side
+  goes down from it, except by the outline, where the outside walls close it and it would show from outside. `drops` are
+  the sides of such a hall, `x, z, x, z` and how far down they go, all in decimetres. `floorGround.test.ts` names the cells that nothing closes. The `gaps` go up to 10 cm past
   the walls, so they are drawn 0.3 m behind their place (`GAPS_BEHIND`). None may lie outdoors, as some did
   round the First Nations gallery and on the outdoor stairs beside 07.
 - From outside, nothing under an open floor may show. `floorSurround.ts` hangs a strip from the floor along its whole outline that
   only holds its depth (`hides`), and `underFloors.test.ts` looks under every floor from outside, at two angles, for what no wall
   hides. It has a limit for each floor, for the few lines of sight that slip in between a cut wall and the outside
-  wall. Look at the place before you change a limit.
+  wall. The same file looks down through every hole in an open floor and asks that something of the building is behind it,
+  not the grass (`OPEN` has its limits). Look at the place before you change a limit.
+- The ground hides the slabs of rooms that lie lower than it only with Floor 1 or the basement open. From a higher floor one
+  looks down into those rooms, and the ground covered their floors. `rootedWalls` gives the three sets: with the
+  campus closed, with the lowest floors open and with a higher one.
 - What stands outdoors is drawn once more over the floor, which knows nothing of the hill or the roof in front of it. So
   the wall that holds up a hill showed through the hill, and the dock's steps through its canopy. `hides` in `floorMesh.ts`
   is what is on the map already, for its depth only: the ground round the pieces that go down into it (`dugIn` in
@@ -3288,6 +3304,11 @@ where it comes from (which has to be filled in), and:
 | Whole logo                    | An office's own page                             | `logos/<name>`                          |
 | Lists, 32 px                  | Search, room cards and the directory             | `<name>-mark`, or else the whole        |
 | Map, 36 px and round outdoors | The badge outdoors, and the picture above a room | `<name>-map`, or else the one for lists |
+
+A logo that is an oval itself was small and lost in a round badge. `logo-pins.json` lists those by name, with the logo's own
+width and height, and `logoPins.ts` gives each an oval badge of the same area as a round one. The map, the lists, the pictures
+above rooms and the editor all take it from there, and so do the ring, the tap target and `layMarks`. The file is edited by hand.
+PGMaps Field draws an icon and no logo for a mark outdoors.
 
 - **Automatic** (lists) finds the symbol beside or above a logo's words and shows only that. A logo without one is shown
   whole. It is where a new logo starts, so nobody has to choose.

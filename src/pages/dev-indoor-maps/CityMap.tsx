@@ -50,6 +50,7 @@ import type { Campus, Outline } from './campus'
 import type { ClosedArea } from './campusRules'
 import { AreaCard, OutdoorAreas, PlaceCard } from './ClosedAreaLayers'
 import { areaColour, areaWords } from './closedAreaView'
+import { labelRoom } from './markLayout'
 import { OutdoorMarks } from './OutdoorMarks'
 import { CampusBuildings } from './CampusBuildings'
 import { CampusRoads } from './CampusRoads'
@@ -819,13 +820,9 @@ export default function CityMap({
     ]
     return then ? all.filter(({ id }) => !then.buildings.has(id)) : all
   }, [drawing, fit, then])
-  const landmarks = useMemo(
-    () => (trip ? [] : marks?.filter((mark) => !onFloor(mark) && markKinds[mark.kind].landmark)),
-    [trip, marks],
-  )
+  const [room] = useState(labelRoom)
   const shelterAt = useMemo(() => [data.shelter.coordinate], [data.shelter])
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
-  const markedBuildings = useMemo(() => [...numbersAt, ...shelterAt], [numbersAt, shelterAt])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
     onSeen({ inside, venue, agora, outside: shell, close: seen.inside })
@@ -1156,20 +1153,15 @@ export default function CityMap({
               <OutdoorMarks
                 marks={marks}
                 chosen={chosenMark}
-                avoid={numbered && !labelsOff.has('buildings') ? markedBuildings : shelterAt}
+                avoid={shelterAt}
+                room={room}
                 onMark={onMark}
                 passive={editorView?.quietMarks}
               />
             )
           )}
           {numbered && !labelsOff.has('buildings') && (
-            <BuildingNumbers
-              numbers={numbers}
-              notes={buildingNotes}
-              stops={shelterAt}
-              landmarks={landmarks}
-              onEnter={onEnter}
-            />
+            <BuildingNumbers numbers={numbers} notes={buildingNotes} stops={shelterAt} room={room} onEnter={onEnter} />
           )}
           {!inside && !planner && !planEditor && (
             <ShutEntrances shut={shut} fit={fit} near={seen.near} onOpen={tapShut} />

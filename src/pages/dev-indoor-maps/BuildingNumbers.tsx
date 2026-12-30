@@ -1,12 +1,19 @@
 /** The campus map's building numbers, for the visitor's map and the photo map. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Map as MapGL } from 'maplibre-gl'
 import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { useMap } from '@/components/ui/map'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { cn } from '@/lib/utils'
-import { buildingLabel, buildingNames, placeNumbers, type NameSide, type PlacedNumber } from './campusLabels'
-import { OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
+import {
+  buildingLabel,
+  buildingNames,
+  numberBoxes,
+  placeNumbers,
+  type NameSide,
+  type PlacedNumber,
+} from './campusLabels'
+import type { LabelRoom } from './markLayout'
 import { campusPalette } from './presentation'
 import { useDark } from './useDark'
 import type { XY } from './walking'
@@ -30,7 +37,6 @@ export interface BuildingNumber {
 const samePlace = (a: PlacedNumber | undefined, b: PlacedNumber | undefined) =>
   a?.x === b?.x && a?.y === b?.y && a?.side === b?.side && (a === null) === (b === null)
 const noStops: readonly XY[] = []
-const noLandmarks: readonly CampusMark[] = []
 /**
  * The building numbers, which are also the way into each building. A name stands beside a number where
  * there is room, so more of them show as the map comes closer.
@@ -39,7 +45,7 @@ export function BuildingNumbers({
   numbers,
   notes,
   stops = noStops,
-  landmarks = noLandmarks,
+  room,
   names = 'room',
   cursor,
   onEnter,
@@ -49,8 +55,8 @@ export function BuildingNumbers({
   notes?: ReadonlyMap<string, string>
   /** Other labels that names keep clear of. */
   stops?: readonly XY[]
-  /** The marks outdoors with a name under them, which show from `OUTDOOR_ZOOM`. */
-  landmarks?: readonly CampusMark[]
+  /** Is told what the numbers and names cover, for the marks outdoors to keep clear of. */
+  room?: LabelRoom
   /** A name shows where there is room for it, or only for the number under the pointer. */
   names?: 'room' | 'hover'
   /** The pointer over a number that is a sign only. */
@@ -63,28 +69,26 @@ export function BuildingNumbers({
   /** How far each stands from its building, in pixels, and where its name goes; null where it has no room. */
   const [over, setOver] = useState<{ id: string; side: NameSide }>()
   const [places, setPlaces] = useState<readonly PlacedNumber[]>([])
+  const last = useRef<readonly PlacedNumber[]>([])
+  useEffect(() => () => room?.set(undefined), [room])
   useEffect(() => {
     if (!map || !isLoaded) return
     return onEveryMove(map, () => {
       const homes = numbers.map(({ id, at }) => ({ id, at: map.project(at) }))
-      setPlaces((last) => {
-        const next = placeNumbers(homes, {
-          notes,
-          stops: [
-            ...stops.map((at) => map.project(at)),
-            ...(map.getZoom() < OUTDOOR_ZOOM ? noLandmarks : landmarks).map(({ at, name }) => {
-              const { x, y } = map.project(at)
-              return { x, y, under: name }
-            }),
-          ],
-          // The map's buttons stand along its right edge.
-          width: mapSize(map).width - 52,
-          shown: last.map((p) => p?.side),
-        })
-        return last.length === next.length && next.every((p, i) => samePlace(p, last[i])) ? last : next
+      const next = placeNumbers(homes, {
+        notes,
+        stops: stops.map((at) => map.project(at)),
+        // The map's buttons stand along its right edge.
+        width: mapSize(map).width - 52,
+        shown: last.current.map((p) => p?.side),
       })
+      if (last.current.length !== next.length || !next.every((p, i) => samePlace(p, last.current[i]))) {
+        last.current = next
+        setPlaces(next)
+      }
+      room?.set(numberBoxes(homes, next, notes))
     })
-  }, [map, isLoaded, numbers, notes, stops, landmarks])
+  }, [map, isLoaded, numbers, notes, stops, room])
   return numbers.map(({ id, at, label }, i) => {
     const place = places[i]
     if (place === null) return null

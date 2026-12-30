@@ -238,6 +238,24 @@ export function placeNumbers(
   })
 }
 
+/** What the numbers and names of `placeNumbers` cover on screen. */
+export function numberBoxes(
+  buildings: readonly { id: string; at: Point }[],
+  places: readonly PlacedNumber[],
+  notes?: ReadonlyMap<string, string>,
+): LabelBox[] {
+  return buildings.flatMap(({ id, at }, i) => {
+    const place = places[i]
+    if (!place) return []
+    const box = { x: at.x + place.x, y: at.y + place.y, width: NUMBER.x, height: NUMBER.y }
+    const name = notes ? notes.get(id) : buildingNames[id]
+    if (!name || !place.side) return [box]
+    const width = nameWidth(name)
+    const x = box.x + ((place.side === 'right' ? 1 : -1) * (NUMBER.x + width)) / 2
+    return [box, { x, y: box.y, width, height: NAME_HEIGHT }]
+  })
+}
+
 /** Voice commands can use the visible number and availability text as one phrase. */
 export function buildingLabel(id: string, note?: string, action = 'Enter building ' + id) {
   return [action, note, buildingNames[id]].filter(Boolean).join(' ')

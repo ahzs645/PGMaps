@@ -28,6 +28,7 @@ import {
   type LabelRank,
   type RoomLabel,
 } from './roomLabels'
+import { isOval, pinWithin } from './logoPins'
 import type { ShutPlace } from './shutPlaces'
 import type { JourneyFloors } from './tripShape'
 import type { DoorJoin } from './outdoorVisibility'
@@ -727,7 +728,11 @@ function drawFloor(
       const picture = mark && state.picture?.(mark)
       if (picture) {
         context.beginPath()
-        context.roundRect(x - MARK / 2, box.y0, MARK, MARK, 6)
+        const logo = mark.replace('logo/', '')
+        const shape = pinWithin(logo, MARK)
+        const oval = isOval(logo)
+        if (oval) context.ellipse(x, box.y0 + MARK / 2, shape.width / 2, shape.height / 2, 0, 0, 2 * Math.PI)
+        else context.roundRect(x - MARK / 2, box.y0, MARK, MARK, 6)
         // White in the dark as well: a logo is drawn for it.
         context.fillStyle = '#ffffff'
         context.fill()
@@ -735,7 +740,7 @@ function drawFloor(
         context.strokeStyle = '#8fb3c2'
         context.stroke()
         const { naturalWidth: wide = 1, naturalHeight: tall = 1 } = picture
-        const [across, down] = [wide, tall].map((side) => (side * (MARK - 8)) / Math.max(wide, tall, 1))
+        const [across, down] = [wide, tall].map((side) => (side * (oval ? MARK : MARK - 8)) / Math.max(wide, tall, 1))
         context.drawImage(picture, x - across / 2, box.y0 + (MARK - down) / 2, across, down)
       }
       context.lineWidth = 3.5
