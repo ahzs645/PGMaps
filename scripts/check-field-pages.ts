@@ -100,7 +100,9 @@ async function main() {
             const year = String(ASSESSMENT_HISTORY_START_YEAR)
             await page.goto(url(path + '?assessmentYear=' + year), { waitUntil: 'domcontentloaded' })
             await page.getByText(year, { exact: false }).first().waitFor()
-            assert.equal(new URL(page.url()).searchParams.get('assessmentYear'), year)
+            // Legacy assessment links open the same year under the shared timeline URL.
+            await page.waitForURL((current) => current.searchParams.get('date') === year)
+            assert.equal(new URL(page.url()).searchParams.has('assessmentYear'), false)
           }
         } catch (error) {
           issues.add(String(error).slice(0, 200))

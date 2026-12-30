@@ -4,6 +4,10 @@
 somewhere other than the Pages site. With no hosts listed, everything is served
 from this site.
 
+## Cloudflare map data
+
+The separate `data.map.ahmad.sh` origin serves public map objects through a Worker with a private R2 binding. It is independent of the Pages folder mappings below. See the [PGMaps read budget](r2-read-budget.md) before adding a path, changing a hostname, publishing an archive or responding to 503s.
+
 ## Current hosts
 
 | Host                  | Base URL                                                   | Folders                                                                                                                                          |
