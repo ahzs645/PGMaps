@@ -1,6 +1,6 @@
 import { destination } from '@/features/terrain-viewshed/model'
 import { cycloneColor, hurricaneCategory, NHC_WIND_BANDS } from './cyclones'
-import { gefsRecords, GEFS_CREDIT, MILTON_CYCLE as CYCLE } from './gefs'
+import { gefsRecords, GEFS_CREDIT, MILTON_CYCLE as CYCLE, type GefsTracks } from './gefs'
 import { HOUR, utc, type HazardFeed, type HazardRecord } from './records'
 import { tropicalAnalysis, tropicalBulletin } from './tropicalArchive'
 import { waveArchive } from './waveArchive'
@@ -65,7 +65,8 @@ function windFootprint(center: number[], radii: Quadrants): GeoJSON.Polygon {
   return { type: 'Polygon', coordinates: [ring.reverse()] }
 }
 
-export function milton(requested: number | null, ensemble = false): HazardFeed {
+/** With `gefs`, the ensemble's archived tracks are drawn under the advisory. */
+export function milton(requested: number | null, gefs?: GefsTracks): HazardFeed {
   const index =
     requested === null || requested > TROPICAL_REPLAY_TIMES[TROPICAL_REPLAY_TIMES.length - 1]
       ? 0
@@ -134,12 +135,12 @@ export function milton(requested: number | null, ensemble = false): HazardFeed {
   })
   const url = 'https://www.nhc.noaa.gov/archive/2024/MILTON.shtml'
   return {
-    source: ensemble ? 'NHC Milton · advisory 15 UTC / ' + GEFS_CREDIT : 'NHC · Milton archive',
+    source: gefs ? 'NHC Milton · advisory 15 UTC / ' + GEFS_CREDIT : 'NHC · Milton archive',
     focus: [x, y],
     asOf,
     archive: true,
     note: 'Best track and dashed forecast',
-    records: [...(ensemble ? gefsRecords(asOf) : []), ...records.map((r) => ({ ...r, url }))],
+    records: [...(gefs ? gefsRecords(gefs, asOf) : []), ...records.map((r) => ({ ...r, url }))],
   }
 }
 

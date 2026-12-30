@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Map as MapLibre } from 'maplibre-gl'
 import { useState } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
@@ -111,9 +112,11 @@ it('moves archived wind sectors with the clock and cleans up after a style switc
   expect(sources.size + layers.size + events.size).toBe(0)
 })
 
-it('keeps GEFS optional and updates its positions and credits on the Milton clock', () => {
+it('keeps GEFS optional and updates its positions and credits on the Milton clock', async () => {
   const { map, sources } = testMap()
-  const fetch = vi.fn()
+  const tracks = readFileSync(new URL('./milton-gefs.json', import.meta.url))
+  const fetch = vi.fn().mockRejectedValueOnce(new TypeError('offline'))
+  fetch.mockImplementation(async () => new Response(tracks))
   const controls = { follow: true, setFollow: vi.fn(), setEnsemble: vi.fn() }
   vi.stubGlobal('fetch', fetch)
   function Harness({ index, ensemble = false }: { index: number; ensemble?: boolean }) {
@@ -128,6 +131,7 @@ it('keeps GEFS optional and updates its positions and credits on the Milton cloc
     return (
       <button
         data-valid={replay.ensembleTime}
+        data-failed={replay.ensembleFailed}
         title={statuses.hurricanes?.credit}
         onClick={() => replay.setEnsemble(!replay.ensemble)}
       />
@@ -143,8 +147,16 @@ it('keeps GEFS optional and updates its positions and credits on the Milton cloc
   act(() => button().onClick())
   expect(controls.setEnsemble).toHaveBeenCalledWith(true)
   expect(points()).toHaveLength(0)
-  act(() => view.update(<Harness index={0} ensemble />))
-  expect(points()).toHaveLength(32)
+  expect(fetch).not.toHaveBeenCalled()
+  await act(async () => view.update(<Harness index={0} ensemble />))
+  await vi.waitFor(() => expect(button()['data-failed']).toBe(true))
+  expect(points()).toHaveLength(0)
+  expect(button().title).not.toContain('GEFS')
+  // Off and on again retries.
+  act(() => view.update(<Harness index={0} />))
+  expect(button()['data-failed']).toBe(false)
+  await act(async () => view.update(<Harness index={0} ensemble />))
+  await vi.waitFor(() => expect(points()).toHaveLength(32))
   expect(button().title).toContain('GEFS')
   expect(button()['data-valid']).toBe(Date.UTC(2024, 9, 8, 12))
   act(() => view.update(<Harness index={8} ensemble />))
@@ -159,7 +171,8 @@ it('keeps GEFS optional and updates its positions and credits on the Milton cloc
   expect(points()).toHaveLength(0)
   expect(button().title).not.toContain('GEFS')
   expect(map.easeTo).toHaveBeenCalledTimes(1)
-  expect(fetch).not.toHaveBeenCalled()
+  // The archived tracks are read once and kept.
+  expect(fetch).toHaveBeenCalledTimes(2)
 })
 
 it('cancels a pending follow when restoring a scene with both storm controls disabled', () => {

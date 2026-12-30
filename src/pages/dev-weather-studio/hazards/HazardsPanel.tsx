@@ -207,7 +207,7 @@ export function HazardsPanel({
               ) : loading ? (
                 <Loader2 className="animate-spin" size={15} />
               ) : warning ? (
-                <TriangleAlert className="text-amber-300" size={15} />
+                <TriangleAlert className="text-warning" size={15} />
               ) : (
                 <CircleCheck size={15} />
               )}
@@ -368,6 +368,13 @@ export function HazardsPanel({
                 onClick={() => replay.setEnsemble(!replay.ensemble)}
                 trailing={replay.ensemble ? 'On' : 'Off'}
               />
+              {replay.ensemble && replay.ensembleTime === undefined && (
+                <InlineAlert tone={replay.ensembleFailed ? 'warning' : undefined} loading={!replay.ensembleFailed}>
+                  {replay.ensembleFailed
+                    ? 'GEFS tracks unavailable. Switch them off and on to retry.'
+                    : 'Loading GEFS tracks…'}
+                </InlineAlert>
+              )}
               {replay.ensembleTime !== undefined && (
                 <>
                   <MapSteppedLegend bands={Object.values(GEFS_BANDS)} />

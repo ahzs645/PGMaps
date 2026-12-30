@@ -1,4 +1,5 @@
-import tracks from './milton-gefs.json'
+import { fetchJson } from '@/lib/fetchJson'
+import tracksUrl from './milton-gefs.json?url'
 import { HOUR, utc, type HazardRecord } from './records'
 
 // scripts/weather-studio/milton-gefs.mjs extracts the 2024100812 ATCF
@@ -12,6 +13,11 @@ export const GEFS_BANDS = {
   mean: { label: 'Mean', color: '#fff48a' },
 } as const
 
+/** A track per member: longitude, latitude, wind (kt) and pressure (hPa) every six hours. */
+export type GefsTracks = Readonly<Record<string, readonly (readonly [number, number, number, number])[]>>
+
+export const loadGefs = (signal?: AbortSignal) => fetchJson<GefsTracks>(tracksUrl, signal)
+
 /** The advisory starts at 15 UTC between the 12 and 18 UTC GEFS samples.
  * Show the preceding published point at its own time, never interpolate. */
 export function gefsTime(time: number) {
@@ -19,7 +25,7 @@ export function gefsTime(time: number) {
   return MILTON_CYCLE + step * Math.floor((time - MILTON_CYCLE) / step)
 }
 
-export function gefsRecords(time: number): HazardRecord[] {
+export function gefsRecords(tracks: GefsTracks, time: number): HazardRecord[] {
   if (!Number.isFinite(time) || time < MILTON_CYCLE || time > MILTON_CYCLE + 120 * HOUR) return []
   const valid = gefsTime(time)
   const index = (valid - MILTON_CYCLE) / (6 * HOUR)

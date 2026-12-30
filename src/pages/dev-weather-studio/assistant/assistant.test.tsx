@@ -1,13 +1,17 @@
+import { readFileSync } from 'node:fs'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WebMCPInput, WebMCPTool } from '@/lib/webmcp'
 import interior from '../forecast/interior.json'
 import miltonClouds from '../imagery/milton-clouds.json'
 import miltonRadar from '../radar-volume/milton-radar.json'
-import miltonWind from '../storm/milton-wind.json'
 import { activeClock, preset, type Scene, type StudioState } from '../studio'
 import { replays } from './controls'
 import { replayTools, useReplayAssistant } from './index'
+
+const miltonWind: { issuedAt: string; frames: { time: string }[] } = JSON.parse(
+  readFileSync(new URL('../storm/milton-wind.json', import.meta.url), 'utf8'),
+)
 
 type Options = Parameters<typeof replayTools>[0]
 const times = [Date.UTC(2024, 10, 19, 3), Date.UTC(2024, 10, 19, 6)]

@@ -6,7 +6,7 @@ import { cyclones } from './cyclones'
 import { earthquakes, isEarthquake, type Earthquake } from './earthquakes'
 import { fireDanger } from './fireDanger'
 import { fires, hotspots } from './fires'
-import { gefsTime } from './gefs'
+import { gefsTime, loadGefs, type GefsTracks } from './gefs'
 import { fronts } from './fronts'
 import { useHazardMap } from './map'
 import { milton, miltonAxes } from './milton'
@@ -144,6 +144,30 @@ function useFollowStorm(
   return fit
 }
 
+/** The ensemble's tracks (19 KB), fetched the first time they are switched on and kept. Switching the
+ * layer off and on again retries a failed read. */
+function useGefs(wanted: boolean) {
+  const [tracks, setTracks] = useState<GefsTracks>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!wanted || tracks) return
+    const controller = new AbortController()
+    loadGefs(controller.signal).then(
+      (next) => {
+        if (!controller.signal.aborted) setTracks(next)
+      },
+      () => {
+        if (!controller.signal.aborted) setFailed(true)
+      },
+    )
+    return () => {
+      controller.abort()
+      setFailed(false)
+    }
+  }, [wanted, tracks])
+  return { tracks: wanted ? tracks : undefined, failed }
+}
+
 export function useHazards({
   map,
   enabled,
@@ -196,9 +220,10 @@ export function useHazards({
   const archiveTime = tropicalReplay ? (replayTime ?? time) : null
   const controls = { ...DEFAULT_STORM_CONTROLS, ...stormControls }
   const { ensemble, waveMotion } = controls
+  const gefs = useGefs(!!tropicalReplay && ensemble)
   const storm = useMemo(
-    () => (tropicalReplay ? milton(archiveTime, ensemble) : undefined),
-    [tropicalReplay, archiveTime, ensemble],
+    () => (tropicalReplay ? milton(archiveTime, gefs.tracks) : undefined),
+    [tropicalReplay, archiveTime, gefs.tracks],
   )
   const analysisTime = ids.includes('tropical-axes') ? storm?.asOf : undefined
   const axes = useMemo(
@@ -217,7 +242,8 @@ export function useHazards({
     motionAvailable,
     motionTime,
     fit,
-    ensembleTime: storm && ids.includes('hurricanes') && ensemble ? gefsTime(storm.asOf) : undefined,
+    ensembleFailed: gefs.failed,
+    ensembleTime: storm && ids.includes('hurricanes') && gefs.tracks ? gefsTime(storm.asOf) : undefined,
   }
   const views = useMemo(
     () =>
