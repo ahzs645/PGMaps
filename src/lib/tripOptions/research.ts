@@ -214,7 +214,7 @@ export function researchBrief(trip: TripOptions, topic: string): string {
     '',
     `- ${trip.title}${trip.startDate ? `, ${trip.startDate} to ${last}` : ''}`,
     `- ${partyOf(trip)} travelling: ${sharingWords(groupsOf(trip))}`,
-    `- The trip adds up in ${trip.currency}. Give each price in the currency you found it in`,
+    `- The trip adds up in ${trip.currency}. Give each price in the currency you found it in, and leave exchange rates out: the trip has its own`,
     `- ${duration(now.travelMinutes)} of getting about in the plan now`,
     ...stays,
     '',

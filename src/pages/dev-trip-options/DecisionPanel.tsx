@@ -24,6 +24,7 @@ import {
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { cn } from '@/lib/utils'
 import { CompareTable } from './CompareTable'
+import { RatesUsed, ShownIn } from './CurrencyControls'
 import { whenOf } from './DecisionList'
 import { NoteList } from './NoteList'
 import { NeedsList } from './NeedsList'
@@ -79,6 +80,7 @@ export function DecisionPanel({
   onBack,
   onTravel,
   onPlaces,
+  onRates,
 }: {
   wide?: boolean
   /** Opens the options in the dialog. */
@@ -95,6 +97,7 @@ export function DecisionPanel({
   onBack: () => void
   onTravel: (from: string, to: string) => void
   onPlaces: (area: string) => void
+  onRates: () => void
 }) {
   const [sort, setSort] = useState<Sort>('file')
   const [showOut, setShowOut] = useState(false)
@@ -273,9 +276,15 @@ export function DecisionPanel({
           {notes}
         </div>
         <div className="flex min-h-0 flex-col gap-3 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">{plural(rows.length, 'option')}</h3>
-            <span className="w-52">{order}</span>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-sm font-semibold">{plural(rows.length, 'option')}</h3>
+              <div className="flex flex-wrap items-center gap-4">
+                <ShownIn trip={trip} edit={edit} />
+                <span className="w-52">{order}</span>
+              </div>
+            </div>
+            <RatesUsed trip={trip} onRates={onRates} />
           </div>
           <CompareTable
             trip={trip}
@@ -301,6 +310,12 @@ export function DecisionPanel({
             <Button size="sm" variant="outline" className="w-full" onClick={onCompare}>
               <Maximize2 aria-hidden /> Compare side by side
             </Button>
+          )}
+          {wide && (
+            <div className="space-y-1.5">
+              <ShownIn trip={trip} edit={edit} />
+              <RatesUsed trip={trip} onRates={onRates} />
+            </div>
           )}
           {needs}
           {cards}

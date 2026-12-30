@@ -1,6 +1,15 @@
 import { addResearch, readResearch, readResearchText, researchBrief } from './research'
-import { convertTo, fetchRates, readBankOfCanada, readEcb, shown, shownCurrency, usedCurrencies } from './currency'
-import { optionFit, tripFacts, unmetNeeds, workRule } from './rules'
+import {
+  convertTo,
+  fetchRates,
+  readBankOfCanada,
+  readEcb,
+  ratesInUse,
+  shown,
+  shownCurrency,
+  usedCurrencies,
+} from './currency'
+import { foundPrice, optionFit, tripFacts, unmetNeeds, workRule } from './rules'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { buildTripOptions, carryWork } from './build'
@@ -735,6 +744,15 @@ describe('research and prices that follow the trip', () => {
     const trip = { ...sample, exchange: { currency: 'USD', rate: 1.4 } }
     expect(workRule(trip, { label: 'a', amount: 10, currency: 'USD' }).amount).toBe(28)
     expect(workRule(sample, { label: 'a', amount: 10, currency: 'EUR', rate: 1.6 }).amount).toBe(32)
+    // What was found stays readable beside it, unless amounts are read in that currency already.
+    const option = { id: 'a', title: 'A', rules: [{ label: 'a', amount: 10, currency: 'USD' }] }
+    expect(foundPrice(trip, option)).toMatch(/^USD .*20/)
+    expect(foundPrice(showIn(trip, 'USD', me), option)).toBe('')
+    expect(foundPrice(trip, { id: 'b', title: 'B', rules: [{ label: 'b', amount: 5 }] })).toBe('')
+    expect(ratesInUse(trip)).toBe('1 USD = 1.4 CAD (from the file)')
+    expect(ratesInUse(setRate(trip, 'EUR', 1.6, me))).toBe(
+      '1 USD = 1.4 CAD (from the file), 1 EUR = 1.6 CAD (set by hand)',
+    )
     const euros = { ...research, options: [plan('a', 1, 1, 1, { currency: 'EUR' })] }
     expect(() => readResearch(euros, sample)).toThrow(/what 1 EUR costs in CAD/)
   })

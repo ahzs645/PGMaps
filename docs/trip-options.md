@@ -53,7 +53,7 @@ An option marked `booked` is a real reservation. A plan that leaves it out says 
 
 A price keeps the currency it was found in: `currency` on a cost, rule, booking or checked price, the trip's own when left out. The trip adds up in `trip.currency`, and the page and the receipt can be read in any other (`work.show`). See `currency.ts`.
 
-`work.rates` holds what 1 of a currency costs in the trip's, with its date and source. The page fetches them once a day (`web/useDailyRates.ts`) from the Bank of Canada, or the European Central Bank through frankfurter.dev when that does not answer. The request holds no trip data. A rate set by hand stays until **Use daily rate**. With no connection the last rates are used, with their date. Card fees are not in them.
+`work.rates` holds what 1 of a currency costs in the trip's, with its date and source. The page fetches them once a day (`web/useDailyRates.ts`) from the Bank of Canada, or the European Central Bank through frankfurter.dev when that does not answer. The request holds no trip data. A rate set by hand stays until **Use daily rate**. With no connection the last rates are used, with their date. Card fees are not in them. The switch and the rates in use are under the totals and in the comparison dialog, and a table shows the price as it was found under the converted one.
 
 ## Places, travel and stations
 

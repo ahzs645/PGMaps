@@ -25,6 +25,7 @@ export function PartyControl({
   const [open, setOpen] = useState(false)
   const groups = groupsOf(trip).join('+')
   const ways = waysToShare(party)
+  const settings = [sharingWords(groupsOf(trip)), ...(children ? [shownCurrency(trip)] : [])].join(' · ')
   if (!ways.some((way) => way.join('+') === groups)) ways.unshift(groupsOf(trip))
   // By one from the number at the time, so quick presses add up.
   const step = (by: number) =>
@@ -60,12 +61,10 @@ export function PartyControl({
           variant="ghost"
           className="min-w-0 font-normal"
           aria-expanded={open}
-          aria-label={`Rooms and currency: ${sharingWords(groupsOf(trip))}, ${shownCurrency(trip)}`}
+          aria-label={children ? `Rooms and currency: ${settings}` : `Rooms: ${settings}`}
           onClick={() => setOpen(!open)}
         >
-          <span className="truncate">
-            {sharingWords(groupsOf(trip))} · {shownCurrency(trip)}
-          </span>
+          <span className="truncate">{settings}</span>
           <ChevronDown aria-hidden className={cn('transition-transform', open && 'rotate-180')} />
         </Button>
       </div>

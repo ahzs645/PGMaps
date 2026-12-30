@@ -3,7 +3,7 @@
  * each area and the people come from the trip itself, so nothing is typed twice and nothing goes stale. Pure.
  */
 import { decisionApplies } from './applies'
-import { rateOf } from './currency'
+import { asFound, rateOf, shownCurrency } from './currency'
 import { money } from './format'
 import {
   MAX_PARTY,
@@ -78,6 +78,19 @@ export function workRule(
     words: `${rule.amount ? `${count} × ${currency} ${money(rule.amount, currency)}` : 'Free'}${fact ? `, for ${fact.value} ${fact.label}` : ''}`,
     ...(times === undefined || rate === undefined ? { unknown: true } : {}),
   }
+}
+
+/** What an option's rules come to in the currencies they were found in, for those not being read already: "USD $58.00". */
+export function foundPrice(trip: TripOptions, option: TripOption): string {
+  const sums = new Map<string, number>()
+  for (const rule of option.rules ?? []) {
+    const amount = workRule(trip, rule).count * rule.amount
+    if (rule.currency && amount) sums.set(rule.currency, (sums.get(rule.currency) ?? 0) + amount)
+  }
+  return [...sums]
+    .filter(([currency]) => currency !== shownCurrency(trip))
+    .flatMap(([currency, amount]) => asFound(trip, amount, { currency }) || [])
+    .join(' + ')
 }
 
 export const ruleCosts = (

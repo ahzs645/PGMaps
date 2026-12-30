@@ -57,7 +57,7 @@ import { OptionsMap } from './dev-trip-options/OptionsMap'
 import { PlacesPanel } from './dev-trip-options/PlacesPanel'
 import { PlansPanel } from './dev-trip-options/PlansPanel'
 import { ReceiptPanel } from './dev-trip-options/ReceiptPanel'
-import { ShownIn } from './dev-trip-options/CurrencyControls'
+import { RatesUsed, ShownIn } from './dev-trip-options/CurrencyControls'
 import { StartPanel } from './dev-trip-options/StartPanel'
 import { TravelPanel, type TravelAt } from './dev-trip-options/TravelPanel'
 import {
@@ -445,6 +445,7 @@ function TripOptionsPage() {
     />
   )
 
+  const seeRates = () => go({ view: 'receipt', decision: null })
   const deciding = (at: TripDecision, current: ResolvedTrip) => ({
     trip: trip!,
     now: current,
@@ -457,7 +458,15 @@ function TripOptionsPage() {
     onBack: () => go({ decision: null }),
     onTravel: (from: string, to: string) => go({ view: 'travel', travel: { from, to } }),
     onPlaces: (next: string) => go({ view: 'places', area: next }),
+    onRates: seeRates,
   })
+
+  const currency = trip && (
+    <div className="space-y-1.5">
+      <ShownIn trip={trip} edit={edit} />
+      <RatesUsed trip={trip} onRates={seeRates} />
+    </div>
+  )
 
   const open = trip && now && receipt && (
     <>
@@ -487,8 +496,9 @@ function TripOptionsPage() {
             />
           )}
           <PartyControl trip={trip} party={now.party} edit={edit}>
-            <ShownIn trip={trip} edit={edit} />
+            {phone && currency}
           </PartyControl>
+          {!phone && currency}
           {!decision &&
             view !== 'bookings' &&
             now.unused.map(({ decision: at, option, paid }) => (

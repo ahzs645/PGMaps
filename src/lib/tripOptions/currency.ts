@@ -80,6 +80,16 @@ export function rateWords(trip: TripOptions, currency: string): string {
   return `1 ${currency} = ${digits} ${trip.currency}, ${from}`
 }
 
+/** Every rate in use on one line, each source named once: "1 CAD = 112.61 JPY, 1 USD = 161.7 JPY (Bank of Canada, 2030-03-04)". */
+export function ratesInUse(trip: TripOptions): string {
+  const bySource = new Map<string, string[]>()
+  for (const currency of usedCurrencies(trip)) {
+    const [rate, ...from] = rateWords(trip, currency).split(', ')
+    if (rate) bySource.set(from.join(', '), [...(bySource.get(from.join(', ')) ?? []), rate])
+  }
+  return [...bySource].map(([from, rates]) => `${rates.join(', ')} (${from})`).join(', ')
+}
+
 // --- Rates from a central bank -------------------------------------------------------------------
 
 export interface RateTable {

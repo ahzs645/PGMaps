@@ -4,7 +4,14 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
-import { rateOf, rateWords, shownCurrency, tripCurrencies, usedCurrencies } from '@/lib/tripOptions/currency'
+import {
+  rateOf,
+  ratesInUse,
+  rateWords,
+  shownCurrency,
+  tripCurrencies,
+  usedCurrencies,
+} from '@/lib/tripOptions/currency'
 import { setRate, showIn } from '@/lib/tripOptions/edits'
 import type { TripOptions } from '@/lib/tripOptions/model'
 import type { DailyRates } from '@/lib/tripOptions/web/useDailyRates'
@@ -55,12 +62,13 @@ export function CurrencySelect({
   )
 }
 
+/** Which currency the whole page is read in. The rates behind it are `RatesUsed`. */
 export function ShownIn({ trip, edit }: { trip: TripOptions; edit: Edit }) {
   if (tripCurrencies(trip).length < 2) return null
   return (
     <div className="flex items-center justify-between gap-3 text-xs">
-      <span className="font-medium">Show amounts in</span>
-      <span className="w-52">
+      <span className="whitespace-nowrap font-medium">Show amounts in</span>
+      <span className="w-52 min-w-0">
         <CurrencySelect
           trip={trip}
           label="Show amounts in"
@@ -69,6 +77,20 @@ export function ShownIn({ trip, edit }: { trip: TripOptions; edit: Edit }) {
         />
       </span>
     </div>
+  )
+}
+
+/** The rates every converted amount uses, and where to change them. */
+export function RatesUsed({ trip, onRates }: { trip: TripOptions; onRates: () => void }) {
+  const words = ratesInUse(trip)
+  if (!words) return null
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="rates-used">
+      {words}{' '}
+      <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={onRates}>
+        Change rates
+      </button>
+    </p>
   )
 }
 

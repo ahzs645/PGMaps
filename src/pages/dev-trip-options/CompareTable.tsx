@@ -10,7 +10,7 @@ import type { TripDecision, TripOptions } from '@/lib/tripOptions/model'
 import { bookingOf } from '@/lib/tripOptions/party'
 import type { StayReach } from '@/lib/tripOptions/places'
 import type { OptionPrice } from '@/lib/tripOptions/resolve'
-import { optionFit } from '@/lib/tripOptions/rules'
+import { foundPrice, optionFit } from '@/lib/tripOptions/rules'
 import { cn } from '@/lib/utils'
 import { ChooseButton, OptionActions, OptionDetails } from './OptionParts'
 import { Change, Money, type Edit } from './shared'
@@ -83,6 +83,7 @@ export function CompareTable({
             const fits = optionFit(trip, decision, option)
             const open = focused === option.id
             const reach = far.get(option.id)
+            const found = foundPrice(trip, option)
             const Chevron = open ? ChevronDown : ChevronRight
             return (
               <Fragment key={option.id}>
@@ -122,6 +123,7 @@ export function CompareTable({
                     ) : (
                       <Change trip={trip} amount={change} />
                     )}
+                    {found && <span className="block text-muted-foreground">{found}</span>}
                   </td>
                   {needs.map((need) => {
                     const fit = fits.find((item) => item.need.id === need.id)
