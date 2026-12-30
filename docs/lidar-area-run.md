@@ -8,6 +8,9 @@ A mounted Drive folder may cache raster files locally during validation or publi
 Keep an area's polygons, tile list, results and pictures outside the repository: they are a
 licensee's or BCTS's. Only the method and the timings below live here.
 
+For new areas from any polygon layer, [one launcher](lidar-area-products.md) runs every step with the
+Rust engine. The Eaglet release below used the Colab scripts on this page.
+
 For the province-wide canopy queue, see [BCTS canopy processing on PAVICS](research/lidar-pavics-chm-2026-12-15.md)
 for the deployed Rust change, validation, progress checks and restart procedure.
 The [earlier PAVICS benchmark](research/lidar-pavics-scaling-2026-12-11.md) measures
