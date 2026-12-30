@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SidebarSection } from '@/components/ui/map-panels'
+import { cn } from '@/lib/utils'
 import type { Alike } from './alike'
 import { levelName } from './library'
 
@@ -16,6 +17,8 @@ export function FindAlike({
   onLook,
   onStop,
   onUse,
+  onCompare,
+  urls,
   children,
 }: {
   /** Photos found that show the same things. None before it was looked for. */
@@ -31,6 +34,10 @@ export function FindAlike({
   onLook: () => void
   onStop: () => void
   onUse: (alike: Alike) => void
+  /** Shows the points that the open photo and one of these share. */
+  onCompare?: (id: string) => void
+  /** Each photo's small picture. */
+  urls: ReadonlyMap<string, string>
   /** What else there is to say or do. */
   children?: ReactNode
 }) {
@@ -54,8 +61,18 @@ export function FindAlike({
       {children}
       {!!alike?.length && (
         <ul className="space-y-2">
-          {alike.map((one) => (
-            <AlikeRow key={one.photo.id} alike={one} trying={trying} busy={busy} onUse={() => onUse(one)} />
+          {alike.map((one, i) => (
+            <AlikeRow
+              key={one.photo.id}
+              alike={one}
+              rank={i + 1}
+              best={alike[0].strength}
+              url={urls.get(one.photo.id)}
+              trying={trying}
+              busy={busy}
+              onUse={() => onUse(one)}
+              onCompare={onCompare && (() => onCompare(one.photo.id))}
+            />
           ))}
         </ul>
       )}
@@ -63,28 +80,77 @@ export function FindAlike({
   )
 }
 
+/** One of those found, the likeliest first: its picture, and how much the two share beside the best of them. */
 function AlikeRow({
-  alike: { photo, shared },
+  alike: { photo, shared, strength },
+  rank,
+  best,
+  url,
   trying,
   busy,
   onUse,
+  onCompare,
 }: {
   alike: Alike
+  rank: number
+  best: number
+  url?: string
   trying?: string
   busy: boolean
   onUse: () => void
+  onCompare?: () => void
 }) {
+  const name = photo.title ?? photo.name
+  const picture = (
+    <>
+      {url && <img src={url} alt="" loading="lazy" className="size-full object-cover" />}
+      <span className="absolute left-0 top-0 rounded-br bg-background/85 px-1 text-2xs tabular-nums text-foreground">
+        {rank}
+      </span>
+    </>
+  )
+  const frame = 'relative h-16 w-20 shrink-0 overflow-hidden rounded bg-muted'
   return (
-    <li className="flex items-center justify-between gap-2 text-xs">
-      <span className="min-w-0">
-        <span className="line-clamp-2">{photo.title ?? photo.name}</span>
-        <span className="text-muted-foreground">
-          {shared} points in both{photo.level && ' · ' + levelName(photo.level)}
+    <li className="flex gap-2 text-xs">
+      {onCompare ? (
+        <button
+          type="button"
+          aria-label={`See the points in both, with ${name}`}
+          className={cn(
+            frame,
+            'hover:ring-2 hover:ring-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+          onClick={onCompare}
+        >
+          {picture}
+        </button>
+      ) : (
+        <span className={frame}>{picture}</span>
+      )}
+      <span className="min-w-0 flex-1 space-y-1">
+        <span className="block truncate">{name}</span>
+        <span className="block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <span
+            className="block h-full rounded-full bg-primary"
+            style={{ width: `${Math.max(4, (strength / best) * 100)}%` }}
+          />
+        </span>
+        <span className="flex flex-wrap items-center justify-between gap-1">
+          <span className="text-muted-foreground">
+            {shared} points{photo.level && ' · ' + levelName(photo.level)}
+          </span>
+          <span className="flex gap-1">
+            {onCompare && (
+              <Button size="xs" variant="ghost" onClick={onCompare}>
+                See points
+              </Button>
+            )}
+            <Button size="xs" variant="outline" disabled={busy || !!trying} onClick={onUse}>
+              {trying === photo.id ? 'Working…' : 'Use its place'}
+            </Button>
+          </span>
         </span>
       </span>
-      <Button size="xs" variant="outline" disabled={busy || !!trying} onClick={onUse}>
-        {trying === photo.id ? 'Working…' : 'Use its place'}
-      </Button>
     </li>
   )
 }

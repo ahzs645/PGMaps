@@ -35,6 +35,7 @@ export function PhotoDetails({
   beside,
   placing,
   alike,
+  urls,
   looking,
   placed,
   trying,
@@ -78,6 +79,8 @@ export function PhotoDetails({
   placing: boolean
   /** Photos found that show the same things. */
   alike?: readonly Alike[]
+  /** Each photo's small picture. */
+  urls: ReadonlyMap<string, string>
   /** How far the search has come, from 0 to 1. */
   looking?: number
   /** How many photos it can be compared with. */
@@ -243,6 +246,7 @@ export function PhotoDetails({
       {url && !checked && !photo.pano && (
         <FindAlike
           alike={alike}
+          urls={urls}
           looking={looking}
           placed={placed}
           trying={trying}

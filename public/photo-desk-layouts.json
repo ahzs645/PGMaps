@@ -59,6 +59,29 @@
           ]
         },
         {
+          "label": "Compare",
+          "editor": "compare",
+          "editorTitle": "Photos like it",
+          "sections": [
+            {
+              "label": "Go through",
+              "items": ["previous", "next", "save"]
+            },
+            {
+              "label": "Find it",
+              "items": ["find", "findAll"]
+            },
+            {
+              "label": "With the model",
+              "items": ["beside", "match"]
+            },
+            {
+              "label": "With other photos",
+              "items": ["points", "compass", "space", "matrix"]
+            }
+          ]
+        },
+        {
           "label": "About it",
           "editor": "about",
           "editorTitle": "What is known of it",

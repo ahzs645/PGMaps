@@ -8,6 +8,8 @@ import { useRealisticModel } from '../walk/ModelPicture'
 import { metres, placeOf } from '../walk/outdoors'
 import { useModelSettings } from '../walk/useModelSettings'
 import { BesideModel, type BesideProps } from './BesideModel'
+import type { Around } from './around'
+import { PhotosInSpace } from './closer/PhotosInSpace'
 import type { IndoorPaths } from '../indoorPaths'
 import type { MapShot } from './PhotoGaps'
 import { floorOf, type LibraryPhoto } from './library'
@@ -61,6 +63,7 @@ export default function PhotoModel({
   gapsOn,
   onGaps,
   beside,
+  space,
 }: {
   /** All the photos that may show the spot. */
   photos: readonly LibraryPhoto[]
@@ -75,6 +78,8 @@ export default function PhotoModel({
   onGaps?: (gaps: GapsSoFar) => void
   /** The photo to show beside the model. */
   beside?: Omit<BesideProps, 'spot' | 'onSpot'>
+  /** Shows that photo hanging in the campus among those around it, and not beside the model. */
+  space?: { around: readonly Around[]; onOpen: (id: string) => void }
 }) {
   const [on, setOn] = useState(() => layersOn(keptLayerChoices(LAYERS_KEY)))
   const floor = beside ? floorOf(beside.photo.level) : spot ? spot.floor : gapsOn
@@ -121,6 +126,17 @@ export default function PhotoModel({
     })
     return () => control.abort()
   }, [gapsOn, floor, picture, indoors, network, pathTrouble, views])
+  if (beside && space)
+    return (
+      <PhotosInSpace
+        photo={beside.photo}
+        around={space.around}
+        urls={beside.urls}
+        model={model}
+        view={view}
+        onOpen={space.onOpen}
+      />
+    )
   return (
     beside && (
       <BesideModel

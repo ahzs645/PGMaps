@@ -5207,9 +5207,23 @@ from another. The panels can be resized, hidden or made full screen, and **View*
   `handPlacing.ts`), and says so; nothing of that is kept until someone turns it. One with no place asks for that first.
 - **Find its place** compares the open photo with those that have a place, in this browser (`alike.ts`; nothing goes to a server). What it
   works out shows on the map and beside the model, and is kept only by **Save**: with the lens and height that were found, unless it is moved
-  (`found` in `handPlacing.ts`). **Find all on the list** does the same for each photo of the table without a match, about 20 seconds
-  each. Those it can place are saved as _rough_ and go to **Changed, please look**; the others stay as they were, and so does one that
+  (`found` in `handPlacing.ts`). **Find all on the list** does the same for each photo of the table without a match, some 7 to 40
+  seconds each. Those it can place are saved as _rough_ and go to **Changed, please look**; the others stay as they were, and so does one that
   someone placed in the meantime. The form stays free while a list is gone through.
+- **Compare** has the ways to look at a photo with others, and its form ranks the photos most like the open one: a picture of each with its
+  strength, **See points** and **Use its place** (`photos/closer/`).
+  - **Matching points** puts another photo beside the open one, with a line between each thing that is in both. The point under the pointer
+    is enlarged from both. Blue lines are those that the two cameras agree with; orange and dashed ones are more than 1° off, so the cameras
+    or the pair are wrong (`pairs.ts`). Two taken from one spot are compared by direction alone.
+  - **Compass of a spot:** click a thing in the photo or the model, and the photos that show it stand round it by the side they were taken
+    from. An empty frame is a side without one. Whether a wall is between is asked of the model, not of the photo.
+  - **Photos in 3D** hangs the photos around the open one in the model, each before its camera as large as it saw. One goes round the open
+    photo and clicks on to the next. A photo right before the eye is left out.
+  - **Walk matrix:** up to 40 photos of the walk against each other, by the points they share, and where two in a row share nothing. It
+    compares those next to each other first, in this browser, and may take some minutes. A click on a square opens the pair.
+  - **After a search**, beside the model: **Play the move** goes from the camera it had to the one found, and **Off by** draws a line from
+    each matched thing to where the camera now puts it. Turn the photo and the lines follow. That number compares the photo with the ones
+    it was found by, not with the model: a mistake that they share does not show.
 - **I checked this place** is on _Place_ too. A checked photo does not move until the tick is taken back.
 - **The table decides what comes next.** Search or sort it, and **Previous**, **Next** and **Save and next** follow what it shows. With the
   table hidden they follow the list.
@@ -5230,7 +5244,7 @@ from another. The panels can be resized, hidden or made full screen, and **View*
 - **Building numbers** are on the map (`BuildingNumbers.tsx`, the same as the campus map's, and one switch for both), with each name as the
   pointer is on its number. They are signs only: a click on one places the photo there. The ribbon and the map's layers button turn them off,
   and the layers button can keep every name on (**Building names**) and bring in the other photos.
-- **Tabs:** _Place_ asks where it was taken, _About it_ has its words and floor, _Correction_ has what is off. The map takes a click only on _Place_.
+- **Tabs:** _Place_ asks where it was taken, _Compare_ has the photos like it, _About it_ has its words and floor, _Correction_ has what is off. The map takes a click only on _Place_.
 - **An answer that is not saved is kept** while the page is open, also when another photo is opened or the workplace is left.
 - Each panel has one line at its top. The photo's has its name, with **Open in a new tab** behind the three dots when it is narrow, and the
   zoom is in the picture's corner. The table's has its search, its options and full screen.

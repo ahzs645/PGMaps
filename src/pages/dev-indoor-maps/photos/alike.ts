@@ -14,6 +14,7 @@ import type { Model } from '../campusPhotoScene'
 import { spot } from '../campusShot'
 import { glanceOf, likeness, type Glance } from './glance'
 import { cameraOf, isTrusted, placeOf, sideOf, type LibraryPhoto, type PhotoCamera } from './library'
+import type { KnownPoint } from './closer/pairs'
 import { cameraFrom, seenTwice, type Seen } from './seenTwice'
 import { metresBetween, whereOf } from './walks'
 
@@ -22,6 +23,12 @@ export interface Alike {
   /** Points found in both. */
   shared: number
   strength: number
+}
+/** A camera that was worked out, from which photo most of all, and the points it was measured by. */
+export interface Solved {
+  camera: PhotoCamera
+  from: LibraryPhoto
+  points: KnownPoint[]
 }
 type Pictured = { photo: LibraryPhoto; picture: Blob }
 type Found = Alike & { of: Pictured; matches: ImageMatch[] }
@@ -78,7 +85,7 @@ export async function findAlike(
     first = asked.length > 1,
   }: {
     /** `solved` is its camera, where photos whose cameras are known tell it. */
-    found: (id: string, alike: Alike[], solved?: { camera: PhotoCamera; from: LibraryPhoto }) => void | Promise<void>
+    found: (id: string, alike: Alike[], solved?: Solved) => void | Promise<void>
     progress: (share: number) => void
     signal: AbortSignal
     /** Goes on to the next photo as soon as a camera is found, and not after all that may show the same. */
@@ -163,7 +170,10 @@ export async function findAlike(
       if (seen.length < ENOUGH) return
       const from = known[0].photo
       const camera = cameraFrom(view(photo.id, inOther(from.camera!, photo.camera?.hfov)), seen)
-      return camera ? { camera: cameraOf(camera), from } : undefined
+      if (!camera) return
+      const { width, height } = sent.get(photo.id)!
+      const points = seen.map(({ pixel: [x, y], at }) => ({ x: x / width, y: y / height, at }))
+      return { camera: cameraOf(camera), from, points }
     }
     /** What the photo before was like: on a walk, the next one is too. */
     let before = new Set<string>()

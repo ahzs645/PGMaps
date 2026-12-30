@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-const BOX = { width: 80, height: 64 }
+const SMALL = { width: 80, height: 64 }
 
 /** Shared detail view for the campus and film spot lists. Coordinates and
  * crop width are fractions of the original picture. Shift at an edge so
@@ -11,6 +11,7 @@ export function SpotCrop({
   x,
   y,
   share,
+  box: BOX = SMALL,
   children,
 }: {
   width: number
@@ -18,6 +19,8 @@ export function SpotCrop({
   x: number
   y: number
   share: number
+  /** Its size on the page, pixels. */
+  box?: { width: number; height: number }
   children?: ReactNode
 }) {
   const wide = BOX.width / share

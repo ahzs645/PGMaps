@@ -5,7 +5,7 @@
  * map, or a window of its own. In a panorama one looks around, and the model turns with it.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Images, Maximize2, MessageSquarePlus, Move3d, Undo2, X } from 'lucide-react'
+import { Images, Maximize2, MessageSquarePlus, Move3d, Play, Spline, Undo2, X } from 'lucide-react'
 import { CompareModes, CompareSettings, type SharedCompareMode } from '@/components/photo-matching/CompareControls'
 import { usePhotoComparison } from '@/components/photo-matching/PhotoComparison'
 import { PHOTO_WINDOW_CLASS, photoLayerItem, PhotoLayersButton } from '@/components/photo-matching/PhotoLayers'
@@ -27,6 +27,10 @@ import { ModelViewOptions } from '../walk/ModelViewOptions'
 import type { ModelSettingsInUse } from '../walk/useModelSettings'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
 import type { Around } from './around'
+import { cameraBetween, middle, pointErrors, type KnownPoint } from './closer/pairs'
+import { degrees } from './closer/pointColours'
+import { PointErrors } from './closer/PointErrors'
+import { useRun } from './closer/useRun'
 import { FixForm } from './FixForm'
 import type { Share } from './fixes'
 import { cameraOf, floorOf, monthOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
@@ -123,6 +127,10 @@ export interface BesideProps {
   url?: string
   /** Its place is known and its direction is not: the camera looks north, until someone turns it. */
   undirected?: boolean
+  /** The camera it had before a search gave it this one: the model goes from there to here, to see what changed. */
+  cameFrom?: LibraryCamera
+  /** Things in it whose place is known, to show what the camera is out by. */
+  points?: readonly KnownPoint[]
   /** Its camera is not to be turned. */
   locked: boolean
   /** Over the map, in a window as large as the screen has room for, or in a panel of the workplace, which has its own title bar. */
@@ -162,7 +170,9 @@ export function BesideModel({
   photo,
   url,
   undirected,
-  locked,
+  cameFrom,
+  points,
+  locked: held,
   place,
   steps,
   className,
@@ -194,7 +204,20 @@ export function BesideModel({
   on: LayersOn
   onLayers: (on: LayersOn) => void
 }) {
-  const { camera, width, height, pano } = photo
+  const { width, height, pano } = photo
+  const { share: moved, start: goThere } = useRun(1600)
+  const moving = moved !== undefined
+  // Once the model is there to be seen moving.
+  const shown = !!picture
+  useEffect(() => {
+    if (cameFrom && shown) goThere()
+  }, [cameFrom, shown, goThere])
+  const camera = useMemo(
+    () => (moving && cameFrom && photo.camera ? cameraBetween(cameFrom, photo.camera, moved) : photo.camera),
+    [moving, moved, cameFrom, photo.camera],
+  )
+  const locked = held || moving
+  const [showErrors, setShowErrors] = useState(true)
   const [asked, setMode] = useState<SharedCompareMode>('side')
   // With no camera there is no model to hold the photo against.
   const mode = camera ? asked : 'photo'
@@ -237,7 +260,8 @@ export function BesideModel({
   }
   const drawing = useModelLines({
     stage: picture?.stage,
-    pose,
+    // Worked out again at each step of a movement, they would hold it up.
+    pose: moving ? undefined : pose,
     outdoors: outdoors && 'lines' in outdoors ? outdoors.lines : undefined,
     inside,
     indoors,
@@ -254,6 +278,8 @@ export function BesideModel({
     return at.every((share) => share > 0 && share < 1) ? at : undefined
   }, [pose, sought, floor])
   const [showAround, setShowAround] = useState(true)
+  const errors = useMemo(() => (pose && points?.length && !pano ? pointErrors(pose, points) : []), [pose, points, pano])
+  const out = middle(errors.map(({ off }) => off))
   const notes = useBesideNotes({
     correction,
     marking,
@@ -296,8 +322,9 @@ export function BesideModel({
     turn: pano || !locked ? turn : undefined,
     // Looking around in a panorama keeps nothing. Any other drag is saved, on a server for everyone.
     askOnTouch: !pano || lining,
-    guides: (drawing || ring) && (
+    guides: (drawing || ring || errors.length > 0) && (
       <>
+        {showErrors && <PointErrors errors={errors} />}
         {drawing && <Lines draw={drawing} />}
         {ring && <SpotRing at={ring} hidden={!shows} />}
       </>
@@ -412,6 +439,24 @@ export function BesideModel({
           onClick={() => setShowAround(!showAround)}
         >
           <Images /> Around it ({around.length})
+        </Button>
+      )}
+      {cameFrom && !pano && (
+        <Button size="sm" touchSize="default" variant="outline" disabled={moving || !picture} onClick={goThere}>
+          <Play /> Play the move
+        </Button>
+      )}
+      {out !== undefined && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant="outline"
+          aria-pressed={showErrors}
+          className={cn('tabular-nums', showErrors && 'bg-accent text-accent-foreground')}
+          title={`${errors.length} known points. Each line goes from a thing in the photo to where this camera puts it.`}
+          onClick={() => setShowErrors(!showErrors)}
+        >
+          <Spline /> Off by {degrees(out)}
         </Button>
       )}
       {onUndo && (

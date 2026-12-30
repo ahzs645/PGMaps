@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { photoModel } from '../campusPhotoScene'
 import { picturePixels } from '../campusPhotoFile'
 import type { GroundHeight } from '../campusGround'
-import { cameraFromAlike, findAlike, type Alike } from './alike'
+import { cameraFromAlike, findAlike, type Alike, type Solved } from './alike'
 import { areaOf, arrivalFix, foundFix } from './arrivals'
 import { isMatched, isTrusted, type LibraryPhoto, type PhotoCamera } from './library'
 import type { PhotoLibrary } from './usePhotoLibrary'
@@ -20,7 +20,7 @@ export function useAlikeSearch(
 ) {
   const [found, setFound] = useState<ReadonlyMap<string, readonly Alike[]>>(new Map())
   /** Cameras worked out while comparing, for photos opened one by one. */
-  const solved = useRef(new Map<string, { camera: PhotoCamera; from: LibraryPhoto }>())
+  const solved = useRef(new Map<string, Solved>())
   /** As they are now: a person can go on placing photos while a list is gone through. */
   const latest = useRef(photos)
   useEffect(() => {

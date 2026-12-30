@@ -11,6 +11,10 @@ export const keyedCommands = [
   'others',
   'find',
   'beside',
+  'points',
+  'compass',
+  'space',
+  'matrix',
 ] as const
 export type KeyedCommand = (typeof keyedCommands)[number]
 /** One key each, as `KeyboardEvent.key` has it, letters small. */

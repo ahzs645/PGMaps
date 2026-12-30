@@ -5,7 +5,7 @@
  */
 import { lazy, Suspense, useCallback, useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, X } from 'lucide-react'
 import { CommandButton } from '@/components/interfaces/CommandButton'
 import type { Opened } from '@/components/interfaces/stepTool'
 import { StepToolGate } from '@/components/interfaces/StepToolGate'
@@ -22,18 +22,36 @@ import { TileBarePane, TilePane } from '@/components/ui/tiled-workspace'
 import { cn } from '@/lib/utils'
 import type { Storey } from '../../mapFloors'
 import type { Alike } from '../alike'
+import { photosAround } from '../around'
+import { MatchMatrix } from '../closer/MatchMatrix'
+import { rowsOf } from '../closer/matrix'
+import { pairKey, pairOf } from '../closer/pairs'
+import { PairView } from '../closer/PairView'
+import { SpotCompass } from '../closer/SpotCompass'
+import { usePairs } from '../closer/usePairs'
 import { coloursFor } from '../colourings'
 import { FindAlike } from '../FindAlike'
 import { FixForm } from '../FixForm'
 import { lookingNorth, type HandDraft } from '../handPlacing'
-import { floorOf, isMatched, levelName, levels, placeOf, type LibraryPhoto, type PhotoLevel } from '../library'
+import {
+  floorOf,
+  isMatched,
+  levelName,
+  levels,
+  placeOf,
+  type LibraryPhoto,
+  type PhotoCamera,
+  type PhotoLevel,
+} from '../library'
 import { AskSomeone } from '../PlaceByHand'
 import { serverAt } from '../photoServer'
 import { PlaceForm } from '../PlaceForm'
 import type { LibraryPages } from '../PhotoLibrary'
 import { PhotoLibraryMap } from '../PhotoLibraryMap'
+import type { Found } from '../PhotoModel'
 import { PhotoWords } from '../PhotoWords'
 import { SecondLook } from '../SecondLook'
+import type { AskedSpot } from '../sight'
 import type { Picking } from '../ThingForm'
 import type { Marking } from '../useBesideNotes'
 import { useChecked } from '../useChecked'
@@ -67,6 +85,9 @@ import { useFullPhoto } from './useFullPhoto'
 const KeysDialog = lazy(() => import('./KeysDialog'))
 const PICK: Picking = { what: 'photo' }
 const NOTHING: readonly never[] = []
+const NOT_FOUND_YET: Found = { sightings: [], waits: 'Opening the model…' }
+/** What the photo's own panel shows in place of the photo. The two photos of a pair are of the open one. */
+type Closer = { show: 'space' | 'matrix' } | { show: 'pair'; of: string; other: string }
 const COLOURS = coloursFor('side')
 const nothing = () => undefined
 /** What the map can show: the campus from above, or a floor that is drawn. */
@@ -142,10 +163,19 @@ function Desk({
     [photo, answer, ground],
   )
   const correction = useCorrection(photo, change)
-  const placingNow = step === 'place'
+  /** Its place can be changed and kept: from its own form, or while it is compared. */
+  const placingNow = step === 'place' || step === 'compare'
   /** What the search is for: the open photo, or how many of a list it found. The list leaves the form free. */
   const [finding, setFinding] = useState<{ one: string } | { of: number; found: number }>()
   const [trying, setTrying] = useState<string>()
+  /** The camera that a photo had before a search gave it another. */
+  const [cameFrom, setCameFrom] = useState<{ id: string; camera: PhotoCamera }>()
+  const work = usePairs(library.pictures)
+  const [asks, setCloser] = useState<Closer>()
+  const closer = asks?.show === 'pair' && asks.of !== photo?.id ? undefined : asks
+  const [compassOn, setCompassOn] = useState(false)
+  const [spot, setSpot] = useState<AskedSpot>()
+  const [seenBy, setSeenBy] = useState(NOT_FOUND_YET)
   const wholeList = !!finding && 'of' in finding
   const busy = !!reading || !!trying || (search.looking !== undefined && !wholeList)
   const tick = useChecked(change, correction)
@@ -168,7 +198,7 @@ function Desk({
   const viewing = use === 'view'
   const setUse = (next: MapUse) => {
     setUses((was) => ({ ...was, [list]: next }))
-    if (next === 'place' && !placingNow) workspace.showStep('place')
+    if (next === 'place' && step !== 'place') workspace.showStep('place')
   }
   /** The floor on the map is that of the open photo, until another one is looked at. */
   const [looked, setLooked] = useState<{ of?: string; floor: Storey | null }>()
@@ -180,7 +210,7 @@ function Desk({
   }
   const mapped = useMemo(() => onFloorMap(photos, floor), [photos, floor])
   /** The map takes a click as the place of the open photo. */
-  const taking = placingNow && !viewing && !checked && !!photo
+  const taking = step === 'place' && !viewing && !checked && !!photo
   /** Turned or moved against the model. It is kept with the rest of the answer, so its form is brought up. */
   const say = (patch: Partial<HandDraft>) => {
     if (!answer || checked || busy) return
@@ -215,11 +245,21 @@ function Desk({
     (one) => !isMatched(one) && !one.cannotPlace && !one.pano && urls.has(one.id) && !placing.answers.has(one.id),
   )
   /** Where a search has the photo: on the map and beside the model, to be seen before it is saved. */
-  function standAt(one: LibraryPhoto, at: Parameters<typeof placing.found>[1], since?: Answer) {
+  function standAt(
+    one: LibraryPhoto,
+    at: Parameters<typeof placing.found>[1],
+    since: Answer | undefined,
+    from: LibraryPhoto,
+  ) {
+    // One that had no direction comes from the photo it was found by.
+    const camera = asPlaced?.id === one.id ? (asPlaced.camera ?? from.camera) : from.camera
+    if (camera) setCameFrom({ id: one.id, camera })
     placing.found(one, at, since)
     // Another one may be open by now.
     const open = new URLSearchParams(window.location.search).get('photo')
-    if (!open || open === one.id) showBeside(true)
+    if (open && open !== one.id) return
+    setCloser(undefined)
+    showBeside(true)
   }
   async function find() {
     if (!photo) return
@@ -229,7 +269,7 @@ function Desk({
     const all = await search.look([photo])
     setFinding(undefined)
     const solved = all && search.solvedOf(photo.id)
-    if (solved) standAt(photo, { camera: solved.camera, level: solved.from.level, how: FROM_ALIKE }, since)
+    if (solved) standAt(photo, { camera: solved.camera, level: solved.from.level, how: FROM_ALIKE }, since, solved.from)
   }
   async function take(alike: Alike) {
     if (!photo) return
@@ -237,7 +277,7 @@ function Desk({
     setTrying(alike.photo.id)
     try {
       const at = await search.placeBeside(photo, alike)
-      if (at) standAt(photo, at, since)
+      if (at) standAt(photo, at, since, alike.photo)
     } finally {
       setTrying(undefined)
     }
@@ -248,6 +288,39 @@ function Desk({
       onFound: () => setFinding((was) => (was && 'of' in was ? { ...was, found: was.found + 1 } : was)),
     })
     setFinding(undefined)
+  }
+  const nearby = useMemo(() => (asPlaced ? photosAround(asPlaced, photos) : []), [asPlaced, photos])
+  const pairable = (id: string) => library.pictures.has(id) && !photos.find((one) => one.id === id)?.pano
+  /** Two photos and the points in both, the first of them open. */
+  function showPair(id: string, next: string) {
+    // Of a table, the open photo is the one that stays open.
+    const [of, to] = next === photo?.id ? [next, id] : [id, next]
+    if (of !== photo?.id) go({ photo: of })
+    setCloser({ show: 'pair', of, other: to })
+    if (!work.pairs.has(pairKey(of, to))) void work.compare([[of, to]])
+  }
+  const alikeNow = photo && search.found.get(photo.id)
+  /** The likeliest to share something: what a search found, or else the nearest that looks the same way. */
+  const partner = photo && !photo.pano && [...(alikeNow ?? []), ...nearby].map((one) => one.photo.id).find(pairable)
+  const showsMatrix = closer?.show === 'matrix'
+  const rows = useMemo(
+    () =>
+      photo && showsMatrix
+        ? rowsOf(
+            photo,
+            photos.filter(({ id }) => library.pictures.has(id)),
+          )
+        : NOTHING,
+    [photo, photos, showsMatrix, library.pictures],
+  )
+  const askSpot = (next: AskedSpot) => {
+    setSpot(next)
+    setSeenBy(NOT_FOUND_YET)
+    workspace.showStep('compare')
+  }
+  const closeCompass = () => {
+    setCompassOn(false)
+    setSpot(undefined)
   }
   /** The matching page has the same panels, and comes back to this list. */
   const match = ({ id }: LibraryPhoto) => setParams({ view: 'photo', photos: id, desk: list })
@@ -264,8 +337,20 @@ function Desk({
     else if (id === 'cannot' && photo) {
       if (placing.cannot(photo)) go({ photo: goOn(photo) })
     } else if (id === 'keys') setKeysOpen(true)
-    else if (id === 'beside') showBeside(!beside)
-    else if (id === 'find' || id === 'findAll') {
+    else if (id === 'beside') {
+      showBeside(!!closer || !beside)
+      setCloser(undefined)
+    } else if (id === 'points') {
+      if (closer?.show === 'pair') setCloser(undefined)
+      else if (photo && partner) showPair(photo.id, partner)
+    } else if (id === 'space' || id === 'matrix') setCloser(closer?.show === id ? undefined : { show: id })
+    else if (id === 'compass') {
+      if (compassOn) return closeCompass()
+      setCompassOn(true)
+      setCloser(undefined)
+      showBeside(true)
+      workspace.showStep('compare')
+    } else if (id === 'find' || id === 'findAll') {
       if (search.looking !== undefined) search.stop()
       else void (id === 'find' ? find() : findAll())
     }
@@ -278,7 +363,7 @@ function Desk({
     next: { disabled: !after || after === photo, shortcut: withArrow('next', '→') },
     save: {
       disabled: !canSave,
-      reason: placingNow ? 'Say first where it was taken.' : 'Open Place first.',
+      reason: placingNow ? 'Say first where it was taken.' : 'Open Place or Compare first.',
       shortcut: [shortcut('save'), 'Enter'].filter(Boolean).join(' or '),
     },
     cannot: { ...none, shortcut: shortcut('cannot'), label: photo?.cannotPlace ? 'It can be placed' : undefined },
@@ -321,7 +406,21 @@ function Desk({
         ? 'The open photo is being looked up.'
         : 'Every photo in the table has a match, or cannot have one.',
     },
-    beside: { ...none, disabled: !beside && !photo, pressed: beside, shortcut: shortcut('beside') },
+    points: {
+      pressed: closer?.show === 'pair',
+      disabled: closer?.show !== 'pair' && !partner,
+      reason: photo?.pano ? 'A panorama is not compared.' : 'No photo is near it. Look for its place first.',
+      shortcut: shortcut('points'),
+    },
+    compass: { ...none, pressed: compassOn, shortcut: shortcut('compass') },
+    space: {
+      pressed: closer?.show === 'space',
+      disabled: closer?.show !== 'space' && !asPlaced?.camera,
+      reason: 'It needs a place and a direction first.',
+      shortcut: shortcut('space'),
+    },
+    matrix: { ...none, pressed: showsMatrix, shortcut: shortcut('matrix') },
+    beside: { ...none, disabled: !beside && !photo, pressed: beside && !closer, shortcut: shortcut('beside') },
     keys: {},
   }
   useKeyPresses(keys, (id) => {
@@ -358,6 +457,41 @@ function Desk({
         ? 'Every photo has a place, or was said to have none.'
         : 'No photos on this list. Choose another list above.'}
     </p>
+  )
+  const alikeSection = url && !checked && !photo.pano && (
+    <FindAlike
+      alike={alikeNow}
+      urls={urls}
+      onCompare={(id) => showPair(photo.id, id)}
+      looking={finding && search.looking}
+      doing={finding && 'of' in finding ? `Comparing ${finding.of} photos, ${finding.found} found so far…` : undefined}
+      placed={compared}
+      trying={trying}
+      busy={busy}
+      onLook={() => void find()}
+      onStop={search.stop}
+      onUse={(alike) => void take(alike)}
+    >
+      {answer?.draft.found && (
+        <p role="status" className="text-xs">
+          Placed by the search, and not saved yet. If the photo and the model agree, save it.
+        </p>
+      )}
+      {search.found.get(photo.id)?.length === 0 && !answer?.draft.found && (
+        <p className="text-xs">
+          {asPlaced && placeOf(asPlaced)
+            ? 'Open Beside the model and turn it until the two agree, or use Match to the model.'
+            : 'Click the map where it was taken, then turn it beside the model.'}
+        </p>
+      )}
+      {search.trouble && <p className="text-xs">{search.trouble}</p>}
+    </FindAlike>
+  )
+  const other = closer?.show === 'pair' ? photos.find(({ id }) => id === closer.other) : undefined
+  const closeCloser = (
+    <Button size="icon-xs" variant="ghost" aria-label="Back to the photo" onClick={() => setCloser(undefined)}>
+      <X />
+    </Button>
   )
   const back = (
     <Button variant="ghost" size="icon-xs" touchSize="default" asChild>
@@ -419,37 +553,7 @@ function Desk({
                     />
                   </SidebarSection>
                 )}
-                {url && !checked && !photo.pano && (
-                  <FindAlike
-                    alike={search.found.get(photo.id)}
-                    looking={finding && search.looking}
-                    doing={
-                      finding && 'of' in finding
-                        ? `Comparing ${finding.of} photos, ${finding.found} found so far…`
-                        : undefined
-                    }
-                    placed={compared}
-                    trying={trying}
-                    busy={busy}
-                    onLook={() => void find()}
-                    onStop={search.stop}
-                    onUse={(alike) => void take(alike)}
-                  >
-                    {answer.draft.found && (
-                      <p role="status" className="text-xs">
-                        Placed by the search, and not saved yet. If the photo and the model agree, save it.
-                      </p>
-                    )}
-                    {search.found.get(photo.id)?.length === 0 && !answer.draft.found && (
-                      <p className="text-xs">
-                        {asPlaced && placeOf(asPlaced)
-                          ? 'Open Beside the model and turn it until the two agree, or use Match to the model.'
-                          : 'Click the map where it was taken, then turn it beside the model.'}
-                      </p>
-                    )}
-                    {search.trouble && <p className="text-xs">{search.trouble}</p>}
-                  </FindAlike>
-                )}
+                {alikeSection}
                 {!finding && (
                   <SecondLook
                     placed={placing.placed}
@@ -469,6 +573,32 @@ function Desk({
             ) : (
               nobody
             ),
+          compare: photo ? (
+            <>
+              {compassOn && (
+                <SpotCompass
+                  spot={spot}
+                  found={seenBy}
+                  urls={urls}
+                  open={photo.id}
+                  onOpen={(id) => go({ photo: id })}
+                  onClose={closeCompass}
+                />
+              )}
+              {alikeSection}
+              {(checked || photo.pano || !url) && !compassOn && (
+                <p className="p-3 text-sm">
+                  {photo.pano
+                    ? 'A panorama is not compared.'
+                    : checked
+                      ? 'A person checked this place, so it is not looked for again.'
+                      : 'Its picture is not here.'}
+                </p>
+              )}
+            </>
+          ) : (
+            nobody
+          ),
           about: photo ? (
             <SidebarSection title="About it" className="space-y-2">
               <PhotoWords
@@ -509,35 +639,63 @@ function Desk({
           ),
         }}
         views={{
-          photo: beside ? (
-            <BesidePane
-              photo={north ?? asPlaced}
-              undirected={!!north}
-              photos={photos}
-              count={count}
-              url={url}
-              urls={urls}
-              locked={busy || checked}
-              correction={correction}
-              marking={marking}
-              onMarking={mark}
-              onTurn={say}
-              onOpen={(id) => go({ photo: id })}
-              onStand={({ photo: { camera, level } }) => {
-                if (!camera || !answer) return
-                const { lng, lat, bearing, pitch, roll } = camera
-                say({ at: { lng, lat }, bearing, pitch, roll, level: answer.draft.level ?? level })
-              }}
-              onHint={setHint}
-              onUndo={photo && placing.answers.has(photo.id) ? () => placing.forget(photo.id) : undefined}
-            >
-              {nobody}
-            </BesidePane>
-          ) : (
-            <PhotoPane photo={photo} url={url} count={count}>
-              {nobody}
-            </PhotoPane>
-          ),
+          photo:
+            photo && other ? (
+              <TilePane title="Matching points" actions={closeCloser}>
+                {() => (
+                  <PairView
+                    key={photo.id}
+                    photo={asPlaced ?? photo}
+                    other={other}
+                    points={pairOf(work.pairs, photo.id, other.id)}
+                    share={work.share}
+                    trouble={work.trouble}
+                    urls={urls}
+                    around={nearby.filter((one) => pairable(one.photo.id))}
+                    onOther={(id) => showPair(photo.id, id)}
+                  />
+                )}
+              </TilePane>
+            ) : photo && showsMatrix ? (
+              <TilePane title="Walk matrix" aside={`${rows.length} photos`} actions={closeCloser}>
+                {() => <MatchMatrix photo={photo} rows={rows} urls={urls} work={work} onPair={showPair} />}
+              </TilePane>
+            ) : beside || closer?.show === 'space' ? (
+              <BesidePane
+                inSpace={closer?.show === 'space'}
+                actions={closer && closeCloser}
+                spot={compassOn ? spot : undefined}
+                onSpot={compassOn ? askSpot : undefined}
+                onFound={setSeenBy}
+                cameFrom={cameFrom && cameFrom.id === photo?.id && answer?.draft.found ? cameFrom.camera : undefined}
+                points={photo && search.solvedOf(photo.id)?.points}
+                photo={north ?? asPlaced}
+                undirected={!!north}
+                photos={photos}
+                count={count}
+                url={url}
+                urls={urls}
+                locked={busy || checked}
+                correction={correction}
+                marking={marking}
+                onMarking={mark}
+                onTurn={say}
+                onOpen={(id) => go({ photo: id })}
+                onStand={({ photo: { camera, level } }) => {
+                  if (!camera || !answer) return
+                  const { lng, lat, bearing, pitch, roll } = camera
+                  say({ at: { lng, lat }, bearing, pitch, roll, level: answer.draft.level ?? level })
+                }}
+                onHint={setHint}
+                onUndo={photo && placing.answers.has(photo.id) ? () => placing.forget(photo.id) : undefined}
+              >
+                {nobody}
+              </BesidePane>
+            ) : (
+              <PhotoPane photo={photo} url={url} count={count}>
+                {nobody}
+              </PhotoPane>
+            ),
           map: (
             <TilePane
               title="Map"
@@ -574,6 +732,8 @@ function Desk({
                   <PhotoLibraryMap
                     photos={viewing || placing.othersToo ? mapped : NOTHING}
                     storey={floor}
+                    spot={compassOn ? spot : undefined}
+                    sightings={compassOn && spot ? seenBy.sightings : undefined}
                     walks={NOTHING}
                     things={NOTHING}
                     urls={urls}

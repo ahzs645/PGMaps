@@ -915,6 +915,7 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
                   beside={beside}
                   placing={picking?.what === 'photo'}
                   alike={found.get(chosen.id)}
+                  urls={urls}
                   looking={looking}
                   placed={among.filter(({ photo }) => photo !== chosen).length}
                   trying={trying}

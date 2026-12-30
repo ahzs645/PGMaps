@@ -1,12 +1,16 @@
 import {
+  Box,
   Building2,
   Check,
   ChevronLeft,
   ChevronRight,
   Columns2,
+  Compass,
   Eye,
   FileText,
   Flag,
+  GitCompareArrows,
+  Grid3x3,
   HelpCircle,
   Images,
   Keyboard,
@@ -14,17 +18,19 @@ import {
   ListChecks,
   ScanLine,
   Sparkles,
+  Waypoints,
 } from 'lucide-react'
 import { defineStepTool, sharedCommands, stepCommand, type OwnCommand } from '@/components/interfaces/stepTool'
 import type { CommandDef } from '@/components/interfaces/workspaceKit'
 import type { TileColumnSpec, TiledWorkspaceConfig } from '@/components/ui/tiled-workspace'
 
-export type DeskStep = 'place' | 'about' | 'fix'
+export type DeskStep = 'place' | 'compare' | 'about' | 'fix'
 
 /** Every command, defined once; `public/photo-desk-layouts.json` arranges them. */
 export const deskCommands = {
   ...sharedCommands('Photo form'),
   place: stepCommand('place', 'Place', MapPin, 'Where the photo was taken, its floor and the way it looks.'),
+  compare: stepCommand('compare', 'Compare', GitCompareArrows, 'The photos most like it, and every photo of one spot.'),
   about: stepCommand('about', 'About it', FileText, 'What it shows, its building, who took it, and notes.'),
   fix: stepCommand('fix', 'Correction', Flag, 'What is off in its match, and what was done about it.'),
   previous: { label: 'Previous', icon: ChevronLeft, description: 'The photo before, as the table has them.' },
@@ -67,7 +73,7 @@ export const deskCommands = {
     icon: ListChecks,
     altLabels: ['Stop the list'],
     description:
-      'The same for every photo in the table that has no match yet, some 20 seconds each. Those it finds are saved, and go to Changed, please look.',
+      'The same for every photo in the table that has no match yet, some 7 to 40 seconds each. Those it finds are saved, and go to Changed, please look.',
   },
   beside: {
     label: 'Beside the model',
@@ -79,6 +85,28 @@ export const deskCommands = {
     label: 'Match to the model',
     icon: ScanLine,
     description: 'Finds its exact place and direction with the 3D model: a search, paired landmarks and fine controls.',
+  },
+  points: {
+    label: 'Matching points',
+    icon: Waypoints,
+    description:
+      'The open photo beside another one, with lines between the things that are in both. The point under the pointer is enlarged from both.',
+  },
+  compass: {
+    label: 'Compass of a spot',
+    icon: Compass,
+    description:
+      'Click something in the photo or the model: the photos that show it are set round it by the side they were taken from.',
+  },
+  space: {
+    label: 'Photos in 3D',
+    icon: Box,
+    description: 'Hangs the photos taken around the open one in the 3D campus, to go round them.',
+  },
+  matrix: {
+    label: 'Walk matrix',
+    icon: Grid3x3,
+    description: 'The photos of the walk against each other: which share points, and where the walk breaks off.',
   },
   keys: { label: 'Hotkeys', icon: Keyboard, description: 'Shows the key of each command, and sets another one.' },
 } satisfies Record<string, CommandDef>
@@ -124,8 +152,9 @@ export const DESK_TOOL = defineStepTool({
   widgets: { list: 'Photos to go through' },
   steps: [
     { id: 'place', number: 1, label: 'Place', title: 'Where it was taken' },
-    { id: 'about', number: 2, label: 'About it', title: 'What is known of it' },
-    { id: 'fix', number: 3, label: 'Correction', title: 'What is off in its match' },
+    { id: 'compare', number: 2, label: 'Compare', title: 'Photos like it' },
+    { id: 'about', number: 3, label: 'About it', title: 'What is known of it' },
+    { id: 'fix', number: 4, label: 'Correction', title: 'What is off in its match' },
   ],
   workspace: WORKSPACE,
   columns: COLUMNS,
@@ -144,6 +173,10 @@ export const DESK_TOOL = defineStepTool({
     'findAll',
     'beside',
     'match',
+    'points',
+    'compass',
+    'space',
+    'matrix',
     'keys',
     'presets',
     'interfaceSwitch',
@@ -162,6 +195,10 @@ export const DESK_TOOL = defineStepTool({
     findAll: 'view',
     beside: 'view',
     match: 'view',
+    points: 'view',
+    compass: 'view',
+    space: 'view',
+    matrix: 'view',
     keys: 'more',
   },
   phoneHeaderTools: ['previous', 'next', 'save'],
