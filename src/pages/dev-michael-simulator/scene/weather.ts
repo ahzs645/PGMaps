@@ -19,7 +19,7 @@ const sunTimes: Record<Sky, string> = {
   rainbow: '16:18',
 }
 const date = '2025-10-25'
-export const snowing = (sky: Sky) => sky === 'snow' || sky === 'snowDusk'
+export const snowing = (sky: Sky | undefined) => sky === 'snow' || sky === 'snowDusk'
 export function stageLight(sky: Sky, stage: Location['stage']) {
   const conditions: Conditions = {
     sun: { kind: 'clock', date, time: sunTimes[sky], timeZone: 'America/Los_Angeles' },
