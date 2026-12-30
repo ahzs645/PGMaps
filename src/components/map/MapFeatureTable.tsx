@@ -163,6 +163,8 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   onLayerChange: (layer: TLayerId) => void
   onClose: () => void
   onSelect: (row: TRow) => void
+  /** Told the rows as the table lists them, searched and sorted, for a page that steps through them. */
+  onShownRows?: (rows: readonly TRow[]) => void
   /**
    * Fill the parent as a page view of its own (a Map | Table switch) instead of docking under a
    * map: no resize grip, no phone card, no close or expand buttons. The parent sets the height.
@@ -266,6 +268,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   onLayerChange,
   onClose,
   onSelect,
+  onShownRows,
   fill = false,
   title = 'Table',
   emptyMessage = 'No visible rows',
@@ -358,6 +361,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     const column = sort ? shownColumns.find((candidate) => candidate.id === sort.columnId) : undefined
     return sort && column ? sortTableRows(filteredRows, column, sort.direction) : filteredRows
   }, [filteredRows, shownColumns, sort])
+  useEffect(() => onShownRows?.(sortedRows), [onShownRows, sortedRows])
 
   const wordTable = useWordTable()
   const exportCsv = useCallback(() => {

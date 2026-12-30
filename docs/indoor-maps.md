@@ -5162,15 +5162,16 @@ again. The matching page shows the photo or the campus from above, one at a time
 
 Some photos show too little for the matcher: a plain corridor, trees, the night sky, people. Someone who knows the campus can still say
 where they were taken. The tab **No place** lists them with their pictures (`photos/UnplacedList.tsx`, `list=unplaced` in the address).
-Choose one, or **Go through them all**, and the page asks about them one after another (`photos/PlaceByHand.tsx`, with what it decides in
-`photos/handPlacing.ts`). Meanwhile the other photos, the walks and the to-do pins are off the map, because their dots cover the ground
+Choose one, or **Go through them all**, and the page asks about them one after another: from 768 px in the
+[photo workplace](#the-photo-workplace), and on a phone in the sheet over the map (`photos/PlaceByHand.tsx`). Both have one form
+(`photos/PlaceForm.tsx`) and one set of answers (`photos/usePlacing.ts`, with what is decided in `photos/handPlacing.ts`). Meanwhile the other photos, the walks and the to-do pins are off the map, because their dots cover the ground
 that is to be clicked and show a card as the pointer passes. **Other photos on the map** brings them back, to compare with one nearby.
 
 1. **Where was it taken?** Type a room, a building or something on the campus map, or click the map. The floor follows: that of the room,
    outdoors beside a building, and _indoors, floor not known_ inside one. A floor picked from the list stays as it was picked.
 2. **Looks**, if that is known: one of eight directions, then the white dot for the exact one. Left at _not known_, the photo keeps a `spot`
    and no camera, so nothing is made up. With a direction it gets a _rough_ camera at a standing person's height.
-3. **Save and next**. **Skip** leaves it for another time. **Cannot be placed** takes it off the list (`cannotPlace`). Such a photo is found
+3. **Save and next**, or Enter in the empty search box. **Skip** (**Next** in the workplace) leaves it for another time. **Cannot be placed** takes it off the list (`cannotPlace`). Such a photo is found
    under _Cannot be placed_ in the filters, and **Place by hand** in its own panel still works.
 4. **Compare with photos nearby**, if wanted, once some are placed. The matcher then looks only among the matched photos within 60 m of what
    the person said and on the same side of the walls, so places that look alike elsewhere do not mislead it. A match gives a _rough_
@@ -5179,6 +5180,23 @@ that is to be clicked and show a card as the pointer passes. **Other photos on t
 A switch, here and on the tab, adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
 somebody else on its network, once they have joined. Saving a place, or saying that there is none, also closes a
 correction that asked for the photo's place. The address is `?view=photos&hand=1`; `hand=photo` asks about the open photo alone.
+
+### The photo workplace
+
+**Workplace**, beside **Add photos**, opens `?view=photos&desk=<list>&photo=<id>` (`photos/desk/`): the photo as large as there is room
+for, the map, a table of the photos and the form, as panels under a ribbon. The sidebar's picture was too small to tell one corridor
+from another. The panels can be resized, hidden or made full screen, and **View** has arrangements to choose from. It is a step tool on the
+[shared interfaces](workspace-interfaces.md), arranged by `public/photo-desk-layouts.json`.
+
+- **Lists:** no place yet, only an area known, changed (please look), needs correction, placed now, and all photos (`desk/deskList.ts`).
+- **The table decides what comes next.** Search or sort it, and **Previous**, **Next** and **Save and next** follow what it shows. With the
+  table hidden they follow the list. A photo that leaves its list once answered is followed by the one that came up into its place.
+- **Tabs:** _Place_ asks where it was taken, _About it_ has its words and floor, _Correction_ has what is off. The map takes a click only on _Place_.
+- **An answer that is not saved is kept** while the page is open, also when another photo is opened or the workplace is left.
+- The small picture shows at once, and the photo's own file takes its place when it is there. The zoom stays.
+- Left and right arrows go through the photos, except where they already do something: in a field, the map, the table or a tab.
+- `photos/PhotoPages.tsx` holds the library, the answers and the matcher over both pages, so going between them reads nothing again.
+  Below 768 px it shows the photo map instead.
 
 ### Placing a whole indoor walk
 

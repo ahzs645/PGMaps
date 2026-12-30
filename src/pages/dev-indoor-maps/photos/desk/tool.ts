@@ -1,0 +1,105 @@
+import { Check, ChevronLeft, ChevronRight, Columns2, FileText, Flag, HelpCircle, Images, MapPin } from 'lucide-react'
+import { defineStepTool, sharedCommands, stepCommand, type OwnCommand } from '@/components/interfaces/stepTool'
+import type { CommandDef } from '@/components/interfaces/workspaceKit'
+import type { TileColumnSpec, TiledWorkspaceConfig } from '@/components/ui/tiled-workspace'
+
+export type DeskStep = 'place' | 'about' | 'fix'
+
+/** Every command, defined once; `public/photo-desk-layouts.json` arranges them. */
+export const deskCommands = {
+  ...sharedCommands('Photo form'),
+  place: stepCommand('place', 'Place', MapPin, 'Where the photo was taken, its floor and the way it looks.'),
+  about: stepCommand('about', 'About it', FileText, 'What it shows, its building, who took it, and notes.'),
+  fix: stepCommand('fix', 'Correction', Flag, 'What is off in its match, and what was done about it.'),
+  previous: { label: 'Previous', icon: ChevronLeft, description: 'The photo before, as the table has them.' },
+  next: { label: 'Next', icon: ChevronRight, description: 'The next photo of the table. This one stays as it was.' },
+  save: { label: 'Save and next', icon: Check, description: 'Keeps the place, and goes on to the next photo.' },
+  cannot: {
+    label: 'Cannot be placed',
+    icon: HelpCircle,
+    altLabels: ['It can be placed'],
+    description: 'Nobody can tell where it was taken. It leaves the list.',
+  },
+  others: {
+    label: 'Other photos',
+    icon: Images,
+    description: 'Shows the photos that have a place on the map, to compare with one nearby.',
+  },
+  beside: {
+    label: 'Beside the model',
+    icon: Columns2,
+    description: 'Opens it on the photo map with the 3D model beside it, to see whether they agree.',
+  },
+} satisfies Record<string, CommandDef>
+export type DeskCommand = OwnCommand<keyof typeof deskCommands, DeskStep>
+
+type Pane = 'photo' | 'map' | 'table'
+const WORKSPACE: TiledWorkspaceConfig<Pane, 'all' | 'photo-map' | 'photo-table' | 'photo'> = {
+  namespace: 'photo-desk',
+  defaultPreset: 'all',
+  panes: [
+    { id: 'photo', label: 'Photo' },
+    { id: 'map', label: 'Map' },
+    { id: 'table', label: 'Table' },
+  ],
+  presets: [
+    { id: 'all', label: 'Photo · map · table', hidden: [], thumbnail: ['row-span-2', '', ''] },
+    { id: 'photo-map', label: 'Photo · map', hidden: ['table'], thumbnail: ['row-span-2', 'row-span-2'] },
+    { id: 'photo-table', label: 'Photo · table', hidden: ['map'], thumbnail: ['row-span-2', 'row-span-2'] },
+    { id: 'photo', label: 'Photo only', hidden: ['map', 'table'], thumbnail: ['col-span-2 row-span-2'] },
+  ],
+}
+const COLUMNS: TileColumnSpec<Pane>[] = [
+  { id: 'photo-column', label: 'photo', size: 1.9, min: 300, panes: [{ id: 'photo', label: 'photo', min: 220 }] },
+  {
+    id: 'side-column',
+    label: 'map and table',
+    size: 1,
+    min: 280,
+    panes: [
+      { id: 'map', label: 'map', size: 1.3, min: 180 },
+      { id: 'table', label: 'table', size: 1, min: 150 },
+    ],
+  },
+]
+
+/** The photo workplace on the shared interfaces (`pgmaps-photo-desk-…`). */
+export const DESK_TOOL = defineStepTool({
+  storage: 'photo-desk',
+  title: 'Photo workplace',
+  file: 'photo-desk-layouts.json',
+  stepsTitle: 'Photo form',
+  commands: deskCommands,
+  widgets: { list: 'Photos to go through' },
+  steps: [
+    { id: 'place', number: 1, label: 'Place', title: 'Where it was taken' },
+    { id: 'about', number: 2, label: 'About it', title: 'What is known of it' },
+    { id: 'fix', number: 3, label: 'Correction', title: 'What is off in its match' },
+  ],
+  workspace: WORKSPACE,
+  columns: COLUMNS,
+  guided: 'The form in the sidebar, beside the photo, the map and the table of photos.',
+  headerTools: [
+    'controls',
+    'list',
+    'previous',
+    'next',
+    'save',
+    'cannot',
+    'others',
+    'beside',
+    'presets',
+    'interfaceSwitch',
+    'fullscreen',
+  ],
+  headerGroups: {
+    list: 'start',
+    previous: 'start',
+    next: 'start',
+    save: 'start',
+    cannot: 'start',
+    others: 'view',
+    beside: 'view',
+  },
+  phoneHeaderTools: ['previous', 'next', 'save'],
+})

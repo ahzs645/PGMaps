@@ -806,6 +806,8 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   pane fills a container the page sizes in the map's place, with no corner
   button, grip, close button or phone card. It has no All/Visible either: the
   map is hidden, so there is no view to be inside, and it lists every row.
+- **Stepping through rows:** `onShownRows` is told the rows as the table lists them, searched and sorted, so a page's own
+  _Next_ follows the table (the UNBC photo workplace). Pass a function that stays the same from render to render.
 - **Camera:** rows fly by default. Pass `flyOnSelect: false` when `onSelectRow`
   already moves the camera, so the two do not fight.
 - **URL:** pass `url: false` on a page that writes its URL outside the router

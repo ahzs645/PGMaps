@@ -152,6 +152,11 @@ export interface MapTableOptions {
   selectedRowId?: string | null
   /** Runs for a row click and for a row opened from a link. */
   onSelectRow?: (row: never, source: MapTableSource) => void
+  /**
+   * Told the rows as the table lists them, searched and sorted, so *Next* on the page follows the table. Keep it the
+   * same function from render to render.
+   */
+  onShownRows?: (rows: readonly never[]) => void
   /** Keep the table and row in the URL. Turn off for a page that owns its whole URL. */
   url?: boolean
   /** Share state built with `useMapTableState`. */
@@ -220,6 +225,7 @@ export function useMapTable({
   defaultSourceId,
   selectedRowId,
   onSelectRow,
+  onShownRows,
   url = true,
   state: sharedState,
   flyOnSelect = true,
@@ -370,6 +376,7 @@ export function useMapTable({
       onLayerChange={state.open}
       onClose={state.close}
       onSelect={handleSelect}
+      onShownRows={onShownRows as ((rows: readonly unknown[]) => void) | undefined}
       exportFileName={activeSource.exportFileName}
       word={activeSource.word}
       labels={labels}

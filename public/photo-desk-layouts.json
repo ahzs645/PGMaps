@@ -1,0 +1,135 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "The photo, the map and the table under a tabbed ribbon, with the form beside them.",
+    "icon": "ribbon",
+    "preview": "photo-desk-ribbon.webp",
+    "preset": "all",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": ["previous", "next", "save"],
+      "label": "Photo workplace ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Place",
+      "groups": [
+        {
+          "label": "Place",
+          "editor": "place",
+          "editorTitle": "Where it was taken",
+          "sections": [
+            {
+              "label": "Photos",
+              "items": ["list"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Place",
+              "primary": "save",
+              "items": ["save", "cannot"]
+            },
+            {
+              "label": "Map",
+              "items": ["others"]
+            },
+            {
+              "label": "Compare",
+              "items": ["beside"]
+            }
+          ]
+        },
+        {
+          "label": "About it",
+          "editor": "about",
+          "editorTitle": "What is known of it",
+          "sections": [
+            {
+              "label": "Photos",
+              "items": ["list"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Compare",
+              "items": ["beside"]
+            }
+          ]
+        },
+        {
+          "label": "Correction",
+          "editor": "fix",
+          "editorTitle": "What is off in its match",
+          "sections": [
+            {
+              "label": "Photos",
+              "items": ["list"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Compare",
+              "items": ["beside"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Open now",
+              "items": ["projectInfo"]
+            },
+            {
+              "label": "Map",
+              "items": ["others"]
+            },
+            {
+              "label": "Layout",
+              "items": ["presets"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "The form as steps in the sidebar, beside the photo, the map and the table.",
+    "icon": "panels",
+    "preview": "photo-desk-guided.webp",
+    "preset": "all",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    }
+  }
+]

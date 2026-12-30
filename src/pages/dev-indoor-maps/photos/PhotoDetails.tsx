@@ -1,10 +1,9 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Columns2, Flag, Footprints, MapPin, Maximize2, ScanLine, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
@@ -12,30 +11,11 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { Alike } from './alike'
 import type { BesidePlace } from './BesideModel'
 import { FixForm } from './FixForm'
-import {
-  compass,
-  compassOf,
-  levelName,
-  levels,
-  standAt,
-  stateOf,
-  states,
-  type LibraryPhoto,
-  type PhotoLevel,
-} from './library'
+import { compass, compassOf, levelName, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
 import { PhotoThings } from './PhotoThings'
+import { PhotoWords } from './PhotoWords'
 import type { Thing } from './things'
 import type { Correction } from './useCorrection'
-
-type Words = 'title' | 'building' | 'set' | 'taken' | 'credit' | 'notes'
-const fields: [Words, string][] = [
-  ['title', 'What it shows'],
-  ['building', 'Building'],
-  ['taken', 'Taken'],
-  ['set', 'Collection'],
-  ['credit', 'Credit and permission'],
-  ['notes', 'Notes'],
-]
 
 const toTop = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest' })
 
@@ -133,7 +113,6 @@ export function PhotoDetails({
   const { camera, phone } = photo
   const state = stateOf(photo)
   const checked = photo.check === 'checked' && !!camera
-  const [edited, setEdited] = useState<Partial<Record<Words, string>>>({})
   const at = standAt(photo)
   return (
     <>
@@ -279,45 +258,7 @@ export function PhotoDetails({
         </SidebarSection>
       )}
       <SidebarSection title="About it" className="space-y-2">
-        <SelectField
-          label="Floor"
-          value={photo.level ?? ''}
-          disabled={busy}
-          onChange={(event) => onChange({ level: (event.target.value || undefined) as PhotoLevel | undefined })}
-        >
-          <option value="">Not known</option>
-          {levels.map((level) => (
-            <option key={level} value={level}>
-              {levelName(level)}
-            </option>
-          ))}
-        </SelectField>
-        {hint && !busy && (
-          <p className="text-xs text-muted-foreground">
-            The phone’s height suggests {levelName(hint.level)}, beside {hint.from} photos taken near it.{' '}
-            <TextButton onClick={() => onChange({ level: hint.level })}>Use it</TextButton>
-          </p>
-        )}
-        {fields.map(([key, label]) => {
-          const Input = key === 'notes' ? 'textarea' : 'input'
-          return (
-            <FormField key={key} label={label} htmlFor={`photo-${key}`}>
-              <Input
-                id={`photo-${key}`}
-                className={FORM_INPUT_CLASS}
-                disabled={busy}
-                value={edited[key] ?? photo[key] ?? ''}
-                onChange={(event) => setEdited({ ...edited, [key]: event.target.value })}
-                onBlur={() => {
-                  const text = edited[key]?.trim()
-                  if (text === undefined) return
-                  setEdited({ ...edited, [key]: undefined })
-                  if (text !== (photo[key] ?? '')) onChange({ [key]: text || undefined })
-                }}
-              />
-            </FormField>
-          )
-        })}
+        <PhotoWords photo={photo} hint={hint} busy={busy} onChange={onChange} />
         <ConfirmRemoveButton
           label="Remove this photo from the library"
           disabled={busy}
