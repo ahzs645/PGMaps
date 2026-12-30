@@ -14,6 +14,7 @@ import { PackageGate } from './dev-drillholes/PackageGate'
 const AreaDialog = lazy(() => import('./dev-drillholes/AreaDialog'))
 const ScanDialog = lazy(() => import('./dev-drillholes/ScanDialog'))
 const StreamedCatalog = lazy(() => import('./dev-drillholes/StreamedCatalog'))
+const NativeTrackPreview = lazy(() => import('./dev-drillholes/NativeTrackPreview'))
 
 interface Opened {
   version: number
@@ -43,6 +44,7 @@ export default function DevDrillholes() {
   const [status, setStatus] = useState<'checking' | 'idle' | 'reading'>('checking')
   const [problem, setProblem] = useState<string | null>(null)
   const [streamed, setStreamed] = useState(false)
+  const [native, setNative] = useState(false)
   const setParams = useSetUrlParams()
   const [picking, setPicking] = useState<'area' | 'scan' | null>(null)
   /** The person's own package, to go back to from anything opened over it. */
@@ -138,6 +140,13 @@ export default function DevDrillholes() {
     </Suspense>
   )
 
+  if (native)
+    return (
+      <Suspense fallback={<p className="p-6 text-sm">Opening native track preview…</p>}>
+        <NativeTrackPreview onClose={() => setNative(false)} />
+      </Suspense>
+    )
+
   if (streamed)
     return (
       <Suspense fallback={<p className="p-6 text-sm">Opening streamed catalog preview…</p>}>
@@ -157,6 +166,7 @@ export default function DevDrillholes() {
           onArea={() => setPicking('area')}
           onScan={() => setPicking('scan')}
           onStreamed={() => setStreamed(true)}
+          onNative={() => setNative(true)}
         />
         {dialogs}
       </>

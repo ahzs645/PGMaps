@@ -88,9 +88,9 @@ export default function StreamedCatalog({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
-          Choose a catalog you are authorized to access. PGMaps loads the small marker file first and an immutable
-          detail shard only when a hole is selected. This preview does not replace your local ZIP, calculate estimates
-          or verify scientific identity.
+          Choose an authorized catalog on a direct, no-login HTTPS host. PGMaps loads the small marker file first and an
+          immutable detail shard only when a hole is selected. This preview does not guarantee offline relaunch; keep
+          your local ZIP. It does not calculate estimates or verify scientific identity.
         </p>
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
@@ -194,6 +194,16 @@ export default function StreamedCatalog({ onClose }: { onClose: () => void }) {
                 </p>
                 <details className="mt-2 text-xs">
                   <summary>Evidence locator</summary>
+                  {Number.isSafeInteger(detail.c[1]) && detail.c[1] > 0 && (
+                    <a
+                      className="underline"
+                      href={`https://apps.nrs.gov.bc.ca/pub/aris/Detail/${detail.c[1]}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open ARIS report {detail.c[1]} ↗
+                    </a>
+                  )}
                   <p className="break-all">Source table {catalog.manifest.source_table_ids.bc_collars}</p>
                   <p>Source record {detail.c[8]}</p>
                   <p className="break-all">Assay source table {catalog.manifest.source_table_ids.bc_assays}</p>

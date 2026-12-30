@@ -13,6 +13,7 @@ export function PackageGate({
   onArea,
   onScan,
   onStreamed,
+  onNative,
 }: {
   busy: boolean
   error: string | null
@@ -23,6 +24,7 @@ export function PackageGate({
   /** Reads holes off scanned logs. */
   onScan: () => void
   onStreamed?: () => void
+  onNative?: () => void
 }) {
   const [params] = useSearchParams()
   return (
@@ -65,6 +67,11 @@ export function PackageGate({
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onScan}>
             Read a scanned log
           </Button>
+          {onNative && (
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onNative}>
+              Preview native depth tracks
+            </Button>
+          )}
           {onStreamed && (
             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onStreamed}>
               Preview a streamed catalog
