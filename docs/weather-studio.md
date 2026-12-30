@@ -45,6 +45,10 @@ bring in data from a different date.
 | `?scene=ocean` | Compare daily Pacific sea temperature anomalies with a monthly Niño index. |
 | `?scene=quakes` | Filter USGS events to **24 hours** and select one. Inspect **Fault sections** on the map or open **3D earthquake view** to compare nearby depths and play wave fronts. |
 
+The bars, panels and dialogs follow the site’s colour scheme and Appearance
+settings. The sun, moon or screen button beside **Sources and help** switches
+between light, dark and the system’s setting. Maps and 3D views stay dark.
+
 On the weather map and in 3D storm, **Space** plays or pauses.
 `[` and `]` step one frame. Playback loops at
 0.25× to 4×. **Local** uses the viewer’s time zone. With the map focused,
@@ -790,7 +794,9 @@ before sharing either.
 The [imagery catalogue](../src/pages/dev-weather-studio/imagery/catalogue.ts)
 contains 69 products, their styles, units, legends and timing tolerances.
 The [hazard catalogue](../src/pages/dev-weather-studio/hazards/catalog.ts)
-links to issuing agencies. The page queries these services directly. A
+links to issuing agencies. Canadian forecast layers, radar sites, station
+reports and city forecasts come from `src/lib/weather`, which the
+`/dev/weather` page reads too. The page queries these services directly. A
 catalogue entry can remain configured through a provider outage.
 
 With a CAMS aerosol field over a forecast colour layer, expand the map legend for
@@ -1081,6 +1087,7 @@ browser with WebGL 2, workers and gzip decompression. The Worldgen step
 applies to newer checkouts such as `125fe8ab9`. Initial setup builds
 the shared toolkit, prepares local data and can require network access.
 The studio needs no MeteoPaint download, activation or client credentials.
+Rules for changing it are in [weather-studio.md](agent-rules/weather-studio.md).
 
 The Atlas map, weather replays and two city presets
 ship with PGMaps. Serve the built app and its assets locally to run them

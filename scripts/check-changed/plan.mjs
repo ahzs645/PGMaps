@@ -59,6 +59,11 @@ export const READ_BY_PATH = [
     test: 'src/pages/dev-ski-hills/catalogue.test.ts',
     why: 'compares every ski map, ride package and Field route against the catalogue',
   },
+  {
+    match: ['src/pages/dev-weather-studio/', 'public/weather-studio/', 'src/lib/weather/'],
+    test: 'src/pages/dev-weather-studio/sharedSources.test.ts',
+    why: 'reads the studio for private copies of shared weather services, and adds up its replay files',
+  },
   { match: ['public/sw.js'], test: 'src/lib/serviceWorker.test.ts', why: 'reads public/sw.js as text' },
   {
     match: ['src/index.css', 'packages/geo-toolkit/src/styles.css', 'src/main.tsx'],

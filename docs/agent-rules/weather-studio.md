@@ -1,0 +1,27 @@
+# Agent rules: Weather Studio
+
+> Rules for agents working on `/dev/weather-studio` (`src/pages/dev-weather-studio`), its replay files and the weather sources it shares with `/dev/weather` and PGMaps Field (`src/lib/weather`). [The guide](../weather-studio.md) explains the scenes, sources and rebuild scripts. The root `AGENTS.md` holds here too.
+
+## Shared sources
+
+- `src/lib/weather` is the one place for a service both weather pages read: GeoMet layers, styles and units (`forecastLayers.ts`, `geomet.ts`), radar sites (`nexradSites.ts`, `ecccSites.ts`), the NEXRAD bucket and mosaics (`nexrad.ts`), station reports, city forecasts and alerts. The studio began as a copy of these and had started to drift. Its own files keep what only it needs: labels, saved-scene ids, the Esri relay, the 3D volumes. `sharedSources.test.ts` fails when a studio file names one of those services itself.
+- Keep the ids in `imagery/catalogue.ts` and the scene names: saved and exported scenes hold them. Rename a layer's label or its GeoMet name, never its id.
+- Level III products are decoded by the toolkit's `readLevel3`. Only product 56 (storm-relative velocity, packet AF1F) is decoded in `radar-volume/level3.ts`, because the toolkit does not read it. Level II is the studio's own reader.
+- `readObservations` with an `hour` reads that hour only and drops a station without a value. The point inspector needs it: a reading shown alone must not mix hours.
+
+## Live data
+
+- Open-Meteo's free API is for non-commercial use and counts requests per network address, by day as well as by minute. A map forecast of 63 points costs far more than one call (`mapForecastCredits`). Never request one on page load, on a camera move or on a playback step: only when the reader asks, with the run cached. A commercial deployment needs their paid plan first.
+- On HTTP 429 say that the provider is limiting requests and offer the bundled replay. Never retry by itself, and never fill in with another model or an older run.
+- A replay never calls a live provider. The studio's Playwright test (`tests/e2e/weather-studio.spec.ts`) checks this for the bundled scenes.
+
+## Colours
+
+- The header, tool rail, panels, timeline and dialogs follow the site's theme and Appearance settings. `--ws-*` in `studio.css` are names for the site's tokens there. Never put `dark` on the studio's root, give a dialog `theme="dark"` or write a hex colour for text in a panel.
+- The picture is always dark: `.ws-stage-area` and `.ws-city-stage` carry the `dark` class and the studio's own palette, because weather ramps, isobars and labels are tuned for it and exports read their computed colours. A canvas inside a light panel or dialog (the station scan, the 3D earthquake view) sets `dark` on its own frame.
+- A warning is `text-warning` or `InlineAlert`. A pair of series, and the velocity key, use `--ws-cyan`, `--ws-amber` and `--ws-violet`, which darken on a light panel. Check a change in light, dark and at 390 px: the studio hides the navbar, so its header holds the colour scheme button.
+
+## Replay files
+
+- The bundled replays (about 16 MB, `*.bin` and `*.gz` beside their readers and in `public/weather-studio`) are fixed, one-off archives, already compressed, and load only when their scene opens. They stay in the repository so replays and tests work offline. Rebuild one only when its script changes: every new version stays in the history for good. `sharedSources.test.ts` stops the total at 20 MB. Put a larger or a growing archive on a data host (`docs/data-hosts.md`).
+- Fetch a replay by `?url` when its scene or layer opens. Never import one as a JSON module; the small `*.json` manifests beside them are the exception.
