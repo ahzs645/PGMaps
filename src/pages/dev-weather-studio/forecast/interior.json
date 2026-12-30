@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "grid": {
+    "width": 121,
+    "height": 97,
+    "west": -125.0391512,
+    "south": 52.83221556,
+    "east": -120.4588488,
+    "north": 54.99058444
+  },
+  "issuedAt": 1798502400000,
+  "times": [1798513200000, 1798524000000, 1798534800000],
+  "levels": [925, 900, 875, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 300],
+  "sourceUrl": "https://source.coop/dynamical/eccc-hrdps-grib",
+  "attribution": "Data Source: Environment and Climate Change Canada · HRDPS via Dynamical",
+  "missing": -32768,
+  "surface": ["terrain", "surfacePressure", "temperature", "humidity", "u", "v", "pressure"],
+  "upper": ["height", "humidity", "u", "v"],
+  "divisors": {
+    "terrain": 1,
+    "surfacePressure": 10,
+    "temperature": 10,
+    "humidity": 10,
+    "u": 10,
+    "v": 10,
+    "pressure": 10,
+    "height": 1
+  },
+  "crc32": 1673467216
+}
