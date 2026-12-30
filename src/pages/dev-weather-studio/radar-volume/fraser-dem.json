@@ -1,0 +1,43 @@
+{
+  "encoding": "Gzip signed little-endian int16 in metres, west to east, rows north to south.",
+  "rangeMetres": [
+    -391,
+    3196
+  ],
+  "sha256": "2349245ffc2fd121abb94dcf064113595821a55c76f9b0ea9930e4f46412d03a",
+  "source": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N60W135_surface.tif",
+  "product": "NOAA National Centers for Environmental Information. 2022. ETOPO 2022 15 Arc-Second Global Relief Model.",
+  "doi": "https://doi.org/10.25921/fd45-gt74",
+  "terms": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/docs/1.2%20ETOPO%202022%20User%20Guide.pdf",
+  "accessed": "2026-12-30",
+  "method": "PGMaps clip and bilinear interpolation at pixel centres. Tidal elevations can be negative. Includes bathymetry. No masked cells in this crop.",
+  "sourceResolution": "15 arcseconds",
+  "horizontal": "WGS 84",
+  "vertical": "EGM2008 geoid (metres)",
+  "bounds": [
+    -123.68,
+    48.38,
+    -121.12,
+    49.91
+  ],
+  "width": 512,
+  "height": 306,
+  "stepDegrees": 0.005,
+  "ranges": [
+    {
+      "first": 0,
+      "last": 65535,
+      "sha256": "832594ef508916b180e4f0dd8f6fb584dff91212e14045e75db2378fb74c7575"
+    },
+    {
+      "first": 22408199,
+      "last": 23173120,
+      "sha256": "81332d2de8cfefcc141deab04a01b9220406bfef3112a4ab59e2cffd66a8ee90"
+    },
+    {
+      "first": 24424422,
+      "last": 25199745,
+      "sha256": "b02232e34accb0a17702641d00f1f08fb8e728693822870f27f3444639410a32"
+    }
+  ]
+}

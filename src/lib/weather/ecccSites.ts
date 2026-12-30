@@ -91,21 +91,23 @@ export function siteImageUrl(site: string, kind: SiteImageKind, at: string | num
   return `${DATAMART}/${day}/WXO-DD/radar/CAPPI/GIF/${site}/${day}${hhmm}_${site}_${product}${accessible ? '_A11Y' : ''}.gif`
 }
 
-/** The site nearest a point, by a flat-earth distance good enough to pick among sites hundreds of km apart. */
+/** The site nearest a point on the sphere, so it also holds across the date line and on a repeated map world. */
 export function nearestSite<T extends { latitude: number; longitude: number }>(
   sites: readonly T[],
   latitude: number,
   longitude: number,
 ): T | null {
+  const rad = Math.PI / 180
+  const lat = latitude * rad
   let best: T | null = null
-  let bestDistance = Infinity
+  let largest = -Infinity
   for (const site of sites) {
-    const dx = (site.longitude - longitude) * Math.cos((latitude * Math.PI) / 180)
-    const dy = site.latitude - latitude
-    const distance = dx * dx + dy * dy
-    if (distance < bestDistance) {
+    const phi = site.latitude * rad
+    const cosine =
+      Math.sin(phi) * Math.sin(lat) + Math.cos(phi) * Math.cos(lat) * Math.cos((site.longitude - longitude) * rad)
+    if (cosine > largest) {
       best = site
-      bestDistance = distance
+      largest = cosine
     }
   }
   return best

@@ -34,6 +34,7 @@ export function PlaceByHand({
   left,
   areas,
   withAreas,
+  othersToo,
   placed,
   comparing,
   busy,
@@ -41,6 +42,7 @@ export function PlaceByHand({
   backTo,
   onBack,
   onAreas,
+  onOthers,
   onDraft,
   onSave,
   onSkip,
@@ -60,6 +62,8 @@ export function PlaceByHand({
   /** Photos of which only the area is known. */
   areas: number
   withAreas: boolean
+  /** Whether the other photos stay on the map. */
+  othersToo: boolean
   /** What was placed since the page was opened, the last first. */
   placed: readonly LibraryPhoto[]
   /** The matcher's second look at those. */
@@ -69,6 +73,7 @@ export function PlaceByHand({
   backTo: string
   onBack: () => void
   onAreas: (on: boolean) => void
+  onOthers: (on: boolean) => void
   onDraft: (draft: HandDraft, named?: NamedPlace) => void
   onSave: () => void
   onSkip?: () => void
@@ -190,11 +195,12 @@ export function PlaceByHand({
           )}
           <p role="status" className="text-xs text-muted-foreground">
             {!draft.at
-              ? 'Or click the map.'
+              ? 'Or click the map where it was taken.'
               : named
                 ? `${named.name}. Drag the red dot to put it closer.`
-                : 'On the map. Drag the red dot to move it.'}
+                : 'On the map. Click again or drag the red dot to move it.'}
           </p>
+          <ToggleRow label="Other photos on the map" active={othersToo} onClick={() => onOthers(!othersToo)} />
           <form id={`${id}-form`} className="space-y-2" onSubmit={save}>
             <div className="grid grid-cols-2 gap-2">
               <SelectField
