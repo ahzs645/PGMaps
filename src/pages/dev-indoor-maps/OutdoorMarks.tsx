@@ -66,7 +66,7 @@ export function OutdoorMarks({
   chosen?: string
   /** The bus shelter already has a tap target. */
   avoid?: readonly XY[]
-  /** What the building numbers and names cover. They come first. */
+  /** What the building numbers and names and the chosen room cover. They come first. */
   room?: LabelRoom
   onMark: (mark: CampusMark) => void
   /** The chosen one can be dragged. */
@@ -96,13 +96,18 @@ export function OutdoorMarks({
       const near = map.getZoom() >= OUTDOOR_ZOOM
       setClose(near)
       if (always || passive) return
-      const next = layMarks(near ? outdoor : outdoor.filter((mark) => mark.id === chosen), chosen, {
+      const { marks: next, boxes } = layMarks(near ? outdoor : outdoor.filter((mark) => mark.id === chosen), chosen, {
         project: (mark) => map.project(mark.at),
         size: (mark, own) => pinOf(mark, own, !!logoUrl(mark.logo)),
-        labels: room?.boxes,
+        labels: [...(room?.boxes ?? []), ...(room?.chosen ? [room.chosen] : [])],
         reserved: [...controls, ...(avoid ?? []).map((at) => numberBox(map.project(at)))],
         shown: last.current,
       })
+      if (room && JSON.stringify(boxes) !== JSON.stringify(room.marks)) {
+        room.marks = boxes
+        // An open floor keeps its names clear of them.
+        map.triggerRepaint()
+      }
       if (JSON.stringify(next) === JSON.stringify(last.current)) return
       last.current = next
       setPlaced(next)
@@ -123,6 +128,7 @@ export function OutdoorMarks({
     map.on('idle', measure)
     return () => {
       leave?.()
+      if (room) room.marks = []
       map.off('move', moved)
       map.off('resize', measure)
       map.off('idle', measure)

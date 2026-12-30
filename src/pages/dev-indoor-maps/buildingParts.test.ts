@@ -3,9 +3,10 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
-import { basementSlab, buildingParts, inParts, partAt, standingWhole, standsWhole } from './buildingParts'
+import { buildingParts, inParts, partAt, plainSlab, standingWhole, standsWhole } from './buildingParts'
 import type { Campus, Floor } from './campus'
 import ground from './campus-ground.json'
+import labSlab from './lab-slab.json'
 import { exteriorCut, shellVertices, venueFrame } from './mapFloors'
 import { modelRooms } from './modelNumbers'
 import visitor from './visitor.json'
@@ -150,7 +151,7 @@ describe('the closed buildings by parts', () => {
 })
 
 it('has a floor round the basement, only in the buildings that are open to it', () => {
-  const slab = basementSlab(frame, false, 760.9)
+  const slab = plainSlab(frame, false, 760.9)
   expect(surface(slab)).toBeGreaterThan(7000)
   const [ox, oy] = frame.put(0, 0, 0)
   const [ax, ay] = frame.put(1, 0, 0)
@@ -163,4 +164,18 @@ it('has a floor round the basement, only in the buildings that are open to it', 
     const at = [(x * ux + y * uy) / size, (y * ux - x * uy) / size]
     expect(standsWhole(partAt(at[0], at[1]), 'B')).toBe(false)
   }
+})
+
+it('has the lower floor of Building 11 wherever its upper level does not reach', () => {
+  // Corners of the outline of Level 1, in millimetres.
+  const [{ rings }] = JSON.parse(read('facility-cells.json').toString())['11-1'].floor as { rings: number[][] }[]
+  let whole = 0
+  const [outline] = rings
+  for (let i = 0; i < outline.length; i += 2) {
+    const [x, z, u, v] = [0, 1, 2, 3].map((k) => outline[(i + k) % outline.length] / 1000)
+    whole += (x * v - u * z) / 2
+  }
+  const covered = surface(plainSlab(frame, false, 0, labSlab))
+  expect(covered).toBeLessThan(Math.abs(whole))
+  expect(covered).toBeGreaterThan(0.98 * Math.abs(whole))
 })

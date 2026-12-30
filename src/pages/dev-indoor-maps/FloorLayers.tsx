@@ -60,6 +60,7 @@ import {
   type DoorDisplay,
   type VestibuleMode,
 } from './mapFloors'
+import type { LabelRoom } from './markLayout'
 import { markPicture } from './placeMarks'
 import { mapScale } from './roomLabels'
 import { belowToolbar } from './mobileToolbar'
@@ -135,6 +136,7 @@ export function FloorLayers({
   labels,
   without,
   strength = 1,
+  room,
   onSeveral,
   ref,
 }: {
@@ -179,6 +181,8 @@ export function FloorLayers({
   without?: OverlayState['without']
   /** How solid the floors are, from 0 to 1. */
   strength?: number
+  /** Shares what the chosen place and the marks outdoors cover, so that neither hides the other. */
+  room?: LabelRoom
   /** Several things were under one tap. False leaves it to the first of them. */
   onSeveral?: (taps: readonly Tap[], at: [lng: number, lat: number]) => boolean
   ref?: Ref<FloorPicker>
@@ -269,6 +273,7 @@ export function FloorLayers({
   useVenueLayer('14', shown, sportScene, 'flat', strength, drawn)
   useVenueLayer('11', shown, labScene, 'flat', strength, drawn)
 
+  useEffect(() => () => room?.choose(undefined), [room])
   const overlay = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
     const visible = [...drawn.current.values()].filter((floor) => coverage(floor) > 0)
     visibleLayers.current = shown ? visible : []
@@ -289,6 +294,7 @@ export function FloorLayers({
       if (context.canvas.style.opacity !== '0') {
         context.canvas.style.opacity = '0'
         hits.current = []
+        room?.choose(undefined)
         fades.alpha.clear()
       }
       return
@@ -321,11 +327,13 @@ export function FloorLayers({
       picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint(), logos),
       areas: shown ? areas : undefined,
       shut: shown ? shutHere : undefined,
+      outdoors: room?.marks,
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
     }))
-    const { hits: found, fading } = drawOverlay(context, width, height, states, fades)
+    const { hits: found, fading, chosen } = drawOverlay(context, width, height, states, fades)
+    room?.choose(shown ? chosen : undefined)
     hits.current = shown ? found : []
     if (fading) map!.triggerRepaint()
     const opacity = String(Math.max(...visible.map(coverage)))

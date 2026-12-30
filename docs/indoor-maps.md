@@ -1596,6 +1596,7 @@ then places the chosen mark, and after it the others by `markOrder`:
   waits until the map comes closer. The chosen one always shows.
 - Names come after all the pins. A name goes to the other side of its pin, or hides.
 - A place that is new needs 4 px more room than one already shown, so nothing blinks while the map moves.
+- On an open floor the chosen room's label counts as a building's, and the names of the other rooms hide under a pin outdoors.
 
 #### The outside of the buildings, part by part
 
@@ -2318,7 +2319,8 @@ Buildings 05, 09 and 10 open.
 - `floorOutside.ts` takes what the floor's own drawing has at a standing building out of it, so there are never two.
   The phone app has no closed exterior and keeps the drawing's pieces.
 - `basement-slab.json` is Floor 1 of the three buildings with a basement, as a plain slab round its rooms. The map's
-  grass is higher than the basement and showed there without it.
+  grass is higher than the basement and showed there without it. `lab-slab.json` is the same for Level 1 of Building 11,
+  under a Level 2 that is much smaller: it follows the outline of Level 1 in `facility-cells.json`.
 - The ground is up to a storey above some floors, and a floor is drawn over it. `floorSurround.ts` gives an open floor its
   sides: walls of earth from the floor up to the ground outside, read from the map's own terrain. From inside they are
   what you see beside the rooms. From outside, half a metre out, they only hold their depth, so the ground hides the rooms behind it and the

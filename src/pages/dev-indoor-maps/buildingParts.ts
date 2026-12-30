@@ -7,7 +7,7 @@
  *
  * `inParts` divides the closed exterior's triangles once. The GPU then picks by part, so no floor needs a copy.
  */
-import slab from './basement-slab.json'
+import basement from './basement-slab.json'
 import type { Floor } from './campus'
 import { floorColours, type DisplayStorey, type Frame } from './mapFloors'
 import { turned } from './shellSurfaces'
@@ -514,9 +514,10 @@ export function inParts(
   }
 }
 
-/** Floor 1 of the buildings that are open to the basement, as a plain slab round its rooms: `basement-slab.json` has the
- * triangles of it, in decimetres. Without it, the grass of the map shows there. */
-export function basementSlab(frame: Frame, dark: boolean, height: number) {
+/** The floor under or round an open one that is smaller than its building, as a plain slab of triangles in decimetres:
+ * `basement-slab.json` is Floor 1 round the basement's rooms, and `lab-slab.json` Level 1 of Building 11 under Level 2.
+ * Without it, the grass of the map shows there. */
+export function plainSlab(frame: Frame, dark: boolean, height: number, slab: readonly number[][] = basement) {
   const tint = grey(0xd7, dark)
   const out = new Float32Array(slab.length * 18)
   slab.forEach((triangle, i) => {

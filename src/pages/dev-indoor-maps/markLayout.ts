@@ -43,22 +43,39 @@ export function clearMarks<T extends CampusMark>(
 /** Leave space for the number's offset from the building. */
 export const numberBox = ({ x, y }: Point): LabelBox => ({ x, y, width: 40, height: 32 })
 
-/** What the building numbers take up on screen, kept by them for the marks: both move with the map. */
+/** What the labels take up on screen, each kept by those who draw it for the others: all move with the map. */
 export interface LabelRoom {
-  /** Undefined while there are no numbers. */
+  /** The building numbers and names. Undefined while there are none. */
   boxes: readonly LabelBox[] | undefined
   set(boxes: readonly LabelBox[] | undefined): void
+  /** The chosen place on an open floor, with its label. */
+  chosen: LabelBox | undefined
+  choose(box: LabelBox | undefined): void
+  /** The marks outdoors with their names. */
+  marks: readonly LabelBox[]
   /** Calls back after every change, until the function that it returns is called. */
   follow(changed: () => void): () => void
 }
 export function labelRoom(): LabelRoom {
   const followers = new Set<() => void>()
+  const tell = () => {
+    for (const changed of followers) changed()
+  }
+  const same = (a: LabelBox | undefined, b: LabelBox | undefined) =>
+    a?.x === b?.x && a?.y === b?.y && a?.width === b?.width && a?.height === b?.height
   return {
     boxes: undefined,
     set(boxes) {
       this.boxes = boxes
-      for (const changed of followers) changed()
+      tell()
     },
+    chosen: undefined,
+    choose(box) {
+      if (same(box, this.chosen)) return
+      this.chosen = box
+      tell()
+    },
+    marks: [],
     follow(changed) {
       followers.add(changed)
       return () => void followers.delete(changed)
@@ -104,7 +121,7 @@ function wayOut(box: LabelBox, from: readonly LabelBox[], side: Side): Point {
 /**
  * Which marks outdoors show, in priority order from `markOrder`, and where. The buildings' labels come first. A pin that
  * one of them would cover stands a little aside, or waits until the map comes closer; the chosen one always shows. A name goes
- * to the other side of its pin or hides, and its pin stays.
+ * to the other side of its pin or hides, and its pin stays. `boxes` are what the marks and names cover.
  */
 export function layMarks<T extends CampusMark>(
   marks: readonly T[],
@@ -118,14 +135,14 @@ export function layMarks<T extends CampusMark>(
   }: {
     project: (mark: T) => Point
     size: (mark: T, own: boolean) => { width: number; height: number }
-    /** The buildings' numbers and names. */
+    /** The buildings' numbers and names, and the chosen place on a floor. */
     labels?: readonly LabelBox[]
     /** The map's controls and what else stands there. */
     reserved?: readonly LabelBox[]
     /** What this gave last. */
     shown?: readonly PlacedMark[]
   },
-): PlacedMark[] {
+): { marks: PlacedMark[]; boxes: LabelBox[] } {
   const before = new Map(shown.map((mark) => [mark.id, mark]))
   const taken = [...labels, ...reserved]
   const clear = (box: LabelBox, room: number, pin?: LabelBox) =>
@@ -181,5 +198,5 @@ export function layMarks<T extends CampusMark>(
   }
   // After all the pins: a name never takes the place of one.
   for (const { mark, at, box } of pins) nameOf(mark, at, box)
-  return placed
+  return { marks: placed, boxes: taken.slice(labels.length + reserved.length) }
 }

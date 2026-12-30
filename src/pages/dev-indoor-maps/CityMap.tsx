@@ -1067,6 +1067,7 @@ export default function CityMap({
               tint={tint}
               named={named}
               marks={marks}
+              room={room}
               areas={areas}
               shut={shut}
               still={!!accessEditor}

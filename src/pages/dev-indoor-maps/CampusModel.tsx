@@ -6,13 +6,14 @@ import { groundChanges } from '@pgmaps/geo-toolkit/map/map-ground'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import labSlab from './lab-slab.json'
 import { sceneLayer, type SurfacePattern } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import { runCooperatively, runToCompletion } from '../dev-forestry-roads/cooperative'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import { campusShells, closedDoors, closedWith, type Materials } from './closedBuildings'
 import { BURIED } from './courtyard'
-import { basementSlab, inParts, shellUnder, standingWhole, type PartedShell } from './buildingParts'
+import { inParts, plainSlab, shellUnder, standingWhole, type PartedShell } from './buildingParts'
 import { onDeck } from './benches'
 import { standingPlaces, standingVertices } from './outdoorPieces'
 import type { CampusHistory, CampusThen } from './campusHistory'
@@ -381,8 +382,8 @@ function useExterior(
     walk?: { upperWalk: DeckWalk; dark: boolean }
     /** Walls under the part of Floor 1 that stands above the cut. */
     raised?: Float32Array
-    /** Floor 1 round the basement. */
-    slab?: Float32Array
+    /** A plain floor under or round an open one that is smaller than the building. */
+    slab?: { of: DisplayStorey; vertices: Float32Array }
     /** Which part of the buildings each corner belongs to. */
     parts?: PartedShell
     /** The patterns of their real materials. */
@@ -439,13 +440,14 @@ function useExterior(
         verticalUnit: mesh.frame.metre,
         surface: mesh.raisedSurface,
       })
+    const under = mesh.slab
     const slab =
-      mesh.slab &&
-      sceneLayer('unbc-basement-slab', mesh.center, mesh.slab, 0, {
-        opacity: () => (floors.current?.storey(venue) === 'B' ? floors.current.cover(venue) : 0),
+      under &&
+      sceneLayer(id + '-slab', mesh.center, under.vertices, 0, {
+        opacity: () => (floors.current?.storey(venue) === under.of ? floors.current.cover(venue) : 0),
         offsetMetres,
         verticalUnit: mesh.frame.metre,
-        replaceTerrain: [0, mesh.slab.length / 6],
+        replaceTerrain: [0, under.vertices.length / 6],
       })
     const before = aboveExterior(map)
     if (slab) map.addLayer(slab, before)
@@ -493,7 +495,8 @@ function facilityShell(
   const foot = base - (venue === '11' ? 2 : SPORT_SKIRT)
   const vertices = shellVertices(shell, frame, dark, { base, foot })
   const surface = real && materials.paintMaterials(vertices, real, dark, foot - base)
-  return { center: lngLat(frame.origin), frame, shell, surface, vertices }
+  const slab = venue === '11' ? { of: '11-2' as const, vertices: plainSlab(frame, dark, base, labSlab) } : undefined
+  return { center: lngLat(frame.origin), frame, shell, slab, surface, vertices }
 }
 
 function Model({
@@ -586,7 +589,7 @@ function Model({
       frame,
       walk: upperWalk && { upperWalk, dark },
       raised,
-      slab: basementSlab(frame, dark, base),
+      slab: { of: 'B' as const, vertices: plainSlab(frame, dark, base) },
       raisedSurface: real && materials.paintMaterials(raised, real.raised, dark, 0),
     }
   }, [frame, dark, ground, doors, upperWalk, materials])

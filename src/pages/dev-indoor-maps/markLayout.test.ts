@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { CampusMark } from './campusMarks'
 import { numberBoxes, placeNumbers } from './campusLabels'
 import { clearMarks, labelRoom, layMarks, markName, markOrder, numberBox, type PlacedMark } from './markLayout'
@@ -43,15 +43,15 @@ const hall = [
 it('stands a pin aside for a building name, or leaves it out where that is too far', () => {
   const edge = mark('bike-repair', 60, 'Charger', 12)
   const under = mark('bike-rack', 60, 'Bike rack', 2)
-  const [at] = layMarks([edge], undefined, { project, size, labels: hall })
+  const [at] = layMarks([edge], undefined, { project, size, labels: hall }).marks
   expect(at).toMatchObject({ id: 'bike-repair', x: 0, side: 'down' })
   // Clear of the name, whose lower edge is at 13.
   expect(12 + at.y - 12).toBeGreaterThan(13)
-  expect(layMarks([under], undefined, { project, size, labels: hall })).toEqual([])
+  expect(layMarks([under], undefined, { project, size, labels: hall }).marks).toEqual([])
   // Only a building's label moves a pin.
-  expect(layMarks([edge], undefined, { project, size, reserved: hall })).toEqual([])
+  expect(layMarks([edge], undefined, { project, size, reserved: hall }).marks).toEqual([])
   // The chosen one always shows, clear of the name, and so does its own name.
-  const [own] = layMarks([under], under.id, { project, size, labels: hall })
+  const [own] = layMarks([under], under.id, { project, size, labels: hall }).marks
   expect(Math.abs(2 + own.y)).toBeGreaterThan(25)
   expect(own.name).toBeDefined()
 })
@@ -60,16 +60,36 @@ it('puts a name on the other side of its pin or leaves it out, and keeps the pin
   const lot = mark('parking-lot', 0, 'Parking Lot A')
   const below = { x: 0, y: 30, width: 60, height: 20 }
   const above = { ...below, y: -30 }
-  const name = (labels: (typeof below)[]) => layMarks([lot], undefined, { project, size, labels }).map((at) => at.name)
+  const name = (labels: (typeof below)[]) =>
+    layMarks([lot], undefined, { project, size, labels }).marks.map((at) => at.name)
   expect(name([])).toEqual(['under'])
   expect(name([below])).toEqual(['above'])
   expect(name([below, above])).toEqual([undefined])
   // Another pin comes before a name.
   const rack = mark('bike-rack', 20, 'Bike rack', 28)
-  expect(layMarks([lot, rack], undefined, { project, size }).map(({ id, name }) => [id, name])).toEqual([
+  expect(layMarks([lot, rack], undefined, { project, size }).marks.map(({ id, name }) => [id, name])).toEqual([
     ['parking-lot', 'above'],
     ['bike-rack', undefined],
   ])
+})
+
+it('says what marks and names cover, and tells the marks of the chosen room only when it has moved', () => {
+  const lot = mark('parking-lot', 0, 'Parking Lot A')
+  const other = { x: 900, y: 900, width: 9, height: 9 }
+  const { boxes } = layMarks([lot], undefined, { project, size, labels: [other], reserved: [other] })
+  expect(boxes).toHaveLength(2)
+  expect(boxes[0]).toEqual({ ...project(lot), ...size() })
+  const room = labelRoom()
+  const told = vi.fn()
+  const leave = room.follow(told)
+  room.choose({ ...other })
+  room.choose({ ...other })
+  expect(told).toHaveBeenCalledTimes(1)
+  room.choose(undefined)
+  expect(told).toHaveBeenCalledTimes(2)
+  leave()
+  room.choose(other)
+  expect(told).toHaveBeenCalledTimes(2)
 })
 
 it('does not blink where a label just touches a mark', () => {
@@ -82,7 +102,7 @@ it('does not blink where a label just touches a mark', () => {
       { x: 26 + (i % 2), y: 0, width: 29, height: 26 },
       { x: 0, y: 34 + (i % 2), width: 29, height: 26 },
     ]
-    shown = layMarks([lot], undefined, { project, size, labels, shown })
+    shown = layMarks([lot], undefined, { project, size, labels, shown }).marks
     if (i > 1) seen.add(JSON.stringify(shown.map(({ side, name }) => [side, name])))
   }
   expect(seen.size).toBe(1)
