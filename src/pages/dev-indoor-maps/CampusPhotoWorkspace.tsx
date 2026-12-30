@@ -1,7 +1,8 @@
-import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Camera, FolderOpen, ScanLine, SlidersHorizontal, Images, MapPinned, RotateCcw } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
+import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { AcceptedCamera } from '@/components/photo-matching/AcceptedCamera'
 import { CameraFiles } from '@/components/photo-matching/CameraFiles'
 import { PhotoRow, PixelPicture } from '@/components/photo-matching/PhotoRow'
@@ -15,7 +16,9 @@ import { FileButton } from '@/components/ui/file-button'
 import { MapSidebarShell, SidebarSection, InlineAlert } from '@/components/ui/map-panels'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { TilePane } from '@/components/ui/tiled-workspace'
 import { ToggleRow } from '@/components/ui/toggle-row'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { downloadText } from '@/lib/download'
 import { cn } from '@/lib/utils'
 import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingFit'
@@ -49,9 +52,11 @@ import {
 } from './campusShot'
 import type { GroundHeight } from './campusGround'
 import type { OverlapRequest } from './campusOverlap'
-import type { Venue } from './mapFloors'
+import { venueNames, type Venue } from './mapFloors'
+import type { MatchCommand } from './matching/tool'
 import { belowToolbar } from './mobileToolbar'
 import { AroundShot } from './photos/AroundShot'
+import { readDeskList } from './photos/desk/deskList'
 import { server } from './photos/photoServer'
 import { libraryShots, sendToLibrary, type LibraryShots } from './photos/matchLibrary'
 import {
@@ -68,6 +73,8 @@ import { useCampusSession } from './useCampusSession'
 import { useRealisticModel } from './walk/ModelPicture'
 import { useModelSettings } from './walk/useModelSettings'
 import { WindowComparisonDialog } from './WindowComparisonDialog'
+
+const MatchDesk = lazy(() => import('./matching/MatchDesk'))
 
 function LoadShot({
   file,
@@ -156,16 +163,76 @@ function SearchShot({
   return null
 }
 
-function Controls({ shot, model, change, manual }: { shot: Shot; model: Model; change: Change; manual: () => void }) {
-  const { pose, photo, candidates, selection, source } = shot
+/** The view of the search that the camera started from. */
+const chosenOf = ({ candidates, selection }: Shot) => (selection === undefined ? undefined : candidates?.[selection])
+
+function BuildingMatch({
+  shot,
+  model,
+  change,
+  searchHere,
+  manual,
+}: {
+  shot: Shot
+  model: Model
+  change: Change
+  searchHere: () => void
+  manual: () => void
+}) {
+  const { pose, photo, candidates, source } = shot
   if (!photo) return null
-  const chosen = selection === undefined ? undefined : candidates?.[selection]
+  const chosen = chosenOf(shot)
+  return (
+    <SidebarSection title="Building match" icon={ScanLine} className="space-y-2">
+      {shot.request ? (
+        <p role="status" className="text-sm">
+          {shot.request.survey ? 'Searching the model for possible views…' : 'Searching nearby rooflines and walls…'}
+        </p>
+      ) : !pose ? (
+        <p className="text-sm">
+          {candidates?.length
+            ? 'No GPS. These are possible views across the model. Check a view or click the actual camera location.'
+            : 'Choose a starting point on the model. The image has no location near this building.'}
+        </p>
+      ) : null}
+      {!shot.request && <CampusPhotoCandidates shot={shot} photo={photo} model={model} change={change} />}
+      {chosen && source === 'outline' && (
+        <p className="text-xs" role="status">
+          Suggested view. Verify the walls independently.
+        </p>
+      )}
+      {source === 'overlap' && <p className="text-xs">Estimated from overlapping photos. Check the building edges.</p>}
+      {source === 'edges' && <p className="text-xs">Refined against visible model edges. Check the result.</p>}
+      {source === 'adjusted' && <p className="text-xs">Camera adjusted by hand.</p>}
+      {source === 'saved' && <p className="text-xs">Saved camera. Check the landmarks before using this estimate.</p>}
+      {source === 'points' && <p className="text-xs">Camera fitted to your landmarks.</p>}
+      {candidates?.length === 0 && !shot.request && (source === 'GPS' || source === 'adjusted' || !pose) && (
+        <p className="text-xs">No reliable outline found. Use landmarks or adjust the camera.</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {pose && (
+          <Button variant="outline" size="xs" disabled={!!shot.request} onClick={searchHere}>
+            Search here
+          </Button>
+        )}
+        <Button variant="outline" size="xs" onClick={manual}>
+          Match landmarks
+        </Button>
+      </div>
+    </SidebarSection>
+  )
+}
+
+function CameraFields({ shot, model, change }: { shot: Shot; model: Model; change: Change }) {
+  const { pose, photo } = shot
+  if (!photo || !pose) return null
+  const chosen = chosenOf(shot)
+  const [x, h, z] = model.point(spot(pose))
   function adjust(p: Pose) {
     change({ pose: p, request: undefined, source: 'adjusted' })
   }
-  const [x, h, z] = pose ? model.point(spot(pose)) : [0, 0, 0]
   function move(a: number, b: number, c: number) {
-    if (pose) adjust(cameraFromEye(photo!, model.at(a, b, c), pose))
+    adjust(cameraFromEye(photo!, model.at(a, b, c), pose!))
   }
   function range(label: string, value: number, min: number, max: number, onChange: (x: number) => void, unit = '°') {
     return (
@@ -181,107 +248,52 @@ function Controls({ shot, model, change, manual }: { shot: Shot; model: Model; c
     )
   }
   return (
-    <>
-      <SidebarSection title="Building match" icon={ScanLine} className="space-y-2">
-        {shot.request ? (
-          <p role="status" className="text-sm">
-            {shot.request.survey ? 'Searching the model for possible views…' : 'Searching nearby rooflines and walls…'}
-          </p>
-        ) : !pose ? (
-          <p className="text-sm">
-            {candidates?.length
-              ? 'No GPS. These are possible views across the model. Check a view or click the actual camera location.'
-              : 'Choose a starting point on the model. The image has no location near this building.'}
-          </p>
-        ) : null}
-        {!shot.request && <CampusPhotoCandidates shot={shot} photo={photo} model={model} change={change} />}
-        {chosen && source === 'outline' && (
-          <p className="text-xs" role="status">
-            Suggested view. Verify the walls independently.
-          </p>
-        )}
-        {source === 'overlap' && (
-          <p className="text-xs">Estimated from overlapping photos. Check the building edges.</p>
-        )}
-        {source === 'edges' && <p className="text-xs">Refined against visible model edges. Check the result.</p>}
-        {source === 'adjusted' && <p className="text-xs">Camera adjusted by hand.</p>}
-        {source === 'saved' && <p className="text-xs">Saved camera. Check the landmarks before using this estimate.</p>}
-        {source === 'points' && <p className="text-xs">Camera fitted to your landmarks.</p>}
-        {candidates?.length === 0 && !shot.request && (source === 'GPS' || source === 'adjusted' || !pose) && (
-          <p className="text-xs">No reliable outline found. Use landmarks or adjust the camera.</p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {pose && (
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={!!shot.request}
-              onClick={() => change({ request: search(model, photo, spot(pose), true, pose), error: undefined })}
-            >
-              Search here
-            </Button>
-          )}
-          <Button variant="outline" size="xs" onClick={manual}>
-            Match landmarks
-          </Button>
-        </div>
-      </SidebarSection>
-      {pose && (
-        <SidebarSection title="Camera" icon={SlidersHorizontal} className="space-y-2">
-          {range('Heading', pose.bearing, 0, 360, (bearing) => adjust({ ...pose, bearing }))}
-          {range('Pitch', pose.pitch, -85, 85, (pitch) => adjust({ ...pose, pitch }))}
-          {range('Roll', pose.roll, -45, 45, (roll) => adjust({ ...pose, roll }))}
-          {range('Horizontal field of view', pose.hfov, 10, 145, (hfov) =>
-            adjust(cameraFromEye(photo, spot(pose), { ...pose, hfov })),
-          )}
-          {/* A tenth of a per cent of the picture's width. Only a cropped or straightened photo needs them. */}
-          {range(
-            'Lens right of middle',
-            (pose.shiftX ?? 0) * 100,
-            -50,
-            50,
-            (x) => adjust({ ...pose, shiftX: x / 100 }),
-            '%',
-          )}
-          {range(
-            'Lens below middle',
-            (pose.shiftY ?? 0) * 100,
-            -50,
-            50,
-            (y) => adjust({ ...pose, shiftY: y / 100 }),
-            '%',
-          )}
-          {range(
-            'Elevation',
-            h,
-            Math.min(h, model.base - 15),
-            h > model.base + 45 || Math.hypot(x, z) > 400 ? Math.max(h, model.base + 300) : model.base + 45,
-            (v) => move(x, v, z),
-            ' m',
-          )}
-          <p className="text-xs text-muted-foreground">
-            Estimated position · {pose.lat.toFixed(6)}, {pose.lng.toFixed(6)}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {chosen && (
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => change({ pose: viewPose(model, photo, chosen), source: 'outline', request: undefined })}
-              >
-                <RotateCcw /> Reset view
-              </Button>
-            )}
-            <CopyButton
-              className={buttonVariants({ variant: 'outline', size: 'xs' })}
-              text={() => cameraFile([{ name: shot.file.name, pose }])}
-            >
-              Copy estimate
-            </CopyButton>
-          </div>
-        </SidebarSection>
+    <SidebarSection title="Camera" icon={SlidersHorizontal} className="space-y-2">
+      {range('Heading', pose.bearing, 0, 360, (bearing) => adjust({ ...pose, bearing }))}
+      {range('Pitch', pose.pitch, -85, 85, (pitch) => adjust({ ...pose, pitch }))}
+      {range('Roll', pose.roll, -45, 45, (roll) => adjust({ ...pose, roll }))}
+      {range('Horizontal field of view', pose.hfov, 10, 145, (hfov) =>
+        adjust(cameraFromEye(photo, spot(pose), { ...pose, hfov })),
       )}
-    </>
+      {/* A tenth of a per cent of the picture's width. Only a cropped or straightened photo needs them. */}
+      {range(
+        'Lens right of middle',
+        (pose.shiftX ?? 0) * 100,
+        -50,
+        50,
+        (x) => adjust({ ...pose, shiftX: x / 100 }),
+        '%',
+      )}
+      {range('Lens below middle', (pose.shiftY ?? 0) * 100, -50, 50, (y) => adjust({ ...pose, shiftY: y / 100 }), '%')}
+      {range(
+        'Elevation',
+        h,
+        Math.min(h, model.base - 15),
+        h > model.base + 45 || Math.hypot(x, z) > 400 ? Math.max(h, model.base + 300) : model.base + 45,
+        (v) => move(x, v, z),
+        ' m',
+      )}
+      <p className="text-xs text-muted-foreground">
+        Estimated position · {pose.lat.toFixed(6)}, {pose.lng.toFixed(6)}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {chosen && (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => change({ pose: viewPose(model, photo, chosen), source: 'outline', request: undefined })}
+          >
+            <RotateCcw /> Reset view
+          </Button>
+        )}
+        <CopyButton
+          className={buttonVariants({ variant: 'outline', size: 'xs' })}
+          text={() => cameraFile([{ name: shot.file.name, pose }])}
+        >
+          Copy estimate
+        </CopyButton>
+      </div>
+    </SidebarSection>
   )
 }
 
@@ -346,6 +358,9 @@ function Workspace({
   ids,
   onAdd,
   chooser,
+  onSave,
+  sent,
+  unsaved,
   cameraFileToOpen,
   openCameras,
 }: {
@@ -360,7 +375,15 @@ function Workspace({
   /** Opens another photo of the photo map after the last. */
   onAdd: (id: string) => Promise<boolean>
   chooser: ReactNode
+  /** Puts the cameras on the photo map. */
+  onSave: () => void
+  /** How that went. */
+  sent?: { text: string; failed?: boolean; dismiss: () => void }
+  /** A camera that was found here, and is not on the photo map yet. */
+  unsaved: (shot: Shot, index: number) => boolean
 }) {
+  const [params, setParams] = useSearchParams()
+  const wide = useMediaQuery('(min-width: 768px)')
   const [index, select] = useState(0)
   const [pane, setPane] = useState<Pane>('photo')
   const [wall, setWall] = useState<Spot>()
@@ -526,6 +549,30 @@ function Workspace({
       depth: result.depth,
     })
   }
+  function searchHere() {
+    if (pose && photo) update({ request: search(model, photo, spot(pose), true, pose), error: undefined })
+  }
+  function refine() {
+    if (!pose || !result?.refinement) return
+    const { bearing, pitch } = result.refinement
+    update({ source: 'edges', pose: { ...pose, bearing, pitch } })
+  }
+  function tick() {
+    if (!active || !pose) return
+    setProject(undefined)
+    update({
+      accepted: checked
+        ? undefined
+        : {
+            pose,
+            source: active.source,
+            at: new Date().toISOString(),
+            review: analysis && result && model.venue === 'main' ? edgeReview(analysis.view, result) : undefined,
+          },
+    })
+    if (overlap?.reference.i === index) setOverlap(undefined)
+  }
+  const layOnWalls = () => setProject(texture ? undefined : pose)
   function place(spot: Spot, onBuilding: boolean) {
     if (!photo) return
     const eye = {
@@ -539,270 +586,217 @@ function Workspace({
       request: pose ? undefined : search(model, photo, eye, true),
     })
   }
-  const sidebar = (
-    <MapSidebarShell
-      title="Campus photos"
-      icon={Camera}
-      className={MAP_SIDEBAR_CLASS}
-      subtitle="UNBC · Camera matching"
-      back={
-        <Button variant="ghost" size="icon-xs" asChild>
-          <Link to="?" aria-label="Back to campus map">
-            <ArrowLeft />
-          </Link>
-        </Button>
-      }
-    >
-      <SidebarSection className="space-y-2">
-        {chooser}
-        <p className="text-xs text-muted-foreground">
-          Photos are kept in this browser and never uploaded. Saved cameras include locations.
-        </p>
-      </SidebarSection>
-      {!!shots.length && (
-        <SidebarSection title={'Photos · ' + shots.length} icon={Images}>
-          <PhotoRow
-            wrap
-            activeId={String(index)}
-            onOpen={(id) => select(Number(id))}
-            photos={shots.map((shot, i) => {
-              const { tone, text } = shotState(shot)
-              return {
-                id: String(i),
-                label: `Photo ${i + 1}`,
-                title: `${shot.file.name} · ${text}`,
-                tone,
-                badge: String(i + 1),
-                picture: shot.photo && <PixelPicture pixels={shot.photo.pixels} />,
-              }
-            })}
-          />
-          <div className="mt-2 flex flex-wrap gap-2">
-            {model.venue === 'main' && shots.length > 1 && (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!!cameraFileToOpen || estimates.length < 2 || !!jobs.length}
-                onClick={() => setWindows(true)}
-              >
-                Compare windows
-              </Button>
-            )}
-            <CameraFiles
-              cameras={estimates}
-              fileName="campus-cameras.json"
-              disabled={!!cameraFileToOpen || !!jobs.length}
-              onOpen={([file]) => openCameras(file)}
-            />
-          </div>
-          {message && (
-            <p className="mt-2 text-xs" role="status">
-              {message}
-            </p>
-          )}
-        </SidebarSection>
-      )}
-      {ids?.[index] && (
-        <AroundShot
-          id={ids[index]}
-          pose={active?.pose}
-          open={ids}
-          busy={adding}
-          onOpen={(id) => void openAround(id)}
-          onStand={({ photo: { camera } }) => {
-            if (!photo || !camera) return
-            const { bearing, pitch, roll } = camera
-            // Its own lens stays: only where it was taken from, and which way, comes from the other photo.
-            const hfov = pose?.hfov ?? photo.exif.fov?.horizontal ?? camera.hfov
-            update({
-              pose: cameraFromEye(photo, spot(camera), { bearing, pitch, roll, hfov }),
-              source: 'adjusted',
-              request: undefined,
-              error: undefined,
-            })
-          }}
-        />
-      )}
-      {evidence.frames.length > 0 && (
-        <SidebarSection title="Edge review" className="space-y-1">
-          <p className="text-xs">
-            {evidence.frames.length === 1
-              ? 'Check another viewpoint to compare discrepancies.'
-              : evidence.repeated.length +
-                ' model elements and ' +
-                evidence.photoOnly.length +
-                ' photo edges flagged across checked views.'}
-          </p>
+  const choose = (
+    <SidebarSection className="space-y-2">
+      {chooser}
+      <p className="text-xs text-muted-foreground">
+        {server
+          ? 'Photos stay in this browser until you save them to the photo map, which is on a server.'
+          : 'Photos are kept in this browser and never uploaded.'}{' '}
+        Saved cameras include locations.
+      </p>
+    </SidebarSection>
+  )
+  const strip = !!shots.length && (
+    <SidebarSection title={'Photos · ' + shots.length} icon={Images}>
+      <PhotoRow
+        wrap
+        activeId={String(index)}
+        onOpen={(id) => select(Number(id))}
+        photos={shots.map((shot, i) => {
+          const { tone, text } = shotState(shot)
+          return {
+            id: String(i),
+            label: `Photo ${i + 1}`,
+            title: `${shot.file.name} · ${text}`,
+            tone,
+            badge: String(i + 1),
+            picture: shot.photo && <PixelPicture pixels={shot.photo.pixels} />,
+          }
+        })}
+      />
+      <div className="mt-2 flex flex-wrap gap-2">
+        {model.venue === 'main' && shots.length > 1 && (
           <Button
             size="xs"
             variant="outline"
-            onClick={() =>
-              downloadText(JSON.stringify(evidence, null, 2), 'campus-edge-review.json', 'application/json')
-            }
+            disabled={!!cameraFileToOpen || estimates.length < 2 || !!jobs.length}
+            onClick={() => setWindows(true)}
           >
-            Save edge review
+            Compare windows
           </Button>
-          <p className="text-xs text-muted-foreground">
-            Uses photo numbers and model IDs. Verify each flag before changing the model.
-          </p>
-        </SidebarSection>
+        )}
+        <CameraFiles
+          cameras={estimates}
+          fileName="campus-cameras.json"
+          disabled={!!cameraFileToOpen || !!jobs.length}
+          onOpen={([file]) => openCameras(file)}
+        />
+      </div>
+      {message && (
+        <p className="mt-2 text-xs" role="status">
+          {message}
+        </p>
       )}
-      {wall && (
-        <SidebarSection title="Photos at this point" className="space-y-2">
-          <p role="status" className="text-xs">
-            {coverage.error ||
-              (!coverage.data
-                ? 'Checking visibility…'
-                : coverage.data.length
-                  ? 'Visible from these estimated cameras.'
-                  : 'No camera sees this point on the model.')}
-          </p>
-          <div className="flex flex-wrap gap-1">
-            {coverage.data?.map((i) => (
-              <Button key={i} size="xs" variant={i === index ? 'default' : 'outline'} onClick={() => select(i)}>
-                View photo {i + 1}
-              </Button>
-            ))}
-            <Button size="xs" variant="outline" onClick={() => setWall(undefined)}>
-              Clear point
-            </Button>
-          </div>
-        </SidebarSection>
-      )}
-      {matching && (
-        <SidebarSection>
-          <Neighbours
-            request={overlap}
-            cancel={() => setOverlap(undefined)}
-            apply={(i, p) => {
-              change(i)({ pose: p, source: 'overlap', request: undefined })
-              select(i)
-            }}
-          />
-        </SidebarSection>
-      )}
-      {active?.error && (
-        <InlineAlert title="Photo matching" tone="warning">
-          {active.error}
-        </InlineAlert>
-      )}
-      {pose && !active.request && (
-        <SidebarSection title="Alignment review" icon={ScanLine} className="space-y-2">
-          <p className="text-xs" role="status">
-            {analysisError ||
-              (!result
-                ? 'Checking model surfaces…'
-                : !found
-                  ? 'No visible model surface. Adjust the camera.'
-                  : model.venue === 'main'
-                    ? result.lines.filter((l) => l.kind !== 'roofline' && !l.unresolved && l.supported).length +
-                      ' of ' +
-                      result.lines.filter((l) => l.kind !== 'roofline' && !l.unresolved).length +
-                      ' visible edge segments agree. Rooflines are approximate and excluded.'
-                    : 'Check the building shape in Blend before projecting.')}
-          </p>
-          {result?.refinement && (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() =>
-                update({
-                  source: 'edges',
-                  pose: { ...pose, bearing: result.refinement!.bearing, pitch: result.refinement!.pitch },
-                })
-              }
-            >
-              Refine with edges
-            </Button>
-          )}
-          {buried && (
-            <p role="status">
-              This camera is {buried.toFixed(1)} m under the ground. Match landmarks and hold the eye height.
-            </p>
-          )}
-          <ToggleRow
-            label="I checked the alignment"
-            disabled={!found}
-            active={checked}
-            onClick={() => {
-              setProject(undefined)
-              update({
-                accepted: checked
-                  ? undefined
-                  : {
-                      pose,
-                      source: active.source,
-                      at: new Date().toISOString(),
-                      review:
-                        analysis && result && model.venue === 'main' ? edgeReview(analysis.view, result) : undefined,
-                    },
-              })
-              if (overlap?.reference.i === index) setOverlap(undefined)
-            }}
-          />
-          {active.accepted && !checked && (
-            <AcceptedCamera
-              state="lapsed"
-              title="The camera has moved since you checked it"
-              onRestore={() =>
-                update({ pose: active.accepted!.pose, source: active.accepted!.source, request: undefined })
-              }
-            />
-          )}
-          <div className="flex flex-wrap gap-1">
-            <Button
-              size="xs"
-              disabled={!checked || !found}
-              variant={texture ? 'default' : 'outline'}
-              aria-pressed={!!texture}
-              onClick={() => setProject(texture ? undefined : pose)}
-            >
-              {texture ? 'Hide projection' : 'Project onto walls'}
-            </Button>
-            {shots.length > 1 && (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!checked || !found || !!jobs.length || !!cameraFileToOpen || !!matching}
-                onClick={matchOthers}
-              >
-                Match overlapping photos
-              </Button>
-            )}
-          </div>
-          {photo && (
-            <SaveCheckSheet
-              name={active.file.name}
-              facts={sheetFacts(active, pose)}
-              pairs={active.points?.pairs ?? []}
-              rows={pairResiduals(active.points?.pairs ?? [], active.points?.off ?? [], fitOf(active))}
-              credits="Building: PGMaps model of the UNBC campus."
-              pictures={async () => ({
-                photo: await createImageBitmap(photo.blob),
-                scene: perspectivePicture(model, pose, 1200),
-              })}
-            />
-          )}
-        </SidebarSection>
-      )}
-      {active && <Controls shot={active} model={model} change={update} manual={() => setManual(true)} />}
-      <SidebarSection>
-        <Button variant="outline" size="sm" asChild>
-          <Link to="?">
-            <ArrowLeft /> Back to campus
-          </Link>
-        </Button>
-      </SidebarSection>
-    </MapSidebarShell>
+    </SidebarSection>
   )
-  return (
-    <MapSectionLayout
-      desktopSidebarWidth={330}
-      sidebar={sidebar}
-      mobilePeekTitle="Campus photos"
-      mobilePeekSubtitle={photo ? 'Adjust camera and check matches' : 'Choose one or more photos'}
-      mobileInitialSheetState={shots.length ? 'collapsed' : 'half'}
-    >
+  const around = ids?.[index] && (
+    <AroundShot
+      id={ids[index]}
+      pose={active?.pose}
+      open={ids}
+      busy={adding}
+      onOpen={(id) => void openAround(id)}
+      onStand={({ photo: { camera } }) => {
+        if (!photo || !camera) return
+        const { bearing, pitch, roll } = camera
+        // Its own lens stays: only where it was taken from, and which way, comes from the other photo.
+        const hfov = pose?.hfov ?? photo.exif.fov?.horizontal ?? camera.hfov
+        update({
+          pose: cameraFromEye(photo, spot(camera), { bearing, pitch, roll, hfov }),
+          source: 'adjusted',
+          request: undefined,
+          error: undefined,
+        })
+      }}
+    />
+  )
+  const evidenceSection = evidence.frames.length > 0 && (
+    <SidebarSection title="Edge review" className="space-y-1">
+      <p className="text-xs">
+        {evidence.frames.length === 1
+          ? 'Check another viewpoint to compare discrepancies.'
+          : evidence.repeated.length +
+            ' model elements and ' +
+            evidence.photoOnly.length +
+            ' photo edges flagged across checked views.'}
+      </p>
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={() => downloadText(JSON.stringify(evidence, null, 2), 'campus-edge-review.json', 'application/json')}
+      >
+        Save edge review
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        Uses photo numbers and model IDs. Verify each flag before changing the model.
+      </p>
+    </SidebarSection>
+  )
+  const atWall = wall && (
+    <SidebarSection title="Photos at this point" className="space-y-2">
+      <p role="status" className="text-xs">
+        {coverage.error ||
+          (!coverage.data
+            ? 'Checking visibility…'
+            : coverage.data.length
+              ? 'Visible from these estimated cameras.'
+              : 'No camera sees this point on the model.')}
+      </p>
+      <div className="flex flex-wrap gap-1">
+        {coverage.data?.map((i) => (
+          <Button key={i} size="xs" variant={i === index ? 'default' : 'outline'} onClick={() => select(i)}>
+            View photo {i + 1}
+          </Button>
+        ))}
+        <Button size="xs" variant="outline" onClick={() => setWall(undefined)}>
+          Clear point
+        </Button>
+      </div>
+    </SidebarSection>
+  )
+  const neighbours = matching && (
+    <SidebarSection>
+      <Neighbours
+        request={overlap}
+        cancel={() => setOverlap(undefined)}
+        apply={(i, p) => {
+          change(i)({ pose: p, source: 'overlap', request: undefined })
+          select(i)
+        }}
+      />
+    </SidebarSection>
+  )
+  const trouble = active?.error && (
+    <InlineAlert title="Photo matching" tone="warning">
+      {active.error}
+    </InlineAlert>
+  )
+  const alignment = pose && !active.request && (
+    <SidebarSection title="Alignment review" icon={ScanLine} className="space-y-2">
+      <p className="text-xs" role="status">
+        {analysisError ||
+          (!result
+            ? 'Checking model surfaces…'
+            : !found
+              ? 'No visible model surface. Adjust the camera.'
+              : model.venue === 'main'
+                ? result.lines.filter((l) => l.kind !== 'roofline' && !l.unresolved && l.supported).length +
+                  ' of ' +
+                  result.lines.filter((l) => l.kind !== 'roofline' && !l.unresolved).length +
+                  ' visible edge segments agree. Rooflines are approximate and excluded.'
+                : 'Check the building shape in Blend before projecting.')}
+      </p>
+      {result?.refinement && (
+        <Button size="xs" variant="outline" onClick={refine}>
+          Refine with edges
+        </Button>
+      )}
+      {buried && (
+        <p role="status">
+          This camera is {buried.toFixed(1)} m under the ground. Match landmarks and hold the eye height.
+        </p>
+      )}
+      <ToggleRow label="I checked the alignment" disabled={!found} active={checked} onClick={tick} />
+      {active.accepted && !checked && (
+        <AcceptedCamera
+          state="lapsed"
+          title="The camera has moved since you checked it"
+          onRestore={() => update({ pose: active.accepted!.pose, source: active.accepted!.source, request: undefined })}
+        />
+      )}
+      <div className="flex flex-wrap gap-1">
+        <Button
+          size="xs"
+          disabled={!checked || !found}
+          variant={texture ? 'default' : 'outline'}
+          aria-pressed={!!texture}
+          onClick={layOnWalls}
+        >
+          {texture ? 'Hide projection' : 'Project onto walls'}
+        </Button>
+        {shots.length > 1 && (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={!checked || !found || !!jobs.length || !!cameraFileToOpen || !!matching}
+            onClick={matchOthers}
+          >
+            Match overlapping photos
+          </Button>
+        )}
+      </div>
+      {photo && (
+        <SaveCheckSheet
+          name={active.file.name}
+          facts={sheetFacts(active, pose)}
+          pairs={active.points?.pairs ?? []}
+          rows={pairResiduals(active.points?.pairs ?? [], active.points?.off ?? [], fitOf(active))}
+          credits="Building: PGMaps model of the UNBC campus."
+          pictures={async () => ({
+            photo: await createImageBitmap(photo.blob),
+            scene: perspectivePicture(model, pose, 1200),
+          })}
+        />
+      )}
+    </SidebarSection>
+  )
+  const building = active && (
+    <BuildingMatch shot={active} model={model} change={update} searchHere={searchHere} manual={() => setManual(true)} />
+  )
+  const cameraFields = active && <CameraFields shot={active} model={model} change={update} />
+  const jobsRunning = (
+    <>
       {cameraFileToOpen && <LoadCameras file={cameraFileToOpen} apply={restore} />}
       {!cameraFileToOpen &&
         jobs.map(({ shot, i }) =>
@@ -821,6 +815,254 @@ function Workspace({
             />
           ),
         )}
+    </>
+  )
+  const dialogs = (
+    <>
+      {windowRequest && <WindowComparisonDialog request={windowRequest} close={() => setWindows(false)} />}
+      {manual && photo && (
+        <CampusPhotoDialog
+          name={active.file.name}
+          photo={photo}
+          model={model}
+          ground={ground}
+          initial={(active.points?.pairs.length && active.eye) || (pose && spot(pose))}
+          bearing={pose?.bearing}
+          lens={pose}
+          points={active.points ?? NO_PAIRS}
+          onChange={(points, eye) => update({ points, eye })}
+          onClose={() => setManual(false)}
+          onApply={(fit) => {
+            update({ pose: fit.pose, fit, source: 'points', request: undefined })
+            setManual(false)
+          }}
+        />
+      )}
+    </>
+  )
+  const id = ids?.[index]
+  const list = params.get('desk')
+  /** Back where the photo was opened from: its list in the photo workplace, itself on the photo map, or the campus. */
+  const home = !id
+    ? { to: '?', label: 'Back to campus' }
+    : list
+      ? {
+          to: `?view=photos&desk=${readDeskList(list)}&photo=${encodeURIComponent(id)}`,
+          label: 'Back to the photo workplace',
+        }
+      : { to: `?view=photos&photo=${encodeURIComponent(id)}`, label: 'Back to the photo map' }
+  const comparison = (frame?: (modes: ReactNode, body: ReactNode) => ReactNode) =>
+    photo && (
+      <CampusPhotoCompare
+        result={result}
+        frame={frame}
+        key={index}
+        photo={photo}
+        pose={pose}
+        model={model}
+        look={look}
+        onLook={setLook}
+        realistic={realistic}
+        view={modelView}
+        floor={active.floor}
+        onFloor={(floor) => update({ floor })}
+        adjust={(p) => update({ pose: p, request: undefined, source: 'adjusted' })}
+      />
+    )
+  const plan = (frame?: (buttons: ReactNode, body: ReactNode) => ReactNode) => (
+    <CampusPhotoPlan
+      model={model}
+      frame={frame}
+      shots={shots}
+      index={index}
+      onSelect={select}
+      place={place}
+      texture={texture}
+      wall={wall}
+      onWall={setWall}
+    />
+  )
+  if (wide) {
+    const opening = shots.some((shot) => !shot.photo && !shot.error)
+    const waits = active && unsaved(active, index)
+    const noCamera = { disabled: !pose || !!active?.request, reason: 'It needs a starting point on the model first.' }
+    const notChecked = { disabled: !checked || !found, reason: 'Check the alignment first.' }
+    const states: Record<MatchCommand, CommandState> = {
+      previous: { disabled: index < 1, reason: 'This is the first photo.' },
+      next: { disabled: index >= shots.length - 1, reason: 'There is no photo after this one.' },
+      search: noCamera,
+      landmarks: { disabled: !photo, reason: 'No photo is open.' },
+      refine: { disabled: !pose || !!active?.request || !result?.refinement, reason: 'The edges give no better view.' },
+      checked: {
+        pressed: checked,
+        disabled: !pose || !!active?.request || !found,
+        reason: 'There is no camera with the model in view yet.',
+      },
+      project: { ...notChecked, pressed: !!texture },
+      others: {
+        ...(shots.length < 2 ? { disabled: true, reason: 'Only one photo is open.' } : notChecked),
+        ...((jobs.length || cameraFileToOpen || matching) && { disabled: true, reason: 'A search is still going.' }),
+      },
+      windows: {
+        disabled: model.venue !== 'main' || estimates.length < 2 || !!jobs.length || !!cameraFileToOpen,
+        reason: 'It needs two photos of the main building with a camera.',
+      },
+      save: { disabled: !shots.length || opening, reason: opening ? 'A photo is still opening.' : 'No photo is open.' },
+      beside: {
+        disabled: !id || !pose || !!waits,
+        reason: waits ? 'Save it to the photo map first.' : 'It needs a camera on the photo map first.',
+      },
+      desk: { disabled: !!waits, reason: 'Save it to the photo map first.' },
+    }
+    const run = (command: MatchCommand) => {
+      if (command === 'previous') select(index - 1)
+      else if (command === 'next') select(index + 1)
+      else if (command === 'search') searchHere()
+      else if (command === 'landmarks') setManual(true)
+      else if (command === 'refine') refine()
+      else if (command === 'checked') tick()
+      else if (command === 'project') layOnWalls()
+      else if (command === 'others') matchOthers()
+      else if (command === 'windows') setWindows(true)
+      else if (command === 'save') onSave()
+      else if (command === 'beside' && id)
+        setParams({ view: 'photos', desk: list ? readDeskList(list) : 'have', photo: id, beside: 'pane' })
+      else if (command === 'desk')
+        setParams({ view: 'photos', desk: list ? readDeskList(list) : 'all', ...(id && { photo: id }) })
+    }
+    const nothing = (
+      <p className="p-3 text-sm" role="status">
+        {active ? (active.error ?? 'Preparing photo…') : 'Choose one or more photos under Photos, or drop them here.'}
+      </p>
+    )
+    return (
+      <>
+        {jobsRunning}
+        {dialogs}
+        <Suspense
+          fallback={
+            <p role="status" className="p-6">
+              Opening the matching workplace…
+            </p>
+          }
+        >
+          <MatchDesk
+            back={
+              <Button variant="ghost" size="icon-xs" touchSize="default" asChild>
+                <Link to={home.to} aria-label={home.label}>
+                  <ArrowLeft />
+                </Link>
+              </Button>
+            }
+            place={venueNames[model.venue]}
+            status={
+              active ? [shotState(active).text, waits && 'not saved yet'].filter(Boolean).join(', ') : 'No photo open'
+            }
+            notice={
+              sent
+                ? { text: sent.text, error: sent.failed, dismiss: sent.dismiss }
+                : active?.error
+                  ? { text: active.error, error: true }
+                  : undefined
+            }
+            photos={shots.map((shot) => ({ name: shot.file.name, state: shotState(shot).text }))}
+            index={index}
+            onSelect={select}
+            states={states}
+            onCommand={run}
+            steps={{
+              photos: (
+                <>
+                  {choose}
+                  {strip}
+                  {around}
+                  {evidenceSection}
+                </>
+              ),
+              match: active ? (
+                <>
+                  {trouble}
+                  {building}
+                  {alignment}
+                  {atWall}
+                  {neighbours}
+                </>
+              ) : (
+                nothing
+              ),
+              camera: pose ? (
+                cameraFields
+              ) : (
+                <p className="p-3 text-sm">It needs a starting point on the model first.</p>
+              ),
+            }}
+            views={{
+              photo: photo ? (
+                comparison((modes, body) => (
+                  <TilePane
+                    title={active.file.name}
+                    aside={shots.length > 1 && `${index + 1} of ${shots.length}`}
+                    actions={modes}
+                  >
+                    {() => <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{body}</div>}
+                  </TilePane>
+                ))
+              ) : (
+                <TilePane title="Photo and model">{() => nothing}</TilePane>
+              ),
+              plan: plan((buttons, body) => (
+                <TilePane title="Campus model" actions={buttons}>
+                  {() => <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{body}</div>}
+                </TilePane>
+              )),
+            }}
+          />
+        </Suspense>
+      </>
+    )
+  }
+  const sidebar = (
+    <MapSidebarShell
+      title="Campus photos"
+      icon={Camera}
+      className={MAP_SIDEBAR_CLASS}
+      subtitle="UNBC · Camera matching"
+      back={
+        <Button variant="ghost" size="icon-xs" asChild>
+          <Link to={home.to} aria-label={home.label}>
+            <ArrowLeft />
+          </Link>
+        </Button>
+      }
+    >
+      {choose}
+      {strip}
+      {around}
+      {evidenceSection}
+      {atWall}
+      {neighbours}
+      {trouble}
+      {alignment}
+      {building}
+      {cameraFields}
+      <SidebarSection>
+        <Button variant="outline" size="sm" asChild>
+          <Link to={home.to}>
+            <ArrowLeft /> {home.label}
+          </Link>
+        </Button>
+      </SidebarSection>
+    </MapSidebarShell>
+  )
+  return (
+    <MapSectionLayout
+      desktopSidebarWidth={330}
+      sidebar={sidebar}
+      mobilePeekTitle="Campus photos"
+      mobilePeekSubtitle={photo ? 'Adjust camera and check matches' : 'Choose one or more photos'}
+      mobileInitialSheetState={shots.length ? 'collapsed' : 'half'}
+    >
+      {jobsRunning}
       <div
         className="absolute inset-0 flex flex-col overflow-hidden lg:flex-row"
         style={{ ...belowToolbar, bottom: 'min(65%, var(--map-mobile-sheet-visible-height, 0px))' }}
@@ -842,20 +1084,7 @@ function Workspace({
         <div className="relative flex min-h-0 flex-1 flex-col lg:contents">
           {photo && (
             <div className={cn('min-h-0 min-w-0 lg:flex-[2]', ALONE, pane !== 'photo' && 'max-lg:invisible')}>
-              <CampusPhotoCompare
-                result={result}
-                key={index}
-                photo={photo}
-                pose={pose}
-                model={model}
-                look={look}
-                onLook={setLook}
-                realistic={realistic}
-                view={modelView}
-                floor={active.floor}
-                onFloor={(floor) => update({ floor })}
-                adjust={(p) => update({ pose: p, request: undefined, source: 'adjusted' })}
-              />
+              {comparison()}
             </div>
           )}
           {active && !photo && (
@@ -864,38 +1093,11 @@ function Workspace({
             </p>
           )}
           <div className={cn('min-h-0 min-w-0 flex-1', photo && ALONE, photo && pane !== 'plan' && 'max-lg:invisible')}>
-            <CampusPhotoPlan
-              model={model}
-              shots={shots}
-              index={index}
-              onSelect={select}
-              place={place}
-              texture={texture}
-              wall={wall}
-              onWall={setWall}
-            />
+            {plan()}
           </div>
         </div>
       </div>
-      {windowRequest && <WindowComparisonDialog request={windowRequest} close={() => setWindows(false)} />}
-      {manual && photo && (
-        <CampusPhotoDialog
-          name={active.file.name}
-          photo={photo}
-          model={model}
-          ground={ground}
-          initial={(active.points?.pairs.length && active.eye) || (pose && spot(pose))}
-          bearing={pose?.bearing}
-          lens={pose}
-          points={active.points ?? NO_PAIRS}
-          onChange={(points, eye) => update({ points, eye })}
-          onClose={() => setManual(false)}
-          onApply={(fit) => {
-            update({ pose: fit.pose, fit, source: 'points', request: undefined })
-            setManual(false)
-          }}
-        />
-      )}
+      {dialogs}
     </MapSectionLayout>
   )
 }
@@ -933,7 +1135,9 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
   const [batch, setBatch] = useState('')
   const session = useCampusSession(venue, batch, shots)
   const [ids, setIds] = useState(from?.ids)
-  const [sent, setSent] = useState('')
+  const [sent, setSent] = useState<{ text: string; failed?: boolean }>()
+  /** The cameras as they were last put on the photo map. */
+  const [onMap, setOnMap] = useState<readonly Shot[]>([])
   const [cameraFileToOpen, openCameras] = useState<File>()
   const [warning, warn] = useState(
     missing ? `That photo is not ${server ? 'on this server' : 'in this browser'}. Add it to the photo map first.` : '',
@@ -973,15 +1177,18 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
     return true
   }
   async function send() {
-    setSent('')
+    setSent(undefined)
     try {
       const { photos, added } = await sendToLibrary(venue, shots, ids)
       if (!ids) setIds(photos)
-      setSent(
-        `${photos.length === 1 ? 'The photo is' : `${photos.length} photos are`} ${added ? 'on' : 'saved to'} the photo map.`,
-      )
+      setOnMap(shots)
+      const what = photos.length === 1 ? 'The photo is' : `${photos.length} photos are`
+      setSent({ text: `${what} ${added ? 'on' : 'saved to'} the photo map.` })
     } catch {
-      setSent(`The photo map could not be saved ${server ? 'on the server' : 'in this browser'}.`)
+      setSent({
+        text: `The photo map could not be saved ${server ? 'on the server' : 'in this browser'}.`,
+        failed: true,
+      })
     }
   }
   const chooser = (
@@ -1036,7 +1243,7 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
           </Link>
           {sent && (
             <p role="status" className="basis-full text-xs">
-              {sent}
+              {sent.text}
             </p>
           )}
         </div>
@@ -1082,6 +1289,14 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
         ids={ids}
         onAdd={add}
         chooser={chooser}
+        onSave={() => void send()}
+        sent={sent && { ...sent, dismiss: () => setSent(undefined) }}
+        unsaved={(shot, i) => {
+          if (!shot.pose || shot.source === 'GPS') return false
+          const { pose, accepted } = onMap[i] ?? {}
+          if (pose === shot.pose) return accepted !== shot.accepted
+          return shot.source !== 'saved' || !!shot.accepted
+        }}
       />
     </FileDropTarget>
   )

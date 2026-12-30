@@ -19,6 +19,7 @@ interface before (visual quality starts in Guided mode on a phone):
 | Watershed ECA (`/dev/forestry/eca`)                            | `public/eca-layouts.json`            | `src/pages/eca/interface/tool.ts`                    | Ribbon, Guided mode                        |
 | UNBC campus editor (`/dev/indoor-maps?edit=paths`)             | `public/campus-editor-layouts.json`  | `src/pages/dev-indoor-maps/editor/tool.ts`           | Ribbon, Guided map, Guided mode, Dashboard |
 | UNBC photo workplace (`/dev/indoor-maps?view=photos&desk=all`) | `public/photo-desk-layouts.json`     | `src/pages/dev-indoor-maps/photos/desk/tool.ts`      | Ribbon, Guided mode                        |
+| UNBC photo matching (`/dev/indoor-maps?view=photo`)            | `public/photo-match-layouts.json`    | `src/pages/dev-indoor-maps/matching/tool.ts`         | Ribbon, Guided mode                        |
 
 The road designer's guide to its own file is
 [forestry-road-design/workspace-layouts.md](forestry-road-design/workspace-layouts.md); the

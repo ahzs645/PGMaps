@@ -4663,11 +4663,19 @@ the additional entrances show a site check specific to each approach.
 Open **Explore → Match a campus photo** on the development map, or go
 directly to `/dev/indoor-maps?view=photo`. Choose the main campus, EFL or
 Sport Centre and open one or more original photos. The photos, their
-cameras and paired points are kept in this browser and never uploaded.
+cameras and paired points are kept in this browser. They are uploaded only when
+**Save to the photo map** puts them on a photo map that is on a server.
 **Continue with the last photos** opens them again after a reload.
 Opening another set replaces them, and **Remove photos** deletes them.
 Keep photos, camera files and other location metadata outside the
 repository.
+
+From 768 px up the page is a workplace like that of the photo map (`matching/`, arranged by `public/photo-match-layouts.json`): the
+photo with the model over it and the campus model as panels, under a ribbon with _Photos_, _Match_ and _Camera_. Its commands are also
+buttons in the steps. **Beside the model** opens the same photo in the [photo workplace](#the-photo-workplace), and **Match to the model**
+there comes back. Both wait until a camera that was just found is saved, as the other page reads it from the photo map. The way back leads
+to the list the photo was opened from (`&desk=`). `CampusPhotoWorkspace.tsx` makes each part once: the workplace puts them in its steps and
+panels, and a phone in the sheet under the photo.
 
 1. Each photo with a nearby GPS fix starts 1.6 m above mapped ground.
    A photo without GPS starts a coarse search around the selected model

@@ -431,22 +431,10 @@ function Desk({
           map: (
             <TilePane
               title="Map"
-              aside={
-                viewing
-                  ? undefined
-                  : checked
-                    ? 'A person checked this place'
-                    : taking
-                      ? answer?.draft.at
-                        ? 'Click again to move it'
-                        : 'Click where it was taken'
-                      : undefined
-              }
               actions={
                 <SegmentedControl<MapUse>
                   label="What the map is for"
                   size="sm"
-                  className="ml-2"
                   value={use}
                   onChange={setUse}
                   options={[

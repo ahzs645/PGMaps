@@ -188,6 +188,7 @@ self.addEventListener('fetch', (event) => {
     pathname === '/eca-layouts.json' ||
     pathname === '/campus-editor-layouts.json' ||
     pathname === '/photo-desk-layouts.json' ||
+    pathname === '/photo-match-layouts.json' ||
     pathname === '/visuals-layouts.json'
   ) {
     event.respondWith(networkFirst(request, DATA_CACHE, request, 'no-cache'))
