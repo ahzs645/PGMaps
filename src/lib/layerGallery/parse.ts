@@ -13,6 +13,7 @@ import {
   type GalleryPreview,
   type GalleryStyle,
   type IdentifyField,
+  type SnapshotAccess,
   type TilesAccess,
   type WmsAccess,
 } from './types'
@@ -147,6 +148,35 @@ function parseTiles(v: Record<string, unknown>): TilesAccess {
   }
 }
 
+function parseSnapshot(raw: unknown): SnapshotAccess {
+  const v = strictObject(raw, 'access', ['kind', 'geometry', 'minZoom', 'color', 'palette', 'identify', 'path', 'live'])
+  const path = text(v.path, 'access.path', 160)
+  if (!/^\/data\/(?:[a-z0-9-]+\/)+[a-z0-9-]+\.geojson\.gz$/.test(path)) throw Error('Invalid snapshot path.')
+  const live = optional(v, 'live', (value) => text(value, 'access.live', 60))
+  if (live && (!/^[a-z0-9-]+$/.test(live) || path !== '/data/bc-power/' + live + '.geojson.gz'))
+    throw Error('Live source must match the power snapshot.')
+  const color = text(v.color, 'access.color', 7)
+  if (!/^#[a-f0-9]{6}$/i.test(color)) throw Error('Invalid snapshot colour.')
+  const identify = list(v.identify, 'access.identify', 12, 1).map((f, i) => parseIdentify(f, `access.identify[${i}]`))
+  distinct(
+    identify.map((f) => f.field),
+    'access.identify repeats a field.',
+  )
+  const styles = [{ id: 'snapshot', label: 'Saved snapshot' }]
+  if (live) styles.push({ id: 'live', label: 'Current data via BCDataMapper' })
+  return {
+    kind: 'snapshot',
+    path,
+    live,
+    styles,
+    color,
+    identify,
+    geometry: oneOf(v.geometry, 'access.geometry', ['point', 'line', 'polygon'] as const),
+    minZoom: int(v.minZoom, 'access.minZoom', 0, 16),
+    palette: optional(v, 'palette', (p) => oneOf(p, 'access.palette', ['voltage'] as const)),
+  }
+}
+
 function parsePreview(raw: unknown): GalleryPreview {
   const v = strictObject(raw, 'preview', ['place', 'at', 'zoom'])
   const [lon, lat] = list(v.at, 'preview.at', 2, 2)
@@ -183,24 +213,26 @@ export function parseGalleryLayer(raw: unknown): { layer: GalleryLayer | null; p
     if (typeof opacity !== 'number' || !(opacity > 0 && opacity <= 1))
       throw Error('opacity must be above 0 and at most 1.')
     const accessRaw = object(v.access, 'access')
-    const kind = oneOf(accessRaw.kind, 'access.kind', ['wms', 'categorical-blocks', 'tiles'] as const)
+    const kind = oneOf(accessRaw.kind, 'access.kind', ['wms', 'categorical-blocks', 'tiles', 'snapshot'] as const)
     const access: GalleryAccess =
-      kind === 'wms'
-        ? parseWms(strictObject(accessRaw, 'access', ['kind', 'layer', 'styles', 'minZoom', 'identify', 'retries']))
-        : kind === 'tiles'
-          ? parseTiles(
-              strictObject(accessRaw, 'access', [
-                'kind',
-                'url',
-                'choices',
-                'minZoom',
-                'maxZoom',
-                'tileSize',
-                'palette',
-                'readNote',
-              ]),
-            )
-          : parseBlocks(strictObject(accessRaw, 'access', ['kind', 'styles', 'pickNote']))
+      kind === 'snapshot'
+        ? parseSnapshot(accessRaw)
+        : kind === 'wms'
+          ? parseWms(strictObject(accessRaw, 'access', ['kind', 'layer', 'styles', 'minZoom', 'identify', 'retries']))
+          : kind === 'tiles'
+            ? parseTiles(
+                strictObject(accessRaw, 'access', [
+                  'kind',
+                  'url',
+                  'choices',
+                  'minZoom',
+                  'maxZoom',
+                  'tileSize',
+                  'palette',
+                  'readNote',
+                ]),
+              )
+            : parseBlocks(strictObject(accessRaw, 'access', ['kind', 'styles', 'pickNote']))
     const keywords =
       optional(v, 'keywords', (k) => list(k, 'keywords', 16).map((word, i) => text(word, `keywords[${i}]`, 40))) ?? []
     return {

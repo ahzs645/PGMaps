@@ -1,0 +1,52 @@
+{
+  "id": "power-applications",
+  "label": "BCER proposed transmission lines",
+  "theme": "access",
+  "detail": "Prescribed transmission line applications by segment and status.",
+  "page": "https://open.canada.ca/data/en/dataset/f5fac648-96e2-4259-8913-f2bd5388d2ad",
+  "credit": "Contains information licensed under the BC Energy Regulator Open Data Licence.",
+  "licence": "BC Energy Regulator Open Data Licence",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "BC Energy Regulator"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.74458, 53.84276],
+    "zoom": 12
+  },
+  "caution": "Application geometry. Approval does not establish construction or operation.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/applications.geojson.gz",
+    "geometry": "line",
+    "color": "#b62ea0",
+    "minZoom": 5,
+    "identify": [
+      {
+        "field": "APPLICATION_NUMBER",
+        "label": "Application"
+      },
+      {
+        "field": "APPLICATION_STATUS",
+        "label": "Status"
+      },
+      {
+        "field": "REVISION_NUMBER",
+        "label": "Revision"
+      },
+      {
+        "field": "PTL_NUM",
+        "label": "Line"
+      },
+      {
+        "field": "SEGMENT_NUMBER",
+        "label": "Segment"
+      },
+      {
+        "field": "LINE_TYPE",
+        "label": "Type"
+      }
+    ],
+    "live": "applications"
+  }
+}

@@ -12,12 +12,17 @@ import { baseEdits, computeScores, modelFor, modelTerms, scoreMap } from '../src
 
 const dir = new URL('../../../public/data/projects/', import.meta.url)
 const json = (file: string) => JSON.parse(readFileSync(new URL(file, dir), 'utf8'))
-it('recalculates each project against the region scores captured from the web preview', () => {
-  let models = 0,
-    n = 0
-  for (const { file } of json('index.json').projects) {
+// Give each model its own comparison and deadline as the project catalogue grows.
+const scoredFiles = (json('index.json').projects as { file: string }[])
+  .map(({ file }) => file)
+  .filter((file) => json(file).lab)
+it('includes projects with web preview scores', () => {
+  expect(scoredFiles.length).toBeGreaterThan(0)
+})
+it.each(scoredFiles)(
+  'recalculates %s against the region scores captured from the web preview',
+  (file) => {
     const p = json(file)
-    if (!p.lab) continue
     const m = projectBook(p)!.model!
     expect(m, p.slug).toBeDefined()
     const terms = modelTerms(m, baseEdits)
@@ -58,12 +63,9 @@ it('recalculates each project against the region scores captured from the web pr
       computeScores(m).map((s) => [s.region.id, s.score]),
       p.slug,
     ).toEqual(m.reference)
-    n += result.length
-    models++
-  }
-  console.log({ models, scores: n })
-  expect(models).toBeGreaterThan(0)
-}, 30000)
+  },
+  30000,
+)
 it('updates rankings and feature details on edits, and restores the published model without mutation', () => {
   const m = modelFor('heat-shade-priority')!
   const a = computeScores(m)

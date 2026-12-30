@@ -1,0 +1,40 @@
+{
+  "id": "power-pg-lights",
+  "label": "Prince George street lights",
+  "theme": "access",
+  "detail": "City inventory of BC Hydro fixtures with pole references.",
+  "page": "https://services2.arcgis.com/CnkB6jCzAsyli34z/ArcGIS/rest/services/OpenData_RoadTraffic/FeatureServer/247",
+  "credit": "Contains information from City of Prince George licensed under the City of Prince George Open Government Licence.",
+  "licence": "City of Prince George Open Government Licence",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "City of Prince George"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.74954, 53.91906],
+    "zoom": 13
+  },
+  "caution": "Lighting inventory only. A light is not evidence of a distribution line.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/pg-lights.geojson.gz",
+    "geometry": "point",
+    "color": "#aa6903",
+    "minZoom": 13,
+    "identify": [
+      {
+        "field": "ASSETID",
+        "label": "Fixture"
+      },
+      {
+        "field": "POLEASSID",
+        "label": "Pole asset"
+      },
+      {
+        "field": "WATTAGE",
+        "label": "Lamp watts"
+      }
+    ],
+    "live": "pg-lights"
+  }
+}

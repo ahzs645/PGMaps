@@ -1,0 +1,39 @@
+{
+  "id": "power-canvec-stations",
+  "label": "CanVec transformer stations",
+  "theme": "access",
+  "detail": "Historical 1:50,000 federal mapping of transformer stations.",
+  "page": "https://open.canada.ca/data/en/dataset/92dbea79-f644-4a62-b25e-8eb993ca0264",
+  "credit": "Contains information from Natural Resources Canada, CanVec 50K licensed under the Open Government Licence – Canada.",
+  "licence": "Open Government Licence – Canada",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "Natural Resources Canada, CanVec 50K"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.73498, 53.8753],
+    "zoom": 12
+  },
+  "caution": "Older reference mapping. Check dates before comparing with current layers.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/canvec-stations.geojson.gz",
+    "geometry": "point",
+    "color": "#245f78",
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "FEATURE_ID",
+        "label": "Feature"
+      },
+      {
+        "field": "DATEMIN",
+        "label": "Earliest year"
+      },
+      {
+        "field": "DATEMAX",
+        "label": "Latest year"
+      }
+    ]
+  }
+}

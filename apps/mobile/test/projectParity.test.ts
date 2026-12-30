@@ -51,6 +51,7 @@ function local(path: string) {
       '/data/boundaries/StatCan/bc_fsa_2021.geojson.gz',
       '/../vendor/bcdatamapper/datascrapers/bc/boundaries/output/StatCan/bc_fsa_2021.geojson.gz',
     )
+    .replace('/data/bc-power/', '/../vendor/bcdatamapper/datascrapers/bc/power/output/')
     .replace('/data/fallout/', '/../vendor/bcdatamapper/datascrapers/fallout/output/')
     .replace(
       '/data/health/msp-facilities.geojson',
@@ -321,6 +322,38 @@ it('classifies all mapped postal areas before searching and respects the survey 
   expect(input.source?.features[0].properties?.value).toBeTypeOf('number')
 })
 
+it('opens BC Power with the same layers, voltage bands and tap fields as the gallery', async () => {
+  const book = get('bc-power')
+  const views = chapterViews(book, 0)
+  expect(views[0].ids).toEqual(
+    read('bc-power')
+      .layers.filter((l: { checked: boolean }) => l.checked)
+      .map((l: { id: string }) => l.id),
+  )
+  const catalogue = local('/data/bc-power/sources.json')
+  const ids = catalogue.sources.flatMap((s: { layers: string[] }) => s.layers.map((id) => 'power-' + id))
+  expect(
+    views
+      .slice(1)
+      .map((v) => v.ids[0])
+      .sort(),
+  ).toEqual(ids.sort())
+  const cache = new SceneSources(book)
+  async function show(id: string) {
+    const view = views.find((v) => v.ids.length === 1 && v.ids[0] === id)!
+    return (await cache.load(r, sceneLayers(book, book.scenes[0], view.ids)))[0]
+  }
+  const lines = await show('power-lines')
+  expect(lines.style.lineColor).toContain('230000')
+  expect(lines.legend?.at(-1)?.label).toBe('Unknown voltage')
+  const shared = lines.source!.features.find((f) => f.properties?.VOLTAGE?.includes(';'))!
+  expect(featureDetails(lines, shared.properties!).detail).toContain(shared.properties!.VOLTAGE)
+  const city = await show('power-pg-poles')
+  expect(city.source?.features.length).toBeGreaterThan(2500)
+  expect(featureDetails(city, { ASSETID: '123', HOLDER: 'private' }).detail).not.toContain('private')
+  const province = await show('power-transmission')
+  expect(featureDetails(province, { VOLTAGE: 123 }).detail).not.toContain('123')
+})
 it('keeps ER and surgery records in separate views and only requests the selected snapshot', async () => {
   const book = get('wait-times')
   const cache = new SceneSources(book)

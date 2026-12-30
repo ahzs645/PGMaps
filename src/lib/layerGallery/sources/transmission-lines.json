@@ -2,14 +2,18 @@
   "id": "transmission-lines",
   "label": "Transmission lines",
   "theme": "access",
-  "detail": "Electric transmission lines and their voltage.",
+  "detail": "Electric transmission routes and published circuit names. The province withholds voltage.",
   "page": "https://catalogue.data.gov.bc.ca/dataset/bc-transmission-lines",
   "credit": "Transmission lines, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
   "licence": "Open Government Licence – British Columbia",
-  "checked": "2026-12-07",
+  "checked": "2026-12-30",
   "keywords": ["power line", "hydro", "utility"],
   "opacity": 0.9,
-  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 8 },
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.75, 53.92],
+    "zoom": 8
+  },
   "access": {
     "kind": "wms",
     "layer": "WHSE_BASEMAPPING.GBA_TRANSMISSION_LINES_SP",
@@ -24,10 +28,6 @@
       {
         "field": "CIRCUIT_NAME",
         "label": "Circuit"
-      },
-      {
-        "field": "VOLTAGE",
-        "label": "Voltage (kV)"
       }
     ]
   }

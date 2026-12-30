@@ -3975,7 +3975,9 @@ export function PlanView(input: PlanProps) {
               onPick={galleryIdentify.takePick}
             />
           )}
-          {galleryIdentify.active && !plane && <GalleryIdentifyClicks identify={galleryIdentify} />}
+          {galleryIdentify.active && !plane && (
+            <GalleryIdentifyClicks prefix={ROAD_GALLERY_PREFIX} identify={galleryIdentify} />
+          )}
           {showTerrainData && !plane && (
             <RasterViewLayer
               idPrefix={TERRAIN_DATA_PREFIX}

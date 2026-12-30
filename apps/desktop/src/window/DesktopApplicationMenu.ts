@@ -4,6 +4,9 @@ import { Menu, type MenuItemConstructorOptions } from 'electron'
 export interface MenuActions {
   navigate(route: string): void
   atlas: { busy: boolean; running: boolean; start(): void; cancel(): void }
+  useCurrentData: boolean
+  setCurrentData(enabled: boolean): void
+  showDataSources(): void
   showDiagnostics(): void
   showTileCache(): void
   clearTileCache(): void
@@ -25,6 +28,25 @@ export function setApplicationMenu(actions: MenuActions) {
     },
     { role: 'editMenu' },
     { role: 'viewMenu' },
+    {
+      label: 'BCDataMapper',
+      submenu: [
+        {
+          label: 'Prefer current data',
+          type: 'radio',
+          checked: actions.useCurrentData,
+          click: () => actions.setCurrentData(true),
+        },
+        {
+          label: 'Use saved snapshots only',
+          type: 'radio',
+          checked: !actions.useCurrentData,
+          click: () => actions.setCurrentData(false),
+        },
+        { type: 'separator' },
+        { label: 'Recent data sources…', click: actions.showDataSources },
+      ],
+    },
     {
       label: 'Local compute',
       submenu: [

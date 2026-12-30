@@ -4,14 +4,15 @@
  * preload scripts and for the pages, as T3 Code keeps its desktop contracts in one package.
  *
  * The main process checks every request with the parsers here before it acts: a page is never
- * trusted to send a well-formed request, and a URL is fetched only if `lidarBcTileUrl` accepts it.
+ * trusted to send a well-formed request. LidarBC tile URLs pass through `lidarBcTileUrl`.
+ * BCDataMapper accepts only named public reads through its own protocol handler.
  *
  * Pure and dependency-free (no DOM, Electron, network or path aliases), with only erasable
  * TypeScript: the desktop app's tests run it on Node directly.
  */
 
 /** Bumped when the bridge changes shape; a page uses only a bridge of this version. */
-export const DESKTOP_BRIDGE_VERSION = 2
+export const DESKTOP_BRIDGE_VERSION = 3
 
 export const DESKTOP_CHANNELS = {
   diagnostics: 'pgmaps:diagnostics',
@@ -23,8 +24,15 @@ export const DESKTOP_CHANNELS = {
   wholeCatchmentsCancel: 'pgmaps:whole-catchments-cancel',
 } as const
 
-/** The app's own scheme; `app` serves the built site, `lidarbc-cache` the downloaded tiles. */
+/** Hosts serve the app, named BCDataMapper reads and cached LidarBC tiles respectively. */
 export const DESKTOP_SCHEME = 'pgmaps'
+export const BC_DATA_MAPPER_HOST = 'bcdatamapper'
+export const BC_DATA_MAPPER_ORIGIN = `${DESKTOP_SCHEME}://${BC_DATA_MAPPER_HOST}`
+export function createBcDataResolver(paths: readonly string[]) {
+  const files = new Set(paths.map((name) => '/data/' + name))
+  return (path: string) => (files.has(path) ? BC_DATA_MAPPER_ORIGIN + path : null)
+}
+
 export const LIDAR_BC_CACHE_HOST = 'lidarbc-cache'
 export const LIDAR_BC_CACHE_ORIGIN = `${DESKTOP_SCHEME}://${LIDAR_BC_CACHE_HOST}`
 
@@ -99,6 +107,8 @@ export interface DesktopDiagnostics {
 
 export interface DesktopBridge {
   version: typeof DESKTOP_BRIDGE_VERSION
+  /** Resolve only known public files. This synchronous lookup never makes a request. */
+  bcDataUrl(path: string): string | null
   getDiagnostics(): Promise<DesktopDiagnostics>
   lidarBc: {
     /** Downloads the tiles not already on disk, one at a time, and lists where to read each. */

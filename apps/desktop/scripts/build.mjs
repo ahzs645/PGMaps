@@ -1,6 +1,7 @@
 // Bundles the main process, preload and utility-process workers into dist-electron/, as T3 Code
 // bundles its desktop app into dist-electron/. The workers bundle the web app's own modules (the
 // canonical atlas bake, the road designer's whole catchments), not second implementations.
+import { stageBcData } from './bcDataFiles.mjs'
 import { build } from 'esbuild'
 import { execFileSync } from 'node:child_process'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
@@ -18,6 +19,7 @@ const dirty = !!execFileSync('git', ['status', '--porcelain', '--untracked-files
 const source = revision + (dirty ? '-dirty' : '')
 await rm(out, { recursive: true, force: true })
 await mkdir(out, { recursive: true })
+const catalogue = stageBcData(root, out)
 const common = {
   absWorkingDir: root,
   bundle: true,
@@ -31,6 +33,8 @@ const common = {
   // starts a module worker, which no desktop worker does.
   logOverride: { 'empty-import-meta': 'silent' },
   define: {
+    __BC_DATA_CATALOGUE__: JSON.stringify(catalogue),
+    __BC_DATA_PATHS__: JSON.stringify(catalogue.files.map(({ name }) => name)),
     __PGMAPS_SOURCE_REVISION__: JSON.stringify(source),
     'import.meta.env': JSON.stringify({ BASE_URL: '/', MODE: 'production', DEV: false, PROD: true }),
   },

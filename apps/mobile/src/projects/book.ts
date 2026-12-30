@@ -16,6 +16,7 @@ import { CVI_INPUTS } from '@/pages/climate-vulnerability/data'
 import { checkedProjectLayers } from '@/lib/mapApps/projectPortal'
 import { normalizeAreaExplorerWorkspace } from '@/lib/projectAreaExplorer'
 import { RESEARCH_BOUNDARY } from '@/maps/project-explorer/adapters/researchMap'
+import { powerBook } from './bcPower'
 import { presetBook } from './presets'
 export type Package = Pick<
   ProjectPackage,
@@ -53,7 +54,7 @@ export type Book = SceneBook & {
   views?: ViewChoice[]
   options?: ChapterOption[][]
   notice?: string
-  explorer?: 'locations' | 'pins' | 'areas' | 'airports' | 'census' | ProjectPackage['researchMap']
+  explorer?: 'locations' | 'pins' | 'areas' | 'airports' | 'census' | Exclude<ProjectPackage['researchMap'], 'bc-power'>
   project?: Package
 }
 
@@ -165,17 +166,19 @@ export function projectBook(p: Package): Book | undefined {
   const scenes = p.scenes.length
     ? p.scenes
     : [{ title: p.title, text: p.summary, label: 'Overview', visibleLayerIds: [], focus: '' }]
-  if (p.researchMap) {
+  if (p.researchMap === 'bc-power') return powerBook(p, scenes)
+  const explorer = p.researchMap
+  if (explorer) {
     const point = { ...base, geometry: 'point', circleRadius: 6, selectionDetailProperty: 'detail' } as const
     const research = (map: Chapter['camera'], layers: LayerDefinition[], views?: ViewChoice[]): Book => ({
       project: p,
       scenes,
-      explorer: p.researchMap,
+      explorer,
       layers: p.layers,
       views: views ?? [{ label: p.title, ids: layers.map((layer) => layer.id) }],
       workspace: { map, options: explorerOptions, layers },
     })
-    switch (p.researchMap) {
+    switch (explorer) {
       case 'fallout':
         return research({ center: CANADA_CENTER, zoom: 3.3 }, [
           {

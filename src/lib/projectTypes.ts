@@ -10,7 +10,7 @@ import type { ProjectGlobeMap } from './mapApps/projectMaps'
  * workspace, and the Index Lab. Static packages live in public/data/projects/*.json;
  * user-imported and lab-exported packages persist in localStorage with `local: true`.
  */
-export const RESEARCH_MAPS = ['fallout', 'msp', 'climate-vulnerability', 'wait-times'] as const
+export const RESEARCH_MAPS = ['bc-power', 'fallout', 'msp', 'climate-vulnerability', 'wait-times'] as const
 export type ProjectKind = 'map-story' | 'raster-story' | 'index-preset' | 'research-pack'
 export type ProjectTheme = 'cyan' | 'amber' | 'emerald' | 'blue' | 'slate'
 
