@@ -14,14 +14,16 @@ import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { TileBarePane, TilePane } from '@/components/ui/tiled-workspace'
+import { cn } from '@/lib/utils'
 import type { Storey } from '../../mapFloors'
 import { coloursFor } from '../colourings'
 import { FixForm } from '../FixForm'
-import type { HandDraft } from '../handPlacing'
+import { lookingNorth, type HandDraft } from '../handPlacing'
 import { floorOf, levelName, levels, type LibraryPhoto, type PhotoLevel } from '../library'
 import { AskSomeone } from '../PlaceByHand'
 import { serverAt } from '../photoServer'
@@ -131,6 +133,11 @@ function Desk({
   const full = useFullPhoto(photo?.id)
   const url = photo && (full ?? urls.get(photo.id))
   const { answer, asPlaced } = useAnswer(photo, placing, ground)
+  /** To compare with the model, where only its place is known. */
+  const north = useMemo(
+    () => (photo && answer ? lookingNorth(photo, answer.draft, ground) : undefined),
+    [photo, answer, ground],
+  )
   const correction = useCorrection(photo, change)
   const placingNow = step === 'place'
   const busy = !!reading || search.looking !== undefined
@@ -240,12 +247,7 @@ function Desk({
           ? 'Save or undo first: a place that is not saved yet would be lost.'
           : 'Its picture is not here.',
     },
-    beside: {
-      pressed: beside,
-      disabled: !beside && !asPlaced?.camera,
-      reason: 'It needs a place and a direction first.',
-      shortcut: shortcut('beside'),
-    },
+    beside: { ...none, disabled: !beside && !photo, pressed: beside, shortcut: shortcut('beside') },
     keys: {},
   }
   useKeyPresses(keys, (id) => {
@@ -402,7 +404,8 @@ function Desk({
         views={{
           photo: beside ? (
             <BesidePane
-              photo={asPlaced}
+              photo={north ?? asPlaced}
+              undirected={!!north}
               photos={photos}
               count={count}
               url={url}
@@ -449,7 +452,7 @@ function Desk({
                   <div className="absolute left-2 top-2 z-10">
                     <StyledSelect
                       aria-label="Floor on the map"
-                      className="h-8 w-32 bg-background text-xs shadow-sm"
+                      className={cn(FORM_INPUT_CLASS, 'h-8 w-32 py-1 shadow-sm md:text-xs')}
                       value={floor ?? 'outdoors'}
                       disabled={!viewing && (busy || checked)}
                       onChange={(event) => setFloor(event.target.value as PhotoLevel)}

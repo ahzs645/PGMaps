@@ -94,6 +94,16 @@ function heightAt(photo: LibraryPhoto, { lng, lat }: Place, level: PhotoLevel | 
   return known.altitudeMeters + (here != null && there != null ? here - there : 0)
 }
 
+/**
+ * The photo as it would look north from its place, to turn it against the model from there. Only of one whose place is
+ * known and whose direction is not, and never kept: it is the turning that says which way it looks.
+ */
+export function lookingNorth(photo: LibraryPhoto, draft: HandDraft, ground?: Ground): LibraryPhoto | undefined {
+  if (draft.bearing !== undefined) return
+  const patch = handPatch(photo, { ...draft, bearing: 0 }, ground)
+  return patch?.camera && { ...photo, ...patch }
+}
+
 /** What is kept of an answer. Nothing while it has no place. */
 export function handPatch(
   photo: LibraryPhoto,

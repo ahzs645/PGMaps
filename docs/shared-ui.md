@@ -1512,6 +1512,8 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   all content and skips empty rows (keeping zero). Both share the themed surface,
   padding, border, shadow and wrapping. `.mapcn-tooltip` removes MapLibre's own
   chrome, so bare HTML there has no card. `MarkerTooltip` uses this surface too.
+  In a map that is a tile or a small panel, put `<HoverCardsOverTheEdge />` (`over-the-edge.tsx`) inside `<Map>`: the
+  cards of its layers then lie over whatever is beside the map and stay in the window, where the tile would cut them off.
 - Phone peek text: `mobilePeekTitle` / `mobilePeekSubtitle` on
   `MapSectionLayout`, parts separated with `·`.
 - Icon markers: `MapIconButton` (`map-icon-button.tsx`) is the square button a

@@ -5203,6 +5203,8 @@ from another. The panels can be resized, hidden or made full screen, and **View*
   photo map), and stays on from photo to photo. The model stands where the answer has the photo, before that is saved: drag the dot,
   choose a floor, turn either picture or take the place of a photo around it, and see at once whether they agree. **Undo** goes back to
   what is saved. **Save and next** keeps it. A camera that a match found keeps its lens, its crop and its height over the ground.
+  It opens for every photo. One of which only the area is known has the model look north from there (`lookingNorth` in
+  `handPlacing.ts`), and says so; nothing of that is kept until someone turns it. One with no place asks for that first.
 - **I checked this place** is on _Place_ too. A checked photo does not move until the tick is taken back.
 - **The table decides what comes next.** Search or sort it, and **Previous**, **Next** and **Save and next** follow what it shows. With the
   table hidden they follow the list.

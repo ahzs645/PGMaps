@@ -9,6 +9,7 @@ import {
   draftOf,
   findPlaces,
   handPatch,
+  lookingNorth,
   movedTo,
   nextOf,
   waiting,
@@ -89,6 +90,13 @@ describe('what is kept', () => {
     const kept = handPatch(old('a', { spot: at }), { id: 'a', at, level: 'outdoors', bearing: 90 }, () => 765)
     expect(kept).toMatchObject({ check: 'rough', camera: { ...at, bearing: 90, altitudeMeters: 766.6, hfov: 65 } })
     expect(kept?.spot).toBeUndefined()
+  })
+  it('can be looked at from its place before its direction is known, and keeps none from that', () => {
+    const area = old('a', { spot: at, level: 'outdoors' })
+    expect(lookingNorth(area, draftOf(area), () => 765)?.camera).toMatchObject({ ...at, bearing: 0, pitch: 0 })
+    expect(stateOf({ ...area, ...handPatch(area, draftOf(area)) })).toBe('area')
+    expect(lookingNorth(old('a'), { id: 'a' })).toBeUndefined()
+    expect(lookingNorth(old('a', { camera }), draftOf(old('a', { camera })))).toBeUndefined()
   })
   it('is nothing without a place, and only the words where the place did not change', () => {
     expect(handPatch(old('a'), { id: 'a', title: 'A hall' })).toBeUndefined()

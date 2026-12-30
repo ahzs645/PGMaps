@@ -15,6 +15,7 @@ import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { MapKeyboardPlacement, MapSketchDraft } from '@/components/ui/map-sketch'
 import { MapTurnHandle } from '@/components/ui/map-turn-handle'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
+import { HoverCardsOverTheEdge } from '@/components/ui/over-the-edge'
 import { useRead } from '@/lib/state/web/hooks'
 import { appendSketchPoint, canFinishSketch, removeSketchVertex } from '@/lib/geo/mapSketch'
 import { viewerArcPoint, viewerConeFeatures } from '@/lib/geo/viewerCone'
@@ -441,6 +442,7 @@ export function PhotoLibraryMap({
         </MapControls>
       }
     >
+      <HoverCardsOverTheEdge />
       <SatelliteImagery visible={base === 'satellite'} />
       {base === 'map' && (
         <>

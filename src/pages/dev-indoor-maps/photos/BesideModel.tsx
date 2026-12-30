@@ -121,6 +121,8 @@ export interface BesideProps {
   photo: LibraryPhoto
   /** Its small picture. */
   url?: string
+  /** Its place is known and its direction is not: the camera looks north, until someone turns it. */
+  undirected?: boolean
   /** Its camera is not to be turned. */
   locked: boolean
   /** Over the map, in a window as large as the screen has room for, or in a panel of the workplace, which has its own title bar. */
@@ -159,6 +161,7 @@ export interface BesideProps {
 export function BesideModel({
   photo,
   url,
+  undirected,
   locked,
   place,
   steps,
@@ -263,7 +266,8 @@ export function BesideModel({
         toSeen: (at: Share) => seenShare(pose, camera, at),
       }),
     spotsOf: (points) => {
-      if (!pose || !picture || !camera) return {}
+      // From a direction that nobody gave, a drawing is on nothing of the model.
+      if (!pose || !picture || !camera || undirected) return {}
       const { stage } = picture
       stage.show(indoors)
       const found = spotsAt(
@@ -337,15 +341,17 @@ export function BesideModel({
   )
 
   const note = !camera ? 'This photo has no direction yet. Place it on the map to see the model from there.' : waiting
-  const hint = lining
-    ? 'Drag either picture until the model is where the panorama has it.'
-    : pano
-      ? 'Drag either picture to look around. The model turns with you.'
-      : locked
-        ? 'A person checked this place, so it does not turn.'
-        : touch
-          ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
-          : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
+  const hint = undirected
+    ? 'Which way it looks is not known, so the model looks north from its place. Drag either picture until the two agree, then save.'
+    : lining
+      ? 'Drag either picture until the model is where the panorama has it.'
+      : pano
+        ? 'Drag either picture to look around. The model turns with you.'
+        : locked
+          ? 'A person checked this place, so it does not turn.'
+          : touch
+            ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
+            : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
   const name = photo.title ?? photo.name
   const inPane = place === 'pane'
   const inWindow = place === 'window'
