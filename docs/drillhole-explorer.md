@@ -350,3 +350,17 @@ the open hole share one bar; what colours the map is in the map's own title bar.
   colours and marked depth the panes share live in `useHoles.ts`. The table is
   `BcerTable`.
 - URL: `view` (`reports` or `coal`; holes otherwise) and `hole`, the record's id.
+
+### Opt-in streamed catalog preview
+
+The package gate also offers a **streamed catalog preview**. PGMaps ships no catalog URL or drillhole data: enter a manifest URL on an authorized HTTPS host (local HTTP loopback is allowed for development). It does not replace the existing ZIP package or its analysis tools. The preview opens the manifest and a checksum-verified collar marker file, then requests one checksum-verified detail shard when a collar is selected. Recent shards stay in a bounded session cache; immutable HTTP caching may also serve them offline. The preview retains source table IDs and row locators, not the full source evidence or calculated analyses.
+
+For an authorized local projection directory with metadata, `markers.json` and `shards/000.json` through the occupied ID-modulo-256 shards, prepare a new **private** staging directory:
+
+```sh
+node scripts/drillholes/prepare-streamed-catalog.mjs /path/to/projection /path/to/new-private-staging
+```
+
+This creates a versioned `pgmaps-drillhole-stream-v1` manifest with the release ID, three source-table IDs, declared collar count and each file's byte count and SHA-256. Each marker is `[id, report, lon, lat, lengthM, type, assayCount, logCount, sourceRowid]`; each shard maps a collar ID to `{ c, a, g }` where `c` equals its marker, `a` contains `[fromM,toM,Au,Ag,Cu,Mo,Zn,Pb,sourceRowid]`, and `g` contains `[fromM,toM,group,unit,sourceRowid]`. Nulls are retained, and source numerical values are not normalized by the preview. Original tabular/geometry data remains authoritative.
+
+For the small JSON assets, a static host can return complete files; no metered data API or byte-range serving is necessary. Larger PMTiles/COGs require a separate range-capable origin with explicit access and cost controls. Do not publish source data or derived projections until the right to redistribute is verified. The preview does not deploy any hosting or Cloudflare budget controls.
