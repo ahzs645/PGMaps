@@ -88,12 +88,12 @@ function Section({ selected, events, map, select, radius }: Focus) {
                 cy={y(depth)}
                 r={focus ? 6 : Math.max(3, (event.radius ?? 4) * 0.65)}
                 fill={event.color}
-                stroke={focus ? 'white' : '#071321'}
+                stroke={focus ? 'hsl(var(--foreground))' : 'hsl(var(--card))'}
                 strokeWidth={focus ? 2 : 1}
                 role={focus ? 'img' : 'button'}
                 aria-label={label}
                 tabIndex={focus || dots.length > 30 ? undefined : 0}
-                className={focus ? '' : 'cursor-pointer hover:stroke-white focus:stroke-white'}
+                className={focus ? '' : 'cursor-pointer hover:stroke-foreground focus:stroke-foreground'}
                 onClick={focus ? undefined : () => choose(event)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -160,7 +160,7 @@ function FaultSections({ map, showFaults, faults, updateProfile }: Focus) {
         (!faults ? (
           <p>Reading USGS fault sections…</p>
         ) : faults === 'error' ? (
-          <p className="text-amber-300">Fault sections unavailable. Toggle to retry.</p>
+          <p className="text-warning">Fault sections unavailable. Toggle to retry.</p>
         ) : (
           <div className="space-y-1">
             <p className="text-foreground">
@@ -268,7 +268,7 @@ function EventReport(props: Focus) {
         (!shake ? (
           <p>Reading USGS intensity…</p>
         ) : shake === 'error' ? (
-          <p className="text-amber-300">USGS intensity data unavailable.</p>
+          <p className="text-warning">USGS intensity data unavailable.</p>
         ) : (
           <div className="space-y-1">
             {bands?.length ? <MapSteppedLegend bands={bands} /> : <p>No intensity lines in this product.</p>}
@@ -292,7 +292,7 @@ function EventReport(props: Focus) {
         (!boundaries ? (
           <p>Reading boundary lines…</p>
         ) : boundaries === 'error' ? (
-          <p className="text-amber-300">Plate boundaries unavailable.</p>
+          <p className="text-warning">Plate boundaries unavailable.</p>
         ) : (
           <div className="space-y-1">
             {plate && (

@@ -66,7 +66,7 @@ export function StormControls({ settings: rawSettings, volume, onChange }: Storm
                 : 'Heights above the radar antenna. Beam gaps and the upper grid limit can hide higher echoes.'}
           </p>
           {estimated && volume.estimate.missingRates > 0 && (
-            <p className="text-[11px] leading-relaxed text-amber-400">
+            <p className="text-[11px] leading-relaxed text-warning">
               {volume.estimate.missingRates === volume.width * volume.height
                 ? 'No precipitation rates for this step. Only the cloud cover can be shown.'
                 : `Missing rates in ${volume.estimate.missingRates} of ${volume.width * volume.height} cells. These cells have no echo estimate.`}
@@ -355,7 +355,7 @@ export function StormControls({ settings: rawSettings, volume, onChange }: Storm
         </div>
       )}
       {upper === null && (
-        <p className="text-[11px] leading-relaxed text-amber-400">
+        <p className="text-[11px] leading-relaxed text-warning">
           The wind profile for flight is unavailable. {satellite && 'GOES cloud tops remain available.'}
         </p>
       )}

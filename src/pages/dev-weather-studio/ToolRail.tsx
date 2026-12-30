@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useHorizontalWheel } from '@/components/ui/horizontal-scroll'
+import { useScrollEdges } from '@/hooks/useScrollEdges'
 
 type Props = {
   label: string
@@ -15,24 +16,7 @@ type Props = {
 export function ToolRail({ label, hidden, expanded, selected, children }: Props) {
   const strip = useRef<HTMLDivElement>(null)
   useHorizontalWheel(strip)
-  const [left, showLeft] = useState(false)
-  const [right, showRight] = useState(false)
-  useEffect(() => {
-    const el = strip.current
-    if (!el) return
-    const measure = () => {
-      showLeft(el.scrollLeft > 2)
-      showRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    if (el.firstElementChild) observer.observe(el.firstElementChild)
-    el.addEventListener('scroll', measure, { passive: true })
-    return () => {
-      el.removeEventListener('scroll', measure)
-      observer.disconnect()
-    }
-  }, [])
+  const { previous, next } = useScrollEdges(strip)
   useEffect(() => {
     if (!hidden)
       strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
@@ -42,12 +26,12 @@ export function ToolRail({ label, hidden, expanded, selected, children }: Props)
       <div ref={strip} className="ws-toolstrip">
         {children}
       </div>
-      {left && (
+      {previous && (
         <span className="ws-rail-edge ws-rail-left" aria-hidden="true">
           <ChevronLeft size={16} />
         </span>
       )}
-      {right && (
+      {next && (
         <span className="ws-rail-edge ws-rail-right" aria-hidden="true">
           <ChevronRight size={16} />
         </span>

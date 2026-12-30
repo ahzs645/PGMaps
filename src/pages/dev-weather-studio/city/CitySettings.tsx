@@ -1,3 +1,4 @@
+import { withBase } from '@/lib/dataUrl'
 import { Activity, CloudRain, Layers, MapPin, Moon, Sun, Video, Wind } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
@@ -41,7 +42,7 @@ export function SiteChoice({
           size="sm"
           variant="outline"
           aria-pressed={l.lng === location.lng && l.lat === location.lat}
-          className="w-full justify-start aria-pressed:border-cyan-300/60 aria-pressed:text-cyan-200"
+          className="w-full justify-start aria-pressed:border-primary aria-pressed:bg-accent"
           onClick={() => onChange({ ...l })}
         >
           <MapPin />
@@ -65,7 +66,7 @@ export function SiteChoice({
 export function siteCredit(site: CitySite) {
   return site.features.credit + ' · ' + site.terrain.credit
 }
-export const licence = import.meta.env.BASE_URL + 'weather-studio/cities/README.txt'
+export const licence = withBase('/weather-studio/cities/README.txt')
 export function SiteNotes({ site }: { site: CitySite }) {
   const { buildings, credit } = site.features
   const city = credit.includes('City of Prince George')
@@ -211,7 +212,7 @@ export function CitySettings({ s, update, frame, night, showField, onNight, onFi
         trailing={showField ? 'On' : 'Off'}
         onClick={() => onField(!showField)}
       />
-      <p className="text-amber-100/90">
+      <p className="text-warning">
         {s.mode === 'wind'
           ? 'Illustrative horizontal flow. No turbulence, wakes or terrain effects.'
           : s.mode === 'rain'

@@ -121,13 +121,7 @@ export default function CityView({ onView, point }: Props) {
   }, [present, root])
 
   return (
-    <div
-      ref={setRoot}
-      className="weather-studio dark ws-city"
-      data-panel={open}
-      data-present={present}
-      data-view="city"
-    >
+    <div ref={setRoot} className="weather-studio ws-city" data-panel={open} data-present={present} data-view="city">
       {!present && (
         <header className="ws-header">
           <ViewSwitch view="city" onView={onView} busy={busy} />
@@ -224,7 +218,7 @@ export default function CityView({ onView, point }: Props) {
           if (mobile() && open && !present && e.target.matches(':focus-visible')) setOpen(false)
         }}
       >
-        <div className="ws-city-stage" data-mode={s.mode} data-plan={plan}>
+        <div className="ws-city-stage dark" data-mode={s.mode} data-plan={plan}>
           <span className="sr-only ws-city-reading-status" role="status" aria-atomic="true">
             {reading && <span key={reading.id}>{reading.text}</span>}
           </span>

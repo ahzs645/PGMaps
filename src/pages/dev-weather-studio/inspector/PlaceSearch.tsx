@@ -98,8 +98,8 @@ export function PlaceSearch({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pick(index)}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded px-2 py-2 hover:bg-white/5 touch:min-h-10',
-                  selected === index && 'bg-white/10 text-[var(--ws-accent)]',
+                  'flex cursor-pointer items-center gap-2 rounded px-2 py-2 hover:bg-accent/60 touch:min-h-10',
+                  selected === index && 'bg-accent text-[var(--ws-accent)]',
                 )}
               >
                 <MapPin aria-hidden="true" className="size-3.5 shrink-0" />

@@ -47,7 +47,7 @@ export function showStationCard(
     s,
     {
       eyebrow: (
-        <span className={snapshot || stale ? 'text-amber-300' : ''}>
+        <span className={snapshot || stale ? 'text-warning' : ''}>
           {source} · {s.id}
         </span>
       ),

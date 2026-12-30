@@ -36,6 +36,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { MapSidebarShell } from '@/components/ui/map-panels'
@@ -147,6 +148,7 @@ export function ViewActions({
       <Button variant="ghost" size="icon" title="Sources and help" aria-label="Sources and help" onClick={onInfo}>
         <CircleHelp />
       </Button>
+      <ThemeModeButton />
       {document.fullscreenEnabled && (
         <Button
           className="ws-fullscreen"
@@ -228,7 +230,6 @@ export function Header({
           title="Weather scenes"
           subtitle="Choose a scene to replace the current layers and camera."
           portalContainer={container}
-          theme="dark"
           onClose={() => setShowScenes(false)}
         >
           <SceneChooser actions={library} onClose={() => setShowScenes(false)}>
@@ -703,7 +704,7 @@ export function Help({
   onClose: () => void
 }) {
   return (
-    <DialogShell title="Sources and controls" theme="dark" portalContainer={container} onClose={onClose}>
+    <DialogShell title="Sources and controls" portalContainer={container} onClose={onClose}>
       <div className="ws-help">
         <h2>
           <Database /> Active layers

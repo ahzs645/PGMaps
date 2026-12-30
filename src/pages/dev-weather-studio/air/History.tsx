@@ -6,8 +6,8 @@ import { tickIndexes } from '../time'
 import { stationPm25, type SmokeRun } from './cams'
 import { loadHistory, utc, type AirStation } from './stations'
 
-const observed = { id: 'pm25', label: 'Observed', color: '#62dce6' }
-const model = { id: 'cams', label: 'CAMS estimate', color: '#ffbd74' }
+const observed = { id: 'pm25', label: 'Observed', color: 'var(--ws-cyan)' }
+const model = { id: 'cams', label: 'CAMS estimate', color: 'var(--ws-amber)' }
 
 /** Mounted only after a station and its history have been explicitly selected. */
 export default function History({ station, smoke }: { station: AirStation; smoke?: SmokeRun }) {

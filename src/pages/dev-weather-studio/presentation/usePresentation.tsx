@@ -99,12 +99,7 @@ export function usePresentation(options: PresentationOptions) {
 
   const controls = (
     <div data-weather-presentation-controls="">
-      <Button
-        size="sm"
-        className="w-full bg-[var(--ws-accent)] text-slate-950 hover:bg-cyan-200"
-        disabled={needsProfile}
-        onClick={options.onPresent}
-      >
+      <Button size="sm" className="w-full" disabled={needsProfile} onClick={options.onPresent}>
         <Presentation /> Present this scene
       </Button>
       <SidebarSection className={section} headingLevel={3} title="On screen">

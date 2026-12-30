@@ -47,14 +47,14 @@ function HistoryBars({ readings, index }: { readings: Reading[]; index: Index })
         ))}
         {readings.map(({ label, value }, i) => (
           <g key={label} transform={`translate(${29 + i * step} 0)`}>
-            {i === selected && <rect width={step} height="78" rx="3" fill="white" opacity="0.15" />}
+            {i === selected && <rect width={step} height="78" rx="3" fill="currentColor" opacity="0.15" />}
             {value !== null && (
               <rect
                 x={inset}
                 y={Math.min(y(value), base)}
                 width={step - 2 * inset}
                 height={Math.max(1, Math.abs(y(value) - base))}
-                fill={absolute ? 'var(--ws-accent)' : value > 0 ? '#ff997d' : value < 0 ? '#65bcff' : 'var(--ws-dim)'}
+                fill={absolute ? 'var(--ws-accent)' : value > 0 ? '#e5704f' : value < 0 ? '#3d93dd' : 'var(--ws-dim)'}
               />
             )}
             <rect className="cursor-pointer" width={step} height="78" fill="transparent" onClick={() => select(i)}>

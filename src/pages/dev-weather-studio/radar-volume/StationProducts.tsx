@@ -64,7 +64,7 @@ function Snapshot({ scan, reference, warning }: StationPair) {
           setPoint(null)
         }}
       />
-      <div className="relative rounded-md bg-slate-950/70 text-[11px]">
+      <div className="dark relative rounded-md bg-slate-950 text-[11px] text-foreground">
         <canvas
           ref={canvas}
           width={size}

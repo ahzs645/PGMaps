@@ -205,7 +205,7 @@ export function Readout({
           valueClassName: 'text-[13px] font-semibold',
           onToggle: available.includes(key) ? () => onFieldChange(key) : undefined,
           pressed: key === shown,
-          pressedClassName: 'border-[var(--ws-accent)] bg-cyan-400/10',
+          pressedClassName: 'border-[var(--ws-accent)] bg-primary/10',
           toggleLabel: 'Graph ' + measureName(key, series),
         }))}
       />

@@ -63,6 +63,7 @@ export function DepthProfile({ depth, color }: { depth: number; color: string })
       <div className="space-y-2 p-2 pt-0">
         <svg
           viewBox="0 0 250 120"
+          className="rounded bg-[#0a111b]"
           role="img"
           aria-label={`Focus at ${depth} km deep. Example receiver ${km} km from the epicentre.`}
         >

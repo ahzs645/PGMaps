@@ -32,8 +32,8 @@ const StationHistory = memo(function StationHistory({ station, smoke }: { statio
         <div className="space-y-0.5 text-[11px] leading-4">
           <p className="text-muted-foreground">{utc(station.observed)} · µg/m³</p>
           <p className="flex flex-wrap gap-x-3 tabular-nums">
-            <span className="text-[#62dce6]">Observed {station.pm25.toFixed(1)}</span>
-            <span className="text-[#ffbd74]">
+            <span className="text-[var(--ws-cyan)]">Observed {station.pm25.toFixed(1)}</span>
+            <span className="text-[var(--ws-amber)]">
               CAMS {smoke?.replay ? 'replay' : 'estimate'} {comparison.toFixed(1)}
             </span>
           </p>
@@ -195,9 +195,7 @@ export function useAirStations({ map, enabled, time, smoke }: AirOptions) {
           </SelectField>
           {current && (
             <div className="space-y-2 rounded-md border p-2 min-[840px]:hidden">
-              <p
-                className={feed.snapshot || isStale(current.observed, now) ? 'text-amber-300' : 'text-muted-foreground'}
-              >
+              <p className={feed.snapshot || isStale(current.observed, now) ? 'text-warning' : 'text-muted-foreground'}>
                 {feed.snapshot ? 'Archived' : isStale(current.observed, now) ? 'Stale' : 'Observed'} ·{' '}
                 {utc(current.observed)}
               </p>

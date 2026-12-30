@@ -324,7 +324,7 @@ export default function DevWeatherStudio() {
     return (
       <Suspense
         fallback={
-          <div className="weather-studio dark">
+          <div className="weather-studio">
             <span role="status" className="col-span-full self-center text-center">
               Loading 3D city…
             </span>
@@ -336,7 +336,7 @@ export default function DevWeatherStudio() {
     )
   const ratio = presenting ? presentation.aspectRatio : undefined
   return (
-    <div ref={setRoot} className="weather-studio dark" data-panel={open} data-present={presenting} data-view={view}>
+    <div ref={setRoot} className="weather-studio" data-panel={open} data-present={presenting} data-view={view}>
       {!presenting && (
         <Header
           view={view}
@@ -396,7 +396,7 @@ export default function DevWeatherStudio() {
           if (open && !presenting && compact() && event.target.matches(':focus-visible')) setOpen(false)
         }}
       >
-        <div className="ws-stage-area">
+        <div className="ws-stage-area dark">
           <div
             className="ws-stage"
             style={

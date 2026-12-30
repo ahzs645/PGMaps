@@ -148,11 +148,7 @@ export function CapturePanel({
           Move the window to another display or capture it in OBS. Silent, up to 1080p at 15 fps. Keep this tab visible.
         </p>
       )}
-      {capture.error && (
-        <InlineAlert tone="error" className="text-red-200">
-          {capture.error}
-        </InlineAlert>
-      )}
+      {capture.error && <InlineAlert tone="error">{capture.error}</InlineAlert>}
       {legendNote && <InlineAlert>{legendNote}</InlineAlert>}
       <p id={status} className="text-[11px] leading-4 text-muted-foreground" role="status">
         {captureStatus(capture)}
@@ -185,11 +181,7 @@ export function CameraPanel({ camera, ready, done }: CameraControls) {
         </TextButton>
       }
     >
-      {camera.error && (
-        <InlineAlert tone="error" className="text-red-200">
-          {camera.error}
-        </InlineAlert>
-      )}
+      {camera.error && <InlineAlert tone="error">{camera.error}</InlineAlert>}
       {camera.stops.length > 0 && (
         <>
           <div className="flex items-center gap-1">

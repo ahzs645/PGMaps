@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ChevronDown, Pause, Play, Repeat, Clock3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/form-field'
+import { useElementSize } from '@/hooks/useElementSize'
 import { timeLabel, dateLabel, progressIndex, tickIndexes, type TimeZone } from './time'
 
 type TimelineProps = {
@@ -21,10 +22,6 @@ type TimelineProps = {
   hidden: boolean
 }
 
-function trackCapacity(el: HTMLElement) {
-  return Math.max(2, Math.floor(el.clientWidth / 98))
-}
-
 function Track({
   times,
   zone,
@@ -33,13 +30,9 @@ function Track({
   daily,
 }: Pick<TimelineProps, 'times' | 'zone' | 'index' | 'onSeek' | 'daily'>) {
   const ref = useRef<HTMLDivElement>(null)
-  const [capacity, setCapacity] = useState(6)
-  useEffect(() => {
-    const el = ref.current!
-    const observer = new ResizeObserver(() => setCapacity(trackCapacity(el)))
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
+  // About 98 px a label.
+  const { width } = useElementSize(ref, { initial: { width: 588, height: 0 } })
+  const capacity = Math.max(2, Math.floor(width / 98))
   const last = times.length - 1
   const ticks = tickIndexes(times.length, capacity, true)
   const pct = last > 0 ? (index / last) * 100 : 0

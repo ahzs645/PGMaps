@@ -64,9 +64,14 @@ function MarineReadings({ series, time }: { series: MarineSeries; time: number |
           const h = (53 * value) / top
           return (
             <g key={times[i]} transform={'translate(' + (27 + step * i) + ' 0)'}>
-              {i === index && <rect y="3" width={step} height="59" fill="white" opacity=".2" />}
+              {i === index && <rect y="3" width={step} height="59" fill="currentColor" opacity=".15" />}
               {Number.isFinite(value) && (
-                <rect y={61 - h} width={step - 1} height={h} fill={i === index ? '#ffc56d' : 'var(--ws-accent)'} />
+                <rect
+                  y={61 - h}
+                  width={step - 1}
+                  height={h}
+                  fill={i === index ? 'var(--ws-amber)' : 'var(--ws-accent)'}
+                />
               )}
               <rect width={step} height="65" fill="transparent" className="cursor-pointer" onClick={() => select(i)}>
                 <title>

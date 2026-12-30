@@ -83,7 +83,7 @@ function OrbitPlot({
   }
   return (
     <div className="space-y-2">
-      <div className="relative h-[clamp(260px,48dvh,460px)] overflow-hidden rounded-xl border border-border">
+      <div className="dark relative h-[clamp(260px,48dvh,460px)] overflow-hidden rounded-xl border border-border bg-[#0a111b]">
         <canvas
           ref={canvas}
           tabIndex={0}
@@ -168,7 +168,6 @@ export default function EarthquakeVolume({ map, focus, events, windowLabel, radi
       title="3D earthquake view"
       subtitle={focus.title}
       context={focus.subtitle}
-      theme="dark"
       portalContainer={map?.getContainer().closest<HTMLElement>('.weather-studio')}
       size="xl"
       onClose={onClose}

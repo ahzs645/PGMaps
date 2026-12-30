@@ -1,5 +1,42 @@
-/* Weather Studio owns its viewport. Palette overrides stay inside this workspace. */
+/* Weather Studio owns its viewport. Its bars and panels take the site's colours (Appearance and the
+   light or dark scheme); only the picture has a palette of its own, further down. */
 .weather-studio {
+  --ws-bg: hsl(var(--background));
+  --ws-panel: hsl(var(--card));
+  --ws-raised: hsl(var(--secondary));
+  --ws-line: hsl(var(--border));
+  --ws-text: hsl(var(--foreground));
+  --ws-dim: hsl(var(--muted-foreground));
+  --ws-accent: hsl(var(--primary));
+  /* Text and chart inks for a pair of series and a third state, dark enough for a light panel. */
+  --ws-cyan: #0e7490;
+  --ws-amber: #b45309;
+  --ws-violet: #7e22ce;
+  --ws-top: 60px;
+  --ws-nav: 76px;
+  --ws-panel-width: 320px;
+  position: relative;
+  height: 100%;
+  width: 100%;
+  display: grid;
+  overflow: hidden;
+  background: var(--ws-bg);
+  color: var(--ws-text);
+  grid-template-rows: var(--ws-top) minmax(0, 1fr);
+  grid-template-columns: var(--ws-nav) var(--ws-panel-width) minmax(0, 1fr);
+  grid-template-areas: 'bar bar bar' 'tools side workspace';
+  line-height: 1.45;
+  font-size: 13px;
+  isolation: isolate;
+}
+.dark .weather-studio {
+  --ws-cyan: #62dce6;
+  --ws-amber: #ffc56d;
+  --ws-violet: #d2b2ff;
+}
+/* The picture stays dark whatever the site's scheme: weather ramps, isobars and labels are tuned for it. */
+.ws-stage-area,
+.ws-city-stage {
   --ws-bg: #0a111b;
   --ws-panel: #101b28;
   --ws-raised: #192837;
@@ -25,29 +62,17 @@
   --input: 210 26% 26%;
   --ring: var(--primary);
   --destructive: 353 98% 77%;
-  --ws-top: 60px;
-  --ws-nav: 76px;
-  --ws-panel-width: 320px;
+  --ws-cyan: #62dce6;
+  --ws-amber: #ffc56d;
+  --ws-violet: #d2b2ff;
   color-scheme: dark;
-  position: relative;
-  height: 100%;
-  width: 100%;
-  display: grid;
-  overflow: hidden;
-  background: var(--ws-bg);
   color: var(--ws-text);
-  grid-template-rows: var(--ws-top) minmax(0, 1fr);
-  grid-template-columns: var(--ws-nav) var(--ws-panel-width) minmax(0, 1fr);
-  grid-template-areas: 'bar bar bar' 'tools side workspace';
-  line-height: 1.45;
-  font-size: 13px;
-  isolation: isolate;
 }
 .weather-studio [hidden] {
   display: none !important;
 }
 .weather-studio [data-warning='true'] {
-  color: #ffd593;
+  color: hsl(var(--warning-foreground));
 }
 .weather-studio :focus-visible {
   outline: 2px solid var(--ws-accent);
@@ -82,7 +107,7 @@
   gap: 12px;
   padding: 0 18px;
   border-bottom: 1px solid var(--ws-line);
-  background: #0d1723;
+  background: var(--ws-panel);
 }
 .ws-brand,
 .ws-brand a,
@@ -107,7 +132,7 @@
   stroke-width: 1.8;
 }
 .ws-brand strong {
-  border-left: 1px solid #364659;
+  border-left: 1px solid var(--ws-line);
   padding-left: 14px;
   line-height: 20px;
   font-weight: 580;
@@ -129,7 +154,7 @@
   width: 13px;
 }
 .ws-views[role='group'] {
-  background: #09111b;
+  background: var(--ws-raised);
   border: 1px solid var(--ws-line);
   padding: 3px;
   gap: 2px;
@@ -145,23 +170,23 @@
   height: 16px;
 }
 .ws-views[role='group'] button[aria-pressed='true'] {
-  background: #203747;
+  background: hsl(var(--accent));
   color: var(--ws-accent);
-  box-shadow: inset 0 0 0 1px #335869;
+  box-shadow: inset 0 0 0 1px var(--ws-line);
 }
 .ws-rail {
   grid-area: tools;
   position: relative;
   overflow: hidden;
   border-right: 1px solid var(--ws-line);
-  background: #0d1723;
+  background: var(--ws-panel);
   z-index: 9;
 }
 .ws-toolstrip {
   width: 100%;
   height: 100%;
   overflow: auto;
-  scrollbar-width: none;
+  --overlay-scrollbar: none;
 }
 .ws-rail-edge {
   display: none;
@@ -197,12 +222,12 @@
   stroke-width: 1.7;
 }
 .ws-rail [role='tab']:hover {
-  color: #fff;
-  background: #182737;
+  color: var(--ws-text);
+  background: var(--ws-raised);
 }
 .ws-rail[data-expanded='true'] [role='tab'][aria-selected='true'] {
   color: var(--ws-accent);
-  background: #143442;
+  background: hsl(var(--accent));
 }
 .ws-rail [role='tab'][data-enabled='yes']::before {
   position: absolute;
@@ -248,8 +273,6 @@
 }
 .ws-scroll {
   padding: 16px;
-  scrollbar-width: thin;
-  scrollbar-color: #34495d transparent;
   overscroll-behavior: contain;
 }
 .ws-scroll input[type='range'] {
@@ -269,7 +292,7 @@
   width: 100%;
   min-width: 0;
   font-size: 13px;
-  border: 1px solid #36485a;
+  border: 1px solid var(--ws-line);
   background: var(--ws-raised);
   padding: 8px;
   border-radius: 6px;
@@ -492,6 +515,7 @@
 }
 .ws-ramp > span {
   position: absolute;
+  white-space: nowrap;
   transform: translateX(-50%);
   top: 12px;
 }
@@ -598,7 +622,7 @@
   border-radius: 10px;
 }
 .ws-scene:hover {
-  border-color: #389cac;
+  border-color: hsl(var(--ring));
   background: var(--ws-raised);
 }
 .ws-scene svg:first-child {
@@ -628,7 +652,7 @@
   align-items: center;
   column-gap: 18px;
   min-height: 85px;
-  background: #101b28;
+  background: var(--ws-panel);
   padding: 10px 20px;
   border-top: 1px solid var(--ws-line);
   font-variant-numeric: tabular-nums;
@@ -645,7 +669,7 @@
 .ws-transport button {
   width: 28px;
   height: 34px;
-  color: #c5d6e4;
+  color: var(--ws-text);
 }
 .ws-transport button[aria-pressed='true'] {
   color: var(--ws-accent);
@@ -714,11 +738,17 @@
   width: 100%;
   height: 100%;
 }
-.ws-speed {
-  width: 52px;
-  padding-left: 3px;
+/* Wide enough for 0.25×, whatever the transport's other buttons take. */
+.ws-transport .ws-speed[type='button'] {
+  width: 58px;
+  gap: 3px;
+  padding-inline: 4px;
   color: var(--ws-text);
   font-size: 12px;
+}
+.ws-speed svg {
+  width: 13px;
+  height: 13px;
 }
 .ws-counter {
   font-size: 11px;
@@ -740,7 +770,7 @@
 }
 .ws-trough {
   position: relative;
-  background: #405164;
+  background: var(--ws-line);
   height: 4px;
   border-radius: 5px;
   margin: 10px 0 8px;
@@ -754,7 +784,7 @@
   position: absolute;
   width: 1px;
   height: 5px;
-  background: #a2b9c9;
+  background: var(--ws-dim);
   top: 6px;
   opacity: 0.5;
 }
@@ -781,7 +811,7 @@
   height: 16px;
   border-radius: 50%;
   background: var(--ws-accent);
-  border: 3px solid #ebffff;
+  border: 3px solid hsl(var(--background));
   box-shadow: 0 1px 5px #0b172d;
 }
 .ws-trough input::-moz-range-thumb {
@@ -790,7 +820,7 @@
   height: 16px;
   border-radius: 50%;
   background: var(--ws-accent);
-  border: 3px solid #ebffff;
+  border: 3px solid hsl(var(--background));
 }
 .ws-track-labels {
   position: relative;
@@ -804,7 +834,7 @@
   transform: translateX(-50%);
 }
 .ws-track-labels button span {
-  color: #e1eff8;
+  color: var(--ws-text);
 }
 .ws-track-labels button:first-child {
   transform: none;
@@ -901,9 +931,6 @@
   }
   .ws-transport button {
     width: 26px;
-  }
-  .ws-transport .ws-speed {
-    width: 49px;
   }
 }
 @container (max-width: 370px) {
@@ -1054,14 +1081,14 @@
     width: 27px;
     height: 60px;
     color: var(--ws-accent);
-    background: linear-gradient(to left, #0d1723 12%, #0d1723cb 44%, transparent);
+    background: linear-gradient(to left, var(--ws-panel) 12%, transparent 44%, transparent);
     pointer-events: none;
   }
   .ws-rail-left {
     left: 0;
     right: auto;
     justify-content: start;
-    background: linear-gradient(to right, #0d1723 12%, #0d1723cb 44%, transparent);
+    background: linear-gradient(to right, var(--ws-panel) 12%, transparent 44%, transparent);
   }
   .ws-rail [role='tablist'] {
     flex-direction: row;
@@ -1089,7 +1116,7 @@
     box-shadow: 0 -8px 44px #050e1c80;
   }
   .ws-side .ws-shell {
-    border: 1px solid #415261;
+    border: 1px solid var(--ws-line);
     border-radius: 15px 15px 0 0;
   }
   .ws-shell-head .ws-wide-icon {
@@ -1160,6 +1187,19 @@
 @media (max-width: 514px) {
   .ws-views[role='group'] button svg {
     display: none;
+  }
+}
+@media (min-width: 383px) and (max-width: 430px) {
+  /* The three view names and all five actions, on one row of a 383 px phone. */
+  .ws-header {
+    gap: 2px;
+    padding: 0 6px;
+  }
+  .ws-header-actions button:not(:last-child) {
+    width: 30px;
+  }
+  .ws-views[role='group'] button {
+    padding: 7px 5px;
   }
 }
 @media (max-width: 382px) {

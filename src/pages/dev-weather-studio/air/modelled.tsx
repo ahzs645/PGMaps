@@ -213,7 +213,7 @@ export function ModelledSmokePanel({
       )}
       {status.state === 'ready' && bands && (
         <>
-          <p className="text-[11px] text-amber-300">{status.message}</p>
+          <p className="text-[11px] text-warning">{status.message}</p>
           <div className="space-y-1">
             <p>{legend}</p>
             <MapSteppedLegend bands={bands} />

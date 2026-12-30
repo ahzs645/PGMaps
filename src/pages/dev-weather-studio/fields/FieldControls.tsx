@@ -53,20 +53,20 @@ interface FieldControlsProps {
 }
 
 const choices: [FieldSettings['scalar'], string, LucideIcon, string][] = [
-  ['wind', 'Wind', Wind, 'text-cyan-300'],
-  ['gust', 'Gusts', WindArrowDown, 'text-teal-300'],
-  ['temperature', 'Temperature', Thermometer, 'text-orange-300'],
-  ['apparent', 'Feels like', ThermometerSun, 'text-amber-300'],
-  ['humidity', 'Humidity', Droplets, 'text-teal-300'],
-  ['pressure', 'Pressure', Gauge, 'text-indigo-300'],
-  ['pressureAnomaly', 'Pressure anomaly', ArrowUpDown, 'text-sky-300'],
-  ['ivt', 'Vapour transport', CloudRainWind, 'text-teal-300'],
-  ['precipitation', 'Precipitation', CloudRain, 'text-sky-300'],
-  ['rain', 'Rain', CloudDrizzle, 'text-blue-300'],
-  ['snow', 'Snow', Snowflake, 'text-cyan-100'],
-  ['cloud', 'Cloud cover', Cloud, 'text-slate-300'],
-  ['cape', 'CAPE', CloudLightning, 'text-violet-300'],
-  ['none', 'None', EyeOff, 'text-slate-400'],
+  ['wind', 'Wind', Wind, 'text-cyan-600 dark:text-cyan-300'],
+  ['gust', 'Gusts', WindArrowDown, 'text-teal-600 dark:text-teal-300'],
+  ['temperature', 'Temperature', Thermometer, 'text-orange-600 dark:text-orange-300'],
+  ['apparent', 'Feels like', ThermometerSun, 'text-amber-600 dark:text-amber-300'],
+  ['humidity', 'Humidity', Droplets, 'text-teal-600 dark:text-teal-300'],
+  ['pressure', 'Pressure', Gauge, 'text-indigo-600 dark:text-indigo-300'],
+  ['pressureAnomaly', 'Pressure anomaly', ArrowUpDown, 'text-sky-600 dark:text-sky-300'],
+  ['ivt', 'Vapour transport', CloudRainWind, 'text-teal-600 dark:text-teal-300'],
+  ['precipitation', 'Precipitation', CloudRain, 'text-sky-600 dark:text-sky-300'],
+  ['rain', 'Rain', CloudDrizzle, 'text-blue-600 dark:text-blue-300'],
+  ['snow', 'Snow', Snowflake, 'text-cyan-600 dark:text-cyan-100'],
+  ['cloud', 'Cloud cover', Cloud, 'text-slate-600 dark:text-slate-300'],
+  ['cape', 'CAPE', CloudLightning, 'text-violet-600 dark:text-violet-300'],
+  ['none', 'None', EyeOff, 'text-slate-600 dark:text-slate-400'],
 ]
 
 // Rounded standard-atmosphere heights. The actual height of a pressure
@@ -193,7 +193,7 @@ export function FieldControls({
                 leading={<Icon className={`size-4 ${active ? 'text-[var(--ws-accent)]' : tone}`} aria-hidden="true" />}
                 trailing={detail && <span className="text-[11px]">{detail}</span>}
                 className={detail ? 'col-span-2 px-2 py-1.5' : 'gap-2 px-2 py-1.5'}
-                activeClassName="border-[var(--ws-accent)] dark:bg-cyan-400/10 dark:text-cyan-200"
+                activeClassName="border-[var(--ws-accent)]"
                 disabled={disabled}
                 onClick={() => update({ scalar: field })}
               />

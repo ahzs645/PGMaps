@@ -42,7 +42,7 @@ export function CityInfo({
   onClose: () => void
 }) {
   return (
-    <DialogShell title="City scenarios and sources" theme="dark" portalContainer={container} onClose={onClose}>
+    <DialogShell title="City scenarios and sources" portalContainer={container} onClose={onClose}>
       <div className="ws-help">
         <h2>
           <MousePointer2 /> Explore the scene

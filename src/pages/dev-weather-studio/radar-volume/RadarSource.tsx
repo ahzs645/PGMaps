@@ -31,7 +31,7 @@ const examples = [
   { name: 'Milton · 2024', site: 'KTBW', time: '2024-10-10T00:17' },
 ]
 const input = FORM_INPUT_CLASS + ' md:text-xs'
-const action = 'w-full bg-[var(--ws-accent)] text-slate-950 hover:bg-cyan-200'
+const action = 'w-full'
 const secondary = 'text-[11px] leading-4 text-[var(--ws-dim)]'
 
 function NearestStation({ map, choose }: { map: MapLibre; choose: (code: string) => void }) {
@@ -93,9 +93,9 @@ function DopplerDetails({ volume }: { volume: RadarVolume }) {
         </span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold">
-        <span className="text-[#69edff]">− Toward radar</span>
-        <span className="text-[#ffcb71]">+ Away</span>
-        <span className="text-[#ceabff]">Range folded</span>
+        <span className="text-[var(--ws-cyan)]">− Toward radar</span>
+        <span className="text-[var(--ws-amber)]">+ Away</span>
+        <span className="text-[var(--ws-violet)]">Range folded</span>
       </div>
       <p className={secondary}>
         {direction && `${volume.site} is ${direction} of the grid. `}
@@ -181,11 +181,7 @@ function PaletteControl({ palette }: { palette: RadarPalette }) {
           )}
         </>
       )}
-      {palette.error && (
-        <InlineAlert tone="error" className="text-red-300">
-          {palette.error}
-        </InlineAlert>
-      )}
+      {palette.error && <InlineAlert tone="error">{palette.error}</InlineAlert>}
     </div>
   )
 }
@@ -447,11 +443,7 @@ export function RadarSource({ selection, onSelect, volume, map, velocity = false
           <TextButton onClick={cancel}>Cancel</TextButton>
         </div>
       )}
-      {error && (
-        <InlineAlert tone="error" className="text-red-300">
-          {error}
-        </InlineAlert>
-      )}
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
       <div className="flex flex-wrap items-center justify-between gap-1">
         {selection.source ? (
           <ExternalLink className="text-[11px]" href={selection.source}>

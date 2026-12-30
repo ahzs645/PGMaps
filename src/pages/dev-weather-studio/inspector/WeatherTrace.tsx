@@ -28,7 +28,7 @@ const HEIGHT = 124
 const TOP = 10
 const BASE = HEIGHT - 24
 const PRIMARY = 'var(--ws-accent)'
-export const SECONDARY = '#ffc56d'
+export const SECONDARY = 'var(--ws-amber)'
 
 const timeTick = (time: number) => {
   const date = new Date(time).toISOString()

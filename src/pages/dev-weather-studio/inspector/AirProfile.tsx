@@ -94,7 +94,7 @@ export function AirProfile({ run, atmosphere, point, index, selected, units, onC
                   const label = level === 'surface' ? 'Surface' : String(level)
                   const available = Number.isFinite(humidity) || Number.isFinite(wind)
                   return (
-                    <tr key={level} className={selected === level ? 'bg-cyan-400/10' : undefined}>
+                    <tr key={level} className={selected === level ? 'bg-primary/10' : undefined}>
                       <th scope="row" className="h-6 px-1 text-left font-medium">
                         {mapLevel != null && onChange && available ? (
                           <TextButton
@@ -109,7 +109,7 @@ export function AirProfile({ run, atmosphere, point, index, selected, units, onC
                             {label}
                           </TextButton>
                         ) : gfs && selected === level ? (
-                          <span className="font-semibold text-cyan-200" aria-current="true">
+                          <span className="font-semibold text-primary" aria-current="true">
                             <span aria-hidden="true">▸ </span>
                             {label}
                             <span className="sr-only">, map level</span>
@@ -125,7 +125,7 @@ export function AirProfile({ run, atmosphere, point, index, selected, units, onC
                         label={reading('humidity', humidity, units)}
                         color="var(--ws-accent)"
                       />
-                      <BarCell value={wind} maximum={max} label={speed(wind)} color="#ffbf63" />
+                      <BarCell value={wind} maximum={max} label={speed(wind)} color="var(--ws-amber)" />
                       <td>{wind === 0 ? 'Calm' : compass(direction)}</td>
                     </tr>
                   )

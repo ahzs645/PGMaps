@@ -131,7 +131,6 @@ export function ReplayPanel({ scene, capture, locked }: Options) {
       {status && (
         <DialogShell
           portalContainer={viewport.container}
-          theme="dark"
           title={video ? 'Exporting replay video' : 'Exporting replay frames'}
           subtitle="Keep this tab visible at its current size."
           size="md"

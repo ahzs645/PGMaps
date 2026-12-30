@@ -96,7 +96,6 @@ export function TropicalCharts() {
         <DialogShell
           title="Tropical surface forecasts"
           subtitle="Choose a basin, forecast lead and valid hour. Check the printed ISSUED and VALID times on each chart. Updates are independent of the map clock."
-          theme="dark"
           size="xl"
           className="h-[92dvh]"
           bodyClassName="flex flex-col gap-3 text-xs text-muted-foreground"
