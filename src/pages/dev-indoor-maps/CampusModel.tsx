@@ -376,7 +376,7 @@ function useExterior(
     center: [number, number]
     vertices: Float32Array
     base?: number
-    shell: (typeof campusShells)['11'] & { hidden?: number; rooted?: number }
+    shell: (typeof campusShells)['11'] & { hidden?: number; rooms?: number; rooted?: number }
     frame: Frame
     walk?: { upperWalk: DeckWalk; dark: boolean }
     /** Walls under the part of Floor 1 that stands above the cut. */
@@ -414,10 +414,12 @@ function useExterior(
       // The DEM can run through the walk, steps and lower roofs. Keep the
       // buried wall bases outside this range so the ground still cuts them.
       // On a closed building it hides the other walls and the rooms as well, where it is higher than their floor.
-      replaceTerrain: () => [
-        cut() === undefined ? (mesh.shell.rooted ?? mesh.shell.common) : mesh.shell.common,
-        mesh.vertices.length / 6,
-      ],
+      replaceTerrain: () => {
+        const { common, rooms, rooted } = mesh.shell
+        const storey = floors.current?.storey(venue)
+        const hidden = cut() === undefined ? rooted : storey === '1' || storey === 'B' ? rooms : common
+        return [hidden ?? common, mesh.vertices.length / 6]
+      },
       groups: mesh.parts && {
         of: mesh.parts.groups,
         ends: mesh.parts.ends,
@@ -566,11 +568,17 @@ function Model({
       ? shellVertices(real.raised, frame, dark, { base, foot: base - 0.02 })
       : raisedWallVertices(raisedWalls, frame, dark, ground?.base)
     const surface = real && materials.paintMaterials(vertices, real.main, dark, foot - base)
-    const { hidden = 0, common, rooted = common } = shell
-    const parts = inParts(vertices, frame, foot, [hidden, common, rooted], surface?.values, dark)
+    const { hidden = 0, common, rooms = common, rooted = common } = shell
+    const parts = inParts(vertices, frame, foot, [hidden, common, rooms, rooted], surface?.values, dark)
     return {
       center: frame.at(0, 0),
-      shell: { ...shell, hidden: parts.marks[0], common: parts.marks[1], rooted: parts.marks[2] },
+      shell: {
+        ...shell,
+        hidden: parts.marks[0],
+        common: parts.marks[1],
+        rooms: parts.marks[2],
+        rooted: parts.marks[3],
+      },
       vertices: parts.vertices,
       parts,
       surface: surface && { ...surface, values: parts.extra! },

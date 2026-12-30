@@ -183,12 +183,22 @@ describe('the ground beside an open floor', () => {
 
   it('closes the gaps under the floor', () => {
     for (const storey of floors) {
-      const { vertices, sides } = floorSurround(frame, storey, false, [], [])
-      expect(sides).toBe(0)
-      expect(vertices.length).toBe(outlines[storey].gaps.length * 18)
-      outlines[storey].gaps.forEach(([, , , , , , up = 0], i) =>
-        expect(vertices[18 * i + 2] / frame.metre).toBeCloseTo(storeyElevation(storey) + up / 10 - 0.35, 1),
-      )
+      const { vertices, sides, hides } = floorSurround(frame, storey, false, [], [])
+      const { gaps, drops = [] } = outlines[storey] as { gaps: number[][]; drops?: number[][] }
+      expect(sides).toBe(drops.length * 6)
+      expect(hides).toBe(sides)
+      const height = (vertex: number) => vertices[6 * vertex + 2] / frame.metre - storeyElevation(storey) + 0.35
+      gaps.forEach(([, , , , , , up = 0], i) => expect(height(hides + 3 * i)).toBeCloseTo(up / 10, 1))
+      // The rest are upright sides between a higher gap and the lower ones, two triangles each.
+      const rest = hides + 3 * gaps.length
+      const count = vertices.length / 6 - rest
+      expect(count % 6).toBe(0)
+      const highest = Math.max(...gaps.map(([, , , , , , up = 0]) => up / 10))
+      for (let i = rest; i < rest + count; i += 6) {
+        expect(height(i)).toBeCloseTo(0, 1)
+        expect(height(i + 2)).toBeGreaterThan(0)
+        expect(height(i + 2)).toBeLessThan(highest + 0.1)
+      }
     }
   })
 })

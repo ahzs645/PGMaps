@@ -321,10 +321,11 @@ export function wallLedges<T extends Drawing & { walls?: WallPieces }>(
 const roomColours = new Set([0x8c9faa, 0xaac3ce, 0xa9c3ce])
 const wallColours = new Set([...upperWalls, 0x758c9c, 0x7895a5])
 
-/** Puts the rooms first among what is drawn over the ground, and then the walls. The rooms join what the ground always
- * hides, up to `common`: over an open floor they lay on the grass as plates. The walls go up to `rooted`. Where the real
- * ground is higher than a storey's floor, it has to hide them on the closed building. An open one keeps them in view. */
-export function rootedWalls<T extends Drawing & { hidden?: number }>(shell: T): T & { rooted: number } {
+/** Puts the rooms first among what is drawn over the ground, up to `rooms`, and then the walls, up to `rooted`. Where the
+ * real ground is higher than a storey's floor, it has to hide them on the closed building. An open one keeps the walls in
+ * view. Its rooms stay hidden while Floor 1 is open, where they lay on the grass as plates; from a higher floor one looks
+ * down on them in the halls. */
+export function rootedWalls<T extends Drawing & { hidden?: number }>(shell: T): T & { rooms: number; rooted: number } {
   const { colors, indices, common, solidEnd } = shell
   const [rooms, walls, rest]: number[][] = [[], [], []]
   for (let i = common; i < solidEnd; i += 3) {
@@ -335,7 +336,7 @@ export function rootedWalls<T extends Drawing & { hidden?: number }>(shell: T): 
   }
   const next = indices.slice()
   next.set([...rooms, ...walls, ...rest], common)
-  return { ...shell, indices: next, common: common + rooms.length, rooted: common + rooms.length + walls.length }
+  return { ...shell, indices: next, rooms: common + rooms.length, rooted: common + rooms.length + walls.length }
 }
 
 /** The part of a flat shape above (1) or below (-1) a height. */

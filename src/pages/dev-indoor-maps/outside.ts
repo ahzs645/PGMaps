@@ -528,8 +528,8 @@ function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {
   const tints: number[] = []
   const next: number[] = []
   const walls = new Map(shell.walls)
-  const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0, shell.rooted ?? 0]
-  const moved = [0, 0, 0, 0]
+  const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0, shell.rooted ?? 0, shell.rooms ?? 0]
+  const moved = [0, 0, 0, 0, 0]
   const first = p.length / 3
   for (let i = 0; i < indices.length; i += 3) {
     const cut = cutTriangle(shell, find, i)
@@ -558,6 +558,7 @@ function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {
     solidEnd: moved[1],
     ...(shell.hidden === undefined ? {} : { hidden: moved[2] }),
     ...(shell.rooted === undefined ? {} : { rooted: moved[3] }),
+    ...(shell.rooms === undefined ? {} : { rooms: moved[4] }),
   }
 }
 export function join<T extends Float32Array | Uint8Array>(before: T, after: number[]): T {
@@ -635,6 +636,7 @@ export function* withOutsideSteps<T extends Shell>(
     common: common + standing.length,
     solidEnd: solidEnd + standing.length + clear.length,
     ...(base.rooted === undefined ? {} : { rooted: base.rooted + standing.length }),
+    ...(base.rooms === undefined ? {} : { rooms: base.rooms + standing.length }),
     own: { first, materials, places },
   }
 }

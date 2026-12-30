@@ -12,8 +12,12 @@ import raisedWalls from './raised-walls.json'
  */
 interface Outlines {
   edges: number[][]
-  /** Triangles. A seventh number is how far over the lowest slab of the storey the floor beside one is. */
+  /** Triangles. A seventh number is how far over the lowest slab of the storey the floor beside one is. Under the higher
+   * floors it is below zero: the floor of a hall that goes down through them, where the exterior has none. */
   gaps: number[][]
+  /** Where a floor ends at a hall that goes down through it, inside the building: x, z, x, z and how far down the hall's
+   * floor is, with the hall on the left. A little inside it, in front of what hides the storey below from outside. */
+  drops?: number[][]
   /** Wells dug beside a floor, each with its middle and how far off the ground still goes down to it. */
   wells?: number[][]
 }
@@ -167,9 +171,27 @@ export function evened(
 const grey = (value: number, dark: boolean) =>
   [...floorColours(Uint8Array.of(value, value - 3, value - 9), dark)].map((c) => c / 255)
 
+/** The edges of the higher gaps that no other one goes on from: x, z, x, z and how much higher. */
+function freeEdges(gaps: readonly number[][]) {
+  const edges = new Map<string, number[] | undefined>()
+  for (const [ax, az, bx, bz, cx, cz, up = 0] of gaps) {
+    if (up <= 0) continue
+    for (const edge of [
+      [ax, az, bx, bz],
+      [bx, bz, cx, cz],
+      [cx, cz, ax, az],
+    ]) {
+      const [x, z, toX, toZ] = edge
+      const key = (x - toX || z - toZ) < 0 ? [...edge, up].join() : [toX, toZ, x, z, up].join()
+      edges.set(key, edges.has(key) ? undefined : [...edge, up])
+    }
+  }
+  return [...edges.values()].filter((edge) => edge !== undefined)
+}
+
 /**
  * Six numbers a corner, a place in the frame and a colour. The first `sides` corners are the sides, whose front faces
- * the floor. The ones after them, up to `hides`, are only there to hide the floor from outside: as many again a little
+ * the floor or the hall. The ones after them, up to `hides`, are only there to hide the floor from outside: as many again a little
  * further out, and a strip down from the floor along the whole outline. What is in the shafts and wells showed under the
  * floor wherever the outside wall leaves an opening. The rest close the gaps. `ground` has the height beside the start
  * and the end of each piece.
@@ -207,6 +229,15 @@ export function floorSurround(
     const [a, b] = pieces[i]
     side([a.x, a.z], [b.x, b.z], up, tops)
   }
+  const upright = ([ax, az, bx, bz]: readonly number[], from: number, to: number) => {
+    corner(ax / 10, az / 10, from, low)
+    corner(bx / 10, bz / 10, from, low)
+    corner(bx / 10, bz / 10, to, low)
+    corner(ax / 10, az / 10, from, low)
+    corner(bx / 10, bz / 10, to, low)
+    corner(ax / 10, az / 10, to, low)
+  }
+  for (const edge of outlineOf(storey)?.drops ?? []) upright(edge, level - edge[4] / 10, level - 0.05)
   const sides = out.length / 6
   for (const { i, up, tops } of shown) {
     const [a, b] = pieces[i]
@@ -229,8 +260,16 @@ export function floorSurround(
   }
   const hides = out.length / 6
   const floor = grey(168, dark)
-  for (const gap of outlineOf(storey)?.gaps ?? [])
+  const gaps = outlineOf(storey)?.gaps ?? []
+  for (const gap of gaps)
     for (let i = 0; i < 6; i += 2) corner(gap[i] / 10, gap[i + 1] / 10, level + (gap[6] ?? 0) / 10 - UNDER, floor)
+  // Where the higher ones end, a side down to the lower ones: from above, the grass showed between the two.
+  // By the outline the walls close it, and there it would show from outside.
+  const inner = ([ax, az, bx, bz]: number[]) => {
+    const [x, z] = [(ax + bx) / 20, (az + bz) / 20]
+    return !pieces.some(([a, b]) => Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < BESIDE + APART / 2)
+  }
+  for (const edge of freeEdges(gaps)) if (inner(edge)) upright(edge, level - UNDER, level + edge[4] / 10 - UNDER)
   return { vertices: Float32Array.from(out), sides, hides }
 }
 export type FloorSurround = ReturnType<typeof floorSurround>

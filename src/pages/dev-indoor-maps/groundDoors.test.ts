@@ -51,8 +51,8 @@ it('puts the walls and rooms that the ground may hide before the windows', () =>
     common: 3,
     solidEnd: 12,
   }
-  const { indices, common, rooted } = rootedWalls(shell)
-  // The first is the foot of a wall, which the ground always hides, and so it does a room's slab.
+  const { indices, common, rooms, rooted } = rootedWalls(shell)
+  // The first is the foot of a wall, which the ground always hides. Then come a room's slab, a wall and a window.
   expect([...indices]).toEqual([0, 1, 2, 9, 10, 11, 6, 7, 8, 3, 4, 5])
-  expect([common, rooted]).toEqual([6, 9])
+  expect([common, rooms, rooted]).toEqual([3, 6, 9])
 })
