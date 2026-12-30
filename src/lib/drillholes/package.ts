@@ -39,6 +39,8 @@ export interface DrillholePackage {
   table: (name: string, keep?: boolean) => Table
   /** Traced cross sections, which few reports have. */
   sections: Table | null
+  /** Optional drawings are only parsed when opening the report maker. */
+  figures?: (report: string) => unknown
 }
 
 const part = (index: number) => String(index).padStart(2, '0')
@@ -117,6 +119,17 @@ export function readPackage(bytes: Uint8Array): DrillholePackage {
     made: typeof manifest.made === 'string' ? manifest.made : null,
     table,
     sections: hasSections ? table(EXTRA[0]) : null,
+    figures: (report) => {
+      if (!/^\d{1,7}$/.test(report)) return
+      const file = files[`${folder}figures-${report}.json`]
+      if (!file) return
+      if (file.byteLength > 16 * 1024 * 1024) throw new PackageError('The optional figures file exceeds 16 MB.')
+      try {
+        return JSON.parse(strFromU8(file)) as unknown
+      } catch {
+        throw new PackageError('The optional figures file is not valid JSON.')
+      }
+    },
   }
 }
 

@@ -8,7 +8,7 @@ hole of its report in 3D, and its geology log and assays by depth.
 ## The data is never in this repository
 
 The provincial sources carry no licence that lets this public site republish
-them. The page therefore opens a **data package**: one zip the person has. Never
+them. Open a **data package** from a local folder or zip file. Never
 commit a package, its tables or a fixture cut from them; `package.test.ts` uses
 made-up rows. If the Province gives permission, record it here before changing
 this.
@@ -20,7 +20,7 @@ a file that fails to read leaves the open one as it was.
 
 ## Package format, version 1
 
-A zip with `manifest.json` (`format: "pgmaps-drillholes"`, `version: 1`, `made`
+A folder or zip with `manifest.json` (`format: "pgmaps-drillholes"`, `version: 1`, `made`
 as an ISO date) and these CSV files, each with a heading row. Extra columns and
 files are ignored.
 
@@ -52,6 +52,141 @@ files are ignored.
 - Drop rows with a missing, negative, equal or reversed depth interval. The map and
   the log both leave out negative or non-numeric grades (including a qualifier in
   a numeric column). Show the counts in the hole's warnings. The source stays intact.
+
+## Building a drillhole report
+
+Choose a mineral hole and **Build report**. The initial selection covers every hole
+in its assessment. **Include** switches between this set and the open hole. Choose the
+metal, then a part of the report to preview it. The checkboxes choose what goes in
+the narrative. The overview stays in every report. Edits to the title, contents and
+drawing options last for this dialog. The source package stays unchanged.
+
+- GraphKit plots recorded coverage, rock and grade summaries, and, where the
+  data support them, readings by depth and recovery. Use the figure controls
+  to edit a separate chart or download it on its own.
+- Document Kit builds the HTML and Word editions. The PDF uses the Word layout,
+  with the physical page fragments retained on archive links. The narrative
+  includes the selected drawing. Tables show up to 60 entries per table.
+  The evidence CSV contains every accepted log and sample in the selection.
+- **Map or section** lists the supplied sheets and the available calculated
+  drawings. **Locate evidence** searches the links on the selected sheet. It
+  briefly highlights one mark in the preview. The ring stays out of every file.
+  Save a drawing as SVG, vector PDF, PNG or its JSON data. The separate atlas
+  export includes all supplied sheets in file order, independent of the
+  narrative checkboxes. A source sheet can link back to a related section or plan.
+  The links in standalone vector files open the provincial evidence.
+- **Angled logs · PDF** draws each usable hole in its own dip plane. A collar plan
+  precedes the logs when at least one included position can be shown. These
+  are separate profiles with independent origins, even when elevations or
+  azimuths are unavailable. The menu gives the included count before saving.
+  The renderer accepts lengths from 0.01 through 100,000 m and dips from
+  −90° through +90°. Profiles show the same metal and label settings as the
+  report. Positions marked disputed are omitted from the plan.
+- **Plan and sections · PDF** saves a plan first, followed by the sections that
+  explicitly reference it in the package. The plan page must identify a single
+  drawing. A section retains its own endpoints when the plan gives different
+  coordinates. The current drawing keeps the selected style and the other
+  sheets keep their default style. Labels and grid apply across the set.
+- Calculated plans use one recorded UTM zone and datum, or a local frame when
+  the selection lacks a common grid. Cross sections use an axis through the
+  open collar, with a bearing measured clockwise from north. Choose **Axis**
+  on either calculated view to rotate the line marked X–X′. Its ends give the
+  limits on both sheets. The axis runs from X towards X′ and positive lateral
+  offsets are to the right when looking along it. The farthest
+  offset gives the largest distance hidden by projection. The straight dip
+  profile of a single hole can be drawn without an azimuth. The maps make no
+  interpolated geological boundaries between holes.
+- **Section through** moves the origin to another mapped collar. **Collar distance** limits projected traces to a perpendicular distance from either side of the plane. This applies at the collar. The whole trace is then projected. The plan retains the wider context, with grey symbols for holes outside the selection. Adjust the distance or the axis if no eligible trace remains. **Section offsets · CSV** lists signed offsets and inclusion decisions for the entire selection. Along-axis distances in that file start at the chosen collar. The drawing starts at X. Disputed positions have blank distances.
+
+### Optional evidence columns
+
+All v1 tables and their required columns stay in place. Add any of these columns
+to attach evidence. URLs use the physical PDF page, e.g.
+`https://apps.nrs.gov.bc.ca/pub/aris/Report/12345a.pdf/#page=12`.
+The reader accepts only this ARIS host and the same numeric assessment number,
+including volume suffixes. A link is only opened at the reader's request.
+
+| Table                                  | Optional columns                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Collars                                | `source`, `position` (a caution), `easting`, `northing`, `zone`, `datum`, `spatial`                                       |
+| Logs                                   | `source`                                                                                                                  |
+| Assays                                 | `source`, `tag`, `certificate`, `certificateAu` through `certificatePb`, `limitAu` through `limitPb`, `check`, `recovery` |
+| Components of a reported gold interval | Assay columns plus `intersection`, `components`, `reportedAu`, `reportedRecovery` and `summary`                           |
+
+Use `spatial=exclude` to withhold a disputed position from calculated report
+plans and sections. Keep the reason in `position`. Each certificate override
+applies to its named metal. Limits are positive ppm values attached to a
+non-detect. Recovery is a percentage and can exceed 100. The package's gold
+check is one of `matched`, `different`, `provisional`, `missing` or `limit`.
+
+For gold, repeat the printed summary and expected component count on every
+component of an intersection. The calculation groups by hole and interval ID.
+It requires unique tags and adjacent intervals with positive gold values.
+It weights each component by length, keeping the printed values alongside the
+result. A missing recovery only withholds the recovery calculation. Matching
+laboratory evidence requires page links and a matching check for every tag.
+
+### Optional drawings
+
+An optional `figures-<report>.json` beside the manifest is an array of drawings.
+The app reads it on demand. A malformed file leaves the calculated drawings
+and the tables available. The file limit is 16 MiB, 48 drawings, 40,000 marks
+and 240,000 vertices including interior rings. Store coordinates and text only.
+See `src/lib/drillholes/sheets.ts` for the validated format. This fictitious
+example shows the shape of a section and its independent plan measurements.
+
+```json
+[
+  {
+    "title": "Sample section",
+    "kind": "section",
+    "grid": "Local grid",
+    "source": "https://apps.nrs.gov.bc.ca/pub/aris/Report/12345a.pdf/#page=12",
+    "note": "Projected trace. The printed plan ends 8 m farther east.",
+    "ends": [
+      [0, 0],
+      [100, 0]
+    ],
+    "letters": ["A", "A′"],
+    "plan": {
+      "ends": [
+        [0, 0],
+        [108, 0]
+      ],
+      "source": "https://apps.nrs.gov.bc.ca/pub/aris/Report/12345a.pdf/#page=11"
+    },
+    "denominator": 1000,
+    "marks": [
+      {
+        "kind": "band",
+        "points": [
+          [20, 130],
+          [70, 80]
+        ],
+        "color": "#acd6e8",
+        "key": "Example unit",
+        "source": "https://apps.nrs.gov.bc.ca/pub/aris/Report/12345a.pdf/#page=14"
+      },
+      { "kind": "collar", "points": [[20, 130]], "color": "#222222", "label": "Example hole" }
+    ]
+  }
+]
+```
+
+- Maps use easting and northing in metres. Sections use distance from the first
+  endpoint along the section and elevation. **Mine cross section** draws a
+  north-up inset comparing plan and section endpoints when both are supplied.
+  `ticks.x` and `ticks.y` can give the original increasing tick coordinates.
+  `ticks.easting` labels the distance ticks by projected grid easting.
+  Both axes keep the same scale. `denominator` requests a standalone print
+  ratio. Print at actual size. Oversize sheets fall back to the scale bar.
+- `profile` gives a straight, true-length axis from the collar at `[0,0]`.
+  An angled log uses `unit` on each band and the sample `span` on each dot.
+  The sample point lies halfway along the span. Column widths are symbolic.
+- Map polygons may have interior `rings`. A dot's `hollow` marks a non-detect.
+  Marks can carry a log or field `source` and a `certificate`. Where two
+  marks coincide with different destinations, use the evidence selector.
+  There is no single unambiguous click target for the pair.
 
 ## How the record is worked out
 
