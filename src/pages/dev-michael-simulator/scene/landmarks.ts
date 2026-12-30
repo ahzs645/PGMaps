@@ -43,6 +43,7 @@ function windmill(g: Shapes, x: number, z: number) {
   g.ring(dark, [x, hub, z + 0.43], 1.54, 0.037)
 }
 
+const cowFacing = 87.4
 function cow(g: Shapes) {
   const white = 0xf6ead7
   const ink = 0x29292c
@@ -60,7 +61,10 @@ function cow(g: Shapes) {
     g.rod(ivory, [1.34, 1.936, 0.23 + dz], [1.486, 2.279, 0.23 + dz * 2.183], 0.093, 'twig')
     g.oval(ink, [1.309, 1.83, 0.23 + dz * 2.124], [0.178, 0.088, 0.227])
   }
-  g.oval(0xcb886e, [1.679, 1.459, 0.268], [0.362, 0.247, 0.354])
+  // A white blaze between black cheeks, down to a pale muzzle.
+  for (const dz of [-0.17, 0.17]) g.oval(ink, [1.35, 1.7, 0.23 + dz], [0.4, 0.44, 0.33])
+  g.oval(white, [1.4, 1.72, 0.23], [0.4, 0.43, 0.2])
+  g.oval(0xe6cfc0, [1.62, 1.459, 0.23], [0.35, 0.235, 0.31])
   g.rod(ink, [-1.19, 1.39, 0], [-1.483, 0.687, -0.093], 0.041)
   windmill(g, -5, -6)
 }
@@ -344,7 +348,8 @@ export function landmarks(root: T.Group, stage: Stage, bank: DrylandBank | null,
     const water = style === 'spring' || style === 'creek' || style === 'pool'
     if (water) nature.shore(g, style !== 'pool')
     const side = Math.sign(offset)
-    const angle = far ? 0 : -side * 0.744
+    // The matched frame at 26:30 looks her in the face, along 267 degrees.
+    const angle = far ? 0 : style === 'cow' ? T.MathUtils.degToRad(90 - (cowFacing - stage.bearing)) : -side * 0.744
     const local = center(land, s)
     let gap =
       style === 'trailer' || far

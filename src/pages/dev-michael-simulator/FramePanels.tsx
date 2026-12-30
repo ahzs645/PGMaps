@@ -6,6 +6,7 @@ import { hudAtom, type Elevations, type Hud } from './state/trip'
 import { addedAtom, bundledAtom, personalAtom } from './state/atlas'
 import { FILM_DURATION } from './core/trip'
 import { userPairs } from './matching/links'
+import type { DrylandBank } from '@/lib/trees/dryland'
 import type { TripController } from './controller'
 
 const FrameMatch = lazy(() => import('./FrameMatch'))
@@ -14,6 +15,7 @@ const FrameLibrary = lazy(() => import('./FrameLibrary'))
 type Props = {
   driver: TripController
   grid: Elevations | null
+  plants: DrylandBank | null
   openFile: () => void
   video: RefObject<HTMLVideoElement | null>
 }
@@ -24,7 +26,7 @@ export function FramePanels(props: Props) {
   return open ? <Panels {...props} /> : null
 }
 
-function Panels({ driver, grid, video, openFile }: Props) {
+function Panels({ driver, grid, plants, video, openFile }: Props) {
   const ui = useAtomValue(hudAtom)
   const [links, keep] = useAtom(personalAtom)
   const [linked, setLinked] = useState<HTMLVideoElement | null>(null)
@@ -71,6 +73,7 @@ function Panels({ driver, grid, video, openFile }: Props) {
         <FrameMatch
           key={src}
           grid={grid}
+          plants={plants}
           video={current}
           time={time}
           feature={driver.frameKey}

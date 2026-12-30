@@ -9,8 +9,8 @@ export function visibleInstances(mesh: T.InstancedMesh, range: number) {
   mesh.frustumCulled = false
   mesh.userData.all = source.array
   mesh.instanceMatrix = packed
-  return (eye: T.Vector3, direction: T.Vector3, economy: boolean) => {
-    const r = range * (economy ? 0.69 : 1)
+  return (eye: T.Vector3, direction: T.Vector3, economy: boolean, reach = 1) => {
+    const r = range * (economy ? 0.69 : 1) * reach
     const min = (mesh.userData.minimum ?? 0) * (economy ? 0.69 : 1)
     let count = 0
     for (let i = 0; i < source.array.length; i += 16) {
@@ -49,13 +49,16 @@ export function detailWindow(parent: T.Group) {
     if (previous.distanceToSquared(eye) < 1 && lastDirection.dot(looking) > 0.992) return
     previous.copy(eye)
     lastDirection.copy(looking)
-    for (const draw of draws) draw(eye, looking, economy)
+    // From the height of a drone the end of the window would show.
+    const ground = strips[0]?.userData.height as ((x: number, s: number) => number) | undefined
+    const up = ground ? Math.max(0, eye.y - ground(eye.x, -eye.z) - 4) : 0
+    for (const draw of draws) draw(eye, looking, economy, 1 + Math.min(1.6, up / 20))
     for (const mesh of strips) {
       const { rows, step } = mesh.userData as { rows: number[]; step: number }
       // Adjacent stations are joined by one contiguous range of indices.
       // Don't clip the opposite side of a curve in the distant view.
-      const behind = looking.z < -0.74 ? 62 : looking.z < -0.2 ? 120 : 310
-      const ahead = looking.z > 0.74 ? 62 : looking.z > 0.2 ? 120 : 310
+      const behind = (looking.z < -0.74 ? 62 : looking.z < -0.2 ? 120 : 310) + up * 40
+      const ahead = (looking.z > 0.74 ? 62 : looking.z > 0.2 ? 120 : 310) + up * 40
       const start = Math.max(0, rows.findIndex((row) => row > -eye.z - behind) - 1)
       const end = rows.findIndex((row) => row > -eye.z + ahead)
       mesh.geometry.setDrawRange(start * step, ((end < 0 ? rows.length - 1 : end) - start) * step)

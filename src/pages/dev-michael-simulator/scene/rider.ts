@@ -24,6 +24,8 @@ export function michaelStyle(index: number, replay: number | null) {
   if (index <= TEAM_END) return 0
   if (index >= stages.strip) return 2
   if (index >= stages.jacket || (index === stages.firstCamp && (replay === null || replay >= 1405))) return 1
+  // The rain jacket stays off once the sun is up at the epoxy camp.
+  if (index === stages.repair && replay !== null && replay >= 1736) return 3
   if (index >= stages.storm && index <= stages.repair) return 4
   return 3
 }
@@ -684,12 +686,12 @@ export function inspectTyre(parts: Riders, wheel: T.Mesh, height: Height, time: 
 
 /** At 15:42 Ed steps back and shows the result of the steering repair.
  * The lowered wrist carries the same spanner as the linkage shot. */
-export function standByMower(parts: Riders, height: Height, time: number) {
+export function standByMower(parts: Riders, height: Height, time: number, [x, , z]: Point = [-0.962, 0, -0.393]) {
   const part = parts.find((p) => p.rider.visible)
   if (!part?.standing) return
   const { rider, torso, head, arms } = part
   const mower = rider.parent!
-  mower.localToWorld(site.set(-0.962, 0, -0.393))
+  mower.localToWorld(site.set(x, 0, z))
   standOrKneel(part, site, mower.rotation.y - 0.422, height, true)
   const motion = Math.sin(time * 2.63)
   torso.rotation.set(-0.027, 0.062, -0.046 + 0.012 * motion)

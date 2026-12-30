@@ -21,6 +21,7 @@ import { clamp, replayAt, stages } from './core/route'
 import { FILM_DURATION, FIRST_STOP, stops } from './core/trip'
 import { dashboard, type Camera, type Hud, type Panel } from './state/trip'
 import { views, type RenderState } from './scene/view'
+import type { FilmedFrom } from './scene/filmCamera'
 import { motor } from './motor'
 import type { Habitat } from './core/habitat'
 
@@ -59,6 +60,8 @@ export class TripController {
   pitch = 0
   revision = 0
   frameKey = ''
+  /** The film's own camera at a time, while the two are shown side by side. */
+  private filmedFrom?: (time: number) => { pose: FilmedFrom; time: number } | null
   constructor(store: AtomStore<Hud>) {
     this.store = store
     try {
@@ -204,6 +207,12 @@ export class TripController {
       this.ui.playing = false
       this.publish()
     }
+  }
+
+  /** Replay through the film's own camera wherever one is known. */
+  lookThrough = (from: typeof this.filmedFrom) => {
+    this.filmedFrom = from
+    this.revision++
   }
 
   beforeOpen = () => {
@@ -398,6 +407,10 @@ export class TripController {
     this.resetCamera()
     this.publish()
   }
+  filmCamera = (on = !this.ui.filmCamera) => {
+    this.ui.filmCamera = on
+    this.publish()
+  }
   habitat = (patch: Partial<Habitat>) => {
     this.ui.habitat = { ...this.ui.habitat, ...patch }
     this.publish()
@@ -562,9 +575,11 @@ export class TripController {
   }
   get rendering(): RenderState {
     const { run, replay, time, camera, reduceMotion } = this.ui
+    const filmed = replay ? this.filmedFrom?.(time) : null
     return {
       run,
-      replay: replay ? time : null,
+      replay: replay ? (filmed?.time ?? time) : null,
+      filmed: filmed?.pose,
       settings: { camera, reduceMotion, habitat: this.ui.habitat, pitch: this.pitch, orbit: this.orbit },
     }
   }

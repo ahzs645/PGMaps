@@ -22,6 +22,8 @@ On the route map, **Photo pins** switches the dots and table to photographed sub
 
 **Link video** opens a local file in the browser. Use the supplied 41:05.75 cut of _Very Normal Video_ (video ID `Dcfc4CezDy0`). The film time drives the map and replay together. Select **Follow** to centre the map on the estimated ride. A duration fit can compensate for a different playback rate. It cannot compensate for different edits. Relink the file after leaving the page. The linked media stays on the device.
 
+**Follow the film's camera**, the split-picture button beside the linked clip, puts the film and the simulator side by side and gives the simulator the film's own heading, tilt, roll and zoom. **Open cameras** takes a file of matched cameras. Each one is followed forwards and backwards through its shot by the ridgeline until a cut, a dissolve or dust hides it, and **Save cameras** keeps the result so that it opens at once next time. **Matched shots only** plays those shots in order and skips the rest. Untick it to watch the whole film. The chase view returns wherever no camera is known. The vehicle stands in front of the camera whatever its distance was in the film, because the drive squeezes many kilometres into a few hundred metres.
+
 If no movie is linked, Replay can show the closest available matched still from a local ZIP or a private copy with pictures included. Read the picture's own time below it. Selecting that picture opens its marks in Frames. If the nearest picture is more than 18 seconds away, only its time appears. The map and 3D view remember their own picture sizes. On small maps the picture opens collapsed to leave the stops visible.
 
 Route order and film order are separate. The map shows a dashed transfer or cuts directly between scenes when the intervening ride is missing. The late overlook, escort, Strip montage and garage cutaways use local sets. A replay marker held at a known place does not locate the camera. The sequence at 39:55.6 revisits the Luxor. The final desert outtake has no location fix.
@@ -34,6 +36,10 @@ Route order and film order are separate. The map shows a dashed transfer or cuts
 - Use **Add mark** to choose the picture detail and its location. Choose a known subject, place a new one on the map or enter coordinates as latitude then longitude. GeoJSON uses longitude first. Give the detail a name and record the evidence. Save with **Keep link**. An area mark stays out of the camera fit. A control point contributes to it. A check point tests it independently.
 - **Match terrain** opens the shared photo controls. Compare the skyline and your point pairs, adjust the camera and inspect the individual residuals. Check the landscape with more than one feature. A low pixel error on a smooth horizon can fit several directions. Keep the camera only as an estimate. The comparison sheet exports the scene and the observed frame.
 - **Save links** writes the full GeoJSON with built-in and personal marks. **Save KML** adds the riding lines, transfers and cuts for Google Earth. **Save cameras** writes separate camera estimates. Open these files again in the frame and matching panels. Save before closing the page. The local camera format and comparison controls are shared with Visual Quality. Reopening estimates never moves the story pins or edits a later replay.
+
+### Compare the simulator with the film
+
+In **Match terrain**, switch **Terrain** to **Simulator** to draw the game from the camera on the photo. The ranges stand at their real bearings and height angles, so the terrain skyline should lie on both pictures. The ground near the road, the plants and the vehicles are the game's own.
 
 ### Compare a proposed camera
 
