@@ -26,8 +26,10 @@ import {
   hydrantHeights,
   hydrantPaints,
   phonePaints,
+  groupIds,
   markColour,
   markGroups,
+  markInk,
   markKinds,
   noDirections,
   isFlag,
@@ -44,8 +46,9 @@ import {
 import { copyMark, editMark, moveMark, removeMark, revertMark, type MarkSpot } from './marksDraft'
 import { nudged, roomNear, roomsOn, spotAcross, spotOn } from './markPlace'
 import { CAMPUS_ZONE } from './openHours'
-import { changeText, floorOptions, groupIds, kindNames, type PlaceShared } from './PlaceParts'
+import { changeText, floorOptions, kindNames, type PlaceShared } from './PlaceParts'
 import { placeToolAtom } from './state/placeTool'
+import { useDark } from './useDark'
 import type { XY } from './walking'
 
 /** Everything about one place. */
@@ -62,6 +65,7 @@ export default function PlaceForm({
   onNudge,
 }: PlaceShared & { mark: CampusMark; onNudge: (right: number, up: number) => void }) {
   const setTool = useAtomSet(placeToolAtom)
+  const dark = useDark()
   const { id, kind, name, floor, at, room, building } = mark
   const change = preview.changes.find((c) => c.id === id)
   const problems = preview.problems.filter((problem) => problem.id === id)
@@ -100,8 +104,8 @@ export default function PlaceForm({
         </TextButton>
         <div className="flex items-center gap-2">
           <span
-            className="grid size-8 shrink-0 place-items-center rounded-full text-white"
-            style={{ backgroundColor: markColour(mark) }}
+            className="grid size-8 shrink-0 place-items-center rounded-full"
+            style={{ backgroundColor: markColour(mark, dark), color: markInk(dark) }}
           >
             <MarkIcon kind={kind} />
           </span>

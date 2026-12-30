@@ -152,6 +152,11 @@ export interface MapTableOptions {
   selectedRowId?: string | null
   /** Runs for a row click and for a row opened from a link. */
   onSelectRow?: (row: never, source: MapTableSource) => void
+  /**
+   * Told the rows as the table lists them, searched and sorted, so *Next* on the page follows the table. Keep it the
+   * same function from render to render.
+   */
+  onShownRows?: (rows: readonly never[]) => void
   /** Keep the table and row in the URL. Turn off for a page that owns its whole URL. */
   url?: boolean
   /** Share state built with `useMapTableState`. */
@@ -167,6 +172,8 @@ export interface MapTableOptions {
   fill?: boolean
   /** Page controls that filter the table's source, next to the table search. */
   toolbarFilters?: ReactNode
+  /** With `fill`: the table's bar is its panel's title bar, and these controls of the panel end it. */
+  titleBar?: ReactNode
   /** Match the surrounding Button size. Defaults to sm. */
   buttonSize?: MapTableButtonSize
   buttonTouchSize?: ButtonProps['touchSize']
@@ -220,12 +227,14 @@ export function useMapTable({
   defaultSourceId,
   selectedRowId,
   onSelectRow,
+  onShownRows,
   url = true,
   state: sharedState,
   flyOnSelect = true,
   inlineButton = false,
   fill = false,
   toolbarFilters,
+  titleBar,
   buttonSize,
   buttonTouchSize,
   buttonClassName,
@@ -370,6 +379,7 @@ export function useMapTable({
       onLayerChange={state.open}
       onClose={state.close}
       onSelect={handleSelect}
+      onShownRows={onShownRows as ((rows: readonly unknown[]) => void) | undefined}
       exportFileName={activeSource.exportFileName}
       word={activeSource.word}
       labels={labels}
@@ -377,6 +387,7 @@ export function useMapTable({
       resizable={!fill}
       fill={fill}
       toolbarFilters={toolbarFilters}
+      titleBar={titleBar}
       collapsibleSearch
       sortable
       renderColumnStats={renderColumnStats}

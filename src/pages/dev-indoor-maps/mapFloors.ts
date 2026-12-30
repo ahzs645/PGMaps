@@ -360,11 +360,12 @@ export function* exteriorWallSteps(
     point(b)
     point(c)
   }
-  // Under the raised part of Floor 1, the strip from there down to the cut: what stands in its rooms showed through it.
+  // Under the raised part of Floor 1, the strip from there down to the lowest slab: what stands in its rooms, and what
+  // closes the gaps under it, showed through.
   if (storey === '1')
     for (const wall of raisedWalls) {
       const [ax, az, bx, bz] = wall.map((v) => v / 1000)
-      const [low, high] = [base - 0.02, base + RAISED_FLOOR - 0.01]
+      const [low, high] = [ceiling - 0.01, base + RAISED_FLOOR - 0.01]
       vertices.push(ax, az, low, bx, bz, low, bx, bz, high, ax, az, low, bx, bz, high, ax, az, high)
     }
   // The shell follows the outside of the cladding. At an angle, the

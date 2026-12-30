@@ -163,6 +163,8 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   onLayerChange: (layer: TLayerId) => void
   onClose: () => void
   onSelect: (row: TRow) => void
+  /** Told the rows as the table lists them, searched and sorted, for a page that steps through them. */
+  onShownRows?: (rows: readonly TRow[]) => void
   /**
    * Fill the parent as a page view of its own (a Map | Table switch) instead of docking under a
    * map: no resize grip, no phone card, no close or expand buttons. The parent sets the height.
@@ -185,6 +187,11 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   collapsibleSearch?: boolean
   /** Additional filter controls beside search. Allow them to wrap in narrow panels. */
   toolbarFilters?: ReactNode
+  /**
+   * The table's bar is also its panel's title bar (`TileBarePane`): these controls of the panel, such as full screen,
+   * end it, and the heading has no layer swatch.
+   */
+  titleBar?: ReactNode
   /**
    * Desktop pane height in px. Pass together with `onHeightChange` and feed the
    * same value to MapSectionLayout's `bottomPaneHeight` so the pane docks across
@@ -266,6 +273,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   onLayerChange,
   onClose,
   onSelect,
+  onShownRows,
   fill = false,
   title = 'Table',
   emptyMessage = 'No visible rows',
@@ -279,6 +287,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   resizable = false,
   collapsibleSearch = false,
   toolbarFilters,
+  titleBar,
   height: controlledHeight,
   onHeightChange,
   onResizeStart,
@@ -358,6 +367,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     const column = sort ? shownColumns.find((candidate) => candidate.id === sort.columnId) : undefined
     return sort && column ? sortTableRows(filteredRows, column, sort.direction) : filteredRows
   }, [filteredRows, shownColumns, sort])
+  useEffect(() => onShownRows?.(sortedRows), [onShownRows, sortedRows])
 
   const wordTable = useWordTable()
   const exportCsv = useCallback(() => {
@@ -418,6 +428,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
       viewModeToggle={viewModeToggle}
       collapsibleSearch={collapsibleSearch}
       toolbarFilters={toolbarFilters}
+      titleBar={titleBar}
       paneActions={paneActions}
       sortable={sortable}
       sort={sort}
@@ -697,6 +708,7 @@ function TableBody<TRow, TLayerId extends string>({
   viewModeToggle,
   collapsibleSearch,
   toolbarFilters,
+  titleBar,
   paneActions,
   sortable,
   sort,
@@ -735,6 +747,7 @@ function TableBody<TRow, TLayerId extends string>({
   viewModeToggle: boolean
   collapsibleSearch: boolean
   toolbarFilters?: ReactNode
+  titleBar?: ReactNode
   paneActions?: TablePaneActions
   sortable: boolean
   sort: TableSort | null
@@ -766,6 +779,7 @@ function TableBody<TRow, TLayerId extends string>({
         className={cn(
           'shrink-0 border-b border-border px-3 py-2',
           toolbarFilters && 'px-2 [container-type:inline-size]',
+          titleBar && '[container-type:inline-size]',
         )}
       >
         <div className={cn('flex items-center', toolbarFilters ? 'flex-wrap gap-1' : 'gap-2 max-sm:flex-wrap')}>
@@ -774,10 +788,11 @@ function TableBody<TRow, TLayerId extends string>({
               className={cn(
                 'flex min-w-0 items-center gap-2 px-2 max-sm:flex-1',
                 headingClass,
+                titleBar && 'px-1 font-semibold',
                 toolbarFilters && '[@container(max-width:46rem)]:sr-only',
               )}
             >
-              <LayerSwatch color={activeLayer.color} shape={activeLayer.shape ?? 'fill'} />
+              {!titleBar && <LayerSwatch color={activeLayer.color} shape={activeLayer.shape ?? 'fill'} />}
               <span className="truncate">{activeLayer.label}</span>
             </h2>
           )}
@@ -833,6 +848,8 @@ function TableBody<TRow, TLayerId extends string>({
             className={cn(
               'hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:inline',
               toolbarFilters && 'mr-auto [@container(max-width:38rem)]:sr-only',
+              // In a narrow panel the name needs the room.
+              titleBar && '[@container(max-width:20rem)]:sr-only',
             )}
           >
             {rows.length === totalRowCount
@@ -907,6 +924,7 @@ function TableBody<TRow, TLayerId extends string>({
             />
           )}
 
+          {titleBar}
           {paneActions && (
             <>
               {paneActions.expandable && (
@@ -1100,6 +1118,8 @@ function TableGrid<TRow>({
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
     scrollPaddingStart: HEADER_HEIGHT,
+    // The rows start under the header, which the virtualizer does not count: without this the last one is just out of view.
+    scrollPaddingEnd: HEADER_HEIGHT,
   })
 
   const virtualItems = virtualizer.getVirtualItems()

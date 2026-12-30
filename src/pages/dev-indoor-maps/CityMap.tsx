@@ -50,6 +50,7 @@ import type { Campus, Outline } from './campus'
 import type { ClosedArea } from './campusRules'
 import { AreaCard, OutdoorAreas, PlaceCard } from './ClosedAreaLayers'
 import { areaColour, areaWords } from './closedAreaView'
+import { labelRoom } from './markLayout'
 import { OutdoorMarks } from './OutdoorMarks'
 import { CampusBuildings } from './CampusBuildings'
 import { CampusRoads } from './CampusRoads'
@@ -85,8 +86,8 @@ import {
 import type { JourneyFloors } from './tripShape'
 import { reviewEntrances, type Entrance } from './entrances'
 import type { Walking, Stop, XY } from './walking'
+import { BuildingNumbers, type BuildingNumber } from './BuildingNumbers'
 import {
-  BuildingNumbers,
   createTrailData,
   groundTraces,
   TraceLines,
@@ -96,10 +97,18 @@ import {
   Pin,
   JourneyLayers,
   EntranceLayers,
-  type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
-import { markGroups, markKinds, onFloor, type CampusMark, type LabelGroup } from './campusMarks'
+import {
+  groupColour,
+  groupIds,
+  markGroups,
+  markKinds,
+  onFloor,
+  type CampusMark,
+  type LabelGroup,
+  type MarkGroup,
+} from './campusMarks'
 import type { StatPoint } from './campusStatsTypes'
 import type { DistanceClasses, RoomTint } from './campusStatsView'
 import { facilityLegend } from './facilityPalette'
@@ -820,13 +829,9 @@ export default function CityMap({
     ]
     return then ? all.filter(({ id }) => !then.buildings.has(id)) : all
   }, [drawing, fit, then])
-  const landmarks = useMemo(
-    () => (trip ? [] : marks?.filter((mark) => !onFloor(mark) && markKinds[mark.kind].landmark)),
-    [trip, marks],
-  )
+  const [room] = useState(labelRoom)
   const shelterAt = useMemo(() => [data.shelter.coordinate], [data.shelter])
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
-  const markedBuildings = useMemo(() => [...numbersAt, ...shelterAt], [numbersAt, shelterAt])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
     onSeen({ inside, venue, agora, outside: shell, close: seen.inside })
@@ -893,9 +898,15 @@ export default function CityMap({
   if (venue !== 'main') roomLegend.splice(1, 0, ...facilityLegend(storeys[venue], dark && !materials))
   // The materials are found by the drawing's light colours.
   if (materials) for (const entry of roomLegend) entry.colour = materials.legendColour(entry.colour, dark)
-  for (const [id, { label, colour }] of Object.entries(markGroups))
+  const markLegend = (id: MarkGroup) => ({
+    id: 'marks-' + id,
+    label: markGroups[id].label,
+    colour: groupColour(id, dark),
+    symbol: 'point' as const,
+  })
+  for (const id of groupIds)
     if (marks?.some((mark) => mark.floor === storeys[venue] && markKinds[mark.kind].group === id))
-      roomLegend.push({ id: 'marks-' + id, label, colour, symbol: 'point' })
+      roomLegend.push(markLegend(id))
   const floorSwatch: Record<string, string | undefined> = {
     ...liftBadge,
     route: route?.colour,
@@ -919,12 +930,12 @@ export default function CityMap({
           ]
         : campusLegend
   if (campus && !trip)
-    for (const [id, { label, colour }] of Object.entries(markGroups))
+    for (const id of groupIds)
       if (
         !legend.some((e) => e.id === 'marks-' + id) &&
         marks?.some((mark) => !onFloor(mark) && markKinds[mark.kind].group === id)
       )
-        legend.push({ id: 'marks-' + id, label, colour, symbol: 'point' })
+        legend.push(markLegend(id))
   for (const mode of ['closed', 'avoid'] as const)
     if (areas.some((a) => a.mode === mode && (a.floor === 'outdoors' || (inside && a.floor === storeys[venue]))))
       legend.push({ id: 'area-' + mode, label: areaWords({ mode }), colour: areaColour({ mode }), symbol: 'area' })
@@ -1071,6 +1082,7 @@ export default function CityMap({
               tint={tint}
               named={named}
               marks={marks}
+              room={room}
               areas={areas}
               shut={shut}
               still={!!accessEditor}
@@ -1157,20 +1169,15 @@ export default function CityMap({
               <OutdoorMarks
                 marks={marks}
                 chosen={chosenMark}
-                avoid={numbered && !labelsOff.has('buildings') ? markedBuildings : shelterAt}
+                avoid={shelterAt}
+                room={room}
                 onMark={onMark}
                 passive={editorView?.quietMarks}
               />
             )
           )}
           {numbered && !labelsOff.has('buildings') && (
-            <BuildingNumbers
-              numbers={numbers}
-              notes={buildingNotes}
-              stops={shelterAt}
-              landmarks={landmarks}
-              onEnter={onEnter}
-            />
+            <BuildingNumbers numbers={numbers} notes={buildingNotes} stops={shelterAt} room={room} onEnter={onEnter} />
           )}
           {!inside && !planner && !planEditor && (
             <ShutEntrances shut={shut} fit={fit} near={seen.near} onOpen={tapShut} />

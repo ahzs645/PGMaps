@@ -2,31 +2,19 @@ import { outdoorLevels, outdoorRuns, type outdoorRoute } from './outdoorVisibili
 import { AccessLayers } from './AccessLayers'
 import { belowToolbar, cameraTop, mapOptions } from './mobileToolbar'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import type { Map as MapGL } from 'maplibre-gl'
-import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { BusFront, DoorOpen, X } from 'lucide-react'
 import { useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { cn } from '@/lib/utils'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { textColumn, numberColumn } from '@/components/map/tableColumns'
 import { extent } from './alignment'
 import { FitButton } from './FitButton'
 import type { FittedTransformation } from '../dev-georeference/transforms'
-import {
-  buildingLabel,
-  buildingNames,
-  labelSpot,
-  labelSpots,
-  placeNumbers,
-  spreadNumbers,
-  type LabelSpot,
-  type PlacedNumber,
-} from './campusLabels'
-import { OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
+import { onEveryMove } from './BuildingNumbers'
+import { labelSpot, labelSpots, spreadNumbers, type LabelSpot } from './campusLabels'
 import type { Walking, Decision, XY, Stop } from './walking'
 import type { Entrance } from './entrances'
 import type { Overview, OutdoorLine } from './campusJourney'
@@ -338,107 +326,6 @@ export function Shelter({
       </MarkerContent>
     </MapMarker>
   )
-}
-
-/** Runs now, as the map moves, and when it settles onto ground whose heights have just come in. */
-function onEveryMove(map: MapGL, place: () => void) {
-  place()
-  const events = ['move', 'resize', 'idle'] as const
-  for (const event of events) map.on(event, place)
-  return () => {
-    for (const event of events) map.off(event, place)
-  }
-}
-
-export interface BuildingNumber {
-  id: string
-  at: XY
-  label: string
-}
-const samePlace = (a: PlacedNumber | undefined, b: PlacedNumber | undefined) =>
-  a?.x === b?.x && a?.y === b?.y && a?.side === b?.side && (a === null) === (b === null)
-const noStops: readonly XY[] = []
-const noLandmarks: readonly CampusMark[] = []
-/**
- * The building numbers, which are also the way into each building. A name stands beside a number where
- * there is room, so more of them show as the map comes closer.
- */
-export function BuildingNumbers({
-  numbers,
-  notes,
-  stops = noStops,
-  landmarks = noLandmarks,
-  onEnter,
-}: {
-  numbers: readonly BuildingNumber[]
-  /** What to say of some buildings, in place of every name. The other numbers step back. */
-  notes?: ReadonlyMap<string, string>
-  /** Other labels that names keep clear of. */
-  stops?: readonly XY[]
-  /** The marks outdoors with a name under them, which show from `OUTDOOR_ZOOM`. */
-  landmarks?: readonly CampusMark[]
-  onEnter: (id: string) => void
-}) {
-  const { building, text } = useLook().palette.badge
-  const { map, isLoaded } = useMap()
-  /** How far each stands from its building, in pixels, and where its name goes; null where it has no room. */
-  const [places, setPlaces] = useState<readonly PlacedNumber[]>([])
-  useEffect(() => {
-    if (!map || !isLoaded) return
-    return onEveryMove(map, () => {
-      const homes = numbers.map(({ id, at }) => ({ id, at: map.project(at) }))
-      setPlaces((last) => {
-        const next = placeNumbers(homes, {
-          notes,
-          stops: [
-            ...stops.map((at) => map.project(at)),
-            ...(map.getZoom() < OUTDOOR_ZOOM ? noLandmarks : landmarks).map(({ at, name }) => {
-              const { x, y } = map.project(at)
-              return { x, y, under: name }
-            }),
-          ],
-          // The map's buttons stand along its right edge.
-          width: mapSize(map).width - 52,
-          shown: last.map((p) => p?.side),
-        })
-        return last.length === next.length && next.every((p, i) => samePlace(p, last[i])) ? last : next
-      })
-    })
-  }, [map, isLoaded, numbers, notes, stops, landmarks])
-  return numbers.map(({ id, at, label }, i) => {
-    const place = places[i]
-    if (place === null) return null
-    const note = notes?.get(id)
-    const name = note ?? buildingNames[id]
-    return (
-      <MapMarker longitude={at[0]} latitude={at[1]} key={id}>
-        <MarkerContent>
-          <button
-            type="button"
-            aria-label={buildingLabel(id, note, label)}
-            className={cn(
-              'relative block min-h-6 min-w-6 rounded-md border border-white px-1.5 py-0.5 text-xs font-bold shadow transition-[filter,opacity] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              notes && !note && 'opacity-60',
-            )}
-            style={{ backgroundColor: building, color: text, left: place?.x, top: place?.y }}
-            onClick={() => onEnter(id)}
-          >
-            {id}{' '}
-            {name && place?.side && (
-              <span
-                className={cn(
-                  'absolute top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border bg-background/90 px-1.5 py-0.5 font-semibold text-foreground shadow-sm',
-                  place.side === 'right' ? 'left-full ml-0.5' : 'right-full mr-0.5',
-                )}
-              >
-                {name}
-              </span>
-            )}
-          </button>
-        </MarkerContent>
-      </MapMarker>
-    )
-  })
 }
 
 export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: TrailData; plan: Planner }) {

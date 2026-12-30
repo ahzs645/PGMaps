@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { downloadBlob, downloadText, zipBlob } from '@/lib/download'
 import type { GroundHeight } from '../campusGround'
-import { readIntoLibrary } from './importFiles'
+import { readIntoLibrary, type Source } from './importFiles'
 import { libraryFile, libraryTable, type LibraryPhoto } from './library'
 import {
   keepPhotoFile,
@@ -15,6 +15,8 @@ import {
   removePhotoFiles,
 } from './libraryStore'
 import { server } from './photoServer'
+import { picturePixels } from '../campusPhotoFile'
+import { copiesAmong, oneOfTwo, printOf, type Copy, type Keep, type Print } from './samePicture'
 import { mergedThings, thingRow, thingsGeoJson, thingsTable, withPhotos, type Thing } from './things'
 
 /** Long enough that a drag is one write. */
@@ -31,7 +33,7 @@ const THINGS_NAME = 'campus-to-do'
 
 /** What is being done with how many photos. */
 interface Progress {
-  doing: 'Reading' | 'Saving'
+  doing: 'Reading' | 'Saving' | 'Comparing'
   done: number
   of: number
 }
@@ -99,6 +101,17 @@ function useKeptList<T>(keep: (list: readonly T[]) => Promise<void>, failed: () 
   return { now, shown, load, put, showNow, keepNow }
 }
 
+/** What the files that were added last had in them that was here already. */
+export interface Known {
+  /** The same files as before: they were not added again. */
+  here: readonly string[]
+  /** New files of a picture that is here in another size or format, and the photo it is. */
+  copies: readonly Copy[]
+}
+const NONE_KNOWN: Known = { here: [], copies: [] }
+/** Pictures that are read beside each other. */
+const LANES = 4
+
 const noPictures: ReadonlyMap<string, Blob> = new Map()
 const noUrls: ReadonlyMap<string, string> = new Map()
 
@@ -134,7 +147,10 @@ function usePictures() {
 export function usePhotoLibrary(ground?: GroundHeight) {
   const [reading, setReading] = useState<Progress>()
   const [notes, setNotes] = useState<string[]>([])
+  const [known, setKnown] = useState(NONE_KNOWN)
   const stop = useRef<AbortController>(undefined)
+  /** What each picture looks like, once new ones were held against it. */
+  const prints = useRef(new Map<string, Print>())
   const failed = useCallback(() => setNotes((was) => (was.includes(NOT_KEPT) ? was : [...was, NOT_KEPT])), [])
   const photos = useKeptList(keepRecords, failed)
   const things = useKeptList(keepThings, failed)
@@ -171,16 +187,42 @@ export function usePhotoLibrary(ground?: GroundHeight) {
     }
   }, [loadPhotosList, loadThingsList, show])
 
+  /** Holds the new pictures against all that are here. */
+  async function copiesOf(
+    fresh: readonly string[],
+    more: ReadonlyMap<string, Blob>,
+    signal: AbortSignal,
+    tell: (now: Progress) => void,
+  ) {
+    const kept = prints.current
+    const here = new Set((photos.now.current ?? []).map(({ id }) => id))
+    for (const id of kept.keys()) if (!here.has(id)) kept.delete(id)
+    const waiting = [...pictures, ...more].filter(([id]) => here.has(id) && !kept.has(id))
+    const of = waiting.length
+    let done = 0
+    const lane = async () => {
+      for (let next = waiting.pop(); next && !signal.aborted; next = waiting.pop()) {
+        const pixels = await picturePixels(next[1]).catch(() => undefined)
+        if (pixels) kept.set(next[0], printOf(pixels))
+        tell({ doing: 'Comparing', done: ++done, of })
+      }
+    }
+    await Promise.all(Array.from({ length: LANES }, lane))
+    return signal.aborted ? [] : copiesAmong(fresh, kept)
+  }
   /** Tells the photos whose picture came with the files. */
-  async function add(files: File[]): Promise<string[]> {
+  async function add(files: readonly (File | Source)[]): Promise<string[]> {
     if (!ready || reading || !files.length) return []
     const control = new AbortController()
     stop.current = control
     setNotes([])
+    setKnown(NONE_KNOWN)
     const tell = told(setReading)
     tell({ doing: 'Reading', done: 0, of: 0 })
     /** Pictures the page does not show yet. */
     const fresh = new Map<string, Blob>()
+    /** All that came. */
+    const came = new Map<string, Blob>()
     const showFresh = () => {
       show(fresh)
       fresh.clear()
@@ -200,6 +242,7 @@ export function usePhotoLibrary(ground?: GroundHeight) {
         keep: async (id, picture, file) => {
           await keepPhotoFile(id, picture, file)
           fresh.set(id, picture)
+          came.set(id, picture)
         },
         progress: (done, of) => tell({ doing: 'Reading', done, of }),
         signal: control.signal,
@@ -212,8 +255,16 @@ export function usePhotoLibrary(ground?: GroundHeight) {
         all.unshift('Stopped. Add the same files again to go on: those already here are skipped.')
       else if (!all.length && read.updated)
         all.push(read.updated === 1 ? 'Updated one photo.' : `Updated ${read.updated} photos.`)
-      else if (!all.length && !read.added && !read.pictured.length) all.push('Nothing new in these files.')
+      else if (!all.length && !read.added && !read.pictured.length && !read.here.length)
+        all.push('Nothing new in these files.')
+      if (read.twice)
+        all.push(read.twice === 1 ? 'One file was chosen twice.' : `${read.twice} files were chosen more than once.`)
       setNotes(all)
+      setKnown({ here: read.here, copies: [] })
+      if (read.fresh.length && !control.signal.aborted) {
+        const copies = await copiesOf(read.fresh, came, control.signal, tell)
+        setKnown({ here: read.here, copies })
+      }
       return read.pictured
     } catch (error) {
       setNotes([error instanceof Error ? error.message : NOT_KEPT])
@@ -236,7 +287,42 @@ export function usePhotoLibrary(ground?: GroundHeight) {
     const gone = new Set(ids)
     photos.put((photos.now.current ?? []).filter(({ id }) => !gone.has(id)))
     hide(gone)
+    setKnown(({ here, copies }) => ({
+      here: here.filter((id) => !gone.has(id)),
+      copies: copies.filter(({ id, of }) => !gone.has(id) && !gone.has(of)),
+    }))
     removePhotoFiles(ids).catch(failed)
+  }
+  /** Makes one photo of each new file and the one it is a copy of, with the file that is to stay. */
+  async function settleCopies(choices: readonly (Copy & { keep: Keep })[]) {
+    setKnown(NONE_KNOWN)
+    const some = choices.filter(({ keep }) => keep !== 'both')
+    const gone: string[] = []
+    let left = 0
+    for (const { id, of, keep } of some) {
+      const find = (one: string) => (photos.now.current ?? []).find((photo) => photo.id === one)
+      const takes = keep === 'new'
+      try {
+        const picture = pictures.get(id)
+        if (takes) {
+          const file = await photoFile(id)
+          if (!file || !picture) throw Error('Its file is not here.')
+          await keepPhotoFile(of, picture, file)
+          show([[of, picture]])
+          prints.current.delete(of)
+        }
+        const [here, fresh] = [find(of), find(id)]
+        if (!here || !fresh) continue
+        change(of, oneOfTwo(here, fresh, takes))
+        gone.push(id)
+      } catch {
+        // Both stay, so nothing is lost.
+        left++
+      }
+    }
+    if (gone.length) remove(gone)
+    if (left)
+      setNotes([`${left === 1 ? 'One file' : `${left} files`} could not take the place of the other. Both were kept.`])
   }
   /** Adds a thing, or changes the one with its id. */
   function putThing(thing: Omit<Thing, 'changed'>) {
@@ -297,6 +383,11 @@ export function usePhotoLibrary(ground?: GroundHeight) {
     ready,
     reading,
     notes,
+    /** Of the files added last, those that were here already. */
+    known,
+    settleCopies,
+    /** They were looked at, and all stay. */
+    forgetKnown: () => setKnown(NONE_KNOWN),
     add,
     /** Ends the reading of files. What was read stays. */
     stop: () => stop.current?.abort(),

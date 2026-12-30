@@ -8,6 +8,8 @@ import { useRealisticModel } from '../walk/ModelPicture'
 import { metres, placeOf } from '../walk/outdoors'
 import { useModelSettings } from '../walk/useModelSettings'
 import { BesideModel, type BesideProps } from './BesideModel'
+import type { Around } from './around'
+import { PhotosInSpace } from './closer/PhotosInSpace'
 import type { IndoorPaths } from '../indoorPaths'
 import type { MapShot } from './PhotoGaps'
 import { floorOf, type LibraryPhoto } from './library'
@@ -61,28 +63,31 @@ export default function PhotoModel({
   gapsOn,
   onGaps,
   beside,
+  space,
 }: {
   /** All the photos that may show the spot. */
   photos: readonly LibraryPhoto[]
   /** The spot to find photos of. */
   spot?: AskedSpot
   ground?: GroundHeight
-  onFound: (found: Found) => void
-  /** A spot was clicked in a picture. */
-  onSpot: (spot: AskedSpot) => void
+  onFound?: (found: Found) => void
+  /** A spot was clicked in a picture. Without it the pictures do not take a click. */
+  onSpot?: (spot: AskedSpot) => void
   /** A floor to find out for what no photo shows yet. */
   gapsOn?: Storey
-  onGaps: (gaps: GapsSoFar) => void
+  onGaps?: (gaps: GapsSoFar) => void
   /** The photo to show beside the model. */
   beside?: Omit<BesideProps, 'spot' | 'onSpot'>
+  /** Shows that photo hanging in the campus among those around it, and not beside the model. */
+  space?: { around: readonly Around[]; onOpen: (id: string) => void }
 }) {
   const [on, setOn] = useState(() => layersOn(keptLayerChoices(LAYERS_KEY)))
   const floor = beside ? floorOf(beside.photo.level) : spot ? spot.floor : gapsOn
   const view = useModelSettings()
-  const model = useRealisticModel(floor, !!beside && !!floor && (on.walls || on.stairs), true, view.plan)
+  const model = useRealisticModel(floor, !!beside && !!floor && (on.walls || on.stairs || on.fit), true, view.plan)
   const { picture, indoors, note } = model
   const views = useMemo(() => photos.flatMap((photo) => viewsOf(photo, metres.at)), [photos])
-  const tell = useEffectEvent(onFound)
+  const tell = useEffectEvent((found: Found) => onFound?.(found))
   // While a photo of another floor is open, the model is not the spot's own.
   const own = !!spot && spot.floor === floor
   const spots = useMemo(() => (spot ? spotsOf(spot, ground) : []), [spot, ground])
@@ -98,7 +103,7 @@ export default function PhotoModel({
     }).then((sightings) => control.signal.aborted || tell({ sightings }))
     return () => control.abort()
   }, [spots, own, picture, indoors, views, note])
-  const tellGaps = useEffectEvent(onGaps)
+  const tellGaps = useEffectEvent((gaps: GapsSoFar) => onGaps?.(gaps))
   const paths = useRead(gapsOn ? indoorPathsAtom : indoorPathsIdle)
   const pathTrouble = gapsOn && paths.error
   const network = paths.data
@@ -121,15 +126,29 @@ export default function PhotoModel({
     })
     return () => control.abort()
   }, [gapsOn, floor, picture, indoors, network, pathTrouble, views])
+  if (beside && space)
+    return (
+      <PhotosInSpace
+        photo={beside.photo}
+        around={space.around}
+        urls={beside.urls}
+        model={model}
+        view={view}
+        onOpen={space.onOpen}
+      />
+    )
   return (
     beside && (
       <BesideModel
         {...beside}
         spot={spots[spots.length >> 1]}
-        onSpot={({ at: [x, y, z], floor, facing }) => {
-          const [lng, lat] = placeOf(x, z)
-          onSpot({ lng, lat, height: y, floor, facing })
-        }}
+        onSpot={
+          onSpot &&
+          (({ at: [x, y, z], floor, facing }) => {
+            const [lng, lat] = placeOf(x, z)
+            onSpot({ lng, lat, height: y, floor, facing })
+          })
+        }
         model={model}
         view={view}
         on={on}

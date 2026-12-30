@@ -309,6 +309,15 @@ function glows(lamps: Float32Array, keep: Keep) {
   return { points, share, high }
 }
 
+/** A photo to hang in the model: where it was taken from, and its corners from the top left, clockwise. */
+export interface HungPhoto {
+  url: string
+  eye: readonly [number, number, number]
+  corners: readonly (readonly [number, number, number])[]
+  /** Its lines stand out. */
+  open?: boolean
+}
+
 export function createWalkStage(
   canvas: HTMLCanvasElement,
   { parts: solids, trees, lamps: street }: Pick<World, 'parts'> & Partial<Pick<World, 'trees' | 'lamps'>>,
@@ -366,6 +375,17 @@ export function createWalkStage(
   // What a floor's building has standing on the ground goes up and down with the outdoors.
   const [outside, inside, yard] = [new THREE.Group(), new THREE.Group(), new THREE.Group()]
   scene.add(outside, inside, yard)
+  /** Photos that hang before the cameras that took them. They hide nothing for `sight`. */
+  const photos = new THREE.Group()
+  scene.add(photos)
+  let hung: { dispose: () => void }[] = []
+  let hanging = 0
+  const takeDown = () => {
+    photos.clear()
+    for (const one of hung) one.dispose()
+    hung = []
+    hanging++
+  }
   /** What hides what is behind it, for `sight`. A tree does not: the drawn ones are not where each branch is. */
   const hides: { mesh: THREE.Mesh; group: THREE.Group; ground: boolean }[] = []
   /** The buildings as they are from outside: closed, so nothing for someone in them. */
@@ -581,6 +601,39 @@ export function createWalkStage(
       burn()
       shadedAt = undefined
     },
+    /**
+     * Hangs photos in the model, each with the lines from its camera, in place of those there were. `ready` is told as
+     * each picture comes, to draw again.
+     */
+    hang(pictures: readonly HungPhoto[], ready: () => void) {
+      takeDown()
+      const now = hanging
+      const own: Keep = (one) => (hung.push(one), one)
+      for (const { url, eye, corners, open } of pictures) {
+        const plane = own(new THREE.BufferGeometry())
+        plane.setAttribute('position', new THREE.Float32BufferAttribute(corners.flat(), 3))
+        plane.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2))
+        plane.setIndex([0, 3, 2, 0, 2, 1])
+        const material = own(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }))
+        const mesh = new THREE.Mesh(plane, material)
+        // White until its picture is here would be a flash.
+        mesh.visible = false
+        new THREE.TextureLoader().load(url, (texture) => {
+          if (now !== hanging) return texture.dispose()
+          own(texture)
+          texture.colorSpace = THREE.SRGBColorSpace
+          material.map = texture
+          material.needsUpdate = true
+          mesh.visible = true
+          ready()
+        })
+        const lines = own(new THREE.BufferGeometry())
+        const edge = corners.flatMap((corner, i) => [eye, corner, corner, corners[(i + 1) % 4]])
+        lines.setAttribute('position', new THREE.Float32BufferAttribute(edge.flat(), 3))
+        const ink = own(new THREE.LineBasicMaterial({ color: open ? 0xf47230 : 0xffffff, fog: false }))
+        photos.add(mesh, new THREE.LineSegments(lines, ink))
+      }
+    },
     draw({ eye, bearing, pitch }: Looking) {
       if (rooms) {
         const height = setDown(eye)
@@ -691,6 +744,7 @@ export function createWalkStage(
       return distance
     },
     dispose() {
+      takeDown()
       if (far) for (const one of [far.plain, far.ground, far.target]) one.dispose()
       for (const one of [...kept, ...used]) one.dispose()
       sun.shadow.dispose()

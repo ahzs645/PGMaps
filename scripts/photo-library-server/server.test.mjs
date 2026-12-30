@@ -180,3 +180,79 @@ it('starts from a link to its file, as a cluster mounts it', async () => {
   run.kill()
   expect(said).toContain('Photo library on port')
 })
+
+it('lets a page choose from an Immich with its own key, and passes on nothing else', async () => {
+  const id = '11111111-2222-3333-4444-555555555555'
+  const there = []
+  const theirs = http.createServer(async (request, response) => {
+    const parts = []
+    for await (const part of request) parts.push(part)
+    there.push({
+      to: request.url,
+      method: request.method,
+      key: request.headers['x-api-key'],
+      body: String(Buffer.concat(parts)),
+    })
+    if (request.headers['x-api-key'] !== 'a-key-that-is-long-enough') return response.writeHead(401).end()
+    if (request.url.includes('/assets/')) return response.writeHead(200, { 'content-type': 'image/webp' }).end('small')
+    const item = {
+      ...{ id, originalFileName: 'a.heic', originalPath: '/secret/a.heic', localDateTime: '2025-01-01T00:00:00Z' },
+      ...{ width: 4, height: 3, visibility: 'timeline', people: [{ name: 'Somebody' }] },
+      exifInfo: { latitude: 53.9, longitude: -122.8, model: 'Phone', fileSizeInByte: 9 },
+    }
+    const items = [item, { ...item, id: 'locked', visibility: 'locked' }]
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ assets: { items, nextPage: '2' } }))
+  })
+  const immich = `http://127.0.0.1:${await listen(theirs)}/api`
+  await mkdir(data, { recursive: true })
+  await writeFile(path.join(data, 'immich-notes.json'), '[{"id":"n"}]')
+  const second = photoLibraryServer({ data, upstream: `http://127.0.0.1:${site.address().port}`, immich })
+  const at = `http://127.0.0.1:${await listen(second)}/photo-library/-/immich`
+  const headers = { 'x-immich-key': 'a-key-that-is-long-enough' }
+  const get = (to, more = {}) => fetch(`${at}/${to}`, { headers, ...more })
+
+  expect(await (await fetch(at)).json()).toEqual({ service: 'immich' })
+  const { photos, next } = await (await get('photos?page=1')).json()
+  expect(next).toBe(2)
+  // Who is in it and where its file lies stay there, and so do photos that were put away.
+  expect(photos).toEqual([
+    {
+      id,
+      name: 'a.heic',
+      time: '2025-01-01T00:00:00Z',
+      width: 4,
+      height: 3,
+      size: 9,
+      camera: 'Phone',
+      lat: 53.9,
+      lng: -122.8,
+    },
+  ])
+  expect((await (await get('search?words=stairs')).json()).ids).toContain(id)
+  expect(JSON.parse(there.at(-1).body)).toMatchObject({ query: 'stairs' })
+  expect(await (await get('notes')).json()).toEqual([{ id: 'n' }])
+  const picture = await get(`photos/${id}/small`)
+  expect([picture.headers.get('content-type'), await picture.text()]).toEqual(['image/webp', 'small'])
+  expect(there.at(-1).to).toBe(`/api/assets/${id}/thumbnail?size=thumbnail`)
+
+  const count = there.length
+  for (const no of [
+    `photos/${id}/exif`,
+    `photos/${id}/toString`,
+    'photos/..%2f..%2fusers/small',
+    'users',
+    `photos/${id}`,
+  ])
+    expect((await get(no)).status, no).toBe(404)
+  for (const method of ['POST', 'PUT', 'DELETE']) expect((await get(`photos/${id}/small`, { method })).status).toBe(405)
+  expect((await fetch(`${at}/photos`)).status).toBe(401)
+  expect((await get('photos', { headers: { ...headers, origin: 'https://example.org' } })).status).toBe(403)
+  expect(there.length).toBe(count)
+  for (const to of ['photos', 'notes', `photos/${id}/small`])
+    expect((await fetch(`${at}/${to}`, { headers: { 'x-immich-key': 'another-key-of-that-length' } })).status).toBe(401)
+  // Without one it is not there.
+  expect((await fetch(`${base}/photo-library/-/immich`)).status).toBe(404)
+  await close(second)
+  await close(theirs)
+})

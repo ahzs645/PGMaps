@@ -1,4 +1,4 @@
-import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Focus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -16,6 +16,8 @@ type Props = {
   texture?: FacadeTexture
   wall?: Spot
   onWall: (spot: Spot) => void
+  /** A panel to put it in, which has the title line that the buttons go on. */
+  frame?: (buttons: ReactNode, body: ReactNode) => ReactNode
 }
 
 type Pixel = [number, number]
@@ -36,7 +38,7 @@ function labelAt([x, y]: Pixel, labels: Pixel[], width: number, height: number):
   return [x, y]
 }
 
-export function CampusPhotoPlan({ model, shots, index, onSelect, place, texture, wall, onWall }: Props) {
+export function CampusPhotoPlan({ model, shots, index, onSelect, place, texture, wall, onWall, frame }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const picker = useRef<ReturnType<typeof campusPicker>>(undefined)
   const pose = shots[index]?.pose
@@ -122,36 +124,31 @@ export function CampusPhotoPlan({ model, shots, index, onSelect, place, texture,
     centred.current = index
   }, [pose, index, model, pixels, depth])
 
-  return (
-    <div className="flex size-full min-h-0 flex-col border-l bg-background">
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-1 lg:py-2">
-        <h2 className="text-sm font-semibold">Campus model</h2>
-        <div className="flex gap-1">
-          {pose && (
-            <Button size="xs" variant="outline" onClick={() => picker.current?.centre(pose, !!texture)}>
-              Centre camera
-            </Button>
-          )}
-          {cameras.length > 1 && (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => picker.current?.overview(cameras.flatMap((c) => c.ring))}
-            >
-              All cameras
-            </Button>
-          )}
-          <Button
-            size="icon-xs"
-            aria-label="Fit model"
-            title="Fit model"
-            variant="outline"
-            onClick={() => picker.current?.reset()}
-          >
-            <Focus />
-          </Button>
-        </div>
-      </div>
+  const buttons = (
+    <div className="flex gap-1">
+      {pose && (
+        <Button size="xs" variant="outline" onClick={() => picker.current?.centre(pose, !!texture)}>
+          Centre camera
+        </Button>
+      )}
+      {cameras.length > 1 && (
+        <Button size="xs" variant="outline" onClick={() => picker.current?.overview(cameras.flatMap((c) => c.ring))}>
+          All cameras
+        </Button>
+      )}
+      <Button
+        size="icon-xs"
+        aria-label="Fit model"
+        title="Fit model"
+        variant="outline"
+        onClick={() => picker.current?.reset()}
+      >
+        <Focus />
+      </Button>
+    </div>
+  )
+  const body = (
+    <>
       <div className="relative min-h-0 flex-1 overflow-hidden bg-muted">
         <div ref={host} className="absolute inset-0" />
         <svg className="pointer-events-none absolute inset-0 size-full" aria-hidden>
@@ -220,6 +217,16 @@ export function CampusPhotoPlan({ model, shots, index, onSelect, place, texture,
           <span className="hidden lg:inline">Drag to pan and right-drag to turn.</span>
         </p>
       </div>
+    </>
+  )
+  if (frame) return frame(buttons, body)
+  return (
+    <div className="flex size-full min-h-0 flex-col border-l bg-background">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-1 lg:py-2">
+        <h2 className="text-sm font-semibold">Campus model</h2>
+        {buttons}
+      </div>
+      {body}
     </div>
   )
 }

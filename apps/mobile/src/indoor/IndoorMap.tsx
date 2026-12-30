@@ -25,7 +25,15 @@ import {
   type BuildingLook,
 } from '@/pages/dev-indoor-maps/presentation'
 import { slopeLegend } from '@/pages/dev-indoor-maps/campusGround'
-import { markGroups, markKinds, noDirections, plainMarks, type LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
+import {
+  groupColour,
+  groupIds,
+  markGroups,
+  markKinds,
+  noDirections,
+  plainMarks,
+  type LabelGroup,
+} from '@/pages/dev-indoor-maps/campusMarks'
 import { legendColour } from '@/pages/dev-indoor-maps/indoorPalette'
 import { statTargets } from '@/pages/dev-indoor-maps/campusStatsTypes'
 import { profileName } from '@/pages/dev-indoor-maps/campusStatsView'
@@ -207,9 +215,14 @@ function Screen({
   // As on the web, the key of the room colours takes the place of what the rooms are for.
   if (floor && fills) legend.splice(0, legend.length, ...(studied?.legend ?? c.colours?.legend ?? []))
   if (!following && !trip && (campus || floor))
-    for (const [group, { label, colour }] of Object.entries(markGroups))
+    for (const group of groupIds)
       if (marks.some((item) => item.level === (campus ? undefined : level) && markKinds[item.kind].group === group))
-        legend.push({ id: 'marks-' + group, label, colour, symbol: 'point' })
+        legend.push({
+          id: 'marks-' + group,
+          label: markGroups[group].label,
+          colour: groupColour(group, shell.mapDark),
+          symbol: 'point',
+        })
   if (grades && !following)
     legend.push(...slopeLegend(), {
       id: 'unmeasured',

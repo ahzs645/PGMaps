@@ -1,6 +1,7 @@
 import { readableTextColor } from '@pgmaps/geo-toolkit/scales/color'
-import { markColour, markKinds, type CampusMark, type MarkKind } from './campusMarks'
+import { markColour, markInk, markKinds, type CampusMark, type MarkKind } from './campusMarks'
 import { isInside } from './areaShape'
+import type { LabelBox } from './campusLabels'
 import type { ClosedArea } from './campusRules'
 import { areaColour, areaMiddle, areaWords, hatchLines } from './closedAreaView'
 import type { Opening } from './doorOpenings'
@@ -15,7 +16,7 @@ import {
   type DisplayFloor,
   type Storey,
 } from './mapFloors'
-import { campusPalette, drawingColours, drawnColour, pathTypes, selectedRoomOpacity } from './presentation'
+import { campusPalette, drawingColours, drawnColour, pathTypes, selectedRoomOpacity, signPlate } from './presentation'
 import {
   chooseLabels,
   pinLabel,
@@ -28,6 +29,7 @@ import {
   type LabelRank,
   type RoomLabel,
 } from './roomLabels'
+import { isOval, pinWithin } from './logoPins'
 import type { ShutPlace } from './shutPlaces'
 import type { JourneyFloors } from './tripShape'
 import type { DoorJoin } from './outdoorVisibility'
@@ -89,6 +91,8 @@ export interface OverlayState {
   inspected?: string
   /** Exits, pay stations and the like, and how to draw the icon of each kind in a box of 24. */
   marks?: { all: readonly CampusMark[]; icon: (kind: MarkKind) => Path2D }
+  /** What the pins outdoors and their names cover on screen. They stand over the floor, so a name under one hides. */
+  outdoors?: readonly LabelBox[]
 }
 
 // Web map badges have white arrows in either appearance. Keep the
@@ -221,7 +225,7 @@ export function drawOverlay(
   height: number,
   states: readonly OverlayState[],
   fades: LabelFades,
-): { hits: Hits; fading: boolean } {
+): { hits: Hits; fading: boolean; chosen?: LabelBox } {
   context.clearRect(0, 0, width, height)
   context.lineJoin = context.lineCap = 'round'
   context.textBaseline = 'middle'
@@ -233,6 +237,7 @@ export function drawOverlay(
   const before = fades.alpha
   fades.alpha = new Map()
   let fading = false
+  let chosen: LabelBox | undefined
   for (const state of states) {
     const fade: Fade = {
       had: (key) => before.has(key),
@@ -243,9 +248,11 @@ export function drawOverlay(
         return alpha
       },
     }
-    hits.push(...drawFloor(context, width, height, state, fade))
+    const floor = drawFloor(context, width, height, state, fade)
+    hits.push(...floor.hits)
+    chosen ??= floor.own
   }
-  return { hits, fading }
+  return { hits, fading, chosen }
 }
 interface Fade {
   had: (key: string) => boolean
@@ -268,11 +275,13 @@ function drawFloor(
   height: number,
   state: OverlayState,
   fade: Fade,
-): Hits {
+): { hits: Hits; own?: LabelBox } {
   const { scene, layer, scale, dark, route, selected } = state
   const { storey, frame } = scene
   const hits: Hits = []
   const taken: Box[] = []
+  /** The chosen place with its label. */
+  let own: LabelBox | undefined
   const colour = (c: string) => drawnColour(c, dark)
   const halo = dark ? 'rgba(20,27,31,.92)' : 'rgba(255,255,255,.95)'
   const ink = dark ? '#dfe9ec' : drawingColours.labelText
@@ -329,10 +338,10 @@ function drawFloor(
   function badge(mark: CampusMark, [x, y]: Point, size: number) {
     context.beginPath()
     context.arc(x, y, size / 2, 0, 2 * Math.PI)
-    context.fillStyle = markColour(mark)
+    context.fillStyle = markColour(mark, dark)
     context.fill()
     context.lineWidth = 1.5
-    context.strokeStyle = '#ffffff'
+    context.strokeStyle = markInk(dark)
     context.stroke()
     const zoom = (size * 0.62) / 24
     context.save()
@@ -626,6 +635,9 @@ function drawFloor(
       const size = mark ? 28 : 18
       taken.push(around(at, size, size))
       chip([at[0], at[1] - (mark ? 30 : 25)], shown, drawingColours.selection)
+      const { x0, x1, y0 } = taken[taken.length - 1]
+      const foot = at[1] + size / 2
+      own = { x: at[0], y: (y0 + foot) / 2, width: x1 - x0, height: foot - y0 }
     }
   }
 
@@ -705,7 +717,8 @@ function drawFloor(
       { item: mark, key, rank, text: mark.id, x: spot[0], y: spot[1], width: 20, height: 20, shown: fade.had(key) },
     ]
   })
-  const kept = new Set(chooseLabels([...seen, ...badges], scale, taken))
+  const covered = (state.outdoors ?? []).map(({ x, y, width: w, height: h }) => around([x, y], w, h))
+  const kept = new Set(chooseLabels([...seen, ...badges], scale, [...taken, ...covered]))
   seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key, mark }, i) => {
     const alpha = fade.to(key, kept.has(i))
     if (!alpha) return
@@ -714,28 +727,33 @@ function drawFloor(
     context.globalAlpha = alpha * strength
     const box = around([x, y], w, h)
     if (rank === 'amenity') {
+      const plate = signPlate(dark)
       context.beginPath()
       context.roundRect(box.x0, box.y0, w, h, 4)
-      context.fillStyle = dark ? '#2d5566' : '#ffffff'
+      context.fillStyle = plate.fill
       context.fill()
       context.lineWidth = 1
-      context.strokeStyle = dark ? '#7fb0c2' : '#8fb3c2'
+      context.strokeStyle = plate.rim
       context.stroke()
-      context.fillStyle = dark ? '#dfe9ec' : '#2d6378'
+      context.fillStyle = plate.text
       context.fillText(lines[0], x, y + 0.5)
     } else {
       const picture = mark && state.picture?.(mark)
       if (picture) {
         context.beginPath()
-        context.roundRect(x - MARK / 2, box.y0, MARK, MARK, 6)
-        // White in the dark as well: a logo is drawn for it.
-        context.fillStyle = '#ffffff'
+        const logo = mark.replace('logo/', '')
+        const shape = pinWithin(logo, MARK)
+        const oval = isOval(logo)
+        if (oval) context.ellipse(x, box.y0 + MARK / 2, shape.width / 2, shape.height / 2, 0, 0, 2 * Math.PI)
+        else context.roundRect(x - MARK / 2, box.y0, MARK, MARK, 6)
+        const plate = signPlate(dark && !mark.startsWith('logo/'))
+        context.fillStyle = plate.fill
         context.fill()
         context.lineWidth = 1
-        context.strokeStyle = '#8fb3c2'
+        context.strokeStyle = plate.rim
         context.stroke()
         const { naturalWidth: wide = 1, naturalHeight: tall = 1 } = picture
-        const [across, down] = [wide, tall].map((side) => (side * (MARK - 8)) / Math.max(wide, tall, 1))
+        const [across, down] = [wide, tall].map((side) => (side * (oval ? MARK : MARK - 8)) / Math.max(wide, tall, 1))
         context.drawImage(picture, x - across / 2, box.y0 + (MARK - down) / 2, across, down)
       }
       context.lineWidth = 3.5
@@ -761,7 +779,7 @@ function drawFloor(
   })
   context.globalAlpha = 1
   hits.push(...areaHits)
-  return hits
+  return { hits, own }
 }
 
 /** A long name on two lines, cut at the space nearest its middle. */

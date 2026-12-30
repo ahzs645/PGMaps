@@ -54,6 +54,9 @@ export function useCorrection(
     change: (patch) => {
       const now = waiting.current?.id === id ? waiting.current?.fix : photo?.fix
       put(changedFix(now, patch, new Date().toISOString()))
+      // Whoever says that a camera that was put right is right has checked its place.
+      if (id && patch.state === 'done' && now?.state === 'look' && now.about === 'camera')
+        keep(id, { check: 'checked' })
     },
     remove: () => put(undefined),
   }

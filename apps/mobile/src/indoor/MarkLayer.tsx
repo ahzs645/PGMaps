@@ -2,7 +2,14 @@ import { memo, useMemo, useSyncExternalStore } from 'react'
 import { Text, View } from 'react-native'
 import { SymbolView, type SymbolViewProps } from 'expo-symbols'
 import { Marker } from '@maplibre/maplibre-react-native'
-import { markColour, markKinds, markNumber, OUTDOOR_ZOOM, type MarkKind } from '@/pages/dev-indoor-maps/campusMarks'
+import {
+  markColour,
+  markInk,
+  markKinds,
+  markNumber,
+  OUTDOOR_ZOOM,
+  type MarkKind,
+} from '@/pages/dev-indoor-maps/campusMarks'
 import { drawingColours } from '@/pages/dev-indoor-maps/presentation'
 import { clearMarks, markName, markOrder, markSize, numberBox } from '@/pages/dev-indoor-maps/markLayout'
 import { onScreen, type LabelBox } from '@/pages/dev-indoor-maps/campusLabels'
@@ -90,6 +97,7 @@ export const MarkLayer = memo(function MarkLayer({
   place,
   numbers,
   view,
+  dark,
   pick,
 }: {
   marks: readonly FieldMark[]
@@ -100,6 +108,7 @@ export const MarkLayer = memo(function MarkLayer({
   /** The buildings whose numbers are on the map. */
   numbers?: readonly { at: XY }[]
   view: CampusCamera
+  dark: boolean
   pick(id: string): void
 }) {
   const here = useMemo(() => {
@@ -146,17 +155,17 @@ export const MarkLayer = memo(function MarkLayer({
                 borderRadius: size / 2,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: markColour(mark),
-                borderColor: drawingColours.label,
+                backgroundColor: markColour(mark, dark),
+                borderColor: markInk(dark),
                 borderWidth: 2,
               }}
             >
               {number ? (
-                <Text allowFontScaling={false} style={{ color: '#ffffff', fontSize: 11, fontWeight: '700' }}>
+                <Text allowFontScaling={false} style={{ color: markInk(dark), fontSize: 11, fontWeight: '700' }}>
                   {number}
                 </Text>
               ) : (
-                <SymbolView name={MARK_ICONS[mark.kind]} size={own ? 18 : 13} tintColor="#ffffff" />
+                <SymbolView name={MARK_ICONS[mark.kind]} size={own ? 18 : 13} tintColor={markInk(dark)} />
               )}
             </View>
             {name ? (

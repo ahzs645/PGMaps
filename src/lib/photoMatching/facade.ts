@@ -134,7 +134,8 @@ export function unresolvedFrames(lines: Projected[]) {
   return unresolved
 }
 
-function imageEdges({ data, width: w, height: h }: Pixels) {
+/** How strongly each place of a photo is an edge across a direction, and its long straight edges. */
+export function imageEdges({ data, width: w, height: h }: Pixels) {
   const luma = new Float32Array(w * h),
     dx = new Float32Array(w * h),
     dy = new Float32Array(w * h)

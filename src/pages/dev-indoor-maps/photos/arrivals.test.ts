@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { areaOf, arrivalFix } from './arrivals'
+import { areaOf, arrivalFix, foundFix } from './arrivals'
 import { readFix } from './fixes'
 import type { LibraryPhoto } from './library'
 
@@ -16,6 +16,18 @@ it('has a photo that was placed by itself looked at, and asks for help with the 
   expect(arrivalFix({ spot: { lng: -122.8, lat: 53.9 } }, { alike: known }, 'now').text).toContain(
     'about where it was taken, which can be metres out, and looks like “The Agora”',
   )
+})
+
+it('has one of a list that was found looked at, with what was asked of it before', () => {
+  expect(foundFix(undefined, known, 'now')).toMatchObject({ state: 'look', about: 'camera', asked: 'now' })
+  const again = foundFix(
+    { state: 'open', about: 'camera', asked: 'then', text: 'It faces the wrong way' },
+    known,
+    'now',
+  )
+  expect(again).toMatchObject({ state: 'look', asked: 'then', text: 'It faces the wrong way' })
+  expect(again.answer).toContain('“The Agora”')
+  expect(readFix(again)).toEqual(again)
 })
 
 it('puts one that is only like another near that one, unless it has a place', () => {

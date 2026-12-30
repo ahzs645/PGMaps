@@ -36,6 +36,7 @@ export default defineConfig({
       'scripts/eslint-plugin-pgmaps/**/*.test.mjs',
       'scripts/forestry/shimmer/*.test.ts',
       'scripts/photo-library-server/**/*.test.mjs',
+      'scripts/colab/**/*.test.mjs',
     ],
   },
 })

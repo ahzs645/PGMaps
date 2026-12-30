@@ -1,0 +1,141 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "The photo with the model over it and the campus from above, under a tabbed ribbon, with the steps beside them.",
+    "icon": "ribbon",
+    "preview": "photo-match-ribbon.webp",
+    "preset": "both",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": ["previous", "next", "save"],
+      "label": "Photo matching ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Match",
+      "groups": [
+        {
+          "label": "Photos",
+          "editor": "photos",
+          "editorTitle": "The photos to match",
+          "sections": [
+            {
+              "label": "Photo",
+              "items": ["photo"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Model",
+              "items": ["windows"]
+            },
+            {
+              "label": "Keep",
+              "primary": "save",
+              "items": ["save", "beside", "desk"]
+            }
+          ]
+        },
+        {
+          "label": "Match",
+          "editor": "match",
+          "editorTitle": "Find and check the camera",
+          "sections": [
+            {
+              "label": "Photo",
+              "items": ["photo"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Find",
+              "items": ["search", "landmarks", "refine"]
+            },
+            {
+              "label": "Check",
+              "items": ["checked", "project", "others"]
+            },
+            {
+              "label": "Keep",
+              "primary": "save",
+              "items": ["save", "beside", "desk"]
+            }
+          ]
+        },
+        {
+          "label": "Camera",
+          "editor": "camera",
+          "editorTitle": "Adjust the camera by hand",
+          "sections": [
+            {
+              "label": "Photo",
+              "items": ["photo"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Find",
+              "items": ["search", "landmarks", "refine"]
+            },
+            {
+              "label": "Keep",
+              "primary": "save",
+              "items": ["save", "beside", "desk"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Open now",
+              "items": ["projectInfo"]
+            },
+            {
+              "label": "Layout",
+              "items": ["presets"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "The steps in the sidebar, beside the photo and the campus model.",
+    "icon": "panels",
+    "preview": "photo-match-guided.webp",
+    "preset": "both",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    }
+  }
+]

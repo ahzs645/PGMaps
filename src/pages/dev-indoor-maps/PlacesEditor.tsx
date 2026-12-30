@@ -16,6 +16,7 @@ import { MarkPicture } from './MarkPicture'
 import {
   checkMarks,
   formatMarks,
+  groupIds,
   markGroups,
   markKinds,
   onFloor,
@@ -27,15 +28,7 @@ import { EditorChanges, plural, type EditorFile } from './EditorChanges'
 import { moveMark, redoesMarks, revertMark, takeMarks, undoesMarks } from './marksDraft'
 import { nudged, spotOn } from './markPlace'
 import PlaceForm from './PlaceForm'
-import {
-  changeText,
-  floorOptions,
-  floorText,
-  groupIds,
-  kindNames,
-  type PlaceShared,
-  type PlacesPage,
-} from './PlaceParts'
+import { changeText, floorOptions, floorText, kindNames, type PlaceShared, type PlacesPage } from './PlaceParts'
 import { placePreviewAtom, placesAtom, savePlacesAtom, type PlaceAct, type PlaceEditing } from './state/places'
 import { placeToolAtom } from './state/placeTool'
 import { campusAtom } from './state/web'
