@@ -1,7 +1,7 @@
 /// <reference lib="es2021.weakref" />
 import * as maplibregl from 'maplibre-gl'
 import { RecentCache } from '@/lib/recentCache'
-import { yieldToHost } from '../dev-forestry-roads/cooperative'
+import { yieldToHost } from '@/lib/cooperative'
 import { detailSize, minzoom, maxzoom, reliefTile } from './matching/detailRelief'
 import { border, mapColours, shadedRelief } from './chart'
 import { west, east, south, north, type Elevations } from './relief'

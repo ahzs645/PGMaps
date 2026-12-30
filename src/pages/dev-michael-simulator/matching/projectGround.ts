@@ -1,5 +1,5 @@
 import type { PhotoPose } from '@/lib/photoMatching/photoPose'
-import { castRay } from '../../dev-forestry/photoViews'
+import { castRay } from '@/lib/photoMatching/photoViews'
 import type { Elevations } from '../state/trip'
 import type { XY } from '../core/observations'
 import { inGrid } from './links'

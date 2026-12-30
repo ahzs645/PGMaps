@@ -5,8 +5,7 @@ import { orientFromLandmark, solveFromControls, type ControlSolveResult } from '
 import { fieldOfView, type PhotoPose } from '@/lib/photoMatching/photoPose'
 import { pairResiduals } from '@/lib/photoMatching/pairResiduals'
 import { pairsInSolve, type PointPairs } from '@/lib/photoMatching/pointPairs'
-import { pointsHeldOutLimit } from '../../dev-forestry/photoAcceptance'
-import { controlSolveSuspect } from '../../dev-forestry/photoQueue'
+import { controlSolveSuspect, pointsHeldOutLimit } from '@/lib/photoMatching/pointSolve'
 
 type FramePairs = PointPairs & { mapNumbers?: ReadonlyMap<string, number> }
 

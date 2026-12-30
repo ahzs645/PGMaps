@@ -190,7 +190,7 @@
       "reason": "Uses DOMException for its abort errors, Blob."
     },
     {
-      "file": "src/pages/dev-forestry-roads/cooperative.ts",
+      "file": "src/lib/cooperative.ts",
       "reason": "Hands the page a turn through setImmediate or a MessageChannel (detected at run time, neither declared for the core) and makes its cancel error a DOMException; an AbortError of its own would change what callers catch."
     },
     {

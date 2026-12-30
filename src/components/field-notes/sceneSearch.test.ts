@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest'
 import { candidate, searchScene } from './sceneSearch'
 import { heightAt } from '@/lib/fieldNotes/alignment'
-import { terrainProfile, projectDirection } from '@/pages/dev-forestry/skylineFit'
+import { terrainProfile, projectDirection } from '@/lib/photoMatching/skylineFit'
 import { demoScene } from '@/lib/fieldNotes/scene'
 const hit = {
   bearing: 359,

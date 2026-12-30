@@ -4805,12 +4805,17 @@ Visual Quality and the campus match photos with one set of parts.
 | Which part of a line something hides, from the distance each pixel sees    | `photoOverlay.ts`, `photoHitBuffer.ts`            |
 | Lines of a local model as the photo's camera sees them                     | `surfaceLines.ts`                                 |
 | Looking around inside a panorama                                           | `PanoramaView`                                    |
+| Heading, tilt and roll from the skyline, searched over every heading       | `wideOrientation.ts`, `skylineFit.ts`             |
+| The camera's place, searched round a rough one                             | `photoLocationSearch.ts`                          |
+| The terrain from a camera, a photo laid on the ground, a pixel's ground    | `photoViews.ts`                                   |
+| When a camera solved from paired points can be trusted                     | `pointSolve.ts`                                   |
 
 Each place has its own list of layers and symbols: `photoLayers.ts` in `src/pages/dev-forestry`, and
 `photos/photoLines.ts` on campus.
 
 Components are in `src/components/photo-matching`, logic without a page in
-`src/lib/photoMatching`. A new place fills in `PhotoScene` and passes it to
+`src/lib/photoMatching`. The Michael Simulator and Field notes import it from there too, never from
+`src/pages/dev-forestry`, whose files of the same names only pass it on. A new place fills in `PhotoScene` and passes it to
 `PhotoStage`. The interface asks for no sky, compass or GPS, so a photo
 taken inside a building can use it with an indoor scene.
 

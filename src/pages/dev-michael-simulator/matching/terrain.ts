@@ -18,16 +18,16 @@ import {
   type Pixels,
   type ProfilePoint,
 } from '@/lib/photoMatching/skylineFit'
-import { hasLocationRelief, searchByOneReader } from '../../dev-forestry/photoLocationSearch'
-import { renderModelView, type ImagerySampler } from '../../dev-forestry/photoViews'
-import { terrainNormal } from '../../dev-forestry/visibility'
+import { hasLocationRelief, searchByOneReader } from '@/lib/photoMatching/photoLocationSearch'
+import { renderModelView, type ImagerySampler } from '@/lib/photoMatching/photoViews'
+import { terrainNormal } from '@/lib/forestry/terrain/terrainNormal'
 import {
   frameHalfDiagonal,
   HORIZON_STEP,
   horizonSlice,
   searchOrientation,
   type WideSearchResult,
-} from '../../dev-forestry/wideOrientation'
+} from '@/lib/photoMatching/wideOrientation'
 import { east, north, south, spacingAt, terrainElevation, west } from './terrainElevation'
 
 type Trace = Array<{ x: number; y: number } | null>

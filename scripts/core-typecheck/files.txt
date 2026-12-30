@@ -49,6 +49,7 @@ src/pages/dev-forestry-roads/cdedDem.ts
 src/pages/dev-forestry-roads/chartsOptions.ts
 src/pages/dev-forestry-roads/chartsSheet.ts
 src/pages/dev-forestry-roads/contourTerrain.ts
+src/lib/cooperative.ts
 src/pages/dev-forestry-roads/cooperative.ts
 src/pages/dev-forestry-roads/corridorGrid.ts
 src/pages/dev-forestry-roads/costAttribution.ts
