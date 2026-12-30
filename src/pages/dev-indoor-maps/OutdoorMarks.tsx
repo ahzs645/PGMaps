@@ -2,17 +2,18 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { cn } from '@/lib/utils'
-import { markColour, markKinds, markNumber, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
+import { markColour, markInk, markKinds, markNumber, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
 import type { LabelBox } from './campusLabels'
 import { isOval, pinSize } from './logoPins'
 import { layMarks, markOrder, markSize, numberBox, type LabelRoom, type PlacedMark } from './markLayout'
 import { MarkPicture } from './MarkPicture'
 import { useLogoUrl } from './state/logoPictures'
 import { drawingColours } from './presentation'
+import { useDark } from './useDark'
 import type { XY } from './walking'
 
 /** An arrow on the ground the way a sign's front looks, and one behind it when the back can be read too. */
-const Front = ({ mark, faces }: { mark: CampusMark; faces: number }) => (
+const Front = ({ mark, faces, dark }: { mark: CampusMark; faces: number; dark: boolean }) => (
   <MapMarker
     longitude={mark.at[0]}
     latitude={mark.at[1]}
@@ -23,7 +24,7 @@ const Front = ({ mark, faces }: { mark: CampusMark; faces: number }) => (
   >
     <MarkerContent>
       <svg viewBox="-36 -36 72 72" width={72} height={72} aria-hidden="true" data-testid="mark-front">
-        <g fill={markColour(mark)} stroke="white" strokeWidth={2} strokeLinejoin="round">
+        <g fill={markColour(mark, dark)} stroke={markInk(dark)} strokeWidth={2} strokeLinejoin="round">
           <path d="M0-34 12-19H-12Z" />
           {mark.bothSides && <path d="M0 34 12 19H-12Z" />}
         </g>
@@ -76,6 +77,7 @@ export function OutdoorMarks({
   /** However far out the map is. */
   always?: boolean
 }) {
+  const dark = useDark()
   const { map, isLoaded } = useMap()
   const logoUrl = useLogoUrl()
   const [close, setClose] = useState(false)
@@ -153,7 +155,9 @@ export function OutdoorMarks({
       return (
         <Fragment key={mark.id + (passive ? ' passive' : '') + (own ? ' chosen' : '')}>
           {/* It would stay behind while its mark is dragged. */}
-          {mark.faces !== undefined && (own ? !held : always && close) && <Front mark={mark} faces={mark.faces} />}
+          {mark.faces !== undefined && (own ? !held : always && close) && (
+            <Front mark={mark} faces={mark.faces} dark={dark} />
+          )}
           {/* A marker reads its class once, so it is another one while taps go through it. */}
           <MapMarker
             longitude={mark.at[0]}
@@ -176,7 +180,7 @@ export function OutdoorMarks({
                 data-testid="outdoor-mark"
                 tabIndex={passive ? -1 : undefined}
                 className={cn(
-                  'relative grid place-items-center border-2 border-white text-white shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'relative grid place-items-center border-2 shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   // Half of each side makes an oval of what is not square.
                   round ? 'rounded-full' : 'rounded-[50%]',
                   !logo && !own && '[&>svg]:size-3.5',
@@ -186,8 +190,10 @@ export function OutdoorMarks({
                   ...pinOf(mark, own, logo),
                   left: at?.x,
                   top: at?.y,
-                  backgroundColor: logo ? 'white' : markColour(mark),
-                  borderColor: logo ? markColour(mark) : undefined,
+                  // A logo is drawn for white, in the dark as well.
+                  backgroundColor: logo ? 'white' : markColour(mark, dark),
+                  color: markInk(dark),
+                  borderColor: logo ? markColour(mark, false) : markInk(dark),
                 }}
                 onClick={(e) => {
                   // A tap elsewhere on the map folds a phone's panel away.

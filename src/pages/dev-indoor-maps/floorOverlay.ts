@@ -1,5 +1,5 @@
 import { readableTextColor } from '@pgmaps/geo-toolkit/scales/color'
-import { markColour, markKinds, type CampusMark, type MarkKind } from './campusMarks'
+import { markColour, markInk, markKinds, type CampusMark, type MarkKind } from './campusMarks'
 import { isInside } from './areaShape'
 import type { LabelBox } from './campusLabels'
 import type { ClosedArea } from './campusRules'
@@ -16,7 +16,7 @@ import {
   type DisplayFloor,
   type Storey,
 } from './mapFloors'
-import { campusPalette, drawingColours, drawnColour, pathTypes, selectedRoomOpacity } from './presentation'
+import { campusPalette, drawingColours, drawnColour, pathTypes, selectedRoomOpacity, signPlate } from './presentation'
 import {
   chooseLabels,
   pinLabel,
@@ -338,10 +338,10 @@ function drawFloor(
   function badge(mark: CampusMark, [x, y]: Point, size: number) {
     context.beginPath()
     context.arc(x, y, size / 2, 0, 2 * Math.PI)
-    context.fillStyle = markColour(mark)
+    context.fillStyle = markColour(mark, dark)
     context.fill()
     context.lineWidth = 1.5
-    context.strokeStyle = '#ffffff'
+    context.strokeStyle = markInk(dark)
     context.stroke()
     const zoom = (size * 0.62) / 24
     context.save()
@@ -727,14 +727,15 @@ function drawFloor(
     context.globalAlpha = alpha * strength
     const box = around([x, y], w, h)
     if (rank === 'amenity') {
+      const plate = signPlate(dark)
       context.beginPath()
       context.roundRect(box.x0, box.y0, w, h, 4)
-      context.fillStyle = dark ? '#2d5566' : '#ffffff'
+      context.fillStyle = plate.fill
       context.fill()
       context.lineWidth = 1
-      context.strokeStyle = dark ? '#7fb0c2' : '#8fb3c2'
+      context.strokeStyle = plate.rim
       context.stroke()
-      context.fillStyle = dark ? '#dfe9ec' : '#2d6378'
+      context.fillStyle = plate.text
       context.fillText(lines[0], x, y + 0.5)
     } else {
       const picture = mark && state.picture?.(mark)
@@ -745,11 +746,11 @@ function drawFloor(
         const oval = isOval(logo)
         if (oval) context.ellipse(x, box.y0 + MARK / 2, shape.width / 2, shape.height / 2, 0, 0, 2 * Math.PI)
         else context.roundRect(x - MARK / 2, box.y0, MARK, MARK, 6)
-        // White in the dark as well: a logo is drawn for it.
-        context.fillStyle = '#ffffff'
+        const plate = signPlate(dark && !mark.startsWith('logo/'))
+        context.fillStyle = plate.fill
         context.fill()
         context.lineWidth = 1
-        context.strokeStyle = '#8fb3c2'
+        context.strokeStyle = plate.rim
         context.stroke()
         const { naturalWidth: wide = 1, naturalHeight: tall = 1 } = picture
         const [across, down] = [wide, tall].map((side) => (side * (oval ? MARK : MARK - 8)) / Math.max(wide, tall, 1))

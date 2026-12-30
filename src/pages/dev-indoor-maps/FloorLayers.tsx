@@ -324,7 +324,7 @@ export function FloorLayers({
         all: held.current ? marks.map((mark) => (mark.id === held.current!.id ? held.current! : mark)) : marks,
         icon: markPath,
       },
-      picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint(), logos),
+      picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint(), logos, dark),
       areas: shown ? areas : undefined,
       shut: shown ? shutHere : undefined,
       outdoors: room?.marks,

@@ -4168,7 +4168,9 @@ says what kinds there are and checks the file.
   checks one mark and `formatMarks` writes the file. The campus editor's
   [Places step](#edit-the-places) uses them.
 - **On the map.** A round icon in the colour of its group: safety, services or
-  features. It shows on its own floor only, from the same zoom as **WC**
+  features. On a dark map the colours are brighter, with a near-black symbol and
+  rim (`markGroups` and `markInk` in `campusMarks.ts`), on the web and in PGMaps
+  Field. Printed plans and logos keep the light ones. It shows on its own floor only, from the same zoom as **WC**
   (features a little closer), and gives way to room names and washrooms. During a
   trip only marks beside the route show. `campusMarkIcons.ts` gives each kind
   its icon, for the page and for the canvas.

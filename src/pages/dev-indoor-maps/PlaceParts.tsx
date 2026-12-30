@@ -1,5 +1,5 @@
 import type { CampusMapData } from './campusJourney'
-import { markGroups, markKinds, type CampusMark, type MarkFloor, type MarkGroup, type MarkKind } from './campusMarks'
+import { markKinds, type CampusMark, type MarkFloor, type MarkKind } from './campusMarks'
 import { storeyName, storeysOf, venueNames, venues, type DisplayStorey, type Storey } from './mapFloors'
 import type { ModelRoom } from './modelNumbers'
 import type { PlaceAct, PlaceEditing, PlacePreview } from './state/places'
@@ -7,7 +7,6 @@ import type { PlaceTool } from './state/placeTool'
 
 type WebCampus = CampusMapData & { modelRooms: readonly ModelRoom[] }
 export const kindNames = Object.keys(markKinds) as MarkKind[]
-export const groupIds = Object.keys(markGroups) as MarkGroup[]
 export const floorText = (floor: MarkFloor) => (floor === 'outdoors' ? 'Outdoors' : storeyName(floor))
 /** Every floor a place can be on, by building. Not a component: the select reads its options from its children. */
 export const floorOptions = (campus: WebCampus) => (
