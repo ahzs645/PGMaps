@@ -34,6 +34,8 @@ import {
   type MapChoice,
 } from './conditionMap'
 import { cm, wind, Hourly, ModelCredit, ResortReport, SnowRanking } from './SnowPanel'
+import { NordicConditions } from './NordicPanel'
+import type { NordicReport } from './nordicPulse'
 
 const LAYERS = [
   { id: 'sun', label: 'Sun', icon: Sun },
@@ -268,6 +270,7 @@ function useConditionsPanel() {
 
 export function SkiConditions({
   hill,
+  nordicReport,
   id,
   winter,
   error,
@@ -278,6 +281,7 @@ export function SkiConditions({
   dark,
 }: {
   hill: SkiHill
+  nordicReport?: NordicReport | null
   id: SkiMapId
   winter: WinterHill | null
   error: string | null
@@ -478,6 +482,7 @@ export function SkiConditions({
               </>
             )}
             {tab === 'report' && <ResortReport id={id} point={point} index={first} />}
+            {tab === 'report' && nordicReport && <NordicConditions report={nordicReport} />}
             {tab === 'rank' && <SnowRanking today={today} now={now} select={select} />}
             {tab === 'hourly' && available && (
               <Hourly

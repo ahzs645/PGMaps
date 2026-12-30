@@ -228,6 +228,25 @@ export default defineConfig({
     aqmapApiPlugin(),
     networkDevDataPlugin(),
     earlyLearningDevDataPlugin(),
+    {
+      name: 'nordic-local-review',
+      apply: 'serve',
+      configureServer(server) {
+        server.middlewares.use(server.config.base + '__dev_otway', (req, res) => {
+          const { origin, host } = req.headers
+          const otherSite = origin && origin !== 'http://' + host && origin !== 'https://' + host
+          if (req.method !== 'GET' || !localReview(req) || otherSite) return res.writeHead(404).end()
+          res.setHeader('Cache-Control', 'private, no-store')
+          res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+          res.setHeader('Content-Type', 'application/json')
+          // Only the allowlisted fields made by ski:otway-demo. An ordinary checkout has no private file.
+          fs.readFile(path.resolve(__dirname, '.vite/pgmaps-ski/otway.json'), (error, data) => {
+            if (error && error.code !== 'ENOENT') return res.writeHead(500).end()
+            res.end(data ?? 'null')
+          })
+        })
+      },
+    },
     indoorVisitorPlugin(),
     indoorDirectoryPlugin(),
     indoorPathsPlugin(),
@@ -387,6 +406,7 @@ export default defineConfig({
         '*.{crt,pem}',
         '**/.git/**',
         '**/.vite/pgmaps-network/**',
+        '**/.vite/pgmaps-ski/**',
         '**/.vite/carrier-releases/**',
         '**/scripts/carrier-worker/.wrangler/**',
         '**/early-learning/cache/**',

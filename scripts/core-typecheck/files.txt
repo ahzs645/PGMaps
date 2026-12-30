@@ -794,6 +794,7 @@ src/pages/climate-vulnerability/types.ts
 src/lib/geo/terrainFraming.ts
 src/pages/dev-ski-hills/forest.ts
 src/pages/dev-ski-hills/skiHill.ts
+src/pages/dev-ski-hills/nordicTrails.ts
 src/pages/dev-ski-hills/rideScene.ts
 src/pages/dev-ski-hills/terrainOptions.ts
 src/pages/dev-ski-hills/sunHours.ts

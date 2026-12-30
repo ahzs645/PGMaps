@@ -179,6 +179,7 @@
     "photo-server": "node --max-old-space-size=8192 scripts/photo-library-server/deploy.mjs",
     "splats": "node scripts/photo-library-server/splats/deploy.mjs",
     "ski:generate": "node scripts/ski-hills/register.mjs && node apps/mobile/scripts/ski-packages.mjs",
+    "ski:otway-demo": "node --experimental-strip-types scripts/ski-hills/read-nordic-report.mjs",
     "ski:field-files": "node scripts/ski-hills/build-field-files.mjs",
     "ski:check": "node scripts/ski-hills/register.mjs --check && node scripts/ski-hills/check.mjs",
     "check:changed": "node scripts/check-changed.mjs",
