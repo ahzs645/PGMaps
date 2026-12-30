@@ -4,14 +4,14 @@ import { Crosshair, Expand, MapPin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, MapMarker, MarkerContent, useMap, type MapRef } from '@/components/ui/map'
 import type { PhotoPose } from '@/lib/photoMatching/photoPose'
-import { horizontalView } from './camera'
+import { CameraDirection } from './CameraDirection'
 import { geometryBounds } from '@/lib/geo'
 import { replayAt } from '../core/route'
 import { towns } from '../chart'
 import { type XY } from '../core/observations'
 import { stops } from '../core/trip'
 import { routeStyle } from '../routeStyle'
-import { spotId, type Spot } from './spots'
+import { spotId, subjectPins, type Spot } from './spots'
 import { inGrid } from './links'
 import type { Elevations } from '../state/trip'
 
@@ -50,7 +50,6 @@ function Features({
   placing,
 }: Omit<Props, 'grid'>) {
   const { map, isLoaded } = useMap()
-  const { hfov: field, bearing } = pose ? horizontalView(pose) : { hfov: 0, bearing: 0 }
   const [lng, lat] = origin
   const loc = replayAt(time)
   const pins = useMemo(() => new globalThis.Map(spots.map((s) => [s.id, s])), [spots])
@@ -58,16 +57,7 @@ function Features({
   // A change of frame or heading leaves the source and road tiles alone.
   useEffect(() => {
     if (!map || !isLoaded) return
-    map.getSource<GeoJSONSource>('markers')?.setData({
-      type: 'FeatureCollection',
-      features: spots.map((s) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: s.point },
-        properties: {
-          kind: s.graphicOnly ? 'graphic' : s.hits.some((h) => h.kind === 'personal') ? 'personal' : 'subject',
-        },
-      })),
-    })
+    map.getSource<GeoJSONSource>('markers')?.setData(subjectPins(spots))
   }, [map, isLoaded, spots])
   const mower: XY = [loc.lng, loc.lat]
   const coincident = marks.some((m) => m.point[0] === loc.lng && m.point[1] === loc.lat)
@@ -204,29 +194,7 @@ function Features({
           </MarkerContent>
         </MapMarker>
       ))}
-      {pose && (
-        <MapMarker longitude={pose.lng} latitude={pose.lat} rotation={bearing} rotationAlignment="map">
-          <MarkerContent className="pointer-events-none">
-            <div
-              className="mf-look"
-              role="img"
-              aria-label={
-                'Kept camera direction ' + Math.round(bearing) + '°, field of view ' + Math.round(field) + '°'
-              }
-              style={{
-                backgroundImage:
-                  'conic-gradient(from -' +
-                  field / 2 +
-                  'deg, #7afddd 0deg ' +
-                  field +
-                  'deg, transparent ' +
-                  field +
-                  'deg)',
-              }}
-            />
-          </MarkerContent>
-        </MapMarker>
-      )}
+      {pose && <CameraDirection pose={pose} />}
       {pending && (
         <MapMarker longitude={pending[0]} latitude={pending[1]} anchor="bottom">
           <MarkerContent className="pointer-events-none">

@@ -10,6 +10,7 @@ import { exactTime } from './camera'
 import { useStrip } from './FrameStrip'
 import { Picture } from './Picture'
 import { byDistance, type Spot } from './spots'
+import './spotStrip.css'
 
 const distance = (d: number) =>
   d < 1 ? 'At search point' : d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(d > 10000 ? 0 : 1) + ' km'
@@ -28,12 +29,14 @@ export function SpotStrip({
   src,
   scale,
   go,
+  journal = false,
 }: {
   spots: readonly Spot[]
   active: string
   selected: string
   origin: XY
   search: XY | null
+  journal?: boolean
   clues: boolean
   src: string
   scale: number
@@ -99,7 +102,7 @@ export function SpotStrip({
     }
   })
   return (
-    <section className="mf-spot-strip" aria-label="Frames at this pin">
+    <section className={journal ? 'mf-spot-strip for-journal' : 'mf-spot-strip'} aria-label="Frames at this pin">
       <div className="mf-spot-toolbar">
         <StyledSelect
           aria-label="Choose a subject pin"
@@ -113,11 +116,13 @@ export function SpotStrip({
             if (hit) go(hit.time, hit.key)
           }}
         />
-        <p>
-          {clues
-            ? 'These pins have only a map or caption in the reference set.'
-            : 'Select a pin or click the map to find the nearest marked frames.'}
-        </p>
+        {!journal && (
+          <p>
+            {clues
+              ? 'These pins have only a map or caption in the reference set.'
+              : 'Select a pin or click the map to find the nearest marked frames.'}
+          </p>
+        )}
         {lastPage > 0 && (
           <div className="flex items-center gap-1">
             <Button
@@ -145,6 +150,7 @@ export function SpotStrip({
         )}
       </div>
       <PhotoRow
+        wrap={journal}
         className="mf-spot-row"
         photos={photos}
         activeId={selected}

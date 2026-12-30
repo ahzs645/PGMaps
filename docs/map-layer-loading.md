@@ -201,8 +201,8 @@ The frame map and the route map share a static
 [OpenStreetMap road extract](../public/licenses/michael-roads/Field-references.md).
 MapLibre indexes the GeoJSON in its worker. The source stays independent of frame selection
 and playback. Major roads appear above zoom 7, dashed tracks above 9 and lighter roads
-and streets above 10. The local file contains 33,603 polylines in three classes and is
-791,586 bytes gzipped. The portable build embeds the same data.
+and streets above 10. The local file contains 33,675 polylines in three classes and is
+800,130 bytes gzipped. The portable build embeds the same data.
 
 Run `scripts/map-loading/measure.mjs` with
 `--url 'http://127.0.0.1:42320/dev/michael-simulator?view=photos&t=1140'`,
@@ -226,6 +226,20 @@ from the motel to the mill reused that source. Returning a 404 for the GeoJSON s
 left the relief, route and marker selection working. A standalone style check kept the
 same road source through seven changes of place and zoom with all external requests
 blocked.
+
+Both maps keep the regional relief visible below the local `terrain-detail` raster.
+It reads 17 USGS 3DEP windows from `ridges.png`, draws 256 px tiles at source zooms
+10–14 and caches the most recent 24 tiles (6 MiB of RGBA). The edges fade into
+the overview. In overlapping windows the more interior sample wins. Switching
+from route stops to photo pins changes only the `markers` data.
+
+With `--layer terrain --layer terrain-detail` at Tonopah, all 123 drag, 15 zoom-in,
+32 zoom-out and nine adjacent-frame samples had continuous coverage. Another 54
+samples covered Pine Nut, the Brunswick overlap, Potosi Pass and a zoom out to 8.
+There were no blank pixels or extra monitored requests on those journeys. Isolating
+the fine layer at snow camp showed the expected edge of the window on zoom out,
+with up to 1.5% additional empty area while moving. The regional layer fills it.
+A forced 404 for `ridges.png` left the overview, roads, route and markers available.
 
 ### Design Lab hillshade, 29 December 2026
 

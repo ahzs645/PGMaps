@@ -37,7 +37,10 @@ import { hudAtom } from './state/trip'
 import { DashMap, type LiveProps } from './TripScene'
 import { IconButton, TaskPractice } from './Dashboard'
 import { mapColours, towns } from './chart'
-import { routeStyle } from './routeStyle'
+import { routeStyle, stopPins } from './routeStyle'
+import { PhotoJournal, PhotoMarkers, useRoutePhotos, type RoutePhotos } from './RoutePhotos'
+import { nearbyFrame, spotId, subjectPins, type Sighting } from './matching/spots'
+import type { TripController } from './controller'
 import './route.css'
 
 const tripBounds: [number, number, number, number] = [-119.87, 35.88, -115.07, 39.56]
@@ -91,7 +94,13 @@ function Follow({
   select,
   zoom,
   compact,
+  photos,
+  driver,
+  locate,
 }: {
+  photos: RoutePhotos
+  driver: TripController
+  locate: (hit: Sighting) => void
   loc: Location
   tracking: boolean
   mark: number
@@ -102,6 +111,12 @@ function Follow({
 }) {
   const { map, isLoaded } = useMap()
   const stop = stops[mark]
+  const { visible, index: frames } = photos
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    // Leave the roads, relief and the route on screen. Only the markers change.
+    map.getSource<GeoJSONSource>('markers')?.setData(visible ? subjectPins(frames.spots) : stopPins)
+  }, [frames, visible, map, isLoaded])
   const { lng, lat, heading, index } = loc
   useEffect(() => {
     if (!map || !isLoaded) return
@@ -120,6 +135,7 @@ function Follow({
   useEffect(() => {
     if (!map || !isLoaded) return
     const click = (e: MapMouseEvent) => {
+      if (e.originalEvent.target instanceof Element && e.originalEvent.target.closest('.maplibregl-marker')) return
       const { x, y } = e.point
       const hit = map.queryRenderedFeatures(
         [
@@ -128,8 +144,21 @@ function Follow({
         ],
         { layers: ['dots', 'shadow'] },
       )
+      if (visible) {
+        const pins = hit
+          .flatMap((h) => {
+            const pin = frames.pins.get(h.properties.pin)
+            return pin ? [pin] : []
+          })
+          .sort((a, b) => map.project(a.point).dist(e.point) - map.project(b.point).dist(e.point))
+        const shot = pins[0] && nearbyFrame(pins[0].hits, driver.filmTime, driver.frameKey)
+        if (shot) {
+          locate(shot)
+          return
+        }
+      }
       const nearest = hit
-        .filter((h) => h.layer.id === 'dots')
+        .filter((h) => !visible && h.layer.id === 'dots' && stops[Number(h.properties.index)])
         .map((h) => Number(h.properties.index))
         .sort((a, b) => map.project(stops[a].point).dist(e.point) - map.project(stops[b].point).dist(e.point))
       if (nearest.length) {
@@ -137,9 +166,12 @@ function Follow({
           .filter((i) => map.project(stops[i].point).dist(map.project(stops[nearest[0]].point)) < 4)
           .sort((a, b) => a - b)
         select(same[(same.indexOf(mark) + 1) % same.length])
-      } else if (hit[0]) {
-        const i = Number(hit[0].properties.index)
-        seek(filmAt(i, alongLeg(i, e.lngLat.toArray())))
+      } else {
+        const line = hit.find((h) => h.layer.id === 'shadow')
+        if (line) {
+          const i = Number(line.properties.index)
+          seek(filmAt(i, alongLeg(i, e.lngLat.toArray())))
+        }
       }
     }
     const pointer = () => {
@@ -149,20 +181,26 @@ function Follow({
       map.getCanvas().style.cursor = ''
     }
     map.on('click', click)
+    map.on('mouseenter', 'dots', pointer)
+    map.on('mouseleave', 'dots', leave)
     map.on('mouseenter', 'shadow', pointer)
     map.on('mouseleave', 'shadow', leave)
     return () => {
       map.off('click', click)
+      map.off('mouseenter', 'dots', pointer)
+      map.off('mouseleave', 'dots', leave)
       map.off('mouseenter', 'shadow', pointer)
       map.off('mouseleave', 'shadow', leave)
     }
-  }, [map, isLoaded, mark, select, seek])
+  }, [map, isLoaded, mark, select, seek, visible, frames, driver, locate])
   return (
     <>
       {stops.map((s, i) => {
         const town = towns[s.id]
+        const pin = frames.pins.get(spotId(s.point))
+        if (visible && !pin) return null
         if (
-          s.id === stop.id ||
+          (visible ? pin?.id === (photos.active && spotId(photos.active.point)) : s.id === stop.id) ||
           !town ||
           zoom < 4.4 ||
           Math.min(
@@ -181,7 +219,11 @@ function Follow({
             key={s.id}
             longitude={s.point[0]}
             latitude={s.point[1]}
-            onClick={() => select(i)}
+            onClick={() => {
+              const shot = pin && nearbyFrame(pin.hits, driver.filmTime, driver.frameKey)
+              if (shot) locate(shot)
+              else select(i)
+            }}
             anchor={westSide ? 'right' : 'left'}
             offset={[westSide ? -10 : 10, 0]}
           >
@@ -191,14 +233,18 @@ function Follow({
           </MapMarker>
         )
       })}
-      {zoom >= 4.6 && (
-        <MapMarker longitude={stop.point[0]} latitude={stop.point[1]} anchor="bottom" offset={[0, -22]}>
-          <MarkerContent>
-            <button type="button" onClick={() => select(mark)} className="ms-picked">
-              {stop.name}
-            </button>
-          </MarkerContent>
-        </MapMarker>
+      {visible ? (
+        <PhotoMarkers photos={photos} driver={driver} />
+      ) : (
+        zoom >= 4.6 && (
+          <MapMarker longitude={stop.point[0]} latitude={stop.point[1]} anchor="bottom" offset={[0, -22]}>
+            <MarkerContent>
+              <button type="button" onClick={() => select(mark)} className="ms-picked">
+                {stop.name}
+              </button>
+            </MarkerContent>
+          </MapMarker>
+        )
       )}
       <MapMarker longitude={lng} latitude={lat} rotation={heading} rotationAlignment="map">
         <MarkerContent className="pointer-events-none">
@@ -213,6 +259,8 @@ function Follow({
 
 export default function RouteView({ driver, grid }: LiveProps) {
   const ui = useAtomValue(hudAtom)
+  const photos = useRoutePhotos(ui, driver)
+  const { visible, open } = photos
   const loc = ui.replay ? replayAt(ui.time) : position(ui.run)
   const [profile, showProfile] = useState(false)
   const [cursor] = useState(() => createTrailCursor(false))
@@ -263,13 +311,25 @@ export default function RouteView({ driver, grid }: LiveProps) {
     },
     [seek],
   )
+  const locate = useCallback(
+    (hit: Sighting) => {
+      autoFit.current = false
+      follow(false)
+      pick(null)
+      open(hit)
+      const map = mapRef.current
+      if (map) map.easeTo({ center: hit.point, zoom: Math.max(11, map.getZoom()), duration: ui.reduceMotion ? 0 : 430 })
+    },
+    [open, ui.reduceMotion],
+  )
   const table = useMapTable({
-    sources,
-    selectedRowId: s.id,
+    sources: visible ? photos.tables : sources,
+    selectedRowId: visible ? photos.active?.key : s.id,
     fill: true,
     flyOnSelect: false,
     url: false,
-    onSelectRow: (row: TripStop) => select(stops.findIndex((stop) => stop.id === row.id)),
+    onSelectRow: (row: TripStop | Sighting) =>
+      'key' in row ? locate(row) : select(stops.findIndex((stop) => stop.id === row.id)),
   })
   const camera = (all: boolean) => {
     const map = mapRef.current
@@ -320,8 +380,28 @@ export default function RouteView({ driver, grid }: LiveProps) {
     <div className={'ms-route' + (chart ? ' has-profile' : '')}>
       <div className="ms-geography">
         <div className="ms-mapbar">
-          <MapTableSwitch table={table} label="Show stops as" />
+          <MapTableSwitch table={table} label={visible ? 'Show photo details as' : 'Show stops as'} />
           <div className="ms-map-actions">
+            {!failed && (
+              <Button
+                size="xs"
+                variant="ghost"
+                aria-label="Photo pins"
+                title={visible ? 'Show route stops' : 'Show photo pins'}
+                aria-pressed={visible}
+                onClick={() => {
+                  table.close()
+                  photos.setVisible(!visible)
+                  if (!visible && picked !== null && shot) {
+                    pick(null)
+                    driver.seekDetail(shot.time, shot.key)
+                  }
+                }}
+              >
+                <Images />
+                <span>Photo pins</span>
+              </Button>
+            )}
             {grid && !table.activeSource && (
               <Button
                 size="xs"
@@ -387,6 +467,9 @@ export default function RouteView({ driver, grid }: LiveProps) {
             >
               {chart && <ProfileMarker cursor={cursor} />}
               <Follow
+                photos={photos}
+                driver={driver}
+                locate={locate}
                 loc={loc}
                 compact={width < 475}
                 mark={mark}
@@ -403,15 +486,15 @@ export default function RouteView({ driver, grid }: LiveProps) {
         <div className="ms-map-legend">
           <span>
             <i />
-            Stop
+            {visible ? 'Subject' : 'Stop'}
           </span>
           <span>
-            <i className="camp" />
-            Camp
+            <i className={visible ? 'graphic' : 'camp'} />
+            {visible ? 'Map or caption' : 'Camp'}
           </span>
           <span>
-            <i className="repair" />
-            Repair
+            <i className={visible ? 'personal' : 'repair'} />
+            {visible ? 'Your mark' : 'Repair'}
           </span>
           <span>
             <i className="transfer" />
@@ -428,95 +511,105 @@ export default function RouteView({ driver, grid }: LiveProps) {
           </span>
         </div>
       </div>
-      <aside className="ms-journal" aria-label="Route stops">
-        <div className="ms-route-header">
-          <div className="ms-eyebrow">
-            <b>Nevada</b>
-            <span>
-              {stops.length} stops · {stages.length} chapters
-            </span>
-          </div>
-          <h2>Reno to Las Vegas</h2>
-          <p>Reconstructed route · For simulation only</p>
-        </div>
-        <div className="ms-find">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Previous stop"
-            disabled={mark <= 0}
-            onClick={() => select(mark - 1)}
-          >
-            <ArrowLeft />
-          </Button>
-          <StyledSelect
-            value={String(mark)}
-            aria-label="Find a stop"
-            searchPlaceholder="Find a town, camp or repair"
-            onValueChange={(i) => select(Number(i))}
-            className={FORM_ROW_INPUT_CLASS + ' min-w-0 flex-1'}
-          >
-            {stopsByDay}
-          </StyledSelect>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Next stop"
-            disabled={mark >= LAST_STOP}
-            onClick={() => select(mark + 1)}
-          >
-            <ArrowRight />
-          </Button>
-        </div>
-        <div className="ms-stop">
-          <div className="ms-tag">
-            <Icon />
-            {film?.day ?? ch.day} · {s.kind} <span>{clockText(cueTime)}</span>
-          </div>
-          <h3>{film?.title ?? s.name}</h3>
-          <p>{film?.note ?? s.note}</p>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="ms-sync"
-            onClick={() => driver.frames(shot?.time ?? cueTime, false, shot?.key)}
-          >
-            <Images />
-            {film?.held ? 'Frames at map point' : 'View linked frames'}
-          </Button>
-          <div className="ms-facts">
-            <b>{film?.held ? 'Last map point' : evidence[s.evidence]}</b>
-            <span>
-              {s.point[1].toFixed(2)}° N · {Math.abs(s.point[0]).toFixed(2)}° W
-            </span>
-            {level !== undefined && <span>~{Math.round(level / 10) * 10} m</span>}
-            <a className="ms-map-source" target="_blank" href={reference.url} rel="noreferrer">
-              Map reference · {reference.label}
-              <ArrowUpRight size={13} />
-            </a>
-          </div>
-          {s.kind === 'camp' && <p className="ms-estimate">Camp area only. The exact tent site is unknown.</p>}
-          {picked !== null && picked !== loc.index && (
-            <Button size="xs" variant="ghost" className="ms-sync" onClick={() => camera(false)}>
-              Follow current position
-            </Button>
-          )}
-          <div className="ms-stop-buttons">
-            <Button variant="ghost" className="ms-primary" onClick={() => driver.practice(mark)}>
-              <Tractor />
-              Practice leg
-            </Button>
-            <Button variant="outline" onClick={() => sync(true)}>
-              <Play />
-              Watch in 3D
-            </Button>
-            <TaskPractice driver={driver} index={mark} />
-            <Button variant="ghost" onClick={() => sync(false)}>
-              <Film />
-              Seek {clockText(cueTime)}
-            </Button>
-          </div>
-        </div>
+      <aside
+        key={visible ? 'frames' : 'stops'}
+        className="ms-journal"
+        aria-label={visible ? 'Route photos' : 'Route stops'}
+      >
+        {visible ? (
+          <PhotoJournal photos={photos} driver={driver} locate={locate} showStrip={!ui.panel} />
+        ) : (
+          <>
+            <div className="ms-route-header">
+              <div className="ms-eyebrow">
+                <b>Nevada</b>
+                <span>
+                  {stops.length} stops · {stages.length} chapters
+                </span>
+              </div>
+              <h2>Reno to Las Vegas</h2>
+              <p>Reconstructed route · For simulation only</p>
+            </div>
+            <div className="ms-find">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Previous stop"
+                disabled={mark <= 0}
+                onClick={() => select(mark - 1)}
+              >
+                <ArrowLeft />
+              </Button>
+              <StyledSelect
+                value={String(mark)}
+                aria-label="Find a stop"
+                searchPlaceholder="Find a town, camp or repair"
+                onValueChange={(i) => select(Number(i))}
+                className={FORM_ROW_INPUT_CLASS + ' min-w-0 flex-1'}
+              >
+                {stopsByDay}
+              </StyledSelect>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Next stop"
+                disabled={mark >= LAST_STOP}
+                onClick={() => select(mark + 1)}
+              >
+                <ArrowRight />
+              </Button>
+            </div>
+            <div className="ms-stop">
+              <div className="ms-tag">
+                <Icon />
+                {film?.day ?? ch.day} · {s.kind} <span>{clockText(cueTime)}</span>
+              </div>
+              <h3>{film?.title ?? s.name}</h3>
+              <p>{film?.note ?? s.note}</p>
+              <Button
+                variant="ghost"
+                size="xs"
+                className="ms-sync"
+                onClick={() => driver.frames(shot?.time ?? cueTime, false, shot?.key)}
+              >
+                <Images />
+                {film?.held ? 'Frames at map point' : 'View linked frames'}
+              </Button>
+              <div className="ms-facts">
+                <b>{film?.held ? 'Last map point' : evidence[s.evidence]}</b>
+                <span>
+                  {s.point[1].toFixed(2)}° N · {Math.abs(s.point[0]).toFixed(2)}° W
+                </span>
+                {level !== undefined && <span>~{Math.round(level / 10) * 10} m</span>}
+                <a className="ms-map-source" target="_blank" href={reference.url} rel="noreferrer">
+                  Map reference · {reference.label}
+                  <ArrowUpRight size={13} />
+                </a>
+              </div>
+              {s.kind === 'camp' && <p className="ms-estimate">Camp area only. The exact tent site is unknown.</p>}
+              {picked !== null && picked !== loc.index && (
+                <Button size="xs" variant="ghost" className="ms-sync" onClick={() => camera(false)}>
+                  Follow current position
+                </Button>
+              )}
+              <div className="ms-stop-buttons">
+                <Button variant="ghost" className="ms-primary" onClick={() => driver.practice(mark)}>
+                  <Tractor />
+                  Practice leg
+                </Button>
+                <Button variant="outline" onClick={() => sync(true)}>
+                  <Play />
+                  Watch in 3D
+                </Button>
+                <TaskPractice driver={driver} index={mark} />
+                <Button variant="ghost" onClick={() => sync(false)}>
+                  <Film />
+                  Seek {clockText(cueTime)}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
         <div className="ms-route-footer">
           <div>
             <b>{ui.replay ? 'Replay' : 'Drive paused'}</b> · {loc.stop.name}

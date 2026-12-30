@@ -51,3 +51,45 @@ export function spotsFor(links: readonly FrameLink[], sampleTimes?: readonly num
 export function byDistance(spots: readonly Spot[], origin: XY) {
   return spots.map((spot) => ({ spot, metres: segmentMetres(origin, spot.point) })).sort((a, b) => a.metres - b.metres)
 }
+
+/** The two maps share the same source shape.
+ * Keep the subject id for selections during a source change. */
+export function subjectPins(spots: readonly Spot[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: 'FeatureCollection',
+    features: spots.map((s) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: s.point },
+      properties: {
+        pin: s.id,
+        kind: s.graphicOnly ? 'graphic' : s.hits.some((h) => h.kind === 'personal') ? 'personal' : 'subject',
+      },
+    })),
+  }
+}
+
+/** Use the nearest photographed time, preferring a chosen detail only at
+ * that time. A tie between cuts stays on the earlier frame. */
+export function nearbyFrame(hits: readonly Sighting[], time: number, preferred = '') {
+  let nearest: Sighting | undefined
+  let delta = Infinity
+  for (const hit of hits) {
+    const d = Math.abs(hit.time - time)
+    if (
+      d < delta ||
+      (nearest && d === delta && (hit.time < nearest.time || (hit.time === nearest.time && hit.key === preferred)))
+    ) {
+      nearest = hit
+      delta = d
+    }
+  }
+  return nearest
+}
+
+/** Use the same film clock for a live movie and a partial still library. */
+export function frameIndex(spots: readonly Spot[]) {
+  const pins = new Map(spots.map((spot) => [spot.id, spot]))
+  const hits = spots.flatMap((spot) => spot.hits).sort((a, b) => a.time - b.time)
+  const byKey = new Map(hits.map((hit) => [hit.key, hit]))
+  return { spots, pins, hits, byKey }
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { segmentMetres } from '@/lib/routeTools/geometry'
 import { references, type XY } from '../core/observations'
 import type { FrameLink } from './links'
-import { byDistance, spotId, spotsFor } from './spots'
+import { byDistance, spotId, spotsFor, nearbyFrame, subjectPins, frameIndex } from './spots'
 
 const pin = (key: string) => references.find((r) => r.key === key)!.point
 const personal: FrameLink = {
@@ -81,5 +81,29 @@ describe('Frames at a subject pin', () => {
       x: 48.25,
       y: 0,
     })
+  })
+})
+
+describe('Photo pins on the trip map', () => {
+  it('links a spot to its closest visit and keeps simultaneous details distinct', () => {
+    const index = frameIndex(spotsFor([personal]))
+    const luxor = index.pins.get(spotId(pin('ref-2317-luxor')))!
+    expect(nearbyFrame(luxor.hits, 2358.5)?.time).toBe(2317)
+    expect(nearbyFrame(luxor.hits, 2399.9)?.time).toBe(2400)
+    expect(nearbyFrame(index.hits, 1038, 'ref-1038-playa')?.title).toBe('Dry lake in the distance')
+    expect(nearbyFrame(index.hits, 1038.1, 'ref-1038-playa')?.key).toBe(personal.id)
+    expect(index.byKey.get(personal.id)?.time).toBe(personal.time)
+    expect(nearbyFrame([], 0)).toBeUndefined()
+  })
+
+  it('replaces stop pins in place without exposing unavailable pictures or old marker indices', () => {
+    const pack = frameIndex(spotsFor([personal], [1038.125, 2317, 2400]))
+    const pins = subjectPins(pack.spots)
+    expect(pack.hits).toHaveLength(3)
+    expect(pins.features.map((p) => p.properties)).toEqual([
+      { pin: spotId(personal.point), kind: 'personal' },
+      { pin: spotId(pin('ref-2317-luxor')), kind: 'subject' },
+    ])
+    expect(pins.features.every((p) => pack.pins.has(p.properties!.pin))).toBe(true)
   })
 })

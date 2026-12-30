@@ -244,6 +244,14 @@ export class TripController {
     this.ui.warning = ''
     this.publish()
   }
+  get filmTime() {
+    return this.ui.time
+  }
+  seekDetail = (time: number, key: string) => {
+    if (this.ui.playing) this.pauseClip()
+    this.frameKey = key
+    this.seek(time)
+  }
   reviewing = (time: number, key: string) => {
     // Browsing a frame never seeks the main player. Keep it selected
     // when loading the matching copy of the film or changing panels.
