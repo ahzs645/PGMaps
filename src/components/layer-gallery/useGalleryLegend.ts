@@ -3,6 +3,7 @@
  * life, or a prepared raster's palette.
  */
 import { useEffect, useMemo, useState } from 'react'
+import { snapshotLegend } from '@/lib/layerGallery/snapshot'
 import { CATEGORICAL_PALETTES } from '@/lib/layerGallery/palettes'
 import type { GalleryLayer } from '@/lib/layerGallery/types'
 import { readLegend, wmsLegendUrl, type LegendRow } from '@/lib/layerGallery/wms'
@@ -36,6 +37,7 @@ function loadLegend(url: string, label: string, retries = 0) {
 function paletteLegend(layer: GalleryLayer, style: string): GalleryLegend | null {
   const access = layer.access
   if (access.kind === 'wms') return null
+  if (access.kind === 'snapshot') return { state: 'ready', more: 0, rows: snapshotLegend(access, layer.label) }
   const palette =
     CATEGORICAL_PALETTES[
       access.kind === 'tiles' ? access.palette : (access.styles.find((s) => s.id === style) ?? access.styles[0]).palette

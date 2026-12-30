@@ -195,6 +195,16 @@ Rules for a run:
 
 ## What was measured
 
+### BC Power, 30 December 2026
+
+On the new `/projects/bc-power` page at -122.727, 53.91 and zoom 12, follow
+`--layer bc-gallery-power-lines --host /data/bc-power/ --no-isolate`. In Chromium
+with SwiftShader at 1050 × 700, the line layer stayed present for 67/67 drag,
+27/27 zoom-in and 36/36 zoom-out frames. There were zero additional power data
+requests during these phases. This measures layer presence and requests only.
+Software rendering is not a frame-rate benchmark. The road designer can exercise
+the same reader via `scripts/map-loading/setups/road-gallery-power.mjs`.
+
 ### Otway Nordic trails, 29 December 2026
 
 On `/dev/ski-hills/?hill=otway&view=2d`, isolate `ski-run` and `ski-run-closed` and count

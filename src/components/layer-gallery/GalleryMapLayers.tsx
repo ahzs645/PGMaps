@@ -14,6 +14,7 @@ import type { TilesAccess, WmsAccess } from '@/lib/layerGallery/types'
 import { tilesUrl } from '@/lib/layerGallery/tileChoices'
 import { WMS_TILE_SIZE, wmsTileUrl } from '@/lib/layerGallery/wms'
 import type { GalleryEntry } from './useLayerGallery'
+import { GallerySnapshot } from './GallerySnapshot'
 import { registerWmsRetryTiles } from './wmsRetryProtocol'
 
 /**
@@ -179,9 +180,19 @@ export function GalleryMapLayers({
   if (!map || !isLoaded) return null
   const placed = beforeId && map.getLayer(beforeId) ? beforeId : undefined
   return (
-    <>
+    <div data-map-chrome="" className="pointer-events-none absolute bottom-8 left-3 z-10 max-w-xs space-y-1">
       {entries.map((entry) => {
         const access = entry.layer.access
+        if (access.kind === 'snapshot')
+          return entry.choice.visible ? (
+            <GallerySnapshot
+              key={entry.layer.id}
+              id={entryLayerIds(prefix, entry.layer.id)[0]}
+              entry={entry}
+              access={access}
+              beforeId={placed}
+            />
+          ) : null
         if (access.kind === 'wms')
           return (
             <WmsGalleryLayer key={entry.layer.id} entry={entry} access={access} prefix={prefix} beforeId={placed} />
@@ -207,6 +218,6 @@ export function GalleryMapLayers({
           </Suspense>
         )
       })}
-    </>
+    </div>
   )
 }

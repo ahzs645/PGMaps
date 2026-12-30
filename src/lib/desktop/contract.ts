@@ -4,7 +4,8 @@
  * preload scripts and for the pages, as T3 Code keeps its desktop contracts in one package.
  *
  * The main process checks every request with the parsers here before it acts: a page is never
- * trusted to send a well-formed request, and a URL is fetched only if `lidarBcTileUrl` accepts it.
+ * trusted to send a well-formed request. LidarBC tile URLs pass through `lidarBcTileUrl`.
+ * BCDataMapper accepts only named public reads through its own protocol handler.
  *
  * Pure and dependency-free (no DOM, Electron, network or path aliases), with only erasable
  * TypeScript: the desktop app's tests run it on Node directly.
@@ -23,8 +24,10 @@ export const DESKTOP_CHANNELS = {
   wholeCatchmentsCancel: 'pgmaps:whole-catchments-cancel',
 } as const
 
-/** The app's own scheme; `app` serves the built site, `lidarbc-cache` the downloaded tiles. */
+/** Hosts serve the app, named BCDataMapper reads and cached LidarBC tiles respectively. */
 export const DESKTOP_SCHEME = 'pgmaps'
+export const BC_DATA_MAPPER_HOST = 'bcdatamapper'
+export const BC_DATA_MAPPER_ORIGIN = `${DESKTOP_SCHEME}://${BC_DATA_MAPPER_HOST}`
 export const LIDAR_BC_CACHE_HOST = 'lidarbc-cache'
 export const LIDAR_BC_CACHE_ORIGIN = `${DESKTOP_SCHEME}://${LIDAR_BC_CACHE_HOST}`
 

@@ -6,7 +6,14 @@
  */
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
 import path from 'node:path'
-import { DESKTOP_CHANNELS, DESKTOP_SCHEME, LIDAR_BC_CACHE_HOST } from '../../../src/lib/desktop/contract.ts'
+import { readPowerSource } from '../../../vendor/bcdatamapper/datascrapers/bc/power/sources.mjs'
+import { createBcDataMapperHandler } from './electron/bcDataMapper.ts'
+import {
+  BC_DATA_MAPPER_HOST,
+  DESKTOP_CHANNELS,
+  DESKTOP_SCHEME,
+  LIDAR_BC_CACHE_HOST,
+} from '../../../src/lib/desktop/contract.ts'
 import { readDesktopConfig } from './app/DesktopConfig.ts'
 import { desktopDiagnostics } from './app/DesktopDiagnostics.ts'
 import { runSmoke } from './app/DesktopSmoke.ts'
@@ -156,9 +163,13 @@ else {
       session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
       session.defaultSession.setPermissionCheckHandler(() => false)
       const assets = config.dev ? null : await createAssetHandler(config.assets)
+      const bcData = createBcDataMapperHandler(pageOrigin(config.dev), (key, options) =>
+        readPowerSource(key, { ...options, fetch: (url, init) => net.fetch(url as string, init) }),
+      )
       const tiles = createLidarBcCacheHandler(tileCache, (origin) => origin === pageOrigin(config.dev))
       protocol.handle(DESKTOP_SCHEME, (request) => {
         const host = new URL(request.url).hostname
+        if (host === BC_DATA_MAPPER_HOST) return bcData(request)
         if (host === LIDAR_BC_CACHE_HOST) return tiles(request)
         if (host === APP_HOST && assets) return assets(request)
         return new Response(null, { status: 404 })

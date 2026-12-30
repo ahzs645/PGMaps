@@ -678,7 +678,9 @@ function PlanSurface({
             onPick={layers.identify.takePick}
           />
         )}
-        {layers?.identify.active && <GalleryIdentifyClicks identify={layers.identify} />}
+        {layers?.identify.active && (
+          <GalleryIdentifyClicks prefix={PLANNING_GALLERY_PREFIX} identify={layers.identify} />
+        )}
         <OldForestLayers oldForest={oldForest} />
         <MapFillLayer
           data={patchLayer}

@@ -1,0 +1,40 @@
+{
+  "id": "power-pg-poles",
+  "label": "Prince George power poles",
+  "theme": "access",
+  "detail": "Active BC Hydro power poles in the City of Prince George traffic pole inventory.",
+  "page": "https://services2.arcgis.com/CnkB6jCzAsyli34z/ArcGIS/rest/services/OpenData_RoadTraffic/FeatureServer/12",
+  "credit": "Contains information from City of Prince George licensed under the City of Prince George Open Government Licence.",
+  "licence": "City of Prince George Open Government Licence",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "City of Prince George"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.7502, 53.92043],
+    "zoom": 12
+  },
+  "caution": "Municipal records may coincide with other poles. Coverage is incomplete.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/pg-poles.geojson.gz",
+    "geometry": "point",
+    "color": "#b14606",
+    "minZoom": 12,
+    "identify": [
+      {
+        "field": "ASSETID",
+        "label": "Asset ID"
+      },
+      {
+        "field": "OBJECTID",
+        "label": "Record"
+      },
+      {
+        "field": "MATERIAL",
+        "label": "Material"
+      }
+    ],
+    "live": "pg-poles"
+  }
+}

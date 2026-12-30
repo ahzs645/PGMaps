@@ -450,7 +450,7 @@ describe('story project packages', () => {
 })
 
 describe('normalizeProjectPackage', () => {
-  it.each(['fallout', 'msp', 'climate-vulnerability', 'wait-times'])(
+  it.each(['bc-power', 'fallout', 'msp', 'climate-vulnerability', 'wait-times'])(
     'retains the built-in %s research map on import',
     (slug) => {
       const source = JSON.parse(readFileSync(`public/data/projects/${slug}.json`, 'utf8'))

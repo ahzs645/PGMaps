@@ -151,6 +151,7 @@ const pathMappings = [
   ['datascrapers/bc/outdoors/output', 'bc/outdoors'],
   ['datascrapers/transit/output', 'transit'],
   ['datascrapers/icbc/output', 'icbc'],
+  ['datascrapers/bc/power/output', 'bc-power'],
   ['datascrapers/bc/wars/output', 'wars'],
   ['datascrapers/bc/traffic/output', 'traffic'],
   ['datascrapers/bc/enmods/output', 'enmods'],

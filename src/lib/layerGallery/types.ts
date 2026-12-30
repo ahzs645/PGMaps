@@ -99,7 +99,20 @@ export interface TilesAccess {
   readNote: string
 }
 
-export type GalleryAccess = WmsAccess | BlocksAccess | TilesAccess
+export interface SnapshotAccess {
+  kind: 'snapshot'
+  path: string
+  /** A named BCDataMapper read offered in Desktop only. */
+  live?: string
+  styles: GalleryStyle[]
+  geometry: 'line' | 'point' | 'polygon'
+  color: string
+  palette?: 'voltage'
+  minZoom: number
+  identify: IdentifyField[]
+}
+
+export type GalleryAccess = WmsAccess | BlocksAccess | TilesAccess | SnapshotAccess
 
 /** Where a layer's preview card looks: a place where it can be seen, no further out than it draws. */
 export interface GalleryPreview {

@@ -10,6 +10,8 @@ import { CATEGORICAL_PALETTES } from '@/lib/layerGallery/palettes'
 import { readIdentify, wmsIdentifyUrl, type IdentifiedFeature } from '@/lib/layerGallery/wms'
 import type { GalleryEntry } from './useLayerGallery'
 
+type SnapshotPick = (id: string) => { properties: unknown }[] | null
+
 export type IdentifyResult =
   | { state: 'loading' }
   | { state: 'ready'; features: IdentifiedFeature[] }
@@ -24,7 +26,7 @@ export interface GalleryIdentify {
   /** The point last asked about. */
   point: [number, number] | null
   results: Record<string, IdentifyResult>
-  identify: (point: [number, number], zoom: number) => void
+  identify: (point: [number, number], zoom: number, pick?: SnapshotPick) => void
   /** A prepared raster's own pick at a click, passed on by its layer. */
   takePick: (layerId: string, pick: CategoricalRasterPick) => void
   clear: () => void
@@ -80,7 +82,7 @@ export function useGalleryIdentify(entries: readonly GalleryEntry[]): GalleryIde
   )
   useEffect(() => () => abort.current?.abort(), [])
 
-  const identify = useCallback((at: [number, number], zoom: number) => {
+  const identify = useCallback((at: [number, number], zoom: number, pick?: SnapshotPick) => {
     abort.current?.abort()
     const controller = new AbortController()
     abort.current = controller
@@ -107,6 +109,13 @@ export function useGalleryIdentify(entries: readonly GalleryEntry[]): GalleryIde
       }
       if (zoom < access.minZoom) {
         initial[entry.layer.id] = { state: 'below-zoom', minZoom: access.minZoom }
+        continue
+      }
+      if (access.kind === 'snapshot') {
+        const features = pick?.(entry.layer.id)
+        initial[entry.layer.id] = features
+          ? { state: 'ready', features: readIdentify({ features }, access.identify) }
+          : { state: 'error', message: 'Layer unavailable or still loading.' }
         continue
       }
       initial[entry.layer.id] = { state: 'loading' }
