@@ -21,6 +21,8 @@ export const FIELD_REVIEW_LIMITS = {
   text: 2_000,
   name: 200,
   attributes: 50,
+  photoChars: 12_000_000,
+  projectPhotoChars: 48_000_000,
 } as const
 /** Station ticks on the field pack, metres. */
 export const FIELD_PACK_TICK_M = 100
@@ -103,6 +105,8 @@ export interface FieldObservation {
   coordinate: Coordinate
   recordedAt?: string
   attributes: Record<string, string>
+  /** Raster data URL from this observation's own KMZ, kept outside the deduplication key. */
+  photoData?: string
   /** The returned file's name. */
   file: string
   status: FieldObservationStatus
@@ -250,4 +254,9 @@ export function namedCheck(
     }
   }
   return named.length === 1 ? { issue: named[0], check: null } : null
+}
+
+/** XML IDs must start with a letter or underscore. Encode other characters without collisions. */
+export function fieldPlacemarkId(id: string) {
+  return 'obs-' + id.replace(/[^a-z0-9.-]/gi, (c) => '_' + c.charCodeAt(0).toString(16) + '_')
 }

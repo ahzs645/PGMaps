@@ -15,6 +15,7 @@ import { emptyFieldText, type EmptyFields } from '@/lib/mapSheet/emptyFields'
 import { centrelineSamples, positionAt } from './engine'
 import {
   explicitIssues,
+  fieldPlacemarkId,
   FIELD_CHECK_KINDS,
   FIELD_CHECK_NEAR_M,
   FIELD_PACK_TICK_M,
@@ -284,6 +285,7 @@ export interface ReadObservations {
   added: FieldObservation[]
   /** Points already in the project (same key). */
   duplicates: number
+  matched: FieldObservation[]
   /** Lines and polygons, which this release does not read as observations. */
   skipped: number
 }
@@ -296,7 +298,8 @@ export function readObservations(
 ): ReadObservations {
   const current = state ?? { issues: [], observations: [] }
   const held = new Map(current.observations.map((o) => [o.id, o]))
-  const added: FieldObservation[] = []
+  const added: FieldObservation[] = [],
+    matched: FieldObservation[] = []
   let duplicates = 0,
     skipped = 0
   for (const feature of collection.features) {
@@ -328,13 +331,19 @@ export function readObservations(
       attributes,
     }
     const content = observationContent(point)
-    const kmlId = typeof p.kmlId === 'string' ? p.kmlId : ''
+    // Old Field exports used the UUID directly, including IDs starting with digits.
+    const rawId = typeof p.kmlId === 'string' ? p.kmlId : ''
+    const kmlId =
+      attributes.obs_id && attributes.position && rawId === fieldPlacemarkId(attributes.obs_id)
+        ? attributes.obs_id
+        : rawId
     const key = observationKey(kmlId, content)
     // Allow an exact retry of a saved pre-upgrade return without trusting its unscoped key alone.
     const legacy = held.get(
       kmlId ? `kml:${kmlId}` : `obs:${hash(`${name}|${round7(x)}|${round7(y)}|${recordedAt ?? ''}`)}`,
     )
     if (held.has(key) || (legacy && observationContent(legacy) === content)) {
+      matched.push(held.get(key) ?? legacy!)
       duplicates++
       continue
     }
@@ -355,7 +364,7 @@ export function readObservations(
   }
   if (current.observations.length + added.length > FIELD_REVIEW_LIMITS.observations)
     throw Error(`A project keeps at most ${FIELD_REVIEW_LIMITS.observations} field observations.`)
-  return { added, duplicates, skipped }
+  return { added, matched, duplicates, skipped }
 }
 
 export interface ObservationReading {
@@ -501,6 +510,9 @@ function checkObservation(o: FieldObservation): boolean {
     !Array.isArray(o.attributes) &&
     Object.keys(o.attributes).length <= FIELD_REVIEW_LIMITS.attributes &&
     Object.entries(o.attributes).every(([k, v]) => k.length <= 100 && text(v, FIELD_REVIEW_LIMITS.text)) &&
+    (o.photoData === undefined ||
+      (text(o.photoData, FIELD_REVIEW_LIMITS.photoChars) &&
+        /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(o.photoData))) &&
     text(o.file, FIELD_REVIEW_LIMITS.name) &&
     (o.status === 'pending' || o.status === 'accepted' || o.status === 'rejected') &&
     (o.issuedChainage === undefined || finite(o.issuedChainage)) &&
@@ -525,9 +537,12 @@ export function parseFieldReview(raw: unknown): FieldReviewState {
     issueIds.add(issue.id)
     labels.add(issue.label)
   }
+  let total = 0
   const ids = new Set<string>()
   for (const o of r.observations) {
     if (!checkObservation(o) || ids.has(o.id)) throw Error('Invalid field observation.')
+    total += o.photoData?.length ?? 0
+    if (total > FIELD_REVIEW_LIMITS.projectPhotoChars) throw Error('Field photos exceed the project limit.')
     ids.add(o.id)
   }
   return structuredClone({ issues: r.issues, observations: r.observations })

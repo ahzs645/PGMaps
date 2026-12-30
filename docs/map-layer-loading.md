@@ -195,6 +195,40 @@ Rules for a run:
 
 ## What was measured
 
+### Mission workbench KML
+
+The same local polygon was opened with Add data in software-rendered Chromium
+at 1400 × 900. The Earth run made zero HTTPS requests during the gestures.
+Both runs ended every gesture with zero empty share. Software rendering tests
+presence and requests. Frame counts here are sample sizes.
+
+| Import path | Drag frames | Zoom in | Zoom out | Missing layer frames | Fully empty frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vector importer | 60 | 28 | 39 | 0 | 0 |
+| Earth document | 131 | 28 | 38 | 0 | 0 |
+
+Use `scripts/map-loading/setups/mmgis-kml.mjs` with `measure.mjs` at
+`/dev/mmgis` and `--host https://`. The comparison covers polygon continuity.
+The browser test in `tests/e2e/mmgis-earth.spec.ts` separately checks overlay
+visibility, interaction, explicit network access and saving.
+
+The linked imagery check uses `scripts/map-loading/setups/mmgis-linked-overlay.mjs`
+with `--host example.invalid` and the same route. A mocked HTTPS link returns
+a KMZ containing a regional child KML and a blue raster. The next response
+is delayed by 350 ms and replaces the image with a green one. The previous
+implementation removed the tracked image layer and added a different one.
+The replacement now passes the decoded bitmap and corners to the same
+`MapImageLayer`. The browser test also checks a failed refresh.
+
+| Linked imagery | Drag frames | Zoom in | Zoom out | Refresh frames | Missing during refresh | Requests during gestures / refresh |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original layer | 169 | 34 | 46 | 6 | 6 | 0 / 1 |
+| In-place image update | 161 | 34 | 50 | 5 | 0 | 0 / 1 |
+
+The second run had zero fully empty frames in all four phases. The test
+tracks the same feature path across responses. Frame times on this
+software renderer do not predict device performance.
+
 ### Design Lab hillshade, 29 December 2026
 
 Use `--setup scripts/map-loading/setups/design-lab.mjs --layer lab-shading --host elevation-tiles-prod --host cartocdn.com` on `/dev/design`. In software Chromium at 1400 × 900, the original editor sampled 130 drag, 26 zoom-in and 38 zoom-out frames. The MapLibre 6 build sampled 126, 27 and 40. Both kept the layer and its source on every frame, with no fully blank gesture frame. The first run made 91 elevation and 5 CARTO requests and the second made 115 and 6. These counts include startup. The runs used a built preview and a development server respectively, so they do not isolate the cost of the renderer change.
@@ -1656,6 +1690,11 @@ On 21 December 2026, an iPhone 17 simulator running iOS 27.2 opened these real f
 Cancelling another 093B096 import left the four images and three numeric grids intact. Readings on reduced grids use the nearest original cell to the saved cell centre. Comparisons use that source location, which can differ from the precise tap location. The 512 MiB input limit is a guardrail. The largest file exercised here was 397.8 MB.
 
 ## Not built
+
+- Earth image refresh keeps a layer when its document path and drawing
+  order stay stable. A server that rearranges its feature tree can still
+  replace individual layers. Remote SuperOverlay requests follow explicit
+  consent and a settled map view to limit requests to public servers.
 
 Known gaps, so nobody assumes they are covered.
 
