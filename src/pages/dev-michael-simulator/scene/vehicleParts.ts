@@ -1,6 +1,7 @@
 import { seededRandom } from '@/lib/seededRandom'
-import { halfPi, Shapes, tau } from './shapes'
+import { halfPi, Shapes, tau, type Point } from './shapes'
 import { fenderProfile, fenderEdge } from './vehicle/fenders'
+import { harmonyShape } from './vehicle/hood'
 
 const black = 0x18191c,
   rubber = 0x252429,
@@ -51,8 +52,8 @@ export function tyre(rear: boolean, ed: boolean) {
   const g = new Shapes()
   const r = wheelSize(rear, ed)
   const width = wheelWidth(rear, ed)
-  const steel = ed ? 0xe8ae28 : rear ? 0x262427 : 0x605347
-  const lip = ed ? 0xf6cd4b : rear ? 0x6a6763 : 0xb1a485
+  const steel = ed ? 0xe8ae28 : rear ? 0x262427 : 0x37332f
+  const lip = ed ? 0xf6cd4b : rear ? 0x6a6763 : 0x7d756a
   const steps = rear ? 26 : 24
   const section = [
     [0.606, rear ? 0.006 : 0.082, rear ? 0x837967 : black],
@@ -178,6 +179,7 @@ export function motor(ed: boolean) {
 export function splash(ed: boolean) {
   const rng = seededRandom(ed ? 913 : 347)
   const g = new Shapes()
+  const onHood = (x: number, y: number, z: number): Point => (ed ? [x, y, z] : harmonyShape(x, y, z))
   for (let i = 0; i < 83; i++) {
     const tint = [0x553925, 0x7c5a3d, 0x634634, 0x8e694c][i % 4]
     const size = 0.008 + 0.036 * rng() ** 2
@@ -185,14 +187,14 @@ export function splash(ed: boolean) {
     if (i < 18)
       g.stone(
         tint,
-        [(rng() - 0.5) * 0.369, ed ? 0.976 : 0.932, -0.755 + 0.49 * rng()],
+        onHood((rng() - 0.5) * 0.369, ed ? 0.976 : 0.932, -0.755 + 0.49 * rng()),
         [size, 0.014, size],
         [0, i, 0.05],
       )
     else if (i < 48)
       g.stone(
         tint,
-        [side * (ed ? 0.262 : 0.272), 0.442 + rng() * 0.233, -0.786 + 0.52 * rng()],
+        onHood(side * (ed ? 0.262 : 0.272), 0.442 + rng() * 0.233, -0.786 + 0.52 * rng()),
         [0.015, size, size * 1.43],
         [i, 0, 0],
       )

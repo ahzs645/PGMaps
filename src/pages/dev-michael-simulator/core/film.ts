@@ -35,7 +35,7 @@ const events: Interlude[] = [
     106,
     120,
     'Packing the rack',
-    'Knobby tyres, a winch, a roll of paper, camping gear and a paper map. The back of the mower is already crowded.',
+    'Knobby tires, a winch, a roll of paper, camping gear and a paper map. The back of the mower is already crowded.',
   ],
   [142, 148, 'A false start', 'A stall on the way out of town. Ed waits while Michael gets rolling again.'],
   [
@@ -60,7 +60,7 @@ const events: Interlude[] = [
     285,
     289,
     'Downhill to Minden',
-    'The second tow goes downhill. They need a truck to get both machines back to the tools.',
+    'Michael tows Ed ten miles down to town. They need a truck to get both machines back to the tools.',
   ],
   [
     289,
@@ -78,14 +78,14 @@ const events: Interlude[] = [
     360,
     373,
     'The bin comes loose',
-    'Mud fills the tyres. A fastener on the rear carrier gives way and a water bottle goes missing.',
+    'Mud fills the tires. A fastener on the rear carrier gives way and a water bottle goes missing.',
   ],
   [396, 409, 'Packing up', 'Morning breaks at the mud camp. The red mower is about to give them trouble.'],
   [
     456,
     496,
     'Climbing through rock',
-    'The elevation card reads 7,805 feet. A wheel lifts over the boulders as they climb.',
+    'The elevation card reads 7,805 feet. Michael grew up in Hawaii and always loved the cold. This is the day that changes his mind.',
   ],
   [496, 505, 'Waiting out the rain', 'The mowers stop on the slope. The weather is closing in above the valley.'],
   [505, 533, 'Rain turns to snow', 'They keep climbing into the cloud. Without a working winch they have to push.'],
@@ -99,14 +99,25 @@ const events: Interlude[] = [
   [650, 671, 'Frozen oil', 'Snow on the ground and a clear morning. Even the cooking oil froze at camp.'],
   [671, 692, 'Down the other side', 'Ed still lacks low gear. The route descends toward running water.'],
   [707, 720, 'Down to the creek', 'Beyond the spring, the riders find a creek. Its course here is estimated.'],
-  [763, 775, 'A crowd in the car park', 'A new morning in Yerington. The parked mowers have drawn a small crowd.'],
+  [
+    720,
+    747,
+    'Meet Ed March',
+    'Ed makes C90 Adventures and once rode a moped from Alaska to Argentina. He planned this trip and invited Michael, who came to learn.',
+  ],
+  [763, 775, 'A crowd in the parking lot', 'A new morning in Yerington. The parked mowers have drawn a small crowd.'],
   [
     775,
-    816,
+    815,
     'Progress so far',
     'A route poster and a break in the story. The position holds in Yerington until riding resumes.',
   ],
-  [816, 827, 'Following the river', 'The sun is going down as the riders head up the East Walker River.'],
+  [
+    815,
+    827,
+    'One more town',
+    'Michael has had enough. He plans to make an excuse and go home from the next town. He never tells Ed.',
+  ],
   [
     827,
     841,
@@ -127,9 +138,15 @@ const events: Interlude[] = [
   ],
   [
     970,
-    988,
+    987,
     'Drilling the axle',
     'A drill comes out at the red mower. These cuts compress several repairs into a few seconds.',
+  ],
+  [
+    987,
+    992,
+    'Staying on',
+    'Ed’s mower breaks down every other day, and he fixes it every time. Michael decides to stay for a couple more towns.',
   ],
   [
     992,
@@ -204,6 +221,12 @@ const events: Interlude[] = [
     'Day 10 becomes day 17',
     'A flashback counts the earlier days preparing the mowers in Reno. The riders are still on their way to Beatty.',
   ],
+  [
+    1297,
+    1310,
+    'A date to keep',
+    'Both riders expected two weeks at most. Michael has work the next day that he can’t miss.',
+  ],
   [1314, 1357, 'The last shared meal', 'At Denny’s in Beatty, the two riders sit down for a final meal together.'],
   [
     1357,
@@ -216,6 +239,12 @@ const events: Interlude[] = [
     1392,
     'Leaving Beatty',
     'Denny’s and the forecourt are visible again. Michael heads south alone toward his first solo camp.',
+  ],
+  [
+    1417,
+    1432,
+    'Without Ed',
+    'Ed would have come if asked. On the first trip he did the navigating and the repairs, so Michael wants to try it alone.',
   ],
   [
     1442,
@@ -239,7 +268,7 @@ const events: Interlude[] = [
     1614,
     1632,
     'A straight rack at last',
-    'After an hour and a half the carrier sits level. The Longstreet Inn is right next door.',
+    'After an hour and a half the carrier sits level. The Longstreet Inn is right next door. A room for one feels strange after the first trip.',
   ],
   [1632, 1644, 'Leaving Longstreet', 'Daylight at the motel. Rain is waiting on the approach to Crystal.'],
   [1658, 1662, 'A loose fastener', 'A short stop to tighten loose bolts turns into a chance to watch the weather.'],
@@ -249,6 +278,7 @@ const events: Interlude[] = [
     'A repair that has to set',
     'The pulley comes apart. Michael files the surfaces and tries epoxy. The patch needs the night to cure.',
   ],
+  [1723, 1738, 'No support car', 'Nobody is following. If the pulley doesn’t hold, Michael is on his own.'],
   [
     1738,
     1752,
@@ -326,10 +356,16 @@ const events: Interlude[] = [
   ],
   [2208, 2214, 'One last start', 'A false start, then the little engine catches. There is a highway ahead.'],
   [
+    2222,
+    2239,
+    'Better with company',
+    'Michael came back to learn to fix things and travel alone. He finds that he likes these trips more with people.',
+  ],
+  [
     2277,
     2290,
     'A detour through the houses',
-    'A white SUV appears in a private neighbourhood. Michael describes a security escort. The detour is unlocated.',
+    'A silver SUV appears in a private neighbourhood. Michael describes a security escort. The detour is unlocated.',
   ],
   [
     2290,
@@ -426,9 +462,17 @@ export function sceneSky({ stop, stage, s }: Location, time: number | null): Sky
       (time >= 2192 && time < 2214)
     )
       return 'morning'
+    // Blue sky above the shaded canyon walls, and broken cloud over the pass.
+    if ((time >= 196 && time < 219) || (time >= 2121 && time < 2175)) return 'sun'
+    if (time >= 1380 && time < 1392) return 'warm'
     if (time >= 456 && time < 505) return 'rain'
-    if (time >= 505 && time < 573) return 'snow'
+    // The clock on screen reads 7:32 pm at 09:20.
+    if (time >= 558 && time < 573) return 'snowDusk'
+    if (time >= 505 && time < 558) return 'snow'
     if (time >= 650 && time < 693) return 'frost'
+    // Low sun as he leaves the rack at 33:18, then dusk on the road.
+    if (time >= 1997 && time < 2004.5) return 'warm'
+    if (time >= 2004.5 && time < 2009.5) return 'dusk'
     if ((time >= 819 && time < 857) || (time >= 1217 && time < 1225) || (time >= 1392 && time < 1404)) return 'dusk'
   }
   if (stage.land === 'summit' && s > 365 && s < 419) return 'snow'

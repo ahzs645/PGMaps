@@ -117,7 +117,7 @@ const searches: Partial<Record<Item, Search>> = {
     camera: 'wide',
   },
   wheel: {
-    clue: 'A narrow track crosses the tyre marks and heads downhill.',
+    clue: 'A narrow track crosses the tire marks and heads downhill.',
     hint: 'The track runs between two banks of dry sand.',
     places: [
       ['Uphill bend', 'The tracks get fainter uphill.'],
@@ -180,7 +180,7 @@ const searches: Partial<Record<Item, Search>> = {
     clue: 'Look for a short hose that fits the neck of a canteen.',
     hint: 'The hose runs inside the cover of the water bottle.',
     places: [
-      ['Tool roll', 'That hose is for the tyre pump.'],
+      ['Tool roll', 'That hose is for the tire pump.'],
       ['Tent poles', 'Elastic cord runs through the poles.'],
       'Bottle sleeve',
     ],
@@ -230,7 +230,7 @@ const searches: Partial<Record<Item, Search>> = {
     clue: 'A scrape runs out from under the mower. Where did the spinning half land?',
     hint: 'A little fan of loose stones marks the end of the scrape.',
     places: [
-      ['Tyre tread', 'A shiny stone is wedged in the tread.'],
+      ['Tire tread', 'A shiny stone is wedged in the tread.'],
       ['Cargo bin', 'The rattling is coming from the tins.'],
       'Gravel',
     ],
@@ -311,7 +311,7 @@ const camps: Partial<Record<StopId, [string, string, string, string]>> = {
     'Heat a trail meal',
   ],
   playa: [
-    'The lakebed looks level. Choose firm ground clear of tyre tracks.',
+    'The lakebed looks level. Choose firm ground clear of tire tracks.',
     'Firm crust',
     'Soft ruts',
     'Brew coffee',
@@ -415,7 +415,7 @@ const tasks: Partial<Record<StopId, Job>> = {
       ),
       choose(
         'Choose a gear',
-        'Small front tyres, knobby rears, winch and camping gear. Take it easy on the first descent.',
+        'Small front tires, knobby rears, winch and camping gear. Take it easy on the first descent.',
         [action('Low gear', 'low'), action('Drive', 'drive')],
       ),
     ],
@@ -429,7 +429,7 @@ const tasks: Partial<Record<StopId, Job>> = {
         [
           miss('Drive chain', 'The chain is intact. Listen to that faint click.'),
           action('Battery'),
-          miss('Tyre pressure', 'Both tyres are holding air.'),
+          miss('Tire pressure', 'Both tires are holding air.'),
         ],
         'hood',
       ),
@@ -838,7 +838,7 @@ const tasks: Partial<Record<StopId, Job>> = {
         [
           miss('Loose rock', 'It rolls away.'),
           action('The lone bush'),
-          miss('More throttle', 'The tyres just dig deeper.'),
+          miss('More throttle', 'The tires just dig deeper.'),
         ],
         'wide',
       ),

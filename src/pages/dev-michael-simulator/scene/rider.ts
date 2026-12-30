@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { TEAM_END, indexOf } from '../core/trip'
 import { group, halfPi, Shapes, tau, type Point } from './shapes'
+import { harmonyShape } from './vehicle/hood'
 
 /** Contact with the wheel is shared by the mechanical steering and the wrists.
  * Its axis points down, so positive local rotation brings the right grip back. */
@@ -441,9 +442,13 @@ export function makeRiders(root: T.Group, ed: boolean, fabric: T.MeshStandardMat
     const torso = jacket(outfit).mesh('Rider', rider, fabric)
     const seated = lowerBody(outfit, 'ride').mesh('Boots', rider, fabric)
     const trousers = outfit === 'finale' ? 'armour' : outfit
-    const kneeling = ed && outfit !== 'blueTee' ? null : lowerBody(trousers, 'kneel').mesh('Kneeling', rider, fabric)
+    const kneeling = outfit === 'redTee' ? null : lowerBody(trousers, 'kneel').mesh('Kneeling', rider, fabric)
     const standing =
-      trousers === 'armour' || trousers === 'solo' || trousers === 'first' || shortSleeves(trousers)
+      trousers === 'ed' ||
+      trousers === 'armour' ||
+      trousers === 'solo' ||
+      trousers === 'first' ||
+      shortSleeves(trousers)
         ? lowerBody(trousers, 'stand').mesh('Standing', rider, fabric)
         : null
     const head = group(torso, 'Head')
@@ -725,13 +730,13 @@ export function raiseHand(parts: Riders, height: Height, time: number) {
   }
 }
 
-/** The brief low-angle cut at 37:48. The mower's hood is horizontal in
- * its own frame. Keep both boots on the lid when the gravel tilts it. */
+/** The brief low-angle cut at 37:48. The crown falls gently towards the
+ * nose, so the feet rest at the height of the sheet under the soles. Keep both boots on the lid when the gravel tilts it. */
 export function onBonnet(parts: Riders, t: number) {
   const part = parts.find((p) => p.rider.visible)
   if (!part?.standing) return
   const { rider, torso, head, arms, seated, standing } = part
-  rider.position.set(0, 0.932 + 0.889, -0.512)
+  rider.position.set(0, harmonyShape(0.222, 0.922, -0.538)[1] + 0.889, -0.512)
   seated.visible = false
   standing.visible = true
   const rise = 1 - Math.min(1, Math.max(0, (t - 2267) / 0.66))

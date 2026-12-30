@@ -62,7 +62,7 @@ export function landmarkNature(root: T.Group, land: Landscape, bank: DrylandBank
     else g.stone(i % 2 ? 0x77614e : 0x93785c, at, radii, tilt)
   }
 
-  function boulder(g: Shapes, key: 'granite' | 'sandstone', i: number, x: number, y: number, s: number, size: number) {
+  function boulder(g: Shapes, key: 'granite', i: number, x: number, y: number, s: number, size: number) {
     const body = solid(key, i)
     const at: Point = [x, y + 0.043, -s]
     const radii: Point = [size, 0.62 * size, 0.818 * size]

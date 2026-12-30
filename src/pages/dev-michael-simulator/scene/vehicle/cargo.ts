@@ -224,8 +224,10 @@ function pannier(g: Shapes, sign: number) {
       const dx = direction(Math.cos(a)) * 0.227 * w + slack * sign * 0.024
       const dz = direction(Math.sin(a)) * 0.253 * w
       const hem = 0.022 * Math.sin(3 * a + sign) + 0.017 * Math.cos(a) - sign * 0.019
-      const stain = y < 0.59 && (rng() < 0.154 || Math.hypot(dx - sign * 0.093, y - 0.354) < 0.097)
-      const shade = row < 2 ? 0x987959 : stain ? 0xa48762 : i % 5 === 1 ? 0xc8b596 : 0xe3d2b2
+      // Brown mud dries in patches on the grey canvas, heaviest at the foot.
+      const mud = Math.sin(a * 2.3 + sign) * Math.cos(y * 13 + a) + 0.55 * rng() - y * 0.55
+      const shade =
+        row < 2 ? 0x81674c : mud > 0.42 ? 0x7d6146 : mud > 0.12 ? 0xa18a6c : i % 5 === 1 ? 0xb3a68f : 0xc9bda6
       const k = g.point(x + dx, y + (hem + 0.009 * Math.sin(i * 4 + row)) * slack, 1.135 + dz, shade)
       if (row) {
         const j = base + ((i + 1) % n)

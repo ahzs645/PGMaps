@@ -2,9 +2,18 @@ import { seededRandom } from '@/lib/seededRandom'
 import { letters } from '../buildings'
 import { halfPi, Shapes, type Point } from '../shapes'
 
-export const red = 0xd32e35,
+export const red = 0xc41f35,
   green = 0x327b46
 export const hinge: Point = [0, 0.438, -0.892]
+
+/** The Harmony's bonnet falls and narrows towards its nose, with a slightly
+ * crowned top. Everything fixed to the sheet goes through the same shape. */
+export function harmonyShape(x: number, y: number, z: number): Point {
+  const ahead = Math.min(1, Math.max(0, (-0.3 - z) / 0.62))
+  const up = Math.min(1, Math.max(0, (y - 0.47) / 0.44))
+  const fall = 0.078 * ahead ** 1.5 + 0.02 * (x / 0.271) ** 2
+  return [x * (1 - 0.11 * ahead - 0.045 * up * up), y - fall * up, z + 0.034 * ahead * up * up]
+}
 
 const black = 0x18191c,
   trim = 0x424147,
@@ -44,6 +53,9 @@ const nose = [
   [0.92, -0.887, 1.13, 0.01, 0],
   [0.93, -0.858, 1.39, 0.013, 0],
   [0.932, -0.836, halfPi, 0.013, 0],
+  [0.932, -0.7, halfPi, 0.013, 0],
+  [0.932, -0.55, halfPi, 0.013, 0],
+  [0.932, -0.4, halfPi, 0.013, 0],
   [0.932, -0.263, halfPi, 0.013, 0],
   [0.922, -0.227, halfPi, 0.013, 0],
 ]
@@ -158,16 +170,18 @@ function harmony(g: Shapes) {
     const len = 0.007 + 0.063 * rng() ** 3
     const p = g.p.length / 3
     if (i % 3 === 0) {
-      g.point(x, 0.933, z, tint)
-      g.point(x - 0.008, 0.933, z + len, tint)
-      g.point(x + 0.003, 0.933, z, tint)
+      g.point(x, 0.935, z, tint)
+      g.point(x - 0.008, 0.935, z + len, tint)
+      g.point(x + 0.003, 0.935, z, tint)
     } else {
-      g.point(side * 0.272, y, z, tint)
-      g.point(side * 0.272, y + 0.004 * side, z, tint)
-      g.point(side * 0.272, y + 0.013, z + len, tint)
+      g.point(side * 0.2745, y, z, tint)
+      g.point(side * 0.2745, y + 0.004 * side, z, tint)
+      g.point(side * 0.2745, y + 0.013, z + len, tint)
     }
     g.face(p, p + 1, p + 2)
   }
+  for (let i = 0; i < g.p.length; i += 3)
+    [g.p[i], g.p[i + 1], g.p[i + 2]] = harmonyShape(g.p[i], g.p[i + 1], g.p[i + 2])
 }
 
 // The forked pinstripes start yellow at the nose and fade to mint green.

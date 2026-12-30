@@ -28,9 +28,12 @@ export const rangeFragment = `
     float vein=.39*sin(.6*p.y+.09*p.x+.16*p.z+5.*(crags.r+grit.r))+.6*grit.r;
     float detail=.25*(crags.r-.5)+.46*(grit.r-.5)+1.05*(grit.g-.48)+.44*(stone.r-.5)+.13*(vein-.3);
     c*=1.+detail;
+    // Scrub on the lower slopes, thinning out on the steep faces.
+    float speck=1.-smoothstep(.29,.49,texture2D(mineral,p.xz*.0061).g);
+    c*=mix(vec3(1.),vec3(.6,.63,.56),speck*.7*smoothstep(.3,.8,w.y));
     float storm=smoothstep(.0015,.0035,density);
     float evening=smoothstep(.001,.00135,density);
-    vec3 tint=mix(vec3(.71,.76,.87),air,evening*.65);
+    vec3 tint=mix(vec3(.67,.735,.84),air,evening*.5);
     tint=mix(tint,air,storm);
     tint*=1.-min(.33,elevation*1.12);
     float depth=d*density*mix(.81,1.,storm)*max(.72,1.09-elevation*1.8);
@@ -81,9 +84,11 @@ export function mountains(
   const g = new Shapes()
   const alpine = land === 'creek' || land === 'summit' || land === 'pass'
   const snowfield = land === 'summit'
-  const dark = new T.Color(snowfield ? 0x252f48 : alpine ? 0x443e43 : 0x59434b)
-  const light = new T.Color(snowfield ? 0x626875 : alpine ? 0xb2a18f : 0xc29073)
-  const haze = new T.Color(0x625e80)
+  const dark = new T.Color(snowfield ? 0x3d4048 : alpine ? 0x4a4641 : land === 'river' ? 0x47413d : 0x5c5452)
+  const light = new T.Color(
+    snowfield ? 0x7d7870 : alpine ? 0xac9d8c : land === 'river' ? 0x8f8374 : land === 'vegas' ? 0xb9ab9b : 0xb09c8b,
+  )
+  const haze = new T.Color(0x707d95)
   const snow = new T.Color(0xe3e5e7)
   const tint = new T.Color()
   const strength = land === 'salt' ? 0.37 : land === 'vegas' ? 0.66 : 0.73 + 0.59 * roughness(land)
@@ -128,7 +133,9 @@ export function mountains(
       if (alpine) {
         const drift = field(x * 0.064, z * 0.058)
         const snowline = snowfield ? 2070 : 2330
-        tint.lerp(snow, clamp((h - snowline) / 744 + drift * 0.44 + ledge * 0.19 - gully * 0.5))
+        // The road climbs through brown hills before it reaches the snow.
+        const lying = snowfield ? clamp((s - 170) / 90) : 1
+        tint.lerp(snow, lying * clamp((h - snowline) / 744 + drift * 0.44 + ledge * 0.19 - gully * 0.5))
       }
       g.point(x, y, z, tint)
       if (j > 0) {

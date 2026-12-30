@@ -17,7 +17,7 @@ import {
 import { collectible } from './collectibles'
 import { group, halfPi, Shapes, tau } from './shapes'
 import { hoodCamera, motor, splash, tyre, wheelSize, wheelWidth, winch } from './vehicleParts'
-import { green, red, bonnet, hinge } from './vehicle/hood'
+import { green, red, bonnet, harmonyShape, hinge } from './vehicle/hood'
 import { fixedCargo, rack, bracket, rackSupports } from './vehicle/cargo'
 import { fenders, selectorPivot } from './vehicle/fenders'
 
@@ -172,7 +172,10 @@ export function mower(parent: T.Group, ed: boolean) {
   const cover = bonnet(ed).mesh('Bonnet', lid, enamel)
   cover.position.set(...hinge).negate()
   const camera = ed ? null : hoodCamera().mesh('Action camera', lid, fabric)
-  if (camera) camera.position.copy(cover.position)
+  if (camera) {
+    camera.position.copy(cover.position)
+    camera.position.y += harmonyShape(0, 0.932, -0.804)[1] - 0.932
+  }
   const dirt = splash(ed).mesh('Mud spray', root, fabric)
   dirt.visible = false
   const engine = motor(ed).mesh('Engine and tank', root, enamel)
@@ -188,7 +191,11 @@ export function mower(parent: T.Group, ed: boolean) {
   if (abandoned) {
     abandoned.name = 'Discarded rack'
     abandoned.visible = false
-    abandoned.rotation.set(0.14, 0.52, -1.4)
+    // On its rear face with the lid to the right and the frame uppermost,
+    // as at 33:18.
+    abandoned.quaternion
+      .setFromAxisAngle(new T.Vector3(0, 1, 0), 0.24)
+      .multiply(new T.Quaternion().setFromEuler(new T.Euler(0, halfPi, -1.45, 'ZYX')))
     const {
       s,
       stage: { land },

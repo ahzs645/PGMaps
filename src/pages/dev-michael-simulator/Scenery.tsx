@@ -19,10 +19,13 @@ const example: Record<DrylandKey, number> = {
   creosote: 1574,
   brittle: 1662,
   plume: 2085,
+  saltbush: 1445,
+  mahogany: 465,
   beavertail: 1665,
   agave: 1987,
   rice: 1971,
   grama: 139,
+  feather: 1445,
   fiveSpot: 1618,
   marigold: 1651,
   juniper: 348,
@@ -129,6 +132,12 @@ export function Scenery({ driver, ui }: Props) {
           label="Grass, cacti and flowers"
           checked={h.groundCover}
           onCheckedChange={(groundCover) => driver.habitat({ groundCover })}
+        />
+        <CheckboxField
+          label="Brush to the hills"
+          checked={h.horizon}
+          disabled={!h.shrubs}
+          onCheckedChange={(horizon) => driver.habitat({ horizon })}
         />
         <CheckboxField
           label="Logs, twigs and stumps"

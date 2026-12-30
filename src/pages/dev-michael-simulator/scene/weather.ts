@@ -14,17 +14,19 @@ const sunTimes: Record<Sky, string> = {
   night: '21:30',
   rain: '13:15',
   snow: '16:45',
+  snowDusk: '17:55',
   frost: '08:15',
   rainbow: '16:18',
 }
 const date = '2025-10-25'
+export const snowing = (sky: Sky) => sky === 'snow' || sky === 'snowDusk'
 export function stageLight(sky: Sky, stage: Location['stage']) {
   const conditions: Conditions = {
     sun: { kind: 'clock', date, time: sunTimes[sky], timeZone: 'America/Los_Angeles' },
-    weather: sky === 'rain' ? 'rain' : sky === 'snow' ? 'snow' : 'clear',
-    cloudCover: sky === 'rainbow' ? 0.45 : sky === 'night' ? 0.05 : 0.14,
-    visibilityKm: sky === 'snow' ? 1.2 : sky === 'rain' ? 3.5 : 18,
-    ground: sky === 'snow' || sky === 'frost' || (stage.land === 'summit' && sky === 'night') ? 'snow' : 'bare',
+    weather: sky === 'rain' ? 'rain' : snowing(sky) ? 'snow' : 'clear',
+    cloudCover: sky === 'rainbow' ? 0.8 : sky === 'night' ? 0.05 : 0.14,
+    visibilityKm: snowing(sky) ? 1.2 : sky === 'rain' ? 3.5 : 18,
+    ground: snowing(sky) || sky === 'frost' || (stage.land === 'summit' && sky === 'night') ? 'snow' : 'bare',
   }
   return resolveLight(conditions, {
     place: stage.mid,
@@ -103,8 +105,10 @@ void main(){
     col+=smoothstep(.9965,.9998,pick)*(.52-length(fract(star)-.5))*smoothstep(.04,.28,h);
   }
   if(bow>0.){
-    float d=length(vec2(dir.x-.07,dir.y+.195));
-    col+=.32*(rainbow((d-.57)/.054)+rainbow((.671-d)/.042)*.46)*smoothstep(.01,.15,h);
+    // One low, complete arc with a faint second bow outside it.
+    float d=length(vec2(dir.x-.05,dir.y+.27));
+    float ahead=smoothstep(0.,.2,-dir.z)*smoothstep(-.004,.02,dir.y);
+    col+=vec3(1.2,.82,.86)*(.4*rainbow((d-.428)/.032)+.12*rainbow((.566-d)/.044))*ahead;
   }
   gl_FragColor=vec4(max(col,vec3(0)),1.);
   #include <colorspace_fragment>
@@ -177,7 +181,8 @@ export function weather(scene: T.Scene) {
       const light = stageLight(s, stage)
       night = s === 'night'
       wet = s === 'rain'
-      snow = s === 'snow'
+      snow = snowing(s)
+      const late = s === 'snowDusk'
       const evening = s === 'dusk'
       const warm = s === 'warm' || s === 'rainbow'
       const morning = s === 'morning' || s === 'frost'
@@ -187,37 +192,52 @@ export function weather(scene: T.Scene) {
       sunDirection.set(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h))
       uniforms.sun.value.copy(sunDirection)
       uniforms.zenith.value.set(
-        night ? 0x0d1734 : wet ? 0x5b6672 : snow ? 0x798c9f : evening ? 0x414a78 : warm ? 0x1175ac : 0x1866ac,
+        night
+          ? 0x0d1734
+          : wet
+            ? 0x5b6672
+            : late
+              ? 0x3f3d4b
+              : snow
+                ? 0xa3abb3
+                : evening
+                  ? 0x7088ad
+                  : warm
+                    ? 0x1f6cb4
+                    : 0x1c66b4,
       )
       uniforms.rim.value.set(
         night
           ? 0x484d76
           : wet
             ? 0xc1c6c5
-            : snow
-              ? 0xebf2fc
-              : evening
-                ? 0xff9e60
-                : morning
-                  ? 0xffe1b9
-                  : warm
-                    ? 0xffd294
-                    : 0xe1edff,
+            : late
+              ? 0x625c6c
+              : snow
+                ? 0xced3d7
+                : evening
+                  ? 0xecccba
+                  : morning
+                    ? 0xe3ebf2
+                    : warm
+                      ? 0xdde6ec
+                      : 0xcfe1f4,
       )
-      uniforms.glow.value.set(night || overcast ? 0 : evening ? 0xffac6a : warm ? 0xffdfad : 0xfff7ed)
-      uniforms.clouds.value = light.cloudCover
-      uniforms.bright.value = night ? 0.021 : evening ? 0.54 : overcast ? 0.65 : 1
+      uniforms.glow.value.set(night || overcast ? 0 : evening ? 0xffb98a : warm ? 0xffdfad : 0xfff7ed)
+      // Low storm cloud at 09:20 is one flat sheet.
+      uniforms.clouds.value = late ? 0 : light.cloudCover
+      uniforms.bright.value = night ? 0.021 : evening ? 0.8 : late ? 0.3 : overcast ? 0.65 : 1
       uniforms.city.value = stage.land === 'pass' && s === 'night' ? 1 : 0
       uniforms.bow.value = s === 'rainbow' ? 1 : 0
       key.color.set(
-        night ? 0x93abff : overcast ? 0xe3eafc : evening ? 0xff9863 : warm ? 0xffdeac : morning ? 0xffe1b5 : 0xfff2dc,
+        night ? 0x93abff : overcast ? 0xe3eafc : evening ? 0xf0c4a8 : warm ? 0xffe4bd : morning ? 0xffe8c9 : 0xfff2dc,
       )
-      key.intensity = night ? 0.78 : overcast ? 0.63 : evening ? 1.8 : 3.2
-      fill.color.set(night ? 0xa6b6ee : overcast ? 0xd3ddf5 : evening ? 0xe0c6cd : 0xdfeeff)
-      fill.groundColor.set(night ? 0x42394f : snow ? 0xb8c6d3 : evening ? 0x955d53 : 0xe4be99)
-      fill.intensity = night ? 0.93 : overcast ? 1.84 : evening ? 1.53 : 1.89
+      key.intensity = night ? 0.78 : late ? 0.3 : overcast ? 0.63 : evening ? 1.35 : 3.2
+      fill.color.set(night ? 0xa6b6ee : overcast ? 0xd3ddf5 : evening ? 0xced2e2 : 0xdfeeff)
+      fill.groundColor.set(night ? 0x42394f : snow ? 0xb8c6d3 : evening ? 0x83746c : 0xd3c0ae)
+      fill.intensity = night ? 0.93 : late ? 0.75 : overcast ? 1.84 : evening ? 1.95 : 1.89
       fog.color.copy(uniforms.rim.value)
-      fog.density = night ? 0.0037 : wet ? 0.0035 : snow ? 0.0095 : evening ? 0.00132 : 0.0009
+      fog.density = night ? 0.0037 : wet ? 0.0035 : snow ? 0.0135 : evening ? 0.00132 : 0.0009
       if (night || evening) sunDirection.y = night ? 0.58 : 0.17
       lamp.visible = night || evening || snow
       falling.visible = overcast

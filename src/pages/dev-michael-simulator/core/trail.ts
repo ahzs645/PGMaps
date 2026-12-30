@@ -23,6 +23,10 @@ export const roughness = (land: Landscape) => ridges[land] ?? 0.25
 // above the valley is still separate from the final, urban montage.
 export const overlook = station[stops.findIndex((stop) => stop.id === 'overlook')]
 export const boulevard = overlook + 55
+const bigDune = station[stops.findIndex((stop) => stop.id === 'dune')]
+/** Loose sand only drifts round Big Dune. The plains on either side are gravel. */
+export const sandiness = (land: Landscape, s: number) =>
+  land === 'dune' ? clamp((80 - Math.abs(s - bigDune - 10)) / 40) : 0
 export const isPaved = (land: Landscape, s: number) =>
   land === 'shop' || (land === 'vegas' && ((s > 170 && s < 267) || s > overlook + 17))
 export const roadWidth = (land: Landscape) =>
@@ -177,7 +181,8 @@ export function ground(land: Landscape, x: number, s: number) {
     0.58 * Math.sin(x * 0.088 - s * 0.03) +
     near * (0.35 * Math.cos(x * 0.24 + s * 0.13) + 0.15 * Math.cos(x * 0.66 - s * 0.35))
   const rolling = cross * Math.min(7.3, side * 0.139) + near * Math.sin(x * 0.72 - s * 0.34) * 0.13
-  const dunes = land === 'dune' ? Math.sin(x * 0.16 + s * 0.04) * Math.min(2.7, side * 0.2) + 3 : 0
+  const dunes =
+    land === 'dune' ? (Math.sin(x * 0.16 + s * 0.04) * Math.min(2.7, side * 0.2) + 3) * sandiness(land, s) : 0
   const slope = land === 'vegas' ? clamp((boulevard - s) / 37) : land === 'salt' ? 0.12 : 1
   // Exposed rock banks give way to a lower horizon at the final ridge.
   const bank =

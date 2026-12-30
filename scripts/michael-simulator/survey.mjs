@@ -125,7 +125,8 @@ function placements(root, stage, bank, live) {
   const sites = []
   const pending = new Set()
   const key = (x, y, z) => [x, y, z].map(Math.fround).join(',')
-  const meshes = root.children.filter((m) => m.isInstancedMesh && m.userData.minimum !== undefined)
+  // The far brush repeats nearby plants and adds clumps past the roadside.
+  const meshes = root.children.filter((m) => m.isInstancedMesh && m.userData.minimum !== undefined && !m.userData.far)
   for (const { userData, geometry, instanceMatrix, name } of meshes) {
     if (userData.minimum !== 0) continue
     const species = userData.model ?? drylandKey(name.replace(/ detail$/, ''))

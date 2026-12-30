@@ -383,7 +383,7 @@ export function landmarks(root: T.Group, stage: Stage, bank: DrylandBank | null,
     const x = center(land, s) + dx,
       y = ground(land, x, s)
     if (kind === 'log') nature.log(objects, log++, x, s, size)
-    else if (kind === 'rock') nature.boulder(objects, stage.chapter < 7 ? 'granite' : 'sandstone', i, x, y, s, size)
+    else if (kind === 'rock') nature.boulder(objects, 'granite', i, x, y, s, size)
     else
       objects.oval(
         kind === 'puddle' ? 0x6e706d : 0x876047,

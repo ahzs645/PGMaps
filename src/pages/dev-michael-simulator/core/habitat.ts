@@ -4,11 +4,21 @@ import { patchValue } from '@/lib/trees/patches'
 import { treeSet } from '@/lib/trees/treeRecord'
 import type { DrylandKey } from '@/lib/trees/dryland'
 import { indexOf, stops, type Landscape } from './trip'
-import { boulevard, center, ground, isPaved, roadWidth, forecourts } from './trail'
+import { boulevard, center, ground, isPaved, overlook, roadWidth, forecourts, sandiness } from './trail'
 import { clamp, mix, stageFrame, station, type Location } from './route'
 
 type Stage = Location['stage']
-export const shrubs = ['sage', 'rabbitbrush', 'bitterbrush', 'creosote', 'brittle', 'plume'] as const
+const brushColumns = 16
+export const shrubs = [
+  'sage',
+  'rabbitbrush',
+  'bitterbrush',
+  'creosote',
+  'brittle',
+  'plume',
+  'saltbush',
+  'mahogany',
+] as const
 export type Brush = 'local' | (typeof shrubs)[number]
 export type Habitat = {
   density: 'sparse' | 'natural' | 'lush'
@@ -16,6 +26,8 @@ export type Habitat = {
   groundCover: boolean
   trees: boolean
   shrubs: boolean
+  /** Low-detail brush from the roadside out to the foot of the hills. */
+  horizon: boolean
   debris: boolean
   regeneration: boolean
   canopyEV: number
@@ -27,6 +39,7 @@ export const natural: Habitat = {
   groundCover: true,
   trees: true,
   shrubs: true,
+  horizon: true,
   debris: true,
   regeneration: true,
   canopyEV: 0,
@@ -49,6 +62,78 @@ export function woodland(land: Landscape, s: number) {
   if (land === 'canyon') return clamp((wheel + 59 - s) / 46)
   if (land === 'mud') return clamp((s - mud + 32) / 60)
   return 0
+}
+
+// Shares of the brush seen on each part of the trip, as running totals.
+// Creosote stands above pale, knee-high scrub in the south. Rabbitbrush
+// flowers along the first climbs and sage covers the open ridge above.
+type Mix = [DrylandKey, number][]
+const mixes = {
+  desert: [
+    ['creosote', 0.4],
+    ['saltbush', 0.9],
+    ['brittle', 0.95],
+    ['rabbitbrush', 1],
+  ],
+  basin: [
+    ['sage', 0.52],
+    ['rabbitbrush', 0.79],
+    ['saltbush', 0.91],
+    ['bitterbrush', 1],
+  ],
+  climb: [
+    ['rabbitbrush', 0.36],
+    ['sage', 0.74],
+    ['mahogany', 0.87],
+    ['bitterbrush', 1],
+  ],
+  ridge: [
+    ['sage', 0.82],
+    ['saltbush', 0.92],
+    ['bitterbrush', 1],
+  ],
+  river: [
+    ['sage', 0.43],
+    ['saltbush', 0.72],
+    ['rabbitbrush', 0.92],
+    ['bitterbrush', 1],
+  ],
+  foothill: [
+    ['sage', 0.36],
+    ['bitterbrush', 0.58],
+    ['saltbush', 0.8],
+    ['mahogany', 0.92],
+    ['plume', 1],
+  ],
+} satisfies Record<string, Mix>
+
+// The rain at 08:05 turns to snow after the pause at 08:25. Above it the
+// slope is open sage, with no trees until the shelter of the snow camp.
+export const snowline = 196
+
+function brushMix(land: Landscape, chapter: number, s: number): Mix {
+  if (land === 'summit') return s < snowline ? mixes.climb : mixes.ridge
+  if (land === 'river') return mixes.river
+  if (land === 'pass') return s > 240 ? mixes.foothill : mixes.desert
+  if (chapter >= 9) return mixes.desert
+  return mixes.basin
+}
+
+/** How closely the brush grows, relative to the open basin. */
+function brushiness(land: Landscape, s: number) {
+  if (land === 'basin') return 1.05 + 0.75 * clamp((s - 170) / 50)
+  if (land === 'summit') return s < snowline ? 1.6 : 1.7
+  if (land === 'river' || land === 'storm') return 1.55
+  if (land === 'canyon') return 1.75
+  if (land === 'scrub') return 1.35
+  if (land === 'dune') return 1 - 0.72 * sandiness(land, s)
+  if (land === 'vegas') return 1.15
+  if (land === 'salt') return 0.85
+  return 1.08
+}
+
+function pickBrush(mix: Mix, u: number) {
+  return mix.find(([, share]) => u < share)![0]
 }
 
 export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: number) => number) {
@@ -97,40 +182,55 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
   // Forest Tree Lab's habitat trials. Density never re-rolls a plant.
   const local = (u: number, s: number): DrylandKey => {
     if (options.brush !== 'local') return options.brush
-    if (land === 'pass' && s > 300) return u < 0.56 ? 'bitterbrush' : u < 0.8 ? 'sage' : 'plume'
-    if (sunny || land === 'vegas')
-      return u < 0.56 ? 'creosote' : u < 0.76 ? 'brittle' : u < 0.93 ? 'rabbitbrush' : 'plume'
-    return u < 0.54 ? 'sage' : u < 0.84 ? 'rabbitbrush' : 'bitterbrush'
+    return pickBrush(brushMix(land, chapter, s), u)
   }
   if (options.shrubs)
-    for (let s = -40; s < size + 70; s += 3.85)
+    for (let s = -40; s < size + 70; s += 3.2)
       for (const side of [-1, 1])
-        for (let col = 0; col < 15; col++) {
-          const row = s + brush() * 3.79
-          const off = edge + 0.62 + col * 3.7 + brush() * 3.2
+        for (let col = 0; col < brushColumns; col++) {
+          const row = s + brush() * 3.15
+          const off = edge + 0.62 + col * 3.4 + brush() * 3
           const band = 3.6 * (patchValue(side * off, -row, seed) - 0.5)
           const cover = thicket(row)
-          const chance =
-            (0.45 + band * 0.156 + (col < 3 ? 0.27 : 0) + 0.19 * cover) *
-            (land === 'dune' ? 0.46 : land === 'vegas' ? 0.39 : 1)
+          const chance = (0.47 + band * 0.156 + (col < 3 ? 0.2 : 0) + 0.19 * cover) * brushiness(land, row)
           const rank = brush() / chance
           const take = rank < density
           const yaw = brush() * Math.PI * 2
-          const k = scale(0.42 + 0.32 * cover, high ? 1.18 : 1.12, brush())
+          const grown = scale(0.6 + 0.24 * cover, high ? 1.24 : 1.2, brush())
           const id = local(brush(), row)
+          // Pale scrub stays below the creosote. Wind keeps the ridge low.
+          const k = grown * (id === 'saltbush' ? 0.62 : 1) * (land === 'summit' && row > snowline ? 0.6 : 1)
           const neighbor = brush()
-          if (!take || playa(row) || clear(row, side * off, k > 0.71, true)) continue
+          if (!take || playa(row) || clear(row, side * off, k > 0.95, true)) continue
           put(id, row, side * off, k, yaw, 0.022, rank)
-          if (neighbor < 0.29 + 0.34 * cover && !playa(row - 1) && !clear(row - 1, side * (off + 0.73), false, true))
+          if (neighbor < 0.4 + 0.34 * cover && !playa(row - 1) && !clear(row - 1, side * (off + 0.73), false, true))
             put(id, row - 1, side * (off + 0.73), k * 0.71, yaw + 2, 0.022, rank)
         }
+  // Knee-high scrub fills the gaps between the bushes near the road.
+  if (options.shrubs) {
+    const low = seededRandom(seed + 8)
+    for (let s = -30; s < size + 62; s += 1.9)
+      for (const side of [-1, 1])
+        for (let col = 0; col < 17; col++) {
+          const row = s + low() * 1.9
+          const d = side * (edge + 0.45 + (col + low()) * 2)
+          const rank = low() / (0.8 * (0.45 + patchValue(d, -row, seed + 8, 6)) * brushiness(land, row))
+          const k = scale(0.5, 1, low())
+          const yaw = low() * Math.PI * 2
+          const pick = low()
+          if (rank > density || playa(row) || clear(row, d, false, true)) continue
+          const dry = pickBrush(brushMix(land, chapter, row), 0) === 'creosote'
+          const id = options.brush !== 'local' ? options.brush : pick < (dry ? 0.86 : 0.3) ? 'saltbush' : 'sage'
+          put(id, row, d, k, yaw, 0.02, rank)
+        }
+  }
   if (options.groundCover) {
     const rng = seededRandom(seed + 1)
-    for (let i = 0; i < (size + 78) * 4.2; i++) {
+    for (let i = 0; i < (size + 78) * (sunny ? 3.4 : 11); i++) {
       const s = rng() * (size + 78) - 36
-      const d = (rng() < 0.5 ? -1 : 1) * (edge - 0.28 + scale(0, 16, rng()))
+      const d = (rng() < 0.5 ? -1 : 1) * (edge - 0.28 + scale(0, 23, rng()))
       const wet = land === 'river' || land === 'creek' || land === 'storm'
-      const k = scale(0.27 + 0.31 * thicket(s), wet ? 1.14 : 0.91, rng()),
+      const k = scale(0.24 + 0.31 * thicket(s), wet ? 1.1 : 0.78, rng()),
         yaw = rng() * 6.28,
         pick = rng()
       const t = 0.53 + 0.23 * Math.sin(s * 0.31 + d * 0.6) + 0.14 * Math.sin(s * 0.14 - d * 0.713)
@@ -145,10 +245,20 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
               ? pick < 0.05
                 ? 'fiveSpot'
                 : 'marigold'
-              : pick < 0.63
+              : pick < 0.42
                 ? 'rice'
-                : 'grama'
-      put(key, s, d, k * (key === 'beavertail' ? 1.51 : key === 'agave' ? 0.68 : 1), yaw, 0.014, rank)
+                : pick < 0.7
+                  ? 'feather'
+                  : 'grama'
+      put(
+        key,
+        s,
+        d,
+        k * (key === 'beavertail' ? 1.51 : key === 'agave' ? 0.68 : key === 'feather' ? 0.72 : 1),
+        yaw,
+        0.014,
+        rank,
+      )
     }
   }
   // The shelf at 04:19 has a broken band of sage and rabbitbrush
@@ -184,33 +294,39 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
           const row = s + 4.8 * rng()
           const woods = woodland(land, row)
           const d = side * (6.37 + col * 9.8 + rng() * (6.8 - 2.7 * woods))
-          const bank = land === 'river' || (land === 'creek' && row > 133)
+          const bank = (land === 'river' && row > 207) || (land === 'creek' && row > 133)
           const ridge = high && (land !== 'pass' || row > 292)
+          // Pinyon and juniper give out below the open ridge. Ponderosa
+          // shelters only the snow camp on the other side of the crest.
+          const climb = land === 'summit' ? clamp((224 - row) / 30) : 0
+          const shelter = land === 'summit' ? clamp((row - 452) / 45) : 1
           const foothill = scrub || woods > 0
           const mixTree = rng()
           const id: DrylandKey =
             bank && side < 0
               ? 'cottonwood'
-              : ridge && mixTree < 0.19
+              : ridge && mixTree < (land === 'summit' && row > snowline ? 0.34 : land === 'creek' ? 0.06 : 0)
                 ? 'pine'
                 : ridge || foothill || bank
-                  ? mixTree < 0.6 + 0.12 * woods
+                  ? mixTree < (land === 'mud' || ridge ? 0.42 : 0.6 + 0.12 * woods)
                     ? 'juniper'
                     : 'pinyon'
                   : mixTree < 0.73
                     ? 'joshua'
                     : 'mesquite'
           const p = ridge
-            ? 0.54
+            ? 0.54 * Math.max(climb, shelter)
             : bank
               ? 0.26
               : foothill
                 ? mix(scrub ? 0.185 : 0, 0.45 + 0.48 * patchValue(d, -row, seed + 2), woods)
                 : sunny && land !== 'dune'
-                  ? 0.083 * (1 - bench(row))
+                  ? 0.032 * (1 - bench(row))
                   : land === 'dune'
                     ? 0.018
-                    : 0
+                    : land === 'vegas' && row < overlook
+                      ? 0.045
+                      : 0
           const k = scale(0.31 + 0.24 * woods, 0.87, rng()) * (id === 'cottonwood' || id === 'pine' ? 0.67 : 1)
           const yaw = rng() * 6.28
           const rank = rng() / p
@@ -221,6 +337,13 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
             if (!clear(row + 2, ds, true)) put(id, row + 2, ds, k * 0.43, yaw + 0.72, 0.05, rank)
           }
         }
+    // Two staggered rows of palms face the Beatty forecourt at 23:05.
+    const forecourt = land === 'beatty' ? 0 : land === 'salt' ? size : undefined
+    if (forecourt !== undefined)
+      for (let j = 0; j < 19; j++) {
+        const far = j % 2
+        put('palm', forecourt - 15 + j * 4.6, -10.4 - far * 4.6, 0.86 + 0.14 * Math.cos(j * 2.1), j * 2.4)
+      }
     if (land === 'vegas') {
       put('mesquite', boulevard - 21, 10.8, 0.72, 0.35)
       put('mesquite', boulevard - 16.5, 11.3, 0.61, 2.26)
@@ -251,7 +374,7 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
     }
   }
   const grit = seededRandom(seed + 5)
-  for (let i = 0; i < (size + 34) * 3.1; i++) {
+  for (let i = 0; i < (size + 34) * 4.6; i++) {
     const s = grit() * (size + 34) - 15
     const d = (grit() - 0.5) * 11.6
     if (clear(s, d, false) || playa(s) || isPaved(land, s)) continue
@@ -263,7 +386,7 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
     const d = (rng() < 0.5 ? -1 : 1) * (edge + 0.23 + scale(0, 21, rng()))
     if (playa(s) || clear(s, d, true)) continue
     const small = Math.abs(d) < 6
-    const stone = small ? (chapter % 2 ? 'ironstone' : 'scoria') : high || chapter < 7 ? 'granite' : 'sandstone'
+    const stone = small ? (chapter % 2 ? 'ironstone' : 'scoria') : i % 5 ? 'granite' : 'sandstone'
     put(
       stone,
       s,
@@ -305,15 +428,55 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
       else if (Math.abs(d) < 11 && u < 0.63) put('slate', s, d, 1.17, yaw, 0.029)
       else
         put(
-          u < 0.5 ? 'limestone' : high ? 'granite' : 'sandstone',
+          u < 0.5 || land === 'vegas' ? 'limestone' : high || u < 0.86 ? 'granite' : 'sandstone',
           s,
           d,
-          scale(0.3, Math.min(Math.abs(d) / 6, high ? 4.27 : 2.7), bedrock()) * (1 - 0.64 * bench(s)),
+          scale(0.3, Math.min(Math.abs(d) / 6, high ? 3.4 : 1.7), bedrock()) * (1 - 0.64 * bench(s)),
           yaw,
           0.36,
         )
     }
   }
+  return sets
+}
+
+// Where the near brush ends, in metres from the centre line.
+export const beltStart = 57
+
+/**
+ * Brush beyond the roadside columns, out to where the ranges begin. Cells
+ * widen with distance and each plant stands for a larger clump, so the
+ * slopes stay covered without drawing every bush.
+ */
+export function distantBrush(stage: Stage, options: Habitat, height: (x: number, s: number) => number) {
+  const { land, chapter, size } = stage
+  const sets: Partial<Record<(typeof shrubs)[number], Instance[]>> = {}
+  if (!options.shrubs || !options.horizon || land === 'shop') return sets
+  const rng = seededRandom(9100 + chapter * 319)
+  const paved = forecourts(stage)
+  const density = options.density === 'sparse' ? 0.49 : options.density === 'lush' ? 1.43 : 1
+  const last = land === 'vegas' ? boulevard - 40 : size + 230
+  for (const side of [-1, 1])
+    for (let off = roadWidth(land) + 1, cell = 4.4; off < 205; off += cell) {
+      cell = 4.4 + Math.max(0, off - beltStart) * 0.045
+      for (let s = -170; s < last; s += cell) {
+        const row = s + rng() * cell
+        const d = side * (off + rng() * cell)
+        const patch = 0.42 + patchValue(d * 0.4, -row * 0.4, 9100 + chapter)
+        const rank = rng() / (0.66 * patch * brushiness(land, row))
+        const u = rng()
+        const swell = rng()
+        const yaw = rng() * Math.PI * 2
+        const roadside = Math.abs(d) < beltStart && row > -40 && row < size + 70
+        if (roadside || rank > density || (land === 'salt' && row < playaEdge) || paved(row, d) > 0.15) continue
+        const id = options.brush === 'local' ? (pickBrush(brushMix(land, chapter, row), u) as Brush) : options.brush
+        if (id === 'local') continue
+        const x = center(land, clamp(row, -40, size + 40)) + d
+        const low = (id === 'saltbush' ? 0.7 : 1) * (land === 'summit' && row > snowline ? 0.65 : 1)
+        const k = mix(0.55, 1.15, swell * swell) * low * (1 + (cell - 4.4) * 0.05)
+        ;(sets[id] ??= []).push({ p: [x, height(x, row) - 0.04, -row], size: k, yaw, rank })
+      }
+    }
   return sets
 }
 

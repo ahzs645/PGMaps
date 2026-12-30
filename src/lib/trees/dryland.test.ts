@@ -71,7 +71,7 @@ describe('Dryland models', () => {
             }
           }
         }
-      expect(count).toBe(65)
+      expect(count).toBe(72)
       const pine = bank.pine.detail
       const before = pine.colors.slice()
       expect(shadedModel(pine, { snow: 0.93, ev: 1 }).colors).not.toBe(pine.colors)

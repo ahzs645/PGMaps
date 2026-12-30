@@ -44,6 +44,8 @@ afterAll(() => disposeScene(scene))
 
 describe('Film repair poses', () => {
   it.each([
+    [199, 'battery'],
+    [224, 'jump'],
     [912, 'nose'],
     [918, 'linkage'],
     [924, 'linkage'],
@@ -65,7 +67,7 @@ describe('Film repair poses', () => {
     const [part] = active
     expect(part.seated.visible).toBe(false)
     expect(part.shell.visible).toBe(false)
-    expect(part.outfit).toBe(worker === ed ? 'blueTee' : 'finale')
+    expect(part.outfit).toBe(time < 300 ? 'ed' : worker === ed ? 'blueTee' : 'finale')
     expect(part.kneeling?.visible).toBe(['nose', 'tyre', 'drill'].includes(shot))
     for (const { upper, lower, grip } of part.arms) {
       expect(upper.position.distanceTo(lower.position)).toBeCloseTo(0.304, 6)
@@ -153,6 +155,22 @@ describe('Film repair poses', () => {
     expect(hand(red, disc).z).toBeGreaterThan(first.z + 0.025)
     frame(1737)
     expect(disc.quaternion.angleTo(start)).toBeLessThan(0.00001)
+  })
+
+  it('leaves the rack on the gravel in front of a low camera', () => {
+    const rack = red.abandoned!
+    for (const portrait of [false, true]) {
+      const { shot, eye, target } = frame(2000, { portrait })!
+      expect(shot).toBe('rack')
+      const box = new T.Box3().setFromObject(rack, true)
+      const { x, z } = box.getCenter(new T.Vector3())
+      expect(Math.abs(box.min.y - ground(red.surface.land, x, -z))).toBeLessThan(0.12)
+      // Lying down, it is wider than it is tall, and stays left of the ride.
+      expect(box.max.y - box.min.y).toBeLessThan(box.max.z - box.min.z)
+      expect(box.containsPoint(eye)).toBe(false)
+      expect(x).toBeLessThan(eye.x)
+      expect(target.z).toBeLessThan(eye.z)
+    }
   })
 
   it('honours camera modes, reduced motion and repeated seeks without changing scene ownership', () => {

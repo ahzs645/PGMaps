@@ -14,9 +14,9 @@ The survey builds each drivable stage at the default **Natural** setting using t
 
 ## Results for the Natural setting
 
-The survey matched 83,242 scenery placements across both renderers including the stage margins. Of those, 3,087 travel through the live tree record. It checked 67,574 bases on the drivable corridor. All four counts for floating, fully buried, paved and in-lane objects were zero under the thresholds below.
+The survey matched 236,473 scenery placements across both renderers including the stage margins. Of those, 2,628 travel through the live tree record. It checked 192,671 bases on the drivable corridor. All four counts for floating, fully buried, paved and in-lane objects were zero under the thresholds below.
 
-Across 2,552 views, the seeded variants produced 2,532 matching pairs. The same positions with one model per species produced 16,142. A pair can appear in several views. These counts describe repeated geometry before occlusion.
+Across 2,552 views, the seeded variants produced 112,954 matching pairs. The same positions with one model per species produced 497,017. The film shows brush shoulder to shoulder across whole hillsides. Matching that density took about three times as many plants, so more of them repeat in one view. Saltbush and sagebrush account for most of the pairs. A pair can appear in several views. These counts describe repeated geometry before occlusion.
 
 ## Checking the camps
 

@@ -88,7 +88,7 @@ const fragment = `
       c*=tex.rgb;
     #endif
     #ifdef ROAD
-      c*=materialDetail(pos.xz);
+      c*=materialDetail(pos.xz)*brushTint(pos.xz);
       c+=dampness*vec3(.041,.051,.065)*max(.08,sunlight.r);
     #endif
     #ifdef RANGES

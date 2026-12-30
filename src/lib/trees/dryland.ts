@@ -12,10 +12,13 @@ export const drylandNames = {
   creosote: 'Creosote Bush',
   brittle: 'Brittlebush',
   plume: 'Apache Plume',
+  saltbush: 'Spiny Saltbush',
+  mahogany: 'Mountain Mahogany',
   beavertail: 'Beavertail Cactus',
   agave: 'Century Plant',
   rice: 'Indian Ricegrass',
   grama: 'Blue Grama',
+  feather: 'Mexican Feather Grass',
   fiveSpot: 'Desert Five-spot',
   marigold: 'Desert Marigold',
   juniper: 'Rocky Mountain Juniper',
@@ -46,12 +49,22 @@ export function drylandKey(value: string | null): DrylandKey | undefined {
 }
 /** Stable recipe variants. Adjacent members of the same patch use different seeds. */
 export function variantCount(key: DrylandKey) {
-  if (['sage', 'creosote', 'rabbitbrush'].includes(key)) return 4
+  if (['sage', 'creosote', 'rabbitbrush', 'saltbush'].includes(key)) return 4
   if (['bitterbrush', 'brittle', 'plume', 'granite', 'sandstone', 'scoria', 'ironstone'].includes(key)) return 3
   if (
-    ['pine', 'pinyon', 'juniper', 'cottonwood', 'joshua', 'mesquite', 'beavertail', 'stump', 'log', 'cliff'].includes(
-      key,
-    )
+    [
+      'pine',
+      'pinyon',
+      'juniper',
+      'cottonwood',
+      'joshua',
+      'mesquite',
+      'mahogany',
+      'beavertail',
+      'stump',
+      'log',
+      'cliff',
+    ].includes(key)
   )
     return 2
   return 1

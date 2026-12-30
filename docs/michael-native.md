@@ -21,7 +21,7 @@ node --import tsx scripts/michael-simulator/native-check.mjs "$native" "$out/lib
 
 The last command accepts an existing clean checkout and its built shared library. It decodes the game's actual pack, checks the catalogue and each variant's seed, and compares nominal heights in metres. Each packed mesh starts at zero and reaches the preset height within one quantization step. Native meshes must have finite coordinates, valid triangles and positive vertical extent. Their raw `nativeSpan` can include projecting foliage. The first Big Sagebrush, for example, spans 1.404 m in the native mesh and uses a nominal height of 1.28 m.
 
-The check covered 32 presets, 65 variants and 37 foliage cutouts. All 37 alpha channels matched within the native test's tolerance. A pixel counts as different if its alpha differs by more than two byte values. A sheet fails if more than one pixel in a thousand differs. The report lists triangle counts for both the native balanced model and the game's reduced detail mesh.
+The check covered 32 presets, 65 variants and 37 foliage cutouts. All 37 alpha channels matched within the native test's tolerance. Spiny Saltbush, Mountain Mahogany and Mexican Feather Grass joined the pack after this check and have not been through it. A pixel counts as different if its alpha differs by more than two byte values. A sheet fails if more than one pixel in a thousand differs. The report lists triangle counts for both the native balanced model and the game's reduced detail mesh.
 
 ## Compare the original models
 

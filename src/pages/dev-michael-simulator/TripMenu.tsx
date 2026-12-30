@@ -54,6 +54,13 @@ const names = {
   video: 'Video sync',
 }
 
+const touchHelp = (
+  <p>
+    On touch screens, hold the arrows to steer, accelerate and brake. Tap the gear indicator to shift. Drag the
+    landscape to look around.
+  </p>
+)
+
 export function TripMenu({
   driver,
   status,
@@ -219,6 +226,7 @@ export function TripMenu({
               Take Michael’s modified riding mower from Carson City to Las Vegas. Collect tools, keep Ed moving and make
               camp. After Beatty, finish the ride alone.
             </p>
+            {ui.touch && touchHelp}
             <div className="ms-key-list">
               {controls.map(([keys, action]) => (
                 <div key={keys}>
@@ -227,10 +235,7 @@ export function TripMenu({
                 </div>
               ))}
             </div>
-            <p>
-              On touch screens, hold the arrows to steer, accelerate and brake. Tap the gear indicator to shift. Drag
-              the landscape to look around.
-            </p>
+            {!ui.touch && touchHelp}
             <p>
               Earn 100 points per repair, 75 per camp, 35 per find and 500 for finishing. Collect a part while driving
               for 25 extra points. Each setback costs 10 points. The game uses compressed distances and fictional repair

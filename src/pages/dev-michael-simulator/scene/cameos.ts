@@ -12,7 +12,7 @@ import { arch, runningGear, section } from './truck'
 const shots = {
   farewell: { name: 'Beatty van', axle: 1.91, ahead: 6.5, offset: 5.05, yaw: -2.19, paint: 0x334260 },
   linus: { name: 'Pass rescue', axle: 1.4, ahead: 6.2, offset: -1.65, yaw: 3.24, paint: 0x445661 },
-  security: { name: 'Security escort', axle: 1.4, ahead: 7.4, offset: 1.6, yaw: -0.05, paint: 0xf0f0eb },
+  security: { name: 'Security escort', axle: 1.4, ahead: 7.4, offset: 1.6, yaw: -0.05, paint: 0x959ca3 },
 }
 type Cameo = keyof typeof shots
 const trim = 0x1b2029,
@@ -235,6 +235,39 @@ function park(
   }
 }
 
+/** The guard waits beside the car at 38:01 and drives off at 38:05. A plain
+ * dark uniform and cap, at the size of the riders. */
+function guard(body: T.Group) {
+  const cloth = 0x20242c,
+    boots = 0x15161a,
+    skin = 0xc98f6b
+  const g = new Shapes()
+  for (const side of [-1, 1]) {
+    g.soft(boots, [side * 0.115, 0.055, -0.04], [0.105, 0.11, 0.28], 0.035)
+    g.rod(cloth, [side * 0.112, 0.09, 0], [side * 0.098, 0.5, 0.012], 0.066)
+    g.rod(cloth, [side * 0.098, 0.48, 0.012], [side * 0.082, 0.9, 0], 0.084)
+    g.rod(cloth, [side * 0.2, 1.42, 0], [side * 0.285, 1.14, side < 0 ? 0.05 : -0.02], 0.055)
+  }
+  // One hand on the belt, the other up at the radio on his shoulder.
+  g.rod(cloth, [0.285, 1.14, -0.02], [0.2, 0.96, -0.12], 0.045)
+  g.stone(skin, [0.19, 0.95, -0.13], [0.045, 0.045, 0.045])
+  g.rod(cloth, [-0.285, 1.14, 0.05], [-0.17, 1.33, -0.14], 0.045)
+  g.stone(skin, [-0.16, 1.36, -0.15], [0.045, 0.045, 0.045])
+  g.soft(boots, [-0.13, 1.41, -0.135], [0.05, 0.09, 0.035], 0.012)
+  g.soft(cloth, [0, 1.19, 0], [0.4, 0.56, 0.24], 0.09)
+  g.soft(boots, [0, 0.92, 0], [0.37, 0.07, 0.26], 0.03)
+  g.block(chrome, [0.09, 1.31, -0.121], [0.045, 0.055, 0.008])
+  g.rod(skin, [0, 1.44, 0], [0, 1.53, 0], 0.052)
+  g.oval(skin, [0, 1.62, 0], [0.083, 0.115, 0.1])
+  g.block(boots, [0, 1.635, -0.093], [0.135, 0.032, 0.02])
+  g.oval(boots, [0, 1.7, 0.005], [0.093, 0.06, 0.112])
+  g.soft(boots, [0, 1.69, -0.13], [0.13, 0.018, 0.12], 0.008)
+  const mesh = g.mesh('Guard', body, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }))
+  mesh.position.set(-2.75, 0, 1.72)
+  mesh.rotation.y = -2.5
+  return mesh
+}
+
 /** Install all geometry before the live engine takes its scene snapshot.
  * Reuse the same bodies and shadows at every seek. */
 export function createCameos() {
@@ -245,12 +278,16 @@ export function createCameos() {
     linus: vehicle(root, 'linus', 'second'),
     security: vehicle(root, 'security', 'overlook'),
   }
+  const officer = guard(cast.security)
   let showing: Cameo | null = null
   return {
     root,
     update(loc: Location, replay: number | null) {
       const next = shot(loc, replay)
-      if (next === 'security') park(cast.security, null, loc, 'security')
+      if (next === 'security') {
+        park(cast.security, null, loc, 'security')
+        officer.visible = replay! < 2285.4
+      }
       if (next !== showing) {
         if (showing) cast[showing].visible = false
         if (next) cast[next].visible = true

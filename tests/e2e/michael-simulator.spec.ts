@@ -124,6 +124,12 @@ test('on a phone, pitching a practice tent leaves the drive checkpoint unchanged
   await task.getByRole('button', { name: /Start engine/ }).click()
   await task.getByRole('button', { name: /Low gear/ }).click()
   await expect(task).toBeHidden()
+  // The new leg opens with a line from the film, and Pause is within reach.
+  await expect(page.locator('.ms-notice')).toContainText('700 miles away')
+  await button(page, 'Pause trip (Esc)').click()
+  await expect(page.getByRole('dialog')).toContainText('Trip paused')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
   const saved = () => page.evaluate((key) => localStorage.getItem(key), saveKey)
   await expect.poll(saved).toBeTruthy()
   await page.goto(url + '?practice=epoxy&task=1', { waitUntil: 'domcontentloaded' })

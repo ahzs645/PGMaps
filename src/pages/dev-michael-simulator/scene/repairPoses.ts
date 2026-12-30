@@ -55,22 +55,36 @@ export function createRepairPoses(red: Mower, ed: Mower) {
   const offset = new T.Spherical()
   const pulleyAxis = new T.Vector3(0, 1, 0)
   const edTee = ed.parts.findIndex((p) => p.outfit === 'blueTee')
+  const riding = ed.parts.findIndex((p) => p.outfit === 'ed')
   const white = red.parts.findIndex((p) => p.outfit === 'finale')
   const floor = (m: Mower, x: number, s: number) => m.surface.height?.(x, s) ?? ground(m.surface.land, x, s)
   return (replay: number | null, settings: Settings, portrait = false) => {
     wrench.visible = drill.visible = false
     hub.wheel.visible = true
     if (replay === null || settings.camera === 'Driver') return null
+    if (replay >= 1998 && replay < 2004.5 && red.abandoned) {
+      // At 33:18 the camera sits in the gravel beside the rack and watches
+      // him ride on without it.
+      const rack = red.abandoned.position
+      eye.set(rack.x + (portrait ? 0.62 : 0.97), 0, rack.z + (portrait ? 2.6 : 1.83))
+      eye.y = floor(red, eye.x, -eye.z) + 0.17
+      target.copy(eye).add(at.set(0.09, 0.17, -1).applyAxisAngle(pulleyAxis, settings.orbit))
+      target.y += settings.pitch
+      return { shot: 'rack', eye, target }
+    }
+    // Ed is off his seat for the flat battery at 03:15 and the jump start.
+    const flat = replay >= 197 && replay < 202
+    const jump = replay >= 219 && replay < 231
     const spin = replay >= 1738 && replay < 1752
     const axle = replay >= 970 && replay < 988
     const checks = (replay >= 907 && replay < 947) || (replay >= 952 && replay < 959) || (replay >= 964 && replay < 970)
-    if (!spin && !axle && !checks) return null
-    const rig = checks ? ed : red
+    if (!spin && !axle && !checks && !flat && !jump) return null
+    const rig = checks || flat || jump ? ed : red
     const worker = spin ? red : ed
     const { root } = rig
     const time = settings.reduceMotion ? 0 : replay
     const height = (x: number, s: number) => floor(rig, x, s)
-    poseRider(worker.parts, spin ? white : edTee, 0, 0, false)
+    poseRider(worker.parts, spin ? white : flat || jump ? riding : edTee, 0, 0, false)
     const shot = (shot: string, from: Point, aim: Point) => {
       root.localToWorld(target.set(...aim))
       root.localToWorld(eye.set(...from))
@@ -87,6 +101,20 @@ export function createRepairPoses(red: Mower, ed: Mower) {
     const work = (position: Point, turn: number, task: 'hood' | 'ground') => {
       root.localToWorld(at.set(...position))
       workOnMower(worker.parts, at, root.rotation.y + turn, task, left, right, time, height)
+    }
+
+    if (flat || jump) {
+      const side = flat ? 1 : -1
+      const reach = -0.66 + 0.04 * Math.sin(time * 3.1)
+      root.localToWorld(left.set(0.149 * side, 0.86, flat ? -0.4 : reach))
+      root.localToWorld(right.set(0.12 * side, 0.87, flat ? reach : -0.4))
+      if (flat) {
+        work([0.735, 0, -0.49], halfPi, 'hood')
+        return shot('battery', [-0.62, 3.05, 0.62], [0.2, 0.62, -0.55])
+      }
+      // Ed stands across the open hood, with the red mower off to the right.
+      work([-0.735, 0, -0.49], -halfPi, 'hood')
+      return shot('jump', [1.92, 1.46, -0.27], [-0.26, 0.93, -1.02])
     }
 
     if (axle) {

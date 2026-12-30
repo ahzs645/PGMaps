@@ -47,6 +47,7 @@ import { filmNote } from './core/film'
 import { jobFor, supplies } from './core/jobs'
 import { Fieldwork } from './Fieldwork'
 import { course } from './core/trail'
+import { beats } from './core/story'
 import { FIRST_STOP, stops } from './core/trip'
 import type { TripController } from './controller'
 import { DashMap, type LiveProps } from './TripScene'
@@ -577,7 +578,15 @@ function Notice({ ui, driver, loc }: Props & { ui: Hud; loc: Location }) {
     (p) => p.index === run.index && !run.kit.includes(p.item) && p.s > loc.s,
   )
   const low = Math.min(run.fuel, run.water, run.condition, run.energy) < 1
+  // The start of a leg tells the story, unless there is a part to steer for.
+  const beat =
+    !replay && !run.task && !run.finished && run.distance < Math.min(45, loc.stop.approach * 0.55)
+      ? beats[loc.stop.id as keyof typeof beats]
+      : undefined
+  const near = pick && pick.s - loc.s < 30
+  const story = !warning && !low && !near && !(run.remaining > 0) ? beat : undefined
   const text =
+    story ||
     warning ||
     (replay
       ? ''
@@ -589,7 +598,7 @@ function Notice({ ui, driver, loc }: Props & { ui: Hud; loc: Location }) {
             ? 'Running low · Recover for a resupply'
             : '')
   return (
-    <div role="status" className="ms-notice">
+    <div role="status" className={'ms-notice' + (story ? ' is-story' : '')}>
       {text && (
         <div>
           {text}

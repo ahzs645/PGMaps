@@ -34,6 +34,20 @@ describe('Vehicles in the replay', () => {
     expect(after).toEqual(ids)
   })
 
+  it('stands the guard beside the parked car and drives off without them', () => {
+    const guard = root.getObjectByName('Guard')!
+    const at = (t: number) => {
+      update(approachShot(replayAt(t), t), t)
+      return guard.visible
+    }
+    expect(at(2283)).toBe(true)
+    root.updateMatrixWorld(true)
+    const foot = guard.getWorldPosition(new T.Vector3())
+    const { stage } = approachShot(replayAt(2283), 2283)
+    expect(Math.abs(foot.y - ground(stage.land, foot.x, -foot.z))).toBeLessThan(0.08)
+    expect(at(2287)).toBe(false)
+  })
+
   it('seats four tyres on the terrain, clears the mowers and hides each cutaway during play', () => {
     for (const time of [1368, 2166, 2178, 2282, 2286, 2289.95]) {
       const loc = approachShot(replayAt(time), time)

@@ -30,20 +30,23 @@ export function drylandMaterial(asset: DrylandVariant) {
   })
 }
 
-export type CoverLight = { snow?: number; dry?: boolean; ev?: number }
-export function shadedModel(source: DrylandShape, { snow = 0, dry = false, ev = 0 }: CoverLight = {}) {
-  if (!snow && !dry && !ev) return source
+/** Move foliage, or a whole stone, towards one colour. `rgb` multiplies the
+ * model's own brightness, so its shading and variation remain. */
+export type Tone = { rgb: readonly [number, number, number]; amount: number; whole?: boolean }
+export type CoverLight = { snow?: number; tone?: Tone; ev?: number }
+export function shadedModel(source: DrylandShape, { snow = 0, tone, ev = 0 }: CoverLight = {}) {
+  if (!snow && !tone && !ev) return source
   const { normals, leaf } = source
   const colors = source.colors.slice()
   const gain = 2 ** ev
   for (let j = 0; j < leaf.length; j++) {
     const i = j * 3
+    if (tone && (leaf[j] || tone.whole)) {
+      const light = 0.27 * colors[i] + 0.63 * colors[i + 1] + 0.1 * colors[i + 2]
+      for (let c = 0; c < 3; c++) colors[i + c] += (light * tone.rgb[c] - colors[i + c]) * tone.amount
+    }
     if (leaf[j]) {
-      if (dry) {
-        colors[i] *= 1.45
-        colors[i + 1] *= 0.83
-        colors[i + 2] *= 0.73
-      } else if (snow) {
+      if (snow) {
         const t = snow * Math.max(0, Math.min(1, (normals[i + 1] - 0.31) * 1.45))
         for (let c = 0; c < 3; c++) colors[i + c] = colors[i + c] * (1 - t) + (0.78 + c * 0.069) * t
       }

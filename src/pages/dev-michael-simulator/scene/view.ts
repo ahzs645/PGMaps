@@ -24,7 +24,7 @@ import { disposeScene, group } from './shapes'
 import { landscape, type Stage } from './land'
 import { campSetup } from './camp'
 import { repairMower, inspectWheel, mower, placeMower, updateMechanics } from './vehicle'
-import { weather } from './weather'
+import { weather, snowing } from './weather'
 import { landmarks, sightline } from './landmarks'
 import { lightMaterials } from './economy'
 import { detailWindow, softwareGraphics } from './detail'
@@ -528,7 +528,10 @@ export function createView(
     bay.visible = garage
     road.visible = !garage
     const driveway = garage ? garageAction(red, bay, replay, settings.reduceMotion, portrait) : null
-    const work = poseRepairs(replay, settings, portrait)
+    // The same two stops in Drive, while there is something to diagnose.
+    const diagnose = !isFilm && r.task && r.step === 0 && both
+    const bench = diagnose && stop.id === 'battery' ? 199 : diagnose && stop.id === 'jump' ? 224 : null
+    const work = poseRepairs(replay ?? bench, settings, portrait)
     const chase = settings.camera === 'Chase'
     const detail = chase ? (repair ?? stopCam) : undefined
     let radius = portrait ? 5.55 : 4.67
@@ -703,11 +706,13 @@ export function createView(
       slide = 0
     }
     if (winching && chase) {
-      radius = portrait ? 10.91 : 9.35
-      elevation = portrait ? 5.151 : 3.59
-      angle = 1.36
-      look = portrait ? -0.35 : 0.64
-      offset = 0.61
+      // Look up the ruts on a tall screen. From the side the mower and the
+      // shrub it pulls on both fall outside a phone's narrow view.
+      radius = portrait ? 8.9 : 9.35
+      elevation = portrait ? 4.1 : 3.59
+      angle = portrait ? 0.3 : 1.36
+      look = portrait ? -0.62 : 0.64
+      offset = portrait ? 0.93 : 0.61
     }
     if (settings.camera === 'Drone') {
       radius = 9.13
@@ -806,7 +811,7 @@ export function createView(
       time,
       isFilm ? null : dt,
     )
-    dust.update(x, y, s, sky === 'snow' || sky === 'rain' || settings.reduceMotion ? 0 : speed, time)
+    dust.update(x, y, s, snowing(sky) || sky === 'rain' || settings.reduceMotion ? 0 : speed, time)
     if (engine) {
       try {
         engine.render(
@@ -836,7 +841,7 @@ export function createView(
     update,
     resize,
     get idleMs() {
-      return pendingRedraw ? 0 : drawing ? 240 : sky === 'snow' || sky === 'rain' ? 210 : economy ? Infinity : 500
+      return pendingRedraw ? 0 : drawing ? 240 : snowing(sky) || sky === 'rain' ? 210 : economy ? Infinity : 500
     },
     dispose() {
       disposed = true

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { seededRandom } from '@/lib/seededRandom'
-import { playaEdge, woodland } from '../../core/habitat'
-import { boulevard, center, forecourts, ground, isPaved, roadWidth, roughness } from '../../core/trail'
+import { playaEdge, snowline, woodland } from '../../core/habitat'
+import { boulevard, center, forecourts, ground, isPaved, roadWidth, roughness, sandiness } from '../../core/trail'
 import { clamp, mix } from '../../core/route'
 import type { Landscape } from '../../core/trip'
 import type { Contacts, Stage } from '../land'
@@ -11,13 +11,19 @@ import { groundShadows } from './shadows'
 import { groundMaterial } from './surface'
 
 function colours(land: Landscape) {
-  if (land === 'salt') return [0xb0987c, 0xd5bda0, 0x988774]
-  if (land === 'mud') return [0x85664e, 0x9b7960, 0x684c3f]
-  if (land === 'summit') return [0x897760, 0x9b8271, 0x605348]
-  if (land === 'pass' || land === 'creek') return [0x977a5c, 0xbb9f88, 0x816353]
-  if (land === 'dune') return [0xc79c72, 0xd7af86, 0xb38968]
-  if (land === 'scrub' || land === 'storm' || land === 'crystal') return [0xa58b75, 0xbda68f, 0x886c58]
-  return [0xab855f, 0xcdb18f, 0x9c795d]
+  // Soil, road and tyre tracks, sampled from open ground in the film.
+  if (land === 'salt') return [0xa5917f, 0xc6b5a4, 0x988a7c]
+  if (land === 'mud') return [0x87705c, 0x967c69, 0x6c5749]
+  if (land === 'summit') return [0x80705f, 0x92806f, 0x67594e]
+  if (land === 'pass' || land === 'creek') return [0x948270, 0xb5a593, 0x8c7a6b]
+  if (land === 'river') return [0x877868, 0x908479, 0x786d64]
+  if (land === 'storm') return [0x85736a, 0x927e74, 0x74625a]
+  if (land === 'dune' || land === 'beatty') return [0x957f73, 0xab968a, 0x8d7a70]
+  if (land === 'scrub' || land === 'crystal') return [0xa08b7e, 0xb9a498, 0x947f74]
+  if (land === 'vegas') return [0xa59484, 0xb8a796, 0x968678]
+  if (land === 'mine' || land === 'ghost') return [0x9c8878, 0xb9a798, 0x94826f]
+  // The first descent and the canyon above Carson City.
+  return [0xa88a70, 0xc3a890, 0x9f8570]
 }
 
 export { forecourts } from '../../core/trail'
@@ -71,6 +77,9 @@ export function corridor<Cover>(
   const rand = seededRandom(381 + stage.chapter)
   const g = new Shapes()
   const [soil, road, track] = colours(land).map((c) => new T.Color(c))
+  const sand = [0xc3a07c, 0xd2b08e, 0xbc9a78].map((c) => new T.Color(c))
+  // Average of the brush and its shadow where single plants are too small.
+  const brush = new T.Color(land === 'summit' || land === 'river' ? 0x5f5c4c : 0x6f6a58)
   const salt = new T.Color(0xe7e1d6)
   const seam = new T.Color(0x988b80)
   const vergeGrass = new T.Color(0x726c46)
@@ -80,13 +89,14 @@ export function corridor<Cover>(
   const green = new T.Color(0x60783e)
   const snow = new T.Color(0xe2e5ec)
   const tint = new T.Color()
+  const blown = new T.Color()
   const half = roadWidth(land)
   const alpine = land === 'summit' || land === 'creek'
   const meadow = land === 'creek' || land === 'pass' || land === 'river'
   const wet = land === 'mud' || land === 'storm'
   const rock =
     land === 'dune'
-      ? 0.23
+      ? 0.86
       : land === 'mud'
         ? 0.42
         : land === 'pass' || land === 'storm' || land === 'scrub'
@@ -110,20 +120,37 @@ export function corridor<Cover>(
     const urban = city ? clamp((s - boulevard + 6) / 9) : 0
     const pave = pavement(s, d)
     const crust = land === 'salt' ? (1 - saltEnd(s + 5 * broad)) * (1 - pave) : 0
-    const stone = land === 'salt' ? clamp((s - playaEdge - 65) / 45) : rock
+    const stone = land === 'salt' ? clamp((s - playaEdge - 65) / 45) : rock * (1 - 0.74 * sandiness(land, s))
     let cover = 0
     tint
       .copy(road)
-      .lerp(track, groove * (0.7 + 0.13 * patch))
+      .lerp(track, groove * (0.46 + 0.13 * patch))
       .lerp(soil, verge)
+    const drifted = sandiness(land, s)
+    if (drifted) {
+      blown
+        .copy(sand[1])
+        .lerp(sand[2], groove * 0.5)
+        .lerp(sand[0], verge)
+      tint.lerp(blown, drifted)
+    }
     if (meadow) tint.lerp(vergeGrass, verge * clamp(0.16 + 0.34 * broad + 0.16 * patch))
     const woods = woodland(land, s)
     if (woods) tint.lerp(duff, woods * verge * clamp(0.72 + 0.31 * broad + 0.17 * patch))
+    // Weathered ledges run level across the limestone cut above the highway.
+    if (land === 'vegas' && s > 236 && s < boulevard && a > 7)
+      tint.multiplyScalar(1 + 0.17 * Math.sin(y * 2.3 + 0.6 * broad) * clamp((a - 7) / 6))
     if (alpine) {
-      const drift = land === 'summit' ? clamp((s - 143) / 113) * clamp((size + 53 - s) / 87) : clamp((164 - s) / 143)
-      cover = clamp(drift * (1.16 - 0.53 * groove - 0.12 * verge + patch * 0.53 + broad * 0.29 + chip * 0.34))
+      const drift =
+        land === 'summit'
+          ? (0.52 * clamp((s - snowline) / 58) + 0.48 * clamp((s - 300) / 70)) * clamp((size + 53 - s) / 87)
+          : 0.62 * clamp((78 - s) / 66)
+      cover = clamp(drift * (1.13 - 0.3 * groove - 0.46 * verge + patch * 1.15 + broad * 0.6 + chip * 0.42))
       tint.lerp(snow, cover)
     }
+    const bushy =
+      clamp((a - 46) / 50) * (1 - crust) * (1 - pave) * (1 - drifted) * (land === 'vegas' && s > boulevard - 40 ? 0 : 1)
+    if (bushy) tint.lerp(brush, bushy * clamp(0.27 + 0.3 * broad + 0.12 * patch))
     if (crust) tint.lerp(salt, crust).lerp(seam, crust * groove * (0.23 + 0.11 * patch))
     if (pave) tint.lerp(asphalt, pave)
     const lawn = urban * (1 - pave) * clamp((20 + 3 * broad - a) / 8)
