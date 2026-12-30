@@ -4,7 +4,7 @@
  */
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, Images, MapPin, Plus, ScanLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Images, Plus, ScanLine, Sparkles } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS, type MapSectionLayoutProps } from '@/components/layout/MapSectionLayout'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,7 @@ import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FileButton } from '@/components/ui/file-button'
 import { FileDropTarget } from '@/components/ui/file-drop-target'
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { TabBar } from '@/components/ui/tab-bar'
 import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useRead } from '@/lib/state/web/hooks'
@@ -70,10 +70,11 @@ import { ServerViews } from './ServerViews'
 import { ThingForm, type Picking } from './ThingForm'
 import { ahead, filteredThings, isToDo, pointOf, thingsBy, toDo, type Thing, type ThingKind } from './things'
 import { ToDoList } from './ToDoList'
+import { UnplacedList } from './UnplacedList'
 import type { Marking } from './useBesideNotes'
 import { useCorrection, type Correction } from './useCorrection'
 import { usePhotoLibrary } from './usePhotoLibrary'
-import { floorHint, walksOf } from './walks'
+import { floorHint, walksOf, type Walk } from './walks'
 
 /** Three.js comes with it, so it waits until it is asked for. */
 const PhotoModel = lazy(() => import('./PhotoModel'))
@@ -95,6 +96,9 @@ type MobileSheetState = NonNullable<MapSectionLayoutProps['mobileSnapTo']>
 type Asked = 'photo' | 'thing' | 'list' | 'beside' | 'spot' | 'hand'
 const PICK_PHOTO: Picking = { what: 'photo' }
 const NONE: readonly MapShot[] = []
+const NO_PHOTOS: readonly LibraryPhoto[] = []
+const NO_WALKS: readonly Walk[] = []
+const NO_THINGS: readonly Thing[] = []
 const NOT_FOUND_YET: Found = { sightings: [], waits: 'Opening the model…' }
 
 export default function PhotoLibrary() {
@@ -148,6 +152,8 @@ export default function PhotoLibrary() {
   const byHand = params.has('hand') && !!photos.length && (!joins || serverAddress(joins) === serverAt)
   const oneByHand = byHand && params.get('hand') === 'photo'
   const [withAreas, setWithAreas] = useState(false)
+  /** The other photos stay off the map while one is placed: their dots cover the ground that is to be clicked. */
+  const [othersToo, setOthersToo] = useState(false)
   const queue = useMemo(() => waiting(photos, withAreas), [photos, withAreas])
   const chosen = photos.find(({ id }) => id === params.get('photo')) ?? (byHand && !oneByHand ? queue[0] : undefined)
   const [said, setSaid] = useState<{ draft: HandDraft; named?: NamedPlace }>()
@@ -165,6 +171,7 @@ export default function PhotoLibrary() {
   const thing = draft ?? things.find(({ id }) => id === params.get('thing'))
   const onList = params.get('list') === 'todo'
   const onFixes = params.get('list') === 'fixes'
+  const onUnplaced = params.get('list') === 'unplaced'
   const beside = !!chosen && params.has('beside') && (params.get('beside') === 'window' ? 'window' : 'pane')
   /** The way out of the surface that was clicked, which the address does not have. */
   const [clicked, setClicked] = useState<AskedSpot>()
@@ -186,7 +193,7 @@ export default function PhotoLibrary() {
   const [shot, setShot] = useState<number>()
   const shots = useMemo(() => (gaps && 'shots' in gaps ? gaps.shots : NONE), [gaps])
   /** Only while the list that they are on is open. */
-  const onGaps = !!gapsOn && !spot && !thing && !chosen && !onList && !onFixes && !here
+  const onGaps = !!gapsOn && !spot && !thing && !chosen && !onList && !onFixes && !onUnplaced && !here
   const walks = useMemo(() => walksOf(photos), [photos])
   const onWalk = walks.find(({ id }) => id === walk)
   const passed = useMemo(() => filtered(onWalk?.photos ?? photos, filter), [photos, onWalk, filter])
@@ -194,8 +201,8 @@ export default function PhotoLibrary() {
   const [fixesShown, setFixesShown] = useState<FixesShown>('left')
   const toFix = useMemo(() => photosToFix(photos, fixesShown), [photos, fixesShown])
   const listed = useMemo(
-    () => (onFixes ? toFix : here ? shown.filter(({ id }) => here.includes(id)) : shown),
-    [shown, here, onFixes, toFix],
+    () => (onFixes ? toFix : onUnplaced ? queue : here ? shown.filter(({ id }) => here.includes(id)) : shown),
+    [shown, here, onFixes, toFix, onUnplaced, queue],
   )
   const written = useCorrection(chosen, library.change)
   const correction: Correction = {
@@ -487,11 +494,17 @@ export default function PhotoLibrary() {
       setTrying(undefined)
     }
   }
-  /** Starts asking where photos were taken: all that wait, or the open one alone. */
-  const askByHand = (which: '1' | 'photo') => {
+  /** Asks where the open photo was taken, alone. */
+  const askByHand = () => {
     setHere(undefined)
     setSaid(undefined)
-    open({ hand: which }, ['thing', 'spot', 'beside', 'list', ...(which === '1' ? (['photo'] as const) : [])])
+    open({ hand: 'photo' }, ['thing', 'spot', 'beside', 'list'])
+  }
+  /** Asks about one of those with no place, and then about the next. It goes back to their list. */
+  const placeFromList = (id: string) => {
+    setHere(undefined)
+    setSaid(undefined)
+    open({ hand: '1', photo: id }, ['thing', 'spot', 'beside'])
   }
   const leaveByHand = () => open({}, oneByHand ? ['hand'] : ['hand', 'photo'])
   /** Goes on to the next that waits, or back to the one photo it was about. */
@@ -575,6 +588,7 @@ export default function PhotoLibrary() {
       }}
     />
   )
+  const areas = photos.filter((photo) => stateOf(photo) === 'area').length
   const list = here ? (
     photoList
   ) : (
@@ -659,14 +673,17 @@ export default function PhotoLibrary() {
       )}
       {(!!photos.length || !!things.length) && (
         <SidebarSection className="space-y-2">
-          <SegmentedControl
-            label="Show the photos, the to-do list or the corrections"
-            value={onList ? 'todo' : onFixes ? 'fixes' : 'photos'}
+          <TabBar
+            stretch
+            stacked
+            label="Show the photos, those with no place, the to-do list or the corrections"
+            value={onList ? 'todo' : onFixes ? 'fixes' : onUnplaced ? 'unplaced' : 'photos'}
             onChange={(value) => (value === 'photos' ? open({}, ['list']) : open({ list: value }))}
             options={[
-              { value: 'photos', label: `Photos (${photos.length})` },
-              { value: 'todo', label: `To do (${things.filter(isToDo).length})` },
-              { value: 'fixes', label: `Corrections (${photosToFix(photos).length})` },
+              { value: 'photos', label: 'Photos', marker: photos.length.toLocaleString() },
+              { value: 'unplaced', label: 'No place', marker: queue.length.toLocaleString() },
+              { value: 'todo', label: 'To do', marker: things.filter(isToDo).length.toLocaleString() },
+              { value: 'fixes', label: 'Corrections', marker: photosToFix(photos).length.toLocaleString() },
             ]}
           />
           {!!things.length && (
@@ -712,7 +729,19 @@ export default function PhotoLibrary() {
           onChoose={(id) => open({ photo: id, beside: 'pane' })}
         />
       )}
-      {!onList && !onFixes && !!photos.length && (
+      {onUnplaced && !!photos.length && (
+        <UnplacedList
+          photos={queue}
+          areas={areas}
+          withAreas={withAreas}
+          urls={urls}
+          last={last}
+          busy={busy}
+          onAreas={setWithAreas}
+          onChoose={placeFromList}
+        />
+      )}
+      {!onList && !onFixes && !onUnplaced && !!photos.length && (
         <>
           <PhotoFilters
             photos={photos}
@@ -728,13 +757,6 @@ export default function PhotoLibrary() {
             onFilter={setFilter}
             onColouring={setColouring}
           />
-          {!!queue.length && (
-            <SidebarSection title={`No place yet · ${queue.length}`} icon={MapPin} className="space-y-2">
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => askByHand('1')}>
-                <MapPin /> Place by hand
-              </Button>
-            </SidebarSection>
-          )}
           {!!lost.length && (
             <SidebarSection title={`Not matched yet · ${lost.length}`} icon={ScanLine} className="space-y-2">
               {looking === undefined ? (
@@ -837,6 +859,8 @@ export default function PhotoLibrary() {
   }
   const turn = (angles: { bearing: number; pitch?: number; roll?: number }) =>
     chosen?.camera && move(chosen, { camera: { ...chosen.camera, ...angles }, how: BY_HAND })
+  /** Only the photo that is being placed is on the map. */
+  const alone = !!chosen && !othersToo && (byHand || picking?.what === 'photo')
   const locked = busy || (!byHand && chosen?.check === 'checked')
   /** The matcher's second look, now that it is known where to look. */
   const second = comparable(placedNow, (id) => pictures.has(id))
@@ -920,13 +944,15 @@ export default function PhotoLibrary() {
                 url={chosen && urls.get(chosen.id)}
                 urls={urls}
                 left={oneByHand ? undefined : queue.length}
-                areas={photos.filter((photo) => stateOf(photo) === 'area').length}
+                areas={areas}
+                othersToo={othersToo}
+                onOthers={setOthersToo}
                 withAreas={withAreas}
                 placed={placedNow}
                 comparing={comparing}
                 busy={busy || looking !== undefined}
                 stepper={stepper}
-                backTo={oneByHand ? 'About the photo' : 'All photos'}
+                backTo={oneByHand ? 'About the photo' : onUnplaced ? 'Photos with no place' : 'All photos'}
                 onBack={leaveByHand}
                 onAreas={setWithAreas}
                 onDraft={(draft, named) => setSaid({ draft, named })}
@@ -1048,7 +1074,7 @@ export default function PhotoLibrary() {
                       written.change({ state: 'done' })
                   }}
                   onPlacing={(on) => setPicking(on ? PICK_PHOTO : undefined)}
-                  onByHand={() => askByHand('photo')}
+                  onByHand={askByHand}
                   onBeside={besideIn}
                   onMissing={() => missing(chosen)}
                   onThing={(id) => open({ thing: id })}
@@ -1143,12 +1169,12 @@ export default function PhotoLibrary() {
           )}
           <div className="relative min-h-0 flex-1">
             <PhotoLibraryMap
-              photos={onFixes ? toFix : shown}
-              walks={onWalk ? [onWalk] : walks}
-              things={showThings ? shownThings : []}
+              photos={alone ? NO_PHOTOS : onFixes ? toFix : shown}
+              walks={alone ? NO_WALKS : onWalk ? [onWalk] : walks}
+              things={showThings && !alone ? shownThings : NO_THINGS}
               urls={urls}
               colouring={colours}
-              showSeen={showSeen}
+              showSeen={showSeen && !alone}
               chosen={asPlaced}
               named={saying?.named?.id}
               spot={spot}

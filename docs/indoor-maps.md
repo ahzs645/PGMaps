@@ -5161,8 +5161,10 @@ again. The matching page shows the photo or the campus from above, one at a time
 ### Place photos by hand
 
 Some photos show too little for the matcher: a plain corridor, trees, the night sky, people. Someone who knows the campus can still say
-where they were taken. **Place by hand**, under **No place yet** on the list, asks about them one after another
-(`photos/PlaceByHand.tsx`, with what it decides in `photos/handPlacing.ts`):
+where they were taken. The tab **No place** lists them with their pictures (`photos/UnplacedList.tsx`, `list=unplaced` in the address).
+Choose one, or **Go through them all**, and the page asks about them one after another (`photos/PlaceByHand.tsx`, with what it decides in
+`photos/handPlacing.ts`). Meanwhile the other photos, the walks and the to-do pins are off the map, because their dots cover the ground
+that is to be clicked and show a card as the pointer passes. **Other photos on the map** brings them back, to compare with one nearby.
 
 1. **Where was it taken?** Type a room, a building or something on the campus map, or click the map. The floor follows: that of the room,
    outdoors beside a building, and _indoors, floor not known_ inside one. A floor picked from the list stays as it was picked.
@@ -5174,7 +5176,7 @@ where they were taken. **Place by hand**, under **No place yet** on the list, as
    the person said and on the same side of the walls, so places that look alike elsewhere do not mislead it. A match gives a _rough_
    camera; the others stay where the person put them.
 
-A switch adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
+A switch, here and on the tab, adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
 somebody else on its network, once they have joined. Saving a place, or saying that there is none, also closes a
 correction that asked for the photo's place. The address is `?view=photos&hand=1`; `hand=photo` asks about the open photo alone.
 
