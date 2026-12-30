@@ -73,7 +73,7 @@
 }
 .mm-panel-nav {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   padding: 8px 6px 0;
   gap: 2px;
   border-bottom: 1px solid hsl(var(--border));
@@ -591,4 +591,8 @@
   .mm-timebar [role='group'] > span {
     display: none;
   }
+}
+
+.mm-sidebar [aria-label='KML places'] [aria-current='true'] {
+  background: hsl(var(--accent));
 }

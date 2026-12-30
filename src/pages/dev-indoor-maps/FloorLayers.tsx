@@ -12,6 +12,8 @@ import {
 } from 'react'
 import { useAtomValue } from '@effect/atom-react'
 import type { Map as MapGL } from 'maplibre-gl'
+import { groundChanges } from '@pgmaps/geo-toolkit/map/map-ground'
+import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { HANDOFF_NOTE_DELAY_MS } from '@/components/ui/map-raster-handoff'
@@ -415,7 +417,7 @@ export function FloorLayers({
     under.after(canvas)
     const context = canvas.getContext('2d')!
     const draw = () => {
-      const { clientWidth: width, clientHeight: height } = under
+      const { width, height } = mapSize(map)
       if (canvas.width !== under.width || canvas.height !== under.height) {
         canvas.width = under.width
         canvas.height = under.height
@@ -564,7 +566,9 @@ function hidesOn(map: MapGL, whole: ReadonlyRef<WholeBuildings>, { storey, frame
   let ground = new Float32Array()
   let from: { under?: WholeBuildings['under']; ground?: Float32Array } = {}
   let all: Float32Array | undefined
+  const changed = groundChanges(map)
   const update = () => {
+    if (!changed()) return
     const next = places.map((at, i) => map.queryTerrainElevation(at) || (heights[i] ?? 0))
     if (next.every((h, i) => Math.abs(h - heights[i]) < 0.05)) return
     heights = next
@@ -594,7 +598,9 @@ function groundBesideFloor(map: MapGL, { storey, frame }: DisplayFloor, dark: bo
   const places = pieces.map((piece) => piece.map((point) => frame.at(...beside(point))))
   let heights: number[][] = []
   let around: FloorSurround | undefined
+  const changed = groundChanges(map)
   const update = () => {
+    if (!changed()) return
     // Zero is ground that is not here yet.
     const next = places.map((pair, i) => pair.map((at, k) => map.queryTerrainElevation(at) || (heights[i]?.[k] ?? 0)))
     if (around && next.every((pair, i) => pair.every((h, k) => Math.abs(h - heights[i][k]) < 0.02))) return

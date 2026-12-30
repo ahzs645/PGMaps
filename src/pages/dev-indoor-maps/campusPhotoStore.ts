@@ -45,12 +45,21 @@ const NUMBERS = [
   'focalPx',
   'hfov',
 ] as const
+/** Only a cropped or straightened picture has these. */
+const SHIFTS = ['shiftX', 'shiftY'] as const
 
 function readPose(raw: unknown): Camera | undefined {
   const pose = raw as Camera | null | undefined
-  return pose && NUMBERS.every((key) => finite(pose[key])) && pose.width > 0 && pose.focalPx > 0 ? pose : undefined
+  return pose &&
+    NUMBERS.every((key) => finite(pose[key])) &&
+    SHIFTS.every((key) => finite(pose[key] ?? 0)) &&
+    pose.width > 0 &&
+    pose.focalPx > 0
+    ? pose
+    : undefined
 }
-const sameNumbers = (a: Camera, b: Camera) => NUMBERS.every((key) => a[key] === b[key])
+const sameNumbers = (a: Camera, b: Camera) =>
+  NUMBERS.every((key) => a[key] === b[key]) && SHIFTS.every((key) => (a[key] ?? 0) === (b[key] ?? 0))
 
 /** A kept session, checked. A part that does not read is left out; null when there is nothing to open. */
 export function readSession(raw: unknown): CampusSession | null {

@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { keepLayerChoices, keptLayerChoices } from '@/components/photo-matching/photoLayerChoices'
 import { useRealisticModel } from '../walk/ModelPicture'
 import { metres, placeOf } from '../walk/outdoors'
+import { useModelSettings } from '../walk/useModelSettings'
 import { BesideModel, type BesideProps } from './BesideModel'
 import type { IndoorPaths } from '../indoorPaths'
 import type { MapShot } from './PhotoGaps'
@@ -77,7 +78,8 @@ export default function PhotoModel({
 }) {
   const [on, setOn] = useState(() => layersOn(keptLayerChoices(LAYERS_KEY)))
   const floor = beside ? floorOf(beside.photo.level) : spot ? spot.floor : gapsOn
-  const model = useRealisticModel(floor, !!beside && !!floor && (on.walls || on.stairs))
+  const view = useModelSettings()
+  const model = useRealisticModel(floor, !!beside && !!floor && (on.walls || on.stairs), true, view.plan)
   const { picture, indoors, note } = model
   const views = useMemo(() => photos.flatMap((photo) => viewsOf(photo, metres.at)), [photos])
   const tell = useEffectEvent(onFound)
@@ -129,6 +131,7 @@ export default function PhotoModel({
           onSpot({ lng, lat, height: y, floor, facing })
         }}
         model={model}
+        view={view}
         on={on}
         onLayers={(next: LayersOn) => {
           setOn(next)

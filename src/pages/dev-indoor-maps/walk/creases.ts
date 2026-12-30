@@ -87,3 +87,63 @@ export function creases(p: ArrayLike<number>, least = 0.08): Float32Array {
   })
   return Float32Array.from(out)
 }
+
+/** The most that a drawn curve turns from one of its straight pieces to the next, by the cosine: 12 degrees. */
+const BENDS = Math.cos((12 * Math.PI) / 180)
+
+/**
+ * The lines of at least `least` metres, as `creases` gives them. A curve is drawn as many short straight pieces, so it
+ * is measured whole: pieces that run on from each other with hardly a turn are one line. Pieces shorter than `piece`
+ * metres are left out first.
+ */
+export function longCreases(p: ArrayLike<number>, least: number, piece = 0.15): number[][][] {
+  const all = creases(p, piece)
+  const long: number[][][] = []
+  const short: { ends: [number[], number[]]; along: number[]; size: number }[] = []
+  for (let i = 0; i < all.length; i += 6) {
+    const ends: [number[], number[]] = [[...all.subarray(i, i + 3)], [...all.subarray(i + 3, i + 6)]]
+    const way = minus(ends[1], ends[0])
+    const size = Math.hypot(...way)
+    if (size >= least) long.push(ends)
+    else short.push({ ends, along: way.map((w) => w / size), size })
+  }
+  const keyOf = (end: readonly number[]) => end.map((v) => Math.round(v * 100)).join()
+  const at = new Map<string, number[]>()
+  short.forEach(({ ends }, i) => {
+    for (const end of ends) at.set(keyOf(end), [...(at.get(keyOf(end)) ?? []), i])
+  })
+  const used = new Set<number>()
+  /** The pieces' ends from `from` on, always the straightest way. */
+  const follow = (from: number[], heading: number[]) => {
+    const line: number[][] = []
+    let size = 0
+    for (;;) {
+      let next: { i: number; to: number[]; along: number[]; turn: number } | undefined
+      for (const i of at.get(keyOf(from)) ?? []) {
+        if (used.has(i)) continue
+        const { ends, along } = short[i]
+        const back = keyOf(ends[1]) === keyOf(from)
+        const way = back ? along.map((w) => -w) : along
+        const turn = dot(way, heading)
+        if (turn >= BENDS && turn > (next?.turn ?? -1)) next = { i, to: ends[back ? 0 : 1], along: way, turn }
+      }
+      if (!next) return { line, size }
+      used.add(next.i)
+      line.push(next.to)
+      size += short[next.i].size
+      from = next.to
+      heading = next.along
+    }
+  }
+  short.forEach(({ ends: [a, b], along, size }, i) => {
+    if (used.has(i)) return
+    used.add(i)
+    const on = follow(b, along)
+    const back = follow(
+      a,
+      along.map((w) => -w),
+    )
+    if (size + on.size + back.size >= least) long.push([...back.line.reverse(), a, b, ...on.line])
+  })
+  return long
+}

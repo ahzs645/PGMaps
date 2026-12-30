@@ -153,7 +153,13 @@ const most = (values: readonly number[]) => values.reduce((a, b) => Math.max(a, 
  * The view that shows the runs best on a page of this shape, by trying them: runs in sight, well apart from each other,
  * lifts going up the page, and no more stretch than that needs. `bearing` holds the way it looks.
  */
-export function chooseView(land: Land, hill: Pick<SkiHill, 'runs' | 'lifts'>, room: Room, bearing?: number): View {
+export function chooseView(
+  land: Land,
+  hill: Pick<SkiHill, 'runs' | 'lifts'>,
+  room: Room,
+  bearing?: number,
+  sign = false,
+): View {
   const { frame } = land
   const step = frame.extent / 300
   const runs = hill.runs.map((run) => run.parts.flatMap((part) => evenly(part.line.map(frame.local), step)))
@@ -165,8 +171,10 @@ export function chooseView(land: Land, hill: Pick<SkiHill, 'runs' | 'lifts'>, ro
   const shape = (room.bottom - room.top) / (room.right - room.left)
   const lowest = Math.max(1, (0.6 * shape * frame.extent) / (frame.high - frame.low))
 
+  // A sign looks down more steeply all the way to the far side, keeping the woods inside its snowy rim.
+  const make = (b: number, near: number, stretch: number) => new View(land, b, near, stretch, sign ? 0.72 : 0.1)
   const score = (b: number, near: number, stretch: number) => {
-    const view = new View(land, b, near, stretch)
+    const view = make(b, near, stretch)
     const placed = points.map((p) => view.project(p))
     const xs = placed.map((p) => p[0])
     const ys = placed.map((p) => p[1])
@@ -199,10 +207,14 @@ export function chooseView(land: Land, hill: Pick<SkiHill, 'runs' | 'lifts'>, ro
     }
     const up = whole ? Math.max(0, climb / whole) : 1
     const seen = ok.filter(Boolean).length / ok.length
-    return seen ** 2 * (apart / Math.max(1, counted)) * (0.5 + 0.5 * up) * (1 - 0.1 * (stretch / lowest - 1))
+    return seen ** 2 * (apart / Math.max(1, counted)) * (0.5 + 0.5 * up) * (sign ? 1 : 1 - 0.1 * (stretch / lowest - 1))
   }
   const best = (tries: Array<[number, number, number]>) =>
     tries.map((t) => ({ t, score: score(...t) })).reduce((a, b) => (b.score > a.score ? b : a)).t
+  if (sign) {
+    const way = bearing ?? best(Array.from({ length: 24 }, (_, i) => [i * 15, 1.05, 0.8]))[0]
+    return make(way, 1.05, 0.8)
+  }
   const way = bearing ?? best(Array.from({ length: 24 }, (_, i) => [i * 15, 0.7, lowest * 1.2]))[0]
   const [b, near, stretch] = best(
     (bearing === undefined ? [-8, 0, 8] : [0]).flatMap((turn) =>
@@ -211,5 +223,5 @@ export function chooseView(land: Land, hill: Pick<SkiHill, 'runs' | 'lifts'>, ro
       ),
     ),
   )
-  return new View(land, (b + 360) % 360, near, stretch)
+  return make((b + 360) % 360, near, stretch)
 }

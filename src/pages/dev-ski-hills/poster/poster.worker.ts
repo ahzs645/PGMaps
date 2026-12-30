@@ -7,12 +7,25 @@ import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import type { SkiHill } from '../skiHill'
 import { looking } from '../trailMap'
 import { coverRaster, evenly, frameOf, Land, readLand, TILE, tiledRaster, tilesNear, type Spot } from './ground'
-import { POSTER_H as H, POSTER_W as W, type PosterAnswer, type PosterRequest } from './messages'
+import { EDGE, FRAME, INSET, layOut } from './layout'
+import { KEY_BORDER, posterSize, TITLE_MARGIN, type PosterAnswer, type PosterRequest, type SignSpace } from './messages'
 import { Page } from './page'
-import { paintGround, sketch, stretchesOf, type Ink, type Scenery } from './paint'
-import { FACE, Pen, type Box } from './pen'
-import { drawKey, drawLines, keyHeight, takeLines, Taken, writeCallouts, writeNames, type Landmark } from './sheet'
-import { chooseView, type Room } from './view'
+import { paintGround, sketch, type Ink, type Scenery } from './paint'
+import { FACE, Pen } from './pen'
+import {
+  drawKey,
+  drawLines,
+  keyHeight,
+  takeLines,
+  Taken,
+  writeCallouts,
+  writeNames,
+  writeRoads,
+  type Landmark,
+} from './sheet'
+import { paintSign } from './sign'
+import { mountainTitle } from './signTitle'
+import { chooseView } from './view'
 
 const post = (message: PosterAnswer, transfer: Transferable[] = []) => self.postMessage(message, transfer)
 const stage = (words: string) => post({ kind: 'stage', stage: words })
@@ -93,7 +106,7 @@ type Shape = GeoJSON.FeatureCollection<
   GeoJSON.LineString | GeoJSON.MultiLineString | GeoJSON.Polygon | GeoJSON.MultiPolygon
 >
 type Built = {
-  roads: Array<[number, number][]>
+  roads: Array<{ line: [number, number][]; name: string | null }>
   buildings: Array<{ ring: [number, number][]; high: number; name: string | null }>
 }
 async function readBuilt({ files }: PosterRequest): Promise<Built> {
@@ -102,9 +115,12 @@ async function readBuilt({ files }: PosterRequest): Promise<Built> {
   return {
     roads: roads
       .filter(({ properties }) => ROADS.has(properties?.highway))
-      .flatMap(({ geometry: g }) =>
-        g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [],
-      ) as Built['roads'],
+      .flatMap(({ geometry: g, properties }) =>
+        (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []).map((line) => ({
+          line: line as [number, number][],
+          name: properties?.name ?? null,
+        })),
+      ),
     buildings: buildings.flatMap(({ geometry: g, properties }) =>
       (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []).map(([ring]) => ({
         ring: ring as [number, number][],
@@ -124,17 +140,17 @@ function within(line: Spot[], reach: number): Spot[][] {
 }
 const sceneryFor = (land: Land, { roads, buildings }: Built): Scenery => ({
   // Cut to the painter's own ground, and stood on it: the map's roads have no heights.
-  roads: roads.flatMap((line) =>
+  roads: roads.flatMap(({ line, name }) =>
     within(
       evenly(line.map(land.frame.local), land.frame.extent / 250).map(([e, n]): Spot => [e, n, land.height(e, n)]),
       land.frame.extent * 1.6,
-    ),
+    ).map((part) => ({ line: part, name })),
   ),
   buildings: buildings.map(({ ring, high }) => ({ outline: ring.map(land.frame.local), high })),
 })
 
-/** The hill's named buildings, those of one name as one, and the top of its highest lift. */
-function landmarks(page: Page, hill: SkiHill, built: Built): Landmark[] {
+/** The hill's named buildings, those of one name as one, and the lift stations. The portrait sheet shows just the highest top. */
+function landmarks(page: Page, hill: SkiHill, built: Built, sign: boolean): Landmark[] {
   const { land } = page.view
   const found: Array<{ name: string; at: Spot }> = []
   for (const { name, ring } of built.buildings) {
@@ -146,11 +162,13 @@ function landmarks(page: Page, hill: SkiHill, built: Built): Landmark[] {
     found.push({ name: plain, at: [at[0], at[1], land.height(at[0], at[1])] })
   }
   const top = hill.lifts.reduce<SkiHill['lifts'][number] | null>((a, b) => (!a || b.topM > a.topM ? b : a), null)
-  if (top)
+  for (const lift of hill.lifts) {
+    if (lift !== top && (!sign || !lift.name)) continue
     found.push({
-      name: top.name ? `Top of ${top.name}` : 'Top of the lifts',
-      at: page.frame.local(top.line[top.line.length - 1]),
+      name: lift.name ? `Top of ${lift.name}` : 'Top of the lifts',
+      at: page.frame.local(lift.line[lift.line.length - 1]),
     })
+  }
   const base = hill.lifts.reduce<SkiHill['lifts'][number] | null>((a, b) => (!a || b.bottomM < a.bottomM ? b : a), null)
   if (base) found.push({ name: 'Base', at: page.frame.local(base.line[0]) })
   const kept: Landmark[] = []
@@ -160,9 +178,6 @@ function landmarks(page: Page, hill: SkiHill, built: Built): Landmark[] {
   }
   return kept
 }
-
-/** The poster prints at the dots an inch the shared sheets do: 24 by 27 inches, or 16 by 18 from a phone. */
-const PRINT_DPI = 150
 
 /** A canvas as a data URL, for the sheet's file. */
 async function inFile(ink: Ink): Promise<string> {
@@ -174,12 +189,6 @@ async function inFile(ink: Ink): Promise<string> {
     reader.readAsDataURL(blob)
   })
 }
-
-const CARD_W = 800
-const INSET = { w: 760, h: 620 }
-const EDGE = 44
-const TITLE = { w: 1300, h: 215 }
-const ROOM: Room = { left: 110, right: W - 110, top: 440, bottom: H - 190 }
 
 /** Loads the page's own font; without it the names are in the browser's plain one. */
 async function lettering(url: string) {
@@ -198,64 +207,46 @@ async function make(request: PosterRequest) {
   const land = await landOf(hill, files)
 
   stage('Finding the best place to look from')
-  const measure = new Pen(sketch(1, 1), 1)
-  const chosen = chooseView(land, hill, ROOM, request.bearing ?? undefined)
-  // Land behind a low hill stands above it, so the hill goes down the page until the title has only sky behind it.
-  const lay = (room: Room, bearing?: number) => {
-    let laid = new Page(hill, bearing === undefined ? chosen : chooseView(land, hill, room, bearing), W, H, room)
-    for (let tries = 0; tries < 3; tries++) {
-      const over = TITLE.h + 40 - laid.horizon(TITLE.w)
-      if (over <= 0) break
-      room = { ...room, top: room.top + over * 1.15 }
-      laid = new Page(hill, laid.view, W, H, room)
-    }
-    return laid
-  }
-  let page = lay(ROOM)
-  let lines = page.lines()
-  const unclear = page.unclear()
-  const key = keyHeight(measure, hill)
-  const cardH = key + (unclear.length ? INSET.h + 20 : 0)
-  // The card goes in whichever lower corner has no run in it; with none free, the hill moves up to make room.
-  const freeCorner = (): Box | null => {
-    const points = [...Object.values(lines.runs).flatMap(({ parts }) => parts), ...Object.values(lines.lifts)]
-      .flatMap(stretchesOf)
-      .flat()
-    return (
-      [EDGE, W - EDGE - CARD_W]
-        .map((x) => ({ x, y: H - EDGE - 40 - cardH, w: CARD_W, h: cardH }))
-        .find((b) => !points.some(([x, y]) => x > b.x - 20 && x < b.x + b.w + 20 && y > b.y - 20)) ?? null
-    )
-  }
-  let box = freeCorner()
-  if (!box) {
-    const room = { ...ROOM, bottom: H - EDGE - 40 - cardH - 50 }
-    page = lay(room, request.bearing ?? chosen.bearing)
-    lines = page.lines()
-    box = freeCorner() ?? { x: EDGE, y: H - EDGE - 40 - cardH, w: CARD_W, h: cardH }
-  }
+  const sign = request.layout === 'sign'
+  const { w: W, h: H, points } = posterSize(request.layout, dots)
+  const key = keyHeight(new Pen(sketch(1, 1), 1), hill, sign)
+  const { page, lines, unclear, title, box } = layOut(hill, land, request.layout, request.bearing, key)
+  // Show the approximate outline only with the sign's explicit key. It never becomes a patrol boundary or a tap target.
+  const drawnLines =
+    sign && hill.approximateExtent && hill.boundary.length ? { ...lines, boundary: page.line(hill.boundary) } : lines
 
   stage('Painting the snow and woods')
   const ink: Ink = sketch(W * dots, H * dots)
-  paintGround(ink, page, sceneryFor(land, built), lines, page.tree, dots)
-  const pen = new Pen(ink, (dots * 72) / PRINT_DPI)
-  pen.picture(await inFile(ink), { x: 0, y: 0, w: W, h: H }, W * dots, H * dots)
+  const scenery = sceneryFor(land, built)
+  const rim = sign ? paintSign(ink, page, scenery, drawnLines, dots) : null
+  if (!sign) paintGround(ink, page, scenery, lines, page.tree, dots)
+  const pen = new Pen(ink, points)
+  const ground = await inFile(ink)
+  pen.layer('ground', 'Painted ground', () => pen.picture(ground, { x: 0, y: 0, w: W, h: H }, W * dots, H * dots))
   ink.scale(dots, dots)
 
   stage('Writing the names')
-  const size = 19
+  const size = sign ? 22 : 19
   const taken = new Taken(W, H)
-  taken.addBox({ x: 0, y: 0, ...TITLE })
-  taken.addBox({ x: 0, y: H - 44, w: W - 1, h: 43 })
+  taken.addBox(title)
+  if (sign) {
+    const trim = FRAME + 20
+    taken.addBox({ x: 0, y: 0, w: W - 1, h: trim })
+    taken.addBox({ x: 0, y: H - 275, w: W - 1, h: 274 })
+    taken.addBox({ x: 0, y: 0, w: trim, h: H - 1 })
+    taken.addBox({ x: W - trim, y: 0, w: trim - 1, h: H - 1 })
+  } else taken.addBox({ x: 0, y: H - 44, w: W - 1, h: 43 })
   taken.addBox({ x: box.x - 8, y: box.y - 8, w: box.w + 16, h: box.h + 16 })
   takeLines(taken, hill, lines)
   const elsewhere = new Set(unclear)
   const unnamed: string[] = []
-  pen.layer('runs', 'Runs and lifts', () => drawLines(pen, hill, lines, W, H, size, elsewhere))
-  pen.layer('heights', 'Heights', () => writeCallouts(pen, taken, landmarks(page, hill, built), size * 1.05))
-  pen.layer('names', 'Names', () => unnamed.push(...writeNames(pen, taken, hill, lines, size, elsewhere)))
+  pen.layer('runs', 'Runs and lifts', () => drawLines(pen, hill, drawnLines, W, H, size, elsewhere, sign))
+  pen.layer('heights', 'Heights', () => writeCallouts(pen, taken, landmarks(page, hill, built, sign), size * 1.05))
+  pen.layer('names', 'Names', () => unnamed.push(...writeNames(pen, taken, hill, lines, size, elsewhere, sign)))
+  if (rim) pen.layer('roads', 'Road names', () => writeRoads(pen, taken, scenery.roads, page, rim, size * 0.88))
 
-  pen.panel(box, 10, '#ffffff', 18)
+  if (sign) pen.rect({ x: box.x - 7, y: box.y - 7, w: box.w + 14, h: box.h + 14 }, KEY_BORDER)
+  pen.panel(box, sign ? 0 : 10, '#ffffff', sign ? 0 : 18)
   const picture = { w: W, h: H, bearing: page.view.bearing, ...lines }
   if (unclear.length) {
     stage('Painting the inset')
@@ -288,9 +279,9 @@ async function make(request: PosterRequest) {
     const claimed = new Taken(INSET.w, INSET.h)
     claimed.addBox({ x: 0, y: 0, w: 420, h: 60 })
     takeLines(claimed, hill, drawn)
-    drawLines(inset, hill, drawn, INSET.w, INSET.h, size * 0.86)
-    const left = writeNames(inset, claimed, hill, { ...drawn, areas: {} }, size * 0.86)
-    unnamed.push(...left.filter((run) => unclear.some((id) => id === run)))
+    drawLines(inset, hill, drawn, INSET.w, INSET.h, size * 0.86, undefined, sign)
+    const left = writeNames(inset, claimed, hill, { ...drawn, areas: {} }, size * 0.86, undefined, sign)
+    unnamed.push(...left.filter((name) => some.runs.some((run) => run.name === name)))
     inset.write(`Closer look, ${looking(inner.view.bearing)}`, 18, 32, 24, '#16202b', 6)
     pen.ops.push({ op: 'restore' })
     ink.drawImage(small.canvas, at.x, at.y, INSET.w, INSET.h)
@@ -305,31 +296,53 @@ async function make(request: PosterRequest) {
       picture.runs[id] = { parts: run.parts.map(moved), ...(run.profile && { profile: moved(run.profile) }) }
     }
   }
-  pen.layer('key', 'Key', () => drawKey(pen, hill, { ...box, y: box.y + box.h - key }))
+  pen.layer('key', 'Key', () => drawKey(pen, hill, { ...box, y: box.y + box.h - key }, sign))
 
-  pen.write(name, EDGE + 6, 92, Math.min(92, (92 * 1500) / pen.width(name, 92)), '#ffffff')
-  pen.write(
-    `Painted from terrain and OpenStreetMap, ${looking(page.view.bearing)}. Not to scale.`,
-    EDGE + 8,
-    168,
-    28,
-    '#ffffff',
-  )
-  pen.rect({ x: 0, y: H - 38, w: W, h: 38 }, '#ffffff', 0.86)
-  pen.write(
-    `Not the resort's own map, and not for finding your way. Shows no closures.   Runs, lifts, roads and buildings © OpenStreetMap contributors (ODbL), ${hill.osmDate}.  Heights © Mapterhorn.  Trees: ${request.credit}`,
-    EDGE,
-    H - 18,
-    17,
-    '#16202b',
-  )
+  const credits = `Runs, lifts, roads and buildings © OpenStreetMap contributors (ODbL), ${hill.osmDate}.  Heights © Mapterhorn.  Trees: ${request.credit}`
+  const disclaimer = "Not the resort's own map, and not for finding your way. Shows no closures."
+  let signSpace: SignSpace | undefined
+  if (sign) {
+    pen.layer('credits', 'Map information', () => {
+      pen.write(
+        `${name} · Winter trail map, ${looking(page.view.bearing)}. Not to scale.  ${disclaimer}`,
+        W / 2,
+        H - FRAME - 55,
+        19,
+        '#153442',
+        2,
+        'center',
+      )
+      pen.write(credits, W / 2, H - FRAME - 29, 17, '#153442', 2, 'center')
+    })
+    const m = TITLE_MARGIN
+    signSpace = {
+      title,
+      key: box,
+      background: ink.getImageData(title.x - m, title.y - m, title.w + m * 2, title.h + m * 2),
+    }
+    pen.layer('title', 'Hill name', () => mountainTitle(pen, name, title))
+  } else {
+    pen.write(name, EDGE + 6, 92, Math.min(92, (92 * 1500) / pen.width(name, 92)), '#ffffff')
+    pen.write(
+      `Painted from terrain and OpenStreetMap, ${looking(page.view.bearing)}. Not to scale.`,
+      EDGE + 8,
+      168,
+      28,
+      '#ffffff',
+    )
+    pen.rect({ x: 0, y: H - 38, w: W, h: 38 }, '#ffffff', 0.86)
+    pen.write(`${disclaimer}   ${credits}`, EDGE, H - 18, 17, '#16202b')
+  }
   const images = [ink.canvas.transferToImageBitmap()]
   while (images[images.length - 1].width > 1000) {
     const last = images[images.length - 1]
     images.push(await createImageBitmap(last, { resizeWidth: Math.round(last.width / 2), resizeQuality: 'high' }))
   }
   const sheet = { width: W * pen.points, height: H * pen.points, ops: pen.ops }
-  post({ kind: 'done', images, picture, sheet, unnamed, seconds: (performance.now() - began) / 1000 }, images)
+  post(
+    { kind: 'done', images, picture, sheet, signSpace, unnamed, seconds: (performance.now() - began) / 1000 },
+    images,
+  )
 }
 
 self.onmessage = ({ data }: MessageEvent<PosterRequest>) => {

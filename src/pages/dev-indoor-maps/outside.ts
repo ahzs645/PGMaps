@@ -116,6 +116,8 @@ export interface OutsideGroup {
   on: Venue | 'site'
   origin: number[]
   along: number[]
+  /** Only out from one month to another, 1 to 12, both of them in full. Such a group has no cuts (`outsideGroups.ts`). */
+  months?: readonly [number, number]
   /** The basemap's own shapes that it stands in for. */
   footprints?: number[]
   cuts?: OutsideCut[]

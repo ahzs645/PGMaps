@@ -3,7 +3,7 @@
  * one floor at a time, so whoever asks has shown the right one first. What was seen is kept for as long as the stage is.
  */
 import { surfaceCamera, type Vec3 } from '@/lib/photoMatching/surfaceProjection'
-import type { PhotoPose } from '@/lib/photoMatching/photoPose'
+import { lensCentre, type PhotoPose } from '@/lib/photoMatching/photoPose'
 import type { Storey } from '../mapFloors'
 import type { WalkStage } from '../walk/stage'
 import { bestShots, LOOK_SIDE, LOOK_WAYS, Patches, shownWell, wallArea, type Gaps, type Outlook } from './gaps'
@@ -113,45 +113,58 @@ export async function findGaps(
 
 /** Pixels on the longer side of the picture that a click is looked up in. */
 const PICK_SIDE = 720
-/** The spot of the model that a camera has at a place in its picture, shares from the left and top. None in the sky. */
-export function spotAt(
+/**
+ * The spots of the model that a camera has at places in its picture, shares from the left and top: one look for them
+ * all. None in the sky.
+ */
+export function spotsAt(
   stage: WalkStage,
   { eye, pose }: { eye: Vec3; pose: PhotoPose },
-  { x, y }: { x: number; y: number },
+  places: readonly { x: number; y: number }[],
   floor?: Storey,
-): ModelSpot | undefined {
+): (ModelSpot | undefined)[] {
   const scale = PICK_SIDE / Math.max(pose.width, pose.height)
   const [width, height] = [pose.width, pose.height].map((side) => Math.max(1, Math.round(side * scale)))
   const small = { ...pose, width, height, focalPx: pose.focalPx * scale }
   const far = stage.sight({ eye, ...pose }, width, height, (Math.atan(height / 2 / small.focalPx) * 360) / Math.PI)
   const { point } = surfaceCamera({ eye, pose: small })
+  const [cx, cy] = lensCentre(small)
   const hit = (i: number, j: number): Vec3 | undefined => {
     if (i < 0 || j < 0 || i >= width || j >= height) return
     const metres = far[j * width + i]
     if (!(metres > 0)) return
-    const [u, v] = [(i + 0.5 - width / 2) / small.focalPx, (j + 0.5 - height / 2) / small.focalPx]
+    const [u, v] = [(i + 0.5 - cx) / small.focalPx, (j + 0.5 - cy) / small.focalPx]
     return point(i + 0.5, j + 0.5, metres / Math.hypot(u, v, 1))
   }
-  const [i, j] = [Math.floor(x * width), Math.floor(y * height)]
-  const at = hit(i, j)
-  if (!at) return
-  // The surface's own way, from the spots a little to the side and below, where they are on it too.
-  const step = (di: number, dj: number) => {
-    const next = hit(i + di, j + dj)
-    const away = next?.map((v, k) => v - at[k])
-    return away && Math.hypot(...away) < 0.5 ? away : undefined
-  }
-  const across = step(3, 0) ?? step(-3, 0)
-  const down = step(0, 3) ?? step(0, -3)
-  let facing: Vec3 | undefined
-  if (across && down) {
-    const [a, b, c] = [
-      across[1] * down[2] - across[2] * down[1],
-      across[2] * down[0] - across[0] * down[2],
-      across[0] * down[1] - across[1] * down[0],
-    ]
-    const size = Math.hypot(a, b, c)
-    if (size > 0) facing = [a / size, b / size, c / size]
-  }
-  return { at, ...(floor && { floor }), ...(facing && { facing }) }
+  return places.map(({ x, y }) => {
+    const [i, j] = [Math.floor(x * width), Math.floor(y * height)]
+    const at = hit(i, j)
+    if (!at) return
+    // The surface's own way, from the spots a little to the side and below, where they are on it too.
+    const step = (di: number, dj: number) => {
+      const next = hit(i + di, j + dj)
+      const away = next?.map((v, k) => v - at[k])
+      return away && Math.hypot(...away) < 0.5 ? away : undefined
+    }
+    const across = step(3, 0) ?? step(-3, 0)
+    const down = step(0, 3) ?? step(0, -3)
+    let facing: Vec3 | undefined
+    if (across && down) {
+      const [a, b, c] = [
+        across[1] * down[2] - across[2] * down[1],
+        across[2] * down[0] - across[0] * down[2],
+        across[0] * down[1] - across[1] * down[0],
+      ]
+      const size = Math.hypot(a, b, c)
+      if (size > 0) facing = [a / size, b / size, c / size]
+    }
+    return { at, ...(floor && { floor }), ...(facing && { facing }) }
+  })
 }
+/** The one spot at a place in its picture. */
+export const spotAt = (
+  stage: WalkStage,
+  view: { eye: Vec3; pose: PhotoPose },
+  place: { x: number; y: number },
+  floor?: Storey,
+) => spotsAt(stage, view, [place], floor)[0]

@@ -12,6 +12,7 @@ import { cameraFromEye } from '../campusPhoto'
 import { picturePixels } from '../campusPhotoFile'
 import type { Model } from '../campusPhotoScene'
 import { spot } from '../campusShot'
+import { glanceOf, likeness, type Glance } from './glance'
 import { cameraOf, isTrusted, placeOf, sideOf, type LibraryPhoto, type PhotoCamera } from './library'
 import { cameraFrom, seenTwice, type Seen } from './seenTwice'
 import { metresBetween, whereOf } from './walks'
@@ -31,6 +32,11 @@ const MOST = 6
 const REACH = 60
 /** Compared with one photo at most, so a long walk ends the same day. */
 const COMPARED = 40
+/**
+ * The same for one that nobody knows the place of: the likeliest at a glance, of all there are. First those that a
+ * camera can be worked out from, then a few that can still tell about where it is.
+ */
+const LIKELIEST = { trusted: 40, others: 20 }
 /** The matched photos worth comparing one with: the nearest to where the phone was, and on its side of the walls. */
 export function worthComparing<P extends { photo: LibraryPhoto }>(asked: LibraryPhoto, among: readonly P[]): P[] {
   const at = whereOf(asked)
@@ -69,11 +75,14 @@ export async function findAlike(
     found,
     progress,
     signal,
+    first = asked.length > 1,
   }: {
     /** `solved` is its camera, where photos whose cameras are known tell it. */
     found: (id: string, alike: Alike[], solved?: { camera: PhotoCamera; from: LibraryPhoto }) => void | Promise<void>
     progress: (share: number) => void
     signal: AbortSignal
+    /** Goes on to the next photo as soon as a camera is found, and not after all that may show the same. */
+    first?: boolean
   },
 ): Promise<void> {
   const matcher = openPhotoFeatureMatcher(signal)
@@ -86,10 +95,30 @@ export async function findAlike(
       sent.set(id, { width: pixels.width, height: pixels.height })
       return { key: id, pixels }
     }
+    const glances = new Map<string, Glance>()
+    const glance = async ({ photo: { id }, picture }: Pictured) => {
+      const known = glances.get(id) ?? glanceOf(await picturePixels(picture))
+      glances.set(id, known)
+      return known
+    }
+    /** The likeliest first, so that a camera is found after a few. */
+    async function likeliest(one: Pictured, near: readonly Pictured[]) {
+      const mine = await glance(one)
+      const rated: { other: Pictured; like: number }[] = []
+      for (const other of near) {
+        signal.throwIfAborted()
+        rated.push({ other, like: likeness(mine, await glance(other)) })
+      }
+      const best = rated.sort((a, b) => b.like - a.like).map(({ other }) => other)
+      return [
+        ...best.filter(({ photo }) => isTrusted(photo)).slice(0, LIKELIEST.trusted),
+        ...best.filter(({ photo }) => !isTrusted(photo)).slice(0, LIKELIEST.others),
+      ]
+    }
     const shared = async (one: Pictured, other: Pictured) =>
       matcher.match({ reference: await frame(one), target: await frame(other) })
-    const view = (id: string, camera: PhotoCamera, hfov = camera.hfov) =>
-      cameraFromEye({ ...sent.get(id)!, exif: NO_TAGS }, spot(camera), { ...camera, hfov })
+    const view = (id: string, camera: PhotoCamera) =>
+      cameraFromEye({ ...sent.get(id)!, exif: NO_TAGS }, spot(camera), camera)
 
     /** Where the things in a known photo are, worked out once for all the photos like it. */
     const surroundings = new Map<string, ReturnType<typeof seenTwice>>()
@@ -133,7 +162,7 @@ export async function findAlike(
       }
       if (seen.length < ENOUGH) return
       const from = known[0].photo
-      const camera = cameraFrom(view(photo.id, from.camera!, photo.camera?.hfov), seen)
+      const camera = cameraFrom(view(photo.id, inOther(from.camera!, photo.camera?.hfov)), seen)
       return camera ? { camera: cameraOf(camera), from } : undefined
     }
     /** What the photo before was like: on a walk, the next one is too. */
@@ -141,7 +170,8 @@ export async function findAlike(
     for (const [i, one] of asked.entries()) {
       const { photo } = one
       const alike: Found[] = []
-      const near = worthComparing(photo, among).sort(
+      const all = worthComparing(photo, among)
+      const near = (first ? await likeliest(one, all) : all).sort(
         (a, b) => Number(before.has(b.photo.id)) - Number(before.has(a.photo.id)),
       )
       let solved: Awaited<ReturnType<typeof solve>>
@@ -158,12 +188,12 @@ export async function findAlike(
             matches,
           })
         progress((i + (j + 1) / near.length) / asked.length)
-        if (asked.length > 1 && isTrusted(other.photo) && matches.length >= ENOUGH) solved = await solve(photo, alike)
+        if (first && isTrusted(other.photo) && matches.length >= ENOUGH) solved = await solve(photo, alike)
         if (solved) break
       }
       progress((i + 1) / asked.length)
       const best = alike.sort((a, b) => b.strength - a.strength)
-      solved ??= asked.length > 1 ? undefined : await solve(photo, best)
+      solved ??= first ? undefined : await solve(photo, best)
       if (best.length) before = new Set(best.map(({ photo: other }) => other.id))
       await found(
         photo.id,
@@ -191,10 +221,7 @@ export async function cameraFromAlike(
   const size = (pixels: ImageData) => ({ width: pixels.width, height: pixels.height, exif: NO_TAGS })
   const eye = spot(reference.camera)
   const known = cameraFromEye(size(reference.pixels), eye, reference.camera)
-  const start = cameraFromEye(size(target.pixels), eye, {
-    ...reference.camera,
-    hfov: target.hfov ?? reference.camera.hfov,
-  })
+  const start = cameraFromEye(size(target.pixels), eye, inOther(reference.camera, target.hfov))
   const view = { eye: model.point(eye), pose: resizedCamera(known, reference.pixels) }
   const depth = surfaceDepth({ positions: model.drawing.positions, indices: model.drawing.indices }, view)
   const [result] = await matchNeighbours(
@@ -209,4 +236,6 @@ export async function cameraFromAlike(
   )
   return result?.pose ? { camera: cameraOf(result.pose), agrees: result.agrees } : null
 }
+/** A photo's camera as a start for another photo, whose lens and crop are its own. */
+const inOther = (camera: PhotoCamera, hfov = camera.hfov) => ({ ...camera, hfov, shiftX: 0, shiftY: 0 })
 const NO_TAGS = { position: null, heading: null, fov: null, takenAt: null, camera: null, altitudeMeters: null }

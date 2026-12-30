@@ -18,6 +18,7 @@ import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { useRead } from '@/lib/state/web/hooks'
 import { appendSketchPoint, canFinishSketch, removeSketchVertex } from '@/lib/geo/mapSketch'
 import { viewerArcPoint, viewerConeFeatures } from '@/lib/geo/viewerCone'
+import { sweepOf } from '@/lib/photoMatching/photoPose'
 import { CampusRoads } from '../CampusRoads'
 import { siteToMap } from '../campusSite'
 import { campusSiteAtom } from '../state/web'
@@ -38,6 +39,8 @@ const SEEN = '#0891b2'
 const CHOSEN = 45
 /** The ring of the chosen panorama, metres. It has no lens to tell how far it sees. */
 const ALL_ROUND = 14
+/** The ring of one of which only the area is known, metres. */
+const AREA = 15
 /** Pixels from the side of the map within which the chosen photo is brought in. */
 const EDGE = 50
 /** A spot in a hall is in hundreds of photos: the lines of the clearest say enough. */
@@ -197,6 +200,7 @@ export function PhotoLibraryMap({
   colouring,
   showSeen,
   chosen,
+  named,
   spot,
   shots,
   shot,
@@ -204,6 +208,7 @@ export function PhotoLibraryMap({
   sightings,
   here,
   half,
+  hint,
   thing,
   picking,
   locked,
@@ -223,6 +228,8 @@ export function PhotoLibraryMap({
   /** Whether to shade the ground that the photos look over. */
   showSeen: boolean
   chosen?: LibraryPhoto
+  /** The place it was just given by name, to bring into view. */
+  named?: string
   /** A spot of the model, and the photos that show it: a line goes from each to it. */
   spot?: AskedSpot
   /** Photos that are to be taken, by number, and the one that is looked at. */
@@ -234,6 +241,8 @@ export function PhotoLibraryMap({
   here?: string
   /** On a phone, the sheet stands over the lower half of the map. */
   half: boolean
+  /** A photo that is pointed at in the strip of those around the chosen one. */
+  hint?: LibraryPhoto
   /** The thing that is open, which may be on no list yet. */
   thing?: Thing
   /** What the next click on the map is for. */
@@ -352,15 +361,24 @@ export function PhotoLibraryMap({
   const own = chosen?.camera
   const camera = useMemo(() => own && { ...own, ...held, bearing: turning ?? own.bearing }, [own, held, turning])
   const place = chosen && (held ?? placeOf(chosen))
+  const hinted = hint && placeOf(hint)
   const pano = !!chosen?.pano
+  /** A photo of which only the area is known has a ring, and no way that it looks. */
+  const spotLng = camera ? undefined : place?.lng
+  const spotLat = camera ? undefined : place?.lat
+  const area = useMemo(
+    () => (spotLng === undefined || spotLat === undefined ? undefined : { lng: spotLng, lat: spotLat }),
+    [spotLng, spotLat],
+  )
   const reach = pano ? ALL_ROUND : CHOSEN
   const seen = useMemo(() => {
-    if (!camera) return collection<GeoJSON.Geometry>([])
+    if (!camera) return collection<GeoJSON.Geometry>(area ? [ring(area, AREA)] : [])
     const { lng, lat } = camera
+    const { bearing, hfov } = sweepOf(camera)
     return pano
       ? collection<GeoJSON.Geometry>([ring({ lng, lat }, ALL_ROUND)])
-      : collection(viewerConeFeatures({ ...camera, fovDegrees: camera.hfov }, CHOSEN).features)
-  }, [camera, pano])
+      : collection(viewerConeFeatures({ ...camera, bearing, fovDegrees: hfov }, CHOSEN).features)
+  }, [camera, pano, area])
   return (
     <Map
       center={CENTRE}
@@ -549,6 +567,17 @@ export function PhotoLibraryMap({
           </MarkerContent>
         </MapMarker>
       )}
+      {hinted && (
+        <MapMarker key={`hint ${hint!.id}`} longitude={hinted.lng} latitude={hinted.lat}>
+          <MarkerContent>
+            <span
+              role="img"
+              aria-label="Where the photo that is pointed at was taken"
+              className="pointer-events-none block size-7 rounded-full border-4 border-sky-500 shadow-[0_0_0_1.5px_white,inset_0_0_0_1.5px_white]"
+            />
+          </MarkerContent>
+        </MapMarker>
+      )}
       {chosen && place && (
         <MapMarker
           key={chosen.id}
@@ -603,7 +632,9 @@ export function PhotoLibraryMap({
             ? 'thing ' + thing.id
             : spot
               ? `spot ${spot.lng} ${spot.lat}`
-              : (chosen?.id ?? (toShow && `shot ${shot} ${toShow.lng}`))
+              : chosen
+                ? chosen.id + (named ?? '')
+                : toShow && `shot ${shot} ${toShow.lng}`
         }
         place={thing ? pointOf(thing) : (spot ?? place ?? toShow)}
         // A bench is put within a metre or two, so nearer than a photo.

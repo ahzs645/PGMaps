@@ -3,6 +3,7 @@ import { AccessLayers } from './AccessLayers'
 import { belowToolbar, cameraTop, mapOptions } from './mobileToolbar'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Map as MapGL } from 'maplibre-gl'
+import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { BusFront, DoorOpen, X } from 'lucide-react'
 import { useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
@@ -397,7 +398,7 @@ export function BuildingNumbers({
             }),
           ],
           // The map's buttons stand along its right edge.
-          width: map.getContainer().clientWidth - 52,
+          width: mapSize(map).width - 52,
           shown: last.map((p) => p?.side),
         })
         return last.length === next.length && next.every((p, i) => samePlace(p, last[i])) ? last : next

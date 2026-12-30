@@ -130,6 +130,8 @@ export function coloredVertexLayer({
         if (opaqueBelowZ) ceiling = gl.getUniformLocation(program, 'ceiling')
       } catch (error) {
         release(gl)
+        // Added as the graphics context went: nothing is wrong with the layer, and the map adds it again on the next one.
+        if (gl.isContextLost()) return
         throw error
       } finally {
         for (const shader of shaders) gl.deleteShader(shader)

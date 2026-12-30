@@ -58,6 +58,10 @@ describe('the address of a spot', () => {
       expect(read.bearing).toBe(spot.bearing)
     }
     expect(readSpot('-122.8138,53.8928,90,7').floor).toBeUndefined()
+    // In the rows of a theatre the height tells them from the rooms under them.
+    const row = { lng: -122.814314, lat: 53.891862, bearing: 95, floor: '2', up: 1.4 } as const
+    expect(readSpot(spotAddress(row))).toEqual(row)
+    expect(spotAddress({ ...row, up: 0.1 })).toBe('-122.814314,53.891862,95,2')
   })
   it('is in the open, or in the main buildings if it says so', () => {
     const outlines = buildings.flatMap(({ outline }) =>

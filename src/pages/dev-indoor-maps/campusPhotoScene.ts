@@ -460,7 +460,7 @@ function aim(lens: THREE.PerspectiveCamera, next: SceneCamera) {
 /** The building from a camera as one still picture, `width` pixels across, in the photo's shape. */
 export function perspectivePicture(model: Model, pose: Camera, width: number): HTMLCanvasElement {
   const height = Math.round((width * pose.height) / pose.width)
-  const { camera, scale } = photoCamera(model, pose)
+  const { camera, scale, middle } = photoCamera(model, pose)
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
   const shell = modelMeshes(model)
   try {
@@ -478,7 +478,7 @@ export function perspectivePicture(model: Model, pose: Camera, width: number): H
     picture.height = height
     const context = picture.getContext('2d')
     if (!context) throw Error('This browser could not draw the model.')
-    context.translate(width / 2, height / 2)
+    context.translate(width * middle[0], height * middle[1])
     context.rotate(THREE.MathUtils.degToRad(pose.roll))
     context.drawImage(renderer.domElement, (-width * scale) / 2, (-height * scale) / 2, width * scale, height * scale)
     return picture

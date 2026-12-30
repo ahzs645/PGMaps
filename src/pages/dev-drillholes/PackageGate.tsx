@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { DashboardFrame } from '@/components/ui/dashboard-workspace'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import type { PickedFile } from '@/components/ui/picked-files'
@@ -9,11 +10,17 @@ export function PackageGate({
   error,
   onFiles,
   onError,
+  onArea,
+  onScan,
 }: {
   busy: boolean
   error: string | null
   onFiles: (files: PickedFile[]) => void
   onError: () => void
+  /** Opens an area of public water wells in place of a package. */
+  onArea: () => void
+  /** Reads holes off scanned logs. */
+  onScan: () => void
 }) {
   const [params] = useSearchParams()
   return (
@@ -48,6 +55,15 @@ export function PackageGate({
             {error}
           </p>
         )}
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
+          <p>No package? Use the public water wells of any part of BC, or read typed logs from a scan.</p>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onArea}>
+            Choose an area
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onScan}>
+            Read a scanned log
+          </Button>
+        </div>
         <p className="mt-4 text-xs text-muted-foreground">
           The package is read on this device and kept in this browser for next time. Nothing is uploaded. PGMaps does
           not include the data, because the Province has not confirmed that it may be republished.

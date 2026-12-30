@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ChevronDown,
   CloudSun,
+  Download,
   Mountain,
   MountainSnow,
   Signpost,
@@ -609,12 +610,17 @@ function SkiHillMap({
     hill.floodlights,
   )
   const plan = useRoutePlan(planning ? winter : null, planning, setPlanning, shared)
-  const go = (next: Show, alongRoute = false, item?: string) => {
-    if (next === 'ride' || next === 'fall-line') closeBars()
+  const go = (next: Show | 'sign', alongRoute = false, item?: string) => {
+    if (next === 'ride' || next === 'fall-line' || next === 'sign') closeBars()
     setRidesRoute(alongRoute)
     setCursor(null)
     setRouteCursor(null)
     setDivePicture(null)
+    if (next === 'sign') {
+      setForecastPick(null)
+      setParams({ show: 'trail', picture: 'sign', conditions: null, item: null, way: null, from: null })
+      return
+    }
     setParams({
       show: next === 'map' ? null : next,
       from: null,
@@ -691,6 +697,9 @@ function SkiHillMap({
     writeSwitch(SHARPER_KEY, on)
   }, [])
   const onTrailMap = show === 'trail' && !plan.picking
+  const sheet = params.get('picture')
+  const posterLayout = !summer && (sheet === 'poster' || sheet === 'sign') ? sheet : null
+  const exportMap = !summer && !field && !plan.picking && !(onTrailMap && posterLayout) ? () => go('sign') : undefined
   // Only where the hill stands up in 3D: the owner wants none on a flat map.
   const skiersFit = !summer && !flat && !onTrailMap
   // On both maps' Layers panels; a Nordic hill has no lifts.
@@ -1040,8 +1049,15 @@ function SkiHillMap({
               onChange={(next) => go(next)}
             />
             {rideable && (
-              <Button variant="outline" size="sm" className="w-full" onClick={() => go('fall-line')}>
+              <Button className="w-full justify-start" size="sm" variant="outline" onClick={() => go('fall-line')}>
                 <MountainSnow aria-hidden="true" /> Explore fall lines
+              </Button>
+            )}
+            {exportMap && (
+              <Button className="w-full justify-start" size="sm" variant="outline" onClick={exportMap}>
+                <Download aria-hidden />
+                Export trail map
+                <span className="ml-auto text-xs font-normal text-muted-foreground">PDF · SVG · PNG</span>
               </Button>
             )}
             {!summer && <SnowSummary weather={weather} active={conditionsOpen && !plan.picking} open={toggleWeather} />}
@@ -1363,6 +1379,7 @@ function SkiHillMap({
       name={name}
       fileName={`${hill.id}-${onTrailMap ? 'trail-map' : 'map'}`}
       pictures={!field}
+      onExport={exportMap}
       onTour={
         tours.length
           ? () => {
@@ -1473,8 +1490,9 @@ function SkiHillMap({
                 </>
               }
               posterSource={posterSource}
-              posterOpen={params.get('picture') === 'poster' && !summer}
-              onPoster={summer ? undefined : (open) => setParams({ picture: open ? 'poster' : null })}
+              posterLayout={posterLayout}
+              onPoster={summer ? undefined : (picture) => setParams({ picture })}
+              canExport={!field}
               options={
                 <div className="space-y-1.5 text-xs">
                   <p className="font-semibold uppercase tracking-wide text-foreground">Picture style</p>
@@ -1487,20 +1505,16 @@ function SkiHillMap({
                       writeChoice(PICTURE_KEY, next)
                     }}
                   />
-                  {(params.get('picture') !== 'poster' || summer) && (
-                    <>
-                      <p className="pt-1.5 font-semibold uppercase tracking-wide text-foreground">Light</p>
-                      <SegmentedControl
-                        label="Light"
-                        options={LIGHTS}
-                        value={chosenLook === null ? 'auto' : pictureLight(look)}
-                        onChange={(next) =>
-                          chooseLook(next === 'auto' ? null : next === pictureLight(look) ? look.id : LIGHT_LOOKS[next])
-                        }
-                      />
-                      <p className="text-muted-foreground">Auto follows the site’s light or dark theme.</p>
-                    </>
-                  )}
+                  <p className="pt-1.5 font-semibold uppercase tracking-wide text-foreground">Light</p>
+                  <SegmentedControl
+                    label="Light"
+                    options={LIGHTS}
+                    value={chosenLook === null ? 'auto' : pictureLight(look)}
+                    onChange={(next) =>
+                      chooseLook(next === 'auto' ? null : next === pictureLight(look) ? look.id : LIGHT_LOOKS[next])
+                    }
+                  />
+                  <p className="text-muted-foreground">Auto follows the site’s light or dark theme.</p>
                 </div>
               }
               legend={(facing, shown) =>

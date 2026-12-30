@@ -4,6 +4,7 @@
  */
 import union from '@turf/union'
 import { viewerArcPoint } from '@/lib/geo/viewerCone'
+import { sweepOf } from '@/lib/photoMatching/photoPose'
 import type { LibraryPhoto } from './library'
 
 type Area = GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>
@@ -21,10 +22,11 @@ function part({ camera, pano }: Seen): Area | undefined {
     const { lng, lat } = viewerArcPoint(camera, bearing, SEEN_REACH)
     return [lng, lat]
   }
-  const wide = Math.min(170, Math.max(10, camera.hfov))
+  const { bearing: middle, hfov } = sweepOf(camera)
+  const wide = Math.min(170, Math.max(10, hfov))
   const arc = pano
     ? Array.from({ length: 24 }, (_, i) => point(i * 15))
-    : [[camera.lng, camera.lat], ...Array.from({ length: 7 }, (_, i) => point(camera.bearing + wide * (i / 6 - 0.5)))]
+    : [[camera.lng, camera.lat], ...Array.from({ length: 7 }, (_, i) => point(middle + wide * (i / 6 - 0.5)))]
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...arc, arc[0]]] } }
 }
 

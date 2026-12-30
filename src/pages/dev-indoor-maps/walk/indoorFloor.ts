@@ -5,13 +5,14 @@ import type { Campus } from '../campus'
 import { mainOpenings, panelOpenings } from '../doorOpenings'
 import { awayFrom, toHall, within } from '../hallFrames'
 import { planOf } from '../hallMesh'
-import { dressFloor, halls } from '../indoorMaterials'
+import { dressFloor } from '../indoorMaterials'
 import { palette } from '../indoorPalette'
 import type { DrawingFloor } from '../interiorDrawing'
 import { mainFloorScene, venueOf, type Storey } from '../mapFloors'
 import { drawingColours } from '../presentation'
 import type { FloorDetails } from '../roomAreas'
 import type { Point } from '../shellSurfaces'
+import { halls } from './halls'
 import { outline, type Collector, type Spot } from './indoorFaces'
 import { apart, byPlace, isGlass, parallel, windowsOf, without, type Face, type Window } from './indoorShell'
 import { addWindow, holeOf, lidOver, outerEdges, sideOfTable, windowsOn, type RoomWindows } from './roomWindows'
@@ -54,12 +55,21 @@ const beside = [
   [0, 0.35],
   [0, -0.35],
 ]
-/** What flights of stairs are made of, and their railings, with how high the hand is over a step. */
 /** The sides that the map gives an opening in a floor, down to the floor below. */
 const WELL = 0x819ba9
+/** What flights of stairs are made of, and their railings, with how high the hand is over a step. */
 const STAIR = /-tread$|-riser$|^stair-|-rail$|^maroon-steel$/
 const RAIL = /-rail$|^maroon-steel$/
 const RAILING = 1.1
+/** The top of a step and its front, by either. The map gives every second step of a flight the other's colour. */
+const steps = new Map(
+  [
+    ['stair-tread', 'stair-riser'],
+    ['stair-carpet', 'stair-carpet-riser'],
+    ['rubber-tread', 'rubber-riser'],
+    ['carpet-tread', 'timber-riser'],
+  ].flatMap((pair) => pair.map((name) => [name, pair] as const)),
+)
 /** A place and the four next to it, as half of a wall's thickness is off its floor. */
 export const around = [
   [0, 0],
@@ -147,6 +157,8 @@ export interface FloorInput {
   /** Only what is in this, for a floor that is seen through an open hall, and from where. */
   mask?: HeightGrid
   seen: 'above' | 'below'
+  /** Whether a place is right under the roof that a hall has of its own (`underRoofs`). */
+  roofed: (at: Point) => boolean
   /** The windows and openings between its rooms. */
   inner?: RoomWindows
 }
@@ -212,7 +224,7 @@ export function eachFace(
 /** Adds the floor. Returns the heights that one stands on. */
 export function addFloor(
   faces: Collector,
-  { drawing, floor, dark, top, slabs, shift, bare, outdoors, shell, mask, seen, inner }: FloorInput,
+  { drawing, floor, dark, top, slabs, shift, bare, outdoors, shell, mask, seen, roofed, inner }: FloorInput,
 ) {
   const { at, drawn, colours, kinds, indices, depth, flat, common, openings } = prepared(drawing, floor, dark)
   const spot = (v: number, lift = 0): Spot => [at[3 * v], at[3 * v + 1] + lift, at[3 * v + 2]]
@@ -271,7 +283,7 @@ export function addFloor(
     if (level && flat !== undefined && i >= flat && low > slabOf(floor) + 1)
       seats.add([spot(a, by), spot(b, by), spot(c, by)], 'low')
     // Of a floor that is seen from below, only the slab's underside shows.
-    if (level && seen === 'below' && high + by < slabs.at(x, z) + 0.7) continue
+    if (level && !between && seen === 'below' && high + by < slabs.at(x, z) + 0.7) continue
     // Nearly everywhere the plate is under its own thin top.
     const [cx, cz] = [(x + at[3 * b] + at[3 * c]) / 3, (z + at[3 * b + 2] + at[3 * c + 2]) / 3]
     if (level && seen === 'above' && key === PLATE && isTop(high) && Math.abs(slabs.at(cx, cz) - high - by) < 0.1)
@@ -280,6 +292,7 @@ export function addFloor(
     if (names[kinds[a]] === 'lower-floor' && low < slabOf(floor) - 2) continue
     // The sides of an opening between two floors, down to the lower one.
     if (high - low > 2 && walled(cx, cz)) continue
+    if (mask && !level && roofed([cx, (ya + yb + yc) / 3, cz])) continue
     // The edges of the thin tops.
     if (!level && high - low < 0.035) continue
     const rest = LOCKERS.includes(key) ? LOCKER_REST : COUNTERS.includes(key) ? COUNTER_REST : 0
@@ -292,7 +305,11 @@ export function addFloor(
       if (!between) return spot(v, by + (level || y > low + 0.3 ? rest : 0))
       return spot(v, shift(x, z, rail && !(post && y < low + 0.3) ? y - RAILING : y))
     }
-    const material = { row: kinds[a], rgb: [colours[k], colours[k + 1], colours[k + 2]] as const }
+    const step = steps.get(names[kinds[a]])
+    const upward = level && (at[3 * b] - x) * (at[3 * c + 2] - z) < (at[3 * c] - x) * (at[3 * b + 2] - z)
+    const material = step
+      ? step[upward ? 0 : 1]
+      : { row: kinds[a], rgb: [colours[k], colours[k + 1], colours[k + 2]] as const }
     faces.put(isGlass(names[kinds[a]]) ? 'glass' : 'floor', [lifted(a), lifted(b), lifted(c)], material)
     // A room is inside, whether or not the closed buildings have a roof for it.
     if (level && (own ? isClosedRoom(key) : !mask && isRoom(names[kinds[a]], key)) && bare(x, z)) {
@@ -342,12 +359,13 @@ export function addFloor(
     if (over > foot + 1 && over < Infinity) return Math.min(top(x, z), over - UNDER_SEATS)
     for (const { hall, areas, height } of galleries)
       if (foot < height - UNDER_GALLERY && areas.some((area) => within(area, toHall(hall, x, z)))) return height - 0.05
-    return top(x, z)
+    const until = raised.find(({ hall, ends }) => ends && within(ends, toHall(hall, x, z)))
+    return Math.min(top(x, z), until ? until.ends![4] + until.hall.floors[floor] + shift(x, z) : Infinity)
   }
   const raised = halls.flatMap((hall) =>
     hall.parts.flatMap((part) =>
       floor in hall.floors && part.shape === 'raise' && (!part.floors || part.floors.includes(floor))
-        ? [{ hall, area: part.area, material: part.material }]
+        ? [{ hall, area: part.area, material: part.material, ends: part.ends }]
         : [],
     ),
   )
@@ -369,6 +387,8 @@ export function addFloor(
     if (run < 0.02) continue
     const [x, z] = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]
     if (walled(x, z)) continue
+    // Of a floor that is seen through a hall, no wall stands up in the room under that hall's roof.
+    if (mask && roofed([x, a[1] + 1, z])) continue
     // The way out of the wall, as all of the tops go round the same way.
     const [ox, oz] = [(a[2] - b[2]) / run, (b[0] - a[0]) / run]
     const off = [0.25, 0.5].map((by) => [x + ox * by, z + oz * by])

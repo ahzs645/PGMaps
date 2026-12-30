@@ -5,7 +5,7 @@
  * map, or a window of its own. In a panorama one looks around, and the model turns with it.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Maximize2, Move3d, X } from 'lucide-react'
+import { Images, Maximize2, MessageSquarePlus, Move3d, Undo2, X } from 'lucide-react'
 import { CompareModes, CompareSettings, type SharedCompareMode } from '@/components/photo-matching/CompareControls'
 import { usePhotoComparison } from '@/components/photo-matching/PhotoComparison'
 import { PHOTO_WINDOW_CLASS, photoLayerItem, PhotoLayersButton } from '@/components/photo-matching/PhotoLayers'
@@ -22,13 +22,22 @@ import { cn } from '@/lib/utils'
 import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
 import { ModelView, type RealisticModel } from '../walk/ModelPicture'
-import { metres } from '../walk/outdoors'
+import { metres, placeOf } from '../walk/outdoors'
+import { ModelViewOptions } from '../walk/ModelViewOptions'
+import type { ModelSettingsInUse } from '../walk/useModelSettings'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
-import { floorOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
+import type { Around } from './around'
+import { FixForm } from './FixForm'
+import type { Share } from './fixes'
+import { cameraOf, floorOf, monthOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
 import { photoFile } from './libraryStore'
 import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLayer, type LayersOn } from './photoLines'
+import { seenShare, wholeShare } from './panoShares'
+import { PhotosAround } from './PhotosAround'
 import type { ModelSpot } from './sight'
-import { spotAt } from './sightings'
+import { spotAt, spotsAt } from './sightings'
+import { useBesideNotes, type Marking } from './useBesideNotes'
+import type { Correction } from './useCorrection'
 import { useModelLines, type LineDrawing } from './useModelLines'
 
 /** Three.js comes with it, and most photos are flat. */
@@ -44,6 +53,9 @@ const LENS = { start: 85, min: 30, max: 110 }
 const FULL_WIDTH = 900
 
 const FIND = 'Click anything in either picture to find every photo of it.'
+
+/** One line on a phone, so the pictures do not move when a tool is taken up. */
+const DRAW = { with: 'Draw on either picture.', without: 'Choose a tool, then draw on either picture.' }
 
 const eyeOf = ({ lng, lat, altitudeMeters }: Pick<LibraryCamera, 'lng' | 'lat' | 'altitudeMeters'>): Vec3 => {
   const [x, z] = metres.at([lng, lat])
@@ -126,6 +138,19 @@ export interface BesideProps {
   onEnlarge: () => void
   onTurn: (angles: Partial<CameraAngles> & Pick<CameraAngles, 'bearing'>) => void
   onAdd: () => void
+  /** What is said to be wrong with it, and whether that is being written or drawn. */
+  correction: Correction
+  marking: Marking
+  onMarking: (marking: Marking) => void
+  /** The photos taken around it, with the small pictures of all. */
+  around: readonly Around[]
+  urls: ReadonlyMap<string, string>
+  onOpen: (id: string) => void
+  /** Puts it where one of those stands. */
+  onStand: (one: Around) => void
+  onHint: (id?: string) => void
+  /** Takes back the last change of its camera that was made here. */
+  onUndo?: () => void
   /** Leaves the pane or the window. */
   onClose: () => void
 }
@@ -140,15 +165,27 @@ export function BesideModel({
   spot: sought,
   shows,
   onSpot,
-  model: { picture, indoors, lines: inside, note: waiting },
+  model: { picture, engine, engineTrouble, indoors, lines: inside, note: waiting },
+  view,
   on,
   onLayers: choose,
   onEnlarge,
   onTurn,
   onAdd,
+  correction,
+  marking,
+  onMarking,
+  around,
+  urls,
+  onOpen,
+  onStand,
+  onHint,
+  onUndo,
   onClose,
 }: BesideProps & {
   model: RealisticModel
+  /** Its light, and what draws it. */
+  view: ModelSettingsInUse
   /** The lines over the photo that are on. */
   on: LayersOn
   onLayers: (on: LayersOn) => void
@@ -212,8 +249,43 @@ export function BesideModel({
     const at = [x / pose.width, y / pose.height] as const
     return at.every((share) => share > 0 && share < 1) ? at : undefined
   }, [pose, sought, floor])
+  const [showAround, setShowAround] = useState(true)
+  const notes = useBesideNotes({
+    correction,
+    marking,
+    onMarking,
+    shape: size.width / size.height,
+    ...(pano &&
+      camera &&
+      pose && {
+        toWhole: (at: Share) => wholeShare(pose, camera, at),
+        toSeen: (at: Share) => seenShare(pose, camera, at),
+      }),
+    spotsOf: (points) => {
+      if (!pose || !picture || !camera) return {}
+      const { stage } = picture
+      stage.show(indoors)
+      const found = spotsAt(
+        stage,
+        { eye: eyeOf(pose), pose },
+        points.map(([x, y]) => ({ x, y })),
+        floor,
+      )
+      return {
+        spots: found.map((one) => {
+          if (!one) return null
+          const [x, y, z] = one.at
+          const [lng, lat] = placeOf(x, z)
+          return [Number(lng.toFixed(7)), Number(lat.toFixed(7)), Number(y.toFixed(2))]
+        }),
+        camera: cameraOf(camera),
+      }
+    },
+  })
+  const { lightFor } = view
+  const light = useMemo(() => lightFor(photo.time), [lightFor, photo.time])
   const scene: PhotoScene = {
-    view: pose && picture ? <ModelView {...{ picture, pose, indoors }} /> : null,
+    view: pose && picture ? <ModelView {...{ picture, engine, pose, indoors, light }} month={monthOf(photo)} /> : null,
     live: !!pano && !lining,
     camera: pose,
     turn: pano || !locked ? turn : undefined,
@@ -235,6 +307,7 @@ export function BesideModel({
             if (found) onSpot(found)
           }
         : undefined,
+    over: notes.over,
   }
   const failed = outdoors && 'error' in outdoors ? outdoors.error : undefined
   const why = (layer: CampusPhotoLayer) => {
@@ -273,12 +346,20 @@ export function BesideModel({
           ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
           : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
   const name = photo.title ?? photo.name
+  const inPane = place === 'pane'
   const controls = (
     <>
       {camera && (
         <>
           <CompareModes<never> mode={asked} onMode={setMode} comparison={comparison} />
           <CompareSettings comparison={comparison} blink={mode === 'blink'} blend={mode === 'blend'} />
+          <ModelViewOptions
+            model={view}
+            time={photo.time}
+            indoors={!!floor}
+            trouble={engineTrouble}
+            className={inPane ? 'max-md:hidden' : undefined}
+          />
         </>
       )}
       {camera && pano && (
@@ -307,9 +388,35 @@ export function BesideModel({
       <Button
         size="sm"
         touchSize="default"
-        variant={place === 'pane' ? 'default' : 'outline'}
+        variant={marking.open ? 'default' : 'outline'}
+        aria-pressed={marking.open}
+        onClick={() => onMarking({ open: !marking.open })}
+      >
+        <MessageSquarePlus /> Comment and draw
+      </Button>
+      {!!around.length && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant="outline"
+          aria-pressed={showAround}
+          className={cn(showAround && 'bg-accent text-accent-foreground', inPane && 'max-md:hidden')}
+          onClick={() => setShowAround(!showAround)}
+        >
+          <Images /> Around it ({around.length})
+        </Button>
+      )}
+      {onUndo && (
+        <Button size="sm" touchSize="default" variant="outline" disabled={locked} onClick={onUndo}>
+          <Undo2 /> Undo
+        </Button>
+      )}
+      <Button
+        size="sm"
+        touchSize="default"
+        variant={inPane ? 'default' : 'outline'}
         // A phone's pane has no room for it over the picture. The photo's own panel has it too.
-        className={place === 'pane' ? 'max-md:hidden' : undefined}
+        className={inPane ? 'max-md:hidden' : undefined}
         onClick={onAdd}
       >
         Something is missing here
@@ -318,6 +425,7 @@ export function BesideModel({
   )
   const compared = (
     <>
+      {notes.bar}
       <div className="relative min-h-0 flex-1">
         <PhotoStage
           className="absolute inset-0"
@@ -347,9 +455,29 @@ export function BesideModel({
         />
         {layers}
       </div>
-      <p role="status" className="text-xs text-muted-foreground">
-        {note || (missed && 'The model has nothing there. Click a wall, a door or the ground.') || `${FIND} ${hint}`}
+      <p role="status" className={cn('text-xs text-muted-foreground', inPane && 'md:pl-6')}>
+        {note ||
+          (missed && 'The model has nothing there. Click a wall, a door or the ground.') ||
+          (notes.drawing ? DRAW.with : marking.open ? DRAW.without : `${FIND} ${hint}`)}
       </p>
+      {/* The sidebar has it beside the pane. */}
+      {!inPane && marking.open && (
+        // One height, so the pictures stay where they are once there is more to write in.
+        <div className="max-h-48 shrink-0 overflow-y-auto border-t pt-2 md:h-36">
+          <FixForm wide correction={correction} onNote={(note) => onMarking({ open: true, note })} />
+        </div>
+      )}
+      {showAround && !!around.length && (
+        <PhotosAround
+          // The handle that puts the sidebar away lies over the pane's left edge.
+          className={inPane ? 'max-md:hidden md:pl-6' : undefined}
+          around={around}
+          urls={urls}
+          onOpen={onOpen}
+          onStand={locked ? undefined : onStand}
+          onHint={onHint}
+        />
+      )}
     </>
   )
   if (place === 'window')

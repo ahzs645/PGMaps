@@ -2,8 +2,7 @@
  * A KMZ of the observations with their photos: `doc.kml` (the same text `observationsKml` writes)
  * and `photos/<file>` for every photo an observation names in its `photo` attribute.
  *
- * The road designer reads a KMZ's `doc.kml` and reports the other files it did not keep
- * (`kmzDocument`), so the photos travel with the answers and stay with the returned file.
+ * Field review resolves photo references relative to doc.kml in this archive.
  */
 export interface KmzPhoto {
   /** File name inside `photos/`. */

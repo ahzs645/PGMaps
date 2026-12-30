@@ -6,12 +6,9 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
-import { SITE_CONFIG } from '@/lib/siteConfig'
-import { changeServer, findServer, joined, server, serverAddress, serverAt } from './photoServer'
+import { changeServer, findServer, joined, joinLink, server, serverAddress, serverAt } from './photoServer'
 
 const hostOf = (address: string) => new URL(address).host
-const joinLink = (address: string) =>
-  `${SITE_CONFIG.origin}/dev/indoor-maps?view=photos&server=${encodeURIComponent(address)}`
 
 export function JoinServer({ disabled }: { disabled: boolean }) {
   const [params] = useSearchParams()

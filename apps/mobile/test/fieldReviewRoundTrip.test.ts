@@ -100,7 +100,8 @@ describe('reading the designer’s field pack on the phone', () => {
   })
 
   it('refuses a KML that is not a pack, naming what is missing', () => {
-    const plain = '<?xml version="1.0"?><kml><Document><Placemark><name>x</name><Point><coordinates>-122,54</coordinates></Point></Placemark></Document></kml>'
+    const plain =
+      '<?xml version="1.0"?><kml><Document><Placemark><name>x</name><Point><coordinates>-122,54</coordinates></Point></Placemark></Document></kml>'
     expect(() => readFieldPack(plain)).toThrow(/no issued centreline/)
   })
 })
@@ -114,18 +115,39 @@ describe('recording on the phone and importing in the road designer', () => {
     const l01 = packs[0].checks.find((c) => c.label === 'L-01')!
     const observations: PhoneObservation[] = [
       makeObservation(
-        { issueId: issue.id, checkId: c01.id, note: '  Channel 1.2 m wide, 0.3 m deep, gravel.  ', coordinate: east(4, north(121)), source: 'gps', accuracyM: 4.27 },
+        {
+          issueId: issue.id,
+          checkId: c01.id,
+          note: '  Channel 1.2 m wide, 0.3 m deep, gravel.  ',
+          coordinate: east(4, north(121)),
+          source: 'gps',
+          accuracyM: 4.27,
+        },
         phoneId(),
         at(1),
       ),
       makeObservation(
-        { issueId: issue.id, checkId: l01.id, note: 'Flat bench, good drainage.', coordinate: east(148, north(400)), source: 'map' },
+        {
+          issueId: issue.id,
+          checkId: l01.id,
+          note: 'Flat bench, good drainage.',
+          coordinate: east(148, north(400)),
+          source: 'map',
+        },
         phoneId(),
         at(2),
       ),
       // A free note: answers no check, but still belongs to the issue.
       makeObservation(
-        { issueId: issue.id, checkId: null, note: 'Old skid trail crosses here & <cuts> the slope', coordinate: east(-6, north(330)), source: 'gps', accuracyM: 8, photo: 'p1.jpg' },
+        {
+          issueId: issue.id,
+          checkId: null,
+          note: 'Old skid trail crosses here & <cuts> the slope',
+          coordinate: east(-6, north(330)),
+          source: 'gps',
+          accuracyM: 8,
+          photo: 'p1.jpg',
+        },
         phoneId(),
         at(3),
       ),
@@ -140,7 +162,9 @@ describe('recording on the phone and importing in the road designer', () => {
     expect(previews.map((p) => p.joins?.label ?? null)).toEqual(['C-01', 'L-01', null])
     expect(previews.every((p) => !p.choiceLost)).toBe(true)
     expect(previews[0].stations[0].chainage).toBeCloseTo(121, 0)
-    expect(describeStation(packs[0], previews[0].stations[0])).toBe('about 121 m along FR-01 (between 0+100 and 0+200), 4 m right')
+    expect(describeStation(packs[0], previews[0].stations[0])).toBe(
+      'about 121 m along FR-01 (between 0+100 and 0+200), 4 m right',
+    )
   })
 
   it('exports a KML the designer reads back with each observation’s id, place, note and check', () => {
@@ -166,13 +190,40 @@ describe('recording on the phone and importing in the road designer', () => {
     expect([l.checkId, l.match]).toEqual([issue.checks.find((k) => k.label === 'L-01')!.id, 'file'])
     expect([free.checkId, free.match]).toEqual([null, null])
     expect(free.note).toBe('Old skid trail crosses here & <cuts> the slope')
-    expect(free.attributes).toMatchObject({ position: 'GPS', accuracy_m: '8', photo: 'photos/p1.jpg', issue_label: 'FR-01' })
+    expect(free.attributes).toMatchObject({
+      position: 'GPS',
+      accuracy_m: '8',
+      photo: 'photos/p1.jpg',
+      issue_label: 'FR-01',
+    })
     expect(c.attributes.accuracy_m).toBe('4.3')
     expect(l.attributes.position).toBe('Placed on map')
     // The designer's station reading lands where the crew stood.
     const reading = readObservation({ ...designer, observations: read.added }, c, null)
     expect(reading.issued[0].chainage).toBeCloseTo(121, 0)
     expect(reading.issued[0].offset).toBeCloseTo(4, 0)
+  })
+
+  it('uses valid XML IDs for every UUID prefix and recognizes returns saved before the change', () => {
+    const { issue, packs, observations } = recorded()
+    const all = Array.from('0123456789abcdef', (first) => ({
+      ...observations[0],
+      id: first + '0123456-1234-4123-8123-abcdef123456',
+    }))
+    const xml = observationsKml({ observations: all, issues: packs, exportedAt: at(5).toISOString() })
+    const current = parseKml(xml)
+    expect(current.features).toHaveLength(16)
+    current.features.forEach(({ properties }, index) => {
+      expect(properties?.kmlId).toMatch(/^[a-zA-Z_][a-zA-Z0-9_.-]*$/)
+      expect(properties?.obs_id).toBe(all[index].id)
+    })
+    const legacy = parseKml(xml.replaceAll('Placemark id="obs-', 'Placemark id="'))
+    const old = readObservations(undefined, legacy, 'old.kml')
+    expect(old.added).toHaveLength(16)
+    expect(readObservations({ issues: [issue], observations: old.added }, current, 'new.kml')).toMatchObject({
+      added: [],
+      duplicates: 16,
+    })
   })
 
   it('adds nothing when the designer imports the same export twice, or a second export of the same observations', () => {
@@ -196,7 +247,13 @@ describe('recording on the phone and importing in the road designer', () => {
   it('shows the crew when a free note will join a check its text names, as the designer then does', () => {
     const { issue, packs } = recorded()
     const note = makeObservation(
-      { issueId: issue.id, checkId: null, note: 'Second look at C-02: dry channel.', coordinate: north(300), source: 'map' },
+      {
+        issueId: issue.id,
+        checkId: null,
+        note: 'Second look at C-02: dry channel.',
+        coordinate: north(300),
+        source: 'map',
+      },
       phoneId(),
       at(9),
     )
@@ -247,7 +304,11 @@ describe('the phone’s kept data', () => {
     let state = withPack(EMPTY_STATE, 'FR-01.kml', fieldPackKml(issue), at(0)).state
     state = withObservation(
       state,
-      makeObservation({ issueId: issue.id, checkId: null, note: '', coordinate: north(10), source: 'map' }, 'k1', at(1)),
+      makeObservation(
+        { issueId: issue.id, checkId: null, note: '', coordinate: north(10), source: 'map' },
+        'k1',
+        at(1),
+      ),
     )
     expect(() => withoutPack(state, issue.id)).toThrow(/1 observation was recorded/)
   })

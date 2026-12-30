@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
+import { fitCampus, original } from './alignment'
 import { materials } from './buildingMaterials'
+import grid from './campus-ground.json'
+import { readPaving } from './groundGradeBuild'
+import { gradeGrid } from './groundLimits'
+import { venueFrame } from './mapFloors'
 import {
   emptyShell,
   fromPlan,
@@ -10,7 +17,7 @@ import {
   withOutside,
   type OutsideGroup,
 } from './outside'
-import { outsideGroups } from './outsideGroups'
+import { inSeason, outsideGroups, outsideOf, seasonalGroups } from './outsideGroups'
 
 const group = (more: Partial<OutsideGroup>): OutsideGroup => ({
   id: 'test',
@@ -105,6 +112,21 @@ describe('the outside of the buildings', () => {
     expect(pane.corners[0]).toEqual([1, expect.closeTo(-0.05), 0])
   })
 
+  it('has what is only out for part of the year apart from what stands all year', () => {
+    expect(seasonalGroups.map(({ id }) => id)).toContain('library-flower-baskets')
+    const always = (['main', '11', '14', 'site'] as const).flatMap((on) => outsideOf(on))
+    expect(always.filter(({ months }) => months)).toEqual([])
+    for (const { cuts, on } of seasonalGroups) expect([cuts, on]).toEqual([undefined, 'site'])
+    expect([5, 6, 10, 11, undefined].map((month) => inSeason([6, 10], month))).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect([10, 11, 1, 3, 4].map((month) => inSeason([11, 3], month))).toEqual([false, true, true, true, false])
+  })
+
   it('names only looks and materials that there are, and says where each thing comes from', () => {
     const ids = outsideGroups.map(({ id }) => id)
     expect(new Set(ids).size).toBe(ids.length)
@@ -128,5 +150,38 @@ describe('the outside of the buildings', () => {
       }
       for (const { area, what } of cuts) expect(area.length, `${id}: ${what}`).toBeGreaterThan(2)
     }
+  })
+})
+
+describe('what photographs show of single buildings', () => {
+  const partsOf = (id: string) => outsideGroups.find((one) => one.id === id)!.parts
+
+  it('gives Facilities Management fine blue-grey ribs, and near black only to its trims', () => {
+    const walls = partsOf('facilities-management').filter(({ what }) => /^Building(, over the porch)?$/.test(what))
+    expect(walls.map(({ material }) => material)).toEqual(['slate-ribbed', 'slate-ribbed'])
+    expect(materials['slate-ribbed'].size![0]).toBeLessThan(0.1)
+  })
+
+  it('stands a solid box, not an open frame, on the south stair tower of Building 10, over a glass corner', () => {
+    const tower = partsOf('learning-east').filter(({ what }) => what.includes('south stair tower'))
+    expect(tower.some(({ what }) => what.includes('frame'))).toBe(false)
+    expect(tower.find(({ what }) => what.startsWith('White box'))).toMatchObject({ shape: 'block', to: 22.85 })
+    const glass = tower.filter(({ what }) => what.startsWith('Glass corner'))
+    expect(glass.map((part) => part.shape === 'panes' && part.panes[0].slice(2))).toEqual(Array(3).fill([3.07, 17.2]))
+  })
+
+  it('stands the fuel pump and its screens on the gravel by the Power Plant', () => {
+    const { west, north, step, columns } = gradeGrid
+    const paving = readPaving(gunzipSync(readFileSync(new URL('./campus-paved.bin', import.meta.url))))
+    const group = outsideGroups.find(({ id }) => id === 'power-plant-pump')!
+    const ground = (t: number, u: number) => {
+      const [lng, lat] = venueFrame('main', fitCampus(original)).at(...toPlan(group, [t, u]))
+      return paving[Math.floor((north - lat) / step[1]) * columns + Math.floor((lng - west) / step[0])] - grid.floor1
+    }
+    for (const t of [0, 3.1, 6.2, 9.3]) expect(Math.abs(ground(t, 0) + 2.4 - 8.62)).toBeLessThan(0.2)
+    const cabinet = partsOf('power-plant-pump').find(({ what }) => what === 'Fuel pump, pale cabinet')!
+    if (cabinet.shape !== 'box') throw Error('The cabinet is a box.')
+    const [from, to, back, front, , top] = cabinet.boxes[0]
+    expect(Math.abs(top - ground((from + to) / 2, (back + front) / 2) - 1.95)).toBeLessThan(0.2)
   })
 })

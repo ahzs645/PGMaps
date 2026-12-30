@@ -11,7 +11,7 @@ import { storeyElevation, type Venue } from '../mapFloors'
 import { flightLines } from '../outdoorPieces'
 import type { XY } from '../solids'
 import standingGrounds from '../standing-grounds.json'
-import { creases } from './creases'
+import { creases, longCreases } from './creases'
 import { groundOrder } from './cutGround'
 import { metres, placeOf, type Shapes, type WalkGround } from './outdoors'
 import type { Part } from './part'
@@ -196,11 +196,7 @@ export function indoorLines(parts: readonly Part[]): CampusLines {
   const walls: Place[][] = []
   const stairs = new Map<string, Place[]>()
   for (const { id, positions: p } of parts) {
-    if (id === 'walls' || id === 'halls' || id === 'doors') {
-      const lines = creases(p, WALL_LINE)
-      for (let i = 0; i < lines.length; i += 6)
-        walls.push([lines.slice(i, i + 3), lines.slice(i + 3, i + 6)].map((end) => [...end] as Place))
-    }
+    if (id === 'walls' || id === 'halls' || id === 'doors') walls.push(...(longCreases(p, WALL_LINE) as Place[][]))
     if (id !== 'floor' && id !== 'halls') continue
     // The upper edge of what stands upright and is as high as a step.
     for (let i = 0; i < p.length; i += 9) {
