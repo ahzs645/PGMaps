@@ -428,7 +428,7 @@ function useExterior(
       surface: mesh.surface,
       slopeBias: true,
     })
-    // Before the exterior, which replaces the terrain's depth: the ground has to hide these where it is higher.
+    // After the exterior, whose slab at the cut is drawn over the ground and over all that came before it.
     const raised =
       mesh.raised &&
       sceneLayer('unbc-raised-walls', mesh.center, mesh.raised, 0, {
@@ -447,7 +447,6 @@ function useExterior(
       })
     const before = aboveExterior(map)
     if (slab) map.addLayer(slab, before)
-    if (raised) map.addLayer(raised, before)
     const walk =
       mesh.walk &&
       deckLayers(
@@ -465,6 +464,7 @@ function useExterior(
       )
     if (walk) map.addLayer(walk.ground, before)
     map.addLayer(layer, before)
+    if (raised) map.addLayer(raised, before)
     if (walk) map.addLayer(walk.deck, before)
     return () => {
       if (walk && map.getLayer(walk.deck.id)) map.removeLayer(walk.deck.id)

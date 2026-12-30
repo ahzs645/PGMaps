@@ -1209,7 +1209,10 @@ python3 scripts/indoor-maps/wall_storeys.py
 
 Floor 1 of 08 and 10 is 1 m above the rest of the campus's (`RAISED_FLOOR`), but the exterior is cut at one height
 for every building. `raised-walls.json` lists the outside walls under those two, and Floor 1 draws them for that
-metre, so no gap shows under the floor. The terrain still hides them where the ground is higher. Write the file
+metre, so no gap shows under the floor. The terrain still hides them where the ground is higher. They are drawn after
+the exterior, whose slab at the cut would cover them. A face that ends at the raised floor, such as the side of a stairwell or of
+a step down, hangs from it and says nothing about the floor beside a wall: read as a wall of a lower floor, it kept the stair tower of
+10, the south end of 08 and the walls of the lecture theatres off the list. Write the file
 again after changing the exterior or Floor 1:
 
 ```bash
@@ -1466,7 +1469,8 @@ the drawing's heights. 06-215 and 09-270 are also moved along their wall, by 1.7
 
 The closed buildings' windows, decks and roofs are drawn over the ground, because the map's ground can run through them. Their walls and
 the rooms' slabs are not (`rootedWalls` in `exteriorShell.ts`): where the ground is higher than a storey's floor, as at the doors of Floor 2 and
-3 on the west side, it hides the wall under the door. While a floor is open, they are drawn over the ground too.
+3 on the west side, it hides the wall under the door. While a floor is open, the walls are drawn over the ground too. The slabs
+never are: with Floor 1 open, one of 04 lay on the car park as a blue plate.
 
 This is for looks only: slopes, climbs and step-free answers still come from
 `campus-ground.bin`. Write the files again after changing the exterior, `labLawn.ts`, an entrance, an outdoor flight or `dining-terrace.json`.
@@ -2317,14 +2321,20 @@ Buildings 05, 09 and 10 open.
 - Seen from the side, there was also grass under what stands higher than the floor beside it, like a ramp or the Floor 1
   of 08. So the `gaps` of Floor 1 run on under those, and up to 0.9 m under the lower floor. They lie 0.35 m under the
   floor beside them, whose height over the storey's lowest slab is the seventh number, in decimetres. Any lower and they
-  show past the walls outside. `floorGround.test.ts` names the cells that nothing closes.
+  show past the walls outside. `floorGround.test.ts` names the cells that nothing closes. The `gaps` go up to 10 cm past
+  the walls, so they are drawn 0.3 m behind their place (`GAPS_BEHIND`). None may lie outdoors, as some did
+  round the First Nations gallery and on the outdoor stairs beside 07.
+- From outside, nothing under an open floor may show. `floorSurround.ts` hangs a strip from the floor along its whole outline that
+  only holds its depth (`hides`), and `underFloors.test.ts` looks under every floor from outside, at two angles, for what no wall
+  hides. It has a limit for each floor, for the few lines of sight that slip in between a cut wall and the outside
+  wall. Look at the place before you change a limit.
 - What stands outdoors is drawn once more over the floor, which knows nothing of the hill or the roof in front of it. So
   the wall that holds up a hill showed through the hill, and the dock's steps through its canopy. `hides` in `floorMesh.ts`
   is what is on the map already, for its depth only: the ground round the pieces that go down into it (`dugIn` in
   `outdoorPieces.ts`, `groundOver.ts`), and the roofs, decks and walls below the cut of the buildings that are open
   (`shellUnder`). `groundOver.test.ts` fails for a piece more than 0.6 m in the ground that is not in `dugIn`.
-- `exteriorWalls` has the strips of `raised-walls.json` on Floor 1. Without them, what stands in the rooms of 08 and 10
-  showed through the outside glass.
+- `exteriorWalls` has the strips of `raised-walls.json` on Floor 1, down to the lowest slab. Without them, what stands in the
+  rooms of 08 and 10 and the fill under them showed through the outside glass.
 - The seats on a terrace of the buildings are left out while Floor 1 or the basement is open, as the terrace is gone.
 - `behindBuildings.ts` leaves out the names, lifts and marks of an open floor that are behind a standing building, and
   a click on that building does not reach the room behind it.

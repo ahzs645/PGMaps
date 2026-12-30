@@ -161,6 +161,26 @@ describe('the ground beside an open floor', () => {
     expect(sides(level + 1)).toBe(6)
   })
 
+  it('hides what is under the floor from outside, all along the outline', () => {
+    const pieces = edgePoints('1')
+    const level = storeyElevation('1')
+    const { vertices, sides, hides } = floorSurround(
+      frame,
+      '1',
+      false,
+      pieces,
+      pieces.map(() => [0, 0] as const),
+    )
+    expect(sides).toBe(0)
+    expect(hides).toBe(pieces.length * 6)
+    pieces.forEach(([{ up = 0 }], i) => {
+      const heights = Array.from({ length: 6 }, (_, k) => vertices[6 * (6 * i + k) + 2] / frame.metre)
+      // Clear of the floor itself, which has to show over it.
+      expect(Math.max(...heights)).toBeLessThan(level + up)
+      expect(Math.min(...heights)).toBeLessThan(level - 3)
+    })
+  })
+
   it('closes the gaps under the floor', () => {
     for (const storey of floors) {
       const { vertices, sides } = floorSurround(frame, storey, false, [], [])

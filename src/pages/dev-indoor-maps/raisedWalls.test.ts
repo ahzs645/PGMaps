@@ -42,7 +42,9 @@ it('lists the outside walls under the part of Floor 1 that stands higher', async
     const corners = [...floor.indices.subarray(i, i + 3)].map((k) => floor.positions.subarray(3 * k, 3 * k + 3))
     const ends = [...new Map(corners.map(([x, z]) => [`${x},${z}`, [x, z]])).values()]
     const heights = corners.map(([, , y]) => y)
-    if (ends.length === 2 && Math.max(...heights) - Math.min(...heights) > 0.3)
+    // What ends at the raised floor hangs from it: the side of a stairwell, or of a step down. It is no wall of a lower floor.
+    const hangs = Math.abs(Math.max(...heights) - RAISED_FLOOR) < 0.02
+    if (ends.length === 2 && !hangs && Math.max(...heights) - Math.min(...heights) > 0.3)
       sides.push([...ends[0], ...ends[1], Math.min(...heights)])
   }
   const shell = plainShell(

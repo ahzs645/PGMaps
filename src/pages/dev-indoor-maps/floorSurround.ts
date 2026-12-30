@@ -38,6 +38,10 @@ const UNDER = 0.35
 const LEAST = 0.25
 /** What hides the floor from outside stands this far out, in front of the walls on the line. */
 const CLEAR = 0.5
+/** What hides the inside under the floor from outside is this far out from the line, so that it is over the side of a well there. */
+const BEFORE = 0.05
+/** As far under the floor as the deepest well goes. */
+const DEEP = 4
 /** The ground is not evened over a rise of this much. */
 const STEP = 0.8
 
@@ -165,7 +169,10 @@ const grey = (value: number, dark: boolean) =>
 
 /**
  * Six numbers a corner, a place in the frame and a colour. The first `sides` corners are the sides, whose front faces
- * the floor. As many follow a little further out, which hide the floor from outside, and the rest close the gaps. `ground` has the height beside the start and the end of each piece.
+ * the floor. The ones after them, up to `hides`, are only there to hide the floor from outside: as many again a little
+ * further out, and a strip down from the floor along the whole outline. What is in the shafts and wells showed under the
+ * floor wherever the outside wall leaves an opening. The rest close the gaps. `ground` has the height beside the start
+ * and the end of each piece.
  */
 export function floorSurround(
   frame: Pick<Frame, 'put'>,
@@ -210,9 +217,20 @@ export function floorSurround(
       tops,
     )
   }
+  for (const [a, b] of pieces) {
+    const top = level + (a.up ?? 0) - 0.02
+    const [from, to] = [a, b].map(({ x, z, out: [u, v] }) => [x + u * BEFORE, z + v * BEFORE] as const)
+    corner(...from, level - DEEP, low)
+    corner(...to, level - DEEP, low)
+    corner(...to, top, low)
+    corner(...from, level - DEEP, low)
+    corner(...to, top, low)
+    corner(...from, top, low)
+  }
+  const hides = out.length / 6
   const floor = grey(168, dark)
   for (const gap of outlineOf(storey)?.gaps ?? [])
     for (let i = 0; i < 6; i += 2) corner(gap[i] / 10, gap[i + 1] / 10, level + (gap[6] ?? 0) / 10 - UNDER, floor)
-  return { vertices: Float32Array.from(out), sides }
+  return { vertices: Float32Array.from(out), sides, hides }
 }
 export type FloorSurround = ReturnType<typeof floorSurround>

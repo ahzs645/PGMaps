@@ -24,6 +24,9 @@ const FRAGMENT = `#version 300 es
 precision highp float; in vec3 tint; uniform float alpha; out vec4 result;
 void main(){ result = vec4(tint * alpha, alpha); }`
 
+/** How far behind its place the fill of a gap is drawn, in millimetres. */
+export const GAPS_BEHIND = 300
+
 /** What the map looks at, in the frame's own units, and how close it is. */
 export interface FloorFocus {
   at: readonly number[]
@@ -263,10 +266,15 @@ export function floorMesh(
       if (tilted && gpu.exterior && walls) {
         // The floor clears terrain depth above. Restore the perimeter
         // without painting over the windows and doors of the exterior.
+        // A little closer: the floor's own stairwells have sides in the plane of these walls, and those showed in front
+        // of the ground outside.
+        gl.enable(gl.POLYGON_OFFSET_FILL)
+        gl.polygonOffset(-1, -4)
         gl.bindVertexArray(gpu.exterior)
         gl.colorMask(false, false, false, false)
         gl.drawArrays(gl.TRIANGLES, 0, walls.length / 3)
         gl.colorMask(true, true, true, true)
+        gl.disable(gl.POLYGON_OFFSET_FILL)
       }
       if (gpu.whole) {
         // A little further off than they are: the earth beside the floor stands in the plane of their walls, and has
@@ -286,12 +294,16 @@ export function floorMesh(
         gl.frontFace(gl.CCW)
         gl.cullFace(gl.FRONT)
         gl.colorMask(false, false, false, false)
-        gl.drawArrays(gl.TRIANGLES, around.sides, around.sides)
+        gl.drawArrays(gl.TRIANGLES, around.sides, around.hides - around.sides)
         gl.colorMask(true, true, true, true)
         gl.cullFace(gl.BACK)
         gl.drawArrays(gl.TRIANGLES, 0, around.sides)
         gl.disable(gl.CULL_FACE)
-        gl.drawArrays(gl.TRIANGLES, around.sides * 2, around.vertices.length / 6 - around.sides * 2)
+        // What closes the gaps goes a few centimetres past the walls, and drew a line along the foot of them.
+        const priority = gl.getAttribLocation(gpu.program, 'priority')
+        gl.vertexAttrib1f(priority, -GAPS_BEHIND)
+        gl.drawArrays(gl.TRIANGLES, around.hides, around.vertices.length / 6 - around.hides)
+        gl.vertexAttrib1f(priority, 0)
       }
       gl.bindVertexArray(gpu.vao)
       const draw = (from: number, to: number) => {

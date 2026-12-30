@@ -126,9 +126,15 @@ export function wallsUnder(shell: Drawing, sides: number[][], cut: number, floor
     })
     if (feet.filter((foot) => Math.abs(foot - floor) < 0.05).length >= 2) found.set(key, wall)
   }
-  return [...found.values()]
-    .filter((wall) => wall !== undefined)
-    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3])
+  // Where a wall steps in or out, the short side of the step has no floor wall that runs its way.
+  const walls = [...found.values()].filter((wall) => wall !== undefined)
+  const ends = new Set(walls.flatMap(([ax, az, bx, bz]) => [`${ax},${az}`, `${bx},${bz}`]))
+  for (const [key, wall] of found) {
+    const [ax, az, bx, bz] = key.split(',').map(Number)
+    if (!wall && Math.hypot(bx - ax, bz - az) < 700 && ends.has(`${ax},${az}`) && ends.has(`${bx},${bz}`))
+      walls.push([ax, az, bx, bz])
+  }
+  return walls.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3])
 }
 
 /** The drawing with those triangles first, for the map to draw without colour: they stand for the
@@ -311,24 +317,25 @@ export function wallLedges<T extends Drawing & { walls?: WallPieces }>(
   return { ...shell, walls, positions, colors: tinted, indices: next }
 }
 
-/** The walls, and the rooms' slabs and seats, which only show from outside where the ground is wrongly drawn over them. */
-const rootedColours = new Set([...upperWalls, 0x758c9c, 0x7895a5, 0x8c9faa, 0xaac3ce, 0xa9c3ce])
+/** The rooms' walls, slabs and seats. From outside they only show where the ground is wrongly drawn over them. */
+const roomColours = new Set([0x8c9faa, 0xaac3ce, 0xa9c3ce])
+const wallColours = new Set([...upperWalls, 0x758c9c, 0x7895a5])
 
-/** Puts the walls and the rooms first among what is drawn over the ground, up to `rooted`. Where the real ground is
- * higher than a storey's floor, it has to hide them on the closed building. An open one keeps them in view. */
+/** Puts the rooms first among what is drawn over the ground, and then the walls. The rooms join what the ground always
+ * hides, up to `common`: over an open floor they lay on the grass as plates. The walls go up to `rooted`. Where the real
+ * ground is higher than a storey's floor, it has to hide them on the closed building. An open one keeps them in view. */
 export function rootedWalls<T extends Drawing & { hidden?: number }>(shell: T): T & { rooted: number } {
   const { colors, indices, common, solidEnd } = shell
-  const rooted: number[] = []
-  const rest: number[] = []
+  const [rooms, walls, rest]: number[][] = [[], [], []]
   for (let i = common; i < solidEnd; i += 3) {
     const at = 3 * indices[i]
     const colour = (colors[at] << 16) | (colors[at + 1] << 8) | colors[at + 2]
-    ;(rootedColours.has(colour) ? rooted : rest).push(indices[i], indices[i + 1], indices[i + 2])
+    const own = roomColours.has(colour) ? rooms : wallColours.has(colour) ? walls : rest
+    own.push(indices[i], indices[i + 1], indices[i + 2])
   }
   const next = indices.slice()
-  next.set(rooted, common)
-  next.set(rest, common + rooted.length)
-  return { ...shell, indices: next, rooted: common + rooted.length }
+  next.set([...rooms, ...walls, ...rest], common)
+  return { ...shell, indices: next, common: common + rooms.length, rooted: common + rooms.length + walls.length }
 }
 
 /** The part of a flat shape above (1) or below (-1) a height. */
