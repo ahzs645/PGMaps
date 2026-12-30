@@ -59,12 +59,16 @@ function dot(ctx: CanvasRenderingContext2D, p: Pixel, radius: number, fill: stri
   stroke(ctx, '#ffffff', 1.5)
 }
 
-function label(ctx: CanvasRenderingContext2D, p: Pixel, text: string, w: number, h: number, top: boolean) {
+function label(ctx: CanvasRenderingContext2D, p: Pixel, inward: Pixel, text: string, w: number, h: number) {
   if (p.x < 0 || p.y < 0 || p.x > w || p.y > h) return
+  dot(ctx, p, 4.5, INK)
+  // Following the run reverses the overview. Put the label on the side away
+  // from the next stretch of trail, leaving room for the moving cross section.
+  const y = Math.min(h - 17, Math.max(17, p.y + (inward.y >= p.y ? -24 : 24)))
+  if (Math.abs(y - p.y) < 19) return
   ctx.font = '600 12px system-ui, sans-serif'
   ctx.textBaseline = 'middle'
   const width = ctx.measureText(text).width + 18
-  const y = Math.min(h - 17, Math.max(17, p.y + (top ? -24 : 24)))
   const right = y < 232 ? 65 : 6
   const left = y < 64 ? 137 : 6
   const x = Math.max(left, Math.min(w - width - right, p.x - width / 2))
@@ -75,7 +79,6 @@ function label(ctx: CanvasRenderingContext2D, p: Pixel, text: string, w: number,
   stroke(ctx, 'rgba(255,255,255,0.8)', 1)
   ctx.fillStyle = '#fff'
   ctx.fillText(text, x + 9, y + 0.5)
-  dot(ctx, p, 4.5, INK)
 }
 
 function widen(p: Pixel, edge: Pixel) {
@@ -184,8 +187,8 @@ export function drawRuns(ctx: CanvasRenderingContext2D, view: ViewData, project:
   const a = project(first),
     b = project(last)
   if (Math.hypot(a.x - b.x, a.y - b.y) > 90) {
-    label(ctx, a, 'Top · ' + rise(first.y), w, h, true)
-    label(ctx, b, 'End · ' + rise(last.y), w, h, false)
+    label(ctx, a, project(part.samples[1]), 'Top · ' + rise(first.y), w, h)
+    label(ctx, b, project(part.samples[part.samples.length - 2]), 'End · ' + rise(last.y), w, h)
   } else dot(ctx, a, 5, INK)
   return lines
 }
