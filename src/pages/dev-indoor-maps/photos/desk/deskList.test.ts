@@ -20,11 +20,12 @@ describe('the lists of the photo workplace', () => {
     expect(on('area')).toEqual(['area'])
     expect(on('open')).toEqual(['wrong'])
     expect(on('look')).toEqual(['moved'])
+    expect(on('have')).toEqual(['moved'])
     expect(on('all')).toHaveLength(5)
     expect(on('placed', [photos[3]])).toEqual(['moved'])
   })
   it('opens on the list that has the photo, and on the first when the address is not understood', () => {
-    expect(photos.map(listOf)).toEqual(['unplaced', 'unplaced', 'area', 'all', 'all'])
+    expect(photos.map(listOf)).toEqual(['unplaced', 'unplaced', 'area', 'have', 'all'])
     expect(listOf()).toBe('unplaced')
     expect(readDeskList('look')).toBe('look')
     expect(readDeskList('nonsense')).toBe('unplaced')

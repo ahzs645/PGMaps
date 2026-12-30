@@ -7,6 +7,7 @@ export const deskLists = {
   area: 'Only an area known',
   look: 'Changed, please look',
   open: 'Needs correction',
+  have: 'With a place',
   placed: 'Placed now',
   all: 'All photos',
 } as const
@@ -19,7 +20,8 @@ export const readDeskList = (text: string | null): DeskList => deskListNames.fin
 /** The list a photo is on by its place, to open the workplace at it. */
 export function listOf(photo?: LibraryPhoto): DeskList {
   const state = photo && stateOf(photo)
-  return !state || state === 'none' ? 'unplaced' : state === 'area' ? 'area' : 'all'
+  if (!state || state === 'none') return 'unplaced'
+  return state === 'area' ? 'area' : state === 'cannot' ? 'all' : 'have'
 }
 
 /** The photos of a list. `placed` are those that were placed since the page was opened. */
@@ -27,6 +29,7 @@ export function photosOn(list: DeskList, photos: readonly LibraryPhoto[], placed
   if (list === 'all') return photos
   if (list === 'placed') return placed
   if (list === 'look' || list === 'open') return photosToFix(photos, list)
+  if (list === 'have') return photos.filter(({ camera }) => !!camera)
   return photos.filter((photo) => stateOf(photo) === (list === 'area' ? 'area' : 'none'))
 }
 
@@ -43,7 +46,8 @@ export function staying(
 ) {
   const still = new Set(now.map(({ id }) => id))
   if (list === 'all' || list === 'placed' || photos.every(({ id }) => still.has(id) || !seen.has(id))) return now
-  if (list === 'unplaced' || list === 'area') return photos.filter(({ id }) => still.has(id) || seen.has(id))
+  if (list === 'unplaced' || list === 'area' || list === 'have')
+    return photos.filter(({ id }) => still.has(id) || seen.has(id))
   const byId = new Map(photos.map((photo) => [photo.id, photo]))
   return [...new Set([...seen, ...still])].flatMap((id) => byId.get(id) ?? [])
 }

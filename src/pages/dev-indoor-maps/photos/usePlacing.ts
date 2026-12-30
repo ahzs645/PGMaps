@@ -59,7 +59,8 @@ export function usePlacing(
     forget,
     /** Its dot, somewhere else on the map. */
     move: ({ draft }: Answer, to: Place) => say(movedTo(draft, to, site)),
-    turn: ({ draft, named }: Answer, bearing: number) => say({ ...draft, bearing }, named),
+    turn: ({ draft, named }: Answer, angles: Pick<HandDraft, 'bearing' | 'pitch' | 'roll'>) =>
+      say({ ...draft, ...angles }, named),
     /** Keeps an answer. Tells whether there was one to keep. */
     save(photo: LibraryPhoto, { draft }: Answer) {
       const patch = handPatch(photo, draft, ground)

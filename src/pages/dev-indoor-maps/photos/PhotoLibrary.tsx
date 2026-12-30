@@ -2,7 +2,7 @@
  * The campus photo map (`?view=photos`): every photo in the library where it was taken and the way it looks, with ways
  * to add more and to place them. The library is the person's own and stays in this browser, or on their own server.
  */
-import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -41,7 +41,6 @@ import {
   noFilter,
   sideOf,
   stateOf,
-  tickedCheck,
   type LibraryPhoto,
 } from './library'
 import { FixList, type FixesShown } from './FixList'
@@ -66,6 +65,7 @@ import { SecondLook } from './SecondLook'
 import { ToDoList } from './ToDoList'
 import { UnplacedList } from './UnplacedList'
 import type { Marking } from './useBesideNotes'
+import { useChecked } from './useChecked'
 import { useCorrection } from './useCorrection'
 import { FROM_ALIKE, type AlikeSearch } from './useAlikeSearch'
 import { useAnswer, type Placing } from './usePlacing'
@@ -137,8 +137,6 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
   /** Something being added, not on the list yet. */
   const [draft, setDraft] = useState<Thing>()
   const [lastKind, setLastKind] = useState<ThingKind>('path')
-  /** Each photo as it was when it was ticked as checked here, for when the tick is taken back. */
-  const ticked = useRef(new Map<string, LibraryPhoto>())
   const { found, among, looking, trouble, setTrouble, look, stop } = search
   const [trying, setTrying] = useState<string>()
   const busy = !!reading || !!trying
@@ -191,6 +189,7 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
     [shown, here, onFixes, toFix, onUnplaced, queue],
   )
   const correction = useCorrection(chosen, library.change)
+  const tick = useChecked(library.change, correction)
   const [marking, setMarking] = useState<Marking>({ open: false })
   const around = useMemo(() => (beside && chosen ? photosAround(chosen, photos) : []), [beside, chosen, photos])
   /** The photo that is pointed at in the strip of those around the open one. */
@@ -921,16 +920,11 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
                   backTo={spot ? 'Photos of this spot' : here ? 'Photos from here' : 'All photos'}
                   onBack={() => (spot ? setAbout(false) : choose())}
                   onChange={(patch) => library.change(chosen.id, patch)}
-                  onChecked={() => {
-                    library.change(chosen.id, { check: tickedCheck(chosen, ticked.current.get(chosen.id)) })
-                    if (chosen.check === 'checked') return
-                    ticked.current.set(chosen.id, chosen)
-                    if (correction.fix?.about === 'camera' && correction.fix.state !== 'done')
-                      correction.change({ state: 'done' })
-                  }}
+                  onChecked={() => tick(chosen)}
                   onPlacing={(on) => setPicking(on ? PICK_PHOTO : undefined)}
                   onByHand={askByHand}
                   onBeside={besideIn}
+                  onDesk={onDesk && (() => onDesk(chosen.id))}
                   onMissing={() => missing(chosen)}
                   onThing={(id) => open({ thing: id })}
                   onThingChange={library.putThing}
@@ -1058,7 +1052,7 @@ export function PhotoLibrary({ library, photos, ground, waits, placing, search, 
                 changeThing({ line: points, at: undefined })
                 setPicking(undefined)
               }}
-              onTurn={(bearing) => (answer ? placing.turn(answer, bearing) : turn({ bearing }))}
+              onTurn={(bearing) => (answer ? placing.turn(answer, { bearing }) : turn({ bearing }))}
             />
           </div>
         </div>

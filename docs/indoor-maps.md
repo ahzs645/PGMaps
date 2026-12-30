@@ -5183,12 +5183,18 @@ correction that asked for the photo's place. The address is `?view=photos&hand=1
 
 ### The photo workplace
 
-**Workplace**, beside **Add photos**, opens `?view=photos&desk=<list>&photo=<id>` (`photos/desk/`): the photo as large as there is room
+**Workplace**, beside **Add photos** and on each photo, opens `?view=photos&desk=<list>&photo=<id>` (`photos/desk/`): the photo as large as there is room
 for, the map, a table of the photos and the form, as panels under a ribbon. The sidebar's picture was too small to tell one corridor
 from another. The panels can be resized, hidden or made full screen, and **View** has arrangements to choose from. It is a step tool on the
 [shared interfaces](workspace-interfaces.md), arranged by `public/photo-desk-layouts.json`.
 
-- **Lists:** no place yet, only an area known, changed (please look), needs correction, placed now, and all photos (`desk/deskList.ts`).
+- **Lists:** no place yet, only an area known, changed (please look), needs correction, with a place, placed now, and all photos
+  (`desk/deskList.ts`). A photo opens on the list that has it.
+- **Beside the model** (`&beside=pane`) puts the 3D model in the photo's panel (`desk/BesidePane.tsx`, with `BesideModel.tsx` as on the
+  photo map), and stays on from photo to photo. The model stands where the answer has the photo, before that is saved: drag the dot,
+  choose a floor, turn either picture or take the place of a photo around it, and see at once whether they agree. **Undo** goes back to
+  what is saved. **Save and next** keeps it. A camera that a match found keeps its lens, its crop and its height over the ground.
+- **I checked this place** is on _Place_ too. A checked photo does not move until the tick is taken back.
 - **The table decides what comes next.** Search or sort it, and **Previous**, **Next** and **Save and next** follow what it shows. With the
   table hidden they follow the list.
 - **A photo that was answered stays in the table**, ticked and at its place, until another list is opened or the workplace is left. It

@@ -67,12 +67,12 @@ export default function PhotoModel({
   /** The spot to find photos of. */
   spot?: AskedSpot
   ground?: GroundHeight
-  onFound: (found: Found) => void
-  /** A spot was clicked in a picture. */
-  onSpot: (spot: AskedSpot) => void
+  onFound?: (found: Found) => void
+  /** A spot was clicked in a picture. Without it the pictures do not take a click. */
+  onSpot?: (spot: AskedSpot) => void
   /** A floor to find out for what no photo shows yet. */
   gapsOn?: Storey
-  onGaps: (gaps: GapsSoFar) => void
+  onGaps?: (gaps: GapsSoFar) => void
   /** The photo to show beside the model. */
   beside?: Omit<BesideProps, 'spot' | 'onSpot'>
 }) {
@@ -82,7 +82,7 @@ export default function PhotoModel({
   const model = useRealisticModel(floor, !!beside && !!floor && (on.walls || on.stairs), true, view.plan)
   const { picture, indoors, note } = model
   const views = useMemo(() => photos.flatMap((photo) => viewsOf(photo, metres.at)), [photos])
-  const tell = useEffectEvent(onFound)
+  const tell = useEffectEvent((found: Found) => onFound?.(found))
   // While a photo of another floor is open, the model is not the spot's own.
   const own = !!spot && spot.floor === floor
   const spots = useMemo(() => (spot ? spotsOf(spot, ground) : []), [spot, ground])
@@ -98,7 +98,7 @@ export default function PhotoModel({
     }).then((sightings) => control.signal.aborted || tell({ sightings }))
     return () => control.abort()
   }, [spots, own, picture, indoors, views, note])
-  const tellGaps = useEffectEvent(onGaps)
+  const tellGaps = useEffectEvent((gaps: GapsSoFar) => onGaps?.(gaps))
   const paths = useRead(gapsOn ? indoorPathsAtom : indoorPathsIdle)
   const pathTrouble = gapsOn && paths.error
   const network = paths.data
@@ -126,10 +126,13 @@ export default function PhotoModel({
       <BesideModel
         {...beside}
         spot={spots[spots.length >> 1]}
-        onSpot={({ at: [x, y, z], floor, facing }) => {
-          const [lng, lat] = placeOf(x, z)
-          onSpot({ lng, lat, height: y, floor, facing })
-        }}
+        onSpot={
+          onSpot &&
+          (({ at: [x, y, z], floor, facing }) => {
+            const [lng, lat] = placeOf(x, z)
+            onSpot({ lng, lat, height: y, floor, facing })
+          })
+        }
         model={model}
         view={view}
         on={on}

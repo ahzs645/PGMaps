@@ -37,6 +37,9 @@ export interface HandDraft {
   building?: string
   /** The way it looks. Left out where only the area is known. */
   bearing?: number
+  /** Said by turning it against the model. */
+  pitch?: number
+  roll?: number
   title?: string
 }
 
@@ -55,6 +58,8 @@ export const draftOf = (photo: LibraryPhoto): HandDraft => {
     level: photo.level,
     building: photo.building,
     bearing: photo.camera?.bearing,
+    pitch: photo.camera?.pitch,
+    roll: photo.camera?.roll,
     title: photo.title,
   }
 }
@@ -78,18 +83,37 @@ export function movedTo(draft: HandDraft, at: Place, site?: CampusSite): HandDra
   return { ...next, building, level: floor && venueOf(floor) === venue ? floor : 'indoors' }
 }
 
+type Ground = (at: [number, number]) => number | null
+
+/** How high its eye is. One that a match found stays as far over the ground as it was: it may be on a balcony. */
+function heightAt(photo: LibraryPhoto, { lng, lat }: Place, level: PhotoLevel | undefined, ground?: Ground) {
+  const known = photo.camera
+  const here = ground?.([lng, lat])
+  if (!known || photo.level !== level || !isMatched(photo)) return eyeHeight(level, here)
+  const there = floorOf(level) ? null : ground?.([known.lng, known.lat])
+  return known.altitudeMeters + (here != null && there != null ? here - there : 0)
+}
+
 /** What is kept of an answer. Nothing while it has no place. */
 export function handPatch(
   photo: LibraryPhoto,
-  { at, level, bearing, building, title }: HandDraft,
-  ground?: (at: [number, number]) => number | null,
+  { at, level, bearing, pitch = photo.camera?.pitch, roll = photo.camera?.roll, building, title }: HandDraft,
+  ground?: Ground,
 ): Partial<LibraryPhoto> | undefined {
   if (!at) return
   const { lng, lat } = at
   const known = photo.camera
   const words = title?.trim() || undefined
   // A camera that a match found is not put back to a person's height because its words were changed.
-  if (known && known.lng === lng && known.lat === lat && known.bearing === bearing && photo.level === level)
+  if (
+    known &&
+    known.lng === lng &&
+    known.lat === lat &&
+    known.bearing === bearing &&
+    known.pitch === pitch &&
+    known.roll === roll &&
+    photo.level === level
+  )
     return { title: words }
   return {
     level,
@@ -105,13 +129,15 @@ export function handPatch(
           spot: undefined,
           check: 'rough',
           camera: {
+            hfov: photo.phone?.hfov ?? LENS,
+            // Its lens, and how the picture was cropped.
+            ...known,
             lng,
             lat,
-            altitudeMeters: eyeHeight(level, ground?.([lng, lat])),
+            altitudeMeters: heightAt(photo, { lng, lat }, level, ground),
             bearing,
-            pitch: known?.pitch ?? 0,
-            roll: known?.roll ?? 0,
-            hfov: known?.hfov ?? photo.phone?.hfov ?? LENS,
+            pitch: pitch ?? 0,
+            roll: roll ?? 0,
           },
         }),
   }

@@ -15,9 +15,11 @@ import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { Button } from '@/components/ui/button'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
+import { ToggleRow } from '@/components/ui/toggle-row'
 import { TileBarePane, TilePane } from '@/components/ui/tiled-workspace'
 import { coloursFor } from '../colourings'
 import { FixForm } from '../FixForm'
+import type { HandDraft } from '../handPlacing'
 import type { LibraryPhoto } from '../library'
 import { AskSomeone } from '../PlaceByHand'
 import { serverAt } from '../photoServer'
@@ -27,6 +29,8 @@ import { PhotoLibraryMap } from '../PhotoLibraryMap'
 import { PhotoWords } from '../PhotoWords'
 import { SecondLook } from '../SecondLook'
 import type { Picking } from '../ThingForm'
+import type { Marking } from '../useBesideNotes'
+import { useChecked } from '../useChecked'
 import { useCorrection } from '../useCorrection'
 import { useBuildingNumbers } from '../useBuildingNumbers'
 import { useAnswer } from '../usePlacing'
@@ -41,6 +45,7 @@ import {
   staying,
   type DeskList,
 } from './deskList'
+import { BesidePane } from './BesidePane'
 import { keyName, type KeyedCommand } from './deskKeys'
 import { PhotoPane } from './PhotoPane'
 import { PhotoTable } from './PhotoTable'
@@ -121,6 +126,30 @@ function Desk({
   const correction = useCorrection(photo, change)
   const placingNow = step === 'place'
   const busy = !!reading || search.looking !== undefined
+  const tick = useChecked(change, correction)
+  /** A person checked its place: it stays until the tick is taken back. */
+  const checked = photo?.check === 'checked' && !!photo.camera
+  const [marking, setMarking] = useState<Marking>({ open: false })
+  /** The photo under the pointer in the strip of those around the open one. */
+  const [hint, setHint] = useState<string>()
+  // The bar to draw with stays from photo to photo. The note that was open, and the hint, are of the one before.
+  const [marked, setMarked] = useState(photo?.id)
+  if (marked !== photo?.id) {
+    setMarked(photo?.id)
+    setMarking(({ open }) => ({ open }))
+    setHint(undefined)
+  }
+  const beside = params.has('beside')
+  /** Turned or moved against the model. It is kept with the rest of the answer, so its form is brought up. */
+  const say = (patch: Partial<HandDraft>) => {
+    if (!answer || checked || busy) return
+    placing.say({ ...answer.draft, ...patch }, patch.at ? undefined : answer.named)
+    if (!placingNow) workspace.showStep('place')
+  }
+  const mark = (next: Marking) => {
+    setMarking(next)
+    if (next.open && step !== 'fix') workspace.showStep('fix')
+  }
   const canSave = placingNow && !busy && !!answer?.draft.at
 
   /** The next that waits for an answer. After the last one this one stays open. */
@@ -129,13 +158,16 @@ function Desk({
     if (!photo || !answer || !canSave) return
     if (placing.save(photo, answer)) go({ photo: goOn(photo) })
   }
-  const leave = (next: Record<string, string>) =>
-    setParams(() => {
-      const now = new URLSearchParams(window.location.search)
-      for (const key of ['desk', 'hand']) now.delete(key)
-      for (const [key, value] of Object.entries(next)) now.set(key, value)
-      return now
-    })
+  const showBeside = (on: boolean) =>
+    setParams(
+      () => {
+        const now = new URLSearchParams(window.location.search)
+        if (on) now.set('beside', 'pane')
+        else now.delete('beside')
+        return now
+      },
+      { replace: true },
+    )
   const [keysOpen, setKeysOpen] = useState(false)
   const [keys, setKeys] = useDeskKeys()
   function run(id: DeskCommand) {
@@ -147,7 +179,7 @@ function Desk({
     else if (id === 'cannot' && photo) {
       if (placing.cannot(photo)) go({ photo: goOn(photo) })
     } else if (id === 'keys') setKeysOpen(true)
-    else if (id === 'beside' && photo) leave({ photo: photo.id, beside: 'pane' })
+    else if (id === 'beside') showBeside(!beside)
   }
   const none = { disabled: !photo, reason: 'No photo is open.' }
   const shortcut = (id: KeyedCommand) => keys[id] && keyName(keys[id])
@@ -164,7 +196,8 @@ function Desk({
     numbers: { pressed: numbered, shortcut: shortcut('numbers') },
     others: { pressed: placing.othersToo, shortcut: shortcut('others') },
     beside: {
-      disabled: !photo?.camera,
+      pressed: beside,
+      disabled: !beside && !asPlaced?.camera,
       reason: 'It needs a place and a direction first.',
       shortcut: shortcut('beside'),
     },
@@ -208,7 +241,7 @@ function Desk({
   const back = (
     <Button variant="ghost" size="icon-xs" touchSize="default" asChild>
       <Link
-        to={`?view=photos${photo ? `&photo=${encodeURIComponent(photo.id)}` : ''}`}
+        to={`?view=photos${photo ? `&photo=${encodeURIComponent(photo.id)}${beside ? '&beside=pane' : ''}` : ''}`}
         aria-label="Back to the photo map"
       >
         <ArrowLeft />
@@ -241,7 +274,7 @@ function Desk({
                   id={form}
                   photo={photo}
                   answer={answer}
-                  busy={busy}
+                  busy={busy || checked}
                   goesOn
                   onDraft={placing.say}
                   onSave={save}
@@ -251,6 +284,20 @@ function Desk({
                   {button('save', true)}
                   {button('cannot')}
                 </PlaceForm>
+                {asPlaced?.camera && (
+                  <SidebarSection>
+                    <ToggleRow
+                      label="I checked this place"
+                      active={checked}
+                      disabled={busy}
+                      onClick={() => {
+                        // What was checked is what is seen, so an answer that waits is kept first.
+                        if (placing.answers.has(photo.id)) placing.save(photo, answer)
+                        tick(photo)
+                      }}
+                    />
+                  </SidebarSection>
+                )}
                 <SecondLook
                   placed={placing.placed}
                   search={search}
@@ -283,14 +330,55 @@ function Desk({
           ),
           fix: photo ? (
             <SidebarSection title="Correction">
-              <FixForm key={photo.id} correction={correction} />
+              <FixForm
+                key={photo.id}
+                correction={correction}
+                onDraw={
+                  asPlaced?.camera && !(beside && marking.open)
+                    ? () => {
+                        if (!beside) showBeside(true)
+                        setMarking({ open: true })
+                      }
+                    : undefined
+                }
+                onNote={
+                  asPlaced?.camera &&
+                  ((note) => {
+                    if (!beside) showBeside(true)
+                    setMarking({ open: true, note })
+                  })
+                }
+              />
             </SidebarSection>
           ) : (
             nobody
           ),
         }}
         views={{
-          photo: (
+          photo: beside ? (
+            <BesidePane
+              photo={asPlaced}
+              photos={photos}
+              count={count}
+              url={url}
+              urls={urls}
+              locked={busy || checked}
+              correction={correction}
+              marking={marking}
+              onMarking={mark}
+              onTurn={say}
+              onOpen={(id) => go({ photo: id })}
+              onStand={({ photo: { camera, level } }) => {
+                if (!camera || !answer) return
+                const { lng, lat, bearing, pitch, roll } = camera
+                say({ at: { lng, lat }, bearing, pitch, roll, level: answer.draft.level ?? level })
+              }}
+              onHint={setHint}
+              onUndo={photo && placing.answers.has(photo.id) ? () => placing.forget(photo.id) : undefined}
+            >
+              {nobody}
+            </BesidePane>
+          ) : (
             <PhotoPane photo={photo} url={url} count={count}>
               {nobody}
             </PhotoPane>
@@ -299,11 +387,13 @@ function Desk({
             <TilePane
               title="Map"
               aside={
-                placingNow && photo
-                  ? answer?.draft.at
-                    ? 'Click again to move it'
-                    : 'Click where it was taken'
-                  : undefined
+                checked
+                  ? 'A person checked this place'
+                  : placingNow && photo
+                    ? answer?.draft.at
+                      ? 'Click again to move it'
+                      : 'Click where it was taken'
+                    : undefined
               }
             >
               {() => (
@@ -319,15 +409,16 @@ function Desk({
                     named={answer?.named?.id}
                     shots={NOTHING}
                     onShot={nothing}
-                    picking={placingNow && photo ? PICK : undefined}
-                    locked={!placingNow || busy}
+                    picking={placingNow && photo && !checked ? PICK : undefined}
+                    locked={!placingNow || busy || checked}
+                    hint={beside ? photos.find(({ id }) => id === hint) : undefined}
                     half={false}
                     onChoose={([id]) => id && go({ photo: id })}
                     onChooseThing={nothing}
-                    onPlace={(to) => placingNow && answer && !busy && placing.move(answer, to)}
+                    onPlace={(to) => placingNow && answer && !busy && !checked && placing.move(answer, to)}
                     onPlaceThing={nothing}
                     onLine={nothing}
-                    onTurn={(bearing) => answer && placing.turn(answer, bearing)}
+                    onTurn={(bearing) => answer && placing.turn(answer, { bearing })}
                     overlays={[
                       {
                         id: 'others',

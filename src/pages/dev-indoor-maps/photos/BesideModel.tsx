@@ -123,21 +123,22 @@ export interface BesideProps {
   url?: string
   /** Its camera is not to be turned. */
   locked: boolean
-  /** Over the map, or in a window as large as the screen has room for. */
-  place: BesidePlace
+  /** Over the map, in a window as large as the screen has room for, or in a panel of the workplace, which has its own title bar. */
+  place: BesidePlace | 'panel'
   /** The way to the photos before and after it. */
-  steps: ReactNode
+  steps?: ReactNode
   /** For the pane. */
   className?: string
   /** The spot whose photos are looked for, and whether this photo is one that shows it. */
   spot?: ModelSpot
   shows?: boolean
   /** Asks for the photos of a spot that was clicked. */
-  onSpot: (spot: ModelSpot) => void
+  onSpot?: (spot: ModelSpot) => void
   /** From the pane to the window. */
-  onEnlarge: () => void
+  onEnlarge?: () => void
   onTurn: (angles: Partial<CameraAngles> & Pick<CameraAngles, 'bearing'>) => void
-  onAdd: () => void
+  /** Something it shows is not in the model. */
+  onAdd?: () => void
   /** What is said to be wrong with it, and whether that is being written or drawn. */
   correction: Correction
   marking: Marking
@@ -152,7 +153,7 @@ export interface BesideProps {
   /** Takes back the last change of its camera that was made here. */
   onUndo?: () => void
   /** Leaves the pane or the window. */
-  onClose: () => void
+  onClose?: () => void
 }
 
 export function BesideModel({
@@ -298,7 +299,7 @@ export function BesideModel({
       </>
     ),
     pick:
-      pose && picture
+      pose && picture && onSpot
         ? (at) => {
             const { stage } = picture
             stage.show(indoors)
@@ -344,9 +345,10 @@ export function BesideModel({
         ? 'A person checked this place, so it does not turn.'
         : touch
           ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
-          : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
+          : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'window' ? '' : ', or the red dot to move it'}.`
   const name = photo.title ?? photo.name
   const inPane = place === 'pane'
+  const inWindow = place === 'window'
   const controls = (
     <>
       {camera && (
@@ -411,16 +413,18 @@ export function BesideModel({
           <Undo2 /> Undo
         </Button>
       )}
-      <Button
-        size="sm"
-        touchSize="default"
-        variant={inPane ? 'default' : 'outline'}
-        // A phone's pane has no room for it over the picture. The photo's own panel has it too.
-        className={inPane ? 'max-md:hidden' : undefined}
-        onClick={onAdd}
-      >
-        Something is missing here
-      </Button>
+      {onAdd && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant={inPane ? 'default' : 'outline'}
+          // A phone's pane has no room for it over the picture. The photo's own panel has it too.
+          className={inPane ? 'max-md:hidden' : undefined}
+          onClick={onAdd}
+        >
+          Something is missing here
+        </Button>
+      )}
     </>
   )
   const compared = (
@@ -458,10 +462,10 @@ export function BesideModel({
       <p role="status" className={cn('text-xs text-muted-foreground', inPane && 'md:pl-6')}>
         {note ||
           (missed && 'The model has nothing there. Click a wall, a door or the ground.') ||
-          (notes.drawing ? DRAW.with : marking.open ? DRAW.without : `${FIND} ${hint}`)}
+          (notes.drawing ? DRAW.with : marking.open ? DRAW.without : onSpot ? `${FIND} ${hint}` : hint)}
       </p>
       {/* The sidebar has it beside the pane. */}
-      {!inPane && marking.open && (
+      {inWindow && marking.open && (
         // One height, so the pictures stay where they are once there is more to write in.
         <div className="max-h-48 shrink-0 overflow-y-auto border-t pt-2 md:h-36">
           <FixForm wide correction={correction} onNote={(note) => onMarking({ open: true, note })} />
@@ -480,7 +484,14 @@ export function BesideModel({
       )}
     </>
   )
-  if (place === 'window')
+  if (place === 'panel')
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">{controls}</div>
+        {compared}
+      </div>
+    )
+  if (inWindow)
     return (
       <DialogShell
         title={name}
@@ -489,7 +500,7 @@ export function BesideModel({
         // On a phone the whole picture is in view under the window's name and buttons, with nothing to scroll.
         bodyClassName="flex h-[max(18rem,calc(96dvh-17rem))] flex-col gap-2 sm:h-auto workspace-sm:min-h-0"
         expandable
-        onClose={onClose}
+        onClose={() => onClose?.()}
         toolbar={
           // The arrow keys go through the photos here too (`PhotoLibrary.tsx`).
           <div data-photo-steps className="flex flex-wrap items-center gap-2">

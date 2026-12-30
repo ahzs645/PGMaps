@@ -1118,6 +1118,8 @@ function TableGrid<TRow>({
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
     scrollPaddingStart: HEADER_HEIGHT,
+    // The rows start under the header, which the virtualizer does not count: without this the last one is just out of view.
+    scrollPaddingEnd: HEADER_HEIGHT,
   })
 
   const virtualItems = virtualizer.getVirtualItems()

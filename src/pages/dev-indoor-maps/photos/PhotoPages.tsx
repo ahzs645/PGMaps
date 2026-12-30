@@ -58,9 +58,11 @@ export default function PhotoPages() {
           ? (id) =>
               setParams(() => {
                 const now = new URLSearchParams(window.location.search)
-                for (const key of ['hand', 'thing', 'spot', 'beside', 'photo']) now.delete(key)
+                for (const key of ['hand', 'thing', 'spot', 'photo']) now.delete(key)
                 now.set('desk', id ? listOf(photos.find((photo) => photo.id === id)) : 'all')
                 if (id) now.set('photo', id)
+                // The model stays open beside the photo.
+                else now.delete('beside')
                 return now
               })
           : undefined

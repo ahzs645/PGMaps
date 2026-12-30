@@ -49,7 +49,8 @@ export const deskCommands = {
   beside: {
     label: 'Beside the model',
     icon: Columns2,
-    description: 'Opens it on the photo map with the 3D model beside it, to see whether they agree.',
+    description:
+      'Shows the 3D model from the same place beside the photo, to compare the two and turn it until they agree.',
   },
   keys: { label: 'Hotkeys', icon: Keyboard, description: 'Shows the key of each command, and sets another one.' },
 } satisfies Record<string, CommandDef>

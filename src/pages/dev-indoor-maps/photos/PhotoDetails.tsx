@@ -1,7 +1,17 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Columns2, Flag, Footprints, MapPin, Maximize2, ScanLine, Sparkles } from 'lucide-react'
+import {
+  ArrowLeft,
+  Columns2,
+  Flag,
+  Footprints,
+  LayoutDashboard,
+  MapPin,
+  Maximize2,
+  ScanLine,
+  Sparkles,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
@@ -44,6 +54,7 @@ export function PhotoDetails({
   onPlacing,
   onByHand,
   onBeside,
+  onDesk,
   onMissing,
   onThing,
   onThingChange,
@@ -93,6 +104,8 @@ export function PhotoDetails({
   onByHand: () => void
   /** Opens it beside the model there, or closes that. */
   onBeside: (place?: BesidePlace) => void
+  /** Opens it in the photo workplace, where there is room for that. */
+  onDesk?: () => void
   /** Starts something new for the to-do list. */
   onMissing: () => void
   onThing: (id: string) => void
@@ -207,6 +220,11 @@ export function PhotoDetails({
           {(url || camera) && (
             <Button size="sm" variant="outline" onClick={() => onBeside('window')}>
               <Maximize2 /> Full screen
+            </Button>
+          )}
+          {onDesk && (
+            <Button size="sm" variant="outline" onClick={onDesk}>
+              <LayoutDashboard /> Workplace
             </Button>
           )}
           {at && (

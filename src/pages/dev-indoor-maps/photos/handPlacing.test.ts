@@ -95,6 +95,25 @@ describe('what is kept', () => {
     const matched = old('a', { camera, level: '1' })
     expect(handPatch(matched, { ...draftOf(matched), title: 'A hall' })).toEqual({ title: 'A hall' })
   })
+  it('keeps the lens, the crop and the height over the ground of a photo that a match found', () => {
+    const matched = old('a', { camera: { ...camera, shiftX: 0.1 }, level: 'outdoors', check: 'rough', how: 'Match' })
+    const ground = ([lng]: [number, number]) => (lng === at.lng ? 766 : 768)
+    const turned = handPatch(matched, { ...draftOf(matched), bearing: 50, pitch: -2, roll: 0 }, ground)
+    expect(turned).toMatchObject({
+      check: 'rough',
+      how: BY_HAND,
+      camera: { ...camera, shiftX: 0.1, bearing: 50, pitch: -2, roll: 0 },
+    })
+    const there = { lng: at.lng + 0.0001, lat: at.lat }
+    expect(handPatch(matched, { ...draftOf(matched), at: there }, ground)?.camera).toMatchObject({
+      ...there,
+      altitudeMeters: 772,
+      pitch: 5,
+      roll: 1,
+    })
+    // On another floor it stands on that floor.
+    expect(handPatch(matched, { ...draftOf(matched), level: '1' }, ground)?.camera?.altitudeMeters).not.toBe(770)
+  })
   it('goes through the file, with those that cannot be placed', () => {
     const [back] = readLibraryFile(libraryFile([old('a', { cannotPlace: true })], 'now'))
     expect(back.cannotPlace).toBe(true)
