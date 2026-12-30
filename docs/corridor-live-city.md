@@ -6,7 +6,7 @@ Open [Live city](/dev/corridor?view=city) from the [corridor replay](/dev/corrid
 
 ## Try it
 
-1. Move the pointer or tap the ground. Change **Lens** from 200 m to 1,200 m. Shift-click or press P to hold the lens at a point. Hover a network row to dim the other classes. Select a line for attributes. **Overview** exposes visible networks across the model. **Surface** closes the cutaway and removes the line targets.
+1. Move the pointer or tap the ground. Change **Lens** from 200 m to 1,200 m. Shift-click or press P to hold the lens at a point. Point at any row in **Layers** to fade everything else and pick that layer out, above ground or below. Click a layer's name to show or hide it; right-click it, or use its ⋯, for _Show only this layer_ and the other options. Select a line for attributes. **Overview** exposes visible networks across the model. **Surface** closes the cutaway and removes the line targets.
 2. Search for `City Hall`, `1100 Patricia`, `route 161`, `parking` or `floodplain`. Select a building or a named place, then use its coordinates to centre the camera. **Tour** visits five places. **Places & travel** controls landmarks, public art, heritage, bus stops, EV charging, fountains, washrooms, traffic signals, parking, park amenities and cycling sections individually.
 3. Drag to move, hold Shift and drag (or right-drag) to turn and tilt, and scroll or pinch to zoom. On a touch screen one finger moves and two turn. H returns home, T looks down, + and − zoom, / or Ctrl/⌘ K opens search and Escape closes the current activity. **Street** is a low oblique camera. It can intersect a building. It has no street photography or pedestrian routing.
 4. Change the time of day to see the local sun, illustrative roof shadows and lights. **Live** restores today's clock. Open **Years** and choose **Mains** for installation years of current utility sections, **New permits** for completed new-build files or **Parcel years** for parcel improvement years when available. Click the chart, move the slider or play through time. **Overview** reveals the full network. **Lens** narrows the cutaway. Collapse the chart to leave the slider on a smaller screen. With reduced motion, playback jumps to the last year.
@@ -71,6 +71,18 @@ The 29 December 2026 assembly covers 4 × 4 km centred at 53.916° N, 122.746° 
 The [City's water layer](https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/OpenData_WaterInfrastructure/FeatureServer/21) distinguishes transmission and distribution within the Water Main subtype (`ASSETGROUP=1`). The short legend uses **Trunk water** for transmission (`ASSETTYPE=1`) and **Local water** for distribution (`ASSETTYPE=2`). Other codes have their own category when present. The current downtown extract has none. Diameter does not determine the label. [Compare the two water layers](/dev/corridor?view=city&mode=overview&layers=water,transmission,buildings,roads,rivers) by toggling each in Layers.
 
 A line record can carry material, nominal size and installation year. A blank value stays unknown. Vertical tiers separate the four utility layers schematically. The layer does not carry surveyed utility depths, service connections, condition or controls. Mapped lengths count the clipped paths including multiple parts of a feature.
+
+**Zoning.** A selected building or zone shows the height limit for a new main building in its zone, with the clause and a link to the bylaw. It comes from the same catalogue as the BC Assessment page's municipal review (`docs/municipal-bylaw-engine.md`), loaded at the first selection. It never says whether a building complies: older buildings, site-specific rules and the use all change that.
+
+**A wider frame.** Every City layer here is citywide, so the frame can grow by rebuilding it. Counts on 30 December 2026 for squares round the same centre:
+
+| Layer                           | 4 km (now) | 6 km  | 8 km   | Whole city |
+| ------------------------------- | ---------- | ----- | ------ | ---------- |
+| Buildings                       | 5,080      | 9,315 | 14,556 | 40,754     |
+| Water, sanitary and storm mains | 5,323      | 8,814 | 12,822 | 25,590     |
+| Zones                           | 1,450      | 2,203 | 2,876  | 5,037      |
+
+The 4 km download is 4.4 MB before compression, so 6 km is about 8 MB and 8 km about 12 MB in one file. The whole city would need the scene split into tiles.
 
 **What the City records about depth** (its open services, read 30 December 2026 for a slightly larger downtown rectangle than the model). The view uses none of it yet.
 

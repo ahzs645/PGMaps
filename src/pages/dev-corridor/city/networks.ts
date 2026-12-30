@@ -10,10 +10,19 @@ import {
   Vector2,
 } from 'three'
 import type { CityData, XY, Utility } from './sceneData'
-import { NETWORKS, networkOf, networks, undatedMainColour, type Selection, type View } from './cityModel'
+import {
+  NETWORKS,
+  networkOf,
+  networks,
+  undatedMainColour,
+  isUtility,
+  type CityLayer,
+  type Selection,
+  type View,
+} from './cityModel'
 import { placeCategories, placeLayer, placeKeys } from './placeLayers'
 import { pictureColour } from '@/lib/theme/picture'
-import { cutaway, type CityUniforms, type Ground } from './terrain'
+import { cutaway, FADED, type CityUniforms, type Ground } from './terrain'
 import { ribbonPicking } from './ribbonPicking'
 import { networkPath } from './networkPath'
 import { fixturePoints } from './fixtures/points'
@@ -150,7 +159,13 @@ function marks(
   const geo = new BufferGeometry()
   geo.setAttribute('position', new Float32BufferAttribute(xyz, 3))
   if (heights) geo.setAttribute('treeSize', new Float32BufferAttribute(heights, 1))
-  const uniforms = { ...u, scale: { value: 1 }, tint: { value: new Color(tint).convertLinearToSRGB() } }
+  const uniforms = {
+    ...u,
+    scale: { value: 1 },
+    dim: { value: 1 },
+    swell: { value: 1 },
+    tint: { value: new Color(tint).convertLinearToSRGB() },
+  }
   const mesh = new Points(
     geo,
     new ShaderMaterial({
@@ -160,7 +175,7 @@ function marks(
       uniforms,
       defines: { LAMP: type === 'lights' ? 1 : 0, TREE: type === 'trees' ? 1 : 0 },
       vertexShader: `
-      uniform float scale;
+      uniform float scale, swell;
       #if TREE
       attribute float treeSize;
       #endif
@@ -178,6 +193,7 @@ function marks(
         #else
         gl_PointSize=scale*clamp(6800./depth,4.,11.);
         #endif
+        gl_PointSize*=swell;
       }`,
       fragmentShader:
         cutaway +
@@ -185,6 +201,7 @@ function marks(
       varying float depth;
       varying vec2 at;
       uniform vec3 tint;
+      uniform float dim;
       void main(){
         vec2 delta=gl_PointCoord-.5;
         float r=length(delta)*2.;
@@ -200,7 +217,7 @@ function marks(
         vec3 c=mix(mix(tint*.24,mix(tint,vec3(1.),.82),paper),tint,step(.42,r));
         float a=.97;
         #endif
-        gl_FragColor=vec4(c,a*fade);
+        gl_FragColor=vec4(c,a*fade*dim);
       }`,
     }),
   )
@@ -251,15 +268,21 @@ export function cityNetworks(data: CityData, ground: Ground, common: CityUniform
       for (const { uniforms, tint } of points) paint(uniforms.tint, tint)
       fixtures?.setLight(light)
     },
-    show(view: View, pick: Selection | null, focus: Utility | null) {
+    show(view: View, pick: Selection | null, focus: CityLayer | null) {
       for (const p of pipes) {
         p.mesh.visible = view.mode !== 'surface' && view.shown[p.kind]
         p.uniforms.installed.value = view.installed ?? 0
         p.uniforms.selectedMain.value = pick?.kind === 'main' ? pick.index : -1
         p.uniforms.dim.value = focus && focus !== p.kind ? 0.12 : 1
       }
-      fixtures?.show(view.shown)
-      for (const p of points) p.mesh.visible = view.shown[p.layer]
+      fixtures?.show(view.shown, focus)
+      // A network's row leaves the surface as it is: the lens or the overview has already opened it.
+      const fade = focus !== null && !isUtility(focus)
+      for (const p of points) {
+        p.mesh.visible = view.shown[p.layer]
+        p.uniforms.dim.value = fade && focus !== p.layer ? FADED : 1
+        p.uniforms.swell.value = focus === p.layer ? 1.5 : 1
+      }
     },
   }
 }

@@ -8,12 +8,21 @@ import {
   Vector3,
   type PerspectiveCamera,
 } from 'three'
-import type { CityData, CityMain, Utility, XY } from './sceneData'
+import type { CityData, CityMain, XY } from './sceneData'
 import { focusOf, isShown, itemTitle } from './features'
 import { meshHeight, type Ground } from './terrain'
 import { cssPictureColour } from '@/lib/theme/picture'
 import { networkPath } from './networkPath'
-import { NETWORKS, networkOf, mainInventory, undatedMainColour, type Selection, type View } from './cityModel'
+import {
+  isUtility,
+  NETWORKS,
+  networkOf,
+  mainInventory,
+  undatedMainColour,
+  type CityLayer,
+  type Selection,
+  type View,
+} from './cityModel'
 
 /** One movable trace and a second set of survey markers. These are overlays in the same camera. */
 export function annotation(ground: Ground) {
@@ -163,7 +172,7 @@ function lensKey(
   host.append(key)
   const point = new Vector3()
   const edge = ((ground.grid.side - 1) * ground.grid.spacing) / 2
-  return (view: View, lens: XY | null, focus: Utility | null, w: number, h: number, occupied: LabelSlot[]) => {
+  return (view: View, lens: XY | null, focus: CityLayer | null, w: number, h: number, occupied: LabelSlot[]) => {
     key.hidden = true
     if (!lens || view.mode !== 'lens' || w < 600 || h < 350) return
     let count = 0,
@@ -175,7 +184,7 @@ function lensKey(
       count++
       if (view.installed !== null && undated) showUnknown = true
       row.style.color = cssPictureColour(dated ? NETWORKS[kind].colour : undatedMainColour)
-      row.style.opacity = focus && focus !== kind ? '0.42' : '1'
+      row.style.opacity = isUtility(focus) && focus !== kind ? '0.42' : '1'
     }
     unknown.hidden = !showUnknown
     if (showUnknown) count++
@@ -255,7 +264,7 @@ export function lettering(
       h: number,
       current: CityData,
       lens: XY | null,
-      focus: Utility | null,
+      focus: CityLayer | null,
     ) {
       const occupied: LabelSlot[] = []
       const place = (node: HTMLElement, point: Vector3, span: number, kind?: Selection['kind']) => {

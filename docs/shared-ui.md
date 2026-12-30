@@ -223,7 +223,10 @@ _Show all_ as an eye in its title bar beside Close (`LayersHideAllButton`, throu
 - `LayerBranch`, a row that folds, with its actions (`LayerEye`, quiet buttons in
   `layerRowActionClass`/`layerQuietActionClass`) beside the toggle;
 - `LayerSwitchGroup`, a named group of `MapLayerSwitch` rows with one eye for all of them, and
-  `LayerSwitchRow` for one row (its `status` a word beside its name);
+  `LayerSwitchRow` for one row (its `status` a word beside its name); A click on a layer's name does
+  what its eye does. Its options, a quiet ⋯ or a right-click on the row, are _Show only this layer_, _Hide all
+  others_ and showing or hiding all. They reach the whole list where it is wrapped in `LayerListProvider`
+  (`MapLayersPane` does it), and only the row's group where it is not;
 - `BaseMapGroup`, the basemap with its _Change_ (and an eye only where the map can hide it) and the
   map's own backgrounds, switched through `baseMapSwitch`;
 - `GalleryLayerGroup` (`src/components/layer-gallery/`), the layer gallery's layers with their
@@ -1411,7 +1414,9 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   legend. A `className` inset still overrides it.
 - Playback: `PlaybackControls` steps through frames; `mode="continuous"` seeks a
   position the page's own animation loop advances (metres along a road), with
-  `skip`/`skipLabel` steps, `canPlay`, `valueLabel` and an `actions` slot. The
+  `skip`/`skipLabel` steps, `canPlay`, `valueLabel` and an `actions` slot. `playLabel`,
+  `pauseLabel` and `skipNames` name the buttons for what they move ("Play years", "Previous year"),
+  as the Corridor's year timelines do. The
   visual-quality road view is the reference.
 - Colours a person picks: `ColorField` (`value`/`onChange` with `null` for
   unset, `presets`, `presetDisplay="picker"` in a dense row, `size="sm"`). Unset

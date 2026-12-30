@@ -36,10 +36,11 @@ import {
   presetPose,
   sectionOf,
   toGeo,
+  type CityLayer,
   type Relief,
   type Selection,
 } from './cityModel'
-import type { CityData, Utility, XY } from './sceneData'
+import type { CityData, XY } from './sceneData'
 import { corridorData } from '../corridorData'
 
 const city = corridorData('city/downtown.json')
@@ -119,7 +120,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
   const [live, showLive] = useState(true)
   const [sheet, setSheet] = useState<Panel | null>(selection || initialArchive ? 'record' : null)
   const [sketch, dispatch] = useReducer(sketchReducer, IDLE_SKETCH)
-  const [focus, setFocus] = useState<Utility | null>(null)
+  const [focus, setFocus] = useState<CityLayer | null>(null)
   const [cursor, setCursor] = useState<number | null>(null)
   const [stop, setStop] = useState<number | null>(null)
   const [dialog, setDialog] = useState<'sources' | 'search' | null>(null)

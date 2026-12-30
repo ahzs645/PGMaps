@@ -6,15 +6,24 @@ import { cityBuildings } from './buildings'
 import { cityNetworks } from './networks'
 import { surroundings } from './horizon'
 import { roofShadows } from './shadows'
-import { makeGround, PAPER, sceneUniforms, terrain } from './terrain'
+import { FADED, makeGround, PAPER, sceneUniforms, terrain } from './terrain'
 import { annotation, drawSelection, lettering } from './annotations'
 import { cityPicking } from './picking'
 import { permitStems } from './stems'
 import { departureTrace } from './tripLine'
 import type { PermitSite } from './state/permitSites'
-import { clamp, type CityStart, type Pose, type Relief, type Selection, type View } from './cityModel'
+import {
+  clamp,
+  isUtility,
+  type CityLayer,
+  type CityStart,
+  type Pose,
+  type Relief,
+  type Selection,
+  type View,
+} from './cityModel'
 import { focusOf, itemDetail, itemTitle, sameItem } from './features'
-import type { CityData, Utility, XY } from './sceneData'
+import type { CityData, XY } from './sceneData'
 
 export interface Drawing {
   current: CityData
@@ -25,7 +34,8 @@ export interface Drawing {
   light: { azimuth: number; altitude: number }
   /** The city on a light page. */
   paper: boolean
-  focus: Utility | null
+  /** The Layers row under the pointer. */
+  focus: CityLayer | null
   measuring: boolean
   orbit: boolean
   section: XY[]
@@ -338,7 +348,15 @@ export function mountCity(
       u.light.value = clamp((light.altitude + 8) / 19, 0, 1)
       solids.visible = lines.visible = view.shown.buildings && (!earlier || view.split !== 100)
       if (earlier) earlier.lines.visible = earlier.solids.visible = view.shown.buildings && !!view.split
-      networks.show(view, selected, next.focus)
+      // Only what is on the map can be picked out: a hidden row, or a shadow after sunset, leaves the scene alone.
+      const focus =
+        next.focus && view.shown[next.focus] && (next.focus !== 'shadows' || light.altitude > 0) ? next.focus : null
+      const surface = isUtility(focus) ? null : focus
+      const rest = (layer: CityLayer) => (surface && surface !== layer ? FADED : 1)
+      u.dimBuildings.value = rest('buildings')
+      markers.fade(Math.max(rest('permits'), rest('completions')))
+      sheet.focus(surface, next.paper)
+      networks.show(view, selected, focus)
       paint()
     },
     dispose() {

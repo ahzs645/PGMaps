@@ -53,6 +53,8 @@ export const layerKeys = [
   ...networks,
 ] as const
 export type CityLayer = (typeof layerKeys)[number]
+/** Whether a Layers row is one of the pipe networks, not something above ground. */
+export const isUtility = (layer: CityLayer | null): layer is Utility => networks.some((kind) => kind === layer)
 export type Visibility = Record<CityLayer, boolean>
 export type Mode = 'lens' | 'overview' | 'surface'
 export type CameraPreset = 'home' | 'top' | 'drone' | 'street'

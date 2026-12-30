@@ -2,6 +2,7 @@ import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import { Eye, Grid2X2, Layers3, Map, Pin, PinOff, Waypoints, X, MapPin } from 'lucide-react'
 import { cssPictureColour } from '@/lib/theme/picture'
 import {
+  LayerListProvider,
   LayerSwitchGroup,
   LayersHideAllButton,
   setLayersShown,
@@ -12,7 +13,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import {
-  networks,
+  layerKeys,
   NETWORKS,
   mainInventory,
   undatedMainColour,
@@ -29,7 +30,7 @@ import { placeCategories, placeKeys, placeLayer } from './placeLayers'
 import { cellSize, fixtureKinds, fixtureStyle } from './fixtures'
 import { PermitKey, type PermitMarkers } from './PermitLayer'
 import { COMPLETION_COLOUR } from './state/permitSites'
-import type { CityData, Utility } from './sceneData'
+import type { CityData } from './sceneData'
 
 export type ChangeView = Dispatch<SetStateAction<View>>
 const modes = [
@@ -52,7 +53,7 @@ const context = [
 
 function layerAt(node: EventTarget | null) {
   const key = node instanceof Element ? node.closest<HTMLElement>('[data-base-layer]')?.dataset.baseLayer : null
-  return networks.find((k) => k === key) ?? null
+  return layerKeys.find((k) => k === key) ?? null
 }
 
 export function Key({ items }: { items: readonly { label: string; colour: string; light?: string }[] }) {
@@ -118,7 +119,8 @@ export function CityLayers({
   view: View
   change: ChangeView
   togglePin: () => void
-  focus: (type: Utility | null) => void
+  /** Told the row under the pointer, so the scene fades everything else. */
+  focus: (layer: CityLayer | null) => void
   close: () => void
 }) {
   const totals = useMemo(() => mainInventory(data.mains), [data.mains])
@@ -316,25 +318,27 @@ export function CityLayers({
           </p>
         )}
       </div>
-      <ul
-        className="city-tree"
-        onPointerOver={(e) => focus(layerAt(e.target))}
-        onPointerLeave={() => focus(null)}
-        onFocus={(e) => focus(layerAt(e.target))}
-        onBlur={() => focus(null)}
-      >
-        {view.mode !== 'surface' && (
-          <LayerSwitchGroup name="Underground" icon={<Waypoints size={14} />} layers={underground} />
-        )}
-        <LayerSwitchGroup name="Surface layers" icon={<Map size={14} />} layers={surface} />
-        <LayerSwitchGroup name="Places & travel" icon={<MapPin size={14} />} layers={places} defaultOpen={false} />
-        <LayerSwitchGroup
-          name={`Street fixtures · ${cellSize} m cells`}
-          icon={<Grid2X2 size={14} />}
-          layers={fixtures}
-          defaultOpen={false}
-        />
-      </ul>
+      <LayerListProvider value={all}>
+        <ul
+          className="city-tree"
+          onPointerOver={(e) => focus(layerAt(e.target))}
+          onPointerLeave={() => focus(null)}
+          onFocus={(e) => focus(e.target.matches(':focus-visible') ? layerAt(e.target) : null)}
+          onBlur={() => focus(null)}
+        >
+          {view.mode !== 'surface' && (
+            <LayerSwitchGroup name="Underground" icon={<Waypoints size={14} />} layers={underground} />
+          )}
+          <LayerSwitchGroup name="Surface layers" icon={<Map size={14} />} layers={surface} />
+          <LayerSwitchGroup name="Places & travel" icon={<MapPin size={14} />} layers={places} defaultOpen={false} />
+          <LayerSwitchGroup
+            name={`Street fixtures · ${cellSize} m cells`}
+            icon={<Grid2X2 size={14} />}
+            layers={fixtures}
+            defaultOpen={false}
+          />
+        </ul>
+      </LayerListProvider>
       {inventory && fixtures.some((row) => row.visible) && (
         <div className="city-layer-key">
           City inventory · {inventory.checked}

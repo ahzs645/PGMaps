@@ -112,7 +112,7 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
         `
       varying vec3 at, colour;
       varying float shade, depth, pick, isVisible;
-      uniform float age, splitPx;
+      uniform float age, splitPx, dimBuildings;
       void main(){
         if(isVisible<.5)discard;
         #if ARCHIVED
@@ -135,7 +135,7 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
         #if ARCHIVED
           c=mix(c,c.bgr*vec3(1.,.9,.76),1.-pick);
         #endif
-        gl_FragColor=vec4(c,a*far);
+        gl_FragColor=vec4(c,a*far*mix(dimBuildings,1.,pick));
       }`,
     })
   const solids = new Mesh(mesh, shader(false))
