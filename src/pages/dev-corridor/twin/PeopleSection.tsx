@@ -1,3 +1,4 @@
+import { cssPictureColour } from '@/lib/theme/picture'
 import { useMemo, type MouseEvent } from 'react'
 import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
@@ -198,7 +199,7 @@ function Strip({
                   width={`${(((item.to - item.from) / length) * 100 * 0.82).toFixed(2)}%`}
                   y={46 - tall}
                   height={tall}
-                  fill={chosen(item) ? '#8ce4ff' : '#8c9196'}
+                  fill={cssPictureColour(chosen(item) ? '#8ce4ff' : '#8c9196')}
                 >
                   <title>
                     km {km(item.from)} to {km(item.to)}: {buildingWords(item.buildings).toLowerCase()}
@@ -211,7 +212,7 @@ function Strip({
                 x1={`${((from / length) * 100).toFixed(2)}%`}
                 x2={`${((from / length) * 100).toFixed(2)}%`}
                 y2="46"
-                stroke="#8ce4ff"
+                stroke={cssPictureColour('#8ce4ff')}
                 strokeWidth="1.5"
               >
                 <title>km {km(from)}, here</title>

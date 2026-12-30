@@ -30,11 +30,16 @@
   align-items: center;
   gap: 0.55rem;
 }
+/* The header lays these out itself, so the first takes the space before them. */
+.tt-actions > :first-child {
+  margin-left: auto;
+}
 .tt-actions {
   display: contents;
 }
 .tt-bar > a.tt-map-link {
   color: var(--tt-mint);
+  white-space: nowrap;
   padding-inline: 0.3rem 0.7rem;
   margin-right: 0.15rem;
 }
@@ -764,7 +769,7 @@
   .tt .tt-bar button {
     padding-inline: 0.6rem;
   }
-  .tt-bar button span {
+  .tt-bar button:not(.cv-view) span {
     display: none;
   }
   .tt[data-site] .tt-switch span {

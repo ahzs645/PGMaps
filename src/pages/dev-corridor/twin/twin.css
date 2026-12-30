@@ -978,7 +978,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: hsl(var(--muted-foreground));
+  color: hsl(var(--success));
   font-size: 12px;
 }
 .tw-chips {

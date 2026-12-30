@@ -677,7 +677,7 @@
     padding: 5px 12px;
     min-height: 46px;
   }
-  .bc-header button span,
+  .bc-header button:not(.cv-view) span,
   .bc-map-controls button[aria-label='Inspect Prince George'] span,
   .bc-board footer span {
     display: none;

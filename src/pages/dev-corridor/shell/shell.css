@@ -18,6 +18,8 @@
 .tw-title > :is(span, h1, p),
 .tw-name,
 .tw-target,
+.tw-reticle,
+.tw-siteview > code,
 .tw-scale {
   --foreground: 0 0% 98%;
   --background: 215 32% 7%;

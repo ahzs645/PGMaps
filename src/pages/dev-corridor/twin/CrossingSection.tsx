@@ -1,3 +1,4 @@
+import { cssPictureColour } from '@/lib/theme/picture'
 import { useState } from 'react'
 import { metresBetween } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { Button } from '@/components/ui/button'
@@ -12,12 +13,12 @@ function Crossover({ top, bottom, cover }: { top: string; bottom: string; cover?
   return (
     <figure className="tw-crossover">
       <svg viewBox="0 0 160 92" role="img" aria-label={`${top} over ${bottom}`}>
-        <rect y="16" width="160" height="76" fill="#1d211f" />
-        <line x2="160" y1="16" y2="16" stroke="#9aa79c" />
-        <rect y="60" width="160" height="13" fill="#6f5560" />
-        <circle cx="80" cy="44" r="9" fill="#1d211f" stroke="#ffc4d8" strokeWidth="3" />
-        {cover?.[0] !== undefined && <line x1="80" x2="80" y1="17" y2="33" stroke="#8ce4ff" />}
-        {cover?.[1] !== undefined && <line x1="126" x2="126" y1="17" y2="59" stroke="#8ce4ff" />}
+        <rect y="16" width="160" height="76" fill="hsl(var(--muted))" />
+        <line x2="160" y1="16" y2="16" stroke="hsl(var(--muted-foreground))" />
+        <rect y="60" width="160" height="13" fill={cssPictureColour('#6f5560')} />
+        <circle cx="80" cy="44" r="9" fill="hsl(var(--muted))" stroke={cssPictureColour('#ffc4d8')} strokeWidth="3" />
+        {cover?.[0] !== undefined && <line x1="80" x2="80" y1="17" y2="33" stroke={cssPictureColour('#8ce4ff')} />}
+        {cover?.[1] !== undefined && <line x1="126" x2="126" y1="17" y2="59" stroke={cssPictureColour('#8ce4ff')} />}
         {cover?.[0] !== undefined && (
           <text x="75" y="29" textAnchor="end">
             {cover[0]} m
