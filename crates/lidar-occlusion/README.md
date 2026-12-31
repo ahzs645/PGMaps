@@ -95,4 +95,4 @@ The following local file checks used 2 m voxels and a 50 ms window. To repeat, g
 | [lidR Topography.laz](https://github.com/r-lidar/lidR/blob/master/inst/extdata/Topography.laz) |           73,403 |       56,976 | 40,990 |          79 |
 | [las 0.11.3](https://crates.io/crates/las/0.11.3) test file 32-1-472-150-76.laz                |            5,628 |        3,649 |    304 |           1 |
 
-The second crop has too little support for a continuous flight path. The single-return [MixedConifer.laz](https://github.com/r-lidar/lidR/blob/master/inst/extdata/MixedConifer.laz) fixture was rejected as expected. None of these field checks had a reference sensor track or labelled occlusion volume.
+The second crop has too little support for a continuous flight path. The [MixedConifer.laz](https://github.com/r-lidar/lidR/blob/master/inst/extdata/MixedConifer.laz) fixture contains multi-return records, but each of its 37,657 retained returns has a distinct GPS time. Without complete multi-return groups, the estimator rejected the scan as expected. None of these field checks had a reference sensor track or labelled occlusion volume.
