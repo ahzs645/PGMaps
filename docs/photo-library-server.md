@@ -177,16 +177,21 @@ This finds where photos were taken, all in one go, through the same [Colab runne
 home `results.json` and one picture per photo to compare: the photo, the model from the place it found, and the placed photo that helped most.
 Nothing is sent to the photo library.
 
-- **How it looks for a place:** near where the phone was, if it knows. It takes the 24 placed photos there that look most like the new one, finds the
-  points they share, puts those on the campus model, and works out the camera. It then draws the model from there and matches the photo with that.
+- **How it looks for a place:** near where the phone was, if it knows. It takes the 24 placed photos there that look most like the new one (by MegaLoc), finds the
+  points they share, puts those on the campus model, and works out a camera for each floor they are of. The floor that agrees best is the answer.
+  Of a floor that was noted there are 12 at least among the 24, but the note does not decide. It then draws the model from there and matches the photo with that.
   Outdoors it also tries pictures of the model by themselves.
 - **The graphics card draws the model** (`code/gl.py`, OpenGL without a screen), in about 4 ms a picture instead of 700 ms by casting rays on the
   processor, and the distances are the same to under a millimetre. A Colab T4 machine has only two processor cores, so whatever is left to them decides the
   speed: photos are matched two at a time. Without such a card it casts rays, as before.
 - **A photo with GPS needs none of this to be on the map.** It goes to its GPS place as soon as it is added. Matching makes that place finer and gives the direction.
-- `photos.json` in the folder may say more of each photo: `[{ "file", "id", "spot": { "lng", "lat" }, "error", "inside" }]`.
+- `photos.json` in the folder may say more of each photo: `[{ "file", "id", "spot": { "lng", "lat" }, "error", "inside", "floor" }]`.
 - **Which answers are taken** (`sure` in `rows.mjs`): a score of 60, or enough points on both photos and model that agree, and no more than 60 m from the
   phone's place. A camera behind a wall or on its side is refused. Look through the pictures all the same: 16 of the first 119 taken were wrong.
+- **What to look at first** is in a note's `doubts` (`doubtsOf`): it was found on another floor than was noted, photos of a second floor fit nearly as well,
+  or the photos and the model put it more than 10 m apart. These are no reason to refuse an answer. Of 31 taken with the two more than 10 m apart, 26 were
+  right (84%, and 87% of all): refusing every one over 5 m apart would have lost 31 right answers to be rid of 7 wrong ones. No single number of an answer tells
+  the wrong ones from the right ones. The trials are in [research](research/photo-matching-audit-2026-12-31.md).
 - **From Immich** it takes the photos of `IMMICH_NOTES` that show a place, one of each group alike, that were not tried yet. The cameras it finds go into the
   notes, so a photo brought into the library later has its place already, marked to be looked at.
 - **The kit** has the model, its pictures and the placed photos (0.5 GB). It is kept on the cluster, not here, and is as old as the day it was made.
@@ -232,7 +237,7 @@ its own with `photoServer(root, '<project>')`.
 
 Both server addresses use [standalone mode](standalone-tools.md). The private address keeps the full campus workspace and the public address opens the photo map only. The ordinary PGMaps site keeps its global navigation.
 
-Use a dedicated HTTPS hostname. The optional gateway in `scripts/photo-library-server/share` publishes **all current and future photos** in one UNBC library, including unplaced ones. Anyone can copy the pictures, dimensions, positions, floors and camera settings. Check permission to publish before enabling it. It re-encodes the images and omits embedded metadata, filenames, notes, phone records, credits and other private fields. Text and faces visible in the picture remain visible.
+Use a dedicated HTTPS hostname. The optional gateway in `scripts/photo-library-server/share` publishes **all current and future photos** in one UNBC library, including unplaced ones. Anyone can copy the pictures, dimensions, positions, floors, camera settings and whether a place is a good match or a person checked it. Check permission to publish before enabling it. It re-encodes the images and omits embedded metadata, filenames, notes, phone records, credits and other private fields. Text and faces visible in the picture remain visible.
 
 The public address opens `/dev/indoor-maps?view=photos`. It uses the same PGMaps map, filters, placement form and model as the private page. **Suggest perspective** makes a link with the proposed camera in the fragment. Send that link to an editor. Opening it previews the change. There is no submission inbox. **Editor sign in** accepts either key.
 

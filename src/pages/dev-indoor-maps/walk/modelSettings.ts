@@ -3,6 +3,7 @@
  * morning light unless a person asks for another, as a model in the dark has no edges to hold a photo against. No DOM.
  */
 import { parseConditions, resolveLight, type Conditions, type ResolvedLight } from '@/lib/engines/conditions'
+import type { Theatre } from '../hallFrames'
 import { WALK_CONDITIONS, WALK_LIGHT } from './engines'
 
 export const CAMPUS = { lng: -122.814, lat: 53.8925 }
@@ -20,12 +21,16 @@ export interface ModelSettings {
   conditions: Conditions
   /** Drawn by an engine, where one can: it is slower to start, and has no rooms. */
   detailed: boolean
+  /** The seats of the lecture theatre and their tables, for a photo of the empty steps or of open tables. */
+  theatre: Theatre
 }
 export const MODEL_SETTINGS: ModelSettings = {
   light: 'day',
   conditions: { ...WALK_CONDITIONS, sun: { kind: 'clock', time: '15:30' } },
   detailed: false,
+  theatre: 'seats',
 }
+const theatres: readonly Theatre[] = ['steps', 'seats', 'tablets']
 
 /** Settings that were kept, whatever is wrong with them. */
 export function readModelSettings(raw: unknown): ModelSettings {
@@ -35,6 +40,7 @@ export function readModelSettings(raw: unknown): ModelSettings {
     light: light ?? MODEL_SETTINGS.light,
     conditions: parseConditions(kept.conditions, MODEL_SETTINGS.conditions),
     detailed: kept.detailed === true,
+    theatre: theatres.find((one) => one === kept.theatre) ?? MODEL_SETTINGS.theatre,
   }
 }
 

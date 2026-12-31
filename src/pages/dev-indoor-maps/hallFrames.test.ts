@@ -14,7 +14,7 @@ import {
   type Face,
   type Hall,
 } from './hallFrames'
-import { eyeOf, hallRise, planOf, stands } from './hallMesh'
+import { eyeOf, hallCuts, hallRise, planOf, stands } from './hallMesh'
 import { halls } from './indoorMaterials'
 import { palette } from './indoorPalette'
 import { storeyElevation, type Frame } from './mapFloors'
@@ -269,6 +269,16 @@ describe('The view of a hall', () => {
     expect(hallRise(one, [0, 0], 18.8, 0.6)).toBe(0)
     expect(hallRise(one, [0, 0], 20, 0)).toBe(0)
     expect(hallRise(one, [0, 12], 20, 0.6)).toBe(0)
+  })
+
+  it('stays low, near or far, where it would stand between the viewer and the rooms', () => {
+    expect(hallCuts({}, 764, 760, 12)).toEqual({ low: 764.62, top: 772.5 })
+    const theatre = hallCuts({ mapTop: 5 }, 764, 760, 12)
+    expect(theatre).toEqual({ low: 765, top: 765 })
+    // Never lower than the walls that the floor is drawn with.
+    expect(hallCuts({ mapTop: 1 }, 764, 760, 12).top).toBe(764.62)
+    // The walls round the stage of the Canfor Theatre, and the one behind its back row.
+    expect(halls.filter(({ mapTop }) => mapTop).map(({ id }) => id)).toEqual(['canfor-theatre', 'back-canfor-theatre'])
   })
 
   it('finds the camera from its projection', () => {

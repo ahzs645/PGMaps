@@ -2,13 +2,14 @@
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
 import { runCooperatively } from '@/lib/cooperative'
+import { notAsked } from '@/lib/state/reads'
 import { toolRuntime } from '@/lib/state/runtime'
 import { fitCampus, original } from '../alignment'
 import type { Floor } from '../campus'
 import type { FacilityLevel } from '../facilityRoutes'
 import { readPlan } from '../floorPlan'
 import { planExits } from '../floorPlanSource'
-import { floorOnMap } from '../floorOnMap'
+import { floorOnMap, type FloorOnMap } from '../floorOnMap'
 import { facilityFloorScene, mainFloorSteps, venueFrame, venueOf, type Storey } from '../mapFloors'
 import { campusAtom, floorAtom, interiorAtom } from './web'
 
@@ -46,6 +47,8 @@ export const storeyPlanAtom = Atom.family((storey: Storey) =>
     .pipe(Atom.withLabel('indoor-maps:storey-plan')),
 )
 
+/** For someone outdoors, who is on no floor. */
+export const floorOnMapIdle = notAsked<FloorOnMap, Error>('indoor-maps:floor-on-map-idle')
 /** The same on the map. It is kept, as one goes from floor to floor and back. */
 export const floorOnMapAtom = Atom.family((storey: Storey) =>
   toolRuntime

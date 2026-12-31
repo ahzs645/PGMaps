@@ -130,6 +130,11 @@ export interface Hall {
   shows?: Theatre[]
   /** For the map: low enough to stand whole from everywhere. */
   whole?: boolean
+  /**
+   * For the map: how high over Floor 1 it ever shows. A hall of many metres would stand between the viewer and the rooms
+   * behind it, whose names show through. It is cut there from near and from far.
+   */
+  mapTop?: number
   /** Not on the map, where it would hide what is under it. */
   walkOnly?: boolean
   /** Steps of the drawing that stand higher: within `area`, what the drawing has at the first height is at the second. */

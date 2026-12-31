@@ -12,6 +12,7 @@ import { outdoorRoute, pathsShown } from './outdoorVisibility'
 import type { Theatre } from './hallFrames'
 import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
+import { TheatreChoice } from './TheatreSeats'
 import { CampusGround, CampusModel } from './CampusModel'
 import { LOWEST_ROAD } from './creekNames'
 import { campusThen, PLANNED } from './campusHistory'
@@ -995,6 +996,7 @@ export default function CityMap({
               <div className="relative z-10 order-first">
                 <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase}>
                   <BuildingLookChoice />
+                  <TheatreChoice />
                   {!editorView && <StandingChoice />}
                 </MapBasemapControl>
               </div>

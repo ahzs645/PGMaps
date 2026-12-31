@@ -16,20 +16,16 @@ import { MapKeyboardPlacement, MapSketchDraft } from '@/components/ui/map-sketch
 import { MapTurnHandle } from '@/components/ui/map-turn-handle'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { HoverCardsOverTheEdge } from '@/components/ui/over-the-edge'
-import { useRead } from '@/lib/state/web/hooks'
 import { appendSketchPoint, canFinishSketch, removeSketchVertex } from '@/lib/geo/mapSketch'
 import { viewerArcPoint, viewerConeFeatures } from '@/lib/geo/viewerCone'
 import { sweepOf } from '@/lib/photoMatching/photoPose'
 import type { MapLayersOverlay } from '@/components/ui/map'
-import { BuildingNumbers } from '../BuildingNumbers'
 import { CampusRoads } from '../CampusRoads'
 import { FloorRooms } from '../FloorRooms'
-import { siteToMap } from '../campusSite'
+import { BuildingSigns, MapBuildings } from '../MapBuildings'
 import type { Storey } from '../mapFloors'
-import { campusSiteAtom } from '../state/web'
 import { useDark } from '../useDark'
 import { useBuildingNames, useBuildingNumbers, useFloorRooms } from './useBuildingNumbers'
-import { buildingPlaces } from './handPlacing'
 import { floorOf, levelName, placeOf, stateOf, states, type LibraryPhoto } from './library'
 import { stateColours, type PhotoColours } from './colourings'
 import type { Picking } from './ThingForm'
@@ -75,49 +71,6 @@ const ring = (at: Place, metres: number, properties = {}): GeoJSON.Feature<GeoJS
   properties,
   geometry: { type: 'Polygon', coordinates: [Array.from({ length: 73 }, (_, i) => across(at, i * 5, metres))] },
 })
-
-function Buildings({ dark }: { dark: boolean }) {
-  const { data: site } = useRead(campusSiteAtom)
-  const data = useMemo(
-    () =>
-      site &&
-      collection(
-        site.buildings.map(({ id, parts }) => ({
-          type: 'Feature' as const,
-          properties: { id },
-          geometry: {
-            type: 'MultiPolygon' as const,
-            coordinates: parts.map((part) => part.map((ring) => ring.map((at) => siteToMap(site, at)))),
-          },
-        })),
-      ),
-    [site],
-  )
-  return (
-    data && (
-      <MapFillLayer
-        data={data}
-        layerOrder={8}
-        fillColor={dark ? '#334155' : '#e2e2df'}
-        fillOpacity={0.9}
-        lineColor={dark ? '#64748b' : '#a3a3a0'}
-        lineWidth={1}
-        interactive={false}
-      />
-    )
-  )
-}
-
-/** Signs only: a click on one is a click on the building under it. */
-function Numbers({ names, placing }: { names: boolean; placing: boolean }) {
-  const { data: site } = useRead(campusSiteAtom)
-  const numbers = useMemo(() => site && buildingPlaces(site), [site])
-  return (
-    numbers && (
-      <BuildingNumbers numbers={numbers} names={names ? 'room' : 'hover'} cursor={placing ? 'crosshair' : undefined} />
-    )
-  )
-}
 
 function Clicks({ onPlace }: { onPlace: (at: { lng: number; lat: number }) => void }) {
   const { map, isLoaded } = useMap()
@@ -452,11 +405,11 @@ export function PhotoLibraryMap({
       {base === 'map' && (
         <>
           <CampusRoads dark={dark} real={false} />
-          <Buildings dark={dark} />
+          <MapBuildings dark={dark} />
         </>
       )}
       {storey && withRooms && <FloorRooms storey={storey} dark={dark} />}
-      {numbered && <Numbers names={withNames} placing={placing} />}
+      {numbered && <BuildingSigns names={withNames} cursor={placing ? 'crosshair' : undefined} />}
       {looked && (
         <MapFillLayer
           data={looked}

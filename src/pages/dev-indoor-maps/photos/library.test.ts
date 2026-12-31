@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cameraCase } from '@/lib/photoMatching/matchedCamera'
-import { worthComparing } from './alike'
+import { inReach, worthComparing } from './alike'
 import {
   BY_PHONE,
   byTime,
@@ -96,10 +96,31 @@ it('compares a photo with the matched ones near it, on its side of the walls', (
   })
   const asked: LibraryPhoto = { id: 'x', name: 'x', phone: { lng: camera.lng, lat: camera.lat, error: 10 } }
   const among = [at('far', 90, 'outdoors'), at('near', 65, 'outdoors'), at('inside', 5, '1'), at('x', 0, 'outdoors')]
-  const ids = (one: LibraryPhoto) => worthComparing(one, among).map(({ photo }) => photo.id)
+  const ids = (one: LibraryPhoto) => inReach(one, among).map((near) => near.one.photo.id)
   expect(ids(asked)).toEqual(['inside', 'near'])
   expect(ids({ ...asked, level: 'outdoors' })).toEqual(['near'])
   expect(ids({ id: 'y', name: 'y' })).toHaveLength(4)
+})
+
+it('takes the likeliest of those in reach, not just the nearest', () => {
+  const at = (id: string, north: number, level: LibraryPhoto['level'], check: LibraryPhoto['check'] = 'good') => ({
+    photo: { id, name: id, level, check, camera: { ...camera, lat: camera.lat + north / 110574 } },
+  })
+  const asked: LibraryPhoto = { id: 'x', name: 'x', level: '2', phone: { lng: camera.lng, lat: camera.lat } }
+  const crowd = Array.from({ length: 60 }, (_, i) => at(`crowd ${i}`, 1 + i / 10, '1'))
+  const among = [...crowd, at('own floor', 12, '2'), at('looks the same', 30, '1'), at('rough', 12, '2', 'rough')]
+  const like = ({ photo: { id } }: (typeof among)[number]) => (id === 'looks the same' ? 0.6 : 0.2)
+  const ids = (one: LibraryPhoto) => worthComparing(one, inReach(one, among), like).map(({ photo }) => photo.id)
+  const got = ids(asked)
+  expect(got).toHaveLength(40)
+  expect(got[0]).toBe('looks the same')
+  expect(got).toContain('own floor')
+  // One that no camera can be worked out from has to be nearer, or more alike.
+  expect(got).not.toContain('rough')
+  // With the floor not known, its photos are no likelier than the others.
+  expect(ids({ ...asked, level: undefined })).not.toContain('own floor')
+  // Of one with no place, a few that are only rough are looked at too: they tell about where it is.
+  expect(ids({ id: 'y', name: 'y', level: '2' })).toEqual(expect.arrayContaining(['own floor', 'rough']))
 })
 
 describe('the library file', () => {

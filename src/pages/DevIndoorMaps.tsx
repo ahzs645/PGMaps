@@ -126,7 +126,7 @@ import { campusHistoryAtom, campusHistoryIdle } from './dev-indoor-maps/state/hi
 import { FIRST_YEAR } from './dev-indoor-maps/campusHistory'
 import { useAtomValue } from '@effect/atom-react'
 import { placeToolAtom } from './dev-indoor-maps/state/placeTool'
-import { buildingLookAtom } from './dev-indoor-maps/state/buildingLook'
+import { theatreAtom } from './dev-indoor-maps/state/theatre'
 import { labelsOffAtom } from './dev-indoor-maps/state/mapLabels'
 import { LabelChoice } from './dev-indoor-maps/LabelChoice'
 import { SharePlace } from './dev-indoor-maps/SharePlace'
@@ -161,17 +161,15 @@ import { distanceText, type XY } from './dev-indoor-maps/walking'
 import { joinProfiles, walkProfile } from './dev-indoor-maps/campusGround'
 import { WalkSlope } from './dev-indoor-maps/WalkSlope'
 import { TrailPanel, useTrailPlanner } from './dev-indoor-maps/TrailPlanner'
-import type { Theatre } from './dev-indoor-maps/hallFrames'
 import {
   indoorMap,
   indoorViews,
   pathDetail,
   pathTypes,
   quickSearches,
-  seatedFloors,
   type QuickSearch,
 } from './dev-indoor-maps/presentation'
-import { TheatreSeats } from './dev-indoor-maps/TheatreSeats'
+import { TheatreChoice } from './dev-indoor-maps/TheatreSeats'
 import type { Aim, Seen } from './dev-indoor-maps/CityMap'
 import { fifthBuilding, fifthCentres, type FifthBuilding } from './dev-indoor-maps/fifthFloor'
 import type { Storeys } from './dev-indoor-maps/FloorLayers'
@@ -832,8 +830,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const inEditor = editor === 'offices' && !asVisitor && !(opened && 'person' in opened)
   const [takeRoom, setTakeRoom] = useState<(place: OfficePlace) => boolean>()
   const [status, setStatus] = useState<Status>('outline')
-  const [theatreShows, setTheatreShows] = useState<Theatre>('flat')
-  const buildingLook = useAtomValue(buildingLookAtom)
+  const theatreShows = useAtomValue(theatreAtom)
   const [doors, setDoors] = useState<DoorDisplay>({ showRooms: true, framePassages: true })
   const [vestibuleMode, setVestibuleMode] = useState<VestibuleMode>('plan')
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
@@ -2409,14 +2406,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       {(theatre || !routing) && (
         <SidebarSection className="space-y-2">
           {theatre && (
-            <ToggleRow
-              label="Show theatre steps"
-              active={theatreShows !== 'flat'}
-              onClick={() => setTheatreShows(theatreShows === 'flat' ? 'steps' : 'flat')}
-            />
-          )}
-          {theatre && buildingLook === 'real' && seatedFloors.has(here) && (
-            <TheatreSeats value={theatreShows} onChange={setTheatreShows} />
+            // The same choice as in the Basemap menu.
+            <TheatreChoice />
           )}
           {!routing && (
             <ToggleRow

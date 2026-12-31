@@ -151,7 +151,14 @@ export function CampusPhotoCompare({
   const scene: PhotoScene = {
     // The plain one is there at once, and stays until the other is built.
     view: !pose ? null : real?.picture ? (
-      <ModelView picture={real.picture} engine={real.engine} pose={pose} indoors={real.indoors} light={sunlight} />
+      <ModelView
+        picture={real.picture}
+        engine={real.engine}
+        pose={pose}
+        indoors={real.indoors}
+        light={sunlight}
+        theatre={view.settings.theatre}
+      />
     ) : (
       <Projection pose={pose} model={model} status={setEngine} />
     ),
@@ -232,7 +239,15 @@ export function CampusPhotoCompare({
               </SelectContent>
             </Select>
           )}
-          {real && <ModelViewOptions model={view} time={time} indoors={!!floor} trouble={real.engineTrouble} />}
+          {real && (
+            <ModelViewOptions
+              model={view}
+              time={time}
+              indoors={!!floor}
+              rooms={real.indoors}
+              trouble={real.engineTrouble}
+            />
+          )}
           {real?.note && <span role="status">{real.note}</span>}
           {mode === 'edges' &&
             (result ? (

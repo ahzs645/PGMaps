@@ -8,6 +8,7 @@ import { useElementSize } from '@/hooks/useElementSize'
 import type { EnginePlan } from '@/lib/engines/chooseEngine'
 import type { ResolvedLight } from '@/lib/engines/conditions'
 import { frameOver, photoCamera, photoFrame, type Camera } from '../campusPhoto'
+import type { Theatre } from '../hallFrames'
 import type { Storey } from '../mapFloors'
 import { createEngineStage } from './engineStage'
 import type { Indoors } from './indoor.worker'
@@ -139,6 +140,7 @@ export function ModelView({
   indoors,
   month,
   light,
+  theatre = MODEL_SETTINGS.theatre,
   hung,
 }: {
   picture: ModelPicture
@@ -149,6 +151,8 @@ export function ModelView({
   /** When the photo is from, 1 to 12, for what is only out for part of the year. */
   month?: number
   light: ResolvedLight
+  /** Whether the lecture theatre's seats show, and their tables open. */
+  theatre?: Theatre
   /** Photos that hang in it. An engine does not have them. */
   hung?: readonly HungPhoto[]
 }) {
@@ -179,6 +183,7 @@ export function ModelView({
     const [x, z] = metres.at([pose.lng, pose.lat])
     const looking = { eye: [x, pose.altitudeMeters, z], bearing: pose.bearing, pitch: pose.pitch } as const
     stage.show(indoors)
+    stage.theatre(theatre)
     stage.season(month)
     stage.size(width, height, Math.min(window.devicePixelRatio, 2), camera.verticalFovDegrees)
     stage.draw({ ...looking, eye: [...looking.eye] })
@@ -187,6 +192,6 @@ export function ModelView({
     draw()
     const timer = window.setInterval(draw, STILL)
     return () => window.clearInterval(timer)
-  }, [picture, engineStage, pose, camera, indoors, month, light, width, height, hung, pictures])
+  }, [picture, engineStage, pose, camera, indoors, month, light, theatre, width, height, hung, pictures])
   return <div ref={host} className="pointer-events-none absolute" style={frameOver(frame, pose.roll)} />
 }

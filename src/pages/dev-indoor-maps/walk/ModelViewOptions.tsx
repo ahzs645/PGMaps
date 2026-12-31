@@ -6,6 +6,9 @@ import { ConditionsFields } from '@/components/ui/light-conditions'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { lightAt } from '@/lib/engines/conditions'
+import { TheatreSeats } from '../TheatreSeats'
+import type { Indoors } from './indoor.worker'
+import { hasSeats } from './seats'
 import { WALK_ENGINES, WALK_LIGHT_NAME, WALK_OWN_PICTURE } from './engines'
 import { CAMPUS, lightOfTime, modelLights, type ModelLight } from './modelSettings'
 import type { ModelSettingsInUse } from './useModelSettings'
@@ -14,13 +17,17 @@ export function ModelViewOptions({
   model: { settings, change, plan },
   time,
   indoors,
+  rooms,
   trouble,
   className,
 }: {
   model: ModelSettingsInUse
   /** When the photo was taken, as its record has it. */
   time?: string
+  /** Taken in a room. */
   indoors: boolean
+  /** The floor it was taken on, once it is made. */
+  rooms?: Indoors
   /** Why the engine does not draw, though it was asked to. */
   trouble?: string
   className?: string
@@ -69,6 +76,11 @@ export function ModelViewOptions({
             pageLightLabel={WALK_LIGHT_NAME}
             place={CAMPUS}
           />
+        )}
+        {rooms && hasSeats(rooms.parts) && (
+          <div className="space-y-1.5">
+            <TheatreSeats value={settings.theatre} onChange={(theatre) => change({ theatre })} />
+          </div>
         )}
         <div className="space-y-1">
           <SelectField

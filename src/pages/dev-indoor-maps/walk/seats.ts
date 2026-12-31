@@ -20,6 +20,9 @@ export const seatPart = (when: readonly Theatre[]) =>
 export const seatShows = (part: string, theatre: Theatre) =>
   !(part in shows) || (shows[part as SeatPart] as readonly Theatre[]).includes(theatre)
 
+/** Whether a floor has a theatre with seats. */
+export const hasSeats = (parts: readonly { id: string }[]) => parts.some(({ id }) => id === 'seats')
+
 /** Whether a seat's table is open. `turned` are the seats whose table is not as all of them are. */
 export const tableOpen = (theatre: Theatre, turned: ReadonlySet<number>, seat: number) =>
   (theatre === 'tablets') !== turned.has(seat)

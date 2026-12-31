@@ -63,7 +63,15 @@ import { useLineFit } from './closer/useLineFit'
 import { useRun } from './closer/useRun'
 import { FixForm } from './FixForm'
 import type { Share } from './fixes'
-import { cameraOf, floorOf, monthOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
+import {
+  cameraOf,
+  floorOf,
+  monthOf,
+  stateOf,
+  states,
+  type LibraryPhoto,
+  type PhotoCamera as LibraryCamera,
+} from './library'
 import { photoFile } from './libraryStore'
 import {
   isOutdoors,
@@ -465,7 +473,14 @@ export function BesideModel({
     return () => nowInUse(undefined)
   }, [picture, indoors, outdoorLines, inside, light])
   const scene: PhotoScene = {
-    view: pose && picture ? <ModelView {...{ picture, engine, pose, indoors, light }} month={monthOf(photo)} /> : null,
+    view:
+      pose && picture ? (
+        <ModelView
+          {...{ picture, engine, pose, indoors, light }}
+          theatre={view.settings.theatre}
+          month={monthOf(photo)}
+        />
+      ) : null,
     live: !!pano && !lining,
     camera: pose,
     turn: pano || !locked ? turn : undefined,
@@ -529,7 +544,7 @@ export function BesideModel({
         : pano
           ? 'Drag either picture to look around. The model turns with you.'
           : held
-            ? 'A person checked this place, so it does not turn.'
+            ? `The model stands where the photo is on the map. ${photo.check === 'checked' ? 'A person checked this place.' : `${states[stateOf(photo)]}: no person has checked it.`}`
             : locked
               ? `The model stands where the photo is on the map.${onEditing ? ' Edit place lets you move and turn it.' : ''}`
               : touch
@@ -556,7 +571,9 @@ export function BesideModel({
           disabled={held}
           title={
             held
-              ? 'A person checked this place. Take that tick back to change it.'
+              ? photo.check === 'checked'
+                ? 'A person checked this place. Take that tick back to change it.'
+                : 'It can be changed when the page is done with what it is doing.'
               : 'Move and turn the photo on the map and beside the model. Until then nothing moves it.'
           }
           onClick={() => onEditing(!editing)}
@@ -574,6 +591,7 @@ export function BesideModel({
           model={view}
           time={photo.time}
           indoors={!!floor}
+          rooms={indoors}
           trouble={engineTrouble}
           className={inPane ? 'max-md:hidden' : undefined}
         />

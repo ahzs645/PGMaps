@@ -10,7 +10,7 @@ import {
   type FixComment,
   type PhotoFix,
 } from '../../src/pages/dev-indoor-maps/photos/fixes'
-import { sameCamera, type LibraryPhoto, type PhotoCamera } from '../../src/pages/dev-indoor-maps/photos/library'
+import { levels, sameCamera, type LibraryPhoto, type PhotoCamera } from '../../src/pages/dev-indoor-maps/photos/library'
 
 export { moveWords } from '../../src/pages/dev-indoor-maps/photos/agentWork'
 export { fixAbouts, fixLine, fixStates, photosToFix, waitsFor } from '../../src/pages/dev-indoor-maps/photos/fixes'
@@ -75,7 +75,7 @@ export function answered(
   return { ...withCamera(photo, camera, withSaid), how: 'Corrected from a person’s notes' }
 }
 
-/** The record with another camera. How it was is kept with the words, for the page to show it before and after. */
+/** The record with another camera, and another floor where that says one. How it was is kept with the words, for the page to show it before and after. */
 function withCamera(
   photo: LibraryPhoto,
   camera: Record<string, unknown>,
@@ -90,20 +90,28 @@ function withCamera(
   const to = Object.fromEntries(kept) as unknown as PhotoCamera
   const next = withSaid({ moved: { ...(photo.camera && { from: photo.camera }), to } })
   delete next.points
-  return { ...next, camera: to, check: 'rough' }
+  // Somebody could not tell where it was taken once, and now it is known.
+  delete next.cannotPlace
+  const level = camera.level === undefined ? photo.level : levels.find((one) => one === camera.level)
+  if (camera.level !== undefined && !level) throw Error(`A level is one of ${levels.join(', ')}.`)
+  return { ...next, camera: to, check: 'rough', ...(level && { level }) }
 }
 
-type Move = { camera?: Record<string, unknown>; text?: string; how?: string; name?: string }
+type Move = { camera?: Record<string, unknown>; level?: string; text?: string; how?: string; name?: string }
 /**
  * The record of a photo that an agent found a better camera for without being asked. It opens a talk for a person to look
  * at. One that waits for a correction is left alone: that has an answer of its own.
  */
-export function placedByAgent(photo: LibraryPhoto, { camera, text, how, name }: Move, now: string): LibraryPhoto {
+export function placedByAgent(
+  photo: LibraryPhoto,
+  { camera, level, text, how, name }: Move,
+  now: string,
+): LibraryPhoto {
   if (!text?.trim()) throw Error('Say how it was found, as text.')
   if (!camera) throw Error('It has no camera.')
   if (photo.fix?.state === 'open') throw Error('A person asked for a correction of this photo. Use answer.')
   const said = { id: crypto.randomUUID(), by: 'agent' as const, text, ...(name && { name }) }
-  const next = withCamera(photo, camera, (more) => ({
+  const next = withCamera(photo, { ...camera, ...(level && { level }) }, (more) => ({
     ...photo,
     fix: { ...saidIn(photo.fix, { ...said, ...more }, now)!, about: 'camera', state: 'look' },
     changed: now,

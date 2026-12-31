@@ -1025,9 +1025,14 @@ doors of the Canfor Theatre have it.
 the walls round the stage (`canfor-theatre`), the wall behind the back row (`back-`), the aisles with their half steps and
 railings (`steps-`), the roof (`roof-`, `walkOnly`, as it would hide the floor on the map) and the seats (`seats-`, with
 `tablets-` and `desks-` for their tables put away and open). `shows` says with which of `Theatre` each is
-there: `flat`, `steps`, `seats` or `tablets`. The map starts flat; the switches are **Show theatre steps**, **Show theatre
-seats** and **Open all tables**, and the last two need Real materials. The walk has the last two under
-**View**, and starts with the seats.
+there: `flat`, `steps`, `seats` or `tablets`. On the map **Lecture theatres** is in the Basemap menu, and in the Directions panel
+on a floor with a theatre: **Flat**, **Steps** or **Seats**, with **Open all tables**. The seats need Real materials, so without
+them the map shows the steps. It starts with the most that it can show and remembers the choice (`state/theatre.ts`). The walk has
+**Show theatre seats** and **Open all tables** under **View**, and a photo beside the model has them under **Model view**. Both
+start with the seats.
+
+On the map the walls round the stage and behind the back row stay low (`mapTop`, a height over Floor 1). At their full 9 m they
+stood between the viewer and the floor, and its room names showed through them. In the walk they have their full height.
 
 - An `arc` is a block between two arcs round the hall's origin, and a part with `seat` stands on every seat of the hall's
   `seats`. The rows are 1.15 m deep and 0.41 m high, from the plan of the building.
@@ -2204,7 +2209,8 @@ pairs of where the drawing has a place and where it is, in proportion between tw
 draw the stair. Drawn steps that come to one place are gone. Only corners in the drawing's stair colours move.
 `glassRails` lists railings of the drawing that are glass between posts. Along each `line` the drawing's top rail
 stays, and its pickets only at `posts`. Without `posts` the whole railing goes, because the hall has its own. Only
-Real materials does either. A hall can stand on a floor of Building 14 too: its floor is then `14-1`.
+Real materials does either. `mapTop` cuts a hall at one height over Floor 1, from near and from far, for one that would hide the
+rooms behind it. A hall can stand on a floor of Building 14 too: its floor is then `14-1`.
 
 **A hall in the walk.** On the map a hall leaves out what would hide the open floor. Someone inside sees all of its storeys
 from each of them, so the first-person view has its own list of floors for a part, `walk` (`walk/halls.ts`). Without it, `floors`
@@ -2776,7 +2782,7 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    uses the existing 07-252 entrance. This changes no routing data.
 
    The visitor draws the six side ramps of 07-150, 07-152 and 07-158
-   in both theatre modes. Move those faces to **Show theatre steps**.
+   in both theatre modes. Move those faces to **Steps** under **Lecture theatres**.
    In flat mode extend each room top across the aisles to its upper
    entrance. Both parts select the same numbered room. Keep the original
    cell indices for the reviewed partitions and skip the three redundant
@@ -2950,7 +2956,7 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    The flat view meets the rear aisles at 3 m. Carry the warm finish
    round the vertical sides to the edge of the deck. Keep the
    public lounge in the walkway colour and the stairwell separate.
-   **Show theatre steps** replaces the flat tops with the curved rows
+   **Steps** under **Lecture theatres** replaces the flat tops with the curved rows
    shaded by height. The connecting stairs stay visible.
 
 10. The same script rebuilds the facility rooms with `facility_rooms.py`.
@@ -3837,6 +3843,13 @@ from them is used.
 level. `at=lng,lat,bearing` is where, and follows the walker, so the
 address can be shared. Drag to look, W, A, S and D or the arrow keys to
 walk, Shift to run. A phone has a stick for the thumb.
+
+A small map in the corner shows what is round the walker and which way they look (`walk/MiniMap.tsx`). It is a drawing on a canvas,
+as a second live map would take memory from the picture. **View** can leave it out. A click on it, **Go to** or the M key opens the
+large map (`walk/WalkMap.tsx`). Choose a floor or stay outdoors, and click where to stand. A click on a building opens its first
+floor (`walk/teleport.ts`), and **Same spot on** another floor goes straight up or down. The list of places is there too.
+Someone who arrives a step from a wall is turned to where the room is longest (`lookFrom`). The dice button beside **Go to** picks a
+random spot: one time in three outdoors, looking at a building, and otherwise in a room or hall of any floor, clear of the walls.
 
 It draws the same things as the map in Real materials, from the same
 files, so a change to a building, a mark or a path needs no second edit.
@@ -5266,6 +5279,12 @@ place and the collection.
 - **From photos alike:** **Compare with … placed photos** looks for the same things in the photos that have a place
   (`photos/alike.ts`, with the XFeat matcher in a worker). It only suggests. **Use its place** works out the camera, or else
   stands it beside the other photo, and calls it _rough_.
+  - _Which are compared:_ the 40 likeliest within 60 m, by how near they are, whether they are of the same floor, whether a camera can be worked out from
+    them, and how alike they look at a glance. The 40 nearest left out the right ones in 30% of photos when the phone was 10 m off.
+    A noted floor counts for as much as 10 m, and no more: slots kept for it made things worse where it was wrong.
+  - _The camera:_ from the points shared with photos of one floor at a time. The floor that the most points agree on is the photo's, and its note says
+    so where another was noted. Many of the points are wrong, so `photos/cameraAmid.ts` finds the camera that most of them agree with and
+    judges that by the ones that do. A fit that had to suit nine in ten of them refused nearly every photo.
 - **Many at once:** **Not matched yet** on the list counts the photos that have no more than the phone's own place.
   **Compare with matched photos** goes through all that the filters show, in the browser, and gives each one it can a _rough_
   camera. The others stay as they were. **Match the next 12 to the model** opens those taken outdoors on the matching page.

@@ -126,6 +126,21 @@ export const mapToSite = ({ origin, metres }: Pick<CampusSite, 'origin' | 'metre
   (lat - origin[1]) * metres[1],
 ]
 
+/** The outlines of the buildings by longitude and latitude, for a map from above. */
+export const buildingShapes = (
+  site: Pick<CampusSite, 'origin' | 'metres' | 'buildings'>,
+): GeoJSON.FeatureCollection<GeoJSON.MultiPolygon, { id: string }> => ({
+  type: 'FeatureCollection',
+  features: site.buildings.map(({ id, parts }) => ({
+    type: 'Feature',
+    properties: { id },
+    geometry: {
+      type: 'MultiPolygon',
+      coordinates: parts.map((part) => part.map((ring) => ring.map((at) => siteToMap(site, at)))),
+    },
+  })),
+})
+
 /** Metres between two painted stripes. */
 const STRIPE = 0.7
 /** The outline and the slanting stripes of ground where nobody parks, its corners in order round it. */
