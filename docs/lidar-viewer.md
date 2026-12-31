@@ -299,44 +299,33 @@ opening an application is not treated as proof of rendered points.
 
 ## Display and hosting
 
-Web previews are warped to a 3 m Web Mercator display grid. Source downloads
-retain the 1 m UTM grid. A clicked height is labelled as a resampled web-grid
-value. Crown-region colours are categorical and never indicate species.
-Raw points use a display Z translation to place the lowest point at scene zero;
-that is a visual shift, not an elevation/datum conversion.
+Overview images use a 3 m Web Mercator grid. Height readouts distinguish a
+resampled overview from a 1 m source cell. Ground classes and support
+distance are read from the 1 m UTM source grids. Crown colours identify
+regions. Use the Species tool to inspect species estimates.
 
-The workspace fills its host's available height with no document scrolling.
-The map uses the remaining space below the compact header and toolbar, without
-a fixed minimum height. A collapsible 310 px desktop sidebar holds Map,
-Analyze, Stats, Roofs, About and Files tabs; only its content scrolls. On phones the panel
-starts closed and opens into the bottom 42% of the workspace, leaving the map
-visible. Fullscreen uses the same mounted map and observes its resized container.
+On the flat map, the published cloud and selected mesh use a local ground
+origin when available and otherwise use the lowest elevation in the sheet.
+On raised terrain they keep their own elevations. These display choices leave
+the source data unchanged. The [3D Tiles pilot](#export-to-blender-and-preview-3d-tiles)
+has a separate flat-map placement for each patch.
 
-Stats contains processed height, terrain, GeoLibre slope and crown-region PNGs,
-which remain accessible without WebGL. Selecting a preview opens that map layer.
-The native GeoLibre LiDAR control starts collapsed with the original EPT cloud
-streaming. Its toolbar button opens tools on demand; panel dimensions track the
-available map space. Display buttons switch between processed layers and 3D
-points. Crown and roof candidates start enabled.
+Buildings has a resizable sidebar on desktop and a bottom sheet on phones.
+**Analyze** holds the model exports. **Map** controls the display. **Roofs**
+shows height statistics, whole-patch plane diagnostics and a sampled
+terrain and surface profile. **Data** contains terrain confidence, survey
+inspection, previews and downloads. **Methods** explains the analysis.
+See [building inspection](research/lidar-building-inspection.md) for measured
+examples and reconstruction limits.
 
-The Roofs tab inspects every existing roof-like patch with height statistics,
-whole-patch plane diagnostics and a sampled terrain/surface profile. Focus 3D
-points uses a local ground viewing origin. The 3D workflow hides basemaps and
-labels as well as surface/crown overlays. See [building inspection and further
-LiDAR uses](research/lidar-building-inspection.md) for measured examples, exact
-snapshot provenance, reconstruction requirements and tests.
+Open **Layers** to choose **Map**, **Satellite** or **None** and toggle
+**3D terrain**. The shared map uses CARTO styles. Satellite adds Esri imagery.
+See the [basemap review](research/lidar-basemap-review.md) for the study
+area's imagery dates and coverage checks.
 
-Context uses OpenFreeMap vector geometry by default and offers Esri satellite /
-aerial imagery with vector labels. The eye button and opacity slider reveal the
-basemap without hiding candidate features. Presets support canopy, roof and
-ground-support review, and imagery source dates are available at the study-tile
-centre. Switching context preserves the map and LiDAR session. See
-[the research and validation record](research/lidar-basemap-review.md) for sources,
-coverage checks, scientific limits and prioritized follow-on work.
-
-Each of these maps saves as a web page with its grids and returns in it, to read, compare and profile without PGMaps:
-see _Grids and point clouds_ in [saving a map](map-html.md). What each page hands over is in
-`src/pages/dev-lidar/carried.ts`.
+To compare and profile saved grids and returns outside PGMaps, see
+_Grids and point clouds_ in [saving a map](map-html.md). The export for
+each tool is defined in `src/pages/dev-lidar/carried.ts`.
 
 The private Sites host uses the same compiled React entrypoint. Its small Worker
 proxies the two private static tile bundles using server-only service credentials.
@@ -344,20 +333,27 @@ The analysis products are partitioned alongside the existing EPT files to stay
 within Sites' 256 MiB archive input limit. No bypass token is sent to the browser.
 This adapter does not change the PGMaps GitHub Pages production publication.
 
-For the PGMaps browser checks, run `npx playwright test tests/e2e/lidar-workflows.spec.ts`
-with the processed survey in `public/data/lidar-analysis/bc-093g086/`. The tests
-exercise downloads, the 3D Tiles preview, source cells, local and HTTPS blocks,
-and the phone panel. The native assistant test needs a Chromium executable
-with the WebMCP DevTools domain in `PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH`.
-The [map movement checks](map-layer-loading.md#lidar-survey-layers) use
-the development server. The private Sites adapter has separate access checks.
+Each tool loads its analysis snapshots on demand and checks them against
+the published product hashes. See [workflow methods and reproduction](research/lidar-building-inspection.md)
+for canopy openings, 25 m and 50 m plots, proximity to roof patches,
+Roofer LoD2.2 meshes and their classification limits.
 
-The Analyze tab implements canopy-opening screening, 25/50 m plot statistics,
-horizontal elevated-surface proximity to roof patches, and actual Roofer LoD2.2
-meshes with local review notes and exports. Four deep links select workflows.
-Small versioned text snapshots are lazily loaded and checked against served
-product hashes. See [workflow methods and reproduction](research/lidar-building-inspection.md)
-for counts, thresholds, classification limits, all rerun commands and test coverage.
+### Browser checks
+
+Put the processed survey in `public/data/lidar-analysis/bc-093g086/` and run
+the following from the repository root.
+
+```sh
+npx playwright test tests/e2e/lidar-workflows.spec.ts tests/e2e/lidar-import.spec.ts tests/e2e/lidar-restoration.spec.ts --workers=1
+```
+
+These checks cover GLB and ZIP downloads, 3D Tiles, source cells, projection,
+local files, simulated HTTPS range responses, a Rust WKT2 block, the phone
+panel and the handoff to Whitebox. To include native assistant checks, set
+`PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH` to a Chromium executable with the WebMCP
+DevTools domain. Set `PGMAPS_RESTORATION_LAZ` to the original study LAZ for
+the optional full-sheet check. The [map movement checks](map-layer-loading.md#lidar-survey-layers)
+use the development server. The private Sites adapter has separate access checks.
 
 ## Primary references
 
@@ -385,8 +381,16 @@ selector keeps navigation compact, with legends visible below the map.
 
 The tree workflow keeps map and profile visible together, with top/3D views, thin slices, original-return picking, persistent comparisons, reversible point-group review/editing and native GeoLibre transects. The Methods tab compares twelve actual watershed/lidR/PointTree runs on three buffered plots with preserved unassigned returns and source-bound exports. See [the inspector guide](research/lidar-linked-tree-inspector.md) and [benchmark methods/results](research/lidar-segmentation-benchmarks.md).
 
-The linked-inspector implementation now has a repeatable real-source Chromium acceptance check (`npm run lidar:inspector:browser`). It covers actual pointer picking, PNG download, saved review/comparisons, method switching, GeoLibre transect drawing, and desktop/phone viewport bounds. This supersedes earlier browser-tool availability limits for those paths; it does not validate forest/building identity or field accuracy.
+The [earlier workspace checks](research/lidar-tool-workspaces.md) describe
+the original six tools. `npm run lidar:inspector:browser` expects that layout,
+the standalone build and a local EPT copy. Use the [current browser checks](#browser-checks)
+for the survey and model workflows.
 
 ## Focused tool routes
 
-`/dev/lidar/` now opens a tool library with separate canopy, trees, forestry, species, buildings and transects workspaces. The shared map stays mounted, and the tool switcher preserves map context and remembers each tool’s analysis. Old `?view=…` links continue to resolve. [Routing, module ownership, state behavior and hosting checks](research/lidar-tool-workspaces.md) describe how to maintain and extend the tool set. Native transects now have their own route rather than a tab inside the tree inspector.
+Open [the LiDAR library](https://pgmaps.ahmadjalil.com/dev/lidar/) to switch tools.
+
+- In [Buildings](https://pgmaps.ahmadjalil.com/dev/lidar/buildings/), choose **Analyze → 3D models** for GLBs and 3D Tiles or **Data** for ground classes and survey inspection.
+- [Import & data](https://pgmaps.ahmadjalil.com/dev/lidar/data/) opens regional COPC indexes and offers optional WebMCP access for imported surveys.
+- [Road restoration](https://pgmaps.ahmadjalil.com/dev/lidar/restoration/) maps ground classes from local classified LAS or LAZ files.
+- [Terrain & watersheds](https://pgmaps.ahmadjalil.com/dev/lidar/terrain/) runs Whitebox on a DEM.

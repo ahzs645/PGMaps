@@ -211,8 +211,8 @@ export function LidarMethods({ summary }: { summary: AnalysisSummary }) {
             ground is a canopy-height proxy; structures remain.
           </p>
           <p>
-            Web previews use a resampled 3 m grid; downloads retain the 1 m UTM grid. Point-cloud scene Z is shifted for
-            viewing; source elevations are retained.
+            Overview images use a resampled 3 m grid. Source downloads retain the 1 m UTM grid. The flat map shifts
+            points to a viewing origin. On 3D terrain the points use their source elevations.
           </p>
         </div>
       </SidebarSection>
