@@ -1,23 +1,22 @@
 /** The receipt: what the trip comes to, by how sure each amount is, by day and for other numbers of people. */
-import { Download } from 'lucide-react'
+import { ChevronRight, ExternalLink, ReceiptText } from 'lucide-react'
+import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
+import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
-import { downloadBlob } from '@/lib/download'
-import { alsoIn, readAlso, shown } from '@/lib/tripOptions/currency'
+import { TextButton } from '@/components/ui/text-button'
+import { shown } from '@/lib/tripOptions/currency'
 import { setAssumption, setParty } from '@/lib/tripOptions/edits'
-import { packageName } from '@/lib/tripOptions/files'
 import { shortDate } from '@/lib/tripOptions/format'
 import type { TripOptions } from '@/lib/tripOptions/model'
 import {
   STATUS_WORDS,
+  categoryLines,
   comparePartySizes,
-  receiptCsv,
   shareWords,
   unitsInWords,
-  type LineStatus,
   type Receipt,
   type ReceiptLine,
 } from '@/lib/tripOptions/receipt'
@@ -25,29 +24,52 @@ import { groupsOf, sharingWords } from '@/lib/tripOptions/party'
 import type { ResolvedTrip } from '@/lib/tripOptions/resolve'
 import { cn } from '@/lib/utils'
 import { DraftField } from '../trips/DraftField'
-import type { DailyRates } from '@/lib/tripOptions/web/useDailyRates'
-import { Rates } from './CurrencyControls'
 import { NoteList } from './NoteList'
-import { ExternalLinks, YOU, plural, type Edit } from './shared'
+import { ReceiptBar } from './ReceiptBar'
+import { TONE, whenWords } from './receiptWords'
+import { YOU, plural, type Edit } from './shared'
 
 const number = (text: string) =>
   text.trim() && Number.isFinite(Number(text)) && Number(text) >= 0 ? Number(text) : null
 
-const TONE: Record<LineStatus, 'success' | 'info' | 'warning' | undefined> = {
-  paid: 'success',
-  part: 'info',
-  seen: undefined,
-  estimate: 'warning',
-}
-
 /** Costs line by line, each saying whether it is paid, a price somebody saw or a guess. */
-export function ReceiptLines({ trip, lines }: { trip: TripOptions; lines: ReceiptLine[] }) {
+export function ReceiptLines({
+  trip,
+  lines,
+  onDecision,
+}: {
+  trip: TripOptions
+  lines: ReceiptLine[]
+  /** Open what a line is the price of. */
+  onDecision: (id: string) => void
+}) {
   return (
     <ul className="space-y-1.5">
       {lines.map((line, index) => (
         <li key={index} className="flex items-baseline justify-between gap-3">
           <span className="min-w-0">
-            {line.link ? (
+            {line.decision ? (
+              <>
+                <button
+                  type="button"
+                  className="text-left underline-offset-2 hover:underline"
+                  onClick={() => onDecision(line.decision ?? '')}
+                >
+                  {line.label}
+                </button>
+                {line.link && (
+                  <a
+                    href={line.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Open the page of ${line.label}`}
+                    className="ml-1 inline-block align-middle text-muted-foreground hover:text-foreground"
+                  >
+                    <ExternalLink className="size-3" aria-hidden />
+                  </a>
+                )}
+              </>
+            ) : line.link ? (
               <a href={line.link} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
                 {line.label}
               </a>
@@ -69,130 +91,114 @@ export function ReceiptLines({ trip, lines }: { trip: TripOptions; lines: Receip
   )
 }
 
+/** The receipt in short. Every line of it is in the whole bill, and the rest of the page is folded away. */
 export function ReceiptPanel({
   trip,
   now,
   receipt,
-  daily,
+  onDecision,
+  onDay,
+  onBill,
   edit,
 }: {
   trip: TripOptions
   now: ResolvedTrip
   receipt: Receipt
-  daily: DailyRates
+  onDecision: (id: string) => void
+  onDay: (day: number) => void
+  onBill: () => void
   edit: Edit
 }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const [reserving, setReserving] = useState(false)
   const cash = (amount: number) => shown(trip, amount)
-  const rows: [string, number, ('strong' | 'part')?][] = [
-    ...now.categories.map(({ category, total }): [string, number] => [category, total]),
-    ['Estimated total', receipt.total, 'strong'],
-    ['Paid', receipt.paid, 'part'],
-    ['To pay, price seen', receipt.seen, 'part'],
-    ['To pay, estimate', receipt.estimated, 'part'],
-    ['Reserve', receipt.reserve],
-    ['Total with reserve', receipt.withReserve, 'strong'],
-  ]
-  const also = alsoIn(trip)
-  const saveCsv = () =>
-    downloadBlob(
-      new Blob(['\ufeff' + receiptCsv(trip)], { type: 'text/csv' }),
-      packageName(trip, 'json').replace(/\.json$/, '-receipt.csv'),
-    )
+  const each = [...new Set(receipt.shares.map(({ perPerson }) => cash(perPerson)))].reverse()
+  const notes = trip.work.notes.length
+  const total = 'flex items-baseline justify-between gap-3 tabular-nums'
   return (
     <>
       <SidebarSection
         title="Receipt"
-        subtitle={`For ${plural(receipt.party, 'person', 'people')}${
-          trip.checked ? `, prices seen ${trip.checked} for ${trip.party}` : ''
-        }`}
+        subtitle={[plural(receipt.party, 'person', 'people'), trip.checked && `prices seen ${shortDate(trip.checked)}`]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
-          <Button size="xs" variant="outline" onClick={saveCsv}>
-            <Download aria-hidden /> CSV
+          <Button size="xs" variant="outline" onClick={onBill}>
+            <ReceiptText aria-hidden /> Whole bill
           </Button>
         }
       >
-        <div className="space-y-4 text-xs">
-          <table className="w-full tabular-nums">
-            <tbody>
-              {rows.map(([label, amount, look]) => (
-                <tr
-                  key={label}
-                  className={cn(
-                    look === 'strong' ? 'border-t font-semibold' : 'font-normal',
-                    look === 'part' && 'text-muted-foreground',
-                  )}
-                >
-                  <th scope="row" className={cn('py-1 text-left [font-weight:inherit]', look === 'part' && 'pl-3')}>
-                    {label}
-                  </th>
-                  <td className="py-1 text-right">{cash(amount)}</td>
-                  {also && (
-                    <td className="py-1 pl-3 text-right text-muted-foreground">{readAlso(trip, amount, also)}</td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Shares trip={trip} receipt={receipt} />
-          <div className="grid grid-cols-2 gap-2">
-            <FormField label={`Reserve (${trip.currency})`}>
-              <DraftField
-                className={FORM_INPUT_CLASS}
-                inputMode="decimal"
-                value={String(now.reserve)}
-                onCommit={(text) => {
-                  const reserve = number(text)
-                  if (reserve !== null) void edit((t) => setAssumption(t, { reserve }, YOU))
-                }}
-              />
-            </FormField>
+        <div className="space-y-3 text-xs">
+          <ReceiptBar trip={trip} receipt={receipt} />
+          <ul>
+            {now.categories.map(({ category, total: amount }) => {
+              const shownIn = open === category
+              return (
+                <li key={category}>
+                  <button
+                    type="button"
+                    aria-expanded={shownIn}
+                    aria-label={category}
+                    className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted touch:py-3"
+                    onClick={() => setOpen(shownIn ? null : category)}
+                  >
+                    <span className="min-w-0 flex-1 font-medium">{category}</span>
+                    <span className="tabular-nums">{cash(amount)}</span>
+                    <ChevronRight
+                      className={cn('size-4 text-muted-foreground transition-transform', shownIn && 'rotate-90')}
+                      aria-hidden
+                    />
+                  </button>
+                  {shownIn && <Category {...{ trip, receipt, onDecision, onDay }} name={category} />}
+                </li>
+              )
+            })}
+          </ul>
+          <div className="space-y-1 border-t pt-2">
+            <p className={cn(total, 'font-semibold')}>
+              <span>{receipt.estimated > 0 ? 'Estimated total' : 'Total'}</span>
+              <span>{cash(receipt.total)}</span>
+            </p>
+            {reserving ? (
+              <FormField label={`Kept in reserve, ${trip.currency}`}>
+                <DraftField
+                  autoFocus
+                  className={FORM_INPUT_CLASS}
+                  inputMode="decimal"
+                  value={String(now.reserve)}
+                  onCommit={(text) => {
+                    const reserve = number(text)
+                    if (reserve !== null) void edit((t) => setAssumption(t, { reserve }, YOU))
+                    setReserving(false)
+                  }}
+                />
+              </FormField>
+            ) : (
+              <p className={cn(total, 'text-muted-foreground')}>
+                <span>
+                  {receipt.reserve ? `With ${cash(receipt.reserve)} in reserve` : 'Nothing in reserve'}{' '}
+                  <TextButton tone="primary" className="ml-1" onClick={() => setReserving(true)}>
+                    Change
+                  </TextButton>
+                </span>
+                {receipt.reserve > 0 && <span>{cash(receipt.withReserve)}</span>}
+              </p>
+            )}
           </div>
         </div>
       </SidebarSection>
-      <SidebarSection title="Cost by day" subtitle="Each stay is spread over its nights.">
-        <div className="text-xs">
-          {receipt.days.map((day, at) => (
-            <DisclosureRow
-              key={day.index ?? 'other'}
-              title={
-                day.index === null ? 'Any day' : `Day ${day.index + 1}${day.date ? ` · ${shortDate(day.date)}` : ''}`
-              }
-              summary={cash(day.total)}
-            >
-              {day.lines.length ? (
-                <div className="space-y-2">
-                  {day.title && <p className="font-medium">{day.title}</p>}
-                  <ReceiptLines lines={day.lines} trip={trip} />
-                  <p className="border-t pt-1.5 text-muted-foreground">
-                    {receipt.shares
-                      .map(({ size, days }) => `${shareWords(size)}${size > 1 ? ', each' : ''} ${cash(days[at])}`)
-                      .join(' · ')}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {[
-                      day.paid > 0 && `${cash(day.paid)} paid`,
-                      day.seen > 0 && `${cash(day.seen)} at prices seen`,
-                      day.estimated > 0 && `${cash(day.estimated)} estimated`,
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-muted-foreground">No costs.</p>
-              )}
-            </DisclosureRow>
-          ))}
-        </div>
-      </SidebarSection>
-      <Rates trip={trip} daily={daily} edit={edit} />
-      <GroupSizes trip={trip} edit={edit} />
-      <SidebarSection title="Notes">
-        <NoteList trip={trip} edit={edit} />
-      </SidebarSection>
       <SidebarSection>
-        <div className="space-y-2">
-          <DisclosureCard title="Changes" summary={trip.work.log.length ? String(trip.work.log.length) : 'None yet'}>
+        <div className="-my-2 divide-y text-xs">
+          <DisclosureRow title="For each person" summary={each.join(' to ')}>
+            <Shares trip={trip} receipt={receipt} />
+          </DisclosureRow>
+          <DisclosureRow title="Other group sizes" summary="More or fewer people">
+            <GroupSizes trip={trip} edit={edit} />
+          </DisclosureRow>
+          <DisclosureRow title="Notes" summary={notes ? String(notes) : 'None yet'}>
+            <NoteList trip={trip} edit={edit} />
+          </DisclosureRow>
+          <DisclosureRow title="Changes" summary={trip.work.log.length ? String(trip.work.log.length) : 'None yet'}>
             <ul className="space-y-1.5">
               {[...trip.work.log].reverse().map((entry, index) => (
                 <li key={index}>
@@ -205,15 +211,64 @@ export function ReceiptPanel({
                 </li>
               ))}
             </ul>
-          </DisclosureCard>
-          {!!trip.sources.length && (
-            <DisclosureCard title="Sources" summary={String(trip.sources.length)}>
-              <ExternalLinks links={trip.sources} />
-            </DisclosureCard>
-          )}
+          </DisclosureRow>
         </div>
       </SidebarSection>
     </>
+  )
+}
+
+/** What a category is made of, each opening what it is the price of or the day it falls on. */
+function Category({
+  trip,
+  receipt,
+  name,
+  onDecision,
+  onDay,
+}: {
+  trip: TripOptions
+  receipt: Receipt
+  name: string
+  onDecision: (id: string) => void
+  onDay: (day: number) => void
+}) {
+  return (
+    <ul className="pb-2">
+      {categoryLines(receipt, name).map((line) => {
+        const { label, amount, days, decision, status } = line
+        const open = decision ? () => onDecision(decision) : days.length === 1 ? () => onDay(days[0]) : undefined
+        // "Hotel · room · terms": the name is enough here, and the whole bill has the rest.
+        const [title, ...rest] = label.split(' · ')
+        const words = (
+          <>
+            <span className="min-w-0 flex-1" title={label}>
+              <span className="block truncate">{title}</span>
+              <span className="block truncate text-muted-foreground">
+                {[...(decision ? [] : rest), whenWords(receipt, line)].join(' · ')}
+              </span>
+            </span>
+            <span className="shrink-0 text-right">
+              <span className="block tabular-nums">{shown(trip, amount)}</span>
+              <span className={cn('block', status === 'paid' ? 'text-success' : 'text-muted-foreground')}>
+                {STATUS_WORDS[status]}
+              </span>
+            </span>
+          </>
+        )
+        const look = 'flex w-full gap-3 rounded-md px-2 py-1 text-left'
+        return (
+          <li key={`${label}/${decision}/${line.covers}`}>
+            {open ? (
+              <button type="button" className={cn(look, 'hover:bg-muted touch:py-2')} onClick={open}>
+                {words}
+              </button>
+            ) : (
+              <span className={look}>{words}</span>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -240,8 +295,7 @@ function Shares({ trip, receipt }: { trip: TripOptions; receipt: Receipt }) {
   for (const { category, amount } of receipt.days.flatMap(({ lines }) => lines))
     categories.set(category, (categories.get(category) ?? 0) + amount)
   return (
-    <div className="space-y-1.5 border-t pt-3" data-testid="receipt-each">
-      <h3 className="text-sm font-semibold">For each person</h3>
+    <div className="space-y-1.5" data-testid="receipt-each">
       <p className="text-muted-foreground">
         {party > 1 ? `${sharingWords(receipt.groups)}. Rooms are paid by who sleeps in them.` : 'Travelling alone.'}
       </p>
@@ -295,52 +349,50 @@ function GroupSizes({ trip, edit }: { trip: TripOptions; edit: Edit }) {
   const sizes = comparePartySizes(trip)
   const now = groupsOf(trip).join('+')
   return (
-    <SidebarSection title="Other groups" subtitle="The same plan, by how many travel and who shares a room.">
-      <div className="text-xs">
-        <ul className="divide-y">
-          {sizes.map((size) => {
-            const key = size.groups.join('+')
-            return (
-              <li key={key} className="space-y-0.5 py-2 first:pt-0" data-testid={`group-${key}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className={cn('font-medium', key === now && 'font-semibold')}>
-                    {plural(size.party, 'person', 'people')}
-                    {size.party > 1 && `: ${sharingWords(size.groups)}`}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span className="font-semibold tabular-nums">{shown(trip, size.total)}</span>
-                    {key === now ? (
-                      <span className="w-10 text-center text-muted-foreground">Now</span>
-                    ) : (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        className="w-10"
-                        aria-label={`Plan for ${sharingWords(size.groups)}`}
-                        onClick={() => void edit((t) => setParty(t, size.groups, YOU))}
-                      >
-                        Use
-                      </Button>
-                    )}
-                  </span>
-                </div>
-                <p className="text-muted-foreground tabular-nums">
-                  {size.party > 1 &&
-                    size.shares
-                      .map((share) => `${shareWords(share.size)} ${shown(trip, share.perPerson)} each`)
-                      .join(' · ') + ' · '}
-                  {shown(trip, size.perDay)} a day in all
-                </p>
-                {!!size.units.length && <p className="text-muted-foreground">{unitsInWords(size.units)}</p>}
-              </li>
-            )
-          })}
-        </ul>
-        <p className="border-t pt-2 leading-5 text-muted-foreground">
-          Pods are one each. Rooms are counted by how many each sleeps, so a triple, or a double and a single, may cost
-          less than shown.
-        </p>
-      </div>
-    </SidebarSection>
+    <div>
+      <ul className="divide-y">
+        {sizes.map((size) => {
+          const key = size.groups.join('+')
+          return (
+            <li key={key} className="space-y-0.5 py-2 first:pt-0" data-testid={`group-${key}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className={cn('font-medium', key === now && 'font-semibold')}>
+                  {plural(size.party, 'person', 'people')}
+                  {size.party > 1 && `: ${sharingWords(size.groups)}`}
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="font-semibold tabular-nums">{shown(trip, size.total)}</span>
+                  {key === now ? (
+                    <span className="w-10 text-center text-muted-foreground">Now</span>
+                  ) : (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="w-10"
+                      aria-label={`Plan for ${sharingWords(size.groups)}`}
+                      onClick={() => void edit((t) => setParty(t, size.groups, YOU))}
+                    >
+                      Use
+                    </Button>
+                  )}
+                </span>
+              </div>
+              <p className="text-muted-foreground tabular-nums">
+                {size.party > 1 &&
+                  size.shares
+                    .map((share) => `${shareWords(share.size)} ${shown(trip, share.perPerson)} each`)
+                    .join(' · ') + ' · '}
+                {shown(trip, size.perDay)} a day in all
+              </p>
+              {!!size.units.length && <p className="text-muted-foreground">{unitsInWords(size.units)}</p>}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="border-t pt-2 leading-5 text-muted-foreground">
+        Pods are one each. Rooms are counted by how many each sleeps, so a triple, or a double and a single, may cost
+        less than shown.
+      </p>
+    </div>
   )
 }

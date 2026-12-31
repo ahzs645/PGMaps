@@ -1,4 +1,5 @@
 /** Small pieces every panel of the trip options page uses. */
+import type { ReactNode } from 'react'
 import type { TripOptions } from '@/lib/tripOptions/model'
 import { shown, shownChange } from '@/lib/tripOptions/currency'
 import { cn } from '@/lib/utils'
@@ -9,6 +10,16 @@ export type Edit = (change: (trip: TripOptions) => TripOptions) => Promise<TripO
 export const YOU = { by: 'You' }
 
 export const plural = (count: number, one: string, many = one + 's') => `${count} ${count === 1 ? one : many}`
+
+/** One thing to set: its name, and the control in a column that all of them share. */
+export function SettingRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 text-xs">
+      <span className="whitespace-nowrap font-medium">{label}</span>
+      <span className="w-52 min-w-0">{children}</span>
+    </div>
+  )
+}
 
 /** A difference to the plan: green when it saves, amber when it costs more, plain when it is the same. */
 export function Change({ trip, amount, className }: { trip: TripOptions; amount: number; className?: string }) {
@@ -39,7 +50,7 @@ export function ExternalLinks({ links }: { links: { title: string; url: string }
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="text-primary underline-offset-2 hover:underline"
+          className="text-primary underline decoration-border underline-offset-2 hover:decoration-current"
         >
           {title}
         </a>

@@ -21,8 +21,10 @@ import {
   type Way,
 } from '@/lib/tripOptions/places'
 import { cn } from '@/lib/utils'
-import { StationCard } from './StationCard'
-import { fareWords, LineChips, partsInWords, StepBar, StepList } from './WayParts'
+import { usePointAt } from './Pointing'
+import { placeMark, wayMark } from './marks'
+import { LineCard, StationCard } from './StationCard'
+import { fareWords, LineChips, partsInWords, StepBar, StepList, VEHICLE_NAMES } from './WayParts'
 import { ExternalLinks, YOU, plural, type Edit } from './shared'
 
 export interface TravelAt {
@@ -31,6 +33,8 @@ export interface TravelAt {
   /** Position of the way in `tripJourneys`. */
   way?: number
   station?: string
+  /** A line looked at by itself, by its name. */
+  line?: string
 }
 
 /** Places by area, for a menu. Stations only where a journey starts there. */
@@ -60,13 +64,18 @@ function PlaceOptions({ trip, starts }: { trip: TripOptions; starts?: boolean })
 
 export function TravelPanel({
   trip,
-  at: { from, to, way, station },
+  at: { from, to, way, station, line },
   onAt,
+  onStation,
+  onStay,
   edit,
 }: {
   trip: TripOptions
   at: TravelAt
   onAt: (at: TravelAt) => void
+  /** Open a station and go there on the map. */
+  onStation: (id: string) => void
+  onStay: (decision: string, option: string) => void
   edit: Edit
 }) {
   const places = tripPlaces(trip)
@@ -74,6 +83,8 @@ export function TravelPanel({
   const reachable = useMemo(() => (from ? destinations(trip, from) : []), [trip, from])
   const open = ways.find(({ index }) => index === way) ?? ways[0]
   const [adding, setAdding] = useState(false)
+  const pointAt = usePointAt()
+  const showLine = (name?: string) => onAt({ from, to, way, station, line: name })
   const guess = from && to && !ways.length ? reach(trip, { place: from }, to) : null
   if (!from)
     return (
@@ -112,7 +123,16 @@ export function TravelPanel({
           </Button>
         </div>
       </SidebarSection>
-      {station && <StationCard trip={trip} id={station} onClose={() => onAt({ from, to, way })} />}
+      {line && <LineCard trip={trip} name={line} onClose={() => showLine()} onStation={onStation} />}
+      {station && (
+        <StationCard
+          trip={trip}
+          id={station}
+          onClose={() => onAt({ from, to, way, line })}
+          onLine={showLine}
+          onStay={onStay}
+        />
+      )}
       {to ? (
         <SidebarSection
           title={ways.length ? plural(ways.length, 'way') : 'No way looked up'}
@@ -126,6 +146,7 @@ export function TravelPanel({
                 way={item}
                 open={item === open}
                 onOpen={() => onAt({ from, to, way: item.index })}
+                onLine={showLine}
                 edit={edit}
               />
             ))}
@@ -154,6 +175,7 @@ export function TravelPanel({
                   data-testid={`to-${id}`}
                   className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted"
                   onClick={() => onAt({ from, to: id })}
+                  {...pointAt({ ...wayMark(known[0].index), name: place.name, at: place.at })}
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{place.name}</span>
@@ -169,27 +191,33 @@ export function TravelPanel({
           </ul>
         </SidebarSection>
       )}
-      {!station && (
-        <Stations trip={trip} area={places[from]?.area} onOpen={(id) => onAt({ from, to, way, station: id })} />
-      )}
+      {!station && <Stations trip={trip} area={places[from]?.area} onOpen={onStation} onLine={showLine} />}
     </>
   )
 }
 
 function WayRow({
   trip,
-  way: { journey, back },
+  way: { index, journey, back },
   open,
   onOpen,
+  onLine,
   edit,
 }: {
   trip: TripOptions
   way: Way
   open: boolean
   onOpen: () => void
+  onLine: (name: string) => void
   edit: Edit
 }) {
   const party = partyOf(trip)
+  const pointAt = usePointAt()
+  const lines = new Map(
+    journey.steps.flatMap(({ mode, line, colour }) =>
+      mode === 'ride' && line ? [[line, { name: line, colour }]] : [],
+    ),
+  )
   return (
     <div className={cn(insetBox({ padding: 'none' }), 'text-xs', open && 'border-primary')}>
       <button
@@ -198,6 +226,7 @@ function WayRow({
         data-testid="way"
         className="w-full space-y-1.5 rounded-md p-3 text-left hover:bg-muted/50"
         onClick={onOpen}
+        {...pointAt(wayMark(index))}
       >
         <span className="flex items-baseline justify-between gap-3">
           <span className="text-sm font-semibold">{wayName(journey)}</span>
@@ -209,7 +238,8 @@ function WayRow({
       </button>
       {open && (
         <div className="space-y-3 px-3 pb-3">
-          <StepList steps={journey.steps} />
+          <StepList trip={trip} way={index} />
+          {!!lines.size && <LineChips lines={[...lines.values()]} onLine={onLine} />}
           {back && (
             <p className="text-muted-foreground">Worked out in the other direction, which takes about as long.</p>
           )}
@@ -246,8 +276,19 @@ function WayRow({
   )
 }
 
-function Stations({ trip, area, onOpen }: { trip: TripOptions; area?: string; onOpen: (id: string) => void }) {
+function Stations({
+  trip,
+  area,
+  onOpen,
+  onLine,
+}: {
+  trip: TripOptions
+  area?: string
+  onOpen: (id: string) => void
+  onLine: (name: string) => void
+}) {
   const [all, setAll] = useState(false)
+  const pointAt = usePointAt()
   const stations = tripStations(trip).filter(({ place }) => !area || place.area === area)
   if (!stations.length) return null
   const shown = all ? stations : stations.slice(0, 6)
@@ -255,15 +296,20 @@ function Stations({ trip, area, onOpen }: { trip: TripOptions; area?: string; on
     <SidebarSection title={`Stations${area ? ` in ${area}` : ''}`} subtitle="With the lines this trip uses there.">
       <ul className="-mx-2">
         {shown.map(({ id, place, lines }) => (
-          <li key={id}>
+          <li key={id} className="pb-1.5 text-xs">
             <button
               type="button"
-              className="w-full space-y-1 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted"
+              className="w-full rounded-md px-2 py-1.5 text-left font-medium hover:bg-muted"
               onClick={() => onOpen(id)}
+              {...pointAt(placeMark(id, place))}
             >
-              <span className="block font-medium">{place.name}</span>
-              <LineChips lines={lines} />
+              {place.name}
             </button>
+            {!!lines.length && (
+              <div className="px-2">
+                <LineChips lines={lines} onLine={onLine} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -274,16 +320,6 @@ function Stations({ trip, area, onOpen }: { trip: TripOptions; area?: string; on
       )}
     </SidebarSection>
   )
-}
-
-const VEHICLE_NAMES: Record<Vehicle, string> = {
-  train: 'Train',
-  bus: 'Bus',
-  tram: 'Tram',
-  boat: 'Boat',
-  car: 'Car or taxi',
-  bike: 'Bike',
-  plane: 'Plane',
 }
 
 function NewWay({

@@ -44,18 +44,24 @@ export function PhotoStrip({ photos, list }: { photos: Photos; list?: TripPhoto[
 }
 
 /** One picture beside words that already name the place. Whoever lists several of these loads them together. */
-export function Thumb({ photos, photo }: { photos: Photos; photo?: TripPhoto }) {
+export function Thumb({ photos, photo, className }: { photos: Photos; photo?: TripPhoto; className?: string }) {
   const url = photo && photos.urlOf(photo.src)
   return url ? (
-    <img src={url} alt="" {...image} className="size-20 shrink-0 rounded-md object-cover" />
+    <img src={url} alt="" {...image} className={cn('size-20 shrink-0 rounded-md object-cover', className)} />
   ) : (
-    <span className="flex size-20 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+    <span
+      className={cn(
+        'flex size-20 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground',
+        className,
+      )}
+    >
       <ImageOff className="size-4" aria-hidden />
     </span>
   )
 }
 
-export function PhotoStage({ photos, list }: { photos: Photos; list?: TripPhoto[] }) {
+/** `className` sets the height of the large picture where it shares the window with more than words. */
+export function PhotoStage({ photos, list, className }: { photos: Photos; list?: TripPhoto[]; className?: string }) {
   const ready = useReady(photos, list, 30)
   const [at, setAt] = useState(0)
   const shown = ready[Math.min(at, ready.length - 1)]
@@ -69,7 +75,7 @@ export function PhotoStage({ photos, list }: { photos: Photos; list?: TripPhoto[
           src={shown.url}
           alt={shown.title}
           referrerPolicy="no-referrer"
-          className="h-56 w-full rounded-lg bg-muted object-cover workspace-sm:h-80"
+          className={cn('w-full rounded-lg bg-muted object-cover', className ?? 'h-56 sm:h-80')}
         />
         {ready.length > 1 && (
           <>

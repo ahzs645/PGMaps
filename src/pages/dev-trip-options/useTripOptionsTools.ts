@@ -26,6 +26,8 @@ import {
   showIn,
   wantPlace,
 } from '@/lib/tripOptions/edits'
+import { addGuide, guideBrief } from '@/lib/tripOptions/guideEdits'
+import { tripGuides, type LibraryAt } from '@/lib/tripOptions/library'
 import {
   CERTAINTIES,
   DECISION_KINDS,
@@ -37,6 +39,7 @@ import {
   type Vehicle,
 } from '@/lib/tripOptions/model'
 import { tripAreas, tripPlaces } from '@/lib/tripOptions/places'
+import { setBookingNeeded } from '@/lib/tripOptions/receipt'
 import { addResearch, researchBrief } from '@/lib/tripOptions/research'
 import { addThings, planThing, placeThings, removeThing, thingsBrief, wantThing } from '@/lib/tripOptions/thingEdits'
 import { sampleTrip } from '@/lib/tripOptions/sample'
@@ -77,6 +80,8 @@ export interface ToolHost {
     things?: boolean
     thing?: string
     comparison?: string
+    /** Something open in the window of guides and options. */
+    library?: LibraryAt
   }) => void
   /** Fetches the daily exchange rates now. */
   updateRates: () => Promise<TripOptions>
@@ -275,7 +280,7 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
     tool(
       'trip_list_bookings',
       'List bookings',
-      'What is booked, what is still to book, how many rooms or pods each stay takes for everyone travelling, and bookings the plan does not use. Shows them on the page.',
+      'What is booked, still to book or marked no booking needed, by category, with dates, links, parts of a purchase, rooms needed and unused bookings. Shows them on the page.',
       {},
       [],
       () => {
@@ -448,6 +453,25 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
         host.show({ comparison: id })
         return read
       },
+    ),
+    tool(
+      'trip_set_booking_needed',
+      'Change a booking reminder',
+      'Only when requested, mark an unpaid item as needing no advance booking (needed false) or restore it (true). Costs and reservations stay the same.',
+      {
+        key: text('Exact key from trip_list_bookings, including a bare decision id when nothing is chosen.', 170),
+        needed: { type: 'boolean' },
+        agent: AGENT,
+      },
+      ['key', 'needed'],
+      async (input) => {
+        const { needed } = input
+        if (typeof needed !== 'boolean') throw Error('needed must be true or false.')
+        const next = await edit((t) => setBookingNeeded(t, requiredString(input, 'key', 170), needed, author(input)))
+        host.show({ view: 'bookings' })
+        return describeBookings(next)
+      },
+      'write',
     ),
     tool(
       'trip_record_booking',
@@ -879,6 +903,56 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
         const decision = report?.decision ?? ''
         host.show({ decision })
         return { ...report, compared: describeDecision(next, requireDecision(next, decision)) }
+      },
+      'write',
+    ),
+    tool(
+      'trip_guide_brief',
+      'Get a guide brief',
+      'What a guide on this page is made of (texts, cards, tables, charts, sums and more, as data and never HTML), and what the trip has to point at. With guide, it is for making that one again out of these parts. Hand the answer in with trip_add_guide.',
+      {
+        about: text('What the guide is about.', 300),
+        guide: text('Id of a guide from trip_overview to rewrite.', 80),
+      },
+      [],
+      (input) => ({ brief: guideBrief(trip, optionalString(input, 'about', 300), optionalString(input, 'guide', 80)) }),
+    ),
+    tool(
+      'trip_read_guide',
+      'Read a guide',
+      'A guide as its parts, the same data trip_add_guide takes, and shows it on the page. One without parts is a page of the package: read its file.',
+      { guide: text('Guide id, from trip_overview.', 80) },
+      ['guide'],
+      (input) => {
+        const id = requiredString(input, 'guide')
+        const guide = tripGuides(trip).find((item) => item.id === id)
+        if (!guide)
+          throw Error(
+            `No guide "${id}". Guides: ${
+              tripGuides(trip)
+                .map((item) => item.id)
+                .join(', ') || 'none yet'
+            }.`,
+          )
+        host.show({ library: { kind: 'guide', id } })
+        return { ...guide }
+      },
+    ),
+    tool(
+      'trip_add_guide',
+      'Add a guide',
+      'Hand in a guide made of the parts trip_guide_brief lists. Everything wrong with it is said at once. The same id again takes the place of the one there.',
+      { guide: { type: 'object', description: 'The answer, in the format of the brief.' }, agent: AGENT },
+      ['guide'],
+      async (input) => {
+        let added: { id: string; updated: boolean } | undefined
+        await edit((t) => {
+          const { trip: made, id, updated } = addGuide(t, input.guide, author(input))
+          added = { id, updated }
+          return made
+        })
+        host.show({ library: { kind: 'guide', id: added?.id } })
+        return { done: true, ...added }
       },
       'write',
     ),

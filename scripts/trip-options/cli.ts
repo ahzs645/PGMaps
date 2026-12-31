@@ -15,6 +15,7 @@ import {
   addOption,
   addPlace,
   addResearch,
+  addGuide,
   addThings,
   addWay,
   cancelBooking,
@@ -52,6 +53,7 @@ import {
   removeWay,
   researchBrief,
   requireDecision,
+  setBookingNeeded,
   setDay,
   setNeed,
   setParty,
@@ -61,7 +63,10 @@ import {
   showIn,
   takeRates,
   thingsBrief,
+  guideBrief,
+  removeGuide,
   tripAreas,
+  tripGuides,
   tripJson,
   tripMarkdown,
   usedCurrencies,
@@ -95,6 +100,9 @@ Read
   brief <topic>                         What to give any agent to research something for this trip, and how to answer
   things [<thing>]                      What there is to do and the day each is on; for one, every day it could go on
   things-brief [<what to look for>]     What to give any agent to find more to do, and how to answer
+  guides [<guide>]                      Guides to read; for one, its parts as add-guide takes them
+  guide-brief [<topic>] [--again <guide>]
+                                        What a guide is made of, for a new one or to make one again out of parts
   check-days                            What does not work: closed, too far, no room, booked but dropped
   compare [<comparison>]                Towns or versions of the trip weighed against each other
   stations [<area>]                     Stations and piers, and the lines used there
@@ -114,6 +122,8 @@ Work (writes the file)
   want-thing | unwant-thing <thing>     Star it; one wanted and on no day shows in check-days
   add-things <file.json>                Take in an answer to things-brief. The same ids again update them
   remove-thing <thing> | reset-things   One added here off the list | everything back on the file's days
+  add-guide <file.json>                 Take in an answer to guide-brief. The same id again takes its place
+  remove-guide <guide>                  One added here; a page that was made again is the page once more
   add-place <name> --at <lng,lat>       [--area] [--kind sight|food|shop|station|pier] [--note] [--link]
   add-way <from> <to> <name> --minutes <n>
                                         [--wait <n>] [--walk <n>] [--fare <each>] [--vehicle train|bus|boat|car]
@@ -121,6 +131,7 @@ Work (writes the file)
   remove-place <place> | remove-way <id>
   booked <decision/option | buy/id>     Record a booking: [--price] [--paid] [--people] [--currency]
   unbook <decision/option | buy/id>
+  skip-booking <key> | restore-booking <key>   Change a reminder only, using a key from bookings
   price <decision/option> <amount>      A price seen for everyone now [--link] [--currency]; "none" forgets it
   show-in <currency>                    Give every total in another currency too. Prices stay as they were found
   rate <currency> <amount>              What 1 of it costs in the trip's currency; "daily" goes back to the daily rate
@@ -278,6 +289,24 @@ export async function runCli(args: string[], say: (text: string) => void = conso
       return show(first ? describeThing(trip, first) : describeThings(trip))
     case 'things-brief':
       return show(thingsBrief(trip, first))
+    case 'guides': {
+      const guides = tripGuides(trip)
+      if (!first)
+        return show(
+          guides.map(({ id, title, summary, file, parts }) => ({ id, title, summary, file, parts: parts?.length })),
+        )
+      const guide = guides.find(({ id }) => id === first)
+      if (!guide) throw Error(`No guide "${first}". Guides: ${guides.map(({ id }) => id).join(', ') || 'none yet'}.`)
+      return show(guide)
+    }
+    case 'guide-brief':
+      return show(guideBrief(trip, first, flags.again))
+    case 'add-guide': {
+      const added = addGuide(trip, readResearchText(readFileSync(first, 'utf8')), author)
+      return save(added.trip, `${added.updated ? 'Rewrote' : 'Added'} ${added.id}.`)
+    }
+    case 'remove-guide':
+      return save(removeGuide(trip, first, author), `Removed ${first}.`)
     case 'check-days':
       return show(
         checkDays(trip).map(({ day, ...problem }) => ({ ...problem, ...(day === undefined ? {} : { day: day + 1 }) })),
@@ -384,6 +413,9 @@ export async function runCli(args: string[], say: (text: string) => void = conso
     }
     case 'unbook':
       return save(cancelBooking(trip, first, author), `${first} is not booked.`)
+    case 'skip-booking':
+    case 'restore-booking':
+      return save(setBookingNeeded(trip, first, command === 'restore-booking', author), `${command} ${first}.`)
     case 'price': {
       if (!second) throw Error('Give the amount, or "none".')
       const amount = second === 'none' ? null : Number(second)

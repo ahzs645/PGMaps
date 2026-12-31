@@ -112,6 +112,7 @@ export function CompareTable({
                         {option.detail && <span className="block text-muted-foreground">{option.detail}</span>}
                         <span className="mt-1 flex flex-wrap gap-1 empty:hidden">
                           {option.badge && <Badge variant="outline">{option.badge}</Badge>}
+                          {option.ifYouHave && <Badge variant="outline">If you have {option.ifYouHave}</Badge>}
                           {bookingOf(trip, decision.id, option) && <Badge tone="success">Booked</Badge>}
                           {mark === 'shortlist' && <Badge tone="info">Shortlist</Badge>}
                           {mark === 'out' && <Badge>Ruled out</Badge>}

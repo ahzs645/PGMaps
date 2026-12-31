@@ -50,18 +50,21 @@ export function orderItems(items: Row[], criteria: string[], by: string): Row[] 
 export function ComparisonWindow({
   trip,
   comparison,
+  item = null,
   photos,
   phone,
 }: {
   trip: TripOptions
   comparison: TripComparison
+  /** The one to open with. */
+  item?: string | null
   photos: Photos
   phone: boolean
 }) {
   const criteria = comparison.criteria ?? []
-  const [view, setView] = useState<'one' | 'side'>(criteria.length || phone ? 'one' : 'side')
+  const [view, setView] = useState<'one' | 'side'>(item || criteria.length || phone ? 'one' : 'side')
   const [by, setBy] = useState('')
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState(item)
   const items = useMemo(
     () =>
       comparison.items.map((item): Row => ({ ...item, whole: trip.scenarios.find(({ id }) => id === item.scenario) })),
@@ -123,7 +126,7 @@ export function ComparisonWindow({
   return (
     <div ref={root} className={cn('flex h-full min-h-0 flex-col', phone && 'min-h-full')}>
       {!(phone && chosen) && (
-        <div className="shrink-0 space-y-2 border-b p-3 workspace-sm:px-4">
+        <div className="shrink-0 space-y-2 border-b p-3 md:px-4">
           {comparison.question && <p className="text-xs leading-5 text-muted-foreground">{comparison.question}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl
@@ -139,7 +142,7 @@ export function ComparisonWindow({
               onChange={setView}
             />
             {(!!criteria.length || priced) && (
-              <span className="min-w-44 flex-1 workspace-sm:max-w-64">
+              <span className="min-w-44 flex-1 md:max-w-64">
                 <StyledSelect aria-label="Order by" value={by} onChange={(event) => setBy(event.target.value)}>
                   <option value="">In the order given</option>
                   {!!criteria.length && <option value="all">Best overall first</option>}
@@ -156,8 +159,16 @@ export function ComparisonWindow({
         </div>
       )}
       {view === 'side' && !(phone && chosen) ? (
-        <div className="flex min-h-0 flex-1 flex-col p-3 workspace-sm:p-4">
-          <SideBySide trip={trip} comparison={comparison} rows={rows} />
+        <div className="flex min-h-0 flex-1 flex-col p-3 md:p-4">
+          <SideBySide
+            trip={trip}
+            comparison={comparison}
+            rows={rows}
+            onOpen={(id) => {
+              setPicked(id)
+              setView('one')
+            }}
+          />
         </div>
       ) : phone ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -207,7 +218,18 @@ const staysWords = ({ stays }: TripScenario) =>
   stays?.map(({ place, name, nights }) => `${name ?? place} ${plural(nights, 'night')}`).join(', ')
 
 /** Every one a column: what it is best at, what is for and against it, and what its trip is made of. */
-function SideBySide({ trip, comparison, rows }: { trip: TripOptions; comparison: TripComparison; rows: Row[] }) {
+function SideBySide({
+  trip,
+  comparison,
+  rows,
+  onOpen,
+}: {
+  trip: TripOptions
+  comparison: TripComparison
+  rows: Row[]
+  /** Look at one of them by itself. */
+  onOpen: (id: string) => void
+}) {
   const parts = [...new Set(rows.flatMap(({ whole }) => whole?.parts?.map(({ label }) => label) ?? []))]
   const labels = [...new Set(rows.flatMap(({ facts }) => facts?.map(([label]) => label) ?? []))]
   const some = (has: (item: Row) => unknown) => rows.some(has)
@@ -231,6 +253,11 @@ function SideBySide({ trip, comparison, rows }: { trip: TripOptions; comparison:
           </tr>
         </thead>
         <tbody className="[&_td]:min-w-52">
+          {line('Look closer', ({ id, title }) => (
+            <Button size="xs" variant="outline" aria-label={`Open ${title}`} onClick={() => onOpen(id)}>
+              Open
+            </Button>
+          ))}
           {some(({ whole }) => whole?.total !== undefined) &&
             line('Whole trip', ({ whole }) =>
               whole?.total === undefined ? null : (
@@ -294,7 +321,7 @@ function ItemDetail({
         {item.summary && <p className="text-sm leading-6 text-muted-foreground">{item.summary}</p>}
       </header>
       {!!item.scores && (
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 workspace-sm:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-3">
           {criteria.map(({ id, label }) => {
             const score = item.scores?.[id]
             return (
@@ -310,12 +337,12 @@ function ItemDetail({
           })}
         </dl>
       )}
-      <div className="grid gap-4 workspace-sm:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <Reasons list={item.good} kind="good" />
         <Reasons list={item.bad} kind="bad" />
       </div>
       {(item.choose || item.leave) && (
-        <dl className="grid gap-3 workspace-sm:grid-cols-2">
+        <dl className="grid gap-3 md:grid-cols-2">
           {item.choose && (
             <div>
               <dt className="text-muted-foreground">Choose it if</dt>
@@ -331,9 +358,9 @@ function ItemDetail({
         </dl>
       )}
       {!!item.facts?.length && (
-        <dl className="grid gap-x-6 gap-y-3 workspace-sm:grid-cols-2">
+        <dl className="grid gap-x-6 gap-y-3 md:grid-cols-2">
           {item.facts.map(([label, value]) => (
-            <div key={label} className={cn(value.length > 160 && 'workspace-sm:col-span-2')}>
+            <div key={label} className={cn(value.length > 160 && 'md:col-span-2')}>
               <dt className="text-muted-foreground">{label}</dt>
               <dd className="leading-5">{value}</dd>
             </div>

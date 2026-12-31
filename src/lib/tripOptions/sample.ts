@@ -9,6 +9,7 @@ import type {
   TimelineStep,
   TripComparison,
   TripDecision,
+  TripGuide,
   TripJourney,
   TripOptions,
   TripPlace,
@@ -323,6 +324,111 @@ function evaluate(chosen: Record<string, string>): EvaluatedDay[] {
   ]
 }
 
+/** A guide with most of the parts there are, to see what one looks like. */
+const GUIDE: TripGuide = {
+  id: 'barkerville',
+  title: 'A day in Barkerville',
+  summary: 'What to see in the old town, how long each takes, and what to pack.',
+  checked: '2026-12-30',
+  parts: [
+    {
+      type: 'text',
+      id: 'short',
+      text: 'The town is one long street. **Start at the far end** and work back to the gate. The [canoe afternoon](trip:things/canoe) leaves time for the street alone.',
+    },
+    {
+      type: 'note',
+      id: 'cash',
+      tone: 'check',
+      title: 'Bring some cash',
+      text: 'The invented bakery here takes no cards.',
+    },
+    {
+      type: 'cards',
+      id: 'stops',
+      title: 'What to see',
+      filters: ['Good for'],
+      cards: [
+        {
+          id: 'street',
+          title: 'The main street',
+          label: 'First',
+          badge: 'Do not miss',
+          tone: 'good',
+          text: 'Shops, a church and people in costume.',
+          facts: [
+            ['Good for', 'Everyone'],
+            ['Takes', 'About 2 hours'],
+          ],
+          at: [-121.5177, 53.0665],
+        },
+        {
+          id: 'gold',
+          title: 'Panning for gold',
+          text: 'You keep what you find.',
+          price: { amount: 12, note: 'a pan' },
+          facts: [
+            ['Good for', 'Children'],
+            ['Takes', '30 minutes'],
+          ],
+          at: [-121.514, 53.064],
+        },
+        {
+          id: 'ride',
+          title: 'Stagecoach ride',
+          price: { amount: 40, covers: 4, note: 'a coach' },
+          facts: [
+            ['Good for', 'Children'],
+            ['Takes', '20 minutes'],
+          ],
+          steps: [
+            { by: 'walk', title: 'To the gate', text: 'Tickets are sold at the hut.' },
+            { by: 'car', title: 'Round the town', text: 'Sit on the left for the creek.' },
+          ],
+        },
+        { id: 'show', title: '', see: 'decision/show/yes' },
+      ],
+    },
+    {
+      type: 'sum',
+      id: 'day',
+      title: 'What the day costs',
+      label: 'Admission and lunch at the bakery',
+      price: { amount: 43 },
+      choices: [
+        { id: 'picnic', label: 'Bring a picnic', text: 'There are tables by the gate.', change: -14 },
+        { id: 'pan', label: 'Pan for gold', change: 12 },
+      ],
+    },
+    {
+      type: 'chart',
+      id: 'busy',
+      title: 'How busy it is',
+      kind: 'bar',
+      unit: 'people an hour',
+      labels: ['10:00', '12:00', '14:00', '16:00'],
+      series: [{ label: 'People', values: [40, 120, 150, 60] }],
+    },
+    {
+      type: 'steps',
+      id: 'pack',
+      title: 'Before you leave',
+      steps: [{ title: 'Fill up in Quesnel', text: 'It is the last fuel.' }, { title: 'Pack a warm layer' }],
+    },
+    {
+      type: 'table',
+      id: 'hours',
+      title: 'Opening hours',
+      fold: true,
+      columns: [{ label: 'What' }, { label: 'Open' }, { label: 'Price', as: 'money' }],
+      rows: [
+        ['Town', '08:00 to 20:00', 25],
+        ['Theatre', '13:00 and 16:00', 22],
+      ],
+    },
+  ],
+}
+
 export function sampleTrip(previous?: unknown): TripOptions {
   return buildTripOptions({
     source: {
@@ -338,6 +444,7 @@ export function sampleTrip(previous?: unknown): TripOptions {
       places: PLACES,
       things: THINGS,
       comparisons: COMPARISONS,
+      guides: [GUIDE],
       scenarios: [
         {
           id: 'west',

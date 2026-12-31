@@ -130,6 +130,9 @@ export function carryWork(previous: TripOptions, next: TripOptions): CarriedWork
     }),
   )
   const wantThings = work.wantThings.filter((id) => todo.has(id))
+  // What the file has booked since the last thing done here is news, such as a room the others took.
+  const since = previous.work.log.at(-1)?.at ?? ''
+  const booked = Object.entries(next.work.bookings).filter(([, { at }]) => at > since)
   return {
     work: {
       ...work,
@@ -140,6 +143,10 @@ export function carryWork(previous: TripOptions, next: TripOptions): CarriedWork
       things,
       wantThings,
       placed,
+      bookings: { ...work.bookings, ...Object.fromEntries(booked) },
+      ways: work.ways ?? next.work.ways,
+      payers: work.payers ?? next.work.payers,
+      paidBy: work.paidBy || next.work.paidBy ? { ...next.work.paidBy, ...work.paidBy } : undefined,
     },
     dropped,
   }

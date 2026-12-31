@@ -10,12 +10,14 @@ import {
   tripPlaces,
   tripStations,
   wantedPlaces,
+  wayName,
   waysBetween,
   type AreaPlace,
   type StayReach,
 } from '@/lib/tripOptions/places'
 import { findThing } from '@/lib/tripOptions/things'
 import type { OptionPrice, ResolvedDay, ResolvedTrip } from '@/lib/tripOptions/resolve'
+import { letterOf, sightsOn, stopsOnWay } from '@/lib/tripOptions/trains'
 import { dayColour } from '@/lib/trips/model'
 
 export interface Line {
@@ -23,9 +25,17 @@ export interface Line {
   coordinates: LngLat[]
   colour: string
   walk?: boolean
-  /** Position of its journey in `tripJourneys`, to open when it is clicked. */
+  /** Position of its journey in `tripJourneys`, and which step of it this is. */
   way?: number
+  part?: number
+  /** The day it stands for, with the whole trip shown. */
+  day?: number
   faint?: boolean
+  /** It runs back along another ride of its journey, so each is drawn to the right of the track. */
+  beside?: boolean
+  /** What it says under the pointer. */
+  title: string
+  words?: string
 }
 export interface PlacePin {
   id: string
@@ -49,41 +59,125 @@ export interface OptionPin {
 const WALK_COLOUR = '#64748b'
 const RIDE_COLOUR = '#334155'
 
+/** How far apart two points are, only to compare. */
+export const apart = ([x, y]: LngLat, [lng, lat]: LngLat) =>
+  Math.hypot((x - lng) * Math.cos((y * Math.PI) / 180), y - lat)
+/** One line may be drawn for both directions: it is turned to run the way the ride does. */
+function runsFrom(line: LngLat[], from: LngLat | undefined, to: LngLat | undefined): LngLat[] {
+  if (!from || !to) return line
+  const [first, last] = [line[0], line[line.length - 1]]
+  return apart(from, last) + apart(to, first) < apart(from, first) + apart(to, last) ? [...line].reverse() : line
+}
+
 /** A journey step by step in the colour of each line, or a straight line where nobody drew it. */
 export function wayLines(trip: TripOptions, index: number, id = 'way', faint?: boolean): Line[] {
   const journey = tripJourneys(trip)[index]
   if (!journey) return []
+  const places = tripPlaces(trip)
+  const between = (from?: string, to?: string) =>
+    from && to && places[from] && places[to] ? `${places[from].name} to ${places[to].name}` : ''
   const lines = journey.steps.flatMap((step, part): Line[] => {
-    const coordinates = step.path === undefined ? undefined : trip.paths[step.path]
-    if (!coordinates || coordinates.length < 2) return []
+    const drawn = step.path === undefined ? undefined : trip.paths[step.path]
+    if (!drawn || drawn.length < 2) return []
+    const coordinates = runsFrom(drawn, places[step.from ?? '']?.at, places[step.to ?? '']?.at)
     const walk = step.mode === 'walk'
-    const colour = walk ? WALK_COLOUR : (step.colour ?? RIDE_COLOUR)
-    return [{ id: `${id}-${index}-${part}`, coordinates, walk, colour, way: index, faint }]
+    return [
+      {
+        id: `${id}-${index}-${part}`,
+        coordinates,
+        walk,
+        colour: walk ? WALK_COLOUR : (step.colour ?? RIDE_COLOUR),
+        way: index,
+        part,
+        faint,
+        title: walk ? step.label : (step.line ?? step.label),
+        words: [between(step.from, step.to), duration(step.minutes)].filter(Boolean).join(', '),
+      },
+    ]
   })
   if (lines.length) return lines
-  const places = tripPlaces(trip)
   const [from, to] = [places[journey.from], places[journey.to]]
   if (!from || !to) return []
-  const colour = journey.steps.find(({ mode }) => mode === 'ride')?.colour ?? RIDE_COLOUR
-  return [{ id: `${id}-${index}`, coordinates: [from.at, to.at], walk: true, colour, way: index, faint }]
+  return [
+    {
+      id: `${id}-${index}`,
+      coordinates: [from.at, to.at],
+      walk: true,
+      colour: journey.steps.find(({ mode }) => mode === 'ride')?.colour ?? RIDE_COLOUR,
+      way: index,
+      faint,
+      title: wayName(journey),
+      words: `${between(journey.from, journey.to)}, ${duration(journey.minutes)}`,
+    },
+  ]
 }
 
-/** A day's rides and walks one by one in their line's colour. */
-export const dayLines = (trip: TripOptions, day: ResolvedDay): Line[] =>
-  (day.plan?.journeys ?? []).flatMap(({ journey }, index) => wayLines(trip, journey, `${day.index}-${index}`))
+/** Degrees: about 40 m, the width of a few tracks. */
+const NEAR = 0.0004
+/** The squares a line passes and which way it heads in each. */
+function passes({ coordinates }: Line): Map<string, [number, number]> {
+  const squares = new Map<string, [number, number]>()
+  for (const [index, [lng, lat]] of coordinates.slice(1).entries()) {
+    const [x, y] = coordinates[index]
+    const steps = Math.max(1, Math.ceil(Math.hypot(lng - x, lat - y) / NEAR))
+    for (let step = 0; step < steps; step++)
+      squares.set(
+        [
+          Math.round((x + ((lng - x) * step) / steps) / NEAR),
+          Math.round((y + ((lat - y) * step) / steps) / NEAR),
+        ].join(),
+        [lng - x, lat - y],
+      )
+  }
+  return squares
+}
+/**
+ * One stop back to change to a train that then comes past again would be one line on the map. Such rides are drawn side
+ * by side.
+ */
+function sideBySide(lines: Line[]): Line[] {
+  const rides = lines.filter(({ walk }) => !walk)
+  if (rides.length < 2) return lines
+  const squares = new Map(rides.map((line) => [line, passes(line)]))
+  const back = new Set<Line>()
+  for (const [index, one] of rides.entries())
+    for (const other of rides.slice(index + 1)) {
+      const taken = squares.get(other)!
+      let shared = 0
+      for (const [square, [dx, dy]] of squares.get(one)!) {
+        const [x, y] = square.split(',').map(Number)
+        const against = [-1, 0, 1].some((i) =>
+          [-1, 0, 1].some((j) => {
+            const way = taken.get(`${x + i},${y + j}`)
+            return way && way[0] * dx + way[1] * dy < 0
+          }),
+        )
+        if (against) shared += 1
+      }
+      // A few squares are only a station both of them stop at.
+      if (shared > 10) back.add(one).add(other)
+    }
+  return back.size ? lines.map((line) => (back.has(line) ? { ...line, beside: true } : line)) : lines
+}
 
-/** The ways between two places with the open one on top, or the quickest to everywhere from the first. */
+const dayWays = (trip: TripOptions, day: ResolvedDay): Line[][] =>
+  (day.plan?.journeys ?? []).map(({ journey }, index) => wayLines(trip, journey, `${day.index}-${index}`))
+/** A day's rides and walks one by one in their line's colour. */
+export const dayLines = (trip: TripOptions, day: ResolvedDay): Line[] => dayWays(trip, day).flatMap(sideBySide)
+
+/** One line of the network, the ways between two places with the open one on top, or the quickest to everywhere. */
 export function travelLines(
   trip: TripOptions,
-  { from, to, way }: { from?: string; to?: string; way?: number },
+  { from, to, way, line }: { from?: string; to?: string; way?: number; line?: string },
 ): Line[] {
+  if (line) return railLines(trip, line)
   if (!from) return []
   if (!to) return destinations(trip, from).flatMap(({ ways }) => wayLines(trip, ways[0].index, 'all', true))
   const ways = waysBetween(trip, from, to)
   const open = ways.find(({ index }) => index === way) ?? ways[0]
   return [
     ...ways.filter((item) => item !== open).flatMap(({ index }) => wayLines(trip, index, 'way', true)),
-    ...(open ? wayLines(trip, open.index, 'open') : []),
+    ...(open ? sideBySide(wayLines(trip, open.index, 'open')) : []),
   ]
 }
 
@@ -118,7 +212,18 @@ export function drives(
     const end = after?.at && pin(after.area ?? 'Night', after.at, index)
     if (!start || !end || !changesBed(before, after) || plan?.journeys?.length) return []
     const via = stops.flatMap(({ at, stop }) => (stop ? [at] : []))
-    return [{ id: `drive-${index}`, coordinates: [start, ...via, end], colour: dayColour(index), walk: true }]
+    return [
+      {
+        id: `drive-${index}`,
+        coordinates: [start, ...via, end],
+        colour: dayColour(index),
+        walk: true,
+        // With the whole trip shown it stands for its day, as the other lines do.
+        day: days.length > 1 ? index : undefined,
+        title: `Day ${index + 1}`,
+        words: 'By car, drawn straight',
+      },
+    ]
   })
   return { lines, places: [...places.values()] }
 }
@@ -127,7 +232,9 @@ export interface SpotPin {
   id: string
   name: string
   at: LngLat
-  kind: 'place' | 'station' | 'end' | 'picked'
+  kind: 'place' | 'station' | 'end' | 'picked' | 'stop' | 'sight'
+  /** The letter of a stop in the steps of the way that is open. */
+  letter?: string
   wanted?: boolean
   words?: string
 }
@@ -151,6 +258,28 @@ export const stationPins = (trip: TripOptions, area?: string): SpotPin[] =>
       words: lines.map(({ name }) => name).join(', ') || undefined,
     }))
 
+/** Where a way gets on, changes and gets off, lettered as in its steps. */
+export function stopPins(trip: TripOptions, way: number): SpotPin[] {
+  const places = tripPlaces(trip)
+  const journey = tripJourneys(trip)[way]
+  return (journey ? stopsOnWay(journey) : []).flatMap((id, index) =>
+    places[id] ? [{ id, name: places[id].name, at: places[id].at, kind: 'stop', letter: letterOf(index) }] : [],
+  )
+}
+
+/** What there is to look out for along some journeys. */
+export const sightPins = (trip: TripOptions, ways: number[]): SpotPin[] => {
+  const steps = ways.flatMap((way) => tripJourneys(trip)[way]?.steps ?? [])
+  const seen = new Map(steps.flatMap((step) => sightsOn(trip, step)).map((sight) => [sight.id, sight]))
+  return [...seen.values()].map(({ id, name, at, note }) => ({ id, name, at, kind: 'sight', words: note }))
+}
+
+/** Every station a day gets on or off at. */
+export function dayStops(trip: TripOptions, day: ResolvedDay): SpotPin[] {
+  const stops = new Set((day.plan?.journeys ?? []).flatMap(({ journey }) => stopsOnWay(tripJourneys(trip)[journey])))
+  return stationPins(trip).filter(({ id }) => stops.has(id))
+}
+
 /** Both ends of the way looked at, or its start and everywhere it can go. */
 export function endPins(trip: TripOptions, { from, to }: { from?: string; to?: string }): SpotPin[] {
   const places = tripPlaces(trip)
@@ -172,12 +301,34 @@ export function endPins(trip: TripOptions, { from, to }: { from?: string; to?: s
   ]
 }
 
-/** Every day as one line in its own colour. */
+/** Every day in its own colour, along the ways it takes. */
 export const tripLines = (trip: TripOptions, now: ResolvedTrip): Line[] =>
-  now.days.flatMap((day) => {
-    const coordinates = dayLines(trip, day).flatMap((line) => line.coordinates)
-    return coordinates.length > 1 ? [{ id: `day-${day.index}`, coordinates, colour: dayColour(day.index) }] : []
-  })
+  now.days.flatMap((day) =>
+    dayWays(trip, day)
+      .flat()
+      .map(({ id, coordinates, part }) => ({
+        id: `day-${id}`,
+        coordinates,
+        // Straight from one place to another, where nobody drew the way.
+        walk: part === undefined,
+        colour: dayColour(day.index),
+        day: day.index,
+        title: `Day ${day.index + 1}`,
+        words: day.plan?.title,
+      })),
+  )
+
+/** Everywhere the trip rides one line, each stretch once. */
+export function railLines(trip: TripOptions, name: string): Line[] {
+  const drawn = new Set<number>()
+  return tripJourneys(trip).flatMap((journey, index) =>
+    wayLines(trip, index, 'line').filter(({ part }) => {
+      const step = part === undefined ? undefined : journey.steps[part]
+      if (step?.line !== name || step.path === undefined || drawn.has(step.path)) return false
+      return drawn.add(step.path)
+    }),
+  )
+}
 
 /** The places visited, each once, numbered when one day is shown. */
 export function placePins(trip: TripOptions, days: ResolvedDay[]): PlacePin[] {

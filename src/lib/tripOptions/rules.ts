@@ -65,8 +65,15 @@ export function workRule(
 ): RuleWorking {
   const facts = tripFacts(trip, chosen)
   const people = peopleIn(sharing)
+  const covers = Math.max(1, rule.covers ?? 1)
   const each =
-    rule.who === 'party' ? 1 : rule.who === 'others' ? people - 1 : unitsFor(sharing, Math.max(1, rule.covers ?? 1))
+    rule.who === 'party'
+      ? 1
+      : rule.who === 'others'
+        ? people - 1
+        : typeof rule.who === 'number'
+          ? Math.ceil(rule.who / covers)
+          : unitsFor(sharing, covers)
   const [times, rate] = [timesOf(rule, facts), rateOf(trip, rule)]
   const count = each * (times ?? 1)
   const fact = facts.find(({ id }) => id === rule.per)
@@ -124,7 +131,8 @@ export interface NeedFit {
   words: string
 }
 
-const amountOf = (quantity: Quantity, facts: TripFact[]) => quantity.amount * (timesOf(quantity, facts) ?? 1)
+/** An amount worked out for the trip. */
+export const amountOf = (quantity: Quantity, facts: TripFact[]) => quantity.amount * (timesOf(quantity, facts) ?? 1)
 const tidy = (value: number) => Number(value.toFixed(2)).toLocaleString('en-CA')
 
 /** How much of a need the trip has, for one person: 1 GB a day is 12 GB on twelve days. */

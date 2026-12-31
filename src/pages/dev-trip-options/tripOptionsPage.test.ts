@@ -2,12 +2,39 @@ import { describe, expect, it, vi } from 'vitest'
 import { addOption, markOption, takeRates } from '@/lib/tripOptions/edits'
 import type { TripOption, TripOptions } from '@/lib/tripOptions/model'
 import { compareOptions, resolveTrip, tripDecisions } from '@/lib/tripOptions/resolve'
+import { roadTripSample } from '@/lib/tripOptions/roadTripSample'
 import { sampleTrip } from '@/lib/tripOptions/sample'
+import { dayColour } from '@/lib/trips/model'
 import { factColumns } from './CompareTable'
 import { averageScore, orderItems } from './ComparisonWindow'
-import { factFilters, groupRows, sharedFacts, showsPlaces } from './optionGroups'
+import type { OptionPrice } from '@/lib/tripOptions/resolve'
+import {
+  factFilters,
+  groupRows,
+  leftOut,
+  missesOf,
+  placePhotos,
+  sharedFacts,
+  sharedLinks,
+  showsPlaces,
+} from './optionGroups'
+import { dayRows } from './dayRows'
 import { readLines } from './DaysPanel'
-import { boundsOf, dayLines, optionPins, placePins, priceLabels, tripLines, type OptionPin } from './mapContent'
+import {
+  boundsOf,
+  dayLines,
+  drives,
+  optionPins,
+  placePins,
+  priceLabels,
+  railLines,
+  tripLines,
+  wayLines,
+  type OptionPin,
+  stopPins,
+} from './mapContent'
+import { mapLegend } from './mapLegend'
+import { dayMark, decisionMark, hourMark, isMarked, stepMark, wayMark } from './marks'
 import { optionRows, tableSources } from './tables'
 import { tripOptionsTools, type ToolHost } from './useTripOptionsTools'
 
@@ -235,11 +262,118 @@ describe('what the page draws', () => {
   const [stay] = tripDecisions(trip)
 
   it('draws the trip a line a day, or one day by its rides', () => {
-    expect(tripLines(trip, now).map(({ id }) => id)).toEqual(['day-0', 'day-1', 'day-2'])
+    expect(tripLines(trip, now).map(({ day }) => day)).toEqual([0, 1, 2])
     expect(dayLines(trip, now.days[0])[0].coordinates).toHaveLength(3)
     expect(placePins(trip, now.days).map(({ name }) => name)).toEqual(['Wells', 'Barkerville', 'Prince George'])
     expect(placePins(trip, [now.days[1]])[0].order).toBe(1)
     expect(boundsOf([])).toBeNull()
+  })
+
+  it('explains every mark that is on the map, and no others', () => {
+    const none = { lines: [], places: [], spots: [], options: [] }
+    const rows = (content: Partial<Parameters<typeof mapLegend>[0]>, faint?: boolean) =>
+      mapLegend({ ...none, ...content }, faint).map(({ label }) => label)
+    expect(rows({})).toEqual([])
+    const [car] = dayLines(trip, now.days[0])
+    const day = { lines: [car, { ...car, id: 'again' }], places: placePins(trip, [now.days[1]]) }
+    expect(rows(day)).toEqual(['Car', 'Place, in the order of the day'])
+    // A walk and a way nobody drew are both dotted, and say which they are.
+    expect(rows({ lines: [{ ...car, walk: true }] })).toEqual(['Walk'])
+    expect(rows({ lines: [{ ...car, walk: true, part: undefined }] })).toEqual(['Way not drawn, shown straight'])
+    // Day 9 has the colour of day 1.
+    const whole = [0, 1, 8].map((index) => ({ ...car, day: index, colour: dayColour(index) }))
+    expect(rows({ lines: whole, places: placePins(trip, now.days) })).toEqual([
+      'Day 1 and 9',
+      'Day 2',
+      'Place, in the colour of its day',
+    ])
+    const pin = { id: 'a', name: 'A', at: [0, 0] as [number, number], kind: 'place' as const }
+    expect(rows({ spots: [pin, { ...pin, wanted: true }, { ...pin, kind: 'station' }] })).toEqual([
+      'Station',
+      'Place you want to see',
+      'Place',
+    ])
+    const options = optionPins(trip, stay, compareOptions(trip, stay))
+    expect(rows({ lines: whole, options }, true)).toEqual(['In the plan', 'Another option'])
+  })
+
+  it('names the drives of a road trip by their day, and says they are drawn straight', () => {
+    const road = roadTripSample()
+    const all = resolveTrip(road)
+    const whole = drives(road, all, all.days)
+    expect(whole.lines.length).toBeGreaterThan(0)
+    const [{ day, title }] = whole.lines
+    expect(title).toBe(`Day ${day! + 1}`)
+    const labels = (content: typeof whole) => mapLegend({ ...content, spots: [], options: [] }).map((row) => row.label)
+    expect(labels(whole)).toContain(title)
+    expect(labels(drives(road, all, [all.days[day!]]))).toContain('Way not drawn, shown straight')
+  })
+
+  it('says on every line what rides it, and draws one line wherever the trip takes it', () => {
+    expect(dayLines(trip, now.days[0])[0]).toMatchObject({ title: 'Car', words: '2 h 30 min', way: 0, part: 0 })
+    const car = railLines(trip, 'Car')
+    expect(car).toHaveLength(5)
+    expect(new Set(car.map(({ way }) => way)).size).toBe(5)
+    expect(railLines(trip, 'Nothing')).toEqual([])
+  })
+
+  it('draws a ride that runs back along another beside it, and letters the stations', () => {
+    const station = (name: string, lng: number) => ({ ...trip.places.wells, name, at: [lng, 35] as [number, number] })
+    const ride = (from: string, to: string, path: number) =>
+      ({ mode: 'ride', label: `To ${to}`, line: 'Line', minutes: 5, from, to, path }) as const
+    const there = {
+      ...trip,
+      places: { ...trip.places, a: station('A', 139.01), b: station('B', 139), c: station('C', 139.1) },
+      // The second is drawn from its far end, as one line for both directions is.
+      paths: [[139.01, 139].map((lng) => [lng, 35]), [139.1, 139].map((lng) => [lng, 35])] as [number, number][][],
+      journeys: [{ from: 'a', to: 'c', minutes: 10, steps: [ride('a', 'b', 0), ride('b', 'c', 1)] }],
+    } as TripOptions
+    const day = { ...now.days[0], plan: { ...now.days[0].plan!, journeys: [{ journey: 0, depart: '09:00' }] } }
+    const lines = dayLines(there, day)
+    expect(lines.map(({ beside }) => beside)).toEqual([true, true])
+    expect(lines[1].coordinates[0]).toEqual([139, 35])
+    expect(stopPins(there, 0).map(({ letter, name }) => letter + name)).toEqual(['AA', 'BB', 'CC'])
+    // On from there the same way is one line after another.
+    const on = { ...there, journeys: [{ ...there.journeys[0], steps: [ride('c', 'a', 1), ride('a', 'b', 0)] }] }
+    expect(dayLines(on, day).some(({ beside }) => beside)).toBe(false)
+  })
+
+  it('finds on the map what an hour of a day is about', () => {
+    const [first, second] = now.days
+    const drive = first.plan!.timeline.find(({ kind }) => kind === 'travel')!
+    expect(hourMark(trip, first.plan!, drive)).toEqual(stepMark(trip, 0, 0))
+    const visit = second.plan!.timeline.find(({ place }) => place === 'barkerville')!
+    expect(hourMark(trip, second.plan!, visit)).toMatchObject({ key: 'place:barkerville', name: 'Barkerville' })
+    expect(hourMark(trip, { journeys: [] }, drive)).toBeUndefined()
+    expect(hourMark(trip, first.plan!, { ...drive, from: '22:00', to: '22:30' })).toBeUndefined()
+  })
+
+  it('makes one row of all the hours it takes to get somewhere', () => {
+    const plan = now.days[0].plan!
+    const [drive, visit] = plan.timeline
+    const wait = { ...drive, from: '08:45', to: '09:00', label: 'Load the car' }
+    expect(dayRows(trip, { ...plan, timeline: [wait, drive, visit] })).toEqual([
+      { kind: 'way', journey: 0, steps: [wait, drive] },
+      { kind: 'step', step: visit, until: '18:00' },
+    ])
+    // Written by hand, with no journey under way: each hour is its own row, and a gap after one shows.
+    const early = { ...wait, from: '07:00', to: '07:30' }
+    expect(dayRows(trip, { ...plan, journeys: [], timeline: [early, wait, drive, visit] })).toEqual([
+      { kind: 'step', step: early, until: '07:30' },
+      { kind: 'step', step: wait },
+      { kind: 'step', step: drive },
+      { kind: 'step', step: visit, until: '18:00' },
+    ])
+  })
+
+  it('lights the lines of a mark and no others', () => {
+    const [line] = wayLines(trip, 0)
+    expect(isMarked(wayMark(0), line)).toBe(true)
+    expect(isMarked(wayMark(0, 1), line)).toBe(false)
+    expect(tripLines(trip, now).filter((item) => isMarked(dayMark(1), item))).toHaveLength(1)
+    expect(isMarked({ key: 'place:pg', at: [0, 0] }, line)).toBe(false)
+    expect(decisionMark(now.chosen, stay)).toMatchObject({ key: 'place:wells' })
+    expect(decisionMark({}, stay)).toEqual(dayMark(0))
   })
 
   it('gives a building one pin, by its chosen or cheapest rate', () => {
@@ -308,8 +442,57 @@ describe('what the page draws', () => {
       ['Walk', '5 min'],
       ['Room', 'Twin'],
     ])
+    // The rate booked, added later with no pictures and facts of its own: the place still shows what the others say.
+    const booked: TripOption = { id: 'booked', title: 'a', group: 'a', facts: [['Payment', 'On 19 January']] }
+    expect(sharedFacts([booked, ...options.slice(0, 2)])).toEqual(sharedFacts(options.slice(0, 2)))
+    expect(sharedFacts([booked])).toEqual(booked.facts)
+    expect(placePhotos(booked, [booked, options[0]])).toEqual(options[0].photos)
+    expect(placePhotos(booked, [booked])).toBeUndefined()
+    const site = { title: 'Baths', url: 'https://example.com/baths' }
+    const offer = (n: number) => ({ title: 'Offer', url: `https://example.com/offer/${n}` })
+    const linked = [booked, ...options.slice(0, 2).map((rate, n) => ({ ...rate, links: [offer(n), site] }))]
+    expect(sharedLinks(linked)).toEqual([site])
     expect(showsPlaces({ ...stay, options })).toBe(true)
     expect(showsPlaces({ ...stay, options: options.slice(0, 3) })).toBe(false)
+  })
+
+  it('says why a place does not fit the filters, by the rate of it that comes nearest', () => {
+    const rate = (id: string, group: string, facts: [string, string][], freeUntil?: string) =>
+      ({ option: { id, title: id, group, facts, freeUntil } as TripOption, chosen: false }) as OptionPrice
+    const a = [
+      rate('a1', 'a', [
+        ['Meals', 'No meals'],
+        ['Bath', 'Shared'],
+      ]),
+      rate(
+        'a2',
+        'a',
+        [
+          ['Meals', 'Breakfast'],
+          ['Bath', 'Shared'],
+        ],
+        '2027-01-20',
+      ),
+    ]
+    const b = [
+      rate(
+        'b',
+        'b',
+        [
+          ['Meals', 'Breakfast'],
+          ['Bath', 'In the room'],
+        ],
+        '2027-01-20',
+      ),
+    ]
+    const c = [rate('c', 'c', [['Bath', 'In the room']], '2027-01-10')]
+    const wanted = { kinds: { Meals: 'Breakfast', Bath: 'In the room' }, freeOn: '2027-01-15' }
+    expect(missesOf(b[0].option, wanted)).toEqual([])
+    expect(leftOut([c, a, b], wanted).map(({ rows, why }) => [rows[0].option.group, why])).toEqual([
+      ['a', ['Shared']],
+      ['c', ['Meals: not known', 'Not free to cancel']],
+    ])
+    expect(leftOut([a, b, c], { kinds: { Meals: '' } })).toEqual([])
   })
 
   it('tables add up to the plan', () => {

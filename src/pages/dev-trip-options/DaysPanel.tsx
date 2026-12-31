@@ -1,42 +1,29 @@
 /** The trip day by day for the options taken: a day's hours, how it gets around and what it costs. */
-import { CalendarPlus } from 'lucide-react'
+import { AlertTriangle, CalendarPlus, Pencil } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
-import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { SidebarSection } from '@/components/ui/map-panels'
+import { TextButton } from '@/components/ui/text-button'
 import { setDay } from '@/lib/tripOptions/edits'
-import { duration, shortDate } from '@/lib/tripOptions/format'
+import { shortDate } from '@/lib/tripOptions/format'
 import type { TimelineStep, TripOptions } from '@/lib/tripOptions/model'
 import type { Receipt, ReceiptLine } from '@/lib/tripOptions/receipt'
 import { areasByHeading, headingOf } from '@/lib/tripOptions/places'
-import { minutesOf, type ResolvedDay, type ResolvedTrip } from '@/lib/tripOptions/resolve'
+import type { ResolvedDay, ResolvedTrip } from '@/lib/tripOptions/resolve'
 import { checkDays } from '@/lib/tripOptions/thingChecks'
 import { dayColour } from '@/lib/trips/model'
 import { cn } from '@/lib/utils'
-import { ExternalLinks, Money, YOU, type Edit } from './shared'
+import { Money, plural, YOU, type Edit } from './shared'
+import { MarkButton, usePointAt } from './Pointing'
+import { DayBar, DayBarsButton, HourScale, useDayBars } from './DayBars'
+import { dayRows } from './dayRows'
+import { HOUR, Slot, Time, Turn, WayRow, Words } from './DayRowParts'
+import { placePins } from './mapContent'
+import { dayMark, hourMark } from './marks'
 import { ReceiptLines } from './ReceiptPanel'
 import { Problems } from './ThingsWindow'
-
-const FROM = 6 * 60
-const TO = 24 * 60
-const share = (minutes: number) => `${((Math.min(TO, Math.max(FROM, minutes)) - FROM) / (TO - FROM)) * 100}%`
-const width = (step: TimelineStep) =>
-  `${((Math.min(TO, minutesOf(step.to)) - Math.max(FROM, minutesOf(step.from))) / (TO - FROM)) * 100}%`
-
-/** A day from 6:00 to midnight in one bar: places in the day's colour, travel hatched between them. */
-function DayBar({ day }: { day: ResolvedDay }) {
-  return (
-    <span className="relative block h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-      {day.plan?.timeline.map((step, index) => (
-        <span
-          key={index}
-          className={cn('absolute inset-y-0', step.kind === 'travel' && 'opacity-35')}
-          style={{ left: share(minutesOf(step.from)), width: width(step), backgroundColor: dayColour(day.index) }}
-        />
-      ))}
-    </span>
-  )
-}
 
 export function DaysPanel({
   trip,
@@ -45,6 +32,8 @@ export function DaysPanel({
   day: open,
   onDay,
   onThings,
+  onWay,
+  onDecision,
   edit,
 }: {
   trip: TripOptions
@@ -53,57 +42,87 @@ export function DaysPanel({
   day: number | null
   onDay: (day: number | null) => void
   onThings: (thing?: string) => void
+  /** Open a journey in Travel. */
+  onWay: (journey: number) => void
+  onDecision: (id: string) => void
   edit: Edit
 }) {
   const problems = useMemo(() => checkDays(trip, now), [trip, now])
+  const pointAt = usePointAt()
+  const [bars, toggleBars] = useDayBars()
   // The region or country of each night, where the trip has more than one.
   const grouped = areasByHeading(trip).length > 1
   const headings = now.beds.map((bed, day) => (grouped ? headingOf(trip, (bed ?? now.beds[day - 1])?.area) : undefined))
   return (
     <SidebarSection
       title="Days"
-      subtitle={now.travelMinutes ? `${duration(now.travelMinutes)} of travel in all` : undefined}
+      actions={
+        <div className="flex gap-1.5">
+          <DayBarsButton on={bars} onToggle={toggleBars} />
+          <Button size="xs" variant="outline" onClick={() => onThings()}>
+            <CalendarPlus aria-hidden /> Things to do
+          </Button>
+        </div>
+      }
     >
-      <div className="space-y-3 pb-3">
-        <Button size="sm" variant="outline" onClick={() => onThings()}>
-          <CalendarPlus aria-hidden /> Add, swap or drop things to do
-        </Button>
-        {!!problems.length && (
-          <InlineAlert tone="warning">
+      {!!problems.length && (
+        <div className="-mt-1 mb-2 flex gap-2 text-xs">
+          <AlertTriangle className="mt-2 size-3.5 shrink-0 text-warning" aria-hidden />
+          <DisclosureRow title={`${plural(problems.length, 'thing')} to sort out`} className="min-w-0 flex-1">
             <Problems problems={problems} onThing={onThings} />
-          </InlineAlert>
-        )}
-      </div>
-      <ol className="-mx-2 space-y-1">
-        {now.days.map((day) => (
-          <li key={day.index}>
-            {headings[day.index] && headings[day.index] !== headings[day.index - 1] && (
-              <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{headings[day.index]}</h3>
-            )}
-            <div className={cn('rounded-md', open === day.index && 'bg-muted/40')}>
-              <button
-                type="button"
-                data-testid={`day-${day.index + 1}`}
-                aria-expanded={open === day.index}
-                className="w-full space-y-1.5 rounded-md px-2 py-2 text-left hover:bg-muted"
-                onClick={() => onDay(open === day.index ? null : day.index)}
-              >
-                <span className="flex items-baseline justify-between gap-2 text-2xs text-muted-foreground">
-                  <span>
-                    Day {day.index + 1}
-                    {day.date && ` · ${shortDate(day.date)}`}
-                  </span>
-                  {!!receipt.days[day.index].total && <Money trip={trip} amount={receipt.days[day.index].total} />}
-                </span>
-                <span className="block text-sm font-medium">{day.plan?.title || 'Nothing planned'}</span>
-                {!!day.plan?.timeline.length && <DayBar day={day} />}
-              </button>
-              {open === day.index && (
-                <DayDetail trip={trip} day={day} lines={receipt.days[day.index].lines} edit={edit} />
+          </DisclosureRow>
+        </div>
+      )}
+      {bars && (
+        <div className="pl-9">
+          <HourScale />
+        </div>
+      )}
+      <ol className="-mx-2">
+        {now.days.map((day) => {
+          const { total, lines } = receipt.days[day.index]
+          const stopped = problems.some((problem) => problem.day === day.index && problem.level === 'stop')
+          return (
+            <li key={day.index}>
+              {headings[day.index] && headings[day.index] !== headings[day.index - 1] && (
+                <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{headings[day.index]}</h3>
               )}
-            </div>
-          </li>
-        ))}
+              <div className={cn('rounded-md', open === day.index && 'my-1 bg-muted/40')}>
+                <button
+                  type="button"
+                  data-testid={`day-${day.index + 1}`}
+                  aria-expanded={open === day.index}
+                  className="relative flex w-full items-start gap-3 rounded-md px-2 py-2 text-left hover:bg-muted"
+                  onClick={() => onDay(open === day.index ? null : day.index)}
+                  {...(open === null && pointAt(dayMark(day.index)))}
+                >
+                  <span
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-semibold text-white"
+                    style={{ backgroundColor: dayColour(day.index) }}
+                  >
+                    <span className="sr-only">Day </span>
+                    {day.index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium leading-6">{day.plan?.title || 'Nothing planned'}</span>
+                    <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>{day.date && shortDate(day.date)}</span>
+                      {!!total && <Money trip={trip} amount={total} />}
+                    </span>
+                    {bars && !!day.plan?.timeline.length && <DayBar day={day} />}
+                  </span>
+                  {stopped && (
+                    <span className={cn('mt-1.5 shrink-0 text-warning', bars && 'absolute right-2')}>
+                      <AlertTriangle className="size-3.5" aria-hidden />
+                      <span className="sr-only">Something to sort out</span>
+                    </span>
+                  )}
+                </button>
+                {open === day.index && <DayDetail {...{ trip, day, lines, edit, onWay, onDecision }} />}
+              </div>
+            </li>
+          )
+        })}
       </ol>
     </SidebarSection>
   )
@@ -113,68 +132,80 @@ function DayDetail({
   trip,
   day,
   lines,
+  onWay,
+  onDecision,
   edit,
 }: {
   trip: TripOptions
   day: ResolvedDay
   lines: ReceiptLine[]
+  onWay: (journey: number) => void
+  onDecision: (id: string) => void
   edit: Edit
 }) {
   const [writing, setWriting] = useState(false)
   const { plan } = day
   const byHand = !!trip.work.days[day.index]
+  // The numbers its places have on the map.
+  const turns = new Map(placePins(trip, [day]).map(({ id, order }) => [id, order]))
   if (writing) return <DayForm trip={trip} day={day} edit={edit} onDone={() => setWriting(false)} />
   return (
-    <div className="space-y-3 px-2 pb-3 text-xs">
-      {plan?.note && <p className="leading-5 text-muted-foreground">{plan.note}</p>}
-      {!!plan?.timeline.length && (
-        <ol className="space-y-1">
-          {plan.timeline.map((step, index) => (
-            <li key={index} className={cn('flex gap-3', step.kind === 'travel' && 'text-muted-foreground')}>
-              <span className="w-20 shrink-0 tabular-nums">
-                {step.from}–{step.to}
-              </span>
-              <span>{step.label}</span>
-            </li>
-          ))}
+    <div className="space-y-2 px-2 pb-2 text-xs">
+      {plan?.note && <DayNote text={plan.note} />}
+      {plan && (
+        <ol className="-mx-2">
+          {dayRows(trip, plan).map((row, index) =>
+            row.kind === 'way' ? (
+              <WayRow key={index} {...{ trip, row, onWay, edit }} date={day.date} />
+            ) : (
+              <li key={index}>
+                <MarkButton mark={hourMark(trip, plan, row.step)} className={HOUR}>
+                  <Time>{row.step.from}</Time>
+                  <Slot>
+                    {row.step.place && turns.has(row.step.place) && (
+                      <Turn colour={dayColour(day.index)}>{turns.get(row.step.place)}</Turn>
+                    )}
+                  </Slot>
+                  <Words label={row.step.label} until={row.until} quiet={row.step.kind === 'travel'} />
+                </MarkButton>
+              </li>
+            ),
+          )}
         </ol>
       )}
-      {plan?.journeys?.map(({ journey, depart }, index) => {
-        const trek = trip.journeys[journey]
-        const rides = trek.steps.filter((step) => step.mode === 'ride')
-        return (
-          <div key={index} className="space-y-1">
-            <p className="font-medium">
-              {depart} {trip.places[trek.from]?.name} to {trip.places[trek.to]?.name}, {duration(trek.minutes)}
-            </p>
-            <p className="flex flex-wrap gap-1">
-              {rides.map((step, i) => (
-                <span key={i} className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5">
-                  <span className="size-2 rounded-full" style={{ backgroundColor: step.colour }} aria-hidden />
-                  {step.line || step.label}, {step.minutes} min
-                </span>
-              ))}
-              {!rides.length && <span className="text-muted-foreground">On foot</span>}
-            </p>
-            {trek.url && <ExternalLinks links={[{ title: 'Directions', url: trek.url }]} />}
-          </div>
-        )
-      })}
-      {!!lines.length && (
-        <div className="border-t pt-2">
-          <ReceiptLines lines={lines} trip={trip} />
-        </div>
-      )}
-      <div className="flex gap-2">
-        <Button size="xs" variant="outline" onClick={() => setWriting(true)}>
-          {plan ? 'Rewrite day' : 'Write day'}
-        </Button>
-        {byHand && (
-          <Button size="xs" variant="ghost" onClick={() => void edit((t) => setDay(t, day.index, null, YOU))}>
-            Undo rewrite
-          </Button>
+      <div className="border-t pt-1">
+        {!!lines.length && (
+          <DisclosureRow title="Costs" summary={plural(lines.length, 'item')}>
+            <ReceiptLines lines={lines} trip={trip} onDecision={onDecision} />
+          </DisclosureRow>
         )}
+        <div className="-mx-2 flex">
+          <Button size="xs" variant="ghost" onClick={() => setWriting(true)}>
+            <Pencil aria-hidden /> {plan ? 'Rewrite day' : 'Write day'}
+          </Button>
+          {byHand && (
+            <Button size="xs" variant="ghost" onClick={() => void edit((t) => setDay(t, day.index, null, YOU))}>
+              Undo rewrite
+            </Button>
+          )}
+        </div>
       </div>
+    </div>
+  )
+}
+
+/** Two lines of what to know about the day, and the rest when asked for. */
+function DayNote({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const long = text.length > 120
+  return (
+    <div className="leading-5 text-muted-foreground">
+      <p className={cn(long && !open && 'line-clamp-2')}>{text}</p>
+      {long && (
+        <TextButton tone="muted" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Show less' : 'Show more'}
+        </TextButton>
+      )}
     </div>
   )
 }

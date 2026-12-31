@@ -1,7 +1,6 @@
-/** Every decision with what is chosen for it: open ones first to work through, then the settled. */
-import { Check, ChevronRight, Plus } from 'lucide-react'
+/** Every decision with what is chosen for it: unanswered ones first, then those only waiting to be settled. */
+import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
@@ -9,7 +8,7 @@ import { addDecision } from '@/lib/tripOptions/edits'
 import { shortDate } from '@/lib/tripOptions/format'
 import { headingOf, tripAreas } from '@/lib/tripOptions/places'
 import { DECISION_KINDS, type DecisionKind, type TripDecision, type TripOptions } from '@/lib/tripOptions/model'
-import { bookingOf } from '@/lib/tripOptions/party'
+import { tripBookings } from '@/lib/tripOptions/receipt'
 import {
   decisionApplies,
   decisionStatus,
@@ -19,9 +18,14 @@ import {
   tripDecisions,
   type ResolvedTrip,
 } from '@/lib/tripOptions/resolve'
+import { bookingStatus } from '@/lib/tripOptions/summary'
+import { usePointAt } from './Pointing'
+import { decisionMark } from './marks'
+import { LibraryEntry } from './LibraryEntry'
 import { ResearchSection } from './ResearchSection'
 import { ThingsEntry } from './ThingsEntry'
 import { YOU, plural, type Edit } from './shared'
+import { StatusBadge, StatusSection, TripRowFace } from './TripRow'
 
 const KIND_NAMES: Record<DecisionKind, string> = {
   stay: 'Place to stay',
@@ -42,58 +46,90 @@ export function DecisionList({
   now,
   onOpen,
   onThings,
+  onLibrary,
   edit,
 }: {
   trip: TripOptions
   now: ResolvedTrip
   onOpen: (id: string) => void
   onThings: () => void
+  onLibrary: () => void
   edit: Edit
 }) {
+  const pointAt = usePointAt()
   const decisions = tripDecisions(trip)
+  // Where a choice stands is what Book says of it, so both tabs use the same words.
+  const bookings = new Map(tripBookings(trip, now).map((line) => [line.decision, line]))
   const row = (decision: TripDecision) => {
     const option = findOption(decision, now.chosen[decision.id])
+    const skipped = decisionStatus(trip, decision) === 'skipped'
     const applies = decisionApplies(trip, decision, now.chosen, now.party)
+    const line = bookings.get(decision.id)
+    const asked = applies && !option && !skipped && !!decision.options.length
     return (
       <li key={decision.id}>
         <button
           type="button"
           data-testid={`decision-${decision.id}`}
-          className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-muted"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-2.5 text-left hover:bg-muted"
           onClick={() => onOpen(decision.id)}
+          {...pointAt(decisionMark(now.chosen, decision))}
         >
-          <span className="min-w-0 flex-1">
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-sm font-medium">{decision.title}</span>
-              <span className="shrink-0 text-2xs text-muted-foreground">{whenOf(trip, decision)}</span>
-            </span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {!applies
+          <TripRowFace
+            kind={decision.kind}
+            category={decision.category}
+            title={decision.title}
+            when={[whenOf(trip, decision), asked && plural(decision.options.length, 'option')]
+              .filter(Boolean)
+              .join(' · ')}
+            detail={
+              !applies
                 ? 'Does not apply to this plan'
-                : option
-                  ? option.title
-                  : `Nothing chosen · ${plural(decision.options.length, 'option')}`}
-            </span>
-          </span>
-          {applies && option && bookingOf(trip, decision.id, option) && <Badge tone="success">Booked</Badge>}
-          {applies && !option && !!decision.options.length && <Badge tone="warning">Choose</Badge>}
+                : skipped
+                  ? 'No booking needed'
+                  : (option?.title ?? (decision.options.length ? undefined : 'No options yet'))
+            }
+            badge={
+              applies &&
+              option &&
+              line &&
+              line.state !== 'skipped' && <StatusBadge status={line.state}>{bookingStatus(line)}</StatusBadge>
+            }
+          />
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
       </li>
     )
   }
-  // What nothing is chosen for yet comes before what only waits to be confirmed.
-  const open = decisions
-    .filter((decision) => decisionStatus(trip, decision) === 'open')
-    .sort((a, b) => Number(!!trip.work.chosen[a.id]) - Number(!!trip.work.chosen[b.id]))
+  const list = (items: TripDecision[]) => !!items.length && <ul className="-mx-2">{items.map(row)}</ul>
+  const open = decisions.filter((decision) => decisionStatus(trip, decision) === 'open')
+  const asked = open.filter((decision) => !trip.work.chosen[decision.id])
+  const chosen = open.filter((decision) => trip.work.chosen[decision.id])
   const settled = decisions.filter((decision) => decisionStatus(trip, decision) === 'settled')
+  const skipped = decisions.filter((decision) => decisionStatus(trip, decision) === 'skipped')
   const deadlines = tripDeadlines(trip)
   return (
     <>
-      <SidebarSection title="To decide" subtitle={open.length ? undefined : 'Everything is settled.'}>
-        {!!open.length && <ul className="-mx-2">{open.map(row)}</ul>}
+      <StatusSection
+        status={asked.length ? 'choose' : 'settled'}
+        title="To decide"
+        count={asked.length}
+        subtitle={asked.length ? undefined : open.length ? 'Everything has an answer.' : 'Everything is settled.'}
+      >
+        {list(asked)}
         <NewDecision trip={trip} edit={edit} onAdded={onOpen} />
-      </SidebarSection>
+      </StatusSection>
+      {!!chosen.length && (
+        <StatusSection
+          status="chosen"
+          title="Chosen, not settled"
+          count={chosen.length}
+          subtitle="In the plan now. Open one to change or settle it."
+        >
+          {list(chosen)}
+        </StatusSection>
+      )}
+      <LibraryEntry trip={trip} onOpen={onLibrary} />
       <ThingsEntry trip={trip} onOpen={onThings} />
       <ResearchSection trip={trip} edit={edit} onAdded={onOpen} />
       {!!deadlines.length && (
@@ -114,10 +150,15 @@ export function DecisionList({
           </ul>
         </SidebarSection>
       )}
+      {!!skipped.length && (
+        <StatusSection status="skipped" title="No booking needed" count={skipped.length}>
+          {list(skipped)}
+        </StatusSection>
+      )}
       {!!settled.length && (
-        <SidebarSection title="Settled" icon={Check}>
-          <ul className="-mx-2">{settled.map(row)}</ul>
-        </SidebarSection>
+        <StatusSection status="settled" title="Settled" count={settled.length}>
+          {list(settled)}
+        </StatusSection>
       )}
     </>
   )
