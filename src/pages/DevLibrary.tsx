@@ -23,6 +23,7 @@ import {
   Drill,
   Clock3,
   Compass,
+  Drone,
   FileText,
   Handshake,
   Landmark,
@@ -197,6 +198,15 @@ const devEntries: DevEntry[] = [
     color: 'bg-cyan-700',
     label: '/dev/lidar',
     subpages: surveyLinks,
+  },
+  {
+    title: 'Drone forecast',
+    description:
+      'Compare aircraft limits with five days of weather, explore winds by height and check B.C. aviation, park and wildfire references.',
+    href: '/dev/drone',
+    icon: Drone,
+    color: 'bg-sky-700',
+    label: '/dev/drone',
   },
   {
     title: 'Viewshed',

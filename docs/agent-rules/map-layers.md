@@ -4,6 +4,10 @@
 
 ## Map layer loading
 
+- On the [drone forecast](../map-layer-loading.md#drone-forecast-31-december-2026),
+  keep the previous basemap or radar frame visible while the new tiles load.
+  Keying the radar component by time would discard the previous frame.
+
 - Land history keeps the saved images, selected polygon and clipped overlaps independent of the camera. Query records when the drawing is finished and cancel stale reads on replacement. Test with `scripts/map-loading/setups/sentinel.mjs` and the [Land history measurements](../map-layer-loading.md#land-history-31-december-2026).
 
 - The gallery's GeoJSON snapshots start at their display zoom. Keep the source

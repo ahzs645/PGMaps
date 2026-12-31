@@ -69,6 +69,7 @@ const DevSentinelLab = lazy(() => import('@/pages/DevSentinelLab'))
 const DevCloudburst = lazy(() => import('@/pages/DevCloudburst'))
 const DevReliefLens = lazy(() => import('@/pages/dev-relief-lens'))
 const DevViewshed = lazy(() => import('@/pages/DevViewshed'))
+const DevDrone = lazy(() => import('@/pages/DevDrone'))
 const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
@@ -345,6 +346,7 @@ function Application() {
             <Route path="/dev/cloudburst" element={<DevCloudburst />} />
             <Route path="/dev/relief-lens" element={<DevReliefLens />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />
+            <Route path="/dev/drone" element={<DevDrone />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
             <Route path="/dev/traffic" element={<DevTraffic />} />
             <Route path="/dev/transit" element={<DevTransit />} />
