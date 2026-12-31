@@ -5,7 +5,7 @@
  * `docs/indoor-maps.md` ("What the gardens hold") says how. No DOM.
  */
 import raw from './campus-gardens.json'
-import { bar, CONCRETE, placed, slab, turned, type Piece, type RGB, type Vector, type XY } from './solids'
+import { bar, CONCRETE, placed, rock, slab, type Piece, type RGB, type Vector, type XY } from './solids'
 import type { StandingThing } from './standing'
 
 type Look = 'simple' | 'real'
@@ -104,30 +104,13 @@ const chance = (lng: number, lat: number) => {
   return n - Math.floor(n)
 }
 
-/** A rounded boulder. The shape is a drawing. Its place and its size across were measured. */
-function boulder(add: Piece, across: number, high: number, turn: number, colour: RGB, foot: number) {
-  const reach = across / 2
-  turned(
-    add,
-    [
-      [reach * 0.85, foot],
-      [reach, high * 0.4],
-      [reach * 0.62, high * 0.86],
-      [0, high],
-    ],
-    colour,
-    6,
-    turn,
-    turn + 2 * Math.PI,
-  )
-}
-
 export const stoneThing = ([lng, lat, across, high]: Stone, look: Look): StandingThing => ({
   places: [[lng, lat]],
   draw(start, [ground], buried) {
     const own = chance(lng, lat)
     const { stone, stoneToo } = paints[look]
-    boulder(start([lng, lat], ground), across, high, own * Math.PI, own > 0.6 ? stoneToo : stone, buried ? -0.25 : 0)
+    const low = buried ? -Math.max(0.25, high / 5) : 0
+    rock(start([lng, lat], ground), across, low, high, own * 180, own > 0.6 ? stoneToo : stone)
   },
 })
 
@@ -344,14 +327,8 @@ export const terraceThing = ({ at, toward }: (typeof gardens.terraces)[number], 
           )
           const size = 0.28 + 0.22 * chance(p, q)
           const add2: Piece = (e, n, up, colour, light) => add(e + x, n + y, up + OVER - 0.05, colour, light)
-          boulder(
-            add2,
-            size,
-            size * 0.6,
-            a * Math.PI,
-            i % 3 ? paints.real.stone : i % 2 ? paints.real.stoneToo : [170, 128, 100],
-            0,
-          )
+          const colour: RGB = i % 3 ? paints.real.stone : i % 2 ? paints.real.stoneToo : [170, 128, 100]
+          rock(add2, size, 0, size * 0.6, a * 180, colour, true)
         }
       }
     },

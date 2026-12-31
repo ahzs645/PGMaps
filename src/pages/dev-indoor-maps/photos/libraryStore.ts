@@ -37,18 +37,24 @@ export async function loadPictures(ids: readonly string[], show: (some: [string,
 }
 /** One write after another, so the last change is the one that is kept. */
 let last: Promise<unknown> = Promise.resolve()
-function inOrder(work: () => Promise<void>): Promise<void> {
+function inOrder<T>(work: () => Promise<T>): Promise<T> {
   const next = last.then(work, work)
   last = next.catch(() => undefined)
   return next
 }
-export const keepRecords = (photos: readonly LibraryPhoto[]) => {
+/** Tells the photos that another device changed as well, as the server has them now. */
+export const keepRecords = (photos: readonly LibraryPhoto[]): Promise<readonly LibraryPhoto[] | undefined | void> => {
   if (server) return inOrder(() => server!.keepRecords(photos))
   keepStoragePersistent()
   return inOrder(() => run(open('records').set(RECORDS, photos)))
 }
-export const keepThings = (things: readonly Thing[]) =>
-  inOrder(() => (server ? server.keepThings(things) : run(open('records').set(THINGS, things))))
+export const keepThings = (things: readonly Thing[]): Promise<readonly Thing[] | undefined | void> =>
+  inOrder<readonly Thing[] | undefined | void>(() =>
+    server ? server.keepThings(things) : run(open('records').set(THINGS, things)),
+  )
+/** What other devices changed since, worked into the photos that are here. Nothing without a server or without news. */
+export const recordNews = (here: () => readonly LibraryPhoto[]) =>
+  server ? inOrder(() => server!.news(here)) : Promise.resolve(undefined)
 /** A photo's small picture, and its own file or a smaller copy where there is room for one. */
 export const keepPhotoFile = (id: string, picture: Blob, file?: File) =>
   inOrder(async () => {

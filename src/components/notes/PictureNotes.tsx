@@ -3,7 +3,17 @@
  * It fills the picture's box. While no tool is in hand only the notes themselves take a press, so what is under them (a
  * camera that is turned, a spot that is asked for) goes on as without them.
  */
-import { useEffect, useEffectEvent, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { MessageSquare } from 'lucide-react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import type { MapNote, MapNoteKind } from '@/lib/fieldNotes/mapNotes'
 import { cn } from '@/lib/utils'
@@ -87,9 +97,10 @@ export function PictureNotes({
   onChange,
   onRemove,
   onToolDone,
+  under,
 }: {
   /** Those that show, each with its number. One with a point out of the picture is drawn as far as it is in it. */
-  notes: readonly (PictureNote & { number: number })[]
+  notes: readonly (PictureNote & { number: number; replies?: number })[]
   /** The picture's width over its height. */
   shape: number
   tool: NoteTool
@@ -107,6 +118,8 @@ export function PictureNotes({
   onRemove: (id: string) => void
   /** One finished note ends the tool, as on the map. */
   onToolDone: () => void
+  /** What a page has under an open note's own words, such as the replies to it. */
+  under?: (id: string) => ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
   const stroke = useRef<PicturePoint[]>(undefined)
@@ -248,13 +261,13 @@ export function PictureNotes({
             key={note.id}
             type="button"
             tabIndex={tool ? -1 : 0}
-            aria-label={`Note ${note.number}${note.text ? `: ${note.text}` : ''}`}
+            aria-label={`Note ${note.number}${note.text ? `: ${note.text}` : ''}${note.replies ? `, ${note.replies} replies` : ''}`}
             aria-pressed={note.id === selected}
             title={note.text || undefined}
             className={cn(
               'absolute flex max-w-48 origin-top-left items-center gap-1 rounded-sm bg-background/95 py-0.5 pl-0.5 pr-1.5 text-2xs font-medium leading-4 text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-ring',
               tool ? 'pointer-events-none' : 'pointer-events-auto',
-              !note.text && 'pr-0.5',
+              !note.text && !note.replies && 'pr-0.5',
             )}
             // Its number stands on the spot itself.
             style={{ left: `${x * 100}%`, top: `${y * 100}%`, scale: KEEP_SIZE, translate: '-10px -10px' }}
@@ -271,6 +284,12 @@ export function PictureNotes({
               {note.number}
             </span>
             {note.text && <span className="truncate">{note.text}</span>}
+            {!!note.replies && (
+              <span className="flex shrink-0 items-center gap-0.5 text-muted-foreground tabular-nums">
+                <MessageSquare aria-hidden className="size-3" />
+                {note.replies}
+              </span>
+            )}
           </button>
         )
       })}
@@ -285,7 +304,7 @@ export function PictureNotes({
           </PopoverAnchor>
           <PopoverContent
             aria-label={`Note ${open.number}`}
-            className="w-64 max-w-[calc(100vw-16px)] p-3"
+            className={cn('max-w-[calc(100vw-16px)] p-3', under ? 'max-h-96 w-72 overflow-y-auto' : 'w-64')}
             sideOffset={10}
             // A note that is only looked at asks for no keyboard.
             onOpenAutoFocus={(event) => event.preventDefault()}
@@ -306,6 +325,7 @@ export function PictureNotes({
                 onSelect()
               }}
             />
+            {under && <div className="mt-3 border-t pt-3">{under(open.id)}</div>}
           </PopoverContent>
         </Popover>
       )}

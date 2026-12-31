@@ -4,11 +4,12 @@
  *
  *   npm run photo-corrections -- list [--state open|look|done|all]
  *   npm run photo-corrections -- get <folder> [id …] [--page http://localhost:5173]
- *   npm run photo-corrections -- answer <id> --text "What was done" [--state look|open] [--camera camera.json] [--go]
+ *   npm run photo-corrections -- answer <id> --text "What was done" [--note 2] [--state look|open] [--camera camera.json] [--go]
  *
  * `get` writes a folder for each: what was asked, the photo, the photos around it, and the photo beside the model with
  * the notes drawn on both. It changes nothing. `answer` shows what it would write, and writes it with `--go`: the record as it was is
- * kept beside the other copies first, and what the server has afterwards is read back.
+ * kept beside the other copies first, and what the server has afterwards is read back. It says it in the photo's talk, or
+ * with `--note` under one of the notes on the picture. `--state open` is for a question, or for what could not be done.
  *
  * The server's address is `PHOTO_SERVER_NAME` in `.env.local`, which git leaves out. The photos and where they were
  * taken never go into the repository, so a folder in it is refused.
@@ -75,11 +76,13 @@ async function main() {
       page: { type: 'string' },
       text: { type: 'string' },
       camera: { type: 'string' },
+      note: { type: 'string' },
+      name: { type: 'string' },
       go: { type: 'boolean', default: false },
     },
   })
   const [what, ...rest] = positionals
-  const { asked, answered, fixAbouts, fixLine, fixStates, photosToFix } = await pageCode()
+  const { asked, answered, fixAbouts, fixLine, fixStates, photosToFix, waitsFor } = await pageCode()
   if (!values.server) throw Error('Name the photo server with --server, or as PHOTO_SERVER_NAME in .env.local.')
   const origin = /^https?:/.test(values.server) ? values.server.replace(/\/$/, '') : `https://${values.server}`
   const base = `${origin}/photo-library/${values.project}/`
@@ -106,7 +109,7 @@ async function main() {
     const list = photosToFix(photos, state === 'all' ? '' : state)
     for (const { id, title, name, level, fix } of list)
       console.log(
-        [id, fixStates[fix.state], fixAbouts[fix.about], title ?? name, level, `${fix.notes?.length ?? 0} notes`, fixLine(fix)].join(' | '), // prettier-ignore
+        [id, fixStates[fix.state] + (fix.state === 'open' && waitsFor(fix) === 'person' ? ', answered, waits for a person' : ''), fixAbouts[fix.about], title ?? name, level, `${fix.notes?.length ?? 0} notes`, fixLine(fix)].join(' | '), // prettier-ignore
       )
     console.log(`${list.length} of ${photosToFix(photos, '').length} corrections`)
     return
@@ -115,7 +118,7 @@ async function main() {
     const [folder, ...ids] = rest
     if (!folder) throw Error('Name a folder to write to.')
     if (inRepository(folder)) throw Error('Choose a folder outside the repository: photos never go into it.')
-    const list = ids.length ? ids.map(find) : photosToFix(photos, values.state ?? 'open')
+    const list = ids.length ? ids.map(find) : photosToFix(photos, values.state ?? 'open').filter(({ fix }) => values.state || waitsFor(fix) === 'agent') // prettier-ignore
     if (list.some(({ fix }) => !fix)) throw Error('Nobody asked for a correction of one of these.')
     for (const photo of list) {
       const out = path.join(folder, photo.id.slice(0, 8))
@@ -137,7 +140,12 @@ async function main() {
     const next = answered(before, { ...values, camera }, new Date().toISOString())
     console.log(
       JSON.stringify(
-        { was: before.fix, is: next.fix, ...(camera && { from: before.camera, to: next.camera }) },
+        {
+          was: before.fix.state,
+          is: next.fix.state,
+          says: next.fix.comments.at(-1),
+          ...(camera && { from: before.camera, to: next.camera }),
+        },
         null,
         2,
       ),
@@ -152,8 +160,13 @@ async function main() {
       body: JSON.stringify({ photos: [next] }),
     })
     const { kept } = await sent.json()
-    if (kept.photos.length) throw Error('A person changed this photo just now, and theirs was kept. Read it again.')
     const after = (await (await ask('records')).json()).photos.find(({ id }) => id === next.id)
+    if (kept.photos.length) {
+      const said = after?.fix?.comments?.some(({ id }) => id === next.fix.comments.at(-1).id)
+      throw Error(
+        `A person wrote or changed something here just now. ${said ? 'Your words are kept beside theirs' : 'Theirs was kept, and your words were not'}. Read it again.`,
+      )
+    }
     if (JSON.stringify(after) !== JSON.stringify(next)) throw Error('The server has something else than was sent.')
     return console.log(`Written. As it was: ${copy}`)
   }

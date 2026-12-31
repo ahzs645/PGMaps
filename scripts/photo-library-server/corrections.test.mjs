@@ -10,7 +10,7 @@ const beside = { id: 'b', name: 'b.jpg', check: 'good', camera: { ...camera, lng
 describe('the corrections an agent works through', () => {
   it('has the notes with their places, and the photos around', () => {
     const facts = asked(photo, [photo, beside])
-    expect(facts).toMatchObject({ whatIsOff: 'The model of the campus', comment: 'See the note' })
+    expect(facts).toMatchObject({ whatIsOff: 'The model of the campus', waitsFor: 'agent', comments: [{ by: 'Person', text: 'See the note' }] }) // prettier-ignore
     expect(facts.notes[0]).toMatchObject({ number: 1, placesOnTheModel: note.spots, cameraMovedSince: false })
     expect(facts.around).toMatchObject([{ id: 'b', metres: 3, looks: 'looks the same way' }])
     const moved = asked({ ...photo, camera: { ...camera, bearing: 40 } }, [])
@@ -23,7 +23,7 @@ describe('the corrections an agent works through', () => {
       changed: 'now',
       camera,
       check: 'good',
-      fix: { state: 'look', answer: 'Added the sign' },
+      fix: { state: 'look', comments: [{ by: 'agent', text: 'Added the sign', at: 'now' }] },
     })
     expect(next.fix.notes).toEqual([note])
     expect(() => answered(photo, { text: 'x', state: 'done' }, 'now')).toThrow(/look/)
@@ -31,11 +31,22 @@ describe('the corrections an agent works through', () => {
     expect(() => answered(beside, { text: 'x' }, 'now')).toThrow(/Nobody asked/)
   })
 
+  it('answers under a note, or asks something back', () => {
+    const next = answered(photo, { text: 'Which sign?', note: '1', state: 'open', name: 'Claude' }, 'y')
+    expect(next.fix).toMatchObject({ state: 'open', comments: [{ note: 'n', name: 'Claude' }] })
+    const facts = asked(next, [])
+    expect(facts.waitsFor).toBe('person')
+    expect(facts.notes[0].replies).toEqual([{ by: 'Claude', who: 'AI agent', at: 'y', text: 'Which sign?' }])
+    expect(facts.comments.at(-1)).toMatchObject({ aboutNote: 1, text: 'Which sign?' })
+    expect(() => answered(photo, { text: 'x', note: '2' }, 'now')).toThrow(/no note 2/)
+  })
+
   it('moves a camera to a rough match, and not one that a person checked', () => {
     const to = { ...camera, bearing: 12, shiftY: 0.1, note: 'mine' }
     const next = answered(photo, { text: 'Turned 2°', camera: to }, 'now')
     expect(next).toMatchObject({ check: 'rough', camera: { bearing: 12, shiftY: 0.1 } })
     expect(next.camera).not.toHaveProperty('note')
+    expect(next.fix.comments.at(-1).moved).toEqual({ from: camera, to: next.camera })
     expect(next).not.toHaveProperty('points')
     expect(() => answered(photo, { text: 'x', camera: { lng: 1 } }, 'now')).toThrow(/all numbers/)
     expect(() => answered({ ...photo, check: 'checked' }, { text: 'x', camera: to }, 'now')).toThrow(/checked/)

@@ -121,6 +121,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/tree-change': 'Tree change',
   '/dev/isochrone': 'Walking distance',
   '/dev/trip-planner': 'Trip planner',
+  '/dev/trip-options': 'Trip options',
   '/dev/ask-map': 'Ask the map',
   '/dev/interact': 'Interact',
   '/dev/interact/sewage': 'Sewage',

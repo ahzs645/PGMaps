@@ -112,6 +112,24 @@ describe('the outside of the buildings', () => {
     expect(pane.corners[0]).toEqual([1, expect.closeTo(-0.05), 0])
   })
 
+  it('has rocks of the size asked for, with fewer faces on the simple map', () => {
+    const rocks = { ...common, shape: 'rocks' as const, rocks: [[3, 4, 1, 2, 1, 0.8, 0]] }
+    const faces = outsideFaces(rocks, 'real')
+    expect([faces.length, outsideFaces(rocks, 'simple').length]).toEqual([110, 42])
+    const ends = [0, 1, 2].map((k) => {
+      const at = faces.flatMap(({ corners }) => corners.map((corner) => corner[k]))
+      return [Math.min(...at), Math.max(...at)]
+    })
+    for (const [k, [low, high]] of [
+      [2, 4],
+      [3.5, 4.5],
+      [1, 1.8],
+    ].entries()) {
+      expect(ends[k][0]).toBeCloseTo(low, 1)
+      expect(ends[k][1]).toBeCloseTo(high, 1)
+    }
+  })
+
   it('has what is only out for part of the year apart from what stands all year', () => {
     expect(seasonalGroups.map(({ id }) => id)).toContain('library-flower-baskets')
     const always = (['main', '11', '14', 'site'] as const).flatMap((on) => outsideOf(on))

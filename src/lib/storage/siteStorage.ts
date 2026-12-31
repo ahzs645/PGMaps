@@ -310,6 +310,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     databases: [{ name: 'pgmaps-trips-v1' }],
     href: '/trips',
   },
+  {
+    id: 'trip-options',
+    label: 'Trip options',
+    detail: 'Trips being decided, with your choices and notes, and the packages they were opened from.',
+    role: 'work',
+    note: 'Export a trip’s package before removing it on the Trip options page.',
+    databases: [{ name: 'pgmaps-trip-options-v1' }],
+    href: '/dev/trip-options',
+  },
 ]
 
 /** Bookkeeping, never listed: the service worker's own state and the inventory-copies switch. */

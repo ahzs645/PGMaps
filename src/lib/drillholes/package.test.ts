@@ -151,3 +151,57 @@ describe('package interpolation checks', () => {
     expect(results.find((r) => r.metal === 'Au' && r.cutoff === 2)).toMatchObject({ recall: null, measured: 0 })
   })
 })
+
+describe('optional physical pages and figure data', () => {
+  const source = 'https://apps.nrs.gov.bc.ca/pub/aris/Report/33.pdf/#page=4'
+  it('keeps traced cross sections while reading optional report figures', () => {
+    const data = readPackage(
+      zip(
+        files({
+          'sections.csv': 'ar,section,line,kind,name,lon,lat,elev\n33,1,1,trace,Example,-123,54,700\n',
+          'figures-33.json': '[{"title":"Local figure"}]',
+        }),
+      ),
+    )
+    expect(data.sections?.rows).toEqual([['33', '1', '1', 'trace', 'Example', '-123', '54', '700']])
+    expect(data.figures?.('33')).toEqual([{ title: 'Local figure' }])
+    expect(data.table('sections')).toBe(data.sections)
+    expect(readPackage(zip(files())).sections).toBeNull()
+  })
+
+  it('uses optional columns after the required ones, and keeps unrelated files out of the result', async () => {
+    const entries = files({
+      'figures-33.json': '[{"title":"Local figure"}]',
+      'figures-34.json': '{',
+      'collars.csv':
+        'id,ar,name,lon,lat,elev,az,dip,len,type,date,rel,flags,nl,na,source,position,datum,zone,easting,northing\n7,33,DH-1,-123,54,700,90,-60,50,DD,,3,0,1,1,' +
+        source +
+        ',Review,NADe,10N,500000,6000000\n8,33,DH-2,-123,54,700,90,-60,50,DD,,3,0,1,1,' +
+        source +
+        ',Reported,Nad83,10n,500000,6000000\n',
+      'assays-01.csv':
+        'id,from,to,Au,Ag,Cu,Mo,Zn,Pb,tag,source,limitCu,check\n7,1,2,1,,0,,,,A00,' + source + ',3,matched\n',
+      'logs-01.csv': 'id,from,to,group,unit,source\n7,1,2,0,Dyke,' + source + '\n',
+    })
+    const unpacked = Object.entries(entries).map(([name, content]) => ({
+      file: new Blob([content]),
+      path: 'example/' + name,
+    }))
+    const data = readPackage(await packageBytes(unpacked))
+    expect(data.figures?.('33')).toEqual([{ title: 'Local figure' }])
+    expect(data.figures?.('35')).toBeUndefined()
+    expect(data.figures?.('../33')).toBeUndefined()
+    expect(() => data.figures?.('34')).toThrow(PackageError)
+    const [a, b] = readSites(data)
+    expect(a.grid).toBeUndefined()
+    expect(b).toMatchObject({
+      source,
+      position: 'Reported',
+      grid: { datum: 'NAD83', zone: '10N', easting: 500000, northing: 6000000 },
+    })
+    const { log, assays } = readHole(data, a)
+    expect(log[0].source).toBe(source)
+    expect(assays[0].evidence).toMatchObject({ source, tag: 'A00', check: 'matched' })
+    expect(assays[0].evidence?.limits?.[2]).toBe(3)
+  })
+})
