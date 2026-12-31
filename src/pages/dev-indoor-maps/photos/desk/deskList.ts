@@ -1,5 +1,6 @@
 /** The lists of photos that the photo workplace goes through, and the way through one. No DOM. */
 import type { Storey } from '../../mapFloors'
+import { workedOn } from '../agentWork'
 import { photosToFix } from '../fixes'
 import { stateOf, type LibraryPhoto } from '../library'
 
@@ -8,6 +9,7 @@ export const deskLists = {
   area: 'Only an area known',
   look: 'Changed, please look',
   open: 'Needs correction',
+  agent: 'What the agent did',
   have: 'With a place',
   placed: 'Placed now',
   all: 'All photos',
@@ -45,6 +47,7 @@ export function photosOn(list: DeskList, photos: readonly LibraryPhoto[], placed
   if (list === 'all') return photos
   if (list === 'placed') return placed
   if (list === 'look' || list === 'open') return photosToFix(photos, list)
+  if (list === 'agent') return workedOn(photos)
   if (list === 'have') return photos.filter(({ camera }) => !!camera)
   return photos.filter((photo) => stateOf(photo) === (list === 'area' ? 'area' : 'none'))
 }

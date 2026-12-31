@@ -71,6 +71,22 @@ async function readBody(request, most) {
 
 const newer = (kept, sent) => !kept?.changed || !sent.changed || sent.changed >= kept.changed
 
+const said = ({ at, edited }) => edited ?? at ?? ''
+/**
+ * A photo's record with what was said on another device meanwhile, which the later of two records would lose: an open
+ * page has the talk as it was when it asked last. Each comment counts by itself (`fixes.ts` has their form).
+ */
+function withTalk(record, other) {
+  const [mine, theirs] = [record.fix?.comments ?? [], other?.fix?.comments]
+  if (!record.fix || !Array.isArray(theirs) || !Array.isArray(mine)) return record
+  const talk = new Map(mine.map((one) => [one?.id, one]))
+  const more = theirs.filter((one) => one?.id && (!talk.has(one.id) || said(one) > said(talk.get(one.id))))
+  if (!more.length) return record
+  for (const one of more) talk.set(one.id, one)
+  const comments = [...talk.values()].sort((a, b) => String(a.at ?? '').localeCompare(String(b.at ?? '')))
+  return { ...record, fix: { ...record.fix, comments } }
+}
+
 /** One project's records in memory, written after every change, one write at a time. */
 function openProject(folder) {
   const file = path.join(folder, 'records.json')
@@ -123,8 +139,11 @@ function openProject(folder) {
         for (const record of sent[list] ?? []) {
           if (!record || typeof record !== 'object' || typeof record.id !== 'string' || !record.id)
             throw new Refused(400, 'A record has no id.')
-          if (newer(next[list].get(record.id), record)) next[list].set(record.id, record)
-          else kept[list].push(next[list].get(record.id))
+          const was = next[list].get(record.id)
+          const is = newer(was, record) ? withTalk(record, was) : withTalk(was, record)
+          next[list].set(record.id, is)
+          // The page has what it sent. It is told where that is not what is kept.
+          if (is !== record) kept[list].push(is)
         }
       }
       await write(next)
@@ -135,7 +154,12 @@ function openProject(folder) {
     last = result.catch(() => undefined)
     return result
   }
-  return { change, read: async () => text(await load()), count: async () => (await load()).photos.size }
+  /** All records, or only their revision to a page that has that one. */
+  const read = async (after) => {
+    const records = await load()
+    return after === String(records.revision) ? JSON.stringify({ revision: records.revision }) : text(records)
+  }
+  return { change, read, count: async () => (await load()).photos.size }
 }
 
 const send = (response, status, body, headers = {}) => {
@@ -368,7 +392,10 @@ export function photoLibraryServer({ data, site, upstream = 'https://pgmaps.ahma
     const folder = folderOf(name)
 
     if (kind === 'records' && parts.length === 2) {
-      if (reading) return send(response, 200, await projectOf(name).read(), { 'content-type': 'application/json' })
+      if (reading)
+        return send(response, 200, await projectOf(name).read(url.searchParams.get('after')), {
+          'content-type': 'application/json',
+        })
       if (request.method !== 'POST') throw new Refused(405, 'Records are read or posted.')
       let sent
       try {

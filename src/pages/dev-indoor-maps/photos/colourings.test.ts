@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coloursFor, onSides, overGround, toggled, unhidden } from './colourings'
+import { colouringNames, coloursFor, onSides, overGround, toggled, unhidden, type Colouring } from './colourings'
 import { BETWEEN, BY_HAND, BY_PHONE, type LibraryPhoto } from './library'
 
 const ground = () => 760
@@ -11,7 +11,7 @@ const photo = (id: string, height: number, more: Partial<LibraryPhoto> = {}): Li
   camera: { lng: -122.8138, lat: 53.8925, altitudeMeters: height, bearing: 0, pitch: 0, roll: 0, hfov: 60 },
   ...more,
 })
-const nameOf = (colouring: 'sea' | 'ground', one: LibraryPhoto) => {
+const nameOf = (colouring: Colouring, one: LibraryPhoto) => {
   const { names, of } = coloursFor(colouring, ground)
   return names[of(one)]
 }
@@ -36,10 +36,51 @@ describe('how high the photos were taken', () => {
     expect(overGround(photo('a', 761.6), ground)).toBeCloseTo(1.6)
   })
   it('gives every value a colour', () => {
-    for (const colouring of ['side', 'state', 'sea', 'ground'] as const) {
+    for (const colouring of Object.keys(colouringNames) as Colouring[]) {
       const { names, colours } = coloursFor(colouring)
       expect(Object.keys(colours).sort()).toEqual(Object.keys(names).sort())
     }
+  })
+})
+
+describe('how the camera was held, and what it made', () => {
+  const held = (camera: Partial<LibraryPhoto['camera']>, more: Partial<LibraryPhoto> = {}) => {
+    const one = photo('a', 761)
+    return { ...one, camera: { ...one.camera!, ...camera }, ...more }
+  }
+  const told = (colouring: Colouring, one: LibraryPhoto) => [
+    nameOf(colouring, one),
+    coloursFor(colouring, ground).say?.(one),
+  ]
+  it('names the closest of eight directions, whichever way round it was written', () => {
+    expect(told('direction', held({ bearing: 359.8 }))).toEqual(['North', '0°'])
+    expect(told('direction', held({ bearing: -45 }))).toEqual(['North-west', '315°'])
+    expect(told('direction', held({ bearing: 100 }))).toEqual(['East', '100°'])
+  })
+  it('tells up from down, and how far it leans to either side', () => {
+    expect(told('tilt', held({ pitch: -27 }))).toEqual(['Down, over 20°', '27° down'])
+    expect(told('tilt', held({ pitch: 0.2 }))).toEqual(['Level, within 5°', 'level'])
+    expect(told('tilt', held({ pitch: 12 }))).toEqual(['Up, 5 to 20°', '12° up'])
+    expect(told('roll', held({ roll: -4.1 }))).toEqual(['3 to 6°', '4.1° roll'])
+  })
+  it('shows the lens and its shift', () => {
+    expect(told('lens', held({ hfov: 66.4 }))).toEqual(['65 to 80°', '66° wide'])
+    expect(told('shift', held({}))).toEqual(['None', 'no shift'])
+    expect(told('shift', held({ shiftX: 0.03, shiftY: -0.04 }))).toEqual(['5 to 15%', '5.0% shift'])
+  })
+  it('keeps panoramas and photos without a place out of the angles', () => {
+    for (const colouring of ['direction', 'tilt', 'roll', 'lens', 'shift'] as const) {
+      expect(told(colouring, held({}, { pano: true }))).toEqual(['Panorama, all round', undefined])
+      expect(told(colouring, held({}, { camera: undefined }))).toEqual(['No place yet', undefined])
+    }
+  })
+  it('counts the pixels, of a photo without a place too', () => {
+    expect(told('size', photo('a', 0, { width: 4032, height: 3024, camera: undefined }))).toEqual([
+      '11 to 20 MP',
+      '12 MP',
+    ])
+    expect(told('size', photo('a', 0, { width: 800, height: 600 }))).toEqual(['Under 1 MP', '0.5 MP'])
+    expect(told('size', photo('a', 0))).toEqual(['Not known', undefined])
   })
 })
 

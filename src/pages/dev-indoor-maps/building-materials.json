@@ -668,6 +668,18 @@
       "pattern": "stone",
       "size": [0.45, 0.35]
     },
+    "boulder": {
+      "name": "Granite boulder",
+      "light": "#c6c2b9",
+      "dark": "#6f6c67",
+      "pattern": "plain"
+    },
+    "grey-boulder": {
+      "name": "Grey boulder",
+      "light": "#a3a6a7",
+      "dark": "#5a5e61",
+      "pattern": "plain"
+    },
     "brown-gravel": {
       "name": "Brown gravel",
       "light": "#a89579",

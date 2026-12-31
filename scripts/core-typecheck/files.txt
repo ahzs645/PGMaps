@@ -559,6 +559,7 @@ src/lib/mapSheet/symbolSvg.ts
 src/lib/mapSheet/symbols.ts
 src/lib/mapSheet/textMetrics.ts
 src/lib/model3d/*.ts
+src/lib/rocks/rocks.ts
 src/lib/styleExchange/*.ts
 src/lib/styleExchange/arcgis/*.ts
 src/lib/styleExchange/gq/*.ts
@@ -776,6 +777,7 @@ src/lib/activity/fixtures/*.ts
 src/lib/siteConfig.ts
 src/lib/library/*.ts
 src/lib/trips/*.ts
+src/lib/tripOptions/*.ts
 src/lib/share/*.ts
 src/maps/explorer/state/fieldNotes.ts
 src/lib/resolveDataPath.ts
@@ -904,20 +906,30 @@ src/lib/askMap/*.ts
 # BC drillhole explorer: the data package reader and its map records
 src/lib/drillholes/checks.ts
 src/lib/drillholes/deepWells.ts
+src/lib/drillholes/drawings.ts
 src/lib/drillholes/estimate.ts
+src/lib/drillholes/evidence.ts
 src/lib/drillholes/faults.ts
 src/lib/drillholes/formations.ts
 src/lib/drillholes/geometry.ts
 src/lib/drillholes/grades.ts
+src/lib/drillholes/intersections.ts
 src/lib/drillholes/intervals.ts
 src/lib/drillholes/layers.ts
 src/lib/drillholes/mapped.ts
 src/lib/drillholes/package.ts
+src/lib/drillholes/mineSection.ts
+src/lib/drillholes/plate.ts
 src/lib/drillholes/publicWells.ts
+src/lib/drillholes/reportData.ts
 src/lib/drillholes/scanned.ts
 src/lib/drillholes/sections.ts
+src/lib/drillholes/sheetArtwork.ts
+src/lib/drillholes/sheetLinks.ts
+src/lib/drillholes/sheets.ts
 src/lib/drillholes/sites.ts
 src/lib/drillholes/spread.ts
+src/lib/drillholes/stripProfile.ts
 src/lib/drillholes/summary.ts
 src/lib/drillholes/validation.ts
 src/lib/goldflow/bed.ts

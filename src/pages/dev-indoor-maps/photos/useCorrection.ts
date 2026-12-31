@@ -3,14 +3,20 @@
  * again for each change, has it once the person rests, goes to another photo or leaves.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { changedFix, type PhotoFix } from './fixes'
+import { changedFix, resaidIn, saidIn, type PhotoFix } from './fixes'
 import type { LibraryPhoto } from './library'
 
 const REST_MS = 700
 
 export interface Correction {
+  /** The photo it is of. */
+  id?: string
   fix?: PhotoFix
   change: (patch: Partial<PhotoFix>) => void
+  /** Adds a person's words to the talk, about one of its notes or about the photo. */
+  say: (text: string, more?: { name?: string; note?: string }) => void
+  /** Other words for something that was said. Without any it is taken away. */
+  resay: (id: string, text: string) => void
   remove: () => void
 }
 
@@ -48,11 +54,21 @@ export function useCorrection(
     waiting.current = { id, fix: next, timer: window.setTimeout(flush, REST_MS) }
     setHeld({ id, fix: next })
   }
+  // From what waits, not from what was drawn last: a note and its words can come in one turn.
+  const latest = () => (waiting.current?.id === id ? waiting.current?.fix : photo?.fix)
   return {
+    id,
     fix,
-    // From what waits, not from what was drawn last: a note and its words can come in one turn.
+    say: (text, more) => {
+      const said = { ...more, id: crypto.randomUUID(), by: 'person' as const, text }
+      put(saidIn(latest(), said, new Date().toISOString()))
+    },
+    resay: (comment, text) => {
+      const now = latest()
+      if (now) put(resaidIn(now, comment, text, new Date().toISOString()))
+    },
     change: (patch) => {
-      const now = waiting.current?.id === id ? waiting.current?.fix : photo?.fix
+      const now = latest()
       put(changedFix(now, patch, new Date().toISOString()))
       // Whoever says that a camera that was put right is right has checked its place.
       if (id && patch.state === 'done' && now?.state === 'look' && now.about === 'camera')

@@ -1341,7 +1341,7 @@ The aerial photos show the society's shed, its fence and its gravel yard from 20
   top. The map's ground is smoothed there, so about two thirds of a real wall shows.
 - "Simple" has plain walls. "Real materials" has courses of blocks, the boulders, the boards in the Thyme Garden's bed
   and the river stones by the Rotary Pavilion.
-- A boulder's place and size across are measured. Its shape is a drawing.
+- A boulder's place and size across are measured. Its shape is a drawing ([Rocks](rocks.md)).
 - The terrace takes its level from the path west of it. Two round steps of 0.15 m go down on the east side.
 - The older garden's north steps are ten treads almost 1 m deep, and two more below the landing.
 - The signs are marks of kind `sign` with their own shapes: `welcome`, `round`, `society`, `donors`, `gabled`, `stand`.
@@ -1661,7 +1661,9 @@ in street photos. The heights are in metres above Floor 1.
 - `04-south-east-entrance`: landing, three risers, ramp, rails and planting bed at 04-S202. The drawing has no steps there, so `door-looks.json` has `up` (metres over the drawing's floor) for that door.
 - `07-lawn-beds`: three round beds on the lawn. `05-patio`: square concrete planters and a litter bin; its trees are in `campus-trees.json` only.
 - South tip of the glazed walk: an open timber lattice, finer in Real materials.
-- Only in Real materials: baskets, lamps on the piers, bollard lights, litter bins, paving stones, cobbles, the row of boulders on the north stair, the strips of block and the letters on the Library's front.
+- `07-north-stair`: 17 boulders on the steps and 45 on the walls beside them, each as wide and as high as in a photograph of the stair
+  ([Rocks](rocks.md)). The blocks they lie on follow it too.
+- Only in Real materials: baskets, lamps on the piers, bollard lights, litter bins, paving stones, cobbles, the boulders on the walls of the north stair, the strips of block and the letters on the Library's front.
 - Three sign shapes: `wall-map`, `wall-board`, `rail-board`.
 - `groundGradeBuild.ts` lowers the ground under the round stair and under the Library's low roofs (`lower`), where it stood through them.
 - A walk up to 0.4 m and a lawn up to 0.8 m over a deck come down under it within one cell of its edge (`FLUSH`), and all ground within three cells
@@ -5134,8 +5136,18 @@ A script can make the list. Add its file like any other: `{"things": […]}`, a 
 
 ### Corrections
 
-A photo whose match is not right can say so. **Correction** on an open photo, or **Needs correction** in **Beside the model**, asks what
-is off (the photo's point of view, the model of the campus, or not sure) and takes a comment.
+A photo whose match is not right can say so. **Comments** on an open photo, or **Comment and draw** in **Beside the model**, takes a
+comment and asks what is off (the photo's point of view, the model of the campus, or not sure).
+
+**The talk** (`photos/FixTalk.tsx`). Anybody can add a comment to the ones that are there, and an AI agent answers in the same place. A
+note on the picture has a talk of its own, under its words on the picture and in the list. People can change or remove what people said.
+A name is optional, is kept in the browser, and is seen by everyone who uses the library. Ctrl or ⌘ and Enter sends. What was written and
+not sent stays with its photo until the page is closed.
+
+**Several at once.** An open page asks the server each minute, and when it is looked at again, what others changed (`photoServer.ts`,
+`news`; `records?after=<revision>` answers in a word when nothing did). The server keeps the later of two records of a photo, and joins the
+comments of both (`withTalk` in `server.mjs`), so an answer is not lost to a page that had not seen it. A comment that was taken away keeps
+its place with `gone`, or the other device would bring it back.
 
 **Notes on the picture.** The bar over the picture is the road designer's: **Pen**, **Pin**, **Line** (with or without an arrow) and
 **Area**, colours, words, Undo and Remove (`src/components/notes/`). A note is on the photo and on the model at the same place, as both have
@@ -5143,21 +5155,33 @@ the same frame. A note on a panorama turns with it. While a tool is chosen a dra
 tool down first.
 
 **The list.** **Corrections** beside **To do** lists them by state. **Changed, please look** comes first, then those that wait longest.
+**Answered, waits for you** comes next: an agent had the last word and changed nothing, so it asked something.
 A comment or a note on one that was done opens it again. **It is right now** closes one, and where the camera was in question it also
 says that a person checked the place.
 
-| In `fix`         | What it is                                                                                                                                                                                     |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `state`          | `open` (needs correction), `look` (changed, a person should look) or `done`                                                                                                                    |
-| `about`          | `camera`, `model` or `unsure`                                                                                                                                                                  |
-| `text`, `answer` | the person's comment, and what was done about it                                                                                                                                               |
-| `asked`          | when it was asked for                                                                                                                                                                          |
-| `notes`          | up to 60. Each has a `kind` (`sketch`, `pin`, `line` or `area`), `points` as shares of the picture from its left and top, `text`, `color`, and `on`: which of the two pictures it was drawn on |
-| `notes[].spots`  | where each point is on the model: longitude, latitude and metres above the sea, or `null` in the sky. They were found with `notes[].camera`, so they are out if that camera was                |
+| In `fix`         | What it is                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `state`          | `open` (needs correction), `look` (changed, a person should look) or `done`                                                                                                                                                          |
+| `about`          | `camera`, `model` or `unsure`                                                                                                                                                                                                        |
+| `comments`       | the talk: up to 400, each with an `id`, `by` (`person`, `agent` or `page`), `text`, `at`, and where there is one a `name`, `edited`, the `note` it is about, the camera that was `moved` with it, and `gone` where it was taken away |
+| `text`, `answer` | what was asked and what was done in records from before there were comments. `talkOf` (`photos/fixes.ts`) reads them as the first two comments; nothing writes them                                                                  |
+| `asked`          | when it was asked for                                                                                                                                                                                                                |
+| `notes`          | up to 60. Each has a `kind` (`sketch`, `pin`, `line` or `area`), `points` as shares of the picture from its left and top, `text`, `color`, and `on`: which of the two pictures it was drawn on                                       |
+| `notes[].spots`  | where each point is on the model: longitude, latitude and metres above the sea, or `null` in the sky. They were found with `notes[].camera`, so they are out if that camera was                                                      |
+
+**What an agent did** (`photos/agentWork.ts`). **What the agent did** under **Show** (`?view=photos&list=agent`), and in the photo
+workplace, has the photos that an AI agent or a search changed or wrote about, with its last words. What waits for a person comes first.
+What was done before there were comments is not on it.
+
+**Before** and **Now** over the picture show the model from the one camera and from the other, with what changed in words, and a ring on the
+map where it stood. Any part of the camera counts: place, height, direction, tilt, roll, lens and shift. **Put it back so** gives a photo its
+camera from before, and says so in the talk. That camera is kept with the agent's comment (`comments[].moved`, `from` and `to`). An agent
+that changes the model of the campus only says so in a comment: there is no picture of the model as it was.
 
 **For an AI agent.** `npm run photo-corrections -- list` shows what waits. `get <folder>` writes a folder for each: `correction.json`, the
 photo, the photos around it, and `marked.png`, the photo beside the model with the notes numbered on both. `answer <id> --text "…"`
-sends back what was done, as **Changed, please look**. It can carry a new camera, but not for a place that a person checked, and it cannot
+says what was done in the photo's talk, as **Changed, please look**; `--note 2` says it under that note, and `--state open` asks
+something back. `list` tells what waits for a person. It can carry a new camera, but not for a place that a person checked, and it cannot
 close a correction: only a person does that. The steps are in the skill `.agents/skills/pgmaps-campus-photo-corrections/SKILL.md`.
 
 ### On the map
@@ -5168,8 +5192,13 @@ camera. The second says **Not measured** where the height was only taken to be a
 Indoors the height over the sea is that of the floor drawings, which stand 3 m apart, so on the upper floors it is up to 3 m low. An
 open photo has its height too.
 
+It can also show how the camera was held and what it made: the direction it faces, its tilt up or down, its roll to either side, how wide
+the lens is, how far the lens is shifted, and the resolution. Each photo in the list then has the number beside it. A crooked or tilted
+match stands out this way among its neighbours, and so do pictures too small to match well. A panorama looks all round, so it has a
+colour of its own in all of these but the resolution.
+
 A click on a row of the legend hides those photos on the map and in the list, and another shows them again. **Indoors** and **Outdoors** stay
-hidden when the colours change; a band of heights is hidden only while its legend is there. **Show all** brings everything back.
+hidden when the colours change; anything else is hidden only while its legend is there. **Show all** brings everything back.
 **All, Outdoors, Indoors** filters the map and the list together, and so do the search, the floor, the
 place and the collection.
 

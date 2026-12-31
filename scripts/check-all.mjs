@@ -103,6 +103,8 @@ async function runStep({ name, run, env, heavy }) {
         ...process.env,
         CI: '1',
         FORCE_COLOR: '0',
+        // Python takes any FORCE_COLOR as a yes.
+        PYTHON_COLORS: '0',
         PGMAPS_CHECK_LOGS: logs,
         VITEST_MAX_WORKERS: String(workers),
         ...env,

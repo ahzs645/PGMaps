@@ -1,3 +1,4 @@
+import { assayEvidence, reportPage, type Evidence } from './evidence'
 import { partOf, type DrillholePackage, type Table } from './package'
 
 export type View = 'holes' | 'reports' | 'coal'
@@ -29,6 +30,13 @@ export interface Site {
   bends: boolean
   /** Data files attached to a report. */
   files: number
+  /** Physical page and location qualification supplied with the collar. */
+  source?: string
+  position?: string
+  /** Suppress disputed sites from the report's calculated spatial figures. Keep their depths and assays. */
+  excludePosition?: boolean
+  /** Only complete recorded UTM coordinates, never inferred from the display dot. */
+  grid?: { easting: number; northing: number; zone: string; datum: string }
 }
 
 export interface Interval {
@@ -36,6 +44,7 @@ export interface Interval {
   to: number
   group: number
   unit: string
+  source?: string
 }
 
 export interface Assay {
@@ -43,6 +52,7 @@ export interface Assay {
   to: number
   /** Parts per million, in the order of `METALS`: 0 is looked for and not detected, null not assayed. */
   values: (number | null)[]
+  evidence?: Evidence
 }
 
 export interface HoleData {
@@ -133,6 +143,21 @@ export function readSites(data: DrillholePackage): Site[] {
   }
   for (const row of collars.rows) {
     const number = collar.text(row, 'ar')
+    const easting = collar.number(row, 'easting')
+    const northing = collar.number(row, 'northing')
+    const zone = collar.text(row, 'zone').trim().toUpperCase()
+    const datum = collar.text(row, 'datum').trim().toUpperCase()
+    const grid =
+      easting !== null &&
+      northing !== null &&
+      easting >= 100000 &&
+      easting < 1000000 &&
+      northing >= 0 &&
+      northing <= 10000000 &&
+      /^(?:[1-9]|[1-5][0-9]|60)[NS]$/.test(zone) &&
+      ['NAD83', 'NAD27', 'WGS84'].includes(datum)
+        ? { easting, northing, zone, datum }
+        : undefined
     const flags = collar.number(row, 'flags') ?? 0
     add(
       {
@@ -143,6 +168,10 @@ export function readSites(data: DrillholePackage): Site[] {
         year: numberOf(collar.text(row, 'date').slice(0, 4)),
         length: collar.number(row, 'len'),
         report: number,
+        grid,
+        source: reportPage(number, collar.text(row, 'source')),
+        position: collar.text(row, 'position').trim() || undefined,
+        excludePosition: collar.text(row, 'spatial').trim().toLowerCase() === 'exclude',
         hasLog: (collar.number(row, 'nl') ?? 0) > 0,
         hasAssay: (collar.number(row, 'na') ?? 0) > 0,
         azimuth: collar.number(row, 'az'),
@@ -203,6 +232,15 @@ export function readHole(data: DrillholePackage, site: Site): HoleData {
   const logs = data.table(`logs-${part}`)
   const assays = data.table(`assays-${part}`)
   const log = reader(logs)
+  const withEvidence = [
+    'tag',
+    'source',
+    'certificate',
+    'check',
+    'recovery',
+    'intersection',
+    ...METALS.flatMap((x) => ['limit' + x.column, 'certificate' + x.column]),
+  ].some((key) => Object.hasOwn(assays.at, key))
   let invalidDepths = 0
   let invalidGrades = 0
   const intervals = <T>(table: Table, read: (row: string[]) => T) =>
@@ -219,16 +257,22 @@ export function readHole(data: DrillholePackage, site: Site): HoleData {
   return {
     log: intervals(logs, (row) => {
       const group = log.number(row, 'group') ?? NOT_GROUPED
-      return { group: group in GROUPS ? group : NOT_GROUPED, unit: log.text(row, 'unit') }
+      const source = reportPage(site.report, log.text(row, 'source'))
+      return {
+        ...(source ? { source } : {}),
+        group: group in GROUPS ? group : NOT_GROUPED,
+        unit: log.text(row, 'unit'),
+      }
     }),
-    assays: intervals(assays, (row) => ({
-      values: METALS.map(({ column }) => {
+    assays: intervals(assays, (row) => {
+      const values = METALS.map(({ column }) => {
         const text = row[assays.at[column]]
         const value = assayValue(text)
         if (value === null && text?.trim()) invalidGrades++
         return value
-      }),
-    })),
+      })
+      return withEvidence ? { values, ...assayEvidence(site.report, row, assays.at, values, METALS) } : { values }
+    }),
     invalidDepths,
     invalidGrades,
   }

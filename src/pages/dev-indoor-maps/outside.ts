@@ -8,6 +8,7 @@
  * A group has axes of its own on the drawing's plan: `t` metres along it, `u` to the left of that, seen from above, and
  * `h` above Floor 1. Rings run anticlockwise from above, and a wall's outside is on the right of its line.
  */
+import { rockFaces, type RockKind } from '@/lib/rocks/rocks'
 import { runToCompletion } from '../dev-forestry-roads/cooperative'
 import type { Venue } from './mapFloors'
 import { beam, flat, type Point } from './hallFrames'
@@ -94,6 +95,8 @@ export type OutsidePart = Common &
         /** Only from one bearing to the other, in degrees to the left of `t`. */
         arc?: [number, number]
       }
+    /** Rocks (docs/rocks.md): along, across, lowest point, metres long, wide and high, and degrees turned to the left. */
+    | { shape: 'rocks'; kind?: RockKind; rocks: number[][] }
     /** Posts, a top rail and level bars under it. */
     | { shape: 'rail'; line: number[][]; height: number; apart: number; bars?: number; upright?: number }
   )
@@ -168,6 +171,8 @@ export function triangles(ring: readonly (readonly number[])[]): number[][] {
 }
 
 type Raw = { corners: Point[]; place: XY[] }
+/** Metres under which a rock's finer faces do not show. */
+const SMALL_ROCK = 0.5
 const across = (points: number[][], i: number) => {
   const [a, b] = [points[i], points[i + 1]]
   const run = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -339,6 +344,15 @@ export function outsideFaces(part: OutsidePart, look: Look): OutsideFace[] {
       }
       break
     }
+    case 'rocks':
+      for (const [t, u, low, long, wide, high, turn] of part.rocks)
+        add(
+          rockFaces(
+            { kind: part.kind, at: [t, u, low], size: [long, wide, high], turn },
+            look === 'simple' || Math.max(long, high) < SMALL_ROCK,
+          ).map((face) => flat(face)),
+        )
+      break
     case 'rail':
       for (let i = 0; i + 1 < part.line.length; i++) {
         const [a, b] = [part.line[i], part.line[i + 1]] as Point[]

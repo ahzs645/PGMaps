@@ -25,6 +25,7 @@ import {
   FileText,
   Handshake,
   Landmark,
+  ListChecks,
   MapPinned,
   MessageCircleQuestion,
   Palette,
@@ -357,6 +358,15 @@ const devEntries: DevEntry[] = [
     icon: Footprints,
     color: 'bg-amber-600',
     label: '/dev/isochrone',
+  },
+  {
+    title: 'Trip Options',
+    description:
+      'Open a trip package and work through what is still undecided. Each option is priced through the whole trip and shown on the map, and the package exports with your choices and notes in it.',
+    href: '/dev/trip-options',
+    icon: ListChecks,
+    color: 'bg-teal-700',
+    label: '/dev/trip-options',
   },
   {
     title: 'Trip planner',
