@@ -86,6 +86,8 @@ On a phone, open the panel to select a block. It folds down when the first retur
 
 The importer limits an index to 16 MiB and 4,096 entries. It reads one active cloud, with a display budget of 750,000 points and individual range reads capped at 16 MiB. A Vite adapter in both builds passes local slices and checked HTTP ranges through the pinned `maplibre-gl-lidar` loader to copc.js. Keep the local and remote browser tests when updating that dependency. The viewer checks metadata. Full-file hash and record verification happen during offline conversion.
 
+The point-cloud readers load the same laz-perf WebAssembly decoder that PGMaps ships for local restoration. Opening a COPC block needs no connection to a package CDN. Basemaps and remote surveys still need their own hosts.
+
 For an indexed stream, every response must expose the requested range and the total size declared in the index. A standalone HTTPS `.copc.laz` link also needs HTTP 206. With a direct link the importer can read from an older server that hides `Content-Range` behind CORS, though it can only verify the response length in that case. Expose the header to let the browser check both the offsets and total size.
 
 Failed ranges stop the read and clear partial point buffers. The adapter disables the loader's full-download fallback for these readers. Test a server that stops returning HTTP 206 for a hierarchy page or point node as well as one that refuses the first range. The per-point `original_row` stays an unsigned 32-bit integer so that picks above 16,777,216 retain their exact source row.
@@ -120,11 +122,11 @@ For each writer the displayed count and total bytes stayed the same before and a
 
 ### Rust processing already in PGMaps
 
-- [rs_tile](../../scripts/lidar/speed/rs_tile/src/main.rs) decompresses LAZ chunks with laz-rs and builds a buffered ground TIN with Spade and Rayon. It needs existing class 2 ground returns and writes 1 m grids for bare earth, canopy heights and optional forest metrics. Its optional GPU path is separate from the CPU check below.
+- [rs_tile](../../scripts/lidar/speed/rs_tile/src/main.rs) decompresses LAZ chunks with laz-rs and builds a buffered ground TIN with Spade and Rayon. It needs existing class 2 ground returns and writes 1 m bare-earth and canopy-height grids. The optional `--metrics` pass computes forest metrics on 20 m cells. Its optional GPU path is separate from the CPU check below.
 - [rs_trees](../../scripts/lidar/tree-benchmark/rs_trees/src/main.rs) computes treetop and crown candidates on plots. [forest-inventory-rs](../../scripts/lidar/forest-inventory-rs/) contains the forest inventory implementation. For local LidarBC folders the existing [Canopy from your tiles](https://pgmaps.ahmadjalil.com/dev/lidar/tiles/) page offers the browser workflow.
 - The [published analysis](../lidar-viewer.md#actual-reference-engine-executions) already runs GeoLibre/Whitebox through WASI, including slope and hillshade. Use the original projected DEM for derivatives. Fill a separate copy for D8 drainage and check masks and outlets. Roofer remains the source of the Buildings geometry.
 
-To compare the Rust terrain against the [published 093G086444 grid](../lidar-viewer.md#terrain-surface-and-height), run in the repository root with the original source LAZ and a new output directory.
+To compare the Rust terrain against the [published 093G086444 grid](../lidar-viewer.md#terrain-surface-and-height), set `STUDY` to the original source LAZ and `OUTPUT` to a new output directory. Run this command at the repository root.
 
 ```sh
 cargo run --release --locked --manifest-path scripts/lidar/speed/rs_tile/Cargo.toml -- \

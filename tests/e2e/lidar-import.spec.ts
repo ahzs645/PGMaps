@@ -31,6 +31,7 @@ const imports = (page: Page) => page.getByLabel('Import LiDAR or processed layer
 const status = (page: Page) => page.locator('p[role="status"]').first()
 
 test('places GeoKey-only LAS on the map through both the native and fallback readers', async ({ page }) => {
+  await page.route('https://unpkg.com/**', (route) => route.abort())
   const errors = await open(page)
   page.on('console', (message) => {
     if (/Cannot fly to point cloud|Failed to setup coordinate transformation|invalid latitude/i.test(message.text()))
@@ -53,6 +54,7 @@ test('places GeoKey-only LAS on the map through both the native and fallback rea
   header.setUint16(94, 235, true)
   header.setUint32(96, header.getUint32(96, true) + 8, true)
   await check('fallback.las', fallback, /53\.8873\d° N, 116\.8174\d° W/)
+  await check('local.laz', await readFile('tests/fixtures/restoration-synthetic.laz'), /53\.8873\d° N, 122\.8174\d° W/)
   expect(errors).toEqual([])
 })
 

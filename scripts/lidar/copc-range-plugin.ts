@@ -29,16 +29,23 @@ export function copcRangePlugin(): Plugin {
         const regular = 'if (wkt) try {'
         const projection = 'extractProjcsFromWkt$2(wkt), "EPSG:4326"'
         const vertical = 'verticalUnitFactor = getVerticalUnitConversionFactor$2(wkt);'
+        const wasm = '"https://unpkg.com/laz-perf@0.0.7/lib/web/laz-perf.wasm"'
         const positions = 'load(buffer, LAZPerfLoader, {\n\t\t\tlas: {\n\t\t\t\tshape: "mesh",\n\t\t\t\tfp64: false'
         if (
           [create, open, horizontal, fallback, stream, hierarchy, extra, full, positions].some(
             (marker) => code.split(marker).length !== 2,
           ) ||
-          [regular, projection, vertical].some((marker) => code.split(marker).length !== 3)
+          [regular, projection, vertical, wasm].some((marker) => code.split(marker).length !== 3)
         )
-          throw Error('Review maplibre-gl-lidar ranges and coordinate handling before updating the streaming loader.')
+          throw Error('Review maplibre-gl-lidar ranges, decoder and coordinates before updating the streaming loader.')
+        // The adapter ships the same 0.0.7 binary as the restoration worker. Resolving the
+        // package by name from here would select its nested 0.0.6 dependency instead.
+        // Vite resolves the base path, including when PGMaps is served from a subdirectory.
+        const decoder = "import pgmapsLazPerfUrl from './laz-perf.wasm?url';\n"
         return (
+          decoder +
           code
+            .replaceAll(wasm, 'pgmapsLazPerfUrl')
             // Each load owns its projection, even while a previous file is still decoding.
             .replace(
               full,

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Response } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { strFromU8, unzipSync } from 'fflate'
@@ -110,6 +110,16 @@ test('refuses stale CityJSON bytes, then recovers on a clean download', async ({
 
 test('streams each local block on demand, without reading a complete File into a buffer', async ({ page }) => {
   const errors = monitor(page)
+  const decoders: Response[] = []
+  await page.route('https://unpkg.com/**', (route) => route.abort())
+  page.on('response', (response) => {
+    const url = new URL(response.url())
+    if (
+      /\/laz-perf[^/]*\.wasm$/.test(url.pathname) &&
+      response.headers()['content-type']?.startsWith('application/wasm')
+    )
+      decoders.push(response)
+  })
   await page.addInitScript(() => {
     const full = File.prototype.arrayBuffer
     const slice = File.prototype.slice
@@ -132,6 +142,10 @@ test('streams each local block on demand, without reading a complete File into a
   expect(await reads()).toHaveLength(0)
   await button(page, 'Stream selected block').click()
   await expect(page.getByText(/272 loaded points/)).toBeVisible({ timeout: 45000 })
+  expect(decoders).toHaveLength(1)
+  expect(new URL(decoders[0].url()).origin).toBe(new URL(page.url()).origin)
+  const pinnedWasm = await readFile(new URL(import.meta.resolve('laz-perf/lib/web/laz-perf.wasm')))
+  expect((await decoders[0].body()).equals(pinnedWasm)).toBe(true)
   expect((await reads()).map((r) => r.file)).not.toContain(east)
   await page.getByLabel('COPC block').click()
   await page.getByRole('option', { name: east }).click()
