@@ -23,7 +23,8 @@ if (import.meta.hot) import.meta.hot.dispose(removeChunkReload)
 
 // The service worker caches aggressively, so it stays production-only; in dev
 // it would keep serving stale modules across edits.
-if ('serviceWorker' in navigator) {
+// A shared photo host is online only. It always loads the published app and the current access policy.
+if ('serviceWorker' in navigator && !document.querySelector('meta[name="pgmaps-public-photos"][content="1"]')) {
   window.addEventListener('load', () => {
     if (import.meta.env.PROD) {
       // Data hosts other than this site get the same cache rules as /data here.

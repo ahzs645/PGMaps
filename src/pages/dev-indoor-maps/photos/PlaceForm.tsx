@@ -21,6 +21,9 @@ export function PlaceForm({
   answer: { draft, named },
   busy,
   goesOn,
+  showTitle = true,
+  allowUnplaced = false,
+  requireDirection = false,
   lead,
   children,
   onDraft,
@@ -33,6 +36,9 @@ export function PlaceForm({
   busy: boolean
   /** The next photo comes after this one. */
   goesOn: boolean
+  showTitle?: boolean
+  allowUnplaced?: boolean
+  requireDirection?: boolean
   /** Between the place and the rest. */
   lead?: ReactNode
   /** Its buttons. */
@@ -58,7 +64,7 @@ export function PlaceForm({
     },
   })
   function save() {
-    if (!draft.at || busy) return
+    if ((!draft.at && !allowUnplaced) || busy) return
     onSave()
     // The next one can be typed at once. On a phone that would bring the keyboard up over the photo.
     if (goesOn && window.matchMedia?.('(pointer: fine)').matches) search.current?.focus()
@@ -146,7 +152,7 @@ export function PlaceForm({
               onDraft({ ...draft, bearing: value ? Number(value) * 45 : undefined }, named)
             }
           >
-            <option value="">Not known</option>
+            {!requireDirection && <option value="">Not known</option>}
             {compass.map((name, i) => (
               <option key={name} value={String(i)}>
                 {name[0].toUpperCase() + name.slice(1)}
@@ -157,15 +163,17 @@ export function PlaceForm({
         {draft.bearing !== undefined && (
           <p className="text-xs text-muted-foreground">Drag the white dot to turn it exactly.</p>
         )}
-        <FormField label="What it shows (optional)" htmlFor={title}>
-          <input
-            id={title}
-            className={FORM_INPUT_CLASS}
-            value={draft.title ?? ''}
-            disabled={busy}
-            onChange={(event) => onDraft({ ...draft, title: event.target.value }, named)}
-          />
-        </FormField>
+        {showTitle && (
+          <FormField label="What it shows (optional)" htmlFor={title}>
+            <input
+              id={title}
+              className={FORM_INPUT_CLASS}
+              value={draft.title ?? ''}
+              disabled={busy}
+              onChange={(event) => onDraft({ ...draft, title: event.target.value }, named)}
+            />
+          </FormField>
+        )}
         <div className="flex flex-wrap gap-2">{children}</div>
       </form>
     </SidebarSection>
