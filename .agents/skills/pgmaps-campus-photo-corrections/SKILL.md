@@ -82,6 +82,16 @@ This only shows what it would write. Read it, then add `--go`. The old record is
 read back. `--note` takes the number the note has on the picture: with several notes, answer each under its own. The last `--state` counts. If it
 says that a person wrote or changed something meanwhile, run `get` again.
 
+Cameras you found for photos that nobody asked about go in one file, `[{ "id", "camera", "text", "how" }]`, with what each was matched to in
+`text`:
+
+```sh
+npm run photo-corrections -- move <cameras.json> [--go]
+```
+
+They show under **What the agent did**, each with how it stood before. First hold the same file against the model with `check <folder> --cameras
+<cameras.json>`, and the photos as they stand with `check`: move only those whose lines fit better than before, and look at their pictures.
+
 ## 5. Finish
 
 Run `list` again, and tell the person how many were changed, how many are still open and why. Delete your folder.

@@ -12,6 +12,7 @@ import {
 } from '../../src/pages/dev-indoor-maps/photos/fixes'
 import { sameCamera, type LibraryPhoto, type PhotoCamera } from '../../src/pages/dev-indoor-maps/photos/library'
 
+export { moveWords } from '../../src/pages/dev-indoor-maps/photos/agentWork'
 export { fixAbouts, fixLine, fixStates, photosToFix, waitsFor } from '../../src/pages/dev-indoor-maps/photos/fixes'
 
 type Answer = { text?: string; state?: string; camera?: Record<string, unknown>; note?: string; name?: string }
@@ -71,6 +72,15 @@ export function answered(
     changed: now,
   })
   if (!camera) return withSaid()
+  return { ...withCamera(photo, camera, withSaid), how: 'Corrected from a person’s notes' }
+}
+
+/** The record with another camera. How it was is kept with the words, for the page to show it before and after. */
+function withCamera(
+  photo: LibraryPhoto,
+  camera: Record<string, unknown>,
+  withSaid: (more: Pick<FixComment, 'moved'>) => LibraryPhoto,
+): LibraryPhoto {
   if (photo.check === 'checked') throw Error('A person checked where this photo was taken. Ask them before moving it.')
   if (!CAMERA.every((key) => Number.isFinite(camera[key])))
     throw Error(`A camera has ${CAMERA.join(', ')}, all numbers.`)
@@ -78,8 +88,25 @@ export function answered(
     Number.isFinite(camera[key]) ? [[key, camera[key]]] : [],
   )
   const to = Object.fromEntries(kept) as unknown as PhotoCamera
-  // How it was is kept with the words, for the page to show it before and after.
   const next = withSaid({ moved: { ...(photo.camera && { from: photo.camera }), to } })
   delete next.points
-  return { ...next, camera: to, how: 'Corrected from a person’s notes', check: 'rough' }
+  return { ...next, camera: to, check: 'rough' }
+}
+
+type Move = { camera?: Record<string, unknown>; text?: string; how?: string; name?: string }
+/**
+ * The record of a photo that an agent found a better camera for without being asked. It opens a talk for a person to look
+ * at. One that waits for a correction is left alone: that has an answer of its own.
+ */
+export function placedByAgent(photo: LibraryPhoto, { camera, text, how, name }: Move, now: string): LibraryPhoto {
+  if (!text?.trim()) throw Error('Say how it was found, as text.')
+  if (!camera) throw Error('It has no camera.')
+  if (photo.fix?.state === 'open') throw Error('A person asked for a correction of this photo. Use answer.')
+  const said = { id: crypto.randomUUID(), by: 'agent' as const, text, ...(name && { name }) }
+  const next = withCamera(photo, camera, (more) => ({
+    ...photo,
+    fix: { ...saidIn(photo.fix, { ...said, ...more }, now)!, about: 'camera', state: 'look' },
+    changed: now,
+  }))
+  return { ...next, how: how?.trim() || 'Placed by an AI agent' }
 }
