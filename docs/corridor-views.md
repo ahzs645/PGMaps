@@ -7,6 +7,7 @@ Use **Explore BC maps** in the [corridor](/dev/corridor) sidebar, **More** on a 
 | View                                             | Start here                                                                          | Try this                                                                                                                                   |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | [Live city](/dev/corridor?view=city)             | Downtown Prince George, local time, independent readings and infrastructure cutaway | [Pin the lens](corridor-live-city.md), find City Hall or compare inventories.                                                              |
+| [Site diagram](/dev/site-diagram/)               | A 3D site, sun paths, shadows, wind, objects and 27 colour palettes                 | [Make a seasonal comparison](corridor-site-diagram.md) or open a Live city selection as a study.                                           |
 | [Mining](/dev/corridor?view=mining)              | BC inventory, site records and bedrock                                              | Choose [Mount Milligan](/dev/corridor?view=mining&feature=mount-milligan), then open the terrain model.                                    |
 | [Forests](/dev/corridor?view=forests)            | Gross harvest, recorded planting, fire history, current reports and satellite loss  | Inspect an individual mapsheet. Compare [2023 perimeters](/dev/corridor?view=forests&mode=fires&fire=perimeters&year=2023) with incidents. |
 | [Energy](/dev/corridor?view=energy)              | Plants, turbines, dams, transmission, solar, hydro agreements and awards            | Compare the [Prince George solar point](/dev/corridor?view=energy&mode=solar&feature=prince-george) with regional estimates.               |
@@ -16,7 +17,7 @@ Use **Explore BC maps** in the [corridor](/dev/corridor) sidebar, **More** on a 
 
 ## Returning to work in progress
 
-While you stay on this Corridor page, a visit to another view keeps your replay branches and named simulations in memory. Returning to the same site restores the clock paused. A different site starts at its own simulated now. Prince George and McBride retain their own reading pins, plans, acknowledgements, selections and timeline steps. A full reload or leaving Corridor ends this in-memory visit. The [replay](corridor-twin.md) separately keeps its tab-scoped mission and decision records.
+While you stay on this Corridor page, a visit to another view keeps your replay branches and named simulations in memory. Returning to the same site restores the clock paused. A different site starts at its own simulated now. Prince George and McBride retain their own reading pins, plans, acknowledgements, selections and timeline steps. The LiDAR span and satellite pass selections are independent. You can [study their locations](corridor-site-diagram.md#move-between-corridor-views) and return to the same records. A full reload or leaving Corridor ends this in-memory visit. The [replay](corridor-twin.md) separately keeps its tab-scoped mission and decision records.
 
 ## Common tools
 

@@ -13,6 +13,7 @@ export type OfflineToolId =
   | 'visual-quality'
   | 'block-planning'
   | 'cutblocks'
+  | 'site-diagram'
   | 'trips'
   | 'library'
 
@@ -37,6 +38,13 @@ export const OFFLINE_TOOLS: ReadonlyArray<{ id: OfflineToolId; label: string; hr
     label: 'Cutblock editor',
     href: '/dev/forestry/cutblock-editor',
     limits: 'Drawing, units, checks and files work offline. The basemap shows only ground you viewed online.',
+  },
+  {
+    id: 'site-diagram',
+    label: 'Site diagram',
+    href: '/dev/site-diagram/?blank=1',
+    limits:
+      'Blank studies, local files and exports work offline. New map context, place searches and weather need a connection.',
   },
   {
     id: 'visual-quality',

@@ -43,6 +43,7 @@ const icons: Partial<Record<(typeof corridorViews)[number]['id'], typeof Box>> =
   mining: Pickaxe,
   forests: Trees,
   screening: Sun,
+  diagram: Compass,
   tabletop: Box,
 }
 
@@ -55,6 +56,7 @@ function PreviewClock({ clock }: { clock: string }) {
 }
 
 export function TopBar({
+  diagram,
   vr,
   preview,
   anchor,
@@ -64,6 +66,7 @@ export function TopBar({
   tour,
   present,
 }: {
+  diagram: () => string
   vr: ReturnType<typeof useCityVR>
   preview?: string
   anchor: RefObject<HTMLButtonElement | null>
@@ -119,7 +122,7 @@ export function TopBar({
           .map(({ id, label }) => {
             const Icon = icons[id] ?? Zap
             return (
-              <Link key={id} to={corridorLink(id)}>
+              <Link key={id} to={id === 'diagram' && links ? diagram() : corridorLink(id)}>
                 <Icon size={15} />
                 {label}
               </Link>

@@ -282,6 +282,7 @@ function Application() {
             <Route path="/dev/view/edit" element={<LegacyRedirect to="/dev/georeference" />} />
             <Route path="/dev/data" element={<DevData />} />
             <Route path="/dev/corridor" element={<DevCorridor />} />
+            <Route path="/dev/site-diagram" element={<DevCorridor entry="diagram" />} />
             <Route path="/dev/mmgis" element={<DevMmgis />} />
             <Route path="/dev/interact" element={<DevInteract />} />
             <Route path="/dev/interact/sewage" element={<DevInteractSewage />} />

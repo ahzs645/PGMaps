@@ -3,6 +3,7 @@
 import { sample, history } from './surveys'
 import type { Beam, Tint, Vertex } from './transmission'
 import type { Point } from './scenario'
+import { diagramForPoint } from './shell/handoff'
 
 export const { poles, spans, tile } = sample
 export const { passes, area, id: fireId } = history
@@ -51,6 +52,19 @@ export function spanCenter(i: number): Point {
   const [x, y] = poles[i].point
   const [x1, y1] = poles[i + 1].point
   return [(x + x1) / 2, (y + y1) / 2]
+}
+export const station = (i: number) => `P0${i + 1} – P0${i + 2}`
+
+/** Use the survey day or the archive's calendar date. The site clock is independent.
+ * The mean of a pass's detections is a map centre, never a perimeter or a fire position. */
+export function observationDiagram(mode: 'lidar' | 'fire', index: number) {
+  if (mode === 'lidar')
+    return diagramForPoint(spanCenter(index), 'LidarBC · ' + station(index), 150, true) + '&day=2021-07-29'
+  const { points, time } = passes[index]
+  const [lng, lat] = points.reduce<Point>(([x, y], [dx, dy]) => [x + dx, y + dy], [0, 0])
+  const centre = [lng / points.length, lat / points.length]
+  const label = fireId + ' · Pass ' + (index + 1) + ' centre'
+  return diagramForPoint(centre, label, 1200, true) + '&day=' + time.slice(0, 10)
 }
 export function spanBearing(i: number) {
   const [x, y] = poles[i].point

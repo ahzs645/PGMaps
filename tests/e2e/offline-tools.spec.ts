@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * The forestry tools open with no network after one online visit
+ * The offline tools open with no network after one online visit
  * (docs/app-updates-and-caching.md, **Offline tools**).
  *
  * Runs only against the built site: the dev server registers no service worker. Build with
@@ -17,7 +17,8 @@ test.use({ serviceWorkers: 'allow', viewport: { width: 1440, height: 900 } })
 const TOOLS = [
   { id: 'road-design', path: '/dev/forestry/road-design', title: /Forest road design/, dialog: 'Save and export' },
   { id: 'visual-quality', path: '/dev/forestry/visual-quality', title: /Visual quality/, dialog: 'Save & export' },
-  // The last two open a menu or window whose code was never asked for online.
+  // Exercise a menu or window whose code was never asked for online.
+  { id: 'site-diagram', path: '/dev/site-diagram/?blank=1', title: /Site diagram/, dialog: 'Export', map: false },
   { id: 'cutblocks', path: '/dev/forestry/cutblock-editor', title: /Cutblock/i, dialog: 'Find tools' },
   { id: 'forestry', path: '/dev/forestry', title: /Forestry tools/, dialog: 'Manage projects and backups', map: false },
 ] as const
@@ -74,9 +75,22 @@ for (const tool of TOOLS) {
     // With the worker missing the canvas still mounts and the map waits on this notice for ever.
     await expect(page.getByText('Loading map data')).toBeHidden({ timeout: 60_000 })
 
+    if (tool.id === 'site-diagram') {
+      await page.getByRole('button', { name: 'Project and files', exact: true }).click()
+      await page.getByRole('button', { name: 'Courtyard concept', exact: true }).click()
+      await expect(page.locator('.sd-heading h1')).toHaveText('Courtyard concept')
+    }
     // A dialog never opened online: its code was fetched ahead, not on the earlier visit.
     await page.getByRole('button', { name: tool.dialog }).first().click()
     await expect(page.getByRole('dialog').first()).toBeVisible({ timeout: 30_000 })
+    if (tool.id === 'site-diagram') {
+      await page.getByRole('button', { name: 'Build preview' }).click()
+      await expect
+        .poll(() =>
+          page.locator('.sd-review img').evaluateAll((images) => (images[0] as HTMLImageElement)?.naturalWidth ?? 0),
+        )
+        .toBeGreaterThan(0)
+    }
     expect(failed).toEqual([])
   })
 }

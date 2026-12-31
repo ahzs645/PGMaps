@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { pointOnBearing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { corridorLink } from '../shell/views'
+import { diagramForPoint } from '../shell/handoff'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Box, ChevronLeft, ChevronRight, CircleHelp, Download, Link2, Mountain, QrCode } from 'lucide-react'
 import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from '../shell/CorridorShell'
@@ -9,7 +12,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { useRead } from '@/lib/state/web/hooks'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { city, ids, isMine, mines, modelId, models, scaleText, type Model } from './catalogue'
-import { makePlate, releasePlate } from './model'
+import { cityCentre, district, makePlate, releasePlate } from './model'
 import { mapAtom, subjectAtom } from './state/web'
 import { Code, ExportDialog, modelLinkNote, Placement } from './Transfer'
 import { Details, Sources } from './Details'
@@ -102,6 +105,23 @@ function Browser() {
     },
     [plate],
   )
+  function diagram() {
+    if (!data || data.id !== id) return corridorLink('diagram')
+    const name = models[id].name
+    if (data.kind === 'mine') return diagramForPoint(data.grid.centre, name, 1200, true)
+    if (data.kind === 'city')
+      return (
+        corridorLink('diagram') +
+        '&centre=' +
+        cityCentre.join(',') +
+        '&radius=' +
+        Math.ceil(Math.hypot(...district) / 2) +
+        '&name=Downtown'
+      )
+    const { origin, bearing, span } = data.plan
+    const point = pointOnBearing([origin[0], origin[1]], bearing, (span ?? 0) / 2)
+    return diagramForPoint(point, name, span ? span * 0.72 : 100)
+  }
   function query(model: Model, exaggeration: number, view?: Display, inspect = site) {
     const next = new URLSearchParams({ view: 'tabletop', model })
     if (inspect && isMine(model)) next.set('site', '1')
@@ -156,7 +176,7 @@ function Browser() {
         ) : (
           <>
             <h1 className="sr-only">Tabletop models</h1>
-            <CorridorViewMenu view="tabletop" />
+            <CorridorViewMenu view="tabletop" linkFor={(view) => (view === 'diagram' ? diagram() : undefined)} />
           </>
         )}
         {!origin && isMine(id) && (

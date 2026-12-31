@@ -9,6 +9,7 @@ import {
   Caravan,
   Waves,
   RadioTower,
+  SunMedium,
   UtilityPole,
   Recycle,
   Beaker,
@@ -87,6 +88,19 @@ const devEntries: DevEntry[] = [
     ],
   },
   {
+    title: 'Site diagram',
+    description:
+      'Study sunlight, shadows and wind on a 3D site. Style the buildings and landscape, draw on the scene and export a presentation board.',
+    href: '/dev/site-diagram',
+    label: '/dev/site-diagram',
+    icon: SunMedium,
+    color: 'bg-amber-700',
+    subpages: [
+      { label: 'Blank studio', href: '/dev/site-diagram?blank=1' },
+      { label: 'Live city', href: '/dev/corridor?view=city' },
+    ],
+  },
+  {
     title: 'Corridor watch',
     description:
       'Watch power lines and pipelines through real B.C. events: replay the 2021 Coldwater flood, the 2023 Shuswap fire and the 2018 Shelley rupture, test what-ifs and plan the response.',
@@ -102,6 +116,7 @@ const devEntries: DevEntry[] = [
       { label: 'LiDAR spans', href: '/dev/corridor?site=mcbride-2021&tower=scanned-line:0' },
       { label: 'Teare Creek fire', href: '/dev/corridor?condition=fire-teare-creek' },
       { label: 'Live city, Prince George', href: '/dev/corridor?view=city' },
+      { label: 'Site diagram', href: '/dev/corridor?view=diagram' },
       { label: 'BC mining', href: '/dev/corridor?view=mining' },
       { label: 'BC forests', href: '/dev/corridor?view=forests' },
       { label: 'BC energy', href: '/dev/corridor?view=energy' },
