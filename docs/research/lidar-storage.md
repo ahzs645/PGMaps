@@ -120,6 +120,16 @@ cargo run --release --locked --manifest-path scripts/lidar/speed/rs_tile/Cargo.t
 
 Read `bem.f32` and `chm.f32` as row-major float32, north first. Keep finite cells common to both grids for the absolute differences. Count the one-sided gaps separately.
 
+To open these Rust results in [Import & data](/dev/lidar/data/), write separate single-band GeoTIFFs. The second argument specifies the CRS already used by the Rust grid. It can also be a GeoTIFF whose CRS matches that grid. This step does no reprojection.
+
+```sh
+python scripts/lidar/speed/rs_to_tif.py "$OUTPUT" EPSG:3157 --split "$OUTPUT/viewer"
+```
+
+Choose **Import files** and select `bare-earth.tif` and `canopy-height.tif`. Switch layers to read the two values in metres. The first grid uses the source vertical datum. The second gives height above the modelled ground and includes roofs. For a run with `rs_tile --albers` use EPSG:3153 instead. The existing positional output path still writes the two bands together for FAIB.
+
+Both single-band exports from this run matched the raw Rust arrays and the two-band export, including all no-data cells. The PGMaps importer read all 4,601,216 cells and preserved their CRS, grid bounds and checksums across project save and restore.
+
 | Compared to published product | Common cells | Median absolute difference | 95th percentile | Rust only | Published only |
 | ----------------------------- | -----------: | -------------------------: | --------------: | --------: | -------------: |
 | Ground elevation              |    2,277,097 |                    0.025 m |         0.156 m |     6,731 |          2,783 |
@@ -137,6 +147,7 @@ The SHA-256 of the JSON file written by `benchmark_inventory_ids.mjs` for these 
 npm test -- src/pages/dev-lidar
 npx playwright test tests/e2e/lidar-workflows.spec.ts --workers=1
 python -m unittest discover -s scripts/lidar -p test_ground_confidence.py
+python -m unittest discover -s scripts/lidar -p test_rs_to_tif.py
 python -m unittest discover -s scripts/lidar -p test_inventory_storage.py
 python -m unittest discover -s scripts/lidar -p test_full_pointgroup.py
 python -m unittest discover -s scripts/lidar -p test_cuda_workers.py
