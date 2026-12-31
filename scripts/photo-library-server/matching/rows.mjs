@@ -6,10 +6,10 @@ const AGREE = 2
 const CLEAR = 1
 
 /** Whether an answer is good enough to show somebody as the photo's place. It still waits for a look. */
-export function sure({ camera, score = 0, photos, model, apart, off, ahead = Infinity }) {
+export function sure({ camera, score = 0, photos, model, apart, off, under, ahead = Infinity }) {
   if (!camera) return false
-  // It ended up behind a wall, or on its side: the points agree, but nobody took a photo there.
-  if (ahead < CLEAR || Math.abs(camera.roll) > 60) return false
+  // It ended up behind a wall, under the ground or on its side: the points agree, but nobody took a photo there.
+  if (under || ahead < CLEAR || Math.abs(camera.roll) > 60) return false
   // Far from where the phone put it: one of the two is wrong, and it is more often the match.
   if (off > 60) return false
   if (photos >= 30 && model >= 30 && apart <= AGREE) return true
@@ -41,15 +41,45 @@ export const rowsOf = (found) =>
     ...(exif?.latitude && exif.longitude && { spot: { lng: exif.longitude, lat: exif.latitude } }),
   }))
 
-/** The notes, with the cameras that were found. A photo that was tried is not sent again. */
-export const withCameras = (notes, results) =>
+/** The panoramas of the street that are sent with a photo: this many at most, from this far, metres. */
+const [ROUND_IT, WITHIN] = [6, 45]
+const metres = (a, b) =>
+  Math.hypot((a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180), (a.lat - b.lat) * 111_320)
+
+/** The rows, with the nearest panoramas named to each photo that may be outdoors and has a place, and those panoramas. */
+export function withPanoramas(rows, photos) {
+  const all = photos.filter(({ pano, camera }) => pano && camera)
+  const named = rows.map((row) => {
+    if (row.inside || !row.spot) return row
+    // A phone that is unsure of its place may be this much nearer to others.
+    const reach = WITHIN + Math.min(row.error ?? 0, WITHIN)
+    const near = all
+      .map(({ id, camera }) => ({ id, far: metres(row.spot, camera) }))
+      .filter(({ far }) => far <= reach)
+      .sort((a, b) => a.far - b.far)
+      .slice(0, ROUND_IT)
+    return near.length ? { ...row, panoramas: near.map(({ id }) => id) } : row
+  })
+  const wanted = new Set(named.flatMap(({ panoramas = [] }) => panoramas))
+  return { rows: named, panoramas: all.filter(({ id }) => wanted.has(id)).map(({ id, camera }) => ({ id, camera })) }
+}
+
+/** Which photos of the notes a run is for: those not tried yet, or with panoramas those that were tried without and not found. */
+export const toTry = (notes, panoramas) =>
+  notes.filter(
+    ({ use, same, tried, camera, level }) =>
+      use === 'place' && !same && (panoramas ? tried === true && !camera && (!level || level === 'outdoors') : !tried),
+  )
+
+/** The notes, with the cameras that were found. A photo that was tried is not sent again to a run of the same sort. */
+export const withCameras = (notes, results, tried = true) =>
   notes.map((note) => {
     const found = results[note.id]
     if (!found) return note
     const { camera, level } = found
-    if (!sure(found)) return { ...note, tried: true }
+    if (!sure(found)) return { ...note, tried }
     const doubts = doubtsOf(found, note.level)
-    return { ...note, tried: true, camera, level, ...(doubts.length && { doubts }) }
+    return { ...note, tried, camera, level, ...(doubts.length && { doubts }) }
   })
 
 export function summed(results) {
