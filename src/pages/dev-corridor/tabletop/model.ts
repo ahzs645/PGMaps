@@ -128,7 +128,7 @@ function mine({ grid, shade }: Extract<Subject, { kind: 'mine' }>, vertical: num
   return root
 }
 
-const cityCentre: XY = [0, 182]
+export const cityCentre: XY = [0, 182]
 export const district = [840, 660] as const
 const local = ([x, z]: XY): XY => [x - cityCentre[0], z - cityCentre[1]]
 const fits = (point: XY) => local(point).every((n, i) => Math.abs(n) < district[i] / 2)

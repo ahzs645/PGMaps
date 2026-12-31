@@ -10,14 +10,13 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import type { MapRef } from '@/components/ui/map'
 import { CorridorBasemap } from './CorridorMap'
 import { ObservationMap } from './ObservationMap'
-import { area, fireId, passes, passBuckets, passCounts, poles, spans, tile, wireZ } from './observationData'
+import { area, fireId, passes, passBuckets, passCounts, poles, spans, station, tile, wireZ } from './observationData'
 import type { ReactNode } from 'react'
 
 const playback = [
   { label: '1×', intervalMs: 2400 },
   { label: '2×', intervalMs: 1200 },
 ]
-const station = (i: number) => `P0${i + 1} – P0${i + 2}`
 const cloudURL = 'https://nrs.objectstore.gov.bc.ca/gdwuts/093/093h/2021/pointcloud/' + tile
 
 function Source({ href, children }: { href: string; children: ReactNode }) {
@@ -201,16 +200,17 @@ function FireDetails({
 
 interface Props {
   mode: 'lidar' | 'fire'
+  index: number
+  setIndex: (index: number) => void
   sidebar: number
   compact: boolean
   side: boolean
   close: () => void
   back: () => void
 }
-export function Observations({ mode, sidebar, compact, side, close, back }: Props) {
+export function Observations({ mode, index, setIndex, sidebar, compact, side, close, back }: Props) {
   const [map, setMap] = useState<MapRef | null>(null)
   const lidar = mode === 'lidar'
-  const [index, setIndex] = useState(lidar ? 2 : 0)
   const [playing, setPlaying] = useState(false)
   const [across, setAcross] = useState(false)
   const [outline, setOutline] = useState(true)

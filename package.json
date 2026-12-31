@@ -261,6 +261,7 @@
     "@mapbox/vector-tile": "^2.0.4",
     "@openpgp/unbzip2-stream": "2.1.0",
     "@pgmaps/geo-toolkit": "file:packages/geo-toolkit",
+    "@photostructure/tz-lookup": "11.8.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-popover": "1.1.15",
     "@radix-ui/react-select": "^2.2.6",

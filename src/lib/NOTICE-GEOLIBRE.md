@@ -29,8 +29,10 @@ what it took.
 | `saveFile.ts` | `file-io/file-dialogs.ts`, `file-io/shared.ts` | The browser save-file picker with its download fallback, and telling a cancelled dialog from an error |
 
 Changes in these adaptations: several layers and heights in one GeoPackage, typed columns, a stored
-QGIS style per layer, KML folders and styles per layer, 16-bit indices and optional normals in glTF,
-a `.mtl` beside the OBJ, a recorder with a composed mode fed from a map's render event, a generic
+QGIS style per layer, KML folders and styles per layer, 16-bit indices, optional normals and tinted
+image materials in glTF, a `.mtl` beside the OBJ, selectable opacity in both model formats,
+Y-up and Z-up options in the OBJ and STL writers,
+a recorder with a composed mode fed from a map's render event, a generic
 camera pose and a drive along a line in the timeline, and a save dialog that opens before the file
 is built.
 

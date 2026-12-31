@@ -24,7 +24,7 @@ export interface OfflinePrecacheOptions {
    * `roots` match the chunks a tool starts from; `extras` are files or folders in `public/` it reads
    * at run time (a folder ends in `/`).
    */
-  groups: Array<{ id: string; roots: RegExp; extras?: string[] }>
+  groups: Array<{ id: string; roots: RegExp; router?: RegExp; extras?: string[] }>
   /** A reachable file larger than this is named as deferred rather than precached. */
   maxFileBytes: number
   /** Files or folders in `public/` that `index.html` names; they are not part of the build's graph. */
@@ -154,6 +154,7 @@ export function offlinePrecache(options: OfflinePrecacheOptions): Plugin {
         groups: options.groups.map((group) => ({
           id: group.id,
           roots: group.roots,
+          router: group.router,
           extras: publicFiles(publicDir, group.extras ?? [], fail),
         })),
         maxFileBytes: options.maxFileBytes,

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useReducer, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CloudSun, X } from 'lucide-react'
 import { CorridorWorkspace } from '../shell/CorridorShell'
+import { cityToDiagram } from '../diagram/links'
 import { useAtomMount } from '@effect/atom-react'
 import { cssPictureColour, usePictureLight } from '@/lib/theme/picture'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -43,10 +44,9 @@ import {
 } from './cityModel'
 import type { CityData, XY } from './sceneData'
 import { corridorData } from '../corridorData'
+import { city, terrain } from './source'
 
-const city = corridorData('city-8km/downtown.json')
 const completions = corridorData('city-8km/completions/completed.json')
-const terrain = corridorData('city-8km/relief.json')
 const amenities = corridorData('city-8km/amenities/places.json')
 const fixtures = corridorData('city-8km/fixtures/surface.json')
 import './city.css'
@@ -397,6 +397,14 @@ function City({ data: base, grid, query }: { data: CityData; grid: Relief; query
   return (
     <main className="city" data-view={view.mode} data-tool={tool} data-compact={compact} data-poster={poster}>
       <TopBar
+        diagram={() =>
+          cityToDiagram(
+            selected ? focusOf(data, selected) : (view.locked ?? scene.current?.pose().at ?? start.camera.at),
+            view.radius,
+            light.day,
+            light.minute,
+          )
+        }
         vr={vr}
         preview={preview?.clock}
         anchor={presentation.menu}
