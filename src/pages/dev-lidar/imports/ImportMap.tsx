@@ -329,16 +329,24 @@ export function ImportMap(props: Props) {
     // Reveal the map only on the first returns, so subsequent progress cannot close a reopened phone sheet.
     const point = latest.current.session.point
     let revealBlock = !!point?.regionalBlock
+    const reads = new AbortController()
     control.on('statechange', () => orderControlStreaming(control))
     control.on('loaderror', (event) => {
-      if (active) latest.current.onPointStatus(errorText(event.error ?? 'Point-cloud load failed'), true)
+      if (!active || reads.signal.aborted) return
+      if (point?.kind === 'copc') {
+        // A failed hierarchy page or node leaves a partial cloud. Cancel the other reads
+        // and drop the incomplete point buffers before reporting the failure.
+        reads.abort()
+        control.stopStreaming()
+      }
+      latest.current.onPointStatus(errorText(event.error ?? 'Point-cloud load failed'), true)
     })
     // GeoLibre can clear its count between requests before the next queue appears.
     // Keep the previous count labelled as history, scoped to this source only.
     let lastCount = 0
     control.on('streamingprogress', () => {
       const progress = control.getStreamingProgress()
-      if (!active || !progress) return
+      if (!active || reads.signal.aborted || !progress) return
       if (progress.loadedPoints > 0) {
         if (revealBlock) {
           revealBlock = false
@@ -367,7 +375,6 @@ export function ImportMap(props: Props) {
         latest.current.onPointStatus('Picked point: ' + JSON.stringify(event.point).slice(0, 1800))
     })
     // Reload only when the point source identity changes, not on every session update.
-    const reads = new AbortController()
     latest.current.onPointStatus(
       point
         ? 'Loading ' + point.name + '…'
@@ -376,7 +383,7 @@ export function ImportMap(props: Props) {
     if (point)
       loadPointSource(control, point, reads.signal)
         .then((info) => {
-          if (active) {
+          if (active && !reads.signal.aborted) {
             const fields = Object.keys(control.getPointCloudData(info.id)?.extraAttributes ?? {})
             latest.current.onPointStatus(
               info.name +
@@ -388,7 +395,7 @@ export function ImportMap(props: Props) {
           }
         })
         .catch((e) => {
-          if (active) latest.current.onPointStatus(errorText(e), true)
+          if (active && !reads.signal.aborted) latest.current.onPointStatus(errorText(e), true)
         })
     return () => {
       active = false

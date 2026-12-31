@@ -111,6 +111,18 @@ class PointFiles(unittest.TestCase):
     def test_rust_copc_full_and_cut(self):
         self.check_copc_writer("rust")
 
+    def test_copc_block_names(self):
+        from regional_copc import block_name
+
+        for name in ("093G086444", "Survey 2", "Forêt"):
+            self.assertEqual(block_name(name, -500, 1000), f"{name}--500-1000.copc.laz")
+        for name in (
+            "Survey #2", "50%", "east?", "a:b", "a\\b", "a/b", " west",
+            "\ufeffwest", "a\tb", "a\x7fb", "é" * 125,
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(block_name(name, -500, 1000), "block--500-1000.copc.laz")
+
     def test_no_implicit_writer_fallback(self):
         import regional_copc
 
@@ -160,14 +172,15 @@ class PointFiles(unittest.TestCase):
             data.X = data.X + 50
             data.Y = data.Y + 50
             data.write(source)
-            folder = root / "blocks"
+            folder = root / "Survey #2"
             report = build(source, folder, block_size=1)
             self.assertEqual(len(report["files"]), 4)
             self.assertEqual(json.loads((folder / "index.json").read_text()), report)
             rows = []
             for entry in report["files"]:
-                part = laspy.read(folder / entry["file"])
                 x, y, e, n = entry["selection_xy"]
+                self.assertEqual(entry["file"], f"block-{x}-{y}.copc.laz")
+                part = laspy.read(folder / entry["file"])
                 self.assertTrue(
                     ((part.x >= x) & (part.y >= y) & (part.x < e) & (part.y < n)).all()
                 )

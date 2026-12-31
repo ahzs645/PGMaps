@@ -44,8 +44,15 @@ function hasOriginalRow(records: Vlr[]) {
       if (
         v.data[i + 2] === 5 &&
         decoder.decode(v.data.subarray(i + 4, i + 36)).replace(/\0.*$/s, '') === 'original_row'
-      )
-        return true
+      ) {
+        // copc.js applies enabled scale and offset fields before exposing the row number.
+        // Accept explicit identity values, and ignore fields whose option bit is clear.
+        const options = v.data[i + 3]
+        const row = new DataView(v.data.buffer, v.data.byteOffset + i, 192)
+        return (
+          (!(options & 8) || row.getFloat64(112, true) === 1) && (!(options & 16) || row.getFloat64(136, true) === 0)
+        )
+      }
     }
     return false
   })

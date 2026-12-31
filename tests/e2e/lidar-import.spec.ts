@@ -30,6 +30,32 @@ async function open(page: Page) {
 const imports = (page: Page) => page.getByLabel('Import LiDAR or processed layers')
 const status = (page: Page) => page.locator('p[role="status"]').first()
 
+test('places GeoKey-only LAS on the map through both the native and fallback readers', async ({ page }) => {
+  const errors = await open(page)
+  page.on('console', (message) => {
+    if (/Cannot fly to point cloud|Failed to setup coordinate transformation|invalid latitude/i.test(message.text()))
+      errors.push(message.text())
+  })
+  // The same centre (512002 E, 5971002 N) falls six degrees apart in UTM zones 10N and 11N.
+  async function check(name: string, bytes: Uint8Array, centre: RegExp) {
+    await imports(page).setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) })
+    await expect(page.getByText(name + ' · 80 points · extra fields: none reported')).toBeVisible({ timeout: 45_000 })
+    await expect(page.getByText(centre).first()).toBeVisible({ timeout: 15_000 })
+  }
+  await check('native.las', restorationLas(), /53\.8873\d° N, 122\.8174\d° W/)
+  // LAS 1.3 adds an eight-byte waveform data offset to the LAS 1.2 header and uses loaders.gl.
+  const legacy = restorationLas({ modern: false, epsg: 2955 })
+  const fallback = new Uint8Array(legacy.length + 8)
+  fallback.set(legacy.subarray(0, 227))
+  fallback.set(legacy.subarray(227), 235)
+  fallback[25] = 3
+  const header = new DataView(fallback.buffer)
+  header.setUint16(94, 235, true)
+  header.setUint32(96, header.getUint32(96, true) + 8, true)
+  await check('fallback.las', fallback, /53\.8873\d° N, 116\.8174\d° W/)
+  expect(errors).toEqual([])
+})
+
 test('uses band metadata for terrain confidence and sends only bare earth to Whitebox', async ({ page }) => {
   const errors = await open(page)
   const next = page.getByRole('button', { name: 'Open DEM in Terrain & watersheds' })

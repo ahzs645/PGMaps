@@ -57,6 +57,8 @@ export interface PointSource {
   kind: 'file' | 'copc' | 'ept'
   file?: File
   url?: string
+  /** Horizontal CRS read from the source header, including GeoKey-only LAS files. */
+  epsg?: number | null
   pointCount?: number
   /** Bounded metadata about the source, never a histogram of the preview. */
   survey?: SurveyReview

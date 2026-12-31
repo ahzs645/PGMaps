@@ -181,6 +181,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               name: file.name,
               kind: header.copc ? 'copc' : 'file',
               file,
+              epsg: header.epsg,
               pointCount: header.points,
               survey: fileSurvey(header, file.size),
             })
@@ -235,6 +236,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       name: file.name + ' · whole-file overview',
       kind: 'file',
       file: overview,
+      epsg: plan.epsg,
       pointCount: count,
       survey: fileSurvey(header, file.size),
     })
@@ -272,7 +274,14 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       const hectares = ((box[2] - box[0]) * (box[3] - box[1])) / 10_000
       const detail = new File([writeLas(plan, records, count) as BlobPart], stem(file.name) + '.detail.las')
       point(
-        { id: crypto.randomUUID(), name: file.name + ' · full detail', kind: 'file', file: detail, pointCount: count },
+        {
+          id: crypto.randomUUID(),
+          name: file.name + ' · full detail',
+          kind: 'file',
+          file: detail,
+          epsg: plan.epsg,
+          pointCount: count,
+        },
         true,
       )
       setLarge({ ...large, detail: { points: count, hectares, thinned: read.count > count ? read.count : null } })
@@ -297,6 +306,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
         name: large.file.name + ' · whole-file overview',
         kind: 'file',
         file: large.overview,
+        epsg: large.plan.epsg,
         pointCount: large.overviewPoints,
       },
       true,

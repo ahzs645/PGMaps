@@ -5,6 +5,7 @@ from contextlib import ExitStack
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -166,6 +167,17 @@ def verify(reference, result, cropped):
     return h, {str(i): int(n) for i, n in enumerate(classes) if n}
 
 
+def block_name(folder, x, y):
+    # The folder stays local. Its name becomes part of a relative URL only
+    # when it passes the viewer's copcBlockPath rules and fits a filename.
+    suffix = f"-{x}-{y}.copc.laz"
+    if re.search(r"^[\s\ufeff]|[\\/%:?#\x00-\x1f\x7f]", folder) or len(
+        (folder + suffix).encode("utf-8")
+    ) > 255:
+        folder = "block"
+    return folder + suffix
+
+
 def build(
     source,
     dest,
@@ -210,7 +222,7 @@ def build(
                 extent = bounds
             else:
                 x, y = cell
-                name = f"{dest.name}-{x}-{y}.copc.laz"
+                name = block_name(dest.name, x, y)
                 extent = [x, y, x + block_size, y + block_size]
             result = folder / name
             if copc_writer == "rust":

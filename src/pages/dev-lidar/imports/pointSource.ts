@@ -1,6 +1,6 @@
 import type { LidarControl } from 'maplibre-gl-lidar'
 import { COPC_INDEX_LIMITS } from '@pgmaps/geo-toolkit/point-clouds/copc-index'
-import { projectedCrsDefinition } from '@/lib/geo/projectedCrs'
+import { crsDefinition, projectedCrsDefinition } from '@/lib/geo/projectedCrs'
 import { lasWktCrs } from '@/lib/lidar/lasHeader'
 import type { LasSlices } from '@/lib/lidar/lasInspect'
 import type { PointSource } from './types'
@@ -33,6 +33,7 @@ export function copcGetter(source: LasSlices, signal: AbortSignal) {
       start < 0 ||
       start > source.size ||
       end < start ||
+      (end > source.size && !(start === 0 && end === windowBytes)) ||
       end - start > COPC_INDEX_LIMITS.bytes
     )
       throw Error('Invalid or oversized COPC byte range.')
@@ -61,6 +62,13 @@ export async function loadPointSource(
     // The Vite adapter forwards getRange to copc.js for files and validated regional URLs.
     const streaming = { ...options, horizontalProjection, getRange: slices ? copcGetter(slices, signal) : undefined }
     return control.loadPointCloudStreaming(source.file ?? source.url!, streaming)
+  }
+  // GeoLibre only looks for WKT. Forward the same header CRS used by the chunked reader
+  // for a plain file, its overview and any detail crop. Preserve native WKT for other CRSs.
+  const projection = source.epsg && crsDefinition(source.epsg)
+  if (projection) {
+    const full = { loadingMode: 'full' as const, projection }
+    return control.loadPointCloud(source.file!, full)
   }
   return control.loadPointCloud(source.file!)
 }
