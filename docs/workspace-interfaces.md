@@ -93,6 +93,74 @@ come from the defaults.
   8px inset (`ribbonTaskPane.css`); a phone gets one 8px side margin and 8px inside each panel
   (`workspaceFrame.css`). A tool adds no side padding of its own.
 
+## Load a theme from a page link
+
+Copy the link to [Arcer](https://projects.ahmadjalil.com/arcer/). Open **Switch workspace**
+in the tool, paste the page address under **Workspace theme** and choose **Load theme**.
+The choice applies to every layout of this tool, including the map controls and dialogs.
+It follows the site's light or dark mode. Choose **Use site theme** to go back to the colours
+in Appearance. Project data, map symbols and the site's own theme stay as they were.
+
+Arcer's [Open Road design](https://pgmaps.ahmadjalil.com/dev/forestry/road-design?interface=ribbon&workspaceTheme=https%3A%2F%2Fprojects.ahmadjalil.com%2Farcer%2F)
+link opens Ribbon with the ArcGIS Pro desktop design for this visit. Choose **Keep for this tool**
+to remember it. Loading the page address by hand leaves the current layout in place.
+The same parameter works alongside `interface` and project parameters in other tools using
+`WorkspaceKitProvider`. An address on another host waits for **Load theme** in the chooser
+before contacting it.
+
+### How Arcer maps to PGMaps
+
+Arcer's Pages build reads `src/theme/tokens.css`. PGMaps reads the published colour roles and
+uses `WorkspaceThemeProvider` and `arcgisPro.css` to apply them to the existing workspace controls.
+The source names below are relative to each app's `src/` directory.
+
+| Arcer desktop                                          | PGMaps                                                              | What the user can do                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `workspace/ProHeader.tsx`                              | `WorkspaceTools`, `RibbonFinder`                                    | See the project, status and Quick Access commands. Press Alt+Q to search this tool.                                   |
+| `workspace/NativeRibbon.tsx`, `workspace/controls.tsx` | `RibbonTabs`, `RibbonStrip`, `CommandButton`, `RibbonGroupSettings` | Switch tabs, run a command, open its settings or minimize the ribbon.                                                 |
+| `workspace/Panes.tsx`, `workspace/ContentsSearch.tsx`  | `RoadSummary`, map layers, `RibbonTaskPane`                         | Inspect the active road, turn layers on and off and open settings beside the work area.                               |
+| `workspace/DockLayout.tsx`, `workspace/DockTabs.tsx`   | `FullscreenPanel`, panel window controls                            | Switch plan, profile, section and detail views. Resize, detach, maximize and close panels.                            |
+| `table/TableWindow.tsx`, `table/Grid.tsx`              | `TableFrame`, `EngineeringTable`                                    | Read a ruled, banded table. Selecting a station highlights the row in cyan and updates the other views.               |
+| `ui/Fields.tsx`, `ui/Menu.tsx`, `ui/Dialog.tsx`        | Shared fields, lists, menus and dialog portals                      | Use the same desktop colours for the current workspace's inputs, focus, menus and scrollbars.                         |
+| `map/StatusBar.tsx`                                    | `MapScaleBar`, `MapStatusBar`, `PlanLegend`, station bar            | Check the scale, coordinates and station. Open the credits above the information button, including in a narrow panel. |
+
+**Scope.** A tool supplies its own labels, icons, data and commands. The desktop layout is available
+on Ribbon. Guided map, Guided mode and Dashboard keep their layouts. A phone or short screen uses
+the single-line header and More menu. Site navigation, notifications, map symbols and exports retain
+their own styles. Arcer's practice projects, tutorials and add-ins stay in Arcer. The desktop
+presentation adds no ArcGIS services or sign-in.
+
+**Other road tools.** Use the same page address in any workspace listed above. A standalone
+[Road design build](forestry-road-design/standalone-build.md) also uses the road kit. A new
+tool gets the chooser and the theme scope when it uses the shared kit and interface chooser.
+Define that tool's commands and layouts as described in [Adding a tool](#adding-a-tool).
+
+### Publish a theme
+
+Serve [a theme file like Arcer's](https://projects.ahmadjalil.com/arcer/theme.json) as
+`theme.json` next to the page's `index.html`. A public HTTPS JSON URL also works directly.
+Allow cross-origin GET requests from PGMaps. The loader omits credentials and referrers,
+follows no redirects and accepts up to 16 KiB. Page links work with or without a trailing
+slash. The loader drops query parameters and fragments and reads only JSON.
+
+| Field              | Value                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `schema`           | `pgmaps-workspace-theme-v1`                                                                                                                                                                            |
+| `name`             | 1–48 characters                                                                                                                                                                                        |
+| `style`            | `standard` (default), `desktop` for the font stack and panel surround, or `arcgis-pro` for the full desktop component mapping                                                                          |
+| `pro`              | Required only for `arcgis-pro`. The `light` and `dark` objects supply the additional desktop control and attribute table colours in the [Arcer example](../tests/fixtures/arcer-workspace-theme.json). |
+| `radius`           | Whole pixels from 4 to 24                                                                                                                                                                              |
+| `light` and `dark` | Define `primary`, `accent`, `background`, `card`, `popover`, `secondary`, `muted` and `border` as `#RRGGBB`. The `arcgis-pro` style also needs `text`.                                                 |
+
+When supplied, `text` and `mutedText` must reach 4.5 to 1 contrast on every text surface.
+For the desktop style, the loader also checks table rows, selected text and active tabs.
+
+The file can only supply known roles. PGMaps never runs scripts or loads a stylesheet from a
+theme link. The shared provider stores the checked colours and link in
+`pgmaps-<storage>-workspace-theme-v1` on this browser. A saved theme renders immediately
+and refreshes when the workspace opens. If a refresh fails or a new file is invalid,
+the last working colours stay in place. The chooser shows the error.
+
 ## The header's name, place, status and notice
 
 The header draws a tool's name and what it reports, so a fix made there reaches every tool on the

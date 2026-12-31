@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { RibbonTaskPane } from '@/components/interfaces/RibbonTaskPane'
+import { useWorkspaceStyle } from '@/components/interfaces/WorkspaceThemeProvider'
 import { MetricSummary, MetricSummaryReset, MetricSummarySettings } from '@/components/ui/metric-summary'
 import { RoadSelect, type RoadSelectOption } from './Controls'
 import type { RoadSummaryMetric } from './roadSummaryMetrics'
@@ -29,6 +30,7 @@ export function RoadSummary({
   /** The toggle shares its row with the pane tabs: icon only, settings inside the open rows. */
   compactToggle?: boolean
 }) {
+  const proPane = useWorkspaceStyle() === 'arcgis-pro' && preferences.placement === 'left' && !small
   return (
     <MetricSummary
       title="Road summary"
@@ -40,7 +42,7 @@ export function RoadSummary({
       onExpand={onExpand}
       onSettings={onSettings}
       popoverContainer=".road-workspace"
-      showHeading={false}
+      showHeading={proPane}
       compactToggle={compactToggle}
     />
   )

@@ -33,6 +33,7 @@
 }
 .lp-launch-head .lp-mast {
   flex: 1;
+  min-width: 0;
 }
 .lp-launch-head h2 {
   margin-top: 6px;
@@ -48,6 +49,25 @@
 }
 .lp-close:hover {
   background: hsl(var(--accent));
+}
+.lp-theme {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border-block: 1px solid hsl(var(--border));
+  padding-block: 0.875rem;
+  margin-bottom: 1.25rem;
+}
+.lp-theme-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+.lp-theme input {
+  flex: 1 1 18rem;
 }
 .lp-cards {
   display: grid;
@@ -107,6 +127,7 @@
 }
 .lp-card-name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-size: 16px;
@@ -263,6 +284,21 @@
   }
   .lp-launch-head {
     margin-bottom: 14px;
+    gap: 8px;
+  }
+  .lp-launch-head h2 {
+    font-size: 17px;
+  }
+  .lp-launch-head a {
+    font-size: 13px;
+  }
+  .lp-theme {
+    gap: 0.5rem;
+    margin-bottom: 0.875rem;
+  }
+  .lp-theme-label {
+    flex-basis: 100%;
+    justify-content: space-between;
   }
   .lp-cards {
     grid-template-columns: 1fr;
