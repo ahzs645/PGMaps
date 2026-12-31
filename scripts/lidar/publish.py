@@ -12,6 +12,7 @@ from pyproj import Transformer
 from PIL import Image
 from matplotlib import colormaps
 import shapefile
+from ground_confidence import publish_ground_confidence
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("--analysis", type=Path, required=True)
@@ -306,6 +307,7 @@ summary["downloads"] = [
         ("summary.json", "Metrics & parameters · JSON"),
     ]
 ]
+publish_ground_confidence(out, summary)
 summary["web_preview_note"] = (
     "Web previews use a 3m Web Mercator display grid; GeoTIFF downloads retain 1m metric UTM source grids."
 )

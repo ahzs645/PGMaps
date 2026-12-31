@@ -3,6 +3,7 @@
 import gzip
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from importlib.util import find_spec
@@ -104,7 +105,27 @@ class PointFiles(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("pdal"), "PDAL optional")
     def test_copc_full_and_cut(self):
+        self.check_copc_writer("pdal")
+
+    @unittest.skipUnless(shutil.which("copc_converter"), "Rust copc_converter optional")
+    def test_rust_copc_full_and_cut(self):
+        self.check_copc_writer("rust")
+
+    def test_no_implicit_writer_fallback(self):
         import regional_copc
+
+        with self.assertRaisesRegex(RuntimeError, "Rust"):
+            regional_copc.require_writer("rust", sys.executable, "missing-converter-executable")
+        with self.assertRaisesRegex(RuntimeError, "PDAL"):
+            regional_copc.require_writer("pdal", "missing-pdal-executable", sys.executable)
+        with self.assertRaisesRegex(ValueError, "Unknown"):
+            regional_copc.require_writer("other", sys.executable, sys.executable)
+
+    def check_copc_writer(self, writer):
+        import regional_copc
+
+        def build(*args, **opts):
+            return regional_copc.build(*args, copc_writer=writer, **opts)
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -116,13 +137,18 @@ class PointFiles(unittest.TestCase):
             data.X = xyz % 100
             data.Y = xyz // 100
             data.Z = xyz
+            data.classification = np.where(xyz % 2 == 0, 2, 1).astype("u1")
             data.return_number = np.ones(len(xyz), dtype=np.uint8)
             data.number_of_returns = data.return_number
             data.gps_time = xyz.astype(float)
             data.write(source)
             for k, bounds in enumerate([None, [0.25, 0, 0.75, 1]]):
                 dest = root / f"test{k}.copc.laz"
-                report = regional_copc.build(source, dest, bounds=bounds)
+                report = build(source, dest, bounds=bounds)
+                self.assertEqual(report["writer"], writer)
+                self.assertEqual(report["horizontal_epsg"], 3157)
+                self.assertEqual(report["classification_counts"],
+                                 {"1": report["points"] // 2, "2": report["points"] // 2})
                 self.assertEqual(regional_copc.sha(source), report["source_sha256"])
                 self.assertEqual(regional_copc.sha(dest), report["sha256"])
                 restored = laspy.read(dest)
@@ -130,12 +156,12 @@ class PointFiles(unittest.TestCase):
                 np.testing.assert_array_equal(np.sort(restored.original_row), included)
                 np.testing.assert_array_equal(restored.original_row, restored.Z)
                 with self.assertRaises(FileExistsError):
-                    regional_copc.build(source, dest)
+                    build(source, dest)
             data.X = data.X + 50
             data.Y = data.Y + 50
             data.write(source)
             folder = root / "blocks"
-            report = regional_copc.build(source, folder, block_size=1)
+            report = build(source, folder, block_size=1)
             self.assertEqual(len(report["files"]), 4)
             self.assertEqual(json.loads((folder / "index.json").read_text()), report)
             rows = []
@@ -148,7 +174,7 @@ class PointFiles(unittest.TestCase):
                 rows.extend(part.original_row)
             np.testing.assert_array_equal(np.sort(rows), xyz)
             with self.assertRaisesRegex(ValueError, "empty selection"):
-                regional_copc.build(
+                build(
                     source, root / "empty.copc.laz", bounds=[3, 3, 4, 4]
                 )
             self.assertFalse((root / "empty.copc.laz").exists())
