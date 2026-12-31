@@ -130,6 +130,7 @@ describe('offlineToolSummary', () => {
       'forestry',
       'library',
       'road-design',
+      'site-diagram',
       'trips',
       'visual-quality',
     ])

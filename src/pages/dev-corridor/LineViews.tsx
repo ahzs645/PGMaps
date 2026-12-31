@@ -1,7 +1,8 @@
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useAtom } from '@effect/atom-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { diagramForPoint } from './shell/handoff'
 import {
   ArrowLeft,
   Box,
@@ -132,6 +133,7 @@ function Corridor() {
   const [flying, setFlying] = useState<Flight | null>(null)
   const [clearance, setClearance] = useState(true)
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const view = params.get('view')
   const mode = view === 'lidar' || view === 'fire' ? view : null
   const compact = useMediaQuery('(max-width: 820px)')
@@ -206,6 +208,14 @@ function Corridor() {
     setLayersOpen(false)
     setHighlight(null)
     setSide(!compact)
+    if (!mode && view === 'diagram') {
+      const support = tower === null ? null : path[tower]
+      const at = support?.point ?? (active ? locationAt(active, step / 4) : null)
+      if (at) {
+        void navigate(diagramForPoint(at, active?.site ?? name, support ? 150 : 400))
+        return
+      }
+    }
     // The replay lives at the bare route. An empty view still opens the Prince George line.
     setParams(view === 'replay' ? {} : { view })
   }

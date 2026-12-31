@@ -79,6 +79,12 @@ const explorers = [
     detail: 'Prince George',
     words: 'digital twin downtown buildings permits water air quality',
   },
+  {
+    view: 'diagram',
+    title: 'Site diagram',
+    detail: 'Sun, shadows and wind',
+    words: 'architecture style solar path presentation board 3D studio',
+  },
   { view: 'mining', title: 'BC mining', detail: 'Mines and geology', words: 'smelters exploration minerals' },
   { view: 'forests', title: 'BC forests', detail: 'Harvest, fires and loss', words: 'tree cover wildfire replanting' },
   { view: 'energy', title: 'BC energy', detail: 'Plants, dams and lines', words: 'power turbines electricity solar' },

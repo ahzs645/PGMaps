@@ -1060,6 +1060,17 @@ src/pages/dev-michael-simulator/state/*.ts
 src/pages/dev-michael-simulator/matching/spots.ts
 # Corridor explorers
 src/pages/dev-corridor/state/visit.ts
+src/pages/dev-corridor/diagram/state/project.ts
+src/pages/dev-corridor/diagram/state/library.ts
+src/pages/dev-corridor/shell/handoff.ts
+src/pages/dev-corridor/diagram/items.ts
+src/pages/dev-corridor/diagram/settings.ts
+src/pages/dev-corridor/diagram/materials.ts
+src/pages/dev-corridor/diagram/clip.ts
+src/pages/dev-corridor/diagram/contours.ts
+src/pages/dev-corridor/diagram/export/options.ts
+src/pages/dev-corridor/diagram/sun.ts
+src/pages/dev-corridor/diagram/links.ts
 src/pages/dev-corridor/city/state/*.ts
 src/pages/dev-corridor/city/history/state/archive.ts
 src/pages/dev-corridor/city/completions/index.ts

@@ -318,6 +318,11 @@ export default defineConfig({
           id: 'trips',
           roots: /^(Trips|SharedLink)-/,
         },
+        {
+          id: 'site-diagram',
+          // Both URLs start in the Corridor router. Follow its lazy scene and file exporters.
+          roots: /^DevCorridor-/,
+        },
       ],
       maxFileBytes: OFFLINE_MAX_FILE_BYTES,
       shellExtras: ['favicon.svg', 'manifest.json'],

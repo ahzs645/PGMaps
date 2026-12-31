@@ -89,7 +89,7 @@ test.describe('Corridor · Prince George', () => {
     await explore.press('Enter')
     const menu = page.getByRole('dialog', { name: 'Explore BC maps' })
     await expect(menu.getByRole('link', { name: /Live city/ })).toBeFocused()
-    const paths = ['city', 'mining', 'forests', 'energy', 'screening', 'tabletop', 'prince-george'].map(
+    const paths = ['city', 'diagram', 'mining', 'forests', 'energy', 'screening', 'tabletop', 'prince-george'].map(
       (v) => '/dev/corridor?view=' + v,
     )
     const links = (selector: string) =>
@@ -127,6 +127,28 @@ test.describe('Corridor · Prince George', () => {
     await page.goBack()
     await expect(page).toHaveURL(/page=ask/)
     await expect(button(page, 'More')).toBeVisible({ timeout: 60000 })
+  })
+
+  test('a selected building hands its position, lens and daylight preview to the diagram', async ({ page }) => {
+    await fixtures(page)
+    await page.goto(open + '&mode=surface&r=500&light=600')
+    await render(page)
+    await button(page, 'Find in Prince George').click()
+    await page.getByRole('combobox').fill('1100 Patricia')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('complementary', { name: 'Selected feature' })).toContainText('City Hall')
+    await button(page, 'Prince George').click()
+    const link = page.getByRole('dialog', { name: 'Explore the corridor' }).getByRole('link', { name: 'Site diagram' })
+    await expect(link).toHaveAttribute('href', /view=diagram&centre=38\.1,351\.9&radius=500&day=2026-12-29&minute=600/)
+    await link.click()
+    await expect(page.locator('.sd-now')).toContainText('10:00', { timeout: 60000 })
+    await expect(page.locator('.sd-heading')).toContainText('500 m')
+    await expect(button(page, 'Export')).toBeEnabled({ timeout: 60000 })
+    await button(page, 'Studio').click()
+    await expect(page.getByRole('link', { name: 'Open this site in Live city' })).toHaveAttribute(
+      'href',
+      /view=city&mode=surface&camera=38\.1,351\.9,0,48,1000&r=500&light=600/,
+    )
   })
 
   test('independent feeds, a daylight preview, visibility and a shareable inspection', async ({ page, context }) => {
