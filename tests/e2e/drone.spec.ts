@@ -1,3 +1,4 @@
+import { choose } from './styled-select'
 import { expect, test } from '@playwright/test'
 import { encode } from 'fast-png'
 
@@ -88,12 +89,15 @@ test('the dev card opens a working basemap selector, pin forecast, radar history
   const forecast = page.getByRole('slider', { name: 'Forecast time' })
   const checkTiles = async (name: string) => expect.poll(() => tiles.has(name)).toBe(true)
   await checkTiles('World_Street_Map')
-  await expect(page.getByText('Wind · 3.0 m/s', { exact: true })).toBeVisible()
+  const readout = page.getByText('Wind · 3.0 m/s', { exact: true })
+  await expect(readout).toBeVisible()
+  const tableBottom = await button('Open table').evaluate((el) => el.getBoundingClientRect().bottom)
+  expect(await readout.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(tableBottom)
   const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click()
   await expect(page.getByText('Partly cloudy', { exact: true })).toBeVisible()
   await expect(page.getByText('4.33', { exact: true })).toBeVisible()
   await tab('Aircraft')
-  await page.getByLabel('Aircraft model').selectOption('dji-mini-4-pro')
+  await choose(page.getByRole('combobox', { name: 'Aircraft model' }), { value: 'dji-mini-4-pro' })
   await expect(page.getByText('25.5 min', { exact: true }).first()).toBeVisible()
   await tab('Wind')
   await page.getByRole('button', { name: / · 80 m · 43.2 km/ }).click()
@@ -115,9 +119,9 @@ test('the dev card opens a working basemap selector, pin forecast, radar history
   await expect(page.getByText('PRINCE GEORGE CZ', { exact: true })).toBeVisible()
   await button('Show BC Wildfire Service incidents').click()
   await expect(page.getByText(/Closest reported point · Test ID/)).toBeVisible()
-  await page.getByLabel('Sites source').selectOption('bc')
+  await choose(page.getByRole('combobox', { name: 'Sites source' }), { value: 'bc' })
   await expect(page.getByText('CYXS', { exact: true })).toBeVisible()
-  await page.getByLabel('Sites source').selectOption('community')
+  await choose(page.getByRole('combobox', { name: 'Sites source' }), { value: 'community' })
   await expect(page.getByText('ABC', { exact: true })).toBeVisible()
   await button('Hide Airports & water bases').click()
   await expect(page.getByText('ABC', { exact: true })).toHaveCount(0)
@@ -173,7 +177,7 @@ test('the dev card opens a working basemap selector, pin forecast, radar history
       JSON.stringify({ type: 'FeatureCollection', features: [polygon('Local', -123), polygon('Other', -121)] }),
     ),
   })
-  await page.getByLabel('Visible category').selectOption('Other')
+  await choose(page.getByRole('combobox', { name: 'Visible category' }), { value: 'Other' })
   await expect(page.getByText('Pin inside 1 imported zone')).toBeVisible()
   await button('Remove').click()
   await expect(page.getByText('Pin inside 1 imported zone')).toHaveCount(0)
@@ -205,7 +209,7 @@ test('on a small screen, changing the day and hour updates the pin and the UTC b
   await handle.press('End')
   await expect(handle).toHaveAttribute('aria-valuenow', '2')
   await page.getByRole('button', { name: 'Fri 2', exact: true }).click()
-  await page.getByLabel('Forecast hour · Pacific').selectOption('8')
+  await choose(page.getByRole('combobox', { name: 'Forecast hour · Pacific' }), { value: '8' })
   await expect(page.getByText('Wind · 3.2 m/s', { exact: true })).toBeAttached()
   await page.getByRole('tab', { name: 'Checks' }).click()
   await expect(page.getByText('Selected hour · 2026-01-02 16:00 UTC')).toBeVisible()

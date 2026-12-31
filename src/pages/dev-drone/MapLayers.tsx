@@ -5,7 +5,8 @@ import { MapMarker, MarkerContent, useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer, MapRasterLayer } from '@/components/ui/map-layers'
 import { MapOverlay } from '@/components/ui/map-panels'
 import { paletteContrast } from '@/lib/paletteScale'
-import { escapeHtml } from '@/lib/escapeHtml'
+import { mapTooltipHtml, mapPopupHtml } from '@/components/ui/map-tooltip-card'
+import { MapRasterHandoff, MapHandoffNote, useMapLayerHandoff } from '@/components/ui/map-raster-handoff'
 import { PLACE_TYPES, type Places, type Zones } from './aviation'
 import { FORECAST, metricAt, windAt, type Height, type Metric, type Sample, type Site } from './weather'
 
@@ -28,20 +29,27 @@ const esri = (service: string) =>
   'https://services.arcgisonline.com/ArcGIS/rest/services/' + service + '/MapServer/tile/{z}/{y}/{x}'
 const imagery = 'Tiles © Esri, Vantor, Earthstar Geographics and the GIS User Community'
 
+const sources = {
+  street: {
+    tiles: [esri('World_Street_Map')],
+    maxZoom: 19,
+    attribution: 'Streets © Esri, HERE, Garmin, USGS, NRCan and the GIS User Community',
+  },
+  satellite: { tiles: [esri('World_Imagery')], maxZoom: 19, attribution: imagery },
+  terrain: {
+    tiles: [esri('World_Topo_Map')],
+    maxZoom: 18,
+    attribution: 'Topographic map © Esri, USGS, NRCan, OpenStreetMap contributors and the GIS User Community',
+  },
+}
+
 export function BasemapLayers({ base }: { base: Basemap }) {
+  const key = base === 'hybrid' ? 'satellite' : base
+  const handoff = useMapLayerHandoff('drone-base', { key, value: key })
   return (
     <>
-      {base === 'street' && (
-        <MapRasterLayer
-          layerOrder={0}
-          maxZoom={19}
-          tiles={[esri('World_Street_Map')]}
-          attribution="Streets © Esri, HERE, Garmin, USGS, NRCan and the GIS User Community"
-        />
-      )}
-      {(base === 'satellite' || base === 'hybrid') && (
-        <MapRasterLayer layerOrder={0} maxZoom={19} tiles={[esri('World_Imagery')]} attribution={imagery} />
-      )}
+      <MapRasterHandoff handoff={handoff} layer={(value) => ({ ...sources[value], layerOrder: 0, fadeDuration: 0 })} />
+      <MapHandoffNote handoff={handoff}>Loading the new map. The previous map is still visible.</MapHandoffNote>
       {base === 'hybrid' && (
         <MapRasterLayer
           layerOrder={1}
@@ -50,29 +58,15 @@ export function BasemapLayers({ base }: { base: Basemap }) {
           attribution="Labels © Esri, HERE and contributors"
         />
       )}
-      {base === 'terrain' && (
-        <MapRasterLayer
-          layerOrder={0}
-          maxZoom={18}
-          tiles={[esri('World_Topo_Map')]}
-          attribution="Topographic map © Esri, USGS, NRCan, OpenStreetMap contributors and the GIS User Community"
-        />
-      )}
     </>
   )
 }
 
 function placeLabel(p: Record<string, unknown>) {
-  return (
-    '<strong>' +
-    escapeHtml(p.id) +
-    '</strong> · ' +
-    escapeHtml(p.name) +
-    (p.year ? '<br>Source year · ' + escapeHtml(p.year) : '')
-  )
+  return { title: String(p.id) + ' · ' + String(p.name), subtitle: p.year ? 'Source year · ' + p.year : undefined }
 }
 function zoneLabel(p: Record<string, unknown>) {
-  return '<strong>' + escapeHtml(p.name) + '</strong><br/>' + escapeHtml(p.category) + ' · Local GeoJSON'
+  return { title: String(p.name), subtitle: String(p.category) + ' · Local GeoJSON' }
 }
 export function AviationLayers({ places, zones }: { places: Places; zones: Zones }) {
   return (
@@ -85,8 +79,8 @@ export function AviationLayers({ places, zones }: { places: Places; zones: Zones
         lineColor="#b45309"
         lineWidth={2}
         lineOpacity={1}
-        hoverHtml={zoneLabel}
-        clickHtml={zoneLabel}
+        hoverHtml={(p) => mapTooltipHtml(zoneLabel(p))}
+        clickHtml={(p) => mapPopupHtml(zoneLabel(p))}
       />
       {zones.features.length > 0 && (
         <MapCircleLayer
@@ -95,8 +89,8 @@ export function AviationLayers({ places, zones }: { places: Places; zones: Zones
           radius={6}
           strokeWidth={2}
           color="#b45309"
-          hoverHtml={zoneLabel}
-          clickHtml={zoneLabel}
+          hoverHtml={(p) => mapTooltipHtml(zoneLabel(p))}
+          clickHtml={(p) => mapPopupHtml(zoneLabel(p))}
         />
       )}
       <MapCircleLayer
@@ -105,8 +99,8 @@ export function AviationLayers({ places, zones }: { places: Places; zones: Zones
         radius={6}
         strokeWidth={2}
         color={['match', ['get', 'kind'], 'airport', PLACE_TYPES.airport.color, PLACE_TYPES.heliport.color]}
-        hoverHtml={placeLabel}
-        clickHtml={placeLabel}
+        hoverHtml={(p) => mapTooltipHtml(placeLabel(p))}
+        clickHtml={(p) => mapPopupHtml(placeLabel(p))}
       />
     </>
   )
@@ -114,24 +108,32 @@ export function AviationLayers({ places, zones }: { places: Places; zones: Zones
 
 export function RadarLayer({ path }: { path: string }) {
   const { map } = useMap()
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string>()
+  const handoff = useMapLayerHandoff('drone-radar', { key: path, value: path })
   useEffect(() => {
     if (!map) return
     const listener = map.on('error', (e) => {
-      if (e.error.message?.includes('rainviewer.com')) setFailed(true)
+      if (e.error.message?.includes('rainviewer.com')) setFailed(path)
     })
     return () => listener.unsubscribe()
-  }, [map])
+  }, [map, path])
   return (
     <>
-      <MapRasterLayer
-        layerOrder={2}
-        maxZoom={7}
+      <MapRasterHandoff
+        handoff={handoff}
         opacity={0.75}
-        tiles={['https://tilecache.rainviewer.com' + path + '/256/{z}/{x}/{y}/2/1_1.png']}
-        attribution='<a href="https://www.rainviewer.com/">RainViewer</a>'
+        layer={(value) => ({
+          layerOrder: 2,
+          maxZoom: 7,
+          fadeDuration: 0,
+          tiles: ['https://tilecache.rainviewer.com' + value + '/256/{z}/{x}/{y}/2/1_1.png'],
+          attribution: '<a href="https://www.rainviewer.com/">RainViewer</a>',
+        })}
       />
-      {failed && (
+      <MapHandoffNote handoff={handoff}>
+        The previous radar image remains visible until the selected frame loads.
+      </MapHandoffNote>
+      {failed === path && (
         <MapOverlay position="top-center" className="p-2 text-xs">
           Some radar tiles failed to load.
         </MapOverlay>

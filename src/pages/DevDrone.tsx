@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ClipboardCheck, CloudSun, Crosshair, Drone, LocateFixed, MapPin, MapPinned, Wind } from 'lucide-react'
 import { MapTimeline } from '@pgmaps/geo-toolkit/ui/map-timeline'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import type { Places } from './dev-drone/aviation'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, MapMarker, MarkerContent, MarkerTooltip, type MapRef } from '@/components/ui/map'
 import { MapOverlay, MapSidebarShell, MapSteppedLegend, SidebarSection } from '@/components/ui/map-panels'
@@ -79,6 +82,26 @@ export default function DevDrone() {
   }, [])
   const [radarIndex, setRadarIndex] = useState<number>()
   const aviation = useAviation(site, map)
+  const sources = useMemo(() => {
+    type Facility = Places['features'][number]
+    return [
+      defineTableSource<Facility>({
+        id: 'aviation-sites',
+        label: 'Aviation sites',
+        rows: aviation.places.features,
+        columns: [
+          textColumn<Facility>('code', 'Identifier', (f) => f.properties.id),
+          textColumn<Facility>('name', 'Site', (f) => f.properties.name),
+          textColumn<Facility>('kind', 'Type', (f) => f.properties.kind),
+          numberColumn<Facility>('latitude', 'Latitude', (f) => f.geometry.coordinates[1]),
+          numberColumn<Facility>('longitude', 'Longitude', (f) => f.geometry.coordinates[0]),
+        ],
+        getRowId: (f) => f.properties.id,
+        getRowCenter: (f) => [f.geometry.coordinates[0], f.geometry.coordinates[1]],
+      }),
+    ]
+  }, [aviation.places])
+  const table = useMapTable({ sources, url: false })
   const fires = useWildfires(site, map)
   const references = useReferences(site)
   const metric = layer === 'radar' || layer === 'off' ? null : layer
@@ -373,6 +396,7 @@ export default function DevDrone() {
   return (
     <MapSectionLayout
       sidebar={sidebar}
+      table={table}
       desktopSidebarWidth={398}
       mobileInitialSheetState="collapsed"
       mobileSnapTo={placing ? 'collapsed' : undefined}
@@ -389,8 +413,9 @@ export default function DevDrone() {
         renderWorldCopies={false}
         controls={<MapControls position="top-right" showCompass showLocate />}
       >
+        <MapTableBridge table={table} />
         <BasemapLayers base={base} />
-        {frame && <RadarLayer key={frame.path} path={frame.path} />}
+        {frame && <RadarLayer path={frame.path} />}
         {references.layers}
         {fires.layer}
         <AviationLayers places={aviation.places} zones={aviation.zones} />
@@ -409,7 +434,7 @@ export default function DevDrone() {
           </MarkerContent>
           <MarkerTooltip>Drag to move the forecast pin</MarkerTooltip>
         </MapMarker>
-        <MapOverlay position="top-left" className="pointer-events-none max-w-[240px] px-3 py-2 text-xs max-md:!top-16">
+        <MapOverlay position="top-left" className="pointer-events-none !top-16 max-w-[240px] px-3 py-2 text-xs">
           <p className="font-semibold">{placing ? 'Click to place the forecast pin' : title}</p>
           <p className="mt-1 text-muted-foreground">
             {active.failed

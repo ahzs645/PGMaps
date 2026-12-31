@@ -4,6 +4,10 @@
 
 ## Map layer loading
 
+- On the [drone forecast](../map-layer-loading.md#drone-forecast-31-december-2026),
+  keep the previous basemap or radar frame visible while the new tiles load.
+  Keying the radar component by time would discard the previous frame.
+
 - The gallery's GeoJSON snapshots start at their display zoom. Keep the source
   mounted across camera changes and update opacity in the paint properties.
   See [BC Power](../map-layer-loading.md#bc-power-30-december-2026) for the measurement.

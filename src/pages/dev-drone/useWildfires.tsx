@@ -3,7 +3,7 @@ import type { MapRef } from '@/components/ui/map'
 import { MapCircleLayer } from '@/components/ui/map-layers'
 import { LayerListItem, LayerSwatch } from '@/components/ui/layer-list-item'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { escapeHtml } from '@/lib/escapeHtml'
+import { mapTooltipHtml, mapPopupHtml } from '@/components/ui/map-tooltip-card'
 import { clock, type Site } from './weather'
 import { closestFire, FIRE_URL, parseFires } from './wildfires'
 import { useFeed } from './useFeed'
@@ -13,13 +13,11 @@ const color = '#ea580c'
 const loadFires = async (r: Response) => ({ incidents: parseFires(await r.json()), fetched: Date.now() / 1000 })
 
 function label(p: Record<string, unknown>) {
-  return (
-    '<strong>' +
-    escapeHtml(p.INCIDENT_NAME || p.FIRE_NUMBER) +
-    '</strong><br>' +
-    escapeHtml(p.FIRE_STATUS || 'Unknown status') +
-    ' · BC Wildfire Service<br>Reported point only'
-  )
+  return {
+    title: String(p.INCIDENT_NAME || p.FIRE_NUMBER),
+    subtitle: (p.FIRE_STATUS || 'Unknown status') + ' · BC Wildfire Service',
+    footer: 'Reported point only',
+  }
 }
 
 export function useWildfires(site: Site, map: RefObject<MapRef | null>) {
@@ -38,8 +36,8 @@ export function useWildfires(site: Site, map: RefObject<MapRef | null>) {
       radius={7}
       color={color}
       strokeWidth={2}
-      hoverHtml={label}
-      clickHtml={label}
+      hoverHtml={(p) => mapTooltipHtml(label(p))}
+      clickHtml={(p) => mapPopupHtml(label(p))}
     />
   )
   const sidebar = (

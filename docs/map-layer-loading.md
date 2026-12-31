@@ -202,6 +202,20 @@ Rules for a run:
 
 ## What was measured
 
+### Drone forecast, 31 December 2026
+
+On `/dev/drone`, switching from Street to Satellite used to remove the street tiles
+immediately. With the satellite response delayed by 250 ms, two sampled frames were
+entirely blank. With `MapRasterHandoff` the same switch had zero blank frames and
+zero extra empty area. Both switches made 20 tile requests. The drag, zoom in and
+zoom out had no missing layers or entirely blank frames in either run. They made
+18, 20 and 37 requests after the change, compared with 18, 16 and 45 before it.
+Newly exposed edges still filled during zoom out.
+
+Use `--setup scripts/map-loading/setups/drone.mjs --layer-prefix drone-base --host services.arcgisonline.com`.
+The setup uses contrasting solid tiles in software Chromium to measure coverage and
+requests independently of network speed. The previous layer prefix was `raster-layer-`.
+
 ### BC Power, 30 December 2026
 
 On the new `/projects/bc-power` page at -122.727, 53.91 and zoom 12, follow

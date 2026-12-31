@@ -4,28 +4,21 @@ import { LayerListItem, LayerSwatch } from '@/components/ui/layer-list-item'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { SelectField } from '@/components/ui/form-field'
 import { MapFillLayer } from '@/components/ui/map-layers'
-import { escapeHtml } from '@/lib/escapeHtml'
+import { mapTooltipHtml, mapPopupHtml } from '@/components/ui/map-tooltip-card'
 import { AIRSPACE_TYPES, selectAirspace, overlaps, type Volumes, type Parks } from './aviation'
 import { useSnapshot } from './useFeed'
 import type { Site } from './weather'
 
 function label(p: Record<string, unknown>) {
-  return (
-    '<strong>' +
-    escapeHtml(p.name) +
-    '</strong><br>' +
-    escapeHtml(p.detail) +
-    ' · ' +
-    escapeHtml(p.lower) +
-    ' – ' +
-    escapeHtml(p.upper) +
-    (p.byNotam ? '<br>Mentions NOTAM · verify status' : '') +
-    '<br>Historical · openAIP · ' +
-    escapeHtml(p.updated)
-  )
+  return {
+    title: String(p.name),
+    subtitle: p.detail + ' · ' + p.lower + ' – ' + p.upper,
+    lines: p.byNotam ? ['Mentions NOTAM · verify status'] : [],
+    footer: 'Historical · openAIP · ' + p.updated,
+  }
 }
 function parkLabel(p: Record<string, unknown>) {
-  return '<strong>' + escapeHtml(p.name) + '</strong><br>BC Parks · check permit requirements'
+  return { title: String(p.name), subtitle: 'BC Parks · check permit requirements' }
 }
 
 const color = [
@@ -85,8 +78,8 @@ export function useReferences(site: Site) {
           fillOpacity={0.17}
           lineColor={parkColor}
           lineWidth={1.5}
-          hoverHtml={parkLabel}
-          clickHtml={parkLabel}
+          hoverHtml={(p) => mapTooltipHtml(parkLabel(p))}
+          clickHtml={(p) => mapPopupHtml(parkLabel(p))}
         />
       )}
       <MapFillLayer
@@ -96,8 +89,8 @@ export function useReferences(site: Site) {
         lineColor={color}
         fillOpacity={0.13}
         lineWidth={1.8}
-        hoverHtml={label}
-        clickHtml={label}
+        hoverHtml={(p) => mapTooltipHtml(label(p))}
+        clickHtml={(p) => mapPopupHtml(label(p))}
       />
     </>
   )

@@ -103,6 +103,7 @@ const spaRoutes = [
   'dev/cloudburst',
   'dev/sentinel-lab',
   'dev/relief-lens',
+  'dev/drone',
   'dev/viewshed',
   'dev/viewshed/terrain',
   'dev/access',

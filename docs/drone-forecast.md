@@ -2,6 +2,8 @@
 
 Open **Dev → Drone forecast** at `/dev/drone`. Drag the blue pin or choose **Place on map**. Select a basemap, pick a weather layer and move through time. The pin starts in Prince George. The map is for exploring data. It cannot establish airspace permission, safe flight conditions or the limits of a particular aircraft configuration.
 
+When switching basemaps or radar times, PGMaps keeps the last image visible while the new tiles load. A loading notice indicates when the previous image is still on screen. In the [delayed tile test](map-layer-loading.md#drone-forecast-31-december-2026), the switch from Street to Satellite went from two fully blank frames to zero, with 20 requests in each run. The map table lists the aviation sites selected under **Zones**. Choose a row to locate a site.
+
 ## What the Android app does
 
 This review used the supplied DroneForecast 2.4.3 XAPK, package `com.drone.assist`, build 106. The base APK contains the map resources, DEX code and HTML viewer. The two configuration splits supply ARM and display resources. The package was inspected locally without running it, uploading it to a conversion site or contacting the app's services. Static evidence identifies implemented controls, but cannot verify live availability, regional coverage or subscription access.
