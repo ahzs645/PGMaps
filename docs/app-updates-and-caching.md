@@ -76,6 +76,8 @@ The Forestry plan, the road designer, the visual quality page, the block planner
 
 For a site study without a connection, open [Blank studio](/dev/site-diagram/?blank=1) online once. Check **Offline and storage** for **Ready to open offline**. The editor, local projects, sun calculations and exports work offline. New map data, online place searches, imagery and weather require a connection.
 
+The Site diagram group includes the shared Corridor router and its static imports. Its full dependency list starts at Site diagram, so opening a blank study leaves the other Corridor views to load on demand.
+
 For offline use of a trail, open **Library → Trails**, select the route and choose **Save map for offline** while online. Wait for the saved size. The route and viewpoints live in the library. The street tiles use the same database as Trips. **Remove offline map** keeps the trail, and deleting the trail also removes its downloaded map.
 
 **The build lists what each tool needs.** `scripts/offline-precache-plugin.ts` writes `offline-precache.json` beside `sw.js`:

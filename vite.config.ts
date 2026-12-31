@@ -320,8 +320,9 @@ export default defineConfig({
         },
         {
           id: 'site-diagram',
-          // Both URLs start in the Corridor router. Follow its lazy scene and file exporters.
-          roots: /^DevCorridor-/,
+          // Both URLs need the router. Only keep the diagram and its own lazy tools offline.
+          router: /^DevCorridor-/,
+          roots: /^SiteDiagram-/,
         },
       ],
       maxFileBytes: OFFLINE_MAX_FILE_BYTES,
