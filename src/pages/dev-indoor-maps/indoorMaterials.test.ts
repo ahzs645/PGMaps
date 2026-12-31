@@ -5,6 +5,9 @@ import { gunzipSync, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import type { Campus, Floor } from './campus'
+import ground from './campus-ground.json'
+import { toHall, within } from './hallFrames'
+import { planOf } from './hallMesh'
 import data from './indoor-materials.json'
 import { dressFloor, halls } from './indoorMaterials'
 import { indoorColour, indoorRow, indoorTable, legendColour, materialOf, palette } from './indoorPalette'
@@ -129,6 +132,39 @@ describe('The inside in real materials', () => {
       halls.forEach((hall, i) => rails[i] && (hall.glassRails = rails[i]))
     }
   })
+
+  // As photographs show. The drawing has 33 steps, with the landing at 2.27 m.
+  it.each(['1', '2'] as const)(
+    'has the 29 steps of stair 07-236 and its landing where they are, on Floor %s',
+    (floor) => {
+      const { look, positions, indices, depth = 0 } = dressFloor(load(floor), false)
+      const hall = halls.find(({ id }) => id === 'stair-07-236')!
+      const inPlan = planOf(frame)
+      const rows = [indoorRow('rubber-tread'), indoorRow('rubber-riser')]
+      /** From and to along the stair, at each height that something of it lies flat. */
+      const flat = new Map<number, number[]>()
+      for (let i = depth; i < indices.length; i += 3) {
+        const face = [...indices.slice(i, i + 3)]
+        if (!rows.includes(look!.kinds[face[0]])) continue
+        const at = face.map((v) => toHall(hall, ...inPlan(positions[3 * v], positions[3 * v + 1])))
+        if (!at.every((spot) => within(hall.extent, spot))) continue
+        const heights = face.map((v) => positions[3 * v + 2] / frame.metre - ground.floor1)
+        const along = at.map(([t]) => t)
+        if (Math.max(...heights) - Math.min(...heights) > 0.004 || Math.max(...along) - Math.min(...along) < 0.01)
+          continue
+        const step = (heights[0] / 4.4) * 29
+        // Floor 2 has the undersides of the steps too.
+        if (Math.abs(step - Math.round(step)) > 0.05) continue
+        flat.set(Math.round(step), [...(flat.get(Math.round(step)) ?? []), ...along])
+      }
+      const steps = [...flat].filter(([step]) => step > 0 && step < 29)
+      expect(steps).toHaveLength(28)
+      const deep = new Map(steps.map(([step, along]) => [step, Math.max(...along) - Math.min(...along)]))
+      expect(Math.min(...flat.get(11)!)).toBeCloseTo(3.4, 1)
+      expect(deep.get(11)).toBeGreaterThan(0.95)
+      for (const [step, depth] of deep) if (step !== 11 && step !== 10) expect(depth, 'step ' + step).toBeLessThan(0.6)
+    },
+  )
 
   it('gives the Winter Garden its own stair', () => {
     const { look, colours } = dressFloor(load('1'), true)

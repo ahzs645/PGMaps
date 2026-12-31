@@ -512,6 +512,10 @@ Lift 07-224 has no `door`, because its open side is not clear. That lift is not 
 next floor. That part of the line is not counted in the length. The map fills the car and puts the badge
 in its middle.
 
+`gap` is how wide the doorway is between its walls, and `wall` how thick the wall is, both measured from the floors'
+drawings. The walk through the rooms shuts each lift with two white leaves in a white frame (`walk/liftFronts.ts`), as
+three photos show the one by stair 07-236. The look of the other lifts is assumed.
+
 ### Added links
 
 `link-edits.json` joins two points of the packaged network that the visitor's own network leaves apart,
@@ -970,6 +974,13 @@ stair towers and glazed middle of 10, the round stairs of 04 and 08, and all of 
 
 The indoor walking paths come from another project and may not match the drawing. A
 wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
+
+#### Doors between rooms
+
+The drawings have every doorway open. `door-leaves.json` lists those that photographs show, by floor and place, with a look
+from `walk/doorLeaves.ts`: a birch or brown leaf with a steel plate at its foot, a blue one, or a wood frame round glass. The
+walk draws them shut, and one goes through. Add one only from a photograph: lay it flat on the doorway first.
+Two leaves meet in the middle, which is assumed. The other doorways stay open, as nothing says what they have.
 
 #### Windows and openings between rooms
 
@@ -1705,6 +1716,12 @@ straight, high concrete wall from end to end, with a long glass roof on its sout
 with the wall under it. Two bent red pipes stand in front of 04-260, beside a landing with steps and a curved ramp. (What was drawn as two columns
 with a timber cap was these pipes, misread.) The rails there and at the south-east entrance are dark bronze. The south end is a sharp glass corner over the full height.
 
+Its east side, along the walk to the glass link (`04-east-court`), was drawn again in December 2026 from ten photographs of the walk laid flat on the wall.
+There is one wide window between each two piers on the lower and the middle floor, and one band of glass on the top floor that runs over the
+piers, which end under it. It was drawn with separate narrow windows, with four piers up to the roof, and with a plain front over the two bays by
+the light well. The windows' ends are good to 0.3 m. Assumed: how many bars a window has, and the band's in the bays that no photograph
+shows from near by.
+
 **Building 09.** The north wing (`health-north`) has, on each floor, a narrow strip of windows over the windows, with
 thin ledges between, and a plain band of boards between the floors. The foot is concrete, with timber slats on the east.
 The tile block on the north ends under the upper windows. The tall east window has bars and two thin shades.
@@ -2179,9 +2196,12 @@ Floor 1. Each part has a `shape`:
 `source` and `sure` say what it rests on. `swaps` gives a material of the drawing another one inside an area, such as
 the Winter Garden's stair. `hallFrames.ts` makes the faces and `hallMesh.ts` draws them in the floor's own depth.
 `steps` moves steps of the drawing to the heights they were measured at: inside `area`, what the drawing has at the first
-height goes to the second. `glassRails` lists railings of the drawing that are glass between posts. Along each `line` the
-drawing's top rail stays, and its pickets only at `posts`. Without `posts` the whole railing goes, because the hall has its
-own. Only Real materials does either. A hall can stand on a floor of Building 14 too: its floor is then `14-1`.
+height goes to the second. `flights` moves the steps of a whole stair along the hall and up: `along` and `up` are
+pairs of where the drawing has a place and where it is, in proportion between two pairs, for each of the `floors` that
+draw the stair. Drawn steps that come to one place are gone. Only corners in the drawing's stair colours move.
+`glassRails` lists railings of the drawing that are glass between posts. Along each `line` the drawing's top rail
+stays, and its pickets only at `posts`. Without `posts` the whole railing goes, because the hall has its own. Only
+Real materials does either. A hall can stand on a floor of Building 14 too: its floor is then `14-1`.
 
 **A hall in the walk.** On the map a hall leaves out what would hide the open floor. Someone inside sees all of its storeys
 from each of them, so the first-person view has its own list of floors for a part, `walk` (`walk/halls.ts`). Without it, `floors`
@@ -2260,17 +2280,21 @@ and 3.4 m or 3 m apart, so `floors` puts the hall on the drawing on show, as in 
 Solid parts over the floor on show are thin. Walls, windows and railings over it are see-through. The floors of the
 upper galleries are left out for the same reason. `hallFrames.test.ts` checks this.
 
-Two stairs are in `indoor-halls.json` with no parts, only `swaps`: 07-236 (dark grey steps) and 06-309 (carpet and
-timber steps). Both have red steel railings. Photographs show both from bottom to top.
+Two stairs are in `indoor-halls.json` with their steps (`swaps`) and railings: 07-236 (dark grey steps) and 06-309
+(carpet and timber steps). Photographs show both from bottom to top, and were laid flat on the sides of the stairs to
+measure them. Both have railings on both sides: four red bars, flat posts that stand square to the slope and upright at
+the landing, and a round wood handrail 1.13 m up. The bars, landings and slopes hold to 0.1 m, the posts between to one
+step. The steps and landing of 06-309 are where the drawing has them. The drawing gives 07-236 four steps too many and
+its landing 0.6 m too high, so `flights` moves its steps: 11 up to a landing at 1.67 m, then 18.
 
 Places where photographs and the indoor drawings differ, not corrected here:
 
-| Place                     | In the photographs                                                                  | On the map                                |
-| ------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------- |
-| Stair 07-236              | 29 steps, give or take one                                                          | 33                                        |
-| Stair 06-309              | 25 steps, give or take one                                                          | 27                                        |
-| Building 07, Floor 1 hall | Timber and glass shop fronts; two or three more round columns by Enrolment Services | Plain walls; those columns are missing    |
-| Winter Garden seats       | 6 rises of 0.5 m                                                                    | 7 in the simple look, 6 in Real materials |
+| Place                     | In the photographs                                                                  | On the map                                  |
+| ------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------- |
+| Stair 07-236              | 29 steps, give or take one                                                          | 33 in the simple look, 29 in Real materials |
+| Stair 06-309              | 25 steps, give or take one                                                          | 27                                          |
+| Building 07, Floor 1 hall | Timber and glass shop fronts; two or three more round columns by Enrolment Services | Plain walls; those columns are missing      |
+| Winter Garden seats       | 6 rises of 0.5 m                                                                    | 7 in the simple look, 6 in Real materials   |
 
 Not drawn, because no photograph lets us measure them: the inside of the Agora, the lounge 07-178, the library atrium,
 and furniture. The Winter Garden, Student Street and the hallways 07-203 have their ceilings, which show only from below.
@@ -4905,6 +4929,9 @@ local WebGL fallback. Procedural vegetation and ground are excluded
 from the comparison.
 
 The existing `prepare-exterior.py` rebuild also writes `campusPhotoEdges.bin`.
+These lines are of the drawing alone. `walk/lines.ts` takes away what a cut of `outside/` removes and adds the edges of what `outside/` puts there
+(`walk/outsideLines.ts`), so that the lines over a photo, **Snap to the lines** and the check are of the model as it is shown. Until 31 December
+2026 they were of the old drawing, and shares of outdoor photos from before then cannot be compared with later ones.
 It retains exposed openings and selected railings from the pinned Revit
 export, then adds corners and eaves from the combined exterior. The
 visitor shell is simplified and includes site geometry from other sources.
@@ -5182,7 +5209,7 @@ that changes the model of the campus only says so in a comment: there is no pict
 photo, the photos around it, and `marked.png`, the photo beside the model with the notes numbered on both. `answer <id> --text "…"`
 says what was done in the photo's talk, as **Changed, please look**; `--note 2` says it under that note, and `--state open` asks
 something back. `list` tells what waits for a person. It can carry a new camera, but not for a place that a person checked, and it cannot
-close a correction: only a person does that. The steps are in the skill `.agents/skills/pgmaps-campus-photo-corrections/SKILL.md`.
+close a correction: only a person does that. `move <cameras.json>` puts many photos nobody asked about where an agent found them, each with how it stood before. The steps are in the skill `.agents/skills/pgmaps-campus-photo-corrections/SKILL.md`.
 
 ### On the map
 
@@ -5418,6 +5445,7 @@ before it is live: run it before and after, on the same photos.
 
 - `views.json` has, for each photo, the share of the lines that lies on an edge of it, in all and by layer. With `--nearby` it also has
   the camera close by that fits better, as **Snap to the lines** finds it. A photo that is off everywhere has a wrong camera.
+- `--cameras <cameras.json>` holds photos as they would stand with other cameras, for a file that `move` takes, before anything is moved.
 - `places.json` has the places where at least four in five photos have nothing for a line of the model, the largest first, with their place on
   the map and the photos. Only photos that fit elsewhere have a say, at least four of them, and none whose camera was guessed. Such a place is
   wrong in the model: something is missing, too much, or somewhere else.

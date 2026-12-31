@@ -13,7 +13,9 @@ import { drawingColours } from '../presentation'
 import type { FloorDetails } from '../roomAreas'
 import type { Point } from '../shellSurfaces'
 import { halls } from './halls'
+import { HEAD, addLeaf, leafIn } from './doorLeaves'
 import { outline, type Collector, type Spot } from './indoorFaces'
+import { addLiftFront, liftFronts } from './liftFronts'
 import { apart, byPlace, isGlass, parallel, windowsOf, without, type Face, type Window } from './indoorShell'
 import { addWindow, holeOf, lidOver, outerEdges, sideOfTable, windowsOn, type RoomWindows } from './roomWindows'
 import { heightGrid, slabOf, zeroOf, type HeightGrid } from './storeys'
@@ -40,8 +42,8 @@ const isCut = (rise: number) => Math.abs(rise - CUT) < 0.055
 const LOCKER_REST = 1.2
 const COUNTERS = [drawingColours.counter, drawingColours.counterSide].map((hex) => parseInt(hex.slice(1), 16))
 const COUNTER_REST = 0.45
-/** The head of a door, and the widest opening that is taken to have one. */
-const [HEAD, WIDEST] = [2.1, 2.6]
+/** The widest opening that is taken to have the head of a door. */
+const WIDEST = 2.6
 /** The galleries that stand inside a storey, and how far at least they are over the walls and door heads under them. */
 const galleries = halls.flatMap((hall) => (hall.gallery ? [{ hall, ...hall.gallery }] : []))
 const UNDER_GALLERY = 0.5
@@ -408,12 +410,17 @@ export function addFloor(
   }
   for (const [a, b, low] of panes) addWall(faces, a, b, low, end, 'indoor-glass')
 
-  for (const [a, b] of openings) {
+  const lifts = liftFronts(floor)
+  for (const [a, b] of [...openings, ...lifts.map(({ line }) => line)]) {
     const [dx, dz] = [b[0] - a[0], b[1] - a[1]]
     const run = Math.hypot(dx, dz)
     const [x, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
     const slab = around.map(([dx, dz]) => slabs.at(x + dx, z + dz)).find((height) => !Number.isNaN(height))
     if (run > WIDEST || slab === undefined || (mask && !mask.has(x, z))) continue
+    const lift = lifts.find(({ line }) => line[0] === a)
+    if (lift) addLiftFront(faces, lift, slab)
+    const look = leafIn(floor, [a, b])
+    if (look) addLeaf(faces, [a, b], look, slab)
     const head = slab + HEAD
     if (top(x, z) < head + 0.05) continue
     const corner = (q: readonly [number, number], s: number): Spot => [
