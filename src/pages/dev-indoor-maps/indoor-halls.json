@@ -12364,7 +12364,11 @@
       "middle": [4, 0, 2],
       "floors": {
         "1": 0,
-        "2": 0
+        "2": 0,
+        "3": 0
+      },
+      "foot": {
+        "3": 9.16
       },
       "swaps": [
         {
@@ -12377,6 +12381,15 @@
           }
         }
       ],
+      "open": {
+        "floors": ["3"],
+        "outline": [
+          [2.818, 1.158],
+          [5.919, 1.146],
+          [5.923, -1.213],
+          [2.801, -1.193]
+        ]
+      },
       "parts": [
         {
           "what": "The railings of the stair: its red bars",
@@ -12467,7 +12480,8 @@
           ],
           "floors": ["1", "2"],
           "source": "Photos of 26 December 2026, laid flat on the side of the stair: the bars, the posts and the landing within 0.1 m; the places of the posts between are to a tread",
-          "sure": "medium"
+          "sure": "medium",
+          "walk": ["1", "2", "3"]
         },
         {
           "what": "The railings of the stair: its flat posts, upright at the ends and the landing",
@@ -12510,7 +12524,8 @@
           ],
           "floors": ["1", "2"],
           "source": "Photos of 26 December 2026, laid flat on the side of the stair: the bars, the posts and the landing within 0.1 m; the places of the posts between are to a tread",
-          "sure": "medium"
+          "sure": "medium",
+          "walk": ["1", "2", "3"]
         },
         {
           "what": "The railings of the stair: its flat posts, square to the slope",
@@ -12569,7 +12584,8 @@
           ],
           "floors": ["1", "2"],
           "source": "Photos of 26 December 2026, laid flat on the side of the stair: the bars, the posts and the landing within 0.1 m; the places of the posts between are to a tread",
-          "sure": "medium"
+          "sure": "medium",
+          "walk": ["1", "2", "3"]
         },
         {
           "what": "The railings of the stair: the pins under the handrail",
@@ -12660,7 +12676,8 @@
           ],
           "floors": ["1", "2"],
           "source": "Photos of 26 December 2026, laid flat on the side of the stair: the bars, the posts and the landing within 0.1 m; the places of the posts between are to a tread",
-          "sure": "medium"
+          "sure": "medium",
+          "walk": ["1", "2", "3"]
         },
         {
           "what": "The railings of the stair: the round wood handrail",
@@ -12695,7 +12712,8 @@
           ],
           "floors": ["1", "2"],
           "source": "Photos of 26 December 2026, laid flat on the side of the stair: the bars, the posts and the landing within 0.1 m; the places of the posts between are to a tread",
-          "sure": "medium"
+          "sure": "medium",
+          "walk": ["1", "2", "3"]
         },
         {
           "what": "The closed side of the stair, up to its steps",
@@ -12722,8 +12740,308 @@
             [5.935, 6.191, -1.27, -1.24, 0, 2.711]
           ],
           "floors": [],
-          "walk": ["1", "2"],
+          "walk": ["1", "2", "3"],
           "source": "Photos of 26 December 2026: the hallway goes on beside the lower steps, and what is under them is closed",
+          "sure": "medium"
+        },
+        {
+          "what": "The stair that shows through the opening on Floor 3: its steps",
+          "shape": "box",
+          "material": "rubber-tread",
+          "boxes": [
+            [2.801, 2.929, -1.2, 1.05, 1.214, 1.366],
+            [2.929, 3.165, -1.2, 1.05, 1.366, 1.517],
+            [3.165, 4.4, -1.2, 1.05, 1.517, 1.669],
+            [4.4, 4.642, -1.2, 1.05, 1.669, 1.821],
+            [4.642, 4.883, -1.2, 1.05, 1.821, 1.972],
+            [4.883, 5.125, -1.2, 1.05, 1.972, 2.124],
+            [5.125, 5.367, -1.2, 1.05, 2.124, 2.276],
+            [5.367, 5.608, -1.2, 1.05, 2.276, 2.428],
+            [5.608, 5.85, -1.2, 1.05, 2.428, 2.579],
+            [5.85, 5.923, -1.2, 1.05, 2.579, 2.731]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
+          "sure": "medium"
+        },
+        {
+          "what": "Seen through the opening on Floor 3. The railings of the stair: its red bars",
+          "shape": "beam",
+          "material": "red-rail",
+          "size": [0.012, 0.04],
+          "lines": [
+            [
+              [2.851, 1.04, 1.778],
+              [3.47, 1.04, 2.139]
+            ],
+            [
+              [2.851, 1.04, 2.028],
+              [3.47, 1.04, 2.389]
+            ],
+            [
+              [2.851, 1.04, 2.278],
+              [3.47, 1.04, 2.639]
+            ],
+            [
+              [3.47, 1.04, 1.889],
+              [4.42, 1.04, 1.889]
+            ],
+            [
+              [3.47, 1.04, 2.139],
+              [4.42, 1.04, 2.139]
+            ],
+            [
+              [3.47, 1.04, 2.389],
+              [4.42, 1.04, 2.389]
+            ],
+            [
+              [3.47, 1.04, 2.639],
+              [4.42, 1.04, 2.639]
+            ],
+            [
+              [4.42, 1.04, 2.139],
+              [5.873, 1.04, 3.062]
+            ],
+            [
+              [4.42, 1.04, 2.389],
+              [5.873, 1.04, 3.312]
+            ],
+            [
+              [4.42, 1.04, 2.639],
+              [5.873, 1.04, 3.562]
+            ],
+            [
+              [2.851, -1.05, 1.778],
+              [3.47, -1.05, 2.139]
+            ],
+            [
+              [2.851, -1.05, 2.028],
+              [3.47, -1.05, 2.389]
+            ],
+            [
+              [2.851, -1.05, 2.278],
+              [3.47, -1.05, 2.639]
+            ],
+            [
+              [3.47, -1.05, 1.889],
+              [4.42, -1.05, 1.889]
+            ],
+            [
+              [3.47, -1.05, 2.139],
+              [4.42, -1.05, 2.139]
+            ],
+            [
+              [3.47, -1.05, 2.389],
+              [4.42, -1.05, 2.389]
+            ],
+            [
+              [3.47, -1.05, 2.639],
+              [4.42, -1.05, 2.639]
+            ],
+            [
+              [4.42, -1.05, 2.139],
+              [5.873, -1.05, 3.062]
+            ],
+            [
+              [4.42, -1.05, 2.389],
+              [5.873, -1.05, 3.312]
+            ],
+            [
+              [4.42, -1.05, 2.639],
+              [5.873, -1.05, 3.562]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
+          "sure": "medium"
+        },
+        {
+          "what": "Seen through the opening on Floor 3. The railings of the stair: its flat posts, upright at the ends and the landing",
+          "shape": "beam",
+          "material": "red-rail",
+          "size": [0.012, 0.12],
+          "lines": [
+            [
+              [3.47, 1.04, 1.649],
+              [3.47, 1.04, 2.669]
+            ],
+            [
+              [4.42, 1.04, 1.649],
+              [4.42, 1.04, 2.669]
+            ],
+            [
+              [3.47, -1.05, 1.649],
+              [3.47, -1.05, 2.669]
+            ],
+            [
+              [4.42, -1.05, 1.649],
+              [4.42, -1.05, 2.669]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
+          "sure": "medium"
+        },
+        {
+          "what": "Seen through the opening on Floor 3. The railings of the stair: its flat posts, square to the slope",
+          "shape": "beam",
+          "material": "red-rail",
+          "size": [0.012, 0.12],
+          "lines": [
+            [
+              [3.175, 1.04, 1.439],
+              [2.851, 1.04, 1.994]
+            ],
+            [
+              [4.777, 1.04, 1.836],
+              [4.325, 1.04, 2.548]
+            ],
+            [
+              [5.797, 1.04, 2.484],
+              [5.345, 1.04, 3.196]
+            ],
+            [
+              [3.175, -1.05, 1.439],
+              [2.851, -1.05, 1.994]
+            ],
+            [
+              [4.777, -1.05, 1.836],
+              [4.325, -1.05, 2.548]
+            ],
+            [
+              [5.797, -1.05, 2.484],
+              [5.345, -1.05, 3.196]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
+          "sure": "medium"
+        },
+        {
+          "what": "Seen through the opening on Floor 3. The railings of the stair: the pins under the handrail",
+          "shape": "beam",
+          "material": "red-rail",
+          "size": [0.022, 0.022],
+          "lines": [
+            [
+              [3.47, 1.04, 2.669],
+              [3.47, 1.04, 2.799]
+            ],
+            [
+              [4.42, 1.04, 2.669],
+              [4.42, 1.04, 2.799]
+            ],
+            [
+              [4.325, 1.04, 2.548],
+              [4.325, 1.04, 2.678]
+            ],
+            [
+              [5.345, 1.04, 3.196],
+              [5.345, 1.04, 3.326]
+            ],
+            [
+              [3.47, -1.05, 2.669],
+              [3.47, -1.05, 2.799]
+            ],
+            [
+              [4.42, -1.05, 2.669],
+              [4.42, -1.05, 2.799]
+            ],
+            [
+              [4.325, -1.05, 2.548],
+              [4.325, -1.05, 2.678]
+            ],
+            [
+              [5.345, -1.05, 3.196],
+              [5.345, -1.05, 3.326]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
+          "sure": "medium"
+        },
+        {
+          "what": "Seen through the opening on Floor 3. The railings of the stair: the round wood handrail",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.04, 0.04],
+          "lines": [
+            [
+              [2.851, 1.04, 2.438],
+              [3.47, 1.04, 2.799]
+            ],
+            [
+              [3.47, 1.04, 2.799],
+              [4.42, 1.04, 2.799]
+            ],
+            [
+              [4.42, 1.04, 2.799],
+              [5.873, 1.04, 3.722]
+            ],
+            [
+              [2.851, -1.05, 2.438],
+              [3.47, -1.05, 2.799]
+            ],
+            [
+              [3.47, -1.05, 2.799],
+              [4.42, -1.05, 2.799]
+            ],
+            [
+              [4.42, -1.05, 2.799],
+              [5.873, -1.05, 3.722]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
+          "sure": "medium"
+        },
+        {
+          "what": "Walls round the opening on Floor 3, down to the stair",
+          "shape": "wall",
+          "material": "white-wall",
+          "from": 0.9,
+          "to": 9.1,
+          "line": [
+            [5.923, -1.213],
+            [2.801, -1.213],
+            [2.801, 1.165],
+            [5.923, 1.165]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
+          "sure": "medium"
+        },
+        {
+          "what": "Edge of the floor at the opening on Floor 3",
+          "shape": "wall",
+          "material": "white-wall",
+          "from": 8.7,
+          "to": 9.1,
+          "line": [
+            [5.923, 1.165],
+            [5.923, -1.213]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
+          "sure": "medium"
+        },
+        {
+          "what": "Floor beside the steps, seen through the opening on Floor 3",
+          "shape": "floor",
+          "material": "polished-floor",
+          "areas": [[2.801, 5.923, -1.213, 1.165]],
+          "height": 0.9,
+          "floors": ["3"],
+          "walk": [],
+          "source": "The 29 steps of this stair, as photographed on 26 December 2026. Photos from the table on Floor 3 look down through the window into this space",
           "sure": "medium"
         }
       ],
@@ -14663,7 +14981,7 @@
       "origin": [-8.4, 126.7],
       "along": [0.50001, -0.86602],
       "across": [0.86602, 0.50001],
-      "extent": [-14, 32, -13, 3],
+      "extent": [-14, 37, -14, 3],
       "middle": [-3.99, -5.32, 40],
       "floors": {
         "2": 0,
@@ -15146,12 +15464,49 @@
               [28.58, 2.7, 9.16]
             ],
             [
-              [34.82, -1.79, 9.16],
-              [34.63, 1.03, 9.16],
+              [31.33, 0.65, 9.16],
               [30.81, 0.9, 9.16],
-              [30.78, 0.64, 9.16],
+              [34.63, 1.03, 9.16]
+            ],
+            [
               [34.66, -1.95, 9.16],
+              [34.82, -1.79, 9.16],
               [34.83, -1.95, 9.16]
+            ],
+            [
+              [34.48, -1.66, 9.16],
+              [34.66, -1.95, 9.16],
+              [34.23, -1.66, 9.16]
+            ],
+            [
+              [31.33, 0.65, 9.16],
+              [31.33, 0.27, 9.16],
+              [30.78, 0.64, 9.16]
+            ],
+            [
+              [34.82, -1.79, 9.16],
+              [34.66, -1.95, 9.16],
+              [34.48, -1.66, 9.16]
+            ],
+            [
+              [30.81, 0.9, 9.16],
+              [31.33, 0.65, 9.16],
+              [30.78, 0.64, 9.16]
+            ],
+            [
+              [34.45, 0.69, 9.16],
+              [34.82, -1.79, 9.16],
+              [34.48, -1.66, 9.16]
+            ],
+            [
+              [34.45, 0.69, 9.16],
+              [31.33, 0.65, 9.16],
+              [34.63, 1.03, 9.16]
+            ],
+            [
+              [34.82, -1.79, 9.16],
+              [34.45, 0.69, 9.16],
+              [34.63, 1.03, 9.16]
             ],
             [
               [34.74, 1.06, 9.16],
@@ -15221,10 +15576,33 @@
               [22.56, 0.05, 9.16]
             ],
             [
-              [34.66, -1.95, 9.16],
-              [30.78, 0.64, 9.16],
-              [28.6, 0.61, 9.16],
+              [31.38, -1.71, 9.16],
               [22.56, 0.05, 9.16],
+              [28.6, 0.61, 9.16]
+            ],
+            [
+              [31.38, -1.71, 9.16],
+              [30.78, 0.64, 9.16],
+              [31.33, 0.27, 9.16]
+            ],
+            [
+              [31.38, -1.71, 9.16],
+              [34.23, -1.66, 9.16],
+              [34.66, -1.95, 9.16]
+            ],
+            [
+              [30.78, 0.64, 9.16],
+              [31.38, -1.71, 9.16],
+              [28.6, 0.61, 9.16]
+            ],
+            [
+              [31.38, -1.71, 9.16],
+              [34.66, -1.95, 9.16],
+              [17.46, -2.13, 9.16]
+            ],
+            [
+              [22.56, 0.05, 9.16],
+              [31.38, -1.71, 9.16],
               [17.46, -2.13, 9.16]
             ]
           ],
@@ -15492,6 +15870,546 @@
             }
           ],
           "source": "Campus photographs of 26 December 2026: 20 doors along it, two over each other, each counted from both ends. Twelve inches wide and deep and 72 high is taken from how steel lockers are sold. The photographs have all of it 9% smaller and up to 0.5 m farther from the wall of the plan, which it stands against here.",
+          "sure": "medium"
+        },
+        {
+          "what": "Wood rail across the window by the table",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.09, 0.15],
+          "lines": [
+            [
+              [31.23, -1.671, 10.04],
+              [31.181, 0.665, 10.04]
+            ]
+          ],
+          "floors": ["3"],
+          "source": "Six photos of 26 December 2026 laid flat on the window: the rail from 9.96 to 10.12 m and 0.1 m past the frame at both ends, within 0.05 m",
+          "sure": "high"
+        },
+        {
+          "what": "Timber frame of the window by the table: posts",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.1, 0.05],
+          "lines": [
+            [
+              [31.322, -1.524, 9.13],
+              [31.322, -1.524, 12.03]
+            ],
+            [
+              [31.28, 0.472, 9.13],
+              [31.28, 0.472, 12.03]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Six photos of 26 December 2026 laid flat on the window: the rail from 9.96 to 10.12 m and 0.1 m past the frame at both ends, within 0.05 m",
+          "sure": "medium"
+        },
+        {
+          "what": "Timber frame of the window by the table: level bars",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.1, 0.05],
+          "lines": [
+            [
+              [31.322, -1.549, 9.155],
+              [31.279, 0.497, 9.155]
+            ],
+            [
+              [31.322, -1.549, 10.04],
+              [31.279, 0.497, 10.04]
+            ],
+            [
+              [31.322, -1.549, 12.005],
+              [31.279, 0.497, 12.005]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Six photos of 26 December 2026 laid flat on the window: the rail from 9.96 to 10.12 m and 0.1 m past the frame at both ends, within 0.05 m",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass of the window by the table",
+          "shape": "face",
+          "material": "indoor-glass",
+          "clear": 0.16,
+          "faces": [
+            [
+              [31.322, -1.549, 9.13],
+              [31.279, 0.497, 9.13],
+              [31.279, 0.497, 12.03],
+              [31.322, -1.549, 12.03]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Six photos of 26 December 2026 laid flat on the window: the rail from 9.96 to 10.12 m and 0.1 m past the frame at both ends, within 0.05 m",
+          "sure": "medium"
+        },
+        {
+          "what": "Black storage rack between the lockers and the stair",
+          "shape": "racks",
+          "material": "black-steel",
+          "floors": ["3"],
+          "source": "Three photos of 26 December 2026 give its shape to about a pixel: five wire shelves, 0.85 as wide as it is high. That is the Gorilla Rack of 72 by 24 by 84 inches. The photos show the space there smaller than it is (docs/lockers.md), so its size is the maker's",
+          "sure": "medium",
+          "racks": [
+            {
+              "line": [
+                [-6.176, -11.561],
+                [-6.39, -13.377]
+              ],
+              "toward": [-7.67, -8.224],
+              "foot": 9.16,
+              "levels": [0.13, 0.7, 1.17, 1.65, 2.12]
+            }
+          ]
+        },
+        {
+          "what": "Glass screen round stair 06-309 on the map: the timber posts of the glass screen round the stair",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.06, 2.74],
+          "lines": [
+            [
+              [11.234, -3.346, 10.5],
+              [11.225, -3.436, 10.5]
+            ],
+            [
+              [6.813, -2.918, 10.5],
+              [6.822, -2.83, 10.5]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round stair 06-309 on the map: the timber posts of the glass screen round the stair",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.16, 2.74],
+          "lines": [
+            [
+              [12.694, -3.574, 10.5],
+              [13.077, -3.617, 10.5]
+            ],
+            [
+              [9.763, -3.229, 10.5],
+              [9.381, -3.188, 10.5]
+            ],
+            [
+              [8.664, -3.101, 10.5],
+              [8.282, -3.06, 10.5]
+            ],
+            [
+              [4.932, -4.593, 10.5],
+              [4.894, -4.95, 10.5]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round stair 06-309 on the map: the timber posts of the glass screen round the stair",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.21, 2.74],
+          "lines": [
+            [
+              [14.014, -3.601, 10.5],
+              [13.648, -3.608, 10.5]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round stair 06-309 on the map: the timber posts of the glass screen round the stair",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.28, 2.74],
+          "lines": [
+            [
+              [5.069, -2.74, 10.5],
+              [5.343, -2.769, 10.5]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round stair 06-309 on the map: wood rail outside the glass screen, round its corner",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.08, 0.13],
+          "lines": [
+            [
+              [14.054, -3.466, 10.07],
+              [5.027, -2.509, 10.07]
+            ],
+            [
+              [5.067, -2.513, 10.07],
+              [4.622, -4.899, 10.07]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round stair 06-309 on the map: level bars over and under its panes",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.07, 0.07],
+          "lines": [
+            [
+              [13.65, -3.611, 9.2],
+              [13.07, -3.618, 9.2]
+            ],
+            [
+              [13.65, -3.611, 11.835],
+              [13.07, -3.618, 11.835]
+            ],
+            [
+              [12.701, -3.567, 9.2],
+              [11.254, -3.397, 9.2]
+            ],
+            [
+              [12.701, -3.567, 11.835],
+              [11.254, -3.397, 11.835]
+            ],
+            [
+              [9.757, -3.221, 9.2],
+              [11.205, -3.391, 9.2]
+            ],
+            [
+              [9.757, -3.221, 11.835],
+              [11.205, -3.391, 11.835]
+            ],
+            [
+              [8.658, -3.097, 9.2],
+              [9.388, -3.184, 9.2]
+            ],
+            [
+              [8.658, -3.097, 11.835],
+              [9.388, -3.184, 11.835]
+            ],
+            [
+              [6.842, -2.88, 9.2],
+              [8.29, -3.05, 9.2]
+            ],
+            [
+              [6.842, -2.88, 11.835],
+              [8.29, -3.05, 11.835]
+            ],
+            [
+              [5.345, -2.705, 9.2],
+              [6.793, -2.875, 9.2]
+            ],
+            [
+              [5.345, -2.705, 11.835],
+              [6.793, -2.875, 11.835]
+            ],
+            [
+              [4.925, -4.599, 9.2],
+              [5.127, -2.877, 9.2]
+            ],
+            [
+              [4.925, -4.599, 11.835],
+              [5.127, -2.877, 11.835]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round stair 06-309 on the map: glass of the screen round the stair, up to its head",
+          "shape": "face",
+          "material": "indoor-glass",
+          "clear": 0.16,
+          "faces": [
+            [
+              [13.65, -3.611, 9.13],
+              [13.07, -3.618, 9.13],
+              [13.07, -3.618, 11.87],
+              [13.65, -3.611, 11.87]
+            ],
+            [
+              [12.701, -3.567, 9.13],
+              [11.254, -3.397, 9.13],
+              [11.254, -3.397, 11.87],
+              [12.701, -3.567, 11.87]
+            ],
+            [
+              [9.757, -3.221, 9.13],
+              [11.205, -3.391, 9.13],
+              [11.205, -3.391, 11.87],
+              [9.757, -3.221, 11.87]
+            ],
+            [
+              [8.658, -3.097, 9.13],
+              [9.388, -3.184, 9.13],
+              [9.388, -3.184, 11.87],
+              [8.658, -3.097, 11.87]
+            ],
+            [
+              [6.842, -2.88, 9.13],
+              [8.29, -3.05, 9.13],
+              [8.29, -3.05, 11.87],
+              [6.842, -2.88, 11.87]
+            ],
+            [
+              [5.345, -2.705, 9.13],
+              [6.793, -2.875, 9.13],
+              [6.793, -2.875, 11.87],
+              [5.345, -2.705, 11.87]
+            ],
+            [
+              [4.925, -4.599, 9.13],
+              [5.127, -2.877, 9.13],
+              [5.127, -2.877, 11.87],
+              [4.925, -4.599, 11.87]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round the stair by 06-318 on the map: the timber posts of the glass screen round the stair",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.06, 2.74],
+          "lines": [
+            [
+              [-9.444, -19.669, 10.5],
+              [-9.356, -19.68, 10.5]
+            ],
+            [
+              [-8.917, -15.267, 10.5],
+              [-8.829, -15.279, 10.5]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round the stair by 06-318 on the map: the timber posts of the glass screen round the stair",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.16, 2.74],
+          "lines": [
+            [
+              [-9.61, -21.519, 10.5],
+              [-9.564, -21.137, 10.5]
+            ],
+            [
+              [-9.166, -17.833, 10.5],
+              [-9.214, -18.213, 10.5]
+            ],
+            [
+              [-9.084, -17.117, 10.5],
+              [-9.034, -16.737, 10.5]
+            ],
+            [
+              [-6.431, -13.882, 10.5],
+              [-6.783, -13.837, 10.5]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round the stair by 06-318 on the map: the timber posts of the glass screen round the stair",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.21, 2.74],
+          "lines": [
+            [
+              [-9.753, -22.071, 10.5],
+              [-9.843, -22.426, 10.5]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round the stair by 06-318 on the map: the timber posts of the glass screen round the stair",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.27, 2.74],
+          "lines": [
+            [
+              [-8.598, -13.545, 10.5],
+              [-8.632, -13.819, 10.5]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round the stair by 06-318 on the map: wood rail outside the glass screen, round its corner",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.08, 0.13],
+          "lines": [
+            [
+              [-9.982, -22.428, 10.07],
+              [-8.808, -13.448, 10.07]
+            ],
+            [
+              [-8.814, -13.488, 10.07],
+              [-6.417, -13.653, 10.07]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round the stair by 06-318 on the map: level bars over and under its panes",
+          "shape": "beam",
+          "material": "timber-rail",
+          "size": [0.07, 0.07],
+          "lines": [
+            [
+              [-9.608, -21.512, 9.2],
+              [-9.749, -22.073, 9.2]
+            ],
+            [
+              [-9.608, -21.512, 11.835],
+              [-9.749, -22.073, 11.835]
+            ],
+            [
+              [-9.571, -21.143, 9.2],
+              [-9.399, -19.7, 9.2]
+            ],
+            [
+              [-9.571, -21.143, 11.835],
+              [-9.399, -19.7, 11.835]
+            ],
+            [
+              [-9.221, -18.207, 9.2],
+              [-9.393, -19.649, 9.2]
+            ],
+            [
+              [-9.221, -18.207, 11.835],
+              [-9.393, -19.649, 11.835]
+            ],
+            [
+              [-9.171, -17.839, 9.2],
+              [-9.085, -17.111, 9.2]
+            ],
+            [
+              [-9.171, -17.839, 11.835],
+              [-9.085, -17.111, 11.835]
+            ],
+            [
+              [-8.873, -15.299, 9.2],
+              [-9.045, -16.742, 9.2]
+            ],
+            [
+              [-8.873, -15.299, 11.835],
+              [-9.045, -16.742, 11.835]
+            ],
+            [
+              [-8.696, -13.805, 9.2],
+              [-8.866, -15.248, 9.2]
+            ],
+            [
+              [-8.696, -13.805, 11.835],
+              [-8.866, -15.248, 11.835]
+            ],
+            [
+              [-8.477, -13.632, 9.2],
+              [-6.777, -13.831, 9.2]
+            ],
+            [
+              [-8.477, -13.632, 11.835],
+              [-6.777, -13.831, 11.835]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
+          "sure": "medium"
+        },
+        {
+          "what": "Glass screen round the stair by 06-318 on the map: glass of the screen round the stair, up to its head",
+          "shape": "face",
+          "material": "indoor-glass",
+          "clear": 0.16,
+          "faces": [
+            [
+              [-9.608, -21.512, 9.13],
+              [-9.749, -22.073, 9.13],
+              [-9.749, -22.073, 11.87],
+              [-9.608, -21.512, 11.87]
+            ],
+            [
+              [-9.571, -21.143, 9.13],
+              [-9.399, -19.7, 9.13],
+              [-9.399, -19.7, 11.87],
+              [-9.571, -21.143, 11.87]
+            ],
+            [
+              [-9.221, -18.207, 9.13],
+              [-9.393, -19.649, 9.13],
+              [-9.393, -19.649, 11.87],
+              [-9.221, -18.207, 11.87]
+            ],
+            [
+              [-9.171, -17.839, 9.13],
+              [-9.085, -17.111, 9.13],
+              [-9.085, -17.111, 11.87],
+              [-9.171, -17.839, 11.87]
+            ],
+            [
+              [-8.873, -15.299, 9.13],
+              [-9.045, -16.742, 9.13],
+              [-9.045, -16.742, 11.87],
+              [-8.873, -15.299, 11.87]
+            ],
+            [
+              [-8.696, -13.805, 9.13],
+              [-8.866, -15.248, 9.13],
+              [-8.866, -15.248, 11.87],
+              [-8.696, -13.805, 11.87]
+            ],
+            [
+              [-8.477, -13.632, 9.13],
+              [-6.777, -13.831, 9.13],
+              [-6.777, -13.831, 11.87],
+              [-8.477, -13.632, 11.87]
+            ]
+          ],
+          "floors": ["3"],
+          "walk": [],
+          "source": "Photos of 26 December 2026, laid flat on both screens: timber from the floor to 0.13 m under the ceiling, and the rail from 10.0 to 10.13 m, within 0.1 m. The places are those of the drawn posts",
           "sure": "medium"
         }
       ]

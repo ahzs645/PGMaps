@@ -1,7 +1,7 @@
 """What stands on the open floor that directions are drawn across: `route-obstacles.json`.
 
 `campus-stats.bin` holds the open floor of each storey, read from the floor's paint alone. Stairs are painted as
-floor there, and a wall, a rail, a thin column or a row of lockers that stands on the paint leaves no gap in it.
+floor there, and a wall, a rail, a thin column, a row of lockers or a rack that stands on the paint leaves no gap in it.
 This finds them in the floors as the map draws them: the visitor's tile, our cutaway with its plain walls, and
 `locker-banks.json`, with the rows that the halls have (`indoor-halls.json`). Only what stands inside the open floor is written. A flight that a person can walk under, or
 that lies under a floor, is left out from there on.
@@ -16,6 +16,7 @@ import json
 import numpy as np
 import shapely as sh
 
+import plan_fixes
 import wall_posts as wp
 from floor_tiles import PAGE, public_tiles
 
@@ -29,6 +30,7 @@ THIN = 60  # half the width of the narrowest column among the gaps in the paint
 LARGEST = 0.6e6  # wider gaps in the paint are holes in the open floor already
 LEAST = 0.02e6
 LOCKER = 150  # half the depth the map draws a row of lockers with
+STANDS = {'lockers': ('banks', 0.305), 'racks': ('racks', 0.61)}  # usual depths in metres: lockers.ts, shelving.ts
 
 
 def shape(rings):
@@ -105,18 +107,25 @@ def obstacles(faces, floor, lockers):
     return [p for p in wp.parts(whole.intersection(floor).difference(sills)) if p.area > LEAST]
 
 
-def hall_lockers(level):
-    """The rows of lockers in the halls, in millimetres of the drawing. Each stands with its back on its line."""
+def hall_stands(level):
+    """The rows of lockers and the racks in the halls, in millimetres of the drawing, each with its back on its line."""
     for hall in json.loads((PAGE / 'indoor-halls.json').read_text())['halls']:
         axes = np.array([hall['along'], hall['across']])
         for part in hall['parts']:
-            if part['shape'] != 'lockers' or level not in part.get('floors', hall['floors']):
+            kind, deep = STANDS.get(part['shape'], (None, 0))
+            if not kind or level not in part.get('floors', hall['floors']):
                 continue
-            for bank in part['banks']:
+            for bank in part[kind]:
                 (a, b), front = np.array(bank['line']), np.array(bank['toward'])
                 out = np.array([a[1] - b[1], b[0] - a[0]]) / np.hypot(*(b - a))
-                out *= np.sign(out @ (front - a)) * bank.get('depth', 0.305)
+                out *= np.sign(out @ (front - a)) * bank.get('depth', deep)
                 yield sh.Polygon((np.array([a, b, b + out, a + out]) @ axes + hall['origin']) * 1000)
+
+
+def openings(level):
+    """Where the stair under it is open to this floor. The open floor of the statistics still has it."""
+    return [plan_fixes.shape(fix) for fix in json.loads(plan_fixes.FIXES.read_text())
+            if fix['kind'] == 'open' and fix['floor'] == level]
 
 
 def rings_of(parts):
@@ -137,7 +146,7 @@ def main():
         floor = shape(np.reshape(ring, (-1, 2)).cumsum(axis=0) * 10.
                       for ring in stats['open'][stats['storeys'].index(level)])
         lockers = sh.union_all([sh.LineString(np.array([b['a'], b['b']]) * 1000).buffer(LOCKER, cap_style='flat')
-                                for b in banks if b['floor'] == level] + list(hall_lockers(level)))
+                                for b in banks if b['floor'] == level] + list(hall_stands(level)) + openings(level))
         parts = obstacles(drawn(level, tiles[level]), floor, lockers)
         result[level] = sorted(rings_of(parts))
         print(level, len(result[level]), 'rings', sum(map(len, result[level])) // 2, 'corners',

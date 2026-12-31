@@ -135,6 +135,12 @@ export function walledBy(floor: Storey) {
   return (x: number, z: number) => own.some((hall) => pointInRing(...toHall(hall, x, z), hall.ownWalls!.outline))
 }
 
+/** Where a stair is open to a floor over it that has no part of the stair itself. */
+export function openIn(floor: Storey) {
+  const own = halls.filter(({ open }) => open?.floors.includes(floor))
+  return (x: number, z: number) => own.some((hall) => pointInRing(...toHall(hall, x, z), hall.open!.outline))
+}
+
 /** Within a hall that says what it covers. */
 export function coveredBy(floor: Storey) {
   const own = halls.filter(({ outline, floors }) => outline && floor in floors)

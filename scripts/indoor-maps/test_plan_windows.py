@@ -107,6 +107,18 @@ class PlanWalls(unittest.TestCase):
                 left = sh.intersection(sh.polygons(top[:, :, [0, 2]].astype(float)), wp.less(plan_fixes.shape(fix), walls.buffer(5)))
                 self.assertLess(sh.area(left).sum(), 4000, (level, fix['rings'][0][:2]))
 
+    def test_an_opening_has_no_floor(self):
+        fixes = [f for f in self.fixes if f['kind'] == 'open']
+        self.assertEqual(len(fixes), 1)  # over stair 07-236, behind the window by the table
+        for fix in fixes:
+            faces, slab, hole = self.drawn(fix['floor']), wp.BASES[fix['floor']] + fix['low'], plan_fixes.shape(fix)
+            floor = faces[(np.ptp(faces[:, :, 1], axis=1) == 0) & (abs(faces[:, 0, 1] - slab) < 60)]
+            areas = sh.polygons(floor[:, :, [0, 2]].astype(float))
+            self.assertLess(sh.area(sh.intersection(areas, hole.buffer(-5))).max(), 1)
+            # And the hallway goes on up to its edge.
+            south = sh.LineString(np.reshape(fix['rings'][0], (-1, 2))[1:3]).buffer(60, cap_style='flat')
+            self.assertGreater(wp.both(wp.plan(floor), south).area, .45 * south.area)
+
     def test_a_glazed_screen_replaces_the_wall_and_rail_on_its_line(self):
         screens = [f for f in self.fixes if f['kind'] == 'screen']
         # Round the tops of the two stairs beside the theatre, the two emergency doors of 07, and the folding screen of 06.

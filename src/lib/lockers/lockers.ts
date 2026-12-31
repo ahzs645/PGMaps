@@ -3,16 +3,9 @@
  * faces (docs/lockers.md). What is not said is as usual for steel lockers, or follows from the line's length. No DOM
  * and no map: each scene draws the faces its own way. The plan's two axes can run either way round.
  */
-export type LockerPoint = [x: number, y: number, up: number]
-type XY = readonly number[]
-export interface LockerBank {
-  /** Where it starts and ends on the plan, in metres: its back, or its middle with `on`. */
-  line: readonly XY[]
-  on?: 'back' | 'middle'
-  /** Any place in front of its doors. */
-  toward: XY
-  /** The height that it stands at. */
-  foot: number
+import { standOn, type Side, type Stand, type StandFace } from '../standing'
+
+export interface LockerBank extends Stand {
   /** Doors along it. Without it, as many of the usual width as fit best. */
   across?: number
   /** Doors over each other. */
@@ -25,13 +18,7 @@ export interface LockerBank {
   latch?: 'start' | 'end' | 'none'
 }
 export type LockerPart = 'case' | 'door' | 'latch'
-export interface LockerFace {
-  part: LockerPart
-  /** Four corners in order. */
-  corners: LockerPoint[]
-  /** Out of the lockers. */
-  normal: LockerPoint
-}
+export type LockerFace = StandFace<LockerPart>
 
 /** Steel lockers are sold 12 inches wide, 12 deep and 72 high. */
 export const LOCKER = { width: 0.305, depth: 0.305, height: 1.83, tiers: 2, upright: 0.045 } as const
@@ -51,50 +38,20 @@ export const lockersAcross = ({ line: [a, b], across }: Pick<LockerBank, 'line' 
  * with nothing on their edges.
  */
 export function lockerFaces(bank: LockerBank, plain = false): LockerFace[] {
-  const { line, toward, foot, on = 'back', latch = 'start' } = bank
+  const { latch = 'start' } = bank
   const { depth, height, tiers, upright } = { ...LOCKER, ...bank }
-  const [[ax, ay], [bx, by]] = line
-  const length = Math.hypot(bx - ax, by - ay)
-  const [dx, dy] = [(bx - ax) / length, (by - ay) / length]
-  const front = (toward[0] - ax) * -dy + (toward[1] - ay) * dx < 0 ? -1 : 1
-  const [ox, oy] = [-dy * front, dx * front]
-  const behind = on === 'middle' ? depth / 2 : 0
-  const faces: LockerFace[] = []
-  /** A block from and to along, out and up: its front and, unless `flat`, its top, its ends and its underside. */
-  const block = (part: LockerPart, [s0, s1]: XY, [d0, d1]: XY, [h0, h1]: XY, flat = false) => {
-    const at = (s: number, d: number, h: number): LockerPoint => [
-      ax + s * dx + (d - behind) * ox,
-      ay + s * dy + (d - behind) * oy,
-      foot + h,
-    ]
-    const add = (normal: LockerPoint, ...corners: LockerPoint[]) => faces.push({ part, corners, normal })
-    add([ox, oy, 0], at(s0, d1, h0), at(s1, d1, h0), at(s1, d1, h1), at(s0, d1, h1))
-    if (flat) return
-    add([0, 0, 1], at(s0, d0, h1), at(s1, d0, h1), at(s1, d1, h1), at(s0, d1, h1))
-    add([-dx, -dy, 0], at(s0, d0, h0), at(s0, d1, h0), at(s0, d1, h1), at(s0, d0, h1))
-    add([dx, dy, 0], at(s1, d0, h0), at(s1, d1, h0), at(s1, d1, h1), at(s1, d0, h1))
-    if (h0 > 0) add([0, 0, -1], at(s0, d0, h0), at(s1, d0, h0), at(s1, d1, h0), at(s0, d1, h0))
-  }
+  const { length, block, faces } = standOn<LockerPart>(bank, depth)
+  const thin: readonly Side[] = plain ? ['front'] : ['front', 'top', 'start', 'end', 'bottom']
   const count = lockersAcross(bank)
   const pitch = length / count
   const rise = (height - 2 * RIM) / tiers
   const case_ = depth - PROUD
-  block('case', [0, length], [0, case_], [0, height])
-  faces.push({
-    part: 'case',
-    normal: [-ox, -oy, 0],
-    corners: [
-      [0, 0],
-      [length, 0],
-      [length, height],
-      [0, height],
-    ].map(([s, h]) => [ax + s * dx - behind * ox, ay + s * dy - behind * oy, foot + h]),
-  })
+  block('case', [0, length], [0, case_], [0, height], ['front', 'top', 'start', 'end', 'back'])
   for (let i = 0; i < count; i++)
     for (let k = 0; k < tiers; k++) {
       const [s0, s1] = [i * pitch + upright / 2, (i + 1) * pitch - upright / 2]
       const [h0, h1] = [RIM + k * rise + SEAM / 2, RIM + (k + 1) * rise - SEAM / 2]
-      block('door', [s0, s1], [case_, depth], [h0, h1], plain)
+      block('door', [s0, s1], [case_, depth], [h0, h1], thin)
       if (latch === 'none') continue
       const size = Math.min(1, (s1 - s0) / (3 * WIDE), (h1 - h0) / (2 * HIGH))
       const from = latch === 'end' ? s1 - (EDGE + WIDE) * size : s0 + EDGE * size
@@ -104,7 +61,7 @@ export function lockerFaces(bank: LockerBank, plain = false): LockerFace[] {
         [from, from + WIDE * size],
         [depth, depth + PROUD / 2],
         [middle - (HIGH / 2) * size, middle + (HIGH / 2) * size],
-        plain,
+        thin,
       )
     }
   return faces

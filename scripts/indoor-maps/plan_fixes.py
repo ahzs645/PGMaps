@@ -15,6 +15,8 @@ floor and looking at what stayed empty between the walls:
   the room on both sides, if it is one room; otherwise the floor is drawn there.
 - `screen`: a glazed screen that the drawing has as a solid wall or a guard rail. `rings` is the strip
   it stands on, which loses that wall and rail. `glass` and `posts` are the panes and what holds them.
+- `open`: a floor that the drawing has over a stair which is open to it. The floor in `rings` goes, and the walk then
+  shows the storey under it. What the map shows there is a part of that stair's hall in `indoor-halls.json`.
 
 Millimetres, heights above the floor's own zero. `wall_posts.py` calls `draw` for its `posts` patch.
 """
@@ -111,6 +113,24 @@ def clear(level, patch, hidden, faces, fixes):
             patch.cap(gone, low + THRESHOLD, wp.WALK)
 
 
+def opened(patch, hidden, faces, hole, slab):
+    """Take away the floor within an opening: the slab and its thin tops, but not the walls' undersides."""
+    drawn = np.array(list(patch.points))[patch.indices].reshape(-1, 3, 4)
+    every = np.concatenate([faces, drawn])
+    kept = np.ones(len(every), bool)
+    kept[list(hidden)] = False
+    height = every[:, 0, 1]
+    flat = np.flatnonzero(kept & (np.ptp(every[:, :, 1], axis=1) == 0) & (height >= slab) & (height <= slab + THRESHOLD)
+                          & (every[:, 0, 3] != wp.WALL))
+    met = flat[sh.area(sh.intersection(sh.polygons(every[flat][:, :, [0, 2]].astype(float)), hole)) > 1]
+    hidden.update(int(i) for i in met if i < len(faces))
+    dropped = {int(i) - len(faces) for i in met if i >= len(faces)}
+    patch.indices = [v for i in range(len(patch.indices) // 3) if i not in dropped for v in patch.indices[3 * i:3 * i + 3]]
+    for y, colour in {(int(f[0, 1]), int(f[0, 3])) for f in every[met]}:
+        same = met[(height[met] == y) & (every[met][:, 0, 3] == colour)]
+        patch.cap(wp.less(wp.plan(every[same]), hole), y, colour)
+
+
 def draw(level, patch, hidden, faces):
     fixes = [f for f in json.loads(FIXES.read_text()) if f['floor'] == level]
     base = wp.BASES[level]
@@ -124,7 +144,10 @@ def draw(level, patch, hidden, faces):
                 stand = sh.Polygon(np.reshape(ring, (-1, 2)))
                 patch.cap(stand, base + fix['top'], top)
                 patch.side(stand.boundary, base + fix['low'], base + fix['top'], side)
-    fixes = [f for f in fixes if f['kind'] not in ('gone', 'screen')]
+    for fix in fixes:
+        if fix['kind'] == 'open':
+            opened(patch, hidden, faces, shape(fix), base + fix['low'])
+    fixes = [f for f in fixes if f['kind'] not in ('gone', 'screen', 'open')]
     faces = np.concatenate([np.delete(faces, list(hidden), axis=0), np.array(list(patch.points))[patch.indices].reshape(-1, 3, 4)])
     top = faces[(np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 3] == wp.WALL)]
     standing = {}

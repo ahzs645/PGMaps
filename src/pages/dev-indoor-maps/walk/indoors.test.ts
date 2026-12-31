@@ -582,6 +582,26 @@ describe('a measured ceiling over an open stair', () => {
   })
 })
 
+describe('the opening behind the window by the table on Floor 3 of Building 06', () => {
+  it('shows the stair under it, and the floor goes on before the window', () => {
+    const own = indoorParts({ floor: '3', drawings, closed, doors, inner })
+    // Places on the plan, which the walk has a little turned.
+    const under = (...place: [number, number]) => {
+      const [x, z] = campusSpot('main', place)
+      return own
+        .flatMap(({ id }) => (id === 'glass' ? [] : levels(id, x, z, own)))
+        .filter((y) => y < 10)
+        .sort((a, b) => b - a)
+    }
+    for (const [x, z] of [
+      [7.2, 98.4],
+      [8.4, 97.2],
+    ] as const)
+      expect(under(x, z)[0]).toBeLessThan(4.4)
+    expect(under(6, 101)[0]).toBeCloseTo(9.16, 1)
+  }, 60_000)
+})
+
 describe('someone set down on a floor', () => {
   it("stands on Building 06's Floor 3, which is higher than the others', and not on the storey under it", () => {
     const floor = footing(solids(indoorParts({ floor: '3', drawings, closed, doors, inner })))

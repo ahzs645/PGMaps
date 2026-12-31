@@ -9,7 +9,7 @@ import type { WallDoor } from '../exteriorDoors'
 import { venueOf, type Storey } from '../mapFloors'
 import { doorways } from './doorways'
 import { collector, outline, type Collector, type Spot } from './indoorFaces'
-import { addFloor, around, coveredBy, plates, walledBy, type Drawings } from './indoorFloor'
+import { addFloor, around, coveredBy, openIn, plates, walledBy, type Drawings } from './indoorFloor'
 import { clearOfFlights, clearOfHalls, hallCeilings, hallRoofs, roofsOver, underRoofs } from './indoorRoofs'
 import { addShell, isGlass, shellFaces, yardOf } from './indoorShell'
 import type { Part } from './part'
@@ -210,7 +210,9 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
     // Between the rows of a theatre they would stand out over the lower one.
     const covered = coveredBy(floor)
     /** The opening for the stair down, which can have another one right under it and no floor. */
-    const well = (x: number, z: number) => flights.some(({ upper, cells }) => upper === floor && cells.has(x, z))
+    const opened = openIn(floor)
+    const well = (x: number, z: number) =>
+      opened(x, z) || flights.some(({ upper, cells }) => upper === floor && cells.has(x, z))
     gaps.each((x, z, height) => !covered(x, z) && !well(x, z) && patch(x, z, height, 1.5 * CELL))
     // It stops short of many outside walls, and the ground outdoors would show there. Not into a stair well.
     const indoors = (x: number, z: number) => roofs.has(x, z) || !!stack[start + 1]?.slabs.has(x, z)
