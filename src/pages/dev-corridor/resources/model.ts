@@ -1,4 +1,3 @@
-import { formatNumber } from '@/lib/format'
 /** Each register has a separate vintage. In particular the two wind registers overlap. */
 export const themes = {
   mining: {
@@ -347,8 +346,10 @@ export function group(kind: string) {
   const [name, tint] = paints[kind] ?? [kind, '#aebbcf']
   return { group: name, tint }
 }
-/** Every figure in these views: at most one decimal. */
-export const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 1 })
+const figures = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
+/** Every figure in these views: at most one decimal. One formatter is kept, because the forest years write tens of
+ * thousands of figures a step and setting one up for each froze the page. */
+export const fmt = (n: number) => figures.format(n)
 /** The service sometimes gives a start centuries away or after the fire was out.
  * A previous-season start alone is plausible for a holdover. Never reassign its fire year. */
 export function ignition(start: string, year: number, out?: string) {

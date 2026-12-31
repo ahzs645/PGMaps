@@ -12,6 +12,7 @@ import type { LngLat, PlaceKind, TripDecision, TripOptions } from '@/lib/tripOpt
 import {
   areaOf,
   areaPlaces,
+  areasByHeading,
   reach,
   staysByReach,
   tripAreas,
@@ -98,11 +99,20 @@ export function PlacesPanel({
         <div className="space-y-3">
           {areas.length > 1 && (
             <StyledSelect aria-label="Area" value={area} onChange={(event) => onArea(event.target.value)}>
-              {areas.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
+              {areasByHeading(trip).map(({ heading, areas: names }) => {
+                const options = names.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))
+                return heading ? (
+                  <optgroup key={heading} label={heading}>
+                    {options}
+                  </optgroup>
+                ) : (
+                  options
+                )
+              })}
             </StyledSelect>
           )}
           <ul className="-mx-2">

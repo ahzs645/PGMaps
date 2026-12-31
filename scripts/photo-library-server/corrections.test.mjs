@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answered, asked } from './correctionFacts.ts'
+import { answered, asked, placedByAgent } from './correctionFacts.ts'
 import { inRepository } from './corrections.mjs'
 
 const camera = { lng: -122.8138, lat: 53.8925, altitudeMeters: 762, bearing: 10, pitch: 0, roll: 0, hfov: 66 }
@@ -50,6 +50,26 @@ describe('the corrections an agent works through', () => {
     expect(next).not.toHaveProperty('points')
     expect(() => answered(photo, { text: 'x', camera: { lng: 1 } }, 'now')).toThrow(/all numbers/)
     expect(() => answered({ ...photo, check: 'checked' }, { text: 'x', camera: to }, 'now')).toThrow(/checked/)
+  })
+
+  it('moves a photo nobody asked about, for a person to look at', () => {
+    const to = { ...camera, bearing: 12 }
+    const next = placedByAgent(beside, { camera: to, text: 'Matched to 80 points', how: 'Solved' }, 'now')
+    expect(next).toMatchObject({
+      camera: to,
+      check: 'rough',
+      how: 'Solved',
+      changed: 'now',
+      fix: {
+        state: 'look',
+        about: 'camera',
+        asked: 'now',
+        comments: [{ by: 'agent', moved: { from: beside.camera, to } }],
+      },
+    })
+    expect(() => placedByAgent(beside, { camera: to }, 'now')).toThrow(/text/)
+    expect(() => placedByAgent(photo, { camera: to, text: 'x' }, 'now')).toThrow(/Use answer/)
+    expect(() => placedByAgent({ ...beside, check: 'checked' }, { camera: to, text: 'x' }, 'now')).toThrow(/checked/)
   })
 
   it('writes no photo into the repository', () => {

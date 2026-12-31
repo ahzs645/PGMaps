@@ -258,7 +258,7 @@ test('mine viewpoints and dated imagery share a fixed survey and survive an opti
   await expect(terrain).toHaveAttribute('aria-valuetext', /m along/)
   await button(page, 'Close profile').click()
   await expect(button(page, 'Map layers, 1 active')).toBeVisible()
-  await expect(page.locator('.tt-scale')).toHaveText(/\d+ (k?m)/)
+  await expect(page.locator('[data-map-scale]')).toHaveText(/\d+ (k?m)/)
   await button(page, 'Satellite').click()
   await button(page, 'Retry image').click()
   await expect(canvas).toHaveAttribute('data-surface', 'later')

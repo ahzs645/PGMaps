@@ -11,7 +11,7 @@ describe('the keys of the photo workplace', () => {
   })
   it('gives a key to one command only', () => {
     const keys = withKey(defaultKeys, 'cannot', 'a')
-    expect(keys).toEqual({ next: 's', cannot: 'a' })
+    expect(keys).toEqual({ next: 's', edit: 'e', cannot: 'a' })
   })
   it('takes no key that the map or a form already uses', () => {
     for (const key of ['n', 'U', 'r', '?', '/', ' ', 'Enter', 'ArrowLeft', 'Tab', 'Escape', 'Shift'])

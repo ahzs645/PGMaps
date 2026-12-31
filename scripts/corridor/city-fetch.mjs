@@ -2,7 +2,8 @@
  *  node scripts/corridor/city-fetch.mjs CACHE
  *
  * City of Prince George, Open Government Licence. Only display attributes, never service
- * laterals, ownership, operational, control, condition, risk or maintenance information.
+ * laterals, ownership, operational, control, condition, risk or maintenance information. The gravity
+ * mains' inverts and the manholes' ground elevations are read only to work out how deep a pipe is.
  */
 import console from 'node:console'
 import { existsSync } from 'node:fs'
@@ -20,7 +21,9 @@ await mkdir(cache, { recursive: true })
 const open = 'https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/OpenData_'
 const city = 'https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/'
 const roads = city + 'Transportation_Infrastructure/FeatureServer/'
-const gravity = 'OBJECTID,Material,InstallDate,NominalSize,CrossSectionShape'
+const gravity =
+  'OBJECTID,Material,InstallDate,NominalSize,CrossSectionShape,UpstreamInvert,DownstreamInvert,US_MHID,DS_MHID'
+const manhole = 'OBJECTID,AssetID,Elevation'
 const active = "LifeCycleStatus = 'ACT'"
 const layers = [
   [
@@ -44,6 +47,8 @@ const layers = [
   ],
   ['sanitary', open + 'SanitaryInfrastructure/FeatureServer/16', gravity, active],
   ['storm', open + 'StormInfrastructure/FeatureServer/15', gravity, active],
+  ['sanitary-manholes', open + 'SanitaryInfrastructure/FeatureServer/10', manhole, active],
+  ['storm-manholes', open + 'StormInfrastructure/FeatureServer/7', manhole, active],
   ['rail', roads + '6', 'OBJECTID'],
   ['lights', roads + '19', 'ESRI_OID,OBJECTID', "LampLCStatus = 'ACT'"],
   ['rivers', city + 'Hydrography/FeatureServer/0', 'OBJECTID,LAYER'],
@@ -51,6 +56,18 @@ const layers = [
   ['trails', city + 'Parks/FeatureServer/13', 'OBJECTID,TrailName', active],
   ['zones', city + 'Land_Use_Planning/FeatureServer/1', 'OBJECTID,ZONECODE'],
 ]
+
+/** The lights view numbers its synthetic ESRI_OID from one in every page, so its pages cannot be told
+ * apart. Read squares small enough for one page each: the shared reader refuses a second page. */
+function squares(box, n) {
+  const [west, south, east, north] = box.split(',').map(Number)
+  const at = (a, b, i) => (a + ((b - a) * i) / n).toFixed(0)
+  return Array.from({ length: n * n }, (_, k) => {
+    const i = k % n,
+      j = Math.floor(k / n)
+    return [at(west, east, i), at(south, north, j), at(west, east, i + 1), at(south, north, j + 1)].join()
+  })
+}
 
 async function write(file, data) {
   await writeFile(file + '.partial', JSON.stringify(data) + '\n')
@@ -82,11 +99,13 @@ for (const [name, url, outFields, where = '1=1'] of layers) {
     where,
     outFields,
     orderByFields: id,
-    // Slightly wider than the 4 km square. Exact clipping is in local metres in city.py.
-    geometry: '-122.778,53.897,-122.714,53.935',
+    // Slightly wider than the 8 km square. Exact clipping is in local metres in city.py. In the
+    // City's own grid (UTM 10): given degrees, its server counts a few rows it does not send,
+    // and the pages then overlap.
+    geometry: '512600,5970100,520800,5978300',
     geometryType: 'esriGeometryEnvelope',
     spatialRel: 'esriSpatialRelIntersects',
-    inSR: '4326',
+    inSR: '26910',
     outSR: '4326',
     geometryPrecision: '7',
     returnZ: 'false',
@@ -128,25 +147,29 @@ for (const [name, url, outFields, where = '1=1'] of layers) {
     domains.waterMainTypes = types
   }
 
-  const { type, features } = await readArcgisLayer(url, {
-    name,
-    params,
-    // The lights view numbers its synthetic ESRI_OID from one in every page. Never combine
-    // pages for that view. The shared reader also rejects repeated IDs on a future overflow.
-    pageSize: Math.min(2000, metadata.maxRecordCount),
-    fetch: (request, options) => {
-      const query = new URL(request)
-      // GIS Hub rejects an ORDER BY in an aggregate query. Keep the order for every feature page.
-      if (query.searchParams.has('returnCountOnly')) query.searchParams.delete('orderByFields')
-      return globalThis.fetch(query, { ...options, signal: globalThis.AbortSignal.timeout(90000) })
-    },
-  })
-  if (type !== 'FeatureCollection' || !features.length) throw Error(name + ' empty feature layer')
-  for (const key of new Set([id, 'OBJECTID'])) {
-    const keys = features.map((feature) => feature.properties?.[key])
-    if (!keys.every(Number.isInteger) || new Set(keys).size !== keys.length)
-      throw Error(name + ' invalid or duplicate ' + key)
+  const read = (geometry) =>
+    readArcgisLayer(url, {
+      name,
+      params: { ...params, geometry },
+      pageSize: Math.min(2000, metadata.maxRecordCount),
+      fetch: (request, options) => {
+        const query = new URL(request)
+        // GIS Hub rejects an ORDER BY in an aggregate query. Keep the order for every feature page.
+        if (query.searchParams.has('returnCountOnly')) query.searchParams.delete('orderByFields')
+        return globalThis.fetch(query, { ...options, signal: globalThis.AbortSignal.timeout(90000) })
+      },
+    })
+  const pages = await Promise.all((name === 'lights' ? squares(params.geometry, 4) : [params.geometry]).map(read))
+  let features = pages.flatMap((page) => page.features)
+  if (pages.length > 1) {
+    // A light on the line between two squares comes with both.
+    features = [...new Map(features.map((f) => [f.properties?.OBJECTID + ' ' + f.geometry?.coordinates, f])).values()]
   }
+  if (pages.some((page) => page.type !== 'FeatureCollection') || !features.length)
+    throw Error(name + ' empty feature layer')
+  const keys = features.map((feature) => feature.properties?.OBJECTID)
+  if (!keys.every(Number.isInteger) || new Set(keys).size !== keys.length)
+    throw Error(name + ' invalid or duplicate OBJECTID')
   await write(file, { url, params, date: new Date().toISOString().slice(0, 10), domains, features })
   console.log(name, features.length)
 }

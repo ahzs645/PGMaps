@@ -8,8 +8,8 @@ export const ARCHIVE_SOURCE = {
   title: 'Statistics Canada · Open Database of Buildings v3',
   published: '2025-04-15',
   downloaded: '2024-12-04',
-  outlines: 4322,
-  heights: 4214,
+  outlines: 12106,
+  heights: 11913,
   url: 'https://www150.statcan.gc.ca/n1/pub/34-26-0001/342600012018001-eng.htm',
   metadata: 'https://www150.statcan.gc.ca/n1/pub/34-26-0001/2018001/metadata-eng.htm#a3',
   licence: 'https://open.canada.ca/en/open-government-licence-canada',
@@ -48,7 +48,7 @@ export function checkArchive(value: unknown, frame: ArchiveFrame): BuildingArchi
   ) {
     throw Error('The building archive and city frame do not match. Please reload the scene.')
   }
-  const rows = list(sheet.buildings, 'Archived buildings', 10000, 1)
+  const rows = list(sheet.buildings, 'Archived buildings', 20000, 1)
   const [west, north, east, south] = frame.bounds
   const inside = (p: unknown) =>
     Array.isArray(p) &&

@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { useTheme } from '@/lib/theme/ThemeProvider'
@@ -59,7 +60,7 @@ export function CorridorViewMenu({
   )
 }
 
-/** The bar on top of every Corridor view: the way back, what the view adds, then its actions. */
+/** The bar on top of every Corridor view: the way back, what the view adds, then its actions and light or dark. */
 export function CorridorHeader({
   back = { to: corridorPath, label: 'Back to corridor replay' },
   className,
@@ -79,6 +80,7 @@ export function CorridorHeader({
         </Link>
       )}
       {children}
+      <ThemeModeButton className="cv-theme" />
     </header>
   )
 }

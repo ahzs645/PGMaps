@@ -1,18 +1,23 @@
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { Navigation2, Layers3, Map as MapIcon, Minus, Plus, Scan, LocateFixed } from 'lucide-react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
+import { House, Layers3, LocateFixed, Minus, Navigation2, Plus } from 'lucide-react'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { usePictureLight } from '@/lib/theme/picture'
 import { Button } from '@/components/ui/button'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { MapControlGroup, MapControlItem, MapControlStack } from '@/components/ui/map-control-button'
+import { PictureScaleBar, type PictureScale } from '@/components/ui/map-scale-bar'
+import { PictureCredits } from '@/components/ui/picture-credits'
 import { stages, at, type Grid, type Result } from './model'
 import type { Settings } from './route'
 import { mountDisplay, type Display } from './display'
-
-const options = [
-  { value: 'stack', label: 'Layers', icon: Layers3 },
-  { value: 'map', label: 'Map', icon: MapIcon },
-] as const
 
 export function Board({
   grid,
@@ -20,12 +25,15 @@ export function Board({
   settings,
   pg,
   update,
+  children,
 }: {
   grid: Grid
   result: Result
   settings: Settings
   pg: number
   update: (changes: Partial<Settings>) => void
+  /** The heading over the picture. */
+  children: ReactNode
 }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [fallback, setFallback] = useState(false)
@@ -35,7 +43,7 @@ export function Board({
   const canvas = useRef<HTMLCanvasElement>(null)
   const map = useRef<HTMLCanvasElement>(null)
   const north = useRef<SVGSVGElement>(null)
-  const bar = useRef<HTMLSpanElement>(null)
+  const scale = useRef<PictureScale>(null)
   const pin = useRef<HTMLButtonElement>(null)
   const display = useRef<Display | null>(null)
   const focus = settings.cell ?? pg
@@ -45,10 +53,15 @@ export function Board({
     display.current?.change({ width, height, tier, focus, plan, result, light, motion: !reduced })
   })
   useEffect(() => {
-    if (!canvas.current || !map.current || !north.current || !bar.current || !pin.current) return
-    const dom = { canvas: canvas.current, map: map.current, north: north.current, bar: bar.current, pin: pin.current }
+    if (!canvas.current || !map.current || !north.current || !pin.current) return
+    const dom = { canvas: canvas.current, map: map.current, north: north.current, pin: pin.current }
     const frame = requestAnimationFrame(() => {
-      display.current = mountDisplay(dom, grid, () => setFallback(true))
+      display.current = mountDisplay(
+        dom,
+        grid,
+        (metresPerPixel) => scale.current?.(metresPerPixel),
+        () => setFallback(true),
+      )
       show()
     })
     return () => {
@@ -61,11 +74,13 @@ export function Board({
     show()
   }, [width, height, tier, focus, plan, result, reduced, light])
 
-  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
+  const touch = useMediaQuery('(pointer: coarse)')
+  const drag = useRef<{ id: number; x: number; y: number; by: 'move' | 'turn' | 'finger'; moved: boolean } | null>(null)
   function start(e: PointerEvent<HTMLDivElement>) {
-    if (!e.isPrimary || e.button !== 0 || !(e.target instanceof HTMLCanvasElement)) return
+    if (!e.isPrimary || (e.button !== 0 && e.button !== 2) || !(e.target instanceof HTMLCanvasElement)) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+    const by = e.pointerType === 'touch' ? 'finger' : e.shiftKey || e.button === 2 ? 'turn' : 'move'
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, by, moved: false }
   }
   function move(e: PointerEvent<HTMLDivElement>) {
     const p = drag.current
@@ -74,13 +89,13 @@ export function Board({
       dy = e.clientY - p.y
     if (!p.moved && Math.hypot(dx, dy) < 4) return
     p.moved = true
-    display.current?.drag(dx, dy)
+    display.current?.drag(dx, dy, p.by)
     p.x = e.clientX
     p.y = e.clientY
   }
   function end(e: PointerEvent<HTMLDivElement>) {
     if (drag.current?.id !== e.pointerId) return
-    if (!drag.current.moved) {
+    if (!drag.current.moved && e.button === 0) {
       const rect = e.currentTarget.getBoundingClientRect()
       update({ cell: display.current?.pick(e.clientX - rect.left, e.clientY - rect.top) ?? null })
     }
@@ -103,65 +118,10 @@ export function Board({
     e.preventDefault()
   }
   return (
-    <>
-      <div className="bc-map-controls">
-        {fallback ? (
-          <span className="text-xs">2D map · 3D unavailable</span>
-        ) : (
-          <SegmentedControl
-            options={options}
-            value={plan ? 'map' : 'stack'}
-            label="Display BC grid"
-            fullWidth={false}
-            onChange={(v) => update({ plan: v === 'map' })}
-          />
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label="Inspect Prince George"
-          title="Inspect Prince George"
-          onClick={() => {
-            display.current?.home()
-            update({ cell: pg })
-          }}
-        >
-          <LocateFixed />
-          <span>Prince George</span>
-        </Button>
-        <div className="ml-auto flex">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            title="Zoom out"
-            aria-label="Zoom out"
-            onClick={() => display.current?.zoom(1 / 1.6)}
-          >
-            <Minus />
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            title="Zoom in"
-            aria-label="Zoom in"
-            onClick={() => display.current?.zoom(1.6)}
-          >
-            <Plus />
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            title="Fit British Columbia"
-            aria-label="Fit British Columbia"
-            onClick={() => display.current?.home()}
-          >
-            <Scan />
-          </Button>
-        </div>
-      </div>
+    <div className="cv-scene bc-scene">
       <div
         ref={setHost}
-        className="bc-scene"
+        className="bc-grid"
         role="group"
         data-testid="screening-grid"
         tabIndex={0}
@@ -172,6 +132,7 @@ export function Board({
         onPointerCancel={() => {
           drag.current = null
         }}
+        onContextMenu={(e) => e.preventDefault()}
         onKeyDown={key}
       >
         <canvas ref={canvas} hidden={plan} aria-label="Stacked BC screening layers" />
@@ -185,15 +146,57 @@ export function Board({
           aria-label={focus === pg ? 'Prince George grid cell' : 'Selected grid cell'}
         >
           <i />
-          {focus === pg && <span>Prince George</span>}
+          {focus === pg && <span className="cv-tag">Prince George</span>}
         </Button>
-        <div className="bc-scale" aria-hidden="true">
-          <Navigation2 ref={north} size={18} />
-          <b>N</b>
-          <span ref={bar} />
-        </div>
-        <span className="bc-cue text-2xs">{plan ? 'Select a cell' : 'Drag to rotate · Select a cell'}</span>
       </div>
-    </>
+      {children}
+      <MapControlStack label="Map tools">
+        <MapControlGroup>
+          <MapControlItem label="Fit British Columbia" onClick={() => display.current?.home()}>
+            <House className="size-4" />
+          </MapControlItem>
+          <MapControlItem label="Zoom in" onClick={() => display.current?.zoom(1.6)}>
+            <Plus className="size-4" />
+          </MapControlItem>
+          <MapControlItem label="Zoom out" onClick={() => display.current?.zoom(1 / 1.6)}>
+            <Minus className="size-4" />
+          </MapControlItem>
+        </MapControlGroup>
+        <MapControlGroup>
+          <MapControlItem
+            label="3D layers"
+            title={fallback ? '3D is unavailable in this browser' : '3D layers'}
+            pressed={!plan}
+            disabled={fallback}
+            onClick={() => update({ plan: !plan })}
+          >
+            <Layers3 className="size-4" />
+          </MapControlItem>
+          <MapControlItem
+            label="Inspect Prince George"
+            onClick={() => {
+              display.current?.home()
+              update({ cell: pg })
+            }}
+          >
+            <LocateFixed className="size-4" />
+          </MapControlItem>
+        </MapControlGroup>
+      </MapControlStack>
+      <div className="cv-note">
+        {fallback ? (
+          <span>2D map · 3D unavailable</span>
+        ) : settings.cell === null ? (
+          <span>
+            {plan ? 'Select a cell' : touch ? 'Drag to turn · Select a cell' : 'Drag to move · Shift + drag to turn'}
+          </span>
+        ) : null}
+      </div>
+      <span className="bc-north" title="North">
+        <Navigation2 ref={north} size={14} aria-hidden="true" />N
+      </span>
+      <PictureScaleBar ref={scale} maxWidth={90} />
+      <PictureCredits>Global Wind Atlas 4.0 · NRCan · BC · Mapzen</PictureCredits>
+    </div>
   )
 }

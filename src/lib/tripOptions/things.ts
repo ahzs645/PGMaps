@@ -3,7 +3,8 @@
  * people put things on other days, add more or drop them. This works out the days that gives: what a dropped thing
  * takes with it, where a new one fits between what is there, and what it costs. Pure and DOM-free.
  */
-import type { CostItem, DayPlan, LngLat, TimelineStep, TripOptions, TripThing } from './model'
+import { changesBed, goesFrom, stopOn, type Bed, type Stop } from './drives'
+import type { CostItem, DayPlan, TimelineStep, TripOptions, TripThing } from './model'
 import { couplesOf } from './party'
 import { guessMinutes, kmBetween, reach, tripPlaces, waysBetween } from './places'
 import { ruleCosts } from './rules'
@@ -15,12 +16,7 @@ export const clockOf = (minutes: number) =>
 export const tripThings = (trip: TripOptions): TripThing[] => [...trip.things, ...trip.work.things]
 export const findThing = (trip: TripOptions, id: string) => tripThings(trip).find((thing) => thing.id === id)
 
-/** Where a night is slept. */
-export interface Bed {
-  area?: string
-  place?: string
-  at?: LngLat
-}
+export type { Bed } from './drives'
 
 export interface PlacedThing {
   id: string
@@ -32,6 +28,8 @@ export interface PlacedThing {
   needs: number
   /** Set when there is no room for it: the longest stretch that is free for it that day. */
   short?: { free: number }
+  /** A stop on the drive between two nights, and what it adds to that. */
+  stop?: { detour: number }
 }
 
 const FULL_DAY = 6 * 60
@@ -74,7 +72,8 @@ export function wayTo(trip: TripOptions, thing: TripThing, bed: Bed | null | und
       ...(back === undefined ? {} : { back }),
     }
   }
-  if (thing.travel) {
+  // Of a stop on the way it is how far off the road it is, which says nothing about a day out to it.
+  if (thing.travel && !thing.onTheWay) {
     const { minutes, fare } = thing.travel
     return { minutes, how: 'said', ...(fare === undefined ? {} : { fare }) }
   }
@@ -83,15 +82,24 @@ export function wayTo(trip: TripOptions, thing: TripThing, bed: Bed | null | und
   return { minutes: at && bed?.at ? guessMinutes(trip, kmBetween(bed.at, at)) : 30, how: 'guess' }
 }
 
-const goesFrom = (thing: TripThing | undefined, bed: Bed | null | undefined) =>
-  !thing?.areas || !bed?.area || thing.areas.includes(bed.area)
-
 /** The nights before and after a day, and which of them a thing can be done from. */
-export function bedsAround(beds: (Bed | null)[], day: number, thing?: TripThing) {
+export function bedsAround(trip: TripOptions, beds: (Bed | null)[], day: number, thing?: TripThing) {
   const [before, after] = [beds[day - 1] ?? null, beds[day] ?? null]
-  const moving = !!before && !!after && before.area !== after.area
-  const [early, late] = [!!before && goesFrom(thing, before), !!after && goesFrom(thing, after)]
-  return { before, after, moving, early, late, bed: early ? before : late ? after : (after ?? before) }
+  const moving = changesBed(before, after)
+  const [early, late] = [goesFrom(trip, thing, before), goesFrom(trip, thing, after)]
+  const stop = thing && stopOn(trip, thing, beds, day)
+  return {
+    before,
+    after,
+    moving,
+    early,
+    late,
+    bed: early ? before : late ? after : (after ?? before),
+    /** Set when it is on the road of that day. */
+    stop: stop && !stop.off ? stop : null,
+    /** Set when that day has a road and this is too far from it. */
+    offRoad: !!stop?.off,
+  }
 }
 
 interface Block {
@@ -202,6 +210,77 @@ const placedOf = (id: string, title: string, steps: TimelineStep[]): PlacedThing
   }
 }
 
+/**
+ * Stops on the longest drive of a day that is nobody's own way to somewhere. The drive is cut where each stop is, and
+ * what comes after gets later. Null when the day has no drive.
+ */
+function stopAlong(
+  timeline: TimelineStep[],
+  stops: { thing: TripThing; stop: Stop }[],
+): { timeline: TimelineStep[]; things: PlacedThing[] } | null {
+  const long = ({ from, to }: TimelineStep) => minutesOf(to) - minutesOf(from)
+  const drive = timeline
+    .filter(({ kind, thing }) => kind === 'travel' && !thing)
+    .reduce<TimelineStep | null>((best, step) => (best && long(best) >= long(step) ? best : step), null)
+  if (!drive) return null
+  const inOrder = [...stops].sort((a, b) => a.stop.share - b.stop.share)
+  const lay = (early: number) => {
+    const start = minutesOf(drive.from) - early
+    let [clock, done] = [start, 0]
+    const steps: TimelineStep[] = []
+    const things: PlacedThing[] = []
+    for (const { thing, stop } of inOrder) {
+      const along = Math.round((stop.share * long(drive)) / STEP) * STEP
+      const arrive = clock + along - done + stop.detour / 2
+      const leave = arrive + thing.minutes
+      const hours = { from: clockOf(arrive), to: clockOf(leave) }
+      steps.push({ from: clockOf(clock), to: hours.from, kind: 'travel', label: `Drive to ${thing.title}` })
+      steps.push({
+        ...hours,
+        kind: 'visit',
+        label: thing.title,
+        thing: thing.id,
+        ...(thing.place ? { place: thing.place } : {}),
+      })
+      things.push({
+        id: thing.id,
+        title: thing.title,
+        arrive: hours.from,
+        leave: hours.to,
+        needs: thing.minutes + stop.detour,
+        stop: { detour: stop.detour },
+      })
+      ;[clock, done] = [leave + stop.detour / 2, along]
+    }
+    const end = clock + long(drive) - done
+    steps.push({ ...drive, from: clockOf(clock), to: clockOf(end) })
+    const late = end - minutesOf(drive.to)
+    const rest = timeline
+      .filter((step) => step !== drive)
+      .map((step) =>
+        minutesOf(step.from) < minutesOf(drive.to)
+          ? step
+          : { ...step, from: clockOf(minutesOf(step.from) + late), to: clockOf(minutesOf(step.to) + late) },
+      )
+    const last = Math.max(...[...rest, ...steps].map(({ to }) => minutesOf(to)))
+    const open = things.every(({ arrive, leave }, i) => {
+      const { open: from, close, last: entry } = inOrder[i].thing
+      return (!from || arrive >= from) && (!close || leave <= close) && (!entry || arrive <= entry)
+    })
+    return { timeline: [...rest, ...steps], things, last, open }
+  }
+  // Setting off earlier is only free when the drive is the first thing of the day.
+  const first = timeline.every((step) => step === drive || minutesOf(step.from) >= minutesOf(drive.to))
+  const early = first ? [0, -60, 60, 120].filter((by) => minutesOf(drive.from) - by >= FROM) : [0]
+  const tries = early.map(lay)
+  const good = tries.find(({ last, open }) => last <= TO && open) ?? tries.find(({ last }) => last <= TO) ?? tries[0]
+  const free = Math.max(0, TO - (good.last - good.things.reduce((n, { needs }) => n + needs, 0)))
+  return {
+    timeline: good.timeline,
+    things: good.last <= TO ? good.things : good.things.map((item) => ({ ...item, short: { free } })),
+  }
+}
+
 export interface LaidDays {
   plans: (DayPlan | null)[]
   costs: CostItem[]
@@ -263,7 +342,8 @@ export function layDays(
       list.flatMap(({ id }) => {
         const thing = priced.has(id) ? undefined : known.get(id)
         if (!thing) return []
-        return costsOfThing(trip, thing, bedsAround(beds, day, thing).bed, chosen).map((item) => ({ ...item, day }))
+        const { bed, stop } = bedsAround(trip, beds, day, thing)
+        return costsOfThing(trip, thing, stop ? null : bed, chosen).map((item) => ({ ...item, day }))
       }),
     )
   if (!changes.size) {
@@ -287,7 +367,7 @@ export function layDays(
         journeys: (own.journeys ?? []).filter((leg) => leg.thing === id),
       })
     } else if (thing) {
-      const { bed } = bedsAround(beds, day, thing)
+      const { bed } = bedsAround(trip, beds, day, thing)
       comes[day].push(newBlock(trip, thing, bed))
     }
   }
@@ -300,15 +380,27 @@ export function layDays(
     const here = inOrder(kept, day)
     things.push(here)
     if (!comes[day].length && !left.size) return plan
-    const timeline = [...kept]
+    let timeline = [...kept]
     const journeys = (plan?.journeys ?? []).filter(({ thing }) => stays(thing, day))
     // What has the fewest places to go is put down first: the file's own hours, then the longest.
     const blocks = [...comes[day]].sort(
       (a, b) => Number(b.own) - Number(a.own) || endOf(b) - startOf(b) - (endOf(a) - startOf(a)),
     )
-    for (const block of blocks) {
+    // Stops on the drive of the day first: everything after them gets later.
+    const stops = blocks.flatMap((block) => {
       const thing = known.get(block.id)
-      const { before: morning, moving, early, late } = bedsAround(beds, day, thing)
+      const { stop } = bedsAround(trip, beds, day, thing)
+      return thing && stop ? [{ thing, stop }] : []
+    })
+    const drive = stops.length ? stopAlong(timeline, stops) : null
+    if (drive) {
+      timeline = drive.timeline
+      here.push(...drive.things)
+    }
+    for (const block of blocks) {
+      if (drive?.things.some(({ id }) => id === block.id)) continue
+      const thing = known.get(block.id)
+      const { before: morning, moving, early, late } = bedsAround(trip, beds, day, thing)
       // On a day between two areas a thing is done before leaving the first or after getting to the second.
       const fixed = kept.filter((step) => !step.thing)
       let [from, to] = [Math.min(FROM, block.own ? startOf(block) : FROM), TO + 60]
@@ -360,7 +452,8 @@ export function costsOfThing(
   chosen: Record<string, string> = trip.work.chosen,
 ): CostItem[] {
   const tickets = ruleCosts(trip, thing.rules ?? [], 'Activities', couplesOf(trip.party), chosen)
-  const { fare } = wayTo(trip, thing, bed)
+  // Without a bed it is a stop on the way, which has no fare there and back.
+  const fare = bed ? wayTo(trip, thing, bed).fare : undefined
   return [
     ...tickets.map(
       (item): CostItem => ({

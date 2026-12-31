@@ -38,6 +38,13 @@ The address is `PHOTO_SERVER_NAME` in `.env.local`. If it is not there, ask for 
 
 `--page http://localhost:5173` takes `marked.png` from your own dev server, to see a change before it is live.
 
+When asked what is off in general, and not about one correction, let the check look at every photo first
+(`docs/indoor-maps.md`, **Check many photos at once**), and look at its pictures before you believe it:
+
+```sh
+npm run photo-corrections -- check <folder outside the repository> [id …] [--floor outdoors,1,2,3] [--nearby]
+```
+
 ## 2. Find out what is wrong
 
 **Look at `marked.png` first**, then the photos around it. Read the whole talk in `comments`: a later one
@@ -56,7 +63,8 @@ can change what an earlier one asked. Whatever `whatIsOff` says, find out for yo
 (`?view=photo&photos=<id>`). Put the new camera in a file outside the repository, with `lng`, `lat`, `altitudeMeters`, `bearing`, `pitch`,
 `roll` and `hfov`, and `shiftX` and `shiftY` if the record has them. It must fit in the whole picture, not just at the note.
 
-**The model.** Change the campus data in the file that the table under **From photos to a better model** names. Never move a wall to
+**The model.** Change the campus data in the file that the table under **From photos to a better model** names. Run `check` on the photos
+that see it, before and after. Never move a wall to
 suit one photo. People see such a change only by
 your comment, so say what was changed and where. Look at it from the photo's own camera again with `get … --page`, and from one other photo. Then follow `AGENTS.md` to
 land it. Answer after it is live, or the person looks at the old model.
@@ -73,6 +81,16 @@ npm run photo-corrections -- answer <id> --text "Turned the camera 4° left; the
 This only shows what it would write. Read it, then add `--go`. The old record is kept in `~/.pgmaps-photo-backups` first, and the server is
 read back. `--note` takes the number the note has on the picture: with several notes, answer each under its own. The last `--state` counts. If it
 says that a person wrote or changed something meanwhile, run `get` again.
+
+Cameras you found for photos that nobody asked about go in one file, `[{ "id", "camera", "text", "how" }]`, with what each was matched to in
+`text`:
+
+```sh
+npm run photo-corrections -- move <cameras.json> [--go]
+```
+
+They show under **What the agent did**, each with how it stood before. First hold the same file against the model with `check <folder> --cameras
+<cameras.json>`, and the photos as they stand with `check`: move only those whose lines fit better than before, and look at their pictures.
 
 ## 5. Finish
 

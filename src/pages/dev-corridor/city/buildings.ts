@@ -13,6 +13,7 @@ import { lightPictureColour } from '@/lib/theme/picture'
 import { drapeFootprint } from './roofDrape'
 import type { CityData, XY } from './sceneData'
 import { cutaway, type CityUniforms, type Ground } from './terrain'
+import { drawInTiles } from './tiles'
 
 /** Batch all roofs and walls, and all edges, into two draw calls. Keep the building index on every vertex for picking.
  * The city supplies one height per outline. A flat roof is an envelope, not inferred floor counts or architecture. */
@@ -112,7 +113,7 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
         `
       varying vec3 at, colour;
       varying float shade, depth, pick, isVisible;
-      uniform float age, splitPx;
+      uniform float age, splitPx, dimBuildings;
       void main(){
         if(isVisible<.5)discard;
         #if ARCHIVED
@@ -135,13 +136,15 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
         #if ARCHIVED
           c=mix(c,c.bgr*vec3(1.,.9,.76),1.-pick);
         #endif
-        gl_FragColor=vec4(c,a*far);
+        gl_FragColor=vec4(c,a*far*mix(dimBuildings,1.,pick));
       }`,
     })
   const solids = new Mesh(mesh, shader(false))
   const lines = new LineSegments(outline, shader(true))
   solids.renderOrder = 6
   lines.renderOrder = 7
+  drawInTiles(solids, 3)
+  drawInTiles(lines, 2)
   /** The age colours of a light page are darker. The outlines share the attribute. */
   function setLight(light: boolean) {
     const tint = mesh.getAttribute('ageColour')

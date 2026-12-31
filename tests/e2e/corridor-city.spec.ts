@@ -152,8 +152,8 @@ test.describe('Corridor · Prince George', () => {
     await button(page, 'Lens').click()
     await page.getByRole('slider', { name: 'Lens radius' }).press('ArrowRight')
     await button(page, 'Hide Storm drains').click()
-    await expect(page.locator('[data-base-layer="water"]')).toContainText('94.0 km')
-    await expect(page.locator('[data-base-layer="transmission"]')).toContainText('9.3 km')
+    await expect(page.locator('[data-base-layer="water"]')).toContainText('254.2 km')
+    await expect(page.locator('[data-base-layer="transmission"]')).toContainText('20.5 km')
     await button(page, 'Hide Water transmission').click()
     await button(page, 'Find in Prince George').click()
     await page.getByRole('combobox').fill('1100 Patricia')
@@ -184,6 +184,76 @@ test.describe('Corridor · Prince George', () => {
     await expect(record).toContainText('Fixture permit')
     await button(page, 'Hide Issued permits').click()
     await expect(record).not.toContainText('Fixture permit')
+  })
+
+  test('a layer is picked out on hover, switched by its name and kept alone from its menu', async ({ page }) => {
+    await fixtures(page)
+    await page.goto(open + '&mode=surface')
+    await render(page)
+    const row = (key: string) => page.locator(`[data-base-layer="${key}"]`)
+    const canvas = page.locator('.city canvas').first()
+    // Clear of the panels, over the streets in the middle of the view.
+    const picture = () => page.screenshot({ clip: { x: 420, y: 330, width: 260, height: 160 } })
+    await expect(canvas).toBeVisible()
+    await page.mouse.move(620, 40)
+    const plain = await picture()
+    await row('roads').hover()
+    await expect.poll(async () => (await picture()).equals(plain)).toBe(false)
+    await row('parks').getByText('Parks', { exact: true }).click()
+    await expect(button(page, 'Show Parks')).toBeVisible()
+    await row('buildings').click({ button: 'right' })
+    const menu = page.getByRole('menu', { name: 'Options for Buildings' })
+    await menu.getByRole('menuitem', { name: 'Show only this layer' }).click()
+    await expect(menu).toHaveCount(0)
+    await expect(button(page, 'Hide Buildings')).toBeVisible()
+    for (const name of ['Streets & trails', 'Parks', 'Public trees', 'every layer in Places & travel'])
+      await expect(button(page, 'Show ' + name)).toBeVisible()
+    await row('buildings').click({ button: 'right' })
+    await menu.getByRole('menuitem', { name: 'Show all layers' }).click()
+    await expect(button(page, 'Hide Streets & trails')).toBeVisible()
+    // Reading the permit feed stays a choice of its own.
+    await expect(button(page, 'Show Issued permits')).toBeVisible()
+  })
+
+  test('service lines are read only when switched on, and can be asked for again after a failure', async ({ page }) => {
+    await fixtures(page)
+    let asked = 0
+    let failing = true
+    await page.route(/District_Energy\/MapServer\/2\/query/, (route) => {
+      asked++
+      if (failing) return route.fulfill({ status: 503 })
+      if (route.request().url().includes('returnCountOnly')) return route.fulfill({ json: { count: 1 } })
+      return route.fulfill({
+        json: {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: { OBJECTID: 1 },
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [-122.75, 53.915],
+                  [-122.74, 53.915],
+                ],
+              },
+            },
+          ],
+        },
+      })
+    })
+    await page.goto(open + '&mode=overview')
+    await render(page)
+    const row = page.locator('[data-base-layer="districtEnergy"]')
+    await expect(button(page, 'Show District Energy')).toBeVisible()
+    expect(asked).toBe(0)
+    await row.getByText('District Energy', { exact: true }).click()
+    await expect(row).toContainText('Unavailable')
+    failing = false
+    await button(page, 'Try again').click()
+    await expect(row).toContainText('0.7 km')
+    await row.getByText('District Energy', { exact: true }).click()
+    await expect(row).not.toContainText('km')
   })
 
   test('earlier outlines load on demand, recover separately and are picked only on their side', async ({
@@ -242,9 +312,9 @@ test.describe('Corridor · Prince George', () => {
     await page.goto(open + '&pin=40,352&layers=buildings,water,roads,hydrants,catchBasins,covers')
     await render(page)
     const key = page.locator('.city-layer-key').filter({ hasText: 'Bands show shared cells' })
-    await expect(key).toContainText('Hydrants · 482 records')
-    await expect(key).toContainText('Catch basins · 1,785 records')
-    await expect(key).toContainText('Cover sites · 2,036 records')
+    await expect(key).toContainText('Hydrants · 1,396 records')
+    await expect(key).toContainText('Catch basins · 3,864 records')
+    await expect(key).toContainText('Cover sites · 5,095 records')
     await button(page, 'Prince George').click()
     await button(page, 'Presentation view').click()
     await expect(button(page, 'Exit presentation view')).toBeVisible()
@@ -283,27 +353,28 @@ test.describe('Corridor · Prince George', () => {
     await render(page)
     const dock = page.locator('.city-age')
     const slider = page.getByRole('slider', { name: 'Permits completed through year' })
-    await expect(slider).toHaveAttribute('aria-valuenow', '2020')
-    await expect(dock).toContainText('92 of 190 files')
+    await expect(slider).toHaveValue('2020')
+    await expect(dock).toContainText('304 of 571 files')
     await expect(button(page, 'New permits')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('[data-base-layer="completions"]')).toBeVisible()
     await expect(page.locator('[data-base-layer="permits"]')).toHaveCount(0)
     await slider.press('Home')
-    await expect(slider).toHaveAttribute('aria-valuenow', '2012')
-    await expect(dock).toContainText('1 of 190 files')
+    await expect(slider).toHaveValue('2012')
+    await expect(dock).toContainText('7 of 571 files')
     await button(page, 'Collapse timeline chart').click()
     await expect(dock.locator('[data-graphkit=section]')).toHaveCount(0)
     await expect(slider).toBeVisible()
     await button(page, 'Show address').click()
     await expect(page.locator('.city-files')).toContainText('completed through 2012')
     await button(page, 'Close record').click()
-    await button(page, 'Inspect an address').click()
+    await page.getByRole('combobox', { name: 'Inspect an address' }).click()
+    await page.getByRole('option', { name: / · 1$/ }).first().click()
     await expect(page.locator('.city-files')).toContainText('completed through 2012')
     await button(page, 'Expand timeline chart').click()
     await expect(dock.locator('[data-graphkit=section]')).toBeVisible()
     await slider.press('End')
-    await expect(dock).toContainText('190 of 190 files')
-    await expect(page.locator('.city-permit-key')).toContainText('190 files at 140 downtown addresses')
+    await expect(dock).toContainText('571 of 571 files')
+    await expect(page.locator('.city-permit-key')).toContainText('571 files at 448 addresses')
     await button(page, 'Share this view').click()
     const link = new URL(await page.evaluate(() => navigator.clipboard.readText()))
     expect(link.searchParams.get('completed')).toBe('2026')
@@ -314,7 +385,7 @@ test.describe('Corridor · Prince George', () => {
     await expect(page.locator('[data-base-layer="permits"]')).toBeVisible()
     await button(page, 'Years').click()
     await button(page, 'New permits').click()
-    await expect(slider).toHaveAttribute('aria-valuenow', '2026')
+    await expect(slider).toHaveValue('2026')
   })
 
   test('an unavailable parcel supplement leaves utility years, sharing and the earlier inventory usable', async ({
@@ -338,20 +409,20 @@ test.describe('Corridor · Prince George', () => {
     await button(page, 'Close record').click()
     await button(page, 'Years').click()
     const slider = page.getByRole('slider', { name: 'Mains installed through year' })
-    await expect(slider).toHaveAttribute('aria-valuenow', '2025')
+    await expect(slider).toHaveValue('2026')
     await slider.press('Home')
-    await expect(slider).toHaveAttribute('aria-valuenow', '1955')
-    await expect(page.locator('.city-age')).toContainText('41 of 5,300 dated')
-    await expect(page.locator('.city-age')).toContainText('6 undated in grey')
+    await expect(slider).toHaveValue('1955')
+    await expect(page.locator('.city-age')).toContainText('85 of 12,746 dated')
+    await expect(page.locator('.city-age')).toContainText('12 undated in grey')
     await expect(button(page, 'Parcel years')).toHaveCount(0)
     await button(page, 'Share this view').click()
     const link = await page.evaluate(() => navigator.clipboard.readText())
     expect(new URL(link).searchParams.get('installed')).toBe('1955')
     await page.goto(link)
     await render(page)
-    await expect(slider).toHaveAttribute('aria-valuenow', '1955')
+    await expect(slider).toHaveValue('1955')
     await slider.press('ArrowRight')
-    await expect(slider).toHaveAttribute('aria-valuenow', '1956')
+    await expect(slider).toHaveValue('1956')
     await button(page, 'Compare').click()
     await expect(page.getByRole('slider', { name: 'Earlier building share' })).toBeVisible()
   })
@@ -409,7 +480,7 @@ test.describe('Corridor · Prince George', () => {
       })
       await page.goto(open + '&light=0')
       await render(page)
-      await expect(page.getByText('Utilities · schematic depths')).toBeInViewport()
+      await expect(page.getByText('Utilities · not to scale')).toBeInViewport()
       await expect(page.locator('.city-bar')).toContainText('00:00')
       await button(page, 'Now').click()
       const sun = page.getByLabel('Sun elevation', { exact: true })
@@ -449,8 +520,8 @@ test.describe('Corridor · Prince George', () => {
       await page.route(parcelYears, (route) =>
         route.fulfill({
           json: {
-            asOf: '2026-12-29',
-            outlines: 4979,
+            asOf: '2026-12-31',
+            outlines: 14449,
             pairs: [
               [146306, 1914],
               [146310, 2003],
@@ -475,14 +546,14 @@ test.describe('Corridor · Prince George', () => {
       await button(page, 'Years').click()
       const year = page.getByRole('slider', { name: 'Buildings through year' })
       await year.press('Home')
-      await expect(year).toHaveAttribute('aria-valuenow', '1914')
+      await expect(year).toHaveValue('1914')
       await expect(page.locator('.city-age')).toContainText('undated')
       await button(page, 'Mains').click()
       const mains = page.getByRole('slider', { name: 'Mains installed through year' })
       await mains.press('Home')
-      await expect(mains).toHaveAttribute('aria-valuenow', '1955')
+      await expect(mains).toHaveValue('1955')
       await button(page, 'Parcel years').click()
-      await expect(year).toHaveAttribute('aria-valuenow', '2025')
+      await expect(year).toHaveValue('2025')
       await button(page, 'Profile').click()
       const canvas = page.locator(ready)
       await canvas.tap({ position: { x: 65, y: 230 } })
@@ -514,7 +585,7 @@ test.describe('Corridor · Prince George', () => {
       return route.continue()
     })
     await page.goto(open)
-    await expect(page.getByRole('alert').filter({ hasText: 'load downtown' })).toBeVisible({ timeout: 50000 })
+    await expect(page.getByRole('alert').filter({ hasText: 'load Prince George' })).toBeVisible({ timeout: 50000 })
     await button(page, 'Retry').click()
     await render(page)
     await button(page, 'Data and sources').click()

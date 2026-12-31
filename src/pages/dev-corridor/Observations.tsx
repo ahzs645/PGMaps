@@ -4,7 +4,8 @@ import { CorridorPlot } from './shell/CorridorPlot'
 import { useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, ExternalLink, Minus, Plus, X } from 'lucide-react'
 import { MapTimeline } from '@pgmaps/geo-toolkit/ui/map-timeline'
-import { MapSidebarShell, SidebarSection, KeyValueRows, MapToolbarButton } from '@/components/ui/map-panels'
+import { MapControlGroup, MapControlItem } from '@/components/ui/map-control-button'
+import { MapSidebarShell, SidebarSection, KeyValueRows } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import type { MapRef } from '@/components/ui/map'
 import { CorridorBasemap } from './CorridorMap'
@@ -243,17 +244,17 @@ export function Observations({ mode, sidebar, compact, side, close, back }: Prop
         </span>
       </div>
       <div className="cw-tools">
-        <div className="cw-glass map-pane-controls">
-          <MapToolbarButton aria-label="Zoom in" onClick={() => map?.zoomIn()}>
-            <Plus size={18} />
-          </MapToolbarButton>
-          <MapToolbarButton aria-label="Zoom out" onClick={() => map?.zoomOut()}>
-            <Minus size={18} />
-          </MapToolbarButton>
-          <MapToolbarButton aria-label="Reset view" onClick={() => reframe((i) => i + 1)}>
-            <Crosshair size={17} />
-          </MapToolbarButton>
-        </div>
+        <MapControlGroup>
+          <MapControlItem label="Zoom in" onClick={() => map?.zoomIn()}>
+            <Plus className="size-4" />
+          </MapControlItem>
+          <MapControlItem label="Zoom out" onClick={() => map?.zoomOut()}>
+            <Minus className="size-4" />
+          </MapControlItem>
+          <MapControlItem label="Reset view" onClick={() => reframe((i) => i + 1)}>
+            <Crosshair className="size-4" />
+          </MapControlItem>
+        </MapControlGroup>
       </div>
       <div className="cw-time">
         {lidar ? (

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import * as maplibregl from 'maplibre-gl'
 import { Compass, Layers, Minus, Pause, Play, Plus, RotateCcw, UtilityPole, Waves, X } from 'lucide-react'
 import { cssPictureColour } from '@/lib/theme/picture'
+import { MapControlGroup, MapControlItem } from '@/components/ui/map-control-button'
 import { MapMenu } from '@/components/ui/map-essentials'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
@@ -1161,36 +1162,38 @@ export function TwinMap({
         {condition?.kind === 'digging' && <DigLabel metres={condition.series[0][1]} point={condition.point} />}
       </Map>
       <div className="tw-tools" role="group" ref={tools} aria-label="Map tools">
-        <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1)}>
-          <Plus size={15} />
-        </button>
-        <button type="button" aria-label="Zoom out" onClick={() => zoomBy(-1)}>
-          <Minus size={15} />
-        </button>
-        <button type="button" aria-label="Face north" onClick={() => map?.easeTo({ bearing: 0, duration: 500 })}>
-          <Compass size={15} />
-        </button>
-        <button
-          type="button"
-          aria-label="Reset view"
-          onClick={() => {
-            if (!map) return
-            map.flyTo({ ...chosenView(), duration: 900 })
-          }}
-        >
-          <RotateCcw size={14} />
-        </button>
-        <button
-          type="button"
-          aria-label={effects ? 'Pause animation' : 'Play animation'}
-          aria-pressed={!effects}
-          onClick={() => setEffects(!effects)}
-        >
-          {effects ? <Pause size={14} /> : <Play size={14} />}
-        </button>
-        <button type="button" aria-label="Layers" aria-expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
-          <Layers size={14} />
-        </button>
+        <MapControlGroup>
+          <MapControlItem label="Zoom in" onClick={() => zoomBy(1)}>
+            <Plus className="size-4" />
+          </MapControlItem>
+          <MapControlItem label="Zoom out" onClick={() => zoomBy(-1)}>
+            <Minus className="size-4" />
+          </MapControlItem>
+          <MapControlItem label="Face north" onClick={() => map?.easeTo({ bearing: 0, duration: 500 })}>
+            <Compass className="size-4" />
+          </MapControlItem>
+        </MapControlGroup>
+        <MapControlGroup>
+          <MapControlItem
+            label="Reset view"
+            onClick={() => {
+              if (!map) return
+              map.flyTo({ ...chosenView(), duration: 900 })
+            }}
+          >
+            <RotateCcw className="size-4" />
+          </MapControlItem>
+          <MapControlItem
+            label={effects ? 'Pause animation' : 'Play animation'}
+            pressed={!effects}
+            onClick={() => setEffects(!effects)}
+          >
+            {effects ? <Pause className="size-4" /> : <Play className="size-4" />}
+          </MapControlItem>
+          <MapControlItem label="Layers" expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
+            <Layers className="size-4" />
+          </MapControlItem>
+        </MapControlGroup>
         {layersOpen && (
           <div className="tw-layers tw-card">
             {(

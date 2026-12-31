@@ -78,6 +78,7 @@ import {
   boundsOf,
   dayLines,
   dayStops,
+  drives,
   endPins,
   optionPins,
   placePins,
@@ -375,9 +376,10 @@ function TripOptionsPage() {
       }
     }
     const only = day === null ? null : now.days[day]
+    const byCar = drives(trip, now, only ? [only] : now.days)
     return {
-      lines: only ? dayLines(trip, only) : tripLines(trip, now),
-      places: options.length ? [] : placePins(trip, only ? [only] : now.days),
+      lines: [...(only ? dayLines(trip, only) : tripLines(trip, now)), ...byCar.lines],
+      places: options.length ? [] : [...placePins(trip, only ? [only] : now.days), ...byCar.places],
       options,
       spots: only
         ? [

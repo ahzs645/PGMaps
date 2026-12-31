@@ -1,14 +1,18 @@
 /** The notes on the photo beside the model: the bar to draw them with, and the notes as they lie over each picture. */
 import { useRef, useState, type ReactNode } from 'react'
 import { NotesToolbar, type NoteTool } from '@/components/notes/NotesToolbar'
+import { Button } from '@/components/ui/button'
 import { PictureNotes } from '@/components/notes/PictureNotes'
 import type { PicturePoint } from '@/components/notes/pictureNoteShapes'
 import { MAP_NOTE_COLORS } from '@/lib/fieldNotes/mapNotes'
-import { MAX_PHOTO_NOTES, MAX_POINTS, shareOf, talkOf, type PhotoNote, type Share } from './fixes'
+import { MAX_PHOTO_NOTES, MAX_POINTS, onlyOf, shareOf, talkOf, type PhotoNote, type Share } from './fixes'
 import { FixTalk } from './FixTalk'
 import type { Correction } from './useCorrection'
 
-/** Whether the bar is open, and the note whose words are. The page has them, as the sidebar opens both too. */
+/**
+ * Whether one is commenting, and the note whose words are open. The page has them, as the sidebar opens both too. While
+ * one is, nothing that is done to the pictures turns or moves the photo.
+ */
 export interface Marking {
   open: boolean
   note?: string
@@ -36,16 +40,20 @@ export function useBesideNotes({
   /** Where places of what is shown are on the model, and the camera they were found with. */
   spotsOf: (points: readonly Share[]) => Pick<PhotoNote, 'spots' | 'camera'>
 }): { bar: ReactNode; over: (on: 'photo' | 'model') => ReactNode; drawing: boolean } {
-  const { fix, change } = correction
-  const [tool, setTool] = useState<NoteTool>(null)
+  const { fix, change, remove } = correction
+  // To comment is to mark a spot, so the pen is in hand from the start.
+  const [tool, setTool] = useState<NoteTool>('sketch')
   const [color, setColor] = useState<string>(MAP_NOTE_COLORS[0])
   const [arrow, setArrow] = useState(true)
   const [visible, setVisible] = useState(true)
   /** Of the two pictures, the one whose note was pressed. */
   const [side, setSide] = useState<'photo' | 'model'>('photo')
   const focusRef = useRef<string | null>(null)
+  /** The note just drawn. It asks for its own words, and for no reply to them yet. */
+  const [fresh, setFresh] = useState<string>()
   const notes = fix?.notes ?? NONE
-  const inHand = marking.open ? tool : null
+  // An open note is read or written in, and not drawn over.
+  const inHand = marking.open && !marking.note ? tool : null
   const seen = visible
     ? notes.flatMap((note, i) => {
         const points = note.points.map(toSeen)
@@ -71,6 +79,7 @@ export function useBesideNotes({
     }
     change({ notes: [...notes, note] })
     focusRef.current = note.id
+    setFresh(note.id)
     setSide(on)
     onMarking({ open: true, note: note.id })
   }
@@ -80,7 +89,8 @@ export function useBesideNotes({
       <NotesToolbar
         on="photo"
         className="w-fit"
-        tool={tool}
+        closeWords="Done"
+        tool={inHand}
         onTool={(next) => {
           setTool(next)
           // Something is drawn to be seen.
@@ -96,7 +106,7 @@ export function useBesideNotes({
         count={notes.length}
         disabled={notes.length >= MAX_PHOTO_NOTES}
         onClose={() => {
-          setTool(null)
+          setTool('sketch')
           onMarking({ open: false })
         }}
       />
@@ -113,23 +123,33 @@ export function useBesideNotes({
         focusRef={focusRef}
         onSelect={(note) => {
           setSide(on)
+          setFresh(undefined)
           onMarking({ ...marking, note })
         }}
         onDraw={(kind, points) => draw(on, kind, points)}
         onChange={(id, patch) =>
           change({ notes: notes.map((note) => (note.id === id ? { ...note, ...patch } : note)) })
         }
-        onRemove={(id) => change({ notes: notes.filter((note) => note.id !== id) })}
+        onRemove={(id) => {
+          const note = notes.find((one) => one.id === id)
+          if (fix && note && onlyOf(fix, note)) remove()
+          else change({ notes: notes.filter((one) => one !== note) })
+        }}
         onToolDone={() => setTool(null)}
         under={(note) =>
-          fix && (
-            <FixTalk
-              key={note}
-              talk={talkOf(fix, note)}
-              note={note}
-              correction={correction}
-              asks="Reply to this note"
-            />
+          note === fresh && !!fix && !talkOf(fix, note).length ? (
+            <Button
+              size="sm"
+              title="Ctrl or ⌘ and Enter"
+              onClick={() => {
+                setFresh(undefined)
+                onMarking({ open: true })
+              }}
+            >
+              Done
+            </Button>
+          ) : (
+            fix && <FixTalk key={note} talk={talkOf(fix, note)} note={note} correction={correction} />
           )
         }
       />

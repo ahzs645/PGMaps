@@ -1,3 +1,4 @@
+import { DRAG_HELP } from '@/lib/three/stage'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
@@ -160,8 +161,8 @@ export function Sources({ plate, close }: { plate: Plate; close: () => void }) {
     <DialogShell size="md" title={models[subject.id].name} subtitle="Model sources and controls" onClose={close}>
       <div className="tt-dialog">
         <p>
-          Drag to orbit, right-drag or use two fingers to pan, then scroll or pinch to zoom. With the model focused use
-          arrow keys to turn, + or − to zoom, T to look down and Home to reset.
+          {DRAG_HELP} Scroll or pinch to zoom. With the model focused use arrow keys to turn, + or − to zoom, T to look
+          down and Home to reset.
         </p>
         {grid && (
           <>

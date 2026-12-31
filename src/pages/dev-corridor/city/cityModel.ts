@@ -3,6 +3,7 @@ import { solarEvents, sunPosition, zonedClock, zonedTime } from '@pgmaps/geo-too
 import type { CityBuilding, CityMain, Utility, XY } from './sceneData'
 import { placeKeys } from './placeLayers'
 import { fixtureKinds } from './fixtures'
+import { connectionKeys } from './connections/kinds'
 import { pgZoneAt } from '@/lib/pgTime'
 
 export interface Relief {
@@ -22,6 +23,22 @@ export const NETWORKS = {
   sanitary: { label: 'Sanitary sewers', key: 'Sanitary', colour: '#94f8ad', dash: 8, level: 36 },
 } as const
 export const networks = Object.keys(NETWORKS) as Utility[]
+
+/** A sanitary sewer is drawn this many times deeper than it lies: 3 m would not show across a city. */
+export const DEPTH_SCALE = 12
+/** Metres below the drawn ground at each end of a main. A sewer with a recorded depth follows it. Anything else
+ * keeps its network's tier, which is a drawing order; the sewers' own tier is a depth of 3 m, close to the median. */
+export function drawnDepth(main: CityMain): readonly [number, number] {
+  if (main.kind === 'sanitary' && main.depth) return [main.depth[0] * DEPTH_SCALE, main.depth[1] * DEPTH_SCALE]
+  const { level } = NETWORKS[networkOf(main)]
+  return [level, level]
+}
+/** "2.4 to 3.1 m", or null where the City has no usable record. */
+export function depthText({ depth }: CityMain) {
+  if (!depth) return null
+  const [low, high] = [Math.min(...depth), Math.max(...depth)].map((v) => v.toFixed(1))
+  return (low === high ? low : low + ' to ' + high) + ' m'
+}
 /** The water system keeps its original identifiers when the display splits by subtype. */
 export function networkOf(main: CityMain): Utility {
   if (main.kind !== 'water') return main.kind
@@ -51,8 +68,14 @@ export const layerKeys = [
   'permits',
   'completions',
   ...networks,
+  ...connectionKeys,
 ] as const
 export type CityLayer = (typeof layerKeys)[number]
+/** Whether a Layers row is one of the pipe networks, not something above ground. */
+export const isUtility = (layer: CityLayer | null): layer is Utility => networks.some((kind) => kind === layer)
+/** Whether a Layers row is drawn below the streets: a main, or a line read from its public service. */
+export const isUnderground = (layer: CityLayer | null) =>
+  isUtility(layer) || connectionKeys.some((kind) => kind === layer)
 export type Visibility = Record<CityLayer, boolean>
 export type Mode = 'lens' | 'overview' | 'surface'
 export type CameraPreset = 'home' | 'top' | 'drone' | 'street'
@@ -102,7 +125,14 @@ export interface CityStart {
   lens?: XY
 }
 
-export const VIEW_LIMITS = { minRadius: 200, maxRadius: 1200, minZoom: 52, maxZoom: 7200, minPitch: 0.1, maxPitch: 84 }
+export const VIEW_LIMITS = {
+  minRadius: 200,
+  maxRadius: 1200,
+  minZoom: 52,
+  maxZoom: 12_000,
+  minPitch: 0.1,
+  maxPitch: 84,
+}
 export const DEFAULT_VIEW: View = {
   mode: 'lens',
   radius: 480,
@@ -137,6 +167,9 @@ export const DEFAULT_VIEW: View = {
     otherWater: true,
     storm: true,
     sanitary: true,
+    services: false,
+    districtEnergy: false,
+    gas: false,
   },
   colourYears: false,
   through: null,

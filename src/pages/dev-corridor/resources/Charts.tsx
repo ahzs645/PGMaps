@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { metresBetween, stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { FigureMenu } from '@/components/FigureMenu'
-import { Button } from '@/components/ui/button'
 import type { MapRef } from '@/components/ui/map'
 import type { MapSketchController } from '@/components/ui/map-sketch'
 import { sectionFigure, SECTION_TIP, type Layer, type LayerPoint } from '@/lib/section'
 import { CorridorPlot } from '../shell/CorridorPlot'
 import { historyChart, type HistoryOptions } from './historyChart'
-import { Slider } from '@/components/ui/slider'
+import { PlaybackControls } from '@/components/ui/playback-controls'
 import { fmt, type Annual, type FireSize, type Mode } from './model'
 import { LossHistory } from './loss/History'
 import type { Summary } from './loss/grid'
@@ -105,31 +103,10 @@ export function Timeline({
   return (
     <section className="rc-timeline" aria-label={future ? 'Power project timeline' : 'Forest history'}>
       <div className="rc-timebar">
-        <Button size="icon" aria-label={playing ? 'Pause years' : 'Play years'} onClick={toggle}>
-          {playing ? <Pause size={15} /> : <Play size={15} />}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Previous year"
-          disabled={year === from}
-          onClick={() => onYear(year - 1)}
-        >
-          <ChevronLeft size={15} />
-        </Button>
         <strong>
           {future && 'FY'}
           {year}
         </strong>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Next year"
-          disabled={year === to}
-          onClick={() => onYear(year + 1)}
-        >
-          <ChevronRight size={15} />
-        </Button>
         <span className="rc-caption">
           {mode === 'loss' ? (year === 2000 ? 'Tree cover in 2000' : 'Tree cover loss through ' + year) : label}
         </span>
@@ -179,12 +156,23 @@ export function Timeline({
           />
         </>
       )}
-      <Slider
-        aria-label={future ? 'Fiscal year ending March' : 'History year'}
+      <PlaybackControls
+        mode="continuous"
+        className="mt-1"
+        label={future ? 'Fiscal years' : 'Years'}
         min={from}
         max={to}
-        value={[year]}
-        onValueChange={([next]) => onYear(next)}
+        value={year}
+        onValueChange={onYear}
+        playing={playing}
+        onPlayingChange={(on) => on !== playing && toggle()}
+        playLabel="Play years"
+        pauseLabel="Pause years"
+        skip={1}
+        skipNames={['Previous year', 'Next year']}
+        keepSkip
+        seekLabel={future ? 'Fiscal year ending March' : 'History year'}
+        formatValue={(at) => (future ? 'FY' : '') + at}
       />
     </section>
   )

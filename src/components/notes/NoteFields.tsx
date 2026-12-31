@@ -2,6 +2,7 @@
 import type { RefObject } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { MAP_NOTE_COLORS, MAX_NOTE_TEXT, type MapNote } from '@/lib/fieldNotes/mapNotes'
 import { cn } from '@/lib/utils'
 
@@ -66,16 +67,27 @@ export function NoteFields({
       />
       <div className="flex items-center justify-between gap-2">
         <NoteColors value={note.color} onChange={(color) => onChange({ color })} />
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          aria-label="Delete note"
-          title="Delete note"
-          disabled={disabled}
-          onClick={onRemove}
-        >
-          <Trash2 className="size-3.5" />
-        </Button>
+        {/* What was written is nowhere else, so it is not lost to one press. */}
+        {note.text.trim() ? (
+          <ConfirmRemoveButton
+            label="Delete note"
+            question="Delete this note?"
+            detail="Its words go with it."
+            disabled={disabled}
+            onConfirm={onRemove}
+          />
+        ) : (
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label="Delete note"
+            title="Delete note"
+            disabled={disabled}
+            onClick={onRemove}
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        )}
       </div>
       {note.kind === 'line' && (
         <label className="flex items-center gap-2 text-xs">

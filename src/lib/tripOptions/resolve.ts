@@ -23,6 +23,8 @@ import {
   sleepsOf,
   type Sharing,
 } from './party'
+import { driveDay } from './drives'
+import { nearestArea, tripPlaces } from './places'
 import { roundMoney } from './round'
 import { layDays, minutesOf, type Bed, type PlacedThing } from './things'
 import { withWays } from './ways'
@@ -202,9 +204,11 @@ function bedsOf(trip: TripOptions, stays: TripDecision[], taken: Map<string, Tri
   for (const { id, kind, day, nights = 1, area } of stays) {
     if (kind !== 'stay' || day === undefined) continue
     const option = taken.get(id)
-    const at = option?.at ?? (option?.place ? trip.places[option.place]?.at : undefined)
+    const at = option?.at ?? (option?.place ? tripPlaces(trip)[option.place]?.at : undefined)
+    // A stay somebody added says where it is, or its place does.
+    const where = option?.area ?? area ?? (at && nearestArea(trip, at))
     for (let night = day; night < Math.min(day + nights, trip.dayCount); night++)
-      beds[night] = { area, ...(option?.place ? { place: option.place } : {}), ...(at ? { at } : {}) }
+      beds[night] = { area: where, ...(option?.place ? { place: option.place } : {}), ...(at ? { at } : {}) }
   }
   return beds
 }
@@ -262,7 +266,7 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
   )
   const placed = layDays(
     trip,
-    plans.map((plan, day) => trip.work.days[day] ?? plan),
+    plans.map((plan, day) => trip.work.days[day] ?? plan ?? driveDay(trip, beds[day - 1] ?? null, beds[day])),
     costs,
     beds,
     chosen,

@@ -26,7 +26,8 @@ import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from './shell/Cor
 import { Observations } from './Observations'
 import { SimulationTimeline } from './SimulationTimeline'
 import { type MapRef } from '@/components/ui/map'
-import { MapToolbarButton, SearchInput } from '@/components/ui/map-panels'
+import { MapControlGroup, MapControlItem } from '@/components/ui/map-control-button'
+import { SearchInput } from '@/components/ui/map-panels'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { CorridorMap, layerNames, type Layers } from './CorridorMap'
@@ -389,42 +390,39 @@ function Corridor() {
             NW {winds.get(String(step))} km/h
           </div>
           <div className="cw-tools">
-            <div className="cw-glass map-pane-controls">
-              <MapToolbarButton
-                aria-label="Zoom in"
-                title="Zoom in"
+            <MapControlGroup>
+              <MapControlItem
+                label="Zoom in"
                 onClick={() => {
                   stopTour()
                   map?.zoomIn()
                 }}
               >
-                <Plus size={18} />
-              </MapToolbarButton>
-              <MapToolbarButton
-                aria-label="Zoom out"
-                title="Zoom out"
+                <Plus className="size-4" />
+              </MapControlItem>
+              <MapControlItem
+                label="Zoom out"
                 onClick={() => {
                   stopTour()
                   map?.zoomOut()
                 }}
               >
-                <Minus size={18} />
-              </MapToolbarButton>
-            </div>
-            <div className="cw-glass map-pane-controls">
-              <MapToolbarButton
-                aria-label="Reset view"
-                title="Reset view"
+                <Minus className="size-4" />
+              </MapControlItem>
+            </MapControlGroup>
+            <MapControlGroup>
+              <MapControlItem
+                label="Reset view"
                 onClick={() => {
                   setTilted(true)
                   select(null)
                 }}
               >
-                <Crosshair size={17} />
-              </MapToolbarButton>
-              <MapToolbarButton
-                aria-label="3D terrain"
-                aria-pressed={tilted}
+                <Crosshair className="size-4" />
+              </MapControlItem>
+              <MapControlItem
+                label="3D terrain"
+                pressed={tilted}
                 title={tilted ? 'Switch to 2D' : 'Switch to 3D'}
                 onClick={() => {
                   stopTour()
@@ -432,19 +430,14 @@ function Corridor() {
                   setTilted(!tilted)
                 }}
               >
-                {tilted ? '2D' : '3D'}
-              </MapToolbarButton>
-            </div>
-            <div className="cw-glass map-pane-controls">
-              <MapToolbarButton
-                aria-label="Map layers"
-                aria-expanded={layersOpen}
-                title="Map layers"
-                onClick={() => setLayersOpen(!layersOpen)}
-              >
-                <LayersIcon size={17} />
-              </MapToolbarButton>
-            </div>
+                <span className="text-xs font-semibold">{tilted ? '2D' : '3D'}</span>
+              </MapControlItem>
+            </MapControlGroup>
+            <MapControlGroup>
+              <MapControlItem label="Map layers" expanded={layersOpen} onClick={() => setLayersOpen(!layersOpen)}>
+                <LayersIcon className="size-4" />
+              </MapControlItem>
+            </MapControlGroup>
             {layersOpen && (
               <div className="cw-layers cw-glass">
                 <div className="mb-1 flex items-center justify-between pl-2 text-sm">

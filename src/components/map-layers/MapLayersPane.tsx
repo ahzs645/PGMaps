@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react'
 import { RibbonTaskPane } from '@/components/interfaces/RibbonTaskPane'
 import {
+  LayerListProvider,
   LayersHideAllButton,
   baseMapSwitch,
   setLayersShown,
@@ -61,9 +62,11 @@ export function MapLayersPane({
     >
       <div className="space-y-3 p-3" data-testid={testId}>
         {top}
-        <ul aria-label={label} className="rounded-md border p-1">
-          {children}
-        </ul>
+        <LayerListProvider value={[...baseLayers, ...overlays]}>
+          <ul aria-label={label} className="rounded-md border p-1">
+            {children}
+          </ul>
+        </LayerListProvider>
       </div>
     </RibbonTaskPane>
   )

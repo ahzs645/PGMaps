@@ -1,15 +1,16 @@
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { dragToMove } from '@/lib/three/stage'
 import { clamp, VIEW_LIMITS as limits, type Pose } from './cityModel'
 import type { Ground } from './terrain'
 import type { XY } from './sceneData'
 
 /** A flight is interrupted by the next user gesture. Keep the target on the local sheet. */
 export function cityCamera(canvas: HTMLCanvasElement, ground: Ground, initial: Pose, paint: () => void) {
-  const camera = new PerspectiveCamera(40, 1, 0.5, 18000)
+  const camera = new PerspectiveCamera(40, 1, 0.5, 30000)
   const orbit = new OrbitControls(camera, canvas)
   orbit.enableDamping = false
-  orbit.screenSpacePanning = false
+  dragToMove(orbit)
   orbit.minDistance = limits.minZoom
   orbit.maxDistance = limits.maxZoom
   orbit.maxPolarAngle = MathUtils.degToRad(limits.maxPitch)

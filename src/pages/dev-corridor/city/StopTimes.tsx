@@ -9,7 +9,7 @@ import { timetable, noTimetable } from './state/timetable'
 import { ROUTE_COLOUR } from './tripLine'
 import { corridorData } from '../corridorData'
 
-const scheduleUrl = corridorData('city/departures/schedule.json')
+const scheduleUrl = corridorData('city-8km/departures/schedule.json')
 
 function tripKey(id: string, ride: Departure) {
   return [id, ride.serviceDay, ride.time, ride.route, ride.headsign].join('|')

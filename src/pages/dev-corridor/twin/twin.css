@@ -284,22 +284,9 @@
   gap: 5px;
   z-index: 3;
 }
-.tw-tools > button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: hsl(var(--background) / 88%);
-  color: hsl(var(--foreground));
-}
-.tw-tools > button:hover {
-  background: hsl(var(--secondary));
-}
 .tw-layers {
   position: absolute;
-  left: 38px;
+  left: 40px;
   bottom: 0;
   display: grid;
   gap: 8px;
@@ -3035,16 +3022,6 @@
   border-top: 0;
   border-bottom: 12px solid hsl(var(--foreground));
 }
-.tw-scale {
-  position: absolute;
-  left: 14px;
-  bottom: 42px;
-  border: solid hsl(var(--foreground));
-  border-width: 0 1.5px 1.5px;
-  font-size: 11px;
-  text-align: center;
-  text-shadow: 0 0 4px hsl(var(--background));
-}
 .tw-sheetbtn {
   position: absolute !important;
   top: 12px;
@@ -3185,12 +3162,7 @@
   font-weight: 600;
   cursor: grab;
 }
-.tw-profile svg {
-  display: block;
-  width: 100%;
-  height: 70px;
-}
-.tw-profile figcaption {
+.tw-profile > p {
   margin-top: 5px;
   color: var(--soft);
   font-size: 12px;
@@ -3600,11 +3572,7 @@
     left: 8px;
     transform: none;
   }
-  .tw-tools > button {
-    width: 40px;
-    height: 40px;
-  }
-  .tw-tools > button:nth-child(-n + 3) {
+  .tw-tools > :first-child {
     display: none;
   }
   /* The sheet would cover what they open. */
@@ -3612,7 +3580,7 @@
     display: none;
   }
   .tw-layers {
-    left: 48px;
+    left: 52px;
     width: 250px;
   }
   .tw-layers label {

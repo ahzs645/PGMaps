@@ -1,6 +1,10 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Axis3D, Minus, Pause, Play, Plus, RotateCcw, Ruler } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { MapControlGroup, MapControlItem, MapControlStack } from '@/components/ui/map-control-button'
+import { PictureScaleBar, type PictureScale } from '@/components/ui/map-scale-bar'
+import { PictureCredits } from '@/components/ui/picture-credits'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useRead } from '@/lib/state/web/hooks'
 import { IDLE_SKETCH, sketchReducer } from '@/lib/geo/mapSketch'
@@ -88,6 +92,8 @@ export function Stage({
   const display = useMemo(() => visibleFocus(requested, focus), [requested, focus])
   const [sketch, dispatch] = useReducer(sketchReducer, IDLE_SKETCH)
   const measuring = sketch.mode !== 'idle'
+  const trucks = !!grid && !comparing && (requested.trucks ?? site)
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [spot, pin] = useState<NodeXY | null>(null)
   const [surveyCursor, setSurveyCursor] = useState<SurveyCursor>()
   const [inspection, inspect] = useState<{ id: number; chart: boolean; at?: NodeXY } | null>(null)
@@ -95,7 +101,7 @@ export function Stage({
   const [unavailable, setUnavailable] = useState(false)
   const [spinning, spin] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const scale = useRef<HTMLSpanElement>(null)
+  const scale = useRef<PictureScale>(null)
   const { width, height } = useElementSize(canvas)
   const control = useRef<Viewer | null>(null)
   const profilePin = useRef<NodeXY | undefined>(undefined)
@@ -206,7 +212,7 @@ export function Stage({
         plate,
         (p, touch) => picked(p, touch),
         () => spin(false),
-        scale.current,
+        (mpp) => scale.current?.(mpp),
         site,
       )
     } catch {
@@ -246,6 +252,11 @@ export function Stage({
       geologyMap ?? undefined,
     )
   }, [plate, display, map, photo.data, way, part, comparing, pair, geologyMap])
+  const mapSettled = !!map || !!mapRead.error
+  useEffect(() => {
+    // They wait for the map, whose roads they prefer.
+    control.current?.trucks(trucks && mapSettled, map, !still)
+  }, [plate, trucks, mapSettled, map, still])
   useLayoutEffect(() => {
     if (comparing) return
     if (profile) {
@@ -331,6 +342,7 @@ export function Stage({
     dispatch({ type: 'start', shape: 'line', points: ends })
     dispatch({ type: 'finish' })
   }
+  const osm = !comparing && !!map && (display.layers.length > 0 || !!way || trucks)
   const sample = pair && spot && surveyAt(pair, spot)
   const hint = comparing ? (
     !pair ? null : missing ? (
@@ -383,6 +395,7 @@ export function Stage({
             stops={stops}
             focus={jump}
             whole={site ? showWhole : undefined}
+            trucks={trucks}
           />
           {showingUnits && <BedrockPanel geology={geology} at={measuring ? undefined : selected} />}
           {scene && !photo.data && (
@@ -451,23 +464,63 @@ export function Stage({
         ) : (
           <>
             {site && grid && (
-              <SiteInfo grid={grid} display={display} map={map} vertical={plate.vertical} setHeight={setHeight} />
+              <SiteInfo
+                grid={grid}
+                display={display}
+                map={map}
+                vertical={plate.vertical}
+                setHeight={setHeight}
+                trucks={trucks}
+              />
             )}
             <p className="tt-hint" role="status">
               {hint}
             </p>
-            {grid && (
-              <div className="tt-readout">
-                <span className="tt-scale" ref={scale} title="Horizontal grid distance" />
-                <div>
-                  {!comparing && map && (display.layers.length > 0 || way) && (
-                    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-                      © OpenStreetMap contributors
-                    </a>
-                  )}
-                  {scene && photo.data && <span>{satelliteNotice}</span>}
-                </div>
-              </div>
+            <MapControlStack label="3D controls">
+              <MapControlGroup>
+                <MapControlItem label="Reset view" title="Reset view (Home)" onClick={() => move('reset')}>
+                  <RotateCcw className="size-4" />
+                </MapControlItem>
+                <MapControlItem label="Look down" title="Look down (T)" onClick={() => move('overhead')}>
+                  <Axis3D className="size-4" />
+                </MapControlItem>
+              </MapControlGroup>
+              <MapControlGroup>
+                <MapControlItem label="Zoom in" title="Zoom in (+)" onClick={() => control.current?.action('in')}>
+                  <Plus className="size-4" />
+                </MapControlItem>
+                <MapControlItem label="Zoom out" title="Zoom out (−)" onClick={() => control.current?.action('out')}>
+                  <Minus className="size-4" />
+                </MapControlItem>
+              </MapControlGroup>
+              <MapControlGroup>
+                <MapControlItem label={spinning ? 'Pause' : 'Orbit'} pressed={spinning} onClick={() => spin(!spinning)}>
+                  {spinning ? <Pause className="size-4" /> : <Play className="size-4" />}
+                </MapControlItem>
+                {grid && (
+                  <MapControlItem
+                    label="Profile"
+                    title="Terrain profile"
+                    pressed={measuring}
+                    disabled={comparing && !pair}
+                    onClick={() => measure(!measuring)}
+                  >
+                    <Ruler className="size-4" />
+                  </MapControlItem>
+                )}
+              </MapControlGroup>
+            </MapControlStack>
+            {grid && <PictureScaleBar ref={scale} />}
+            {(osm || (scene && photo.data)) && (
+              <PictureCredits>
+                {osm && (
+                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                    © OpenStreetMap contributors
+                  </a>
+                )}
+                {osm && scene && photo.data && ' | '}
+                {scene && photo.data && satelliteNotice}
+              </PictureCredits>
             )}
             {!comparing && measuring && !profile && (
               <Button className="tt-sample" size="xs" touchSize="default" variant="outline" onClick={example}>
@@ -477,76 +530,6 @@ export function Stage({
           </>
         )}
       </div>
-      {!unavailable && (
-        <div className="tt-controls" role="group" aria-label="3D controls">
-          <Button
-            variant="ghost"
-            touchSize="sm"
-            size="icon-sm"
-            title="Reset view (Home)"
-            aria-label="Reset view"
-            onClick={() => move('reset')}
-          >
-            <RotateCcw />
-          </Button>
-          <Button
-            variant="ghost"
-            touchSize="sm"
-            size="icon-sm"
-            title="Look down (T)"
-            aria-label="Look down"
-            onClick={() => move('overhead')}
-          >
-            <Axis3D />
-          </Button>
-          <Button
-            variant="ghost"
-            touchSize="sm"
-            size="icon-sm"
-            title="Zoom out (−)"
-            aria-label="Zoom out"
-            onClick={() => control.current?.action('out')}
-          >
-            <Minus />
-          </Button>
-          <Button
-            variant="ghost"
-            touchSize="sm"
-            size="icon-sm"
-            title="Zoom in (+)"
-            aria-label="Zoom in"
-            onClick={() => control.current?.action('in')}
-          >
-            <Plus />
-          </Button>
-          <Button variant="ghost" size="sm" touchSize="sm" aria-pressed={spinning} onClick={() => spin(!spinning)}>
-            {spinning ? (
-              <>
-                <Pause />
-                Pause
-              </>
-            ) : (
-              <>
-                <Play />
-                Orbit
-              </>
-            )}
-          </Button>
-          {grid && (
-            <Button
-              variant="ghost"
-              size="sm"
-              touchSize="sm"
-              aria-pressed={measuring}
-              disabled={comparing && !pair}
-              onClick={() => measure(!measuring)}
-            >
-              <Ruler />
-              Profile
-            </Button>
-          )}
-        </div>
-      )}
       {!unavailable && way && measureInfo && !mapped && (
         <WayPanel
           way={way}

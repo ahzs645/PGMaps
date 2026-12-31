@@ -9,6 +9,7 @@ import {
   MapPin,
   Maximize2,
   MessageSquare,
+  Pencil,
   ScanLine,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -42,6 +43,7 @@ export function PhotoDetails({
   onNote,
   writing,
   beside,
+  editing,
   placing,
   alike,
   urls,
@@ -52,6 +54,7 @@ export function PhotoDetails({
   onBack,
   onChange,
   onChecked,
+  onEditing,
   onPlacing,
   onByHand,
   onBeside,
@@ -85,6 +88,9 @@ export function PhotoDetails({
   writing: boolean
   /** Where the model is open beside it. */
   beside: BesidePlace | false
+  /** Its place may be changed: its dots can be dragged, and the pictures beside the model. */
+  editing: boolean
+  /** The next click on the map is its place. */
   placing: boolean
   /** Photos found that show the same things. */
   alike?: readonly Alike[]
@@ -102,6 +108,7 @@ export function PhotoDetails({
   onChange: (patch: Partial<LibraryPhoto>) => void
   /** Ticks "I checked this place", or takes the tick back. */
   onChecked: () => void
+  onEditing: (on: boolean) => void
   onPlacing: (on: boolean) => void
   /** Asks where one without a camera was taken. */
   onByHand: () => void
@@ -191,16 +198,27 @@ export function PhotoDetails({
           {camera ? (
             <Button
               size="sm"
+              variant={editing ? 'default' : 'outline'}
+              aria-pressed={editing}
+              disabled={busy || checked}
+              onClick={() => onEditing(!editing)}
+            >
+              <Pencil /> {editing ? 'Done editing' : 'Edit place'}
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" disabled={busy} onClick={onByHand}>
+              <MapPin /> Place by hand
+            </Button>
+          )}
+          {camera && editing && (
+            <Button
+              size="sm"
               variant={placing ? 'default' : 'outline'}
               aria-pressed={placing}
               disabled={busy || checked}
               onClick={() => onPlacing(!placing)}
             >
-              <MapPin /> {placing ? 'Pick on the map' : 'Move'}
-            </Button>
-          ) : (
-            <Button size="sm" variant="outline" disabled={busy} onClick={onByHand}>
-              <MapPin /> Place by hand
+              <MapPin /> {placing ? 'Click the map' : 'Pick on the map'}
             </Button>
           )}
           {url && !photo.pano && (
@@ -240,8 +258,9 @@ export function PhotoDetails({
         </div>
         {camera && !checked && (
           <p className="text-xs text-muted-foreground">
-            Drag the red dot to move it, or the white one to turn it
-            {photo.pano && '. The white dot is the middle of the picture'}.
+            {editing
+              ? `Drag the red dot to move it, or the white one to turn it${photo.pano ? '. The white dot is the middle of the picture' : ''}.`
+              : 'Its place stays as it is until you press Edit place.'}
           </p>
         )}
         {camera && <ToggleRow label="I checked this place" active={checked} disabled={busy} onClick={onChecked} />}

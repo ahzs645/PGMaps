@@ -87,12 +87,18 @@ const stops: Record<Mine, [number, string?][]> = {
   ],
   willow: [[97510805], [404662164], [97509929]],
 }
+/** What the trucks are, wherever they can be switched on. */
+export const truckNote =
+  'Not a live feed. The routes are worked out from the terrain, and the trucks are drawn large and sped up.'
+
 export interface Display {
   surface: Surface
   layers: LayerKey[]
   focus: string
   /** Only the paired Milligan survey can display a signed difference. */
   difference?: boolean
+  /** The illustrated haul trucks, when the link says: the site view has them unless it says no. */
+  trucks?: boolean
   /** One-based in a link and the picker. The first part is implicit. */
   part?: number
 }
@@ -135,6 +141,8 @@ export function readDisplay(id: Model, params: { get(key: string): string | null
         ? focus
         : '',
   }
+  const trucks = params.get('trucks')
+  if (trucks === '1' || trucks === '0') display.trucks = trucks === '1'
   const raw = params.get('part')
   const part = raw && /^[1-9]\d{0,2}$/.test(raw) && map?.site === id && selectedPart(map, display.focus, Number(raw))
   if (part) display.part = part

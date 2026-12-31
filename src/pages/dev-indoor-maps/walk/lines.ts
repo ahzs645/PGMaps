@@ -9,11 +9,15 @@ import { campusShells } from '../closedBuildings'
 import { curbPoints, type CampusCurbs } from '../curbPieces'
 import { storeyElevation, type Venue } from '../mapFloors'
 import { flightLines } from '../outdoorPieces'
+import { lineCutter, withOutside } from '../outside'
+import { outsideOf } from '../outsideGroups'
+import type { SurfaceKind } from '../shellSurfaces'
 import type { XY } from '../solids'
 import standingGrounds from '../standing-grounds.json'
 import { creases, longCreases } from './creases'
 import { groundOrder } from './cutGround'
 import { metres, placeOf, type Shapes, type WalkGround } from './outdoors'
+import { outsideLines } from './outsideLines'
 import type { Part } from './part'
 import { campusSpot } from './venueFrames'
 
@@ -119,10 +123,21 @@ const kinds: Record<CampusPhotoEdge['kind'], LineLayer> = {
   door: 'openings',
   railing: 'railings',
 }
-/** Metres: a shorter line of a small building's shell is a detail. */
+/** A prepared line goes with a cut that takes any of these. */
+const cutWith: Record<CampusPhotoEdge['kind'], SurfaceKind[]> = {
+  corner: ['wall'],
+  roofline: ['wall', 'edge'],
+  window: ['glass', 'frame'],
+  door: ['glass', 'frame'],
+  railing: ['rail'],
+}
+/** Metres: a shorter line of a building's shell, or of what stands outside, is a detail. */
 const SHELL_LINE = 0.4
 
-/** The lines of each building: the main ones' as they were prepared, the other two's from their plain shells. */
+/**
+ * The lines of each building, with what `outside/` adds to them and takes away: the main ones' as they were prepared,
+ * the other two's from their plain shells.
+ */
 function buildingLines(): CampusLines {
   const lines = new Map<LineLayer, Place[][]>()
   const add = (layer: LineLayer, line: Place[]) => {
@@ -134,10 +149,20 @@ function buildingLines(): CampusLines {
     const [east, south] = campusSpot(venue, [x, z])
     return [east, base + y, south]
   }
+  const main = outsideOf('main')
+  const left = lineCutter(main, 'simple')
   for (const { kind, a, b } of campusPhotoEdges())
-    add(kinds[kind], [place('main', grid.floor1, a), place('main', grid.floor1, b)])
+    for (const line of left(a, b, cutWith[kind]))
+      if (Math.hypot(...line[0].map((v, k) => v - line[1][k])) > 0.1)
+        add(
+          kinds[kind],
+          line.map((end) => place('main', grid.floor1, end)),
+        )
+  for (const [layer, own] of outsideLines([...main, ...outsideOf('site')], SHELL_LINE))
+    for (let i = 0; i < own.length; i += 6)
+      add(layer, [place('main', grid.floor1, own.subarray(i, i + 3)), place('main', grid.floor1, own.subarray(i + 3, i + 6))]) // prettier-ignore
   for (const venue of ['11', '14'] as const) {
-    const { positions, indices } = campusShells[venue]
+    const { positions, indices } = withOutside(campusShells[venue], outsideOf(venue), 'simple')
     const corners = new Float32Array(3 * indices.length)
     indices.forEach((at, i) => corners.set(positions.subarray(3 * at, 3 * at + 3), 3 * i))
     const own = creases(corners, SHELL_LINE)

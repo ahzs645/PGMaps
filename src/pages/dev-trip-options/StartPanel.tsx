@@ -7,6 +7,7 @@ import { FileButton } from '@/components/ui/file-button'
 import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { MAX_DAYS, createTripOptions, type TripOptions } from '@/lib/tripOptions/model'
+import { roadTripSample } from '@/lib/tripOptions/roadTripSample'
 import { sampleTrip } from '@/lib/tripOptions/sample'
 import type { TripHead } from '@/lib/tripOptions/web/tripOptionsStore'
 
@@ -32,7 +33,9 @@ export function StartPanel({
   const [days, setDays] = useState('7')
   const [party, setParty] = useState('2')
   const [currency, setCurrency] = useState('CAD')
-  const known = kept?.some(({ id }) => id === 'sample-long-weekend')
+  const [byCar, setByCar] = useState(false)
+  const example = (id: string, make: () => TripOptions) =>
+    kept?.some((trip) => trip.id === id) ? onOpen(id) : onStart(make())
   return (
     <>
       <SidebarSection title="Open a trip package">
@@ -50,12 +53,11 @@ export function StartPanel({
             >
               <FileUp aria-hidden /> {busy ? 'Opening…' : 'Open package'}
             </FileButton>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => (known ? onOpen('sample-long-weekend') : onStart(sampleTrip()))}
-            >
+            <Button size="sm" variant="outline" onClick={() => example('sample-long-weekend', sampleTrip)}>
               Try the example
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => example('sample-road-trip', roadTripSample)}>
+              Try a road trip
             </Button>
           </div>
         </div>
@@ -96,6 +98,7 @@ export function StartPanel({
                 dayCount: Number(days),
                 party: Number(party),
                 currency: currency.toUpperCase(),
+                byCar,
               }),
             )
           }}
@@ -152,6 +155,10 @@ export function StartPanel({
               />
             </FormField>
           </div>
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <input type="checkbox" checked={byCar} onChange={(event) => setByCar(event.target.checked)} />
+            We get around by car
+          </label>
           <Button size="sm" type="submit" disabled={!title.trim()}>
             <Plus aria-hidden /> Start
           </Button>

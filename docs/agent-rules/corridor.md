@@ -5,7 +5,8 @@
 ## Views
 
 - `shell/views.ts` is the one list of views: ids (`?view=`), menu labels and page titles. Adding one there makes `src/pages/DevCorridor.tsx` ask for its page. Add it to `src/pages/DevLibrary.tsx` too.
-- Every view sits in `CorridorWorkspace` and has a `CorridorHeader`; the menu of views is `CorridorViewMenu`. Never give a view a header, provider or view list of its own.
+- Every view sits in `CorridorWorkspace` and has a `CorridorHeader`; the menu of views is `CorridorViewMenu`. Never give a view a header, provider or view list of its own. The header ends with the light and dark button.
+- A view with a picture and a side panel uses the `cv-body`, `cv-stage`, `cv-scene`, `cv-heading`, `cv-side` and `cv-scroll` classes of `shell/shell.css`, which also hold the phone layout. Its picture has the shared buttons, scale and credits (`MapControlStack`, `MapScaleBar` or `PictureScaleBar`, `PictureCredits`), never its own.
 - `DevCorridor.tsx` already provides the page's atoms. Never put a second `ToolState` inside a view: its atoms would be a separate copy.
 
 ## Colours
@@ -32,4 +33,6 @@
 ## 3D
 
 - `src/lib/three/stage.ts` has what a drawn-on-request scene needs: `frameLoop`, `sizeRenderer`, `viewPoint`, `disposeParts`. Use it rather than another `requestAnimationFrame` and pixel ratio.
-- The two downtown Prince George models stay separate. This page's (`city/`) draws 4 × 4 km with every main, tree and parcel, opened by a lens. Weather Studio's (`src/pages/dev-weather-studio/city`) draws the square its wind and rain are computed on, for Vancouver as well, and its walls have to match that grid. Both take their buildings from the City's open data layer. Share set-up between them, not geometry.
+- A scene someone travels over (the mine models, Live City, the screening layers) moves like a map: a drag slides it, and Shift + drag or the right button turns it. Call `dragToMove(controls)` and use `DRAG_HELP` for the words. A single object, such as a tower or a turbine, turns on a drag.
+- Machines are drawn once, in `vehicles.ts`, as toolkit solids: the replay's map and the mine models share them. The mines' haul trucks (`tabletop/haulRoutes.ts`, `haulFleet.ts`) are an illustration and the page says so. Never add them to an exported or AR model.
+- The two downtown Prince George models stay separate. This page's (`city/`) draws 8 × 8 km with every main, tree and parcel, opened by a lens. Weather Studio's (`src/pages/dev-weather-studio/city`) draws the square its wind and rain are computed on, for Vancouver as well, and its walls have to match that grid. Both take their buildings from the City's open data layer. Share set-up between them, not geometry.

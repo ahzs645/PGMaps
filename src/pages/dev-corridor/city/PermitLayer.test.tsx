@@ -62,15 +62,15 @@ it('keeps duplicate files and orders addresses and completion years consistently
 })
 
 it('counts only downtown matches on the actual 2012–2026 extract', () => {
-  const base: CityData = corridorJson('city/downtown.json')
-  const raw = corridorJson('city/completions/completed.json')
+  const base: CityData = corridorJson('city-8km/downtown.json')
+  const raw = corridorJson('city-8km/completions/completed.json')
   const completions = readCompletions(base, raw)!
   const data = { ...base, completions }
-  expect(completionSites(data, 2012)).toHaveLength(1)
+  expect(completionSites(data, 2012)).toHaveLength(7)
   const sites = completionSites(data, 2026)
-  expect(sites).toHaveLength(140)
-  expect(sites.reduce((n, site) => n + site.files.length, 0)).toBe(190)
-  expect(Math.max(...sites.map((s) => s.files.length))).toBe(12)
+  expect(sites).toHaveLength(448)
+  expect(sites.reduce((n, site) => n + site.files.length, 0)).toBe(571)
+  expect(Math.max(...sites.map((s) => s.files.length))).toBe(29)
   expect(completions.citywide).toBe(2181)
 })
 

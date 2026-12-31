@@ -6,6 +6,7 @@ import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-
 import { SidebarSection } from '@/components/ui/map-panels'
 import { addDecision } from '@/lib/tripOptions/edits'
 import { shortDate } from '@/lib/tripOptions/format'
+import { headingOf, tripAreas } from '@/lib/tripOptions/places'
 import { DECISION_KINDS, type DecisionKind, type TripDecision, type TripOptions } from '@/lib/tripOptions/model'
 import { tripBookings } from '@/lib/tripOptions/receipt'
 import {
@@ -169,6 +170,8 @@ function NewDecision({ trip, edit, onAdded }: { trip: TripOptions; edit: Edit; o
   const [kind, setKind] = useState<DecisionKind>('stay')
   const [day, setDay] = useState('')
   const [nights, setNights] = useState('1')
+  const [area, setArea] = useState('')
+  const [within, setWithin] = useState('')
   const [error, setError] = useState('')
   if (!open)
     return (
@@ -190,6 +193,7 @@ function NewDecision({ trip, edit, onAdded }: { trip: TripOptions; edit: Edit; o
               kind,
               day: day === '' ? undefined : Number(day),
               nights: kind === 'stay' && day !== '' ? Number(nights) : undefined,
+              ...(kind === 'stay' ? { area: area.trim() || undefined, within } : {}),
             },
             YOU,
           )
@@ -242,6 +246,45 @@ function NewDecision({ trip, edit, onAdded }: { trip: TripOptions; edit: Edit; o
               onChange={(event) => setNights(event.target.value)}
             />
           </FormField>
+        )}
+        {kind === 'stay' && (
+          <>
+            <FormField label="Where">
+              <input
+                className={FORM_INPUT_CLASS}
+                value={area}
+                maxLength={60}
+                placeholder="City, town or park"
+                list="stay-areas"
+                required
+                onChange={(event) => {
+                  setArea(event.target.value)
+                  const known = headingOf(trip, event.target.value.trim())
+                  if (known) setWithin(known)
+                }}
+              />
+            </FormField>
+            <FormField label="Part of (optional)">
+              <input
+                className={FORM_INPUT_CLASS}
+                value={within}
+                maxLength={60}
+                placeholder="Region or country"
+                list="area-headings"
+                onChange={(event) => setWithin(event.target.value)}
+              />
+            </FormField>
+            <datalist id="stay-areas">
+              {tripAreas(trip).map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+            <datalist id="area-headings">
+              {[...new Set(tripAreas(trip).flatMap((name) => headingOf(trip, name) ?? []))].map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </>
         )}
       </div>
       <div className="flex gap-2">

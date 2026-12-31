@@ -16,6 +16,7 @@ import {
 import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from '../shell/CorridorShell'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { MapControlGroup, MapControlItem, MapControlStack } from '@/components/ui/map-control-button'
 import { Map, MapMarker, MarkerContent, MapScaleBar, type MapRef } from '@/components/ui/map'
 import { MapMenu } from '@/components/ui/map-essentials'
 import { MapMeasurePanel, useMeasureKeys } from '@/components/ui/map-measure'
@@ -543,9 +544,9 @@ function Explorer() {
           <CircleHelp size={18} />
         </Button>
       </CorridorHeader>
-      <div className="rc-body">
-        <div className="rc-stage">
-          <div className="rc-scene" data-testid="resource-scene">
+      <div className="cv-body">
+        <div className="cv-stage">
+          <div className="cv-scene" data-testid="resource-scene">
             <Map
               ref={setMap}
               center={home}
@@ -619,7 +620,7 @@ function Explorer() {
                   </MapMarker>
                 )}
             </Map>
-            <div className="rc-heading">
+            <div className="cv-heading">
               <span>
                 British Columbia <ChevronRight size={11} />
                 {topic.label}
@@ -656,55 +657,36 @@ function Explorer() {
               )}
               {refs.current && <small>Current-season perimeters overlaid separately</small>}
             </div>
-            <div className="rc-tools" aria-label="Map tools">
-              <Button variant="ghost" size="icon-sm" title="Whole province" aria-label="Whole province" onClick={back}>
-                <House size={16} />
-              </Button>
-              <Button variant="ghost" size="icon-sm" title="Zoom in" aria-label="Zoom in" onClick={() => map?.zoomIn()}>
-                <Plus size={16} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title="Zoom out"
-                aria-label="Zoom out"
-                onClick={() => map?.zoomOut()}
-              >
-                <Minus size={16} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title="3D terrain"
-                aria-label="3D terrain"
-                aria-pressed={surface.terrain}
-                onClick={() => change({ terrain: !surface.terrain })}
-              >
-                <Mountain size={17} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title="Measure"
-                aria-label="Measure"
-                aria-pressed={tool === 'measure'}
-                onClick={() => openTool('measure')}
-              >
-                <Ruler size={16} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title="Layers"
-                aria-label="Layers"
-                aria-pressed={tool === 'layers'}
-                onClick={() => openTool('layers')}
-              >
-                <Layers3 size={16} />
-              </Button>
+            <MapControlStack label="Map tools">
+              <MapControlGroup>
+                <MapControlItem label="Whole province" onClick={back}>
+                  <House className="size-4" />
+                </MapControlItem>
+                <MapControlItem label="Zoom in" onClick={() => map?.zoomIn()}>
+                  <Plus className="size-4" />
+                </MapControlItem>
+                <MapControlItem label="Zoom out" onClick={() => map?.zoomOut()}>
+                  <Minus className="size-4" />
+                </MapControlItem>
+              </MapControlGroup>
+              <MapControlGroup>
+                <MapControlItem
+                  label="3D terrain"
+                  pressed={surface.terrain}
+                  onClick={() => change({ terrain: !surface.terrain })}
+                >
+                  <Mountain className="size-4" />
+                </MapControlItem>
+                <MapControlItem label="Measure" pressed={tool === 'measure'} onClick={() => openTool('measure')}>
+                  <Ruler className="size-4" />
+                </MapControlItem>
+                <MapControlItem label="Layers" pressed={tool === 'layers'} onClick={() => openTool('layers')}>
+                  <Layers3 className="size-4" />
+                </MapControlItem>
+              </MapControlGroup>
               {table.button}
-            </div>
-            <div className="rc-map-note">
+            </MapControlStack>
+            <div className="cv-note">
               {failed ? (
                 <div role="alert">
                   Some data could not load.{' '}
@@ -760,7 +742,7 @@ function Explorer() {
             />
           )}
         </div>
-        <aside className="rc-side" aria-label="Resource controls">
+        <aside className="cv-side" aria-label="Resource controls">
           <div className="rc-slot" ref={setSlot} hidden={!docked} />
           <RibbonPaneHost.Provider value={{ slot, docked, onDockChange: setDocked }}>
             {tool === 'layers' && !mobileIdentify && (
@@ -776,7 +758,7 @@ function Explorer() {
             )}
           </RibbonPaneHost.Provider>
           {!docked && (
-            <div ref={sidebar} className="rc-scroll" key={mode}>
+            <div ref={sidebar} className="cv-scroll" key={mode}>
               {mobileIdentify ? (
                 <GalleryIdentifyControl identify={refs.gallery.identify} entries={refs.gallery.state.entries} />
               ) : tool === 'measure' ? (

@@ -13,7 +13,10 @@ import { drawingColours } from '../presentation'
 import type { FloorDetails } from '../roomAreas'
 import type { Point } from '../shellSurfaces'
 import { halls } from './halls'
+import { HEAD, addLeaf, leafIn } from './doorLeaves'
 import { outline, type Collector, type Spot } from './indoorFaces'
+import { addLiftFront, liftFronts } from './liftFronts'
+import { addLockers } from './lockerBanks'
 import { apart, byPlace, isGlass, parallel, windowsOf, without, type Face, type Window } from './indoorShell'
 import { addWindow, holeOf, lidOver, outerEdges, sideOfTable, windowsOn, type RoomWindows } from './roomWindows'
 import { heightGrid, slabOf, zeroOf, type HeightGrid } from './storeys'
@@ -34,14 +37,13 @@ const [WALL, WALL_TOP, PANE, PANE_TOP, DOOR, PLATE] = [0xa3a3a0, 0xdeded9, 0x8bb
 /** The threshold of a door in the other two buildings. */
 const SILL = 0x9ecbf1
 const LOCKERS = [drawingColours.lockers, drawingColours.lockerSide].map((hex) => parseInt(hex.slice(1), 16))
-/** How high the drawing cuts its walls, and what of a locker stands over that. */
+/** How high the drawing cuts its walls. */
 const CUT = 0.605
 const isCut = (rise: number) => Math.abs(rise - CUT) < 0.055
-const LOCKER_REST = 1.2
 const COUNTERS = [drawingColours.counter, drawingColours.counterSide].map((hex) => parseInt(hex.slice(1), 16))
 const COUNTER_REST = 0.45
-/** The head of a door, and the widest opening that is taken to have one. */
-const [HEAD, WIDEST] = [2.1, 2.6]
+/** The widest opening that is taken to have the head of a door. */
+const WIDEST = 2.6
 /** The galleries that stand inside a storey, and how far at least they are over the walls and door heads under them. */
 const galleries = halls.flatMap((hall) => (hall.gallery ? [{ hall, ...hall.gallery }] : []))
 const UNDER_GALLERY = 0.5
@@ -131,6 +133,12 @@ function findPlates({ positions, colors, indices, details }: MainDrawing, floor:
 export function walledBy(floor: Storey) {
   const own = halls.filter(({ ownWalls }) => ownWalls?.floors.includes(floor))
   return (x: number, z: number) => own.some((hall) => pointInRing(...toHall(hall, x, z), hall.ownWalls!.outline))
+}
+
+/** Where a stair is open to a floor over it that has no part of the stair itself. */
+export function openIn(floor: Storey) {
+  const own = halls.filter(({ open }) => open?.floors.includes(floor))
+  return (x: number, z: number) => own.some((hall) => pointInRing(...toHall(hall, x, z), hall.open!.outline))
 }
 
 /** Within a hall that says what it covers. */
@@ -288,6 +296,8 @@ export function addFloor(
     const [cx, cz] = [(x + at[3 * b] + at[3 * c]) / 3, (z + at[3 * b + 2] + at[3 * c + 2]) / 3]
     if (level && seen === 'above' && key === PLATE && isTop(high) && Math.abs(slabs.at(cx, cz) - high - by) < 0.1)
       continue
+    // They have doors here (`lockerBanks.ts`).
+    if (LOCKERS.includes(key)) continue
     // The floors under it are drawn themselves.
     if (names[kinds[a]] === 'lower-floor' && low < slabOf(floor) - 2) continue
     // The sides of an opening between two floors, down to the lower one.
@@ -295,7 +305,7 @@ export function addFloor(
     if (mask && !level && roofed([cx, (ya + yb + yc) / 3, cz])) continue
     // The edges of the thin tops.
     if (!level && high - low < 0.035) continue
-    const rest = LOCKERS.includes(key) ? LOCKER_REST : COUNTERS.includes(key) ? COUNTER_REST : 0
+    const rest = COUNTERS.includes(key) ? COUNTER_REST : 0
     // A railing goes with the step that it stands on.
     const rail = between && RAIL.test(names[kinds[a]])
     const post =
@@ -408,12 +418,18 @@ export function addFloor(
   }
   for (const [a, b, low] of panes) addWall(faces, a, b, low, end, 'indoor-glass')
 
-  for (const [a, b] of openings) {
+  if (!own) addLockers(faces, floor, slabAt)
+  const lifts = liftFronts(floor)
+  for (const [a, b] of [...openings, ...lifts.map(({ line }) => line)]) {
     const [dx, dz] = [b[0] - a[0], b[1] - a[1]]
     const run = Math.hypot(dx, dz)
     const [x, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
     const slab = around.map(([dx, dz]) => slabs.at(x + dx, z + dz)).find((height) => !Number.isNaN(height))
     if (run > WIDEST || slab === undefined || (mask && !mask.has(x, z))) continue
+    const lift = lifts.find(({ line }) => line[0] === a)
+    if (lift) addLiftFront(faces, lift, slab)
+    const look = leafIn(floor, [a, b])
+    if (look) addLeaf(faces, [a, b], look, slab)
     const head = slab + HEAD
     if (top(x, z) < head + 0.05) continue
     const corner = (q: readonly [number, number], s: number): Spot => [

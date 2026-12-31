@@ -19,7 +19,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeSolidModel } from '../powerMesh'
-import type { CityData, XY } from '../city/sceneData'
+import type { CivicCentre, XY } from '../city/sceneData'
 import { displayGrid, extent, models, type Ground } from './catalogue'
 import type { Subject } from './state/web'
 
@@ -138,7 +138,7 @@ const shapePoints = (ring: XY[]) =>
     return new Vector2(east, -south)
   })
 
-function blocks(data: CityData) {
+function blocks(data: CivicCentre) {
   const root = new Group()
   const { scale } = models.downtown
   const [width, depth] = district

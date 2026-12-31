@@ -1,8 +1,11 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, ShaderMaterial, Vector2, Vector3 } from 'three'
+import { BufferGeometry, Float32BufferAttribute, Mesh, ShaderMaterial, Vector2, Vector3, type Texture } from 'three'
 import type { CityData, Outline, XY } from './sceneData'
-import { lightPictureColour } from '@/lib/theme/picture'
-import { clamp, elevationAt, type Relief, type View } from './cityModel'
+import { lightPictureColour, pictureColour } from '@/lib/theme/picture'
+import { clamp, elevationAt, type CityLayer, type Relief, type View } from './cityModel'
 import type { roofShadows } from './shadows'
+import { CENTRE, paintedSheets } from './sheets'
+import { drawInTiles } from './tiles'
+import { backdrop, backdropEdge } from './horizon'
 
 export interface Ground {
   grid: Relief
@@ -48,6 +51,8 @@ export function sceneUniforms() {
     age: { value: 0 },
     selected: { value: -1 },
     splitPx: { value: 0 },
+    /** Below 1 while the pointer is on another surface layer in the Layers list. */
+    dimBuildings: { value: 1 },
   }
 }
 export type CityUniforms = ReturnType<typeof sceneUniforms>
@@ -108,13 +113,43 @@ const LIGHT_GROUND: GroundInk = {
   bikeway: lightPictureColour('#7dfdb2'),
 }
 
-/** One terrain sheet. The colour layers are drawn from local geometry only on a visibility change.
+/** How much of the other surface layers is left while the pointer is on one in the Layers list. */
+export const FADED = 0.2
+
+/** The layers painted on the ground, in the ink that picks one out from the Layers list. Zones keep their own. */
+const FOCUS_COLOUR = {
+  roads: '#a9cbe2',
+  parks: '#4fd39b',
+  rivers: '#3fa9d8',
+  flood: '#7fafff',
+  zones: '#bf97db',
+  bikeways: '#7dfdb2',
+} as const
+type GroundLayer = keyof typeof FOCUS_COLOUR
+const onGround = (layer: CityLayer | null): layer is GroundLayer => layer !== null && layer in FOCUS_COLOUR
+function focusInk(layer: GroundLayer, light: boolean): GroundInk {
+  const c = pictureColour(FOCUS_COLOUR[layer], light)
+  return {
+    ...{ land: '#0000', zone: c, park: [c, c], flood: [c, c], river: [c, c], overlap: c, street: c, streetLine: c },
+    ...{ rail: c, railGap: c, trail: c, bikeEdge: c, shoulder: c, bikeway: c },
+  }
+}
+
+/** Paints the part of the ground inside `box`. The colour layers are drawn from local geometry only on a visibility change.
  * Camera, lens, light, selection and year changes update uniforms and never redraw this texture. */
-function paint(sheet: HTMLCanvasElement, data: CityData, shown: View['shown'], ink: GroundInk) {
+function paint(
+  sheet: HTMLCanvasElement,
+  box: CityData['bounds'],
+  data: CityData,
+  shown: Partial<View['shown']>,
+  ink: GroundInk,
+  light: boolean,
+) {
   const ctx = sheet.getContext('2d')!
-  const [x0, z0, x1, z1] = data.bounds
+  const [x0, z0, x1, z1] = box
   const scale = sheet.width / (x1 - x0)
   ctx.setTransform(scale, 0, 0, sheet.height / (z1 - z0), -x0 * scale, (-z0 * sheet.height) / (z1 - z0))
+  ctx.clearRect(x0, z0, x1 - x0, z1 - z0)
   ctx.fillStyle = ink.land
   ctx.fillRect(x0, z0, x1 - x0, z1 - z0)
   ctx.lineJoin = 'round'
@@ -140,7 +175,7 @@ function paint(sheet: HTMLCanvasElement, data: CityData, shown: View['shown'], i
   }
   if (shown.zones)
     for (const { rings, code } of data.zones) {
-      fill(rings, zoneColour(code, ink === LIGHT_GROUND), ink.zone)
+      fill(rings, zoneColour(code, light), ink.zone)
     }
   if (shown.parks) for (const park of data.parks) fill(park.rings, ...ink.park)
   if (shown.flood) for (const { rings } of data.flood) fill(rings, ...ink.flood)
@@ -223,10 +258,7 @@ export function terrain(
 ) {
   const { grid, surface } = ground
   const { spacing, side } = grid
-  const canvas = document.createElement('canvas')
-  canvas.height = canvas.width = textureSize
-  const ink = new CanvasTexture(canvas)
-  ink.anisotropy = 2
+  const ink = paintedSheets(data.bounds, textureSize)
   const mesh = new BufferGeometry()
   const points: number[] = [],
     indices: number[] = []
@@ -245,15 +277,26 @@ export function terrain(
   mesh.setAttribute('position', new Float32BufferAttribute(points, 3))
   mesh.setIndex(indices)
   mesh.computeVertexNormals()
-  const material = new ShaderMaterial({
-    uniforms: {
-      ...u,
-      ...shadow,
-      ink: { value: ink },
-      widthM: { value: spacing * (side - 1) },
-      baseElevation: { value: elevationAt(grid, [0, 0]) },
-    },
-    vertexShader: `
+  const shared = {
+    ...u,
+    shadowFactor: shadow.factor,
+    baseElevation: { value: elevationAt(grid, [0, 0]) },
+    outer: { value: backdropEdge(grid) },
+    edgeM: { value: spacing * half },
+    /** 0 as it is, 1 faded, 2 faded with `focusMap` picked out, 3 with the roof shadows picked out. */
+    focused: { value: 0 },
+  }
+  /** The ground on one of the two sheets. The middle one has the finer ink and shadows. */
+  const drawn = (part: 'whole' | 'middle', width: number) =>
+    new ShaderMaterial({
+      uniforms: {
+        ...shared,
+        ink: { value: ink[part] },
+        shadeMap: shadow[part],
+        focusMap: { value: null as Texture | null },
+        widthM: { value: width },
+      },
+      vertexShader: `
       varying vec3 p, n;
       varying float depth;
       void main(){
@@ -263,47 +306,79 @@ export function terrain(
         depth = -here.z;
         gl_Position = projectionMatrix*here;
       }`,
-    fragmentShader:
-      cutaway +
-      `
+      fragmentShader:
+        cutaway +
+        backdrop +
+        `
       varying vec3 p, n;
       varying float depth;
-      uniform sampler2D ink,shadeMap;
-      uniform float widthM,baseElevation,shadowFactor;
+      uniform sampler2D ink,shadeMap,focusMap;
+      uniform float widthM,edgeM,baseElevation,shadowFactor,focused;
       void main() {
         vec2 uv = (p.xz/widthM+.5);
         vec3 c=texture2D(ink,vec2(uv.x,1.-uv.y)).rgb;
         float a=opening(p.xz);
         float rise=smoothstep(0.,.05,sun.y)*dot(normalize(n),sun);
         c *= mix(.54+.46*light,.86+.14*light,paper)+clamp(rise,-.5,1.)*mix(.2,.1,paper);
-        if(shadowFactor>0.)c*=1.-shadowFactor*mix(1.,.42,paper)*texture2D(shadeMap,uv).r*(1.-a);
+        float shade=texture2D(shadeMap,uv).r;
+        if(shadowFactor>0.)c*=1.-shadowFactor*mix(1.,.42,paper)*shade*(1.-a);
+        float slope=fwidth(p.y);
         float value=(p.y+baseElevation)/10.;
-        float contour=1.-smoothstep(0.,.95,abs(fract(value+.5)-.5)/max(.003,fwidth(value)));
+        float contour=1.-smoothstep(0.,.95,abs(fract(value+.5)-.5)/max(.003,slope/10.));
         c += mix(vec3(.042,.112,.127),vec3(-.16,-.12,-.09),paper)*contour*(1.-a)*smoothstep(.025,.15,length(n.xz));
+        if(focused>.5)c=mix(c*.42,mix(c,PAPER,.6),paper);
         c=mix(c,mix(c*.30+vec3(.004,.011,.022),c*.28+vec3(.70,.705,.71),paper),a);
+        if(focused>2.5){
+          c=mix(c,mix(vec3(.50,.62,.86),vec3(.27,.36,.52),paper),.8*shade);
+        }else if(focused>1.5){
+          vec4 picked=texture2D(focusMap,vec2(uv.x,1.-uv.y));
+          c=c*(1.-picked.a)+picked.rgb;
+        }
         if(cut>.5 && cut<1.5){
           float edge=length(p.xz-lens)-radius;
           float rim=1.-smoothstep(0.,1.6,abs(edge)/max(fwidth(edge),.3));
           c=mix(c+vec3(.18,.58,.62)*rim,mix(c,vec3(0.,.42,.58),rim*.75),paper);
         }
-        float border=1.-smoothstep(.47,.50,max(abs(uv.x-.5),abs(uv.y-.5)));
-        gl_FragColor=vec4(mix(mix(vec3(.018,.038,.055),PAPER,paper),c, horizon(depth)*border),1.);
+        // The city fades into the hills that go on past it.
+        float border=1.-smoothstep(.94,1.,max(abs(p.x),abs(p.z))/edgeM);
+        float kept=horizon(depth)*border;
+        if(kept<1.)c=mix(backdropColour(p,normalize(n),baseElevation,depth,slope),c,kept);
+        gl_FragColor=vec4(c,1.);
       }`,
-  })
-  const surfaceMesh = new Mesh(mesh, material)
+    })
+  const whole = drawn('whole', spacing * (side - 1)),
+    middle = drawn('middle', CENTRE * 2)
+  const surfaceMesh = new Mesh(mesh, whole)
+  drawInTiles(surfaceMesh, 3, (...at) => (Math.max(...at.map(Math.abs)) < CENTRE ? middle : whole))
   let rendered = ''
+  let picked: ReturnType<typeof paintedSheets> | null = null,
+    pickedKey = ''
   return {
     surfaceMesh,
     update({ shown }: View, light: boolean) {
       const key = [shown.roads, shown.flood, shown.rivers, shown.parks, shown.zones, shown.bikeways, light].join()
       if (key === rendered) return
       rendered = key
-      paint(canvas, data, shown, light ? LIGHT_GROUND : DARK_GROUND)
-      ink.needsUpdate = true
+      ink.paint((canvas, box) => paint(canvas, box, data, shown, light ? LIGHT_GROUND : DARK_GROUND, light))
+    },
+    /** Fades the ground, and picks `layer` out of it when it is drawn there. */
+    focus(layer: CityLayer | null, light: boolean) {
+      shared.focused.value = layer === null ? 0 : onGround(layer) ? 2 : layer === 'shadows' ? 3 : 1
+      if (!onGround(layer) || pickedKey === layer + light) return
+      pickedKey = layer + light
+      if (!picked) {
+        // Made at the first hover: many visits never point at a ground layer.
+        picked = paintedSheets(data.bounds, Math.min(2048, textureSize))
+        picked.whole.premultiplyAlpha = picked.middle.premultiplyAlpha = true
+        whole.uniforms.focusMap.value = picked.whole
+        middle.uniforms.focusMap.value = picked.middle
+      }
+      picked.paint((canvas, box) => paint(canvas, box, data, { [layer]: true }, focusInk(layer, light), light))
     },
     dispose() {
+      middle.dispose()
+      picked?.dispose()
       ink.dispose()
-      canvas.height = canvas.width = 1
     },
   }
 }

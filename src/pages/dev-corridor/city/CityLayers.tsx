@@ -2,6 +2,7 @@ import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import { Eye, Grid2X2, Layers3, Map, Pin, PinOff, Waypoints, X, MapPin } from 'lucide-react'
 import { cssPictureColour } from '@/lib/theme/picture'
 import {
+  LayerListProvider,
   LayerSwitchGroup,
   LayersHideAllButton,
   setLayersShown,
@@ -12,7 +13,8 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import {
-  networks,
+  DEPTH_SCALE,
+  layerKeys,
   NETWORKS,
   mainInventory,
   undatedMainColour,
@@ -29,7 +31,10 @@ import { placeCategories, placeKeys, placeLayer } from './placeLayers'
 import { cellSize, fixtureKinds, fixtureStyle } from './fixtures'
 import { PermitKey, type PermitMarkers } from './PermitLayer'
 import { COMPLETION_COLOUR } from './state/permitSites'
-import type { CityData, Utility } from './sceneData'
+import { CONNECTIONS } from './connections'
+import { connectionKeys } from './connections/kinds'
+import type { ConnectionRows } from './connections/useConnections'
+import type { CityData } from './sceneData'
 
 export type ChangeView = Dispatch<SetStateAction<View>>
 const modes = [
@@ -52,7 +57,7 @@ const context = [
 
 function layerAt(node: EventTarget | null) {
   const key = node instanceof Element ? node.closest<HTMLElement>('[data-base-layer]')?.dataset.baseLayer : null
-  return networks.find((k) => k === key) ?? null
+  return layerKeys.find((k) => k === key) ?? null
 }
 
 export function Key({ items }: { items: readonly { label: string; colour: string; light?: string }[] }) {
@@ -81,7 +86,7 @@ export function CompactNetworkKey({ data, view }: { data: CityData; view: View }
   if (view.mode === 'surface' || !visible.length) return null
   return (
     <div className="city-network-key city-compact-key">
-      <small>Utilities · schematic depths</small>
+      <small>Utilities · not to scale</small>
       {visible.map(({ kind, first }) => (
         <span
           key={kind}
@@ -105,6 +110,7 @@ export function CompactNetworkKey({ data, view }: { data: CityData; view: View }
 export function CityLayers({
   data,
   report,
+  connections,
   visitAddress,
   view,
   change,
@@ -114,11 +120,13 @@ export function CityLayers({
 }: {
   data: CityData
   report: PermitMarkers
+  connections: ConnectionRows
   visitAddress: (index: number) => void
   view: View
   change: ChangeView
   togglePin: () => void
-  focus: (type: Utility | null) => void
+  /** Told the row under the pointer, so the scene fades everything else. */
+  focus: (layer: CityLayer | null) => void
   close: () => void
 }) {
   const totals = useMemo(() => mainInventory(data.mains), [data.mains])
@@ -134,6 +142,10 @@ export function CityLayers({
   )
   const underground: MapLayerSwitch[] = totals.map(({ kind: key, first, kilometres }) => {
     const { dash, label } = NETWORKS[key]
+    const vertical =
+      key === 'sanitary'
+        ? 'Sewers with a recorded depth are drawn ' + DEPTH_SCALE + ' times deeper than they lie.'
+        : 'The vertical offset is illustrative.'
     const colour = view.installed === null || first <= view.installed ? NETWORKS[key].colour : undatedMainColour
     return {
       key,
@@ -142,8 +154,8 @@ export function CityLayers({
       visible: view.shown[key],
       description:
         view.installed === null
-          ? 'Length within the scene. The vertical offset is illustrative.'
-          : 'Length through ' + view.installed + ', including undated sections. The vertical offset is illustrative.',
+          ? 'Length within the scene. ' + vertical
+          : 'Length through ' + view.installed + ', including undated sections. ' + vertical,
       unavailable: view.mode === 'surface' ? 'Switch to Lens or Overview to inspect mains' : undefined,
       swatch: (
         <svg width="19" height="7" aria-hidden="true">
@@ -158,6 +170,31 @@ export function CityLayers({
       onVisibleChange: set(key),
     }
   })
+  for (const key of connectionKeys) {
+    const { label, description, colour } = CONNECTIONS[key]
+    const { loading, error, kilometres } = connections[key]
+    underground.push({
+      key,
+      name: label,
+      // Asking its service is a choice of its own, never part of Show all.
+      alone: true,
+      description,
+      visible: view.shown[key],
+      unavailable: view.mode === 'surface' ? 'Switch to Lens or Overview to inspect the lines' : undefined,
+      status: !view.shown[key]
+        ? undefined
+        : loading
+          ? 'Loading'
+          : error
+            ? 'Unavailable'
+            : kilometres !== undefined
+              ? kilometres.toFixed(1) + ' km'
+              : undefined,
+      swatch: <span className="city-swatch" style={{ background: cssPictureColour(colour) }} />,
+      onVisibleChange: set(key),
+    })
+  }
+  const lost = connectionKeys.filter((key) => view.shown[key] && connections[key].error && !connections[key].loading)
   const surface: MapLayerSwitch[] = context.map(([key, name, colour, description]) => ({
     key,
     name,
@@ -183,7 +220,7 @@ export function CityLayers({
       key: 'completions',
       name: 'Completed permits',
       alone: true,
-      description: 'Downtown matches for completed new-building permits through ' + view.completed + '.',
+      description: 'Matches in this scene for completed new-building permits through ' + view.completed + '.',
       visible: view.shown.completions,
       onVisibleChange: set('completions'),
       status: view.shown.completions ? report.count + ' files' : undefined,
@@ -316,25 +353,27 @@ export function CityLayers({
           </p>
         )}
       </div>
-      <ul
-        className="city-tree"
-        onPointerOver={(e) => focus(layerAt(e.target))}
-        onPointerLeave={() => focus(null)}
-        onFocus={(e) => focus(layerAt(e.target))}
-        onBlur={() => focus(null)}
-      >
-        {view.mode !== 'surface' && (
-          <LayerSwitchGroup name="Underground" icon={<Waypoints size={14} />} layers={underground} />
-        )}
-        <LayerSwitchGroup name="Surface layers" icon={<Map size={14} />} layers={surface} />
-        <LayerSwitchGroup name="Places & travel" icon={<MapPin size={14} />} layers={places} defaultOpen={false} />
-        <LayerSwitchGroup
-          name={`Street fixtures · ${cellSize} m cells`}
-          icon={<Grid2X2 size={14} />}
-          layers={fixtures}
-          defaultOpen={false}
-        />
-      </ul>
+      <LayerListProvider value={all}>
+        <ul
+          className="city-tree"
+          onPointerOver={(e) => focus(layerAt(e.target))}
+          onPointerLeave={() => focus(null)}
+          onFocus={(e) => focus(e.target.matches(':focus-visible') ? layerAt(e.target) : null)}
+          onBlur={() => focus(null)}
+        >
+          {view.mode !== 'surface' && (
+            <LayerSwitchGroup name="Underground" icon={<Waypoints size={14} />} layers={underground} />
+          )}
+          <LayerSwitchGroup name="Surface layers" icon={<Map size={14} />} layers={surface} />
+          <LayerSwitchGroup name="Places & travel" icon={<MapPin size={14} />} layers={places} defaultOpen={false} />
+          <LayerSwitchGroup
+            name={`Street fixtures · ${cellSize} m cells`}
+            icon={<Grid2X2 size={14} />}
+            layers={fixtures}
+            defaultOpen={false}
+          />
+        </ul>
+      </LayerListProvider>
       {inventory && fixtures.some((row) => row.visible) && (
         <div className="city-layer-key">
           City inventory · {inventory.checked}
@@ -376,10 +415,24 @@ export function CityLayers({
           of mapped water{view.shown.rivers ? ' (hatched)' : ''}. Planning context only.
         </p>
       )}
+      {view.mode !== 'surface' && view.shown.gas && (
+        <p className="city-layer-key">
+          Gas · FortisBC segments permitted by the BC Energy Regulator. Local gas lines are not published. Contains
+          information licensed under the Open Government Licence – British Columbia.
+        </p>
+      )}
+      {view.mode !== 'surface' && lost.length > 0 && (
+        <p className="city-layer-key" role="alert">
+          {lost.map((key) => CONNECTIONS[key].label).join(' and ')} could not be read.{' '}
+          <Button size="xs" variant="outline" onClick={() => lost.forEach((key) => connections[key].retry())}>
+            Try again
+          </Button>
+        </p>
+      )}
       {view.mode !== 'surface' && (
         <div className="city-footnote">
           <Eye size={13} />
-          Schematic depths. For display only.
+          Sewers at recorded depth × {DEPTH_SCALE}, other depths schematic. Contact BC 1 Call before digging.
         </div>
       )}
     </>

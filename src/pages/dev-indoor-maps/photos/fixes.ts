@@ -207,6 +207,13 @@ export function changedFix(fix: PhotoFix | undefined, patch: Partial<PhotoFix>, 
   if (!next.comments?.length) delete next.comments
   return next
 }
+/** Whether a correction is there for one note alone: it came with it and says nothing else, so it goes with it too. */
+export const onlyOf = (fix: PhotoFix, note: PhotoNote) =>
+  fix.state === 'open' &&
+  fix.notes?.length === 1 &&
+  fix.notes[0].id === note.id &&
+  !talkOf(fix, null).length &&
+  Math.abs(Date.parse(fix.asked) - Date.parse(note.createdAt)) < 1000
 const taken = (comment: FixComment, now: string): FixComment => ({ ...comment, text: '', edited: now, gone: true })
 
 /**

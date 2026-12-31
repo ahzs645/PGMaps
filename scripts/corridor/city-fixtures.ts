@@ -27,7 +27,7 @@ const datasets: Record<FixtureKind, string[]> = {
   catchBasins: ['StormInfrastructure/FeatureServer/1'],
   covers: ['SanitaryInfrastructure/FeatureServer/10', 'StormInfrastructure/FeatureServer/7'],
 }
-const dir = resolve(import.meta.dirname, '../../vendor/bcdatamapper/datascrapers/corridor/output/city')
+const dir = resolve(import.meta.dirname, '../../vendor/bcdatamapper/datascrapers/corridor/output/city-8km')
 const out = join(dir, 'fixtures/surface.json')
 const { origin, bounds, asOf }: CityData = JSON.parse(readFileSync(join(dir, 'downtown.json'), 'utf8'))
 const frame = { origin, bounds, asOf }

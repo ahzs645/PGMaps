@@ -5,6 +5,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LayersHideAllButton, LayerSwitchGroup } from '@/components/map-layers/LayerTree'
 import EditorLayersMenu from './EditorLayersMenu'
 
+// A row's options open a popover, which needs a window; the tests pick from its list by name.
+vi.mock('@/components/ui/action-menu', () => ({
+  ActionMenu: ({ label, items }: { label: string; items: readonly unknown[] }) => (
+    <button aria-label={label} data-items={items.filter(Boolean)} />
+  ),
+}))
 vi.mock('@/components/ui/toolbar-popover', () => ({
   ToolbarPopover: ({ children }: { children: ReactNode }) => children,
 }))

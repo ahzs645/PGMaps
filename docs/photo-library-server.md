@@ -227,3 +227,27 @@ kubectl -n pgmaps-photos logs -f job/match-1
 
 The server takes any project name of letters, digits and dashes, and makes its folder with the first photo. A page gets a library of
 its own with `photoServer(root, '<project>')`.
+
+## Share the campus photo map publicly
+
+Both server addresses use [standalone mode](standalone-tools.md). The private address keeps the full campus workspace and the public address opens the photo map only. The ordinary PGMaps site keeps its global navigation.
+
+Use a dedicated HTTPS hostname. The optional gateway in `scripts/photo-library-server/share` publishes **all current and future photos** in one UNBC library, including unplaced ones. Anyone can copy the pictures, dimensions, positions, floors and camera settings. Check permission to publish before enabling it. It re-encodes the images and omits embedded metadata, filenames, notes, phone records, credits and other private fields. Text and faces visible in the picture remain visible.
+
+The public address opens `/dev/indoor-maps?view=photos`. It uses the same PGMaps map, filters, placement form and model as the private page. **Suggest perspective** makes a link with the proposed camera in the fragment. Send that link to an editor. Opening it previews the change. There is no submission inbox. **Editor sign in** accepts either key.
+
+| Access | Allowed changes |
+| --- | --- |
+| Visitor | Preview proposals and copy links |
+| Editor | Also save positions, direction, tilt, floor, title and building, and upload a public photo |
+| Manager | Also remove one photo after confirmation. Its files move to the private library's `removed/` folder |
+
+### Set up a gateway
+
+1. Keep the normal photo server on the private network. Use its public page mode (see **Bring in new features**). The sharing gateway requests the published shell and static assets through that server. It replaces the private library setting with the public mode switch. A missing switch fails closed. Normal PGMaps deployments leave public mode off.
+2. Inside `scripts/photo-library-server/share`, use Node 24, run `npm ci` and `npm test`. The test uses temporary files. To provision new keys once, run `node make-keys.mjs /path/to/new-private-folder` outside any repository or web root. Keep both text files private. Grant each person only the key for their level. Mount only `digests.json` read-only at `/keys/digests.json` or set `KEY_FILE` to its path. For an existing installation, reuse the current digests. Replacing a digest revokes that role's sessions.
+3. Set `PUBLIC_HOST` to the external hostname without a scheme. Set `PHOTO_LIBRARY_URL` to one internal project URL such as `http://photo-server/photo-library/unbc/`, including the trailing slash. Start `node server.mjs` as an unprivileged user on a private network. It listens on port 8080. Use one replica. Four-hour sessions are held in memory and expire on restart.
+4. Point the tunnel only at this gateway, preserving the public Host header. Restrict ingress to the connector and egress to DNS and the private photo server. Keep the photo server and Immich off the tunnel. Bypass edge caching for the HTML, `/api/*` and `/image/*`. Use the normal HTTPS origin for writes. Check `/ready`, open the map, and verify that `/photo-library/` is unavailable through the public host.
+5. Each successful Pages deployment updates the interface on reload. The library refreshes once a minute while visible, preserving an active edit. The gateway checks the saved version before a write. Changes to the gateway program itself require a separate rollout. To withdraw public access, disable the public route.
+
+Uploads are JPEG, PNG or WebP, up to 12 MiB and 45 megapixels. The server stores a re-encoded copy. Test writes using a separate sample library before connecting a live one.

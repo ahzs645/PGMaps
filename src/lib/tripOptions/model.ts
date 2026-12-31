@@ -161,6 +161,8 @@ export interface TripOption {
   summary?: string
   note?: string
   at?: LngLat
+  /** For a stay, where it is when that is not where the others are: a choice between two towns. */
+  area?: string
   /** Key into `places`, so its journeys to everything else are known. */
   place?: string
   links?: TripLink[]
@@ -367,6 +369,8 @@ export interface TripThing extends ThingTimes {
   category: string
   /** Minutes there, without getting there. */
   minutes: number
+  /** It can be seen on the drive from one night to the next. `travel` is then how far off the road it is. */
+  onTheWay?: true
   /** Areas it is a day out from. Without any, it goes on every day. */
   areas?: string[]
   /** A place of the trip, or where it is. */
@@ -530,6 +534,8 @@ export interface TripWork {
   placed: Record<string, number | null>
   /** Guides added here. One with the id of a guide of the file is read in its place. */
   guides?: TripGuide[]
+  /** Headings people gave to areas. They come before those of the file. */
+  areas?: AreaGroup[]
   /** By `decision/need`, how much people want of it instead of what the research took. */
   needs?: Record<string, number>
   /** Days written or rewritten by hand, by index. */
@@ -541,6 +547,12 @@ export interface TripWork {
   /** The currency to show everything in, when it is not the trip's. */
   show?: string
   log: { at: string; by: string; text: string }[]
+}
+
+/** A heading over areas, such as a region, an island or a country. It only groups them. */
+export interface AreaGroup {
+  name: string
+  within: string
 }
 
 export interface TripOptions {
@@ -570,6 +582,10 @@ export interface TripOptions {
   presets: TripPreset[]
   scenarios: TripScenario[]
   things: TripThing[]
+  /** The headings its areas are under, where it has any. */
+  areas?: AreaGroup[]
+  /** It goes by car, so a distance nobody looked up is a drive. */
+  byCar?: true
   comparisons: TripComparison[]
   guides?: TripGuide[]
   sources: TripLink[]
@@ -648,10 +664,18 @@ export interface NewTrip {
   dayCount?: number
   party?: number
   currency?: string
+  byCar?: boolean
 }
 
 /** A trip with nothing decided: the blank template. */
-export function createTripOptions({ title, startDate = '', dayCount = 3, party = 2, currency = 'CAD' }: NewTrip) {
+export function createTripOptions({
+  title,
+  startDate = '',
+  dayCount = 3,
+  party = 2,
+  currency = 'CAD',
+  byCar,
+}: NewTrip) {
   const read = readTripOptions({
     format: TRIP_OPTIONS_FORMAT,
     version: TRIP_OPTIONS_VERSION,
@@ -661,6 +685,7 @@ export function createTripOptions({ title, startDate = '', dayCount = 3, party =
     dayCount,
     party,
     currency,
+    byCar,
   })
   return read
 }
@@ -717,6 +742,7 @@ export function readOption(option: Record<string, unknown>): TripOption | null {
     summary: text(option.summary),
     note: text(option.note),
     at: readLngLat(option.at),
+    area: text(option.area, 60),
     place: isKey(option.place) ? option.place : undefined,
     links: some(readLinks(option.links)),
     photos: some(readAll(option.photos, 30, readPhoto)),
@@ -860,6 +886,14 @@ const readFindings = (value: unknown) =>
 
 const dates = (value: unknown) => some(list(value, 100).flatMap((entry) => readDate(entry) ?? []))
 
+const readAreaGroups = (value: unknown) =>
+  some(
+    readAll(value, 200, (group): AreaGroup | null => {
+      const [name, within] = [text(group.name, 60), text(group.within, 60)]
+      return name && within ? { name, within } : null
+    }),
+  )
+
 export function readThing(thing: Record<string, unknown>): TripThing | null {
   const name = title(thing.title)
   const minutes = whole(thing.minutes, 5, 24 * 60)
@@ -871,6 +905,7 @@ export function readThing(thing: Record<string, unknown>): TripThing | null {
     title: name,
     category: text(thing.category, 60) ?? 'Things to do',
     minutes,
+    onTheWay: thing.onTheWay === true || undefined,
     areas: some(list(thing.areas, 20).flatMap((area) => text(area, 60) ?? [])),
     place: isKey(thing.place) ? thing.place : undefined,
     at: readLngLat(thing.at),
@@ -1255,6 +1290,7 @@ function readWork(value: unknown, filed: number, exchange: string | undefined): 
     wantThings: [...new Set(list(work.wantThings, MAX_THINGS).filter(isKey))],
     placed: readMap(work.placed, MAX_THINGS, (day) => (day === null ? null : whole(day, 0, MAX_DAYS - 1))),
     guides: some(unique(readAll(work.guides, MAX_GUIDES, readGuide))),
+    areas: readAreaGroups(work.areas),
     days: readMap(work.days, MAX_DAYS, readDayPlan),
     reserve: inside(work.reserve, 0, 1e10),
     rates: Object.keys(rates).length ? rates : undefined,
@@ -1361,6 +1397,8 @@ export function readTripOptions(value: unknown): TripOptions {
       ),
     ),
     things: unique(readAll(file.things, MAX_THINGS, readThing)),
+    areas: readAreaGroups(file.areas),
+    byCar: file.byCar === true || undefined,
     comparisons: unique(readAll(file.comparisons, 20, readComparison)),
     guides: some(unique(readAll(file.guides, MAX_GUIDES, readGuide))),
     sources: readLinks(file.sources, 100),

@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, LocateFixed, Pause, Play, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, LocateFixed, X } from 'lucide-react'
 import { cssPictureColour } from '@/lib/theme/picture'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { formatNumber } from '@/lib/format'
 import { FigureMenu } from '@/components/FigureMenu'
 import { sectionFigure, SECTION_TIP, type Layer } from '@/lib/section'
 import { CorridorPlot } from '../shell/CorridorPlot'
-import { Slider } from '@/components/ui/slider'
+import { PlaybackControls } from '@/components/ui/playback-controls'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import type { ChangeView } from './CityLayers'
@@ -233,7 +233,7 @@ export function AgeDock({
             <FigureMenu
               build={() => ({
                 ...sectionFigure({
-                  title: 'Downtown Prince George · ' + title,
+                  title: 'Prince George · ' + title,
                   unit,
                   xLabel: axis,
                   layers,
@@ -270,28 +270,25 @@ export function AgeDock({
               />
             </FigureMenu>
           )}
-          <div className="city-year-controls">
-            <Button
-              size="icon-xs"
-              touchSize="sm"
-              variant="secondary"
-              onClick={toggle}
-              aria-label={playing ? 'Pause years' : reduce ? 'Show latest year' : 'Play years'}
-            >
-              {playing ? <Pause size={13} /> : <Play size={13} />}
-            </Button>
-            <span>{start}</span>
-            <Slider
-              aria-label={slider}
-              min={start}
-              max={end}
-              step={1}
-              value={[selected]}
-              formatValue={through}
-              onValueChange={([n]) => pickYear(n)}
-            />
-            <strong>{selected}</strong>
-          </div>
+          <PlaybackControls
+            mode="continuous"
+            className="city-year-controls"
+            label={title}
+            min={start}
+            max={end}
+            value={selected}
+            onValueChange={pickYear}
+            playing={playing}
+            onPlayingChange={(on) => on !== playing && toggle()}
+            playLabel={reduce ? 'Show latest year' : 'Play years'}
+            pauseLabel="Pause years"
+            skip={1}
+            skipNames={['Previous year', 'Next year']}
+            keepSkip
+            seekLabel={slider}
+            valueText={through(selected)}
+            valueLabel={<strong>{selected}</strong>}
+          />
         </>
       )}
       <div className="city-year-note">

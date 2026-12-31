@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { addOption, markOption, takeRates } from '@/lib/tripOptions/edits'
 import type { TripOption, TripOptions } from '@/lib/tripOptions/model'
 import { compareOptions, resolveTrip, tripDecisions } from '@/lib/tripOptions/resolve'
+import { roadTripSample } from '@/lib/tripOptions/roadTripSample'
 import { sampleTrip } from '@/lib/tripOptions/sample'
 import { dayColour } from '@/lib/trips/model'
 import { factColumns } from './CompareTable'
@@ -22,6 +23,7 @@ import { readLines } from './DaysPanel'
 import {
   boundsOf,
   dayLines,
+  drives,
   optionPins,
   placePins,
   priceLabels,
@@ -293,6 +295,18 @@ describe('what the page draws', () => {
     ])
     const options = optionPins(trip, stay, compareOptions(trip, stay))
     expect(rows({ lines: whole, options }, true)).toEqual(['In the plan', 'Another option'])
+  })
+
+  it('names the drives of a road trip by their day, and says they are drawn straight', () => {
+    const road = roadTripSample()
+    const all = resolveTrip(road)
+    const whole = drives(road, all, all.days)
+    expect(whole.lines.length).toBeGreaterThan(0)
+    const [{ day, title }] = whole.lines
+    expect(title).toBe(`Day ${day! + 1}`)
+    const labels = (content: typeof whole) => mapLegend({ ...content, spots: [], options: [] }).map((row) => row.label)
+    expect(labels(whole)).toContain(title)
+    expect(labels(drives(road, all, [all.days[day!]]))).toContain('Way not drawn, shown straight')
   })
 
   it('says on every line what rides it, and draws one line wherever the trip takes it', () => {

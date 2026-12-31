@@ -10,6 +10,7 @@ import { setDay } from '@/lib/tripOptions/edits'
 import { shortDate } from '@/lib/tripOptions/format'
 import type { TimelineStep, TripOptions } from '@/lib/tripOptions/model'
 import type { Receipt, ReceiptLine } from '@/lib/tripOptions/receipt'
+import { areasByHeading, headingOf } from '@/lib/tripOptions/places'
 import type { ResolvedDay, ResolvedTrip } from '@/lib/tripOptions/resolve'
 import { checkDays } from '@/lib/tripOptions/thingChecks'
 import { dayColour } from '@/lib/trips/model'
@@ -49,6 +50,9 @@ export function DaysPanel({
   const problems = useMemo(() => checkDays(trip, now), [trip, now])
   const pointAt = usePointAt()
   const [bars, toggleBars] = useDayBars()
+  // The region or country of each night, where the trip has more than one.
+  const grouped = areasByHeading(trip).length > 1
+  const headings = now.beds.map((bed, day) => (grouped ? headingOf(trip, (bed ?? now.beds[day - 1])?.area) : undefined))
   return (
     <SidebarSection
       title="Days"
@@ -79,38 +83,43 @@ export function DaysPanel({
           const { total, lines } = receipt.days[day.index]
           const stopped = problems.some((problem) => problem.day === day.index && problem.level === 'stop')
           return (
-            <li key={day.index} className={cn('rounded-md', open === day.index && 'my-1 bg-muted/40')}>
-              <button
-                type="button"
-                data-testid={`day-${day.index + 1}`}
-                aria-expanded={open === day.index}
-                className="relative flex w-full items-start gap-3 rounded-md px-2 py-2 text-left hover:bg-muted"
-                onClick={() => onDay(open === day.index ? null : day.index)}
-                {...(open === null && pointAt(dayMark(day.index)))}
-              >
-                <span
-                  className="flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-semibold text-white"
-                  style={{ backgroundColor: dayColour(day.index) }}
+            <li key={day.index}>
+              {headings[day.index] && headings[day.index] !== headings[day.index - 1] && (
+                <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{headings[day.index]}</h3>
+              )}
+              <div className={cn('rounded-md', open === day.index && 'my-1 bg-muted/40')}>
+                <button
+                  type="button"
+                  data-testid={`day-${day.index + 1}`}
+                  aria-expanded={open === day.index}
+                  className="relative flex w-full items-start gap-3 rounded-md px-2 py-2 text-left hover:bg-muted"
+                  onClick={() => onDay(open === day.index ? null : day.index)}
+                  {...(open === null && pointAt(dayMark(day.index)))}
                 >
-                  <span className="sr-only">Day </span>
-                  {day.index + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium leading-6">{day.plan?.title || 'Nothing planned'}</span>
-                  <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>{day.date && shortDate(day.date)}</span>
-                    {!!total && <Money trip={trip} amount={total} />}
+                  <span
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-semibold text-white"
+                    style={{ backgroundColor: dayColour(day.index) }}
+                  >
+                    <span className="sr-only">Day </span>
+                    {day.index + 1}
                   </span>
-                  {bars && !!day.plan?.timeline.length && <DayBar day={day} />}
-                </span>
-                {stopped && (
-                  <span className={cn('mt-1.5 shrink-0 text-warning', bars && 'absolute right-2')}>
-                    <AlertTriangle className="size-3.5" aria-hidden />
-                    <span className="sr-only">Something to sort out</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium leading-6">{day.plan?.title || 'Nothing planned'}</span>
+                    <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>{day.date && shortDate(day.date)}</span>
+                      {!!total && <Money trip={trip} amount={total} />}
+                    </span>
+                    {bars && !!day.plan?.timeline.length && <DayBar day={day} />}
                   </span>
-                )}
-              </button>
-              {open === day.index && <DayDetail {...{ trip, day, lines, edit, onWay, onDecision }} />}
+                  {stopped && (
+                    <span className={cn('mt-1.5 shrink-0 text-warning', bars && 'absolute right-2')}>
+                      <AlertTriangle className="size-3.5" aria-hidden />
+                      <span className="sr-only">Something to sort out</span>
+                    </span>
+                  )}
+                </button>
+                {open === day.index && <DayDetail {...{ trip, day, lines, edit, onWay, onDecision }} />}
+              </div>
             </li>
           )
         })}

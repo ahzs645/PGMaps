@@ -3,6 +3,7 @@ import {
   arc,
   awayFrom,
   beam,
+  between,
   covers,
   fromHall,
   hallFaces,
@@ -42,7 +43,10 @@ it('shows on the map only the halls that stand on their floor, and not the ceili
         .filter(([floor]) => /^[1-5]$/.test(floor) && !one.parts.some(({ shape }) => shape === 'raise'))
         .filter(([floor, shift]) => {
           const faces = hallFaces(one, floor)
-          return faces.length && !stands(faces, storeyElevation(floor as '1') - storeyElevation('1') - shift)
+          return (
+            faces.length &&
+            !stands(faces, one.foot?.[floor] ?? storeyElevation(floor as '1') - storeyElevation('1') - shift)
+          )
         })
         .map(([floor]) => `${one.id} ${floor}`),
     )
@@ -64,6 +68,14 @@ it('shows on the map only the halls that stand on their floor, and not the ceili
 })
 
 describe('The parts of a hall', () => {
+  it('move a place in proportion between the pairs beside it, and not past the last', () => {
+    const pairs = [
+      [0, 1],
+      [2, 5],
+      [4, 5],
+    ]
+    expect([-1, 0, 1, 2, 3, 9].map((at) => between(pairs, at))).toEqual([1, 1, 3, 5, 5, 5])
+  })
   it('make a beam of six faces that look outwards', () => {
     const faces = beam([0, 0, 2], [4, 0, 2], [0.2, 0.6])
     expect(faces).toHaveLength(6)

@@ -7,21 +7,25 @@ import type { BuildingArchive } from './history'
 import { makeGround, sceneUniforms } from './terrain'
 import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const current: CityData = corridorJson('city/downtown.json')
-const archive: BuildingArchive = corridorJson('city/history/odb-v3.json')
+const current: CityData = corridorJson('city-8km/downtown.json')
+const archive: BuildingArchive = corridorJson('city-8km/history/odb-v3.json')
 const data = { ...current, archive: archive.buildings }
-const ground = makeGround(corridorJson('city/relief.json'))
+const ground = makeGround(corridorJson('city-8km/relief.json'))
 
 it.each([false, true])('every triangulated roof faces the sky (archive %s)', (archived) => {
   const { solids, lines } = cityBuildings(data, ground, sceneUniforms(), archived)
   const geometry = solids.geometry
   const normals = geometry.getAttribute('normal')
+  const positions = geometry.getAttribute('position')
   const faces = geometry.getIndex()!
   const labels = geometry.getAttribute('info')
   const source = archived ? data.archive : data.buildings
   const roofs = new Set<number>()
   let inverted = 0
   for (let i = 0; i < faces.count; i += 3) {
+    // Points in one line can give a triangle with no area, which has no side to face.
+    const corners = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(positions, faces.getX(i + k)))
+    if (corners[1].sub(corners[0]).cross(corners[2].sub(corners[0])).length() < 0.001) continue
     // The renderer keeps vertices shared across each flat roof and separate from its walls.
     const vertex = faces.getX(i)
     const y = normals.getY(vertex)

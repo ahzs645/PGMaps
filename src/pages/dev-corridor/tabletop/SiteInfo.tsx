@@ -3,7 +3,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { formatNumber } from '@/lib/format'
 import { extent, mines, type Ground } from './catalogue'
 import { MineRecord } from './MineRecord'
-import { layers, type Display, type SiteMap } from './landmarks'
+import { layers, truckNote, type Display, type SiteMap } from './landmarks'
 import { elevationColours } from './model'
 
 /** Metrics describe the actual sample window. Its high and low points need
@@ -14,12 +14,14 @@ export function SiteInfo({
   map,
   vertical,
   setHeight,
+  trucks,
 }: {
   grid: Ground
   display: Display
   map: SiteMap | null
   vertical: number
   setHeight: (v: number) => void
+  trucks: boolean
 }) {
   const compact = useMediaQuery('(max-width: 985px), (max-height: 615px)')
   const sites = mines[grid.site]
@@ -84,6 +86,11 @@ export function SiteInfo({
               </span>
             ))}
           </div>
+        )}
+        {trucks && (
+          <p>
+            <strong>Haul trucks are an illustration.</strong> {truckNote}
+          </p>
         )}
         <MineRecord grid={grid} />
       </div>

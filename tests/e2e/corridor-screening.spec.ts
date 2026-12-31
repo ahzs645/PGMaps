@@ -6,7 +6,7 @@ const url = '/dev/corridor?view=screening'
 const sheet = /\/bc\.bin(?:-[\w-]+)?\.gz$/
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const result = (page: Page) => page.getByRole('region', { name: 'Final screening result' })
-const ready = (page: Page) => expect(page.locator('.bc-scale span')).toHaveText(/km/, { timeout: 90000 })
+const ready = (page: Page) => expect(page.locator('[data-map-scale]')).toContainText(/km/, { timeout: 90000 })
 
 test.describe('Corridor · wind and solar screening', () => {
   test.use({
@@ -47,8 +47,12 @@ test.describe('Corridor · wind and solar screening', () => {
     expect(pink).toBeGreaterThan(100)
     const pixelsPerKm = () =>
       page
-        .locator('.bc-scale span')
-        .evaluate((node) => node.getBoundingClientRect().width / parseFloat(node.textContent!))
+        .locator('[data-map-scale]')
+        .evaluate(
+          (node) =>
+            (1000 * node.querySelector('button > :last-child')!.getBoundingClientRect().width) /
+            Number(node.getAttribute('data-map-scale')),
+        )
     const baseline = await pixelsPerKm()
     await button(page, 'Zoom in').click()
     await expect.poll(pixelsPerKm).toBeGreaterThan(baseline * 1.45)
@@ -143,7 +147,7 @@ test.describe('Corridor · wind and solar screening', () => {
     await expect(page.getByRole('slider', { name: 'Wind at 100 m' })).toBeInViewport()
     await button(page, 'Back to map').click()
     await expect(page.getByRole('heading', { name: 'Wind & solar' })).toBeInViewport()
-    const overflow = await page.locator('.bc-content').evaluate((el) => el.scrollWidth - el.clientWidth)
+    const overflow = await page.getByTestId('bc-screening').evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(overflow).toBeLessThanOrEqual(1)
   })
 })

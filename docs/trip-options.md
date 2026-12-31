@@ -2,7 +2,7 @@
 
 `/dev/trip-options` works through what a trip still has to decide: which hotel, which order of days, whether to add an extra. Every option is priced through the whole trip, so a hotel with breakfast on a longer train ride shows what it really changes. A trip is a file. The page has nothing about any one trip in it.
 
-**This repository and its site are public. Never commit a real trip**: its dates, hotels, prices paid or bookings. Open its package on the page instead. The page keeps it in that browser and uploads nothing. Tests and the example use `src/lib/tripOptions/sample.ts`, whose prices are invented.
+**This repository and its site are public. Never commit a real trip**: its dates, hotels, prices paid or bookings. Open its package on the page instead. The page keeps it in that browser and uploads nothing. Tests and the examples use `sample.ts` and `roadTripSample.ts` in `src/lib/tripOptions/`, whose prices are invented.
 
 ## Where it lives
 
@@ -139,6 +139,16 @@ A theme park, a day in a city, a sight or a bath is a **thing** (`TripThing`): h
 `checkDays` holds the plan as it is against the same rules, so a day that stopped working after another choice shows under **Days** too. A choice that belongs to a thing (`thing` on a decision, such as a faster ticket) is only asked while that thing is in the plan. Its `Estimate` or `Price seen` comes from `basis` on each rule.
 
 More things come in as a `trip-things` file, from **Have an agent find more** or `trip_add_things`. `thingsBrief(trip, topic)` writes the question and the format for any agent. Everything wrong with an answer is listed at once, and the same `id` again updates it and keeps its day.
+
+## Trips from place to place
+
+A trip can be a few cities, one base, or a road trip through a province. What holds a day together is the bed before it and the bed after it, so every stay says **where** it is (`area`), and an option carries its own `area` when the choice is between two towns.
+
+- **By car** (`byCar` on the trip): a distance nobody looked up is guessed as a drive and not as a tram, a day that changes beds has its drive even when nothing is written for it, and the map joins the beds with a dashed line. A guess is always called "about", and a journey in the file replaces it.
+- **A stop on the way** (`onTheWay` on a thing): it goes on a day whose drive passes it, cuts that drive in two and adds only the detour (`travel` is how far off the road it is, one way). It can still be a day out from a bed within 80 km.
+- **Headings** (`areas: [{ name, within }]`): the region, island or country an area is in, in any words. They only group lists, and show once a trip has two of them.
+
+`roadTripSample.ts` is an invented example with all three (`drives.ts` has the rules).
 
 ## Pros, cons and ratings
 

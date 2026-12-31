@@ -8,7 +8,7 @@ import { drapedPath } from './networkPath'
 
 export const ROUTE_COLOUR = '#ff94dc'
 
-/** Trace the published onward shape. A trip that leaves the downtown window may re-enter elsewhere.
+/** Trace the published onward shape. A trip that leaves the scene may re-enter elsewhere.
  * Draw disjoint segments so that no line crosses the gap. This is a surface overlay, without a vehicle. */
 export function departureTrace(ground: Ground) {
   const line = new LineSegments2(
@@ -26,7 +26,7 @@ export function departureTrace(ground: Ground) {
   function update(parts: XY[][] | null) {
     const positions: number[] = []
     for (const path of parts ?? []) {
-      const points = drapedPath(ground.grid, path, 1.5)
+      const points = drapedPath(ground.grid, path, [1.5, 1.5])
       for (let i = 1; i < points.length; i++) positions.push(...points[i - 1], ...points[i])
     }
     line.geometry.dispose()

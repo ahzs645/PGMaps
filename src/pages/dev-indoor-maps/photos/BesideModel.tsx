@@ -22,6 +22,7 @@ import {
   Maximize2,
   MessageSquarePlus,
   Move3d,
+  Pencil,
   Play,
   RotateCcw,
   Spline,
@@ -41,6 +42,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { surfaceCamera } from '@/lib/photoMatching/surfaceProjection'
+import { inertProps } from '@/lib/inertProps'
 import { cn } from '@/lib/utils'
 import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
@@ -48,6 +50,7 @@ import { ModelView, type RealisticModel } from '../walk/ModelPicture'
 import { placeOf } from '../walk/outdoors'
 import { ModelViewOptions } from '../walk/ModelViewOptions'
 import type { ModelSettingsInUse } from '../walk/useModelSettings'
+import { pastRooms } from '../walk/pastRooms'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
 import { beforeOf, moveWords } from './agentWork'
 import type { Around } from './around'
@@ -55,6 +58,7 @@ import { cameraBetween, middle, pointErrors, type KnownPoint } from './closer/pa
 import { LineFitMarks } from './closer/LineFitMarks'
 import { degrees } from './closer/pointColours'
 import { PointErrors } from './closer/PointErrors'
+import { nowInUse } from './closer/checkViews'
 import { useLineFit } from './closer/useLineFit'
 import { useRun } from './closer/useRun'
 import { FixForm } from './FixForm'
@@ -93,7 +97,13 @@ const FULL_WIDTH = 900
 const FIND = 'Click anything in either picture to find every photo of it.'
 
 /** One line on a phone, so the pictures do not move when a tool is taken up. */
-const DRAW = { with: 'Draw on either picture.', without: 'Choose a tool, then draw on either picture.' }
+const DRAW = {
+  with: 'Click what is off in either picture, or draw round it. Nothing moves.',
+  without: 'Click a note to read or answer it, or take a tool for another one.',
+}
+
+/** How a hint about dragging starts while nothing may be dragged. */
+const EDIT = 'Press Edit place, then drag'
 
 /** The lines in a box the size of the photo, at a weight for how large it is shown. */
 function Lines({ draw }: { draw: LineDrawing }) {
@@ -114,9 +124,10 @@ const sameCamera = (a: LibraryCamera, b?: LibraryCamera) =>
   !!b && Math.abs(a.bearing - b.bearing) < 0.1 && Math.abs(a.pitch - b.pitch) < 0.1
 
 /** The photo at a size to read signs in, once it is open; its small picture until then. */
-function useLargePicture(id: string, small: string | undefined) {
+function useLargePicture(id: string, small: string | undefined, sharedUrl?: string) {
   const [large, setLarge] = useState<{ id: string; url: string }>()
   useEffect(() => {
+    if (sharedUrl) return
     const control = new AbortController()
     let url = ''
     const open = async () => {
@@ -134,8 +145,8 @@ function useLargePicture(id: string, small: string | undefined) {
       control.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [id])
-  return large?.id === id ? large.url : small
+  }, [id, sharedUrl])
+  return sharedUrl ?? (large?.id === id ? large.url : small)
 }
 
 export type BesidePlace = 'pane' | 'window'
@@ -160,14 +171,20 @@ export interface BesideProps {
   photo: LibraryPhoto
   /** Its small picture. */
   url?: string
+  /** A public rendition. Private files and the correction notebook are unavailable. */
+  sharedUrl?: string
   /** Its place is known and its direction is not: the camera looks north, until someone turns it. */
   undirected?: boolean
   /** The camera it had before a search gave it this one: the model goes from there to here, to see what changed. */
   cameFrom?: LibraryCamera
   /** Things in it whose place is known, to show what the camera is out by. */
   points?: readonly KnownPoint[]
-  /** Its camera is not to be turned. */
+  /** Its camera cannot be changed: a person checked it, or the page is at work. */
   locked: boolean
+  /** Somebody asked to change its place. Until then a drag on the pictures moves nothing. */
+  editing: boolean
+  /** Starts that and ends it. None where the page around it does. */
+  onEditing?: (editing: boolean) => void
   /** Over the map, in a window as large as the screen has room for, or in a panel of the workplace, which has its own title bar. */
   place: BesidePlace | 'panel'
   /** The way to the photos before and after it. */
@@ -212,10 +229,13 @@ export interface BesideProps {
 export function BesideModel({
   photo,
   url,
+  sharedUrl,
   undirected,
   cameFrom,
   points,
   locked: held,
+  editing,
+  onEditing,
   place,
   steps,
   className,
@@ -280,7 +300,7 @@ export function BesideModel({
     // It is seen to go from the one to the other.
     if (!on && !pano) goThere()
   }
-  const locked = held || moving || wasShown
+  const locked = held || !editing || marking.open || moving || wasShown
   const [showErrors, setShowErrors] = useState(true)
   const [asked, setMode] = useState<SharedCompareMode>('side')
   // With no camera there is no model to hold the photo against.
@@ -290,7 +310,7 @@ export function BesideModel({
   const floor = floorOf(photo.level)
   const [missed, setMissed] = useState(false)
   const outdoors = useOutdoorLines(photoLayerIds.some((id) => isOutdoors(id) && on[id]))
-  const src = useLargePicture(photo.id, url)
+  const src = useLargePicture(photo.id, url, sharedUrl)
   const [measured, setMeasured] = useState<{ id: string; width: number; height: number }>()
   const id = photo.id
   const measure = useCallback(
@@ -322,7 +342,10 @@ export function BesideModel({
     // What is seen of it stays, and the model is what turns.
     if (lining && camera && pose) onTurn({ bearing: (camera.bearing + bearing - pose.bearing + 360) % 360 })
   }
-  const outdoorLines = outdoors && 'lines' in outdoors ? outdoors.lines : undefined
+  const outdoorLines = useMemo(() => {
+    const lines = outdoors && 'lines' in outdoors ? outdoors.lines : undefined
+    return lines && indoors ? pastRooms(lines, indoors.covered) : lines
+  }, [outdoors, indoors])
   const fit = useLineFit({
     on: on.fit && !pano,
     id,
@@ -436,6 +459,11 @@ export function BesideModel({
   })
   const { lightFor } = view
   const light = useMemo(() => lightFor(photo.time), [lightFor, photo.time])
+  // What `npm run photo-corrections -- check` holds many photos against, from outside.
+  useEffect(() => {
+    nowInUse(picture && { model: { stage: picture.stage, indoors, outdoors: outdoorLines, inside }, picture, light })
+    return () => nowInUse(undefined)
+  }, [picture, indoors, outdoorLines, inside, light])
   const scene: PhotoScene = {
     view: pose && picture ? <ModelView {...{ picture, engine, pose, indoors, light }} month={monthOf(photo)} /> : null,
     live: !!pano && !lining,
@@ -451,7 +479,8 @@ export function BesideModel({
       </>
     ),
     pick:
-      pose && picture && onSpot
+      // A comment is no question about the spot.
+      pose && picture && onSpot && !marking.open
         ? (at) => {
             const { stage } = picture
             stage.show(indoors)
@@ -492,35 +521,62 @@ export function BesideModel({
 
   const note = !camera ? 'This photo has no direction yet. Place it on the map to see the model from there.' : waiting
   const hint = undirected
-    ? 'Which way it looks is not known, so the model looks north from its place. Drag either picture until the two agree, then save.'
+    ? `Which way it looks is not known, so the model looks north from its place. ${locked ? EDIT : 'Drag'} either picture until the two agree, then save.`
     : lining
       ? 'Drag either picture until the model is where the panorama has it.'
       : wasShown
         ? `As it was before. Since then: ${moveWords(before, photo.camera!)}.`
         : pano
           ? 'Drag either picture to look around. The model turns with you.'
-          : locked
+          : held
             ? 'A person checked this place, so it does not turn.'
-            : touch
-              ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
-              : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
+            : locked
+              ? `The model stands where the photo is on the map.${onEditing ? ' Edit place lets you move and turn it.' : ''}`
+              : touch
+                ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
+                : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
   const name = photo.title ?? photo.name
   const inPane = place === 'pane'
   const inWindow = place === 'window'
-  const controls = (
+  const modes = camera && (
     <>
+      <CompareModes<never> mode={asked} onMode={setMode} comparison={comparison} />
+      <CompareSettings comparison={comparison} blink={mode === 'blink'} blend={mode === 'blend'} />
+    </>
+  )
+  const buttons = (
+    <>
+      {modes}
+      {onEditing && camera && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant={editing ? 'default' : 'outline'}
+          aria-pressed={editing}
+          disabled={held}
+          title={
+            held
+              ? 'A person checked this place. Take that tick back to change it.'
+              : 'Move and turn the photo on the map and beside the model. Until then nothing moves it.'
+          }
+          onClick={() => onEditing(!editing)}
+        >
+          <Pencil /> {editing ? 'Done editing' : 'Edit place'}
+        </Button>
+      )}
+      {!sharedUrl && (
+        <Button size="sm" touchSize="default" variant="outline" onClick={() => onMarking({ open: true })}>
+          <MessageSquarePlus /> Comment
+        </Button>
+      )}
       {camera && (
-        <>
-          <CompareModes<never> mode={asked} onMode={setMode} comparison={comparison} />
-          <CompareSettings comparison={comparison} blink={mode === 'blink'} blend={mode === 'blend'} />
-          <ModelViewOptions
-            model={view}
-            time={photo.time}
-            indoors={!!floor}
-            trouble={engineTrouble}
-            className={inPane ? 'max-md:hidden' : undefined}
-          />
-        </>
+        <ModelViewOptions
+          model={view}
+          time={photo.time}
+          indoors={!!floor}
+          trouble={engineTrouble}
+          className={inPane ? 'max-md:hidden' : undefined}
+        />
       )}
       {camera && pano && (
         <>
@@ -534,26 +590,19 @@ export function BesideModel({
             value={lens}
             onChange={setLens}
           />
-          <Button
-            size="sm"
-            variant={lining ? 'default' : 'outline'}
-            aria-pressed={lining}
-            disabled={locked}
-            onClick={() => setTurning(!turning)}
-          >
-            <Move3d /> Line it up
-          </Button>
+          {editing && (
+            <Button
+              size="sm"
+              variant={lining ? 'default' : 'outline'}
+              aria-pressed={lining}
+              disabled={locked}
+              onClick={() => setTurning(!turning)}
+            >
+              <Move3d /> Line it up
+            </Button>
+          )}
         </>
       )}
-      <Button
-        size="sm"
-        touchSize="default"
-        variant={marking.open ? 'default' : 'outline'}
-        aria-pressed={marking.open}
-        onClick={() => onMarking({ open: !marking.open })}
-      >
-        <MessageSquarePlus /> Comment and draw
-      </Button>
       {!!around.length && (
         <Button
           size="sm"
@@ -602,7 +651,7 @@ export function BesideModel({
           <Play /> Play the move
         </Button>
       )}
-      {onSnap && camera && !pano && (
+      {onSnap && editing && camera && !pano && (
         <Button
           size="sm"
           touchSize="default"
@@ -645,7 +694,7 @@ export function BesideModel({
         </Button>
       )}
       {onUndo && (
-        <Button size="sm" touchSize="default" variant="outline" disabled={locked} onClick={onUndo}>
+        <Button size="sm" touchSize="default" variant="outline" disabled={held || moving || wasShown} onClick={onUndo}>
           <Undo2 /> Undo
         </Button>
       )}
@@ -663,9 +712,25 @@ export function BesideModel({
       )}
     </>
   )
+  // The way to comment lies where the buttons were, as large as they are, so the pictures do not move under it.
+  const controls = (
+    <div className="grid min-w-0 flex-1">
+      <div
+        className={cn('flex flex-wrap items-center gap-2 [grid-area:1/1]', marking.open && 'invisible')}
+        {...inertProps(marking.open)}
+      >
+        {buttons}
+      </div>
+      {marking.open && (
+        <div className="flex flex-wrap content-start items-center gap-2 [grid-area:1/1]">
+          {modes}
+          {notes.bar}
+        </div>
+      )}
+    </div>
+  )
   const compared = (
     <>
-      {notes.bar}
       <div className="relative min-h-0 flex-1">
         <PhotoStage
           className="absolute inset-0"
@@ -725,7 +790,7 @@ export function BesideModel({
   if (place === 'panel')
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">{controls}</div>
+        <div className="flex shrink-0">{controls}</div>
         {compared}
       </div>
     )
@@ -758,7 +823,7 @@ export function BesideModel({
     >
       <div className="flex flex-wrap items-center gap-2">
         {steps}
-        <div className="flex flex-wrap items-center gap-2 max-md:order-last max-md:w-full">{controls}</div>
+        <div className="flex min-w-0 flex-1 max-md:order-last max-md:w-full max-md:flex-none">{controls}</div>
         <div className="ml-auto flex gap-1">
           <Button size="icon-xs" touchSize="default" variant="ghost" aria-label="Full screen" onClick={onEnlarge}>
             <Maximize2 />

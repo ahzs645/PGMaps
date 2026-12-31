@@ -1,4 +1,5 @@
-/** The vehicles on the map: a survey drone, a crew pickup and an excavator. In metres, nose towards +y. */
+/** The vehicles every Corridor picture draws: a survey drone, a crew pickup, an excavator and a mine haul truck. In
+ * metres, nose towards +y, standing on z = 0. `solidGeometry` (`lib/three`) turns one for a three.js scene. */
 import {
   solidModel,
   type SolidColor,
@@ -367,4 +368,107 @@ export function excavatorModel(): SolidMesh {
       chrome,
     )
   return model.mesh()
+}
+
+/** Where the haul truck's body turns to tip its load: behind the middle, metres up. */
+export const tipHinge = { y: -4.1, z: 2.9 }
+/** A 13 m rigid mine truck of no particular make, in the three parts that move: the truck, its body and the load. */
+export function haulTruckModel(): Record<'chassis' | 'body' | 'load', SolidMesh> {
+  const paint: SolidColor = [1, 0.72, 0.12]
+  const shade: SolidColor = [0.86, 0.58, 0.08]
+  const chassis = solidModel()
+  chassis.box([0, -0.6, 1.5], [2.3, 10.4, 0.9], iron)
+  chassis.tube([-2.6, -2.7, 1.75], [2.6, -2.7, 1.75], 0.55, 0.55, black, 10)
+  for (const side of [-1, 1]) {
+    wheel(chassis, side * 2.15, 3.5, 1.75, 1.15, side)
+    // Two tyres to a side at the back.
+    wheel(chassis, side * 1.15, -2.7, 1.75, 1.05, side)
+    wheel(chassis, side * 2.35, -2.7, 1.75, 1.05, side)
+    // The deck over the front wheel, its rail, and the stairs down the bumper.
+    chassis.box([side * 2.35, 4.1, 3.75], [2.3, 3.8, 0.2], shade)
+    for (const y of [2.4, 4.2, 5.9]) chassis.tube([side * 3.4, y, 3.95], [side * 3.4, y, 4.9], 0.05, 0.05, chrome, 5)
+    chassis.tube([side * 3.4, 2.4, 4.9], [side * 3.4, 5.9, 4.9], 0.05, 0.05, chrome, 5)
+    chassis.tube([side * 1.9, 6.35, 1.2], [side * 1.9, 6.05, 3.8], 0.09, 0.09, chrome, 5)
+    chassis.box([side * 2.6, 6.02, 2.55], [0.6, 0.12, 0.42], [1, 0.96, 0.8])
+  }
+  slab(
+    chassis,
+    0,
+    1.25,
+    [
+      [1.7, 1.9],
+      [5.9, 1.9],
+      [5.9, 3.85],
+      [1.7, 3.95],
+    ],
+    paint,
+  )
+  chassis.box([0, 5.96, 2.05], [2.1, 0.12, 1.65], black)
+  chassis.box([0, 6.1, 1.15], [6.3, 0.5, 0.75], paint)
+  // The cab stands on the left of the deck.
+  chassis.box([-1.9, 3.7, 3.95], [1.9, 2.1, 0.75], paint)
+  chassis.box([-1.9, 3.7, 4.7], [1.8, 2, 0.85], glass)
+  chassis.box([-1.9, 3.7, 5.55], [2, 2.25, 0.16], paint)
+
+  const body = solidModel()
+  const [floor, wall, roof]: [y: number, z: number][][] = [
+    [
+      [-6.7, 3.75],
+      [0.7, 2.75],
+      [0.9, 3],
+      [-6.7, 4],
+    ],
+    [
+      [0.7, 2.75],
+      [0.95, 2.75],
+      [2.1, 5.95],
+      [1.8, 5.95],
+    ],
+    [
+      [1.8, 5.75],
+      [6.1, 6.15],
+      [6.1, 6.35],
+      [1.8, 5.98],
+    ],
+  ]
+  slab(body, 0, 3.4, floor, shade)
+  slab(body, 0, 3.4, wall, paint)
+  slab(body, 0, 3.4, roof, paint)
+  for (const side of [-1, 1]) {
+    slab(
+      body,
+      side * 3.4,
+      0.12,
+      [
+        [-6.7, 3.75],
+        [0.75, 2.75],
+        [1.95, 5.95],
+        [-5.6, 5.55],
+      ],
+      paint,
+    )
+    for (const y of [-5.2, -3.4, -1.6, 0.1]) body.box([side * 3.6, y, 3.6 - y * 0.12], [0.2, 0.3, 1.85], shade)
+  }
+
+  const load = solidModel()
+  for (const [wide, top] of [
+    [3.2, 5.35],
+    [2.2, 6.1],
+    [1.1, 6.6],
+  ])
+    slab(
+      load,
+      0,
+      wide,
+      [
+        [-6, 4],
+        [0.85, 3.1],
+        [1.6, 5.2],
+        [-0.7, top],
+        [-3.6, top - 0.1],
+        [-5.7, 5],
+      ],
+      [0.42, 0.37, 0.33],
+    )
+  return { chassis: chassis.mesh(), body: body.mesh(), load: load.mesh() }
 }
