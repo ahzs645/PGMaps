@@ -605,12 +605,18 @@ export function* meshToPackageSteps<M extends LocalMesh>(frame: LocalFrame, mesh
   return { ...mesh, positions, normals }
 }
 
-/** A frame's camera: as `pgmaps-camera`, never rolled. */
+/** A camera as `pgmaps-camera`: level. */
 export type LiveCamera = {
   position: [number, number, number]
   bearingDegrees: number
   pitchDegrees: number
   verticalFovDegrees: number
+}
+
+/** A frame's camera, which may tilt: a scene package's and a still view's may not. */
+export type FrameCamera = LiveCamera & {
+  /** Turned about the way it looks, clockwise as a head leaning right; level when absent. `camera-roll-v1`. */
+  rollDegrees?: number
 }
 
 /**

@@ -130,6 +130,8 @@ the engine turns the stems there to snags itself.
 | `night-light-v1` | `nightLight` in `pgmaps-environment` |
 | `sky-stars-v1` | `stars` in `pgmaps-environment` |
 | `frame-lamps-v1` | the `lamps` of a frame |
+| `camera-roll-v1` | `rollDegrees` in the `camera` of a frame |
+| `bared-crowns-v1` | the `bared` of a frame |
 | `crown-profiles-v1` | `trees.profiles` in a scene package |
 | `crown-tips-v1` | `trees.crownTips` beside them |
 | `tree-drawings-v1` | `trees.drawings` and `trees.drawingIds` in a scene package |
@@ -150,8 +152,15 @@ One message for each picture, sent at most once an animation frame:
   type: 'pgmaps-frame'
   /** Counts up from 1 within a scene. */
   id: number
-  /** As `pgmaps-camera`: the eye in the package's frame, bearing clockwise from north, pitch up from level. Never rolled. */
-  camera: { position: [number, number, number]; bearingDegrees: number; pitchDegrees: number; verticalFovDegrees: number }
+  /** As `pgmaps-camera`: the eye in the package's frame, bearing clockwise from north, pitch up from level. */
+  camera: {
+    position: [number, number, number]
+    bearingDegrees: number
+    pitchDegrees: number
+    verticalFovDegrees: number
+    /** Turned about the way it looks, clockwise as a head leaning right. Absent: level. `camera-roll-v1`. */
+    rollDegrees?: number
+  }
   /** Metres. What moves is often a few metres from the eye, so the near plane is close. */
   near: number
   /** 16 numbers for each moving part, in the order `pgmaps-meshes` declared them. Its buffer is handed over. */
@@ -180,6 +189,13 @@ One message for each picture, sent at most once an animation frame:
    * angle of its cone in degrees. Its buffer is handed over. A frame without it has none. `frame-lamps-v1`.
    */
   lamps?: Float32Array
+  /**
+   * Trees whose snow has come off, at most 32, five numbers each: where (east, north), how far around that it has
+   * gone (metres), the height it has gone up to (the package's z, metres), and the share gone, 0 to 1. They replace
+   * those of the last frame that gave any and stay until another does; an empty list ends them. Its buffer is handed
+   * over. `bared-crowns-v1`.
+   */
+  bared?: Float32Array
 }
 ```
 
@@ -198,6 +214,8 @@ One message for each picture, sent at most once an animation frame:
   ground's shape, and shows as a groove the sun lights from the side: a depth of 1 is a scrape about
   6 cm deep, and a later mark over an earlier one deepens it. An engine keeps the marks within at
   least 20 m of the eye and may forget those farther. A new `pgmaps-scene` clears them.
+- `bared` takes the snow off crowns only, never off the ground under them. An engine takes it from a frame it skips
+  too, as it does marks. A new `pgmaps-scene` ends it: the page gives it again with the first frame after.
 - A lamp lights what stands in its cone (ground, trees, meshes, and the puffs and falling snow in it), brightest
   in the middle and fading to nothing at its edge and its reach. Strength 1 lights snow about 10 m off to a
   readable brightness at night under `exposure: 'auto'`, and is lost in daylight. Lamps are not metered: the

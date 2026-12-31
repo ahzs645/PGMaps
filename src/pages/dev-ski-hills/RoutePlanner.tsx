@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpDown, BookmarkPlus, ChevronDown, Link2, Footprints, MapPin, Snowflake } from 'lucide-react'
+import { ArrowUpDown, BookmarkPlus, ChevronDown, Eye, Link2, Footprints, MapPin, Snowflake } from 'lucide-react'
 import { formatDuration, MUNTER_RATES } from '@pgmaps/geo-toolkit/calculations'
 import { RouteProfileChart } from '@/components/route-tools/RouteProfileChart'
 import { Button } from '@/components/ui/button'
@@ -28,6 +28,7 @@ export function RoutePlanner({
   onSelect,
   onCursor,
   onRide,
+  onWatch,
   onSaveToField,
 }: {
   /** The hill's name and id, for a route saved to the library. */
@@ -41,6 +42,8 @@ export function RoutePlanner({
   /** Share of the way along the route a finger is at in the profile. */
   onCursor: (share: number | null) => void
   onRide: () => void
+  /** The same ride, with the rider going along the route by themselves. */
+  onWatch: () => void
   onSaveToField?: (route: ReturnType<typeof skiRouteItem>) => void
 }) {
   const { route } = plan
@@ -262,6 +265,10 @@ export function RoutePlanner({
                 <Button size="sm" className="flex-auto" onClick={onRide}>
                   <Snowflake className="size-4" aria-hidden="true" />
                   Ride this route
+                </Button>
+                <Button size="sm" variant="outline" className="flex-auto" onClick={onWatch}>
+                  <Eye className="size-4" aria-hidden="true" />
+                  Watch this route
                 </Button>
                 <Button size="sm" variant="outline" className="grow" onClick={() => void save()}>
                   <BookmarkPlus className="size-4" aria-hidden="true" />

@@ -102,6 +102,7 @@ export function SkiRide({
   from = null,
   picture = null,
   plan,
+  watch = false,
   engines,
   conditions,
   dress: dressChoice,
@@ -118,6 +119,8 @@ export function SkiRide({
   picture?: string | null
   /** Given when the ride is along its route. */
   plan: RoutePlan | null
+  /** The rider goes down by themselves until the person steers. */
+  watch?: boolean
   /** Which engine to ask (`chooseEngine`), or why the ride draws itself. A new plan starts the ride again. */
   engines: EnginePlan
   /** The light and weather, applied to whichever picture draws, without starting the ride again. */
@@ -165,8 +168,10 @@ export function SkiRide({
   })
   // Where the ride starts is settled when it opens.
   const [options] = useState(() => {
-    if (plan?.route) return rideAlongRoute(plan.route, `${plan.start?.label} to ${plan.finish?.label}`)
-    return rideStart(winter, itemId, from)
+    const start = plan?.route
+      ? rideAlongRoute(plan.route, `${plan.start?.label} to ${plan.finish?.label}`)
+      : rideStart(winter, itemId, from)
+    return { ...start, watch }
   })
 
   useEffect(() => {
