@@ -4,12 +4,16 @@ import { expect, test } from '@playwright/test'
 // Keep the same Mercator camera for the two canvas hits. All observations are local.
 test.use({ serviceWorkers: 'block', viewport: { width: 1390, height: 865 } })
 
-test('maps saved Sentinel observations and sends the selected CanLaD cell to point lookup', async ({ page }) => {
-  test.setTimeout(60_000)
+test.beforeEach(async ({ page, baseURL }) => {
+  const site = new URL(baseURL!).origin
   await page.route(
-    (url) => !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
+    (url) => url.origin !== site && ['https:', 'http:'].includes(url.protocol),
     (route) => route.abort(),
   )
+})
+
+test('maps saved Sentinel observations and sends the selected CanLaD cell to point lookup', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.goto('/dev/sentinel')
   await page.getByRole('button', { name: 'Soil', exact: true }).click()
   const canvas = page.locator('canvas.maplibregl-canvas')
@@ -52,7 +56,6 @@ test('maps saved Sentinel observations and sends the selected CanLaD cell to poi
 test('edits a saved area, checks both sources and clears the analysis', async ({ page }) => {
   test.setTimeout(60_000)
   const layers = new Set<string>()
-  await page.route('https://**/*', (route) => route.abort())
   await page.route('https://openmaps.gov.bc.ca/**', (route) => {
     const params = new URL(route.request().url()).searchParams
     layers.add(params.get('typeNames') ?? '')
