@@ -533,6 +533,7 @@ src/lib/mapHtml/model.ts
 src/lib/mapRecording/recordingCaption.ts
 src/lib/mapRecording/recordingFormat.ts
 src/lib/mapRecording/tourTimeline.ts
+src/lib/lockers/lockers.ts
 src/lib/mapSheet/callouts.ts
 src/lib/mapSheet/contours.ts
 src/lib/mapSheet/contrastRuns.ts

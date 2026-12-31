@@ -3,7 +3,7 @@
 `campus-stats.bin` holds the open floor of each storey, read from the floor's paint alone. Stairs are painted as
 floor there, and a wall, a rail, a thin column or a row of lockers that stands on the paint leaves no gap in it.
 This finds them in the floors as the map draws them: the visitor's tile, our cutaway with its plain walls, and
-`locker-banks.json`. Only what stands inside the open floor is written. A flight that a person can walk under, or
+`locker-banks.json`, with the rows that the halls have (`indoor-halls.json`). Only what stands inside the open floor is written. A flight that a person can walk under, or
 that lies under a floor, is left out from there on.
 
 Closed rings by storey, whole centimetres of x and z in the drawing's own plan. The first corner is not repeated.
@@ -105,6 +105,20 @@ def obstacles(faces, floor, lockers):
     return [p for p in wp.parts(whole.intersection(floor).difference(sills)) if p.area > LEAST]
 
 
+def hall_lockers(level):
+    """The rows of lockers in the halls, in millimetres of the drawing. Each stands with its back on its line."""
+    for hall in json.loads((PAGE / 'indoor-halls.json').read_text())['halls']:
+        axes = np.array([hall['along'], hall['across']])
+        for part in hall['parts']:
+            if part['shape'] != 'lockers' or level not in part.get('floors', hall['floors']):
+                continue
+            for bank in part['banks']:
+                (a, b), front = np.array(bank['line']), np.array(bank['toward'])
+                out = np.array([a[1] - b[1], b[0] - a[0]]) / np.hypot(*(b - a))
+                out *= np.sign(out @ (front - a)) * bank.get('depth', 0.305)
+                yield sh.Polygon((np.array([a, b, b + out, a + out]) @ axes + hall['origin']) * 1000)
+
+
 def rings_of(parts):
     # On whole centimetres before the rings are taken, so that rounding cannot cross one over itself.
     for part in wp.parts([sh.set_precision(p.simplify(50), 10) for p in parts]):
@@ -123,7 +137,7 @@ def main():
         floor = shape(np.reshape(ring, (-1, 2)).cumsum(axis=0) * 10.
                       for ring in stats['open'][stats['storeys'].index(level)])
         lockers = sh.union_all([sh.LineString(np.array([b['a'], b['b']]) * 1000).buffer(LOCKER, cap_style='flat')
-                                for b in banks if b['floor'] == level])
+                                for b in banks if b['floor'] == level] + list(hall_lockers(level)))
         parts = obstacles(drawn(level, tiles[level]), floor, lockers)
         result[level] = sorted(rings_of(parts))
         print(level, len(result[level]), 'rings', sum(map(len, result[level])) // 2, 'corners',

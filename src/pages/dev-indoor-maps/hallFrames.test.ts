@@ -43,7 +43,10 @@ it('shows on the map only the halls that stand on their floor, and not the ceili
         .filter(([floor]) => /^[1-5]$/.test(floor) && !one.parts.some(({ shape }) => shape === 'raise'))
         .filter(([floor, shift]) => {
           const faces = hallFaces(one, floor)
-          return faces.length && !stands(faces, storeyElevation(floor as '1') - storeyElevation('1') - shift)
+          return (
+            faces.length &&
+            !stands(faces, one.foot?.[floor] ?? storeyElevation(floor as '1') - storeyElevation('1') - shift)
+          )
         })
         .map(([floor]) => `${one.id} ${floor}`),
     )

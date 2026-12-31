@@ -3009,7 +3009,9 @@ the surrounding cutaway height. Keep the rows clear of wall faces,
 door panels and published walking paths. Check 617–636 on site before
 moving it. The 2020 sheet shows a wall where 05-140B now appears open.
 Both clients use the same footprint for drawing and selection. Field
-bundles the same file through Metro.
+bundles the same file through Metro. The first-person view draws the banks with doors
+([lockers.md](lockers.md)). Two doors over each other are assumed, and they
+keep the map's orange because no photograph shows their colour.
 
 ### Library and Building 09 lower floors
 
@@ -4285,6 +4287,10 @@ Look at these on site:
 
 The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.
+Their row is a part of `hallways-06` in `indoor-halls.json` ([lockers.md](lockers.md)): 20 doors along it and two over
+each other, counted in the photographs. It stands against the wall of the plan. In the photographs that wall is up to
+0.5 m nearer the hallway at the end by the bend and 0.1 m at the other, and everything there is 9% smaller than lockers
+are sold, so the photographs were not used to move the wall. Measure the hallway's width there on site.
 
 The two emergency doors on Floor 1 of 07 and the solid stone fireplace in
 07-217 are drawn by `plan-fixes.json`.

@@ -5,6 +5,7 @@
  * map or graphics card. `hallMesh.ts` draws the result.
  */
 import { pointInRing } from '@/lib/geo/pointInRing'
+import { lockerFaces, type LockerBank } from '@/lib/lockers/lockers'
 
 export type Point = [t: number, u: number, h: number]
 /** A lecture theatre as the flat floor of the plan, with its steps, with the seats on those, or with their writing tablets folded out. */
@@ -68,6 +69,8 @@ export type HallPart = Common &
      * Each limb is a line of points with its width and depth there. `pairs` are the same on its right side too.
      */
     | { shape: 'figure'; place: number[]; facing: number[]; sides?: number; limbs: number[][][]; pairs?: number[][][] }
+    /** Rows of lockers (docs/lockers.md), along and across for the plan. `material` is for their doors. */
+    | { shape: 'lockers'; banks: LockerBank[]; case: string; latch: string }
   )
 export interface Hall {
   id: string
@@ -82,6 +85,8 @@ export interface Hall {
   middle: number[]
   /** For each floor that shows it, how far the hall moves so that it stands on that floor's drawing. */
   floors: Record<string, number>
+  /** Where its own floor is higher than the rest of the storey: how high it is there, over Floor 1. The map cuts it over that. */
+  foot?: Record<string, number>
   /** For the walk through the rooms: a floor under those, from which it is seen up an open stair. */
   under?: string
   /** Materials of the drawing that this hall has its own of. */
@@ -348,13 +353,13 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
     for (const along of part.at ?? [0])
       for (const side of part.mirror ? [1, -1] : [1]) {
         const move = ([t, u, h]: number[]): Point => [t + along, side * u, h]
-        const add = (faces: (Flat & { seat?: number })[], oneSided = false) => {
+        const add = (faces: (Flat & { seat?: number })[], oneSided = false, own?: string) => {
           for (const face of part.seat ? faces.flatMap((one) => onSeats(one, seats, part.seat === 'end')) : faces) {
             const upright: XY = oneSided && Math.abs(face.normal[2]) < 0.5 ? [face.normal[0], face.normal[1]] : [0, 0]
             // A floor to walk on in the middle of the hall never goes.
             const inward: XY = part.inward ? (part.inward as XY) : part.mirror ? [0, -side] : upright
             const { material, clear: cover = 1, door } = part
-            out.push({ ...face, material, oneSided, inward, cover, ...(door && { door }) })
+            out.push({ ...face, material: own ?? material, oneSided, inward, cover, ...(door && { door }) })
           }
         }
         switch (part.shape) {
@@ -404,6 +409,18 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
                 const placed = corners.map((corner) => move(plus([t, u, h], turned(corner))))
                 add([{ ...flat(placed), normal: [a, side * b, c] }])
               }
+            break
+          }
+          case 'lockers': {
+            const looks = { door: part.material, case: part.case, latch: part.latch }
+            const onPlan = ([t, u]: readonly number[]) => move([t, u, 0]).slice(0, 2)
+            for (const bank of part.banks)
+              for (const { corners, normal, part: piece } of lockerFaces({
+                ...bank,
+                line: bank.line.map(onPlan),
+                toward: onPlan(bank.toward),
+              }))
+                add([flat(corners, plus(corners[0], normal))], false, looks[piece])
             break
           }
           case 'floor':

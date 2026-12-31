@@ -14047,12 +14047,13 @@
       "origin": [-8.4, 126.7],
       "along": [0.50001, -0.86602],
       "across": [0.86602, 0.50001],
-      "extent": [0, 32, -9, 3],
+      "extent": [-14, 32, -13, 3],
       "middle": [-3.99, -5.32, 40],
       "floors": {
         "2": 0,
         "3": 0
       },
+      "foot": { "3": 9.16 },
       "parts": [
         {
           "what": "Dark carpet of the hallway",
@@ -14852,6 +14853,28 @@
           ],
           "source": "Campus photographs of the entrance for the look and the heights; the building plan for the places.",
           "sure": "low"
+        },
+        {
+          "what": "Teal lockers along the theatre wall",
+          "shape": "lockers",
+          "material": "teal-locker",
+          "case": "black-steel",
+          "latch": "latch-steel",
+          "floors": ["3"],
+          "banks": [
+            {
+              "line": [
+                [-5.455, -5.452],
+                [-6.17, -11.511]
+              ],
+              "toward": [-7.67, -8.224],
+              "foot": 9.16,
+              "across": 20,
+              "latch": "end"
+            }
+          ],
+          "source": "Campus photographs of 26 December 2026: 20 doors along it, two over each other, each counted from both ends. Twelve inches wide and deep and 72 high is taken from how steel lockers are sold. The photographs have all of it 9% smaller and up to 0.5 m farther from the wall of the plan, which it stands against here.",
+          "sure": "medium"
         }
       ]
     },
