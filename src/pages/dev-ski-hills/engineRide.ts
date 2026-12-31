@@ -37,6 +37,7 @@ import {
   siderealDegrees,
   SprayPuffs,
   starsUp,
+  type BareCrown,
   type Gear,
   type Point3,
   type RideConditions,
@@ -266,6 +267,11 @@ class EngineRide implements RideRenderer {
   private route: readonly Point3[] | null = null
   private gear: Gear = 'board'
   private shown = true
+  /** Seen from the rider's own eyes, without what is round them. */
+  private headless = false
+  /** The trees whose snow has come off, and whether the engine has yet to be told. */
+  private bare: readonly BareCrown[] = []
+  private bareDue = false
   private size: Parameters<RideRenderer['resize']> | null = null
   private statusTimer = 0
   private conditions: RideLight
@@ -407,6 +413,8 @@ class EngineRide implements RideRenderer {
     // A new scene clears the engine's marks: those not yet sent were the old window's.
     this.marks = []
     this.clearMarks = false
+    // And its trees have all their snow.
+    this.bareDue = this.bare.length > 0
   }
 
   /** The hill's scene about the current centre, made at once. */
@@ -490,7 +498,8 @@ class EngineRide implements RideRenderer {
     this.box = null
     const stage = createRideStage({ ...this.setup, conditions: this.conditions })
     stage.setGear(this.gear)
-    stage.showRider(this.shown)
+    stage.showRider(this.shown, this.headless)
+    stage.setBare?.(this.bare)
     stage.setRoute(this.route)
     if (this.size) stage.resize(...this.size)
     this.fallback = stage
@@ -532,10 +541,17 @@ class EngineRide implements RideRenderer {
     this.fallback?.setGear(gear)
   }
 
-  showRider(shown: boolean): void {
+  showRider(shown: boolean, headless = false): void {
     this.shown = shown
-    this.figure.show(shown)
-    this.fallback?.showRider(shown)
+    this.headless = headless
+    this.figure.show(shown, headless)
+    this.fallback?.showRider(shown, headless)
+  }
+
+  setBare(crowns: readonly BareCrown[]): void {
+    this.bare = crowns
+    this.bareDue = true
+    this.fallback?.setBare?.(crowns)
   }
 
   /** New paint on the cabins or other runs lit: the meshes are sent again, the scene and the ride carry on. */
@@ -668,10 +684,23 @@ class EngineRide implements RideRenderer {
     const clearMarks = this.clearMarks
     this.marks = []
     this.clearMarks = false
-    // The session holds marks it cannot send yet: every mark the game pressed reaches the engine, in order.
+    const bared = this.bareDue
+      ? Float32Array.from(
+          this.bare.flatMap(({ x, z, reachM, topY, share }) => {
+            const [east, north, up] = place({ x, y: topY, z })
+            return [east, north, reachM, up, share]
+          }),
+        )
+      : undefined
+    this.bareDue = false
+    // The session holds marks and bared trees it cannot send yet: every mark the game pressed reaches the engine, in order.
     session.frame({
-      camera: cameraFromEyeTarget(place(view.eye), place(view.target), view.fovDegrees ?? RIDE_LENS.verticalFovDegrees),
-      near: RIDE_LENS.nearM,
+      camera: {
+        ...cameraFromEyeTarget(place(view.eye), place(view.target), view.fovDegrees ?? RIDE_LENS.verticalFovDegrees),
+        ...(view.rollDegrees ? { rollDegrees: view.rollDegrees } : {}),
+      },
+      near: view.nearM ?? RIDE_LENS.nearM,
+      ...(bared ? { bared } : {}),
       transforms,
       points,
       ...(marks ? { marks } : {}),

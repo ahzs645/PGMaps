@@ -675,6 +675,13 @@ The place is in the address (`?show=ride&from=<longitude>,<latitude>`), so the l
 A chosen run starts at its top. A chosen lift starts at its bottom, waiting for the next chair, cabin or bar: **Ride up** in
 its details, or `?show=ride&item=<lift>` (`rideStart`, `rideFromLift` in the game). At the top the rider carries on as usual.
 
+**Watch this run**, beside _Ride this run_, and **Watch this route**, beside _Ride this route_, open the same ride with
+the rider going down by themselves (`RideStartOptions.watch`; the game's README, _Watching_): uneven turns, short
+checks of speed, and up the route's lifts. They ride by the same controls and physics as a person does. Steering,
+jumping or any ability takes over from there, and such a run is never timed. The choice is not in the address, so a
+reload is an ordinary ride. PGMaps Field has no button for it yet; everything under **On the snow** reaches Field
+with the game.
+
 A ride link starts the hill package, the game code and the engine together: the engine is told which trees
 the hill grows (`rideForest.ts`), fetches their models and compiles its shaders while the hill is read
 (`docs/engine-live-scenes.md`, **Starting early**). Field does the same beside its own hill files. A free ride skips building the route graph and
@@ -960,6 +967,23 @@ ride a route, pause and resume, and return to the map.
 The export test checks that neither platform's asset list holds a hill, serves the published files by hash
 and exercises the game with HTTP disabled in Chromium. It cannot exercise
 device graphics drivers, the native asset loader or the system keyboard.
+
+### On the snow
+
+What the rider sees, feels and hears of soft snow is the game's (its README, under **3D ride**), and either picture
+shows it:
+
+- **First person** is the view from the figure's own head: it leans late into a turn, looks ahead to the next, nods at
+  a landing, and has the rider's hands in it. The lean goes to the engine as `rollDegrees` (`camera-roll-v1`) and the
+  hands need the near plane a view asks for (`nearM`).
+- **Snow on the goggles**, in first person after a hard landing, a fall, a branch or the rider's own spray, is painted
+  on a pane over whichever picture draws, so a clip or a saved picture has none.
+- **Sinking in** lowers the figure only. The ride goes over the snow as before, so times compare with older ones.
+- **Bare branches.** A tree the rider or a gust shakes keeps the snow off until the next start. `engineRide.ts` sends
+  the 32 nearest as `bared` (`bared-crowns-v1`), again after each new window, since a new scene has none.
+- **Sound** adds the hill's own air when slow, standing or on a lift, a hush and a few echoes among trees, breathing
+  that follows the work, snow sliding off a tree in a gust, and a second of dullness after a deep landing. The breaths
+  are from First Tracks (MIT, Robin Witzner; the game's `NOTICE.md`).
 
 ### Who draws the ride
 

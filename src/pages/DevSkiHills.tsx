@@ -608,6 +608,8 @@ function SkiHillMap({
   const terrainKind = conditionsOpen ? null : mapOptions.terrainAnalysis
   const [routeCursor, setRouteCursor] = useState<number | null>(null)
   const [ridesRoute, setRidesRoute] = useState(false)
+  /** The rider goes by themselves: a choice of the button pressed, not kept in the address. */
+  const [watches, setWatches] = useState(false)
   const [dive, setDive] = useState<{ at: GroundPoint; bearing: number | null } | null>(null)
   const [divePicture, setDivePicture] = useState<string | null>(null)
   const rideFrom = useMemo(() => placeFromAddress(params.get('from'), hill.boundary), [params, hill.boundary])
@@ -678,9 +680,10 @@ function SkiHillMap({
     hill.floodlights,
   )
   const plan = useRoutePlan(planning ? winter : null, planning, setPlanning, shared)
-  const go = (next: Show | 'sign', alongRoute = false) => {
+  const go = (next: Show | 'sign', { alongRoute = false, watch = false } = {}) => {
     if (next === 'ride' || next === 'sign') closeBars()
     setRidesRoute(alongRoute)
+    setWatches(watch)
     setCursor(null)
     setRouteCursor(null)
     setDivePicture(null)
@@ -1040,6 +1043,7 @@ function SkiHillMap({
       onSelect={select}
       onCursor={setCursor}
       onRide={rideable ? () => go('ride') : undefined}
+      onWatch={rideable ? () => go('ride', { watch: true }) : undefined}
     />
   )
   const counts = (rating: Rating) =>
@@ -1062,7 +1066,8 @@ function SkiHillMap({
         plan={plan}
         onSelect={select}
         onCursor={setRouteCursor}
-        onRide={() => go('ride', true)}
+        onRide={() => go('ride', { alongRoute: true })}
+        onWatch={() => go('ride', { alongRoute: true, watch: true })}
         onSaveToField={
           field && rideId ? (route) => postToField(field, { type: 'ski-save-route', hill: rideId, route }) : undefined
         }
@@ -1476,6 +1481,7 @@ function SkiHillMap({
               from={rideFrom}
               picture={divePicture}
               plan={ridesRoute ? plan : null}
+              watch={watches}
               engines={enginePlan}
               conditions={conditions}
               dress={dress}
