@@ -144,6 +144,7 @@ import {
   type Offices,
 } from './dev-indoor-maps/offices'
 import { EntrancePanel } from './dev-indoor-maps/EntrancePanel'
+import { standaloneSite } from '@/lib/standalone'
 import { editorSteps, type EditorStep } from './dev-indoor-maps/editor/steps'
 import { reviewEntrances, type Entrance } from './dev-indoor-maps/entrances'
 import { CITY_URL, fitCampus, original } from './dev-indoor-maps/alignment'
@@ -2600,11 +2601,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       icon={trails ? Footprints : Building2}
       hideTitleOnMobile
       back={
-        <Button variant="ghost" size="icon-xs" asChild>
-          <Link to="/dev" aria-label="Back to development pages">
-            <ArrowLeft />
-          </Link>
-        </Button>
+        !standaloneSite && (
+          <Button variant="ghost" size="icon-xs" asChild>
+            <Link to="/dev" aria-label="Back to development pages">
+              <ArrowLeft />
+            </Link>
+          </Button>
+        )
       }
     >
       {interior ? (
