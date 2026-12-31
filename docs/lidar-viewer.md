@@ -94,7 +94,7 @@ slope through nearest-value interpolation. The ground-support-distance layer
 makes the distance to actual ground returns visible; it is not a vertical error
 estimate. No independent vertical accuracy assessment was supplied.
 
-Open **Data → Terrain confidence** on the [Buildings map](/dev/lidar/buildings/).
+Open **Data → Terrain confidence** on the [Buildings map](https://pgmaps.ahmadjalil.com/dev/lidar/buildings/).
 **Map ground classes** shows how the terrain was supported at each location.
 The 2,285,436 observed cells in 093G086444 break down as follows.
 
@@ -109,11 +109,13 @@ The nominal 3 m Web Mercator preview uses nearest-neighbour sampling and can
 miss small gaps. Click the map for the original class or choose **Support
 distance** and click for metres to the nearest ground cell. Each inspection
 checks the GeoTIFF against the published checksum and samples the projected
-1 m grid. Zero distance means the cell contains a ground return. Use the
-class raster to preserve missing terrain when calculating slopes or drainage.
+1 m grid. Zero distance means the cell contains a ground return. The distance
+can still be known where no ground elevation could be interpolated. In this
+survey it reaches 35.5 m in a missing cell. Use the class raster to preserve
+these gaps when calculating slopes or drainage.
 
 For your own classified LAS or LAZ, choose **Terrain and slope only** in
-[LiDAR road restoration](/dev/lidar/restoration/) and select **Map ground
+[LiDAR road restoration](https://pgmaps.ahmadjalil.com/dev/lidar/restoration/) and select **Map ground
 classes** after the run. The full restoration run produces the same layer.
 Here the percentages cover the entire rectangular grid, including empty
 margins. Class 1 records a cell with accepted class 2 returns. Class 2
@@ -122,7 +124,7 @@ Class 3 has no elevation. The run manifest lists all three totals. The
 locally processed and published surfaces use different gap-filling methods.
 
 Use **Selected GeoTIFF** to save the class grid or download the whole ZIP
-and open `confidence.tif` in [Import & data](/dev/lidar/data/). Both routes
+and open `confidence.tif` in [Import & data](https://pgmaps.ahmadjalil.com/dev/lidar/data/). Both routes
 preserve the codes. **Open DEM in Terrain & watersheds** always passes
 ground elevation to Whitebox, even while you view the class grid.
 
@@ -183,11 +185,11 @@ make candidate boundaries survey-grade.
 
 ### Export to Blender and preview 3D Tiles
 
-In [Buildings](/dev/lidar/buildings/), select a patch, then use **Analyze →
+In [Buildings](https://pgmaps.ahmadjalil.com/dev/lidar/buildings/), select a patch, then use **Analyze →
 3D models → Blender export**. Choose the selected patch or all 178, then
-**Download GLB**. In Blender choose **File → Import → glTF 2.0**. The worker
-checks the pinned Roofer CityJSON sequence against its SHA-256 before decoding
-LoD2.2 solids. The full scene has 537 mesh parts and 19,120 triangles.
+**Download GLB**. In Blender choose **File → Import → glTF 2.0**. PGMaps
+checks the Roofer CityJSON sequence against its pinned SHA-256 before the
+worker decodes LoD2.2 solids. The full scene has 537 mesh parts and 19,120 triangles.
 Roof, wall and ground groups keep their materials and patch identifiers.
 These candidates remain unverified even when exported. The review ledger
 is separate.
@@ -210,8 +212,9 @@ and the documented CGVD2013 origin.
 
 ### Survey inspection and browser assistants
 
-Choose **Data → Survey inspection** on a published analysis, or open a source
-in [Import & data](/dev/lidar/data/). The **Processing goal** selector gives
+Choose **Data → Survey inspection** on a published analysis, or open a point cloud
+or a regional index in [Import & data](https://pgmaps.ahmadjalil.com/dev/lidar/data/).
+An index reports the whole region until you stream a block. The **Processing goal** selector gives
 the same checks and steps as the optional WebMCP tools. No assistant is
 required. The survey reports available point counts, complete class totals,
 coordinate references, acquisition date and ground evidence. Missing fields

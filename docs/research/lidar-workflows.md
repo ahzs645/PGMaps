@@ -39,7 +39,7 @@ npm run lidar:regional -- --source "$work/inputs" --output "$work/main" \
   --region main --device cpu --workers 4 --inventory faib-watershed
 ```
 
-Use `--inventory all` for the four watershed variants, `--region south` for the validation group and `--copc` for optional indexed copies with PDAL. With compatible CUDA PyTorch, `--device cuda` runs the canopy-cover calculation on the GPU. This command never submits a paid job. The [native processing guide](lidar-processing-and-faib.md) covers the separate pipeline behind the existing map. Keep the CI-pinned snapshots tied to CI products.
+Use `--inventory all` for the four watershed variants, `--region south` for the validation group and `--copc` for [indexed copies and regional streaming](lidar-storage.md#interactive-copc-exports). The default writer is PDAL. Add `--copc-writer rust` to use `copc_converter` instead. With compatible CUDA PyTorch, `--device cuda` runs the canopy-cover calculation on the GPU. This command never submits a paid job. The [native processing guide](lidar-processing-and-faib.md) covers the separate pipeline behind the existing map. Keep the CI-pinned snapshots tied to CI products.
 
 In `/dev/lidar/canopy/`, open **Map → FAIB-style products**. Inspect the BC Albers surfaces at 1 m, the 60 metrics at 20 m and the treetop markers. The viewer loads prepared grids for 093G086444 on demand. The runner writes local outputs. Publishing a new acquisition requires validating and exporting matching assets.
 
@@ -55,7 +55,7 @@ In `/dev/lidar/canopy/`, open **Map → FAIB-style products**. Inspect the BC Al
 ### Release checks
 
 - Run `npm run check:changed` and `npx vitest run src/pages/dev-lidar`. The inventory tests exercise both complete and missing optional grids. The [browser audit](lidar-storage.md#regression-checks) compares point memberships with direct scans.
-- Run `python3 -m pytest -q -rs scripts/lidar` with the [species](../../scripts/lidar/requirements-species.txt) and [compression](../../scripts/lidar/requirements-compression.txt) dependencies, pytest and CPU PyTorch. PDAL enables the COPC integration test. Original benchmark arrays and the processed native tile are separate inputs to two checks.
+- Run `python3 -m pytest -q -rs scripts/lidar` with the [species](../../scripts/lidar/requirements-species.txt) and [compression](../../scripts/lidar/requirements-compression.txt) dependencies, pytest and CPU PyTorch. The PDAL and Rust COPC integration tests each require their own writer on PATH. Original benchmark arrays and the processed native tile are separate inputs to two checks.
 - Review the [flightline results](lidar-flightline-results.json) and the [density audit](lidar-faib-regional.md). The initial screen put 7.565% of cells below eight last returns per square metre. Confirm exclusions, acquisition requirements and independent ground control before making a compliance determination.
 - Repeat 3D seam tests with retained owner and halo assignments. Validate on independently surveyed plots before using the counts as stem estimates. The current products are experimental and carry no FAIB certification.
 

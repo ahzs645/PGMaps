@@ -51,7 +51,9 @@ A two-core integration test used controlled predictions to exercise both codecs,
 
 ## Interactive COPC exports
 
-For indexed derivatives choose PDAL with `readers.las` and `writers.copc` (the default), or install the optional [Rust copc_converter](https://crates.io/crates/copc_converter) with `cargo install copc_converter --version 0.18.1 --locked`. Only the chosen writer is required. Both use the same Python staging and verification. Ordinary builds need neither executable. Append the following options to the [regional command](lidar-faib-regional.md).
+Use Python 3.12 in an activated environment at the repository root and run `python -m pip install -r scripts/lidar/requirements.txt`. For the regional command and standalone examples, set `SCRATCH` to an existing writable directory or omit the scratch option. Before converting for PGMaps, check the [supported projected systems](../../src/lib/geo/projectedCrs.ts). The regional map reads BC Albers and supported UTM grids in metres.
+
+For indexed derivatives choose PDAL with `readers.las` and `writers.copc` (the default), or install the optional [Rust copc_converter](https://crates.io/crates/copc_converter) with `cargo install copc_converter --version 0.18.1 --locked`. Only the chosen writer is required. Both use the same Python staging and verification. Ordinary builds need neither executable. Append the following options to the [regional command](lidar-workflows.md#run-and-inspect-the-regional-products).
 
 ```sh
 --copc --copc-block-size 500 --copc-scratch "$SCRATCH"
@@ -59,7 +61,7 @@ For indexed derivatives choose PDAL with `readers.las` and `writers.copc` (the d
 
 This runs after validation and exports original source returns for output sheets only. A regional index is written to the run's copc/index.json, with a second index inside each sheet directory. Each file has a matching .copc.json sidecar. The index contains relative file names, native-coordinate bounds, counts, SHA-256 hashes, CRS and point identity. The 250, 500 and 1,000 m choices control interactive storage granularity independently of the analytical tile grid and buffers.
 
-To export one source separately, choose a new output directory for blocks or a new .copc.laz file for one window. The standalone bounds use west, south, east, north in the original projected CRS, including the lower edges and excluding the upper ones.
+To export one source separately, set `STUDY` to your source LAS or LAZ path, `NEW_DIRECTORY` to a new block directory and `NEW_WINDOW` to a new file name without the `.copc.laz` suffix. The standalone bounds use west, south, east, north in the original projected CRS, including the lower edges and excluding the upper ones.
 
 ```sh
 python scripts/lidar/regional_copc.py "$STUDY" "$NEW_DIRECTORY" \
@@ -76,7 +78,7 @@ Allow scratch space for a numbered LAS for one source sheet, about 2.88 GB for t
 
 ### Open an index in PGMaps
 
-1. Open [Import & data](/dev/lidar/data/) and choose **Regional COPC → Choose COPC folder**. Select the directory containing `index.json`. The top index owns the relative paths, including any nested sheet folders. A single sheet also works by selecting its index and matching blocks together. To try the interface without research data use `tests/fixtures/regional-copc/`, a synthetic two-block survey.
+1. Open [Import & data](https://pgmaps.ahmadjalil.com/dev/lidar/data/) and choose **Regional COPC → Choose COPC folder**. Select the directory containing `index.json`. The top index owns the relative paths, including any nested sheet folders. A single sheet also works by selecting its index and matching blocks together. To try the interface without research data use `tests/fixtures/regional-copc/`, a synthetic two-block survey.
 2. Alternatively enter an HTTPS URL ending in `index.json` or `blocks-index.json` and click **Connect stream**. The host must allow cross-origin reads, respond with HTTP 206 to byte-range requests and expose `Content-Range` to the browser. Keep blocks under the index directory. Requests omit cookies, reject redirects and leave query parameters on the index request only. The older [PDAL index](lidar-storage/blocks-index.json) describes the layout, but requires its matching point files.
 3. Select a grid cell or choose **COPC block**. Missing local files appear grey. The largest available block is selected initially. Reading the index opens no point files. Click **Stream selected block** to check the file size, COPC header, count, EPSG codes, bounds and row field before streaming. Use **Fit index** to see the full grid again. **Close index** releases the selection.
 
@@ -116,8 +118,8 @@ For each writer the displayed count and total bytes stayed the same before and a
 
 ### Rust processing already in PGMaps
 
-- [rs_tile](../../scripts/lidar/speed/rs_tile/src/main.rs) decompresses LAZ chunks with laz-rs and builds a buffered ground TIN with Spade and Rayon. It writes bare earth, canopy heights and optional forest metrics. Its optional GPU path is separate from the CPU check below.
-- [rs_trees](../../scripts/lidar/tree-benchmark/rs_trees/src/main.rs) computes treetop and crown candidates on plots. [forest-inventory-rs](../../scripts/lidar/forest-inventory-rs/) contains the forest inventory implementation. For local LidarBC folders the existing [Canopy from your tiles](/dev/lidar/tiles/) page offers the browser workflow.
+- [rs_tile](../../scripts/lidar/speed/rs_tile/src/main.rs) decompresses LAZ chunks with laz-rs and builds a buffered ground TIN with Spade and Rayon. It needs existing class 2 ground returns and writes 1 m grids for bare earth, canopy heights and optional forest metrics. Its optional GPU path is separate from the CPU check below.
+- [rs_trees](../../scripts/lidar/tree-benchmark/rs_trees/src/main.rs) computes treetop and crown candidates on plots. [forest-inventory-rs](../../scripts/lidar/forest-inventory-rs/) contains the forest inventory implementation. For local LidarBC folders the existing [Canopy from your tiles](https://pgmaps.ahmadjalil.com/dev/lidar/tiles/) page offers the browser workflow.
 - The [published analysis](../lidar-viewer.md#actual-reference-engine-executions) already runs GeoLibre/Whitebox through WASI, including slope and hillshade. Use the original projected DEM for derivatives. Fill a separate copy for D8 drainage and check masks and outlets. Roofer remains the source of the Buildings geometry.
 
 To compare the Rust terrain against the [published 093G086444 grid](../lidar-viewer.md#terrain-surface-and-height), run in the repository root with the original source LAZ and a new output directory.
@@ -129,7 +131,7 @@ cargo run --release --locked --manifest-path scripts/lidar/speed/rs_tile/Cargo.t
 
 Read `bem.f32` and `chm.f32` as row-major float32, north first. Keep finite cells common to both grids for the absolute differences. Count the one-sided gaps separately.
 
-To open these Rust results in [Import & data](/dev/lidar/data/), write separate single-band GeoTIFFs. The second argument specifies the CRS already used by the Rust grid. It can also be a GeoTIFF whose CRS matches that grid. This step does no reprojection.
+To open these Rust results in [Import & data](https://pgmaps.ahmadjalil.com/dev/lidar/data/), write separate single-band GeoTIFFs. The second argument specifies the CRS already used by the Rust grid. It can also be a GeoTIFF whose CRS matches that grid. This step does no reprojection.
 
 ```sh
 python scripts/lidar/speed/rs_to_tif.py "$OUTPUT" EPSG:3157 --split "$OUTPUT/viewer"
@@ -139,7 +141,7 @@ Choose **Import files** and select `bare-earth.tif` and `canopy-height.tif`. Swi
 
 Both single-band exports from this run matched the raw Rust arrays and the two-band export, including all no-data cells. The PGMaps importer read all 4,601,216 cells and preserved their CRS, grid bounds and checksums across project save and restore.
 
-Save any open project. Select the `BEM` layer in **Import & data** and choose **Open DEM in Terrain & watersheds**. This hands the original GeoTIFF to the Whitebox worker in your browser. You can also open `bare-earth.tif` directly in [Terrain & watersheds](/dev/lidar/terrain/). Use a north-up BC Albers or UTM grid in metres with square cells up to 5 m. The tool can crop larger grids around an outlet. Check gaps, upstream coverage and any watershed cut by a grid edge before interpreting drainage. Keep the source survey’s vertical datum with the results. The Rust bands identify the horizontal CRS only.
+Save any open project. Select `bare-earth.tif` under **Layers** in **Import & data** and choose **Open DEM in Terrain & watersheds**. This hands the original GeoTIFF to the Whitebox worker in your browser. You can also open `bare-earth.tif` directly in [Terrain & watersheds](https://pgmaps.ahmadjalil.com/dev/lidar/terrain/). Use a north-up BC Albers or UTM grid in metres with square cells up to 5 m. The tool can crop larger grids around an outlet. Check gaps, upstream coverage and any watershed cut by a grid edge before interpreting drainage. Keep the source survey’s vertical datum with the results. The Rust bands identify the horizontal CRS only.
 
 | Compared to published product | Common cells | Median absolute difference | 95th percentile | Rust only | Published only |
 | ----------------------------- | -----------: | -------------------------: | --------------: | --------: | -------------: |

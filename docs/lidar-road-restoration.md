@@ -65,7 +65,7 @@ Choose **Map ground classes** to see which grid cells contain a measured
 ground return (1), use interpolated ground (2), or have no elevation (3).
 These counts include the entire rectangular grid, even where there are no
 returns. A measured cell with several returns counts once. An elevation of
-zero is valid. Use the [class map](/dev/lidar/data/) to inspect a saved
+zero is valid. Use [Import & data](https://pgmaps.ahmadjalil.com/dev/lidar/data/) to inspect a saved
 `confidence.tif`. Click the map to read the original cell behind the preview.
 
 **Terrain and slope only** calculates elevation, slope and confidence in

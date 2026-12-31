@@ -50,7 +50,7 @@ export const LIDAR_TOOLS: LidarTool[] = [
   {
     id: 'data',
     title: 'Import & data',
-    description: 'View your point clouds, processed grids and candidate layers in a saved project.',
+    description: 'Inspect survey metadata and processing options. Save grids and vector layers as a project.',
     outputs: 'LAS/LAZ · regional COPC indexes · EPT · GeoTIFF · GeoJSON · project restore',
     modes: [],
     defaultMode: null,
