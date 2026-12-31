@@ -8,7 +8,7 @@ import type { Photo } from '../world'
 import { type Media } from './media'
 import { animateObject, objectMesh, reposition } from './objects'
 import { cleanup, siteMesh, type Pick } from './siteMesh'
-import { parallels, type Arcs, type Point3, type Projector, drawNote, drawSky } from './sky'
+import { parallels, type Arcs, type Point3, type Projector, drawCaption, drawNote, drawSky } from './sky'
 
 export type Frame = {
   p: Project
@@ -265,8 +265,8 @@ export class DiagramScene {
     const at = hit ? this.local(hit.point) : undefined
     for (const obj of this.items.values()) {
       const i: Item = obj.userData.item
-      if (i.kind !== 'text') continue
-      const [x, y] = project([obj.position.x, obj.position.y + i.h, obj.position.z])
+      if (i.kind !== 'text' && !i.caption) continue
+      const [x, y] = project([obj.position.x, obj.position.y + i.h * obj.scale.y, obj.position.z])
       if (Math.abs(xy[0] - x) < Math.min(i.name.length * 6, 140) && Math.abs(xy[1] - y + 10) < 16)
         return { selection: { kind: 'items', ids: [i.id] }, at }
     }
@@ -355,7 +355,7 @@ export class DiagramScene {
           units,
         )
         c.globalAlpha = 1
-      }
+      } else if (i.caption) drawCaption(c, i, at, p.style, units)
       if (editing && selected?.kind === 'items' && selected.ids.includes(i.id)) {
         if (i.kind !== 'text')
           outline(

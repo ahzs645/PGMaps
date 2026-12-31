@@ -131,6 +131,41 @@ test.describe('Corridor · Site diagram', () => {
     expect(external).toEqual([])
   })
 
+  test('a drawing can become a labelled airflow symbol, reopen and export its CAD outlines', async ({ page }) => {
+    await open(page, '/dev/site-diagram/?blank=1')
+    await button(page, 'Add objects').click()
+    await button(page, 'Draw line').click()
+    const canvas = page.getByTestId('diagram-view').locator('canvas[tabindex]')
+    await canvas.click({ position: { x: 355, y: 264 } })
+    await canvas.click({ position: { x: 427, y: 398 } })
+    await page.locator('.sd-side').getByRole('button', { name: 'Finish', exact: true }).click()
+    await button(page, 'Replace selected symbol').click()
+    await page.getByLabel('Find a symbol', { exact: true }).fill('wind')
+    await expect(button(page, 'Vortex')).toBeVisible()
+    await button(page, 'Airflow').click()
+    await page.getByLabel('Object name', { exact: true }).fill('Summer breeze')
+    await page.keyboard.press('Enter')
+    await button(page, 'Show name on diagram').click()
+    await button(page, 'Project and files').click()
+    const bytes = await download(page, 'Download project')
+    const { items } = JSON.parse(bytes.toString())
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ kind: 'stream', name: 'Summer breeze', caption: true })
+    expect(items[0].points).toBeUndefined()
+    await button(page, 'Blank studio').click()
+    await button(page, 'Project and files').click()
+    await page.getByRole('dialog').locator('input[type=file]').setInputFiles({
+      name: 'wind.pgmaps.json',
+      mimeType: 'application/json',
+      buffer: bytes,
+    })
+    await expect(button(page, 'Express')).toBeVisible()
+    await button(page, 'Export').click()
+    await choose(page, 'Export format', 'DXF')
+    const cad = (await download(page, 'Download DXF')).toString()
+    expect(cad.match(/POLYLINE\r\n8\r\nstream\r\n/g)).toHaveLength(3)
+  })
+
   test('quick actions distinguish a right click from an orbit and support keyboard editing', async ({ page }) => {
     await open(page, '/dev/site-diagram/?blank=1')
     const canvas = page.getByTestId('diagram-view').locator('canvas[tabindex]')

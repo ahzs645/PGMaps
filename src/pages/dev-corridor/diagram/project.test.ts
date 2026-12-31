@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { copies, createItem, drawnItem, resize, withTurbine } from './items'
+import { copies, createItem, drawnItem, replaceItem, resize, withTurbine } from './items'
 import { applyPreset, newProject, parseProject, sectionKeys, styleBook } from './model'
 import { inkKeys, presets } from './palettes'
 import { applying, applyStyle, styleEntry } from './settings'
@@ -45,6 +45,26 @@ describe('diagram styles', () => {
   })
 })
 describe('project edits', () => {
+  it('replaces drawings without stale points or a degenerate width and keeps their location and label', () => {
+    const line = drawnItem(p, 'line', 'default', 'guide', [
+      [13, 0],
+      [13, 32],
+    ])
+    const replacement = replaceItem({ ...line, name: 'Gate' }, createItem(p, 'pin', 'another', 'new'))
+    const saved = parseProject({ ...p, items: [replacement] })
+    expect(saved.items[0]).toMatchObject({
+      id: 'guide',
+      group: 'default',
+      kind: 'pin',
+      x: 13,
+      z: 16,
+      name: 'Gate',
+      caption: true,
+    })
+    expect(saved.items[0].w).toBeGreaterThan(1)
+    expect(saved.items[0].points).toBeUndefined()
+    expect(line.points).toHaveLength(2)
+  })
   it('treats consecutive slider events as one edit and clears redo on a new branch', () => {
     const first = edit(start(p), { ...p, radius: 220 }, 'radius', 100)
     const second = edit(first, { ...p, radius: 300 }, 'radius', 120)

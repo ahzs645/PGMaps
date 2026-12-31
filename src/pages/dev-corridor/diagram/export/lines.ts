@@ -1,7 +1,8 @@
 import { intersection } from 'polygon-clipping'
 import type { Outline, XY } from '../../city/sceneData'
 import { resolved } from '../materials'
-import { isVehicle } from '../items'
+import { isVehicle, scaledDrawing } from '../items'
+import { symbolPaths } from '../symbolPaths'
 import { clipPath, siteExtent } from '../clip'
 import { boundary } from '../site'
 import { contourPaths } from '../contours'
@@ -160,32 +161,25 @@ export function linework(scene: DiagramScene, layers: Options['layers'], cad: bo
     const at = ([x, z]: XY): Point3 => [i.x + x * c - z * t, base([i.x, i.z]) + i.y, i.z + x * t + z * c]
     if (i.points) {
       const path = i.kind === 'area' ? [...i.points, i.points[0]] : i.points
-      const xs = path.map((v) => v[0]),
-        zs = path.map((v) => v[1])
-      const w = Math.max(...xs) - Math.min(...xs) || 1,
-        d = Math.max(...zs) - Math.min(...zs) || 1
-      add(
-        'symbols',
-        i.kind,
-        i.colour,
-        path.map(([x, z]) => at([(x * i.w) / w, (z * i.d) / d])),
-      )
+      add('symbols', i.kind, i.colour, scaledDrawing(path, i).map(at))
     } else if (cad && i.kind !== 'text') {
       const layer: ModelLayer = scene.items.get(i.id)!.userData.layer
-      add(
-        layer,
-        i.kind,
-        i.colour,
-        (
-          [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-            [-1, -1],
-          ] as XY[]
-        ).map(([x, z]) => at([(x * i.w) / 2, (z * i.d) / 2])),
-      )
+      const k = layer === 'symbols' ? s.scale : 1
+      const rings: Outline = symbolPaths(i.kind)?.flat() ?? [
+        [
+          [-0.5, -0.5],
+          [0.5, -0.5],
+          [0.5, 0.5],
+          [-0.5, 0.5],
+        ],
+      ]
+      for (const ring of rings)
+        add(
+          layer,
+          i.kind,
+          i.colour,
+          [...ring, ring[0]].map(([x, z]) => at([x * i.w * k, z * i.d * k])),
+        )
     }
   }
   return { lines, areas }

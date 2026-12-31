@@ -1,10 +1,7 @@
 import { useState } from 'react'
 import {
-  ArrowUp,
   Box,
   Circle,
-  CloudLightning,
-  Compass,
   Cone,
   Copy,
   Cylinder,
@@ -42,6 +39,7 @@ import type { Diagram, Tool } from './useDiagram'
 import { NameField, FileButton, Hint, images, Section } from './Fields'
 import { fromUnits, inUnits, type Item, type Kind } from './model'
 import { isSymbol, itemNames, resize, symbolGroups } from './items'
+import { symbolPaths } from './symbolPaths'
 import { MaterialControls } from './MaterialEditor'
 import { inUse } from './state/project'
 
@@ -56,11 +54,7 @@ const gestures: { value: Tool; label: string; icon: LucideIcon }[] = [
 ]
 const icons: Partial<Record<Kind, LucideIcon>> = {
   pin: MapPin,
-  arrow: ArrowUp,
-  wind: Wind,
-  compass: Compass,
   sun: Sun,
-  storm: CloudLightning,
   circle: Locate,
   tree: TreePine,
   text: Type,
@@ -235,6 +229,9 @@ function Properties({ d, i }: { d: Diagram; i: Item }) {
             onChange={(angle) => set({ angle }, 'item-angle')}
           />
         )}
+        {!text && (
+          <ToggleRow label="Show name on diagram" active={!!i.caption} onClick={() => set({ caption: !i.caption })} />
+        )}
         <ToggleRow label="List in notes" active={i.note} onClick={() => set({ note: !i.note })} />
         {i.points && (
           <>
@@ -294,6 +291,19 @@ function Properties({ d, i }: { d: Diagram; i: Item }) {
     </>
   )
 }
+function Mark({ kind }: { kind: Kind }) {
+  const faces = symbolPaths(kind)
+  const Icon = icons[kind] ?? Box
+  return faces ? (
+    <svg aria-hidden="true" viewBox="-0.55 -0.55 1.1 1.1" fill="currentColor">
+      {faces.map((face, i) => (
+        <path key={i} fillRule="evenodd" d={face.map((ring) => 'M' + ring.join('L') + 'Z').join('')} />
+      ))}
+    </svg>
+  ) : (
+    <Icon />
+  )
+}
 function Library({ d }: { d: Diagram }) {
   const [query, search] = useState('')
   const [replace, setReplace] = useState(false)
@@ -324,25 +334,24 @@ function Library({ d }: { d: Diagram }) {
             <ToggleRow label="Replace selected symbol" active={replace} onClick={() => setReplace(!replace)} />
           )}
           {symbolGroups.map((group) => {
-            const shown = group.kinds.filter((k) => itemNames[k].toLowerCase().includes(query.toLowerCase()))
+            const shown = group.kinds.filter((k) =>
+              (group.name + ' ' + itemNames[k]).toLowerCase().includes(query.trim().toLowerCase()),
+            )
             return shown.length ? (
               <Section key={group.name} title={group.name}>
                 <div className="sd-pair">
-                  {shown.map((k) => {
-                    const Icon = icons[k] ?? Box
-                    return (
-                      <Button
-                        size="sm"
-                        key={k}
-                        variant="outline"
-                        title={itemNames[k]}
-                        onClick={() => d.insert(k, replace && canReplace)}
-                      >
-                        <Icon />
-                        <span className="truncate">{itemNames[k]}</span>
-                      </Button>
-                    )
-                  })}
+                  {shown.map((k) => (
+                    <Button
+                      size="sm"
+                      key={k}
+                      variant="outline"
+                      title={itemNames[k]}
+                      onClick={() => d.insert(k, replace && canReplace)}
+                    >
+                      <Mark kind={k} />
+                      <span className="truncate">{itemNames[k]}</span>
+                    </Button>
+                  ))}
                 </div>
               </Section>
             ) : null

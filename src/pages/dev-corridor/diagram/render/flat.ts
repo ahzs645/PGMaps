@@ -3,6 +3,8 @@ import type { CanvasTexture, MeshLambertMaterial } from 'three'
 import type { XY } from '../../city/sceneData'
 import { boundary } from '../site'
 import { degrees } from '../sun'
+import { symbolPaths } from '../symbolPaths'
+import { scaledDrawing } from '../items'
 import { buildingInk, treePopulation } from './siteMesh'
 import type { DiagramScene } from './scene'
 import type { Projector } from './sky'
@@ -81,18 +83,29 @@ export function flatPlan(c: CanvasRenderingContext2D, scene: DiagramScene, proje
   c.restore()
   for (const source of p.items) {
     const item = resolved(p, source)
-    if (!scene.items.has(item.id) || item.kind === 'text') continue
+    const root = scene.items.get(item.id)
+    if (!root || item.kind === 'text') continue
     c.save()
     c.translate(item.x, item.z)
-    c.rotate(item.angle * degrees)
+    c.rotate(-root.rotation.y)
+    c.scale(root.scale.x, root.scale.z)
     c.fillStyle = c.strokeStyle = item.colour
     c.globalAlpha = item.opacity
     c.lineWidth = 1.6 / k
     const img = item.asset ? media.get(item.asset)?.image : undefined
+    const faces = symbolPaths(item.kind)
     if (img) c.drawImage(img, -item.w / 2, -item.d / 2, item.w, item.d)
-    else if (item.points) {
+    else if (faces) {
+      c.scale(item.w, item.d)
+      for (const rings of faces) {
+        c.beginPath()
+        rings.forEach(path)
+        c.fill('evenodd')
+      }
+    } else if (item.points) {
+      if (item.dash) c.setLineDash([item.dash, item.gap])
       c.beginPath()
-      item.points.forEach(([x, y], idx) => (idx ? c.lineTo(x, y) : c.moveTo(x, y)))
+      scaledDrawing(item.points, item).forEach(([x, z], idx) => (idx ? c.lineTo(x, z) : c.moveTo(x, z)))
       if (item.kind === 'area') {
         c.closePath()
         if (item.fill) c.fill()

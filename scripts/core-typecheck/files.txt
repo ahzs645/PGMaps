@@ -1064,6 +1064,7 @@ src/pages/dev-corridor/diagram/state/project.ts
 src/pages/dev-corridor/diagram/state/library.ts
 src/pages/dev-corridor/shell/handoff.ts
 src/pages/dev-corridor/diagram/items.ts
+src/pages/dev-corridor/diagram/symbolPaths.ts
 src/pages/dev-corridor/diagram/settings.ts
 src/pages/dev-corridor/diagram/materials.ts
 src/pages/dev-corridor/diagram/clip.ts

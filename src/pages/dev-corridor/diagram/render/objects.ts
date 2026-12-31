@@ -3,7 +3,8 @@ import { towerSolid } from '@pgmaps/geo-toolkit/calculations/solid-models'
 import { solidGeometry } from '@/lib/three/solidGeometry'
 import { droneModel, excavatorModel, haulTruckModel, pickupModel } from '../../vehicles'
 import { dimensions, turbineMesh } from '../../resources/generation/turbine'
-import type { XY } from '../../city/sceneData'
+import type { XY, Outline } from '../../city/sceneData'
+import { symbolPaths } from '../symbolPaths'
 import type { Item, Project } from '../model'
 import { isSymbol } from '../items'
 import { degrees } from '../sun'
@@ -31,34 +32,12 @@ function turbine(item: Item) {
   geo.computeVertexNormals()
   return geo
 }
-const arrow: XY[] = [
-  [-0.13, 0.5],
-  [0.13, 0.5],
-  [0.13, -0.15],
-  [0.5, -0.15],
-  [0, -0.5],
-  [-0.5, -0.15],
-  [-0.13, -0.15],
-]
-const bolt: XY[] = [
-  [0, -0.5],
-  [0.5, -0.5],
-  [0.15, -0.1],
-  [0.5, -0.1],
-  [-0.28, 0.5],
-  [-0.06, 0.05],
-  [-0.5, 0.05],
-]
-const compass: XY[] = [
-  [0, -0.5],
-  [0.45, 0.5],
-  [0, 0.23],
-  [-0.45, 0.5],
-]
-const extrude = (points: XY[]) =>
-  new T.ExtrudeGeometry(polygon([points]), { depth: 1, bevelEnabled: false }).rotateX(-Math.PI / 2)
+const extrude = (rings: Outline) =>
+  new T.ExtrudeGeometry(polygon(rings), { depth: 1, bevelEnabled: false }).rotateX(-Math.PI / 2)
 
 function forms(item: Item): T.BufferGeometry[] {
+  const faces = symbolPaths(item.kind)
+  if (faces) return faces.map(extrude)
   switch (item.kind) {
     case 'box':
       return [new T.BoxGeometry()]
@@ -83,18 +62,6 @@ function forms(item: Item): T.BufferGeometry[] {
         new T.IcosahedronGeometry(0.42, 1).translate(0, 0.76, 0),
         new T.CylinderGeometry(0.04, 0.06, 0.6, 8).translate(0, 0.3, 0),
       ]
-    case 'arrow':
-      return [extrude(arrow)]
-    case 'wind':
-      return [-1, 0, 1].map((i) =>
-        extrude(arrow)
-          .scale(0.34, 1, i ? 0.78 : 1)
-          .translate(0.4 * i, 0, 0),
-      )
-    case 'storm':
-      return [extrude(bolt)]
-    case 'compass':
-      return [extrude(compass)]
     case 'image':
       return [new T.PlaneGeometry().rotateX(-Math.PI / 2)]
     case 'tower':
@@ -138,7 +105,7 @@ function illustration(item: Item, group: T.Group, colour: string, media: Media, 
     const line = new T.Line(geometry, stroke)
     line.computeLineDistances()
     group.add(line)
-    if (kind === 'area' && item.fill) group.add(new T.Mesh(extrude(points), material(colour, opacity)))
+    if (kind === 'area' && item.fill) group.add(new T.Mesh(extrude([points]), material(colour, opacity)))
   } else if (kind === 'model' && item.asset) {
     const model = media.get(item.asset)?.model
     if (model) group.add(instance(model, item, p, media))
@@ -169,7 +136,7 @@ function illustration(item: Item, group: T.Group, colour: string, media: Media, 
 }
 
 const unitScale = (value: number, source: number) => (source > 0.000001 ? value / source : 1)
-const transformKeys = new Set<keyof Item>(['x', 'z', 'y', 'angle', 'name', 'note', 'locked', 'speed'])
+const transformKeys = new Set<keyof Item>(['x', 'z', 'y', 'angle', 'name', 'note', 'caption', 'locked', 'speed'])
 /** Moving an imported model never rebuilds its geometry, textures or masks. */
 export function reposition(root: T.Group, source: Item, p: Project, sample: Sample) {
   const old: Item = root.userData.source

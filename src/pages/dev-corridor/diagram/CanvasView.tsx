@@ -208,7 +208,7 @@ export function CanvasView({ d }: { d: Diagram }) {
   } = d
   const [initial] = useState(d.camera)
   const [problem, setProblem] = useState('')
-  const [projection, perspective] = useState(initial?.perspective ?? false)
+  const [projection, setProjection] = useState(false)
   const { data, photo, loading } = source
   const { media, pending } = assets
   const [shown, rememberSite] = useState({ site: p.site, radius: p.radius, credit: data.source })
@@ -220,7 +220,14 @@ export function CanvasView({ d }: { d: Diagram }) {
   useLayoutEffect(() => {
     if (!canvas || !overlay.current) return
     try {
-      const v = new DiagramViewer(canvas, overlay.current, (m) => scale.current?.(m), setProblem, initial)
+      const v = new DiagramViewer(
+        canvas,
+        overlay.current,
+        (m) => scale.current?.(m),
+        setProblem,
+        initial,
+        setProjection,
+      )
       viewerRef.current = v
       setFlat(v.flat)
       return () => {
@@ -241,7 +248,7 @@ export function CanvasView({ d }: { d: Diagram }) {
       const opened = v.model.frame ? v.model.frame.p.site !== p.site : !initial
       v.set({ p, data, photo, media, draft, selected, area: tool === 'area', animate }, orbit)
       if (p.camera && opened) v.setPose(p.camera)
-      perspective(v.getPose().perspective)
+      setProjection(v.getPose().perspective)
       setProblem('')
       setReady(true)
     } catch (err) {
@@ -287,7 +294,6 @@ export function CanvasView({ d }: { d: Diagram }) {
   function action(key: CameraAction) {
     d.spin(false)
     viewerRef.current?.action(key)
-    perspective(viewerRef.current?.getPose().perspective ?? false)
   }
   const note =
     problem ||

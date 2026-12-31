@@ -347,6 +347,37 @@ export function drawSky(frame: CanvasFrame) {
   c.restore()
 }
 
+export function drawCaption(
+  c: CanvasRenderingContext2D,
+  item: Item,
+  [x, y]: XY,
+  style: Project['style'],
+  units: number,
+) {
+  const k = units * style.text
+  c.save()
+  c.translate(x, y)
+  c.scale(k, k)
+  c.globalAlpha = item.opacity
+  c.font = '600 11px system-ui'
+  c.textBaseline = 'middle'
+  const width = Math.min(c.measureText(item.name).width, 225)
+  c.beginPath()
+  c.roundRect(-width / 2 - 13, -29, width + 26, 21, 4)
+  c.fillStyle = style.ink.paper + 'f2'
+  c.fill()
+  c.strokeStyle = style.ink.text + '4d'
+  c.lineWidth = 0.8
+  c.stroke()
+  c.beginPath()
+  c.arc(-width / 2 - 5, -18.5, 3, 0, Math.PI * 2)
+  c.fillStyle = item.colour
+  c.fill()
+  c.textAlign = 'left'
+  c.fillStyle = style.ink.text
+  c.fillText(item.name, -width / 2 + 3, -18, 225)
+  c.restore()
+}
 export function drawNote(
   c: CanvasRenderingContext2D,
   item: Item,

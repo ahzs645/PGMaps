@@ -26,7 +26,7 @@ import {
   type SavedStyle,
   type Clock,
 } from './model'
-import { copies, createItem, drawnItem, nextId, sizeLimit, withTurbine } from './items'
+import { copies, createItem, drawnItem, nextId, replaceItem, sizeLimit, withTurbine } from './items'
 import { inkKeys, preset } from './palettes'
 import { editSurface, type Part } from './materials'
 import { geographic, localPoint } from './site'
@@ -382,21 +382,9 @@ export function useDiagram() {
   }
   function insert(kind: Kind, replace = false) {
     const next = createItem(p, kind, group.id, nextId())
-    if (replace && picked.length === 1 && item) {
-      modify({
-        ...next,
-        id: item.id,
-        name: next.name,
-        x: item.x,
-        y: item.y,
-        z: item.z,
-        angle: item.angle,
-        group: item.group,
-        w: item.w,
-        h: item.h,
-        d: item.d,
-      })
-    } else add([next])
+    if (replace && picked.length === 1 && item)
+      change((old) => updateItems(old, [item.id], (previous) => replaceItem(previous, next)))
+    else add([next])
   }
   function duplicate() {
     add(copies(p, ids, p.radius * 0.045))

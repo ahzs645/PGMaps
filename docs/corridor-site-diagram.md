@@ -31,11 +31,17 @@ For a link to a starting site, use [longitude first in the URL](/dev/site-diagra
 | Context | Building, tree, street, water and park visibility, dimensions and colours. Click a building for height, use, colour and a custom legend label. Hide features, restore the last or all, and reset individual changes. Prince George adds zoning, floodplain, utility mains and street lights. |
 | Sun & shadow | Automatic site time or a manual offset and DST, date, local minute, monthly path colours and dates, compass, dome, linework, hourly markers, separate ground and face shadows, intensity and quality. |
 | Climate & wind | Two winds, speed in m/s, direction **from**, temperature, humidity, arrow colours, scale and motion. Convert arrows to editable objects. An optional current estimate requires a second click to apply. |
-| Objects | Search symbols, insert five basic solids or six Corridor models, draw lines and areas, import media, add labels and apply motion. Move, rotate, scale, duplicate or replace a symbol. Edit visibility and materials per model surface. Link a material across objects, unlink a copy, apply UV mapping or masks, or purge unused materials. |
+| Objects | Search 20 symbols, insert five basic solids or six Corridor models, draw lines and areas, import media, add labels and apply motion. Move, rotate, scale, duplicate or replace a symbol. Edit visibility and materials per model surface. Link a material across objects, unlink a copy, apply UV mapping or masks, or purge unused materials. |
 | Layers and Views | Select, lock, hide or isolate object layers. Switch context and analysis overlays. Save, rename, update and remove camera positions. |
 | Settings | Metres or feet, global scale, text, background image, notes, placement and defaults. Use the style library to save, load or reset selected groups of settings. |
 
 Right-click the picture, use **Diagram actions**, or focus the canvas and press **Shift+F10**. The choices follow the selected feature. Shift-click selects multiple objects. Ctrl or ⌘ while dragging duplicates. Enter finishes a drawing, Escape cancels, and Delete removes the selection or hides a mapped feature. Ctrl or ⌘ with K searches tools, objects, views, layers and palettes. Use Z with the same modifier to undo, Shift+Z to redo, and S for project files.
+
+### Label a site
+
+In **Objects**, search for **Location pin**. Add it and click the site to position it. Change **Object name** and press Enter. **Show name on diagram** places the label by the pin, while **List in notes** adds a colour key to the legend. You can use either choice on other objects too. Labels follow objects when you move them.
+
+Search for **Wind** to find parallel arrows, flowing air and a vortex. The arrows and view cone start facing local north. Adjust **Rotation** to point them toward a path or vista. **Replace selected symbol** keeps the placement, layer and custom name. The dimensions of a drawn line or area are reset when replacing it with a symbol.
 
 ## Saving, privacy and offline use
 
@@ -52,7 +58,7 @@ Right-click the picture, use **Diagram actions**, or focus the canvas and press 
 | PNG, JPEG or PDF | Current picture, a sequence of up to 12 local times, a nine-frame seasonal comparison, three combined shadow passes at 30% each, or a four-part sheet covering land use, access, climate and landscape. Batch months create individual files in a ZIP or pages in a single PDF. |
 | Video | Orbit, daylight progression and object motion. Keep the tab visible. The browser selects MP4 or WebM. Preparing frames first uses more memory and can help on a slow device. |
 | GLB, OBJ with MTL, STL | Local metre geometry with selected layers. GLB and OBJ are Y-up. STL is Z-up and also supports scaled print millimetres. GLB can include a vector plan texture. Check the mesh in a slicer before printing. |
-| DXF | East, north and elevation in local metres. Includes selected site linework, roof and base outlines, and extents for symbols and models. |
+| DXF | East, north and elevation in local metres. Includes selected site linework, roof and base outlines, planar symbol outlines and the bounds of solid objects. |
 
 Geometry exports omit background photographs, provider imagery, text, animated vehicles and camera rotation. Height overrides and exaggeration affect the geometry. The terrain, shadows, street widths, building classifications and tree sizes support design studies. Confirm heights, property boundaries and services independently for engineering decisions.
 

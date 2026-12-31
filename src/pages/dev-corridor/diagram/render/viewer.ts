@@ -61,14 +61,14 @@ export class DiagramViewer {
   private readonly scale: (m: number) => void
   private readonly report: (message: string) => void
   private capturing = false
-  private readonly onFrame?: (time: number) => void
+  private readonly setProjection: (perspective: boolean) => void
   constructor(
     canvas: HTMLCanvasElement,
     overlay: HTMLCanvasElement,
     scale: (m: number) => void,
     report: (message: string) => void,
     pose: Pose | null,
-    onFrame?: (time: number) => void,
+    setProjection: (perspective: boolean) => void,
   ) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
     this.flat = !gl
@@ -83,7 +83,7 @@ export class DiagramViewer {
       if (!this.base) throw Error('The browser could not create a drawing surface.')
     }
     this.overlay = overlay.getContext('2d')!
-    this.onFrame = onFrame
+    this.setProjection = setProjection
     this.report = report
     this.scale = scale
     this.first = pose ?? undefined
@@ -149,7 +149,9 @@ export class DiagramViewer {
           target: [pose.target[0], 0, pose.target[2]] as Pose['target'],
         }
       : pose
-    this.camera = view.perspective ? this.perspective : this.orthographic
+    const next = view.perspective ? this.perspective : this.orthographic
+    if (this.camera !== next) this.setProjection(view.perspective)
+    this.camera = next
     this.controls.object = this.camera
     this.controls.target.set(...view.target)
     const fit = span(this.width, this.height, this.radius)
@@ -301,7 +303,6 @@ export class DiagramViewer {
     overlay.clearRect(0, 0, width, height)
     model.overlay(overlay, width, height, project, this.elapsed, 1)
     this.scale(1 / (span(width, height, this.radius) * this.getPose().zoom))
-    this.onFrame?.(time)
     if (running) this.loop.request()
   }
   /** Render a batch at a fixed resolution and release the output buffer as soon as it finishes. */
