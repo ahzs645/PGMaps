@@ -213,7 +213,7 @@ export async function runRestoration(
   )
   const read = performance.now()
   onProgress?.({ stage: 'terrain', file: '', done: scanned, total })
-  const { terrain, filled, observed, ground: groundCount } = ground.finish()
+  const { terrain, confidence, filled, observed, ground: groundCount } = ground.finish()
   const slope = slopeRaster(terrain)
   const gridded = performance.now()
   const times = { ground: read - start, terrain: gridded - read }
@@ -223,7 +223,7 @@ export async function runRestoration(
       mode: 'terrain',
       options: products.options,
       counts: { read: points, accepted: points - excluded, excluded, ground: groundCount, filled, observed },
-      rasters: { terrain, slope },
+      rasters: { terrain, slope, confidence },
       timingsMs: { ...times, total: gridded - start },
     }
   const metrics = metricsAccumulator(terrain, products.density, products.mean)
@@ -232,13 +232,13 @@ export async function runRestoration(
     const height = metrics.add(point)
     if (accepted(point)) structure.add(point.x, point.y, height, point.classification, point.first)
   })
-  const rasters = { terrain, slope, ...metrics.finish(), ...structure.finish() }
+  const rasters = { terrain, slope, confidence, ...metrics.finish(), ...structure.finish() }
   const end = performance.now()
   return {
     ...details,
     mode: 'restoration',
     options: products.options,
-    counts: { ...metrics.counts, filled },
+    counts: { ...metrics.counts, filled, observed },
     rasters,
     timingsMs: { ...times, metrics: end - gridded, total: end - start },
   }

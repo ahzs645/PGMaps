@@ -124,9 +124,12 @@ export function processingRecommendation({ evidence, scope, region }: SurveyRevi
   const original = evidence.format === 'las' || evidence.format === 'laz'
   const sample = evidence.sourceHash === SAMPLE_HASH && evidence.crs === 'EPSG:3157'
   if (goal === 'terrain') {
+    plan.steps.push(
+      'With the original classified LAS or LAZ in metres, choose Terrain and slope only in LiDAR road restoration. Inspect measured, interpolated and missing cells before opening the DEM in Terrain & watersheds.',
+    )
     if (sample)
       plan.steps.push(
-        'Compare the published 1 m ground grid with the Rust rs_tile ground TIN from the original sheet. Check gaps in each grid separately.',
+        'Compare the published 1 m ground grid with the Rust rs_tile ground TIN from the original sheet. Use bare-earth.tif from rs_to_tif.py --split for drainage. Check gaps in each grid separately.',
       )
     plan.steps.push(
       'For Whitebox slope and hillshade use the original projected DEM. For drainage, fill a separate copy and check D8 outlets and gaps.',

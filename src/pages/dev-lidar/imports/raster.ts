@@ -1,6 +1,10 @@
 import { addDecoder, BaseDecoder, fromArrayBuffer } from 'geotiff'
 import { registerGeoTiffDecoders, type GeoTiffRegistry } from '@/lib/geotiff/decoders'
 import proj4 from 'proj4'
+import { isMetricCrs } from '@/lib/geo/projectedCrs'
+import { terrainGridIssue } from '@/lib/lidar/terrainGrid'
+import { GROUND_CLASSES, GROUND_COLORS } from '@/lib/lidar/groundClasses'
+import { hexRgb } from '@/lib/rasterSources/style'
 import { definition, geographic } from './coordinates'
 import { LIMITS, checkAborted, type RasterLayer } from './types'
 
@@ -67,18 +71,43 @@ export async function rasterData(original: ArrayBuffer, override = 'auto', signa
     declaredNoData !== null && image.getSampleFormat(0) === 3 && image.getBitsPerSample(0) === 32
       ? Math.fround(declaredNoData)
       : declaredNoData
+  const metadata = image.getGDALMetadata(0)
+  const description = metadata?.DESCRIPTION?.trim() ?? ''
+  let confidence =
+    (description === 'Ground support' && GROUND_CLASSES.every((name, i) => metadata?.['class_' + (i + 1)] === name)) ||
+    (description.startsWith('Terrain confidence.') && metadata?.UNITTYPE === 'class')
   let minimum = Infinity,
     maximum = -Infinity,
     valid = 0
   for (const v of values)
     if (Number.isFinite(v) && v !== noData) {
+      if (confidence && (!Number.isInteger(v) || v < 1 || v > 3)) confidence = false
       minimum = Math.min(minimum, v)
       maximum = Math.max(maximum, v)
       valid++
     }
   if (!valid) throw Error('GeoTIFF contains only NoData cells')
+  // Only a declared, projected bare-earth grid can be passed directly to Whitebox.
+  // The receiver verifies the file again, including its cell size, orientation and units.
+  let lidarProduct: RasterLayer['lidarProduct']
+  if (confidence) lidarProduct = 'confidence'
+  else if (description === 'CHM') lidarProduct = 'height'
+  else if (
+    (description === 'BEM' || description.startsWith('Ground elevation.')) &&
+    projected !== undefined &&
+    isMetricCrs(projected) &&
+    model !== 2 &&
+    !matrix &&
+    resolution[0] === -resolution[1] &&
+    !terrainGridIssue(width, height, resolution[0]) &&
+    (!metadata?.UNITTYPE || /^(m|metres?|meters?)$/i.test(metadata.UNITTYPE)) &&
+    (!keys.VerticalUnitsGeoKey || keys.VerticalUnitsGeoKey === 9001) &&
+    (!keys.ProjLinearUnitsGeoKey || keys.ProjLinearUnitsGeoKey === 9001)
+  )
+    lidarProduct = 'terrain'
   return {
     kind: 'raster' as const,
+    lidarProduct,
     crs,
     width,
     height,
@@ -120,6 +149,7 @@ export function rasterColour(value: number, min: number, max: number): [number, 
     f = t * 4 - i
   return [...stops[i].map((v, j) => Math.round(v + f * (stops[i + 1][j] - v))), 255] as [number, number, number, number]
 }
+const GROUND_RGBA = GROUND_COLORS.map((color) => [...hexRgb(color), 255])
 export function rasterPreview(layer: RasterLayer) {
   const scale = Math.min(1, 1024 / Math.max(layer.width, layer.height)),
     width = Math.max(1, Math.round(layer.width * scale)),
@@ -138,7 +168,12 @@ export function rasterPreview(layer: RasterLayer) {
             Math.min(layer.width - 1, Math.floor(x / scale))
         ]
       if (Number.isFinite(value) && value !== layer.noData)
-        image.data.set(rasterColour(value, layer.minimum, layer.maximum), (y * width + x) * 4)
+        image.data.set(
+          layer.lidarProduct === 'confidence'
+            ? GROUND_RGBA[value - 1]
+            : rasterColour(value, layer.minimum, layer.maximum),
+          (y * width + x) * 4,
+        )
     }
   context.putImageData(image, 0, 0)
   const b = layer.nativeBounds,

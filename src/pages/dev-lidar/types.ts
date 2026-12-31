@@ -1,6 +1,6 @@
 type StandardRaster = 'height' | 'terrain' | 'slope' | 'cover' | 'crowns' | 'support'
 export type RasterKey = StandardRaster | 'confidence'
-export const GROUND_CLASSES = ['Measured', 'Interpolated', 'Missing'] as const
+export { GROUND_CLASSES } from '@/lib/lidar/groundClasses'
 export interface RasterPreview {
   file: string
   title: string

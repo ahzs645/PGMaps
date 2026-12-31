@@ -38,6 +38,8 @@ export interface VectorLayer extends LayerBase {
 }
 export interface RasterLayer extends LayerBase {
   kind: 'raster'
+  /** Recognized from band metadata when reading the source, never from its name. */
+  lidarProduct?: 'confidence' | 'terrain' | 'height'
   width: number
   height: number
   nativeBounds: Bounds

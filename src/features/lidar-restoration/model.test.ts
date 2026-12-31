@@ -105,6 +105,25 @@ describe('restoration metric definitions', () => {
     expect(filled).toBe(0)
     expect(Number.isNaN(groundAt(terrain, 15.5, 15.5))).toBe(true)
   })
+  it('preserves measured zero, interpolated zero and gaps separately, excluding withheld returns', () => {
+    const grid = { west: 0, north: 2, width: 5, height: 2, cellM: 1 }
+    const a = groundAccumulator(grid)
+    for (const [x, y] of [
+      [0.5, 1.5],
+      [1.5, 1.5],
+      [0.5, 0.5],
+      [0.5, 0.5],
+    ])
+      a.add({ ...point(-100, 2), x, y })
+    a.add({ ...point(0, 2), x: 1.5, withheld: true })
+    a.add({ ...point(0, 1), x: 4.5 })
+    const { terrain, confidence, observed, ground, filled } = a.finish()
+    expect({ ground, observed, filled }).toEqual({ ground: 4, observed: 3, filled: 1 })
+    expect([...confidence.values]).toEqual([1, 1, 3, 3, 3, 1, 2, 3, 3, 3])
+    expect(terrain.values[0]).toBe(0)
+    expect(terrain.values[6]).toBe(0)
+    expect(terrain.values[9]).toBeNaN()
+  })
   it('returns Horn percent slope for an analytic inclined plane', () => {
     const g: Raster = {
       west: 0,
@@ -145,13 +164,23 @@ describe('complete local-file run and reusable GIS products', () => {
     const all = await runRestoration([input], DEFAULT_OPTIONS, noLaz)
     const updates: Progress[] = []
     const r = await runRestoration([input], { terrainOnly: true, terrainCellM: 1 }, noLaz, (p) => updates.push(p))
-    expect(r.rasters).toEqual({ terrain: all.rasters.terrain, slope: all.rasters.slope })
+    expect(r.rasters).toEqual({
+      terrain: all.rasters.terrain,
+      slope: all.rasters.slope,
+      confidence: all.rasters.confidence,
+    })
     expect(r.counts).toEqual({ read: 80, accepted: 80, excluded: 0, ground: 16, observed: 16, filled: 0 })
     expect(updates.at(-1)).toMatchObject({ done: 80, total: 80, stage: 'terrain' })
     expect(updates.some((p) => p.stage === 'metrics')).toBe(false)
     expect(() => rasterGeoTiff(r, 'vegetation')).toThrow(/restoration/)
     const zip = await JSZip.loadAsync(await (await restorationZip(r)).arrayBuffer())
-    expect(Object.keys(zip.files).sort()).toEqual(['manifest.json', 'slope.tif', 'terrain.tif'])
+    expect(Object.keys(zip.files).sort()).toEqual(['confidence.tif', 'manifest.json', 'slope.tif', 'terrain.tif'])
+    const classes = await (await fromArrayBuffer(await zip.file('confidence.tif')!.async('arraybuffer'))).getImage()
+    expect(classes.getGeoKeys().VerticalCSTypeGeoKey).toBeUndefined()
+    expect(classes.getGeoKeys().ProjectedCSTypeGeoKey).toBe(3157)
+    expect(classes.getGDALNoData()).toBe(0)
+    expect(classes.getBitsPerSample()).toBe(8)
+    expect([...(await classes.readRasters({ interleave: true }))]).toEqual(Array(16).fill(1))
     expect(JSON.parse(await zip.file('manifest.json')!.async('string'))).toMatchObject({ mode: 'terrain', passes: 1 })
   })
   it('enforces separate terrain and full restoration grid limits', async () => {
@@ -177,7 +206,22 @@ describe('complete local-file run and reusable GIS products', () => {
   )
   it('generates all products without thinning', async () => {
     const r = await run()
-    expect(r.counts).toEqual({ read: 80, accepted: 80, excluded: 0, normalized: 80, ground: 16, filled: 0 })
+    expect(r.counts).toEqual({
+      read: 80,
+      accepted: 80,
+      excluded: 0,
+      normalized: 80,
+      ground: 16,
+      observed: 16,
+      filled: 0,
+    })
+    expect(restorationManifest(r).products.confidence).toMatchObject({
+      classes: [
+        { value: 1, label: 'Measured', cells: 16 },
+        { value: 2, label: 'Interpolated', cells: 0 },
+        { value: 3, label: 'Missing', cells: 0 },
+      ],
+    })
     expect([...r.rasters.vegetation.values]).toEqual([3, 3, 3, 3])
     expect([...r.rasters.meanHeight.values]).toEqual([11])
     expect([...r.rasters.pemEligible.values]).toEqual([64])
@@ -257,11 +301,11 @@ describe('complete local-file run and reusable GIS products', () => {
     const fractional = await (await fromArrayBuffer(rasterGeoTiff(r, 'meanHeight'))).getImage()
     expect([...(await fractional.readRasters({ interleave: true }))]).toEqual([3.125])
   })
-  it('exports all ten rasters and a reproducible manifest in a GIS ZIP', async () => {
+  it('exports all restoration and confidence rasters and a reproducible manifest in a GIS ZIP', async () => {
     const result = await run(),
       blob = await restorationZip(result),
       zip = await JSZip.loadAsync(await blob.arrayBuffer())
-    expect(Object.keys(zip.files)).toHaveLength(18)
+    expect(Object.keys(zip.files)).toHaveLength(19)
     expect(JSON.parse(await zip.file('manifest.json')!.async('string')).counts.read).toBe(80)
   })
   it('writes closed WGS84 mean-height cell polygons and bounds their number', async () => {

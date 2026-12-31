@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { encode } from 'fast-png'
 import { restorationLas } from '../fixtures/restoration'
+import { writeGeoTiff } from '../../src/lib/geotiff/writeGeoTiff'
 
 test.use({
   serviceWorkers: 'block',
@@ -28,6 +29,52 @@ async function open(page: Page) {
 }
 const imports = (page: Page) => page.getByLabel('Import LiDAR or processed layers')
 const status = (page: Page) => page.locator('p[role="status"]').first()
+
+test('uses band metadata for terrain confidence and sends only bare earth to Whitebox', async ({ page }) => {
+  const errors = await open(page)
+  const next = page.getByRole('button', { name: 'Open DEM in Terrain & watersheds' })
+  const load = async (name: string, description: string, values: Float32Array | Uint8Array) => {
+    const bytes = writeGeoTiff(
+      {
+        width: 8,
+        height: 8,
+        cellX: 1,
+        cellY: 1,
+        west: 512000,
+        north: 5971000,
+        epsg: 3157,
+        values,
+        description,
+        unit: values instanceof Uint8Array ? 'class' : 'm',
+      },
+      { codec: 'deflate' },
+    )
+    await imports(page).setInputFiles({ name, mimeType: 'image/tiff', buffer: Buffer.from(bytes) })
+    await expect(status(page)).toHaveText(name + ': imported.')
+    await page.getByRole('button', { name, exact: true }).click()
+  }
+  await load('bare-earth.tif', 'CHM', new Float32Array(64).fill(9))
+  await expect(page.getByText(/Canopy height above ground/)).toBeVisible()
+  await expect(next).toHaveCount(0)
+  await load(
+    'cells.tif',
+    'Terrain confidence. Ground classes',
+    Uint8Array.from({ length: 64 }, (_, i) => 1 + (i % 3)),
+  )
+  for (const label of ['Measured', 'Interpolated', 'Missing'])
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
+  await expect(next).toHaveCount(0)
+  await load(
+    'rust.tif',
+    'BEM',
+    Float32Array.from({ length: 64 }, (_, i) => 300 - i),
+  )
+  await next.click()
+  await expect(page).toHaveURL(/\/dev\/lidar\/terrain\/?\?source=import/)
+  await expect(page.getByRole('button', { name: 'Run Whitebox' })).toBeEnabled({ timeout: 60_000 })
+  await expect(page.getByText(/rust\.tif/).first()).toBeVisible()
+  expect(errors).toEqual([])
+})
 
 test('GeoLibre panel exposes no unguarded file or URL loader', async ({ page }) => {
   const errors = await open(page)

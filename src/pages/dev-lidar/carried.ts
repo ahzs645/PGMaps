@@ -27,6 +27,7 @@ import { regionalValues, type RegionalLayer } from './regional/layers'
 import { treePointVertices, type PointAppearance } from './treePointLayer'
 import type { TreeCrop } from './treeIsolation'
 import { GROUND_CLASSES, type AnalysisSummary, type RasterKey } from './types'
+import { GROUND_COLORS } from '@/lib/lidar/groundClasses'
 
 /**
  * What an imported grid measures, from its name and its values: a file says nothing of it itself. Unsure, it says
@@ -49,12 +50,18 @@ export function measureOf(name: string, minimum: number, maximum: number): { qua
 export function importedGrid(layer: RasterLayer): CarriedGrid {
   return {
     ...gridOnCrs(Number(layer.source.crs.replace('EPSG:', '')), layer.nativeBounds, layer.width, layer.height),
-    ...measureOf(layer.name, layer.minimum, layer.maximum),
+    ...(layer.lidarProduct === 'confidence' ? {} : measureOf(layer.name, layer.minimum, layer.maximum)),
     id: layer.id,
     label: layer.name.replace(/\.tiff?(\.gz)?$/i, ''),
     layers: [`import-${layer.id}-raster`],
     opacity: layer.opacity,
-    style: { kind: 'ramp', min: layer.minimum, max: layer.maximum, colors: RASTER_RAMP_HEX },
+    style:
+      layer.lidarProduct === 'confidence'
+        ? {
+            kind: 'categories',
+            categories: GROUND_CLASSES.map((label, i) => ({ value: i + 1, label, color: GROUND_COLORS[i] })),
+          }
+        : { kind: 'ramp', min: layer.minimum, max: layer.maximum, colors: RASTER_RAMP_HEX },
     read: () => layer,
   }
 }

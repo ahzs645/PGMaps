@@ -3,6 +3,7 @@ import { COVERAGE_LINK_PARAMS } from '@/lib/lidar/coverageLink'
 import { ANALYSIS_MODES, type AnalysisMode } from './analysisWorkflows'
 
 export const LIDAR_BASE = '/dev/lidar/'
+export const isTerrainHandoff = (source: string | null) => source === 'restoration' || source === 'import'
 export type LidarToolId =
   | 'coverage'
   | 'canopy'
@@ -195,7 +196,8 @@ export function resolveLidarRoute(pathname: string, search: string) {
     const stock = params.get('stock')
     if (stock === 'biomass' || stock === 'carbon') canonical += '&stock=' + stock
   }
-  if (tool?.id === 'terrain' && params.get('source') === 'restoration') canonical += '?source=restoration'
+  const source = params.get('source')
+  if (tool?.id === 'terrain' && isTerrainHandoff(source)) canonical += '?source=' + source
   if (tool?.id === 'inventory' && params.get('stems') === '1' && !canonical.includes('stock='))
     canonical += (canonical.includes('?') ? '&' : '?') + 'stems=1'
   if (tool?.id === 'forsite') {

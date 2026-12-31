@@ -7,6 +7,7 @@ import 'maplibre-gl-lidar/style.css'
 import type { Basemap } from '../basemaps'
 import { useLidarTerrain3dOn } from '../lidarFrame'
 import { rasterPreview, rasterValue } from './raster'
+import { GROUND_CLASSES } from '@/lib/lidar/groundClasses'
 import { featureName } from './vector'
 import { hideNativeLoadSection } from './las'
 import { loadPointSource, POINT_BUDGET } from './pointSource'
@@ -142,9 +143,13 @@ export function ImportMap(props: Props) {
         const l = latest.current.session.layers.find((l) => l.id === latest.current.selected)
         if (l?.kind === 'raster' && l.visible) {
           const value = rasterValue(l, event.lngLat.lng, event.lngLat.lat)
-          latest.current.onSample(
-            l.name + ': ' + (value === null ? 'NoData / outside extent' : String(value)) + ' · native cell value',
-          )
+          const reading =
+            value === null
+              ? 'NoData / outside extent'
+              : l.lidarProduct === 'confidence'
+                ? GROUND_CLASSES[value - 1] + ' ground (' + value + ')'
+                : String(value)
+          latest.current.onSample(l.name + ': ' + reading + ' · native cell value')
         }
       }
     })

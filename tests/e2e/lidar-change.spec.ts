@@ -145,6 +145,8 @@ test('terrain, timeline, camera link and site entry keep both WebGL contexts', a
   await expect(map.getByText('Trees · 2018 LiDAR')).toBeVisible()
   await expect(map.getByText('Trees · 2021 LiDAR')).toBeVisible()
   const track = page.getByRole('slider', { name: 'Observation date' })
+  // The new camera can show both surveys before the landscape's date selection commits.
+  await expect(track).toHaveAttribute('aria-valuetext', /10 Jul 2020/)
   await track.press('Home')
   await expectSelected(page.getByLabel('Left imagery'), '2018')
   await choose(page.getByLabel('Left imagery'), '2021-09-21')

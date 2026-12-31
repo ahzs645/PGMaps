@@ -3,7 +3,9 @@ import type { MapMouseEvent } from 'maplibre-gl'
 import proj4 from 'proj4'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapImageLayer, type MapQuadCoordinates } from '@/components/ui/map-layers'
-import { MapGradientLegendItem, MapLegendPanel, MapOverlay } from '@/components/ui/map-panels'
+import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapOverlay } from '@/components/ui/map-panels'
+import { GROUND_CLASSES, GROUND_COLORS } from '@/lib/lidar/groundClasses'
+import { hexRgb } from '@/lib/rasterSources/style'
 import {
   IMAGERY_BASEMAPS,
   MapBasemapControl,
@@ -20,6 +22,7 @@ import { projectionDefinition, rasterCorners, rasterStats } from './outputs'
 const RAMP_LOW = [240, 248, 210] as const
 const RAMP_HIGH = [20, 138, 50] as const
 const RAMP_COLORS = [RAMP_LOW, RAMP_HIGH].map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`)
+const GROUND_RGB = GROUND_COLORS.map(hexRgb)
 
 function RasterLayer({
   result,
@@ -34,9 +37,9 @@ function RasterLayer({
   const [picked, setPicked] = useState<{ product: Product; text: string } | null>(null)
   const g = analysisRaster(result, product)
   const preview = useMemo(() => {
-    const stats = rasterStats(g),
-      min = stats.min ?? 0,
-      max = stats.max ?? 1
+    const stats = product === 'confidence' ? null : rasterStats(g)
+    const min = stats?.min ?? 0,
+      max = stats?.max ?? 1
     const canvas = document.createElement('canvas')
     // MapLibre 5 requests mipmaps for square power-of-two image textures when
     // nearest resampling is selected, but ImageSource creates no mipmaps. One
@@ -56,16 +59,19 @@ function RasterLayer({
       for (let col = 0; col < width; col++) {
         const v = g.values[start + Math.floor(((col + 0.5) * g.width) / width)]
         if (!Number.isFinite(v)) continue
-        const t = Math.max(0, Math.min(1, (v - min) / (max - min || 1)))
         const pixel = 4 * (row * canvas.width + col)
-        for (let band = 0; band < 3; band++)
-          pixels.data[pixel + band] = Math.round(RAMP_LOW[band] + (RAMP_HIGH[band] - RAMP_LOW[band]) * t)
+        if (product === 'confidence') pixels.data.set(GROUND_RGB[v - 1], pixel)
+        else {
+          const t = Math.max(0, Math.min(1, (v - min) / (max - min || 1)))
+          for (let band = 0; band < 3; band++)
+            pixels.data[pixel + band] = Math.round(RAMP_LOW[band] + (RAMP_HIGH[band] - RAMP_LOW[band]) * t)
+        }
         pixels.data[pixel + 3] = 230
       }
     }
     context.putImageData(pixels, 0, 0)
     return { url: canvas.toDataURL(), stats, width: g.width * (canvas.width / width) }
-  }, [g])
+  }, [g, product])
   const coordinates = rasterCorners({ ...g, width: preview.width }, result.epsg) as MapQuadCoordinates
   useEffect(() => {
     if (!map || !isLoaded) return
@@ -86,12 +92,16 @@ function RasterLayer({
       const [x, y] = projection.forward(coordinate)
       const i = indexAt(g, x, y),
         value = g.values[i]
+      const reading =
+        product === 'confidence'
+          ? GROUND_CLASSES[value - 1] + ' ground'
+          : value?.toFixed(3) + ' ' + PRODUCTS[product].unit
       setPicked({
         product,
         text:
           i < 0 || !Number.isFinite(value)
             ? 'NoData at this location'
-            : `${value.toFixed(3)} ${PRODUCTS[product].unit} · cell ${(i % g.width) + 1}, ${Math.floor(i / g.width) + 1}`,
+            : `${reading} · cell ${(i % g.width) + 1}, ${Math.floor(i / g.width) + 1}`,
       })
     }
     map.on('click', click)
@@ -119,12 +129,21 @@ function RasterLayer({
         defaultCollapsed="mobile"
         aria-label="Raster legend"
       >
-        <MapGradientLegendItem
-          colors={RAMP_COLORS}
-          minLabel={preview.stats.min === null ? 'NoData' : `${preview.stats.min.toFixed(2)} ${unit}`}
-          maxLabel={preview.stats.max === null ? 'NoData' : `${preview.stats.max.toFixed(2)} ${unit}`}
-        />
-        <p className="mt-2 text-xs text-muted-foreground">Transparent = NoData. Click for a source cell value.</p>
+        {preview.stats ? (
+          <MapGradientLegendItem
+            colors={RAMP_COLORS}
+            minLabel={preview.stats.min === null ? 'NoData' : `${preview.stats.min.toFixed(2)} ${unit}`}
+            maxLabel={preview.stats.max === null ? 'NoData' : `${preview.stats.max.toFixed(2)} ${unit}`}
+          />
+        ) : (
+          GROUND_CLASSES.map((name, i) => (
+            <LegendItem key={name} label={name} color={GROUND_COLORS[i]} swatchShape="square" />
+          ))
+        )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          {product === 'confidence' ? 'Includes grid margins. ' : 'Transparent = NoData. '}Click for a source cell
+          value.
+        </p>
         <p role="status" className="mt-1 text-xs">
           {picked?.product === product ? picked.text : ''}
         </p>

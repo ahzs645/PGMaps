@@ -28,6 +28,10 @@ const summary = {
 it('distinguishes measured, filled and unsupported terrain, including the earlier rounded-only manifest', () => {
   const s = publishedSurvey(summary).evidence
   expect(s.acquired).toBe('2024-07-13')
+  const steps = processingRecommendation(publishedSurvey(summary), 'terrain').steps.join(' ')
+  expect(steps).toContain('Terrain and slope only')
+  expect(steps).toContain('bare-earth.tif')
+  expect(steps).toContain('Terrain & watersheds')
   expect(s.coverage?.measured.percent).toBeCloseTo(63.28, 2)
   expect(s.coverage?.interpolated.percent).toBeCloseTo(36.48, 2)
   expect(s.coverage?.missing.cells).toBe(5556)

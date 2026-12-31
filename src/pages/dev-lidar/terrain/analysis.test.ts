@@ -62,9 +62,14 @@ describe('LiDAR terrain and watersheds', () => {
     expect(() => chooseOutlet(grid, grid.values, grid.origin)).toThrow(/valid ground/)
     expect(() => chooseOutlet(grid, grid.values, [0, 0])).toThrow(/valid ground/)
     await expect(readTerrain(await dem({ cellY: 1 }), false, null)).rejects.toThrow(/square/)
+    await expect(readTerrain(await dem({ cellX: 6, cellY: 6 }), false, null)).rejects.toThrow(/5 m/)
+    await expect(readTerrain(await dem({ width: 4 }), false, null)).rejects.toThrow(/five rows/)
     await expect(readTerrain(await dem({ epsg: 4326 }), false, null)).rejects.toThrow(/projected/)
     await expect(readTerrain(await dem({ unit: 'ft' }), false, null)).rejects.toThrow(/metres/)
     await expect(readTerrain(await dem({ description: 'Canopy height' }), false, null)).rejects.toThrow(/bare-earth/)
+    for (const description of ['CHM', 'Terrain confidence', 'Ground support'])
+      await expect(readTerrain(await dem({ description }), false, null)).rejects.toThrow(/bare-earth/)
+    expect((await readTerrain(await dem({ description: 'BEM' }), false, null)).info.valid).toBeGreaterThan(0)
     await expect(readTerrain(await dem({ values: new Float32Array(4096).fill(NaN) }), false, null)).rejects.toThrow(
       /no ground/,
     )

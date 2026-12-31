@@ -4,11 +4,12 @@ import type { SurveyGoal } from '@pgmaps/geo-toolkit/point-clouds/survey'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { CheckboxField, SelectField } from '@/components/ui/form-field'
-import { KeyValueRows, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
+import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
+import { GroundCoverageRows } from '@/components/dev/GroundCoverageRows'
 import { formatBytes, formatNumber } from '@/lib/format'
 import { useWebMCPTools } from '@/lib/webmcp'
 import { processingRecommendation, SURVEY_GOALS, surveyTools, type SurveyReview } from './survey'
-import { GROUND_CLASSES, type AnalysisSummary, type RasterKey } from './types'
+import type { AnalysisSummary, RasterKey } from './types'
 
 export function GroundConfidence({
   summary,
@@ -25,24 +26,7 @@ export function GroundConfidence({
     <SidebarSection title="Terrain confidence" subtitle="Ground evidence within the observed footprint">
       <div className="space-y-3">
         {coverage ? (
-          <KeyValueRows
-            variant="divided"
-            valueClassName="tabular-nums"
-            rows={[coverage.measured, coverage.interpolated, coverage.missing].map(({ cells, percent }, i) => ({
-              label: (
-                <span className="flex items-center gap-1.5">
-                  {layer && <MapSwatch color={layer.colors[i]} />}
-                  {GROUND_CLASSES[i]}
-                </span>
-              ),
-              value: (
-                <>
-                  {percent.toFixed(2)}%
-                  {cells !== null && <span className="text-muted-foreground"> · {formatNumber(cells)} cells</span>}
-                </>
-              ),
-            }))}
-          />
+          <GroundCoverageRows coverage={coverage} colors={layer?.colors} />
         ) : (
           <p className="text-xs">This product has no separate ground counts.</p>
         )}

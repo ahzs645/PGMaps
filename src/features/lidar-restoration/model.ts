@@ -2,7 +2,7 @@
 import type { PemStructureRasters } from './pemStructure'
 import { DEFAULT_LOCALE } from '@/lib/format'
 export const MAX_GRID_CELLS = 4_194_304
-// Terrain-only keeps two output bands, streaming one chunk of points at a time.
+// Two float bands and one byte per cell for confidence, streaming one chunk of points at a time.
 export const MAX_TERRAIN_CELLS = 12_000_000
 export const MAX_INPUT_BYTES = 768 * 1024 * 1024
 export const MAX_SOURCE_POINTS = 150_000_000
@@ -19,6 +19,20 @@ export interface Grid {
 }
 export interface Raster extends Grid {
   values: Float32Array
+}
+export interface ConfidenceRaster extends Grid {
+  values: Uint8Array
+}
+type TerrainRasters = Record<'terrain' | 'slope', Raster> & { confidence: ConfidenceRaster }
+interface GroundCounts {
+  read: number
+  accepted: number
+  excluded: number
+  /** Individual class 2 returns, including repeated hits on the same cell. */
+  ground: number
+  /** Distinct cells containing a class 2 return before interpolation. */
+  observed: number
+  filled: number
 }
 export interface RestorationOptions {
   terrainOnly?: false
@@ -97,14 +111,14 @@ interface RunDetails {
 export interface RestorationResult extends RunDetails {
   mode: 'restoration'
   options: RestorationOptions
-  rasters: Record<Product, Raster> & PemStructureRasters
-  counts: { read: number; accepted: number; excluded: number; normalized: number; ground: number; filled: number }
+  rasters: Record<Product, Raster> & TerrainRasters & PemStructureRasters
+  counts: GroundCounts & { normalized: number }
 }
 export interface TerrainResult extends RunDetails {
   mode: 'terrain'
   options: TerrainOptions
-  rasters: Record<'terrain' | 'slope', Raster>
-  counts: { read: number; accepted: number; excluded: number; ground: number; filled: number; observed: number }
+  rasters: TerrainRasters
+  counts: GroundCounts
 }
 export type AnalysisResult = RestorationResult | TerrainResult
 
@@ -162,8 +176,14 @@ export function groundAccumulator(grid: Grid) {
     finish() {
       if (!count.some((n) => n > 0))
         throw Error('No class 2 ground returns. Classify the cloud in GIS before importing it.')
-      let values = Float32Array.from(count, (n, i) => (n ? sum[i] / n : NaN)),
-        filled = 0
+      // Classify the entire requested rectangle, including empty margins. Preserve the
+      // original observations before filling, even where a ground elevation is zero.
+      const classes = new Uint8Array(count.length)
+      let values = Float32Array.from(count, (n, i) => {
+        classes[i] = n ? 1 : 3
+        return n ? sum[i] / n : NaN
+      })
+      let filled = 0
       // Simultaneous passes: a large hole never fills in one traversal.
       for (let pass = 0; pass < 3; pass++) {
         const next = values.slice()
@@ -184,12 +204,13 @@ export function groundAccumulator(grid: Grid) {
               }
             if (n >= 3) {
               next[i] = total / n
+              classes[i] = 2
               filled++
             }
           }
         values = next
       }
-      return { terrain: { ...grid, values }, filled, ground, observed }
+      return { terrain: { ...grid, values }, confidence: { ...grid, values: classes }, filled, ground, observed }
     },
   }
 }

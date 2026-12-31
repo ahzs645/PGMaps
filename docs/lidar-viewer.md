@@ -112,6 +112,20 @@ checks the GeoTIFF against the published checksum and samples the projected
 1 m grid. Zero distance means the cell contains a ground return. Use the
 class raster to preserve missing terrain when calculating slopes or drainage.
 
+For your own classified LAS or LAZ, choose **Terrain and slope only** in
+[LiDAR road restoration](/dev/lidar/restoration/) and select **Map ground
+classes** after the run. The full restoration run produces the same layer.
+Here the percentages cover the entire rectangular grid, including empty
+margins. Class 1 records a cell with accepted class 2 returns. Class 2
+records a gap filled from at least three neighbours in one of three passes.
+Class 3 has no elevation. The run manifest lists all three totals. The
+locally processed and published surfaces use different gap-filling methods.
+
+Use **Selected GeoTIFF** to save the class grid or download the whole ZIP
+and open `confidence.tif` in [Import & data](/dev/lidar/data/). Both routes
+preserve the codes. **Open DEM in Terrain & watersheds** always passes
+ground elevation to Whitebox, even while you view the class grid.
+
 DSM: maximum valid return elevation per 1 m cell. The canopy-height proxy is
 `max(DSM - DTM, 0)` on supported cells, with values >80 m excluded. Because
 vegetation is unclassified, structures can remain in this elevated-surface

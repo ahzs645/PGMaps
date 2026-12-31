@@ -130,6 +130,8 @@ Choose **Import files** and select `bare-earth.tif` and `canopy-height.tif`. Swi
 
 Both single-band exports from this run matched the raw Rust arrays and the two-band export, including all no-data cells. The PGMaps importer read all 4,601,216 cells and preserved their CRS, grid bounds and checksums across project save and restore.
 
+Save any open project. Select the `BEM` layer in **Import & data** and choose **Open DEM in Terrain & watersheds**. This hands the original GeoTIFF to the Whitebox worker in your browser. You can also open `bare-earth.tif` directly in [Terrain & watersheds](/dev/lidar/terrain/). Use a north-up BC Albers or UTM grid in metres with square cells up to 5 m. The tool can crop larger grids around an outlet. Check gaps, upstream coverage and any watershed cut by a grid edge before interpreting drainage. Keep the source survey’s vertical datum with the results. The Rust bands identify the horizontal CRS only.
+
 | Compared to published product | Common cells | Median absolute difference | 95th percentile | Rust only | Published only |
 | ----------------------------- | -----------: | -------------------------: | --------------: | --------: | -------------: |
 | Ground elevation              |    2,277,097 |                    0.025 m |         0.156 m |     6,731 |          2,783 |
