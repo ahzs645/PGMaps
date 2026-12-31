@@ -9,7 +9,7 @@ import { SurveyPanel } from '../SurveyPanel'
 import { indexName, indexAddress, type RegionSource } from './regional'
 import { RegionalPanel } from './RegionalPanel'
 import { InfoTip } from '@/components/ui/info-tip'
-import { SidebarSection } from '@/components/ui/map-panels'
+import { MapOverlay, SidebarSection } from '@/components/ui/map-panels'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/form-field'
 import { cn } from '@/lib/utils'
@@ -594,11 +594,12 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
             onView={setMapView}
           />
         </div>
-        <div
+        <MapOverlay
+          position="top-left"
+          clearChrome
           role="toolbar"
           aria-label="Imported data map toolbar"
-          data-map-chrome=""
-          className="absolute left-2 top-2 z-20 flex flex-wrap gap-1 rounded-md border border-border bg-background/95 p-1 shadow-sm backdrop-blur max-md:top-[calc(var(--map-mobile-toolbar-height,0px)_+_0.5rem)]"
+          className="left-16 flex flex-wrap gap-1 p-1"
         >
           <Button size="sm" variant="outline" onClick={() => setFit((n) => n + 1)}>
             Fit layers
@@ -606,7 +607,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
           <Button size="sm" variant="outline" onClick={() => setView3d((v) => !v)}>
             {view3d ? 'Top view' : '3D view'}
           </Button>
-        </div>
+        </MapOverlay>
       </div>
       <div className="max-h-[16dvh] shrink-0 overflow-y-auto border-t p-2 text-2xs" aria-live="polite">
         {sample && <p>{sample}</p>}

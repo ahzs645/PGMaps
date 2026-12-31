@@ -208,8 +208,8 @@ On browsers with WebMCP, `inspect_lidar_survey` takes no arguments and
 `buildings` or `streaming`. Both read existing metadata. Neither starts
 processing, reads point records or sends a file. The published sample is
 available on its analysis pages. Imported data requires **Allow WebMCP survey
-inspection** for the current selection. Changing the selection or leaving the
-panel ends that permission. Paths, URLs, file names, WKT and coordinates
+inspection** for the current selection. Changing the selection or leaving
+Import & data ends that permission. Paths, URLs, file names, WKT and coordinates
 are excluded. A source SHA-256 can identify a known survey.
 
 See [regional streaming and the Rust tools](research/lidar-storage.md#interactive-copc-exports)
@@ -322,9 +322,13 @@ The analysis products are partitioned alongside the existing EPT files to stay
 within Sites' 256 MiB archive input limit. No bypass token is sent to the browser.
 This adapter does not change the PGMaps GitHub Pages production publication.
 
-Browser-control tools were unavailable during authoring. Type/bundle checks,
-scientific output checks and authenticated production HTTP checks are recorded;
-visual/WebGL verification remains separate.
+For the PGMaps browser checks, run `npx playwright test tests/e2e/lidar-workflows.spec.ts`
+with the processed survey in `public/data/lidar-analysis/bc-093g086/`. The tests
+exercise downloads, the 3D Tiles preview, source cells, local and HTTPS blocks,
+and the phone panel. The native assistant test needs a Chromium executable
+with the WebMCP DevTools domain in `PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH`.
+The [map movement checks](map-layer-loading.md#lidar-survey-layers) use
+the development server. The private Sites adapter has separate access checks.
 
 The Analyze tab implements canopy-opening screening, 25/50 m plot statistics,
 horizontal elevated-surface proximity to roof patches, and actual Roofer LoD2.2

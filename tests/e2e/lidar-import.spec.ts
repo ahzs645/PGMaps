@@ -31,11 +31,7 @@ const status = (page: Page) => page.locator('p[role="status"]').first()
 
 test('GeoLibre panel exposes no unguarded file or URL loader', async ({ page }) => {
   const errors = await open(page)
-  // Expand through the DOM: the toggle sits in the map's control corner.
-  await page
-    .locator('button.lidar-control-toggle')
-    .first()
-    .evaluate((b) => (b as HTMLButtonElement).click())
+  await page.getByRole('button', { name: 'GeoLibre · imported LiDAR' }).click()
   const panel = page.locator('.lidar-control-panel').first()
   await expect(panel).toHaveClass(/expanded/)
   await expect(panel.locator('.lidar-control-section').nth(1)).toBeVisible()

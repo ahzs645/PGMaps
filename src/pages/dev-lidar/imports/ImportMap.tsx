@@ -379,7 +379,11 @@ export function ImportMap(props: Props) {
     }
   }, [ready, pointId])
   return (
-    <div className="relative h-full min-h-0" aria-label="Imported data map">
+    // GeoLibre positions its floating panel below this native control. Keep the toggle clear of the phone header.
+    <div
+      className="relative h-full min-h-0 [&_.maplibregl-ctrl-top-left]:top-[var(--map-mobile-toolbar-height,0px)] [&_.lidar-control-toggle]:size-11"
+      aria-label="Imported data map"
+    >
       <LidarMap
         basemap={props.basemap}
         overlays={
