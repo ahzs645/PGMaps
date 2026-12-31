@@ -185,11 +185,13 @@ export function gridSummary(values: Float32Array) {
 
 /**
  * A GDAL VRT mosaicking finished tiles of one survey. Their grids sit on whole metres in one CRS, so each
- * places at a whole cell offset; a cell a tile left empty shows the tile under it.
+ * places at a whole cell offset. By default the last valid source wins. GDAL 3.12+
+ * can also keep the highest valid return across tiles using its built-in max function.
  */
 export function chmVrt(
   epsg: number,
   tiles: readonly { file: string; grid: Pick<ChmGrid, 'west' | 'north' | 'width' | 'height' | 'cellM'> }[],
+  overlap: 'last' | 'max' = 'last',
 ): string {
   if (!tiles.length) throw Error('No finished tiles to mosaic.')
   const cell = tiles[0].grid.cellM
@@ -211,10 +213,16 @@ export function chmVrt(
       <NODATA>nan</NODATA>
     </ComplexSource>`
   })
+  const band =
+    overlap === 'max'
+      ? `<VRTRasterBand dataType="Float32" band="1" subClass="VRTDerivedRasterBand">
+    <PixelFunctionType>max</PixelFunctionType>
+    <PixelFunctionArguments propagateNoData="false"/>`
+      : '<VRTRasterBand dataType="Float32" band="1">'
   return `<VRTDataset rasterXSize="${width}" rasterYSize="${height}">
   <SRS dataAxisToSRSAxisMapping="1,2">EPSG:${epsg}</SRS>
   <GeoTransform>${west}, ${cell}, 0, ${north}, 0, ${-cell}</GeoTransform>
-  <VRTRasterBand dataType="Float32" band="1">
+  ${band}
     <Description>Canopy height (m), highest return in each ${cell} m cell above a ground TIN, 0 to ${CHM_MAX_HEIGHT_M} m</Description>
     <NoDataValue>nan</NoDataValue>
 ${sources.join('\n')}

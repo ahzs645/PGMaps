@@ -328,15 +328,29 @@ export function ImportMap(props: Props) {
     control.on('loaderror', (event) => {
       if (active) latest.current.onPointStatus(errorText(event.error ?? 'Point-cloud load failed'), true)
     })
+    // GeoLibre can clear its count between requests before the next queue appears.
+    // Keep the previous count labelled as history, scoped to this source only.
+    let lastCount = 0
     control.on('streamingprogress', () => {
       const progress = control.getStreamingProgress()
       if (!active || !progress) return
-      if (revealBlock && progress.loadedPoints > 0) {
-        revealBlock = false
-        latest.current.onBlockReady()
+      if (progress.loadedPoints > 0) {
+        if (revealBlock) {
+          revealBlock = false
+          latest.current.onBlockReady()
+        }
+        lastCount = progress.loadedPoints
+        latest.current.onPointStatus(
+          lastCount.toLocaleString(DEFAULT_LOCALE) + ' loaded points · streaming budget 750,000',
+        )
+        return
       }
+      const status =
+        progress.isLoading || progress.queueSize > 0
+          ? 'Loading points for this view…'
+          : 'No points reported for this view yet'
       latest.current.onPointStatus(
-        progress.loadedPoints.toLocaleString(DEFAULT_LOCALE) + ' loaded points · streaming budget 750,000',
+        lastCount ? `${status} · previous load ${lastCount.toLocaleString(DEFAULT_LOCALE)} points` : status,
       )
     })
     control.on('load', () => {

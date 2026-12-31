@@ -1,3 +1,4 @@
+import { duration, estimateTileRun, groundCacheBudgets, modelSecondsLeft } from './tileChmTime'
 import { describe, expect, it } from 'vitest'
 import { fromArrayBuffer } from 'geotiff'
 import { chmGeoTiff } from './chmGeoTiff'
@@ -110,5 +111,77 @@ describe('tile CHM folder', () => {
     expect(vrt).toContain('<GeoTransform>1000, 1, 0, 5000, 0, -1</GeoTransform>')
     expect(vrt).toContain('<DstRect xOff="90" yOff="20" xSize="100" ySize="50"/>')
     expect(vrt).toContain('b &amp; c_chm1m.tif')
+    expect(vrt).not.toContain('PixelFunction')
+    const maximum = chmVrt(
+      2955,
+      [
+        { file: 'a.tif', grid: { west: 1000, north: 5000, width: 100, height: 50, cellM: 1 } },
+        { file: 'b.tif', grid: { west: 1090, north: 4980, width: 100, height: 50, cellM: 1 } },
+      ],
+      'max',
+    )
+    expect(maximum).toContain('subClass="VRTDerivedRasterBand"')
+    expect(maximum).toContain('<PixelFunctionType>max</PixelFunctionType>')
+    expect(maximum).toContain('propagateNoData="false"')
+    expect(maximum.match(/<NODATA>nan<\/NODATA>/g)).toHaveLength(2)
+    expect(maximum).toContain('<DstRect xOff="90" yOff="20" xSize="100" ySize="50"/>')
   })
+})
+
+it('estimates separate worker queues for shared edges and unfinished models', () => {
+  const tiles = [0, 100, 200].map((x) => ({ ...tile(x + '.laz', [x, 0, x + 100, 100]), points: 10000000 }))
+  expect(estimateTileRun(tiles, [0], false, 4)).toMatchObject({ low: 23, high: 60, lenders: 0 })
+  expect(estimateTileRun(tiles, [1], true, 1)).toMatchObject({ low: 37, high: 104, lenders: 2 })
+  const joined = estimateTileRun(tiles, [0, 1, 2], true, 2)
+  // Two cached models, then a third without a budget. Fallback remains in the high estimate.
+  expect(joined.low).toBeCloseTo(20 * 0.7 + (6.7 + 10) * 2.3)
+  expect(joined.high).toBeCloseTo((164 * 4) / 3)
+  expect(joined.lenders).toBe(3)
+  expect(duration(-22)).toBe('0 s')
+  expect(duration(119.8)).toBe('2 min 0 s')
+})
+
+it('budgets ground only for unfinished lenders, sharing spare space across small clips', () => {
+  const cap = 96 * 1024 * 1024
+  const tiles = [10000000, 100, 1000, 30000000, 20000000].map((points, i) => ({
+    ...tile(i + '.laz', [0, 0, 100, 100]),
+    points,
+  }))
+  const budgets = groundCacheBudgets(tiles, [1, 2, 3, 4], new Set([0, 2, 3, 4]), 1)
+  expect([...budgets]).toEqual([
+    [2, 12000],
+    [3, cap - 12000],
+  ])
+  expect(groundCacheBudgets(tiles, [0, 3, 4], new Set([0, 3, 4]), 2).size).toBe(2)
+})
+
+it('uses actual model speed and the longest outstanding queue after the edge stage', () => {
+  const a = { ...tile('a', [0, 0, 100, 100]), points: 1000000 },
+    b = { ...a, name: 'b' }
+  const working = { status: 'working' as const, since: 1000, phase: 'edges', share: 0.5 }
+  expect(modelSecondsLeft([a], { a: working }, 4, 11000)).toBeNull()
+  const cold = { edge: 10, models: 10, elapsed: 10 }
+  const mixed = [a, { ...b, points: 10000000 }]
+  const starting = { ...working, share: 0 }
+  expect(modelSecondsLeft(mixed, { a: working, b: starting }, 2, 11000, cold)).toBeNull()
+  expect(modelSecondsLeft(mixed, { a: working, b: working }, 2, 2500, cold)).toBeNull()
+  expect(
+    modelSecondsLeft(mixed, { a: { ...working, phase: 'ground' }, b: { ...starting, phase: 'ground' } }, 2, 11000),
+  ).toBeNull()
+  expect(
+    modelSecondsLeft([a, b], { a: working, b: working }, 2, 11000, { edge: 1, models: 1, elapsed: 10 }),
+  ).toBeCloseTo(70)
+  expect(modelSecondsLeft([a], { a: { ...working, phase: 'ground' } }, 4, 0)).toBeNull()
+  const done = { status: 'done' as const, resumed: false, record: { seconds: 10 } }
+  expect(modelSecondsLeft([a, b], { a: { ...done, resumed: true } }, 4, 11000)).toBeNull()
+  expect(modelSecondsLeft([a, b], { a: done }, 4, 11000)).toBeCloseTo(10)
+  const reused = { ...done, record: { seconds: 6.7, stats: { reads: { cache: 'reused' } } } }
+  expect(modelSecondsLeft([a, b], { a: reused }, 4, 11000)).toBeCloseTo(10)
+  expect(modelSecondsLeft([a, b], { a: reused, b: { status: 'waiting', reusingGround: true } }, 4, 11000)).toBeCloseTo(
+    6.7,
+  )
+  expect(modelSecondsLeft([a], { a: { ...working, phase: 'triangulate', reusingGround: true } }, 4, 11000)).toBeNull()
+  expect(modelSecondsLeft([a, b], { a: { ...working, phase: 'heights' } }, 1, 11000)).toBeCloseTo(
+    (10 * (2 - 0.695)) / 0.695,
+  )
 })

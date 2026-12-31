@@ -70,6 +70,14 @@ describe('the picked tiles', () => {
     },
   ]
 
+  it('mixes catalogue bytes only for the stored URL with fallbacks and unknown sizes', () => {
+    const sizes = new Map([
+      ['https://nrs.objectstore.gov.bc.ca/a/bc_1.tif', 12345],
+      ['https://nrs.objectstore.gov.bc.ca/a/bc_2_dsm.tif', 123],
+    ])
+    expect(pickedBytes(picked, sizes)).toEqual({ bytes: 12345 + 6.8e6, estimated: 1, unmeasured: 1 })
+  })
+
   it('lists one stored link a line', () => {
     expect(pickedLinks(picked).trim().split('\n')).toEqual([
       'https://nrs.objectstore.gov.bc.ca/a/bc_1.tif',
@@ -86,6 +94,6 @@ describe('the picked tiles', () => {
   })
 
   it('estimates the size from each product’s median, naming what has none', () => {
-    expect(pickedBytes(picked)).toEqual({ bytes: 6.5e6 + 6.8e6, unmeasured: 1 })
+    expect(pickedBytes(picked)).toEqual({ bytes: 6.5e6 + 6.8e6, estimated: 2, unmeasured: 1 })
   })
 })

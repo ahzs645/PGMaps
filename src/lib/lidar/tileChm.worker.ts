@@ -29,8 +29,16 @@ function preview(grid: ChmGrid) {
 }
 
 export type TileChmJob =
-  | { id: number; type: 'chm'; file: File; extraGround?: GroundPoints[]; box?: NativeBox; format?: TiffFormat }
-  | { id: number; type: 'ground'; file: File; boxes: NativeBox[] }
+  | {
+      id: number
+      type: 'chm'
+      file: File
+      ownGround?: Int32Array[]
+      extraGround?: GroundPoints[]
+      box?: NativeBox
+      format?: TiffFormat
+    }
+  | { id: number; type: 'ground'; file: File; boxes: NativeBox[]; cacheBytes?: number }
 export type TileChmReply =
   | { id: number; type: 'progress'; phase: string; done: number; total: number }
   | {
@@ -43,7 +51,7 @@ export type TileChmReply =
       stats: TileChmStats
       epsg: number | null
     }
-  | { id: number; type: 'ground'; ground: GroundPoints }
+  | { id: number; type: 'ground'; ground: GroundPoints; ownGround?: Int32Array[] }
   | { id: number; type: 'error'; message: string }
 
 const scope = globalThis as unknown as DedicatedWorkerGlobalScope
@@ -57,14 +65,22 @@ scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
       new Uint8Array(await job.file.slice(c.start, c.start + c.bytes).arrayBuffer())
     if (job.type === 'ground') {
       let last = 0
-      const ground = await groundNear(module, plan, read, job.boxes, (done, total) => {
-        const t = Date.now()
-        if (done < total && t - last < 250) return
-        last = t
-        scope.postMessage({ id: job.id, type: 'progress', phase: 'edges', done, total } satisfies TileChmReply)
-      })
-      const reply: TileChmReply = { id: job.id, type: 'ground', ground }
-      scope.postMessage(reply, [ground.xy.buffer, ground.z.buffer])
+      const { xy, z, ownGround } = await groundNear(
+        module,
+        plan,
+        read,
+        job.boxes,
+        (done, total) => {
+          const t = Date.now()
+          if (done < total && t - last < 250) return
+          last = t
+          scope.postMessage({ id: job.id, type: 'progress', phase: 'edges', done, total } satisfies TileChmReply)
+        },
+        undefined,
+        job.cacheBytes,
+      )
+      const reply: TileChmReply = { id: job.id, type: 'ground', ground: { xy, z }, ownGround }
+      scope.postMessage(reply, [xy.buffer, z.buffer, ...(ownGround ?? []).map((c) => c.buffer)])
       return
     }
     let last = 0
@@ -72,11 +88,17 @@ scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
       module,
       plan,
       read,
+      ownGround: job.ownGround,
       extraGround: job.extraGround,
       box: job.box,
       onProgress: (phase, done, total) => {
+        // These transferred buffers are private to this job. Release the raw points
+        // before the triangulation and its spatial index are allocated.
+        if (phase === 'triangulate' && job.ownGround) job.ownGround.length = 0
         const t = Date.now()
-        if (done < total && t - last < 250) return
+        // Triangulation starts immediately after the final ground chunk and
+        // runs synchronously. Don't leave the sidebar at 100% ground while it runs.
+        if (done > 0 && done < total && t - last < 250) return
         last = t
         scope.postMessage({ id: job.id, type: 'progress', phase, done, total } satisfies TileChmReply)
       },

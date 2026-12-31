@@ -40,6 +40,7 @@ const CatalogueWorkspace = lazy(() =>
   import('./stacCatalogue/CatalogueWorkspace').then((m) => ({ default: m.CatalogueWorkspace })),
 )
 const TileChmWorkspace = lazy(() => import('./tileChm/TileChmWorkspace').then((m) => ({ default: m.TileChmWorkspace })))
+const TerrainWorkspace = lazy(() => import('./terrain/TerrainWorkspace'))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
 const RoofTilesLayer = lazy(() => import('./buildings/RoofTilesLayer').then((m) => ({ default: m.RoofTilesLayer })))
 
@@ -337,6 +338,18 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         }
       >
         <TileChmWorkspace basemap={basemap} />
+      </Suspense>
+    )
+  else if (tool.id === 'terrain')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening terrain and watersheds…
+          </InlineAlert>
+        }
+      >
+        <TerrainWorkspace basemap={basemap} />
       </Suspense>
     )
   else if (tool.id === 'forsite')

@@ -61,12 +61,22 @@ export interface TileChmStats {
   nearest: number
   emptyCells: number
   timingsMs: { ground: number; triangulate: number; heights: number }
+  /** Folder runs only. Full point decodes in this run, including the shared edge pass. */
+  reads?: {
+    passes: 2 | 3
+    cache: 'reused' | 'overflow' | 'unbudgeted' | 'saved-edges' | 'none'
+    cachedPoints: number
+    cachedBytes: number
+    edgeMs: number
+  }
 }
 
 export interface TileChmInput {
   module: LazPerf | null
   plan: LargeLazPlan
   read: (chunk: LazChunk) => Promise<Uint8Array>
+  /** Complete class 2 and 9 returns from this file's edge scan, as ordered raw LAS triples. */
+  ownGround?: readonly Int32Array[]
   /** Ground returns read from neighbouring tiles (`groundNear`), in this file's CRS. */
   extraGround?: readonly GroundPoints[]
   /** Cells to write; defaults to the file's extent on whole metres. */
@@ -168,13 +178,17 @@ export async function eachPoint(
 
 /** A growable list of ground returns, kept relative to an origin so the triangulation stays exact. */
 class GroundList {
-  xy = new Float64Array(1 << 16)
-  z = new Float64Array(1 << 15)
+  xy: Float64Array
+  z: Float64Array
   n = 0
   constructor(
     readonly ox: number,
     readonly oy: number,
-  ) {}
+    capacity = 1 << 15,
+  ) {
+    this.xy = new Float64Array(2 * capacity)
+    this.z = new Float64Array(capacity)
+  }
   push(x: number, y: number, z: number) {
     if (this.n === this.z.length) {
       const xy = new Float64Array(this.xy.length * 2)
@@ -455,7 +469,8 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 
 /**
  * Ground returns of one file inside any of `boxes` (its neighbours' reach over its edges), in real
- * coordinates.
+ * coordinates. With a budget, retain the same file's ground as exact raw LAS integers for its
+ * own model. Only a complete scan is usable. If the budget runs out, still finish lending edges.
  */
 export async function groundNear(
   module: LazPerf | null,
@@ -464,16 +479,44 @@ export async function groundNear(
   boxes: readonly NativeBox[],
   onProgress?: (done: number, total: number) => void,
   signal?: AbortSignal,
-): Promise<GroundPoints> {
+  cacheBytes = 0,
+): Promise<GroundPoints & { ownGround?: Int32Array[] }> {
   const { scale, offset } = plan.header
   const g = new GroundList(0, 0)
   if (!boxes.length) return { xy: new Float64Array(), z: new Float64Array() }
+  let remaining = Math.min(plan.header.points, Math.floor(cacheBytes / 12))
+  let ownGround: Int32Array[] | undefined = remaining > 0 ? [] : undefined
+  let chunk = new Int32Array(0)
+  let at = 0
+  const retain = (x: number, y: number, z: number) => {
+    if (!ownGround) return
+    if (at === chunk.length) {
+      const count = Math.min(65536, remaining)
+      try {
+        chunk = new Int32Array(3 * count)
+      } catch (e) {
+        if (!(e instanceof RangeError)) throw e
+        chunk = new Int32Array(0)
+      }
+      if (!chunk.length) {
+        ownGround = undefined
+        return
+      }
+      ownGround.push(chunk)
+      remaining -= count
+      at = 0
+    }
+    chunk[at++] = x
+    chunk[at++] = y
+    chunk[at++] = z
+  }
   await eachPoint(
     module,
     plan,
     read,
     (xi, yi, zi, cls, withheld) => {
       if (withheld || (cls !== 2 && cls !== 9)) return
+      retain(xi, yi, zi)
       const x = xi * scale[0] + offset[0],
         y = yi * scale[1] + offset[1]
       for (const box of boxes)
@@ -485,7 +528,8 @@ export async function groundNear(
     onProgress,
     signal,
   )
-  return { xy: g.xy.slice(0, 2 * g.n), z: g.z.slice(0, g.n) }
+  if (ownGround?.length) ownGround[ownGround.length - 1] = chunk.subarray(0, at)
+  return { xy: g.xy.slice(0, 2 * g.n), z: g.z.slice(0, g.n), ownGround }
 }
 
 /** The ground returns of `points` inside `box`. */
@@ -528,22 +572,35 @@ export async function tileChm(input: TileChmInput): Promise<{ grid: ChmGrid; sta
     timingsMs: { ground: 0, triangulate: 0, heights: 0 },
   }
 
-  // Pass 1: ground.
+  // Pass 1: ground. Replaying the integers uses exactly the same coordinate arithmetic
+  // and order as decoding again, including for negative coordinates and duplicate points.
   let t0 = clock()
-  const ground = new GroundList(layout.west, layout.north)
-  await eachPoint(
-    module,
-    plan,
-    read,
-    (xi, yi, zi, cls, withheld) => {
-      if (withheld || cls === 7 || cls === 18 || (cls !== 2 && cls !== 9)) return
-      ground.push(xi * scale[0] + offset[0], yi * scale[1] + offset[1], zi * scale[2] + offset[2])
-    },
-    (done, total) => input.onProgress?.('ground', done, total),
-    signal,
-  )
+  const { ownGround, extraGround = [] } = input
+  const capacity = ownGround
+    ? Math.max(1, ownGround.reduce((n, a) => n + a.length / 3, 0) + extraGround.reduce((n, g) => n + g.z.length, 0))
+    : undefined
+  const ground = new GroundList(layout.west, layout.north, capacity)
+  const addGround = (xi: number, yi: number, zi: number) =>
+    ground.push(xi * scale[0] + offset[0], yi * scale[1] + offset[1], zi * scale[2] + offset[2])
+  if (ownGround) {
+    for (const chunk of ownGround) {
+      if (signal?.aborted) throw signal.reason ?? new DOMException('Cancelled', 'AbortError')
+      for (let p = 0; p < chunk.length; p += 3) addGround(chunk[p], chunk[p + 1], chunk[p + 2])
+    }
+  } else {
+    await eachPoint(
+      module,
+      plan,
+      read,
+      (xi, yi, zi, cls, withheld) => {
+        if (!withheld && (cls === 2 || cls === 9)) addGround(xi, yi, zi)
+      },
+      (done, total) => input.onProgress?.('ground', done, total),
+      signal,
+    )
+  }
   stats.ground = ground.n
-  for (const extra of input.extraGround ?? []) {
+  for (const extra of extraGround) {
     for (let i = 0; i < extra.z.length; i++) ground.push(extra.xy[2 * i], extra.xy[2 * i + 1], extra.z[i])
     stats.neighbourGround += extra.z.length
   }
