@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from './shell/CorridorShell'
 import { Observations } from './Observations'
+import { observationDiagram } from './observationData'
 import { SimulationTimeline } from './SimulationTimeline'
 import { type MapRef } from '@/components/ui/map'
 import { MapControlGroup, MapControlItem } from '@/components/ui/map-control-button'
@@ -34,7 +35,14 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { CorridorMap, layerNames, type Layers } from './CorridorMap'
 import { ConditionRow, type Scene } from './ConditionUI'
 import { PlanDialog, Sidebar } from './Sidebar'
-import { lineAcknowledgedAtom, lineConditionAtom, linePlansAtom, lineStepAtom, lineTowerAtom } from './state/visit'
+import {
+  lineAcknowledgedAtom,
+  lineConditionAtom,
+  linePlansAtom,
+  lineStepAtom,
+  lineTowerAtom,
+  observationIndexAtom,
+} from './state/visit'
 import { locationAt, nowStep, winds, type Condition } from './scenario'
 import { LineContext, princeGeorgeLine, mcbrideLine, useLine } from './transmission'
 import { LineInfo, TowerControls, SourcesDialog } from './LineInfo'
@@ -136,6 +144,7 @@ function Corridor() {
   const navigate = useNavigate()
   const view = params.get('view')
   const mode = view === 'lidar' || view === 'fire' ? view : null
+  const [observation, setObservation] = useAtom(observationIndexAtom(mode ?? 'lidar'))
   const compact = useMediaQuery('(max-width: 820px)')
   const [map, setMap] = useState<MapRef | null>(null)
   const [activeId, setActiveId] = useAtom(lineConditionAtom(lineId))
@@ -208,7 +217,11 @@ function Corridor() {
     setLayersOpen(false)
     setHighlight(null)
     setSide(!compact)
-    if (!mode && view === 'diagram') {
+    if (view === 'diagram') {
+      if (mode) {
+        void navigate(observationDiagram(mode, observation))
+        return
+      }
       const support = tower === null ? null : path[tower]
       const at = support?.point ?? (active ? locationAt(active, step / 4) : null)
       if (at) {
@@ -335,6 +348,8 @@ function Corridor() {
         <Observations
           key={mode}
           mode={mode}
+          index={observation}
+          setIndex={setObservation}
           sidebar={inset}
           compact={compact}
           side={side}

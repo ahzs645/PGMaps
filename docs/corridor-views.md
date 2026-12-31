@@ -17,7 +17,7 @@ Use **Explore BC maps** in the [corridor](/dev/corridor) sidebar, **More** on a 
 
 ## Returning to work in progress
 
-While you stay on this Corridor page, a visit to another view keeps your replay branches and named simulations in memory. Returning to the same site restores the clock paused. A different site starts at its own simulated now. Prince George and McBride retain their own reading pins, plans, acknowledgements, selections and timeline steps. A full reload or leaving Corridor ends this in-memory visit. The [replay](corridor-twin.md) separately keeps its tab-scoped mission and decision records.
+While you stay on this Corridor page, a visit to another view keeps your replay branches and named simulations in memory. Returning to the same site restores the clock paused. A different site starts at its own simulated now. Prince George and McBride retain their own reading pins, plans, acknowledgements, selections and timeline steps. The LiDAR span and satellite pass selections are independent. You can [study their locations](corridor-site-diagram.md#move-between-corridor-views) and return to the same records. A full reload or leaving Corridor ends this in-memory visit. The [replay](corridor-twin.md) separately keeps its tab-scoped mission and decision records.
 
 ## Common tools
 
