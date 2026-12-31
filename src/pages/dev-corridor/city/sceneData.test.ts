@@ -7,7 +7,7 @@ import { withParcelYears, optionalParcelYears } from './parcelYears'
 import type { CityData, Outline, XY } from './sceneData'
 import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const base: CityData = corridorJson('city/downtown.json')
+const base: CityData = corridorJson('city-8km/downtown.json')
 const years = JSON.parse(readFileSync(new URL('./parcel-years.json', import.meta.url), 'utf8'))
 const city = withParcelYears(base, years)
 const [west, north, east, south] = city.bounds
@@ -25,7 +25,7 @@ const positive = (n: number | null) => n === null || (Number.isFinite(n) && n > 
 describe('Downtown Prince George display geometry', () => {
   it('places City Hall in the downtown frame with east and south measured in metres', () => {
     expect(city.origin).toEqual([-122.746, 53.916])
-    expect(city.bounds).toEqual([-2000, -2000, 2000, 2000])
+    expect(city.bounds).toEqual([-4000, -4000, 4000, 4000])
     const hall = city.buildings.find((b) => b.name.split(' · ')[0] === 'City Hall')!
     const [lon, lat] = toGeo(hall.at, city.origin)
     expect(lon).toBeCloseTo(-122.74542, 4)
@@ -86,7 +86,8 @@ describe('Downtown Prince George display geometry', () => {
 
   it('keeps separate water, sanitary and storm lines with only public display attributes', () => {
     const fields = (m: (typeof city.mains)[number]) =>
-      m.kind === 'water' ? 'diameter,id,kind,material,path,waterClass,year' : 'diameter,id,kind,material,path,year'
+      (m.depth ? 'depth,' : '') +
+      (m.kind === 'water' ? 'diameter,id,kind,material,path,waterClass,year' : 'diameter,id,kind,material,path,year')
     expect(
       city.mains.every(
         (m) => Object.keys(m).sort().join() === fields(m) && line(m.path) && positive(m.diameter) && year(m.year),
@@ -99,6 +100,18 @@ describe('Downtown Prince George display geometry', () => {
       expect(paths.some((m) => m.material && m.diameter && m.year)).toBe(true)
     }
     expect(city.mains.some((m) => m.kind === 'storm' && m.diameter === null)).toBe(true)
+  })
+
+  it('gives a believable depth at both ends to most sewers, to a few storm drains and to no water main', () => {
+    const deep = city.mains.filter((m) => m.depth)
+    const count = (kind: string) => deep.filter((m) => m.kind === kind).length
+    expect(['water', 'sanitary', 'storm'].map(count)).toEqual([0, 2183, 65])
+    expect(deep.every((m) => m.depth!.length === 2 && m.depth!.every((d) => d >= 0.5 && d <= 12))).toBe(true)
+    const middles = deep
+      .filter((m) => m.kind === 'sanitary')
+      .map((m) => (m.depth![0] + m.depth![1]) / 2)
+      .sort((a, b) => a - b)
+    expect(middles[middles.length >> 1]).toBeCloseTo(2.9, 0)
   })
 
   it('clips land, roads and water to the same frame and keeps holes for river islands', () => {
@@ -121,10 +134,10 @@ describe('Downtown Prince George display geometry', () => {
   it('labels clipped areas and counts the current inventory in each disjoint hazard polygon', () => {
     const plots = [...city.flood, ...city.parks, ...city.zones]
     expect(plots.filter((p) => !pointInRings(...p.at, p.rings)).map((p) => p.at)).toEqual([])
-    expect(city.flood.reduce((n, r) => n + areaHa(r.rings), 0)).toBeCloseTo(689.095, 2)
-    expect(city.flood.reduce((n, p) => n + p.riverHa, 0)).toBeCloseTo(187.456, 2)
+    expect(city.flood.reduce((n, r) => n + areaHa(r.rings), 0)).toBeCloseTo(1288.553, 2)
+    expect(city.flood.reduce((n, p) => n + p.riverHa, 0)).toBeCloseTo(532.165, 2)
     expect(city.flood.every((p) => p.riverHa >= 0 && p.riverHa <= areaHa(p.rings) + 0.001)).toBe(true)
-    expect(city.flood.map((p) => p.labels).sort((a, b) => a - b)).toEqual([2, 10, 191, 577])
+    expect(city.flood.map((p) => p.labels).sort((a, b) => a - b)).toEqual([2, 8, 10, 201, 639])
   })
   it('retains located public features and leaves unmeasured trees without heights', () => {
     expect(city.addresses.length).toBeGreaterThan(5000)

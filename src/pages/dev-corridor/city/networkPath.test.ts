@@ -1,7 +1,7 @@
 import { Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { annotation, drawSelection } from './annotations'
-import { DEFAULT_VIEW, NETWORKS, networkOf, networks, type View } from './cityModel'
+import { DEFAULT_VIEW, DEPTH_SCALE, depthText, drawnDepth, NETWORKS, networks, type View } from './cityModel'
 import { cityNetworks } from './networks'
 import { networkPath } from './networkPath'
 import { cityPicking } from './picking'
@@ -9,8 +9,8 @@ import type { CityData, CityMain, XY } from './sceneData'
 import { makeGround, meshHeight, sceneUniforms } from './terrain'
 import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const current: CityData = corridorJson('city/downtown.json')
-const ground = makeGround(corridorJson('city/relief.json'))
+const current: CityData = corridorJson('city-8km/downtown.json')
+const ground = makeGround(corridorJson('city-8km/relief.json'))
 
 it('sizes each ribbon after dropping duplicate points and avoids the reserved 16-bit restart index', () => {
   const flat = makeGround({ origin: current.origin, side: 2, spacing: 200, elevations: [0, 0, 0, 0] })
@@ -82,11 +82,12 @@ it('can pick an eligible main projected past the near edge of the terrain', () =
   }
 })
 
-it('keeps each display tier parallel to the triangle mesh throughout every run', () => {
+it('keeps each main at its tier, or at its recorded depth, below the triangle mesh throughout its run', () => {
   let worst = 0,
     planError = 0
   for (const main of current.mains) {
     const path = networkPath(ground.grid, main)
+    const [start, end] = drawnDepth(main)
     let length = 0,
       original = 0
     for (let i = 1; i < main.path.length; i++) {
@@ -97,14 +98,26 @@ it('keeps each display tier parallel to the triangle mesh throughout every run',
     for (let i = 1; i < path.length; i++) {
       const [x, y, z] = path[i - 1],
         [endX, endY, endZ] = path[i]
-      length += Math.hypot(endX - x, endZ - z)
+      const step = Math.hypot(endX - x, endZ - z)
+      const middle = length + step / 2
+      length += step
       const surface = meshHeight(ground.grid, (x + endX) / 2, (z + endZ) / 2)
-      worst = Math.max(worst, Math.abs(surface - (y + endY) / 2 - NETWORKS[networkOf(main)].level))
+      worst = Math.max(worst, Math.abs(surface - (y + endY) / 2 - start - ((end - start) * middle) / original))
     }
     planError = Math.max(planError, Math.abs(length - original))
   }
   expect(worst).toBeLessThan(1e-6)
   expect(planError).toBeLessThan(1e-6)
+})
+
+it('draws only a sewer at its recorded depth, and says the depth itself', () => {
+  const main: CityMain = { ...current.mains[0], kind: 'sanitary', depth: [2.44, 3.1] }
+  expect(drawnDepth(main)).toEqual([2.44 * DEPTH_SCALE, 3.1 * DEPTH_SCALE])
+  expect(drawnDepth({ ...main, depth: undefined })).toEqual([NETWORKS.sanitary.level, NETWORKS.sanitary.level])
+  expect(drawnDepth({ ...main, kind: 'storm' })).toEqual([NETWORKS.storm.level, NETWORKS.storm.level])
+  expect(depthText(main)).toBe('2.4 to 3.1 m')
+  expect(depthText({ ...main, depth: [3.1, 3.12] })).toBe('3.1 m')
+  expect(depthText({ ...main, depth: undefined })).toBeNull()
 })
 
 it('picks and highlights the corrected ribbon over the 329 m dip, retaining ids and dash phase', () => {

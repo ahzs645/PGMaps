@@ -1,14 +1,14 @@
 # Street fixture display grid
 
-Contains information licensed under the [Open Government License – City of Prince George](https://gishub.princegeorge.ca/portal/sharing/rest/content/items/fd1682fc05e043b39ef39e3c3ee7a31c/data). The municipal open data catalogue lists Water Hydrant, Storm Catch Basin, Sanitary Manhole and Storm Manhole as public point inventories under this licence. PGMaps clips the records to the downtown scene, combines the two manhole inventories and generalizes every category to a 25 m grid.
+Contains information licensed under the [Open Government License – City of Prince George](https://gishub.princegeorge.ca/portal/sharing/rest/content/items/fd1682fc05e043b39ef39e3c3ee7a31c/data). The municipal open data catalogue lists Water Hydrant, Storm Catch Basin, Sanitary Manhole and Storm Manhole as public point inventories under this licence. PGMaps clips the records to the city scene, combines the two manhole inventories and generalizes every category to a 25 m grid.
 
 | Display category | Source records | Occupied cells |
-| --- | ---: | ---: |
-| Hydrants | 482 | 482 |
-| Catch basins | 1,785 | 1,324 |
-| Cover sites | 2,036 | 1,625 |
+| ---------------- | -------------: | -------------: |
+| Hydrants         |          1,396 |          1,390 |
+| Catch basins     |          3,864 |          2,900 |
+| Cover sites      |          5,095 |          3,952 |
 
-The 29 December 2026 extract contains 4,303 records in 2,627 distinct cells across the three categories. A symbol represents a square 25 m on each side. Shared cells show colour bands for the visible categories. Only their presence in each cell and totals across the whole scene are retained. The inventories cannot establish visibility at grade or present conditions. Symbols can appear over a different surface than the original feature. Do not use this view to locate equipment.
+The 31 December 2026 extract contains 10,355 records in 6,330 distinct cells across the three categories. A symbol represents a square 25 m on each side. Shared cells show colour bands for the visible categories. Only their presence in each cell and totals across the whole scene are retained. The inventories cannot establish visibility at grade or present conditions. Symbols can appear over a different surface than the original feature. Do not use this view to locate equipment.
 
 ## Refresh and checks
 

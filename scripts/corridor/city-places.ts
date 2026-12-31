@@ -26,7 +26,7 @@ import type { CityData, XY } from '../../src/pages/dev-corridor/city/sceneData'
 
 const root = resolve(import.meta.dirname, '../..')
 const dataPath = createDataSourceResolver(root)
-const cityDir = join(root, 'vendor/bcdatamapper/datascrapers/corridor/output/city')
+const cityDir = join(root, 'vendor/bcdatamapper/datascrapers/corridor/output/city-8km')
 // The lots and stops are inputs of this script alone, so they stay beside its tests.
 const inputs = join(root, 'src/pages/dev-corridor/city/amenities')
 const json = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8'))
@@ -221,6 +221,8 @@ const ids = new Set(transit.map((f) => clean(f.properties.StopID)))
 if (ids.size !== transit.length || ids.has('')) throw Error('Review City transit stop IDs.')
 
 type Stop = { lon: number; lat: number; routes: string[] }
+/** Active City stops that BC Transit's feed does not have, checked on 31 December 2026. */
+const UNSERVED = ['105442', '105444', '180044']
 function extractTransit(file: string) {
   const raw = readFileSync(file)
   const tables = ['feed_info', 'calendar', 'calendar_dates', 'stops', 'routes', 'trips', 'stop_times']
@@ -269,16 +271,22 @@ function extractTransit(file: string) {
     if (!service.has(trip.service_id)) continue
     const route = routes.get(trip.route_id)
     const number = route?.route_short_name
-    if (!number || !route?.route_long_name || (names[number] && names[number] !== route.route_long_name)) {
+    const title = route?.route_long_name?.replace(/\s+/g, ' ').trim()
+    if (!number || !title || (names[number] && names[number] !== title)) {
       throw Error('Review BC Transit route ' + trip.route_id)
     }
-    names[number] = route.route_long_name
+    names[number] = title
     const serving = served.get(stop_id) ?? new Set<string>()
     serving.add(number)
     served.set(stop_id, serving)
   }
   const stops: Record<string, Stop> = {}
+  const unserved: string[] = []
   for (const id of ids) {
+    if (UNSERVED.includes(id) && !stations.has(id)) {
+      unserved.push(id)
+      continue
+    }
     const row = stations.get(id)
     const numbers = served.get(id)
     if (!row || !numbers) throw Error('Review City stop without scheduled service ' + id)
@@ -296,15 +304,17 @@ function extractTransit(file: string) {
     last,
     names,
     stops,
+    unserved: unserved.sort(),
   }
 }
 const gtfsArg = process.argv.indexOf('--transit-gtfs')
 if (gtfsArg >= 0 && !process.argv[gtfsArg + 1]) throw Error('Pass a BC Transit ZIP after --transit-gtfs.')
 const gtfs =
   gtfsArg >= 0 ? extractTransit(process.argv[gtfsArg + 1]) : json<ReturnType<typeof extractTransit>>(transitFile)
-if (gtfs.source !== gtfsSource || Object.keys(gtfs.stops).length !== ids.size)
+if (gtfs.source !== gtfsSource || Object.keys(gtfs.stops).length + gtfs.unserved.length !== ids.size)
   throw Error('Review BC Transit coverage.')
-function stopRoutes(id: string, at: XY) {
+function stopRoutes(id: string, at: XY): Record<string, string> {
+  if (gtfs.unserved.includes(id)) return { Schedule: 'Not in the BC Transit timetable' }
   const stop = gtfs.stops[id]
   if (!stop?.routes.length || stop.routes.some((n) => !gtfs.names[n])) throw Error('Review BC Transit stop ' + id)
   const [x, z] = local([stop.lon, stop.lat])

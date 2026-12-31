@@ -46,7 +46,7 @@ export function useScene(
         scene.current = mountCity(dom, data, grid, start, picked, fail)
         layout()
       } catch (cause) {
-        console.error('Could not display downtown', cause)
+        console.error('Could not display the city', cause)
         fail()
       }
     })

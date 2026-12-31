@@ -5,8 +5,8 @@ import { ARCHIVE_SOURCE, checkArchive, type ArchiveFrame, type BuildingArchive }
 import { buildingArchiveRead, noBuildingArchive } from './state/archive'
 import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const raw: BuildingArchive = corridorJson('city/history/odb-v3.json')
-const frame: ArchiveFrame = { origin: [-122.746, 53.916], bounds: [-2000, -2000, 2000, 2000] }
+const raw: BuildingArchive = corridorJson('city-8km/history/odb-v3.json')
+const frame: ArchiveFrame = { origin: [-122.746, 53.916], bounds: [-4000, -4000, 4000, 4000] }
 
 describe('Statistics Canada downtown building archive', () => {
   it('preserves the dated City outline edition, its holes and its own reported heights', () => {
@@ -15,8 +15,8 @@ describe('Statistics Canada downtown building archive', () => {
     expect(archive.published).toEqual('2025-04-15')
     expect(archive.downloaded).toEqual('2024-12-04')
     expect(archive.downloaded).toEqual(ARCHIVE_SOURCE.downloaded)
-    expect(archive.buildings).toHaveLength(4322)
-    expect(archive.buildings.filter((b) => b.height === null)).toHaveLength(108)
+    expect(archive.buildings).toHaveLength(12106)
+    expect(archive.buildings.filter((b) => b.height === null)).toHaveLength(193)
     expect(archive.buildings.some((b) => b.rings.length > 1)).toBe(true)
     expect(archive.buildings.every((b) => pointInRings(...b.at, b.rings))).toBe(true)
     // A control near the centre checks the registration to the current metre grid.
@@ -58,7 +58,7 @@ describe('Statistics Canada downtown building archive', () => {
       expect(reads).toEqual([])
       const read = buildingArchiveRead({ url: 'edition', ...frame })
       expect(buildingArchiveRead({ url: 'edition', ...frame })).toBe(read)
-      expect((await settledValue(registry, read)).buildings).toHaveLength(4322)
+      expect((await settledValue(registry, read)).buildings).toHaveLength(12106)
       expect(reads).toEqual(['edition'])
     } finally {
       registry.dispose()

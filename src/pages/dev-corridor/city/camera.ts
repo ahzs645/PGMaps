@@ -7,7 +7,7 @@ import type { XY } from './sceneData'
 
 /** A flight is interrupted by the next user gesture. Keep the target on the local sheet. */
 export function cityCamera(canvas: HTMLCanvasElement, ground: Ground, initial: Pose, paint: () => void) {
-  const camera = new PerspectiveCamera(40, 1, 0.5, 18000)
+  const camera = new PerspectiveCamera(40, 1, 0.5, 30000)
   const orbit = new OrbitControls(camera, canvas)
   orbit.enableDamping = false
   dragToMove(orbit)

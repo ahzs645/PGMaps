@@ -4,22 +4,22 @@ import type { CityData } from '../sceneData'
 import { readCompletions, type CompletionData } from './index'
 import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const city: CityData = corridorJson('city/downtown.json')
+const city: CityData = corridorJson('city-8km/downtown.json')
 const raw: CompletionData & {
   labels: number
   addresses: number
   matched: number
   sceneAsOf: string
   checksum: string
-} = corridorJson('city/completions/completed.json')
+} = corridorJson('city-8km/completions/completed.json')
 
 describe('Municipal new-build permits marked completed', () => {
   it('keeps only civic indices, completion years and permit categories', () => {
     const data = readCompletions(city, raw)!
     expect(Object.keys(data).sort()).toEqual(['asOf', 'citywide', 'records'])
-    expect(data.asOf).toBe('2026-12-29')
+    expect(data.asOf).toBe('2026-12-31')
     expect(data.citywide).toBe(2181)
-    expect(data.records).toHaveLength(190)
+    expect(data.records).toHaveLength(571)
     expect(data.records.every((row) => Object.keys(row).sort().join(',') === 'index,type,year')).toBe(true)
     const counts = (key: 'type' | 'year') => {
       const values: Record<string, number> = {}
@@ -27,26 +27,26 @@ describe('Municipal new-build permits marked completed', () => {
       return values
     }
     expect(counts('type')).toEqual({
-      'Single-family': 72,
-      'Multi-family': 50,
-      Duplex: 23,
-      Commercial: 26,
-      Industrial: 6,
-      Institutional: 10,
-      'Mobile home': 3,
+      'Single-family': 331,
+      'Multi-family': 87,
+      Duplex: 41,
+      Commercial: 58,
+      Industrial: 27,
+      Institutional: 14,
+      'Mobile home': 13,
     })
-    expect(Object.values(counts('year'))).toEqual([1, 4, 8, 12, 18, 13, 11, 14, 11, 6, 30, 20, 23, 7, 12])
+    expect(Object.values(counts('year'))).toEqual([7, 18, 22, 30, 46, 62, 34, 41, 44, 56, 48, 36, 48, 27, 52])
     expect([data.records[0].year, data.records[data.records.length - 1].year]).toEqual([2012, 2026])
   })
   it('preserves separate files with identical display facts and repeated labels across years', () => {
     const data = readCompletions(city, raw)!
     const labels = new Set(data.records.map((r) => r.index))
-    expect(labels.size).toBe(140)
+    expect(labels.size).toBe(448)
     const sites = [...labels].map((index) => data.records.filter((r) => r.index === index))
-    expect(sites.filter((rows) => rows.length > 1)).toHaveLength(22)
-    expect(sites.filter((rows) => new Set(rows.map((r) => r.year)).size > 1)).toHaveLength(5)
-    expect(Math.max(...sites.map((rows) => rows.length))).toBe(12)
-    expect(new Set(data.records.map((r) => JSON.stringify(r))).size).toBe(146)
+    expect(sites.filter((rows) => rows.length > 1)).toHaveLength(43)
+    expect(sites.filter((rows) => new Set(rows.map((r) => r.year)).size > 1)).toHaveLength(14)
+    expect(Math.max(...sites.map((rows) => rows.length))).toBe(29)
+    expect(new Set(data.records.map((r) => JSON.stringify(r))).size).toBe(469)
   })
   it('rejects a reordered, moved or renamed civic label even with the same edition and count', () => {
     const [first, second, ...rest] = city.addresses

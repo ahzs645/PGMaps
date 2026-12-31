@@ -9,7 +9,7 @@ const copy: Record<VRStatus, [string, string]> = {
   unsupported: ['Enter VR', 'VR needs a compatible headset and a WebXR browser over HTTPS.'],
   ready: [
     'Enter VR',
-    'Explore downtown on a VR tabletop. Rotate and scale with the sticks. Switch views with the trigger.',
+    'Explore the city on a VR tabletop. Rotate and scale with the sticks. Switch views with the trigger.',
   ],
   starting: ['Starting VR…', 'Continue in your headset.'],
   active: [

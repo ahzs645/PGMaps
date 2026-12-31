@@ -8,6 +8,7 @@ from city import (
     FRAME,
     ORIGIN,
     SCALE,
+    buried,
     check_water_retention,
     clip,
     link_years,
@@ -42,7 +43,7 @@ class ParcelYearTests(unittest.TestCase):
             [qualified, qualified],
             [qualified, (geo.box(0, 0, 8, 30), {})],
             [(geo.box(0, 0, 14, 30), self.known)],
-            [(geo.box(0, 0, 2100, 30), self.known)],
+            [(geo.box(0, 0, 4100, 30), self.known)],
             [(self.lot, {"yr": 1968, "cat": "vacant"})],
             [(self.lot, {"yr": 2027})],
             [(self.lot, {})],
@@ -70,9 +71,65 @@ class WaterRetentionTests(unittest.TestCase):
         check_water_retention([], current)
 
 
+class DepthTests(unittest.TestCase):
+    line = geo.LineString([(0, 0), (100, 0)])
+    manholes: ClassVar = {
+        "A": (geo.Point(1, 0), 600.0),
+        "B": (geo.Point(99, 0), 598.0),
+        "far": (geo.Point(99, 6), 598.0),
+    }
+    row: ClassVar = {
+        "US_MHID": "A",
+        "DS_MHID": "B",
+        "UpstreamInvert": 597.0,
+        "DownstreamInvert": 594.0,
+    }
+
+    def test_depth_is_ground_less_invert_in_the_order_of_the_line(self):
+        self.assertEqual(buried(self.line, self.row, self.manholes), [3, 4])
+        self.assertEqual(buried(self.line.reverse(), self.row, self.manholes), [4, 3])
+
+    def test_a_record_that_cannot_be_believed_gives_no_depth(self):
+        for change in [
+            {"US_MHID": None},
+            {"DS_MHID": "missing"},
+            {"DS_MHID": "far"},
+            {"UpstreamInvert": None},
+            {"UpstreamInvert": 599.8},  # 20 cm down
+            {"DownstreamInvert": 580.0},  # 18 m down
+            {"UpstreamInvert": 595.0, "DownstreamInvert": 596.0},  # uphill
+        ]:
+            with self.subTest(**change):
+                row = {**self.row, **change}
+                self.assertIsNone(buried(self.line, row, self.manholes))
+
+    def test_a_clipped_main_keeps_the_depth_at_its_cut_end(self):
+        line = geo.LineString([(3900, 0), (4100, 0)])
+        wgs84 = geo.transform(line, lambda xy: xy / SCALE + ORIGIN)
+        properties = {**self.row, "OBJECTID": 1, "Material": None, "NominalSize": 200}
+        data = {
+            "domains": {"Material": {}},
+            "features": [
+                {
+                    "geometry": geo.geometry.mapping(wgs84),
+                    "properties": {**properties, "CrossSectionShape": "CIR"},
+                }
+            ],
+        }
+        manholes = {
+            "A": (geo.Point(3900, 0), 600.0),
+            "B": (geo.Point(4100, 0), 598.0),
+        }
+        [main] = mains(data, "sanitary", 2026, manholes)
+        self.assertEqual(main["path"], [[3900, 0], [4000, 0]])
+        self.assertEqual(main["depth"], [3, 3.5])
+        [main] = mains(data, "sanitary", 2026)
+        self.assertNotIn("depth", main)
+
+
 class GeometryTests(unittest.TestCase):
     def water_data(self, group, role, size):
-        line = geo.LineString([(0, 0), (2100, 0), (2100, 100), (100, 100)])
+        line = geo.LineString([(0, 0), (4100, 0), (4100, 100), (100, 100)])
         wgs84 = geo.transform(line, lambda xy: xy / SCALE + ORIGIN)
         return {
             "domains": {
@@ -120,8 +177,8 @@ class GeometryTests(unittest.TestCase):
             list(mains(data, "water", 2026))
 
     def test_clipped_polygons_keep_holes(self):
-        border = geo.box(1900, 0, 2100, 120)
-        island = geo.box(1920, 30, 1980, 90)
+        border = geo.box(3900, 0, 4100, 120)
+        island = geo.box(3920, 30, 3980, 90)
         [water] = clip(border.difference(island), "Polygon")
         self.assertEqual(len(water.interiors), 1)
         self.assertTrue(FRAME.covers(water))
@@ -136,8 +193,25 @@ class GeometryTests(unittest.TestCase):
         self.assertTrue(geo.coverage_is_valid(bodies))
         self.assertAlmostEqual(sum(g.area for g in bodies), 2000)
 
+    def test_only_a_reviewed_pair_of_zones_may_overlap_and_neither_is_drawn_there(self):
+        west, east = geo.box(0, 0, 60, 100), geo.box(40, 0, 100, 100)
+        with self.assertRaisesRegex(ValueError, "Overlapping zones"):
+            list(zone_polygons([(west, "A"), (east, "B")]))
+        records = list(zone_polygons([(west, "P1"), (east, "Z2")]))
+        self.assertEqual([r["code"] for r in records], ["P1", "Z2"])
+        self.assertEqual(
+            [geo.Polygon(r["rings"][0]).area for r in records], [4000, 4000]
+        )
+
+    def test_a_hairline_overlap_joins_one_zone(self):
+        west, east = geo.box(0, 0, 50.1, 100), geo.box(50, 0, 100, 100)
+        records = list(zone_polygons([(west, "A"), (east, "B")]))
+        self.assertAlmostEqual(
+            sum(geo.Polygon(r["rings"][0]).area for r in records), 10000
+        )
+
     def test_split_storm_line_keeps_gaps_and_unknown_fields(self):
-        line = geo.LineString([(0, 0), (2100, 0), (2100, 100), (100, 100)])
+        line = geo.LineString([(0, 0), (4100, 0), (4100, 100), (100, 100)])
         wgs84 = geo.transform(line, lambda xy: xy / SCALE + ORIGIN)
         row = {
             "OBJECTID": 1,
@@ -154,8 +228,8 @@ class GeometryTests(unittest.TestCase):
         a, b = mains(data, "storm", 2026)
         self.assertNotIn("waterClass", a)
         self.assertNotEqual(a["id"], b["id"])
-        self.assertEqual(a["path"][-1], [2000, 0])
-        self.assertEqual(b["path"][0], [2000, 100])
+        self.assertEqual(a["path"][-1], [4000, 0])
+        self.assertEqual(b["path"][0], [4000, 100])
         self.assertIsNone(a["diameter"])
         self.assertIsNone(a["year"])
         self.assertEqual(a["material"], "")
