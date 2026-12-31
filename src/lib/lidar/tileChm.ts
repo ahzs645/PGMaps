@@ -37,6 +37,22 @@ export interface GroundPoints {
   z: Float64Array
 }
 
+export interface HeightMesh extends GroundPoints {
+  triangles: Uint32Array
+  halfedges: Int32Array
+}
+
+/** All views share the worker's fixed linear memory. The walk returns the length
+ * of the completed prefix and leaves the next JS walk's triangle and edge in cursor. */
+export interface HeightBatch extends HeightMesh {
+  xyz: Float64Array
+  heights: Float64Array
+  cursor: Uint32Array
+  normalize: (scale: number, ox: number, oy: number, count: number, last: number, flip: number) => number
+}
+/** A successful factory may consume the original mesh. Failure must leave it usable. */
+export type HeightFactory = (mesh: HeightMesh) => HeightBatch | 'unavailable' | 'memory-limit' | 'setup-failed'
+
 export interface ChmGrid {
   /** Cell edges in the file's CRS. */
   west: number
@@ -61,6 +77,16 @@ export interface TileChmStats {
   nearest: number
   emptyCells: number
   timingsMs: { ground: number; triangulate: number; heights: number }
+  /** Absent on older records. Setup and batch times are included in the height pass. */
+  normalization?: {
+    engine: 'javascript' | 'rust-wasm' | 'mixed'
+    reason?: 'unavailable' | 'memory-limit' | 'setup-failed' | 'runtime-failed'
+    wasmPoints: number
+    wasmBytes: number
+    batches: number
+    setupMs: number
+    kernelMs: number
+  }
   /** Folder runs only. Full point decodes in this run, including the shared edge pass. */
   reads?: {
     passes: 2 | 3
@@ -83,6 +109,8 @@ export interface TileChmInput {
   box?: NativeBox
   cellM?: number
   maxHeightM?: number
+  /** Optional browser adapter. The default has no browser or WASM dependency. */
+  heightFactory?: HeightFactory
   onProgress?: (phase: 'ground' | 'triangulate' | 'heights', done: number, total: number) => void
   signal?: AbortSignal
   now?: () => number
@@ -289,10 +317,10 @@ function dropDuplicateGround(g: GroundList): number {
 
 /** Ground height under any point: the triangulation inside it, lidR's extrapolation outside. */
 export class GroundSurface {
-  readonly triangles: Uint32Array
-  readonly halfedges: Int32Array
-  private readonly xy: Float64Array
-  private readonly z: Float64Array
+  triangles: Uint32Array
+  halfedges: Int32Array
+  private xy: Float64Array
+  private z: Float64Array
   private readonly buckets: Buckets
   /** A triangle touching each ground point, to start a walk near a query. */
   private readonly pointTriangle: Int32Array
@@ -308,7 +336,7 @@ export class GroundSurface {
   ) {
     const n = ground.n
     this.xy = ground.xy.subarray(0, 2 * n)
-    this.z = ground.z
+    this.z = ground.z.subarray(0, n)
     if (n < 3) throw Error('Too few ground returns to model the ground (classes 2 and 9).')
     const d = new Delaunator(this.xy)
     this.triangles = d.triangles
@@ -317,6 +345,33 @@ export class GroundSurface {
     this.pointTriangle = new Int32Array(n).fill(-1)
     for (let e = 0; e < this.triangles.length; e++) this.pointTriangle[this.triangles[e]] = Math.floor(e / 3)
     this.buckets = bucketPoints(this.xy, n, 5)
+  }
+
+  /** Transfers ownership of the ground arrays and Delaunator mesh to the
+   * factory. Extrapolation and recovery use the same doubles and indices. */
+  prepareBatch(factory: HeightFactory) {
+    const { xy, z, triangles, halfedges } = this
+    const batch = factory({ xy, z, triangles, halfedges })
+    if (typeof batch !== 'string') {
+      this.xy = batch.xy
+      this.z = batch.z
+      this.triangles = batch.triangles
+      this.halfedges = batch.halfedges
+    }
+    return batch
+  }
+
+  normalizeBatch(batch: HeightBatch, scale: number, count: number) {
+    // Only commit the new cursor after the complete call returns. A trap
+    // replays the pending batch from the same starting triangle in JS.
+    const done = batch.normalize(scale, this.ox, this.oy, count, this.last, this.flip)
+    this.last = batch.cursor[0]
+    this.flip = batch.cursor[1]
+    return done
+  }
+
+  outsideHeight(x: number, y: number) {
+    return this.extrapolate(x - this.ox, y - this.oy)
   }
 
   /** Ground height at a point in the file's CRS. */
@@ -619,6 +674,72 @@ export async function tileChm(input: TileChmInput): Promise<{ grid: ChmGrid; sta
   const { west, north, width, height } = layout
   const values = new Float32Array(width * height).fill(NaN)
   const zScale = scale[2]
+  const normalization: NonNullable<TileChmStats['normalization']> = {
+    engine: 'javascript',
+    wasmBytes: 0,
+    wasmPoints: 0,
+    batches: 0,
+    setupMs: 0,
+    kernelMs: 0,
+  }
+  stats.normalization = normalization
+  let batch: HeightBatch | undefined
+  if (input.heightFactory) {
+    const start = clock()
+    const prepared = surface.prepareBatch(input.heightFactory)
+    if (typeof prepared === 'string') normalization.reason = prepared
+    else {
+      batch = prepared
+      normalization.wasmBytes = batch.xyz.buffer.byteLength
+      // The ground list is local to this tile. Drop its old storage too.
+      ground.xy = batch.xy
+      ground.z = batch.z
+    }
+    normalization.setupMs = clock() - start
+  }
+  const record = (x: number, y: number, h: number) => {
+    if (h > maxHeight) {
+      stats.dropped.aboveMax++
+      return
+    }
+    stats.kept++
+    let col = Math.floor((x - west) / cellM),
+      row = Math.floor((north - y) / cellM)
+    if (col === width) col--
+    if (row === height) row--
+    if (col < 0 || row < 0 || col >= width || row >= height) return
+    const at = row * width + col
+    if (!(values[at] >= h)) values[at] = h
+  }
+  // lidR writes the normalized height back at the file's precision.
+  const rounded = (z: number, base: number) => Math.round((z - base) / zScale) * zScale
+  let pending = 0
+  const flush = () => {
+    if (!batch || !pending) return
+    const { xyz, heights } = batch
+    const start = clock()
+    let done = 0
+    try {
+      done = surface.normalizeBatch(batch, zScale, pending)
+    } catch {
+      normalization.reason = 'runtime-failed'
+      batch = undefined
+    }
+    normalization.kernelMs += clock() - start
+    normalization.batches++
+    let native = done
+    for (let i = 0; i < pending; i++) {
+      const x = xyz[3 * i],
+        y = xyz[3 * i + 1]
+      if (i >= done) record(x, y, rounded(xyz[3 * i + 2], surface.heightAt(x, y)))
+      else if (Number.isNaN(heights[i])) {
+        native--
+        record(x, y, rounded(xyz[3 * i + 2], surface.outsideHeight(x, y)))
+      } else record(x, y, heights[i])
+    }
+    normalization.wasmPoints += native
+    pending = 0
+  }
   await eachPoint(
     module,
     plan,
@@ -634,25 +755,20 @@ export async function tileChm(input: TileChmInput): Promise<{ grid: ChmGrid; sta
       }
       const x = xi * scale[0] + offset[0],
         y = yi * scale[1] + offset[1]
-      // lidR writes the normalised height back at the file's precision.
-      const h = Math.round((zi * zScale + offset[2] - surface.heightAt(x, y)) / zScale) * zScale
-      if (h > maxHeight) {
-        stats.dropped.aboveMax++
-        return
-      }
-      stats.kept++
-      let col = Math.floor((x - west) / cellM),
-        row = Math.floor((north - y) / cellM)
-      if (col === width) col--
-      if (row === height) row--
-      if (col < 0 || row < 0 || col >= width || row >= height) return
-      const at = row * width + col
-      const v = values[at]
-      if (!(v >= h)) values[at] = h
+      const z = zi * zScale + offset[2]
+      if (!batch) return record(x, y, rounded(z, surface.heightAt(x, y)))
+      batch.xyz[3 * pending] = x
+      batch.xyz[3 * pending + 1] = y
+      batch.xyz[3 * pending + 2] = z
+      if (++pending === batch.heights.length) flush()
     },
-    (done, total) => input.onProgress?.('heights', done, total),
+    (done, total) => {
+      flush()
+      input.onProgress?.('heights', done, total)
+    },
     signal,
   )
+  if (normalization.wasmPoints) normalization.engine = normalization.reason ? 'mixed' : 'rust-wasm'
   for (let i = 0; i < values.length; i++) {
     const v = values[i]
     if (v !== v) stats.emptyCells++

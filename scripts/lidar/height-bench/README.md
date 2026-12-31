@@ -1,13 +1,51 @@
 # Height normalization in Chromium
 
-This experiment compares the JavaScript `GroundSurface.heightAt` with a Rust
-triangle walk compiled to WASM. It does not change the LiDAR worker. Run from
-PGMaps with the application dependencies, Playwright, Rust and its WASM target.
+The **Use Rust for canopy heights** switch on `/dev/lidar/tiles/` runs
+`walk.rs` in the canopy worker. It uses the existing JavaScript triangulation
+and extrapolation. The browser build includes the compiled module and needs no
+Rust toolchain. Run these commands from PGMaps to rebuild it after editing Rust.
 
 ```sh
-rustup target add wasm32-unknown-unknown
-rustc --crate-type=cdylib --target wasm32-unknown-unknown -C opt-level=3 -C panic=abort -C strip=symbols scripts/lidar/height-bench/walk.rs -o /tmp/pgmaps-walk.wasm
-node scripts/lidar/height-bench/compare.mjs /tmp/pgmaps-walk.wasm clips/*.laz > timings.json
+rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-unknown
+rustup run 1.101.0 node scripts/lidar/height-bench/build.mjs
+rustup run 1.101.0 node scripts/lidar/height-bench/build.mjs --check
+```
+
+Use `--check` alone to compare a fresh build with the tracked binary. The linker
+and `src/lib/lidar/heightWasm.ts` both limit a tile to 448 MiB of WASM memory.
+The worker copies the ground mesh once, reuses buffers for 16,384 queries and
+keeps the triangle walk's state across chunk and batch boundaries. When available,
+`ArrayBuffer.transfer(0)` releases the old arrays after the last successful copy.
+All recovery paths then use the new mesh through the same typed views. A long walk
+returns the completed prefix so JavaScript can restart at the current query.
+A trap causes JavaScript to replay the pending batch and finish that tile.
+
+## Browser checks
+
+With the application dependencies and Chromium installed, run
+
+```sh
+npx vitest run src/lib/lidar/tileChm.test.ts
+npx playwright test tests/e2e/lidar-canopy-heights.spec.ts --workers=1
+PGMAPS_CHM_BENCH_DIR=/absolute/path/to/four-tiles npx playwright test tests/e2e/lidar-canopy-heights.spec.ts --workers=1
+```
+
+The small fixture checks both engines and a blocked module. The optional folder
+test expects exactly four adjacent LAZ files from the same survey and CRS. It
+uses fresh browser contexts, four workers and the default 20 m neighbour buffer.
+It checks the selected engine and compares hashes for the four GeoTIFFs and
+both VRTs. The two JSON files in the test output contain elapsed seconds and
+tile records. For a built app set `PGMAPS_E2E_BASE_URL` to its local server.
+Use `PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH` for a system Chromium installation.
+To measure peak memory separately, sample the sum of `Pss` from Linux
+`/proc/<pid>/smaps_rollup` over all processes in the test browser once per
+second during the run. Close other instances before sampling by process name.
+See [full-tile measurements](../../../docs/lidar-terrain-workflow.md#rust-and-webassembly-height-normalization).
+
+## Isolated interpolation benchmark
+
+```sh
+node scripts/lidar/height-bench/compare.mjs src/lib/lidar/canopy_height.wasm clips/*.laz > timings.json
 ```
 
 Set `CHROMIUM` to use an installed browser. Playwright intercepts all requests.
@@ -29,5 +67,5 @@ local WASM. `memoryBytes` is extra WASM linear memory, not browser peak memory.
 The script exits nonzero on any unequal normalized height, with the worst
 trial's mismatch count and the largest absolute error across the trials.
 
-A production worker would also need bounded buffers, a fallback under memory
-pressure and end-to-end checks of overlaps and NoData on complete tiles.
+The isolated test uses a single large input buffer for each clip. Use the folder
+test above to measure the cost of bounded batches, decoding and file output.

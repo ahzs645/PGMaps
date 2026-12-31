@@ -42,6 +42,7 @@ export function useTileChmRun() {
   const setStates = useAtomSet(tileChmStatesAtom)
   const [workerCount, setWorkerCount] = useState(defaultWorkers)
   const [matchEdges, setMatchEdges] = useState(true)
+  const [rustHeights, setRustHeights] = useState(false)
   const [formatId, setFormatId] = useRasterFormatChoice('lidar-chm', 'height')
   const [estimate, setEstimate] = useState<ReturnType<typeof estimateTileRun> | null>(null)
   const [started, setStarted] = useState<number | null>(null)
@@ -76,9 +77,17 @@ export function useTileChmRun() {
       if (!folder || running) return
       setEstimate(plan)
       setStarted(Date.now())
-      runTiles({ folder, tiles, states: registry.get(tileChmStatesAtom), matchEdges, workerCount, formatId })
+      runTiles({
+        folder,
+        tiles,
+        states: registry.get(tileChmStatesAtom),
+        matchEdges,
+        workerCount,
+        formatId,
+        rustHeights,
+      })
     },
-    [folder, running, tiles, registry, matchEdges, workerCount, formatId, runTiles],
+    [folder, running, tiles, registry, matchEdges, workerCount, formatId, rustHeights, runTiles],
   )
 
   const stop = useCallback(() => {
@@ -105,6 +114,8 @@ export function useTileChmRun() {
     runError: failureOf(run) ?? failureOf(scan),
     workerCount,
     setWorkerCount,
+    rustHeights,
+    setRustHeights,
     matchEdges,
     setMatchEdges: (value: boolean) => {
       setMatchEdges(value)

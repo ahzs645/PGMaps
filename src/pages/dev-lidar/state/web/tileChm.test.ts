@@ -121,6 +121,7 @@ describe('the tile canopy run', () => {
         folder.files.map((f) => tile(f.name)),
       ),
       matchEdges: true,
+      rustHeights: true,
     }
     const raw = new Int32Array([11, 22, 33])
     const ground = { xy: new Float64Array([100, 200]), z: new Float64Array([10]) }
@@ -134,6 +135,8 @@ describe('the tile canopy run', () => {
     await settled(registry, tileChmRunAtom)
     expect(jobs.map((j) => j.type)).toEqual(['ground', 'ground', 'chm', 'chm'])
     expect(jobs[0]).toMatchObject({ cacheBytes: 120 })
+    expect(jobs[0]).not.toHaveProperty('rustHeights')
+    expect(jobs[2]).toMatchObject({ rustHeights: true })
     expect(jobs[2]).toMatchObject({ ownGround: [new Int32Array([11, 22, 33])], extraGround: [ground] })
     expect(jobs[3]).toMatchObject({ ownGround: undefined, extraGround: [ground] })
     expect(raw.byteLength).toBe(0)

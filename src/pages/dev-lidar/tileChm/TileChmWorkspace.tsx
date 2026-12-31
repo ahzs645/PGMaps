@@ -88,6 +88,15 @@ function StatusLine({ state }: { state: TileState | undefined }) {
     <span className="text-muted-foreground">
       {state.resumed ? 'Made earlier' : `Model ${seconds(record.seconds)}`}
       {!state.resumed && record.stats.reads && ` · ${record.stats.reads.passes} reads`}
+      {!state.resumed &&
+        record.stats.normalization &&
+        (record.stats.normalization.engine === 'rust-wasm'
+          ? ' · Rust'
+          : record.stats.normalization.engine === 'mixed'
+            ? ' · Rust + JS'
+            : record.stats.normalization.reason
+              ? ' · JS fallback'
+              : ' · JS')}
       {record.maxHeightM != null && ` · tallest ${record.maxHeightM.toFixed(1)} m`}
     </span>
   )
@@ -253,6 +262,19 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
               for areas of interest.
             </p>
             <RasterFormatField kind="height" value={run.formatId} onChange={run.setFormatId} />
+            <ToggleRow
+              active={run.rustHeights}
+              disabled={run.running || run.scanning}
+              onClick={() => run.setRustHeights(!run.rustHeights)}
+              label="Use Rust for canopy heights"
+              description="Experimental · JavaScript fallback"
+            />
+            {run.rustHeights && (
+              <p className="text-xs text-muted-foreground">
+                WebAssembly processes heights in batches. Allow up to 448 MiB extra per active tile during setup. Larger
+                ground models use JavaScript. Finished tiles stay unchanged.
+              </p>
+            )}
             <div className="flex items-center justify-between gap-2 text-xs">
               <span>
                 Tiles at once

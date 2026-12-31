@@ -147,6 +147,30 @@ counts and edge time. Metadata reads are separate. A new joined tile usually tak
 two decodes with reuse or three on overflow or when its budget is exhausted. With
 saved edges or no neighbours the regular two-pass method runs.
 
+## Optional Rust height calculation
+
+In **Canopy from your tiles**, switch on **Use Rust for canopy heights** before
+starting a run. This applies to new tiles. The ground model, height limits, LAS
+rounding, edge extrapolation and output format stay the same. Existing results
+remain current. To compare engines, use **Read a folder only** in a fresh tab
+for each run so both process the same inputs from scratch.
+
+JavaScript is the default. The experimental option loads a small Rust WebAssembly
+module in each worker and copies the ground mesh once. Allow up to 448 MiB extra
+per active tile during setup. Reduce **Tiles at once** if memory is tight. Larger
+meshes, unavailable modules and failed allocations use JavaScript. If the module
+stops during a run, the worker recalculates the pending batch in JavaScript and
+continues with the same ground surface.
+
+The finished tile shows which engine ran. **Download tile timings and details**
+includes `stats.normalization` on new records. `engine` identifies `javascript`,
+`rust-wasm` or `mixed` and `reason` explains a fallback when present. `wasmPoints`
+counts heights computed by Rust. Outside the triangulation the worker always
+uses the existing JavaScript extrapolator. `wasmBytes` measures the module's
+linear memory, `batches` counts calls and `kernelMs` totals their elapsed time.
+Both `setupMs` and `kernelMs` are already part of `timingsMs.heights`. Compare
+the full page clock for the time saved across parallel workers.
+
 ## Speed
 
 See the [matched before and after measurements](lidar-terrain-workflow.md) for the
@@ -257,7 +281,9 @@ centres to a ground return was 12.47 m. Another 101 cells had a height only in C
 Check sparse ground, edge extrapolation and masks before substituting the Rust engine.
 
 The [browser terrain and timing checks](lidar-terrain-workflow.md) cover reuse on the
-same survey, one-pass terrain, Whitebox drainage and an isolated Rust/WASM experiment.
+same survey, one-pass terrain, Whitebox drainage and the optional Rust worker.
+This worker shares the browser's ground surface. The separate native processor above
+builds its own surface.
 The [height benchmark](../scripts/lidar/height-bench/README.md) compares point heights
 before rasterization.
 

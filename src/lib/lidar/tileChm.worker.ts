@@ -2,6 +2,8 @@
 /** Runs `tileChm.ts` on a LAS/LAZ `File` off the page, read a chunk at a time. */
 import { createLazPerf, type LazPerf } from 'laz-perf'
 import wasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
+import heightUrl from './canopy_height.wasm?url'
+import { loadHeightFactory } from './heightWasm'
 import { inspectLas } from './lasInspect'
 import { planLargeLaz, type NativeBox } from './largeLaz'
 import { chmGeoTiff } from './chmGeoTiff'
@@ -34,6 +36,7 @@ export type TileChmJob =
       type: 'chm'
       file: File
       ownGround?: Int32Array[]
+      rustHeights?: boolean
       extraGround?: GroundPoints[]
       box?: NativeBox
       format?: TiffFormat
@@ -56,6 +59,7 @@ export type TileChmReply =
 
 const scope = globalThis as unknown as DedicatedWorkerGlobalScope
 let laz: Promise<LazPerf> | undefined
+let heights: ReturnType<typeof loadHeightFactory> | undefined
 
 scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
   try {
@@ -89,6 +93,7 @@ scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
       plan,
       read,
       ownGround: job.ownGround,
+      heightFactory: job.rustHeights ? await (heights ??= loadHeightFactory(heightUrl)) : undefined,
       extraGround: job.extraGround,
       box: job.box,
       onProgress: (phase, done, total) => {

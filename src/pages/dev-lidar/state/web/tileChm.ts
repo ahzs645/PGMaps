@@ -253,6 +253,7 @@ export interface TileChmRunAsk {
   states: Record<string, TileState>
   matchEdges: boolean
   workerCount: number
+  rustHeights?: boolean
   formatId: RasterFormatId
 }
 
@@ -275,7 +276,7 @@ export function finishedSurveys(list: readonly FolderTile[], states: Record<stri
  * is the registry's clock (ms), which stamps each tile's record.
  */
 async function runTiles(
-  { folder, tiles: list, states, matchEdges, formatId }: TileChmRunAsk,
+  { folder, tiles: list, states, matchEdges, formatId, rustHeights }: TileChmRunAsk,
   workers: ChmWorker[],
   signal: AbortSignal,
   publish: (states: Record<string, TileState>) => void,
@@ -385,6 +386,7 @@ async function runTiles(
           const reply = await worker.run<Extract<TileChmReply, { type: 'chm' }>>(
             {
               type: 'chm',
+              rustHeights,
               file: folder.files.find((f) => f.name === t.name)!,
               ownGround,
               extraGround,

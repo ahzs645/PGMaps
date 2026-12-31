@@ -64,12 +64,12 @@ export async function measure(file) {
     const t = now()
     batch.set(xyz)
     const start = now()
-    w.normalize(s[2], ox, oy)
+    const processed = w.normalize(s[2], ox, oy, n, 0, 0)
     const end = now()
     rust.set(values)
     let fallback = 0
     for (let i = 0; i < n; i++)
-      if (!Number.isFinite(rust[i])) {
+      if (i >= processed || !Number.isFinite(rust[i])) {
         fallback++
         rust[i] = nativeHeight(i)
       }
