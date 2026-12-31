@@ -48,6 +48,7 @@ import { ModelView, type RealisticModel } from '../walk/ModelPicture'
 import { placeOf } from '../walk/outdoors'
 import { ModelViewOptions } from '../walk/ModelViewOptions'
 import type { ModelSettingsInUse } from '../walk/useModelSettings'
+import { pastRooms } from '../walk/pastRooms'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
 import { beforeOf, moveWords } from './agentWork'
 import type { Around } from './around'
@@ -55,6 +56,7 @@ import { cameraBetween, middle, pointErrors, type KnownPoint } from './closer/pa
 import { LineFitMarks } from './closer/LineFitMarks'
 import { degrees } from './closer/pointColours'
 import { PointErrors } from './closer/PointErrors'
+import { nowInUse } from './closer/checkViews'
 import { useLineFit } from './closer/useLineFit'
 import { useRun } from './closer/useRun'
 import { FixForm } from './FixForm'
@@ -322,7 +324,10 @@ export function BesideModel({
     // What is seen of it stays, and the model is what turns.
     if (lining && camera && pose) onTurn({ bearing: (camera.bearing + bearing - pose.bearing + 360) % 360 })
   }
-  const outdoorLines = outdoors && 'lines' in outdoors ? outdoors.lines : undefined
+  const outdoorLines = useMemo(() => {
+    const lines = outdoors && 'lines' in outdoors ? outdoors.lines : undefined
+    return lines && indoors ? pastRooms(lines, indoors.covered) : lines
+  }, [outdoors, indoors])
   const fit = useLineFit({
     on: on.fit && !pano,
     id,
@@ -436,6 +441,11 @@ export function BesideModel({
   })
   const { lightFor } = view
   const light = useMemo(() => lightFor(photo.time), [lightFor, photo.time])
+  // What `npm run photo-corrections -- check` holds many photos against, from outside.
+  useEffect(() => {
+    nowInUse(picture && { model: { stage: picture.stage, indoors, outdoors: outdoorLines, inside }, picture, light })
+    return () => nowInUse(undefined)
+  }, [picture, indoors, outdoorLines, inside, light])
   const scene: PhotoScene = {
     view: pose && picture ? <ModelView {...{ picture, engine, pose, indoors, light }} month={monthOf(photo)} /> : null,
     live: !!pano && !lining,
