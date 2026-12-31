@@ -75,6 +75,11 @@ for (const tool of TOOLS) {
     // With the worker missing the canvas still mounts and the map waits on this notice for ever.
     await expect(page.getByText('Loading map data')).toBeHidden({ timeout: 60_000 })
 
+    if (tool.id === 'site-diagram') {
+      await page.getByRole('button', { name: 'Project and files', exact: true }).click()
+      await page.getByRole('button', { name: 'Courtyard concept', exact: true }).click()
+      await expect(page.locator('.sd-heading h1')).toHaveText('Courtyard concept')
+    }
     // A dialog never opened online: its code was fetched ahead, not on the earlier visit.
     await page.getByRole('button', { name: tool.dialog }).first().click()
     await expect(page.getByRole('dialog').first()).toBeVisible({ timeout: 30_000 })

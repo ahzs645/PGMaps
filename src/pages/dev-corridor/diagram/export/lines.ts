@@ -7,7 +7,7 @@ import { clipPath, siteExtent } from '../clip'
 import { boundary } from '../site'
 import { contourPaths } from '../contours'
 import { roadStyle } from '../render/plan'
-import { arcPoint, polar, type Point3 } from '../render/sky'
+import { arcPoint, domePaths, polar, windArrows, type Point3 } from '../render/sky'
 import type { DiagramScene } from '../render/scene'
 import { buildingInk, treePopulation } from '../render/siteMesh'
 import { degrees } from '../sun'
@@ -117,6 +117,12 @@ export function linework(scene: DiagramScene, layers: Options['layers'], cad: bo
             arc.colour,
             segment.map((t) => arcPoint(p, t)),
           )
+    if (show.sun && show.dome) for (const path of domePaths(p)) add('sky', 'Sky-dome', ink.sky, path)
+    if (show.sun && scene.sun.altitude >= 0) {
+      const point = arcPoint(p, scene.sun)
+      add('sky', 'Sun-ray', ink.path, [[0, s.elevation, 0], point])
+      if (show.dome) add('sky', 'Sun-height', ink.path, [point, [point[0], s.elevation, point[2]]])
+    }
     if (show.compass) {
       add(
         'sky',
@@ -139,19 +145,8 @@ export function linework(scene: DiagramScene, layers: Options['layers'], cad: bo
   if (layers.symbols && show.wind)
     for (const [i, wind] of [p.wind.primary, p.wind.secondary].entries()) {
       if (!wind.enabled || !wind.speed) continue
-      const v = wind.bearing * degrees,
-        y = s.elevation + r * 0.12
-      const loc = (d: number, t: number): Point3 => [
-        r * (d * Math.sin(v) + t * Math.cos(v)),
-        y,
-        r * (-d * Math.cos(v) + t * Math.sin(v)),
-      ]
-      const end = 1.14 - Math.min(0.85, 0.32 + wind.speed * 0.061) * s.windScale * s.scale
-      for (const b of [-0.07, 0, 0.07]) {
-        const colour = i ? ink.breeze : ink.wind
-        add('symbols', 'Wind', colour, [loc(1.14, b), loc(end, b)])
-        add('symbols', 'Wind', colour, [loc(end + 0.055, b - 0.02), loc(end, b), loc(end + 0.055, b + 0.02)])
-      }
+      const colour = i ? ink.breeze : ink.wind
+      for (const { path } of windArrows(p, wind).bands) add('symbols', 'Wind', colour, [...path, path[0]])
     }
   for (const raw of p.items) {
     const i = resolved(p, raw)

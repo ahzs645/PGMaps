@@ -1,4 +1,4 @@
-import { ChevronRight, LocateFixed, Palette, Paintbrush, Settings2 } from 'lucide-react'
+import { ChevronRight, LayoutPanelTop, LocateFixed, Palette, Paintbrush, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -68,6 +68,9 @@ function Express({ d }: { d: Diagram }) {
           Add objects
         </Button>
       </div>
+      <Button variant="outline" size="sm" onClick={() => d.dialog('board')} disabled={!d.available}>
+        <LayoutPanelTop /> A3 shadow study
+      </Button>
     </>
   )
 }

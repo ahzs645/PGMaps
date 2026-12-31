@@ -27,13 +27,14 @@ function Result({ result }: { result: Review }) {
   if (result.blob.type === 'application/pdf')
     return <PdfPages source={result.blob} title="Diagram PDF" className="sd-file-viewer" />
   if (url && result.blob.type.startsWith('image/'))
-    return <PicturePreview src={url} title="Site diagram" className="sd-file-viewer" />
+    return <PicturePreview src={url} open={result.blob} title="Site diagram" className="sd-file-viewer" />
   if (url && result.blob.type.startsWith('video/'))
     return <video src={url} aria-label="Site recording" controls muted playsInline />
   return <p>{result.info}</p>
 }
 export function ExportDialog({ d }: { d: Diagram }) {
-  const [o, configure] = useState<Options>(() => defaults(d.p))
+  const mode = d.modal === 'board' ? 'board' : 'export'
+  const [o, configure] = useState<Options>(() => defaults(d.p, mode))
   const [root, mount] = useState<HTMLDivElement | null>(null)
   const { width } = useElementSize(root)
   const [output, present] = useState<Review | null>(null)
@@ -110,7 +111,8 @@ export function ExportDialog({ d }: { d: Diagram }) {
   const shownUrl = shown?.url
   useEffect(
     () => () => {
-      if (shownUrl) URL.revokeObjectURL(shownUrl)
+      // A large preview can still be starting its image request when a download closes the dialog.
+      if (shownUrl) window.setTimeout(() => URL.revokeObjectURL(shownUrl), 2000)
     },
     [shownUrl],
   )
@@ -196,7 +198,7 @@ export function ExportDialog({ d }: { d: Diagram }) {
             />
           )}
           <Controls d={d} o={o} set={settings} />
-          <Button size="sm" variant="ghost" onClick={() => settings(defaults(p))}>
+          <Button size="sm" variant="ghost" onClick={() => settings(defaults(p, mode))}>
             <RotateCcw /> Reset export settings
           </Button>
         </fieldset>

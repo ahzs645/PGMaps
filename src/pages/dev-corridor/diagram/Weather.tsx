@@ -14,6 +14,7 @@ import { bearingName, clockText, monthDate, offsetText } from './sun'
 import { DateTime, Hint, Inks, Layers, Ranges, Section } from './Fields'
 import { windAtom } from './state/web'
 import { createItem, nextId } from './items'
+import { windArrows } from './render/sky'
 
 function SolarMonths({ d }: { d: Diagram }) {
   const { style: s } = d.p
@@ -256,17 +257,16 @@ export function WindControls({ d }: { d: Diagram }) {
   function place() {
     const arrows = [wind.primary, wind.secondary].flatMap((w, i) => {
       if (!w.enabled || !w.speed) return []
-      const angle = (w.bearing * Math.PI) / 180
+      const { at, length } = windArrows(p, w)
+      const [x, , z] = at(0.5)
       return [
         {
-          ...createItem(p, 'wind', d.group.id, nextId(), [
-            Math.sin(angle) * p.radius * 0.72,
-            -Math.cos(angle) * p.radius * 0.72,
-          ]),
+          ...createItem(p, 'stream', d.group.id, nextId(), [x, z]),
           name: bearingName(w.bearing) + ' wind · ' + w.speed.toFixed(1) + ' m/s',
           colour: i ? s.ink.breeze : s.ink.wind,
           angle: (w.bearing + 180) % 360,
-          d: p.radius * Math.min(0.7, 0.23 + w.speed * 0.05) * s.windScale,
+          d: length / s.scale,
+          w: (p.radius * 0.22 * s.windScale) / s.scale,
           y: 0.12 * p.radius,
         },
       ]

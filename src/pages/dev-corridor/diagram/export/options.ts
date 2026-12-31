@@ -1,3 +1,4 @@
+import type { UpAxis } from '@/lib/model3d/model'
 import { monthDate } from '../sun'
 import { applyPreset, type Project } from '../model'
 import { preset } from '../palettes'
@@ -46,7 +47,7 @@ export const modelLayers = {
   plan: 'Roads, parks & water',
   objects: 'Models & shapes',
   symbols: 'Symbols & drawings',
-  sky: 'Sun paths & compass',
+  sky: 'Sun paths, dome, compass & rings',
 }
 export type ModelLayer = keyof typeof modelLayers
 export const isGeometry = (format: Format) => ['glb', 'obj', 'stl', 'dxf'].includes(format)
@@ -82,16 +83,18 @@ export interface Options {
   end: number
   layers: Record<ModelLayer, boolean>
   printScale: number
+  upAxis: UpAxis
 }
-export function defaults(p: Project): Options {
+export function defaults(p: Project, mode: 'export' | 'board' = 'export'): Options {
+  const board = mode === 'board'
   return {
-    format: 'png',
-    layout: 'frame',
-    longSide: 2048,
-    aspect: 'auto',
+    format: board ? 'pdf' : 'png',
+    layout: board ? 'sequence' : 'frame',
+    longSide: board ? 3072 : 2048,
+    aspect: board ? 'landscape' : 'auto',
     quality: 0.94,
     notes: p.style.hud,
-    paper: 'a4',
+    paper: board ? 'a3' : 'a4',
     months: [Number(p.clock.date.slice(5, 7)) - 1],
     day: Number(p.clock.date.slice(-2)),
     times: [540, 720, 900],
@@ -107,6 +110,7 @@ export function defaults(p: Project): Options {
     end: 18,
     layers: { ground: true, buildings: true, trees: true, plan: true, objects: true, symbols: true, sky: false },
     printScale: 0,
+    upAxis: 'Y',
   }
 }
 export function dimensions(options: Options, viewport: { width: number; height: number }) {

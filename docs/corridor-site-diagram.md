@@ -2,13 +2,23 @@
 
 Open [Site diagram](/dev/site-diagram/) directly or choose it in [Corridor](/dev/corridor/?view=diagram). Both addresses use the same editor. The initial example is a 400 m radius around Prince George City Hall on 21 June 2026 at 14:00 local time. The starting wind is an illustration.
 
+## Try an editable example
+
+Open **Project and files** → **Example projects** or search for an example by name. Each example opens a fresh project. Undo brings back your previous work.
+
+| Example | What to try |
+| --- | --- |
+| [Fraser riverfront](/dev/site-diagram/?example=riverfront) | Compare the 27 palettes on the same river crossing. The square site has a 1,000 m half-width, a softened edge, three editable landmark pins and four views. Building heights are multiplied by 1.55 and tree heights by 1.28 for legibility. Both winds are illustrative. |
+| [Courtyard concept](/dev/site-diagram/?example=courtyard) | A fictional pavilion, planted roofs, trees and an entrance on a blank site. Try the A3 shadow study or hide the annotations layer. |
+| [Symbol sheet](/dev/site-diagram/?example=symbols) | Twenty symbols in five object layers. Select one, change its material, add motion or replace it. |
+
 ## Make a site study
 
-1. In **Express**, choose a location or keep City Hall. Type a local landmark, enter decimal latitude and longitude, choose on a map, or explicitly run a world search. Select a radius from 25 to 1,200 metres.
+1. In **Express**, choose a location or keep City Hall. Type a local landmark, enter decimal latitude and longitude, choose on a map, or explicitly run a world search. On the map, **Find my location** asks the browser for a single position. Check the pin and radius before choosing **Use this site**. The radius can range from 25 to 1,200 metres.
 2. Drag to pan. Shift-drag or right-drag to orbit. Scroll or pinch to zoom. Use **Plan view** to compare footprints or **Fit site** to return to the site. In **Studio → Views**, save an angle to use again.
 3. Choose **All 27** and try a drawing style. In **Studio → Style**, change individual colours. The site, buildings you edited, objects, camera and study time stay in place.
 4. Scrub the solar clock or jump to sunrise, solar noon or sunset. **Studio → Sun & shadow** has the monthly paths, time zone, daylight saving, shadow controls and equinox and solstice dates. Use the actual local date when an exact astronomical event matters.
-5. Open **Export** and select **Seasonal comparison**. Choose three times and a day of the month. **Build preview** shows June, September and December from a single camera. Choose PDF and A3 for a print sheet. A slot below the horizon has no direct sun or shadow.
+5. Choose **A3 shadow study** in Express or the diagram actions menu for a printable PDF at 09:00, 12:00 and 15:00. Change the layout to **Seasonal comparison** for June, September and December. Choose the three times and the day, then **Build preview** to see all nine frames from one camera. A slot below the horizon has no direct sun or shadow.
 
 ## Move between Corridor views
 
@@ -19,7 +29,9 @@ Open [Site diagram](/dev/site-diagram/) directly or choose it in [Corridor](/dev
 | [Tabletop](corridor-views.md#tabletop) | The centre and scale of the downtown, mine, tower or span example. Mine locations request terrain. The resulting site uses the diagram’s own map and elevation sources. |
 | [Mining, forests and energy](corridor-views.md) | The selected record’s point and name, or a pinned bedrock location. A mining study starts at 1,200 m. Other topics start at 500 m. A selected turbine with valid dimensions arrives as an editable model with its reported hub height and rotor diameter. The tower, housing and blades are schematic. |
 | [Transmission](corridor-data.md) | A selected support opens a 150 m study. A selected condition opens a 400 m study at its displayed position. Simulated positions are illustrative. |
-| [Replay](corridor-twin.md) | The shared explorer menu opens the diagram. Replay clocks, live readings, permits and scenarios stay in their original tools. |
+| [LiDAR spans](corridor-data.md#july-2021-wire-profile) | The midpoint of the selected span, a 150 m radius, terrain and the July 2021 survey date. Return to LiDAR spans for the fitted wires and ground profile. |
+| [Fire history](corridor-data.md#may-2023-satellite-replay) | The mean position of the selected pass’s heat detections, a 1,200 m radius, terrain and the archive date. The circle may exclude distant detections. The study clock and illustrative wind are independent of the pass. No fire perimeter or spread is inferred. |
+| [Replay](corridor-twin.md) | **Explore BC maps**, **More** on phones and the search palette use the selected support, pipeline position, stretch midpoint, condition or asset. The study shows up to 1,200 m around that point. Without a selection, the editor resumes the current project or opens City Hall. Replay clocks, readings and scenarios stay in Replay. |
 
 For a link to a starting site, use [longitude first in the URL](/dev/site-diagram/?point=-122.7454,53.9128&radius=300&day=2026-09-22&minute=720). The location search box uses **latitude first**. The optional `terrain=1` flag applies to a mapped point. Use `blank=1` to work without map requests. These links carry initial parameters. Download a project to retain all edits.
 
@@ -57,7 +69,7 @@ Search for **Wind** to find parallel arrows, flowing air and a vortex. The arrow
 | --- | --- |
 | PNG, JPEG or PDF | Current picture, a sequence of up to 12 local times, a nine-frame seasonal comparison, three combined shadow passes at 30% each, or a four-part sheet covering land use, access, climate and landscape. Batch months create individual files in a ZIP or pages in a single PDF. |
 | Video | Orbit, daylight progression and object motion. Keep the tab visible. The browser selects MP4 or WebM. Preparing frames first uses more memory and can help on a slow device. |
-| GLB, OBJ with MTL, STL | Local metre geometry with selected layers. GLB and OBJ are Y-up. STL is Z-up and also supports scaled print millimetres. GLB can include a vector plan texture. Check the mesh in a slicer before printing. |
+| GLB, OBJ with MTL, STL | Local metre geometry with selected layers. GLB is Y-up. OBJ and STL allow either up axis and default to Y and Z respectively. GLB and OBJ preserve material opacity. GLB can also carry the vector plan, object textures and image masks. STL supports scaled print millimetres. Check the mesh in a slicer before printing. |
 | DXF | East, north and elevation in local metres. Includes selected site linework, roof and base outlines, planar symbol outlines and the bounds of solid objects. |
 
 Geometry exports omit background photographs, provider imagery, text, animated vehicles and camera rotation. Height overrides and exaggeration affect the geometry. The terrain, shadows, street widths, building classifications and tree sizes support design studies. Confirm heights, property boundaries and services independently for engineering decisions.
@@ -72,6 +84,25 @@ Geometry exports omit background photographs, provider imagery, text, animated v
 ## Reference coverage
 
 The supplied browser archive contained 593 requests over four page loads. It showed 27 distinct style previews and the editor controls, with missing preset settings and symbol responses. The gallery uses original PGMaps names, palettes and vector previews. It approximates the visible styles. The application contains no archived scripts, images, session details, or account data.
+
+### Where to find the reference controls
+
+| Task in the reference | PGMaps equivalent | What to expect |
+| --- | --- | --- |
+| Start with a contextual scene or a blank workspace | **Project and files** → **Prince George** or **Blank studio** | Express and Studio share one project, history, selection and camera. The header controls the interface theme independently of the drawing palette. |
+| Select a context map | **Studio** → **Location** | Use a diagram palette, streets, light, dark, outdoors, either navigation palette, satellite, satellite with streets, or no background. The choices use PGMaps sources and styling. Imagery zoom is automatic or manual. |
+| Update 3D context and adjust the base | **Location** and **Context** | The centre, source and footprint determine the requested data. The city inventory and OpenStreetMap have different coverage. Display edits reuse the loaded context. |
+| Edit one building and make a legend | Select a building → **Building use** or the colour control | A custom colour can carry a note. Use **Hide on click** to remove obstructions. Undo, restore the last hidden feature, or restore all. |
+| Compare sun paths and shadows | **Daylight** and **Studio** → **Sun & shadow** | Choose an automatic zone or a manual offset. Adjust paths by month, hour marks, line styles, the dome, compass and separate ground and face shadows. The four seasonal date buttons are shortcuts to calendar dates. |
+| Show wind and weather | **Climate & wind** | Set two illustrative winds or request a current model reading. Converting arrows creates editable symbols. The optional reading does not provide historic climate averages. |
+| Search for and replace symbols | **Objects** → **Add objects** | Arrows, wind, location and compass, weather and abstract, and other symbols use original PGMaps geometry. The reference catalogue was unavailable. |
+| Import files and edit materials | **Objects** → **Import**, then select a surface | Self-contained models and images stay in the project. Link or unlink materials, set UV mapping, apply geometric or image masks, and remove unused media. The project’s file list takes the place of a hosted upload library. |
+| Save or transfer styles | **All 27** → **Choose settings** | Choose any of the six groups. Save, duplicate, rename, overwrite, delete, import or download. Import gives a duplicate name a number to keep both versions. |
+| Make a presentation board | **A3 shadow study** or **Export** → **Presentation layout** | Use a time sequence, nine-frame sheet, combined shadows or four-part analysis. Choose paper size, orientation, theme and resolution before downloading. |
+| Export a model or animation | **Export** → **Export format** | Select visible layers for geometry. The browser chooses the available video codec and hardware support. Frame preparation, duration, orbit and daylight progression are configurable. |
+| Use local recovery or share the result | **Project and files** | Save locally, opt in to a recovery copy or download a portable project. For a presentation, save the exported file and share it with the device’s file tools. |
+
+### Palette order
 
 | Preview numbers | PGMaps styles in order |
 | --- | --- |

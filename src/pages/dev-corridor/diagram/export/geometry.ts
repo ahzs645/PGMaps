@@ -7,7 +7,7 @@ import { writeModel } from '@/lib/model3d/writeModel'
 import { isVehicle } from '../items'
 import type { Item } from '../model'
 import type { DiagramScene } from '../render/scene'
-import { paintPlan } from '../render/plan'
+import { canvas2d, paintPlan } from '../render/plan'
 import { polygon } from '../render/siteMesh'
 import type { Point3 } from '../render/sky'
 import { type ModelLayer, type Options } from './options'
@@ -115,10 +115,53 @@ function lineParts(lines: Line[], radius: number) {
   })
 }
 
+/** Three's canvas textures are bottom-up. Imported glTFs usually use top-down coordinates.
+ * The geometry writer flattens instances, so repeat their texture coordinates as well. */
+export function pictureUV(geometry: T.BufferGeometry, count: number, texture?: T.Texture) {
+  const uv = geometry.getAttribute(texture?.channel ? 'uv' + texture.channel : 'uv')
+  if (!uv?.count) return
+  if (texture?.matrixAutoUpdate) texture.updateMatrix()
+  const result = new Float32Array(count * 2)
+  const point = new T.Vector2()
+  for (let i = 0; i < count; i++) {
+    point.set(uv.getX(i % uv.count), uv.getY(i % uv.count))
+    if (texture) texture.transformUv(point)
+    else point.y = 1 - point.y
+    result[i * 2] = point.x
+    result[i * 2 + 1] = point.y
+  }
+  return result
+}
+
+function pictureBytes(image: unknown, pictures: Map<object, Uint8Array>) {
+  if (
+    !(
+      image instanceof HTMLCanvasElement ||
+      image instanceof HTMLImageElement ||
+      (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
+    )
+  )
+    return
+  const hit = pictures.get(image)
+  if (hit) return hit
+  let canvas: HTMLCanvasElement
+  if (image instanceof HTMLCanvasElement) canvas = image
+  else {
+    const scale = Math.min(1, 2048 / Math.max(image.width, image.height))
+    const c = canvas2d(image.width * scale, image.height * scale)
+    c.drawImage(image, 0, 0, c.canvas.width, c.canvas.height)
+    canvas = c.canvas
+  }
+  const bytes = dataUrlBytes(canvas.toDataURL('image/png'))
+  pictures.set(image, bytes)
+  return bytes
+}
+
 export function buildModel(scene: DiagramScene, o: Options): Model3d {
   const { p, data } = scene.frame!,
     { style: s } = p
   const parts: MeshPart[] = []
+  const pictures = new Map<object, Uint8Array>()
   let remaining = limit
   scene.animate(0, false)
   scene.axis.updateMatrixWorld(true)
@@ -139,26 +182,31 @@ export function buildModel(scene: DiagramScene, o: Options): Model3d {
           ? rgb(s.ink.ground)
           : rgb(mat?.color?.getHex() ?? 0xffffff)
     const part = partOf(mesh, inverse, root.name || mesh.name, layer, colour, remaining)
+    if (mat && mat.opacity < 1) part.opacity = mat.opacity
+    if (item) part.doubleSided = mat?.side === T.DoubleSide
     remaining -= part.indices.length / 3
     if (layer === 'buildings' && mesh.geometry.attributes.color) {
       parts.push(...swatches(mesh, part))
       return
     }
-    if (o.format === 'glb' && mesh.geometry.attributes.uv) {
+    if (o.format === 'glb') {
       // Export the authored vector plan only. Never embed a provider's imagery tile.
-      const image =
-        mesh === scene.surface!.ground && o.layers.plan
-          ? paintPlan(data, { ...p, style: { ...s, basemap: 'diagram' } })
-          : item && mat?.map?.image instanceof HTMLCanvasElement
-            ? mat.map.image
-            : null
-      if (image) {
-        const uv = mesh.geometry.attributes.uv
-        const uvs = Float32Array.from({ length: uv.count * 2 }, (_, i) =>
-          i % 2 ? 1 - uv.getY(Math.floor(i / 2)) : uv.getX(i / 2),
+      const map = item && mat?.map instanceof T.Texture ? mat.map : undefined
+      const plan = mesh === scene.surface!.ground && o.layers.plan
+      if (plan || map) {
+        const uvs = pictureUV(mesh.geometry, part.positions.length / 3, map)
+        const image = pictureBytes(
+          plan ? paintPlan(data, { ...p, style: { ...s, basemap: 'diagram' } }) : map?.image,
+          pictures,
         )
-        part.texture = { uvs, image: dataUrlBytes(image.toDataURL('image/png')), mime: 'image/png' }
-        part.color = [1, 1, 1]
+        if (image && uvs)
+          part.texture = {
+            uvs,
+            image,
+            mime: 'image/png',
+            tint: !!map,
+            useAlpha: !!map && (mat.transparent || mat.alphaTest > 0),
+          }
       }
     }
     parts.push(part)
@@ -208,7 +256,10 @@ export function geometryFile(scene: DiagramScene, o: Options, stem: string) {
     }
   }
   const model = buildModel(scene, o)
-  const written = writeModel(model, o.format as ModelFormat, stem, { printScale: o.printScale || undefined })
+  const written = writeModel(model, o.format as ModelFormat, stem, {
+    printScale: o.printScale || undefined,
+    upAxis: o.upAxis,
+  })
   const file = written.files[0]
   const blob =
     written.files.length > 1

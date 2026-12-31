@@ -26,6 +26,48 @@ export const arcPoint = (p: Project, sample: SunSample): Point3 => {
   const [x, y, z] = skyPoint(sample, p.radius * p.style.sunScale * p.style.scale)
   return [x, y + p.style.elevation, z]
 }
+/** Keep one world-space construction for the viewport, presentation sheets and CAD/model exports. */
+export function domePaths(p: Project) {
+  const radius = p.radius * p.style.sunScale * p.style.scale
+  return Array.from({ length: 6 }, (_, i) =>
+    Array.from({ length: 90 }, (_, j) => {
+      const angle = (j * Math.PI) / 89
+      return polar(radius * Math.cos(angle), i * 30, p.style.elevation + radius * Math.sin(angle))
+    }),
+  )
+}
+export function windArrows(p: Project, wind: Project['wind']['primary']) {
+  const { radius: r, style: s } = p
+  const a = wind.bearing * degrees
+  const dx = Math.sin(a),
+    dz = -Math.cos(a)
+  // Meteorological bearings specify the source. The arrow heads point downwind.
+  const length = r * Math.min(0.85, 0.32 + wind.speed * 0.061) * s.windScale * s.scale
+  function at(t: number, offset = 0): Point3 {
+    const d = r * 1.14 - t * length
+    const v = r * (offset + 0.028 * Math.sin(t * Math.PI * 2)) * s.windScale
+    return [dx * d - dz * v, s.elevation + r * (0.12 + 0.04 * Math.cos(t * Math.PI)), dz * d + dx * v]
+  }
+  const bands = [-1, 0, 1].map((band) => {
+    const v = band * 0.072
+    const ahead = 1 - Math.abs(band) * 0.12
+    const half = band === 0 ? 0.014 : 0.01
+    const edge = (sign: number) =>
+      Array.from({ length: 22 }, (_, j) => {
+        const t = j / 21
+        return at(t * ahead * 0.81, v + sign * half * (0.15 + t * 0.85))
+      })
+    const path = [
+      ...edge(1),
+      at(ahead * 0.81, v + half * 2.6),
+      at(ahead, v),
+      at(ahead * 0.81, v - half * 2.6),
+      ...edge(-1).reverse(),
+    ]
+    return { band, path, marker: (t: number) => at(t * ahead, v) }
+  })
+  return { bands, at, length }
+}
 export function isDark(hex: string) {
   return (
     parseInt(hex.slice(1, 3), 16) * 0.299 +
@@ -81,13 +123,38 @@ export function drawSky(frame: CanvasFrame) {
     c.stroke()
     c.setLineDash([])
   }
-  function label(text: string, [x, y]: XY, size = 11, colour = ink.text, bold = 550) {
-    c.font = bold + ' ' + size * font + 'px Inter, system-ui, sans-serif'
-    c.lineWidth = 3 * font
-    c.strokeStyle = halo + 'e6'
-    c.strokeText(text, x, y)
-    c.fillStyle = colour
-    c.fillText(text, x, y)
+  const labels: { text: string; at: XY; size: number; colour: string; bold: number }[] = []
+  const marks: { x: number; y: number; w: number; h: number }[] = []
+  function label(text: string, at: XY, size = 11, colour = ink.text, bold = 550) {
+    labels.push({ text, at, size, colour, bold })
+  }
+  // The sun and clock get first choice. Try a small vertical shift for lower-priority labels.
+  function paintLabels() {
+    for (const {
+      text,
+      at: [x, y],
+      size,
+      colour,
+      bold,
+    } of labels.sort((a, b) => b.bold - a.bold)) {
+      c.font = bold + ' ' + size * font + 'px Inter, system-ui, sans-serif'
+      const w = c.measureText(text).width / 2 + 2 * font
+      const h = (size / 2 + 1.5) * font
+      if (x < w || x > width - w) continue
+      const pos = [y, y - 2 * h, y + 2 * h].find(
+        (cy) =>
+          cy >= h &&
+          cy <= height - h &&
+          !marks.some((r) => Math.abs(x - r.x) < w + r.w && Math.abs(cy - r.y) < h + r.h),
+      )
+      if (pos === undefined) continue
+      marks.push({ x, y: pos, w, h })
+      c.lineWidth = 3 * font
+      c.strokeStyle = halo + 'e6'
+      c.strokeText(text, x, pos)
+      c.fillStyle = colour
+      c.fillText(text, x, pos)
+    }
   }
   function ring(d: number, colour: string, weight: number, dash = 0) {
     line(
@@ -100,6 +167,7 @@ export function drawSky(frame: CanvasFrame) {
   function pad(text: string, [x, y]: XY, colour: string) {
     c.font = '600 ' + 11 * font + 'px Inter, system-ui, sans-serif'
     const w = c.measureText(text).width + 16 * font
+    marks.push({ x, y, w: w / 2 + 2 * font, h: 12 * font })
     c.fillStyle = colour
     c.beginPath()
     c.roundRect(x - w / 2, y - 10 * font, w, 20 * font, 5 * font)
@@ -170,14 +238,7 @@ export function drawSky(frame: CanvasFrame) {
             c.fillStyle = ink.sky + (dark ? '29' : '2e')
             c.fill('evenodd')
             line(across, ink.sky + 'ad', 1, 2)
-            for (let i = 0; i <= 5; i++) {
-              const a = i * 30
-              const meridian = Array.from({ length: 90 }, (_, j) => {
-                const angle = (j * Math.PI) / 89
-                return projectedDome(a, angle)
-              })
-              line(meridian, ink.sky + '4e', 0.7, 3)
-            }
+            for (const path of domePaths(p)) line(path.map(project), ink.sky + '4e', 0.7, 3)
           }
     }
     for (const arc of arcs)
@@ -205,6 +266,36 @@ export function drawSky(frame: CanvasFrame) {
               label(String(hour).padStart(2, '0'), [x, y - 13 * font], 10, ink.text, 620)
           })
       }
+  }
+  for (const [i, wind] of [p.wind.primary, p.wind.secondary].entries()) {
+    if (!show.wind || !wind.enabled || !wind.speed) continue
+    const colour = i ? ink.breeze : ink.wind
+    const shift = animate ? (((elapsed / 1000) * wind.speed) / 16) % 1 : 0
+    const { bands, at } = windArrows(p, wind)
+    for (const { path, band, marker } of bands) {
+      const points = path.map(project)
+      c.beginPath()
+      points.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y)))
+      c.closePath()
+      c.fillStyle = colour + (band === 0 ? 'e5' : 'ad')
+      c.fill()
+      c.strokeStyle = colour
+      c.lineWidth = 0.5 * units
+      c.stroke()
+      if (animate) dot(project(marker(shift)), 2, halo)
+    }
+    if (show.labels && width / units > 485) {
+      const pos = project(at(0))
+      label(
+        bearingName(wind.bearing) + ' · ' + Number(wind.speed.toFixed(1)) + ' m/s',
+        [pos[0], pos[1] - 14 * font],
+        11,
+        colour,
+        700,
+      )
+    }
+  }
+  if (show.sun) {
     for (const sun of frame.otherSuns ?? [frame.sun])
       if (sun.altitude >= 0) {
         const xyz = arcPoint(p, sun)
@@ -215,66 +306,12 @@ export function drawSky(frame: CanvasFrame) {
         dot(at, 16 * s.sunSize, ink.sun + '23')
         dot(at, 10 * s.sunSize, ink.sun + '63')
         dot(at, 7 * s.sunSize, ink.sun, halo)
+        const dotRadius = 9 * s.sunSize * units
+        marks.push({ x: at[0], y: at[1], w: dotRadius, h: dotRadius })
         if (show.labels) pad(sun.time, [at[0], at[1] - (23 + 5 * s.sunSize) * font], ink.sun)
       }
   }
-  function projectedDome(bearing: number, angle: number) {
-    const radius = r * s.sunScale * s.scale
-    return project(polar(radius * Math.cos(angle), bearing, y + radius * Math.sin(angle)))
-  }
-  for (const [i, wind] of [p.wind.primary, p.wind.secondary].entries()) {
-    if (!show.wind || !wind.enabled || !wind.speed) continue
-    const a = wind.bearing * degrees
-    const colour = i ? ink.breeze : ink.wind
-    // Meteorological direction is where a wind comes FROM.
-    const length = Math.min(0.85, 0.32 + wind.speed * 0.061) * s.windScale * s.scale
-    const shift = animate ? (((elapsed / 1000) * wind.speed) / 16) % 1 : 0
-    function xy(t: number, w: number): XY {
-      const d = r * (1.14 - t * length)
-      const v = r * (w + 0.028 * Math.sin(t * Math.PI * 2)) * s.windScale
-      return project([
-        Math.sin(a) * d + Math.cos(a) * v,
-        y + r * (0.12 + 0.04 * Math.cos(t * Math.PI)),
-        -Math.cos(a) * d + Math.sin(a) * v,
-      ])
-    }
-    for (const band of [-1, 0, 1]) {
-      const v = band * 0.072
-      const ahead = 1 - Math.abs(band) * 0.12
-      const half = band === 0 ? 0.014 : 0.01
-      const edge = (sign: number) =>
-        Array.from({ length: 22 }, (_, j) => {
-          const t = j / 21
-          return xy(t * ahead * 0.81, v + sign * half * (0.15 + t * 0.85))
-        })
-      const points = [
-        ...edge(1),
-        xy(ahead * 0.81, v + half * 2.6),
-        xy(ahead, v),
-        xy(ahead * 0.81, v - half * 2.6),
-        ...edge(-1).reverse(),
-      ]
-      c.beginPath()
-      points.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y)))
-      c.closePath()
-      c.fillStyle = colour + (band === 0 ? 'e5' : 'ad')
-      c.fill()
-      c.strokeStyle = colour
-      c.lineWidth = 0.5 * units
-      c.stroke()
-      if (animate) dot(xy(shift * ahead, v), 2, halo)
-    }
-    if (show.labels && width / units > 485) {
-      const pos = xy(0, 0)
-      label(
-        bearingName(wind.bearing) + ' · ' + Number(wind.speed.toFixed(1)) + ' m/s',
-        [pos[0], pos[1] - 14 * font],
-        11,
-        colour,
-        700,
-      )
-    }
-  }
+  paintLabels()
   if (hud && width / units >= 525 && height / units >= 365) {
     const k = units * s.hudScale
     const rows: [string, string][] = []

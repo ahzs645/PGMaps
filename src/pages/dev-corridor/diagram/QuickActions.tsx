@@ -130,6 +130,7 @@ export function QuickActions({
         {row('Sun & shadow', () => d.panelAt('sun'))}
         {row('Edit context', () => d.panelAt('context'))}
         {row('Change style', () => d.dialog('styles'))}
+        {d.available && row('A3 shadow study', () => d.dialog('board'))}
         {row('Find tools', () => d.dialog('find'))}
       </AnchoredPopover>
     </>

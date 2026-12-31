@@ -14,20 +14,24 @@ import { LocationPicker } from './LocationPicker'
 import { StylesDialog } from './StylesDialog'
 import { presets } from './palettes'
 import { itemNames, symbolGroups } from './items'
+import { examples } from './examples'
 import { layerNames, type Layer } from './model'
 import { editable } from './state/project'
 const ChooseMap = lazy(() => import('./ChooseMap'))
 const ExportDialog = lazy(() => import('./ExportDialog').then((module) => ({ default: module.ExportDialog })))
 
 const topics: Partial<Record<Panel, string>> = {
-  site: 'map satellite imagery zoom terrain base north contours elevation radius',
-  context: 'building height use colour color tree scale density park streets roads hide opacity',
-  sun: 'solar schedule date time zone daylight saving DST shadow analysis sky dome dash monthly path',
-  wind: 'temperature humidity model weather climate direction',
-  objects: 'draw shape material edges animation textures mask import 3D',
+  site: 'location context map style data satellite imagery zoom terrain base north contours interval elevation radius boundary square circle thickness cut face opacity feather grid distance rings dash',
+  context:
+    '3D building height scale building edges land use colour color tree scale density park green water streets roads width hide unhide opacity foundation depth floodplain utilities zoning',
+  sun: 'solar schedule date time zone daylight saving DST shadow analysis faces ground quality intensity opacity sky dome dash monthly path hours compass thickness equinox solstice',
+  wind: 'temperature humidity model weather climate direction speed arrows automatic primary secondary animation',
+  objects:
+    'draw shape material edges animation textures mask import library 3D symbol text note opacity layers position size scale shadow properties',
   layers: 'manage hide isolate lock group visible',
   views: 'camera orbit zoom fit plan projection',
-  settings: 'global scale text size notes defaults background units imperial metric',
+  settings:
+    'global scale text size notes HUD defaults background image units imperial metric feet meters metres axes grid',
   style: 'theme palette colour color',
 }
 function Find({ d }: { d: Diagram }) {
@@ -41,16 +45,31 @@ function Find({ d }: { d: Diagram }) {
     })),
     ...(
       [
-        ['project', 'Project files', 'save open autosave recovery download'],
+        ['project', 'Project files', 'save open autosave recovery download new example'],
         ['styles', 'Style library', 'save load reset colours'],
         ['location', 'Change location', 'coordinates address city search'],
         ['map', 'Pick on map', 'locate centre'],
-        ['export', 'Export', 'presentation board PDF PNG JPEG orbit video time shadows analysis OBJ GLB STL DXF'],
+        [
+          'export',
+          'Export',
+          'presentation board PDF PNG JPEG orbit video time shadows analysis OBJ GLB STL DXF 3D aspect ratio resolution scale batch months compression quality',
+        ],
+        [
+          'board',
+          'A3 shadow study',
+          'smart export presentation board PDF sequence seasonal comparison composite analysis three nine frames',
+        ],
         ['help', 'Help & shortcuts', 'keyboard controls'],
       ] as const
     )
-      .filter(([key]) => key !== 'export' || d.available)
+      .filter(([key]) => d.available || (key !== 'export' && key !== 'board'))
       .map(([key, label, tags]) => ({ label, group: 'Workspace', tags, act: () => d.dialog(key) })),
+    ...examples.map(({ label, build }) => ({
+      label,
+      group: 'Example projects',
+      tags: 'sample example project',
+      act: () => d.openExample(build),
+    })),
     {
       label: 'Import model or image',
       tags: '3D GLB glTF PNG JPG SVG',
@@ -310,6 +329,19 @@ function ProjectDialog({ d }: { d: Diagram }) {
           </div>
           <Hint>Undo restores your last working diagram after you open another project.</Hint>
         </Section>
+        <Section title="Example projects">
+          <div className="sd-buttons">
+            {examples.map(({ id, label, build }) => (
+              <Button key={id} variant="outline" size="sm" disabled={d.busy} onClick={() => d.openExample(build)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Hint>
+            The riverfront uses city data with exaggerated heights. The courtyard and symbol sheet work offline. Open
+            any example to edit a fresh copy.
+          </Hint>
+        </Section>
       </div>
     </DialogShell>
   )
@@ -378,6 +410,7 @@ export function Dialogs({ d }: { d: Diagram }) {
       return <Help d={d} />
     case 'styles':
       return <StylesDialog d={d} />
+    case 'board':
     case 'export':
       return (
         <Suspense fallback={<span role="status">Preparing export…</span>}>

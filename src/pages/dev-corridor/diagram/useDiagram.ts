@@ -27,6 +27,7 @@ import {
   type Clock,
 } from './model'
 import { copies, createItem, drawnItem, nextId, replaceItem, sizeLimit, withTurbine } from './items'
+import { requestedExample } from './examples'
 import { inkKeys, preset } from './palettes'
 import { editSurface, type Part } from './materials'
 import { geographic, localPoint } from './site'
@@ -64,7 +65,7 @@ export const panels = {
 }
 export type Panel = keyof typeof panels
 export type Tool = 'select' | 'multi' | 'move' | 'rotate' | 'scale' | 'hide' | 'line' | 'area'
-export type Modal = 'map' | 'location' | 'styles' | 'project' | 'export' | 'help' | 'find' | null
+export type Modal = 'map' | 'location' | 'styles' | 'project' | 'export' | 'board' | 'help' | 'find' | null
 type AssetTarget = 'object' | 'texture' | 'maskImage' | 'background'
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Unable to finish that action.')
 
@@ -117,8 +118,13 @@ export function useDiagram() {
   const [stored, setStored] = useAtom(historyAtom)
   const [camera, remember] = useAtom(cameraAtom)
   const [selected, select] = useAtom(selectionAtom)
-  const [initial] = useState(() => start(withTurbine(newProject(light, params), params.get('turbine'))))
-  const [handoff] = useState(() => params.has('centre') || params.has('point') || params.get('blank') === '1')
+  const [example] = useState(() => requestedExample(params))
+  const [initial] = useState(() =>
+    start(example ? example.build() : withTurbine(newProject(light, params), params.get('turbine'))),
+  )
+  const [handoff] = useState(
+    () => !!example || params.has('centre') || params.has('point') || params.get('blank') === '1',
+  )
   const initialized = useRef(false)
   const history = stored ?? initial
   const p = history.present
@@ -592,6 +598,7 @@ export function useDiagram() {
     setReady,
     snapshot,
     newPage,
+    openExample: (build: () => Project) => install(build()),
     save,
     saveStyles,
     run,

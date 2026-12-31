@@ -109,7 +109,19 @@ export default function ChooseMap({ d }: { d: Diagram }) {
             {...initial}
             maxPitch={0}
             renderWorldCopies={false}
-            controls={<MapControls showCompass />}
+            controls={
+              <MapControls
+                showCompass
+                showLocate={!!navigator.geolocation}
+                onLocate={({ longitude: lng, latitude: lat }) => {
+                  if (Math.abs(lat) > 84.99) {
+                    warn('This position is outside the map. Enter its coordinates in Search for a blank study.')
+                    return
+                  }
+                  place({ lng, lat })
+                }}
+              />
+            }
             fallbackStyles={fallback}
             onStyleFallback={() => warn('Street tiles are unavailable. You can still enter coordinates in Search.')}
             onCreateError={() => warn('The map requires WebGL. Search accepts latitude and longitude.')}

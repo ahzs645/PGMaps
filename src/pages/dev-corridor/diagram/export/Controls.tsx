@@ -160,6 +160,16 @@ function ModelSettings({ o, set }: Props) {
         ))}
       </Section>
       <Section title={o.format === 'dxf' ? 'CAD linework' : 'Model coordinates'}>
+        {(o.format === 'obj' || o.format === 'stl') && (
+          <StyledSelect
+            aria-label="Up axis"
+            value={o.upAxis}
+            onValueChange={(v) => set({ upAxis: v === 'Z' ? 'Z' : 'Y' })}
+          >
+            <option value="Y">Y up · east, height, south</option>
+            <option value="Z">Z up · east, north, height</option>
+          </StyledSelect>
+        )}
         {o.format === 'stl' && (
           <StyledSelect
             aria-label="STL units and scale"
@@ -176,12 +186,12 @@ function ModelSettings({ o, set }: Props) {
         )}
         <Hint>
           {o.format === 'dxf'
-            ? 'Local east, north and elevation in metres. Buildings use roof and base outlines. Symbols and models use extents.'
+            ? 'Local east, north and elevation in metres. Includes planar symbols, roof and base outlines, and solid object bounds.'
             : o.format === 'stl'
-              ? 'Z up. Uncoloured triangle mesh. Check the shell and intersections in a slicer before printing.'
+              ? 'Uncoloured triangle mesh. Most slicers expect Z up. Check the shell and intersections before printing.'
               : o.format === 'glb'
-                ? 'Y up in metres. Includes a vector plan texture on the base when both terrain and roads are selected.'
-                : 'Y up in metres. The ZIP contains an OBJ and its material file. Keep them together.'}
+                ? 'Y up in metres. Includes object textures and masks. Select both terrain and roads to include the vector plan.'
+                : 'Local metres. The ZIP contains an OBJ and its material file. Keep them together.'}
         </Hint>
         <Hint>
           Site geometry follows the selected boundary. Manual height overrides and exaggeration are included. Camera
@@ -200,6 +210,7 @@ export function Controls({ o, set, d }: Props) {
     const reset = isGeometry(format) || format === 'video'
     set({
       format,
+      upAxis: format === 'stl' ? 'Z' : 'Y',
       ...(reset ? { layout: 'frame' } : {}),
       ...(format === 'video'
         ? { longSide: 1280, aspect: 'wide', orbit: !d.flat, cycle: d.flat }

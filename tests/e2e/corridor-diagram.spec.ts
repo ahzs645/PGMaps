@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { decode } from 'fast-png'
+import { decode, encode } from 'fast-png'
 import { PDFDocument } from 'pdf-lib'
+import { writeGlb } from '../../src/lib/model3d/glb'
 import { choose as chooseOption } from './styled-select'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -52,6 +53,60 @@ test.describe('Corridor · Site diagram', () => {
     expect(before.equals(after)).toBe(false)
     await expect(page.getByTestId('diagram-view')).toHaveAttribute('data-dark', 'true')
     expect(calls).toEqual({ city: 2, weather: 0, tiles: 0 })
+  })
+
+  test('the location control previews a single position before committing it to the study', async ({
+    page,
+    context,
+  }) => {
+    await context.setGeolocation({ latitude: 53.91742, longitude: -122.75184 })
+    await open(page, '/dev/site-diagram/?blank=1')
+    await context.grantPermissions(['geolocation'], { origin: new URL(page.url()).origin })
+    // Keep the pin and location control independent of the street tile service.
+    await page.route('https://**/*', (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }))
+    await button(page, 'Change location').click()
+    await button(page, 'Choose on map').click()
+    const dialog = page.getByRole('dialog', { name: 'Choose on map' })
+    const position = '53.91742°, -122.75184°'
+    await expect(dialog).not.toContainText(position)
+    await button(page, 'Find my location').click()
+    await expect(dialog).toContainText(position)
+    await expect(page.locator('h1')).not.toHaveText('Custom site')
+    await page.getByLabel('Site name', { exact: true }).fill('Position study')
+    await choose(page, 'Surroundings', 'Blank study')
+    await button(page, 'Use this site').click()
+    await expect(page.locator('h1')).toHaveText('Position study')
+    await button(page, 'Undo').click()
+    await expect(page.locator('h1')).not.toHaveText('Position study')
+  })
+
+  test('editable examples open from a direct link, project files and search, with a single undo step', async ({
+    page,
+  }) => {
+    let cityRequests = 0
+    page.on('request', (request) => {
+      if (request.url().includes('/city-8km/')) cityRequests++
+    })
+    await open(page, '/dev/site-diagram/?example=courtyard')
+    const title = page.locator('.sd-heading h1')
+    await expect(title).toHaveText('Courtyard concept')
+    await button(page, 'Project and files').click()
+    await button(page, 'Symbol sheet').click()
+    await expect(title).toHaveText('Symbol sheet')
+    await button(page, 'Undo').click()
+    await expect(title).toHaveText('Courtyard concept')
+    expect(cityRequests).toBe(0)
+    await page.keyboard.press('Control+k')
+    await page.getByPlaceholder('Find tools, objects, layers or styles').fill('riverfront')
+    await page.getByRole('option', { name: 'Fraser riverfront' }).click()
+    await expect(title).toHaveText('Fraser riverfront')
+    await expect(button(page, 'Export')).toBeEnabled({ timeout: 60000 })
+    expect(cityRequests).toBe(2)
+    await button(page, 'Project and files').click()
+    const project = JSON.parse((await download(page, 'Download project')).toString())
+    expect(project.items).toHaveLength(3)
+    expect(project.views).toHaveLength(4)
+    expect(project.camera.perspective).toBe(true)
   })
 
   test('a missing map can be retried, or set aside without losing a study', async ({ page }) => {
@@ -193,6 +248,13 @@ test.describe('Corridor · Site diagram', () => {
     expect(project.items.map((i: { kind: string }) => i.kind)).toEqual(['pin', 'tower'])
     expect(project.items[0].x).not.toBe(0)
     expect(project.camera.zoom).toBeGreaterThan(1)
+    await page.keyboard.press('Escape')
+    await canvas.focus()
+    await page.keyboard.press('Shift+F10')
+    await menu.getByText('A3 shadow study').click()
+    await expect(page.getByLabel('Presentation layout', { exact: true })).toContainText('Shadow sequence')
+    await expect(page.getByLabel('Paper size', { exact: true })).toContainText('A3')
+    await expect(button(page, 'Download PDF')).toBeEnabled()
   })
 
   test('a recovery copy survives a reload and stays separate from the named save', async ({ page }) => {
@@ -286,6 +348,100 @@ test.describe('Corridor · Site diagram', () => {
     const model = await download(page, 'Download GLB')
     expect(model.toString('ascii', 0, 4)).toBe('glTF')
     expect(model.readUInt32LE(8)).toBe(model.byteLength)
+  })
+
+  test('a GLB keeps its embedded artwork, orientation and material opacity after import', async ({ page }) => {
+    const pixels = Uint8Array.from([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0])
+    const uvs = [0, 0, 1, 0, 1, 1, 0, 1]
+    const input = writeGlb({
+      name: 'Awning',
+      origin: { kind: 'lonlat', longitude: -122.7454, latitude: 53.9128, elevation: 0 },
+      notes: [],
+      parts: [
+        {
+          name: 'Canvas',
+          positions: [0, 0, 2, 3, 0, 2, 3, 4, 2, 0, 4, 2],
+          indices: [0, 1, 2, 0, 2, 3],
+          opacity: 0.7,
+          color: [1, 1, 1],
+          texture: {
+            image: encode({ data: pixels, width: 2, height: 2, channels: 4, depth: 8 }),
+            mime: 'image/png',
+            useAlpha: true,
+            uvs,
+          },
+        },
+      ],
+    })
+    await open(page, '/dev/site-diagram/?blank=1')
+    await button(page, 'Add objects').click()
+    await button(page, 'Import').click()
+    const file = page.waitForEvent('filechooser')
+    await button(page, 'Import 3D model').click()
+    await (await file).setFiles({ name: 'Awning.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(input) })
+    await expect(page.getByLabel('Material layer', { exact: true })).toBeVisible()
+    await button(page, 'Export').click()
+    await choose(page, 'Export format', 'GLB')
+    const bytes = await download(page, 'Download GLB')
+    const length = bytes.readUInt32LE(12)
+    const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + length))
+    function slice(index: number) {
+      const { byteOffset, byteLength } = gltf.bufferViews[index]
+      return bytes.subarray(28 + length + byteOffset, 28 + length + byteOffset + byteLength)
+    }
+    const material = gltf.materials.findIndex(
+      (m: { alphaMode?: string; pbrMetallicRoughness: { baseColorTexture?: object } }) =>
+        m.alphaMode === 'BLEND' && m.pbrMetallicRoughness.baseColorTexture,
+    )
+    expect(material).toBeGreaterThanOrEqual(0)
+    const pbr = gltf.materials[material].pbrMetallicRoughness
+    expect(pbr.baseColorFactor[3]).toBeCloseTo(0.7)
+    const image = gltf.images[gltf.textures[pbr.baseColorTexture.index].source]
+    expect(Array.from(decode(slice(image.bufferView)).data)).toEqual(Array.from(pixels))
+    const mesh = gltf.meshes.find((m: { primitives: { material: number }[] }) => m.primitives[0].material === material)
+    const uv = slice(gltf.accessors[mesh.primitives[0].attributes.TEXCOORD_0].bufferView)
+    expect(uvs.map((_, i) => uv.readFloatLE(i * 4))).toEqual(uvs)
+  })
+
+  test('the replay menu and search both use the selected condition without copying the scenario', async ({ page }) => {
+    await page.goto('/dev/corridor?page=ask&condition=slope', { waitUntil: 'domcontentloaded' })
+    await button(page, 'Explore BC maps').click({ timeout: 60000 })
+    const menu = page.getByRole('dialog', { name: 'Explore BC maps' })
+    const link = menu.getByRole('link', { name: /Site diagram/ })
+    await expect(link).toHaveAttribute('href', /view=diagram&point=.*&radius=500&terrain=1/)
+    const href = await link.getAttribute('href')
+    await page.keyboard.press('Escape')
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort())
+    await page.route('https://s3.amazonaws.com/elevation-tiles-prod/**', (route) => route.abort())
+    await button(page, 'Search assets, conditions, pages and BC maps').click()
+    await page.getByRole('combobox', { name: 'Search the twin' }).fill('Site diagram')
+    await page.getByRole('option', { name: /Site diagram/ }).click()
+    await expect(page).toHaveURL(href!)
+    await expect(page.locator('.sd-heading h1')).toHaveText('Trans Mountain, km 21')
+    expect(new URL(page.url()).searchParams.has('condition')).toBe(false)
+  })
+
+  test('a LiDAR span and a historical pass keep their own locations and selections across visits', async ({ page }) => {
+    await page.goto('/dev/corridor?view=lidar', { waitUntil: 'domcontentloaded' })
+    await button(page, 'Next span').click({ timeout: 60000 })
+    const station = page.getByRole('heading', { name: 'P04 – P05' })
+    await expect(station).toBeVisible()
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort())
+    await page.route('https://s3.amazonaws.com/elevation-tiles-prod/**', (route) => route.abort())
+    await choose(page, 'Corridor view', 'Site diagram')
+    await expect(page).toHaveURL(/view=diagram&point=-120\.285243,53\.345852.*radius=150&terrain=1&day=2021-07-29/)
+    await expect(page.locator('.sd-heading h1')).toHaveText('LidarBC · P04 – P05')
+    await choose(page, 'Corridor view', 'Fire history')
+    const pass = page.getByRole('slider', { name: 'Satellite pass' })
+    await pass.press('End')
+    await expect(pass).toHaveAttribute('aria-valuetext', 'May 6, 10:56')
+    await choose(page, 'Corridor view', 'Site diagram')
+    await expect(page).toHaveURL(/view=diagram&point=-120\.104333,53\.301033.*radius=1200&terrain=1&day=2023-05-06/)
+    await expect(page.locator('.sd-heading h1')).toHaveText('G30210 · Pass 5 centre')
+    await choose(page, 'Corridor view', 'LiDAR spans')
+    await expect(station).toBeVisible()
+    await choose(page, 'Corridor view', 'Fire history')
+    await expect(pass).toHaveAttribute('aria-valuetext', 'May 6, 10:56')
   })
 
   test('a selected BC Energy turbine keeps its position, hub and rotor in the study', async ({ page }) => {

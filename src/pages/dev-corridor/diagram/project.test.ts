@@ -5,10 +5,35 @@ import { inkKeys, presets } from './palettes'
 import { applying, applyStyle, styleEntry } from './settings'
 import { edit, inUse, relocate, start, step, updateItems } from './state/project'
 import { boardGrid, defaults, dimensions, schedule, seasonFrames, studyFrame } from './export/options'
+import { examples, requestedExample } from './examples'
 
 const p = newProject(true)
 const box = createItem(p, 'box', 'default', 'box')
 const other = { ...newProject(false), units: 'ft' as const }
+
+describe('editable examples', () => {
+  it('prepares fresh, portable projects with a camera and layers for every object', () => {
+    for (const { id, label, build } of examples) {
+      const sample = requestedExample(new URLSearchParams('example=' + id))!.build()
+      expect(sample.site.name).toBe(label)
+      expect(sample.site.source).toBe(id === 'riverfront' ? 'city' : 'blank')
+      expect(sample.camera).toEqual(sample.views[0].pose)
+      expect(sample.items.length).toBeGreaterThan(0)
+      expect(parseProject(JSON.parse(JSON.stringify(sample)))).toEqual(sample)
+      sample.items[0].name = 'Edited'
+      expect(build().items[0].name).not.toBe('Edited')
+    }
+  })
+  it('gives explicit sites and the blank mode precedence over examples', () => {
+    for (const query of [
+      'example=missing',
+      'example=riverfront&blank=1',
+      'example=symbols&point=1,2',
+      'example=courtyard&centre=0,0',
+    ])
+      expect(requestedExample(new URLSearchParams(query))).toBeUndefined()
+  })
+})
 
 it('keeps reported turbine dimensions and ignores incomplete or impossible sizes', () => {
   const turbine = parseProject(withTurbine(p, '135,127')).items[0]
