@@ -5,6 +5,9 @@
  * map or graphics card. `hallMesh.ts` draws the result.
  */
 import { pointInRing } from '@/lib/geo/pointInRing'
+import { lockerFaces, type LockerBank } from '@/lib/lockers/lockers'
+import { rackFaces, type Rack } from '@/lib/shelving/shelving'
+import type { Stand } from '@/lib/standing'
 
 export type Point = [t: number, u: number, h: number]
 /** A lecture theatre as the flat floor of the plan, with its steps, with the seats on those, or with their writing tablets folded out. */
@@ -68,6 +71,10 @@ export type HallPart = Common &
      * Each limb is a line of points with its width and depth there. `pairs` are the same on its right side too.
      */
     | { shape: 'figure'; place: number[]; facing: number[]; sides?: number; limbs: number[][][]; pairs?: number[][][] }
+    /** Rows of lockers (docs/lockers.md), along and across for the plan. `material` is for their doors. */
+    | { shape: 'lockers'; banks: LockerBank[]; case: string; latch: string }
+    /** Storage racks (docs/shelving.md), the same way. `material` is for posts and beams, `deck` for the shelves. */
+    | { shape: 'racks'; racks: Rack[]; deck?: string }
   )
 export interface Hall {
   id: string
@@ -82,6 +89,8 @@ export interface Hall {
   middle: number[]
   /** For each floor that shows it, how far the hall moves so that it stands on that floor's drawing. */
   floors: Record<string, number>
+  /** Where its own floor is higher than the rest of the storey: how high it is there, over Floor 1. The map cuts it over that. */
+  foot?: Record<string, number>
   /** For the walk through the rooms: a floor under those, from which it is seen up an open stair. */
   under?: string
   /** Materials of the drawing that this hall has its own of. */
@@ -105,6 +114,11 @@ export interface Hall {
   hollow?: { outline: number[][]; from: number; to: number }[]
   /** For the walk through the rooms: on these floors the walls that the drawing has within the outline go. */
   ownWalls?: { floors: string[]; outline: number[][] }
+  /**
+   * For the walk through the rooms: these floors, which have no part of the stair, are open to it within the outline. The
+   * drawing's floor there is taken away with `open` in `plan-fixes.json`, and nothing fills the gap.
+   */
+  open?: { floors: string[]; outline: number[][] }
   /** What the hall covers, where the rectangles of `steps` and `swaps` would take in the stairs beside it. */
   outline?: number[][]
   /**
@@ -348,13 +362,17 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
     for (const along of part.at ?? [0])
       for (const side of part.mirror ? [1, -1] : [1]) {
         const move = ([t, u, h]: number[]): Point => [t + along, side * u, h]
-        const add = (faces: (Flat & { seat?: number })[], oneSided = false) => {
+        const onPlan = <T extends Stand>(one: T): T => {
+          const [a, b, toward] = [...one.line, one.toward].map(([t, u]) => move([t, u, 0]).slice(0, 2))
+          return { ...one, line: [a, b], toward }
+        }
+        const add = (faces: (Flat & { seat?: number })[], oneSided = false, own?: string) => {
           for (const face of part.seat ? faces.flatMap((one) => onSeats(one, seats, part.seat === 'end')) : faces) {
             const upright: XY = oneSided && Math.abs(face.normal[2]) < 0.5 ? [face.normal[0], face.normal[1]] : [0, 0]
             // A floor to walk on in the middle of the hall never goes.
             const inward: XY = part.inward ? (part.inward as XY) : part.mirror ? [0, -side] : upright
             const { material, clear: cover = 1, door } = part
-            out.push({ ...face, material, oneSided, inward, cover, ...(door && { door }) })
+            out.push({ ...face, material: own ?? material, oneSided, inward, cover, ...(door && { door }) })
           }
         }
         switch (part.shape) {
@@ -406,6 +424,18 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
               }
             break
           }
+          case 'lockers': {
+            const looks = { door: part.material, case: part.case, latch: part.latch }
+            for (const bank of part.banks)
+              for (const { corners, normal, part: piece } of lockerFaces(onPlan(bank)))
+                add([flat(corners, plus(corners[0], normal))], false, looks[piece])
+            break
+          }
+          case 'racks':
+            for (const rack of part.racks)
+              for (const { corners, normal, part: piece } of rackFaces(onPlan(rack)))
+                add([flat(corners, plus(corners[0], normal))], false, piece === 'deck' ? part.deck : undefined)
+            break
           case 'floor':
             for (const [t0, t1, u0, u1] of part.areas) {
               const h = part.height

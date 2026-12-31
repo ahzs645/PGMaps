@@ -718,6 +718,20 @@
       "pattern": "plain",
       "source": "Photograph of the Canfor Theatre from the stage, railings and seat shells."
     },
+    "teal-locker": {
+      "name": "Teal locker doors",
+      "light": "#0f6a6c",
+      "dark": "#0d4f53",
+      "pattern": "plain",
+      "source": "Campus photographs of Floor 3 of Building 06, 26 December 2026."
+    },
+    "latch-steel": {
+      "name": "Bright steel latches",
+      "light": "#b9bcb9",
+      "dark": "#8f9391",
+      "pattern": "plain",
+      "source": "Campus photographs of Floor 3 of Building 06, 26 December 2026."
+    },
     "rust-panel": {
       "name": "Rust-orange panel",
       "light": "#a9512f",

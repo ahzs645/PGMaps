@@ -75,6 +75,8 @@ export function* hallMeshSteps(
   const inPlan = planOf(frame)
   const zero = frame.put(0, 0, 0)
   const unit = Math.hypot(...frame.put(1, 0, 0).map((v, k) => v - zero[k]))
+  const footOf = (hall: Hall) =>
+    hall.foot?.[floor] === undefined ? base : ground.floor1 + hall.floors[floor] + hall.foot[floor]
   const pieces: { hall: Hall; shift: number; faces: ReturnType<typeof hallFaces> }[] = []
   for (const hall of shown) {
     yield
@@ -85,7 +87,7 @@ export function* hallMeshSteps(
         for (const face of raisedWalls(part.area, part.to, yield* uprights(hall)))
           faces.push({ ...face, material: part.material })
     // The walk through the rooms has the walls that it hangs from. What comes with a theatre's steps stands on those.
-    if (!hall.shows && !stands(faces, base - ground.floor1 - shift)) continue
+    if (!hall.shows && !stands(faces, footOf(hall) - ground.floor1 - shift)) continue
     // Glass last, over what is behind it.
     faces.sort((a, b) => Number(a.cover < 1) - Number(b.cover < 1))
     pieces.push({ hall, shift, faces })
@@ -143,7 +145,7 @@ export function* hallMeshSteps(
       glass: glass < 0 ? write : glass,
       end: write,
       top: ground.floor1 + shift + top + 0.5,
-      middle: put([(t0 + t1) / 2, (u0 + u1) / 2, base - ground.floor1 - shift]),
+      middle: put([(t0 + t1) / 2, (u0 + u1) / 2, footOf(hall) - ground.floor1 - shift]),
     })
   }
 
@@ -223,7 +225,6 @@ export function* hallMeshSteps(
           gl.uniform1f(uniforms.alpha, alpha)
           const eye = eyeOf(matrix)
           gl.uniform3f(uniforms.eye, ...eye)
-          gl.uniform1f(uniforms.low, base + CUT)
           const plan = focus && inPlan(focus.at[0], focus.at[1])
           const rises = ranges.map(({ hall, middle }) => {
             const away = eye.map((v, k) => v - middle[k])
@@ -237,6 +238,7 @@ export function* hallMeshSteps(
             if (end <= start || (shows && !shows.includes(theatre))) return
             gl.uniform2f(uniforms.from, rises[k].from[0], rises[k].from[1])
             gl.uniform1f(uniforms.rise, rises[k].rise)
+            gl.uniform1f(uniforms.low, footOf(ranges[k].hall) + CUT)
             gl.uniform1f(uniforms.high, ranges[k].top)
             gl.drawArrays(gl.TRIANGLES, start, end - start)
           }

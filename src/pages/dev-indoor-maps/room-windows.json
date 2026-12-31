@@ -28,8 +28,8 @@
       "panels": [[0.1, 0.83, "grey-blue-wall"]]
     },
     "ramp": { "low": 0.1, "high": 2.9, "frame": "timber-rail", "rails": [0.9] },
-    "stair-screen": { "low": 0.1, "high": 2.6, "frame": "timber-rail", "rails": [0.75, 0.84] },
-    "north-end": { "low": 0.1, "high": 2.9, "frame": "timber-rail", "rails": [0.78, 0.93] },
+    "stair-screen": { "low": 0, "high": 2.6, "frame": "timber-rail", "rails": [0.93] },
+    "north-end": { "low": 0, "high": 2.9, "frame": "timber-rail", "rails": [0.91] },
     "over-doors-2": { "low": 2.2, "high": 3.15, "frame": "timber-rail" },
     "over-doors-3": { "low": 2.1, "high": 2.85, "frame": "timber-rail" },
     "study-bay": { "low": 0, "high": 3.03, "panels": [[2.36, 3.03, "birch-panel"]] },
