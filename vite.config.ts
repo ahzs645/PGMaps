@@ -320,6 +320,12 @@ export default defineConfig({
           id: 'trips',
           roots: /^(Trips|SharedLink)-/,
         },
+        {
+          id: 'site-diagram',
+          // Both URLs need the router. Only keep the diagram and its own lazy tools offline.
+          router: /^DevCorridor-/,
+          roots: /^SiteDiagram-/,
+        },
       ],
       maxFileBytes: OFFLINE_MAX_FILE_BYTES,
       shellExtras: ['favicon.svg', 'manifest.json'],

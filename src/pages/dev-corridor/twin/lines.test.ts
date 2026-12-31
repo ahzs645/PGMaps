@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
-import { metresBetween, nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { metresBetween, nearestOnLine, stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { readPoint } from '../shell/handoff'
+import { diagramForReplay } from './diagramLink'
 import { inside } from './exposure'
 import {
   fitStretch,
@@ -37,6 +39,28 @@ const twin = buildTwin({
 const site = (id: string) => twin.sites.find((item) => item.id === id)!
 
 describe('choosing part of a line', () => {
+  it('opens the chosen point in Site diagram and omits the replay scenario', () => {
+    const empty = { tower: null, pipe: null, stretch: null, condition: null, asset: null }
+    const at = (pick: Partial<Parameters<typeof diagramForReplay>[0]>) =>
+      new URLSearchParams(diagramForReplay({ ...empty, ...pick }).split('?')[1])
+    expect(at({}).toString()).toBe('view=diagram')
+    const asset = twin.assets.find((a) => a.id === 'trans-mountain')!
+    const coldwater = site('coldwater')
+    const condition = coldwater.conditions.find((c) => c.id === 'slope')!
+    expect(metresBetween(readPoint(at({ asset }))!, asset.point)).toBeLessThan(0.1)
+    expect(metresBetween(readPoint(at({ asset, condition }))!, condition.point)).toBeLessThan(0.1)
+    const stretch = readStretch(coldwater, 'trans-mountain:5-9')!
+    const line = stretch.line
+    expect(metresBetween(readPoint(at({ stretch }))!, stationAlong(line.path, 7000).point)).toBeLessThan(0.1)
+    const pipe = { line, along: 8000 }
+    expect(metresBetween(readPoint(at({ pipe, condition }))!, stationAlong(line.path, 8000).point)).toBeLessThan(0.1)
+    const supports = site('beaverley').lines[0].supports!
+    const tower = at({ tower: { supports, index: 1 }, condition })
+    expect(metresBetween(readPoint(tower)!, supports.route[1].point)).toBeLessThan(0.1)
+    expect(tower.get('name')).toBe(supports.name(1))
+    expect([...tower.keys()]).toEqual(['view', 'point', 'name', 'radius', 'terrain'])
+  })
+
   it('takes the five kilometres that hold a place, and never runs off the end', () => {
     expect(stretchAround(41_700, 12_300)).toEqual([10_000, 15_000])
     expect(stretchAround(41_700, 41_600)).toEqual([36_700, 41_700])

@@ -99,6 +99,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     databases: [{ name: 'pgmaps-packs-v1', stores: ['packs'] }],
   },
   {
+    id: 'site-diagrams',
+    label: 'Site diagrams',
+    detail: 'Your saved diagrams, imported objects and styles.',
+    role: 'work',
+    note: 'Manage saved work under Project and Styles in Site diagram.',
+    databases: [{ name: 'pgmaps-site-diagrams-v1' }],
+    href: '/dev/site-diagram',
+  },
+  {
     id: 'design-lab',
     label: 'Design Lab',
     detail: 'Your maps, stories, styles and uploaded images.',

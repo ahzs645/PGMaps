@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Land history keeps the saved images, selected polygon and clipped overlaps independent of the camera. Query records when the drawing is finished and cancel stale reads on replacement. Test with `scripts/map-loading/setups/sentinel.mjs` and the [Land history measurements](../map-layer-loading.md#land-history-31-december-2026).
+
 - The gallery's GeoJSON snapshots start at their display zoom. Keep the source
   mounted across camera changes and update opacity in the paint properties.
   See [BC Power](../map-layer-loading.md#bc-power-30-december-2026) for the measurement.
