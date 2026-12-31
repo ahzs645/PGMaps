@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import { choose, expectSelected } from './styled-select'
 
@@ -128,16 +128,45 @@ test('Save report writes the current selection and chart through Document Kit', 
   expect(html).not.toContain('<svg')
 })
 
-test('a failed read can be retried without changing the selection', async ({ page }) => {
-  let failed = false
-  await page.route(/\/intervals(?:-[\w-]+)?\.json(?:\?.*)?$/, (route) => {
-    // In development the ?url module loads before the actual data request.
-    if (failed || route.request().resourceType() !== 'fetch') return route.continue()
-    failed = true
+test.describe('without an offline copy', () => {
+  // A service worker can serve the production assets without reaching page.route.
+  test.use({ serviceWorkers: 'block' })
+
+  function failFetch(route: Route) {
+    // Leave Vite's ?url modules intact. Only the subsequent fetch should fail.
+    if (route.request().resourceType() !== 'fetch') return route.continue()
     return route.fulfill({ status: 503, body: 'unavailable' })
+  }
+
+  test('a failed read can be retried without changing the selection', async ({ page }) => {
+    const data = /\/intervals(?:-[\w-]+)?\.json(?:\?.*)?$/
+    await page.route(data, failFetch)
+    await page.goto(report + '?forest=broadleaf&period=full')
+    const retry = page.getByRole('button', { name: 'Try again' })
+    await expect(retry).toBeVisible()
+    await page.unroute(data)
+    await retry.click()
+    await expect(summary(page).nth(2)).toHaveText('14')
+    await expectSelected(select(page, 'Forest type'), 'broadleaf')
   })
-  await page.goto(report + '?forest=broadleaf&period=full')
-  await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(summary(page).nth(2)).toHaveText('14')
-  await expectSelected(select(page, 'Forest type'), 'broadleaf')
+
+  test('Word and HTML remain available if PDF fonts fail and reopening retries the fonts', async ({ page }) => {
+    const fonts = /\/Arimo-[^/]+\.ttf(?:\?.*)?$/
+    await page.route(fonts, failFetch)
+    await page.goto(report)
+    const save = page.getByRole('button', { name: 'Save report', exact: true })
+    await save.click()
+    const panel = page.getByRole('dialog', { name: 'Tree turnover report' })
+    const pdf = panel.getByRole('button', { name: 'PDF', exact: true })
+    await expect(panel).toContainText('PDF unavailable', { timeout: 45000 })
+    await expect(panel.getByRole('button', { name: 'Word', exact: true })).toBeEnabled()
+    await expect(panel.getByRole('button', { name: 'Web page', exact: true })).toBeEnabled()
+    await expect(pdf).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await page.unroute(fonts)
+    await save.click()
+    await expect(pdf).toBeEnabled({ timeout: 45000 })
+    await expect(panel).not.toContainText('PDF unavailable')
+  })
 })
