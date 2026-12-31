@@ -24,6 +24,10 @@ export interface MeshTexture {
   /** The picture as an encoded file: PNG or JPEG are what glTF allows. */
   image: Uint8Array
   mime: 'image/png' | 'image/jpeg'
+  /** Use the image's alpha channel in glTF, for decals and masked artwork. */
+  useAlpha?: boolean
+  /** Multiply the image by the part's colour in linear light. Pictures are untinted by default. */
+  tint?: boolean
   /**
    * Show the picture as it is, with no light on it (`KHR_materials_unlit`): for one that already has
    * its own shading. A reader without that extension lights it as usual.
@@ -45,6 +49,8 @@ export interface MeshPart {
   normals?: ArrayLike<number>
   /** The part's colour. Under a `texture`, what formats without pictures show instead. */
   color: Rgb
+  /** Uniform material opacity between zero and one for glTF and OBJ. Omitted means opaque. */
+  opacity?: number
   texture?: MeshTexture
   /** Drawn from both sides (glTF `doubleSided`): an open surface a viewer may look at from below. */
   doubleSided?: boolean
@@ -82,6 +88,7 @@ export interface Model3d {
 }
 
 export type ModelFormat = 'glb' | 'obj' | 'stl'
+export type UpAxis = 'Y' | 'Z'
 
 /** A `#rrggbb` (or `#rgb`) colour as sRGB 0–1. */
 export function hexColor(hex: string): Rgb {
@@ -111,6 +118,11 @@ export function yUp(x: number, y: number, z: number): [number, number, number] {
   return [x, z, 0 - y]
 }
 
+/** Project coordinates are already Z-up. Apply the same rigid rotation to positions and normals. */
+export function orient(axis: UpAxis, x: number, y: number, z: number): [number, number, number] {
+  return axis === 'Y' ? yUp(x, y, z) : [x, y, z]
+}
+
 export function triangleCount(model: Pick<Model3d, 'parts'>): number {
   return model.parts.reduce((sum, part) => sum + Math.floor(part.indices.length / 3), 0)
 }
@@ -131,6 +143,8 @@ export function drawableParts(model: Pick<Model3d, 'parts'>): { parts: MeshPart[
  */
 export function checkPart(part: MeshPart): void {
   const vertices = part.positions.length / 3
+  if (part.opacity !== undefined && !(Number.isFinite(part.opacity) && part.opacity >= 0 && part.opacity <= 1))
+    throw Error(`${part.name}: opacity must be between zero and one.`)
   if (!Number.isInteger(vertices)) throw Error(`${part.name}: positions are not x, y, z triples.`)
   if (part.indices.length % 3) throw Error(`${part.name}: indices are not triangles.`)
   if (part.normals && part.normals.length !== part.positions.length)

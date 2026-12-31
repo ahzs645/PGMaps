@@ -13,6 +13,24 @@ const model: Model3d = {
 }
 
 describe('writeModel', () => {
+  it('changes the up axis of positions, normals and notes together for OBJ and printed STL', () => {
+    const mesh: Model3d = { ...model, parts: [{ ...model.parts[0], normals: [0, 0, 1, 0, 0, 1, 0, 0, 1] }] }
+    const obj = writeModel(mesh, 'obj', 'pad', { upAxis: 'Z' })
+    const text = new TextDecoder().decode(obj.files[0].bytes)
+    expect(text).toContain('Z up (x east, y north, z up)')
+    expect(text).toContain('v 0 1.000 0')
+    expect(text).toContain('vn 0 0 1.0000')
+    expect(obj.notes.join(' ')).toContain('Z up')
+    const stl = writeModel(mesh, 'stl', 'pad', { upAxis: 'Y', printScale: 500 })
+    expect(stl.notes.join(' ')).toContain('Y up')
+    const bytes = stl.files[0].bytes
+    expect(new TextDecoder().decode(bytes.slice(0, 80))).toContain('mm at 1:500, Y up')
+    const facet = new DataView(bytes.buffer, bytes.byteOffset + 84, 48)
+    expect(Array.from({ length: 12 }, (_, i) => facet.getFloat32(i * 4, true))).toEqual([
+      0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, -2,
+    ])
+    expect(writeModel(mesh, 'glb', 'pad', { upAxis: 'Z' }).notes.join(' ')).toContain('Y up')
+  })
   it('returns one file for glb and stl and the obj with its mtl', () => {
     const glb = writeModel(model, 'glb')
     expect(glb.files.map((f) => [f.name, f.mime])).toEqual([['Spur-7-design-surfaces.glb', 'model/gltf-binary']])
