@@ -47,8 +47,8 @@ function report() {
   return { figure, panel: figure.panels[0], svg }
 }
 
-const base: CityData = corridorJson('city/downtown.json')
-const completions = readCompletions(base, corridorJson('city/completions/completed.json'))!
+const base: CityData = corridorJson('city-8km/downtown.json')
+const completions = readCompletions(base, corridorJson('city-8km/completions/completed.json'))!
 function years(view: Partial<View>, data: CityData = { ...base, completions }) {
   return mount(
     <AgeDock
@@ -65,17 +65,17 @@ function years(view: Partial<View>, data: CityData = { ...base, completions }) {
 it('exports annual permit files separately from the cumulative cutoff on the map and slider', () => {
   const plot = years({ completed: 2025 })
   const { figure, panel, svg } = report()
-  const label = 'Through 2025 · 178 permits'
+  const label = 'Through 2025 · 519 permits'
   expect(figure.markers).toEqual([{ value: 2025, label }])
   expect(svg).toContain(label)
   expect(svg).toContain(completions.asOf)
   expect(plot.props['aria-valuetext']).toBe(label)
   expect(screen.root.findByType(PlaybackControls).props.valueText).toBe(label)
   expect(panel.unit).toBe('Permits')
-  expect(panel.series[0].points).toContainEqual({ x: 2025, y: 7 })
+  expect(panel.series[0].points).toContainEqual({ x: 2025, y: 27 })
 })
 
-it('exports the four annual main inventories, omitting undated sections', () => {
+it('exports the five annual main inventories, omitting undated sections', () => {
   years({ installed: 2024 })
   const { panel, svg } = report()
   expect(svg).toContain('Through 2024')
@@ -84,10 +84,11 @@ it('exports the four annual main inventories, omitting undated sections', () => 
   expect(panel.series.map((s) => s.name)).toEqual([
     'Water distribution',
     'Water transmission',
+    'Other water mains',
     'Storm drains',
     'Sanitary sewers',
   ])
-  expect(panel.series.map((s) => s.points.reduce((n, p) => n + (p.y ?? 0), 0))).toEqual([1131, 85, 3032, 1052])
+  expect(panel.series.map((s) => s.points.reduce((n, p) => n + (p.y ?? 0), 0))).toEqual([2989, 198, 4, 6617, 2938])
 })
 
 it('keeps local water dashed and trunk water solid on screen and on white report paper', () => {
@@ -123,13 +124,13 @@ it('shows the compact grey key only for undated sections in the visible, year-fi
 
 it.each([
   [true, false, '1 undated in grey'],
-  [false, true, '5 undated in grey'],
+  [false, true, '11 undated in grey'],
   [false, false, 'Visible mains all dated'],
 ] as const)('counts only the grey mains on enabled networks (water %s, storm %s)', (water, storm, text) => {
   years({ installed: 2025, shown: { ...DEFAULT_VIEW.shown, water, storm } })
   const note = screen.root.findByProps({ className: 'city-year-note' })
   expect(note.findByType('p').children.join('')).toContain(text)
-  expect(report().panel.series).toHaveLength(4)
+  expect(report().panel.series).toHaveLength(5)
 })
 
 it('counts current outlines by parcel year without implying separate construction dates', () => {
@@ -142,7 +143,7 @@ it('counts current outlines by parcel year without implying separate constructio
 })
 
 it('writes one elevation per station to CSV even though the profile also shades the ground', async () => {
-  const grid: Relief = corridorJson('city/relief.json')
+  const grid: Relief = corridorJson('city-8km/relief.json')
   const profile = sectionOf(grid, [grid.origin, toGeo([140, 0], grid.origin)])!
   mount(
     <ProfileDock

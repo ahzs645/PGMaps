@@ -1,4 +1,4 @@
-"""Compile the 4 by 4 km downtown Prince George display model.
+"""Compile the 8 by 8 km Prince George display model.
 
     # Python 3.12, Node 22 and initialized vendor/bcdatamapper
     pip install -r scripts/corridor/requirements-city.txt
@@ -27,7 +27,7 @@ import shapely as geo
 from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "vendor/bcdatamapper/datascrapers/corridor/output/city/downtown.json"
+OUT = ROOT / "vendor/bcdatamapper/datascrapers/corridor/output/city-8km/downtown.json"
 # Kept in this repository, empty until BC Assessment permits publishing the years.
 PARCEL_YEARS = ROOT / "src/pages/dev-corridor/city/parcel-years.json"
 ASSESSMENT = (
@@ -37,10 +37,22 @@ ASSESSMENT = (
 # WGS84 metres per degree at the scene centre. South positive, as in the 3D view.
 ORIGIN = (-122.746, 53.916)
 SCALE = (65707.719203, -111303.437026)
-FRAME = geo.box(-2000, -2000, 2000, 2000)
-DEGREES = geo.box(-122.778, 53.897, -122.714, 53.935)
+HALF = 4000
+FRAME = geo.box(-HALF, -HALF, HALF, HALF)
+DEGREES = geo.box(-122.809, 53.879, -122.683, 53.953)
 GRID = 0.1
 MIN_RETAINED = 0.8
+# The block of the tabletop's Downtown model (`cityCentre` and `district` in tabletop/model.ts).
+CIVIC_CENTRE = geo.box(-420, -148, 420, 512)
+# A manhole belongs to the end of a main when it is this close, in metres.
+AT_MANHOLE = 5
+# Metres from the ground to the inside bottom of a pipe. Values outside are typing errors.
+DEPTHS = (0.5, 12)
+# Zones the City maps twice over the same ground, looked at on 31 December 2026: neither
+# code is drawn there. Any other pair stops the build.
+REVIEWED_OVERLAPS = {frozenset({"P1", "Z2"}), frozenset({"AF", "AG"})}
+# Metres. A narrower overlap is only a pair of outlines drawn apart.
+SLIVER = 0.2
 geo.prepare(DEGREES)
 geo.prepare(FRAME)
 
@@ -148,15 +160,21 @@ def zone_polygons(zones):
     index = geo.STRtree(shapes)
     edges = geo.union_all([p.boundary for p in shapes], grid_size=GRID)
     grouped = defaultdict(list)
+    disputed = Counter()
     for face in geo.get_parts(geo.polygonize(geo.get_parts(edges))):
         hits = index.query(face.representative_point(), predicate="within")
         if not len(hits):
             continue  # unzoned space
-        if len(hits) > 1 and face.area > 1:
-            raise ValueError(
-                "Overlapping zones need review before drawing their boundaries"
-            )
-        # Sub-square-metre slivers can straddle a pair of original outlines.
+        if len(hits) > 1 and face.area > max(1, face.length * SLIVER / 2):
+            codes = frozenset(clipped[i][1] for i in hits)
+            if codes not in REVIEWED_OVERLAPS:
+                raise ValueError(
+                    "Overlapping zones need review before drawing their boundaries"
+                )
+            for i in hits:
+                disputed[i] += face.area
+            continue
+        # Slivers can straddle a pair of original outlines.
         i = (
             hits[0]
             if len(hits) == 1
@@ -165,7 +183,7 @@ def zone_polygons(zones):
         grouped[i].append(face)
     for i, (original, code) in enumerate(clipped):
         merged = geo.coverage_union_all(grouped[i])
-        if abs(merged.area - original.area) > max(1, original.length * GRID):
+        if abs(merged.area + disputed[i] - original.area) > max(1, original.length * GRID):
             raise ValueError(f"Zone {code} changed by more than display rounding")
         for p in parts(merged, "Polygon"):
             yield {"code": code, "rings": outline(p), "at": at(p)}
@@ -224,7 +242,42 @@ def make_buildings(data, zones, facilities, edition):
     return buildings
 
 
-def mains(data, kind, edition):
+def manholes_by_id(data):
+    """Where each manhole is and how high the ground is there, by the City's asset number."""
+    return {
+        str(row["AssetID"]): (geo.Point(g.x, g.y), row["Elevation"])
+        for g, row in local(data["features"])
+        if g.geom_type == "Point" and row.get("AssetID") and row.get("Elevation")
+    }
+
+
+def buried(line, row, manholes):
+    """How deep a main lies at the two ends of its line, in metres, or None.
+
+    The depth is the ground at the manhole less the invert, both of them the City's
+    own elevations: the drawn terrain is metres off either. A main counts only when
+    both ends are known, both are believable and the pipe does not run uphill.
+    """
+    if line.geom_type != "LineString":
+        return None
+    ends = [geo.Point(line.coords[0]), geo.Point(line.coords[-1])]
+    found = [manholes.get(str(row.get(key))) for key in ("US_MHID", "DS_MHID")]
+    inverts = [row.get("UpstreamInvert"), row.get("DownstreamInvert")]
+    if None in found or None in inverts or inverts[0] < inverts[1] - 0.05:
+        return None
+    depths = [ground - invert for (_, ground), invert in zip(found, inverts)]
+    if not all(DEPTHS[0] <= d <= DEPTHS[1] for d in depths):
+        return None
+    for order in (1, -1):  # some lines are drawn from the lower end
+        if all(
+            place.distance(end) <= AT_MANHOLE
+            for (place, _), end in zip(found[::order], ends)
+        ):
+            return depths[::order]
+    return None
+
+
+def mains(data, kind, edition, manholes=None):
     water = kind == "water"
     field = "material" if water else "Material"
     labels = data["domains"][field]
@@ -256,6 +309,7 @@ def mains(data, kind, edition):
             category = {1: "transmission", 2: "distribution"}.get(code, "other")
         # A clipped main can leave the scene and return. Preserve each part, never bridge
         # a gap. The id is local to a system, not the operator's asset identifier.
+        depth = buried(g, row, manholes) if manholes else None
         for i, line in enumerate(clip(g, "LineString")):
             if i >= 100:
                 raise ValueError("Review split main ID range")
@@ -269,6 +323,16 @@ def mains(data, kind, edition):
             }
             if water:
                 part["waterClass"] = category
+            if depth:
+                part["depth"] = [
+                    round(
+                        depth[0]
+                        + (depth[1] - depth[0])
+                        * g.project(geo.Point(xy), normalized=True),
+                        2,
+                    )
+                    for xy in (line.coords[0], line.coords[-1])
+                ]
             yield part
 
 
@@ -370,6 +434,8 @@ def build(directory, *, parcel_years=False):
         "water",
         "sanitary",
         "storm",
+        "sanitary-manholes",
+        "storm-manholes",
     ):
         data = json.loads((directory / (name + ".json")).read_bytes())
         rows = data["features"]
@@ -417,7 +483,12 @@ def build(directory, *, parcel_years=False):
         "mains": [
             m
             for kind in ("water", "sanitary", "storm")
-            for m in mains(cache[kind], kind, edition)
+            for m in mains(
+                cache[kind],
+                kind,
+                edition,
+                manholes_by_id(cache[kind + "-manholes"]) if kind != "water" else None,
+            )
         ],
         "roads": list(roads(cache, sources)),
         "zones": list(zone_polygons(zones)),
@@ -439,6 +510,19 @@ def build(directory, *, parcel_years=False):
         ],
         "places": list(places(parks, facilities, sources)),
         "addresses": list(civic_points(cache["addresses"])),
+    }
+
+
+def civic_centre(scene):
+    """The few rows the tabletop's Downtown model draws, so it never loads the whole city."""
+    near = {
+        "buildings": lambda b: CIVIC_CENTRE.covers(geo.LineString(b["rings"][0])),
+        "parks": lambda p: CIVIC_CENTRE.intersects(geo.Polygon(p["rings"][0])),
+        "roads": lambda r: CIVIC_CENTRE.intersects(geo.LineString(r["path"])),
+    }
+    return {
+        "asOf": scene["asOf"],
+        **{name: [row for row in scene[name] if keep(row)] for name, keep in near.items()},
     }
 
 
@@ -499,5 +583,7 @@ if __name__ == "__main__":
     years = separate_years(scene)
     print("Parcel years", len(years["pairs"]))
     print("Utility paths", dict(Counter(m["kind"] for m in scene["mains"])))
+    print("With a depth", dict(Counter(m["kind"] for m in scene["mains"] if "depth" in m)))
     write_data(PARCEL_YEARS, years)
     write_data(OUT, scene)
+    write_data(OUT.with_name("civic-centre.json"), civic_centre(scene))

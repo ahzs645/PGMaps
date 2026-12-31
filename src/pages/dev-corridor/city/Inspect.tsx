@@ -8,7 +8,7 @@ import { formatNumber } from '@/lib/format'
 import { pointInRings } from '@/lib/geo/pointInRing'
 import { ZoneRules } from './ZoneRules'
 import { areaHa, focusOf, itemTitle, itemDetail, makeSearch } from './features'
-import { NETWORKS, networkOf, pathLength, toGeo, type Selection } from './cityModel'
+import { DEPTH_SCALE, depthText, NETWORKS, networkOf, pathLength, toGeo, type Selection } from './cityModel'
 import type { CityData } from './sceneData'
 import { AtAddress } from './PermitLayer'
 import { Departures, type StopTimes } from './StopTimes'
@@ -27,7 +27,7 @@ export function FindPlace({ data, close, go }: { data: CityData; close: () => vo
         if (!open) close()
       }}
       title="Find in Prince George"
-      description="Named buildings, civic addresses, streets, parks and stops in the downtown scene"
+      description="Named buildings, civic addresses, streets, parks and stops in the scene"
       placeholder="Try City Hall or 5th Ave"
       query={query}
       onQueryChange={setQuery}
@@ -93,8 +93,16 @@ function details(data: CityData, { kind, index }: Selection, now: number) {
           ['Material', a.material || 'Unknown'],
           ['Diameter', a.diameter === null ? 'Unknown' : a.diameter + ' mm'],
           ['Installed', a.year ?? 'Unknown'],
+          ['Depth', depthText(a) ?? 'Not recorded'],
         ],
-        note: 'Length within this scene. Vertical position separates the systems visually. Do not use for locating or digging.',
+        note:
+          (a.depth
+            ? 'Depth is from the ground at the manholes to the inside bottom of the pipe, from the City’s elevations.' +
+              (a.kind === 'sanitary'
+                ? ' The model draws it ' + DEPTH_SCALE + ' times deeper.'
+                : ' The model draws storm drains on one tier.')
+            : 'Its height in the model only separates the systems.') +
+          ' Length is within this scene. Do not use for locating or digging.',
       }
     }
     case 'trees': {
@@ -219,7 +227,7 @@ export function Sources({ data, close }: { data: CityData; close: () => void }) 
   return (
     <DialogShell title="Prince George live city" subtitle="Sources, coverage and controls" onClose={close}>
       <div className="city-notes">
-        <h3>Explore downtown</h3>
+        <h3>Explore the city</h3>
         <p>
           {DRAG_HELP} Scroll or pinch to zoom. Move the lens or tap to place it. Point at a layer in the list to pick it
           out, or right-click it for more options. Select a feature for its public record. Overview reveals the networks
@@ -232,7 +240,7 @@ export function Sources({ data, close }: { data: CityData; close: () => void }) 
           motion gives 15° steps. A shared link restores the view and visible selection. It opens still and checks
           current conditions.
         </p>
-        <h3>4 × 4 km · assembled {data.asOf}</h3>
+        <h3>8 × 8 km · assembled {data.asOf}</h3>
         <p>
           Contains information licensed under the{' '}
           <a href={cityLicence} target="_blank" rel="noreferrer">
@@ -267,8 +275,10 @@ export function Sources({ data, close }: { data: CityData; close: () => void }) 
           Undated sections of visible networks stay grey. Retired lines and former alignments are unknown.
         </p>
         <p>
-          Utility colours separate local water distribution, trunk water transmission, storm and sanitary mains. Their
-          vertical order is schematic. This is an incomplete public display. Never use it for locating services,
+          Utility colours separate local water distribution, trunk water transmission, storm and sanitary mains.
+          Sanitary sewers with a recorded depth follow it, drawn {DEPTH_SCALE} times deeper: the City lists the invert,
+          the inside bottom of the pipe, and the ground at each manhole. The rest, all water and nearly all storm
+          drains, are on schematic tiers. This is an incomplete public display. Never use it for locating services,
           engineering or excavation. Lights and tree sizes are symbols. Street fixture marks show a 25 m square with one
           or more records. Their positions are generalized to the middle of that square. The 2025 Official Community
           Plan flood hazard layer does not show current flooding.
@@ -309,10 +319,10 @@ export function Sources({ data, close }: { data: CityData; close: () => void }) 
               City of Prince George Building Permit Applications
             </a>{' '}
             marked NEW and completed from 2012 to {data.completions.asOf}. Of {formatNumber(data.completions.citywide)}{' '}
-            citywide files, {formatNumber(data.completions.records.length)} matched a unique downtown civic label. Pink
-            stems count those files through the selected year. The City records permit completion dates. One label may
-            cover multiple files or structures, including mobile homes. A completion date cannot establish the year a
-            structure was built.
+            citywide files, {formatNumber(data.completions.records.length)} matched a unique civic label in the scene.
+            Pink stems count those files through the selected year. The City records permit completion dates. One label
+            may cover multiple files or structures, including mobile homes. A completion date cannot establish the year
+            a structure was built.
           </p>
         )}
         <h3>Places and travel</h3>
@@ -322,10 +332,10 @@ export function Sources({ data, close }: { data: CityData; close: () => void }) 
           <a href="https://www.bctransit.com/open-data/" target="_blank" rel="noreferrer">
             BC Transit schedule
           </a>{' '}
-          covering 27 December 2026 to 24 April 2027. Route 12 first appears in this schedule on 4 January 2027. A stop
+          covering 29 December 2026 to 24 April 2027. Route 12 first appears in this schedule on 4 January 2027. A stop
           shows up to three more scheduled pickups today, using the current Prince George clock even when previewing
-          daylight. The line follows the scheduled trip inside the downtown frame. Actual arrivals, detours and
-          cancellations are unknown. Parking details come from the{' '}
+          daylight. The line follows the scheduled trip inside the scene. Actual arrivals, detours and cancellations are
+          unknown. Parking details come from the{' '}
           <a
             href="https://www.princegeorge.ca/city-services/bylaw-enforcement/parking"
             target="_blank"

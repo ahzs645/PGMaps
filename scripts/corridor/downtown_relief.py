@@ -21,7 +21,7 @@ SIZE = 256
 ORIGIN = (-122.746, 53.916)
 SCALE = (65707.719203, 111303.437026)
 TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
-TARGET = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/corridor/output/city/relief.json"
+TARGET = Path(__file__).resolve().parents[2] / "vendor/bcdatamapper/datascrapers/corridor/output/city-8km/relief.json"
 
 
 def compile_grid(cache, zoom, half, step):
@@ -70,6 +70,6 @@ if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit("Usage: python scripts/corridor/downtown_relief.py CACHE")
     cache = Path(sys.argv[1])
-    grid = compile_grid(cache, 12, 2000, 20)
+    grid = compile_grid(cache, 12, 4000, 20)
     grid["horizon"] = compile_grid(cache, 10, 12000, 100)
     TARGET.write_text(json.dumps(grid, separators=(",", ":")) + "\n")

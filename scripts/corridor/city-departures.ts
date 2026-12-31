@@ -15,13 +15,19 @@ import type { XY } from '../../src/pages/dev-corridor/city/sceneData'
 import { pgDay, PG_ZONE } from '../../src/lib/pgTime'
 import type { AmenitySheet } from '../../src/pages/dev-corridor/city/amenities'
 
-const city = resolve(import.meta.dirname, '../../vendor/bcdatamapper/datascrapers/corridor/output/city')
+const city = resolve(import.meta.dirname, '../../vendor/bcdatamapper/datascrapers/corridor/output/city-8km')
 const sheet: AmenitySheet = JSON.parse(readFileSync(join(city, 'amenities/places.json'), 'utf8'))
 const { origin, bounds } = sheet
 const ids = new Set(
   sheet.places.filter((p) => p.amenity === 'transit').map((p) => Object.fromEntries(p.facts)['Stop ID']),
 )
-const pinned: { first: string; last: string; sha256: string; stops: Record<string, { routes: string[] }> } = JSON.parse(
+const pinned: {
+  first: string
+  last: string
+  sha256: string
+  stops: Record<string, { routes: string[] }>
+  unserved: string[]
+} = JSON.parse(
   readFileSync(
     resolve(import.meta.dirname, '../../src/pages/dev-corridor/city/amenities/transit-schedule.json'),
     'utf8',
@@ -31,7 +37,7 @@ const file = process.argv[2]
 if (!file || file.startsWith('--')) throw Error('Pass the Prince George static GTFS ZIP path, then optionally --check.')
 const raw = readFileSync(file)
 const sha256 = createHash('sha256').update(raw).digest('hex')
-if (sha256 !== pinned.sha256 || ids.size !== Object.keys(pinned.stops).length)
+if (sha256 !== pinned.sha256 || ids.size !== Object.keys(pinned.stops).length + pinned.unserved.length)
   throw Error('Refresh the BC Transit stop snapshot first.')
 const archive = unzipSync(raw)
 type Row = Record<string, string>
@@ -183,11 +189,14 @@ for (const [tripId, calls] of group('stop_times', 'trip_id', 'stop_sequence')) {
   }
 }
 
-const stops = [...ids].sort().map((id) => {
-  const grouped = [...(tables.get(id)?.values() ?? [])]
-  for (const row of grouped) row[5].sort((a, b) => a - b)
-  return [id, grouped] as const
-})
+const stops = [...ids]
+  .filter((id) => !pinned.unserved.includes(id))
+  .sort()
+  .map((id) => {
+    const grouped = [...(tables.get(id)?.values() ?? [])]
+    for (const row of grouped) row[5].sort((a, b) => a - b)
+    return [id, grouped] as const
+  })
 const data = {
   provider: 'BC Transit',
   zone: PG_ZONE,

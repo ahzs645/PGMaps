@@ -8,7 +8,7 @@ import { optionalFixtures } from '../fixtures'
 import { optionalParcelYears } from '../parcelYears'
 import { readCompletions } from '../completions'
 
-/** A fixed 4 × 4 km scene. The sheets share a frame and cannot be combined across editions with different extents. */
+/** A fixed 8 × 8 km scene. The sheets share a frame and cannot be combined across editions with different extents. */
 export function checkSheets(data: CityData, grid: Relief) {
   const edge = ((grid.side - 1) * grid.spacing) / 2
   if (

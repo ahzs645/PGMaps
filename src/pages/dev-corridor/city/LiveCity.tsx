@@ -44,11 +44,11 @@ import {
 import type { CityData, XY } from './sceneData'
 import { corridorData } from '../corridorData'
 
-const city = corridorData('city/downtown.json')
-const completions = corridorData('city/completions/completed.json')
-const terrain = corridorData('city/relief.json')
-const amenities = corridorData('city/amenities/places.json')
-const fixtures = corridorData('city/fixtures/surface.json')
+const city = corridorData('city-8km/downtown.json')
+const completions = corridorData('city-8km/completions/completed.json')
+const terrain = corridorData('city-8km/relief.json')
+const amenities = corridorData('city-8km/amenities/places.json')
+const fixtures = corridorData('city-8km/fixtures/surface.json')
 import './city.css'
 
 const destinations = [
@@ -81,7 +81,7 @@ function useLocalTime() {
   return now
 }
 
-function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; query: URLSearchParams }) {
+function City({ data: base, grid, query }: { data: CityData; grid: Relief; query: URLSearchParams }) {
   const [start] = useState(() => startFrom(base, query))
   const hasYears = useMemo(() => base.buildings.some((b) => b.year !== null), [base])
   const [view, change] = useState(start.view)
@@ -417,7 +417,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
           key={version}
           onPointerDown={presentation.pause}
           onWheel={presentation.pause}
-          aria-label="Downtown Prince George in 3D. Drag to move, Shift and drag to turn, scroll to zoom. Use search to find a place."
+          aria-label="Prince George in 3D. Drag to move, Shift and drag to turn, scroll to zoom. Use search to find a place."
         />
         <div className="city-labels" ref={labels} aria-hidden="true" />
         {compact && !poster && !sheet && !selected && !error && <CompactNetworkKey data={data} view={view} />}
@@ -505,7 +505,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
                     if (compact) setSheet(null)
                   }}
                 >
-                  {view.shown.permits && view.completed === null ? 'Hide downtown permits' : 'Map downtown permits'}
+                  {view.shown.permits && view.completed === null ? 'Hide permits' : 'Map permits'}
                 </Button>
               }
             />
@@ -621,19 +621,19 @@ function Load() {
   useAtomMount(cityReadingAtom('fires'))
   useAtomMount(cityReadingAtom('quakes'))
   const { data, error, retry } = useRead(citySceneRead({ city, terrain, amenities, fixtures, years, completions }))
-  if (data) return <Downtown key={query.toString()} {...data} query={query} />
+  if (data) return <City key={query.toString()} {...data} query={query} />
   return (
     <main className="city-loading">
       {error ? (
         <div role="alert">
-          <h1>Couldn’t load downtown Prince George</h1>
+          <h1>Couldn’t load Prince George</h1>
           <p>{error}</p>
           <Button size="sm" variant="outline" onClick={retry}>
             Retry
           </Button>
         </div>
       ) : (
-        <p role="status">Loading downtown Prince George…</p>
+        <p role="status">Loading Prince George…</p>
       )}
       <Link to="/dev/corridor">Back to the corridor</Link>
     </main>

@@ -3,6 +3,7 @@ import type { CityData, XY, Utility } from './sceneData'
 import {
   NETWORKS,
   networkOf,
+  drawnDepth,
   networks,
   undatedMainColour,
   isUnderground,
@@ -22,7 +23,7 @@ import { fixturePoints } from './fixtures/points'
 /** The mains of one network. A run keeps its index in the city sheet, which picking returns. */
 function runs(data: CityData, ground: Ground, common: CityUniforms, kind: Utility) {
   const mains = data.mains.flatMap((main, id) =>
-    networkOf(main) === kind ? [{ id, path: main.path, year: main.year }] : [],
+    networkOf(main) === kind ? [{ id, path: main.path, year: main.year, depth: drawnDepth(main) }] : [],
   )
   return { kind, ...ribbon(mains, ground, common, NETWORKS[kind]) }
 }
@@ -135,6 +136,7 @@ export function cityNetworks(data: CityData, ground: Ground, common: CityUniform
   ]
   return {
     objects: [...pipes, ...points, ...(fixtures ? [fixtures] : [])].map((p) => p.mesh),
+    tiled: pipes.map((p) => p.mesh),
     /** Lines read from a public service once their row is switched on. */
     connections: connections.group,
     connect(lines: Connections) {
