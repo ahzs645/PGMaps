@@ -15,12 +15,13 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { disposeParts, frameLoop, viewPoint } from '@/lib/three/stage'
+import { disposeParts, frameLoop, viewPoint, dragToMove } from '@/lib/three/stage'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { models, sampleAt, type NodeXY, type Profile } from './catalogue'
 import { type Plate, nodePoint } from './model'
 import { lightRoom } from './placement'
 import { comparisons } from './comparisons'
+import { haulFleet } from './haulFleet'
 import type { Display, SiteMap } from './landmarks'
 import type { TouchView } from './mappedPick'
 import type { SurveyPair } from './surveys/pair'
@@ -32,7 +33,8 @@ export function viewer(
   plate: Plate,
   pick: (p: NodeXY, touch?: TouchView) => void,
   stop: () => void,
-  scale: HTMLSpanElement | null,
+  /** Told the metres of ground across a pixel, whenever the picture is drawn. */
+  scale: (metresPerPixel: number) => void,
   site = false,
 ) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
@@ -96,6 +98,7 @@ export function viewer(
     return mesh
   })
   scene.add(pen, ...markers)
+  dragToMove(controls)
   controls.autoRotateSpeed = 0.9
   controls.minZoom = 0.55
   controls.maxZoom = subject.id === 'span' ? 15 : 6
@@ -109,19 +112,33 @@ export function viewer(
       wake()
     }
     if (width && height) {
-      if (scale && grid) {
+      if (grid) {
         // In an orthographic view the horizontal axis stays parallel to the ground.
         const mpp = ((camera.right - camera.left) * models[grid.site].scale) / (width * camera.zoom)
-        const range = 90 * mpp
-        const decade = 10 ** Math.floor(Math.log10(range))
-        const metres = (range >= 5 * decade ? 5 : range >= 2 * decade ? 2 : 1) * decade
-        const label = metres >= 1000 ? metres / 1000 + ' km' : metres + ' m'
-        if (scale.textContent !== label) scale.textContent = label
-        scale.style.width = metres / mpp + 'px'
+        scale(mpp)
+        if (fleet) {
+          // Still, but there, for someone who has asked for less motion.
+          if (moving) {
+            clock += Math.min(0.1, Math.max(0, (time - moved) / 1000))
+            // Half the frames are plenty for a truck, and leave the battery alone.
+            waiting ||= window.setTimeout(() => {
+              waiting = 0
+              wake()
+            }, 25)
+          }
+          moved = time
+          fleet.show(clock, mpp)
+        }
       }
       renderer.render(scene, camera)
     }
   })
+  let fleet: ReturnType<typeof haulFleet> | null = null
+  // Part way into the round, so the first picture has trucks on the road.
+  let clock = 40,
+    moved = 0,
+    moving = true,
+    waiting = 0
   function wake() {
     if (!document.hidden) loop.request()
   }
@@ -164,7 +181,7 @@ export function viewer(
     touch = e.pointerType === 'touch'
     press.set(e.clientX, e.clientY)
   }
-  const moved = (e: PointerEvent) => {
+  const dragging = (e: PointerEvent) => {
     if (e.buttons && Math.hypot(press.x - e.clientX, press.y - e.clientY) > (touch ? 8 : 5)) dragged = true
   }
   const click = (e: MouseEvent) => {
@@ -178,7 +195,7 @@ export function viewer(
     pick(point, touch ? { camera, surface, width: rect.width, height: rect.height, vertical } : undefined)
   }
   canvas.addEventListener('pointerdown', down)
-  canvas.addEventListener('pointermove', moved)
+  canvas.addEventListener('pointermove', dragging)
   canvas.addEventListener('click', click)
   function marker(i: number, p: NodeXY | undefined) {
     const m = markers[i]
@@ -201,6 +218,20 @@ export function viewer(
       geology?: Bedrock,
     ) {
       drape?.show(display, map, image, way, part, pair, geology)
+      wake()
+    },
+    /** The haul trucks, over the surface and never part of the model that is saved or placed. */
+    trucks(on: boolean, map: SiteMap | null, animate: boolean) {
+      moving = animate
+      if (fleet) {
+        scene.remove(fleet.root)
+        fleet.dispose()
+        fleet = null
+      }
+      if (on && grid) {
+        fleet = haulFleet(grid, map, vertical)
+        scene.add(fleet.root)
+      }
       wake()
     },
     fitLine([a, b]: [NodeXY, NodeXY]) {
@@ -310,15 +341,17 @@ export function viewer(
     dispose() {
       document.removeEventListener('visibilitychange', wake)
       canvas.removeEventListener('pointerdown', down)
-      canvas.removeEventListener('pointermove', moved)
+      canvas.removeEventListener('pointermove', dragging)
       canvas.removeEventListener('click', click)
       controls.removeEventListener('start', halt)
       controls.removeEventListener('change', wake)
       controls.dispose()
       loop.stop()
+      clearTimeout(waiting)
       disposeParts([shadow, pen, ...markers])
       light.shadow.dispose()
       drape?.dispose()
+      fleet?.dispose()
       scene.remove(root)
       renderer.dispose()
     },

@@ -11,7 +11,7 @@ import { pipeShape, ruler } from './pipeLayers'
 import { byRisk } from './Overview'
 import { hang } from './powerLayers'
 import { buildTwin, type TwinData } from './sites'
-import { droneModel, excavatorModel, pickupModel } from './vehicles'
+import { droneModel, excavatorModel, haulTruckModel, pickupModel } from '../vehicles'
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const twin = buildTwin({
@@ -111,6 +111,7 @@ describe('lines drawn at any zoom', () => {
       [droneModel, 0.7, 1.4],
       [pickupModel, 5, 6.2],
       [excavatorModel, 8, 10],
+      [() => haulTruckModel().chassis, 11, 14],
     ] as const) {
       const { positions } = build().attributes as unknown as { positions: { value: Float32Array } }
       const along = Array.from(positions.value).filter((_, i) => i % 3 === 1)

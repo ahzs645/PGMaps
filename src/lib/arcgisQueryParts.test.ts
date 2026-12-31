@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isArcgisQueryUrl, readQueryInParts, splitIds } from './arcgisQueryParts'
+import { isArcgisQueryUrl, readQueryInPages, readQueryInParts, splitIds } from './arcgisQueryParts'
 
 const URL_ = 'https://maps.example.ca/arcgis/rest/services/x/MapServer/24/query?where=1%3D1&outFields=ID&f=geojson'
 
@@ -79,5 +79,48 @@ describe('readQueryInParts', () => {
       type: 'FeatureCollection',
       features: [],
     })
+  })
+})
+
+describe('reading a query by page', () => {
+  const paged = (total: number, lose = 0) => {
+    const asked: URLSearchParams[] = []
+    const read = async (url: string) => {
+      const params = new URL(url).searchParams
+      asked.push(params)
+      if (params.get('returnCountOnly')) return { count: total }
+      const offset = Number(params.get('resultOffset') ?? 0)
+      const size = Number(params.get('resultRecordCount') ?? 2000)
+      const ids = Array.from({ length: Math.min(size, total - offset) - lose }, (_, i) => offset + i)
+      // A full page always says more is to come; the count is what decides.
+      return {
+        type: 'FeatureCollection',
+        features: ids.map(feature),
+        properties: { exceededTransferLimit: offset + size < total },
+      }
+    }
+    return { asked, read }
+  }
+  const signal = new AbortController().signal
+
+  it('counts once, then reads every page in a fixed order', async () => {
+    const { asked, read } = paged(5)
+    const { features } = await readQueryInPages(URL_, read, signal, 2)
+    expect(features.map((f) => f.properties!.ID)).toEqual([0, 1, 2, 3, 4])
+    expect(asked).toHaveLength(4)
+    expect(asked.slice(1).every((params) => params.get('orderByFields') === 'OBJECTID')).toBe(true)
+  })
+
+  it('asks for a single page plainly, for services that cannot page, and nothing when the count is zero', async () => {
+    const one = paged(2)
+    await readQueryInPages(URL_, one.read, signal, 2)
+    expect(one.asked[1].has('resultOffset')).toBe(false)
+    const none = paged(0)
+    expect((await readQueryInPages(URL_, none.read, signal)).features).toEqual([])
+    expect(none.asked).toHaveLength(1)
+  })
+
+  it('refuses an answer short of the count', async () => {
+    await expect(readQueryInPages(URL_, paged(5, 1).read, signal, 2)).rejects.toThrow('of its 5 records')
   })
 })

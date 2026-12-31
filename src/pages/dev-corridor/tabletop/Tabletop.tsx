@@ -111,6 +111,7 @@ function Browser() {
       if (view.layers.length) next.set('layers', view.layers.join(','))
       if (view.focus && (view.focus !== 'whole' || inspect)) next.set('focus', view.focus)
       if (model === 'milligan' && view.surface === 'surveys' && view.difference) next.set('difference', '1')
+      if (view.trucks !== undefined && view.trucks !== inspect) next.set('trucks', view.trucks ? '1' : '0')
       const part = selectedPart(mapRead.data, view.focus, view.part)
       if (part) next.set('part', String(part))
     }

@@ -3,8 +3,9 @@
  * fold and switch all their rows, the basemap with a way to change it. The road designer's Layers and the visual
  * quality plan's both build from these; a tool hands rows and groups, never its own tree markup.
  */
-import { useId, useState, type HTMLAttributes, type ReactNode } from 'react'
-import { ChevronRight, Eye, EyeOff, Map as MapIcon } from 'lucide-react'
+import { createContext, useContext, useId, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import { ChevronRight, Eye, EyeOff, Map as MapIcon, MoreHorizontal } from 'lucide-react'
+import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -56,6 +57,7 @@ export function LayerBranch({
   icon,
   open,
   toggle,
+  onPress,
   actions,
   children,
   muted,
@@ -72,6 +74,8 @@ export function LayerBranch({
   icon: ReactNode
   open: boolean
   toggle: () => void
+  /** A click on the name of a row with nothing under it. The row's eye does the same from the keyboard. */
+  onPress?: () => void
   actions?: ReactNode
   children: ReactNode
   muted?: boolean
@@ -137,7 +141,7 @@ export function LayerBranch({
             {label}
           </button>
         ) : (
-          <div className={cn(rowClass, 'py-1.5')} title={title}>
+          <div className={cn(rowClass, 'py-1.5', onPress && 'cursor-pointer')} title={title} onClick={onPress}>
             {chevron}
             {label}
           </div>
@@ -182,8 +186,58 @@ export function setLayersShown(layers: readonly MapLayerSwitch[], visible: boole
   }
 }
 
-/** A plan display layer as one row: its name, and its eye. */
-export function LayerSwitchRow({ layer }: { layer: MapLayerSwitch }) {
+/** Shows these layers and hides the rest of the list. One layer asked for by name is shown even if it is `alone`. */
+export function showOnlyLayers(all: readonly MapLayerSwitch[], keep: readonly MapLayerSwitch[]) {
+  const kept = new Set(keep.map((layer) => layer.key))
+  setLayersShown(
+    all.filter((layer) => !kept.has(layer.key)),
+    false,
+  )
+  if (keep.length !== 1) setLayersShown(keep, true)
+  else if (!keep[0].visible && !keep[0].unavailable) keep[0].onVisibleChange(true)
+}
+
+/** Every layer the list switches, so a row's menu reaches past its own group (*Show only this layer*). */
+const LayerListContext = createContext<readonly MapLayerSwitch[] | null>(null)
+export const LayerListProvider = LayerListContext.Provider
+
+/** A row's options: a quiet ⋯ before its eye. A right-click on the row opens the same menu. */
+function LayerRowMenu({ name, items }: { name: string; items: readonly (ActionMenuItem | false)[] }) {
+  return (
+    <ActionMenu
+      label={`Options for ${name}`}
+      items={items}
+      width={264}
+      trigger={<MoreHorizontal className="size-3.5" aria-hidden="true" />}
+      triggerTitle="Options"
+      triggerClassName={cn(
+        'flex size-6 shrink-0 items-center justify-center rounded-md aria-expanded:opacity-100 touch:size-10',
+        layerRowActionClass,
+        layerQuietActionClass,
+      )}
+    />
+  )
+}
+function openRowMenu(event: MouseEvent<HTMLElement>) {
+  const menu = event.currentTarget.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+  if (!menu) return
+  event.preventDefault()
+  if (menu.getAttribute('aria-expanded') !== 'true') menu.click()
+}
+
+/** A plan display layer as one row: its name, which a click shows or hides, its options and its eye. */
+export function LayerSwitchRow({
+  layer,
+  group,
+}: {
+  layer: MapLayerSwitch
+  /** The group it is listed in, for its menu. */
+  group?: { name: string; layers: readonly MapLayerSwitch[] }
+}) {
+  const list = useContext(LayerListContext) ?? group?.layers ?? []
+  const others = list.filter((other) => other.key !== layer.key && !other.unavailable)
+  const beside = group?.layers.filter((other) => other.key !== layer.key && !other.unavailable) ?? []
+  const toggle = () => layer.onVisibleChange(!layer.visible)
   return (
     <li data-base-layer={layer.key}>
       <LayerBranch
@@ -200,14 +254,42 @@ export function LayerSwitchRow({ layer }: { layer: MapLayerSwitch }) {
         muted={!layer.visible || !!layer.unavailable}
         open={false}
         toggle={() => {}}
+        onPress={layer.unavailable ? undefined : toggle}
+        rowProps={{ onContextMenu: openRowMenu }}
         actions={
-          <LayerEye
-            visible={layer.visible}
-            label={layer.name}
-            title={layer.unavailable ?? (layer.visible ? 'Hide layer' : 'Show layer')}
-            disabled={!!layer.unavailable}
-            onToggle={() => layer.onVisibleChange(!layer.visible)}
-          />
+          <>
+            {others.length > 0 && !layer.unavailable && (
+              <LayerRowMenu
+                name={layer.name}
+                items={[
+                  { id: 'only', label: 'Show only this layer', onSelect: () => showOnlyLayers(list, [layer]) },
+                  {
+                    id: 'others',
+                    label: 'Hide all others',
+                    disabled: !others.some((other) => other.visible),
+                    onSelect: () => setLayersShown(others, false),
+                  },
+                  beside.length > 0 &&
+                    beside.length < others.length && {
+                      id: 'group',
+                      label: `Hide others in ${group!.name}`,
+                      disabled: !beside.some((other) => other.visible),
+                      onSelect: () => setLayersShown(beside, false),
+                    },
+                  { type: 'separator', id: 'line' },
+                  { id: 'all', label: 'Show all layers', onSelect: () => setLayersShown(list, true) },
+                  { id: 'none', label: 'Hide all layers', onSelect: () => setLayersShown(list, false) },
+                ]}
+              />
+            )}
+            <LayerEye
+              visible={layer.visible}
+              label={layer.name}
+              title={layer.unavailable ?? (layer.visible ? 'Hide layer' : 'Show layer')}
+              disabled={!!layer.unavailable}
+              onToggle={toggle}
+            />
+          </>
         }
       >
         {null}
@@ -348,7 +430,7 @@ export function BaseMapGroup({
         <ul>
           {basemap && <BasemapRow choice={basemap} disabled={disabled} />}
           {layers.map((layer) => (
-            <LayerSwitchRow key={layer.key} layer={layer} />
+            <LayerSwitchRow key={layer.key} layer={layer} group={{ name: 'Base map', layers }} />
           ))}
         </ul>
       </LayerBranch>
@@ -419,6 +501,7 @@ export function LayerSwitchGroup({
   const [open, setOpen] = useState(defaultOpen)
   const switchable = layers.filter((layer) => !layer.unavailable)
   const shown = switchable.some((layer) => layer.visible)
+  const list = useContext(LayerListContext)
   if (!layers.length) return null
   return (
     <li>
@@ -429,20 +512,33 @@ export function LayerSwitchGroup({
         open={open}
         toggle={() => setOpen(!open)}
         muted={!shown}
+        rowProps={{ onContextMenu: openRowMenu }}
         actions={
           switchable.length > 0 && (
-            <LayerEye
-              visible={shown}
-              label={`every layer in ${name}`}
-              title={shown ? `Hide ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`}
-              onToggle={() => setLayersShown(layers, !shown)}
-            />
+            <>
+              {list && list.length > layers.length && (
+                <LayerRowMenu
+                  name={name}
+                  items={[
+                    { id: 'only', label: 'Show only this group', onSelect: () => showOnlyLayers(list, layers) },
+                    { id: 'all', label: 'Show all in this group', onSelect: () => setLayersShown(layers, true) },
+                    { id: 'none', label: 'Hide all in this group', onSelect: () => setLayersShown(layers, false) },
+                  ]}
+                />
+              )}
+              <LayerEye
+                visible={shown}
+                label={`every layer in ${name}`}
+                title={shown ? `Hide ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`}
+                onToggle={() => setLayersShown(layers, !shown)}
+              />
+            </>
           )
         }
       >
         <ul>
           {layers.map((layer) => (
-            <LayerSwitchRow key={layer.key} layer={layer} />
+            <LayerSwitchRow key={layer.key} layer={layer} group={{ name, layers }} />
           ))}
         </ul>
       </LayerBranch>

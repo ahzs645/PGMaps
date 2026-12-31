@@ -7,6 +7,7 @@ import { cssPictureColour, usePictureLight } from '@/lib/theme/picture'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useRead } from '@/lib/state/web/hooks'
 import { IDLE_SKETCH, sketchReducer } from '@/lib/geo/mapSketch'
+import { PictureScaleBar } from '@/components/ui/map-scale-bar'
 import { Button } from '@/components/ui/button'
 import { CityReadings } from './live/CityReadings'
 import { cityReadingAtom } from './state/liveReadings'
@@ -14,6 +15,7 @@ import { citySceneRead } from './state/scene'
 import years from './parcel-years.json?url&no-inline'
 import { CityLayers, CompactNetworkKey } from './CityLayers'
 import { usePermitLayer } from './PermitLayer'
+import { useConnections } from './connections/useConnections'
 import { useStopTimes } from './StopTimes'
 import { ROUTE_COLOUR } from './tripLine'
 import { AgeDock, subjectFor, type YearSubject } from './Years'
@@ -35,10 +37,11 @@ import {
   presetPose,
   sectionOf,
   toGeo,
+  type CityLayer,
   type Relief,
   type Selection,
 } from './cityModel'
-import type { CityData, Utility, XY } from './sceneData'
+import type { CityData, XY } from './sceneData'
 import { corridorData } from '../corridorData'
 
 const city = corridorData('city/downtown.json')
@@ -118,7 +121,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
   const [live, showLive] = useState(true)
   const [sheet, setSheet] = useState<Panel | null>(selection || initialArchive ? 'record' : null)
   const [sketch, dispatch] = useReducer(sketchReducer, IDLE_SKETCH)
-  const [focus, setFocus] = useState<Utility | null>(null)
+  const [focus, setFocus] = useState<CityLayer | null>(null)
   const [cursor, setCursor] = useState<number | null>(null)
   const [stop, setStop] = useState<number | null>(null)
   const [dialog, setDialog] = useState<'sources' | 'search' | null>(null)
@@ -142,6 +145,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
   const mappingPermits = view.completed === null ? view.shown.permits : view.shown.completions
   const report = usePermitLayer(data, mappingPermits, view.completed)
   const permits = report.sites
+  const connections = useConnections(data, view)
   const times = useStopTimes(selected?.kind === 'places' ? data.places[selected.index] : undefined, now)
   const trip = times?.paths ?? null
   const paper = usePictureLight()
@@ -159,8 +163,9 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
       permits,
       orbit,
       trip,
+      connections: connections.lines,
     }),
-    [paper, data, view, light, selected, focus, measuring, section, spot, permits, orbit, trip],
+    [paper, data, view, light, selected, focus, measuring, section, spot, permits, orbit, trip, connections.lines],
   )
   const tour = useMemo(
     () =>
@@ -412,7 +417,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
           key={version}
           onPointerDown={presentation.pause}
           onWheel={presentation.pause}
-          aria-label="Downtown Prince George in 3D. Drag to turn, right drag to pan, scroll to zoom. Use search to find a place."
+          aria-label="Downtown Prince George in 3D. Drag to move, Shift and drag to turn, scroll to zoom. Use search to find a place."
         />
         <div className="city-labels" ref={labels} aria-hidden="true" />
         {compact && !poster && !sheet && !selected && !error && <CompactNetworkKey data={data} view={view} />}
@@ -420,7 +425,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
           <div className="city-divider" aria-hidden="true" style={{ left: view.split + '%' }} />
         )}
         <div className="city-tip city-panel" ref={tip} hidden />
-        <span className="city-scale" ref={scale} title="Approximate scale at the centre of the view" />
+        <PictureScaleBar ref={scale} className="city-scale" />
         {poster && (
           <PresentationBar mode={presentation} preview={preview?.clock} step={() => move('turn')} share={share} />
         )}
@@ -438,6 +443,7 @@ function Downtown({ data: base, grid, query }: { data: CityData; grid: Relief; q
             <CityLayers
               data={data}
               report={report}
+              connections={connections.rows}
               visitAddress={(index) => fly({ kind: 'addresses', index })}
               view={view}
               change={change}

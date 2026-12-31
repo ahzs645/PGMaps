@@ -44,6 +44,9 @@ export function splitSelectClasses(className: string | undefined) {
   }
 }
 
+/** Only the text's size, weight or colour: these fine-tune the shared look rather than replace it. */
+const TEXT_CLASS = /^(?:[\w-]+:)*(?:text-|font-|tabular-nums$|truncate$)/
+
 const textOf = (node: ReactNode): string =>
   Children.toArray(node)
     .map((part) =>
@@ -102,7 +105,8 @@ export interface StyledSelectProps {
   options?: readonly StyledSelectOption[]
   /**
    * Classes as a native select took them. Layout classes (width, flex, margins) go on the wrapper and
-   * the rest on the trigger; an omitted class gives the shared form-input look.
+   * the rest on the trigger. The trigger keeps the shared form-input look until a class gives it a box of its own
+   * (a border, background, padding, or a stylesheet's class).
    */
   className?: string
   /** Classes for the menu. */
@@ -135,9 +139,6 @@ const changeEvent = (value: string, name = ''): StyledSelectChangeEvent => ({
   target: { value, name },
   currentTarget: { value, name },
 })
-
-/** The trigger when no class is given: the shared form input's look (`FORM_INPUT_CLASS`). */
-const DEFAULT_TRIGGER_CLASS = FORM_INPUT_CLASS
 
 export function StyledSelect({
   value,
@@ -204,7 +205,7 @@ export function StyledSelect({
         className === undefined ? 'flex w-full min-w-0' : cn('inline-flex min-w-0 max-w-full align-middle', layout)
       }
       plainTrigger
-      triggerClassName={className === undefined ? DEFAULT_TRIGGER_CLASS : cn(trigger)}
+      triggerClassName={trigger.every((token) => TEXT_CLASS.test(token)) ? cn(FORM_INPUT_CLASS, trigger) : cn(trigger)}
       contentClassName={cn(workspaceSelectContentClass, contentClassName)}
       triggerAriaLabel={aria['aria-label']}
       triggerAriaLabelledBy={aria['aria-labelledby']}

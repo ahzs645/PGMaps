@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { PictureScale } from '@/components/ui/map-scale-bar'
 import { useElementSize } from '@/hooks/useElementSize'
 import type { CityData, XY } from './sceneData'
 import { mountCity, type CityScene, type Drawing } from './scene'
@@ -15,7 +16,7 @@ export function useScene(
   const canvas = useRef<HTMLCanvasElement>(null)
   const labels = useRef<HTMLDivElement>(null)
   const tip = useRef<HTMLDivElement>(null)
-  const scale = useRef<HTMLSpanElement>(null)
+  const scale = useRef<PictureScale>(null)
   const heading = useRef<HTMLButtonElement>(null)
   const scene = useRef<CityScene | null>(null)
   const [error, setError] = useState(false)
@@ -31,9 +32,15 @@ export function useScene(
   useEffect(() => {
     const fail = () => setError(true)
     const c = canvas.current
-    if (!c || !labels.current || !tip.current || !heading.current || !scale.current) return
+    if (!c || !labels.current || !tip.current || !heading.current) return
     // Give the status and page controls a chance to paint before building the vertex buffers.
-    const dom = { canvas: c, labels: labels.current, tip: tip.current, heading: heading.current, scale: scale.current }
+    const dom = {
+      canvas: c,
+      labels: labels.current,
+      tip: tip.current,
+      heading: heading.current,
+      scale: (metresPerPixel: number) => scale.current?.(metresPerPixel),
+    }
     const frame = requestAnimationFrame(() => {
       try {
         scene.current = mountCity(dom, data, grid, start, picked, fail)

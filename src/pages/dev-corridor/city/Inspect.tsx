@@ -1,3 +1,4 @@
+import { DRAG_HELP } from '@/lib/three/stage'
 import { useMemo, useState } from 'react'
 import { Crosshair, MapPin, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -5,6 +6,7 @@ import { SearchPalette } from '@/components/ui/search-palette'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { formatNumber } from '@/lib/format'
 import { pointInRings } from '@/lib/geo/pointInRing'
+import { ZoneRules } from './ZoneRules'
 import { areaHa, focusOf, itemTitle, itemDetail, makeSearch } from './features'
 import { NETWORKS, networkOf, pathLength, toGeo, type Selection } from './cityModel'
 import type { CityData } from './sceneData'
@@ -172,6 +174,12 @@ export function Inspect({
   go: () => void
 }) {
   const { source, rows, note } = details(data, item, now)
+  const zone =
+    item.kind === 'buildings'
+      ? data.buildings[item.index].zone
+      : item.kind === 'zones'
+        ? data.zones[item.index].code
+        : ''
   const site = item.kind === 'addresses' ? permits.find((site) => site.index === item.index) : null
   const [lng, lat] = toGeo(focusOf(data, item), data.origin)
   return (
@@ -196,6 +204,7 @@ export function Inspect({
         {source} · Scene {data.asOf}
       </p>
       {note && <p>{note}</p>}
+      {zone && <ZoneRules code={zone} />}
       {site && <AtAddress site={site} />}
       <Button variant="secondary" size="xs" touchSize="sm" onClick={go} title="Centre on this feature">
         <Crosshair size={13} /> {lat.toFixed(5)}° N · {(-lng).toFixed(5)}° W
@@ -212,9 +221,9 @@ export function Sources({ data, close }: { data: CityData; close: () => void }) 
       <div className="city-notes">
         <h3>Explore downtown</h3>
         <p>
-          Drag to turn, right-drag or use two fingers to pan, and scroll or pinch to zoom. Move the lens or tap to place
-          it. Hover a utility layer to isolate it visually. Select a feature for its public record. Overview reveals the
-          networks everywhere. Surface closes the cutaway.
+          {DRAG_HELP} Scroll or pinch to zoom. Move the lens or tap to place it. Point at a layer in the list to pick it
+          out, or right-click it for more options. Select a feature for its public record. Overview reveals the networks
+          everywhere. Surface closes the cutaway.
         </p>
         <p>
           Press H for home, T for top view, + or − to zoom, / to search and Escape to close. Shift-click to pin the lens

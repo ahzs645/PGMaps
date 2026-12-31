@@ -90,7 +90,9 @@ export default function SatelliteLoss({ loss, year, interactive }: { loss: Loss;
       {interactive && (
         <div className="rc-crosshair">
           <Crosshair aria-hidden="true" size={24} />
-          <span role="status">{message}</span>
+          <span role="status" className="cv-tag">
+            {message}
+          </span>
         </div>
       )}
     </>

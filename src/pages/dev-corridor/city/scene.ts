@@ -6,15 +6,25 @@ import { cityBuildings } from './buildings'
 import { cityNetworks } from './networks'
 import { surroundings } from './horizon'
 import { roofShadows } from './shadows'
-import { makeGround, PAPER, sceneUniforms, terrain } from './terrain'
+import { FADED, makeGround, PAPER, sceneUniforms, terrain } from './terrain'
 import { annotation, drawSelection, lettering } from './annotations'
 import { cityPicking } from './picking'
 import { permitStems } from './stems'
 import { departureTrace } from './tripLine'
+import type { Connections } from './connections'
 import type { PermitSite } from './state/permitSites'
-import { clamp, type CityStart, type Pose, type Relief, type Selection, type View } from './cityModel'
+import {
+  clamp,
+  isUnderground,
+  type CityLayer,
+  type CityStart,
+  type Pose,
+  type Relief,
+  type Selection,
+  type View,
+} from './cityModel'
 import { focusOf, itemDetail, itemTitle, sameItem } from './features'
-import type { CityData, Utility, XY } from './sceneData'
+import type { CityData, XY } from './sceneData'
 
 export interface Drawing {
   current: CityData
@@ -25,7 +35,9 @@ export interface Drawing {
   light: { azimuth: number; altitude: number }
   /** The city on a light page. */
   paper: boolean
-  focus: Utility | null
+  /** The Layers row under the pointer. */
+  focus: CityLayer | null
+  connections: Connections
   measuring: boolean
   orbit: boolean
   section: XY[]
@@ -37,7 +49,8 @@ export interface Stage {
   labels: HTMLElement
   tip: HTMLElement
   heading: HTMLElement
-  scale: HTMLElement
+  /** Told the metres of ground across a pixel at the centre of the view. */
+  scale: (metresPerPixel: number) => void
 }
 
 /** Size both textures once at mount. Landscape phones can be wide but have a short canvas. */
@@ -119,7 +132,7 @@ export function mountCity(
     section.line,
     section.marks,
   ]
-  scene.add(...objects)
+  scene.add(...objects, networks.connections)
   let drawing: Drawing | undefined
   const paperSky = new Color().setRGB(...PAPER, SRGBColorSpace)
   /** Repaint what is there: a new scheme moves nothing. */
@@ -198,10 +211,7 @@ export function mountCity(
       heading.style.setProperty('--city-heading', -direction + 'deg')
       heading.title = 'Face north · ' + direction + '°'
     }
-    const metres = (2 * pose.distance * Math.tan(MathUtils.degToRad(camera.fov / 2))) / height
-    const unit = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1].find((n) => n / metres <= 94) ?? 1
-    scale.style.width = unit / metres + 'px'
-    scale.textContent = unit === 1000 ? '1 km' : unit + ' m'
+    scale((2 * pose.distance * Math.tan(MathUtils.degToRad(camera.fov / 2))) / height)
     canvas.dataset.ready = 'true'
   }
   const local = (e: PointerEvent): XY => {
@@ -303,6 +313,7 @@ export function mountCity(
       const repaint = next.paper !== drawing?.paper
       if (repaint) setPaper(next.paper)
       if (repaint || next.permits !== drawing?.permits) markers.update(next.permits, next.paper)
+      if (next.connections !== drawing?.connections) networks.connect(next.connections)
       if (next.trip !== drawing?.trip) transit.update(next.trip)
       const { view, light, selected } = next
       if (next.current.archive !== drawing?.current.archive) {
@@ -340,7 +351,15 @@ export function mountCity(
       u.light.value = clamp((light.altitude + 8) / 19, 0, 1)
       solids.visible = lines.visible = view.shown.buildings && (!earlier || view.split !== 100)
       if (earlier) earlier.lines.visible = earlier.solids.visible = view.shown.buildings && !!view.split
-      networks.show(view, selected, next.focus)
+      // Only what is on the map can be picked out: a hidden row, or a shadow after sunset, leaves the scene alone.
+      const focus =
+        next.focus && view.shown[next.focus] && (next.focus !== 'shadows' || light.altitude > 0) ? next.focus : null
+      const surface = isUnderground(focus) ? null : focus
+      const rest = (layer: CityLayer) => (surface && surface !== layer ? FADED : 1)
+      u.dimBuildings.value = rest('buildings')
+      markers.fade(Math.max(rest('permits'), rest('completions')))
+      sheet.focus(surface, next.paper)
+      networks.show(view, selected, focus)
       paint()
     },
     dispose() {
@@ -354,6 +373,7 @@ export function mountCity(
       shadows.dispose()
       sheet.dispose()
       disposeParts(objects)
+      networks.disposeConnections()
       renderer.dispose()
       delete canvas.dataset.ready
     },

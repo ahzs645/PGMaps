@@ -93,6 +93,15 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['walking', 'isochrone', 'travel time', 'places', 'prince george', 'san francisco'],
   },
   {
+    id: 'trip-options',
+    title: 'Trip options',
+    description:
+      'Work through what a trip still has to decide: compare hotels, transport and activities priced through the whole trip, on a map, and export the package.',
+    path: '/dev/trip-options',
+    stage: 'lab',
+    tags: ['trip', 'travel', 'options', 'decisions', 'budget', 'hotels', 'itinerary', 'package'],
+  },
+  {
     id: 'trip-planner',
     title: 'Trip planner',
     description:

@@ -26,6 +26,10 @@ export function permitStems(data: CityData, ground: Ground) {
   return {
     stems,
     tips,
+    fade(dim: number) {
+      stems.material.opacity = 0.8 * dim
+      tips.material.opacity = dim
+    },
     update(sites: PermitSite[], light: boolean) {
       const colour = pictureColour(sites[0]?.kind === 'completed' ? COMPLETION_COLOUR : '#ffffff', light)
       stems.material.color.set(colour)

@@ -6,9 +6,11 @@ import { galleryLayerSwitches, type GalleryLayersEntry } from '@/components/laye
 import { galleryLayer } from '@/lib/layerGallery/catalogue'
 import {
   BaseMapGroup,
+  LayerListProvider,
   LayerSwitchGroup,
   baseMapSwitch,
   setLayersShown,
+  showOnlyLayers,
   type BasemapChoice,
   type MapLayerSwitch,
 } from './LayerTree'
@@ -28,6 +30,13 @@ vi.mock('@/components/ui/popover', () => ({
   Popover: ({ children }: { children: ReactNode }) => <>{children}</>,
   PopoverTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
   PopoverContent: () => null,
+}))
+
+// A row's options open a popover, which needs a window; the tests pick from its list by name.
+vi.mock('@/components/ui/action-menu', () => ({
+  ActionMenu: ({ label, items }: { label: string; items: readonly unknown[] }) => (
+    <button aria-label={label} data-items={items.filter(Boolean)} />
+  ),
 }))
 
 /** Switches whose state lives in one record, as a page keeps them in its own state. */
@@ -54,6 +63,84 @@ const button = (view: ReactTestRenderer, label: string) =>
 const hasButton = (view: ReactTestRenderer, label: string) =>
   view.root.findAll((node: ReactTestInstance) => node.type === 'button' && node.props['aria-label'] === label).length >
   0
+
+describe('a row and its options', () => {
+  // The menu's panel is a portal; its trigger is enough to read what a row offers.
+  it('shows and hides a layer by its name, and offers its options where there are other layers', () => {
+    const { calls, list } = switches({ roads: true, parks: false }, { parks: { unavailable: 'Not here' } })
+    let view!: ReactTestRenderer
+    act(() => {
+      view = create(<LayerSwitchGroup name="Surface" icon={null} layers={list()} />)
+    })
+    const name = (title: string) =>
+      view.root.find((node: ReactTestInstance) => node.type === 'div' && node.props.title === title)
+    act(() => name('roads').props.onClick())
+    expect(calls).toEqual(['roads:false'])
+    expect(name('Not here').props.onClick).toBeUndefined()
+    // The only other layer cannot be shown, so there is nothing to choose between.
+    expect(hasButton(view, 'Options for roads')).toBe(false)
+    const more = switches({ roads: true, parks: false })
+    act(() => view.update(<LayerSwitchGroup name="Surface" icon={null} layers={more.list()} />))
+    expect(hasButton(view, 'Options for roads')).toBe(true)
+    const pick = (options: string, id: string) =>
+      act(() =>
+        button(view, options)
+          .props['data-items'].find((item: { id: string }) => item.id === id)
+          .onSelect(),
+      )
+    pick('Options for parks', 'only')
+    expect(more.state).toEqual({ roads: false, parks: true })
+    // A group has options of its own only beside other groups.
+    expect(hasButton(view, 'Options for Surface')).toBe(false)
+    const all = [...more.list(), ...switches({ water: true }).list()]
+    act(() =>
+      view.update(
+        <LayerListProvider value={all}>
+          <LayerSwitchGroup name="Surface" icon={null} layers={more.list()} />
+        </LayerListProvider>,
+      ),
+    )
+    expect(hasButton(view, 'Options for Surface')).toBe(true)
+  })
+
+  it('opens the options with a right-click, once', () => {
+    const { list } = switches({ roads: true, parks: false })
+    let view!: ReactTestRenderer
+    act(() => {
+      view = create(<LayerSwitchGroup name="Surface" icon={null} layers={list()} />)
+    })
+    const row = view.root.findAll(
+      (node: ReactTestInstance) => node.type === 'div' && typeof node.props.onContextMenu === 'function',
+    )[1]
+    for (const [expanded, clicks] of [
+      ['false', 1],
+      ['true', 0],
+    ] as const) {
+      const click = vi.fn()
+      const preventDefault = vi.fn()
+      row.props.onContextMenu({
+        currentTarget: { querySelector: () => ({ getAttribute: () => expanded, click }) },
+        preventDefault,
+      })
+      expect(click).toHaveBeenCalledTimes(clicks)
+      expect(preventDefault).toHaveBeenCalledOnce()
+    }
+  })
+})
+
+describe('showOnlyLayers', () => {
+  it('shows one layer, even one that waits for its own eye, and hides the rest', () => {
+    const { state, list } = switches({ a: true, b: false, imagery: false }, { imagery: { alone: true } })
+    showOnlyLayers(list(), [list()[2]])
+    expect(state).toEqual({ a: false, b: false, imagery: true })
+  })
+
+  it('shows a group without the layers that wait for their own eye', () => {
+    const { state, list } = switches({ a: true, b: false, imagery: false }, { imagery: { alone: true } })
+    showOnlyLayers(list(), list().slice(1))
+    expect(state).toEqual({ a: false, b: true, imagery: false })
+  })
+})
 
 describe('setLayersShown', () => {
   it('hides every layer, the ones shown only by their own eye included', () => {

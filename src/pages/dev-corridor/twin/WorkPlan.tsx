@@ -9,7 +9,7 @@ import {
   stationAlong,
 } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
-import { Map, MapMarker, MarkerContent } from '@/components/ui/map'
+import { Map, MapMarker, MarkerContent, MapScaleBar } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { satelliteFlat } from './styles'
 import { TRIM_HOURS } from './models'
@@ -239,21 +239,10 @@ export function WorkPlan({ condition, site }: { condition: TwinCondition; site: 
           <Note below at={shapes.cut[0]} text={`${work.cut.label}, ${work.cut.along} by ${work.cut.across} m`} />
           <Note at={shapes.wall[1]} text={`${work.wall.label}, ${work.wall.metres} m`} />
           {work.drain && <Note at={shapes.drain[8]} text={work.drain} />}
+          <MapScaleBar />
         </Map>
         <span className="tw-north" aria-hidden="true">
           N<i />
-        </span>
-        <span
-          className="tw-scale"
-          style={{
-            width: scaleWidth(
-              condition.point[1],
-              work.wall.metres > 150 ? 15.3 : 17.4,
-              work.wall.metres > 150 ? 100 : 25,
-            ),
-          }}
-        >
-          {work.wall.metres > 150 ? 100 : 25} m
         </span>
       </div>
       <figcaption>
@@ -288,9 +277,6 @@ export function WorkPlan({ condition, site }: { condition: TwinCondition; site: 
     </figure>
   )
 }
-/** Pixels a distance takes on the 512 px world at a zoom. */
-const scaleWidth = (lat: number, zoom: number, metres: number) =>
-  metres / ((40_075_017 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom))
 
 const Note = ({ at, text, below }: { at: Point; text: string; below?: boolean }) => (
   <MapMarker longitude={at[0]} latitude={at[1]} anchor={below ? 'top-left' : 'bottom-left'} opacityWhenCovered="1">

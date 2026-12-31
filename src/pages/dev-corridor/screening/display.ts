@@ -70,15 +70,14 @@ type Elements = {
   map: HTMLCanvasElement
   pin: HTMLButtonElement
   north: SVGSVGElement
-  bar: HTMLSpanElement
 }
 
 export type Display = ReturnType<typeof mountDisplay>
 
 /** Pointer motion and camera animation stay local to the scene. Updating
  * a threshold replaces six byte sheets in place without changing the view. */
-export function mountDisplay(dom: Elements, grid: Grid, fallback: () => void) {
-  const { canvas, map, pin, north, bar } = dom
+export function mountDisplay(dom: Elements, grid: Grid, scale: (metresPerPixel: number) => void, fallback: () => void) {
+  const { canvas, map, pin, north } = dom
   const layers = makeSheets(grid)
   let stack: ReturnType<typeof makeStack> = null
   let plan: ReturnType<typeof makePlan> | null = null
@@ -136,9 +135,7 @@ export function mountDisplay(dom: Elements, grid: Grid, fallback: () => void) {
     pin.style.top = p.y + 'px'
     pin.style.setProperty('--fall', Math.max(0, p.groundY - p.y) + 'px')
     north.style.transform = 'rotate(' + p.heading + 'deg)'
-    const length = [500, 200, 100, 50, 25, 10, 5, 2, 1].find((v) => p.scale * v <= 88) ?? 1
-    bar.style.width = p.scale * length + 'px'
-    bar.textContent = length + ' km'
+    scale(1000 / p.scale)
   }
   function schedule() {
     if (!raf) raf = requestAnimationFrame(paint)
@@ -189,8 +186,9 @@ export function mountDisplay(dom: Elements, grid: Grid, fallback: () => void) {
   canvas.addEventListener('webglcontextlost', lost)
   const clip = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v))
   function pan(x: number, y: number) {
-    frame.panX = clip(frame.panX + x, (frame.width * (frame.zoom - 1)) / 2)
-    frame.panY = clip(frame.panY + y, (frame.height * (frame.zoom - 1)) / 2)
+    // At every zoom part of the province stays in the picture.
+    frame.panX = clip(frame.panX + x, frame.width * (frame.zoom / 2 - 0.15))
+    frame.panY = clip(frame.panY + y, frame.height * (frame.zoom / 2 - 0.15))
   }
   return {
     change,
@@ -202,17 +200,19 @@ export function mountDisplay(dom: Elements, grid: Grid, fallback: () => void) {
       schedule()
     },
     zoom(factor: number) {
-      const scale = Math.max(1, Math.min(20, frame.zoom * factor))
-      const ratio = scale / frame.zoom
-      frame.zoom = scale
-      canvas.style.touchAction = map.style.touchAction = scale > 1 ? 'pinch-zoom' : 'pan-y pinch-zoom'
+      const next = Math.max(1, Math.min(20, frame.zoom * factor))
+      const ratio = next / frame.zoom
+      frame.zoom = next
+      canvas.style.touchAction = map.style.touchAction = next > 1 ? 'pinch-zoom' : 'pan-y pinch-zoom'
       const dx = (projection?.x ?? frame.width / 2) - frame.width / 2
       const dy = (projection?.y ?? frame.height / 2) - frame.height / 2
       pan((frame.panX - dx) * (ratio - 1), (frame.panY - dy) * (ratio - 1))
       schedule()
     },
-    drag(dx: number, dy: number) {
-      if (frame.zoom > 1 || flat) pan(dx, dy)
+    /** Slides the picture, or turns the layers. A finger turns them until they are zoomed in: at first it also has to
+     * scroll the page. */
+    drag(dx: number, dy: number, by: 'move' | 'turn' | 'finger') {
+      if (flat || by === 'move' || (by === 'finger' && frame.zoom > 1)) pan(dx, dy)
       else {
         frame.yaw -= dx * 0.006
         frame.pitch = Math.max(0.19, Math.min(1.14, frame.pitch + dy * 0.004))

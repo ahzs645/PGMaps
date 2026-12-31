@@ -38,9 +38,8 @@ export function Steps({ result: r, settings, go }: StoryProps) {
       {stages.map((s, i) => (
         <Button
           key={s}
-          size="sm"
           variant="ghost"
-          className="grid justify-start rounded-none"
+          className="grid h-auto min-w-0 content-center justify-items-center gap-px rounded-none px-1 py-1.5"
           aria-label={'Step ' + (i + 1) + ' · ' + names[i]}
           aria-current={settings.stage === s ? 'step' : undefined}
           onClick={() => go(s)}
