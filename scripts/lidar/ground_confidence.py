@@ -24,7 +24,7 @@ def ground_classes(distance, terrain):
 
 
 def publish_ground_confidence(out, summary):
-    """Read the same two source-grid rasters the user downloads. No height filter."""
+    """Publish ground classes and return the support preview inputs from the same source cells."""
     with (
         rasterio.open(out / "dtm-1m.tif") as dtm,
         rasterio.open(out / "ground-support-distance.tif") as support,
@@ -36,9 +36,9 @@ def publish_ground_confidence(out, summary):
             or dtm.shape != support.shape
         ):
             raise ValueError("Terrain and ground distance must be on the same grid")
+        distance = support.read(1, masked=True).astype("float32").filled(np.nan)
         classes = ground_classes(
-            support.read(1, masked=True).astype("float32").filled(np.nan),
-            dtm.read(1, masked=True).astype("float32").filled(np.nan),
+            distance, dtm.read(1, masked=True).astype("float32").filled(np.nan)
         )
         transform, crs = dtm.transform, dtm.crs
 
@@ -52,6 +52,8 @@ def publish_ground_confidence(out, summary):
         summary[key] = int(n)
     summary["observed_cells"] = int(counts[1:].sum())
     summary["ground_missing_cells"] = int(counts[3])
+    if not summary["observed_cells"]:
+        raise ValueError("No ground support distances in the observed footprint")
 
     rgba = np.array(
         [[0, 0, 0, 0]] + [[*bytes.fromhex(color[1:]), 255] for _, color in CLASSES],
@@ -105,3 +107,7 @@ def publish_ground_confidence(out, summary):
             "label": "Terrain confidence · classes 1–3 · GeoTIFF",
         }
     )
+    # A cell can have a distance even when interpolation could not reach it.
+    # Mask only the outside and cover the longest distance on the legend.
+    distance[classes == 0] = np.nan
+    return distance, max(1, int(np.ceil(np.nanmax(distance))))

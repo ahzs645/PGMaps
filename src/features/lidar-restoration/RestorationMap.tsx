@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { MapMouseEvent } from 'maplibre-gl'
+import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import proj4 from 'proj4'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapImageLayer, type MapQuadCoordinates } from '@/components/ui/map-layers'
 import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapOverlay } from '@/components/ui/map-panels'
 import { GROUND_CLASSES, GROUND_COLORS } from '@/lib/lidar/groundClasses'
+import { IMAGERY_ANCHOR, LABEL_ANCHOR, installLidarAnchors } from '@/lib/lidar/mapAnchors'
 import { hexRgb } from '@/lib/rasterSources/style'
 import {
   IMAGERY_BASEMAPS,
   MapBasemapControl,
   SatelliteImagery,
   useStoredImageryBasemap,
-  type ImageryBasemap,
 } from '@/components/ui/map-satellite-imagery'
 import { PG_CENTER } from '@/components/ui/map-styles'
 import { indexAt, type AnalysisResult } from './model'
@@ -24,15 +24,7 @@ const RAMP_HIGH = [20, 138, 50] as const
 const RAMP_COLORS = [RAMP_LOW, RAMP_HIGH].map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`)
 const GROUND_RGB = GROUND_COLORS.map(hexRgb)
 
-function RasterLayer({
-  result,
-  product,
-  basemap,
-}: {
-  result: AnalysisResult
-  product: Product
-  basemap: ImageryBasemap
-}) {
+function RasterLayer({ result, product }: { result: AnalysisResult; product: Product }) {
   const { map, isLoaded } = useMap()
   const [picked, setPicked] = useState<{ product: Product; text: string } | null>(null)
   const g = analysisRaster(result, product)
@@ -112,11 +104,9 @@ function RasterLayer({
   const unit = PRODUCTS[product].unit
   return (
     <>
-      {/* Re-added on top after a basemap switch: imagery goes in under the basemap's labels, or on top of
-          everything when the style has none, and must never cover the results. */}
       <MapImageLayer
-        key={basemap}
         id="restoration-raster"
+        beforeId={LABEL_ANCHOR}
         url={preview.url}
         coordinates={coordinates}
         opacity={0.9}
@@ -152,21 +142,32 @@ function RasterLayer({
   )
 }
 
+// Give imagery and results stable positions even in a style with no labels.
+function keepLayerOrder(map: MapLibreMap) {
+  const install = () => installLidarAnchors(map)
+  map.on('style.load', install)
+  if (map.isStyleLoaded()) install()
+  return () => {
+    map.off('style.load', install)
+  }
+}
+
 export function RestorationMap({ result, product }: { result: AnalysisResult | null; product: Product }) {
   const [basemap, setBasemap] = useStoredImageryBasemap('pgmaps-restoration-basemap')
   return (
     <Map
       center={PG_CENTER}
       zoom={10}
+      onMapCreate={keepLayerOrder}
       controls={
         <MapControls position="top-right" showZoom showCompass showFullscreen>
           <MapBasemapControl choices={IMAGERY_BASEMAPS} value={basemap} onChange={setBasemap} />
         </MapControls>
       }
     >
-      <SatelliteImagery visible={basemap === 'satellite'} />
+      <SatelliteImagery visible={basemap === 'satellite'} beforeId={IMAGERY_ANCHOR} />
       <MapScaleBar />
-      {result && <RasterLayer result={result} product={product} basemap={basemap} />}
+      {result && <RasterLayer result={result} product={product} />}
       {!result && (
         <MapOverlay position="top-left" clearChrome className="max-w-sm p-4 text-sm">
           Choose local LiDAR files and run the analysis to display restoration metrics here.

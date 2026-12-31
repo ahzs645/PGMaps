@@ -2,7 +2,7 @@ import { addDecoder, BaseDecoder, fromArrayBuffer } from 'geotiff'
 import { registerGeoTiffDecoders, type GeoTiffRegistry } from '@/lib/geotiff/decoders'
 import proj4 from 'proj4'
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
-import { terrainGridIssue } from '@/lib/lidar/terrainGrid'
+import { rasterNoData, terrainGridIssue } from '@/lib/lidar/terrainGrid'
 import { GROUND_CLASSES, GROUND_COLORS } from '@/lib/lidar/groundClasses'
 import { hexRgb } from '@/lib/rasterSources/style'
 import { definition, geographic } from './coordinates'
@@ -64,13 +64,8 @@ export async function rasterData(original: ArrayBuffer, override = 'auto', signa
   // geotiff.js checks the signal between tiles, so a large decode stops instead of running to completion.
   const raw = await image.readRasters({ samples: [0], interleave: true, signal })
   checkAborted(signal)
-  const values = Float64Array.from(raw as ArrayLike<number>),
-    declaredNoData = image.getGDALNoData()
-  // GDAL_NODATA is decimal text; float32 cells hold its float32 rounding (e.g. -9999.9 → -9999.900390625).
-  const noData =
-    declaredNoData !== null && image.getSampleFormat(0) === 3 && image.getBitsPerSample(0) === 32
-      ? Math.fround(declaredNoData)
-      : declaredNoData
+  const values = Float64Array.from(raw as ArrayLike<number>)
+  const noData = rasterNoData(image.getGDALNoData(), image.getSampleFormat(0), image.getBitsPerSample(0))
   const metadata = image.getGDALMetadata(0)
   const description = metadata?.DESCRIPTION?.trim() ?? ''
   let confidence =

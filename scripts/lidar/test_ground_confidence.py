@@ -42,7 +42,7 @@ class GroundConfidenceTest(unittest.TestCase):
                     f.write(np.array(data, dtype="float32"), 1)
 
             write("dtm-1m.tif", [[0, 12], [-9999, -9999]])
-            write("ground-support-distance.tif", [[0, 4], [40, -9999]])
+            write("ground-support-distance.tif", [[0, 4], [35.25, -9999]])
             summary = {
                 "rasters": {},
                 "downloads": [],
@@ -52,7 +52,9 @@ class GroundConfidenceTest(unittest.TestCase):
                     "bounds_mercator": [10, 50, 12, 52],
                 },
             }
-            publish_ground_confidence(out, summary)
+            distance, maximum = publish_ground_confidence(out, summary)
+            np.testing.assert_equal(distance, [[0, 4], [35.25, np.nan]])
+            self.assertEqual(maximum, 36)
             self.assertEqual(summary["observed_cells"], 3)
             for key in [
                 "ground_observed_cells",

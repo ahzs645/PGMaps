@@ -1,5 +1,6 @@
 import proj4 from 'proj4'
 import { projectionDefinition } from '@/lib/geo/projectedCrs'
+import { SharedRequestCache } from '@/lib/sharedRequestCache'
 import type { FetchFn } from '@/lib/state/services'
 // NAD83(CSRS) / UTM 10N with the EPSG:1946 datum shift. Matches the pinned PROJ processing pipeline.
 export const METRIC_CRS = projectionDefinition(3157)
@@ -12,7 +13,7 @@ export interface SourceGrid {
   values: Float32Array
   noData: number | null
 }
-const cache = new Map<string, Promise<SourceGrid>>()
+const cache = new SharedRequestCache<SourceGrid>()
 
 /** The map inspector and saved web pages use the very same validated 1 m source cells. */
 export async function readAnalysisGrid(base: string, name: string, read: FetchFn, signal?: AbortSignal) {
@@ -21,22 +22,30 @@ export async function readAnalysisGrid(base: string, name: string, read: FetchFn
   const sums = (await response.json()) as Record<string, { sha256?: string }>
   const hash = sums[name]?.sha256
   if (!hash || !/^[a-f0-9]{64}$/.test(hash)) throw Error('Missing source checksum for ' + name)
-  signal?.throwIfAborted()
-  return readSourceGrid(base, name, hash)
+  return readSourceGrid(base, name, hash, signal)
 }
 
 /** `fetchSourceGrid` in a worker, or on this thread where there are no workers (unit tests). */
-function readInWorker(url: string, name: string, hash: string): Promise<SourceGrid> {
+function readInWorker(url: string, name: string, hash: string, signal: AbortSignal): Promise<SourceGrid> {
   if (typeof Worker === 'undefined')
-    return import('./sourceGridRead').then((read) => read.fetchSourceGrid(url, name, hash))
+    return import('./sourceGridRead').then((read) => read.fetchSourceGrid(url, name, hash, signal))
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./sourceGrid.worker.ts', import.meta.url), { type: 'module' })
-    worker.onerror = () => {
+    const stop = () => {
+      signal.removeEventListener('abort', abort)
       worker.terminate()
+    }
+    const abort = () => {
+      stop()
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', abort, { once: true })
+    worker.onerror = () => {
+      stop()
       reject(Error(`Source raster could not be read in this browser: ${name}`))
     }
     worker.onmessage = ({ data }: MessageEvent<{ grid?: SourceGrid; error?: string }>) => {
-      worker.terminate()
+      stop()
       if (data.grid) resolve(data.grid)
       else reject(Error(data.error ?? `Source raster unavailable: ${name}`))
     }
@@ -46,20 +55,12 @@ function readInWorker(url: string, name: string, hash: string): Promise<SourceGr
 
 /**
  * The published grid `name` below `base`, checked against `hash`. Fetched, checked and decoded in a
- * worker (`sourceGrid.worker.ts`), once per address and hash.
+ * worker (`sourceGrid.worker.ts`), once per address and hash. A cancelled inspection must not
+ * interrupt a saved map still waiting for the same worker.
  */
-export function readSourceGrid(base: string, name: string, hash: string): Promise<SourceGrid> {
-  const url = new URL(name, base).href,
-    key = url + hash
-  if (!cache.has(key))
-    cache.set(
-      key,
-      readInWorker(url, name, hash).catch((error) => {
-        cache.delete(key)
-        throw error
-      }),
-    )
-  return cache.get(key)!
+export function readSourceGrid(base: string, name: string, hash: string, signal?: AbortSignal): Promise<SourceGrid> {
+  const url = new URL(name, base).href
+  return cache.load(url + hash, (shared) => readInWorker(url, name, hash, shared), signal)
 }
 export function sourceCell(grid: Pick<SourceGrid, 'bounds' | 'resolution' | 'width' | 'height'>, x: number, y: number) {
   const col = Math.floor((x - grid.bounds[0]) / grid.resolution),

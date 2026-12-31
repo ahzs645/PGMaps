@@ -54,6 +54,9 @@ async function layerState(page: Page) {
         const rect = map.getCanvas().getBoundingClientRect()
         const style = map.getStyle()
         const order = style.layers.map((layer) => layer.id)
+        const raster = map.getSource('restoration-raster')
+        const state = window as Window & { restorationSource?: unknown }
+        if (raster) state.restorationSource ??= raster
         const imagery = style.layers.find(
           (layer) =>
             'source' in layer &&
@@ -66,6 +69,7 @@ async function layerState(page: Page) {
             ((source as { tiles?: string[] }).tiles ?? []).some((url) => url.includes('openstreetmap.org')),
           ),
           imageryUnderRaster: imagery ? order.indexOf(imagery) < order.indexOf('restoration-raster') : null,
+          sameRaster: !!raster && raster === state.restorationSource,
           layer: Boolean(map.getLayer('restoration-raster')),
           loaded: map.isSourceLoaded('restoration-raster'),
           pixel: xy ? { x: Math.floor(rect.x + xy.x), y: Math.floor(rect.y + xy.y) } : null,
@@ -89,10 +93,12 @@ test('real LAZ worker, raster map, GIS export, result invalidation and both libr
   await expect.poll(() => layerState(page)).toMatchObject({ layer: true, loaded: true, osm: false })
   // The same Map / Satellite choice as the other forestry maps; imagery stays under the results.
   await page.getByRole('button', { name: 'Basemap' }).click()
-  await page.getByRole('radio', { name: /Satellite/ }).check()
-  await expect.poll(async () => (await layerState(page))?.imageryUnderRaster).toBe(true)
-  await page.getByRole('radio', { name: /Map/ }).check()
-  await expect.poll(async () => (await layerState(page))?.imageryUnderRaster).toBe(null)
+  for (let pass = 0; pass < 2; pass++) {
+    await page.getByRole('radio', { name: /Satellite/ }).check()
+    await expect.poll(() => layerState(page)).toMatchObject({ imageryUnderRaster: true, sameRaster: true })
+    await page.getByRole('radio', { name: /Map/ }).check()
+    await expect.poll(() => layerState(page)).toMatchObject({ imageryUnderRaster: null, sameRaster: true })
+  }
   await page.keyboard.press('Escape')
   await expect(page.getByRole('group', { name: 'Basemap' })).toHaveCount(0)
   await choose(page.getByLabel('Restoration layer'), 'understory')

@@ -113,15 +113,6 @@ preview(
     "slope", read("slope.tif"), "Terrain slope · GeoLibre", 0, 45, "magma", "degrees"
 )
 preview("cover", g["cover"], "Elevated first-return cover >2 m", 0, 100, "YlGn", "%")
-preview(
-    "support",
-    np.where(g["valid"], g["distance"], np.nan),
-    "Ground interpolation distance",
-    0,
-    30,
-    "inferno",
-    "m",
-)
 crowns = warped(np.where(g["crowns"] > 0, g["crowns"], np.nan), nearest=True)
 labels = np.nan_to_num(crowns, nan=0).astype("uint32")
 rgb = np.empty((height, width, 4), dtype="uint8")
@@ -307,7 +298,16 @@ summary["downloads"] = [
         ("summary.json", "Metrics & parameters · JSON"),
     ]
 ]
-publish_ground_confidence(out, summary)
+support, support_max = publish_ground_confidence(out, summary)
+preview(
+    "support",
+    support,
+    "Distance to nearest ground cell",
+    0,
+    support_max,
+    "inferno",
+    "m",
+)
 summary["web_preview_note"] = (
     "Web previews use a 3m Web Mercator display grid; GeoTIFF downloads retain 1m metric UTM source grids."
 )

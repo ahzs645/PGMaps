@@ -1,7 +1,7 @@
 import type { GeoTIFFImage } from 'geotiff'
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { TERRAIN_NODATA } from '@/lib/lidar/whiteboxTerrain'
-import { terrainGridIssue } from '@/lib/lidar/terrainGrid'
+import { rasterNoData, terrainGridIssue } from '@/lib/lidar/terrainGrid'
 import { windowCorners } from '@/lib/rasterSources/window'
 import { MAX_CATCHMENT_CELLS } from '@/lib/watershed/catchments'
 import { cellIndexAt, type Coordinate, type SurfaceGrid } from '@/lib/watershed/surfaceGrid'
@@ -59,7 +59,7 @@ export async function readTerrain(image: GeoTIFFImage, crop: boolean, outlet: Co
   const corners = windowCorners({ epsg, width, height, corner: [west, north], cell: [cellM, -cellM] })
   if (!corners.every(([lon, lat]) => Math.abs(lon) <= 180 && Math.abs(lat) < 85.05))
     throw Error('The DEM corners are outside the map. Check its EPSG code and bounds.')
-  const nodata = image.getGDALNoData()
+  const nodata = rasterNoData(image.getGDALNoData(), image.getSampleFormat(0), image.getBitsPerSample(0))
   const scale = Number(metadata?.SCALE ?? 1),
     offset = Number(metadata?.OFFSET ?? 0)
   if (!Number.isFinite(scale) || scale === 0 || !Number.isFinite(offset))

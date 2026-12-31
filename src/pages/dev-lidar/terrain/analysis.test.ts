@@ -75,6 +75,19 @@ describe('LiDAR terrain and watersheds', () => {
     )
   })
 
+  it('matches decimal NoData at the native precision before applying scale and offset', async () => {
+    for (const Cells of [Float32Array, Float64Array]) {
+      const values = new Cells(64 * 64).fill(100)
+      values[0] = -9999.9
+      const image = await dem({ values, nodata: -9999.9, scale: 0.5, offset: 7 })
+      const { grid, info } = await readTerrain(image, false, null)
+      expect(info.nodata).toBe(values[0])
+      expect(info.valid).toBe(values.length - 1)
+      expect(grid.values[0]).toBeNaN()
+      expect(grid.values[1]).toBe(57)
+    }
+  })
+
   it('translates Whitebox D8 directions from NE clockwise into GeoToolkit including outlets and gaps', () => {
     const values = new Float64Array(10)
     values[9] = NaN

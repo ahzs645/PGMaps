@@ -20,4 +20,9 @@ it('reads the projected source cell even for a gap too small to show in the prev
   expect(groundReading(outside, 'confidence', ...point)).toBe('Outside the observed footprint')
   const measured = { ...outside, noData: -9999 }
   expect(groundReading(measured, 'support', ...point)).toBe('0.0 m to nearest ground cell · 1 m source grid')
+  const distance = { ...measured, values: new Float32Array([0, 1, -9999, 35.25]) }
+  expect(groundReading(distance, 'support', ...point)).toBe('35.3 m to nearest ground cell · 1 m source grid')
+  expect(groundReading({ ...distance, values: new Float32Array(4).fill(-9999) }, 'support', ...point)).toBe(
+    'Outside the observed footprint',
+  )
 })
