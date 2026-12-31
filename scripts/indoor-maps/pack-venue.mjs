@@ -65,23 +65,24 @@ export function withDrawRoute(source) {
  */
 const bearing = [
   // The scene keeps the way it is turned, and the drawing's own way, which depends on the shape of the screen.
+  // It moves as it does between the plan and 3D: a walk being followed is framed again.
   [
     'let{initial:n,onStatus:a,onSelect:o,onBuilding:s,layout:c=`docked`,',
-    'let turn,own=0,turnBack=()=>p.move({target:g.target.clone(),zoom:_.zoom,tilt:g.getPolarAngle(),azimuth:turn??own},0);$&',
+    'let turn,own=0,turnBack=()=>{m.move({target:_.target.clone(),zoom:v.zoom,tilt:_.getPolarAngle(),azimuth:turn??own},0),I===`follow`?Fe(300):je(300)};$&',
   ],
   [
-    'r=(e>n*1.1?t.bearing?.landscape:t.bearing?.portrait)??0;L=',
-    'own=(e>n*1.1?t.bearing?.landscape:t.bearing?.portrait)??0,r=turn??own;L=',
+    'i=(n>r*1.1?t.bearing?.landscape:t.bearing?.portrait)??0;R=',
+    'i=(own=(n>r*1.1?t.bearing?.landscape:t.bearing?.portrait)??0,turn??own);R=',
   ],
   // A step has its own way at the top, unless its guide names another.
   ['top:n=0,bottom:r=0,ms:i=600}){', 'top:n=0,bottom:r=0,ms:i=600,bearing:up}){'],
   ['s=Math.hypot(o.x,o.z)>1?', 's=up!==void 0?-up*Math.PI/180:Math.hypot(o.x,o.z)>1?'],
   [
-    'p.setPlan(de,.76),k&&_.zoom<=L*1.01&&xe()}},',
-    '$&setBearing(e){turn=e===void 0?void 0:-e*Math.PI/180,k&&!(te&&I)&&(_.zoom<=L*1.01?xe():turnBack())},',
+    'm.setPlan(be,.76),N&&(!I&&v.zoom<=R*1.01?Me(300):I===`follow`?Fe(300):je(300))}},',
+    '$&setBearing(e){turn=e===void 0?void 0:-e*Math.PI/180,N&&!(de&&ue)&&(!I&&v.zoom<=R*1.01?Me(300):turnBack())},',
   ],
   // After a walk it goes back to that, and not to the way of its last step.
-  ['(z=new Set,p.setPlan(de,.76))', '(z=new Set,p.setPlan(de,.76),turnBack())'],
+  ['(Be=new Set,m.setPlan(be,.76))', '(Be=new Set,m.setPlan(be,.76),turnBack())'],
   ['setPlan:m.setPlan,', '$&setBearing:m.setBearing,'],
 ]
 export function withBearing(source) {
