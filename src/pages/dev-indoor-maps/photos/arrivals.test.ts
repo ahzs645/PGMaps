@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { areaOf, arrivalFix, foundFix } from './arrivals'
+import { areaOf, arrivalFix, foundFix, levelFrom } from './arrivals'
 import { readFix, talkOf, type PhotoFix } from './fixes'
 import type { LibraryPhoto } from './library'
 
@@ -20,15 +20,25 @@ it('has a photo that was placed by itself looked at, and asks for help with the 
 })
 
 it('has one of a list that was found looked at, with what was asked of it before', () => {
-  expect(foundFix(undefined, known, 'now')).toMatchObject({ state: 'look', about: 'camera', asked: 'now' })
+  expect(foundFix({}, known, 'now')).toMatchObject({ state: 'look', about: 'camera', asked: 'now' })
   const again = foundFix(
-    { state: 'open', about: 'camera', asked: 'then', text: 'It faces the wrong way' },
+    { fix: { state: 'open', about: 'camera', asked: 'then', text: 'It faces the wrong way' } },
     known,
     'when it was found',
   )
   expect(again).toMatchObject({ state: 'look', asked: 'then', text: 'It faces the wrong way' })
   expect(words(again)).toContain('“The Agora”')
   expect(readFix(again)).toEqual(again)
+})
+
+it('gives a photo the floor of what it shows, and says so where another was noted', () => {
+  const from: LibraryPhoto = { ...known, level: '2' }
+  expect(levelFrom({ level: '1' }, from)).toBe('2')
+  expect(levelFrom({ level: 'indoors' }, from)).toBe('2')
+  expect(levelFrom({ level: '1' }, { level: 'indoors' })).toBe('1')
+  expect(levelFrom({}, { level: 'outdoors' })).toBe('outdoors')
+  expect(words(foundFix({ level: '1' }, from, 'now'))).toMatch(/noted on .*1, but what it shows is on .*2\./)
+  expect(words(foundFix({ level: '2' }, from, 'now'))).not.toContain('noted')
 })
 
 it('puts one that is only like another near that one, unless it has a place', () => {

@@ -60,16 +60,25 @@ export interface Seen {
   pixel: Pixel
   at: Place
 }
-/** The cells `transferCamera` keeps one point of, in the photo a point came from. */
+/** The parts of a photo that `transferCamera` takes one thing of each from. */
 const CELLS = [20, 15] as const
 /**
- * The camera that sees things where a photo shows them, from one near it. The things can come from several photos. Null
- * unless those left out of the fit land where they should too.
+ * The camera that sees things where a photo shows them, from one near it, and how many of them agree. The things can come
+ * from several photos, those of the surest photo first. Null unless those left out of the fit land where they should too.
  */
-export function cameraFrom(start: OverlapCamera, seen: readonly Seen[]): OverlapCamera | null {
+export function cameraFrom(
+  start: OverlapCamera,
+  seen: readonly Seen[],
+): { camera: OverlapCamera; agree: number } | null {
   const [across, down] = CELLS
-  // Each thing has a cell of its own: it is the photo asked about that must have them well spread.
-  const some = seen.slice(0, across * down)
+  // The first thing in each part of the picture, wherever in the list it is: the first few hundred could all be of one
+  // photo and one corner. Each then has a cell of its own, as it is the photo asked about that must have them well spread.
+  const parts = new Map<number, Seen>()
+  for (const one of seen) {
+    const [x, y] = [Math.floor((one.pixel[0] / start.width) * across), Math.floor((one.pixel[1] / start.height) * down)]
+    if (x >= 0 && y >= 0 && x < across && y < down && !parts.has(x + y * across)) parts.set(x + y * across, one)
+  }
+  const some = [...parts.values()]
   const fit = transferCamera(
     { ...start, width: across, height: down },
     start,
@@ -77,5 +86,5 @@ export function cameraFrom(start: OverlapCamera, seen: readonly Seen[]): Overlap
     some.map(({ pixel }, i): ImageMatch => [[(i % across) + 0.5, Math.floor(i / across) + 0.5], pixel]),
     'nearby',
   )
-  return fit.status === 'candidate' ? fit.pose : null
+  return fit.status === 'candidate' && fit.pose ? { camera: fit.pose, agree: fit.inliers } : null
 }

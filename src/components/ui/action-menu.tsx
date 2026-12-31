@@ -29,6 +29,8 @@ export type ActionMenuItem =
       width?: 'half'
       /** Keep browser link actions (new tabs, copy link) available in overflow. */
       to?: string
+      /** The same for a page of another site, which opens in a tab of its own. */
+      href?: string
       onSelect: () => void
       disabled?: boolean
       tone?: 'default' | 'danger'
@@ -192,7 +194,7 @@ export function ActionMenu({
                 {item.shortcut}
               </kbd>
             ) : null
-            const link = !item.disabled && item.to
+            const link = !item.disabled && (item.to ?? item.href)
             const Item = link ? Slot : 'button'
             const content = (
               <>
@@ -248,7 +250,15 @@ export function ActionMenu({
                   }
                 }}
               >
-                {link ? <Link to={link}>{content}</Link> : content}
+                {!link ? (
+                  content
+                ) : item.to ? (
+                  <Link to={link}>{content}</Link>
+                ) : (
+                  <a href={link} target="_blank" rel="noreferrer">
+                    {content}
+                  </a>
+                )}
               </Item>
             )
           })}

@@ -4,7 +4,7 @@
  */
 import type { Alike } from './alike'
 import { saidIn, type FixComment, type PhotoFix } from './fixes'
-import { placeOf, type LibraryPhoto } from './library'
+import { floorOf, levelName, placeOf, type LibraryPhoto } from './library'
 
 const nameOf = ({ title, name }: Pick<LibraryPhoto, 'title' | 'name'>) => `“${title ?? name}”`
 
@@ -24,22 +24,30 @@ export function areaOf(
 const told = (fix: PhotoFix, text: string, now: string, moved?: FixComment['moved']): PhotoFix =>
   saidIn(fix, { id: crypto.randomUUID(), by: 'page', text, ...(moved && { moved }) }, now)!
 
+type Placed = Pick<LibraryPhoto, 'level'>
+/** The floor of a photo that was placed from another: that one's, as the camera stands among the same things. */
+export const levelFrom = (photo: Placed, from: Placed) => floorOf(from.level) ?? photo.level ?? from.level
+const floorNote = (photo: Placed, from: Placed) =>
+  floorOf(photo.level) && levelFrom(photo, from) !== photo.level
+    ? ` It was noted on ${levelName(photo.level!)}, but what it shows is on ${levelName(from.level!)}.`
+    : ''
+
 /** Of a photo that was here already and was placed by the search over a list. What was asked about it is kept. */
 export const foundFix = (
-  fix: PhotoFix | undefined,
+  photo: Pick<LibraryPhoto, 'fix' | 'level'>,
   from: LibraryPhoto,
   now: string,
   moved?: FixComment['moved'],
 ): PhotoFix =>
   told(
-    { about: 'camera', asked: now, ...fix, state: 'look' },
-    `Placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
+    { about: 'camera', asked: now, ...photo.fix, state: 'look' },
+    `Placed by itself from ${nameOf(from)}.${floorNote(photo, from)} See whether it sits right on the model.`,
     now,
     moved,
   )
 
 export function arrivalFix(
-  photo: Pick<LibraryPhoto, 'camera' | 'spot'>,
+  photo: Pick<LibraryPhoto, 'camera' | 'spot' | 'level'>,
   /** The photo that its camera was worked out from, and the one most like it. */
   { from, alike, moved }: { from?: LibraryPhoto; alike?: LibraryPhoto; moved?: FixComment['moved'] },
   now: string,
@@ -47,7 +55,7 @@ export function arrivalFix(
   if (from)
     return told(
       { state: 'look', about: 'camera', asked: now },
-      `A new photo, placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
+      `A new photo, placed by itself from ${nameOf(from)}.${floorNote(photo, from)} See whether it sits right on the model.`,
       now,
       moved,
     )

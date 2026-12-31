@@ -59,9 +59,31 @@ A price keeps the currency it was found in: `currency` on a cost, rule, booking 
 
 ## Places, travel and stations
 
+A trip opens on **What we'll do** (`view=todo`, `toDo.ts`): every place the days go to and everything starred, once each, without the hours. It is grouped by city in the order the trip gets there, under a country or region where the trip has several, or by kind. The number beside a thing is its day and opens it, and a city's name takes the map to it. Stations, check-ins and errands are left out, and a stay is listed only where it is all there is, such as an inn with a bath.
+
+The **Area** picker at its top keeps the list and the map to one city (`area` in the address), also after a day opened from it is closed.
+
+Nothing else is on that page: no head, figures, tabs or settings. A day, a way or a decision opened from it stands alone too (`brief=1` in the address), and the back arrow returns to the list. The back arrow on the list itself opens the planning, with everything else, and **What we'll do** at the top of the planning goes back to it. A trip that has nothing to do yet opens on the planning.
+
+**Explore**, beside **Our plan**, leaves the days out (`explore=1`, `explore.ts`, `ExplorePanel.tsx`). It lists every place, thing and located guide card of the trip in the area by what it is, planned or not, and the map has them in the colour of their category without the plan's routes. A chip turns a category off in the list and on the map. **All**, **Planned** and **Not planned** narrow both to what a day goes to or to what no day goes to (`plannedIds`). The small dots, all in one colour that no category has, are places near by that are not in the trip, the best known first ([OpenStreetMap on a map](openstreetmap-live.md#places)): a click opens a card with its photo and **Add to trip**, and the best known of the area are listed under **Well known, not in the trip**. The legend names what is in view: each category, those dots, and the transit lines when they are on. A star adds a place to **Our plan**. One the trip has already, by name or within 40 m, is not shown twice, and lends the trip's place its photo. A category such as "City day" says how a day is spent, so the place goes by its own `category`, or else its kind, instead.
+
+An open place, thing or near-by card has a **Google Maps** button (reviews, hours) with a menu of the rest: its website, a picture search and Wikipedia (`PlaceLinks`, `placeLinks.ts`). They are plain links: nothing is sent to those sites until one is opened, and then only the place's name, city and point, without what follows " · " in a name.
+
+**Transit** and **Buses** on the map draw every line of the city in view under the trip's own routes ([OpenStreetMap on a map](openstreetmap-live.md)). The trip's routes are switched under **Layers**.
+
+`/trips` lists these trips with the shared ones, and **All trips** goes there. `/dev/trip-options` alone is where a package is opened or a trip is started.
+
 A place has an `area` (or takes that of the nearest one that has) and a `kind`. **Places** lists an area's. A star marks one as wanted (`work.wants`), and the area's stays are then ordered by their average one-way time to the wanted ones, or to all of them until one is. That time comes from `places.ts` in this order: a journey in the file, one from a place next door, then an estimate by distance, always written "about".
 
 **Travel** shows every way between two places: one-way time, walking, waiting, fare, steps and sailings. A line on the map opens its way. Stations come from the ends of the journeys' rides, so they show the lines this trip uses there and not every line that stops. People and agents can add places and ways.
+
+### Looking up trains and buses
+
+**Travel** has **Look up trains and buses** for the two chosen places (`doorToDoor.ts`, `DoorToDoor.tsx`): ways by the timetable of a day from [Transitous](https://transitous.org), any of which can be added to the trip. It is a trial.
+
+- Transitous is free, run by volunteers and meant for light, open-source, non-commercial use. It is asked only when somebody presses **Look up**, never for a list of places or as the page opens, and its sources stay linked.
+- The two places and the time are sent there, and the page says so.
+- It knows what companies publish. On 31 December 2026 it had the trains of Tokyo, Kyoto, Osaka and Hakone, the subways and the Shinkansen, and nothing for the city buses of Kyoto. Some lines there have a number for a name, so they are named by their company or by where they go.
 
 ### Clicking through it
 
@@ -72,7 +94,9 @@ Whatever is somewhere can be clicked, in the lists and on the map, and each find
 - **Days**: an hour is a place or a stretch, matched by the clock (`hourMark`), since a day only says when each journey leaves. On the map of the whole trip a line opens its day. An open day starts short: the hours it takes to get somewhere are one row (`dayRows.ts`) that opens into its steps, also when one of them is clicked on the map, and the note, the costs and what is left to sort out are folded. A place has the number of its pin, and the stations of an open journey have the letters they have on the map (`stopsOnWay`). **Chart** puts each day in one bar from 6:00 to midnight, and this browser remembers it.
 - **Book** and **Decide** show the stay, or the day it falls on. **Receipt** opens a category into what it is made of, and each of those opens its decision or its day. The figures at the top open Receipt, Book and Days.
 
-The legend lists only what the map draws at that moment (`mapLegend.ts`): each line by its name, or each day by its colour with the whole trip shown, and each kind of pin. A pin looks the same on the map and in the legend because both are `MapPin`, so a new kind of pin gets its look there and its words in `mapLegend.ts`.
+The legend lists only what is in view at that moment (`mapLegend.ts`), and more than nine lines are one row until the map comes closer: each line by its name, or each day by its colour with the whole trip shown, and each kind of pin. A pin looks the same on the map and in the legend because both are `MapPin`, so a new kind of pin gets its look there and its words in `mapLegend.ts`.
+
+**Layers** on the map turns the train, bus and boat routes, walks, stations and sights on and off, those of them the trip has. A ride without a `vehicle` is a train. Under **Places** the routes are those of the plan, drawn behind the pins without moving the map to them (`backdrop`). A way or a line opened in **Travel** is drawn whatever is off. **Trip settings**, **Display** has the same switches and the figures to show at the top of the page. All of it is kept in this browser and never in the trip (`display.ts`).
 
 A new row for something with a point or a line uses `MarkButton`. A row that opens something else takes `usePointAt`, so it still lights up.
 
@@ -105,6 +129,12 @@ It downloads whole grid squares and works out the routes on this computer, so no
 A ride that runs back along another one of its journey, such as one stop back to where the express calls, is drawn beside it (`sideBySide`).
 
 Open the new file over the trip that is there and press **Keep mine**: the lines and times change and your choices stay. A booking recorded in the file after the last thing you did here comes along, with who paid for it.
+
+## Voting
+
+Options, places and things to do have a thumb up and a thumb down (`votes.ts`, `Votes.tsx`). The first press asks who is voting. Votes are in the trip (`work.voters`, `work.votes`), and who this browser votes as is kept in the browser.
+
+There is no server. Everyone opens the same zip, votes in their own browser and copies a link with their votes under **Trip settings, Travellers**. Opening that link, or pasting it there, puts them in this copy in place of that person's earlier votes. The votes sit behind the `#` of the link (`#votes=v1.`), which browsers do not send. **Most votes** is an order of the options once there are any. A vote chooses nothing by itself.
 
 ## Research: anything else to decide
 

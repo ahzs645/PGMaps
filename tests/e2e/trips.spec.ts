@@ -106,6 +106,22 @@ test('Mini maps takes a trip link, lists saved trips, and a bad link says so', a
   await page.getByLabel('Package link').fill(shareLink(trip([hall, park])))
   await page.getByRole('button', { name: 'Open link' }).click()
   await page.getByRole('button', { name: 'Save to my trips' }).click()
+  // The page shows the trip before it is written, and leaving in between would lose it.
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((done) => {
+        const opening = indexedDB.open('pgmaps-trips-v1')
+        opening.onerror = () => done(false)
+        opening.onsuccess = () => {
+          const db = opening.result
+          const count = db.transaction('trips').objectStore('trips').count()
+          count.onsuccess = () => {
+            db.close()
+            done(count.result > 0)
+          }
+        }
+      }),
+  )
   await page.goto('/mini-maps')
   await page.getByRole('link', { name: /City day/ }).click()
   await expect(stops(page)).toHaveCount(2)
@@ -143,6 +159,19 @@ test('on a phone, picking a place moves the sheet away and brings it back to nam
   await page.getByLabel('Name of the stop').fill('Riverside')
   await expect(page.getByRole('button', { name: 'Add stop' })).toBeInViewport()
   await page.getByRole('button', { name: 'Add stop' }).click()
+  await expect(stops(page)).toHaveCount(3)
+})
+
+test('keeps the days and the map to one area', async ({ page }) => {
+  await page.goto(local(trip([hall, park, { id: 'tower', name: 'Lookout', at: [-123.12, 49.28] }])))
+  await expect(pins(page)).toHaveCount(3)
+  await page.getByLabel('Area').click()
+  await page.getByRole('option', { name: 'Around Lookout · 1 stop' }).click()
+  await expect(stops(page)).toHaveCount(1)
+  await expect(stops(page)).toContainText('3. Lookout')
+  await expect(pins(page)).toHaveCount(1)
+  await page.getByLabel('Area').click()
+  await page.getByRole('option', { name: 'All areas' }).click()
   await expect(stops(page)).toHaveCount(3)
 })
 
