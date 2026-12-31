@@ -13,9 +13,10 @@ import { picturePixels } from '../campusPhotoFile'
 import type { Model } from '../campusPhotoScene'
 import { spot } from '../campusShot'
 import { glanceOf, likeness, type Glance } from './glance'
-import { cameraOf, isTrusted, placeOf, sideOf, type LibraryPhoto, type PhotoCamera } from './library'
+import { cameraOf, floorOf, isTrusted, placeOf, sideOf, type LibraryPhoto, type PhotoCamera } from './library'
 import type { KnownPoint } from './closer/pairs'
-import { cameraFrom, seenTwice, type Seen } from './seenTwice'
+import { cameraAmid } from './cameraAmid'
+import { seenTwice, type Seen } from './seenTwice'
 import { metresBetween, whereOf } from './walks'
 
 export interface Alike {
@@ -44,10 +45,25 @@ const COMPARED = 40
  * camera can be worked out from, then a few that can still tell about where it is.
  */
 const LIKELIEST = { trusted: 40, others: 20 }
-/** The matched photos worth comparing one with: the nearest to where the phone was, and on its side of the walls. */
-export function worthComparing<P extends { photo: LibraryPhoto }>(asked: LibraryPhoto, among: readonly P[]): P[] {
+/**
+ * What counts against a photo when the likeliest are chosen, as if it stood that many metres further off: that it is of
+ * another floor, that no camera is worked out from it, and that it looks nothing like the one asked about. A phone is
+ * often 10 m out indoors, and the 40 nearest are then of the wrong corridor and all floors. Of 439 photos with two good
+ * ones beside them, put 10 m off, the nearest 40 had both for 70%, these for 99%; of 130 with only other days' photos,
+ * 72% and 92%. A floor that was noted wrong costs little this way: 90%.
+ */
+const AWAY = { floor: 10, rough: 20, unlike: 140 }
+
+/** How many of them are looked at to say how alike they are: more pictures took longer and found no more. */
+const GLANCED = 200
+
+/** `far` is in metres, with what counts against it but for its looks. */
+type Near<P> = { one: P; far: number }
+/** The photos with a place that may show the same: near where the phone was, on its side of the walls, the likeliest first. */
+export function inReach<P extends { photo: LibraryPhoto }>(asked: LibraryPhoto, among: readonly P[]): Near<P>[] {
   const at = whereOf(asked)
   const side = sideOf(asked)
+  const floor = floorOf(asked.level)
   return among
     .flatMap((one) => {
       const place = placeOf(one.photo)
@@ -55,11 +71,29 @@ export function worthComparing<P extends { photo: LibraryPhoto }>(asked: Library
       const theirs = sideOf(one.photo)
       if (side !== 'unknown' && theirs !== 'unknown' && side !== theirs) return []
       const metres = at ? metresBetween(at, place) : 0
-      return metres <= REACH + (asked.phone?.error ?? 0) ? [{ one, metres }] : []
+      if (metres > REACH + (asked.phone?.error ?? 0)) return []
+      const level = floorOf(one.photo.level)
+      const elsewhere = floor && level && floor !== level ? AWAY.floor : 0
+      return [{ one, far: metres + elsewhere + (isTrusted(one.photo) ? 0 : AWAY.rough) }]
     })
-    .sort((a, b) => a.metres - b.metres)
-    .slice(0, at ? COMPARED : undefined)
+    .sort((a, b) => a.far - b.far)
+    .slice(0, at ? GLANCED : undefined)
+}
+/** The ones of those worth comparing point by point, the likeliest first. `like` is 1 for the same picture. */
+export function worthComparing<P extends { photo: LibraryPhoto }>(
+  asked: LibraryPhoto,
+  near: readonly Near<P>[],
+  like: (one: P) => number,
+): P[] {
+  const rated = near
+    .map(({ one, far }) => ({ one, far: far - AWAY.unlike * like(one) }))
+    .sort((a, b) => a.far - b.far)
     .map(({ one }) => one)
+  if (whereOf(asked)) return rated.slice(0, COMPARED)
+  return [
+    ...rated.filter(({ photo }) => isTrusted(photo)).slice(0, LIKELIEST.trusted),
+    ...rated.filter(({ photo }) => !isTrusted(photo)).slice(0, LIKELIEST.others),
+  ]
 }
 
 /** Photos of a photo's own surroundings: far enough apart to measure between, near enough to show the same things. */
@@ -68,6 +102,8 @@ const TURNED = 60
 const AROUND = 6
 /** The likeliest few that a camera is worked out from. */
 const TRIED = 5
+/** What each picture looks like at a glance, for as long as the picture is held. */
+const glances = new WeakMap<Blob, Glance>()
 /** Points two photos must share for there to be enough to measure from. */
 const ENOUGH = 12
 
@@ -103,25 +139,22 @@ export async function findAlike(
       sent.set(id, { width: pixels.width, height: pixels.height })
       return { key: id, pixels }
     }
-    const glances = new Map<string, Glance>()
-    const glance = async ({ photo: { id }, picture }: Pictured) => {
-      const known = glances.get(id) ?? glanceOf(await picturePixels(picture))
-      glances.set(id, known)
+    const glance = async ({ picture }: Pictured) => {
+      const known = glances.get(picture) ?? glanceOf(await picturePixels(picture))
+      glances.set(picture, known)
       return known
     }
-    /** The likeliest first, so that a camera is found after a few. */
-    async function likeliest(one: Pictured, near: readonly Pictured[]) {
+    /** All it is to be compared with. */
+    async function likeliest(one: Pictured, share: number) {
+      const near = inReach(one.photo, among)
       const mine = await glance(one)
-      const rated: { other: Pictured; like: number }[] = []
-      for (const other of near) {
+      const like = new Map<Pictured, number>()
+      for (const { one: other } of near) {
         signal.throwIfAborted()
-        rated.push({ other, like: likeness(mine, await glance(other)) })
+        like.set(other, likeness(mine, await glance(other)))
+        progress(share, other.photo.id)
       }
-      const best = rated.sort((a, b) => b.like - a.like).map(({ other }) => other)
-      return [
-        ...best.filter(({ photo }) => isTrusted(photo)).slice(0, LIKELIEST.trusted),
-        ...best.filter(({ photo }) => !isTrusted(photo)).slice(0, LIKELIEST.others),
-      ]
+      return worthComparing(one.photo, near, (other) => like.get(other)!)
     }
     const shared = async (one: Pictured, other: Pictured) =>
       matcher.match({ reference: await frame(one), target: await frame(other) })
@@ -154,39 +187,42 @@ export async function findAlike(
       surroundings.set(id, seen)
       return seen
     }
-    /** Its camera, from the points it shares with known photos, taken together. */
+    /**
+     * Its camera, from the points it shares with known photos, taken together. Only photos of one floor are: floors that
+     * look alike would each pull the camera their way. The floor that the most points agree on is the photo's.
+     */
     async function solve(photo: LibraryPhoto, alike: readonly Found[]) {
-      const known = alike
-        .filter((one) => isTrusted(one.photo))
-        .sort((a, b) => b.shared - a.shared)
-        .slice(0, TRIED)
-      const seen: Seen[] = []
-      for (const { photo: from, of, matches } of known) {
-        const { lookup } = await around({ ...of, photo: { ...from, camera: from.camera! } })
-        for (const [mine, theirs] of matches) {
-          const at = lookup(theirs)
-          if (at) seen.push({ pixel: mine, at })
+      const known = alike.filter((one) => isTrusted(one.photo)).sort((a, b) => b.shared - a.shared)
+      let best: (Solved & { agree: number }) | undefined
+      for (const floor of new Set(known.map(({ photo: { level } }) => level))) {
+        const seen: Seen[] = []
+        const measured = known.filter((one) => one.photo.level === floor).slice(0, TRIED)
+        for (const { photo: from, of, matches } of measured) {
+          const { lookup } = await around({ ...of, photo: { ...from, camera: from.camera! } })
+          for (const [mine, theirs] of matches) {
+            const at = lookup(theirs)
+            if (at) seen.push({ pixel: mine, at })
+          }
         }
+        if (seen.length < ENOUGH) continue
+        const from = measured[0].photo
+        const fit = cameraAmid(view(photo.id, inOther(from.camera!, photo.camera?.hfov)), seen)
+        if (!fit?.sound || fit.agree <= (best?.agree ?? 0)) continue
+        const { width, height } = sent.get(photo.id)!
+        const points = seen.map(({ pixel: [x, y], at }) => ({ x: x / width, y: y / height, at }))
+        best = { camera: cameraOf(fit.camera), from, points, agree: fit.agree }
       }
-      if (seen.length < ENOUGH) return
-      const from = known[0].photo
-      const camera = cameraFrom(view(photo.id, inOther(from.camera!, photo.camera?.hfov)), seen)
-      if (!camera) return
-      const { width, height } = sent.get(photo.id)!
-      const points = seen.map(({ pixel: [x, y], at }) => ({ x: x / width, y: y / height, at }))
-      return { camera: cameraOf(camera), from, points }
+      return best
     }
     /** What the photo before was like: on a walk, the next one is too. */
     let before = new Set<string>()
     for (const [i, one] of asked.entries()) {
       const { photo } = one
       const alike: Found[] = []
-      const all = worthComparing(photo, among)
-      // One that nobody knows the place of may be like any of them, and going through them all takes many minutes.
-      const near = (first || !whereOf(photo) ? await likeliest(one, all) : all).sort(
+      const near = (await likeliest(one, i / asked.length)).sort(
         (a, b) => Number(before.has(b.photo.id)) - Number(before.has(a.photo.id)),
       )
-      let solved: Awaited<ReturnType<typeof solve>>
+      let solved: Solved | undefined
       for (const [j, other] of near.entries()) {
         signal.throwIfAborted()
         const overlap = await shared(one, other)

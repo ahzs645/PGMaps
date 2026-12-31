@@ -13,6 +13,10 @@ describe('Shared campus photos', () => {
     const shown = sharedPhoto(row, 2)
     expect(shown.camera).toEqual(camera)
     expect(shown.name).toBe('Photo 3')
+    // It says how far the place can be relied on, and never that somebody checked it when nobody did.
+    expect(shown.check).toBeUndefined()
+    expect(sharedPhoto({ ...row, check: 'checked' }, 2).check).toBe('checked')
+    expect(sharedPhoto({ ...row, check: 'surely' }, 2).check).toBeUndefined()
     expect(shown).not.toHaveProperty('title')
     expect(shown).not.toHaveProperty('phone')
   })

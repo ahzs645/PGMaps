@@ -5279,6 +5279,12 @@ place and the collection.
 - **From photos alike:** **Compare with … placed photos** looks for the same things in the photos that have a place
   (`photos/alike.ts`, with the XFeat matcher in a worker). It only suggests. **Use its place** works out the camera, or else
   stands it beside the other photo, and calls it _rough_.
+  - _Which are compared:_ the 40 likeliest within 60 m, by how near they are, whether they are of the same floor, whether a camera can be worked out from
+    them, and how alike they look at a glance. The 40 nearest left out the right ones in 30% of photos when the phone was 10 m off.
+    A noted floor counts for as much as 10 m, and no more: slots kept for it made things worse where it was wrong.
+  - _The camera:_ from the points shared with photos of one floor at a time. The floor that the most points agree on is the photo's, and its note says
+    so where another was noted. Many of the points are wrong, so `photos/cameraAmid.ts` finds the camera that most of them agree with and
+    judges that by the ones that do. A fit that had to suit nine in ten of them refused nearly every photo.
 - **Many at once:** **Not matched yet** on the list counts the photos that have no more than the phone's own place.
   **Compare with matched photos** goes through all that the filters show, in the browser, and gives each one it can a _rough_
   camera. The others stay as they were. **Match the next 12 to the model** opens those taken outdoors on the matching page.

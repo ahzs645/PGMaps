@@ -16,12 +16,28 @@ export function sure({ camera, score = 0, photos, model, apart, off, ahead = Inf
   return score >= 60
 }
 
+const numbered = (level) => (level && !/doors$/.test(level) ? level : undefined)
+const named = (level) => (numbered(level) ? `floor ${level}` : `“${level}”`)
+/**
+ * What to look at first in an answer that is taken. It is no reason to refuse one: of 31 whose two ways were more than 10 m
+ * apart 26 were right, as many as of the others.
+ */
+export function doubtsOf({ level, floors = [], photos, model, apart }, noted) {
+  const [best, next] = floors
+  return [
+    numbered(noted) && level !== noted && `It was noted on ${named(noted)}, and was found on ${named(level)}.`,
+    next && next[1] >= 0.7 * best[1] && `Photos of ${named(next[0])} fit nearly as well as those of ${named(best[0])}.`,
+    photos >= 40 && model >= 40 && apart > 10 && `The placed photos and the model put it ${Math.round(apart)} m apart.`,
+  ].filter(Boolean)
+}
+
 /** The job's list, from the photos Immich has and what is noted of them. */
 export const rowsOf = (found) =>
   found.map(({ note, asset: { exifInfo: exif } }) => ({
     id: note.id,
     file: `${note.id}.jpg`,
     ...(note.level && { inside: note.level !== 'outdoors' }),
+    ...(numbered(note.level) && { floor: note.level }),
     ...(exif?.latitude && exif.longitude && { spot: { lng: exif.longitude, lat: exif.latitude } }),
   }))
 
@@ -31,13 +47,17 @@ export const withCameras = (notes, results) =>
     const found = results[note.id]
     if (!found) return note
     const { camera, level } = found
-    return { ...note, tried: true, ...(sure(found) && { camera, level }) }
+    if (!sure(found)) return { ...note, tried: true }
+    const doubts = doubtsOf(found, note.level)
+    return { ...note, tried: true, camera, level, ...(doubts.length && { doubts }) }
   })
 
 export function summed(results) {
   const all = Object.values(results)
-  const good = all.filter(sure).length
+  const taken = all.filter(sure)
+  const good = taken.length
+  const doubted = taken.filter((one) => doubtsOf(one).length).length
   const seconds = all.reduce((sum, { secs = 0 }) => sum + secs, 0)
   const each = all.length ? (seconds / all.length).toFixed(1) : 0
-  return `${good} of ${all.length} have a place worth a look, ${all.filter(({ camera }) => camera).length - good} more an unsure one. ${each} s each.`
+  return `${good} of ${all.length} have a place worth a look, ${doubted} of them with a doubt to look at first, ${all.filter(({ camera }) => camera).length - good} more an unsure one. ${each} s each.`
 }

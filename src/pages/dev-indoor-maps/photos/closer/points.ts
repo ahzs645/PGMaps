@@ -127,7 +127,7 @@ export function cameraOn(start: PhotoCamera, size: Size, points: readonly KnownP
     ? cameraFrom(
         from,
         points.map(({ x, y, at }) => ({ pixel: [x * width, y * height], at })),
-      )
+      )?.camera
     : null
   // From each guess, those that are far off are left out and it is worked out again. The best of all is kept.
   const improve = (first: typeof from) => {

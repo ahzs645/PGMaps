@@ -13,7 +13,9 @@
  * kept beside the other copies first, and what the server has afterwards is read back. It says it in the photo's talk, or
  * with `--note` under one of the notes on the picture. `--state open` is for a question, or for what could not be done.
  *
- * `move` puts many photos that nobody asked about where an agent found them: `[{ id, camera, text, how }]`, with the words
+ * `--camera` is a file with a camera, and with a `level` where the photo has none or a wrong one.
+ *
+ * `move` puts many photos that nobody asked about where an agent found them: `[{ id, camera, level?, text, how }]`, with the words
  * that go in each one's talk. A photo that a person checked, asked about or changed is left as it is.
  *
  * `check` holds the lines of the model against every placed photo, or those that are named, and writes nothing to the server

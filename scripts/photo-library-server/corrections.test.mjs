@@ -52,6 +52,16 @@ describe('the corrections an agent works through', () => {
     expect(() => answered({ ...photo, check: 'checked' }, { text: 'x', camera: to }, 'now')).toThrow(/checked/)
   })
 
+  it('gives a photo with no place its floor too', () => {
+    const lost = { ...photo, camera: undefined, cannotPlace: true, check: undefined }
+    const next = answered(lost, { text: 'In the theatre', camera: { ...camera, level: '2' } }, 'now')
+    expect(next).toMatchObject({ camera, level: '2', check: 'rough' })
+    expect(next).not.toHaveProperty('cannotPlace')
+    expect(placedByAgent(beside, { camera, level: '3', text: 'x' }, 'now').level).toBe('3')
+    expect(placedByAgent({ ...beside, level: '1' }, { camera, text: 'x' }, 'now').level).toBe('1')
+    expect(() => answered(lost, { text: 'x', camera: { ...camera, level: 'attic' } }, 'now')).toThrow(/level is one of/)
+  })
+
   it('moves a photo nobody asked about, for a person to look at', () => {
     const to = { ...camera, bearing: 12 }
     const next = placedByAgent(beside, { camera: to, text: 'Matched to 80 points', how: 'Solved' }, 'now')

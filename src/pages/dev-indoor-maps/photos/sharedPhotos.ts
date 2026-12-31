@@ -1,6 +1,6 @@
 /** The public library speaks a deliberately smaller protocol than the private photo server. */
 import { draftOf, type HandDraft } from './handPlacing'
-import { eyeHeight, LENS, levels, type LibraryPhoto } from './library'
+import { checks, eyeHeight, LENS, levels, type LibraryPhoto, type PhotoCheck } from './library'
 
 export type SharedPhoto = LibraryPhoto & { version: string }
 export type Role = 'viewer' | 'editor' | 'manager'
@@ -9,6 +9,7 @@ export interface Listing {
   version: string
   level: string
   pano: boolean
+  check?: string
   width?: number
   height?: number
   lat?: number
@@ -29,7 +30,8 @@ export function sharedPhoto(row: Listing, index: number): SharedPhoto {
   const photo: SharedPhoto = { id, name: 'Photo ' + (index + 1), version, pano, width, height, level }
   if (lat !== undefined && lng !== undefined) {
     if (bearing === undefined) photo.spot = { lat, lng }
-    else
+    else {
+      if (row.check && Object.hasOwn(checks, row.check)) photo.check = row.check as PhotoCheck
       photo.camera = {
         lat,
         lng,
@@ -41,6 +43,7 @@ export function sharedPhoto(row: Listing, index: number): SharedPhoto {
         shiftX,
         shiftY,
       }
+    }
   }
   return photo
 }
