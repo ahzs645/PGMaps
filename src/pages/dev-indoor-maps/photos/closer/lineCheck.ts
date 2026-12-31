@@ -17,7 +17,12 @@ export interface ViewFit {
 export function viewFit(seen: readonly SeenLine[]): ViewFit {
   const share = (list: readonly SeenLine[]) =>
     list.filter(({ lies }) => lies === 'on').length / Math.max(1, list.length)
-  const layers = Map.groupBy(seen, ({ layer }) => layer)
+  const layers = new Map<string, SeenLine[]>()
+  for (const one of seen) {
+    const list = layers.get(one.layer)
+    if (list) list.push(one)
+    else layers.set(one.layer, [one])
+  }
   return {
     share: share(seen),
     points: seen.length,
