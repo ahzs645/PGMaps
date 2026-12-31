@@ -566,6 +566,24 @@ zooms in two levels before moving. Check that the grid stays visible
 within the survey and that choosing a cell does not read point data.
 The browser tests cover the separate **Stream selected block** action.
 
+### Local restoration ground classes
+
+Use `--setup scripts/map-loading/setups/lidar-restoration.mjs` on
+`/dev/forestry/road-restoration/` with `--host arcgisonline.com --host cartocdn.com`.
+The setup supplies a style without labels and a plain imagery tile. It
+checks that Satellite stays below the original result raster, even on the
+second switch. For a real survey set `PGMAPS_RESTORATION_LAZ` to a local
+LAS or LAZ file and pass `--center` and `--zoom` within its footprint.
+
+On a 333,583-return campus crop at `--center -122.813231,53.892936 --zoom 18.5`,
+the drag, zoom in and zoom out had no missing frames in either run (168 / 23 /
+32 frames before and 132 / 23 / 30 after in software Chromium at 1400 × 900).
+Switching to Satellite, back to Map and to Satellite again blanked 2 / 2 / 3
+frames before, with imagery above the result on both Satellite views. With
+the shared LiDAR anchors the same source stayed visible throughout, with zero
+blank frames. Both runs made one style request and two imagery requests,
+none during pan or zoom. Use these counts only to check layer presence.
+
 ### Local LiDAR inventory
 
 For the [stem comparison](research/lidar-stem-comparison.md), use
