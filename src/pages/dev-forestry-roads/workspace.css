@@ -71,15 +71,8 @@
   z-index: 45;
 }
 
-/* This map has no overlaid phone sheet. Its scale stays at the map edge, above MapLibre's own
-   bottom-left corner (the map status bar), and above the Wayback timeline while it is open. */
-.road-workspace [data-testid='road-plan-view'] .road-map-scale {
-  left: 0.5rem;
-  bottom: calc(var(--map-timeline-height, 0px) + var(--map-bottom-left-controls-height, 0px) + 0.5rem);
-}
-
 .road-plan-view {
-  container: road-plan / inline-size;
+  container: road-plan / size;
   /* Compact map controls follow the theme up to the default panel radius. */
   --road-toolbar-radius: min(calc(var(--radius) - 2px), var(--interface-default-radius));
 }
@@ -101,6 +94,18 @@
   align-items: center;
   gap: 0.25rem;
   min-width: 0;
+}
+
+/* When the pane is resized shorter than its wrapped tools, keep the bottom row reachable. */
+.road-plan-toolbar[data-layout='wrap'] {
+  max-height: max(
+    2rem,
+    calc(100% - var(--map-timeline-height, 0px) - var(--map-bottom-left-controls-height, 0px) - 3.5rem)
+  );
+  overflow-y: auto;
+  overscroll-behavior: none;
+  padding: 2px;
+  margin: -2px;
 }
 
 .road-plan-toolbar :is(.road-plan-display > button, [role='combobox'], .road-plan-actions button, .road-map-mode),
@@ -241,22 +246,6 @@
 
 .road-workspace .road-map-controls button:hover {
   background: hsl(var(--accent));
-}
-
-/* Attribution sits above the scale, which sits above the status bar in MapLibre's bottom-left
-   corner, leaving both bottom corners aligned. Its own 0.5rem margin sets it in from the edge. */
-.road-workspace [data-testid='road-plan-view'] .maplibregl-ctrl-bottom-right {
-  left: 0;
-  right: auto;
-  bottom: calc(var(--map-timeline-height, 0px) + var(--map-bottom-left-controls-height, 0px) + 2rem);
-  z-index: 20;
-}
-
-/* An opened credit is read whole and closed from its own button. On a short plan (a phone on its
-   side) its lines reach the plan's toolbar and Fit buttons (z 30), which hid the text and the
-   button that closes it; while open it is drawn over them, as a popover is. */
-.road-workspace [data-testid='road-plan-view'] .maplibregl-ctrl-bottom-right:has(> .maplibregl-compact-show) {
-  z-index: 31;
 }
 
 /* Road dialogs share the workspace surface and the panel radius. Side drawers have their own

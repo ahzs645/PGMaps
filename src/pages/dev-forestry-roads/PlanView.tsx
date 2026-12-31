@@ -3828,6 +3828,8 @@ export function PlanView(input: PlanProps) {
         data-testid="road-plan-view"
         // A layout root, so the Wayback timeline's height also reaches the tool panel beside the map.
         data-map-layout-root="true"
+        data-map-credits-popover=""
+        data-map-scale-pinned=""
         data-drawing={drawing}
       >
         <Map
@@ -4277,10 +4279,7 @@ export function PlanView(input: PlanProps) {
               }
             />
           )}
-          <MapScaleBar
-            position="bottom-left"
-            className="road-map-scale left-2 bottom-[calc(var(--map-timeline-height,0px)+var(--map-bottom-left-controls-height,0px)+0.5rem)]"
-          />
+          <MapScaleBar position="bottom-left" className="road-map-scale" />
           {waybackActive && (
             <ImageryTimeline
               timeline={timeline}

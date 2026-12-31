@@ -4,6 +4,22 @@
   --workspace-gutter: 0.75rem;
   padding-inline: var(--workspace-gutter);
 }
+[data-workspace-theme] {
+  color: hsl(var(--foreground));
+}
+[data-workspace-style='desktop'] {
+  font-family: 'Segoe UI', 'Segoe UI Variable Text', Arial, sans-serif;
+}
+[data-workspace-style='desktop'] .lp-workspace[data-interface][data-panel-background='gray'] {
+  background: hsl(var(--background));
+}
+[data-workspace-style='desktop'] .lp-ribbon-tabs {
+  background: hsl(var(--secondary));
+}
+[data-workspace-style='desktop'] .lp-ribbon [role='tab'][aria-selected='true'] {
+  background: hsl(var(--card));
+  color: hsl(var(--primary));
+}
 /* Level with the panels: the gutter is its side margin. */
 .lp-workspace [data-plan-bar] {
   margin-inline: 0;

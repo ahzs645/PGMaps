@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { fieldTeamProfile } from './brandkit-profile'
+import { pickColor } from './color-field'
 import { choose } from './styled-select'
 
 test.use({ serviceWorkers: 'block', colorScheme: 'light', viewport: { width: 1512, height: 982 } })
@@ -16,10 +17,13 @@ test('interface colours persist across themes, layouts and toolkit dialogs', asy
   const dialog = page.getByRole('dialog', { name: 'Appearance', exact: true })
   const openAppearance = page.getByRole('button', { name: 'Appearance', exact: true })
   await openAppearance.click()
-  await dialog.getByLabel('Light mode primary colour', { exact: true }).fill('#5c0f99')
-  await dialog.getByLabel('Light mode highlight colour', { exact: true }).fill('#e8d6ff')
-  await dialog.getByRole('button', { name: 'Dark', exact: true }).click()
-  await dialog.getByLabel('Dark mode primary colour', { exact: true }).fill('#ffff00')
+  async function customisePalettes() {
+    await pickColor(dialog, 'Light mode primary colour', '#5c0f99')
+    await pickColor(dialog, 'Light mode highlight colour', '#e8d6ff')
+    await dialog.getByRole('button', { name: 'Dark', exact: true }).click()
+    await pickColor(dialog, 'Dark mode primary colour', '#ffff00')
+  }
+  await customisePalettes()
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(openAppearance).toBeFocused()
   await expect
@@ -27,10 +31,7 @@ test('interface colours persist across themes, layouts and toolkit dialogs', asy
     .toBe(defaultPrimary)
 
   await openAppearance.click()
-  await dialog.getByLabel('Light mode primary colour', { exact: true }).fill('#5c0f99')
-  await dialog.getByLabel('Light mode highlight colour', { exact: true }).fill('#e8d6ff')
-  await dialog.getByRole('button', { name: 'Dark', exact: true }).click()
-  await dialog.getByLabel('Dark mode primary colour', { exact: true }).fill('#ffff00')
+  await customisePalettes()
   const radius = dialog.getByRole('slider', { name: 'Corner radius' })
   await radius.press('End')
   await expect(radius).toHaveAttribute('aria-valuenow', '24')
@@ -92,7 +93,10 @@ test('interface colours persist across themes, layouts and toolkit dialogs', asy
   await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-fullscreen', 'true')
   await page.getByRole('button', { name: 'Branding', exact: true }).click()
   await branding.getByRole('button', { name: 'Interface theme', exact: true }).click()
-  await expect(dialog.getByLabel('Light mode primary colour', { exact: true })).toHaveValue('#5c0f99')
+  await expect(dialog.getByLabel('Light mode primary colour', { exact: true })).toHaveAttribute(
+    'data-color-value',
+    '#5c0f99',
+  )
   await dialog.getByRole('button', { name: 'Reset theme', exact: true }).click()
   await expect(dialog.getByRole('slider', { name: 'Corner radius' })).toHaveAttribute('aria-valuenow', '8')
   await dialog.getByRole('button', { name: 'Apply theme', exact: true }).click()
@@ -125,5 +129,5 @@ test('presets preview both palettes before saving', async ({ page }) => {
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await dialog.getByRole('button', { name: 'Dark', exact: true }).click()
   await expect(card).toHaveCSS('background-color', 'rgb(24, 40, 34)')
-  await expect(page.locator('html')).toHaveCSS('--radius', '0.5rem')
+  await expect(page.locator('html')).toHaveCSS('--radius', /^0?\.5rem$/)
 })

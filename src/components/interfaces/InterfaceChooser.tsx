@@ -1,6 +1,9 @@
-import { X } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
+import { Palette, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { FORM_ROW_INPUT_CLASS } from '@/components/ui/form-field'
 import { CommandButton } from './CommandButton'
+import { useWorkspaceTheme } from './WorkspaceThemeProvider'
 import { layoutIcons, useWorkspaceKit, type CommandState } from './workspaceKit'
 import type { AnyLayout } from './workspaceLayoutSchema'
 import './interfaces.css'
@@ -31,6 +34,73 @@ export function InterfaceSwitch({
       }}
       onRun={onRun}
     />
+  )
+}
+
+function WorkspaceThemeField() {
+  const id = useId()
+  const { state, load, reset } = useWorkspaceTheme()
+  const { active, draft, request, error, preview } = state
+  const [link, setLink] = useState(draft)
+  const keep = preview && link === active?.link
+  const pending = request && request.mode !== 'refresh'
+  const name = active?.theme.name
+  const label = active?.theme.style === 'arcgis-pro' ? `${name} · ArcGIS Pro` : name
+  return (
+    <form
+      className="lp-theme"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!pending && link.trim()) load(link.trim())
+      }}
+    >
+      <div className="lp-theme-label">
+        <label htmlFor={id} className="flex items-center gap-2 text-sm font-semibold">
+          <Palette className="size-4 text-primary" aria-hidden="true" />
+          Workspace theme
+        </label>
+        <span className="text-xs text-muted-foreground" role="status">
+          {active ? `${label} · ${preview ? 'Preview' : 'Active'}` : 'Site theme'}
+        </span>
+      </div>
+      <input
+        id={id}
+        type="url"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={2048}
+        className={FORM_ROW_INPUT_CLASS}
+        placeholder="Paste a theme page link"
+        value={link}
+        onChange={(event) => setLink(event.target.value)}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={!!pending || !link.trim()}>
+          {pending ? 'Loading…' : keep ? 'Keep for this tool' : 'Load theme'}
+        </Button>
+        {(active || request || error) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setLink('')
+              reset()
+            }}
+          >
+            Use site theme
+          </Button>
+        )}
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="basis-full text-xs text-muted-foreground" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
   )
 }
 
@@ -83,6 +153,7 @@ export function InterfaceChooser<L extends AnyLayout>({
             <X size={18} />
           </button>
         </div>
+        <WorkspaceThemeField />
         <div className="lp-cards">
           {layouts.map((layout) => {
             const { id, name, description, preview } = layout

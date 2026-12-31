@@ -7187,6 +7187,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     <>
       <WorkspaceTools
         key={active.id}
+        projectTitle={w.opening ? workspaceTitle : project.name}
         toolbar={toolbar}
         groupName={groupName}
         folded={folded}
