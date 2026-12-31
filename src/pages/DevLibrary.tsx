@@ -50,6 +50,15 @@ const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0
 
 const devEntries: DevEntry[] = [
   {
+    title: 'Land history',
+    description:
+      'Draw an area in B.C. to date fires and harvests, look for vegetation recovery and check projected tree height. Explore five years of soil cover in Delta.',
+    href: '/dev/sentinel',
+    label: '/dev/sentinel',
+    icon: Satellite,
+    color: 'bg-emerald-700',
+  },
+  {
     title: 'Sentinel-2 Lab',
     description:
       'Compare satellite imagery and modelled detail around ' +

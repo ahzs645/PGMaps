@@ -202,6 +202,10 @@ Rules for a run:
 
 ## What was measured
 
+### Land history, 31 December 2026
+
+On `/dev/sentinel`, use `scripts/map-loading/setups/sentinel.mjs` to follow the saved Prince George image at zoom 14. Compare `PGMAPS_SENTINEL_BASELINE=1` with the default **Fire area** selection. The local Chromium harness recorded 186 frames before selection and 190 after across drag and zoom. With `PGMAPS_SENTINEL_POLYGON=1`, the drawing itself stayed present over 237 frames at zoom 17.8. The peak additional empty share during zoom-out was 4.7%, filled by the end of the gesture. Across all three runs there were no missing layers, wholly blank frames or additional matching image, boundary or DataBC requests. These checks used local imagery and SwiftShader. They do not measure online tile latency.
+
 ### BC Power, 30 December 2026
 
 On the new `/projects/bc-power` page at -122.727, 53.91 and zoom 12, follow
