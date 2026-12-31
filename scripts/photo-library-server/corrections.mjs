@@ -4,12 +4,16 @@
  *
  *   npm run photo-corrections -- list [--state open|look|done|all]
  *   npm run photo-corrections -- get <folder> [id …] [--page http://localhost:5173]
+ *   npm run photo-corrections -- check <folder> [id …] [--floor outdoors,1,2,3] [--nearby] [--pictures 40] [--page http://localhost:5173]
  *   npm run photo-corrections -- answer <id> --text "What was done" [--note 2] [--state look|open] [--camera camera.json] [--go]
  *
  * `get` writes a folder for each: what was asked, the photo, the photos around it, and the photo beside the model with
  * the notes drawn on both. It changes nothing. `answer` shows what it would write, and writes it with `--go`: the record as it was is
  * kept beside the other copies first, and what the server has afterwards is read back. It says it in the photo's talk, or
  * with `--note` under one of the notes on the picture. `--state open` is for a question, or for what could not be done.
+ *
+ * `check` holds the lines of the model against every placed photo, or those that are named, and writes nothing to the server
+ * (`checkViews.mjs`).
  *
  * The server's address is `PHOTO_SERVER_NAME` in `.env.local`, which git leaves out. The photos and where they were
  * taken never go into the repository, so a folder in it is refused.
@@ -26,6 +30,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createServer } from 'vite'
+import { checkViews } from './checkViews.mjs'
 
 const REPOSITORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BACKUPS = path.join(os.homedir(), '.pgmaps-photo-backups')
@@ -78,6 +83,9 @@ async function main() {
       camera: { type: 'string' },
       note: { type: 'string' },
       name: { type: 'string' },
+      floor: { type: 'string' },
+      nearby: { type: 'boolean', default: false },
+      pictures: { type: 'string', default: '40' },
       go: { type: 'boolean', default: false },
     },
   })
@@ -134,6 +142,17 @@ async function main() {
     await marked(list, folder, origin, values.page)
     return
   }
+  if (what === 'check') {
+    const [folder, ...ids] = rest
+    if (!folder) throw Error('Name a folder to write to.')
+    if (inRepository(folder)) throw Error('Choose a folder outside the repository: photos never go into it.')
+    const { page = 'http://localhost:5173', floor, nearby } = values
+    await checkViews(ids.length ? ids.map(find) : photos, {
+      ...{ folder, origin, page, nearby, pictures: `${base}pictures/`, most: Number(values.pictures) },
+      floors: floor?.split(','),
+    })
+    return
+  }
   if (what === 'answer') {
     const before = find(rest[0] ?? '-')
     const camera = values.camera && JSON.parse(await readFile(values.camera, 'utf8'))
@@ -170,7 +189,7 @@ async function main() {
     if (JSON.stringify(after) !== JSON.stringify(next)) throw Error('The server has something else than was sent.')
     return console.log(`Written. As it was: ${copy}`)
   }
-  throw Error('Say list, get or answer. The top of this file tells what each does.')
+  throw Error('Say list, get, check or answer. The top of this file tells what each does.')
 }
 const bytes = async (answer) => Buffer.from(await (await answer).arrayBuffer())
 

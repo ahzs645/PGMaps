@@ -5405,13 +5405,37 @@ Tried on 30 of the 119 photos whose cameras were solved together, with their cam
 outdoors and 7 of 18 indoors. All 16 were within 0.9 m and 2 degrees (middle values: 0.2 m outdoors and 0.1 m indoors), where the phone
 was 4 and 18 m out. It takes about 6 seconds a photo.
 
+### Check many photos at once
+
+```sh
+npm run dev
+npm run photo-corrections -- check <folder outside the repository> [id …] [--floor outdoors,1,2,3] [--nearby] [--pictures 40]
+```
+
+It holds the lines of the model against every placed photo that is not a panorama, or those that are named, and changes nothing on the
+server. The model is the one of this checkout, from the dev server (`--page` where that is not on port 5173), so a change can be measured
+before it is live: run it before and after, on the same photos.
+
+- `views.json` has, for each photo, the share of the lines that lies on an edge of it, in all and by layer. With `--nearby` it also has
+  the camera close by that fits better, as **Snap to the lines** finds it. A photo that is off everywhere has a wrong camera.
+- `places.json` has the places where at least four in five photos have nothing for a line of the model, the largest first, with their place on
+  the map and the photos. Only photos that fit elsewhere have a say, at least four of them, and none whose camera was guessed. Such a place is
+  wrong in the model: something is missing, too much, or somewhere else.
+- `place-….jpg` rings each of the first of these places in three photos; `view-….jpg` are the photos that fit worst. Each has the photo, the
+  photo with the lines by fit, and the model.
+
+Photos of November to March have no say on roads, paths, curbs and crosswalks, which may be under snow. It is a list of
+where to look and not of faults. Glare, snow, shadow, people and furniture hide edges as well, and an edge between two
+like colours is none in a photo. Look at the pictures before changing anything. All 2,200 photos take a few minutes, in four tabs at once, and about four times as long with `--nearby`. The arithmetic is in
+`photos/closer/lineCheck.ts`, and what the page does for it in `photos/closer/checkViews.ts`.
+
 ### From photos to a better model
 
 How the walk was compared with some 600 indoor photos in December 2026, and brought closer to the building. For the next time:
 
 1. **Place the photos.** One at a time on the page, or a whole walk
    [on the cluster](photo-library-server.md#matching-many-photos-at-once-on-the-cluster).
-2. **Compare.** Open a _good_ or _checked_ photo **Beside the model**, and note what differs. Look for the same thing in several photos: one
+2. **Compare.** Let [the check](#check-many-photos-at-once) say where to look. Open a _good_ or _checked_ photo **Beside the model**, and note what differs. Look for the same thing in several photos: one
    photo that differs may have a wrong camera, and several that agree show a fault in the model.
 3. **Put it on the to-do list**, one thing for each fault, with its photos and what was measured
    ([Things seen in photos](#things-seen-in-photos)). A script can send a file of them.

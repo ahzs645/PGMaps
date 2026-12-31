@@ -12,6 +12,12 @@ export interface Footprint {
   cells: Uint8Array
 }
 
+/** Whether it covers a place. */
+export function covers({ corner: [west, north], cell, across, down, cells }: Footprint, x: number, z: number) {
+  const [column, row] = [Math.floor((x - west) / cell), Math.floor((z - north) / cell)]
+  return column >= 0 && row >= 0 && column < across && row < down && cells[row * across + column] === 255
+}
+
 export function footprint(parts: readonly Pick<Solid, 'positions' | 'indices'>[]): Footprint {
   let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const { positions: p } of parts)
