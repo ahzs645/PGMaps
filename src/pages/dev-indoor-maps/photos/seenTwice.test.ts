@@ -61,10 +61,24 @@ it('gives a photo its camera from two whose cameras are known, with no model', (
     const at = lookup(theirs)
     return at ? [{ pixel, at }] : []
   })
-  const pose = cameraFrom(start, seen)
+  const pose = cameraFrom(start, seen)?.camera
   const [x, , z] = frame.point({ ...pose!, elevation: pose!.altitudeMeters })
   expect(Math.hypot(x + 0.7, z - 0.9)).toBeLessThan(0.05)
   expect(pose!.bearing).toBeCloseTo(5, 0)
+})
+
+it('uses what every photo shares, however much the first one has in one corner', () => {
+  const asked = camera(-0.7, 0.9, 5)
+  const seen = things.flatMap((at) => {
+    const p = projectToPhoto(asked, at.lng, at.lat, at.elevation)
+    return p && p.x > 0 && p.x < 360 && p.y > 0 && p.y < 480 ? [{ pixel: [p.x, p.y] as [number, number], at }] : []
+  })
+  // More than a camera was once worked out from, all in one place of the picture.
+  const corner = Array.from({ length: 400 }, () => seen[0])
+  const fit = cameraFrom({ ...camera(0, 0, 0) }, [...corner, ...seen])
+  const [x, , z] = frame.point({ ...fit!.camera, elevation: fit!.camera.altitudeMeters })
+  expect(Math.hypot(x + 0.7, z - 0.9)).toBeLessThan(0.05)
+  expect(fit!.agree).toBeGreaterThan(40)
 })
 
 it('gives no camera where the points do not agree', () => {

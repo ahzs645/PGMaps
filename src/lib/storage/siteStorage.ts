@@ -57,6 +57,14 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     caches: ['pgmaps-tiles-v1', 'pgmaps-terrarium-png-v1', 'geo-toolkit-terrarium-png-v1'],
   },
   {
+    id: 'osm-squares',
+    label: 'Transit lines and places near by',
+    detail: 'OpenStreetMap data that came with a trip’s zip, or that you fetched for an area.',
+    role: 'download',
+    note: 'Open the trip’s zip again to have its cities back, or fetch an area again from its map.',
+    caches: ['pgmaps-osm-v1'],
+  },
+  {
     id: 'depth-models',
     label: 'Photo depth models',
     detail: 'Depth models downloaded for matching your own photos.',

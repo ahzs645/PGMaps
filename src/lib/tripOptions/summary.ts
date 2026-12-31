@@ -27,6 +27,7 @@ import { optionFit, tripFacts, unmetNeeds, workRule } from './rules'
 import { checkDays, dayChoices, daysOfThings, hoursWords, thingPrice } from './thingChecks'
 import { requireThing } from './thingEdits'
 import { lengthWords, tripThings } from './things'
+import { tally, votesWords } from './votes'
 import {
   STATUS_WORDS,
   comparePartySizes,
@@ -459,6 +460,7 @@ export function describeDecision(trip: TripOptions, decision: TripDecision) {
         ...describeOption(option),
         chosen,
         mark: marks[option.id],
+        votes: votesWords(tally(trip, `option/${decision.id}/${option.id}`)) || undefined,
         price: own,
         priceIsEstimate: estimate,
         needs: words(unitsNeeded(trip, decision, option)),

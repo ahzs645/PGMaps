@@ -21,6 +21,7 @@ import {
   type Way,
 } from '@/lib/tripOptions/places'
 import { cn } from '@/lib/utils'
+import { DoorToDoor } from './DoorToDoor'
 import { usePointAt } from './Pointing'
 import { placeMark, wayMark } from './marks'
 import { LineCard, StationCard } from './StationCard'
@@ -68,6 +69,7 @@ export function TravelPanel({
   onAt,
   onStation,
   onStay,
+  dayOf,
   edit,
 }: {
   trip: TripOptions
@@ -76,6 +78,8 @@ export function TravelPanel({
   /** Open a station and go there on the map. */
   onStation: (id: string) => void
   onStay: (decision: string, option: string) => void
+  /** The date the trip is at a place, or the one it starts on. */
+  dayOf: (place: string) => string
   edit: Edit
 }) {
   const places = tripPlaces(trip)
@@ -191,6 +195,7 @@ export function TravelPanel({
           </ul>
         </SidebarSection>
       )}
+      {to && from !== to && <DoorToDoor key={`${from}/${to}`} {...{ trip, from, to, edit }} date={dayOf(to)} />}
       {!station && <Stations trip={trip} area={places[from]?.area} onOpen={onStation} onLine={showLine} />}
     </>
   )

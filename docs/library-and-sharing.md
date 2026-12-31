@@ -112,6 +112,9 @@ Opening a link or file shows a preview. **Show on map** draws it without saving.
 - **A site's own trip.** A site may publish its trip as `trip.pgmaps.json` (the envelope above) at its root, served with `Access-Control-Allow-Origin`. Typing the site's plain address on **Trips** or **Mini maps**, or in Field's library or mini maps, opens it (`src/lib/trips/site.ts`). The page asks over HTTPS only. Where that fails it offers a link to `<site>/#pgmaps`, which a site that knows PGMaps answers by sending the visitor to `/s#share=…`.
 - **Offline.** **Save for offline** keeps the streets round each stop in the browser, not the rectangle round all of them (`streetsAround`: up to 180 OpenFreeMap tiles, less ground and then less detail for a trip with more), and an overview of the country at zooms 4 to 7 (`overviewAround`). The page is one of the offline tools, so `/trips` opens with no network and draws the kept map. Streets are stored apart from the trip and never travel in a share.
 - **In Field** there is no trip page yet. A trip opens as a library list of its places in visiting order (`tripAsList`), coloured and tagged by day with times and notes in each item's notes; the list keeps the trip's id, so a newer link replaces it. It cannot be sent on as a trip from there. A list's page has **Save the map for offline**, which downloads the same area as the web (without the overview: Field's saved maps start at zoom 6) into **Offline maps**, and then **Open the offline map**.
+- **One list.** **My trips** also lists the trips kept by [Trip options](trip-options.md), which open there. The two are stored apart, and only the ones made here can be sent as a link.
+- **Areas.** Stops within 40 km of each other are one area, called by the stop nearest to its middle (`areas.ts`). With more than one, **Area** keeps the days and the map to it.
+- **Transit** and **Buses** draw the lines of the city in view, from a trip's zip or fetched by a button ([OpenStreetMap on a map](openstreetmap-live.md)).
 - Names are looked up only in BC (the BC Address Geocoder). Elsewhere, type a coordinate, paste the long form of a Google Maps link (`readTripPlace`), or click the map.
 
 ### Older formats
@@ -121,6 +124,8 @@ Three earlier share formats keep their own readers and still decode as before. `
 - The outdoors plan: `/dev/outdoors?s=1.lz.…` (json-url, `src/maps/outdoors/plan.ts`).
 - The score builder: `/score-builder?s=…` (and the density and correlation labs, `src/maps/scorebuilder/lib/shareState.ts`).
 - Field notes: `/explorer#field=v1.…` (`src/lib/fieldNotes/links.ts`).
+
+Votes on a trip have a link of their own, `/dev/trip-options/?trip=…#votes=v1.…` (`src/lib/tripOptions/votes.ts`): they are of no use without the trip they are for ([Voting](trip-options.md#voting)).
 
 The boundaries explorer also keeps its **view** in its address (`/misc?tab=boundaries&s=…`, json-url, `src/maps/boundaries/BoundariesSection.tsx`), as other pages keep a camera. A mini map link (`/mini-maps?url=…&id=…`) is not a share either: it names a ZIP to download.
 

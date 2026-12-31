@@ -24,8 +24,7 @@ import { cn } from '@/lib/utils'
 import { readTripPlace } from '@/lib/trips/place'
 import { MarkButton, usePicked, usePointAt } from './Pointing'
 import { placeMark } from './marks'
-import { Change, ExternalLinks, YOU, type Edit } from './shared'
-import { ThingsEntry } from './ThingsEntry'
+import { Change, PlaceLinks, YOU, type Edit } from './shared'
 
 export const KIND_NAMES: Record<PlaceKind, string> = {
   sight: 'Sight',
@@ -53,7 +52,6 @@ export function PlacesPanel({
   onDecision,
   onTravel,
   onDay,
-  onThings,
   picking,
   edit,
 }: {
@@ -66,7 +64,6 @@ export function PlacesPanel({
   onDecision: (decision: string, option?: string) => void
   onTravel: (from: string, to?: string) => void
   onDay: (day: number) => void
-  onThings: () => void
   picking: Picking
   edit: Edit
 }) {
@@ -85,7 +82,6 @@ export function PlacesPanel({
   )
   return (
     <>
-      <ThingsEntry trip={trip} onOpen={onThings} />
       <SidebarSection
         title="Places to go"
         subtitle={
@@ -168,25 +164,28 @@ export function PlacesPanel({
 }
 
 /** What the trip knows about the open place: how far it is from the bed, which days go there, and the ways. */
-function PlaceFacts({
+export function PlaceFacts({
   trip,
   now,
   place,
   stay,
   onTravel,
   onDay,
+  className = 'pl-9',
 }: {
   trip: TripOptions
   now: ResolvedTrip
-  place: AreaPlace
+  place: Pick<AreaPlace, 'id'>
   stay: string | undefined
   onTravel: (from: string, to?: string) => void
   onDay: (day: number) => void
+  className?: string
 }) {
+  const known = tripPlaces(trip)[place.id]
   const from = stay && stay !== place.id ? reach(trip, { place: stay }, place.id) : null
   const days = now.days.filter(({ plan }) => plan?.timeline.some((step) => step.place === place.id))
   return (
-    <div className="space-y-2 pt-1.5 pr-2 pb-3 pl-9">
+    <div className={cn('space-y-2 pt-1.5 pr-2 pb-3', className)}>
       <p className="text-muted-foreground">
         {from &&
           `${from.how === 'known' ? '' : 'About '}${duration(from.minutes)} from ${tripPlaces(trip)[stay ?? ''].name}. `}
@@ -203,7 +202,7 @@ function PlaceFacts({
             <RouteIcon aria-hidden /> Ways there
           </Button>
         )}
-        {place.url && <ExternalLinks links={[{ title: 'Open link', url: place.url }]} />}
+        {known && <PlaceLinks place={{ ...known, category: known.category ?? known.kind }} />}
       </div>
     </div>
   )

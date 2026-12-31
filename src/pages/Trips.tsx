@@ -10,14 +10,17 @@ import {
   ExternalLink,
   FileUp,
   Link2,
+  ListChecks,
   MapPin,
   Plus,
   Route as RouteIcon,
 } from 'lucide-react'
+import type { Map as MapInstance } from 'maplibre-gl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
+import { useTransitOverlay } from '@/components/map/useTransitOverlay'
 import { useSavedMapStyles } from '@/components/map/savedMapStyles'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -29,6 +32,7 @@ import { Map, MapControls, type MapRef } from '@/components/ui/map'
 import { MapGoTo } from '@/components/ui/map-go-to'
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { BC_CENTER } from '@/components/ui/map-styles'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { shareOrigins } from '@/lib/library/web/useLibrary'
 import { useOfflineTool } from '@/lib/offline/offlineTools'
 import { useOnline } from '@/lib/offline/useOnline'
@@ -46,11 +50,13 @@ import {
   type Trip,
   type TripStop,
 } from '@/lib/trips/model'
+import { tripAreas } from '@/lib/trips/areas'
 import { readTripPlace } from '@/lib/trips/place'
 import { readSharedTrip, tripShareFile, tripShareLink } from '@/lib/trips/share'
 import { SiteTripError, fetchSiteTrip, tripSite, type TripSite } from '@/lib/trips/site'
 import { useTripStreets } from '@/lib/trips/web/useTripStreets'
 import { useTrips } from '@/lib/trips/web/useTrips'
+import { useKeptTrips } from '@/lib/tripOptions/web/useTripOptions'
 import { cn } from '@/lib/utils'
 import { downloadText } from '@/lib/download'
 import { DraftField } from './trips/DraftField'
@@ -107,6 +113,10 @@ function TripsPage() {
   const { trips, error: storageError, save, change, remove } = useTrips()
   const [params, setParams] = useSearchParams()
   const mapRef = useRef<MapRef>(null)
+  const [map, setMap] = useState<MapInstance | null>(null)
+  const transit = useTransitOverlay(map)
+  const planned = useKeptTrips()
+  const navigate = useNavigate()
   // The fragment is read once, as the page starts, and dropped from the address, so a reload or a
   // copied address does not carry the share on.
   const [opened, setOpened] = useState(readAddress)
@@ -154,13 +164,20 @@ function TripsPage() {
   const mine = (shared && trips?.find((trip) => trip.id === shared.id)) || null
   const merged = useMemo(() => (shared && mine ? mergeTrips(mine, shared) : null), [shared, mine])
   const trip = merged?.trip ?? shared ?? saved
+  // Kept by one of its stops, since an area has no name of its own and changes with the trip.
+  const [areaStop, setAreaStop] = useState('')
+  const areas = useMemo(() => (trip ? tripAreas(trip) : []), [trip])
+  const area = areas.length > 1 ? areas.find(({ stops }) => stops.includes(areaStop)) : undefined
+  const only = useMemo(() => area && new Set(area.stops), [area])
   const offline = useTripStreets(saved?.id ?? null)
   const drawn = (!online || showSaved) && !shared ? offline.streets : undefined
   const savedStyles = useSavedMapStyles(drawn?.map, drawn?.overview)
 
-  const fit = useCallback((shown: Trip | null) => {
+  const fit = useCallback((shown: Trip | null, within?: ReadonlySet<string>) => {
     const map = mapRef.current
-    const at = shown ? tripStops(shown).flatMap((stop) => (stop.at ? [stop.at] : [])) : []
+    const at = shown
+      ? tripStops(shown).flatMap((stop) => (stop.at && (!within || within.has(stop.id)) ? [stop.at] : []))
+      : []
     if (!map || !at.length) return
     const lng = at.map((point) => point[0])
     const lat = at.map((point) => point[1])
@@ -178,13 +195,15 @@ function TripsPage() {
 
   // Frame a trip when it opens, not at every edit.
   const shownRef = useRef(trip)
+  const onlyRef = useRef(only)
   useEffect(() => {
     shownRef.current = trip
+    onlyRef.current = only
   })
   const shownId = trip && (shared ? 'shared:' : '') + trip.id
   useEffect(() => {
-    if (shownId) fit(shownRef.current)
-  }, [shownId, fit])
+    if (shownId) fit(shownRef.current, onlyRef.current)
+  }, [shownId, areaStop, fit])
 
   useEffect(() => {
     const clear = () => {
@@ -206,6 +225,7 @@ function TripsPage() {
     (id: string | null) => {
       setOpened(NOTHING)
       setSelected(null)
+      setAreaStop('')
       setPicking(null)
       setDraft(null)
       setParams(id ? { trip: id } : {})
@@ -245,6 +265,8 @@ function TripsPage() {
     if (!draft?.name.trim() || !day) return
     const stop = createStop(draft.name, draft.at)
     edit((t) => ({ ...t, days: t.days.map((d) => (d.id === day.id ? { ...d, stops: [...d.stops, stop] } : d)) }))
+    // A stop somewhere else is not hidden by the area that was open.
+    if (area) setAreaStop(stop.id)
     setDraft(null)
   }
 
@@ -277,6 +299,7 @@ function TripsPage() {
   const table = useMapTable({
     sources,
     flyOnSelect: false,
+    inlineButton: true,
     selectedRowId: selected,
     onSelectRow: (row: StopRow) => select(row.stop.id),
   })
@@ -285,6 +308,24 @@ function TripsPage() {
     const { stops, done } = tripProgress(shown)
     return `${plural(shown.days.length, 'day')} · ${plural(stops, 'stop')}${done ? ` · ${done} done` : ''}`
   }
+
+  const areaPicker = areas.length > 1 && (
+    <StyledSelect
+      aria-label="Area"
+      value={area?.stops[0] ?? ''}
+      onChange={(event) => {
+        setSelected(null)
+        setAreaStop(event.target.value)
+      }}
+    >
+      <option value="">All areas</option>
+      {areas.map(({ name, stops }) => (
+        <option key={stops[0]} value={stops[0]}>
+          Around {name} · {plural(stops.length, 'stop')}
+        </option>
+      ))}
+    </StyledSelect>
+  )
 
   const preview = shared && (
     <SidebarSection title={tripTitle(shared)} subtitle={summary(shared)}>
@@ -336,7 +377,8 @@ function TripsPage() {
             {mine ? 'Keep mine as it is' : 'Close'}
           </Button>
         </div>
-        <TripDays trip={merged?.trip ?? shared} selected={selected} onSelect={select} />
+        {areaPicker}
+        <TripDays trip={merged?.trip ?? shared} only={only} selected={selected} onSelect={select} />
       </div>
     </SidebarSection>
   )
@@ -473,8 +515,10 @@ function TripsPage() {
         )}
       </SidebarSection>
       <SidebarSection title="Days" subtitle={summary(saved)}>
+        {areaPicker && <div className="mb-3">{areaPicker}</div>}
         <TripDays
           trip={saved}
+          only={only}
           selected={selected}
           onSelect={select}
           onChange={edit}
@@ -546,9 +590,24 @@ function TripsPage() {
         </form>
       </SidebarSection>
       <SidebarSection title="My trips">
-        {trips?.length ? (
+        {trips?.length || planned?.length ? (
           <ul className="divide-y overflow-hidden rounded-md border bg-card">
-            {trips.map((item) => (
+            {planned?.map((item) => (
+              <li key={`planned/${item.id}`}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted focus-visible:outline-offset-[-2px]"
+                  onClick={() => void navigate(`/dev/trip-options?trip=${encodeURIComponent(item.id)}`)}
+                >
+                  <ListChecks aria-hidden className="size-4 shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{item.title}</span>
+                    <span className="block text-xs text-muted-foreground">With options, prices and bookings</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {trips?.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"
@@ -569,7 +628,12 @@ function TripsPage() {
             {trips ? 'No trips yet. Name one above, or open a link someone sent you.' : 'Reading your trips…'}
           </p>
         )}
-        <p className="mt-3 text-2xs leading-4 text-muted-foreground">Kept in this browser only.</p>
+        <p className="mt-3 text-2xs leading-4 text-muted-foreground">
+          Kept in this browser only.{' '}
+          <Link className="underline" to="/dev/trip-options">
+            Compare hotels, prices and bookings for a trip
+          </Link>
+        </p>
       </SidebarSection>
     </>
   )
@@ -645,14 +709,17 @@ function TripsPage() {
         zoom={5}
         styles={savedStyles}
         controls={<MapControls position="top-right" />}
-        onMapCreate={(map) => {
-          map.once('load', () => fit(shownRef.current))
+        onMapCreate={(created) => {
+          setMap(created)
+          created.once('load', () => fit(shownRef.current, onlyRef.current))
         }}
       >
         <MapTableBridge table={table} />
-        {trip && <TripMap trip={trip} selected={selected} onSelect={select} />}
+        {transit.layers}
+        {trip && <TripMap trip={trip} only={only} selected={selected} onSelect={select} />}
         {picking && <PickPlace onPick={pick} />}
       </Map>
+      <MapTableToolbar table={table.action} actions={transit.actions} status={transit.status} />
     </MapSectionLayout>
   )
 }

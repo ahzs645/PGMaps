@@ -42,6 +42,8 @@ export const TRIP_OPTIONS_FILE = 'trip-options.json'
 
 export const MAX_DAYS = 60
 export const MAX_PARTY = 100
+/** People who vote on what to do. */
+export const MAX_VOTERS = 20
 export const MAX_DECISIONS = 60
 export const MAX_OPTIONS = 200
 export const MAX_PLACES = 5000
@@ -337,6 +339,8 @@ export interface TripPlace {
   name: string
   at: LngLat
   kind?: PlaceKind
+  /** What it is more closely, such as Museum or Park. */
+  category?: string
   /** The part of the trip it is in, such as a city. Places and stays with the same area are weighed together. */
   area?: string
   note?: string
@@ -546,8 +550,15 @@ export interface TripWork {
   ratesOn?: string
   /** The currency to show everything in, when it is not the trip's. */
   show?: string
+  /** Who votes, by name, and what each said of an option, a place or a thing (`votes.ts`). */
+  voters?: string[]
+  votes?: TripVotes
   log: { at: string; by: string; text: string }[]
 }
+
+export type Vote = 'yes' | 'no'
+/** By what the vote is on, then by who. */
+export type TripVotes = Record<string, Record<string, Vote>>
 
 /** A heading over areas, such as a region, an island or a country. It only groups them. */
 export interface AreaGroup {
@@ -1086,6 +1097,7 @@ export function readPlace(value: unknown): TripPlace | undefined {
         name: title(place.name),
         at,
         kind: PLACE_KINDS.find((kind) => kind === place.kind),
+        category: text(place.category, 40),
         area: text(place.area, 60),
         note: text(place.note),
         url: readUrl(place.url),
@@ -1236,12 +1248,30 @@ function readRates(value: unknown): Record<string, KeptRate> {
   })
 }
 
+export const readVote = (value: unknown): Vote | undefined => (value === 'yes' || value === 'no' ? value : undefined)
+
+/** The votes of those people. Nobody else's are kept. */
+export function readVotes(value: unknown, voters: readonly string[]): TripVotes | undefined {
+  const votes: TripVotes = {}
+  for (const [about, by] of Object.entries(asRecord(value) ?? {}).slice(0, 5000)) {
+    const [kind, ...ids] = about.split('/')
+    if (!ids.every(isKey) || ids.length !== { option: 2, place: 1, thing: 1 }[kind]) continue
+    const said = voters.flatMap((who) => {
+      const vote = Object.hasOwn(asRecord(by) ?? {}, who) ? readVote(asRecord(by)?.[who]) : undefined
+      return vote ? [[who, vote] as const] : []
+    })
+    if (said.length) votes[about] = Object.fromEntries(said)
+  }
+  return Object.keys(votes).length ? votes : undefined
+}
+
 function readWork(value: unknown, filed: number, exchange: string | undefined): TripWork {
   const work = asRecord(value) ?? {}
   const party = whole(work.party, 1, MAX_PARTY)
   // A file from before there were several currencies has one rate, that of the file's second currency.
   const typed = inside(work.rate, 1e-6, 1e6)
   const old = exchange && typed ? { [exchange]: { rate: typed, date: '', by: 'You', set: true } } : {}
+  const voters = [...new Set(list(work.voters, MAX_VOTERS).map((name) => cleanText(name, 40)))].filter(Boolean)
   const rates = readRates({ ...old, ...asRecord(work.rates) })
   return filled<TripWork>({
     party,
@@ -1296,6 +1326,8 @@ function readWork(value: unknown, filed: number, exchange: string | undefined): 
     rates: Object.keys(rates).length ? rates : undefined,
     ratesOn: readDate(work.ratesOn),
     show: readCurrency(work.show),
+    voters: some(voters),
+    votes: readVotes(work.votes, voters),
     log: readAll(list(work.log, 10_000).slice(-MAX_LOG), MAX_LOG, (entry) => ({
       at: text(entry.at, 40) ?? '',
       by: title(entry.by) || 'Someone',
