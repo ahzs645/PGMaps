@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PGMaps · LiDAR occlusion</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2f4f1;
+      color: #172f30;
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+    }
+    main,
+    header {
+      max-width: 1260px;
+      padding: 0 4%;
+      margin: auto;
+    }
+    header,
+    .row,
+    .tools,
+    .switch,
+    .title,
+    .range {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    header {
+      height: 64px;
+      justify-content: space-between;
+    }
+    header strong {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      letter-spacing: -0.5px;
+      font-size: 18px;
+    }
+    .mono,
+    output,
+    .source,
+    header span {
+      font:
+        12px/1.4 ui-monospace,
+        monospace;
+      letter-spacing: 0.015em;
+    }
+    header span,
+    .sub,
+    small {
+      color: #536864;
+    }
+    header svg {
+      width: 27px;
+      height: 27px;
+    }
+    h1 {
+      font-size: clamp(28px, 4vw, 43px);
+      line-height: 1.1;
+      letter-spacing: -0.045em;
+      margin: 0 0 8px;
+      font-weight: 640;
+    }
+    .title {
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin: 24px 0;
+    }
+    h2 {
+      font-size: 17px;
+      letter-spacing: -0.025em;
+      margin: 0 0 15px;
+    }
+    button,
+    select {
+      font: inherit;
+      font-size: 14px;
+      border: 1px solid #c7d4cf;
+      border-radius: 7px;
+      background: white;
+      padding: 9px 13px;
+      color: inherit;
+      font-weight: 550;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      border-color: #12685b;
+    }
+    button:disabled {
+      cursor: wait;
+      opacity: 0.55;
+    }
+    .fill {
+      background: #145e50;
+      color: white;
+      border-color: #145e50;
+    }
+    .fill:hover {
+      background: #114939;
+    }
+    section,
+    .plot {
+      background: white;
+      border: 1px solid #d5dfda;
+      border-radius: 14px;
+    }
+    .tools {
+      gap: 20px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .tools label {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tools select {
+      margin-left: 6px;
+      padding: 6px;
+    }
+    .source {
+      margin-right: auto;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      color: #30574f;
+    }
+    small {
+      display: block;
+      font-size: 13px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 285px;
+      gap: 16px;
+    }
+    .plot {
+      border: 0;
+      background: #0b2026;
+      color: #edfaf8;
+      padding: 20px 24px;
+      min-width: 0;
+    }
+    .plot .row {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .switch {
+      gap: 2px;
+      background: #08171c;
+      border-radius: 7px;
+      padding: 3px;
+    }
+    .switch button {
+      font-size: 13px;
+      background: transparent;
+      color: #b3c8cc;
+      border: 0;
+      padding: 7px 12px;
+    }
+    .switch button[aria-pressed='true'] {
+      background: #27515a;
+      color: white;
+    }
+    .plot .mono {
+      color: #aec7c9;
+    }
+    .chart {
+      margin: 20px 0 8px;
+      min-height: 245px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #35505a;
+      background:
+        linear-gradient(90deg, #19323942 1px, transparent 1px), linear-gradient(#19323942 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      max-width: 100%;
+      max-height: 440px;
+      cursor: crosshair;
+    }
+    .range {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 16px;
+      margin-top: 19px;
+    }
+    input[type='range'] {
+      accent-color: #6bdfb8;
+      cursor: ew-resize;
+      width: 100%;
+    }
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    section {
+      padding: 18px 19px;
+    }
+    .leg {
+      display: grid;
+      grid-template-columns: 11px 1fr auto;
+      column-gap: 10px;
+      margin-top: 14px;
+      font-size: 14px;
+      align-items: center;
+    }
+    .leg i {
+      border-radius: 3px;
+      height: 11px;
+      background: var(--color);
+    }
+    .leg span {
+      font:
+        13px ui-monospace,
+        monospace;
+    }
+    .leg small {
+      grid-column: 2/4;
+      font-size: 12px;
+      margin-top: 1px;
+    }
+    dl {
+      margin: 0;
+      font-size: 13px;
+    }
+    dt {
+      color: #586863;
+    }
+    dd {
+      font-weight: 650;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    dl div {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      line-height: 1.85;
+    }
+    #message {
+      margin: 0 0 14px;
+      color: #6e4116;
+      background: #fff3db;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    footer {
+      margin: 17px 0 24px;
+    }
+    .exports {
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      gap: 8px;
+    }
+    footer small {
+      max-width: 880px;
+    }
+    details {
+      margin-top: 12px;
+      font-size: 14px;
+      color: #385651;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 650;
+    }
+    p {
+      max-width: 80ch;
+    }
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 100%;
+      }
+      aside {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .tools {
+        gap: 10px;
+      }
+      .source {
+        width: 100%;
+      }
+    }
+    @media (max-width: 530px) {
+      .row {
+        gap: 6px;
+      }
+      .title {
+        margin: 12px 0 16px;
+      }
+      .tools label {
+        display: flex;
+        justify-content: space-between;
+        width: 100%;
+        align-items: center;
+      }
+      aside {
+        display: block;
+      }
+      section + section {
+        margin-top: 14px;
+      }
+      .plot {
+        padding: 16px;
+      }
+      .chart {
+        min-height: 135px;
+      }
+      header span {
+        font-size: 10px;
+      }
+      .range {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .exports button {
+        font-size: 13px;
+        padding: 8px;
+      }
+    }
+  </style>
+  <header>
+    <strong
+      ><svg viewBox="0 0 32 32" fill="none" stroke="#145e50" stroke-width="2.6" stroke-linejoin="round">
+        <path fill="#8ce5bc" d="m2 10 14-7 14 7-14 7z" />
+        <path d="m2 16 14 7 14-7M2 22l14 7 14-7" /></svg
+      >PGMaps</strong
+    >
+    <span>LiDAR research · Rust / WASM</span>
+  </header>
+  <main>
+    <div class="title">
+      <div>
+        <h1>Canopy occlusion</h1>
+        <div class="sub">Explore where laser pulses reached and what may be hidden below.</div>
+      </div>
+      <div class="row">
+        <button id="sample">Example plot</button><button id="choose" class="fill">Open LAS / LAZ</button
+        ><input id="file" type="file" accept=".las,.laz" hidden />
+      </div>
+    </div>
+    <section class="tools">
+      <div class="source">
+        <strong id="name">Simulated forest · 64 × 16 m</strong
+        ><small>Local files only · up to 32 MiB and 500,000 returns</small>
+      </div>
+      <label
+        >Voxel size
+        <select id="size">
+          <option value=".25">0.25 m</option>
+          <option value=".5" selected>0.5 m</option>
+          <option value="1">1 m</option>
+          <option value="2">2 m</option>
+          <option value="5">5 m</option>
+        </select></label
+      >
+      <label
+        >Fit window
+        <select id="window">
+          <option value=".01">10 ms</option>
+          <option value=".025">25 ms</option>
+          <option value=".05" selected>50 ms</option>
+          <option value=".1">100 ms</option>
+          <option value=".25">250 ms</option>
+        </select></label
+      >
+    </section>
+    <div role="status" id="message">Reading plot…</div>
+    <div id="result" hidden>
+      <div class="layout">
+        <div class="plot">
+          <div class="row">
+            <div class="switch">
+              <button id="side" aria-pressed="true">Cross-section</button
+              ><button id="top" aria-pressed="false">Plan view</button>
+            </div>
+            <div class="mono" id="dimensions"></div>
+          </div>
+          <div class="chart"><canvas id="view" aria-label="Classified voxel slice"></canvas></div>
+          <div class="mono" id="readout">Move over a voxel to inspect its coordinates.</div>
+          <div class="range">
+            <output id="position" for="slice"></output
+            ><input type="range" min="0" max="1" step="1" id="slice" aria-label="Slice position" />
+          </div>
+        </div>
+        <aside>
+          <section>
+            <h2>Whole volume</h2>
+            <div class="leg">
+              <i style="--color: #238967"></i><b>Filled</b><span id="c3"></span
+              ><small>Contains a recorded return</small>
+            </div>
+            <div class="leg">
+              <i style="--color: #fa9d57"></i><b>Occluded</b><span id="c1"></span
+              ><small>Only behind a last return</small>
+            </div>
+            <div class="leg">
+              <i style="--color: #477487"></i><b>Empty</b><span id="c2"></span><small>Beam crossed without a hit</small>
+            </div>
+            <div class="leg">
+              <i style="--color: #132e37"></i><b>Unobserved</b><span id="c0"></span
+              ><small>No hit or modelled ray</small>
+            </div>
+          </section>
+          <section>
+            <h2>Reconstruction</h2>
+            <dl>
+              <div>
+                <dt>Recorded returns</dt>
+                <dd id="returns"></dd>
+              </div>
+              <div>
+                <dt>Pulses traced</dt>
+                <dd id="coverage"></dd>
+              </div>
+              <div>
+                <dt>Invalid groups</dt>
+                <dd id="incomplete"></dd>
+              </div>
+              <div>
+                <dt>Sensor estimates</dt>
+                <dd id="estimates"></dd>
+              </div>
+              <div>
+                <dt>RMS line offset</dt>
+                <dd id="rms"></dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+      <footer>
+        <div class="row exports">
+          <button id="track">Sensor track CSV ↓</button><button id="beams">Pulse paths CSV ↓</button
+          ><button id="voxels">Voxel grid JSON ↓</button>
+        </div>
+        <small id="note"></small>
+      </footer>
+    </div>
+    <details>
+      <summary>Data requirements and assumptions</summary>
+      <p>
+        Use original airborne coordinates in projected metres with GPS time and intact return numbers. Keep each flight
+        line’s point source ID and scanner channel. Height-normalized, thinned or single-return-only data can make the
+        sensor fit unreliable or impossible.
+      </p>
+      <p>
+        Each time window needs at least four complete multi-return pulses with varied directions and at least 1 m
+        between first and last hits. Narrow windows limit motion blur. A larger window can add support but assumes less
+        sensor movement. The RMS line offset measures agreement between fitted positions and beams, not positional
+        accuracy.
+      </p>
+      <p>
+        Occlusion is inferred by extending the beam from its last return to the bottom of the grid. Ground and water
+        hits stop the shadow. This flat floor can include underground cells on slopes. An observed path takes priority
+        over a shadow, and a hit takes priority over both. Percentages include all grid cells.
+      </p>
+    </details>
+    <details style="margin-bottom: 24px">
+      <summary>Software licences</summary>
+      <pre style="white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px"><!--NOTICES--></pre>
+    </details>
+  </main>
+  <script type="module">
+    /*CONTROLS*/
+  </script>
+</html>

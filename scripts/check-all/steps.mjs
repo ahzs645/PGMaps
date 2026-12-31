@@ -57,6 +57,11 @@ export const WASM = [
     ],
     run: '(cd crates/heic-decode && cargo test --release --locked) && npm run wasm:heic -- --check',
   },
+  {
+    name: 'LiDAR occlusion wasm',
+    paths: ['crates/lidar-occlusion/'],
+    run: '(cd crates/lidar-occlusion && cargo test --locked --all-features) && npm run wasm:occlusion -- --check && node crates/lidar-occlusion/tests/wasm.mjs',
+  },
 ]
 
 export function stepsFor(changedFiles) {

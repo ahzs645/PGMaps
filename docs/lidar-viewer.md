@@ -17,6 +17,23 @@ compare raster, species, tree model and browser workloads separately.
 The [regional FAIB comparison](research/lidar-faib-regional.md) covers five experimental
 BC Albers sheets, three provincial references and follow-up device measurements.
 
+## Canopy occlusion
+
+Open **Canopy occlusion** from the LiDAR library at `/dev/lidar/occlusion/`. Start with the
+simulated forest or choose **Open LAS / LAZ**. For an eligible scan already in **Import & data**,
+choose **Analyse canopy occlusion** to reuse it. A local worker runs the Rust engine using
+WebAssembly. Closing the workspace stops an active reconstruction.
+
+Use an unthinned plot in projected metres with GPS time and intact multi-return pulses.
+The browser accepts up to 32 MiB and 500,000 returns. Streamed sources and sampled overviews
+cannot supply complete pulses. Increase the voxel size if the grid is too large.
+
+Inspect the traced fraction and sensor fit before interpreting the plan or cross-section.
+Point to a cell to read its class and centre coordinates. The grid shows where an airborne scan
+might have missed vegetation. Shadows extend to a flat floor, so inspect slopes with care.
+The sensor track and pulse paths export as CSV and the full voxel volume as JSON.
+Keep the original CRS with the exports. See the [method, limitations and build instructions](../crates/lidar-occlusion/README.md).
+
 ## Tree inventory and regional products
 
 Open Tree inventory at `/dev/lidar/inventory/` and choose core `7-25` to compare the seven saved methods, four experimental watersheds and two crown split options. The [method decision and measured results](research/lidar-tree-decision.md) explain the distinct tests for speed, tree isolation and provincial agreement. The Mapsheet 093G086444 extension covers six forest cores. Existing reviews retain their original IDs.
