@@ -350,6 +350,39 @@ test.describe('Corridor · Site diagram', () => {
     expect(model.readUInt32LE(8)).toBe(model.byteLength)
   })
 
+  test('device sharing waits for a second gesture and offers only the rendered file', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperties(navigator, {
+        canShare: { value: (data: ShareData) => data.files?.[0]?.type === 'image/png' },
+        share: {
+          value: async (data: ShareData) => {
+            const files = data.files?.map(({ name, type, size }) => ({ name, type, size }))
+            document.documentElement.dataset.shared = JSON.stringify({ ...data, files })
+            throw new DOMException('Cancelled', 'AbortError')
+          },
+        },
+      })
+    })
+    await open(page, '/dev/site-diagram/?example=courtyard')
+    await button(page, 'Export').click()
+    await choose(page, 'Resolution', '1024 px')
+    await button(page, 'Prepare to share').click()
+    const share = button(page, 'Share file')
+    await expect(share).toBeVisible({ timeout: 50000 })
+    const shared = () => page.locator('html').getAttribute('data-shared')
+    expect(await shared()).toBeNull()
+    await share.click()
+    const result = JSON.parse((await shared())!)
+    expect(Object.keys(result)).toEqual(['files'])
+    expect(result.files).toHaveLength(1)
+    expect(result.files[0].type).toBe('image/png')
+    expect(result.files[0].name).toMatch(/\.png$/)
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0)
+    const file = await download(page, 'Download PNG')
+    expect(file.length).toBe(result.files[0].size)
+    await expect(button(page, 'Download again')).toBeVisible()
+  })
+
   test('a GLB keeps its embedded artwork, orientation and material opacity after import', async ({ page }) => {
     const pixels = Uint8Array.from([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0])
     const uvs = [0, 0, 1, 0, 1, 1, 0, 1]

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowDownToLine, FileImage, RotateCcw } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDownToLine, FileImage, RotateCcw, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { DocumentTitleField } from '@/components/ui/document-title-field'
@@ -16,6 +16,17 @@ import { Controls } from './export/Controls'
 import { preview, produce, type Output } from './export/produce'
 
 type Review = Output & { url?: string }
+/** Web Share needs a fresh user gesture, even if rendering took several minutes. */
+function shareable(output: Output | null) {
+  if (!output || typeof navigator.canShare !== 'function' || typeof navigator.share !== 'function') return
+  try {
+    const file = new File([output.blob], output.name, { type: output.blob.type })
+    if (navigator.canShare({ files: [file] })) return file
+  } catch {
+    // A browser may allow sharing links but reject files in this context.
+  }
+}
+
 function review(file: Output): Review {
   const { type } = file.blob
   return type.startsWith('image/') || type.startsWith('video/')
@@ -38,6 +49,8 @@ export function ExportDialog({ d }: { d: Diagram }) {
   const [root, mount] = useState<HTMLDivElement | null>(null)
   const { width } = useElementSize(root)
   const [output, present] = useState<Review | null>(null)
+  const [downloaded, markDownloaded] = useState(false)
+  const shareFile = useMemo(() => shareable(output), [output])
   const [sample, picture] = useState<Review | null>(null)
   const [amount, progress] = useState<number | null>(null)
   const [error, fail] = useState('')
@@ -50,6 +63,8 @@ export function ExportDialog({ d }: { d: Diagram }) {
   const { width: w, height: h } = dimensions(o, viewport)
   const count = schedule(p, o).length
   const model = isGeometry(o.format)
+  const prepareShare =
+    !output && !model && typeof navigator.share === 'function' && typeof navigator.canShare === 'function'
   const busy = amount !== null
   const usesSlots =
     o.layout === 'composite' ||
@@ -67,6 +82,7 @@ export function ExportDialog({ d }: { d: Diagram }) {
           : ''
   function clear() {
     present(null)
+    markDownloaded(false)
     picture(null)
     fail('')
   }
@@ -83,6 +99,7 @@ export function ExportDialog({ d }: { d: Diagram }) {
     action.current = abort
     progress(0)
     fail('')
+    markDownloaded(false)
     const source = d.source.data.source
     try {
       if (mode === 'preview') {
@@ -104,6 +121,20 @@ export function ExportDialog({ d }: { d: Diagram }) {
     } finally {
       action.current = null
       progress(null)
+    }
+  }
+  async function share() {
+    if (!shareFile) {
+      const file = await build('file').catch(() => null)
+      if (file && !shareable(file)) fail('This device cannot share that file. You can still download it.')
+      return
+    }
+    fail('')
+    try {
+      await navigator.share({ files: [shareFile] })
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
+        fail('The device could not share this file. Try again or use Download.')
     }
   }
   const shown = output ?? sample
@@ -159,17 +190,25 @@ export function ExportDialog({ d }: { d: Diagram }) {
             {!invalid && o.format === 'png' && count === 1 && (
               <CopyImageButton size="sm" variant="outline" png={async () => (await build('copy')).blob} />
             )}
+            {!invalid && (prepareShare || shareFile) && (
+              <Button size="sm" variant="outline" onClick={() => void share()}>
+                <Share2 /> {shareFile ? 'Share file' : 'Prepare to share'}
+              </Button>
+            )}
             <Button
               size="sm"
               disabled={!!invalid}
               onClick={() =>
                 void build('file')
-                  .then((file) => downloadBlob(file.blob, file.name))
+                  .then((file) => {
+                    downloadBlob(file.blob, file.name)
+                    markDownloaded(true)
+                  })
                   .catch(() => {})
               }
             >
               <ArrowDownToLine />
-              {output ? 'Download again' : 'Download ' + formats[o.format]}
+              {downloaded ? 'Download again' : 'Download ' + formats[o.format]}
             </Button>
           </>
         )}

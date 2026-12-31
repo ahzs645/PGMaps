@@ -72,6 +72,8 @@ Search for **Wind** to find parallel arrows, flowing air and a vortex. The arrow
 | GLB, OBJ with MTL, STL | Local metre geometry with selected layers. GLB is Y-up. OBJ and STL allow either up axis and default to Y and Z respectively. GLB and OBJ preserve material opacity. GLB can also carry the vector plan, object textures and image masks. STL supports scaled print millimetres. Check the mesh in a slicer before printing. |
 | DXF | East, north and elevation in local metres. Includes selected site linework, roof and base outlines, planar symbol outlines and the bounds of solid objects. |
 
+Where the browser allows file sharing, **Prepare to share** renders the file for review. **Share file** then opens the device’s share sheet. Only the exported file goes to the destination you choose. Unsupported formats remain available to download.
+
 Geometry exports omit background photographs, provider imagery, text, animated vehicles and camera rotation. Height overrides and exaggeration affect the geometry. The terrain, shadows, street widths, building classifications and tree sizes support design studies. Confirm heights, property boundaries and services independently for engineering decisions.
 
 ## Sources and implementation
@@ -100,7 +102,7 @@ The supplied browser archive contained 593 requests over four page loads. It sho
 | Save or transfer styles | **All 27** → **Choose settings** | Choose any of the six groups. Save, duplicate, rename, overwrite, delete, import or download. Import gives a duplicate name a number to keep both versions. |
 | Make a presentation board | **A3 shadow study** or **Export** → **Presentation layout** | Use a time sequence, nine-frame sheet, combined shadows or four-part analysis. Choose paper size, orientation, theme and resolution before downloading. |
 | Export a model or animation | **Export** → **Export format** | Select visible layers for geometry. The browser chooses the available video codec and hardware support. Frame preparation, duration, orbit and daylight progression are configurable. |
-| Use local recovery or share the result | **Project and files** | Save locally, opt in to a recovery copy or download a portable project. For a presentation, save the exported file and share it with the device’s file tools. |
+| Use local recovery or share the result | **Project and files** and **Export** | Save locally, opt in to a recovery copy or download a portable project. Presentations can open the device’s share sheet where supported. |
 
 ### Palette order
 
