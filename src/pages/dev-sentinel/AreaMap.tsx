@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import type { Map as MapLibreMap } from 'maplibre-gl'
+import type { Map as MapLibreMap, MapEventType } from 'maplibre-gl'
 import kinks from '@turf/kinks'
 import { Check, Globe, LocateFixed, Pentagon, Search, Trash2, Undo2, X } from 'lucide-react'
 import { pointBounds } from '@pgmaps/geo-toolkit/map/map-fit'
@@ -201,7 +201,7 @@ function AreaContent({ polygon, onChange, events }: Props) {
   }, [map, polygon])
   useEffect(() => {
     if (!map || base === 'map') return
-    const unavailable = (event: { error: Error; sourceId?: string }) => {
+    const unavailable = (event: MapEventType['error'] & { sourceId?: string }) => {
       if (!event.sourceId?.startsWith('raster-src-')) return
       setTileWarning(true)
       setBase('map')

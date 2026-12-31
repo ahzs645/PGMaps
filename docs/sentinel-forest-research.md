@@ -26,8 +26,9 @@ uses the centred 5 × 5 window, including the point itself, to show local variat
 Both fire samples lie inside [fire G12186][fire], dated 17 July 2023, and the
 broader [RESULTS opening 1757934][both]. An opening is a management boundary.
 It can contain areas left uncut. Of the two fire samples, only **Harvest
-and fire** also matches a [consolidated cutblock][blocks]. The page uses the calendar year
-of the harvest midpoint when available and falls back to the start year.
+and fire** also matches a [consolidated cutblock][blocks]. The point examples use the calendar year
+of the harvest midpoint when available and fall back to the start year.
+**Area** uses the end year first for elapsed time and the start year to choose a pre-harvest baseline.
 The provincial catalogue lists cutblocks as Access Only. The map outlines
 show open-licensed fire perimeters and managed openings.
 
