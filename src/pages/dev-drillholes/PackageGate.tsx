@@ -12,6 +12,8 @@ export function PackageGate({
   onError,
   onArea,
   onScan,
+  onStreamed,
+  onNative,
 }: {
   busy: boolean
   error: string | null
@@ -21,6 +23,8 @@ export function PackageGate({
   onArea: () => void
   /** Reads holes off scanned logs. */
   onScan: () => void
+  onStreamed?: () => void
+  onNative?: () => void
 }) {
   const [params] = useSearchParams()
   return (
@@ -63,6 +67,16 @@ export function PackageGate({
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onScan}>
             Read a scanned log
           </Button>
+          {onNative && (
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onNative}>
+              Preview native depth tracks
+            </Button>
+          )}
+          {onStreamed && (
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onStreamed}>
+              Preview a streamed catalog
+            </Button>
+          )}
         </div>
         <p className="mt-4 text-xs text-muted-foreground">
           The package is read on this device and kept in this browser for next time. Nothing is uploaded. PGMaps does
