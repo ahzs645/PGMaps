@@ -12,6 +12,7 @@ import {
   tripStops,
   type Trip,
 } from './model'
+import { tripAreas } from './areas'
 import { MAX_TRIP_TILES, overviewAround, streetsAround } from './offline'
 import { readTripPlace } from './place'
 import { SiteTripError, fetchSiteTrip, isTripSiteAddress, tripSite } from './site'
@@ -311,5 +312,24 @@ describe('tripSite', () => {
     await expect(answer('<!doctype html>')).rejects.toBeInstanceOf(SiteTripError)
     await expect(answer('{}', 404)).rejects.toThrow('Could not read a trip from example.com.')
     await expect(answer('{"v":1,"kind":"library-list","data":{}}')).rejects.toBeInstanceOf(SiteTripError)
+  })
+})
+
+describe('tripAreas', () => {
+  const at = (name: string, lng: number, lat: number) => stop(name, { name, at: [lng, lat] })
+  const of = (...stops: Trip['days'][number]['stops']) => tripAreas(trip([{ id: 'd1', title: '', stops }]))
+
+  it('puts stops near each other together, called by the middle one, in the order of the trip', () => {
+    const seoul = [at('Palace', 126.97, 37.57), at('Market', 126.98, 37.56), at('Tower', 127.1, 37.51)]
+    const nowhere = stop('Somewhere', { at: null })
+    expect(of(seoul[0], at('Luge', 128.67, 34.8), seoul[1], seoul[2], nowhere)).toEqual([
+      { name: 'Market', stops: ['Palace', 'Market', 'Tower'] },
+      { name: 'Luge', stops: ['Luge'] },
+    ])
+  })
+
+  it('makes one area of two that a later stop joins', () => {
+    const areas = of(at('West', 0, 0), at('Far', 9, 9), at('East', 0.6, 0), at('Between', 0.3, 0))
+    expect(areas.map(({ stops }) => stops)).toEqual([['West', 'East', 'Between'], ['Far']])
   })
 })

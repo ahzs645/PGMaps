@@ -16,6 +16,8 @@ export interface Mark {
   way?: number
   part?: number
   day?: number
+  /** Everything in it, for a city: the map goes to all of them. */
+  within?: LngLat[]
 }
 
 export const placeMark = (id: string, { name, at }: { name: string; at: LngLat }): Mark => ({
@@ -24,6 +26,8 @@ export const placeMark = (id: string, { name, at }: { name: string; at: LngLat }
   at,
 })
 export const wayMark = (way: number, part?: number): Mark => ({ key: `way:${way}:${part ?? 'all'}`, way, part })
+export const areaMark = (name: string, within: LngLat[]): Mark | undefined =>
+  within.length ? { key: `area:${name}`, name, within } : undefined
 export const dayMark = (day: number): Mark => ({ key: `day:${day}`, day })
 
 /** Something seen from a ride: where it is, with the stretch it is seen from. */

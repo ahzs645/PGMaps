@@ -14,7 +14,8 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { apart, graphOf, lengthOf, metres, simplify, traceRide, traceWalk, unfold } from './trace-core.mjs'
 
-const OVERPASS = 'https://overpass-api.de/api/interpreter'
+// Its Asian database. For a trip elsewhere use the one of that part of the world (src/lib/osm/squares.ts).
+const OVERPASS = 'https://ovp.dresel.systems/api-as/interpreter'
 const CREDIT = {
   title: 'OpenStreetMap (tracks, roads and paths of the lines)',
   url: 'https://www.openstreetmap.org/copyright',
