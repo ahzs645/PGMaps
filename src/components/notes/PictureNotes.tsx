@@ -186,6 +186,8 @@ export function PictureNotes({
       const points = stroke.current
       if (!points || !event.isPrimary) return
       stroke.current = undefined
+      // A press that stayed where it was marks that spot.
+      if (points.every((point) => apart(points[0], point) < SAME)) return finish('pin', [points[0]])
       finish('sketch', thinned(points, shape, ROUGH / box.current!.getBoundingClientRect().width))
     },
     onPointerCancel: () => {
@@ -312,6 +314,12 @@ export function PictureNotes({
             onPointerDown={still}
             onPointerMove={still}
             onClick={still}
+            onKeyDown={(event) => {
+              // What is under it, such as a reply, may have taken the press for itself.
+              if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.defaultPrevented) return
+              event.preventDefault()
+              onSelect()
+            }}
           >
             <p className="mb-2 text-xs font-medium">Note {open.number}</p>
             <NoteFields

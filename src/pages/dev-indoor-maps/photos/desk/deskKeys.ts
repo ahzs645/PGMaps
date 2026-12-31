@@ -7,7 +7,7 @@ export const keyedCommands = [
   'previous',
   'cannot',
   'numbers',
-  'view',
+  'edit',
   'others',
   'find',
   'beside',
@@ -23,7 +23,7 @@ export type KeyedCommand = (typeof keyedCommands)[number]
 export type DeskKeys = Partial<Record<KeyedCommand, string>>
 
 /** S skips: the next photo, with this one left as it was. */
-export const defaultKeys: DeskKeys = { save: 'a', next: 's' }
+export const defaultKeys: DeskKeys = { save: 'a', next: 's', edit: 'e' }
 /** These two are always there, beside the keys that are set. */
 export const arrowKeys: Readonly<Record<string, KeyedCommand>> = { ArrowLeft: 'previous', ArrowRight: 'next' }
 export const keyName = (key: string) => key.toUpperCase()

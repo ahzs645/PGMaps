@@ -553,6 +553,7 @@ export default function SharedPhotoMap() {
                 urls,
                 place: 'window',
                 locked: !choosing,
+                editing: choosing,
                 correction,
                 marking: { open: false },
                 onMarking: none,

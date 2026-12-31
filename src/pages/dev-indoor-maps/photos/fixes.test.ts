@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  onlyOf,
   changedFix,
   fixLine,
   fixStateLine,
@@ -46,6 +47,15 @@ describe('a photo’s correction', () => {
     const table = libraryTable([photo('a', { fix })])
     expect(table).toContain('Needs correction')
     expect(table).toContain('No rail')
+  })
+
+  it('goes with its one note only where that note is all it was for', () => {
+    const bare = { ...fix, text: undefined }
+    expect(onlyOf(bare, note)).toBe(true)
+    expect(onlyOf(fix, note)).toBe(false)
+    expect(onlyOf({ ...bare, state: 'done' }, note)).toBe(false)
+    expect(onlyOf({ ...bare, asked: '2026-12-29T09:00:00.000Z' }, note)).toBe(false)
+    expect(onlyOf({ ...bare, notes: [note, { ...note, id: 'n2' }] }, note)).toBe(false)
   })
 
   it('leaves out what does not read, and keeps the rest', () => {

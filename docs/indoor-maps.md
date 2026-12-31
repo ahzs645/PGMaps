@@ -1886,7 +1886,7 @@ for 14 and 775.45 m for 11:
 
 **Roofs against the laser survey of 2024.** In the prepared exterior the tops of Buildings 04 and 08 are the heights of the raised edges. The roof inside lies lower: 17.85 m on Building 08, 18.8 m on Building 04, over Floor 1. The files in `outside/` cut the flat top away and draw the lower roof, the inner side of the edge and the foot of the block above. The same way, the south-east stair tower of Building 10 has its roof at 20.4 m, and the office roof of the Forestry Laboratory slopes with the laboratory's. The west end of Building 09 (`health-west`) is one storey, with a round glass-banded corner, a slatted screen and a fenced yard. The outlines of Buildings 12, 16 and 19, the shed by the Forestry Laboratory and the wood chip shed follow the edges of their roofs in the survey.
 
-The lower roofs of the Library (Building 05) lie inside their raised edges, as in the survey: the gravel roof of the low storey at 8.95 m with a paved hollow at 8.4 m, and the roof of the middle storey at 13.0 m (`05-low-roofs`). The hip roof of the east wing falls from 5.15 m to 2.8 m at the eave, under a narrow white edge at 5.78 m that runs round the roof terrace (`05-east-wing`). The hollow is placed to the building as drawn, which stands about 1 m further north than the survey has it (`sure: medium`).
+The lower roofs of the Library (Building 05) lie inside their raised edges, as in the survey: the gravel roof of the low storey at 8.95 m with a paved hollow at 8.4 m, and the roof of the middle storey at 13.0 m (`05-low-roofs`). The hip roof of the east wing falls from 5.15 m to 2.8 m at the eave. Its edge is 0.6 m deep: a seamed strip down to 2.45 m and a plain band down to 2.2 m. The timber under it rises to 2.5 m at the wall, where a timber band goes down to the window heads at 2.27 m. Two photographs of the east side, each fitted by the feet of the piers alone, gave these within about 0.05 m; the other sides are drawn the same. The roof goes up under a narrow white edge at 5.78 m that runs round the roof terrace (`05-east-wing`). The hollow is placed to the building as drawn, which stands about 1 m further north than the survey has it (`sure: medium`).
 
 Not measured (`sure: low`): the heights of the windows in the low west wall of Building 09, the upper east windows of the Forestry Laboratory. Buildings 04 and 09 stand about 0.5 to 0.9 m north-east of where the survey has them, walls and roofs together. That is the placement of the plans, so single walls were not moved to the survey there.
 
@@ -1903,7 +1903,7 @@ Cameras were solved from corners of the building first, then the shape's own num
 
 - **Glazed walk by the Library** (`05-glazed-walk`): the glass body is 46.0 m long, with 34 west mullions 1.3 m apart. The north canopy is half
   solid, half slats; the south one is slats all through.
-- **Library, east and south corner** (`05-east-wing`): split-face block foot, concrete band under the windows, stone piers on concrete feet, and
+- **Library, east and south corner** (`05-east-wing`): split-face block foot, concrete band under the windows, stone piers on concrete feet, a deep roof edge, and
   at the clinic door pink panels with three rows of windows between block pilasters.
 - **Library, court entrance** (`05-court-entrance`): the glass under the arch stands back at 2.45 m, good to about 0.3 m. The stair tower's strip
   is one pane wide with level bars at uneven heights, from one photo; the lowest bars are the least sure and the south face is taken as the same.
@@ -5186,8 +5186,14 @@ A script can make the list. Add its file like any other: `{"things": […]}`, a 
 
 ### Corrections
 
-A photo whose match is not right can say so. **Comments** on an open photo, or **Comment and draw** in **Beside the model**, takes a
-comment and asks what is off (the photo's point of view, the model of the campus, or not sure).
+A photo whose match is not right can say so: under **Comments** on an open photo, or with **Comment** in **Beside the model**, which has the
+pen in hand at once. What is off (the photo's point of view, the model of the campus, or not sure) and the state are set below the comments.
+
+**Commenting moves nothing.** While the comment bar is open neither picture turns, the map takes no place, and the pictures stay where they
+were: the bar lies over the buttons it replaces. **Done** closes it.
+
+**One conversation** (`photos/FixForm.tsx`). The marks on the picture and the comments stand in one list in the order they were made, with
+one box to write in under them. Each mark has its number, its words and the answers to it.
 
 **The talk** (`photos/FixTalk.tsx`). Anybody can add a comment to the ones that are there, and an AI agent answers in the same place. A
 note on the picture has a talk of its own, under its words on the picture and in the list. People can change or remove what people said.
@@ -5200,7 +5206,8 @@ comments of both (`withTalk` in `server.mjs`), so an answer is not lost to a pag
 its place with `gone`, or the other device would bring it back.
 
 **Notes on the picture.** The bar over the picture is the road designer's: **Pen**, **Pin**, **Line** (with or without an arrow) and
-**Area**, colours, words, Undo and Remove (`src/components/notes/`). A note is on the photo and on the model at the same place, as both have
+**Area**, colours, words, Undo and Remove (`src/components/notes/`). A click with the pen, without a stroke, sets a pin. A new note asks for its
+own words only; it can be answered once it is opened again. Deleting a note with words asks first, as the server cannot bring them back. A note is on the photo and on the model at the same place, as both have
 the same frame. A note on a panorama turns with it. While a tool is chosen a drag draws, and does not turn the camera. Escape puts the
 tool down first.
 
@@ -5323,7 +5330,7 @@ from another. The panels can be resized, hidden or made full screen, and **View*
 - **Lists:** no place yet, only an area known, changed (please look), needs correction, with a place, placed now, and all photos
   (`desk/deskList.ts`). A photo opens on the list that has it.
 - **Beside the model** (`&beside=pane`) puts the 3D model in the photo's panel (`desk/BesidePane.tsx`, with `BesideModel.tsx` as on the
-  photo map), and stays on from photo to photo. The model stands where the answer has the photo, before that is saved: drag the dot,
+  photo map), and stays on from photo to photo. The model stands where the answer has the photo, before that is saved: press **Edit place**, then drag the dot,
   choose a floor, turn either picture or take the place of a photo around it, and see at once whether they agree. **Undo** goes back to
   what is saved. **Save and next** keeps it. A camera that a match found keeps its lens, its crop and its height over the ground.
   It opens for every photo. One of which only the area is known has the model look north from there (`lookingNorth` in
@@ -5377,11 +5384,14 @@ from another. The panels can be resized, hidden or made full screen, and **View*
   table hidden they follow the list.
 - **A photo that was answered stays in the table**, ticked and at its place, until another list is opened or the workplace is left. It
   can be opened again to put right, and **Save and next** passes over it. The number beside the list's name counts those that still wait.
-- **Hotkeys:** A saves and goes to the next, S skips, and the left and right arrows go through the photos. **Hotkeys** on the View tab sets
+- **Hotkeys:** A saves and goes to the next, S skips, E turns _Edit place_ on and off, and the left and right arrows go through the photos. **Hotkeys** on the View tab sets
   a letter, digit or sign for each command (`desk/deskKeys.ts`), kept in the browser. Keys that the map uses (N, U, R, ?) are refused. They
   do nothing while something is typed. After a floor or direction is chosen they work at once.
+- **Nothing moves a photo until _Edit place_ is on**, which is on the ribbon (E), over the pictures and on the map, and is one switch for all of
+  them. Without it a drag on a picture does nothing and a click on the map opens photos. Lists of photos without a place start with it on.
+  Commenting turns it off. On the photo map it holds for the open photo only, as moves are saved for everyone at once there.
 - **The map has two uses:** _View photos_ shows all photos, and a click on a dot opens that photo (again, the next one at the same place).
-  _Place this one_ takes a click as the place of the open photo. A list of photos without a place starts on the second, the others on the
+  _Edit place_ takes a click as the place of the open photo. A list of photos without a place starts on the second, the others on the
   first. **Other photos** then brings the rest back to compare with.
 - **Outdoors or a floor.** The map draws the rooms, halls, walls and doors of the open photo's floor, and shows the photos of that floor only.
   The list in the map's corner changes to another floor or to _Outdoors_, until the next photo. While a photo is being placed, it sets the
@@ -5392,7 +5402,7 @@ from another. The panels can be resized, hidden or made full screen, and **View*
 - **Building numbers** are on the map (`BuildingNumbers.tsx`, the same as the campus map's, and one switch for both), with each name as the
   pointer is on its number. They are signs only: a click on one places the photo there. The ribbon and the map's layers button turn them off,
   and the layers button can keep every name on (**Building names**) and bring in the other photos.
-- **Tabs:** _Place_ asks where it was taken, _Compare_ has the photos like it, _About it_ has its words and floor, _Correction_ has what is off. The map takes a click only on _Place_.
+- **Tabs:** _Place_ asks where it was taken, _Compare_ has the photos like it, _About it_ has its words and floor, _Comments_ has what is off. The map takes a click only on _Place_, with _Edit place_ on.
 - **An answer that is not saved is kept** while the page is open, also when another photo is opened or the workplace is left.
 - Each panel has one line at its top. The photo's has its name, with **Open in a new tab** behind the three dots when it is narrow, and the
   zoom is in the picture's corner. The table's has its search, its options and full screen.

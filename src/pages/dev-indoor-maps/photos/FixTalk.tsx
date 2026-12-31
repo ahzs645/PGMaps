@@ -1,5 +1,5 @@
 /** The talk about a photo or about one note on it: what people and agents said, and a box to say more in. */
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import { Bot, MapPin, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
@@ -47,7 +47,7 @@ const sends = (send: () => void) => (event: KeyboardEvent) => {
   send()
 }
 
-function Comment({ comment, onChange }: { comment: FixComment; onChange: (text: string) => void }) {
+export function Comment({ comment, onChange }: { comment: FixComment; onChange: (text: string) => void }) {
   const { by, name, text, at, edited, moved } = comment
   const [words, setWords] = useState<string>()
   const Icon = icons[by]
@@ -58,7 +58,7 @@ function Comment({ comment, onChange }: { comment: FixComment; onChange: (text: 
     setWords(undefined)
   }
   return (
-    <li className={cn('space-y-1 rounded-md border p-2 text-xs', by !== 'person' && 'bg-muted/50')}>
+    <div className={cn('space-y-1 rounded-md border p-2 text-xs', by !== 'person' && 'bg-muted/50')}>
       <div className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
         <Icon aria-hidden className="size-3.5" />
         <span className="font-medium text-foreground">{name ?? speakers[by]}</span>
@@ -106,26 +106,27 @@ function Comment({ comment, onChange }: { comment: FixComment; onChange: (text: 
           </div>
         </div>
       )}
-    </li>
+    </div>
   )
 }
 
-export function FixTalk({
-  talk,
+/** The box to say something in. What is not sent yet stays with its photo and note. */
+export function SayBox({
   note,
-  correction: { id: photo, say, resay },
+  correction: { id: photo, say },
   asks,
-  low = false,
+  button,
+  children,
 }: {
-  /** What was said, the oldest first (`talkOf`). */
-  talk: readonly FixComment[]
   /** The note it is about. */
   note?: string
   correction: Correction
   /** What the empty box asks for. */
   asks: string
-  /** In a low, wide place: the talk scrolls over the box, which stays in view with its button beside it. */
-  low?: boolean
+  /** What the button says. */
+  button: string
+  /** Before the button. */
+  children?: ReactNode
 }) {
   const key = `${photo}|${note ?? ''}`
   const [, drawn] = useState(0)
@@ -142,63 +143,75 @@ export function FixTalk({
     say(text, { ...(name && { name }), ...(note && { note }) })
     write('')
   }
-  const list = useRef<HTMLOListElement>(null)
-  const { length } = talk
-  // The last word is what is looked for.
-  useEffect(() => {
-    if (low) list.current?.scrollTo({ top: list.current.scrollHeight })
-  }, [low, length, photo])
   return (
-    <div className={cn('space-y-2', low && 'md:flex md:h-full md:flex-col')}>
+    <div className="space-y-2">
+      <textarea
+        aria-label={note ? 'Reply to this note' : 'Comment'}
+        className={cn(FORM_INPUT_CLASS, note ? 'min-h-12' : 'min-h-16')}
+        placeholder={asks}
+        maxLength={MAX_COMMENT_TEXT}
+        value={text}
+        onChange={(event) => write(event.target.value)}
+        onKeyDown={sends(send)}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {children}
+        {naming ? (
+          <input
+            aria-label="Your name on comments"
+            className={cn(FORM_INPUT_CLASS, 'w-32 flex-1')}
+            placeholder="Your name"
+            maxLength={80}
+            defaultValue={name}
+            // It opens in answer to a press on the name.
+            ref={(field) => field?.focus()}
+            onBlur={(event) => {
+              keepName(event.target.value.trim())
+              setNaming(false)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur()
+            }}
+          />
+        ) : (
+          <TextButton
+            className="ml-auto text-xs"
+            title="Others see it beside your comments"
+            onClick={() => setNaming(true)}
+          >
+            {name ? `as ${name}` : 'Add your name'}
+          </TextButton>
+        )}
+        <Button size="sm" disabled={!text.trim()} title="Ctrl or ⌘ and Enter" onClick={send}>
+          {button}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** The talk under one note: what was said, the oldest first (`talkOf`), and a box to answer in. */
+export function FixTalk({
+  talk,
+  note,
+  correction,
+}: {
+  talk: readonly FixComment[]
+  note: string
+  correction: Correction
+}) {
+  return (
+    <div className="space-y-2">
       {!!talk.length && (
-        <ol
-          ref={list}
-          className={cn('space-y-1.5', low && 'md:min-h-0 md:flex-1 md:overflow-y-auto')}
-          aria-label={note ? 'Replies to this note' : 'Comments'}
-        >
+        <ol className="space-y-1.5" aria-label="Replies to this note">
           {talk.map((comment) => (
-            <Comment key={comment.id} comment={comment} onChange={(words) => resay(comment.id, words)} />
+            <li key={comment.id}>
+              <Comment comment={comment} onChange={(words) => correction.resay(comment.id, words)} />
+            </li>
           ))}
         </ol>
       )}
-      <div className={cn('space-y-2', low && 'md:flex md:items-center md:gap-2 md:space-y-0')}>
-        <textarea
-          aria-label={note ? 'Reply to this note' : 'Comment'}
-          className={cn(FORM_INPUT_CLASS, note ? 'min-h-12' : 'min-h-16', low && 'md:h-10 md:min-h-10 md:flex-1')}
-          placeholder={asks}
-          maxLength={MAX_COMMENT_TEXT}
-          value={text}
-          onChange={(event) => write(event.target.value)}
-          onKeyDown={sends(send)}
-        />
-        <div className={cn('flex items-center gap-2', low ? 'shrink-0' : 'flex-wrap')}>
-          <Button size="sm" disabled={!text.trim()} title="Ctrl or ⌘ and Enter" onClick={send}>
-            {note || talk.length ? 'Reply' : 'Comment'}
-          </Button>
-          {naming ? (
-            <input
-              aria-label="Your name on comments"
-              className={cn(FORM_INPUT_CLASS, 'w-36 flex-1')}
-              placeholder="Your name"
-              maxLength={80}
-              defaultValue={name}
-              // It opens in answer to a press on the name.
-              ref={(field) => field?.focus()}
-              onBlur={(event) => {
-                keepName(event.target.value.trim())
-                setNaming(false)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-              }}
-            />
-          ) : (
-            <TextButton className="text-xs" title="Others see it beside your comments" onClick={() => setNaming(true)}>
-              {name ? `as ${name}` : 'Add your name'}
-            </TextButton>
-          )}
-        </div>
-      </div>
+      <SayBox note={note} correction={correction} asks="Reply to this note" button="Reply" />
     </div>
   )
 }

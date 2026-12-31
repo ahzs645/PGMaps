@@ -115,6 +115,7 @@ const NOT_FOUND_YET: Found = { sightings: [], waits: 'Opening the model…' }
 type Closer = { show: 'space' | 'matrix' | 'walk' } | { show: 'pair'; of: string; other?: Beside }
 const COLOURS = coloursFor('side')
 const nothing = () => undefined
+const NOT_MARKING: Marking = { open: false }
 /** What the map can show: the campus from above, or a floor that is drawn. */
 const FLOORS = levels.filter((level) => level !== 'indoors')
 export default function PhotoDesk(pages: LibraryPages) {
@@ -218,7 +219,9 @@ function Desk({
   const tick = useChecked(change, correction)
   /** A person checked its place: it stays until the tick is taken back. */
   const checked = photo?.check === 'checked' && !!photo.camera
-  const [marking, setMarking] = useState<Marking>({ open: false })
+  const [marks, setMarking] = useState<Marking>({ open: false })
+  /** Whoever goes on to the photo's place is done commenting. */
+  const marking = placingNow && marks.open ? NOT_MARKING : marks
   /** The photo under the pointer in the strip of those around the open one. */
   const [hint, setHint] = useState<string>()
   // The bar to draw with stays from photo to photo. The note that was open, and the hint, are of the one before.
@@ -233,9 +236,13 @@ function Desk({
   const [uses, setUses] = useState<Partial<Record<DeskList, MapUse>>>({})
   const use = uses[list] ?? mapUseOf(list)
   const viewing = use === 'view'
-  const setUse = (next: MapUse) => {
-    setUses((was) => ({ ...was, [list]: next }))
-    if (next === 'place' && step !== 'place') workspace.showStep('place')
+  /** The one way to change a place: until it is asked for, nothing on the map or beside the model moves the photo. */
+  const editing = !viewing && !marking.open
+  const setEditing = (on: boolean) => {
+    setUses((was) => ({ ...was, [list]: on ? 'place' : 'view' }))
+    if (!on) return
+    setMarking(NOT_MARKING)
+    if (step !== 'place') workspace.showStep('place')
   }
   /** The floor on the map is that of the open photo, until another one is looked at. */
   const [looked, setLooked] = useState<{ of?: string; floor: Storey | null }>()
@@ -247,7 +254,7 @@ function Desk({
   }
   const mapped = useMemo(() => onFloorMap(photos, floor), [photos, floor])
   /** The map takes a click as the place of the open photo. */
-  const taking = step === 'place' && !viewing && !checked && !!photo
+  const taking = step === 'place' && editing && !checked && !!photo
   /** Turned or moved against the model. It is kept with the rest of the answer, so its form is brought up. */
   const say = (patch: Partial<HandDraft>) => {
     if (!answer || checked || busy) return
@@ -258,7 +265,7 @@ function Desk({
     setMarking(next)
     if (next.open && step !== 'fix') workspace.showStep('fix')
   }
-  const canSave = placingNow && !busy && !!answer?.draft.at
+  const canSave = placingNow && !busy && !!answer?.draft.at && (editing || placing.answers.has(photo!.id))
 
   /** The next that waits for an answer. After the last one this one stays open. */
   const goOn = ({ id }: LibraryPhoto) => nextWaiting(steps, id, (one) => !answered.has(one)) ?? id
@@ -413,7 +420,7 @@ function Desk({
     else if (id === 'next') open(after)
     else if (id === 'save') save()
     else if (id === 'numbers') setNumbered(!numbered)
-    else if (id === 'view') setUse(viewing ? 'place' : 'view')
+    else if (id === 'edit') setEditing(!editing)
     else if (id === 'match' && photo) match(photo)
     else if (id === 'others') placing.setOthersToo(!placing.othersToo)
     else if (id === 'cannot' && photo) {
@@ -425,6 +432,7 @@ function Desk({
     } else if (id === 'snap' && photo) {
       setCloser(undefined)
       showBeside(true)
+      setEditing(true)
       setSnapAsked(photo.id)
     } else if (id === 'points') {
       if (closer?.show === 'pair') setCloser(undefined)
@@ -455,12 +463,22 @@ function Desk({
     next: { disabled: !after || after === photo, shortcut: withArrow('next', '→') },
     save: {
       disabled: !canSave,
-      reason: placingNow ? 'Say first where it was taken.' : 'Open Place or Compare first.',
+      reason: !placingNow
+        ? 'Open Place or Compare first.'
+        : answer?.draft.at
+          ? 'Nothing was changed. Press Edit place to change it.'
+          : 'Say first where it was taken.',
       shortcut: [shortcut('save'), 'Enter'].filter(Boolean).join(' or '),
     },
     cannot: { ...none, shortcut: shortcut('cannot'), label: photo?.cannotPlace ? 'It can be placed' : undefined },
     numbers: { pressed: numbered, shortcut: shortcut('numbers') },
-    view: { pressed: viewing, shortcut: shortcut('view') },
+    edit: {
+      pressed: editing && !checked,
+      disabled: !photo || checked,
+      reason: checked ? 'A person checked this place. Take that tick back to change it.' : 'No photo is open.',
+      label: editing && !checked ? 'Done editing' : undefined,
+      shortcut: shortcut('edit'),
+    },
     others: {
       pressed: viewing || placing.othersToo,
       disabled: viewing,
@@ -685,20 +703,33 @@ function Desk({
           place:
             photo && answer ? (
               <>
-                <PlaceForm
-                  id={form}
-                  photo={photo}
-                  answer={answer}
-                  busy={busy || checked}
-                  goesOn
-                  onDraft={placing.say}
-                  onSave={save}
-                >
-                  {/* So that Enter in a field keeps it: the button itself runs the command. */}
-                  <button type="submit" hidden />
-                  {button('save', true)}
-                  {button('cannot')}
-                </PlaceForm>
+                {editing || checked || placing.answers.has(photo.id) ? (
+                  <PlaceForm
+                    id={form}
+                    photo={photo}
+                    answer={answer}
+                    busy={busy || checked}
+                    goesOn
+                    onDraft={placing.say}
+                    onSave={save}
+                  >
+                    {/* So that Enter in a field keeps it: the button itself runs the command. */}
+                    <button type="submit" hidden />
+                    {button('save', true)}
+                    {button('cannot')}
+                  </PlaceForm>
+                ) : (
+                  <SidebarSection className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      Nothing moves this photo until you press Edit place. Then click the map, or drag the dots or the
+                      pictures.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {button('edit', true)}
+                      {button('cannot')}
+                    </div>
+                  </SidebarSection>
+                )}
                 {asPlaced?.camera && (
                   <SidebarSection>
                     <ToggleRow
@@ -773,7 +804,7 @@ function Desk({
             nobody
           ),
           fix: photo ? (
-            <SidebarSection title="Comments">
+            <SidebarSection>
               <FixForm
                 key={photo.id}
                 correction={correction}
@@ -866,6 +897,8 @@ function Desk({
                 url={url}
                 urls={urls}
                 locked={busy || checked}
+                editing={editing}
+                onEditing={setEditing}
                 correction={correction}
                 marking={marking}
                 onMarking={mark}
@@ -905,11 +938,11 @@ function Desk({
                 <SegmentedControl<MapUse>
                   label="What the map is for"
                   size="sm"
-                  value={use}
-                  onChange={setUse}
+                  value={editing ? 'place' : 'view'}
+                  onChange={(next) => setEditing(next === 'place')}
                   options={[
                     { value: 'view', label: 'View photos' },
-                    { value: 'place', label: 'Place this one' },
+                    { value: 'place', label: 'Edit place' },
                   ]}
                 />
               }
@@ -921,7 +954,7 @@ function Desk({
                       aria-label="Floor on the map"
                       className={cn(FORM_INPUT_CLASS, 'h-8 w-32 py-1 shadow-sm md:text-xs')}
                       value={floor ?? 'outdoors'}
-                      disabled={!viewing && (busy || checked)}
+                      disabled={editing && (busy || checked)}
                       onChange={(event) => setFloor(event.target.value as PhotoLevel)}
                     >
                       {FLOORS.map((level) => (

@@ -200,6 +200,14 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
   const correction = useCorrection(chosen, library.change)
   const tick = useChecked(library.change, correction)
   const [marking, setMarking] = useState<Marking>({ open: false })
+  /** The photo whose place may be changed. What is done to it is kept at once, for everyone, so it is asked for each time. */
+  const [edited, setEdited] = useState<string>()
+  const editing = !!chosen && edited === chosen.id && !marking.open
+  const setEditing = (on: boolean) => {
+    setEdited(on ? chosen?.id : undefined)
+    setPicking(undefined)
+    if (on) setMarking({ open: false })
+  }
   const around = useMemo(() => (beside && chosen ? photosAround(chosen, photos) : []), [beside, chosen, photos])
   /** The photo that is pointed at in the strip of those around the open one. */
   const [hint, setHint] = useState<string>()
@@ -728,6 +736,7 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
   /** Only the photo that is being placed is on the map. */
   const alone = !!chosen && !othersToo && (byHand || picking?.what === 'photo')
   const locked = busy || (!byHand && chosen?.check === 'checked')
+  const holds = locked || (!byHand && !editing)
   const sheet: { to: MobileSheetState; key: string } | undefined = byHand
     ? // A tap on the map sends the sheet down: it comes back, with the place to save.
       { to: 'half', key: ['hand', chosen?.id, answer?.draft.at?.lng, answer?.draft.at?.lat].join(' ') }
@@ -898,6 +907,8 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
                   }}
                   writing={marking.open && beside === 'pane'}
                   beside={beside}
+                  editing={editing}
+                  onEditing={setEditing}
                   placing={picking?.what === 'photo'}
                   alike={found.get(chosen.id)}
                   urls={urls}
@@ -977,6 +988,8 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
                         photo: chosen,
                         url: urls.get(chosen.id),
                         locked,
+                        editing: byHand || editing,
+                        onEditing: byHand ? undefined : setEditing,
                         place: beside,
                         steps: stepper,
                         shows: showsSpot,
@@ -1026,7 +1039,7 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
               shot={shot}
               onShot={setShot}
               picking={byHand && chosen ? PICK_PHOTO : picking}
-              locked={locked}
+              locked={holds}
               here={here?.[0]}
               half={sheetState === 'half'}
               hint={

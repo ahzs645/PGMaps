@@ -46,7 +46,7 @@
             },
             {
               "label": "Map",
-              "items": ["view", "others", "numbers"]
+              "items": ["edit", "others", "numbers"]
             },
             {
               "label": "Find it",
@@ -101,9 +101,9 @@
           ]
         },
         {
-          "label": "Correction",
+          "label": "Comments",
           "editor": "fix",
-          "editorTitle": "What is off in its match",
+          "editorTitle": "Comments on this photo",
           "sections": [
             {
               "label": "Photos",
@@ -128,7 +128,7 @@
             },
             {
               "label": "Map",
-              "items": ["view", "others", "numbers"]
+              "items": ["edit", "others", "numbers"]
             },
             {
               "label": "Layout",

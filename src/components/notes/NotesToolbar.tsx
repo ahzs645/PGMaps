@@ -12,7 +12,12 @@ import { NoteColors } from './NoteFields'
 export type NoteTool = MapNoteKind | null
 
 const TOOLS: { tool: MapNoteKind; label: string; hint: (on: string) => string; icon: typeof PenLine }[] = [
-  { tool: 'sketch', label: 'Pen', hint: (on) => `Drag on the ${on} to draw.`, icon: PenLine },
+  {
+    tool: 'sketch',
+    label: 'Pen',
+    hint: (on) => (on === 'photo' ? 'Click a spot, or draw round it.' : `Drag on the ${on} to draw.`),
+    icon: PenLine,
+  },
   { tool: 'pin', label: 'Pin', hint: () => 'Click where the pin goes.', icon: MapPin },
   { tool: 'line', label: 'Line', hint: () => 'Click points; double-click or Enter to finish.', icon: MoveUpRight },
   { tool: 'area', label: 'Area', hint: () => 'Click corners; double-click or Enter to finish.', icon: Hexagon },
@@ -31,6 +36,7 @@ export function NotesToolbar({
   count,
   exchange,
   onClose,
+  closeWords,
   disabled,
   className,
 }: {
@@ -47,6 +53,8 @@ export function NotesToolbar({
   count: number
   exchange?: ReactNode
   onClose: () => void
+  /** Words on the button that closes the bar, where that is the way out of a mode. A cross without. */
+  closeWords?: string
   disabled?: boolean
   className?: string
 }) {
@@ -96,9 +104,15 @@ export function NotesToolbar({
         {visible ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
       </Button>
       {exchange}
-      <Button size="icon-xs" variant="ghost" aria-label="Close notes bar" onClick={onClose}>
-        <X className="size-3.5" />
-      </Button>
+      {closeWords ? (
+        <Button size="xs" variant="outline" onClick={onClose}>
+          {closeWords}
+        </Button>
+      ) : (
+        <Button size="icon-xs" variant="ghost" aria-label="Close notes bar" onClick={onClose}>
+          <X className="size-3.5" />
+        </Button>
+      )}
     </div>
   )
 }
