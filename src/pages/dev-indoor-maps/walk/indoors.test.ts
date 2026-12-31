@@ -960,15 +960,36 @@ describe('a window or an opening between two rooms', () => {
       expect(out.positions[3 * indices[0]]).toBeCloseTo(open.positions[9 * own[0]], 3)
     })
   })
-  it('has no post of the drawing in the panes of the screen round stair 06-309', () => {
+  it('has no post of the drawing in the panes of the screens round the stairs beside the theatre', () => {
     const along = (from: readonly number[], to: readonly number[]) => [...spot(from[0], from[1]), ...spot(to[0], to[1])]
     // Just beside the frame on each side, over its foot.
     for (const [ax, az, bx, bz] of [
       along([-9.75, 120.1], [-8.3, 120.71]),
       along([-9.7, 120.33], [-8.35, 120.9]),
       along([-7.8, 120.0], [-5.0, 113.45]),
+      // The same on the other side of the theatre.
+      along([-23.93, 125.77], [-24.49, 127.06]),
+      along([-23.72, 125.88], [-24.27, 127.16]),
+      along([-24.85, 127.16], [-31.38, 124.36]),
     ])
       expect(across(third, slabOf('3') + 1.74 + 1.5, [ax, az], [bx, bz])).not.toContain('walls')
+  })
+  it.each(['stair-06-309', 'stair-06-318'])('has %s from Floor 2 to Floor 3 and back, with the same landing', (id) => {
+    const hall = halls.find((one) => one.id === id)!
+    const feet = footing(solids(third))
+    const place = (t: number) => campusSpot('main', fromHall(hall, t, 0))
+    const base = ground.floor1
+    const [foot, landing, head] = [8.3, 4.05, -0.6].map(place)
+    const walk = (from: readonly number[], low: number, ...to: (readonly number[])[]) => {
+      let at = [from[0], feet.under(from[0], from[1], base + low, 0.3, 0.3)!, from[1]] as [number, number, number]
+      return to.map(([x, z]) => (at = feet.walk(at, x - at[0], z - at[2]) as typeof at)[1] - base)
+    }
+    const up = walk(foot, 4.42, landing, head)
+    expect(up[0]).toBeCloseTo(6.66, 1)
+    expect(up[1]).toBeCloseTo(9.13, 1)
+    const down = walk(head, 9.13, landing, foot)
+    expect(down[0]).toBeCloseTo(6.66, 1)
+    expect(down[1]).toBeCloseTo(4.42, 1)
   })
   it('has the stone of the piers in Building 07 up to the ceiling', () => {
     const stone = halls.flatMap((hall) => hall.parts.filter((part) => part.material === 'rubble-stone' && part.shape === 'beam')) // prettier-ignore

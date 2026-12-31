@@ -908,7 +908,9 @@ applies it (`plan_fixes.py`):
   across a doorway. It closes the ends that are left and draws the floor, or
   the room's own colour when one room is on both sides.
 - `screen` draws a glazed screen, pane by pane and post by post, where the map had a solid wall or a
-  guard rail. The one round the top of stair 06-309 is in the drawing and in photographs. The door
+  guard rail. The one round the top of stair 06-309 is in the drawing and in photographs. The stair by
+  06-318, on the other side of the theatre, has the same one: its mirror fits the drawing's own panes there to 2 cm, and
+  photographs show it. The door
   beside it, the door of 06-308 and the fire doors by 06-302 were already on the map.
 
 The closed room between the landing of stair 08-S101 and Building 09, by its outside door, had no
@@ -2286,6 +2288,11 @@ measure them. Both have railings on both sides: four red bars, flat posts that s
 the landing, and a round wood handrail 1.13 m up. The bars, landings and slopes hold to 0.1 m, the posts between to one
 step. The steps and landing of 06-309 are where the drawing has them. The drawing gives 07-236 four steps too many and
 its landing 0.6 m too high, so `flights` moves its steps: 11 up to a landing at 1.67 m, then 18.
+
+A third, the stair by 06-318 (`stair-06-318`), is the mirror of 06-309 about the middle of the theatre. The drawing has both, 0.1
+to 0.25 m from a mirror image, with 06-318 0.24 m wider and one step less. It has the steps, railings and wall of 06-309,
+fitted to its own edges, and `flights` moves its landing down 0.18 m to the other's. Photographs show it only through its glass, from
+the end by the lockers. In the walk both screens have their timber posts and the wood rail outside them, 0.95 m up.
 
 Places where photographs and the indoor drawings differ, not corrected here:
 
