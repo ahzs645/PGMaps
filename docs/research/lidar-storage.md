@@ -86,7 +86,9 @@ On a phone, open the panel to select a block. It folds down when the first retur
 
 The importer limits an index to 16 MiB and 4,096 entries. It reads one active cloud, with a display budget of 750,000 points and individual range reads capped at 16 MiB. A Vite adapter in both builds passes local slices and checked HTTP ranges through the pinned `maplibre-gl-lidar` loader to copc.js. Keep the local and remote browser tests when updating that dependency. The viewer checks metadata. Full-file hash and record verification happen during offline conversion.
 
-For an indexed stream, failed ranges stop the read. The adapter disables the loader's full-download fallback for checked readers. Test a server that stops returning HTTP 206 after the header as well as one that refuses the first range.
+For an indexed stream, every response must expose the requested range and the total size declared in the index. A standalone HTTPS `.copc.laz` link also needs HTTP 206. With a direct link the importer can read from an older server that hides `Content-Range` behind CORS, though it can only verify the response length in that case. Expose the header to let the browser check both the offsets and total size.
+
+Failed ranges stop the read and clear partial point buffers. The adapter disables the loader's full-download fallback for these readers. Test a server that stops returning HTTP 206 for a hierarchy page or point node as well as one that refuses the first range. The per-point `original_row` stays an unsigned 32-bit integer so that picks above 16,777,216 retain their exact source row.
 
 The Rust writer can split the COPC hierarchy into many small pages at the end of a block. When the decoder asks for a page within the final 64 KiB and beyond the initial 64 KiB, the importer reads from that position to the end once. Later requests inside that range get independent copies so a worker can take ownership of a page. The same HTTP 206 and length checks apply to this combined read.
 

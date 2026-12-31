@@ -72,18 +72,22 @@ async function readBounded(response: Response, max: number, signal: AbortSignal)
     throw Error('Missing or oversized response for the COPC index or byte range.')
   }
   const reader = response.body.getReader()
+  const stop = () => void reader.cancel().catch(() => {})
+  signal.addEventListener('abort', stop, { once: true })
   const chunks: Uint8Array[] = []
   let length = 0
   try {
     while (true) {
       signal.throwIfAborted()
       const { done, value } = await reader.read()
+      signal.throwIfAborted()
       if (done) break
       length += value.length
       if (length > max) throw Error('The COPC response exceeded the read limit.')
       chunks.push(value)
     }
   } finally {
+    signal.removeEventListener('abort', stop)
     await reader.cancel().catch(() => {})
     reader.releaseLock()
   }
@@ -177,32 +181,84 @@ export async function readRegion(source: RegionSource, fetch: FetchFn, signal: A
   return mapped(index, { base: new URL('.', url).href })
 }
 
-/** Require the same byte-range contract for the header, hierarchy and each compressed node. */
-function remoteSlices(url: string, size: number, fetch: FetchFn, signal: AbortSignal): LasSlices {
+/** Indexed files must match the declared size on every read. A standalone URL has no
+ * manifest and some older hosts allow ranges without exposing Content-Range to JS. */
+function remoteSlices(url: string, indexedSize: number | undefined, fetch: FetchFn, signal: AbortSignal): LasSlices {
+  let size = indexedSize
+  const indexed = indexedSize !== undefined
   return {
-    size,
+    get size() {
+      return size ?? Number.MAX_SAFE_INTEGER
+    },
     slice: (start, end) => ({
       arrayBuffer: async () => {
-        const last = Math.min(end, size) - 1
+        const last = Math.min(end, size ?? end) - 1
         if (start < 0 || last < start || last - start + 1 > COPC_INDEX_LIMITS.bytes)
           throw Error('Invalid COPC byte range.')
         signal.throwIfAborted()
-        const response = await fetch(url, { ...network, signal, headers: { Range: 'bytes=' + start + '-' + last } })
+        const response = await fetch(url, {
+          ...network,
+          redirect: indexed ? 'error' : 'follow',
+          signal,
+          headers: { Range: 'bytes=' + start + '-' + last },
+        })
+        const header = response.headers.get('Content-Range')
+        const match = header?.match(/^bytes (\d+)-(\d+)\/(\d+|\*)$/i)
+        const total = match && match[3] !== '*' ? Number(match[3]) : undefined
+        const limit = Math.min(end, size ?? total ?? end) - 1
         if (
           response.status !== 206 ||
-          response.redirected ||
-          response.headers.get('Content-Range') !== 'bytes ' + start + '-' + last + '/' + size
+          (indexed && (response.redirected || total !== indexedSize)) ||
+          (header !== null && (!match || Number(match[1]) !== start || Number(match[2]) !== limit)) ||
+          (total !== undefined &&
+            (!Number.isSafeInteger(total) || total <= start || (size !== undefined && total !== size)))
         ) {
           await response.body?.cancel()
           throw Error(
-            'COPC needs HTTP 206 byte ranges and an exposed, matching Content-Range header. Check CORS and file size.',
+            indexed
+              ? 'COPC needs HTTP 206 byte ranges and an exposed, matching Content-Range header. Check CORS and file size.'
+              : 'COPC needs HTTP 206 byte ranges. Check server range support and the file address.',
           )
         }
-        const bytes = await readBounded(response, last - start + 1, signal)
-        if (bytes.byteLength !== last - start + 1) throw Error('The server returned a truncated COPC range.')
+        const length = response.headers.get('Content-Length')
+        const bytes = await readBounded(response, limit - start + 1, signal)
+        // A direct file can be smaller than copc.js's first 64 KiB request.
+        const shortFile = start === 0 && header === null && !size && bytes.byteLength >= 375 && bytes.byteLength < end
+        if (
+          (length !== null && Number(length) !== bytes.byteLength) ||
+          (!shortFile && bytes.byteLength !== limit - start + 1)
+        )
+          throw Error('The server returned a truncated COPC range.')
+        size ??= shortFile ? bytes.byteLength : total
         return bytes
       },
     }),
+  }
+}
+
+/** Probe with the same first range as copc.js, then let the decoder reuse the prefix.
+ * Never let an ordinary URL bypass the bounded reader or trigger a full-download retry. */
+export async function directCopc(url: string, fetch: FetchFn, signal: AbortSignal): Promise<LasSlices> {
+  const source = remoteSlices(url, undefined, fetch, signal)
+  const prefix = await source.slice(0, 64 * 1024).arrayBuffer()
+  signal.throwIfAborted()
+  if (prefix.byteLength < 64 * 1024) {
+    // Even with hidden range headers, a short file must contain the point data
+    // and any LAS 1.4 extended metadata advertised in its public header.
+    const header = new DataView(prefix)
+    if (
+      prefix.byteLength < 375 ||
+      header.getUint32(96, true) >= prefix.byteLength ||
+      (header.getUint32(243, true) > 0 && header.getBigUint64(235, true) + 60n > BigInt(prefix.byteLength))
+    )
+      throw Error('The server returned a truncated COPC range.')
+  }
+  return {
+    get size() {
+      return source.size
+    },
+    slice: (start, end) =>
+      end <= prefix.byteLength ? { arrayBuffer: async () => prefix.slice(start, end) } : source.slice(start, end),
   }
 }
 

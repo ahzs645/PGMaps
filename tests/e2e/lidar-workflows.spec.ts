@@ -256,6 +256,38 @@ for (const stage of ['prefix', 'hierarchy', 'node'] as const) {
   })
 }
 
+test('requires ranges on a standalone COPC link and reuses the prefix when the server recovers', async ({ page }) => {
+  const errors = monitor(page)
+  const target = 'https://lidar.example.org/' + west + '?token=example'
+  const bytes = await readFile(resolve(dir, west))
+  const reads: (string | undefined)[] = []
+  let ranges = false
+  await page.route('https://lidar.example.org/**', async (route) => {
+    const request = route.request()
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'range' }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    expect(request.url()).toBe(target)
+    reads.push(request.headers().range)
+    if (!ranges) return route.fulfill({ status: 200, headers, body: 'No byte ranges' })
+    // This small file fits in the prefix. CORS permits the read but hides Content-Range.
+    return route.fulfill({
+      status: 206,
+      headers: { ...headers, 'content-range': 'bytes 0-' + (bytes.length - 1) + '/' + bytes.length },
+      body: bytes,
+    })
+  })
+  await page.goto('/dev/lidar/data/')
+  await page.getByLabel('Streaming COPC or EPT URL').fill(target, { timeout: 60000 })
+  await button(page, 'Connect stream').click()
+  await expect(page.getByText(/^COPC needs HTTP 206/)).toBeVisible({ timeout: 45000 })
+  expect(reads).toEqual(['bytes=0-65535'])
+  ranges = true
+  await button(page, 'Connect stream').click()
+  await expect(page.getByText(/272 loaded points/)).toBeVisible({ timeout: 45000 })
+  expect(reads).toEqual(['bytes=0-65535', 'bytes=0-65535'])
+  expect(errors).toEqual([])
+})
+
 test.describe('regional COPC on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
   test('keeps the panel open on failure and reveals the cloud when points arrive', async ({ page }) => {

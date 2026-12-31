@@ -3,6 +3,8 @@ import { COPC_INDEX_LIMITS } from '@pgmaps/geo-toolkit/point-clouds/copc-index'
 import { crsDefinition, projectedCrsDefinition } from '@/lib/geo/projectedCrs'
 import { lasWktCrs } from '@/lib/lidar/lasHeader'
 import type { LasSlices } from '@/lib/lidar/lasInspect'
+import type { FetchFn } from '@/lib/state/services'
+import { directCopc } from './regional'
 import type { PointSource } from './types'
 export const POINT_BUDGET = 750000
 
@@ -54,13 +56,14 @@ export async function loadPointSource(
   control: Pick<LidarControl, 'loadPointCloud' | 'loadPointCloudStreaming' | 'loadPointCloudEptStreaming'>,
   source: PointSource,
   signal = new AbortController().signal,
+  fetch: FetchFn = globalThis.fetch,
 ) {
   const options = { pointBudget: POINT_BUDGET, maxConcurrentRequests: 3 }
   if (source.kind === 'ept') return control.loadPointCloudEptStreaming(source.url!, options)
   if (source.kind === 'copc') {
-    const slices = source.file ?? source.remoteSlices?.(signal)
-    // The Vite adapter forwards getRange to copc.js for files and validated regional URLs.
-    const streaming = { ...options, horizontalProjection, getRange: slices ? copcGetter(slices, signal) : undefined }
+    const slices = source.file ?? source.remoteSlices?.(signal) ?? (await directCopc(source.url!, fetch, signal))
+    signal.throwIfAborted()
+    const streaming = { ...options, horizontalProjection, getRange: copcGetter(slices, signal) }
     return control.loadPointCloudStreaming(source.file ?? source.url!, streaming)
   }
   // GeoLibre only looks for WKT. Forward the same header CRS used by the chunked reader
