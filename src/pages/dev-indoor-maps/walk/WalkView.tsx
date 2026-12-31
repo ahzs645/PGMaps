@@ -2,23 +2,29 @@
  * Campus as someone who walks there sees it: `?view=walk`, with `at=lng,lat,bearing` for where. An engine draws it
  * where one can, and the view's own picture does until then and everywhere else (`docs/engine-live-scenes.md`).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Images, Settings2 } from 'lucide-react'
+import { ArrowLeft, Dices, Images, MapPinned, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConditionsFields, useNow, useStoredConditions } from '@/components/ui/light-conditions'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RendererChoiceField, useStoredEnginePreference } from '@/components/ui/renderer-choice'
-import { SelectField } from '@/components/ui/form-field'
+import { CheckboxField } from '@/components/ui/form-field'
 import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { resolveLight, type ResolvedLight } from '@/lib/engines/conditions'
+import { useRead } from '@/lib/state/web/hooks'
+import { buildingShapes } from '../campusSite'
 import { server } from '../photos/photoServer'
 import { spotText } from '../photos/sight'
-import { readSpot, spotAddress, spots, type Spot } from './address'
+import { floorOnMapAtom, floorOnMapIdle } from '../state/storeyPlan'
+import { campusSiteAtom } from '../state/web'
+import { useKeptSwitch } from '../useKeptSwitch'
+import { floors, readSpot, spotAddress, type Spot } from './address'
 import { aimed, firstHit } from './aim'
 import { listen, STICK } from './controls'
-import { seatShows } from './seats'
+import { MiniMap } from './MiniMap'
+import { hasSeats, seatShows } from './seats'
 import {
   WALK_CONDITIONS,
   WALK_CONDITIONS_KEY,
@@ -38,12 +44,15 @@ import { doorAhead, facing, waysNear } from './ways'
 import type { Indoors } from './indoor.worker'
 import type { IndoorWay } from './indoorWays'
 import { standsAt } from './storeys'
+import { chanceFloor, chanceOn, chanceOutdoors } from './teleport'
 import { drawnSpot } from './venueFrames'
 import type { Theatre } from '../hallFrames'
 import { storeyName, venueOf, type Storey } from '../mapFloors'
 import { TheatreSeats } from '../TheatreSeats'
 import { looking, standing, stepped, turned, type Looking, type Walker } from './walker'
 import type { World } from './world'
+
+const WalkMap = lazy(() => import('./WalkMap'))
 
 /** What draws the view. */
 interface Stage {
@@ -63,6 +72,8 @@ const lensOf = (box: HTMLElement) => (box.clientWidth < box.clientHeight ? 78 : 
 const CLICK = 5
 /** A still picture is drawn again this often, milliseconds, for what an engine has loaded since. */
 const STILL = 500
+/** Whether the corner has a map. */
+const CORNER_KEY = 'pgmaps-campus-walk-map'
 const PLACE = { lng: -122.814, lat: 53.8925 }
 
 /** Someone set down at a spot, on the ground there and not on a roof. */
@@ -311,16 +322,22 @@ export default function WalkView() {
     }
   }, [world, feet, plan])
 
+  /** Where the walker is at this moment, as the address has it. */
+  const where = useCallback((): Spot | undefined => {
+    const at = walker.current
+    if (!at) return
+    const [lng, lat] = placeOf(at.foot[0], at.foot[2])
+    const floor = here.current.rooms?.floor
+    const up = floor && at.foot[1] - slabAt(floor, at.foot[0], at.foot[2])
+    return { lng, lat, bearing: at.bearing, floor, up }
+  }, [])
   // The address follows the walker once they stand still, for a link to what is seen.
   useEffect(() => {
     let told = ''
     const timer = window.setInterval(() => {
-      const at = walker.current
+      const at = where()
       if (!at) return
-      const [lng, lat] = placeOf(at.foot[0], at.foot[2])
-      const floor = here.current.rooms?.floor
-      const up = floor && at.foot[1] - slabAt(floor, at.foot[0], at.foot[2])
-      const address = spotAddress({ lng, lat, bearing: at.bearing, floor, up })
+      const address = spotAddress(at)
       if (address === told) return
       const moved = told !== ''
       told = address
@@ -335,7 +352,7 @@ export default function WalkView() {
         )
     }, 1500)
     return () => window.clearInterval(timer)
-  }, [setParams])
+  }, [setParams, where])
 
   // What can be done from here is looked for a few times a second, and Enter does the first of it.
   const nearest = useRef<IndoorWay>(undefined)
@@ -386,16 +403,48 @@ export default function WalkView() {
     })
   }
   const go = useCallback(
-    (id: string) => {
-      const spot = spots.find((one) => one.id === id)
-      if (spot?.floor) setGoing({ floor: spot.floor, spot })
-      else if (spot) goOutside((feet, world) => setDown(spot, world, feet))
+    (spot: Spot) => {
+      if (spot.floor) setGoing({ floor: spot.floor, spot })
+      else goOutside((feet, world) => setDown(spot, world, feet))
     },
     [goOutside],
   )
+  /** The floor that chance picked, until its rooms are known and there is a place on it. */
+  const [chance, setChance] = useState<Storey>()
+  const { data: site } = useRead(campusSiteAtom)
+  const { data: rooms, error: noRooms } = useRead(chance ? floorOnMapAtom(chance) : floorOnMapIdle)
+  const chanceOutside = useCallback(() => {
+    const at = site && chanceOutdoors(buildingShapes(site), Math.random)
+    if (at) go(at)
+  }, [site, go])
+  useEffect(() => {
+    if (!chance || (!rooms && !noRooms)) return
+    const at = rooms && chanceOn(rooms, Math.random)
+    setChance(undefined)
+    if (at) go({ ...at, floor: chance })
+    else chanceOutside()
+  }, [chance, rooms, noRooms, go, chanceOutside])
+  const goAnywhere = () => {
+    const floor = chanceFloor(floors, Math.random)
+    if (floor) setChance(floor)
+    else chanceOutside()
+  }
+  /** The map is open, from here. */
+  const [mapped, setMapped] = useState<Spot>()
+  const openMap = useCallback(() => setMapped(where()), [where])
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'm' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.target instanceof Element && event.target.closest('input, select, textarea, [role="dialog"]')) return
+      openMap()
+    }
+    window.addEventListener('keydown', press)
+    return () => window.removeEventListener('keydown', press)
+  }, [openMap])
+  const [corner, setCorner] = useKeptSwitch(CORNER_KEY, true)
   const touch = useMemo(() => window.matchMedia('(pointer: coarse)').matches, [])
   const trouble = answer && 'error' in answer ? answer.error : undefined
-  const opening = going && going.floor !== inside && !shutOut
+  const opening = !!going && going.floor !== inside && !shutOut
 
   return (
     <div
@@ -431,6 +480,19 @@ export default function WalkView() {
         >
           <ArrowLeft /> Map
         </Button>
+        <Button variant="secondary" disabled={!drawnBy} onClick={openMap}>
+          <MapPinned /> Go to
+        </Button>
+        <Button
+          variant="secondary"
+          size="icon"
+          aria-label="Go to a random spot"
+          title="Go to a random spot"
+          disabled={!drawnBy || !!chance || opening}
+          onClick={goAnywhere}
+        >
+          <Dices />
+        </Button>
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="secondary">
@@ -441,15 +503,8 @@ export default function WalkView() {
             align="start"
             className="max-h-[var(--radix-popover-content-available-height)] w-80 space-y-3 overflow-y-auto"
           >
-            <SelectField label="Go to" value="" onValueChange={go}>
-              <option value="">Choose a place</option>
-              {spots.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </SelectField>
-            {inside && indoors?.parts.some(({ id }) => id === 'seats') && (
+            <CheckboxField label="Map in the corner" checked={corner} onCheckedChange={setCorner} />
+            {inside && indoors && hasSeats(indoors.parts) && (
               <TheatreSeats
                 value={theatre}
                 onChange={(next) => {
@@ -537,10 +592,23 @@ export default function WalkView() {
       >
         <div ref={knob} className="size-12 rounded-full bg-white/80 shadow" />
       </div>
+      {drawnBy && corner && <MiniMap where={where} floor={inside} onOpen={openMap} />}
+      {mapped && (
+        <Suspense fallback={null}>
+          <WalkMap
+            here={mapped}
+            onClose={() => setMapped(undefined)}
+            onGo={(spot) => {
+              setMapped(undefined)
+              go(spot)
+            }}
+          />
+        </Suspense>
+      )}
       {drawnBy && !touch && (
         <p className="pointer-events-none absolute bottom-3 left-3 rounded bg-black/50 px-2 py-1 text-xs text-white">
           Drag to look. W A S D or arrows to walk, Shift to run. Walk into a door to go through it. Enter for stairs
-          beside you.
+          beside you. M for the map.
         </p>
       )}
     </div>

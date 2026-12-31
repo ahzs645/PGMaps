@@ -29,11 +29,14 @@ describe('the light on the model beside a photo', () => {
 
   it('reads kept settings whatever is wrong with them', () => {
     expect(readModelSettings(null)).toEqual(MODEL_SETTINGS)
-    expect(readModelSettings({ light: 'moon', conditions: 4, detailed: 'yes' })).toEqual(MODEL_SETTINGS)
-    expect(readModelSettings({ light: 'photo', detailed: true })).toEqual({
+    expect(readModelSettings({ light: 'moon', conditions: 4, detailed: 'yes', theatre: 'flat' })).toEqual(
+      MODEL_SETTINGS,
+    )
+    expect(readModelSettings({ light: 'photo', detailed: true, theatre: 'steps' })).toEqual({
       ...MODEL_SETTINGS,
       light: 'photo',
       detailed: true,
+      theatre: 'steps',
     })
   })
 })

@@ -2,7 +2,8 @@
  * Draws the tall halls (`hallFrames.ts`) in the floor's own depth. Loaded with `indoorMaterials.ts`.
  *
  * A hall must not hide the floor. Its near side, seen from behind, is cut as low as the drawing's own walls, and so is
- * all of it from far away, straight from above or with the map's middle elsewhere. It rises as the map comes to it.
+ * all of it from far away, straight from above or with the map's middle elsewhere. It rises as the map comes to it,
+ * but for one with a `mapTop`, which is cut there from everywhere.
  */
 import { fromHall, hallFaces, raisedWalls, toHall, type Hall } from './hallFrames'
 import { floorVertex, type FloorLook, type FloorView } from './floorMesh'
@@ -26,6 +27,17 @@ const CLOSE = 19.35
 const step = (from: number, to: number, value: number) => {
   const x = Math.min(1, Math.max(0, (value - from) / (to - from)))
   return x * x * (3 - 2 * x)
+}
+
+/**
+ * Where a hall is cut as it lies low and once it has risen, over the sea. `foot` is the open floor's height, `zero` that
+ * of Floor 1 for it, and `top` how high the hall is.
+ */
+export function hallCuts({ mapTop }: Pick<Hall, 'mapTop'>, foot: number, zero: number, top: number) {
+  const low = foot + CUT
+  if (mapTop === undefined) return { low, top: zero + top + 0.5 }
+  const cut = Math.max(low, zero + mapTop)
+  return { low: cut, top: cut }
 }
 
 /** How much of a hall stands, from 0 to 1. `lean` is 0 for a view straight down. */
@@ -99,7 +111,15 @@ export function* hallMeshSteps(
   const plain = new Uint8Array(bytes)
   const extent: number[] = []
   let write = 0
-  const ranges: { hall: Hall; start: number; glass: number; end: number; top: number; middle: number[] }[] = []
+  const ranges: {
+    hall: Hall
+    start: number
+    glass: number
+    end: number
+    low: number
+    top: number
+    middle: number[]
+  }[] = []
   for (const { hall, shift, faces } of pieces) {
     const put = ([t, u, h]: readonly number[]) => frame.put(...fromHall(hall, t, u), ground.floor1 + shift + h)
     const turn = (n: readonly number[]) => {
@@ -144,7 +164,7 @@ export function* hallMeshSteps(
       start,
       glass: glass < 0 ? write : glass,
       end: write,
-      top: ground.floor1 + shift + top + 0.5,
+      ...hallCuts(hall, footOf(hall), ground.floor1 + shift, top),
       middle: put([(t0 + t1) / 2, (u0 + u1) / 2, footOf(hall) - ground.floor1 - shift]),
     })
   }
@@ -238,7 +258,7 @@ export function* hallMeshSteps(
             if (end <= start || (shows && !shows.includes(theatre))) return
             gl.uniform2f(uniforms.from, rises[k].from[0], rises[k].from[1])
             gl.uniform1f(uniforms.rise, rises[k].rise)
-            gl.uniform1f(uniforms.low, footOf(ranges[k].hall) + CUT)
+            gl.uniform1f(uniforms.low, ranges[k].low)
             gl.uniform1f(uniforms.high, ranges[k].top)
             gl.drawArrays(gl.TRIANGLES, start, end - start)
           }

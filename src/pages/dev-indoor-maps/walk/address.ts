@@ -29,8 +29,8 @@ export const spots: readonly (Spot & { id: string; name: string })[] = [
   { id: 'hall-03', name: 'Building 03 atrium, inside', lng: -122.813172, lat: 53.891762, bearing: 165, floor: '2' },
 ]
 
-const floors: readonly string[] = ['B', '1', '2', '3', '4', '11-1', '11-2', '14-1', '14-2', '14-3'] satisfies Storey[]
-const isFloor = (text: string | undefined): text is Storey => floors.includes(text ?? '')
+export const floors: readonly Storey[] = ['B', '1', '2', '3', '4', '11-1', '11-2', '14-1', '14-2', '14-3']
+const isFloor = (text: string | undefined): text is Storey => (floors as readonly string[]).includes(text ?? '')
 
 /** `at=lng,lat,bearing`, and `,floor` for one indoors with `,up` for one who stands higher or lower than it. Anything else opens at the first of `spots`. */
 export function readSpot(at: string | null): Spot {

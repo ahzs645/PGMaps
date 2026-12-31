@@ -465,7 +465,14 @@ export function BesideModel({
     return () => nowInUse(undefined)
   }, [picture, indoors, outdoorLines, inside, light])
   const scene: PhotoScene = {
-    view: pose && picture ? <ModelView {...{ picture, engine, pose, indoors, light }} month={monthOf(photo)} /> : null,
+    view:
+      pose && picture ? (
+        <ModelView
+          {...{ picture, engine, pose, indoors, light }}
+          theatre={view.settings.theatre}
+          month={monthOf(photo)}
+        />
+      ) : null,
     live: !!pano && !lining,
     camera: pose,
     turn: pano || !locked ? turn : undefined,
@@ -574,6 +581,7 @@ export function BesideModel({
           model={view}
           time={photo.time}
           indoors={!!floor}
+          rooms={indoors}
           trouble={engineTrouble}
           className={inPane ? 'max-md:hidden' : undefined}
         />
