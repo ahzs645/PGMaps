@@ -37,6 +37,44 @@ async function dragCorner(page: Page, button: Locator, dx: number, dy: number, t
   }
 }
 
+test('a resized desktop plan keeps its scale, credits and expanded legend apart', async ({ page }, info) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 1512, height: 982 })
+  await openWorkspace(page, 'Ribbon')
+  const map = page.getByTestId('road-plan-view')
+  const grip = page.getByRole('button', { name: 'Resize plan panel', exact: true })
+  const scale = map.locator('[data-map-scale]')
+  const credits = map.locator('.maplibregl-ctrl-attrib')
+  const button = credits.locator('.maplibregl-ctrl-attrib-button')
+  const text = credits.locator('.maplibregl-ctrl-attrib-inner')
+  const legend = map.locator('.road-map-legend')
+  const initial = (await map.boundingBox())!
+  await dragCorner(page, grip, 320 - initial.width, 240 - initial.height, false)
+  await expect.poll(async () => Math.abs((await map.boundingBox())!.width - 320)).toBeLessThan(2)
+  await legend.getByRole('button', { name: 'Expand legend' }).click()
+  // Moving the credits to the right makes room for the readout, which in turn lifts the scale.
+  await expect(map.locator('.pgmaps-map-status-ctrl')).toBeVisible()
+  await expect
+    .poll(async () => {
+      const bar = (await scale.boundingBox())!
+      const info = (await credits.boundingBox())!
+      const panel = (await legend.boundingBox())!
+      return bar.y < info.y && panel.y + panel.height + 8 <= bar.y && bar.x + bar.width < info.x
+    })
+    .toBe(true)
+  await map.screenshot({ path: info.outputPath('resized-legend.png') })
+  await legend.getByRole('button', { name: 'Collapse legend' }).click()
+  await button.click()
+  await expect(text).toBeVisible()
+  const panel = (await map.boundingBox())!
+  const box = (await text.boundingBox())!
+  expect(box.x).toBeGreaterThan(panel.x)
+  expect(box.x + box.width).toBeLessThan(panel.x + panel.width)
+  expect(box.y + box.height).toBeLessThan((await scale.boundingBox())!.y)
+  await button.click()
+  await expect(text).toBeHidden()
+})
+
 for (const width of [1440, 390]) {
   test.describe(`Guided panels at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 }, hasTouch: width === 390 })

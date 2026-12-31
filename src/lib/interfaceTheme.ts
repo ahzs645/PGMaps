@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { createContext, useContext, useSyncExternalStore } from 'react'
 import { hsl, interpolateRgb } from 'd3'
 import { normalizeHexColor } from '@/components/ui/color-field'
 import { paletteContrast } from '@/lib/paletteScale'
@@ -16,7 +16,7 @@ export const themeRoles = [
   ['border', 'Border'],
 ] as const
 export type ThemeRole = (typeof themeRoles)[number][0]
-type Palette = Partial<Record<ThemeRole, string>>
+type Palette = Partial<Record<ThemeRole | 'text' | 'mutedText', string>>
 export type InterfaceTheme = Record<ThemeMode, Palette> & { radius: number | null }
 
 const storageKey = 'pgmaps-interface-colours-v1'
@@ -150,9 +150,19 @@ function paletteVariables(palette: Palette, mode: ThemeMode) {
     // `muted-foreground` is the hint-text grey, not text on a muted fill: deriving it as black or
     // white from the muted colour turned every hint and caption full strength. It keeps its default.
     if (role !== 'border' && role !== 'muted') {
-      const foreground = paletteContrast('#000000', colour) >= paletteContrast('#ffffff', colour) ? 0 : 100
-      variables[role === 'background' ? 'foreground' : `${role}-foreground`] = `0 0% ${foreground}%`
+      const foreground = role === 'background' ? 'foreground' : `${role}-foreground`
+      if (palette.text && role !== 'primary') {
+        const ink = hsl(palette.text)
+        variables[foreground] = triplet(ink.h, ink.s, ink.l)
+      } else {
+        variables[foreground] =
+          paletteContrast('#000000', colour) >= paletteContrast('#ffffff', colour) ? '0 0% 0%' : '0 0% 100%'
+      }
     }
+  }
+  if (palette.mutedText) {
+    const ink = hsl(palette.mutedText)
+    variables['muted-foreground'] = triplet(ink.h, ink.s, ink.l)
   }
   // A dialog takes the popover colour (or the card's). Its boxes and the tracks on them step away
   // from it in the surface's own hue: lighter on a dark surface, a faint well on a light one.
@@ -345,6 +355,7 @@ function applyInterfaceTheme(theme: InterfaceTheme) {
 }
 
 const themeListeners = new Set<() => void>()
+export const InterfaceThemeScope = createContext(false)
 
 /**
  * Whether an Appearance theme with colours is applied. For a part that should take the theme's
@@ -353,7 +364,8 @@ const themeListeners = new Set<() => void>()
  * the palette ramps (`paletteRamps`).
  */
 export function useInterfaceThemeApplied() {
-  return useSyncExternalStore(
+  const scoped = useContext(InterfaceThemeScope)
+  const site = useSyncExternalStore(
     (listener) => {
       themeListeners.add(listener)
       return () => themeListeners.delete(listener)
@@ -361,6 +373,7 @@ export function useInterfaceThemeApplied() {
     () => document.documentElement.hasAttribute('data-interface-theme'),
     () => false,
   )
+  return scoped || site
 }
 
 /** Whether a theme sets any colour; a radius alone changes no surface. */

@@ -23,7 +23,7 @@ const viewports = [
   { width: 320, height: 568 },
 ]
 
-async function prepare(page: Page) {
+async function prepare(page: Page, attribution = 'Map attribution test') {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
@@ -34,7 +34,7 @@ async function prepare(page: Page) {
           attribution: {
             type: 'geojson',
             data: { type: 'FeatureCollection', features: [] },
-            attribution: 'Map attribution test',
+            attribution,
           },
         },
         layers: [{ id: 'attribution', type: 'circle', source: 'attribution' }],
@@ -335,12 +335,18 @@ test('short workspace keeps controls internally scrollable, reaches all engineer
 test('map legend and scale stay bottom aligned and map buttons share the settings button size', async ({
   page,
 }, info) => {
-  const errors = await prepare(page)
+  const errors = await prepare(
+    page,
+    'CanElevation HRDEM relief (1–2 m source) · Open Government Licence – Canada | Terrain tiles (AWS Open Data · SRTM/CDEM) | ' +
+      '<a href="https://example.org/licence">Map attribution test</a> ' +
+      'X'.repeat(80),
+  )
   const legend = page.getByTestId('road-terrain-legend').locator('.road-map-legend')
   const map = page.getByTestId('road-plan-view')
   for (const viewport of [
     { width: 1512, height: 982 },
     { width: 390, height: 844 },
+    { width: 320, height: 568 },
     { width: 667, height: 375 },
   ]) {
     await page.setViewportSize(viewport)
@@ -365,14 +371,20 @@ test('map legend and scale stay bottom aligned and map buttons share the setting
           const bounds = (await map.boundingBox())!
           const panel = (await legend.boundingBox())!
           const scale = (await map.locator('[data-map-scale]').boundingBox())!
+          const credits = (await map.locator('.maplibregl-ctrl-attrib').boundingBox())!
           // The scale stands on the map's bottom-left stack (the status bar), as all bottom-left chrome does.
           const stack = await map
             .locator('.geo-map')
             .evaluate(
               (el) => parseFloat(getComputedStyle(el).getPropertyValue('--map-bottom-left-controls-height')) || 0,
             )
+          // A wide expanded legend can run out of room for the credits on the left.
+          // It then clears both credits and scale. The collapsed legend always shares the credits' row.
+          const beside = Math.abs(credits.x + credits.width + 8 - panel.x) <= 2
+          const panelBottom = beside ? bounds.y + bounds.height : credits.y - stack
           return {
-            bottom: Math.abs(bounds.y + bounds.height - panel.y - panel.height - 8) <= 2,
+            bottom: (beside || expanded) && Math.abs(panelBottom - panel.y - panel.height - 8) <= 2,
+            creditsBottom: Math.abs(bounds.y + bounds.height - credits.y - credits.height - 8) <= 2,
             right: Math.abs(bounds.x + bounds.width - panel.x - panel.width - 8) <= 2,
             scaleBottom: Math.abs(bounds.y + bounds.height - stack - scale.y - scale.height - 8) <= 2,
             scaleLeft: Math.abs(scale.x - bounds.x - 8) <= 2,
@@ -383,24 +395,49 @@ test('map legend and scale stay bottom aligned and map buttons share the setting
               panel.y + panel.height <= bounds.y + bounds.height + 1,
           }
         })
-        .toEqual({ bottom: true, right: true, scaleBottom: true, scaleLeft: true, within: true })
+        .toEqual({ bottom: true, creditsBottom: true, right: true, scaleBottom: true, scaleLeft: true, within: true })
       await expectContained(page)
       await page.screenshot({
         path: info.outputPath(`legend-${viewport.width}x${viewport.height}-${expanded ? 'expanded' : 'collapsed'}.png`),
       })
     }
     await legend.getByRole('button', { name: 'Collapse legend', exact: true }).click()
-    const attribution = map.locator('.maplibregl-ctrl-attrib-button')
-    const credit = map.getByText('Map attribution test')
-    await expect(attribution).toBeVisible()
-    const attributionBox = (await attribution.boundingBox())!
-    const scaleBox = (await map.locator('[data-map-scale]').boundingBox())!
-    expect(attributionBox.y + attributionBox.height).toBeLessThanOrEqual(scaleBox.y)
-    if (await credit.isVisible()) await attribution.click()
+    const control = map.locator('.maplibregl-ctrl-attrib')
+    const button = control.locator('.maplibregl-ctrl-attrib-button')
+    const credit = control.locator('.maplibregl-ctrl-attrib-inner')
+    await expect(button).toBeVisible()
     await expect(credit).toBeHidden()
-    await attribution.click()
+    await expect
+      .poll(async () => {
+        const panel = (await legend.boundingBox())!
+        const box = (await control.boundingBox())!
+        return Math.max(
+          Math.abs(panel.x - box.x - box.width - 8),
+          Math.abs(panel.y - box.y),
+          Math.abs(panel.height - box.height),
+        )
+      })
+      .toBeLessThanOrEqual(1)
+    const folded = await button.boundingBox()
+    await button.click()
     await expect(credit).toBeVisible()
-    await attribution.click()
+    await expect(credit.getByRole('link', { name: 'Map attribution test' })).toHaveAttribute(
+      'href',
+      'https://example.org/licence',
+    )
+    expect(await button.boundingBox()).toEqual(folded)
+    const bounds = (await map.boundingBox())!
+    const box = (await credit.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(bounds.x)
+    expect(box.y).toBeGreaterThanOrEqual(bounds.y)
+    expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(folded!.y)
+    expect(box.width).toBeLessThanOrEqual(416)
+    expect(await credit.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
+    expect(await credit.evaluate((node) => node.scrollHeight)).toBeGreaterThan(40)
+    await map.screenshot({ path: info.outputPath(`credits-${viewport.width}x${viewport.height}.png`) })
+    await button.press('Enter')
+    await expect(credit).toBeHidden()
   }
   expect(errors).toEqual([])
 })

@@ -78,6 +78,12 @@ Set `VITE_ROAD_DESIGN_THEME_PRESET=Coast` in the build environment to use Coast 
 a saved Appearance theme and as the target of **Reset theme**. The value matches an Appearance
 preset name. If it is unset or unrecognized, the default is **PGMaps default**.
 
+The standalone designer also supports [workspace theme links](../workspace-interfaces.md#load-a-theme-from-a-page-link).
+In **Switch workspace**, load the Arcer page URL, or append
+`?interface=ribbon&workspaceTheme=https%3A%2F%2Fprojects.ahmadjalil.com%2Farcer%2F` to this deployment's
+designer address for the ArcGIS Pro desktop preview. **Keep for this tool** saves it on this origin.
+**Use site theme** restores Appearance or the deployment's default preset.
+
 PGMaps itself sets none of these, so `src/pages/dev-forestry-roads/deployment.ts` falls back to
 PGMaps' own addresses (`/dev/forestry/road-design`, `/dev/forestry/block-sheets`). A page reads a
 deployment's address from `deployment.ts`, never a literal.
