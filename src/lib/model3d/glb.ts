@@ -1,7 +1,7 @@
 /**
  * Binary glTF 2.0 (`.glb`) from a `Model3d`: one node per part (named, its attributes in `extras`)
  * under a root node named after the model, which carries the origin, the frame and the notes in
- * `extras`, as does the glTF root. One material per colour and sidedness, colours in linear light
+ * `extras`, as does the glTF root. One material per colour, opacity and sidedness, colours in linear light
  * as glTF requires. Positions are written Y up (glTF's frame), in metres. A part with a `texture`
  * gets a material of its own with the picture inside the file; without one the bytes are as if
  * pictures did not exist.
@@ -122,17 +122,25 @@ export function writeGlb(model: Model3d): Uint8Array {
   const images: Record<string, unknown>[] = []
   /** The material that draws a picture; parts sharing the picture's bytes share the image. */
   const pictures = new Map<Uint8Array, number>()
-  const pictureMaterial = ({ image, mime, unlit }: MeshTexture, doubleSided?: boolean): number => {
+  const pictureMaterial = ({ image, mime, unlit, tint, useAlpha }: MeshTexture, part: MeshPart): number => {
     let index = pictures.get(image)
     if (index === undefined) {
       index = images.length
       pictures.set(image, index)
       images.push({ bufferView: addView(image), mimeType: mime })
     }
+    const opacity = part.opacity ?? 1
+    const factor = tint ? part.color.map(srgbToLinear) : [1, 1, 1]
     materials.push({
       name: `picture_${materials.length + 1}`,
-      pbrMetallicRoughness: { baseColorTexture: { index }, metallicFactor: 0, roughnessFactor: 0.9 },
-      ...(doubleSided ? { doubleSided: true } : {}),
+      pbrMetallicRoughness: {
+        baseColorTexture: { index },
+        metallicFactor: 0,
+        roughnessFactor: 0.9,
+        ...(tint || opacity < 1 ? { baseColorFactor: [...factor, opacity] } : {}),
+      },
+      ...(useAlpha || opacity < 1 ? { alphaMode: 'BLEND' } : {}),
+      ...(part.doubleSided ? { doubleSided: true } : {}),
       ...(unlit ? { extensions: { [UNLIT]: {} } } : {}),
     })
     return materials.length - 1
@@ -150,14 +158,16 @@ export function writeGlb(model: Model3d): Uint8Array {
       type: 'SCALAR',
     })
     const linear = part.color.map(srgbToLinear)
-    const key = `${linear.map((c) => c.toFixed(4)).join(',')}|${part.doubleSided ? 2 : 1}`
-    let material = part.texture ? pictureMaterial(part.texture, part.doubleSided) : materialIndex.get(key)
+    const opacity = part.opacity ?? 1
+    const key = `${linear.map((c) => c.toFixed(4)).join(',')}|${part.doubleSided ? 2 : 1}|${opacity}`
+    let material = part.texture ? pictureMaterial(part.texture, part) : materialIndex.get(key)
     if (material === undefined) {
       material = materials.length
       materialIndex.set(key, material)
       materials.push({
         name: `colour_${material + 1}`,
-        pbrMetallicRoughness: { baseColorFactor: [...linear, 1], metallicFactor: 0, roughnessFactor: 0.9 },
+        pbrMetallicRoughness: { baseColorFactor: [...linear, opacity], metallicFactor: 0, roughnessFactor: 0.9 },
+        ...(opacity < 1 ? { alphaMode: 'BLEND' } : {}),
         ...(part.doubleSided ? { doubleSided: true } : {}),
       })
     }

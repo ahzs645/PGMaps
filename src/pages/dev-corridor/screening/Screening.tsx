@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { diagramForPoint } from '../shell/handoff'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUp, ArrowUpRight, CircleHelp, RotateCcw, SlidersHorizontal, Sun, Wind } from 'lucide-react'
 import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from '../shell/CorridorShell'
@@ -20,7 +21,18 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useRead } from '@/lib/state/web/hooks'
 import { gridRead } from './state/web'
-import { ANY_SLOPE, defaults, fromLngLat, km2, screen, share, type Grid, type Limits, type Result } from './model'
+import {
+  ANY_SLOPE,
+  centre,
+  defaults,
+  fromLngLat,
+  km2,
+  screen,
+  share,
+  type Grid,
+  type Limits,
+  type Result,
+} from './model'
 import { settings, patch, type Settings } from './route'
 import { Board } from './Board'
 import { Story, Steps, Cell, Legend } from './Story'
@@ -215,7 +227,14 @@ function Explore({ grid }: { grid: Grid }) {
   return (
     <main ref={page} className="bc-screen" data-testid="bc-screening">
       <CorridorHeader>
-        <CorridorViewMenu view="screening" />
+        <CorridorViewMenu
+          view="screening"
+          linkFor={(view) =>
+            view === 'diagram' && cell !== null
+              ? diagramForPoint(centre(grid, cell), cell === pg ? 'Prince George' : 'Screening cell', 500)
+              : undefined
+          }
+        />
         <Link to="?view=energy" className="bc-link">
           Energy atlas
           <ArrowUpRight size={14} />

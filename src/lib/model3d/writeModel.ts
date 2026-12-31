@@ -37,14 +37,14 @@ export const MODEL_FORMATS: Record<ModelFormat, { extension: string; mime: strin
   stl: { extension: '.stl', mime: 'model/stl', label: 'STL (.stl)' },
 }
 
-const FORMAT_NOTES: Record<ModelFormat, string> = {
-  glb: 'glTF: Y up, metres; each part a named node with its attributes in extras, the origin and these notes in the root extras.',
-  obj: 'OBJ: Y up, metres; each part a named object, colours in the .mtl that must stay beside the .obj; attributes and notes are comments only.',
-  stl: 'STL: Z up, metres; one mesh with no colours, names or attributes; the origin is in the header only as far as 80 characters allow.',
+function formatNote(format: ModelFormat, { printScale, upAxis }: StlOptions) {
+  if (format === 'glb')
+    return 'The glTF model uses Y up and metres. Each part is a named node with attributes in extras. The root extras include the origin and these notes.'
+  if (format === 'obj')
+    return `The OBJ uses ${upAxis ?? 'Y'} up and metres. Each part is a named object. Keep the .mtl beside the .obj for colours. Attributes and notes appear as comments.`
+  const units = printScale ? `millimetres of a print at 1:${printScale.toLocaleString('en-CA')}` : 'metres'
+  return `The STL uses ${upAxis ?? 'Z'} up and ${units}. It contains one mesh with no colours, names or attributes. The origin may be shortened to fit the 80-byte header.`
 }
-
-const stlPrintNote = (scale: number) =>
-  `STL: Z up, millimetres of a print at 1:${scale.toLocaleString('en-CA')}; one mesh with no colours, names or attributes.`
 
 /**
  * Writes a model in one format. `fileBase` names the files (default: the model's name, made safe).
@@ -54,7 +54,7 @@ export function writeModel(
   model: Model3d,
   format: ModelFormat,
   fileBase = fileBaseName(model.name),
-  { printScale }: StlOptions = {},
+  options: StlOptions = {},
 ): ModelExport {
   const { extension, mime } = MODEL_FORMATS[format]
   const base = fileBaseName(fileBase)
@@ -62,7 +62,7 @@ export function writeModel(
   const notes = [
     ...model.notes,
     originDescription(model.origin),
-    format === 'stl' && printScale ? stlPrintNote(printScale) : FORMAT_NOTES[format],
+    formatNote(format, options),
     ...(format === 'glb' ? [] : pictureNotes(parts)),
     ...(empty.length ? [`Left out with no triangles: ${empty.join(', ')}.`] : []),
   ]
@@ -71,9 +71,9 @@ export function writeModel(
     format === 'glb'
       ? [{ name: `${base}.glb`, bytes: writeGlb(model), mime }]
       : format === 'stl'
-        ? [{ name: `${base}.stl`, bytes: writeStl(model, { printScale }), mime }]
+        ? [{ name: `${base}.stl`, bytes: writeStl(model, options), mime }]
         : (() => {
-            const { obj, mtl } = writeObj(model, `${base}.mtl`)
+            const { obj, mtl } = writeObj(model, `${base}.mtl`, options.upAxis)
             return [
               { name: `${base}.obj`, bytes: encoder.encode(obj), mime },
               { name: `${base}.mtl`, bytes: encoder.encode(mtl), mime: 'model/mtl' },

@@ -99,6 +99,7 @@ const spaRoutes = [
   'dev/gov',
   'dev/gov/air',
   'dev/corridor',
+  'dev/site-diagram',
   'dev/mmgis',
   'dev/cloudburst',
   'dev/sentinel-lab',

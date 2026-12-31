@@ -13,8 +13,32 @@ import {
   passes,
   area,
   fireId,
+  observationDiagram,
+  spanCenter,
 } from './observationData'
+import { readPoint } from './shell/handoff'
 import type { Point } from './scenario'
+
+it('frames each selected survey or pass independently of the later perimeter and the simulation clock', () => {
+  for (const [i] of spans.entries()) {
+    const params = new URLSearchParams(observationDiagram('lidar', i).split('?')[1])
+    expect(params.get('view')).toBe('diagram')
+    expect(params.get('radius')).toBe('150')
+    expect(params.get('terrain')).toBe('1')
+    expect(params.get('day')).toBe('2021-07-29')
+    expect(distanceKm(readPoint(params)!, spanCenter(i))).toBeLessThan(0.0001)
+  }
+  for (const [i, pass] of passes.entries()) {
+    const params = new URLSearchParams(observationDiagram('fire', i).split('?')[1])
+    expect(params.get('name')).toContain('Pass ' + (i + 1))
+    expect(params.get('radius')).toBe('1200')
+    expect(params.get('day')).toBe(pass.time.slice(0, 10))
+    expect(params.has('minute')).toBe(false)
+    const centre = readPoint(params)!
+    for (const axis of [0, 1])
+      expect(centre[axis]).toBeCloseTo(pass.points.reduce((n, p) => n + p[axis], 0) / pass.points.length, 5)
+  }
+})
 
 describe('LidarBC sample', () => {
   it('resolves five distinct candidate poles and adjacent spans in metres', () => {

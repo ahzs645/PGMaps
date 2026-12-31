@@ -14,7 +14,7 @@
  *
  * No DOM or network access.
  */
-import { checkPart, drawableParts, originDescription, pictureNotes, yUp, type Model3d } from './model'
+import { checkPart, drawableParts, originDescription, pictureNotes, orient, type Model3d, type UpAxis } from './model'
 
 /** A name OBJ keeps whole: whitespace would end the statement and `#` start a comment. */
 export function objName(name: string): string {
@@ -35,41 +35,47 @@ const comment = (text: string) => `# ${text.replace(/[\r\n]+/g, ' ')}`
  * The `.obj` and `.mtl` texts of a model. `mtlFileName` is what the `.obj` names in `mtllib`, so it
  * must be the name the `.mtl` is saved under. Throws when no part has a triangle.
  */
-export function writeObj(model: Model3d, mtlFileName: string): { obj: string; mtl: string } {
+export function writeObj(model: Model3d, mtlFileName: string, upAxis: UpAxis = 'Y'): { obj: string; mtl: string } {
   const { parts, empty } = drawableParts(model)
   if (!parts.length) throw Error(`${model.name} has no triangles to write.`)
   for (const part of parts) checkPart(part)
 
   const lines = [
     comment(model.name),
-    comment('Exported by PGMaps. Units: metres, Y up (x east, y up, z south).'),
+    comment(
+      upAxis === 'Z'
+        ? 'Exported by PGMaps. Units: metres, Z up (x east, y north, z up).'
+        : 'Exported by PGMaps. Units: metres, Y up (x east, y up, z south).',
+    ),
     comment(originDescription(model.origin)),
     ...model.notes.map(comment),
     ...(empty.length ? [comment(`Left out with no triangles: ${empty.join(', ')}.`)] : []),
     ...pictureNotes(parts).map(comment),
     `mtllib ${mtlFileName}`,
   ]
-  const materials = new Map<string, string>()
+  const materials = new Map<string, { name: string; rgb: string; opacity: string }>()
   let base = 1
   for (const part of parts) {
     const count = part.positions.length / 3
-    const key = part.color.map((c) => fixed(c, 4)).join(' ')
+    const rgb = part.color.map((c) => fixed(c, 4)).join(' ')
+    const opacity = String(Number(fixed(part.opacity ?? 1, 4)))
+    const key = rgb + ' ' + opacity
     let material = materials.get(key)
     if (!material) {
-      material = `colour_${materials.size + 1}`
+      material = { name: `colour_${materials.size + 1}`, rgb, opacity }
       materials.set(key, material)
     }
     lines.push(`o ${objName(part.name)}`)
     for (const [k, v] of Object.entries(part.attributes ?? {})) lines.push(comment(`${k}: ${String(v)}`))
-    lines.push(`usemtl ${material}`)
+    lines.push(`usemtl ${material.name}`)
     for (let i = 0; i < count; i++) {
-      const [x, y, z] = yUp(part.positions[i * 3], part.positions[i * 3 + 1], part.positions[i * 3 + 2])
+      const [x, y, z] = orient(upAxis, part.positions[i * 3], part.positions[i * 3 + 1], part.positions[i * 3 + 2])
       lines.push(`v ${fixed(x, 3)} ${fixed(y, 3)} ${fixed(z, 3)}`)
     }
     const normals = part.normals
     if (normals) {
       for (let i = 0; i < count; i++) {
-        const [x, y, z] = yUp(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2])
+        const [x, y, z] = orient(upAxis, normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2])
         lines.push(`vn ${fixed(x, 4)} ${fixed(y, 4)} ${fixed(z, 4)}`)
       }
       lines.push('s 1')
@@ -82,7 +88,7 @@ export function writeObj(model: Model3d, mtlFileName: string): { obj: string; mt
     base += count
   }
   const mtl = [comment(`Materials for ${model.name}. Colours are sRGB.`)]
-  for (const [rgb, name] of materials)
-    mtl.push(`newmtl ${name}`, 'Ka 0 0 0', `Kd ${rgb}`, 'Ks 0 0 0', 'd 1', 'illum 1', '')
+  for (const { rgb, name, opacity } of materials.values())
+    mtl.push(`newmtl ${name}`, 'Ka 0 0 0', `Kd ${rgb}`, 'Ks 0 0 0', `d ${opacity}`, 'illum 1', '')
   return { obj: `${lines.join('\n')}\n`, mtl: `${mtl.join('\n')}\n` }
 }

@@ -38,6 +38,8 @@ export interface PrecacheGroupSpec {
   id: string
   /** Matches the file name (without its folder) of each chunk the tool starts from. */
   roots: RegExp
+  /** A page router also needed to open the tool. Include its static imports and leave other views lazy. */
+  router?: RegExp
   /** Files from `public/` the tool reads at run time, e.g. its layout catalogue. */
   extras?: readonly ExtraFile[]
 }
@@ -126,7 +128,14 @@ export function buildPrecacheManifest(files: readonly BuiltFile[], options: Prec
     if (!roots.length) throw new Error(`offline precache: group "${spec.id}" matches no built file (${spec.roots})`)
     const reached = new Set<string>()
     const deferred = new Map<string, number>()
-    const queue = [...roots]
+    const routers = new Set(
+      spec.router
+        ? files.filter((file) => file.chunk && spec.router!.test(baseName(file.fileName))).map((file) => file.fileName)
+        : [],
+    )
+    if (spec.router && !routers.size)
+      throw new Error(`offline precache: group "${spec.id}" matches no router (${spec.router})`)
+    const queue = [...roots, ...routers]
     while (queue.length) {
       const name = queue.pop()!
       const file = byName.get(name)
@@ -137,7 +146,8 @@ export function buildPrecacheManifest(files: readonly BuiltFile[], options: Prec
         continue
       }
       reached.add(name)
-      queue.push(...file.staticRefs, ...file.lazyRefs)
+      queue.push(...file.staticRefs)
+      if (!routers.has(name)) queue.push(...file.lazyRefs)
     }
     const list = [...reached].sort()
     for (const extra of spec.extras ?? []) revisions.push(`${extra.file}@${extra.revision}`)

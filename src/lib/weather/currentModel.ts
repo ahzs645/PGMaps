@@ -28,3 +28,35 @@ export function readCurrentModel(data: Record<string, unknown>) {
     wind: units.wind_speed_10m === 'km/h' && finite(speed) && speed >= 0 ? speed : null,
   }
 }
+
+/** Ask for a direction and humidity only when composing a wind diagram. */
+export function windModelUrl(site: { lat: number; lng: number }) {
+  return currentModelUrl(site).replace('&timeformat=', ',wind_direction_10m,relative_humidity_2m&timeformat=')
+}
+
+export function readWindModel(data: Record<string, unknown>) {
+  const base = readCurrentModel(data)
+  const units = object(data.current_units, 'Weather units')
+  const current = object(data.current, 'Model weather')
+  const bearing = current.wind_direction_10m,
+    humidity = current.relative_humidity_2m
+  if (!Number.isFinite(base.at) || base.temperature < -100 || base.temperature > 90)
+    throw Error('The model time or temperature is outside the supported range.')
+  if (
+    base.wind === null ||
+    base.wind / 3.6 > 120 ||
+    !finite(bearing) ||
+    bearing < 0 ||
+    bearing > 360 ||
+    units.wind_direction_10m !== '°'
+  )
+    throw Error('No model wind with confirmed units and direction.')
+  return {
+    asOf: base.at,
+    temperature: base.temperature,
+    speed: base.wind / 3.6,
+    bearing,
+    humidity:
+      units.relative_humidity_2m === '%' && finite(humidity) && humidity >= 0 && humidity <= 100 ? humidity : null,
+  }
+}

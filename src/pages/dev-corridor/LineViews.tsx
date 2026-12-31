@@ -1,7 +1,8 @@
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useAtom } from '@effect/atom-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { diagramForPoint } from './shell/handoff'
 import {
   ArrowLeft,
   Box,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react'
 import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from './shell/CorridorShell'
 import { Observations } from './Observations'
+import { observationDiagram } from './observationData'
 import { SimulationTimeline } from './SimulationTimeline'
 import { type MapRef } from '@/components/ui/map'
 import { MapControlGroup, MapControlItem } from '@/components/ui/map-control-button'
@@ -33,7 +35,14 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { CorridorMap, layerNames, type Layers } from './CorridorMap'
 import { ConditionRow, type Scene } from './ConditionUI'
 import { PlanDialog, Sidebar } from './Sidebar'
-import { lineAcknowledgedAtom, lineConditionAtom, linePlansAtom, lineStepAtom, lineTowerAtom } from './state/visit'
+import {
+  lineAcknowledgedAtom,
+  lineConditionAtom,
+  linePlansAtom,
+  lineStepAtom,
+  lineTowerAtom,
+  observationIndexAtom,
+} from './state/visit'
 import { locationAt, nowStep, winds, type Condition } from './scenario'
 import { LineContext, princeGeorgeLine, mcbrideLine, useLine } from './transmission'
 import { LineInfo, TowerControls, SourcesDialog } from './LineInfo'
@@ -132,8 +141,10 @@ function Corridor() {
   const [flying, setFlying] = useState<Flight | null>(null)
   const [clearance, setClearance] = useState(true)
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const view = params.get('view')
   const mode = view === 'lidar' || view === 'fire' ? view : null
+  const [observation, setObservation] = useAtom(observationIndexAtom(mode ?? 'lidar'))
   const compact = useMediaQuery('(max-width: 820px)')
   const [map, setMap] = useState<MapRef | null>(null)
   const [activeId, setActiveId] = useAtom(lineConditionAtom(lineId))
@@ -206,6 +217,18 @@ function Corridor() {
     setLayersOpen(false)
     setHighlight(null)
     setSide(!compact)
+    if (view === 'diagram') {
+      if (mode) {
+        void navigate(observationDiagram(mode, observation))
+        return
+      }
+      const support = tower === null ? null : path[tower]
+      const at = support?.point ?? (active ? locationAt(active, step / 4) : null)
+      if (at) {
+        void navigate(diagramForPoint(at, active?.site ?? name, support ? 150 : 400))
+        return
+      }
+    }
     // The replay lives at the bare route. An empty view still opens the Prince George line.
     setParams(view === 'replay' ? {} : { view })
   }
@@ -325,6 +348,8 @@ function Corridor() {
         <Observations
           key={mode}
           mode={mode}
+          index={observation}
+          setIndex={setObservation}
           sidebar={inset}
           compact={compact}
           side={side}

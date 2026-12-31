@@ -39,6 +39,33 @@ function read(bytes: Uint8Array) {
 }
 
 describe('a part with a picture', () => {
+  it('retains optional alpha and colour while sharing the original picture', () => {
+    const marker = {
+      ...draped,
+      color: [1, 0, 0] as const,
+      opacity: 0.6,
+      texture: { ...draped.texture!, tint: true, useAlpha: true },
+    }
+    const { gltf } = read(writeGlb(model([draped, marker, { ...marker, opacity: 1 }])))
+    expect(gltf.images).toHaveLength(1)
+    expect(gltf.materials[0]).not.toHaveProperty('alphaMode')
+    expect(gltf.materials[1]).toMatchObject({
+      alphaMode: 'BLEND',
+      pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 0.6], baseColorTexture: { index: 0 } },
+    })
+    expect(gltf.materials[2].alphaMode).toBe('BLEND')
+  })
+  it('keeps equal colours with different opacities separate in GLB and MTL', () => {
+    const m = model([wall, { ...wall, name: 'Window', opacity: 0.35 }])
+    const { gltf } = read(writeGlb(m))
+    expect(gltf.materials).toHaveLength(2)
+    expect(gltf.materials[0]).not.toHaveProperty('alphaMode')
+    expect(gltf.materials[1].alphaMode).toBe('BLEND')
+    expect(gltf.materials[1].pbrMetallicRoughness.baseColorFactor[3]).toBe(0.35)
+    const mtl = text(writeModel(m, 'obj').files[1].bytes)
+    expect(mtl.match(/^d .+$/gm)).toEqual(['d 1', 'd 0.35'])
+    for (const opacity of [-1, 1.01, NaN]) expect(() => writeGlb(model([{ ...wall, opacity }]))).toThrow(/opacity/)
+  })
   it('goes into a glb whole: coordinates, image, sampler and material', () => {
     const { gltf, slice } = read(writeGlb(model([wall, draped])))
     const [plain, ground] = gltf.meshes.map((m: { primitives: unknown[] }) => m.primitives[0])

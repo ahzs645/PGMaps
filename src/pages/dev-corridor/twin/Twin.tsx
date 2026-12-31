@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Bell,
   Box,
@@ -24,6 +24,8 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { CorridorHeader, CorridorWorkspace } from '../shell/CorridorShell'
+import { corridorLink, type CorridorView } from '../shell/views'
+import { diagramForReplay } from './diagramLink'
 import { HorizonTimeline } from '@pgmaps/geo-toolkit/ui/horizon-timeline'
 import { forecastTrust } from '@pgmaps/geo-toolkit/calculations/watch'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
@@ -79,18 +81,27 @@ const explorers = [
     detail: 'Prince George',
     words: 'digital twin downtown buildings permits water air quality',
   },
+  {
+    view: 'diagram',
+    title: 'Site diagram',
+    detail: 'Sun, shadows and wind',
+    words: 'architecture style solar path presentation board 3D studio',
+  },
   { view: 'mining', title: 'BC mining', detail: 'Mines and geology', words: 'smelters exploration minerals' },
   { view: 'forests', title: 'BC forests', detail: 'Harvest, fires and loss', words: 'tree cover wildfire replanting' },
   { view: 'energy', title: 'BC energy', detail: 'Plants, dams and lines', words: 'power turbines electricity solar' },
   { view: 'screening', title: 'Wind & solar', detail: 'Site screening', words: 'wind and solar panel resource slope' },
   { view: 'tabletop', title: 'Tabletop models', detail: '3D and AR', words: 'augmented reality scale terrain' },
   { view: 'prince-george', title: 'Transmission lines', detail: 'Inspect spans', words: 'line views prince george' },
-]
+] as const
 const studies = [
   { view: 'mcbride', title: 'McBride transmission line', detail: 'Line study' },
   { view: 'lidar', title: 'LiDAR spans', detail: 'Line study' },
   { view: 'fire', title: 'Fire history', detail: 'Line study' },
-]
+] as const
+
+const explorerLink = (view: CorridorView, state: ReturnType<typeof useTwin>) =>
+  view === 'diagram' ? diagramForReplay(state) : corridorLink(view)
 
 function Shell() {
   const state = useTwin()
@@ -213,7 +224,8 @@ function Shell() {
   }, [site])
   // A new address is drawn when the page has a moment to spare, and a running clock leaves it none on a slow
   // computer: the clock waits until the page asked for is there.
-  const [drawn, setView] = useSearchParams()
+  const [drawn] = useSearchParams()
+  const navigate = useNavigate()
   const tick = (to: number) => {
     if (playing && new URLSearchParams(window.location.search).toString() !== drawn.toString()) return
     setTime(to)
@@ -268,14 +280,14 @@ function Shell() {
       title,
       detail,
       words: 'Explore BC maps ' + words,
-      run: () => setView({ view }),
+      run: () => void navigate(explorerLink(view, state)),
     })),
     ...studies.map(({ view, title, detail }) => ({
       key: 'study-' + view,
       group: 'Transmission lines',
       title,
       detail,
-      run: () => setView({ view }),
+      run: () => void navigate(corridorLink(view)),
     })),
   ].filter((item) =>
     `${item.title} ${item.detail} ${'words' in item ? item.words : ''}`
@@ -663,8 +675,9 @@ function SheetHandle({
 }
 
 function ExploreLinks() {
+  const state = useTwin()
   return explorers.map(({ view, title, detail }) => (
-    <Link key={view} to={'?view=' + view}>
+    <Link key={view} to={explorerLink(view, state)}>
       <b>{title}</b>
       <small>{detail}</small>
     </Link>

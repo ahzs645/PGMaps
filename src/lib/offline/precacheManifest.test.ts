@@ -101,6 +101,19 @@ describe('buildPrecacheManifest', () => {
     expect(manifest.groups.tool.files).not.toContain('assets/app-aaaa.js')
   })
 
+  it('keeps the shared router and the chosen view, leaving sibling views out of the download', () => {
+    const files = [
+      ...BUNDLE,
+      file('assets/Router-aaaa.js', 50, ['assets/menu-ffff.js'], ['assets/Tool-dddd.js', 'assets/Other-eeee.js']),
+      file('assets/menu-ffff.js', 40),
+    ]
+    const groups = [{ id: 'study', router: /^Router-/, roots: /^Tool-/ }]
+    const { study } = buildPrecacheManifest(files, { ...OPTIONS, groups }).groups
+    expect(study.files).toEqual([...manifest.groups.tool.files, 'assets/Router-aaaa.js', 'assets/menu-ffff.js'].sort())
+    expect(study.bytes).toBe(manifest.groups.tool.bytes + 90)
+    expect(() => buildPrecacheManifest(BUNDLE, { ...OPTIONS, groups })).toThrow(/matches no router/)
+  })
+
   it('names a file too large to precache instead of dropping it silently', () => {
     expect(manifest.groups.tool.deferred).toEqual([{ file: 'assets/big-kkkk.wasm', bytes: 5000 }])
   })
