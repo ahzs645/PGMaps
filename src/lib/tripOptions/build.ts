@@ -11,6 +11,7 @@ import {
   MAX_JOURNEYS,
   MAX_OPTIONS,
   MAX_PLACES,
+  MAX_THINGS,
   TRIP_OPTIONS_FORMAT,
   TRIP_OPTIONS_VERSION,
   readTripOptions,
@@ -23,6 +24,7 @@ import {
 } from './model'
 import { readResearch } from './research'
 import { resolveTrip } from './resolve'
+import { isThingsFile, readThings } from './thingEdits'
 
 export interface EvaluatedDay {
   plan: DayPlan
@@ -46,7 +48,10 @@ export interface BuildInput {
    * same answer every time.
    */
   evaluate: (chosen: Record<string, string>) => EvaluatedDay[]
-  /** Research files (`research.ts`): decisions priced by rules, which no day depends on and the planner never hears of. */
+  /**
+   * Research files (`research.ts`, `thingEdits.ts`): decisions priced by rules, which no day depends on and the planner
+   * never hears of, and things to do.
+   */
   research?: unknown[]
   /** The file this replaces, to keep the work done in it. */
   previous?: unknown
@@ -108,23 +113,47 @@ export function carryWork(previous: TripOptions, next: TripOptions): CarriedWork
     if (decision !== 'buy' && !known.get(decision)?.has(option))
       dropped.push(`The booking of ${option} for ${decision} is kept, but the option is no longer offered`)
   }
-  const placed = (id: string) => Object.hasOwn(next.places, id) || Object.hasOwn(work.places, id)
-  const wants = work.wants.filter((id) => placed(id) || (dropped.push(`Wanted ${id}: the place is gone`), false))
+  const onMap = (id: string) => Object.hasOwn(next.places, id) || Object.hasOwn(work.places, id)
+  const wants = work.wants.filter((id) => onMap(id) || (dropped.push(`Wanted ${id}: the place is gone`), false))
   const journeys = work.journeys.filter(
     ({ from, to, title }) =>
-      (placed(from) && placed(to)) || (dropped.push(`Added way ${title}: one of its places is gone`), false),
+      (onMap(from) && onMap(to)) || (dropped.push(`Added way ${title}: one of its places is gone`), false),
   )
-  return { work: { ...work, chosen: { ...next.work.chosen, ...chosen }, options, wants, journeys }, dropped }
+  const things = work.things.filter(({ id }) => !next.things.some((thing) => thing.id === id))
+  const names = new Map(previous.things.map(({ id, title }) => [id, title]))
+  const todo = new Set([...next.things, ...things].map(({ id }) => id))
+  const placed = Object.fromEntries(
+    Object.entries(work.placed).filter(([id]) => {
+      if (todo.has(id)) return true
+      dropped.push(`The day of ${names.get(id) ?? id}: it is no longer something to do`)
+      return false
+    }),
+  )
+  const wantThings = work.wantThings.filter((id) => todo.has(id))
+  return {
+    work: {
+      ...work,
+      chosen: { ...next.work.chosen, ...chosen },
+      options,
+      wants,
+      journeys,
+      things,
+      wantThings,
+      placed,
+    },
+    dropped,
+  }
 }
 
 /** A file is read with limits, so what is over them is said here and never cut off in silence. */
-function checkSize({ decisions, places = {}, journeys = [], paths = [] }: TripSource) {
+function checkSize({ decisions, places = {}, journeys = [], paths = [], things = [] }: TripSource) {
   const over = [
     [decisions.length, MAX_DECISIONS, 'decisions'],
     ...decisions.map(({ id, options }) => [options.length, MAX_OPTIONS, `options for ${id}`] as const),
     [Object.keys(places).length, MAX_PLACES, 'places'],
     [journeys.length, MAX_JOURNEYS, 'journeys'],
     [paths.length, MAX_JOURNEYS, 'paths'],
+    [things.length, MAX_THINGS, 'things to do'],
   ] as const
   for (const [count, most, what] of over)
     if (count > most) throw Error(`This trip has ${count} ${what}. A file holds up to ${most}.`)
@@ -269,7 +298,12 @@ export function buildTripOptions({
   }
 
   if (research.length) {
-    const found = research.map((entry) => readResearch(entry, file))
+    for (const entry of research.filter(isThingsFile)) {
+      const found = readThings(file, entry)
+      file = { ...file, things: [...file.things, ...found.things], places: { ...file.places, ...found.places } }
+    }
+    const trip = file
+    const found = research.filter((entry) => !isThingsFile(entry)).map((entry) => readResearch(entry, trip))
     const all = [...file.decisions, ...found]
     const twice = all.find(({ id }, index) => all.findIndex((other) => other.id === id) !== index)
     if (twice) throw Error(`Two decisions are called ${twice.id}. Give the research another id.`)

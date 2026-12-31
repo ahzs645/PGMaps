@@ -347,7 +347,7 @@ describe('how many are travelling', () => {
 
   it('leaves out a question that only fits some parties', () => {
     const split = { ...sample.decisions[1], onlyForParty: [2] }
-    expect([2, 3].map((people) => decisionApplies(split, {}, people))).toEqual([true, false])
+    expect([2, 3].map((people) => decisionApplies(sample, split, {}, people))).toEqual([true, false])
     const either = {
       ...sample.decisions[1],
       appliesWhen: [
@@ -355,8 +355,8 @@ describe('how many are travelling', () => {
         { decision: 'b', options: ['y'] },
       ],
     }
-    expect(decisionApplies(either, { a: 'z', b: 'y' }, 2)).toBe(true)
-    expect(decisionApplies(either, { a: 'z' }, 2)).toBe(false)
+    expect(decisionApplies(sample, either, { a: 'z', b: 'y' }, 2)).toBe(true)
+    expect(decisionApplies(sample, either, { a: 'z' }, 2)).toBe(false)
   })
 
   it('compares sizes round the one now, and any others asked for', () => {

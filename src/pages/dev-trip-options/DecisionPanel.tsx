@@ -102,7 +102,7 @@ export function DecisionPanel({
 
   const alerts = (
     <>
-      {!decisionApplies(decision, now.chosen, now.party) && (
+      {!decisionApplies(trip, decision, now.chosen, now.party) && (
         <InlineAlert>
           This does not apply to the plan as it is
           {decision.onlyForParty && !decision.onlyForParty.includes(now.party) && `, for ${now.party} travelling`}.

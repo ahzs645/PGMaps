@@ -1,17 +1,20 @@
 /** The trip day by day for the options taken: a day's hours, how it gets around and what it costs. */
-import { useState } from 'react'
+import { CalendarPlus } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
-import { SidebarSection } from '@/components/ui/map-panels'
+import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { setDay } from '@/lib/tripOptions/edits'
 import { duration, shortDate } from '@/lib/tripOptions/format'
 import type { TimelineStep, TripOptions } from '@/lib/tripOptions/model'
 import type { Receipt, ReceiptLine } from '@/lib/tripOptions/receipt'
 import { minutesOf, type ResolvedDay, type ResolvedTrip } from '@/lib/tripOptions/resolve'
+import { checkDays } from '@/lib/tripOptions/thingChecks'
 import { dayColour } from '@/lib/trips/model'
 import { cn } from '@/lib/utils'
 import { ExternalLinks, Money, YOU, type Edit } from './shared'
 import { ReceiptLines } from './ReceiptPanel'
+import { Problems } from './ThingsWindow'
 
 const FROM = 6 * 60
 const TO = 24 * 60
@@ -40,6 +43,7 @@ export function DaysPanel({
   receipt,
   day: open,
   onDay,
+  onThings,
   edit,
 }: {
   trip: TripOptions
@@ -47,13 +51,25 @@ export function DaysPanel({
   receipt: Receipt
   day: number | null
   onDay: (day: number | null) => void
+  onThings: (thing?: string) => void
   edit: Edit
 }) {
+  const problems = useMemo(() => checkDays(trip, now), [trip, now])
   return (
     <SidebarSection
       title="Days"
       subtitle={now.travelMinutes ? `${duration(now.travelMinutes)} of travel in all` : undefined}
     >
+      <div className="space-y-3 pb-3">
+        <Button size="sm" variant="outline" onClick={() => onThings()}>
+          <CalendarPlus aria-hidden /> Add, swap or drop things to do
+        </Button>
+        {!!problems.length && (
+          <InlineAlert tone="warning">
+            <Problems problems={problems} onThing={onThings} />
+          </InlineAlert>
+        )}
+      </div>
       <ol className="-mx-2 space-y-1">
         {now.days.map((day) => (
           <li key={day.index} className={cn('rounded-md', open === day.index && 'bg-muted/40')}>
@@ -167,8 +183,15 @@ export function readLines(text: string, before: TimelineStep[]): TimelineStep[] 
       const [, from, to, travel, label] = LINE.exec(line) ?? []
       if (!label) throw Error(`Write "${line}" as 09:00-10:30 and what happens.`)
       if (pad(to) < pad(from)) throw Error(`"${line}" ends before it starts.`)
-      const place = before.find((step) => step.label === label)?.place
-      return { from: pad(from), to: pad(to), kind: travel ? 'travel' : 'visit', label, ...(place ? { place } : {}) }
+      const { place, thing } = before.find((step) => step.label === label) ?? {}
+      return {
+        from: pad(from),
+        to: pad(to),
+        kind: travel ? 'travel' : 'visit',
+        label,
+        ...(place ? { place } : {}),
+        ...(thing ? { thing } : {}),
+      }
     })
 }
 

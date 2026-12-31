@@ -65,7 +65,7 @@ const priceOf = (items: CostItem[]) => {
 export function tripBookings(trip: TripOptions, now: ResolvedTrip = resolveTrip(trip)): BookingLine[] {
   const costs = costsOf(now)
   const decided = tripDecisions(trip).flatMap((decision): BookingLine[] => {
-    if (!decisionApplies(decision, now.chosen, now.party)) return []
+    if (!decisionApplies(trip, decision, now.chosen, now.party)) return []
     const { kind, day, nights } = decision
     const ahead = kind === 'stay' || kind === 'transport'
     const option = findOption(decision, now.chosen[decision.id])
@@ -390,7 +390,8 @@ export function comparePartySizes(trip: TripOptions, sizes: Sharing[] = nearbySi
       estimated: plan.estimated,
       units: tripDecisions(then).flatMap((decision) => {
         const option = findOption(decision, plan.chosen[decision.id])
-        const needed = option && decisionApplies(decision, plan.chosen, party) && unitsNeeded(then, decision, option)
+        const needed =
+          option && decisionApplies(then, decision, plan.chosen, party) && unitsNeeded(then, decision, option)
         return needed ? [{ decision: decision.id, title: decision.title, words: unitWords(needed) }] : []
       }),
     }

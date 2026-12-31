@@ -14,6 +14,7 @@ import { compareOptions, tripDecisions } from '@/lib/tripOptions/resolve'
 import { cn } from '@/lib/utils'
 import { readTripPlace } from '@/lib/trips/place'
 import { Change, ExternalLinks, YOU, type Edit } from './shared'
+import { ThingsEntry } from './ThingsEntry'
 
 export const KIND_NAMES: Record<PlaceKind, string> = {
   sight: 'Sight',
@@ -38,6 +39,7 @@ export function PlacesPanel({
   onArea,
   onDecision,
   onTravel,
+  onThings,
   picking,
   edit,
 }: {
@@ -46,6 +48,7 @@ export function PlacesPanel({
   onArea: (area: string) => void
   onDecision: (decision: string, option?: string) => void
   onTravel: (from: string) => void
+  onThings: () => void
   picking: Picking
   edit: Edit
 }) {
@@ -61,6 +64,7 @@ export function PlacesPanel({
   )
   return (
     <>
+      <ThingsEntry trip={trip} onOpen={onThings} />
       <SidebarSection
         title="Places to go"
         subtitle={

@@ -53,6 +53,17 @@ journey up. When a stay is close to being taken, look up the real times and add 
 Compare the ways between two places before saying how to travel. Each has its one-way time, how much of it is waiting, its
 fare and, for a boat or a bus that seldom runs, when it leaves. Add one you find, with where you found it.
 
+## What to do each day
+
+Things to do are a list of their own: parks, baths, neighbourhoods, sights. Each has its time there, hours, closing days and
+price, and is on one day or on none. Read one before moving it (\`things <id>\`, \`trip_read_thing\`): it says for every day
+whether it fits, what would have to make room and what that costs. Dropping one takes its hours, tickets and fares with it,
+and any decision that is only about it, but cancels no booking. Run the day check after every change (\`check-days\`, or
+\`problems\` in what the tools return) and settle what it names. Find more with \`things-brief\` or \`trip_things_brief\`. Say
+which prices are estimates and look them up before anyone buys.
+
+A comparison weighs towns or versions of the trip against each other. It is there to read. Nothing in it can be chosen.
+
 ## Something else that has to be decided
 
 Anything can be a decision: phones, insurance, passes, luggage. Ask for the brief first (\`brief <topic>\` on the command

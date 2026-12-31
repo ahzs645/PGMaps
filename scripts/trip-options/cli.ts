@@ -15,31 +15,40 @@ import {
   addOption,
   addPlace,
   addResearch,
+  addThings,
   addWay,
   cancelBooking,
+  checkDays,
   chooseAll,
   chooseOption,
   createTripOptions,
   describeArea,
   describeBookings,
+  describeComparison,
   describeDay,
   describeDecision,
   describeGroups,
   describePreview,
   describeReceipt,
   describeStations,
+  describeThing,
+  describeThings,
   describeTrip,
   describeWays,
   exportTripPackage,
   fetchRates,
   markOption,
   openTripPackage,
+  placeThings,
+  planThing,
   readResearchText,
   readSharing,
   receiptCsv,
   recordBooking,
   rateWords,
   removePlace,
+  removeThing,
+  resetPlaced,
   removeWay,
   researchBrief,
   requireDecision,
@@ -51,11 +60,13 @@ import {
   setStatus,
   showIn,
   takeRates,
+  thingsBrief,
   tripAreas,
   tripJson,
   tripMarkdown,
   usedCurrencies,
   wantPlace,
+  wantThing,
   type DecisionKind,
   type PlaceKind,
   type TripOptions,
@@ -82,6 +93,10 @@ Read
   ways <from> [<to>]                    Every way between two places: one-way time, fare, steps, sailings
   rates                                 The exchange rates used, their date and source
   brief <topic>                         What to give any agent to research something for this trip, and how to answer
+  things [<thing>]                      What there is to do and the day each is on; for one, every day it could go on
+  things-brief [<what to look for>]     What to give any agent to find more to do, and how to answer
+  check-days                            What does not work: closed, too far, no room, booked but dropped
+  compare [<comparison>]                Towns or versions of the trip weighed against each other
   stations [<area>]                     Stations and piers, and the lines used there
   plan                                  The plan in words (Markdown)
   presets | scenarios | notes           Those lists
@@ -93,6 +108,12 @@ Work (writes the file)
   want <place> | unwant <place>         Places to go to, which the stays of that area are weighed by
   add-research <file.json>              Take in an answer to a brief: a decision with every option. Again to update it
   need <decision> <need> <amount>       How much of a need each person wants, such as GB a day
+  plan-thing <thing> <day>              Put it on a day, if it fits [--room yes]: let what is in the way swap or go
+                                        [--anyway yes]: put it there although it does not work
+  drop-thing <thing>                    Off its day, with its hours, tickets and fares. It stays on the list
+  want-thing | unwant-thing <thing>     Star it; one wanted and on no day shows in check-days
+  add-things <file.json>                Take in an answer to things-brief. The same ids again update them
+  remove-thing <thing> | reset-things   One added here off the list | everything back on the file's days
   add-place <name> --at <lng,lat>       [--area] [--kind sight|food|shop|station|pier] [--note] [--link]
   add-way <from> <to> <name> --minutes <n>
                                         [--wait <n>] [--walk <n>] [--fare <each>] [--vehicle train|bus|boat|car]
@@ -251,6 +272,37 @@ export async function runCli(args: string[], say: (text: string) => void = conso
     }
     case 'need':
       return save(setNeed(trip, first, second, third ? Number(third) : NaN, author), `${second}: ${third}.`)
+    case 'things':
+      return show(first ? describeThing(trip, first) : describeThings(trip))
+    case 'things-brief':
+      return show(thingsBrief(trip, first))
+    case 'check-days':
+      return show(
+        checkDays(trip).map(({ day, ...problem }) => ({ ...problem, ...(day === undefined ? {} : { day: day + 1 }) })),
+      )
+    case 'compare':
+      return show(
+        first
+          ? describeComparison(trip, first)
+          : trip.comparisons.map(({ id, title, question }) => ({ id, title, question })),
+      )
+    case 'plan-thing': {
+      const how = { makeRoom: flags.room === 'yes', anyway: flags.anyway === 'yes' }
+      return save(planThing(trip, first, Number(second) - 1, author, how), `${first} is on day ${second}.`)
+    }
+    case 'drop-thing':
+      return save(placeThings(trip, { [first]: null }, author), `${first} is off the plan.`)
+    case 'want-thing':
+    case 'unwant-thing':
+      return save(wantThing(trip, first, command === 'want-thing', author), `${first}: ${command}.`)
+    case 'add-things': {
+      const added = addThings(trip, readResearchText(readFileSync(first, 'utf8')), author)
+      return save(added.trip, `Added ${added.ids.join(', ')}.`)
+    }
+    case 'remove-thing':
+      return save(removeThing(trip, first, author), `Removed ${first}.`)
+    case 'reset-things':
+      return save(resetPlaced(trip, author), 'Everything is on the days the file has it on.')
     case 'stations':
       return show(describeStations(trip, first || undefined))
     case 'plan':

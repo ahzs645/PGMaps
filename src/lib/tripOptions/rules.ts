@@ -29,7 +29,7 @@ export interface TripFact {
 export function tripFacts(trip: TripOptions, chosen: Record<string, string> = trip.work.chosen): TripFact[] {
   const nights = new Map<string, number>()
   for (const decision of [...trip.decisions, ...trip.work.decisions])
-    if (decision.kind === 'stay' && decision.area && decisionApplies(decision, chosen, partyOf(trip)))
+    if (decision.kind === 'stay' && decision.area && decisionApplies(trip, decision, chosen, partyOf(trip)))
       nights.set(decision.area, (nights.get(decision.area) ?? 0) + (decision.nights ?? 1))
   return [
     { id: 'days', label: 'days', value: trip.dayCount },
@@ -75,7 +75,7 @@ export function workRule(
     rule,
     count,
     amount: roundMoney(count * rule.amount * (rate ?? 1), trip.currency),
-    words: `${rule.amount ? `${count} × ${currency} ${money(rule.amount, currency)}` : 'Free'}${fact ? `, for ${fact.value} ${fact.label}` : ''}`,
+    words: `${rule.amount ? `${count} × ${currency === trip.currency ? '' : `${currency} `}${money(rule.amount, currency)}` : 'Free'}${fact ? `, for ${fact.value} ${fact.label}` : ''}`,
     ...(times === undefined || rate === undefined ? { unknown: true } : {}),
   }
 }

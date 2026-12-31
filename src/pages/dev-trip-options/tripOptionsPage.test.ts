@@ -4,6 +4,7 @@ import type { TripOption, TripOptions } from '@/lib/tripOptions/model'
 import { compareOptions, resolveTrip, tripDecisions } from '@/lib/tripOptions/resolve'
 import { sampleTrip } from '@/lib/tripOptions/sample'
 import { factColumns } from './CompareTable'
+import { averageScore, orderItems } from './ComparisonWindow'
 import { factFilters, groupRows, sharedFacts, showsPlaces } from './optionGroups'
 import { readLines } from './DaysPanel'
 import { boundsOf, dayLines, optionPins, placePins, priceLabels, tripLines, type OptionPin } from './mapContent'
@@ -68,6 +69,41 @@ describe('WebMCP tools', () => {
     expect(show).toHaveBeenLastCalledWith({ decision: 'stay' })
     await expect(call('trip_choose', { choices: { stay: 'castle' } })).rejects.toThrow(/hotel, cabin, campsite/)
     await expect(call('trip_choose', { choices: {} })).rejects.toThrow()
+  })
+
+  it('plans things to do: refuses, makes room, drops, and says what is left to sort out', async () => {
+    const { state, call, show } = session()
+    expect((await call('trip_list_things')).problems).toEqual([])
+    expect(show).toHaveBeenLastCalledWith({ things: true })
+    expect((await call('trip_read_thing', { thing: 'canoe' })).days).toMatchObject([
+      { day: 1 },
+      { day: 2, makesRoom: [{ id: 'town', goesTo: 'off the plan' }] },
+      { day: 3 },
+    ])
+    await expect(call('trip_plan_thing', { thing: 'canoe', day: 2 })).rejects.toThrow(/needs the room of Barkerville/)
+    await call('trip_plan_thing', { thing: 'canoe', day: 2, make_room: true, agent: 'Planner' })
+    expect(state.trip?.work).toMatchObject({ placed: { canoe: 1, town: null } })
+    expect(state.trip?.work.log.at(-1)?.by).toBe('Planner')
+    await call('trip_want_thing', { thing: 'canoe' })
+    const dropped = await call('trip_drop_thing', { thing: 'canoe' })
+    expect(dropped.problems).toMatchObject([
+      { text: expect.stringMatching(/Nothing is planned/) as string },
+      { thing: 'canoe' },
+    ])
+  })
+
+  it('takes in things an agent found, and reads a comparison', async () => {
+    const { state, call, show } = session()
+    expect((await call('trip_things_brief', { about: 'music' })).brief).toMatch(/music/)
+    const { added } = await call('trip_add_things', { things: [{ title: 'Fiddle night', minutes: 120 }] })
+    expect(added).toEqual(['fiddle-night'])
+    expect(state.trip?.work.things).toHaveLength(1)
+    await call('trip_drop_thing', { thing: 'fiddle-night', remove: true })
+    expect(state.trip?.work.things).toEqual([])
+    expect(await call('trip_read_comparison', { comparison: 'lakes' })).toMatchObject({
+      title: 'Which lake for next time',
+    })
+    expect(show).toHaveBeenLastCalledWith({ comparison: 'lakes' })
   })
 
   it('works a new decision through: add, price, compare, note, settle', async () => {
@@ -282,11 +318,29 @@ describe('what the page draws', () => {
     expect(optionRows(trip, now, stay)).toHaveLength(3)
   })
 
+  it('orders a comparison by what matters', () => {
+    const { items } = trip.comparisons[0]
+    const order = (by: string) => orderItems(items, ['water', 'quiet', 'drive'], by).map(({ id }) => id)
+    expect([order(''), order('all'), order('quiet')]).toEqual([
+      ['bowron', 'west'],
+      ['west', 'bowron'],
+      ['bowron', 'west'],
+    ])
+    expect(averageScore({ id: 'x', title: 'X' }, ['water'])).toBeNull()
+  })
+
   it('reads a day typed as lines, and says which line is wrong', () => {
     const before = now.days[1].plan!.timeline
     expect(readLines('9:00-10:00 > Bus\n10:00-17:00 Walk the historic town', before)).toEqual([
       { from: '09:00', to: '10:00', kind: 'travel', label: 'Bus' },
-      { from: '10:00', to: '17:00', kind: 'visit', label: 'Walk the historic town', place: 'barkerville' },
+      {
+        from: '10:00',
+        to: '17:00',
+        kind: 'visit',
+        label: 'Walk the historic town',
+        place: 'barkerville',
+        thing: 'town',
+      },
     ])
     expect(() => readLines('noon lunch', before)).toThrow(/noon lunch/)
     expect(() => readLines('12:00-11:00 lunch', before)).toThrow(/ends before/)

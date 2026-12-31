@@ -38,16 +38,20 @@ import {
 } from '@/lib/tripOptions/model'
 import { tripAreas, tripPlaces } from '@/lib/tripOptions/places'
 import { addResearch, researchBrief } from '@/lib/tripOptions/research'
+import { addThings, planThing, placeThings, removeThing, thingsBrief, wantThing } from '@/lib/tripOptions/thingEdits'
 import { sampleTrip } from '@/lib/tripOptions/sample'
 import {
   describeArea,
   describeBookings,
+  describeComparison,
   describeDay,
   describeDecision,
   describeGroups,
   describePreview,
   describeReceipt,
   describeStations,
+  describeThing,
+  describeThings,
   describeTrip,
   describeWays,
   tripMarkdown,
@@ -69,6 +73,10 @@ export interface ToolHost {
     view?: 'bookings' | 'receipt' | 'places' | 'travel'
     area?: string
     travel?: TravelAt
+    /** The things to do beside the days, with one of them open. */
+    things?: boolean
+    thing?: string
+    comparison?: string
   }) => void
   /** Fetches the daily exchange rates now. */
   updateRates: () => Promise<TripOptions>
@@ -83,6 +91,7 @@ const DECISION = text('Decision id, from trip_overview.', 80)
 const OPTION = text('Option id, from trip_compare_options.', 80)
 const AGENT = text('Your name, for the log and notes. "Agent" when left out.', 60)
 const THING = text('decision/option, or buy/id for something bought ahead: a key from trip_list_bookings.', 170)
+const TO_DO = text('Id of something to do, from trip_list_things.', 80)
 const PEOPLE = (description: string) => integer(description, 1, 100)
 const CURRENCY = text('Three-letter code of the currency the amount was found in. The trip’s own when left out.', 3)
 const PLACE = (what: string) => text(`${what}: a place id from trip_list_places or trip_compare_ways.`, 80)
@@ -326,6 +335,119 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
         return { ...changed(next), needs, paidByRoomEach, splitEvenlyEach }
       },
       'write',
+    ),
+    tool(
+      'trip_list_things',
+      'List things to do',
+      'Everything there is to do, by category, with its price for everyone, hours and the day it is on, plus what is on each day and what does not work: closed, too far, no room, booked but dropped. Shows them on the page.',
+      {},
+      [],
+      () => {
+        host.show({ things: true })
+        return describeThings(trip)
+      },
+    ),
+    tool(
+      'trip_read_thing',
+      'Read a thing to do',
+      'One thing to do in full, and for each day whether it fits, what would have to make room and what that does to the total. Read it before trip_plan_thing.',
+      { thing: TO_DO },
+      ['thing'],
+      (input) => {
+        const id = requiredString(input, 'thing')
+        const read = describeThing(trip, id)
+        host.show({ things: true, thing: id })
+        return read
+      },
+    ),
+    tool(
+      'trip_plan_thing',
+      'Put a thing on a day',
+      'Put something to do on a day, or move it there. Refused with the reason when it is closed, too far or has no room. With make_room, what is in the way swaps days or leaves the plan, as trip_read_thing said.',
+      {
+        thing: TO_DO,
+        day: integer('Day of the trip, the first being 1.'),
+        make_room: { type: 'boolean', description: 'Let what is in the way go.' },
+        anyway: { type: 'boolean', description: 'Only when the person wants it there although it does not work.' },
+        agent: AGENT,
+      },
+      ['thing', 'day'],
+      async (input) => {
+        const id = requiredString(input, 'thing')
+        const how = { makeRoom: input.make_room === true, anyway: input.anyway === true }
+        const next = await edit((t) => planThing(t, id, dayIndex(input), author(input), how))
+        host.show({ things: true, thing: id })
+        return { ...changed(next), problems: describeThings(next).problems }
+      },
+      'write',
+    ),
+    tool(
+      'trip_drop_thing',
+      'Take a thing off the plan',
+      'Take something to do off its day, with its hours, tickets and fares. It stays on the list. A booking of it is not cancelled. With remove, one that was added here leaves the list too.',
+      { thing: TO_DO, remove: { type: 'boolean', description: 'Off the list as well.' }, agent: AGENT },
+      ['thing'],
+      async (input) => {
+        const id = requiredString(input, 'thing')
+        const next = await edit((t) =>
+          input.remove === true ? removeThing(t, id, author(input)) : placeThings(t, { [id]: null }, author(input)),
+        )
+        host.show({ things: true })
+        return { ...changed(next), problems: describeThings(next).problems }
+      },
+      'write',
+    ),
+    tool(
+      'trip_want_thing',
+      'Want to do something',
+      'Star something to do that the person wants, or take the star off. One that is wanted and on no day is listed as still to place.',
+      { thing: TO_DO, wanted: { type: 'boolean', description: 'True when left out.' }, agent: AGENT },
+      ['thing'],
+      async (input) => {
+        const id = requiredString(input, 'thing')
+        const next = await edit((t) => wantThing(t, id, input.wanted !== false, author(input)))
+        return { wanted: next.work.wantThings }
+      },
+      'write',
+    ),
+    tool(
+      'trip_things_brief',
+      'Brief for finding things to do',
+      'What any agent needs to find more to do on this trip: its days, areas, what is on the list, and the format to answer in.',
+      { about: text('What to look for, such as rainy days.', 300) },
+      [],
+      (input) => ({ brief: thingsBrief(trip, optionalString(input, 'about', 300)) }),
+    ),
+    tool(
+      'trip_add_things',
+      'Add things to do',
+      'Take in things to do in the format trip_things_brief gives, each with its time, hours and price as rules. The same id again updates it and keeps its day.',
+      { things: { type: 'array', items: { type: 'object' }, minItems: 1, maxItems: 100 }, agent: AGENT },
+      ['things'],
+      async (input) => {
+        let ids: string[] = []
+        const next = await edit((t) => {
+          const added = addThings(t, input.things, author(input))
+          ids = added.ids
+          return added.trip
+        })
+        host.show({ things: true, thing: ids[0] })
+        return { ...changed(next), added: ids }
+      },
+      'write',
+    ),
+    tool(
+      'trip_read_comparison',
+      'Read a comparison',
+      'Towns or versions of the trip weighed against each other: for, against, scores by criterion and the price of the whole trip with each. They are not options to take. Shows it on the page.',
+      { comparison: text('Comparison id, from trip_overview.', 80) },
+      ['comparison'],
+      (input) => {
+        const id = requiredString(input, 'comparison')
+        const read = describeComparison(trip, id)
+        host.show({ comparison: id })
+        return read
+      },
     ),
     tool(
       'trip_record_booking',

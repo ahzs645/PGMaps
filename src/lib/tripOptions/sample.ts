@@ -3,7 +3,17 @@
  * decisions, price one whole plan in `evaluate`, and `buildTripOptions` does the rest. Places are real, prices are not.
  */
 import { buildTripOptions, type EvaluatedDay } from './build'
-import type { CostItem, LngLat, TripDecision, TripJourney, TripOptions, TripPlace } from './model'
+import type {
+  CostItem,
+  LngLat,
+  TimelineStep,
+  TripComparison,
+  TripDecision,
+  TripJourney,
+  TripOptions,
+  TripPlace,
+  TripThing,
+} from './model'
 
 const AREA = 'Barkerville and Bowron'
 const PLACES: Record<string, TripPlace> = {
@@ -79,9 +89,100 @@ const DECISIONS: TripDecision[] = [
     kind: 'activity',
     day: 1,
     appliesWhen: { decision: 'saturday', options: ['town'] },
+    thing: 'town',
     options: [
       { id: 'no', title: 'Skip it' },
       { id: 'yes', title: 'Afternoon show' },
+    ],
+  },
+]
+
+/** What there is to do. The days below have the town and the canoe; the rest waits to be put on one. */
+const THINGS: TripThing[] = [
+  {
+    id: 'town',
+    title: 'Barkerville',
+    category: 'History',
+    minutes: 420,
+    areas: [AREA],
+    place: 'barkerville',
+    open: '09:30',
+    close: '18:00',
+    ahead: true,
+    rules: [{ label: 'Town admission', amount: 25, category: 'Tickets' }],
+    summary: 'A gold rush town with its streets, shops and people in costume.',
+  },
+  {
+    id: 'canoe',
+    title: 'Canoe at Bowron Lake',
+    category: 'Outdoors',
+    minutes: 205,
+    areas: [AREA],
+    place: 'bowron',
+    open: '09:00',
+    close: '19:00',
+    rules: [{ label: 'Canoe rental', amount: 60, covers: 2, category: 'Tickets' }],
+    ahead: true,
+  },
+  {
+    id: 'sauna',
+    title: 'Lakeside sauna',
+    category: 'Baths',
+    minutes: 90,
+    areas: [AREA],
+    at: [-121.55, 53.11],
+    travel: { minutes: 10 },
+    open: '12:00',
+    close: '22:00',
+    last: '21:00',
+    best: '19:30',
+    closedWeekdays: [1],
+    rules: [{ label: 'Entry', amount: 22, basis: 'estimate' }],
+    summary: 'Wood-fired, with a jetty to jump off.',
+  },
+  {
+    id: 'panning',
+    title: 'Gold panning contest',
+    category: 'History',
+    minutes: 120,
+    areas: [AREA],
+    place: 'barkerville',
+    open: '13:00',
+    close: '16:00',
+    onlyDates: ['2027-08-02'],
+    rules: [{ label: 'Free to watch', amount: 0 }],
+  },
+]
+
+const COMPARISONS: TripComparison[] = [
+  {
+    id: 'lakes',
+    title: 'Which lake for next time',
+    question: 'What each would give and cost instead of this weekend.',
+    criteria: [
+      { id: 'water', label: 'Swimming' },
+      { id: 'quiet', label: 'Quiet' },
+      { id: 'drive', label: 'Short drive' },
+    ],
+    items: [
+      {
+        id: 'bowron',
+        title: 'Bowron Lake',
+        planned: true,
+        good: ['Wild on every side'],
+        bad: ['Cold water'],
+        choose: 'you want to paddle for days',
+        scores: { water: { score: 2, words: 'Cold' }, quiet: { score: 5 }, drive: { score: 2, words: '2 h 55' } },
+        at: PLACES.bowron.at,
+      },
+      {
+        id: 'west',
+        title: 'West Lake',
+        good: ['Warm by July', 'Half an hour away'],
+        bad: ['Busy on weekends'],
+        scores: { water: { score: 4 }, quiet: { score: 2, words: 'Busy' }, drive: { score: 5, words: '25 min' } },
+        scenario: 'west',
+      },
     ],
   },
 ]
@@ -139,8 +240,13 @@ function evaluate(chosen: Record<string, string>): EvaluatedDay[] {
     covers: 5,
   })
   const [out, back] = [10 * 60 - stay.toTown, 17 * 60]
-  const drive = (from: number, long: number, label: string) =>
-    ({ from: clock(from), to: clock(from + long), kind: 'travel', label }) as const
+  const drive = (from: number, long: number, label: string, thing?: string): TimelineStep => ({
+    from: clock(from),
+    to: clock(from + long),
+    kind: 'travel',
+    label,
+    ...(thing ? { thing } : {}),
+  })
   return [
     {
       plan: {
@@ -160,27 +266,29 @@ function evaluate(chosen: Record<string, string>): EvaluatedDay[] {
     {
       plan: {
         title: paddle ? 'Barkerville and a canoe' : 'A day in Barkerville',
+        bare: 'By the lakes',
         timeline: [
-          drive(out, stay.toTown, 'To Barkerville'),
+          drive(out, stay.toTown, 'To Barkerville', 'town'),
           {
             from: '10:00',
             to: paddle ? '13:00' : '17:00',
             kind: 'visit',
             label: 'Walk the historic town',
             place: 'barkerville',
+            thing: 'town',
           },
           ...(paddle
             ? [
-                drive(13 * 60, 35, 'To Bowron Lake'),
-                { from: '13:35', to: '17:00', kind: 'visit', label: 'Canoe', place: 'bowron' } as const,
+                drive(13 * 60, 35, 'To Bowron Lake', 'canoe'),
+                { from: '13:35', to: '17:00', kind: 'visit', label: 'Canoe', place: 'bowron', thing: 'canoe' } as const,
               ]
-            : [drive(back, stay.toTown, 'Back')]),
+            : [drive(back, stay.toTown, 'Back', 'town')]),
         ],
-        journeys: daily < 0 ? [] : [{ journey: daily, depart: clock(out) }],
+        journeys: daily < 0 ? [] : [{ journey: daily, depart: clock(out), thing: 'town' }],
       },
       costs: {
         tickets: [
-          { category: 'Tickets', label: 'Town admission', amount: 50, buy: 'admission' },
+          { category: 'Tickets', label: 'Town admission', amount: 50, buy: 'admission', thing: 'town' },
           ...(paddle
             ? [
                 {
@@ -190,11 +298,12 @@ function evaluate(chosen: Record<string, string>): EvaluatedDay[] {
                   covers: 2,
                   buy: 'canoe',
                   decision: 'saturday',
+                  thing: 'canoe',
                 },
               ]
             : []),
           ...(!paddle && chosen.show === 'yes'
-            ? [{ category: 'Tickets', label: 'Theatre show', amount: 44, buy: 'show', decision: 'show' }]
+            ? [{ category: 'Tickets', label: 'Theatre show', amount: 44, buy: 'show', decision: 'show', thing: 'town' }]
             : []),
         ],
         food: [food('Meals', stay.breakfast ? 80 : 65)],
@@ -227,6 +336,21 @@ export function sampleTrip(previous?: unknown): TripOptions {
       generator: 'src/lib/tripOptions/sample.ts',
       decisions: DECISIONS,
       places: PLACES,
+      things: THINGS,
+      comparisons: COMPARISONS,
+      scenarios: [
+        {
+          id: 'west',
+          group: 'Lakes',
+          title: 'West Lake for the weekend',
+          total: 290,
+          parts: [
+            { label: 'Campsite', amount: 90 },
+            { label: 'Food', amount: 200 },
+          ],
+          stays: [{ place: 'West Lake', nights: 2 }],
+        },
+      ],
       paths: [...ROADS.map(({ from, to, via }) => [from, ...via, to].map(at)), ['stop', 'barkerville'].map(at)],
       journeys: [
         ...ROADS.map(

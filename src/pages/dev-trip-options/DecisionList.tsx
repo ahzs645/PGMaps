@@ -19,6 +19,7 @@ import {
   type ResolvedTrip,
 } from '@/lib/tripOptions/resolve'
 import { ResearchSection } from './ResearchSection'
+import { ThingsEntry } from './ThingsEntry'
 import { YOU, plural, type Edit } from './shared'
 
 const KIND_NAMES: Record<DecisionKind, string> = {
@@ -39,17 +40,19 @@ export function DecisionList({
   trip,
   now,
   onOpen,
+  onThings,
   edit,
 }: {
   trip: TripOptions
   now: ResolvedTrip
   onOpen: (id: string) => void
+  onThings: () => void
   edit: Edit
 }) {
   const decisions = tripDecisions(trip)
   const row = (decision: TripDecision) => {
     const option = findOption(decision, now.chosen[decision.id])
-    const applies = decisionApplies(decision, now.chosen, now.party)
+    const applies = decisionApplies(trip, decision, now.chosen, now.party)
     return (
       <li key={decision.id}>
         <button
@@ -90,6 +93,7 @@ export function DecisionList({
         {!!open.length && <ul className="-mx-2">{open.map(row)}</ul>}
         <NewDecision trip={trip} edit={edit} onAdded={onOpen} />
       </SidebarSection>
+      <ThingsEntry trip={trip} onOpen={onThings} />
       <ResearchSection trip={trip} edit={edit} onAdded={onOpen} />
       {!!deadlines.length && (
         <SidebarSection title="Dates to act by">

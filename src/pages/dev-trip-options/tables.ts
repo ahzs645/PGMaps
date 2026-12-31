@@ -43,7 +43,7 @@ export const optionRowId = (decision: string, option: string) => `${decision}/${
 export function optionRows(trip: TripOptions, now: ResolvedTrip, open: TripDecision | undefined): OptionTableRow[] {
   const decisions = open
     ? [open]
-    : tripDecisions(trip).filter((decision) => decisionApplies(decision, now.chosen, now.party))
+    : tripDecisions(trip).filter((decision) => decisionApplies(trip, decision, now.chosen, now.party))
   return decisions.flatMap((decision) => {
     const far = staysByReach(trip, decision)
     return compareOptions(trip, decision).map((row) => ({

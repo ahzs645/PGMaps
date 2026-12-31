@@ -22,6 +22,9 @@ import {
   type Way,
 } from './places'
 import { optionFit, tripFacts, unmetNeeds, workRule } from './rules'
+import { checkDays, dayChoices, daysOfThings, hoursWords, thingPrice } from './thingChecks'
+import { requireThing } from './thingEdits'
+import { lengthWords, tripThings } from './things'
 import {
   STATUS_WORDS,
   comparePartySizes,
@@ -83,7 +86,7 @@ export function tripMarkdown(trip: TripOptions): string {
     '',
     ...heading(['Decision', 'Status', 'Chosen']),
     ...decisions
-      .filter((decision) => decisionApplies(decision, now.chosen, now.party))
+      .filter((decision) => decisionApplies(trip, decision, now.chosen, now.party))
       .map((decision) => {
         const option = findOption(decision, now.chosen[decision.id])
         return row([
@@ -118,6 +121,29 @@ export function tripMarkdown(trip: TripOptions): string {
     lines.push(...(day.plan?.timeline ?? []).map((step) => `- ${step.from}–${step.to} ${step.label}`))
     if (day.total) lines.push('', `Costs: ${cash(day.total)}`)
   }
+  const problems = checkDays(trip, now)
+  if (problems.length) lines.push('', '## To sort out in the days', '', ...problems.map(({ text }) => `- ${text}`))
+  const on = daysOfThings(now)
+  const idle = tripThings(trip).filter(({ id }) => !on.has(id))
+  if (idle.length) lines.push('', '## Could still do')
+  for (const category of [...new Set(idle.map((thing) => thing.category))])
+    lines.push(
+      '',
+      `### ${category}`,
+      '',
+      ...idle
+        .filter((thing) => thing.category === category)
+        .map((thing) => {
+          const price = thingPrice(trip, thing)
+          const words = [
+            trip.work.wantThings.includes(thing.id) && 'wanted',
+            lengthWords(thing.minutes).toLowerCase(),
+            price && (price.amount ? `${price.estimate ? 'about ' : ''}${cash(price.amount)}` : 'free'),
+            hoursWords(thing),
+          ]
+          return `- ${thing.title}: ${words.filter(Boolean).join(', ')}`
+        }),
+    )
   const receipt = tripReceipt(trip, now)
   lines.push(
     '',
@@ -259,7 +285,7 @@ export function describeTrip(trip: TripOptions) {
         title: decision.title,
         kind: decision.kind,
         status: decisionStatus(trip, decision),
-        ...(decisionApplies(decision, now.chosen, now.party) ? {} : { applies: false }),
+        ...(decisionApplies(trip, decision, now.chosen, now.party) ? {} : { applies: false }),
         chosen: option
           ? { id: option.id, name: optionName(option), booked: !!bookingOf(trip, decision.id, option) }
           : null,
@@ -292,6 +318,9 @@ export function describeTrip(trip: TripOptions) {
         .map(({ text }) => ({ decision: decision.id, text })),
     ),
     scenarios: trip.scenarios.length,
+    thingsToDo: tripThings(trip).length,
+    comparisons: trip.comparisons.map(({ id, title, items }) => ({ id, title, compares: items.length })),
+    dayProblems: checkDays(trip, now),
     notes: trip.work.notes.length,
   }
 }
@@ -323,7 +352,7 @@ export function describeDecision(trip: TripOptions, decision: TripDecision) {
     title: decision.title,
     question: decision.question,
     status: decisionStatus(trip, decision),
-    applies: decisionApplies(decision, trip.work.chosen, partyOf(trip)),
+    applies: decisionApplies(trip, decision, trip.work.chosen, partyOf(trip)),
     party: partyOf(trip),
     chosen: trip.work.chosen[decision.id] ?? null,
     currency: trip.currency,
@@ -399,9 +428,117 @@ export function describeDay(trip: TripOptions, index: number, chosen = trip.work
     timeline: plan?.timeline.map(
       ({ from, to, kind, label }) => `${from}–${to} ${kind === 'travel' ? '(travel) ' : ''}${label}`,
     ),
+    things: day.things.map(({ id, title, arrive, leave, short }) => ({
+      id,
+      title,
+      ...(arrive ? { from: arrive, to: leave } : {}),
+      ...(short ? { fits: false } : {}),
+    })),
     costs: day.costs.map(({ category, label, amount, paid, link }) => ({ category, label, amount, paid, link })),
     total: day.total,
     writtenByHand: !!trip.work.days[index],
+  }
+}
+
+const placedDay = (day: number | undefined) => (day === undefined ? null : day + 1)
+
+/** Everything there is to do, by category, with its price for everyone, its hours and the day it is on. */
+export function describeThings(trip: TripOptions) {
+  const now = resolveTrip(trip)
+  const on = daysOfThings(now)
+  return {
+    currency: trip.currency,
+    people: now.party,
+    things: tripThings(trip).map((thing) => {
+      const price = thingPrice(trip, thing)
+      return {
+        id: thing.id,
+        title: thing.title,
+        category: thing.category,
+        areas: thing.areas,
+        minutesThere: thing.minutes,
+        price: price?.amount,
+        priceIsEstimate: price?.estimate,
+        hours: hoursWords(thing) || undefined,
+        day: placedDay(on.get(thing.id)),
+        wanted: trip.work.wantThings.includes(thing.id),
+      }
+    }),
+    days: now.days.map(({ index, date, plan, things }) => ({
+      day: index + 1,
+      date: date || null,
+      sleeps: now.beds[index]?.area,
+      title: plan?.title,
+      things: things.map(({ id }) => id),
+    })),
+    problems: checkDays(trip, now).map(({ day, ...problem }) => ({ ...problem, day: placedDay(day) })),
+  }
+}
+
+/** One thing to do in full, and what putting it on each day would take. */
+export function describeThing(trip: TripOptions, id: string) {
+  const { photos, minutes, ...thing } = requireThing(trip, id)
+  const now = resolveTrip(trip)
+  const price = thingPrice(trip, { ...thing, minutes })
+  return {
+    ...thing,
+    minutesThere: minutes,
+    photos: photos?.length ?? 0,
+    price: price?.amount,
+    priceIsEstimate: price?.estimate,
+    currency: trip.currency,
+    people: now.party,
+    onDay: placedDay(daysOfThings(now).get(id)),
+    days: dayChoices(trip, id, now).map(({ day, here, problems, moves, arrive, change }) => ({
+      day: day + 1,
+      date: now.days[day].date || null,
+      ...(here
+        ? { isHere: true }
+        : problems.length
+          ? { cannot: problems.join(' ') }
+          : {
+              arrive,
+              changeInTotal: change,
+              ...(moves.length
+                ? {
+                    makesRoom: moves.map((move) => ({
+                      id: move.id,
+                      title: move.title,
+                      goesTo: move.to === null ? 'off the plan' : `day ${move.to + 1}`,
+                    })),
+                  }
+                : {}),
+            }),
+    })),
+  }
+}
+
+/** Things weighed against each other that are not options to take, each with its reasons, scores and whole-trip price. */
+export function describeComparison(trip: TripOptions, id: string) {
+  const comparison = trip.comparisons.find((item) => item.id === id)
+  if (!comparison)
+    throw Error(`No comparison "${id}". There are: ${trip.comparisons.map((item) => item.id).join(', ') || 'none'}.`)
+  return {
+    ...comparison,
+    currency: trip.currency,
+    scoresAre: '1 to 5, 5 being best',
+    items: comparison.items.map(({ photos: _photos, scenario, ...item }) => {
+      const whole = trip.scenarios.find((entry) => entry.id === scenario)
+      return {
+        ...item,
+        ...(whole
+          ? {
+              wholeTrip: {
+                total: whole.total,
+                party: trip.party,
+                parts: whole.parts,
+                stays: whole.stays,
+                days: whole.days,
+              },
+            }
+          : {}),
+      }
+    }),
   }
 }
 

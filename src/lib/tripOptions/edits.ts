@@ -360,6 +360,10 @@ function requireThing(
   }
   if (head === 'buy') {
     const { amount, paid, items } = own(resolveTrip(trip), (item) => item.buy === id && !item.decision)
+    // Bought for something that has left the plan since.
+    const { [key]: booking } = trip.work.bookings
+    const thing = [...trip.things, ...trip.work.things].find((item) => item.id === id)
+    if (!items.length && booking && thing) return { name: thing.title, amount: booking.price, paid: booking.paid }
     if (!items.length) throw Error(`This plan has nothing to buy called "${id}".`)
     return { name: items[0].label, amount, paid }
   }

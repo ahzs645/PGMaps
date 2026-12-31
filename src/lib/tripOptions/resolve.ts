@@ -24,6 +24,7 @@ import {
   type Sharing,
 } from './party'
 import { roundMoney } from './round'
+import { layDays, minutesOf, type Bed, type PlacedThing } from './things'
 
 const merged = new WeakMap<TripOptions, TripDecision[]>()
 /** The decisions in the file and the ones people added, each with its added options. An edit makes a new trip. */
@@ -69,13 +70,15 @@ export const CATEGORY: Record<DecisionKind, string> = {
 export const decisionStatus = (trip: TripOptions, decision: TripDecision) =>
   trip.work.status[decision.id] ?? decision.status ?? 'open'
 
-export { decisionApplies }
+export { decisionApplies, minutesOf }
 
 export interface ResolvedDay {
   index: number
   /** "YYYY-MM-DD", or '' when the trip has no start. */
   date: string
   plan: DayPlan | null
+  /** The things to do on it, in order. */
+  things: PlacedThing[]
   costs: CostItem[]
   total: number
 }
@@ -87,6 +90,8 @@ export interface ResolvedTrip {
   /** Who shares a room, as group sizes. */
   groups: number[]
   days: ResolvedDay[]
+  /** Where each night is slept, as far as that is chosen. */
+  beds: (Bed | null)[]
   /** Costs that fall on no day. */
   other: CostItem[]
   categories: { category: string; total: number }[]
@@ -105,7 +110,6 @@ export interface ResolvedTrip {
   unused: { decision: TripDecision; option: TripOption; paid: number }[]
 }
 
-export const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 const sum = (items: CostItem[], value: (item: CostItem) => number) => items.reduce((n, item) => n + value(item), 0)
 
 export function tripDate(trip: Pick<TripOptions, 'startDate'>, index: number): string {
@@ -185,6 +189,19 @@ function priceForParty(
   return [...things].flatMap(([key, group]) => costsForParty(trip, group, sharing, about.get(key)))
 }
 
+/** Where each night is slept. */
+function bedsOf(trip: TripOptions, stays: TripDecision[], taken: Map<string, TripOption>): (Bed | null)[] {
+  const beds = Array<Bed | null>(trip.dayCount).fill(null)
+  for (const { id, kind, day, nights = 1, area } of stays) {
+    if (kind !== 'stay' || day === undefined) continue
+    const option = taken.get(id)
+    const at = option?.at ?? (option?.place ? trip.places[option.place]?.at : undefined)
+    for (let night = day; night < Math.min(day + nights, trip.dayCount); night++)
+      beds[night] = { area, ...(option?.place ? { place: option.place } : {}), ...(at ? { at } : {}) }
+  }
+  return beds
+}
+
 export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = trip.work.chosen): ResolvedTrip {
   const decisions = tripDecisions(trip)
   const party = partyOf(trip)
@@ -205,27 +222,58 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
     option?.rules
       ? ruleCosts(trip, option.rules, decision.category ?? CATEGORY[decision.kind], groups, chosen)
       : option?.costs
-  const own = decisions.flatMap((decision) => {
-    const costs = decisionApplies(decision, chosen, party) && costsOf(taken.get(decision.id), decision)
-    return (costs || []).map((item): CostItem => ({ ...item, decision: decision.id, day: item.day ?? decision.day }))
-  })
+  const applying = decisions.filter((decision) => decisionApplies(trip, decision, chosen, party))
+  const own = applying.flatMap((decision) =>
+    (costsOf(taken.get(decision.id), decision) ?? []).map(
+      (item): CostItem => ({
+        ...item,
+        decision: decision.id,
+        day: item.day ?? decision.day,
+      }),
+    ),
+  )
   const replaced = new Set(
     decisions.filter(({ id }) => taken.get(id)?.costs ?? taken.get(id)?.rules).map(({ id }) => id),
   )
 
   // Borrowed days may hold the cost of a decision that only matters at the option they were made for.
-  const idle = new Set(decisions.filter((decision) => !decisionApplies(decision, chosen, party)).map(({ id }) => id))
-  const listed = Array.from({ length: trip.dayCount }, (_, day) => [
-    ...Object.values(trip.calendar[day]?.costs ?? {})
+  const idle = new Set(decisions.filter((decision) => !applying.includes(decision)).map(({ id }) => id))
+  const beds = bedsOf(trip, applying, taken)
+  const everyDay = Array.from({ length: trip.dayCount }, (_, day) => day)
+  const plans = everyDay.map((day) => {
+    const plan = trip.calendar[day]?.plan
+    return (plan && lookUp(plan, key)) ?? null
+  })
+  const costs = everyDay.flatMap((day) =>
+    Object.values(trip.calendar[day]?.costs ?? {})
       .flatMap((lookup) => lookUp(lookup, key) ?? [])
       .filter((item) => !(item.decision && (replaced.has(item.decision) || idle.has(item.decision))))
       .map((item): CostItem => ({ ...item, day })),
+  )
+  const filed = new Set(
+    [...plans.flatMap((plan) => plan?.timeline ?? []), ...costs].flatMap(({ thing }) => thing ?? []),
+  )
+  const laid = layDays(
+    trip,
+    plans.map((plan, day) => trip.work.days[day] ?? plan),
+    costs,
+    beds,
+    chosen,
+    filed,
+  )
+  // An extra of a thing to do is paid on the day of that thing.
+  for (const { id, thing } of applying) {
+    const day = thing ? laid.things.findIndex((things) => things.some((item) => item.id === thing)) : -1
+    if (day >= 0) for (const item of own) if (item.decision === id) item.day = day
+  }
+  const listed = everyDay.flatMap((day) => [
+    ...laid.costs.filter((item) => item.day === day),
     ...own.filter((item) => item.day === day),
-  ]).flat()
+  ])
   const priced = priceForParty(
     trip,
     [...listed, ...own.filter((item) => item.day === undefined || item.day >= trip.dayCount)],
-    decisions.filter((decision) => decisionApplies(decision, chosen, party)),
+    applying,
     taken,
     groups,
   )
@@ -237,12 +285,12 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
     else byDay.set(item.day, [item])
   }
   const days = Array.from({ length: trip.dayCount }, (_, index): ResolvedDay => {
-    const day = trip.calendar[index]
     const costs = byDay.get(index) ?? []
     return {
       index,
       date: tripDate(trip, index),
-      plan: trip.work.days[index] ?? (day?.plan && lookUp(day.plan, key)) ?? null,
+      plan: laid.plans[index],
+      things: laid.things[index],
       costs,
       total: sum(costs, (item) => item.amount),
     }
@@ -260,6 +308,7 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
     party,
     groups,
     days,
+    beds,
     other,
     categories: [...categories].map(([category, amount]) => ({ category, total: amount })),
     total,
@@ -277,11 +326,7 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
         ),
       0,
     ),
-    undecided: decisions
-      .filter(
-        (decision) => decision.options.length && decisionApplies(decision, chosen, party) && !taken.has(decision.id),
-      )
-      .map(({ id }) => id),
+    undecided: applying.filter((decision) => decision.options.length && !taken.has(decision.id)).map(({ id }) => id),
     unused: decisions.flatMap((decision) =>
       decision.options
         .filter((option) => taken.get(decision.id)?.id !== option.id && bookingOf(trip, decision.id, option))

@@ -77,6 +77,24 @@ A decision with three or more places that have photos is looked through in a win
 
 What is learned that is not a price goes in a decision's `findings`: `{ "text", "sure", "url" }`, where `sure` is `confirmed` (read at its source), `reported` (somebody says so) or `check` (still to look up). A note with `sure` joins them, so people and agents add to the list as they go. They are in the panel, in `TRIP-PLAN.md` and in what the tools read, with everything still to check listed for the whole trip.
 
+## Things to do, and which day
+
+A theme park, a day in a city, a sight or a bath is a **thing** (`TripThing`): how long it takes, the areas it is a day out from, its price as `rules`, opening times and days it is shut. The file has them in `things`, and people and agents add more in `work.things`. `work.placed` puts one on a day, or takes one off with `null`. Without an entry it stays where the file has it.
+
+**Days** opens them all in a window, by category. For each thing it goes through every day of the trip (`dayChoices` in `thingChecks.ts`) and says one of three things:
+
+- it fits, from what time, and what the trip then costs;
+- it fits instead of something, or swaps days with it;
+- it cannot go there, and why: the trip sleeps in another area, there is no stretch long enough with the way there and back, it is shut that day, or it closes too early.
+
+`checkDays` holds the plan as it is against the same rules, so a day that stopped working after another choice shows under **Days** too. A choice that belongs to a thing (`thing` on a decision, such as a faster ticket) is only asked while that thing is in the plan. Its `Estimate` or `Price seen` comes from `basis` on each rule.
+
+More things come in as a `trip-things` file, from **Have an agent find more** or `trip_add_things`. `thingsBrief(trip, topic)` writes the question and the format for any agent. Everything wrong with an answer is listed at once, and the same `id` again updates it and keeps its day.
+
+## Pros, cons and ratings
+
+A `comparison` weighs things that are not options to take: which town, or a cheap and a dear version of the trip. Each item has `good`, `bad`, when to `choose` or `leave` it, and a score from 1 to 5 for each of the `criteria` with its reason. `scenario` names the whole trip priced with it, and the scenario's `parts` say what that total is made of. They open from **Plans**, one by one or side by side, and looking changes nothing.
+
 ## Growing
 
 Limits are in `model.ts`: 60 days, 60 decisions, 200 options a decision, 5,000 places. A day's costs that change with several decisions at once are stored for every combination, up to 50,000, and the builder names the decisions when there would be more. Give such a cost its own rule instead. Decisions that do not affect each other only add up, so adding one is cheap.
@@ -121,11 +139,13 @@ const { trip, dropped } = buildTripOptions({
 
 `buildTripOptions` asks `evaluate` about combinations to find what each day depends on, stores each distinct day once, then prices hundreds of random plans both ways and throws when one differs. `sample.ts` is a complete adapter in one file.
 
+For things to do that can be moved or dropped, put `thing: '<id>'` on the parts of a day that belong to one: timeline steps, costs and the day's journeys, and on a decision that only matters with it. Give the plan a `bare` title, which is the day's name without them. What is not tagged stays on its day whatever is moved.
+
 **Run the adapter again whenever prices or bookings change.** The source is replaced and `work` is kept. A choice whose option is gone is dropped and named in `dropped`, never swapped for another. Keep `id` the same, since the page uses it to recognise the trip: opening a package whose trip is already in the browser asks whose choices to keep.
 
 ## For agents
 
-- **On the page**, WebMCP tools named `trip_*` read the overview, bookings and receipt, compare options and group sizes, preview, choose, mark, note, record bookings and prices, add options and decisions, list and add places and ways, write a research brief and take the answer in, set needs and currencies, write days and export the package. They use the same edits as the buttons, so each change shows at once, is logged under the agent's name and can be undone. Only a person can open a file.
+- **On the page**, WebMCP tools named `trip_*` read the overview, bookings and receipt, compare options and group sizes, preview, choose, mark, note, record bookings and prices, add options and decisions, list and add places and ways, write a research brief and take the answer in, list things to do with the days each fits, plan, swap and drop them, read the comparisons, set needs and currencies, write days and export the package. They use the same edits as the buttons, so each change shows at once, is logged under the agent's name and can be undone. Only a person can open a file.
 - **On files**, `node trip-options.mjs help` lists the same work as commands for the JSON file, its folder or the zip.
 - Every export writes `TRIP-OPTIONS-AGENTS.md` (`agentGuide.ts`) into the package with these rules, and `TRIP-PLAN.md`, the plan in words. Both are generated: change the source, never the files.
 

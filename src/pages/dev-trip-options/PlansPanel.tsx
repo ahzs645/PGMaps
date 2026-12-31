@@ -1,4 +1,5 @@
 /** Whole plans: named sets of choices to take in one step, and other trips that were priced to compare. */
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DisclosureCard } from '@/components/ui/disclosure'
@@ -17,17 +18,41 @@ export function PlansPanel({
   now,
   scenario,
   onScenario,
+  onComparison,
   edit,
 }: {
   trip: TripOptions
   now: ResolvedTrip
   scenario: string | null
   onScenario: (id: string | null) => void
+  onComparison: (id: string) => void
   edit: Edit
 }) {
   const groups = [...new Set(trip.scenarios.map(({ group }) => group))]
   return (
     <>
+      {!!trip.comparisons.length && (
+        <SidebarSection title="Pros, cons and ratings" subtitle="Side by side. Looking changes nothing.">
+          <ul className="-mx-2">
+            {trip.comparisons.map(({ id, title, items }) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  data-testid={`comparison-${id}`}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-muted"
+                  onClick={() => onComparison(id)}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{title}</span>
+                    <span className="block text-xs text-muted-foreground">{items.length} compared</span>
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </SidebarSection>
+      )}
       <SidebarSection title="Ready-made plans">
         {trip.presets.length ? (
           <div className="space-y-2">

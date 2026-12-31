@@ -26,6 +26,7 @@ import { exportTripPackage, openTripPackage, packageName, tripJson } from '@/lib
 import { duration } from '@/lib/tripOptions/format'
 import type { LngLat, TripDecision, TripOptions } from '@/lib/tripOptions/model'
 import { tripReceipt } from '@/lib/tripOptions/receipt'
+import { tripThings } from '@/lib/tripOptions/things'
 import {
   areaOf,
   destinations,
@@ -58,7 +59,9 @@ import { OptionsMap } from './dev-trip-options/OptionsMap'
 import { PlacesPanel } from './dev-trip-options/PlacesPanel'
 import { PlansPanel } from './dev-trip-options/PlansPanel'
 import { ReceiptPanel } from './dev-trip-options/ReceiptPanel'
+import { ComparisonWindow } from './dev-trip-options/ComparisonWindow'
 import { RatesUsed, ShownIn } from './dev-trip-options/CurrencyControls'
+import { ThingsWindow } from './dev-trip-options/ThingsWindow'
 import { StartPanel } from './dev-trip-options/StartPanel'
 import { TravelPanel, type TravelAt } from './dev-trip-options/TravelPanel'
 import {
@@ -97,6 +100,10 @@ interface Go {
   compare?: boolean
   area?: string
   travel?: TravelAt
+  /** The window over the page: the things to do, with one of them open, or a comparison by its id. */
+  things?: boolean
+  thing?: string | null
+  comparison?: string
 }
 const isView = (value: string | null): value is View => VIEWS.some((view) => view.value === value)
 
@@ -185,6 +192,9 @@ function TripOptionsPage() {
         if (tripId && typeof to.day === 'number') next.set('day', String(to.day + 1))
         if (to.compare) next.set('compare', '1')
         if (tripId && to.area) next.set('area', to.area)
+        if (tripId && to.things) next.set('things', '1')
+        if (tripId && to.thing) next.set('thing', to.thing)
+        if (tripId && to.comparison) next.set('comparison', to.comparison)
         for (const key of ['from', 'to', 'way', 'station'] as const) {
           const value = to.travel?.[key]
           if (tripId && value !== undefined) next.set(key, String(value))
@@ -255,11 +265,15 @@ function TripOptionsPage() {
     show: useCallback(
       (at) =>
         go(
-          at.view
-            ? { view: at.view, area: at.area, travel: at.travel }
-            : at.day === undefined
-              ? { view: 'decide', decision: at.decision }
-              : { view: 'days', day: at.day },
+          at.things
+            ? { view: 'days', things: true, thing: at.thing }
+            : at.comparison
+              ? { view: 'plans', comparison: at.comparison }
+              : at.view
+                ? { view: at.view, area: at.area, travel: at.travel }
+                : at.day === undefined
+                  ? { view: 'decide', decision: at.decision }
+                  : { view: 'days', day: at.day },
         ),
       [go],
     ),
@@ -314,6 +328,9 @@ function TripOptionsPage() {
     }
   }, [trip, now, decision, rows, day, view, travel, area, showStations, focused, picking.at])
 
+  const planning = params.get('things') === '1'
+  const comparison = trip?.comparisons.find(({ id: key }) => key === params.get('comparison'))
+  const openThings = (thing: string | null = null) => go({ view: 'days', things: true, thing })
   const comparing = !!decision && (params.get('compare') === '1' || opensWide(decision))
   const frame = useMemo(() => {
     const spots = drawn.spots.filter((pin) => pin.kind !== 'station')
@@ -535,7 +552,7 @@ function TripOptionsPage() {
             onCompare={() => go({ decision: decision.id, compare: true })}
           />
         ) : (
-          <DecisionList trip={trip} now={now} onOpen={openDecision} edit={edit} />
+          <DecisionList trip={trip} now={now} onOpen={openDecision} onThings={openThings} edit={edit} />
         ))}
       {view === 'places' && (
         <PlacesPanel
@@ -548,6 +565,7 @@ function TripOptionsPage() {
             if (option) setFocused(option)
           }}
           onTravel={(from) => go({ view: 'travel', travel: { from } })}
+          onThings={openThings}
           picking={{ ...picking, set: (on) => setPicking({ on, at: null }) }}
           edit={edit}
         />
@@ -569,10 +587,25 @@ function TripOptionsPage() {
         />
       )}
       {view === 'days' && (
-        <DaysPanel trip={trip} now={now} receipt={receipt} day={day} onDay={(next) => go({ day: next })} edit={edit} />
+        <DaysPanel
+          trip={trip}
+          now={now}
+          receipt={receipt}
+          day={day}
+          onDay={(next) => go({ day: next })}
+          onThings={openThings}
+          edit={edit}
+        />
       )}
       {view === 'plans' && (
-        <PlansPanel trip={trip} now={now} scenario={scenario} onScenario={setScenario} edit={edit} />
+        <PlansPanel
+          trip={trip}
+          now={now}
+          scenario={scenario}
+          onScenario={setScenario}
+          onComparison={(next) => go({ view: 'plans', comparison: next })}
+          edit={edit}
+        />
       )}
       {view === 'receipt' && <ReceiptPanel trip={trip} now={now} receipt={receipt} daily={daily} edit={edit} />}
       {!decision && (
@@ -592,6 +625,14 @@ function TripOptionsPage() {
       )}
     </>
   )
+
+  const large = {
+    size: 'xl',
+    expandable: !phone,
+    className: phone ? 'h-dvh max-h-dvh rounded-none' : undefined,
+    contentProps: phone ? undefined : { style: { height: '88dvh', maxWidth: 'min(80rem, 94vw)' } },
+    bodyClassName: 'p-0 workspace-sm:overflow-hidden workspace-sm:p-0',
+  } as const
 
   const sidebar = (
     <MapSidebarShell
@@ -674,14 +715,39 @@ function TripOptionsPage() {
           key={decision.id}
           title={decision.title}
           subtitle={whenOf(trip, decision)}
-          size="xl"
-          expandable={!phone}
-          className={phone ? 'h-dvh max-h-dvh rounded-none' : undefined}
-          contentProps={phone ? undefined : { style: { height: '88dvh', maxWidth: 'min(80rem, 94vw)' } }}
-          bodyClassName="p-0 workspace-sm:overflow-hidden workspace-sm:p-0"
+          {...large}
           onClose={() => go({ decision: opensWide(decision) ? null : decision.id })}
         >
           <DecisionPanel wide key={decision.id} {...deciding(decision, now)} />
+        </PanelDialog>
+      )}
+      {trip && now && planning && (
+        <PanelDialog
+          title="Things to do"
+          subtitle={`${plural(tripThings(trip).length, 'thing')}, ${plural(trip.dayCount, 'day')}, ${shown(trip, now.total)} in all`}
+          {...large}
+          onClose={() => go({ view: 'days' })}
+        >
+          <ThingsWindow
+            trip={trip}
+            now={now}
+            photos={photos}
+            thing={params.get('thing')}
+            onThing={openThings}
+            edit={edit}
+            phone={phone}
+          />
+        </PanelDialog>
+      )}
+      {trip && comparison && (
+        <PanelDialog
+          key={comparison.id}
+          title={comparison.title}
+          subtitle={`${comparison.items.length} compared. Looking changes nothing.`}
+          {...large}
+          onClose={() => go({ view: 'plans' })}
+        >
+          <ComparisonWindow trip={trip} comparison={comparison} photos={photos} phone={phone} />
         </PanelDialog>
       )}
     </MapSectionLayout>
