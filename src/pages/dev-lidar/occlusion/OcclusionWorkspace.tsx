@@ -32,7 +32,7 @@ function Results({ plot }: { plot: Plot }) {
         <KeyValueRows
           size="sm"
           rows={[
-            { label: 'Recorded returns', value: count(plot.returns) },
+            { label: 'Retained returns', value: count(plot.returns) },
             { label: 'Pulses traced', value: count(traced) + ' / ' + count(plot.groups) },
             { label: 'Invalid groups', value: count(plot.incomplete) },
             { label: 'Sensor estimates', value: count(plot.track.length / 8) },
@@ -184,15 +184,13 @@ export default function OcclusionWorkspace() {
       reserveMobileSheet
     >
       {loading && (
-        <InlineAlert loading className="m-4">
+        <InlineAlert loading className="m-4 max-md:mt-[var(--pgmaps-toolbar-top)]">
           Estimating sensor positions and tracing pulses…
         </InlineAlert>
       )}
       {error && (
-        <div className="m-4 space-y-3">
-          <div role="alert">
-            <InlineAlert tone="error">{error}</InlineAlert>
-          </div>
+        <div className="m-4 space-y-3 max-md:mt-[var(--pgmaps-toolbar-top)]">
+          <InlineAlert tone="error">{error}</InlineAlert>
           <Button size="sm" variant="outline" onClick={retry}>
             Retry
           </Button>

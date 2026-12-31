@@ -24,9 +24,20 @@ simulated forest or choose **Open LAS / LAZ**. For an eligible scan already in *
 choose **Analyse canopy occlusion** to reuse it. A local worker runs the Rust engine using
 WebAssembly. Closing the workspace stops an active reconstruction.
 
-Use an unthinned plot in projected metres with GPS time and intact multi-return pulses.
-The browser accepts up to 32 MiB and 500,000 returns. Streamed sources and sampled overviews
-cannot supply complete pulses. Increase the voxel size if the grid is too large.
+Use an unthinned, full-density LAS or LAZ plot up to **32 MiB and 500,000 returns**.
+Keep GPS time, original elevations and intact multi-return pulses. Verify that the horizontal
+coordinates are in projected metres and the elevations are in metres. The header check can miss
+geographic coordinates and other units. PGMaps does not reproject the scan.
+
+For ordinary LAS or LAZ files over 64 MiB or 2 million points, **Import & data** reads the
+file in chunks when it has an embedded CRS. If the map supports the file's EPSG code, zoom to
+a small plot and choose **Full detail for this view**. The resulting uncompressed LAS must
+fit both occlusion limits. Streamed sources and sampled overviews are ineligible. If the file
+exceeds an occlusion limit and the crop control is unavailable, crop it at full density in
+another LiDAR tool before opening it. A crop can split pulses at the edges. Their measured
+returns remain visible, but incomplete groups cannot establish paths.
+
+Increase the voxel size if the grid is too large.
 
 Inspect the traced fraction and sensor fit before interpreting the plan or cross-section.
 Point to a cell to read its class and centre coordinates. The grid shows where an airborne scan

@@ -5,7 +5,10 @@ import { inspectLas } from '@/lib/lidar/lasInspect'
 import { maxBytes, maxPoints, type Reply, type Request } from './plot'
 
 async function readPlot(file: File) {
-  if (file.size > maxBytes) throw Error('Choose a LAS or LAZ plot up to 32 MiB. Crop larger tiles in Import & data.')
+  if (file.size > maxBytes)
+    throw Error(
+      'Use a plot up to 32 MiB and 500,000 returns. If Import & data shows an overview, zoom in and choose Full detail for this view. Otherwise crop the original file without thinning.',
+    )
   const header = await inspectLas(file)
   if (header.copc) throw Error('Use an ordinary LAS or LAZ crop with intact pulses. COPC streams are not supported.')
   if (header.points > maxPoints)

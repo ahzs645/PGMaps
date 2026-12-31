@@ -227,6 +227,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
         name: large.file.name + ' · whole-file overview',
         kind: 'file',
         file: large.overview,
+        thinned: large.stride > 1,
         pointCount: large.overviewPoints,
       },
       true,
@@ -273,10 +274,11 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
             title="Add data"
             actions={
               <InfoTip label="About importing">
-                Files stay in this browser tab. Save project preserves processed layers; reattach point sources after
-                restore. Analysis tools use the bundled BC example. LAS/LAZ up to 2M points or 64 MiB load whole; larger
-                files are read in chunks into an even overview, with full detail for an area you zoom to. COPC streams.
-                The layer CRS applies only to files without an embedded CRS; an embedded EPSG code always wins.
+                Files stay in this tab. Save project keeps processed layers. Reattach point sources after restore.
+                Canopy occlusion can use an unthinned LAS/LAZ plot up to 32 MiB and 500,000 returns. Open a bare-earth
+                GeoTIFF in Terrain &amp; watersheds. Other tools may use the bundled BC example. LAS/LAZ files up to 2
+                million points and 64 MiB load whole. For larger files, zoom in on the overview to load full detail.
+                COPC streams. The layer CRS applies only to files without an embedded CRS.
               </InfoTip>
             }
           >

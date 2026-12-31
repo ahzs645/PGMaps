@@ -8,7 +8,9 @@ The regular PGMaps build loads `pkg/` through Vite and needs no Rust installatio
 
 ## Interpreting the output
 
-Use unmodified airborne XYZ in **projected metres**, GPS time in seconds, flight line IDs, scanner channels and intact return numbering. A thinned cloud, terrain-normalized heights or coordinates in degrees can give misleading fits. PGMaps rejects common geographic coordinate systems. Confirm the units and projection yourself. Neither viewer reprojects the input. A standard XYZ-only file or an entirely single-return flight cannot establish the track.
+Use a **full-density, unthinned** airborne LAS or LAZ plot up to 32 MiB and 500,000 returns. Keep GPS time in seconds, flight line IDs, scanner channels and intact return numbering. The fit needs multi-return pulses. A standard XYZ-only file or an entirely single-return flight cannot establish the track.
+
+Verify that horizontal coordinates are in **projected metres** and elevations are in metres before opening the file. Keep the original elevations. Terrain-normalized heights can distort the inferred paths. PGMaps makes a best-effort check and rejects EPSG 4326 and 4269 when the header reader identifies them. Other geographic coordinates, missing metadata and units such as feet can pass this check. Neither viewer reprojects coordinates or converts units. Keep the source CRS, vertical datum and LAS GPS time convention with your exports.
 
 | Value | Class      | Evidence                                                                     |
 | ----- | ---------- | ---------------------------------------------------------------------------- |
@@ -64,9 +66,9 @@ try {
 
 ## Method and limitations
 
-1. Group returns by source ID, scanner channel and exact GPS time, then sort by return number. Duplicate, partial or vertically reversed groups retain their measured hits but cannot generate paths.
+1. Group returns by source ID, scanner channel and exact GPS time, then sort by return number. Duplicate, partial or vertically reversed groups retain their measured hits but cannot generate paths. The same applies if an intermediate echo falls more than 1 m from the first-to-last segment.
 2. Within each short time window, use complete first-to-last baselines at least 1 m long with vertical component at least 25% of their length. Fit one position minimizing squared perpendicular distance to those lines. The solver centers projected coordinates, requires four or more supporting pulses, checks conditioning, trims outliers and rejects residuals above 3 m. These thresholds are experimental.
-3. Interpolate positions between nearby fits on the same strip and scanner, spanning at most two window widths. At an edge, hold a position for at most half a window. Single returns may use this local estimate. Larger windows increase support but also increase sensor motion within a fit. No scan-angle, attitude or velocity model is used.
+3. Interpolate positions between nearby fits on the same strip and scanner, spanning at most two window widths. At an edge, hold a position for at most half a window. Single returns may use this local estimate. For short or shallow baselines, the first echo must lie within 1 m of the segment from that estimate to the last echo. This experimental tolerance allows for rounding and beam width. Larger windows increase support but also increase sensor motion within a fit. No scan-angle, attitude or velocity model is used.
 4. Trace straight segments from the estimated origin to the last return and, when applicable, toward the lower boundary. Clip both segments against the box and advance all axes tied at a voxel edge or corner. Point touches alone do not traverse a cell. Every retained hit is marked separately.
 
 The geometry and estimator are independent implementations. No MGEOS source is bundled. This is an alternative algorithm, with no claim of numeric parity with CANOPy. The application follows [Gassilloud, Koch and Göritz (2025)](https://doi.org/10.1016/j.jag.2025.104493) for the occlusion concept and [Amanatides and Woo (1987)](https://www.cse.yorku.ca/~amana/research/grid.pdf) for grid traversal.

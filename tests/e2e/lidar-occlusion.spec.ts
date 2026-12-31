@@ -6,6 +6,12 @@ import { choose } from './styled-select'
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } })
 test.setTimeout(90_000)
 
+const invalidPlot = {
+  name: 'invalid.las',
+  mimeType: 'application/octet-stream',
+  buffer: Buffer.from('bad scan'),
+}
+
 test('the LiDAR library opens a working example and clears it on a failed read', async ({ page }) => {
   await page.goto('/dev/lidar/')
   await page.locator('a[href*="/dev/lidar/occlusion"]').first().click({ timeout: 60_000 })
@@ -22,16 +28,27 @@ test('the LiDAR library opens a working example and clears it on a failed read',
   const grid = JSON.parse(await readFile(await (await pending).path(), 'utf8'))
   expect(grid.shape).toEqual([64, 16, 30])
   expect(grid.cells.length).toBe(64 * 16 * 30)
-  await page.getByLabel('Choose occlusion plot').setInputFiles({
-    name: 'invalid.las',
-    mimeType: 'application/octet-stream',
-    buffer: Buffer.from('bad scan'),
-  })
+  await page.getByLabel('Choose occlusion plot').setInputFiles(invalidPlot)
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
   await expect(canvas).toHaveCount(0)
   await expect(page.getByText('Voxel grid JSON')).toHaveCount(0)
   await page.getByRole('button', { name: 'Example plot' }).click()
   await expect(canvas).toHaveAttribute('width', '128')
+})
+
+test('an invalid plot leaves its error visible below the phone toolbar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/dev/lidar/occlusion/')
+  await page.getByRole('button', { name: 'Show panel', exact: true }).click()
+  await page.getByLabel('Choose occlusion plot').setInputFiles(invalidPlot)
+  await page.getByRole('button', { name: 'Hide panel', exact: true }).click()
+  const alert = page.locator('[data-lidar-workspace]').getByRole('alert')
+  const toolbar = page.locator('[data-map-mobile-toolbar="true"]')
+  await expect(alert).toContainText('complete LAS/LAZ file')
+  await expect(alert).toBeInViewport({ ratio: 1 })
+  await expect(toolbar).toBeVisible()
+  const bottom = await toolbar.evaluate((element) => element.getBoundingClientRect().bottom)
+  expect(await alert.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom)
 })
 
 test('Import & data hands a complete local LAS to the worker with original coordinates', async ({ page }) => {

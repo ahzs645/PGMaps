@@ -33,6 +33,14 @@ pub struct Reconstruction {
     pub incomplete: usize,
 }
 
+// Allow for the beam footprint and LAS rounding when comparing measured echoes.
+// This distance is local to the pulse, unlike the residual at aircraft height.
+fn near_segment(echo: Point, start: Point, end: Point) -> bool {
+    const ECHO_TOLERANCE_M: f64 = 1.0;
+    closest_segments(start, end, echo, echo)
+        .is_ok_and(|(nearest, _)| length(sub(nearest, echo)) <= ECHO_TOLERANCE_M)
+}
+
 struct Pulse {
     key: Key,
     first: Point,
@@ -51,6 +59,10 @@ impl Pulse {
                 .enumerate()
                 .any(|(i, p)| p.number as usize != i + 1 || p.count != first.count)
             || group.windows(2).any(|w| w[0].xyz[2] < w[1].xyz[2])
+            || (group.len() > 2
+                && group[1..group.len() - 1]
+                    .iter()
+                    .any(|p| !near_segment(p.xyz, first.xyz, last.xyz)))
         {
             return None;
         }
@@ -218,9 +230,13 @@ fn estimate_source(pulses: &[Pulse], window: f64, out: &mut Reconstruction) {
             (_, Some(b)) if b.key.time - t <= window * 0.5 => b.origin,
             _ => continue,
         };
-        // A bad multi-return fit must not cast a shadow. Single returns can
-        // borrow a well-supported origin at the same time and on the same strip.
-        if origin[2] <= p.first[2] || p.line().is_some_and(|l| l.miss(origin) > MAX_MISS) {
+        // A short or shallow baseline can borrow an origin only if its first
+        // echo agrees with the resulting ray. Single returns need no such check.
+        let consistent = match p.line() {
+            Some(line) => line.miss(origin) <= MAX_MISS,
+            None => p.first == p.last || near_segment(p.first, origin, p.last),
+        };
+        if origin[2] <= p.first[2] || !consistent {
             continue;
         }
         out.beams.push(Beam {

@@ -98,6 +98,61 @@ fn incomplete_and_ambiguous_pulses_preserve_hits_without_casting_rays() {
     }
 }
 
+fn echoes(dt: f64, points: &[Point]) -> Vec<Return> {
+    points
+        .iter()
+        .enumerate()
+        .map(|(i, p)| Return {
+            key: Key {
+                time: KEY.time + dt,
+                ..KEY
+            },
+            xyz: std::array::from_fn(|j| ORIGIN[j] + p[j]),
+            number: (i + 1) as u8,
+            count: points.len() as u8,
+            ground: false,
+        })
+        .collect()
+}
+
+#[test]
+fn inconsistent_echoes_preserve_hits_without_contributing_to_fits_or_shadows() {
+    let mut data = sweep(KEY, ORIGIN);
+    // This near-horizontal pair cannot lie on a beam from the known track.
+    data.extend(echoes(0.006, &[[-5., 0., -20.], [10., 0., -21.]]));
+    // First and last form a perfect vertical line, but the middle echo is 14 m away.
+    data.extend(echoes(
+        0.007,
+        &[[0., 0., -20.], [14., 0., -25.], [0., 0., -30.]],
+    ));
+    let grid = Grid::new([511980., 5970980., 740.], [50, 40, 50], 1.).unwrap();
+    let (r, v) = analyze(&data, grid, 0.05).unwrap();
+    assert_eq!((r.groups, r.beams.len(), r.track[0].support), (8, 6, 6));
+    assert!(r.beams.iter().all(|b| b.key.time < KEY.time + 0.006));
+    for p in data {
+        assert_eq!(v.cells[grid.locate(p.xyz).unwrap()], Class::Filled);
+    }
+    for x in [512000., 512020.] {
+        assert_eq!(
+            v.cells[grid.locate([x, 5971000., 748.]).unwrap()],
+            Class::Unobserved
+        );
+    }
+}
+
+#[test]
+fn short_aligned_pairs_borrow_the_track_and_small_intermediate_offsets_are_tolerated() {
+    let mut data = sweep(KEY, ORIGIN);
+    data.extend(echoes(0.006, &[[0., 0., -20.], [0., 0., -20.5]]));
+    data.extend(echoes(
+        0.007,
+        &[[2., 0., -20.], [2.65, 0.25, -25.], [3., 0., -30.]],
+    ));
+    let r = reconstruct(&data, 0.05).unwrap();
+    assert_eq!((r.incomplete, r.beams.len(), r.track[0].support), (0, 8, 7));
+    check(r.beams[6].origin, ORIGIN, 1e-7);
+}
+
 #[test]
 fn rejects_insufficient_invalid_or_parallel_pulses() {
     let mut data = sweep(KEY, ORIGIN);
