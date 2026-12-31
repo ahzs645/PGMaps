@@ -40,6 +40,7 @@ const contentMappings = [
 ]
 
 const pathMappings = [
+  ['datascrapers/bc/drone/output', 'bc/drone'],
   ['datascrapers/climate/echoscreen/output', 'echoscreen-climate'],
   ['datascrapers/bc/cciss/output', 'cciss'],
   ['datascrapers/bc/laep/output', 'bc/laep'],

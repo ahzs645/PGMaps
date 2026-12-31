@@ -4,6 +4,7 @@ import {
   CircleDot,
   Clock3,
   Compass,
+  Drone,
   Handshake,
   Loader2,
   Landmark,
@@ -49,6 +50,15 @@ const devEntries: DevEntry[] = [
     icon: MapPinned,
     color: 'bg-cyan-700',
     label: '/dev/lidar',
+  },
+  {
+    title: 'Drone forecast',
+    description:
+      'Compare aircraft limits with five days of weather, explore winds by height and check B.C. aviation, park and wildfire references.',
+    href: '/dev/drone',
+    icon: Drone,
+    color: 'bg-sky-700',
+    label: '/dev/drone',
   },
   {
     title: 'Viewshed',
