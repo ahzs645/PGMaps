@@ -7,6 +7,7 @@ import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { TextButton } from '@/components/ui/text-button'
 import { pgTimeFormatter } from '@/lib/pgTime'
 import { cn } from '@/lib/utils'
+import { moveWords } from './agentWork'
 import { MAX_COMMENT_TEXT, speakers, type FixComment, type Speaker } from './fixes'
 import type { Correction } from './useCorrection'
 
@@ -47,7 +48,7 @@ const sends = (send: () => void) => (event: KeyboardEvent) => {
 }
 
 function Comment({ comment, onChange }: { comment: FixComment; onChange: (text: string) => void }) {
-  const { by, name, text, at, edited } = comment
+  const { by, name, text, at, edited, moved } = comment
   const [words, setWords] = useState<string>()
   const Icon = icons[by]
   const time = Date.parse(at)
@@ -71,7 +72,14 @@ function Comment({ comment, onChange }: { comment: FixComment; onChange: (text: 
         )}
       </div>
       {words === undefined ? (
-        <p className="whitespace-pre-wrap break-words">{text}</p>
+        <>
+          <p className="whitespace-pre-wrap break-words">{text}</p>
+          {moved && (
+            <p className="text-muted-foreground">
+              {moved.from ? `Camera: ${moveWords(moved.from, moved.to)}.` : 'It had no camera before.'}
+            </p>
+          )}
+        </>
       ) : (
         <div className="space-y-1.5">
           <textarea

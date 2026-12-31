@@ -194,7 +194,6 @@ export function PhotoList({
   urls,
   colouring,
   colours,
-  height,
   last,
   alike,
   onChoose,
@@ -206,8 +205,6 @@ export function PhotoList({
   urls: ReadonlyMap<string, string>
   colouring: Colouring
   colours: PhotoColours
-  /** How high it was taken, in words, for the colours of that. */
-  height: (photo: LibraryPhoto) => string | undefined
   /** The photo that was open, to come back to. */
   last: string
   /** Whether photos alike were found for one without a place. */
@@ -228,6 +225,7 @@ export function PhotoList({
         >
           {(photo) => {
             const url = urls.get(photo.id)
+            const said = colours.say?.(photo)
             return (
               <ResultRow
                 title={<span className="line-clamp-2 whitespace-normal">{photo.title ?? photo.name}</span>}
@@ -243,7 +241,7 @@ export function PhotoList({
                     <Dot colour={colours.colours[colours.of(photo)]} ring={photo.pano} />
                     {photo.pano && '360° · '}
                     {colouring === 'side' && sides[sideOf(photo)] + ' · '}
-                    {height(photo) && height(photo) + ' · '}
+                    {said && said + ' · '}
                     {!photo.camera && alike(photo.id) ? 'Photos alike found' : states[stateOf(photo)]}
                   </span>
                 }

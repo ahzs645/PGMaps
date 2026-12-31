@@ -65,19 +65,21 @@ export function answered(
   const about = note && photo.fix.notes?.find(({ id }, i) => String(i + 1) === note || id === note)?.id
   if (note && !about) throw Error(`There is no note ${note} on this photo.`)
   const said = { id: crypto.randomUUID(), by: 'agent' as const, text, ...(name && { name }), ...(about && { note: about }) } // prettier-ignore
-  const next: LibraryPhoto = { ...photo, fix: { ...saidIn(photo.fix, said, now)!, state }, changed: now }
-  if (!camera) return next
+  const withSaid = (more?: Pick<FixComment, 'moved'>): LibraryPhoto => ({
+    ...photo,
+    fix: { ...saidIn(photo.fix, { ...said, ...more }, now)!, state },
+    changed: now,
+  })
+  if (!camera) return withSaid()
   if (photo.check === 'checked') throw Error('A person checked where this photo was taken. Ask them before moving it.')
   if (!CAMERA.every((key) => Number.isFinite(camera[key])))
     throw Error(`A camera has ${CAMERA.join(', ')}, all numbers.`)
   const kept = [...CAMERA, 'shiftX', 'shiftY'].flatMap((key) =>
     Number.isFinite(camera[key]) ? [[key, camera[key]]] : [],
   )
+  const to = Object.fromEntries(kept) as unknown as PhotoCamera
+  // How it was is kept with the words, for the page to show it before and after.
+  const next = withSaid({ moved: { ...(photo.camera && { from: photo.camera }), to } })
   delete next.points
-  return {
-    ...next,
-    camera: Object.fromEntries(kept) as unknown as PhotoCamera,
-    how: 'Corrected from a person’s notes',
-    check: 'rough',
-  }
+  return { ...next, camera: to, how: 'Corrected from a person’s notes', check: 'rough' }
 }

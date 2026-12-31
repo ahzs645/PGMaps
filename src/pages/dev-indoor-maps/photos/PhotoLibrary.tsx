@@ -43,8 +43,11 @@ import {
   sideOf,
   stateOf,
   type LibraryPhoto,
+  PUT_BACK,
+  type PhotoCamera,
 } from './library'
 import { FixList, type FixesShown } from './FixList'
+import { workedOn } from './agentWork'
 import { photosToFix } from './fixes'
 import { photoFile } from './libraryStore'
 import { server, serverAddress, serverAt } from './photoServer'
@@ -133,11 +136,6 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
   const [colouring, setColouring] = useState<Colouring>('side')
   const [hidden, setHidden] = useState<Hidden>({})
   const colours = useMemo(() => coloursFor(colouring, ground), [colouring, ground])
-  const heightOf = (photo: LibraryPhoto) => {
-    if (colouring === 'sea') return photo.camera && `${Math.round(photo.camera.altitudeMeters)} m`
-    const over = colouring === 'ground' ? overGround(photo, ground) : undefined
-    return over === undefined ? undefined : `${over.toFixed(1)} m up`
-  }
   const [picking, setPicking] = useState<Picking>()
   /** Something being added, not on the list yet. */
   const [draft, setDraft] = useState<Thing>()
@@ -159,7 +157,9 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
   const answer = byHand ? given : undefined
   const thing = draft ?? things.find(({ id }) => id === params.get('thing'))
   const onList = params.get('list') === 'todo'
-  const onFixes = params.get('list') === 'fixes'
+  /** The corrections an agent had a hand in. */
+  const onWork = params.get('list') === 'agent'
+  const onFixes = onWork || params.get('list') === 'fixes'
   const onUnplaced = params.get('list') === 'unplaced'
   const beside = !!chosen && params.has('beside') && (params.get('beside') === 'window' ? 'window' : 'pane')
   /** The way out of the surface that was clicked, which the address does not have. */
@@ -187,8 +187,12 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
   const onWalk = walks.find(({ id }) => id === walk)
   const passed = useMemo(() => filtered(onWalk?.photos ?? photos, filter), [photos, onWalk, filter])
   const shown = useMemo(() => unhidden(passed, hidden, colouring, colours), [passed, hidden, colouring, colours])
-  const [fixesShown, setFixesShown] = useState<FixesShown>('left')
-  const toFix = useMemo(() => photosToFix(photos, fixesShown), [photos, fixesShown])
+  const [fixesAsked, setFixesShown] = useState<Exclude<FixesShown, 'agent'>>('left')
+  const fixesShown: FixesShown = onWork ? 'agent' : fixesAsked
+  const toFix = useMemo(
+    () => (fixesShown === 'agent' ? workedOn(photos) : photosToFix(photos, fixesShown)),
+    [photos, fixesShown],
+  )
   const listed = useMemo(
     () => (onFixes ? toFix : onUnplaced ? queue : here ? shown.filter(({ id }) => here.includes(id)) : shown),
     [shown, here, onFixes, toFix, onUnplaced, queue],
@@ -199,6 +203,8 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
   const around = useMemo(() => (beside && chosen ? photosAround(chosen, photos) : []), [beside, chosen, photos])
   /** The photo that is pointed at in the strip of those around the open one. */
   const [hint, setHint] = useState<string>()
+  /** Where the open photo stood before an agent moved it, while that is looked at. */
+  const [stood, setStood] = useState<{ id: string; camera: PhotoCamera }>()
   /** Each camera as it was before it was moved here, the last one last. */
   const [moves, setMoves] = useState<readonly Pick<LibraryPhoto, 'id' | 'camera' | 'how' | 'check' | 'points'>[]>([])
   const move = (photo: LibraryPhoto, patch: Partial<LibraryPhoto>) => {
@@ -431,7 +437,6 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
       urls={urls}
       colouring={colouring}
       colours={colours}
-      height={heightOf}
       last={last}
       alike={(id) => !!found.get(id)?.length}
       onChoose={choose}
@@ -585,7 +590,11 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
           state={fixesShown}
           urls={urls}
           last={last}
-          onState={setFixesShown}
+          onState={(state) => {
+            if (state === 'agent') return open({ list: state })
+            setFixesShown(state)
+            open({ list: 'fixes' })
+          }}
           onChoose={(id) => open({ photo: id, beside: 'pane' })}
         />
       )}
@@ -982,6 +991,11 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
                         onStand: (one) => stand(chosen, one),
                         onSnap: (camera) => move(chosen, { camera, how: FROM_LINES }),
                         onHint: setHint,
+                        onBefore: setStood,
+                        onRestore: (camera) => {
+                          move(chosen, { camera, how: PUT_BACK })
+                          correction.say('Put back to where it stood before.')
+                        },
                         onUndo: back && takeBack,
                         onAdd: () => {
                           // It is put on the map, which the window would cover.
@@ -1015,7 +1029,13 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
               locked={locked}
               here={here?.[0]}
               half={sheetState === 'half'}
-              hint={beside ? photos.find(({ id }) => id === hint) : undefined}
+              hint={
+                beside && chosen && stood?.id === chosen.id
+                  ? { ...chosen, id: `before ${chosen.id}`, camera: stood.camera }
+                  : beside
+                    ? photos.find(({ id }) => id === hint)
+                    : undefined
+              }
               onChoose={(ids) => {
                 setHere(ids.length > 1 ? ids : undefined)
                 choose(ids.length > 1 ? undefined : ids[0])

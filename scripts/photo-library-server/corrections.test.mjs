@@ -46,6 +46,7 @@ describe('the corrections an agent works through', () => {
     const next = answered(photo, { text: 'Turned 2°', camera: to }, 'now')
     expect(next).toMatchObject({ check: 'rough', camera: { bearing: 12, shiftY: 0.1 } })
     expect(next.camera).not.toHaveProperty('note')
+    expect(next.fix.comments.at(-1).moved).toEqual({ from: camera, to: next.camera })
     expect(next).not.toHaveProperty('points')
     expect(() => answered(photo, { text: 'x', camera: { lng: 1 } }, 'now')).toThrow(/all numbers/)
     expect(() => answered({ ...photo, check: 'checked' }, { text: 'x', camera: to }, 'now')).toThrow(/checked/)

@@ -3,7 +3,7 @@
  * person or the AI agent who looks it over (`fixes.ts`). None is taken as right by itself. No DOM.
  */
 import type { Alike } from './alike'
-import { saidIn, type PhotoFix } from './fixes'
+import { saidIn, type FixComment, type PhotoFix } from './fixes'
 import { placeOf, type LibraryPhoto } from './library'
 
 const nameOf = ({ title, name }: Pick<LibraryPhoto, 'title' | 'name'>) => `“${title ?? name}”`
@@ -21,21 +21,27 @@ export function areaOf(
 }
 
 /** What the page itself says of a photo. */
-const told = (fix: PhotoFix, text: string, now: string): PhotoFix =>
-  saidIn(fix, { id: crypto.randomUUID(), by: 'page', text }, now)!
+const told = (fix: PhotoFix, text: string, now: string, moved?: FixComment['moved']): PhotoFix =>
+  saidIn(fix, { id: crypto.randomUUID(), by: 'page', text, ...(moved && { moved }) }, now)!
 
 /** Of a photo that was here already and was placed by the search over a list. What was asked about it is kept. */
-export const foundFix = (fix: PhotoFix | undefined, from: LibraryPhoto, now: string): PhotoFix =>
+export const foundFix = (
+  fix: PhotoFix | undefined,
+  from: LibraryPhoto,
+  now: string,
+  moved?: FixComment['moved'],
+): PhotoFix =>
   told(
     { about: 'camera', asked: now, ...fix, state: 'look' },
     `Placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
     now,
+    moved,
   )
 
 export function arrivalFix(
   photo: Pick<LibraryPhoto, 'camera' | 'spot'>,
   /** The photo that its camera was worked out from, and the one most like it. */
-  { from, alike }: { from?: LibraryPhoto; alike?: LibraryPhoto },
+  { from, alike, moved }: { from?: LibraryPhoto; alike?: LibraryPhoto; moved?: FixComment['moved'] },
   now: string,
 ): PhotoFix {
   if (from)
@@ -43,6 +49,7 @@ export function arrivalFix(
       { state: 'look', about: 'camera', asked: now },
       `A new photo, placed by itself from ${nameOf(from)}. See whether it sits right on the model.`,
       now,
+      moved,
     )
   const stands =
     photo.camera || photo.spot ? 'It stands about where it was taken, which can be metres out' : 'It has no place yet'
