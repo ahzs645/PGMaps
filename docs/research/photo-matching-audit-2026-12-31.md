@@ -52,6 +52,9 @@ now, was not. Of 142 photos, the share with a photo of the same place, of anothe
 | DINOv2 small | 75% | 82% | 86% |
 | MegaLoc      | 90% | 92% | 94% |
 
+In whole runs of the batch that is worth little, as its solver needs only a few of the 24 to be right: of 75 photos held against those of other days it took 20
+right answers, where it had been 18, and lost none. 2 were wrong both times. Of 56 with photos of their own day all were right both times.
+
 ## Street panoramas
 
 Tried on 88 outdoor photos, with a last fit to the model as the batch does. An answer was taken if it scored 40 and that fit moved it less than 6 m.
@@ -63,10 +66,21 @@ Tried on 88 outdoor photos, with a last fit to the model as the batch does. An a
 | Panoramas         | 30    | 2.1 m  | 5     |
 | Both              | 31    | 1.4 m  | 3     |
 
-They place photos that nothing else does, and are wrong more often. Knowing the phone's lens is what helps: 19 of 49 taken then, none of them wrong. Of 51
-photos with no camera and a panorama within 45 m, seven got one that looked right beside the model, and flat photos alone also gave two of those. The rest show mostly
-trees, snow or a sign. The browser's matcher gets too little from panoramas. They are **not built in**: if they are, they belong in the batch, with the lens known,
-and each answer looked at.
+They are an option of the batch, `--panoramas`. The same 88 photos were then run through the batch itself, with and without them, from a place some 10 m off and with
+no photo of their own set to compare with:
+
+| Batch                                       | Taken | Middle | Wrong |
+| ------------------------------------------- | ----- | ------ | ----- |
+| Without panoramas                           | 46    | 1.7 m  | 5     |
+| With panoramas                              | 57    | 1.3 m  | 4     |
+| Without, the 49 whose phone's lens is known | 20    | 2.6 m  | 1     |
+| With, the same 49                           | 26    | 1.2 m  | 0     |
+
+Of 51 photos that nothing had placed and that have a panorama within 45 m it took ten. Beside the model six were right, two were under the ground, one showed what
+the photo has not, and one may be the twin of its building. The rest of the 51 show mostly trees, snow or a sign. An answer under the ground is refused since, in every
+batch: that was three of these 67 answers, all of them bad, and none of 67 photos that a person trusts stands there.
+
+A photo takes 12 seconds instead of 9. The browser's matcher gets too little from panoramas, so its search does not use them.
 
 The panoramas' own cameras are about 1.75 m out, 0.85 m too low and up to 4 degrees from level. One move for all of them leaves 0.7 m.
 

@@ -171,6 +171,7 @@ It rents a GPU machine from Google through the [Colab runner](colab-jobs.md), tr
 ```sh
 npm run photo-matching -- start <folder>       # a folder of photos
 npm run photo-matching -- immich --gps         # photos of UNBC in one's own Immich
+npm run photo-matching -- immich --panoramas   # those not found that way, once more with street panoramas
 ```
 
 This finds where photos were taken, all in one go, through the same [Colab runner](colab-jobs.md). It sends them, waits, and brings
@@ -187,11 +188,15 @@ Nothing is sent to the photo library.
 - **A photo with GPS needs none of this to be on the map.** It goes to its GPS place as soon as it is added. Matching makes that place finer and gives the direction.
 - `photos.json` in the folder may say more of each photo: `[{ "file", "id", "spot": { "lng", "lat" }, "error", "inside", "floor" }]`.
 - **Which answers are taken** (`sure` in `rows.mjs`): a score of 60, or enough points on both photos and model that agree, and no more than 60 m from the
-  phone's place. A camera behind a wall or on its side is refused. Look through the pictures all the same: 16 of the first 119 taken were wrong.
+  phone's place. A camera behind a wall, under the ground or on its side is refused. Look through the pictures all the same: 16 of the first 119 taken were wrong.
 - **What to look at first** is in a note's `doubts` (`doubtsOf`): it was found on another floor than was noted, photos of a second floor fit nearly as well,
   or the photos and the model put it more than 10 m apart. These are no reason to refuse an answer. Of 31 taken with the two more than 10 m apart, 26 were
   right (84%, and 87% of all): refusing every one over 5 m apart would have lost 31 right answers to be rid of 7 wrong ones. No single number of an answer tells
   the wrong ones from the right ones. The trials are in [research](research/photo-matching-audit-2026-12-31.md).
+- **With `--panoramas`** a photo that may be outdoors is held against the street panoramas near it too: the six nearest within 45 m of the phone's place, from the
+  photo library, each looked at in eight directions (`code/around.py`). `start <folder> --panoramas` does it for every photo of the folder. With `immich` it is a second run, for the photos
+  that a run without found no place for. The phone's lens is held to where it is known. Look through these pictures with more care: of ten
+  answers taken for photos that nothing had placed, six were right. See [the trials](research/photo-matching-audit-2026-12-31.md#street-panoramas).
 - **From Immich** it takes the photos of `IMMICH_NOTES` that show a place, one of each group alike, that were not tried yet. The cameras it finds go into the
   notes, so a photo brought into the library later has its place already, marked to be looked at.
 - **The kit** has the model, its pictures and the placed photos (0.5 GB). It is kept on the cluster, not here, and is as old as the day it was made.
