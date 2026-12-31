@@ -35,8 +35,8 @@ import process from 'node:process'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { createServer } from 'vite'
 import { checkViews } from './checkViews.mjs'
+import { pageCode } from './pageCode.mjs'
 
 const REPOSITORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BACKUPS = path.join(os.homedir(), '.pgmaps-photo-backups')
@@ -47,29 +47,6 @@ const PICTURED = 6
 export const inRepository = (folder) => {
   const from = path.relative(REPOSITORY, path.resolve(folder))
   return !from.startsWith('..') && !path.isAbsolute(from)
-}
-
-/** What the page itself knows of a correction: its own code, which Node cannot read by itself. */
-async function pageCode() {
-  const server = await createServer({
-    root: REPOSITORY,
-    configFile: false,
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-    resolve: {
-      alias: {
-        '@pgmaps/geo-toolkit': path.join(REPOSITORY, 'packages/geo-toolkit/src'),
-        '@': path.join(REPOSITORY, 'src'),
-      },
-    },
-  })
-  try {
-    return await server.ssrLoadModule('/scripts/photo-library-server/correctionFacts.ts')
-  } finally {
-    await server.close()
-  }
 }
 
 async function main() {
@@ -98,7 +75,7 @@ async function main() {
   })
   const [what, ...rest] = positionals
   const { asked, answered, fixAbouts, fixLine, fixStates, moveWords, photosToFix, placedByAgent, waitsFor } =
-    await pageCode()
+    await pageCode('/scripts/photo-library-server/correctionFacts.ts')
   if (!values.server) throw Error('Name the photo server with --server, or as PHOTO_SERVER_NAME in .env.local.')
   const origin = /^https?:/.test(values.server) ? values.server.replace(/\/$/, '') : `https://${values.server}`
   const base = `${origin}/photo-library/${values.project}/`
