@@ -1,13 +1,13 @@
-import type { RestorationOptions, RestorationResult } from './model'
+import type { AnalysisOptions, AnalysisResult } from './model'
 import type { Progress } from './run'
 
 /** Files are cloned as Blob handles; decoded point records never cross to the UI thread. */
 export function runRestorationWorker(
   files: File[],
-  options: RestorationOptions,
+  options: AnalysisOptions,
   signal?: AbortSignal,
   onProgress?: (p: Progress) => void,
-): Promise<RestorationResult> {
+): Promise<AnalysisResult> {
   signal?.throwIfAborted()
   const worker = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
   return new Promise((resolve, reject) => {

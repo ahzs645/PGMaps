@@ -81,6 +81,7 @@ Where it is offered:
 | Tool                                                                | Kind                             | Choice kept as       |
 | ------------------------------------------------------------------- | -------------------------------- | -------------------- |
 | _Canopy from your tiles_ (`/dev/lidar/tiles`)                       | height                           | `lidar-chm`          |
+| [Terrain & watersheds](lidar-terrain.md) (`/dev/lidar/terrain`)     | values                           | `lidar-terrain`      |
 | Save for GIS on any raster source (`RasterSaveSection`)             | from the source (`rasterKindOf`) | `raster-save-<kind>` |
 | Road designer, Load 1 m DEM → NRCan, _Download 1 m DEMs_            | elevation                        | `road-hrdem`         |
 | Castor, map's _Download GeoTIFF_ and the report bundle's `rasters/` | values                           | `castor`             |

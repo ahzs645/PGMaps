@@ -91,12 +91,16 @@ export function keepCreditsBesideLegend(container: HTMLElement): () => void {
     const panel = legend.getBoundingClientRect()
     const { width, top, bottom } = credits.getBoundingClientRect()
     const scale = scope().querySelector('[data-map-scale]')?.getBoundingClientRect()
-    const onLeft = scale && shown(scale) && scale.left >= map.left && scale.right < (map.left + map.right) / 2 + GAP
+    // A pinned bottom-left scale can reach past the middle of a very narrow pane.
+    const pinned = container.closest('[data-map-scale-pinned]') !== null
+    const onLeft =
+      scale && shown(scale) && scale.left >= map.left && (pinned || scale.right < (map.left + map.right) / 2 + GAP)
     // A phone's scale is mostly lifted above the legend already, where it takes no room on the row. Elsewhere it
     // can drop onto the row at any time, when the readout under it steps aside.
     const phone = container.closest('[data-workspace-mobile="true"]') !== null
-    let leftEdge = onLeft && (!phone || scale.bottom > top) ? scale.left + SCALE_WIDTH : map.left
-    if (!phone && leftEdge + GAP > panel.left) {
+    // Keep the row clear when the scale stays pinned. The legend can stack instead.
+    let leftEdge = onLeft && (pinned || !phone || scale.bottom > top) ? scale.left + SCALE_WIDTH : map.left
+    if (!pinned && !phone && leftEdge + GAP > panel.left) {
       for (const { root } of roots) root.setAttribute(SCALE_LIFTED, '')
       leftEdge = map.left
     }

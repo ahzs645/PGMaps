@@ -6,6 +6,7 @@
  *
  * No DOM and no network.
  */
+import type { CatalogueSearch } from './stacCatalogue'
 import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import { blockNames } from '@/lib/featureNames'
 import { joinShapes } from '@/lib/geo/albersOverlay'
@@ -110,14 +111,31 @@ export function pickedGeoJson(picked: readonly PickedTile[]): FeatureCollection 
   }
 }
 
-/** Estimated bytes of a selection from each product's measured median, and how many tiles had none. */
-export function pickedBytes(picked: readonly PickedTile[]) {
-  let bytes = 0,
-    unmeasured = 0
-  for (const p of picked) {
-    const median = productById(p.productId)?.medianBytes
-    if (median == null) unmeasured++
-    else bytes += median
+/** Match the actual stored URL. A COPC, another flight or a sibling DSM has its own size. */
+export function catalogueSizes(search?: CatalogueSearch | null) {
+  const sizes = new Map<string, number>()
+  for (const group of search?.acquisitions ?? []) {
+    for (const asset of [...group.dem.map((t) => t.dem), ...group.pointclouds.map((t) => t.laz)]) {
+      if (asset.bytes != null && Number.isSafeInteger(asset.bytes) && asset.bytes > 0)
+        sizes.set(asset.href, asset.bytes)
+    }
   }
-  return { bytes, unmeasured }
+  return sizes
+}
+
+export function pickedBytes(picked: readonly PickedTile[], sizes?: ReadonlyMap<string, number>) {
+  let bytes = 0,
+    unmeasured = 0,
+    estimated = 0
+  for (const p of picked) {
+    const exact = sizes?.get(linkOf(p) ?? '')
+    const median = productById(p.productId)?.medianBytes
+    if (exact != null) bytes += exact
+    else if (median == null) unmeasured++
+    else {
+      estimated++
+      bytes += median
+    }
+  }
+  return { bytes, unmeasured, estimated }
 }

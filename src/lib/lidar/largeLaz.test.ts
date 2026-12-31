@@ -1,3 +1,4 @@
+import { pointCells, pointCell, type PointCells } from './pointCells'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createLazPerf } from 'laz-perf'
@@ -25,7 +26,7 @@ async function plan(file: File) {
 const reader = (file: File) => async (c: { start: number; bytes: number }) =>
   new Uint8Array(await file.slice(c.start, c.start + c.bytes).arrayBuffer())
 
-async function select(file: File, p: LargeLazPlan, selection: Selection) {
+async function select(file: File, p: LargeLazPlan, selection: Selection | PointCells) {
   const laz = p.header.compressed ? await createLazPerf() : null
   const { header } = p
   const batch = {
@@ -144,4 +145,59 @@ describe('large LAS/LAZ reading', () => {
     },
     600_000,
   )
+})
+
+it('counts every occupied cell, including returns missed by overview thinning', async () => {
+  const file = fixture(),
+    p = await plan(file)
+  const { min, max, pointLength, scale, offset } = p.header
+  const grid = pointCells([min[0], min[1], max[0], max[1]])
+  const all = await select(file, p, { kind: 'overview', stride: 1 })
+  const { records, read } = await select(file, p, grid)
+  expect(records.length).toBe(Math.ceil((grid.cols * grid.rows) / 8))
+  const view = new DataView(all.records.buffer)
+  expect(read).toBe(all.count)
+  const occupied = new Set<number>()
+  for (let r = 0; r < all.count; r++) {
+    const x = view.getInt32(r * pointLength, true) * scale[0] + offset[0]
+    const y = view.getInt32(r * pointLength + 4, true) * scale[1] + offset[1]
+    occupied.add(pointCell(grid, x, y))
+  }
+  for (let i = 0; i < grid.cols * grid.rows; i++) expect(!!(records[i >> 3] & (1 << (i & 7)))).toBe(occupied.has(i))
+})
+
+it('marks all plain LAS records in a batch without stride thinning', async () => {
+  const grid = pointCells([0, 0, 4, 4])
+  const input = new Uint8Array(3 * 20)
+  const view = new DataView(input.buffer)
+  for (const [i, x, y] of [
+    [0, 1, 3],
+    [1, 3, 1],
+    [2, 1, 3],
+  ]) {
+    view.setInt32(20 * i, x, true)
+    view.setInt32(20 * i + 4, y, true)
+  }
+  const result = await decodeBatch(
+    null,
+    {
+      selection: grid,
+      compressed: false,
+      format: 0,
+      length: 20,
+      scale: [1, 1, 1],
+      offset: [0, 0, 0],
+      chunks: [{ start: 0, firstPoint: 0, points: 3, bytes: 60 }],
+    },
+    async () => input,
+  )
+  expect(result.records).toEqual(new Uint8Array([0b1001]))
+  expect(result.count).toBe(3)
+})
+
+it('bounds memory and handles inclusive tile limits without wrapping rows', () => {
+  const g = pointCells([0, 0, 4, 4])
+  expect(pointCell(g, 4, 0)).toBe(3)
+  expect(pointCell(g, 4.01, 0)).toBe(-1)
+  expect(pointCells([0, 0, 1000000, 1]).cols).toBeLessThanOrEqual(2048)
 })

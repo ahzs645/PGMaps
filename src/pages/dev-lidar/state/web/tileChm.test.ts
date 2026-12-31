@@ -1,6 +1,7 @@
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { FolderTile } from '@/lib/lidar/tileChmFolder'
+import type { TileChmJob } from '@/lib/lidar/tileChm.worker'
 import { settled, testRegistry } from '@/lib/state/testing'
 import type { WorkerHandle } from '@/lib/state/worker'
 import type { ChmFolder } from '../../tileChm/chmFolderAccess'
@@ -18,7 +19,7 @@ const disposers: (() => void)[] = []
 afterEach(() => disposers.splice(0).forEach((d) => d()))
 
 /** Workers that answer a CHM job with `reply` (or never), recording what each was sent and whether it was stopped. */
-function fakeWorkers(reply?: (job: { id: number; type: string }) => unknown) {
+function fakeWorkers(reply?: (job: TileChmJob) => unknown) {
   const made: { terminated: boolean; jobs: string[] }[] = []
   const start = (): WorkerHandle => {
     const entry = { terminated: false, jobs: [] as string[] }
@@ -26,8 +27,8 @@ function fakeWorkers(reply?: (job: { id: number; type: string }) => unknown) {
     const handle: WorkerHandle = {
       onmessage: null,
       onerror: null,
-      postMessage: (message) => {
-        const job = message as { id: number; type: string }
+      postMessage: (message, transfer) => {
+        const job = structuredClone(message, { transfer: transfer as Transferable[] }) as TileChmJob
         entry.jobs.push(job.type)
         if (!reply) return
         setTimeout(() => !entry.terminated && handle.onmessage?.({ data: reply(job) }), 1)
@@ -81,7 +82,7 @@ const chmReply = (job: { id: number }) => ({
   epsg: null,
 })
 
-function setup(reply?: (job: { id: number; type: string }) => unknown) {
+function setup(reply?: (job: TileChmJob) => unknown) {
   const workers = fakeWorkers(reply)
   const registry = testRegistry({ initialValues: [[tileChmWorkerAtom, { start: workers.start }]] })
   disposers.push(() => registry.dispose())
@@ -106,7 +107,68 @@ describe('the tile canopy run', () => {
     expect(AsyncResult.isSuccess(result)).toBe(true)
     expect(folder.writes.slice(0, 2)).toEqual(['a_chm1m.tif', 'a_chm1m.json'])
     expect(registry.get(tileChmStatesAtom)['a.laz']?.status).toBe('done')
+    expect(registry.get(tileChmStatesAtom)['a.laz']).toMatchObject({
+      record: { stats: { reads: { passes: 2, cache: 'none', edgeMs: 0 } } },
+    })
     expect(workers.made.map((w) => w.terminated)).toEqual([true])
+  })
+
+  it('transfers only complete scans to their own models and resumes from saved edges', async () => {
+    const folder = memoryFolder(['a.laz', 'b.laz'])
+    const request = {
+      ...ask(
+        folder,
+        folder.files.map((f) => tile(f.name)),
+      ),
+      matchEdges: true,
+    }
+    const raw = new Int32Array([11, 22, 33])
+    const ground = { xy: new Float64Array([100, 200]), z: new Float64Array([10]) }
+    const jobs: TileChmJob[] = []
+    const { registry } = setup((job) => {
+      jobs.push(job)
+      if (job.type === 'chm') return chmReply(job)
+      return { id: job.id, type: 'ground', ground, ownGround: job.file.name === 'a.laz' ? [raw] : undefined }
+    })
+    registry.set(tileChmRunAtom, request)
+    await settled(registry, tileChmRunAtom)
+    expect(jobs.map((j) => j.type)).toEqual(['ground', 'ground', 'chm', 'chm'])
+    expect(jobs[0]).toMatchObject({ cacheBytes: 120 })
+    expect(jobs[2]).toMatchObject({ ownGround: [new Int32Array([11, 22, 33])], extraGround: [ground] })
+    expect(jobs[3]).toMatchObject({ ownGround: undefined, extraGround: [ground] })
+    expect(raw.byteLength).toBe(0)
+    const states = registry.get(tileChmStatesAtom)
+    expect(states['a.laz']).toMatchObject({
+      record: { stats: { reads: { passes: 2, cache: 'reused', cachedPoints: 1, cachedBytes: 12 } } },
+    })
+    expect(states['b.laz']).toMatchObject({
+      record: { stats: { reads: { passes: 3, cache: 'overflow', cachedPoints: 0 } } },
+    })
+    // If both models were interrupted, both lenders can skip the saved edge pass.
+    registry.set(tileChmRunAtom, { ...request })
+    await settled(registry, tileChmRunAtom)
+    expect(jobs).toHaveLength(6)
+    expect(jobs[4]).toMatchObject({ type: 'chm', ownGround: undefined, extraGround: [ground] })
+    expect(jobs[5]).toMatchObject({ type: 'chm', ownGround: undefined, extraGround: [ground] })
+    expect(registry.get(tileChmStatesAtom)['b.laz']).toMatchObject({
+      record: { stats: { reads: { passes: 2, cache: 'saved-edges', edgeMs: 0 } } },
+    })
+  })
+
+  it('retries a failed tile without remaking completed models', async () => {
+    const { registry, workers } = setup(chmReply)
+    const folder = memoryFolder(['a.laz', 'b.laz'])
+    const tiles = [tile('a.laz'), tile('b.laz')]
+    registry.set(tileChmRunAtom, ask(folder, [tiles[0]]))
+    await settled(registry, tileChmRunAtom)
+    const first = registry.get(tileChmStatesAtom)
+    registry.set(tileChmRunAtom, {
+      ...ask(folder, tiles),
+      states: { ...first, 'b.laz': { status: 'failed', message: 'Interrupted' } },
+    })
+    await settled(registry, tileChmRunAtom)
+    expect(registry.get(tileChmStatesAtom)['b.laz']?.status).toBe('done')
+    expect(workers.made.flatMap((w) => w.jobs)).toEqual(['chm', 'chm'])
   })
 
   it('stops: the workers are terminated, no record is written and no tile stays working', async () => {

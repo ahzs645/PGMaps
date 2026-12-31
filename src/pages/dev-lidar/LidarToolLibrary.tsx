@@ -20,6 +20,7 @@ const TOOL_COLORS: Record<LidarToolId, string> = {
   maps: 'bg-teal-700',
   tiles: 'bg-emerald-700',
   occlusion: 'bg-teal-700',
+  terrain: 'bg-cyan-700',
   trees: 'bg-emerald-700',
   forestry: 'bg-green-800',
   species: 'bg-emerald-700',
@@ -44,7 +45,7 @@ const LIDAR_ENTRIES: DevEntry[] = [
   {
     title: 'LiDAR road restoration',
     description:
-      'Process local LAS/LAZ tiles in your browser: slope, mean first-return height, vegetation strata and ground-return density.',
+      'Build a DEM and slope in one pass, or add vegetation, structure and density metrics. Send the ground grid to Terrain & watersheds.',
     detail: 'LAS/LAZ · GeoTIFF rasters · mean-height cells',
     href: RESTORATION_PATH,
     icon: Sprout,

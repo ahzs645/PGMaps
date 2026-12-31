@@ -43,9 +43,11 @@ function byTab(entries: RibbonResult[]) {
 export function RibbonFinder({
   entries,
   onPick,
+  caption = 'Find tools',
 }: {
   entries: () => RibbonResult[]
   onPick: (entry: RibbonResult) => void
+  caption?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -90,7 +92,7 @@ export function RibbonFinder({
         onClick={show}
       >
         <Search size={15} aria-hidden="true" />
-        <span>Find tools</span>
+        <span>{caption}</span>
         <kbd>{shortcut}</kbd>
       </button>
       <SearchPalette

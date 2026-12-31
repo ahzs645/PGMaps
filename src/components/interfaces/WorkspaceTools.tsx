@@ -10,6 +10,8 @@ import { RibbonStrip, RibbonTabs } from './RibbonNavigation'
 import { isCommandIn, layoutIcons, resolveCommandIn, useWorkspaceKit, type CommandState } from './workspaceKit'
 import { CommandButton } from './CommandButton'
 import { CommandMenu } from './CommandMenu'
+import { useWorkspaceStyle } from './WorkspaceThemeProvider'
+import { useOneLineHeader } from './WorkspaceHeader'
 import type { LayoutToolbar } from './workspaceLayoutSchema'
 import { WorkspaceNoticeCard, type WorkspaceNoticeValue } from './WorkspaceNotice'
 
@@ -52,6 +54,7 @@ function RibbonOrGuide<C extends string, W extends string>({
   children,
   widgets,
   leading,
+  projectTitle,
   quickTools,
   narrowMenu = [],
   narrowMenuExtras = [],
@@ -86,6 +89,8 @@ function RibbonOrGuide<C extends string, W extends string>({
   widgets: Partial<Record<W, ReactNode>>
   /** Before the tabs, e.g. the way back out of the tool. */
   leading?: ReactNode
+  /** The current project's name beside Command Search in a desktop title bar. */
+  projectTitle?: string
   /** Right after quick access and shown at every width, e.g. the edit history beside undo and redo. */
   quickTools?: ReactNode
   /**
@@ -101,6 +106,8 @@ function RibbonOrGuide<C extends string, W extends string>({
 }) {
   type ToolId = C | W
   const kit = useWorkspaceKit()
+  const style = useWorkspaceStyle()
+  const oneLine = useOneLineHeader()
   const isCommand = (id: ToolId): id is C => isCommandIn(kit.commands, id)
   const isQuickField = (id: ToolId) => !!kit.quickFields?.has(id)
   const widgetLabels = kit.widgetLabels as Record<string, string>
@@ -173,6 +180,7 @@ function RibbonOrGuide<C extends string, W extends string>({
     )
 
   const compact = toolbar.dock === 'top' && toolbar.compact
+  const pro = compact && style === 'arcgis-pro' && !oneLine
   const findTools = toolbar.dock === 'top' && (toolbar.findTools ?? compact)
   const quickAccess = toolbar.dock === 'top' ? (toolbar.quickAccess?.filter(visible) ?? []) : []
 
@@ -300,6 +308,56 @@ function RibbonOrGuide<C extends string, W extends string>({
       }))}
     />
   )
+  // Keep the registry, keyboard navigation and tool search in one place. The Pro
+  // desktop gives the tabs a row of their own below the quick access toolbar.
+  const navigation = (
+    <>
+      {compact ? (
+        <RibbonTabs
+          names={groups.map((tab) => tab.label)}
+          active={group.label}
+          onChoose={onGroupChange}
+          onReorder={onReorderTabs}
+        >
+          {tabs}
+        </RibbonTabs>
+      ) : (
+        tabs
+      )}
+      {/* The tab's own settings sit beside the tabs: tools to the right stay put when a tab has none. */}
+      {group.editor && editorMount && !minimized && (
+        <button
+          ref={editorLauncher}
+          className="lp-fold-editors"
+          type="button"
+          // The tab's editor opens here, so a lesson's workflow tab (`road.workflow.<editor>`) is this button.
+          data-tutorial-id={kit.anchors?.workflow?.(group.editor)}
+          aria-label={editorButtonLabel}
+          aria-expanded={!folded}
+          title={paneEditor ? `${editorButtonLabel} · ${group.editorTitle ?? group.label}` : editorButtonLabel}
+          onClick={() => {
+            setSettings(null)
+            onToggleFold()
+          }}
+        >
+          {toolbar.compact && <span>{paneEditor ? editorButtonLabel : folded ? 'More settings' : 'Less'}</span>}
+          <EditorIcon size={16} aria-hidden="true" />
+        </button>
+      )}
+    </>
+  )
+  const minimize = compact && (
+    <button
+      type="button"
+      className="lp-minimize"
+      aria-expanded={!minimized}
+      aria-label={minimized ? 'Show ribbon tools' : 'Minimize ribbon'}
+      title={minimized ? 'Show ribbon tools' : 'Minimize ribbon'}
+      onClick={onToggleMinimized}
+    >
+      {minimized ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+    </button>
+  )
   const tools = (group.sections || group.commands) && (
     <div className={group.sections ? 'lp-tools lp-grouped-tools' : 'lp-tools'}>
       {group.hint && <span className="lp-hint">{group.hint}</span>}
@@ -362,45 +420,16 @@ function RibbonOrGuide<C extends string, W extends string>({
       {toolbar.title && <h2 className="lp-guide-title">{toolbar.title}</h2>}
       <div
         className={
-          switcher || leading || quickTools || compact || findTools || quickAccess.length || tabTools?.length
-            ? 'lp-ribbon-tabs'
-            : 'contents'
+          pro
+            ? 'lp-ribbon-tabs lp-pro-titlebar'
+            : switcher || leading || quickTools || compact || findTools || quickAccess.length || tabTools?.length
+              ? 'lp-ribbon-tabs'
+              : 'contents'
         }
       >
         {leading}
         {productLogo}
-        {compact ? (
-          <RibbonTabs
-            names={groups.map((tab) => tab.label)}
-            active={group.label}
-            onChoose={onGroupChange}
-            onReorder={onReorderTabs}
-          >
-            {tabs}
-          </RibbonTabs>
-        ) : (
-          tabs
-        )}
-        {/* The tab's own settings sit beside the tabs: tools to the right stay put when a tab has none. */}
-        {group.editor && editorMount && !minimized && (
-          <button
-            ref={editorLauncher}
-            className="lp-fold-editors"
-            type="button"
-            // The tab's editor opens here, so a lesson's workflow tab (`road.workflow.<editor>`) is this button.
-            data-tutorial-id={kit.anchors?.workflow?.(group.editor)}
-            aria-label={editorButtonLabel}
-            aria-expanded={!folded}
-            title={paneEditor ? `${editorButtonLabel} · ${group.editorTitle ?? group.label}` : editorButtonLabel}
-            onClick={() => {
-              setSettings(null)
-              onToggleFold()
-            }}
-          >
-            {toolbar.compact && <span>{paneEditor ? editorButtonLabel : folded ? 'More settings' : 'Less'}</span>}
-            <EditorIcon size={16} aria-hidden="true" />
-          </button>
-        )}
+        {!pro && navigation}
         {quickAccess.length > 0 && (
           <div role="group" aria-label="Quick access" className="lp-quick-access">
             {quickAccess.map((id) => commandButton(id, 'quick'))}
@@ -419,22 +448,24 @@ function RibbonOrGuide<C extends string, W extends string>({
             />
           </span>
         )}
-        {findTools && <RibbonFinder entries={searchEntries} onPick={pick} />}
+        {pro && (
+          <span className="lp-pro-project" title={projectTitle}>
+            {projectTitle}
+          </span>
+        )}
+        {findTools && (
+          <RibbonFinder entries={searchEntries} onPick={pick} caption={pro ? 'Command Search' : undefined} />
+        )}
         {tabTools}
         {switcher}
-        {compact && (
-          <button
-            type="button"
-            className="lp-minimize"
-            aria-expanded={!minimized}
-            aria-label={minimized ? 'Show ribbon tools' : 'Minimize ribbon'}
-            title={minimized ? 'Show ribbon tools' : 'Minimize ribbon'}
-            onClick={onToggleMinimized}
-          >
-            {minimized ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-          </button>
-        )}
+        {!pro && minimize}
       </div>
+      {pro && (
+        <div className="lp-ribbon-tabs lp-pro-tabs">
+          {navigation}
+          {minimize}
+        </div>
+      )}
       <div
         ref={panel}
         role="tabpanel"

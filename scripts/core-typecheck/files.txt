@@ -597,6 +597,8 @@ src/lib/lidar/lidarBcArea.ts
 src/lib/lidar/lidarBcFootprints.ts
 src/lib/lidar/tileChm.ts
 src/lib/lidar/tileChmFolder.ts
+src/lib/lidar/tileChmTime.ts
+src/lib/lidar/whiteboxTerrain.ts
 src/lib/lidar/coverageLink.ts
 src/lib/lidar/stacCatalogue.ts
 src/lib/stac/search.ts
