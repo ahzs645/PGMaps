@@ -3,6 +3,7 @@ import { Atom } from 'effect/reactivity'
 import { expect, it, vi } from 'vitest'
 import { settledValue, testRegistry } from '@/lib/state/testing'
 import type { FetchFn } from '@/lib/state/services'
+import { projectionDefinition } from '@/lib/geo/projectedCrs'
 import { regionRunAtom, regionViewAtom } from '../state/web/regional'
 import { copcGetter, loadPointSource } from './pointSource'
 import { indexAddress, readRegion, regionalPoint, blockAvailable } from './regional'
@@ -102,7 +103,12 @@ it('keeps index credentials off child requests and checks ranges again for viewe
     source,
     controller.signal,
   )
-  const getter = loadPointCloudStreaming.mock.calls[0][1].getRange
+  const { getRange: getter, horizontalProjection } = loadPointCloudStreaming.mock.calls[0][1]
+  expect(horizontalProjection(manifest.files[0].crs)).toBe(projectionDefinition(3157))
+  expect(
+    horizontalProjection('COMPOUNDCRS["Plot",PROJCRS["UTM",ID["EPSG",3157]],VERTCRS["Height",ID["EPSG",6647]]]'),
+  ).toBe(projectionDefinition(3157))
+  expect(horizontalProjection('PROJCS["Unregistered grid"]')).toBeNull()
   expect(await getter(2020, 2030)).toEqual(block.slice(2020, 2030))
   expect(reads.at(-1)).toBe('bytes=2020-2029')
   controller.abort()

@@ -9,7 +9,7 @@ import {
   type CopcIndex,
 } from '@pgmaps/geo-toolkit/point-clouds/copc-index'
 import { projectionDefinition } from '@/lib/geo/projectedCrs'
-import { recordsCrs } from '@/lib/lidar/lasHeader'
+import { lasWktCrs } from '@/lib/lidar/lasHeader'
 import { inspectLas, type LasSlices } from '@/lib/lidar/lasInspect'
 import type { FetchFn } from '@/lib/state/services'
 import { regionSurvey } from '../survey'
@@ -112,7 +112,7 @@ function mapped(index: CopcIndex, source: Region['source']): Region {
   const features: Region['grid']['features'] = index.files.map((block) => {
     let system = projections.get(block.crs)
     if (!system) {
-      const parsed = recordsCrs([{ user: 'LASF_Projection', record: 2112, data: new TextEncoder().encode(block.crs) }])
+      const parsed = lasWktCrs(block.crs)
       const epsg = parsed.epsg ?? block.horizontalEpsg
       if (!epsg) throw Error('COPC grid entries require a projected EPSG code.')
       system = {

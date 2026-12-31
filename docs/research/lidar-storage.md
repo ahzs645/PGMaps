@@ -82,6 +82,10 @@ Allow scratch space for a numbered LAS for one source sheet, about 2.88 GB for t
 
 The importer limits an index to 16 MiB and 4,096 entries. It reads one active cloud, with a display budget of 750,000 points and individual range reads capped at 16 MiB. A Vite adapter in both builds passes local slices and checked HTTP ranges through the pinned `maplibre-gl-lidar` loader to copc.js. Keep the local and remote browser tests when updating that dependency. The viewer checks metadata. Full-file hash and record verification happen during offline conversion.
 
+For an indexed stream, failed ranges stop the read. The adapter disables the loader's full-download fallback for checked readers. Test a server that stops returning HTTP 206 after the header as well as one that refuses the first range.
+
+PDAL and the Rust writer can encode the same survey as WKT1 `COMPD_CS` or WKT2 `COMPOUNDCRS`. For supported projected systems the index, LAS inspector and point renderer share the horizontal EPSG lookup. The renderer uses the PGMaps projection definition for the map and keeps the original WKT for vertical units. Check both the loaded count and the location in the browser. A correct header alone cannot verify placement.
+
 ### Full-sheet check
 
 I converted the entire 093G086444 source into 14 blocks of 500 m in 229 seconds, including staging, conversion and verification. The set retained all 84,608,005 original returns. Its COPC files totaled 673,256,239 bytes compared with the original 550,572,701 bytes. This increase includes the extra row ID and spatial indexing. Keep derivatives only where repeated local access warrants the space.

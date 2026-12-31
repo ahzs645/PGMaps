@@ -25,6 +25,7 @@ function monitor(page: Page) {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (m) => {
+    if (m.text().includes('Failed to setup coordinate transformation')) errors.push(m.text())
     if (m.type() === 'error' && /luma\.gl|deck\.gl|multiple versions|tile3d/i.test(m.text())) errors.push(m.text())
   })
   page.on('request', (r) => {
@@ -144,10 +145,23 @@ test('streams each local block on demand, without reading a complete File into a
   expect(errors).toEqual([])
 })
 
-test('chooses a block on the map and uses byte ranges throughout an HTTPS stream', async ({ page }) => {
+test('renders a Rust COPC with a compound WKT2 in the original survey area', async ({ page }) => {
   const errors = monitor(page)
+  await page.goto('/dev/lidar/data/')
+  await page
+    .getByLabel('Import LiDAR or processed layers')
+    .setInputFiles(resolve(dir, '../compound-wkt2.copc.laz'), { timeout: 60000 })
+  await expect(page.getByText(/512 loaded points/)).toBeVisible({ timeout: 45000 })
+  // The footprint is centred at 512470 E, 5971712.5 N in EPSG:3157, away from the default view.
+  await expect(page.getByText(/53\.8937\d° N, 122\.8102\d° W/).first()).toBeVisible({ timeout: 15000 })
+  expect(errors).toEqual([])
+})
+
+async function serveSurvey(page: Page, block: string, refuseAfterHeader = false) {
   const ranges: string[] = []
-  const bytes = await readFile(resolve(dir, east))
+  const bytes = await readFile(resolve(dir, block))
+  // The loader's first 64 KiB range spans this tiny file. Metadata reads use smaller ranges.
+  const initialRead = 'bytes=0-' + (bytes.length - 1)
   await page.route('https://lidar.example.org/**', async (route) => {
     const request = route.request()
     const headers = {
@@ -158,10 +172,12 @@ test('chooses a block on the map and uses byte ranges throughout an HTTPS stream
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     if (request.url().endsWith('/index.json'))
       return route.fulfill({ path: resolve(dir, 'index.json'), contentType: 'application/json', headers })
-    expect(request.url()).toBe('https://lidar.example.org/sample/' + east)
-    const range = request.headers().range
-    expect(range).toMatch(/^bytes=\d+-\d+$/)
+    expect(request.url()).toBe('https://lidar.example.org/sample/' + block)
+    const range = request.headers().range ?? ''
     ranges.push(range)
+    if (!range || (refuseAfterHeader && range === initialRead))
+      return route.fulfill({ status: 200, headers, body: 'No range support' })
+    expect(range).toMatch(/^bytes=\d+-\d+$/)
     const [start, end] = range.slice(6).split('-').map(Number)
     expect(end).toBeLessThan(bytes.length)
     return route.fulfill({
@@ -173,6 +189,12 @@ test('chooses a block on the map and uses byte ranges throughout an HTTPS stream
   await page.goto('/dev/lidar/data/')
   await page.getByLabel('Streaming COPC or EPT URL').fill('https://lidar.example.org/sample/index.json')
   await button(page, 'Connect stream').click()
+  return { ranges, initialRead }
+}
+
+test('chooses a block on the map and uses byte ranges throughout an HTTPS stream', async ({ page }) => {
+  const errors = monitor(page)
+  const { ranges } = await serveSurvey(page, east)
   const selected = page.getByLabel('COPC block')
   await expect(selected).toHaveAttribute('data-value', west, { timeout: 45000 })
   const canvas = page.locator('[aria-label="Imported data map"] .maplibregl-canvas').first()
@@ -187,6 +209,17 @@ test('chooses a block on the map and uses byte ranges throughout an HTTPS stream
   await expect(page.getByText(/240 loaded points/)).toBeVisible({ timeout: 45000 })
   expect(ranges[0]).toBe('bytes=0-374')
   expect(ranges.length).toBeGreaterThan(2)
+  expect(ranges).not.toContain('')
+  expect(errors).toEqual([])
+})
+
+test('does not download the whole block when a server stops respecting ranges after the header', async ({ page }) => {
+  const errors = monitor(page)
+  const { ranges, initialRead } = await serveSurvey(page, west, true)
+  await button(page, 'Stream selected block').click()
+  await expect(page.getByText(/^COPC needs HTTP 206/)).toBeVisible({ timeout: 45000 })
+  expect(ranges).toContain(initialRead)
+  expect(ranges).not.toContain('')
   expect(errors).toEqual([])
 })
 

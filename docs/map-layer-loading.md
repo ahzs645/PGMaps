@@ -525,6 +525,43 @@ On 20 December 2026 the same 1400 × 900 check compared the original whole-zoom 
 
 Equal wheel input covers less ground now. A second check at 1250 × 960 held the camera stops fixed at Marguerite, zooms 11.9 → 13.9 → 11.9 → 9.5 → 11.9, using 700 ms native transitions and 2.5 seconds between stops. The full map requested 9 → 5 Hillcrest reads, 108 → 61 AWS terrain tiles, 44 → 45 CARTO requests and one RFC request both times. MapLibre stream source replacements after initial load fell from four to two. The basemap still loads its own tiles as the camera moves. A fast zoom-out can expose ground beyond the buffer before wider coverage arrives. Software rendering and varying network times limit these checks to layer presence and loading work.
 
+### LiDAR survey layers
+
+Use the frozen server and a local copy of the 093G086444 analysis. For
+`/dev/lidar/buildings/` set `PGMAPS_LIDAR_LAYER` to `mesh`, `tiles`, `support`
+or `confidence` and pass `--setup scripts/map-loading/setups/lidar-survey.mjs`.
+Use `--no-isolate` for the sparse 3D layers and
+`--center -122.8125,53.894 --zoom 17` for the two ground rasters. For
+`/dev/lidar/data/`, pass `--setup scripts/map-loading/setups/lidar-regional.mjs`
+and point `PGMAPS_COPC_FOLDER` to a sheet directory with its index and blocks.
+It defaults to the two-block test folder. To count survey requests add
+`--host /lidar-analysis/ --host tiles.invalid --host .copc.laz`.
+
+In Chromium at 1400 × 900, every layer stayed attached throughout the drag,
+zoom in and zoom out. These are frame counts on a software renderer.
+They measure presence only. The baseline counted frames without a request filter.
+
+| Layer | Before, by gesture | After, by gesture | Survey requests during gestures after |
+| --- | --- | --- | --- |
+| One selected mesh | 70 / 28 / 38 | 68 / 32 / 41 | 0 |
+| 3D Tiles | New | 131 / 33 / 38 | 0 |
+| Ground support distance | 162 / 20 / 28 | 167 / 22 / 33 | 0 |
+| Terrain confidence | New | 164 / 23 / 31 | 0 |
+| Regional index | New | 172 / 24 / 34 | 0 |
+
+Check the screenshots during and after the drag. A model can stay attached
+while the camera moves past it. The 3D Tiles pilot reads the local CityJSON
+sequence on demand and resolves the GLBs in memory. Both ground rasters
+remained visible with the base hidden. On the regular map keep CARTO labels
+together above its fills so roads and buildings cannot hide the ground
+under roofs. Click the map to inspect the original 1 m GeoTIFF cells.
+
+The regional check used 14 blocks. At the initial fit, dragging and then
+zooming could leave the survey entirely outside the viewport. The setup
+zooms in two levels before moving. Check that the grid stays visible
+within the survey and that choosing a cell does not read point data.
+The browser tests cover the separate **Stream selected block** action.
+
 ### Local LiDAR inventory
 
 For the [stem comparison](research/lidar-stem-comparison.md), use
