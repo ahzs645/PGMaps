@@ -111,6 +111,30 @@ class PointFiles(unittest.TestCase):
     def test_rust_copc_full_and_cut(self):
         self.check_copc_writer("rust")
 
+    def test_copc_window_between_las_grid_lines(self):
+        from regional_copc import stage
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "centimetres.las"
+            header = laspy.LasHeader(point_format=6, version="1.4")
+            header.add_crs(CRS.from_epsg(3157))
+            header.scales = np.array([0.01, 0.01, 0.01])
+            header.offsets = np.array([512000.0, 5970000.01, 0.0])
+            # X limits lie between centimetres. South lies exactly on a stored
+            # coordinate even though 5970000.01 + 0.02 rounds down in float64.
+            bounds = [512000.011, 5970000.03, 512000.031, 5970000.041]
+            for sign in (1, -1):
+                header.scales[:2] = sign * 0.01
+                data = laspy.LasData(header)
+                data.X = sign * np.array([1, 2, 3, 4, 2, 2, 2], dtype=np.int32)
+                data.Y = sign * np.array([2, 2, 2, 2, 1, 3, 4], dtype=np.int32)
+                data.write(source)
+                total, parts = stage(source, root, bounds, None)
+                self.assertEqual(total, 7)
+                rows = laspy.read(parts[None]).original_row
+                np.testing.assert_array_equal(rows, [1, 2, 5])
+
     def test_copc_block_names(self):
         from regional_copc import block_name
 

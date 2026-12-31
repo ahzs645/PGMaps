@@ -2,8 +2,10 @@
 
 import argparse
 from contextlib import ExitStack
+from decimal import Decimal
 import hashlib
 import json
+from math import ceil, floor
 from pathlib import Path
 import re
 import shutil
@@ -54,6 +56,21 @@ def stage(source, work, bounds, block_size):
         if h.point_count >= 2**32 or "original_row" in h.point_format.dimension_names:
             raise ValueError("Cannot add an unambiguous uint32 original_row")
         h.add_extra_dim(laspy.ExtraBytesParams(name="original_row", type=np.uint32))
+        if bounds is not None:
+            # ScaledArrayView rounds comparison limits to the nearest LAS step.
+            # Use half-open integer limits, reversing comparisons if the axis
+            # runs backwards. Decimal keeps exact survey edges on their step.
+            def limits(lower, upper, axis):
+                origin = Decimal(str(h.offsets[axis]))
+                scale = Decimal(str(h.scales[axis]))
+                lo = (Decimal(str(lower)) - origin) / scale
+                hi = (Decimal(str(upper)) - origin) / scale
+                if scale < 0:
+                    return floor(hi) + 1, floor(lo) + 1
+                return ceil(lo), ceil(hi)
+
+            west, east = limits(bounds[0], bounds[2], 0)
+            south, north = limits(bounds[1], bounds[3], 1)
         offset = 0
         writers = {}
         if (
@@ -71,12 +88,11 @@ def stage(source, work, bounds, block_size):
                 rows = np.arange(len(block), dtype=np.uint32) + offset
                 offset += len(block)
                 if bounds is not None:
-                    west, south, east, north = bounds
                     mask = (
-                        (block.x >= west)
-                        & (block.x < east)
-                        & (block.y >= south)
-                        & (block.y < north)
+                        (block.X >= west)
+                        & (block.X < east)
+                        & (block.Y >= south)
+                        & (block.Y < north)
                     )
                     block = block[mask]
                     rows = rows[mask]
