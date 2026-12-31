@@ -50,7 +50,7 @@ import {
 } from './scenePosting'
 import type { Steps } from './steps'
 import { failedReason, helloReason, missingCapabilities, silentReason } from './chooseEngine'
-import type { LiveCamera, LiveScenePackage, LocalMesh } from './liveScene'
+import type { FrameCamera, LiveCamera, LiveScenePackage, LocalMesh } from './liveScene'
 
 /** In an engine's hello: it takes `pgmaps-frame` and draws in step with it. */
 export const LIVE_FRAMES = 'live-frames-v1'
@@ -119,7 +119,7 @@ export const DRAW_WAIT_MS = 60_000
 export type LiveMesh = LocalMesh
 
 export type LiveFrame = {
-  camera: LiveCamera
+  camera: FrameCamera
   near: number
   /** 16 numbers for each moving part, in the order the meshes declared them. Handed over: empty after the call. */
   transforms?: Float32Array
