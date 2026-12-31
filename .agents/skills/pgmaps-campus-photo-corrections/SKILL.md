@@ -80,9 +80,9 @@ npm run photo-corrections -- answer <id> --text "Turned the camera 4° left; the
 
 This only shows what it would write. Read it, then add `--go`. The old record is kept in `~/.pgmaps-photo-backups` first, and the server is
 read back. `--note` takes the number the note has on the picture: with several notes, answer each under its own. The last `--state` counts. If it
-says that a person wrote or changed something meanwhile, run `get` again.
+says that a person wrote or changed something meanwhile, run `get` again. A `level` in the camera file gives a photo its floor, for one that had no place.
 
-Cameras you found for photos that nobody asked about go in one file, `[{ "id", "camera", "text", "how" }]`, with what each was matched to in
+Cameras you found for photos that nobody asked about go in one file, `[{ "id", "camera", "level", "text", "how" }]` (`level` only to change it), with what each was matched to in
 `text`:
 
 ```sh

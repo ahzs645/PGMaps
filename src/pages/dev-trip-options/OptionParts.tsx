@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { AmountForm } from './AmountForm'
 import { ReachList, ReachWords } from './ReachWords'
 import { Change, ExternalLinks, Money, YOU, type Edit } from './shared'
+import { VoteButtons } from './Votes'
 
 export const hasDetails = (option: TripOption, far: StayReach | undefined) =>
   !!(
@@ -115,6 +116,7 @@ export function OptionActions({
         >
           <EyeOff />
         </Button>
+        <VoteButtons {...{ trip, edit }} about={`option/${decision.id}/${option.id}`} title={optionName(option)} />
         {children}
         {!booked && (
           <Button

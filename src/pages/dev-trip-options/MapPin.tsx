@@ -3,7 +3,7 @@ import { Eye } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { dayColour } from '@/lib/trips/model'
 import { cn } from '@/lib/utils'
-import type { MarkKind } from './mapLegend'
+import { NEARBY_COLOUR, type MarkKind } from './mapLegend'
 
 const LOOKS: Record<Exclude<MarkKind, 'visit'>, string> = {
   station: 'size-2.5 rounded-xs border-2 border-foreground bg-background',
@@ -21,11 +21,13 @@ const LOOKS: Record<Exclude<MarkKind, 'visit'>, string> = {
 export function MapPin({
   kind,
   day = 0,
+  colour,
   className,
   children,
 }: {
   kind: MarkKind
   day?: number
+  colour?: string
   className?: string
   children?: ReactNode
 }) {
@@ -43,8 +45,20 @@ export function MapPin({
       </span>
     )
   return (
-    <span className={cn('block whitespace-nowrap shadow-md', LOOKS[kind], className)}>
+    <span
+      className={cn('block whitespace-nowrap shadow-md', LOOKS[kind], className)}
+      style={colour ? { backgroundColor: colour } : undefined}
+    >
       {kind === 'sight' ? <Eye className="size-3.5" aria-hidden /> : children}
     </span>
   )
 }
+
+/** A place near by that is not in the trip. The map draws these as a layer: there can be a thousand. */
+export const NearbyDot = () => (
+  <span
+    className="inline-block size-2.5 rounded-full border border-background shadow-sm"
+    style={{ backgroundColor: NEARBY_COLOUR }}
+    aria-hidden
+  />
+)

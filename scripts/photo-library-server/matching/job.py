@@ -11,7 +11,7 @@ import time
 
 from machine import HOME, IN, KIT, OUT, left, pip, say
 
-# Free to use, all of them: LightGlue and DINOv2 Apache-2.0, ALIKED and PoseLib BSD-3.
+# Free to use, all of them: LightGlue and DINOv2 Apache-2.0, MegaLoc MIT, ALIKED and PoseLib BSD-3.
 LIGHTGLUE = "https://github.com/cvg/LightGlue/archive/refs/heads/main.zip"
 
 say(step="Installing")

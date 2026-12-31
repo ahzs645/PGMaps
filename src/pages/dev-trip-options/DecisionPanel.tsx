@@ -25,6 +25,7 @@ import {
   type ResolvedTrip,
 } from '@/lib/tripOptions/resolve'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { standing } from '@/lib/tripOptions/votes'
 import { cn } from '@/lib/utils'
 import { CompareTable } from './CompareTable'
 import { RatesUsed, ShownIn } from './CurrencyControls'
@@ -57,6 +58,7 @@ export function DecisionPanel({
   focused,
   onFocus,
   edit,
+  alone,
   onBack,
   onTravel,
   onPlaces,
@@ -74,6 +76,8 @@ export function DecisionPanel({
   focused: string | null
   onFocus: (id: string | null) => void
   edit: Edit
+  /** Opened by itself: the head of the page has the way back. */
+  alone?: boolean
   onBack: () => void
   onTravel: (from: string, to: string) => void
   onPlaces: (area: string) => void
@@ -101,7 +105,10 @@ export function DecisionPanel({
       !missesOf(option, { kinds }).length,
   )
   const short = decision.needs ? rows.filter(({ option }) => unmetNeeds(trip, decision, option).length).length : 0
-  const groups = groupRows(visible, sort, far)
+  const voted = decision.options.some(({ id }) => trip.work.votes?.[`option/${decision.id}/${id}`])
+  const groups = groupRows(visible, voted || sort !== 'votes' ? sort : 'file', far, ({ option }) =>
+    standing(trip, `option/${decision.id}/${option.id}`),
+  )
   const addedHere = trip.work.decisions.some(({ id }) => id === decision.id)
   const unused = now.unused.filter((item) => item.decision.id === decision.id)
 
@@ -133,9 +140,11 @@ export function DecisionPanel({
     <div className="space-y-3">
       {!wide && (
         <>
-          <Button size="sm" variant="ghost" className="-ml-2" onClick={onBack}>
-            <ArrowLeft aria-hidden /> All decisions
-          </Button>
+          {!alone && (
+            <Button size="sm" variant="ghost" className="-ml-2" onClick={onBack}>
+              <ArrowLeft aria-hidden /> All decisions
+            </Button>
+          )}
           <div>
             <h2 className="text-base font-semibold">{decision.title}</h2>
             <p className="text-xs text-muted-foreground">{whenOf(trip, decision)}</p>
@@ -227,6 +236,7 @@ export function DecisionPanel({
       <option value="price">Lowest price</option>
       <option value="total">Lowest trip total</option>
       <option value="travel">Least travel</option>
+      {voted && <option value="votes">Most votes</option>}
       {far.size > 0 && <option value="near">Closest to your places</option>}
     </StyledSelect>
   )

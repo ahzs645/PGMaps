@@ -2,10 +2,13 @@
 
     python match.py <photos.json> <results.json> <folder for the pictures> <seconds>
 
-photos.json has rows of {id, file beside it, inside?, spot?: {lng, lat}, error?, without?}. A photo with no spot there has the one its phone wrote in it,
+photos.json has rows of {id, file beside it, inside?, floor?, spot?: {lng, lat}, error?, without?}. A photo with no spot there has the one its phone wrote in it,
 if any. `without` names placed photos to do as if they were not there, for a trial. Each photo is held against the placed photos that look most like
 it: those near its spot, where it has one, or any on its side of the walls. Their shared points are put on the model, a camera is
-worked out from all of them together, and then drawn and matched again with the model itself. Outdoors the model's own pictures are tried too.
+worked out from all of them of one floor together, and then drawn and matched again with the model itself. `floor` is the one that was
+noted: a few more of its photos are looked at, but the floor that agrees best is the answer. Outdoors the model's own pictures are tried too.
+`panoramas` names street panoramas near it, which panoramas.json has the cameras of and the folder `panoramas` the pictures, and `hfov` is the phone's lens: where
+these are sent they are held against the photo beside the placed ones.
 It runs in the kit's folder: the model, its pictures and the placed photos are there. Started again, it goes on after the
 last photo it did, and one that hung or ended the program is not tried twice.
 """
@@ -16,6 +19,7 @@ import os
 import sys
 import time
 
+import around
 import cv2
 import find2
 import numpy as np
@@ -25,9 +29,9 @@ from cam import I as MODEL
 from cam import cast, eye, mesh, rays
 from find2 import CAMS, NG, find, stored, views
 from lightglue.utils import rbd
+from place import places
 from PIL import Image, ImageOps
 from rm import by_lg, feats, lgm, refine, seen, solve
-from vidx import desc
 
 LONGEST = 832
 """Seconds one photo may take. The drawing has hung before."""
@@ -48,13 +52,13 @@ refs = [
 refs = [one for one in refs if one.get("level") == "outdoors" or str(one.get("level")) in MODEL["parts"]]
 stand = np.array([eye(one["camera"]) for one in refs])
 within = np.array([one.get("level") != "outdoors" for one in refs])
-if os.path.exists("rf/desc.npy") and len(looks := np.load("rf/desc.npy")) == len(refs):
-    looks = looks.astype(np.float32)
-else:
-    looks = desc([f"rf/p{one['id']}.jpg" for one in refs]).astype(np.float32)
+if not os.path.exists("rf/places.npy") or len(looks := np.load("rf/places.npy")) != len(refs):
+    looks = places([f"rf/p{one['id']}.jpg" for one in refs])
     np.save("rf/next.npy", looks)
-    os.replace("rf/next.npy", "rf/desc.npy")
+    os.replace("rf/next.npy", "rf/places.npy")
 outside_eyes = np.array([eye(one) for one in CAMS[:NG]])
+PANORAMAS = f"{PHOTOS}/panoramas.json"
+panoramas = json.load(open(PANORAMAS)) if os.path.exists(PANORAMAS) else {}
 
 
 def keep():
@@ -88,14 +92,22 @@ def spread(uv, wide, high):
     return int(np.minimum(parts, 4).sum()), len(parts)
 
 
-def from_photos(image, near, like):
-    """A camera from the placed photos that look most like it, by the places on the model that they share."""
+def likeliest(near, like, floor):
+    """The 24 placed photos that look most like it. Of a floor that was noted there are 12 at least, if it has them."""
+    order = sorted(near, key=lambda one: -like[one])
+    own = [one for one in order if floor and refs[one]["level"] == floor][:12]
+    return own + [one for one in order if one not in own][: 24 - len(own)]
+
+
+def from_photos(image, near, like, floor=None, street=(), lens=None):
+    """Cameras from the placed photos that look most like it, by the places on the model that they share: one for each floor
+    they are of, the best first. Floors that look alike would otherwise each pull the camera their way. The panoramas of the
+    street are outdoors."""
     high, wide = image.shape[:2]
     mine = feats(image, 1300)
     points = mine["keypoints"][0].cpu().numpy()
     shared = []
-    for at in sorted(near, key=lambda one: -like[one])[:24]:
-        ref = refs[at]
+    for ref in [refs[at] for at in likeliest(near, like, floor)]:
         file = f"rf/f{ref['id']}.jpg"
         theirs = stored("r" + ref["id"], 1300, lambda: small(read(file)))
         found = rbd(lgm(1300)[1]({"image0": mine, "image1": theirs}))
@@ -107,14 +119,22 @@ def from_photos(image, near, like):
         far, _ = cast(mesh(ref["level"]), eye(ref["camera"]), ahead)
         good = np.isfinite(far) & (far < 400)
         if good.sum() >= 10:
-            shared.append((at, points[pairs[:, 0]][good], (eye(ref["camera"]) + far[:, None] * ahead)[good]))
+            shared.append((ref["id"], points[pairs[:, 0]][good], (eye(ref["camera"]) + far[:, None] * ahead)[good], ref["level"]))
     shared.sort(key=lambda one: -len(one[1]))
-    shared = shared[:12]
+    round_it = [(name, *around.shared(mine, name, f"{PHOTOS}/panoramas/{name}.jpg", panoramas[name]), "outdoors") for name in street]
+    by_level = {level: [one for one in shared if one[3] == level][:12] for level in dict.fromkeys(one[3] for one in shared)}
+    if some := [one for one in round_it if len(one[1]) >= 10]:
+        by_level["outdoors"] = by_level.get("outdoors", []) + some
+    answers = [on_floor(some, level, wide, high, lens) for level, some in by_level.items()]
+    return sorted((one for one in answers if one), key=lambda one: -one["score"])
+
+
+def on_floor(shared, level, wide, high, lens=None):
     if sum(len(one[1]) for one in shared) < 20:
         return None
     uv, places = np.concatenate([one[1] for one in shared]), np.concatenate([one[2] for one in shared])
     whose = np.concatenate([[n] * len(one[1]) for n, one in enumerate(shared)])
-    answer = solve(uv, places, (wide, high), thr=0.012)
+    answer = solve(uv, places, (wide, high), thr=0.012, lens=lens)
     if not answer:
         return None
     camera, agrees, _ = answer
@@ -124,8 +144,8 @@ def from_photos(image, near, like):
         return None
     score, parts = spread(uv[agrees], wide, high)
     return {
-        "camera": camera, "level": refs[shared[order[0]][0]]["level"], "by": "photos", "score": score, "cells": parts,
-        "agree": int(agrees.sum()), "share": float(agrees.mean()), "from": [(refs[shared[n][0]]["id"], counts[n]) for n in order],
+        "camera": camera, "level": level, "by": "photos", "score": score, "cells": parts,
+        "agree": int(agrees.sum()), "share": float(agrees.mean()), "from": [(shared[n][0], counts[n]) for n in order],
     }  # fmt: skip
 
 
@@ -144,11 +164,15 @@ def match(row):
     near = np.flatnonzero((within == inside if inside is not None else True) & (away < 45 + loose) & ~apart_from)
     rm.PRIOR = (float(at[0]), float(at[1]), float(loose), None, 1.5) if spot else None
     cv2.imwrite(LOOK, small(image, 640)[..., ::-1])
-    like = looks @ desc([LOOK])[0].astype(np.float32)
-    photos = from_photos(view, near, like) if len(near) else None
+    like = looks @ places([LOOK])[0]
+    # What each floor says, the best first. A second floor that says nearly as much is told of: the two may look alike.
+    street = [] if inside else row.get("panoramas") or []
+    lens = row.get("hfov") if street else None
+    floors = from_photos(view, near, like, row.get("floor"), street, lens) if len(near) or street else []
+    photos = floors[0] if floors else None
     tries = []
     if photos:
-        again = refine(image, photos["camera"], photos["level"], rounds=3, how=lambda a, b: by_lg(a, b, 1600))
+        again = refine(image, photos["camera"], photos["level"], rounds=3, how=lambda a, b: by_lg(a, b, 1600), lens=lens)
         if again:
             tries.append({**again, "by": "photos, then the model"})
     if not inside and (not tries or tries[0]["score"] < 80):
@@ -169,15 +193,19 @@ def match(row):
     shown, far = seen(use["camera"], use["level"], wide, high)
     sheet = [cv2.resize(image, (wide, high), interpolation=cv2.INTER_AREA), shown]
     if photos:
-        best = read(f"rf/f{photos['from'][0][0]}.jpg")
+        name = photos["from"][0][0]
+        # A panorama is shown as the photo would have it, from where it was taken itself.
+        best = around.flat(f"{PHOTOS}/panoramas/{name}.jpg", panoramas[name], use["camera"], wide, high) if name in panoramas else read(f"rf/f{name}.jpg")
         sheet.append(cv2.resize(best, (round(best.shape[1] * high / best.shape[0]), high), interpolation=cv2.INTER_AREA))
     cv2.imwrite(f"{pictures}/{row['id']}.jpg", np.hstack(sheet)[..., ::-1], [1, 80])
     said = {name: use.get(name) for name in ("camera", "level", "by", "score", "cells", "agree", "share")}
     # What the two ways say by themselves, and how far apart they are: two that agree are worth more than one high score.
     apart = float(np.linalg.norm(eye(photos["camera"]) - eye(model["camera"]))) if photos and model else None
+    # Under the ground the points can agree as well, but there is nothing of the model below.
+    under = use["level"] == "outdoors" and not np.isfinite(cast(mesh("outdoors"), stands, np.array([[0.0, -1.0, 0.0]]))[0][0])
     return {
-        **said, "ahead": float(np.median(np.where(np.isfinite(far), far, 1e3))), "photos": photos and photos["score"], "model": model and model["score"], "apart": apart, "near": len(near),
-        "from": photos and photos["from"][:5], "off": float(np.hypot(stands[0] - at[0], stands[2] - at[1])) if spot else None,
+        **said, "under": bool(under), "ahead": float(np.median(np.where(np.isfinite(far), far, 1e3))), "photos": photos and photos["score"], "model": model and model["score"], "apart": apart, "near": len(near),
+        "floors": [(one["level"], one["score"]) for one in floors], "from": photos and photos["from"][:5], "panoramas": sum(count for name, count in photos["from"] if name in panoramas) if photos else 0, "off": float(np.hypot(stands[0] - at[0], stands[2] - at[1])) if spot else None,
     }  # fmt: skip
 
 

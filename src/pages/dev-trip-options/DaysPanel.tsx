@@ -30,6 +30,7 @@ export function DaysPanel({
   now,
   receipt,
   day: open,
+  alone = false,
   onDay,
   onThings,
   onWay,
@@ -40,6 +41,8 @@ export function DaysPanel({
   now: ResolvedTrip
   receipt: Receipt
   day: number | null
+  /** Only the open day, without the others. */
+  alone?: boolean
   onDay: (day: number | null) => void
   onThings: (thing?: string) => void
   /** Open a journey in Travel. */
@@ -49,23 +52,26 @@ export function DaysPanel({
 }) {
   const problems = useMemo(() => checkDays(trip, now), [trip, now])
   const pointAt = usePointAt()
-  const [bars, toggleBars] = useDayBars()
+  const [charted, toggleBars] = useDayBars()
+  const bars = charted && !alone
   // The region or country of each night, where the trip has more than one.
   const grouped = areasByHeading(trip).length > 1
   const headings = now.beds.map((bed, day) => (grouped ? headingOf(trip, (bed ?? now.beds[day - 1])?.area) : undefined))
   return (
     <SidebarSection
-      title="Days"
+      title={alone ? undefined : 'Days'}
       actions={
-        <div className="flex gap-1.5">
-          <DayBarsButton on={bars} onToggle={toggleBars} />
-          <Button size="xs" variant="outline" onClick={() => onThings()}>
-            <CalendarPlus aria-hidden /> Things to do
-          </Button>
-        </div>
+        alone ? undefined : (
+          <div className="flex gap-1.5">
+            <DayBarsButton on={bars} onToggle={toggleBars} />
+            <Button size="xs" variant="outline" onClick={() => onThings()}>
+              <CalendarPlus aria-hidden /> Things to do
+            </Button>
+          </div>
+        )
       }
     >
-      {!!problems.length && (
+      {!alone && !!problems.length && (
         <div className="-mt-1 mb-2 flex gap-2 text-xs">
           <AlertTriangle className="mt-2 size-3.5 shrink-0 text-warning" aria-hidden />
           <DisclosureRow title={`${plural(problems.length, 'thing')} to sort out`} className="min-w-0 flex-1">
@@ -79,12 +85,12 @@ export function DaysPanel({
         </div>
       )}
       <ol className="-mx-2">
-        {now.days.map((day) => {
+        {(alone ? now.days.filter(({ index }) => index === open) : now.days).map((day) => {
           const { total, lines } = receipt.days[day.index]
           const stopped = problems.some((problem) => problem.day === day.index && problem.level === 'stop')
           return (
             <li key={day.index}>
-              {headings[day.index] && headings[day.index] !== headings[day.index - 1] && (
+              {!alone && headings[day.index] && headings[day.index] !== headings[day.index - 1] && (
                 <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{headings[day.index]}</h3>
               )}
               <div className={cn('rounded-md', open === day.index && 'my-1 bg-muted/40')}>

@@ -32,7 +32,8 @@ import { FindingList } from './FindingList'
 import { placeMark, type Mark } from './marks'
 import { MoreToDo } from './MoreToDo'
 import { PhotoStage, Thumb, type Photos } from './PhotoViews'
-import { Change, ExternalLinks, YOU, plural, type Edit } from './shared'
+import { Change, ExternalLinks, PlaceLinks, YOU, plural, type Edit } from './shared'
+import { VoteButtons } from './Votes'
 
 const PLANNED = 'In the plan'
 const WANTED = 'Wanted'
@@ -551,11 +552,11 @@ function ThingDetail({
           <FindingList findings={thing.findings} first={5} />
         </section>
       )}
-      {!!thing.links?.length && (
-        <div className="text-xs">
-          <ExternalLinks links={thing.links} />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        <VoteButtons {...{ trip, edit }} about={`thing/${thing.id}`} title={thing.title} />
+        {at && <PlaceLinks place={{ name: thing.title, at, area: thing.areas?.[0], category: thing.category }} />}
+        {!!thing.links?.length && <ExternalLinks links={thing.links} />}
+      </div>
       {trip.work.things.some(({ id }) => id === thing.id) && (
         <ConfirmRemoveButton
           label={`Remove ${thing.title}`}
