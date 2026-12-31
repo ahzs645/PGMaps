@@ -10,7 +10,7 @@ import ground from './campus-ground.json'
 import data from './indoor-materials.json'
 import hallData from './indoor-halls.json'
 import { floorVertex, type FloorLook } from './floorMesh'
-import { awayFrom, covers, shownParts, toHall, within, type Hall } from './hallFrames'
+import { awayFrom, between, covers, fromHall, shownParts, toHall, within, type Hall } from './hallFrames'
 import { hallMeshSteps, planOf, type Upright } from './hallMesh'
 import { indoorColour, indoorRow, indoorTable, materialOf, type Rgb } from './indoorPalette'
 import { storeyElevation, venueOf, type DisplayFloor, type Frame } from './mapFloors'
@@ -152,6 +152,27 @@ function* raiseSteps(own: Hall[], positions: Float32Array, frame: Frame) {
       }
 }
 
+const stepRows = new Set(['stair-tread', 'stair-riser'].map(indoorRow))
+/** Moves the steps of the drawing that a hall has elsewhere, and not the floors and walls beside them. */
+function* moveSteps(own: Hall[], storey: string, positions: Float32Array, kinds: Uint8Array, frame: Frame) {
+  const inPlan = planOf(frame)
+  for (const hall of own)
+    for (const { floors, area, along, up } of hall.flights ?? []) {
+      if (!floors.includes(storey)) continue
+      for (let i = 0; i < kinds.length; i++) {
+        if (i % PAUSE === 0) yield
+        if (!stepRows.has(kinds[i])) continue
+        const [t, u] = toHall(hall, ...inPlan(positions[3 * i], positions[3 * i + 1]))
+        if (!covers(hall, area, [t, u])) continue
+        const [x, y] = frame.put(...fromHall(hall, between(along, t), u), 0)
+        positions[3 * i] = x
+        positions[3 * i + 1] = y
+        const h = positions[3 * i + 2] / frame.metre - ground.floor1
+        positions[3 * i + 2] = (ground.floor1 + between(up, h)) * frame.metre
+      }
+    }
+}
+
 /** `scene` in its light colours, which say what each face is. */
 export const dressFloor = <Scene extends DisplayFloor>(scene: Scene, dark: boolean) =>
   runToCompletion(dressFloorSteps(scene, dark))
@@ -203,6 +224,7 @@ export function* dressFloorSteps<Scene extends DisplayFloor>(scene: Scene, dark:
   const own = halls.filter((hall) => scene.storey in hall.floors)
   yield
   yield* raiseSteps(own, positions, frame)
+  yield* moveSteps(own, scene.storey, positions, kinds, frame)
   const picket = picketsOf(own, scene.storey, positions, frame)
 
   const lowered = new Uint8Array(count)

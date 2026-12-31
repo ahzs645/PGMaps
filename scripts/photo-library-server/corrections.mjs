@@ -4,16 +4,20 @@
  *
  *   npm run photo-corrections -- list [--state open|look|done|all]
  *   npm run photo-corrections -- get <folder> [id …] [--page http://localhost:5173]
- *   npm run photo-corrections -- check <folder> [id …] [--floor outdoors,1,2,3] [--nearby] [--pictures 40] [--page http://localhost:5173]
+ *   npm run photo-corrections -- check <folder> [id …] [--floor outdoors,1,2,3] [--nearby] [--pictures 40] [--cameras cameras.json] [--page http://localhost:5173]
  *   npm run photo-corrections -- answer <id> --text "What was done" [--note 2] [--state look|open] [--camera camera.json] [--go]
+ *   npm run photo-corrections -- move <cameras.json> [--go]
  *
  * `get` writes a folder for each: what was asked, the photo, the photos around it, and the photo beside the model with
  * the notes drawn on both. It changes nothing. `answer` shows what it would write, and writes it with `--go`: the record as it was is
  * kept beside the other copies first, and what the server has afterwards is read back. It says it in the photo's talk, or
  * with `--note` under one of the notes on the picture. `--state open` is for a question, or for what could not be done.
  *
+ * `move` puts many photos that nobody asked about where an agent found them: `[{ id, camera, text, how }]`, with the words
+ * that go in each one's talk. A photo that a person checked, asked about or changed is left as it is.
+ *
  * `check` holds the lines of the model against every placed photo, or those that are named, and writes nothing to the server
- * (`checkViews.mjs`).
+ * (`checkViews.mjs`). With `--cameras`, a file as `move` takes, it holds only those photos, as they would stand after the move.
  *
  * The server's address is `PHOTO_SERVER_NAME` in `.env.local`, which git leaves out. The photos and where they were
  * taken never go into the repository, so a folder in it is refused.
@@ -86,11 +90,13 @@ async function main() {
       floor: { type: 'string' },
       nearby: { type: 'boolean', default: false },
       pictures: { type: 'string', default: '40' },
+      cameras: { type: 'string' },
       go: { type: 'boolean', default: false },
     },
   })
   const [what, ...rest] = positionals
-  const { asked, answered, fixAbouts, fixLine, fixStates, photosToFix, waitsFor } = await pageCode()
+  const { asked, answered, fixAbouts, fixLine, fixStates, moveWords, photosToFix, placedByAgent, waitsFor } =
+    await pageCode()
   if (!values.server) throw Error('Name the photo server with --server, or as PHOTO_SERVER_NAME in .env.local.')
   const origin = /^https?:/.test(values.server) ? values.server.replace(/\/$/, '') : `https://${values.server}`
   const base = `${origin}/photo-library/${values.project}/`
@@ -147,7 +153,10 @@ async function main() {
     if (!folder) throw Error('Name a folder to write to.')
     if (inRepository(folder)) throw Error('Choose a folder outside the repository: photos never go into it.')
     const { page = 'http://localhost:5173', floor, nearby } = values
-    await checkViews(ids.length ? ids.map(find) : photos, {
+    const moves = values.cameras && JSON.parse(await readFile(values.cameras, 'utf8'))
+    // None of them is a guess any more.
+    const proposed = moves && moves.map(({ id, camera, level }) => ({ ...find(id), camera, how: '', ...(level && { level }) })) // prettier-ignore
+    await checkViews(proposed || (ids.length ? ids.map(find) : photos), {
       ...{ folder, origin, page, nearby, pictures: `${base}pictures/`, most: Number(values.pictures) },
       floors: floor?.split(','),
     })
@@ -189,7 +198,41 @@ async function main() {
     if (JSON.stringify(after) !== JSON.stringify(next)) throw Error('The server has something else than was sent.')
     return console.log(`Written. As it was: ${copy}`)
   }
-  throw Error('Say list, get, check or answer. The top of this file tells what each does.')
+  if (what === 'move') {
+    const now = new Date().toISOString()
+    const [before, next] = [[], []]
+    for (const { id, ...move } of JSON.parse(await readFile(rest[0] ?? '-', 'utf8')))
+      try {
+        const photo = find(id)
+        next.push(placedByAgent(photo, move, now))
+        before.push(photo)
+        console.log(`${id.slice(0, 8)} ${photo.camera ? moveWords(photo.camera, next.at(-1).camera) : 'had no place'}`)
+      } catch (error) {
+        console.log(`${id.slice(0, 8)} left as it is: ${error.message}`)
+      }
+    if (!next.length) return console.log('There is nothing to move.')
+    if (!values.go) return console.log(`Nothing is written yet. Add --go to move ${next.length}.`)
+    await mkdir(BACKUPS, { recursive: true })
+    const copy = path.join(BACKUPS, `moved-${next.length}-${now.replace(/\W/g, '')}.json`)
+    await writeFile(copy, JSON.stringify(before, null, 2))
+    let kept = 0
+    for (let i = 0; i < next.length; i += 50) {
+      const sent = await ask('records', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ photos: next.slice(i, i + 50) }),
+      })
+      kept += (await sent.json()).kept.photos.length
+    }
+    const after = new Map(
+      (await (await ask('records')).json()).photos.map((photo) => [photo.id, JSON.stringify(photo)]),
+    )
+    const same = next.filter((photo) => after.get(photo.id) === JSON.stringify(photo)).length
+    console.log(`${same} of ${next.length} moved. A person changed ${kept} meanwhile. As they were: ${copy}`)
+    if (same + kept < next.length) throw Error('The server has something else than was sent.')
+    return
+  }
+  throw Error('Say list, get, check, answer or move. The top of this file tells what each does.')
 }
 const bytes = async (answer) => Buffer.from(await (await answer).arrayBuffer())
 

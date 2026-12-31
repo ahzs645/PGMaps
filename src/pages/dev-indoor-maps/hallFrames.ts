@@ -120,6 +120,12 @@ export interface Hall {
   walkOnly?: boolean
   /** Steps of the drawing that stand higher: within `area`, what the drawing has at the first height is at the second. */
   steps?: { area: number[]; heights: number[][] }[]
+  /**
+   * A stair of the drawing whose steps are elsewhere. Within `area`, a corner of its steps that these floors draw at the
+   * first number of a pair is at the second, along the hall and up, and between two pairs in proportion. Steps that end
+   * at one place are drawn too many.
+   */
+  flights?: { floors: string[]; area: number[]; along: number[][]; up: number[][] }[]
   parts: HallPart[]
 }
 
@@ -439,6 +445,15 @@ export const within = ([t0, t1, u0, u1]: number[], [t, u]: readonly number[], by
 /** What of the drawing a hall's `steps` and `swaps` are for. */
 export const covers = (hall: Hall, area: number[], at: readonly [number, number]) =>
   within(area, at) && (!hall.outline || pointInRing(at[0], at[1], hall.outline))
+
+/** Where `at` comes to between pairs of from and to, in the order of from. Before the first and past the last, there. */
+export function between(pairs: readonly number[][], at: number) {
+  const next = pairs.findIndex(([from]) => from >= at)
+  if (next === 0) return pairs[0][1]
+  if (next < 0) return pairs.at(-1)![1]
+  const [[a, to], [b, end]] = [pairs[next - 1], pairs[next]]
+  return to + ((at - a) / (b - a)) * (end - to)
+}
 
 /** How far a place on the plan is from a line of points. */
 export function awayFrom(line: number[][], [t, u]: readonly number[]) {

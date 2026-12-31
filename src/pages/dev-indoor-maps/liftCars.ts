@@ -16,6 +16,9 @@ export interface LiftCar {
   out: number[]
   /** The middle of the doorway. Nothing where the drawings do not settle which side it is on. */
   door?: number[]
+  /** How wide the doorway is from wall to wall, and how thick the wall is from there out, in metres. */
+  gap?: number
+  wall?: number
   /** The middle of the car, and its size across and away from the door, in metres. */
   car: { at: number[]; wide: number; deep: number }
 }

@@ -431,6 +431,8 @@ const cutOf = (group: OutsideGroup, { area, from = -Infinity, to = Infinity, of 
 
 /** Across and along, how many squares the plan is divided in to find the cuts near a triangle. */
 const SQUARES = 64
+/** Metres round a cut in which a line on the edge of what it takes goes too. */
+const TOUCH = 0.02
 /** Finds the cuts whose box a triangle's reaches, in their own order. There are hundreds, for 90,000 triangles. */
 function cutFinder(cuts: readonly Cut[]) {
   let [west, east, north, south] = [Infinity, -Infinity, Infinity, -Infinity]
@@ -532,6 +534,36 @@ export function* cutTriangleSteps(
   return found
 }
 export const cutTriangles = (...from: Parameters<typeof cutTriangleSteps>) => runToCompletion(cutTriangleSteps(...from))
+
+/** What the groups' cuts leave of a line from `a` to `b` on something of the drawing that is one of `kinds`. */
+export function lineCutter(groups: readonly OutsideGroup[], look: Look) {
+  const find = cutFinder(cutsOf(groups, look))
+  return (a: Spot, b: Spot, kinds: readonly SurfaceKind[]): [Spot, Spot][] => {
+    const box = [0, 1, 2].flatMap((k) => [Math.min(a[k], b[k]) - TOUCH, Math.max(a[k], b[k]) + TOUCH])
+    const near = find(box[0], box[1], box[2], box[3], box[4], box[5])?.filter(
+      ({ of }) => !of || kinds.some((kind) => of.includes(kind)),
+    )
+    let rest: [number, number][] = [[0, 1]]
+    for (const { planes } of near ?? []) {
+      let [from, to] = [0, 1]
+      for (const plane of planes) {
+        const [start, end] = [plane(a) + TOUCH, plane(b) + TOUCH]
+        if (start < 0 && end < 0) to = -1
+        else if (start < 0) from = Math.max(from, start / (start - end))
+        else if (end < 0) to = Math.min(to, start / (start - end))
+      }
+      if (to <= from) continue
+      rest = rest.flatMap(([s, e]) =>
+        [
+          [s, Math.min(e, from)],
+          [Math.max(s, to), e],
+        ].filter((span): span is [number, number] => span[1] - span[0] > 1e-6),
+      )
+    }
+    const at = (t: number) => a.map((v, k) => v + (b[k] - v) * t) as Spot
+    return rest.map(([s, e]) => [at(s), at(e)])
+  }
+}
 
 /** The drawing without what the cuts take out of it. */
 function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {

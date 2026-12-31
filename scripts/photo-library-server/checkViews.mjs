@@ -125,20 +125,21 @@ export async function checkViews(photos, { folder, origin, page, pictures, nearb
         await tab.evaluate(async ([module, said]) => (await import(module)).join(said), [MODULE, votes])
       const found = await tab.evaluate(async (module) => (await import(module)).placesOff(), MODULE)
       const known = new Map(list.map((photo) => [photo.id, photo]))
-      for (const place of found.slice(0, most)) {
-        const name = `place-${floor}-${String(1 + found.indexOf(place)).padStart(2, '0')}`
-        places.push({ name, floor, ...place })
-        for (const [i, id] of place.off.slice(0, SHOWN).entries())
-          await sheet(`${name}-${i + 1}.jpg`, tab, known.get(id), `${name} ${place.layer}, off in ${place.off.length} of ${place.seen.length}`, place) // prettier-ignore
-      }
-      const worst = done.filter(({ not, points }) => !not && points > 60).sort((a, b) => a.share - b.share)
-      for (const [i, { id }] of worst.slice(0, most).entries())
-        await sheet(`view-${floor}-${String(i + 1).padStart(2, '0')}.jpg`, tab, known.get(id), id.slice(0, 8))
-      await tab.close()
+      const named = found.slice(0, most).map((place, i) => ({ name: `place-${floor}-${String(1 + i).padStart(2, '0')}`, floor, ...place })) // prettier-ignore
+      places.push(...named)
       const shares = done.filter(({ not, points }) => !not && points > 60).map(({ share }) => Math.round(100 * share)).sort((a, b) => a - b) // prettier-ignore
       console.log(`${floor}: ${done.length} photos, ${shares[shares.length >> 1]}% of the lines on an edge in the middle one, ${found.length} places off`) // prettier-ignore
+      return async () => {
+        for (const { name, ...place } of named)
+        for (const [i, id] of place.off.slice(0, SHOWN).entries())
+          await sheet(`${name}-${i + 1}.jpg`, tab, known.get(id), `${name} ${place.layer}, off in ${place.off.length} of ${place.seen.length}`, place) // prettier-ignore
+        const worst = done.filter(({ not, points }) => !not && points > 60).sort((a, b) => a.share - b.share)
+        for (const [i, { id }] of worst.slice(0, most).entries())
+          await sheet(`view-${floor}-${String(i + 1).padStart(2, '0')}.jpg`, tab, known.get(id), id.slice(0, 8))
+        await tab.close()
+      }
     }
-    await Promise.all([...Map.groupBy(parts, ({ floor }) => floor)].map(tell))
+    const drawings = await Promise.all([...Map.groupBy(parts, ({ floor }) => floor)].map(tell))
     const inOrder = (list) =>
       JSON.stringify(
         list.sort((a, b) => a.floor.localeCompare(b.floor)),
@@ -147,6 +148,8 @@ export async function checkViews(photos, { folder, origin, page, pictures, nearb
       )
     await writeFile(path.join(folder, 'views.json'), inOrder(views))
     await writeFile(path.join(folder, 'places.json'), inOrder(places))
+    // Last, as the pictures need the most room on the disk.
+    await Promise.all(drawings.map((draw) => draw()))
   } finally {
     await browser.close()
   }
