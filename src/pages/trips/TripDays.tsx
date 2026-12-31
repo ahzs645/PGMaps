@@ -52,12 +52,15 @@ const longDate = (date: string) =>
 
 export function TripDays({
   trip,
+  only,
   selected,
   onSelect,
   onChange,
   onPlace,
 }: {
   trip: Trip
+  /** The stops of the area that is looked at. The others are left out, and so are days without any. */
+  only?: ReadonlySet<string>
   selected: string | null
   onSelect: (stopId: string | null) => void
   onChange?: TripEdit
@@ -99,6 +102,7 @@ export function TripDays({
   return (
     <div className="space-y-4">
       {trip.days.map((day, dayIndex) => {
+        if (only && !day.stops.some(({ id }) => only.has(id))) return null
         const date = dayDate(trip, dayIndex)
         return (
           <section key={day.id} aria-label={`Day ${dayIndex + 1}`}>
@@ -133,6 +137,7 @@ export function TripDays({
             {day.stops.length ? (
               <ol className="divide-y overflow-hidden rounded-md border bg-card">
                 {day.stops.map((stop, index) => {
+                  if (only && !only.has(stop.id)) return null
                   const open = selected === stop.id
                   return (
                     <li key={stop.id} data-testid="trip-stop" className={cn('px-2 py-1.5', open && 'bg-accent/40')}>
@@ -231,7 +236,7 @@ export function TripDays({
           </section>
         )
       })}
-      {onChange && trip.days.length < MAX_TRIP_DAYS && (
+      {onChange && !only && trip.days.length < MAX_TRIP_DAYS && (
         <Button
           variant="outline"
           size="xs"
