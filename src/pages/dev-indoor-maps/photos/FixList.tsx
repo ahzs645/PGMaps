@@ -6,10 +6,11 @@ import { SidebarSection } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { Dot } from './Dot'
+import { beforeOf, lastWork, moveWords, workedOn } from './agentWork'
 import { fixAbouts, fixColours, fixLine, fixStateLine, fixStates, photosToFix, talkOf, type FixState } from './fixes'
 import type { LibraryPhoto } from './library'
 
-export type FixesShown = '' | 'left' | FixState
+export type FixesShown = '' | 'left' | 'agent' | FixState
 
 export function FixList({
   photos,
@@ -33,7 +34,13 @@ export function FixList({
   const counts = useMemo(() => {
     const all = photosToFix(photos, '')
     const of = (state: FixState) => all.filter(({ fix }) => fix!.state === state).length
-    return { all: all.length, open: of('open'), look: of('look'), done: of('done') }
+    return {
+      all: all.length,
+      open: of('open'),
+      look: of('look'),
+      done: of('done'),
+      agent: workedOn(photos).length,
+    }
   }, [photos])
   if (!counts.all)
     return (
@@ -52,10 +59,21 @@ export function FixList({
               {fixStates[one]} ({counts[one]})
             </option>
           ))}
+          <option value="agent">What the agent did ({counts.agent})</option>
           <option value="">All ({counts.all})</option>
         </SelectField>
+        {state === 'agent' && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {counts.agent
+              ? 'Photos that an AI agent or a search changed or wrote about. Open one, compare Before with Now, and answer in its comments.'
+              : 'Nothing yet. What an AI agent changes from now on is listed here, with how the photo stood before.'}
+          </p>
+        )}
       </SidebarSection>
-      <SidebarSection title={`Corrections · ${shown.length}`} icon={Flag}>
+      <SidebarSection
+        title={`${state === 'agent' ? 'What the agent did' : 'Corrections'} · ${shown.length}`}
+        icon={Flag}
+      >
         <div className="-mx-3">
           <VirtualResultList
             items={shown}
@@ -68,12 +86,15 @@ export function FixList({
               const fix = photo.fix!
               const url = urls.get(photo.id)
               const talk = talkOf(fix).length
+              const work = state === 'agent' ? lastWork(photo) : undefined
+              const before = work && beforeOf(photo)
               return (
                 <ResultRow
-                  title={<span className="line-clamp-2 whitespace-normal">{fixLine(fix)}</span>}
+                  title={<span className="line-clamp-2 whitespace-normal">{work ? work.text : fixLine(fix)}</span>}
                   subtitle={[
                     photo.title ?? photo.name,
-                    fix.about !== 'unsure' && fixAbouts[fix.about],
+                    before && moveWords(before, photo.camera!),
+                    !work && fix.about !== 'unsure' && fixAbouts[fix.about],
                     fix.notes && `${fix.notes.length} drawn`,
                     talk > 1 && `${talk} comments`,
                   ]

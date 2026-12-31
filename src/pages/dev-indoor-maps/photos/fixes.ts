@@ -51,6 +51,8 @@ export interface FixComment {
   edited?: string
   /** The note on the picture it is about. Without one it is about the whole photo. */
   note?: string
+  /** The camera was moved with it: from where, if it had one, and to where. */
+  moved?: { from?: PhotoCamera; to: PhotoCamera }
   /** It was taken away. Its place is kept, or another device that still has it would bring it back. */
   gone?: true
 }
@@ -125,6 +127,8 @@ function readComment(raw: unknown): FixComment | undefined {
   const [id, by, said] = [text(value.id, 64), oneOf(speakers, value.by), text(value.text, MAX_COMMENT_TEXT)]
   const gone = value.gone === true
   if (!id || !by || (!said && !gone)) return
+  const move = value.moved as Record<string, unknown> | null | undefined
+  const [from, to] = [readCamera(move?.from), readCamera(move?.to)]
   const [name, edited, note] = [text(value.name, 80), text(value.edited, 40), text(value.note, 64)]
   return {
     id,
@@ -134,6 +138,7 @@ function readComment(raw: unknown): FixComment | undefined {
     at: text(value.at, 40) ?? '',
     ...(edited && { edited }),
     ...(note && { note }),
+    ...(to && { moved: { ...(from && { from }), to } }),
     ...(gone && { gone }),
   }
 }

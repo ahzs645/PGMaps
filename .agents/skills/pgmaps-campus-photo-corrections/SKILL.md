@@ -57,7 +57,8 @@ can change what an earlier one asked. Whatever `whatIsOff` says, find out for yo
 `roll` and `hfov`, and `shiftX` and `shiftY` if the record has them. It must fit in the whole picture, not just at the note.
 
 **The model.** Change the campus data in the file that the table under **From photos to a better model** names. Never move a wall to
-suit one photo. Look at it from the photo's own camera again with `get … --page`, and from one other photo. Then follow `AGENTS.md` to
+suit one photo. People see such a change only by
+your comment, so say what was changed and where. Look at it from the photo's own camera again with `get … --page`, and from one other photo. Then follow `AGENTS.md` to
 land it. Answer after it is live, or the person looks at the old model.
 
 **Neither is certain.** Change nothing. Answer with `--state open` and ask what you need to know. `list` then shows it as answered, waiting

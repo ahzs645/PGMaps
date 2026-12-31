@@ -74,16 +74,18 @@ export function useAlikeSearch(
             const now = latest.current.find((one) => one.id === id)
             // Someone placed it, or took it away, in the meantime.
             if (onFound && (!now || now.camera !== photo.camera || now.spot !== photo.spot || now.cannotPlace)) return
-            const from = alike.length ? await settle(photo, alike, camera) : undefined
+            const placedBy = alike.length ? await settle(photo, alike, camera) : undefined
+            const from = placedBy?.from
+            const moved = placedBy && { ...(photo.camera && { from: photo.camera }), to: placedBy.camera }
             if (from && onFound) {
-              change(id, { fix: foundFix(photo.fix, from, new Date().toISOString()) })
+              change(id, { fix: foundFix(photo.fix, from, new Date().toISOString(), moved) })
               onFound(id)
             }
             if (!came) return
             const area = from ? undefined : areaOf(photo, alike)
             change(id, {
               ...area,
-              fix: arrivalFix({ ...photo, ...area }, { from, alike: alike[0]?.photo }, new Date().toISOString()),
+              fix: arrivalFix({ ...photo, ...area }, { from, alike: alike[0]?.photo, moved }, new Date().toISOString()),
             })
             if (from) placed++
             else left++
@@ -125,7 +127,7 @@ export function useAlikeSearch(
     photo: LibraryPhoto,
     alike: readonly Alike[],
     known?: { camera: PhotoCamera; from: LibraryPhoto },
-  ): Promise<LibraryPhoto | undefined> {
+  ): Promise<{ camera: PhotoCamera; from: LibraryPhoto } | undefined> {
     const sound = alike.find((one) => isTrusted(one.photo))
     const onModel = known || !sound ? null : await solve(photo, sound)
     const camera = known?.camera ?? (onModel?.agrees ? onModel.camera : undefined)
@@ -138,7 +140,7 @@ export function useAlikeSearch(
       check: 'rough',
       points: undefined,
     })
-    return from
+    return { camera, from }
   }
   return {
     /** The photos alike, of each that was looked up. */

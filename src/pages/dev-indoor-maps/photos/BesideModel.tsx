@@ -23,6 +23,7 @@ import {
   MessageSquarePlus,
   Move3d,
   Play,
+  RotateCcw,
   Spline,
   Undo2,
   X,
@@ -36,6 +37,7 @@ import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { LayerList } from '@/components/ui/layer-list'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { surfaceCamera } from '@/lib/photoMatching/surfaceProjection'
@@ -47,6 +49,7 @@ import { placeOf } from '../walk/outdoors'
 import { ModelViewOptions } from '../walk/ModelViewOptions'
 import type { ModelSettingsInUse } from '../walk/useModelSettings'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
+import { beforeOf, moveWords } from './agentWork'
 import type { Around } from './around'
 import { cameraBetween, middle, pointErrors, type KnownPoint } from './closer/pairs'
 import { LineFitMarks } from './closer/LineFitMarks'
@@ -198,6 +201,10 @@ export interface BesideProps {
   snapAsked?: () => void
   /** Takes back the last change of its camera that was made here. */
   onUndo?: () => void
+  /** Where it stood before an agent moved it, while that is shown. */
+  onBefore?: (stood?: { id: string; camera: LibraryCamera }) => void
+  /** Puts it back to where it stood then. */
+  onRestore?: (camera: LibraryCamera) => void
   /** Leaves the pane or the window. */
   onClose?: () => void
 }
@@ -233,6 +240,8 @@ export function BesideModel({
   onSnap,
   snapAsked,
   onUndo,
+  onBefore,
+  onRestore,
   onClose,
 }: BesideProps & {
   model: RealisticModel
@@ -250,11 +259,28 @@ export function BesideModel({
   useEffect(() => {
     if (cameFrom && shown) goThere()
   }, [cameFrom, shown, goThere])
-  const camera = useMemo(
-    () => (moving && cameFrom && photo.camera ? cameraBetween(cameFrom, photo.camera, moved) : photo.camera),
-    [moving, moved, cameFrom, photo.camera],
+  const { fix } = correction
+  /** How it stood before an agent or a search moved it. */
+  const before = useMemo(
+    () => (cameFrom ? undefined : beforeOf({ fix, camera: photo.camera })),
+    [cameFrom, fix, photo.camera],
   )
-  const locked = held || moving
+  const from = cameFrom ?? before
+  /** The photo that is shown as it was. The next one is shown as it is. */
+  const [asBefore, setAsBefore] = useState<string>()
+  const wasShown = !!before && asBefore === photo.id && !moving
+  const camera = useMemo(
+    () =>
+      moving && from && photo.camera ? cameraBetween(from, photo.camera, moved) : wasShown ? before : photo.camera,
+    [moving, moved, from, photo.camera, wasShown, before],
+  )
+  const showBefore = (on: boolean) => {
+    setAsBefore(on ? photo.id : undefined)
+    onBefore?.(on && before ? { id: photo.id, camera: before } : undefined)
+    // It is seen to go from the one to the other.
+    if (!on && !pano) goThere()
+  }
+  const locked = held || moving || wasShown
   const [showErrors, setShowErrors] = useState(true)
   const [asked, setMode] = useState<SharedCompareMode>('side')
   // With no camera there is no model to hold the photo against.
@@ -469,13 +495,15 @@ export function BesideModel({
     ? 'Which way it looks is not known, so the model looks north from its place. Drag either picture until the two agree, then save.'
     : lining
       ? 'Drag either picture until the model is where the panorama has it.'
-      : pano
-        ? 'Drag either picture to look around. The model turns with you.'
-        : locked
-          ? 'A person checked this place, so it does not turn.'
-          : touch
-            ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
-            : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
+      : wasShown
+        ? `As it was before. Since then: ${moveWords(before, photo.camera!)}.`
+        : pano
+          ? 'Drag either picture to look around. The model turns with you.'
+          : locked
+            ? 'A person checked this place, so it does not turn.'
+            : touch
+              ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
+              : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
   const name = photo.title ?? photo.name
   const inPane = place === 'pane'
   const inWindow = place === 'window'
@@ -536,6 +564,37 @@ export function BesideModel({
           onClick={() => setShowAround(!showAround)}
         >
           <Images /> Around it ({around.length})
+        </Button>
+      )}
+      {before && (
+        <SegmentedControl
+          label="The camera as it was before, or now"
+          size="sm"
+          fullWidth={false}
+          value={wasShown ? 'before' : 'now'}
+          onChange={(value) => showBefore(value === 'before')}
+          options={[
+            {
+              value: 'before',
+              label: 'Before',
+              title: 'Before the agent changed it',
+            },
+            { value: 'now', label: 'Now' },
+          ]}
+        />
+      )}
+      {wasShown && onRestore && !held && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant="outline"
+          onClick={() => {
+            onRestore(before)
+            setAsBefore(undefined)
+            onBefore?.(undefined)
+          }}
+        >
+          <RotateCcw /> Put it back so
         </Button>
       )}
       {cameFrom && !pano && (

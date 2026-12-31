@@ -5159,15 +5159,24 @@ tool down first.
 A comment or a note on one that was done opens it again. **It is right now** closes one, and where the camera was in question it also
 says that a person checked the place.
 
-| In `fix`         | What it is                                                                                                                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `state`          | `open` (needs correction), `look` (changed, a person should look) or `done`                                                                                                                     |
-| `about`          | `camera`, `model` or `unsure`                                                                                                                                                                   |
-| `comments`       | the talk: up to 400, each with an `id`, `by` (`person`, `agent` or `page`), `text`, `at`, and where there is one a `name`, `edited`, the `note` it is about, and `gone` where it was taken away |
-| `text`, `answer` | what was asked and what was done in records from before there were comments. `talkOf` (`photos/fixes.ts`) reads them as the first two comments; nothing writes them                             |
-| `asked`          | when it was asked for                                                                                                                                                                           |
-| `notes`          | up to 60. Each has a `kind` (`sketch`, `pin`, `line` or `area`), `points` as shares of the picture from its left and top, `text`, `color`, and `on`: which of the two pictures it was drawn on  |
-| `notes[].spots`  | where each point is on the model: longitude, latitude and metres above the sea, or `null` in the sky. They were found with `notes[].camera`, so they are out if that camera was                 |
+| In `fix`         | What it is                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `state`          | `open` (needs correction), `look` (changed, a person should look) or `done`                                                                                                                                                          |
+| `about`          | `camera`, `model` or `unsure`                                                                                                                                                                                                        |
+| `comments`       | the talk: up to 400, each with an `id`, `by` (`person`, `agent` or `page`), `text`, `at`, and where there is one a `name`, `edited`, the `note` it is about, the camera that was `moved` with it, and `gone` where it was taken away |
+| `text`, `answer` | what was asked and what was done in records from before there were comments. `talkOf` (`photos/fixes.ts`) reads them as the first two comments; nothing writes them                                                                  |
+| `asked`          | when it was asked for                                                                                                                                                                                                                |
+| `notes`          | up to 60. Each has a `kind` (`sketch`, `pin`, `line` or `area`), `points` as shares of the picture from its left and top, `text`, `color`, and `on`: which of the two pictures it was drawn on                                       |
+| `notes[].spots`  | where each point is on the model: longitude, latitude and metres above the sea, or `null` in the sky. They were found with `notes[].camera`, so they are out if that camera was                                                      |
+
+**What an agent did** (`photos/agentWork.ts`). **What the agent did** under **Show** (`?view=photos&list=agent`), and in the photo
+workplace, has the photos that an AI agent or a search changed or wrote about, with its last words. What waits for a person comes first.
+What was done before there were comments is not on it.
+
+**Before** and **Now** over the picture show the model from the one camera and from the other, with what changed in words, and a ring on the
+map where it stood. Any part of the camera counts: place, height, direction, tilt, roll, lens and shift. **Put it back so** gives a photo its
+camera from before, and says so in the talk. That camera is kept with the agent's comment (`comments[].moved`, `from` and `to`). An agent
+that changes the model of the campus only says so in a comment: there is no picture of the model as it was.
 
 **For an AI agent.** `npm run photo-corrections -- list` shows what waits. `get <folder>` writes a folder for each: `correction.json`, the
 photo, the photos around it, and `marked.png`, the photo beside the model with the notes numbered on both. `answer <id> --text "…"`
@@ -5183,8 +5192,13 @@ camera. The second says **Not measured** where the height was only taken to be a
 Indoors the height over the sea is that of the floor drawings, which stand 3 m apart, so on the upper floors it is up to 3 m low. An
 open photo has its height too.
 
+It can also show how the camera was held and what it made: the direction it faces, its tilt up or down, its roll to either side, how wide
+the lens is, how far the lens is shifted, and the resolution. Each photo in the list then has the number beside it. A crooked or tilted
+match stands out this way among its neighbours, and so do pictures too small to match well. A panorama looks all round, so it has a
+colour of its own in all of these but the resolution.
+
 A click on a row of the legend hides those photos on the map and in the list, and another shows them again. **Indoors** and **Outdoors** stay
-hidden when the colours change; a band of heights is hidden only while its legend is there. **Show all** brings everything back.
+hidden when the colours change; anything else is hidden only while its legend is there. **Show all** brings everything back.
 **All, Outdoors, Indoors** filters the map and the list together, and so do the search, the floor, the
 place and the collection.
 
