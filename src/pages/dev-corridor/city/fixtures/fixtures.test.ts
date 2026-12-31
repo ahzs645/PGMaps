@@ -15,8 +15,8 @@ import {
 import { fixturePoints } from './points'
 import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const frame: CityData = corridorJson('city/downtown.json')
-const raw: unknown = corridorJson('city/fixtures/surface.json')
+const frame: CityData = corridorJson('city-8km/downtown.json')
+const raw: unknown = corridorJson('city-8km/fixtures/surface.json')
 const sheet = readFixtures(frame, raw)
 
 describe('Street fixture display grid', () => {
@@ -37,12 +37,12 @@ describe('Street fixture display grid', () => {
   })
   it('retains only sheet totals and occupied cells, with shared cells drawn once', () => {
     const { hydrants, catchBasins, covers } = sheet.layers
-    expect([hydrants.records, catchBasins.records, covers.records]).toEqual([482, 1785, 2036])
-    expect([hydrants.cells.length, catchBasins.cells.length, covers.cells.length]).toEqual([482, 1324, 1625])
+    expect([hydrants.records, catchBasins.records, covers.records]).toEqual([1396, 3864, 5095])
+    expect([hydrants.cells.length, catchBasins.cells.length, covers.cells.length]).toEqual([1390, 2900, 3952])
     expect(sheet.step).toBe(cellSize)
     const cells = fixtureMarkers(sheet)
-    expect(cells).toHaveLength(2627)
-    expect(cells.every(({ at }) => at.every((v) => Math.abs(v) <= 2000 - cellSize / 2))).toBe(true)
+    expect(cells).toHaveLength(6330)
+    expect(cells.every(({ at }) => at.every((v) => Math.abs(v) <= 4000 - cellSize / 2))).toBe(true)
     expect(cells.filter((c) => c.mask & 1)).toHaveLength(hydrants.cells.length)
     expect(cells.filter((c) => c.mask & 2)).toHaveLength(catchBasins.cells.length)
     expect(cells.filter((c) => c.mask & 4)).toHaveLength(covers.cells.length)
@@ -60,7 +60,7 @@ describe('Street fixture display grid', () => {
     expect(layer({ records: 1 })).toThrow()
     expect(layer({ cells: [1, 1] })).toThrow(/unique/)
     expect(layer({ cells: [1, 0] })).toThrow(/sorted/)
-    expect(layer({ cells: [0, 25600] })).toThrow()
+    expect(layer({ cells: [0, 102400] })).toThrow()
     expect(layer({ cells: [0, 0.5] })).toThrow()
   })
   it('leaves the optional group unavailable on a missing or stale download', () => {

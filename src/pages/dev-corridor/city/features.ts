@@ -1,6 +1,7 @@
 import { stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import {
   builtBy,
+  depthText,
   fromGeo,
   home,
   mainTitle,
@@ -105,7 +106,14 @@ export function itemDetail(data: CityData, { kind, index }: Selection) {
   }
   if (kind === 'main') {
     const m = data.mains[index]
-    return [m.material, m.diameter && m.diameter + ' mm', m.year, Math.round(pathLength(m.path)) + ' m']
+    const depth = depthText(m)
+    return [
+      m.material,
+      m.diameter && m.diameter + ' mm',
+      m.year,
+      depth && depth + ' deep',
+      Math.round(pathLength(m.path)) + ' m',
+    ]
       .filter(Boolean)
       .join(' · ')
   }

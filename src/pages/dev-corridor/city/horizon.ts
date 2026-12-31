@@ -1,6 +1,27 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, ShaderMaterial } from 'three'
-import { elevationAt } from './cityModel'
-import { PAPER, type Ground, type CityUniforms } from './terrain'
+import { elevationAt, type Relief } from './cityModel'
+import { cutaway, type Ground, type CityUniforms } from './terrain'
+
+/** How far out the hills go, in metres from the centre. */
+export const backdropEdge = ({ horizon, side, spacing }: Relief) =>
+  horizon ? (horizon.spacing * (horizon.side - 1)) / 2 : (spacing * (side - 1)) / 2
+
+/** GLSL: the hills as they are drawn round the city, and under it where it has faded with distance.
+ * `slope` is `fwidth(at.y)`, taken by the caller outside any branch. `at.y` is in metres above the scene's zero, which is `base` metres above the sea. */
+export const backdrop = `
+  uniform float outer;
+  vec3 backdropColour(vec3 at,vec3 n,float base,float depth,float slope){
+    float d=max(abs(at.x),abs(at.z));
+    float visibility=(1.-smoothstep(outer*.73,outer,d))*(1.-smoothstep(1500.,outer*1.26,depth));
+    float z=(at.y+base)/20.;
+    float delta=max(slope/20.,.0005);
+    float iso=(1.-smoothstep(0.,.87,abs(fract(z+.5)-.5)/delta))*(1.-smoothstep(.38,1.1,delta));
+    float tone=.30+.35*smoothstep(0.,.05,sun.y)*max(0.,dot(sun,n))+.22*light;
+    vec3 tint=vec3(.017,.052,.070)*tone+vec3(.062,.215,.264)*iso;
+    vec3 shaded=vec3(.115,.095,.075)*(1.15-tone)+vec3(.20,.155,.12)*iso;
+    return mix(vec3(.018,.038,.055)+tint*visibility,PAPER-shaded*visibility,paper);
+  }
+`
 
 /** A real topographic backdrop. The outer grid has no hit targets, no invented streets and no buildings.
  * Match the inner boundary to the finer grid and keep the two meshes disjoint. */
@@ -30,7 +51,7 @@ export function surroundings({ grid, surface }: Ground, u: CityUniforms) {
   mesh.setIndex(triangles)
   mesh.computeVertexNormals()
   const material = new ShaderMaterial({
-    uniforms: { ...u, base: { value: base }, inner: { value: edge }, outer: { value: radius } },
+    uniforms: { ...u, base: { value: base }, outer: { value: backdropEdge(grid) } },
     vertexShader: `
       varying vec3 p,n;
       varying float depth;
@@ -41,24 +62,15 @@ export function surroundings({ grid, surface }: Ground, u: CityUniforms) {
         depth=-eye.z;
         gl_Position=projectionMatrix*eye;
       }`,
-    fragmentShader: `
+    fragmentShader:
+      cutaway +
+      backdrop +
+      `
       varying vec3 p,n;
       varying float depth;
-      uniform float base,inner,outer,light,distanceM,paper;
-      uniform vec3 sun;
+      uniform float base;
       void main(){
-        float d=max(abs(p.x),abs(p.z));
-        float f=smoothstep(inner,inner+125.,d)*(1.-smoothstep(outer*.73,outer,d));
-        float visibility=1.-smoothstep(1500.,outer*1.26,depth);
-        float z=(p.y+base)/20.;
-        float delta=max(fwidth(z),.005);
-        float iso=(1.-smoothstep(0.,.87,abs(fract(z+.5)-.5)/delta))*(1.-smoothstep(.38,1.1,delta));
-        float tone=.30+.35*smoothstep(0.,.05,sun.y)*max(0.,dot(sun,normalize(n)))+.22*light;
-        vec3 background=vec3(.018,.038,.055);
-        vec3 tint=vec3(.017,.052,.070)*tone+vec3(.062,.215,.264)*iso;
-        vec3 sheet=vec3(${PAPER.join(',')});
-        vec3 shaded=vec3(.115,.095,.075)*(1.15-tone)+vec3(.20,.155,.12)*iso;
-        gl_FragColor=vec4(mix(background+tint*f*visibility,sheet-shaded*f*visibility,paper),1.);
+        gl_FragColor=vec4(backdropColour(p,normalize(n),base,depth,fwidth(p.y)),1.);
       }`,
   })
   return [new Mesh(mesh, material)]

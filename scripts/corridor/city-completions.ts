@@ -15,7 +15,7 @@ import type { PermitRecord } from '../../src/lib/feeds/cityPermits'
 import type { CityData } from '../../src/pages/dev-corridor/city/sceneData'
 import { permitSites } from '../../src/pages/dev-corridor/city/state/permitSites'
 
-const dir = resolve(import.meta.dirname, '../../vendor/bcdatamapper/datascrapers/corridor/output/city')
+const dir = resolve(import.meta.dirname, '../../vendor/bcdatamapper/datascrapers/corridor/output/city-8km')
 const data: CityData = JSON.parse(readFileSync(join(dir, 'downtown.json'), 'utf8'))
 const file = join(dir, 'completions/completed.json')
 const layer = CITY_PERMITS_LAYER

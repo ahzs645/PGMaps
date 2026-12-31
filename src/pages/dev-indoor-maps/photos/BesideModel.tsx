@@ -116,9 +116,10 @@ const sameCamera = (a: LibraryCamera, b?: LibraryCamera) =>
   !!b && Math.abs(a.bearing - b.bearing) < 0.1 && Math.abs(a.pitch - b.pitch) < 0.1
 
 /** The photo at a size to read signs in, once it is open; its small picture until then. */
-function useLargePicture(id: string, small: string | undefined) {
+function useLargePicture(id: string, small: string | undefined, sharedUrl?: string) {
   const [large, setLarge] = useState<{ id: string; url: string }>()
   useEffect(() => {
+    if (sharedUrl) return
     const control = new AbortController()
     let url = ''
     const open = async () => {
@@ -136,8 +137,8 @@ function useLargePicture(id: string, small: string | undefined) {
       control.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [id])
-  return large?.id === id ? large.url : small
+  }, [id, sharedUrl])
+  return sharedUrl ?? (large?.id === id ? large.url : small)
 }
 
 export type BesidePlace = 'pane' | 'window'
@@ -162,6 +163,8 @@ export interface BesideProps {
   photo: LibraryPhoto
   /** Its small picture. */
   url?: string
+  /** A public rendition. Private files and the correction notebook are unavailable. */
+  sharedUrl?: string
   /** Its place is known and its direction is not: the camera looks north, until someone turns it. */
   undirected?: boolean
   /** The camera it had before a search gave it this one: the model goes from there to here, to see what changed. */
@@ -214,6 +217,7 @@ export interface BesideProps {
 export function BesideModel({
   photo,
   url,
+  sharedUrl,
   undirected,
   cameFrom,
   points,
@@ -292,7 +296,7 @@ export function BesideModel({
   const floor = floorOf(photo.level)
   const [missed, setMissed] = useState(false)
   const outdoors = useOutdoorLines(photoLayerIds.some((id) => isOutdoors(id) && on[id]))
-  const src = useLargePicture(photo.id, url)
+  const src = useLargePicture(photo.id, url, sharedUrl)
   const [measured, setMeasured] = useState<{ id: string; width: number; height: number }>()
   const id = photo.id
   const measure = useCallback(
@@ -555,15 +559,17 @@ export function BesideModel({
           </Button>
         </>
       )}
-      <Button
-        size="sm"
-        touchSize="default"
-        variant={marking.open ? 'default' : 'outline'}
-        aria-pressed={marking.open}
-        onClick={() => onMarking({ open: !marking.open })}
-      >
-        <MessageSquarePlus /> Comment and draw
-      </Button>
+      {!sharedUrl && (
+        <Button
+          size="sm"
+          touchSize="default"
+          variant={marking.open ? 'default' : 'outline'}
+          aria-pressed={marking.open}
+          onClick={() => onMarking({ open: !marking.open })}
+        >
+          <MessageSquarePlus /> Comment and draw
+        </Button>
+      )}
       {!!around.length && (
         <Button
           size="sm"

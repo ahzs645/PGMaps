@@ -54,7 +54,7 @@ function readPath(raw: unknown): XY[][] {
   return list(raw, 'Route sections', 32).map((part) => {
     const line = list(part, 'Route line', 2000, 2).map((v): XY => {
       const [x, z] = list(v, 'Route point', 2, 2)
-      return [int(x, 'East', -2000, 2000), int(z, 'South', -2000, 2000)]
+      return [int(x, 'East', -4000, 4000), int(z, 'South', -4000, 4000)]
     })
     if (line.some(([x, z], i) => i > 0 && x === line[i - 1][0] && z === line[i - 1][1])) {
       throw Error('Repeated BC Transit route point.')
@@ -63,7 +63,7 @@ function readPath(raw: unknown): XY[][] {
   })
 }
 
-/** Validate the optional downtown extract before it can supply labels or paths. */
+/** Validate the optional extract before it can supply labels or paths. */
 export function checkedSchedule(raw: unknown): Schedule {
   const sheet = strictObject(raw, 'BC Transit timetable', [
     'provider',
@@ -87,7 +87,7 @@ export function checkedSchedule(raw: unknown): Schedule {
     throw Error('Unexpected BC Transit edition.')
   const frame = (value: unknown, expected: number[]) =>
     list(value, 'Transit frame', expected.length, expected.length).every((v, i) => v === expected[i])
-  if (!frame(sheet.origin, [-122.746, 53.916]) || !frame(sheet.bounds, [-2000, -2000, 2000, 2000])) {
+  if (!frame(sheet.origin, [-122.746, 53.916]) || !frame(sheet.bounds, [-4000, -4000, 4000, 4000])) {
     throw Error('The BC Transit paths belong to a different city frame.')
   }
   const first = civilDay(sheet.first)

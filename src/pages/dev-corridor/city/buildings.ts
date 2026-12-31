@@ -13,6 +13,7 @@ import { lightPictureColour } from '@/lib/theme/picture'
 import { drapeFootprint } from './roofDrape'
 import type { CityData, XY } from './sceneData'
 import { cutaway, type CityUniforms, type Ground } from './terrain'
+import { drawInTiles } from './tiles'
 
 /** Batch all roofs and walls, and all edges, into two draw calls. Keep the building index on every vertex for picking.
  * The city supplies one height per outline. A flat roof is an envelope, not inferred floor counts or architecture. */
@@ -142,6 +143,8 @@ export function cityBuildings(data: CityData, ground: Ground, u: CityUniforms, a
   const lines = new LineSegments(outline, shader(true))
   solids.renderOrder = 6
   lines.renderOrder = 7
+  drawInTiles(solids, 3)
+  drawInTiles(lines, 2)
   /** The age colours of a light page are darker. The outlines share the attribute. */
   function setLight(light: boolean) {
     const tint = mesh.getAttribute('ageColour')

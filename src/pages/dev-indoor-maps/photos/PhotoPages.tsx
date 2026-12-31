@@ -20,9 +20,20 @@ import { useAlikeSearch } from './useAlikeSearch'
 import { usePhotoLibrary } from './usePhotoLibrary'
 import { usePlacing } from './usePlacing'
 
+const SharedPhotoMap = lazy(() => import('./SharedPhotoMap'))
 const PhotoDesk = lazy(() => import('./desk/PhotoDesk'))
 
 export default function PhotoPages() {
+  if (document.querySelector('meta[name="pgmaps-public-photos"][content="1"]'))
+    return (
+      <Suspense fallback={<p role="status">Opening the shared photos…</p>}>
+        <SharedPhotoMap />
+      </Suspense>
+    )
+  return <PrivatePhotoPages />
+}
+
+function PrivatePhotoPages() {
   const { data: ground, loading } = useRead(groundAtom)
   const library = usePhotoLibrary(ground)
   const photos = useMemo(() => byTime(library.photos ?? []), [library.photos])

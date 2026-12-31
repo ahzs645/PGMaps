@@ -3,7 +3,7 @@ import type { ArchiveFrame } from '..'
 import { buildingArchiveRead, noBuildingArchive } from './archive'
 import { corridorData } from '../../../corridorData'
 
-const url = corridorData('city/history/odb-v3.json')
+const url = corridorData('city-8km/history/odb-v3.json')
 
 /** Only mount the data read while the earlier building edition is requested. */
 export function useBuildingArchive(enabled: boolean, { origin, bounds }: ArchiveFrame) {

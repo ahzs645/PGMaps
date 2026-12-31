@@ -115,7 +115,7 @@ export function withAmenities(data: CityData, value: unknown): CityData & { bike
   for (const raw of list(sheet.places, 'Amenities', 1000, 1)) {
     const row = strictObject(raw, 'Amenity', ['name', 'at', 'amenity', 'facts'])
     const amenity = oneOf(row.amenity, 'Amenity type', categories)
-    const facts = list(row.facts, 'Details', 12).map((pair): [string, string] => {
+    const facts = list(row.facts, 'Details', 24).map((pair): [string, string] => {
       const [k, v] = list(pair, 'Detail', 2, 2)
       return [text(k, 'Detail name', 40), text(v, 'Detail value')]
     })

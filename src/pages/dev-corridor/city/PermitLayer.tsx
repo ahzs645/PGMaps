@@ -78,7 +78,7 @@ export function PermitKey({
           {history ? (
             <>
               <p>
-                {count} {count === 1 ? 'file' : 'files'} at {sites.length} downtown{' '}
+                {count} {count === 1 ? 'file' : 'files'} at {sites.length}{' '}
                 {sites.length === 1 ? 'address' : 'addresses'} · {completed === 2012 ? '2012' : '2012–' + completed}
               </p>
               <p>Pink stems grow with the number of completed permits per civic label.</p>
@@ -90,7 +90,7 @@ export function PermitKey({
             <>
               <p>
                 {count} of {partial ? 'at least ' : ''}
-                {total} citywide files matched {sites.length} downtown addresses.
+                {total} citywide files matched {sites.length} addresses in this scene.
               </p>
               {!!sites.length && (
                 <p>White stems mark civic address labels. Taller stems indicate larger combined reported values.</p>

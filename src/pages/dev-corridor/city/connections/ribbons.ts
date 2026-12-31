@@ -44,11 +44,10 @@ export function connectionRibbons(ground: Ground, common: CityUniforms) {
             lines.map((line, index) => ({ ...line, id: index })),
             ground,
             common,
-            { colour, level, width, dash: 0 },
+            // Under the mains they join.
+            { colour, level, width, dash: 0, order: 4.5 },
           )
           part.uniforms.canvas.value.set(size[0], size[1])
-          // Under the mains they join.
-          part.mesh.renderOrder = 4.5
           return { ...part, colour }
         })
         drawn.set(key, { from, parts })

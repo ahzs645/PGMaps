@@ -16,7 +16,7 @@ import { networkPath } from './networkPath'
 import {
   isUnderground,
   NETWORKS,
-  networkOf,
+  drawnDepth,
   mainInventory,
   undatedMainColour,
   type CityLayer,
@@ -302,7 +302,7 @@ export function lettering(
             : selected.kind === 'buildings'
               ? (data.buildings[selected.index].height ?? 0)
               : selected.kind === 'main'
-                ? -NETWORKS[networkOf(data.mains[selected.index])].level
+                ? -drawnDepth(data.mains[selected.index]).reduce((a, b) => (a + b) / 2)
                 : 5
         const label =
           selected.kind === 'main' && view.installed !== null

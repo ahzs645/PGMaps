@@ -9,6 +9,8 @@ import { roofShadows } from './shadows'
 import { FADED, makeGround, PAPER, sceneUniforms, terrain } from './terrain'
 import { annotation, drawSelection, lettering } from './annotations'
 import { cityPicking } from './picking'
+import { horizonEnd } from './ribbonPicking'
+import { hidePastHorizon } from './tiles'
 import { permitStems } from './stems'
 import { departureTrace } from './tripLine'
 import type { Connections } from './connections'
@@ -203,7 +205,11 @@ export function mountCity(
     u.distanceM.value = pose.distance
     u.splitPx.value = earlier && view.split !== null ? (view.split * canvas.width) / 100 : 0
     shadows.update(renderer, view)
+    const tiled = [solids, lines, ...networks.tiled, ...(earlier ? [earlier.solids, earlier.lines] : [])]
+    hidePastHorizon(tiled, camera, horizonEnd(pose.distance))
     renderer.render(scene, camera)
+    // The headset draws the same scene from its own place.
+    hidePastHorizon(tiled, camera, Infinity)
     names.draw(view, selected, width, height, drawing.current, drawing.measuring ? null : lens(), drawing.focus)
     const deg = Math.round(pose.bearing) % 360
     if (deg !== direction) {
