@@ -1,9 +1,11 @@
 /** A trip in words: Markdown that travels in the package, and the plain records an agent reads. Pure and DOM-free. */
-import { alsoIn, rateWords, readAlso } from './currency'
+import { tripGuides } from './library'
+import { alsoIn, asFound, rateWords, readAlso, shown, shownCurrency } from './currency'
 import { duration, money, shortDate, signed } from './format'
 import type { Certainty, TripDecision, TripFinding, TripOption, TripOptions } from './model'
 import { optionName } from './edits'
-import { partyOf, bookingOf, groupsOf, sharingWords, unitSentence, unitsNeeded, type Sharing } from './party'
+import { partyOf, bookingOf, groupsOf, sharingWords, unitSentence, unitsNeeded, unitWords, type Sharing } from './party'
+import { paidByWords } from './payments'
 import {
   areaOf,
   areaPlaces,
@@ -29,6 +31,7 @@ import {
   STATUS_WORDS,
   comparePartySizes,
   shareWords,
+  stillToBook,
   tripBookings,
   tripReceipt,
   unitsInWords,
@@ -41,6 +44,7 @@ import {
   findOption,
   findingsOf,
   resolveTrip,
+  skippedDecision,
   tripDate,
   tripDeadlines,
   tripDecisions,
@@ -92,7 +96,11 @@ export function tripMarkdown(trip: TripOptions): string {
         return row([
           decision.title,
           decisionStatus(trip, decision),
-          option ? optionName(option) + (bookingOf(trip, decision.id, option) ? ' (booked)' : '') : 'nothing yet',
+          option
+            ? optionName(option) + (bookingOf(trip, decision.id, option) ? ' (booked)' : '')
+            : skippedDecision(trip, decision)
+              ? 'No booking needed'
+              : 'nothing yet',
         ])
       }),
     '',
@@ -104,12 +112,14 @@ export function tripMarkdown(trip: TripOptions): string {
   const deadlines = tripDeadlines(trip)
   if (deadlines.length) lines.push('', '## Deadlines', '', ...deadlines.map(({ date, label }) => `- ${date}: ${label}`))
   const bookings = tripBookings(trip, now)
-  const [booked, open] = [
+  const [booked, open, skipped] = [
     bookings.filter(({ state }) => state === 'booked'),
-    bookings.filter((b) => b.state !== 'booked'),
+    bookings.filter(stillToBook),
+    bookings.filter(({ state }) => state === 'skipped'),
   ]
   if (booked.length) lines.push('', '## Booked', '', ...booked.map((item) => `- ${bookingWords(trip, item)}`))
   if (open.length) lines.push('', '## Still to book', '', ...open.map((item) => `- ${bookingWords(trip, item)}`))
+  if (skipped.length) lines.push('', '## No booking needed', '', ...skipped.map((item) => `- ${item.title}`))
   lines.push('', '## Days')
   for (const day of now.days) {
     lines.push(
@@ -233,21 +243,100 @@ const findingWords = ({ text, sure, url }: TripFinding) =>
 export const reachSentence = ({ average, farthest, to }: StayReach) =>
   `${duration(average)} on average to ${to.length} ${to.length === 1 ? 'place' : 'places'}, ${duration(farthest.minutes)} to the farthest, ${farthest.name}.`
 
+export function bookingStatus(item: BookingLine) {
+  switch (item.state) {
+    case 'skipped':
+      return 'No booking needed'
+    case 'choose':
+      return 'To decide'
+    case 'part':
+      if (item.units && item.unitsToBook) {
+        const count = item.units.count - item.unitsToBook
+        return `${count} of ${unitWords(item.units)} booked`
+      }
+      return item.bookedFor ? `Booked for ${item.bookedFor}` : 'Partly booked'
+    case 'booked':
+      return item.kind === 'purchase' ? 'Bought' : 'Booked'
+    case 'todo':
+      return item.kind === 'purchase' ? 'Not bought' : 'To book'
+  }
+}
+
+/** One self-contained booking for the clipboard. Include years and currency outside the trip. */
+export function bookingText(trip: TripOptions, item: BookingLine): string {
+  const date = (day?: number) => {
+    if (day === undefined) return ''
+    const iso = tripDate(trip, day)
+    return iso ? `${shortDate(iso)}, ${iso.slice(0, 4)}` : `Day ${day + 1}`
+  }
+  const { day, nights, state, parts, paid, amount, remaining, estimate } = item
+  const cash = (value: number) => shown(trip, value)
+  const purchase = item.kind === 'purchase'
+  const kept = trip.work.bookings[item.key]
+  const found = kept && !kept.cancelled && asFound(trip, kept.price, kept)
+  return [
+    [item.category, bookingStatus(item)].join(' · '),
+    ...(parts ?? [item]).map((part) =>
+      [
+        [
+          date(part.day),
+          nights && day !== undefined && `to ${date(day + nights)} · ${nights} night${nights === 1 ? '' : 's'}`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+        'label' in part ? part.label : part.title,
+        part.note,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    ),
+    [
+      `${partyOf(trip)} ${partyOf(trip) === 1 ? 'traveller' : 'travellers'}`,
+      item.units && unitSentence(item.units),
+      item.unitsToBook && state === 'part' && `${item.unitsToBook} more to book`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    state !== 'choose' &&
+      (amount !== 0 || state !== 'skipped') &&
+      [
+        `${estimate ? 'Estimated total' : 'Total'} ${cash(amount)} ${shownCurrency(trip)}`,
+        found && `Booked for ${found}`,
+        paid > 0 && (!purchase || remaining > 0) && `${cash(paid)} paid`,
+        paidByWords(trip, item) && `Paid by: ${paidByWords(trip, item)}`,
+        remaining > 0 &&
+          state === 'booked' &&
+          `${cash(remaining)} due${kept?.due ? ` ${shortDate(kept.due)}` : ''}${estimate ? ' (estimate)' : ''}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    item.cancel,
+    item.url,
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
 function bookingWords(trip: TripOptions, item: BookingLine): string {
   const cash = (amount: number) => money(amount, trip.currency)
-  const date = item.day === undefined ? '' : shortDate(tripDate(trip, item.day)) || `Day ${item.day + 1}`
+  const dated = ({ day, label, note }: { day?: number; label: string; note?: string }) =>
+    [day === undefined ? '' : shortDate(tripDate(trip, day)) || `Day ${day + 1}`, label, note]
+      .filter(Boolean)
+      .join(' · ')
+  const title = item.parts?.map(dated).join(' + ') ?? dated({ ...item, label: item.title })
   const price =
     item.state === 'choose'
       ? 'nothing chosen yet'
       : [
           `${item.estimate ? 'about ' : ''}${cash(item.amount)}`,
           item.paid && `${cash(item.paid)} paid`,
+          paidByWords(trip, item) && `paid by ${paidByWords(trip, item)}`,
           item.units && unitSentence(item.units),
           item.state === 'part' && item.unitsToBook && `${item.unitsToBook} more to book`,
         ]
           .filter(Boolean)
           .join(', ')
-  return `${date ? date + ': ' : ''}${item.title}. ${price[0].toUpperCase()}${price.slice(1)}.`
+  return `${title}. ${price[0].toUpperCase()}${price.slice(1)}.`
 }
 
 // --- For agents ----------------------------------------------------------------------------------
@@ -302,8 +391,8 @@ export function describeTrip(trip: TripOptions) {
       cancel: option.cancel,
     })),
     stillToBook: tripBookings(trip, now)
-      .filter(({ state }) => state !== 'booked')
-      .map(({ key, title, state }) => ({ key, title, state })),
+      .filter(stillToBook)
+      .map(({ key, title, state, category }) => ({ key, title, state, category })),
     deadlines: tripDeadlines(trip),
     presets: trip.presets.map(({ id, title, note }) => ({ id, title, note })),
     facts: Object.fromEntries(tripFacts(trip).map(({ id, value }) => [id, value])),
@@ -312,14 +401,23 @@ export function describeTrip(trip: TripOptions) {
       places: areaPlaces(trip, area).length,
       wanted: areaPlaces(trip, area).filter(({ wanted }) => wanted).length,
     })),
-    toCheck: tripDecisions(trip).flatMap((decision) =>
-      findingsOf(trip, decision)
-        .filter(({ sure }) => sure === 'check')
-        .map(({ text }) => ({ decision: decision.id, text })),
-    ),
+    toCheck: tripDecisions(trip)
+      .filter((decision) => !skippedDecision(trip, decision))
+      .flatMap((decision) =>
+        findingsOf(trip, decision)
+          .filter(({ sure }) => sure === 'check')
+          .map(({ text }) => ({ decision: decision.id, text })),
+      ),
     scenarios: trip.scenarios.length,
     thingsToDo: tripThings(trip).length,
     comparisons: trip.comparisons.map(({ id, title, items }) => ({ id, title, compares: items.length })),
+    guides: tripGuides(trip).map(({ id, title, summary, parts, file }) => ({
+      id,
+      title,
+      ...(summary ? { summary } : {}),
+      // A page of the package is read as a file. Made again of parts it can be searched and kept right.
+      ...(parts ? { parts: parts.length } : { page: file }),
+    })),
     dayProblems: checkDays(trip, now),
     notes: trip.work.notes.length,
   }
@@ -545,16 +643,23 @@ export function describeComparison(trip: TripOptions, id: string) {
 /** What is booked, what is left to book, and what each needs for everyone. */
 export function describeBookings(trip: TripOptions) {
   const now = resolveTrip(trip)
-  const lines = tripBookings(trip, now).map(({ units, day, ...item }) => ({
+  const lines = tripBookings(trip, now).map(({ units, day, parts, ...item }) => ({
     ...item,
     day: day === undefined ? undefined : day + 1,
+    date: day === undefined ? undefined : tripDate(trip, day) || undefined,
+    parts: parts?.map(({ day, ...part }) => ({
+      ...part,
+      day: day === undefined ? undefined : day + 1,
+      date: day === undefined ? undefined : tripDate(trip, day) || undefined,
+    })),
     needs: units && unitSentence(units),
   }))
   return {
     currency: trip.currency,
     party: now.party,
     booked: lines.filter(({ state }) => state === 'booked'),
-    stillToBook: lines.filter(({ state }) => state !== 'booked'),
+    stillToBook: lines.filter(stillToBook),
+    noBookingNeeded: lines.filter(({ state }) => state === 'skipped'),
     bookedButUnused: now.unused.map(({ decision, option, paid }) => ({
       key: `${decision.id}/${option.id}`,
       title: optionName(option),

@@ -61,12 +61,13 @@ export function wayTo(trip: TripOptions, thing: TripThing, bed: Bed | null | und
   const found = bed && thing.place && place ? reach(trip, bed, thing.place) : null
   if (found?.how === 'known') {
     const way = (from?: string, to?: string) => {
-      const best = from && to ? waysBetween(trip, from, to)[0] : undefined
+      // One that stands in for another is taken by hand, not because it is quicker.
+      const best = from && to ? waysBetween(trip, from, to).find(({ journey }) => !journey.replaces) : undefined
       return best && !best.back && best.index < trip.journeys.length ? best.index : undefined
     }
     const [out, back] = [way(bed?.place, thing.place), way(thing.place, bed?.place)]
     return {
-      minutes: found.minutes,
+      minutes: out === undefined ? found.minutes : trip.journeys[out].minutes,
       how: 'known',
       ...(found.fare === undefined ? {} : { fare: found.fare }),
       ...(out === undefined ? {} : { out }),

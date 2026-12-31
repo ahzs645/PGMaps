@@ -9,6 +9,7 @@ export function AnswerForm({
   brief,
   disabled,
   format,
+  add = 'Add research',
   onAnswer,
 }: {
   /** Written when it is copied. */
@@ -16,6 +17,8 @@ export function AnswerForm({
   disabled?: boolean
   /** The word the answer names its format by. */
   format: string
+  /** What taking the answer in is called. */
+  add?: string
   /** Rejects, or throws, with what is wrong with the answer. */
   onAnswer: (text: string) => Promise<void>
 }) {
@@ -42,7 +45,7 @@ export function AnswerForm({
           <ClipboardCopy aria-hidden /> {copied && copied === words ? 'Copied' : 'Copy brief'}
         </Button>
         <Button size="sm" variant="outline" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
-          <FileInput aria-hidden /> Add research
+          <FileInput aria-hidden /> {add}
         </Button>
       </div>
       {pasting && (

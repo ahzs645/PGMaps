@@ -27,6 +27,7 @@ import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
 import { dateCoverage, dateCoverageText, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
 import { formatValue } from '@/lib/legal/review/wording'
 import { shownQuestions, type DecidedRule, type Worklist } from '@/lib/legal/review/worklist'
+import { scrollParent } from '@/lib/scrollParent'
 import { cn } from '@/lib/utils'
 import { FindingBadge, FindingRow, FindingStatement, FindingTrace } from './ReviewParts'
 
@@ -106,15 +107,6 @@ interface Before {
 interface Anchor {
   selector: string
   top: number
-}
-
-/** The nearest ancestor that scrolls. */
-function scrollParent(el: HTMLElement | null): HTMLElement | null {
-  for (let node = el?.parentElement ?? null; node; node = node.parentElement) {
-    const overflow = getComputedStyle(node).overflowY
-    if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) return node
-  }
-  return null
 }
 
 export interface ReviewWorklistProps {

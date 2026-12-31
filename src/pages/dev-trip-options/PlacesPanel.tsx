@@ -1,5 +1,5 @@
 /** The places of an area: which we want to go to, more of them, and which stays are closest to those. */
-import { MapPin, Plus, Star } from 'lucide-react'
+import { CalendarDays, MapPin, Plus, Route as RouteIcon, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
@@ -7,12 +7,22 @@ import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-
 import { SidebarSection } from '@/components/ui/map-panels'
 import { shown } from '@/lib/tripOptions/currency'
 import { addPlace, removePlace, wantPlace } from '@/lib/tripOptions/edits'
-import { duration } from '@/lib/tripOptions/format'
+import { duration, shortDate } from '@/lib/tripOptions/format'
 import type { LngLat, PlaceKind, TripDecision, TripOptions } from '@/lib/tripOptions/model'
-import { areaOf, areaPlaces, staysByReach, tripAreas, type AreaPlace } from '@/lib/tripOptions/places'
-import { compareOptions, tripDecisions } from '@/lib/tripOptions/resolve'
+import {
+  areaOf,
+  areaPlaces,
+  reach,
+  staysByReach,
+  tripAreas,
+  tripPlaces,
+  type AreaPlace,
+} from '@/lib/tripOptions/places'
+import { compareOptions, tripDecisions, type ResolvedTrip } from '@/lib/tripOptions/resolve'
 import { cn } from '@/lib/utils'
 import { readTripPlace } from '@/lib/trips/place'
+import { MarkButton, usePicked, usePointAt } from './Pointing'
+import { placeMark } from './marks'
 import { Change, ExternalLinks, YOU, type Edit } from './shared'
 import { ThingsEntry } from './ThingsEntry'
 
@@ -35,19 +45,26 @@ export interface Picking {
 
 export function PlacesPanel({
   trip,
+  now,
   area,
+  stay,
   onArea,
   onDecision,
   onTravel,
+  onDay,
   onThings,
   picking,
   edit,
 }: {
   trip: TripOptions
+  now: ResolvedTrip
   area: string | undefined
+  /** Where the trip sleeps here, by its place. */
+  stay: string | undefined
   onArea: (area: string) => void
   onDecision: (decision: string, option?: string) => void
-  onTravel: (from: string) => void
+  onTravel: (from: string, to?: string) => void
+  onDay: (day: number) => void
   onThings: () => void
   picking: Picking
   edit: Edit
@@ -57,7 +74,10 @@ export function PlacesPanel({
   const wanted = places.filter((place) => place.wanted).length
   const [all, setAll] = useState(false)
   // Wanted ones come first, so all of them are among these.
-  const listed = all ? places : places.slice(0, Math.max(8, wanted + 4))
+  const picked = usePicked()?.mark.key
+  const isPicked = ({ id }: AreaPlace) => picked === `place:${id}`
+  const first = Math.max(8, wanted + 4)
+  const listed = places.filter((place, index) => all || index < first || isPicked(place))
   const stays = useMemo(
     () => tripDecisions(trip).filter((decision) => decision.kind === 'stay' && areaOf(trip, decision) === area),
     [trip, area],
@@ -87,30 +107,37 @@ export function PlacesPanel({
           )}
           <ul className="-mx-2">
             {listed.map((place) => (
-              <li key={place.id} className="flex items-start gap-1 rounded-md px-2 py-1 hover:bg-muted/50">
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-pressed={place.wanted}
-                  aria-label={`Want to go to ${place.name}`}
-                  onClick={() => void edit((t) => wantPlace(t, place.id, !place.wanted, YOU))}
-                >
-                  <Star className={cn(place.wanted && 'fill-current text-warning')} />
-                </Button>
-                <span className="min-w-0 flex-1 pt-1 text-xs">
-                  <span className="font-medium">{place.name}</span>{' '}
-                  {place.kind && <span className="text-muted-foreground">{KIND_NAMES[place.kind]}</span>}
-                  {place.note && <span className="block text-muted-foreground">{place.note}</span>}
-                  {place.url && <ExternalLinks links={[{ title: 'Open link', url: place.url }]} />}
-                </span>
-                {place.added && (
-                  <ConfirmRemoveButton
-                    label={`Remove ${place.name}`}
-                    question="Remove this place?"
-                    detail="Ways added to it go too."
-                    onConfirm={() => void edit((t) => removePlace(t, place.id, YOU))}
-                  />
-                )}
+              <li key={place.id} className="text-xs">
+                <div className="flex items-start gap-1">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    className="mt-0.5"
+                    aria-pressed={place.wanted}
+                    aria-label={`Want to go to ${place.name}`}
+                    onClick={() => void edit((t) => wantPlace(t, place.id, !place.wanted, YOU))}
+                  >
+                    <Star className={cn(place.wanted && 'fill-current text-warning')} />
+                  </Button>
+                  <MarkButton
+                    mark={placeMark(place.id, place)}
+                    className="min-w-0 flex-1 px-2 py-1.5 touch:py-3"
+                    data-testid={`place-${place.id}`}
+                  >
+                    <span className="font-medium">{place.name}</span>{' '}
+                    {place.kind && <span className="text-muted-foreground">{KIND_NAMES[place.kind]}</span>}
+                    {place.note && <span className="block text-muted-foreground">{place.note}</span>}
+                  </MarkButton>
+                  {place.added && (
+                    <ConfirmRemoveButton
+                      label={`Remove ${place.name}`}
+                      question="Remove this place?"
+                      detail="Ways added to it go too."
+                      onConfirm={() => void edit((t) => removePlace(t, place.id, YOU))}
+                    />
+                  )}
+                </div>
+                {isPicked(place) && <PlaceFacts {...{ trip, now, place, stay, onTravel, onDay }} />}
               </li>
             ))}
           </ul>
@@ -130,6 +157,48 @@ export function PlacesPanel({
   )
 }
 
+/** What the trip knows about the open place: how far it is from the bed, which days go there, and the ways. */
+function PlaceFacts({
+  trip,
+  now,
+  place,
+  stay,
+  onTravel,
+  onDay,
+}: {
+  trip: TripOptions
+  now: ResolvedTrip
+  place: AreaPlace
+  stay: string | undefined
+  onTravel: (from: string, to?: string) => void
+  onDay: (day: number) => void
+}) {
+  const from = stay && stay !== place.id ? reach(trip, { place: stay }, place.id) : null
+  const days = now.days.filter(({ plan }) => plan?.timeline.some((step) => step.place === place.id))
+  return (
+    <div className="space-y-2 pt-1.5 pr-2 pb-3 pl-9">
+      <p className="text-muted-foreground">
+        {from &&
+          `${from.how === 'known' ? '' : 'About '}${duration(from.minutes)} from ${tripPlaces(trip)[stay ?? ''].name}. `}
+        {!days.length && 'No day goes there yet.'}
+      </p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {days.map(({ index, date }) => (
+          <Button key={index} size="xs" variant="outline" onClick={() => onDay(index)}>
+            <CalendarDays aria-hidden /> {`Day ${index + 1}${date ? `, ${shortDate(date)}` : ''}`}
+          </Button>
+        ))}
+        {from && (
+          <Button size="xs" variant="outline" onClick={() => onTravel(stay ?? '', place.id)}>
+            <RouteIcon aria-hidden /> Ways there
+          </Button>
+        )}
+        {place.url && <ExternalLinks links={[{ title: 'Open link', url: place.url }]} />}
+      </div>
+    </div>
+  )
+}
+
 /** The stays of one decision, the closest first, one row a building. */
 function Closest({
   trip,
@@ -143,6 +212,7 @@ function Closest({
   onTravel: (from: string) => void
 }) {
   const [all, setAll] = useState(false)
+  const pointAt = usePointAt()
   const rows = useMemo(() => {
     const far = staysByReach(trip, decision)
     const seen = new Set<string>()
@@ -171,6 +241,7 @@ function Closest({
               type="button"
               className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted"
               onClick={() => onDecision(decision.id, option.id)}
+              {...pointAt(option.at && placeMark(option.place ?? option.id, { name: option.title, at: option.at }))}
             >
               <span className="min-w-0">
                 <span className={cn('block truncate', chosen ? 'font-semibold' : 'font-medium')}>{option.title}</span>

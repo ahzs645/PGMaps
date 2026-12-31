@@ -25,6 +25,7 @@ import {
 } from './party'
 import { roundMoney } from './round'
 import { layDays, minutesOf, type Bed, type PlacedThing } from './things'
+import { withWays } from './ways'
 
 const merged = new WeakMap<TripOptions, TripDecision[]>()
 /** The decisions in the file and the ones people added, each with its added options. An edit makes a new trip. */
@@ -67,8 +68,14 @@ export const CATEGORY: Record<DecisionKind, string> = {
   other: 'Other',
 }
 
+/** Skipping an unanswered booking leaves the planner's default day and costs intact. */
+export const skippedDecision = (trip: TripOptions, decision: TripDecision, chosen = trip.work.chosen) =>
+  (decision.kind === 'transport' || decision.kind === 'stay') &&
+  !chosen[decision.id] &&
+  !!trip.work.noBooking?.includes(decision.id)
+
 export const decisionStatus = (trip: TripOptions, decision: TripDecision) =>
-  trip.work.status[decision.id] ?? decision.status ?? 'open'
+  skippedDecision(trip, decision) ? 'skipped' : (trip.work.status[decision.id] ?? decision.status ?? 'open')
 
 export { decisionApplies, minutesOf }
 
@@ -253,7 +260,7 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
   const filed = new Set(
     [...plans.flatMap((plan) => plan?.timeline ?? []), ...costs].flatMap(({ thing }) => thing ?? []),
   )
-  const laid = layDays(
+  const placed = layDays(
     trip,
     plans.map((plan, day) => trip.work.days[day] ?? plan),
     costs,
@@ -261,6 +268,7 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
     chosen,
     filed,
   )
+  const laid = { ...placed, ...withWays(trip, placed.plans, placed.costs) }
   // An extra of a thing to do is paid on the day of that thing.
   for (const { id, thing } of applying) {
     const day = thing ? laid.things.findIndex((things) => things.some((item) => item.id === thing)) : -1
@@ -326,7 +334,11 @@ export function resolveTrip(trip: TripOptions, chosen: Record<string, string> = 
         ),
       0,
     ),
-    undecided: applying.filter((decision) => decision.options.length && !taken.has(decision.id)).map(({ id }) => id),
+    undecided: applying
+      .filter(
+        (decision) => decision.options.length && !taken.has(decision.id) && !skippedDecision(trip, decision, chosen),
+      )
+      .map(({ id }) => id),
     unused: decisions.flatMap((decision) =>
       decision.options
         .filter((option) => taken.get(decision.id)?.id !== option.id && bookingOf(trip, decision.id, option))
@@ -360,7 +372,8 @@ export function compareOptions(
   return decision.options.map((option): OptionPrice => {
     const with_ = resolveTrip(trip, { ...chosen, [decision.id]: option.id })
     const own = [...with_.days.flatMap((day) => day.costs), ...with_.other].filter(
-      (item) => item.decision === decision.id,
+      (item) =>
+        item.decision === decision.id || (!!decision.purchase && !item.decision && item.buy === decision.purchase),
     )
     return {
       option,
@@ -386,6 +399,7 @@ export interface TripDeadline {
 export function tripDeadlines(trip: TripOptions, chosen: Record<string, string> = trip.work.chosen): TripDeadline[] {
   return tripDecisions(trip)
     .flatMap((decision): TripDeadline[] => {
+      if (skippedDecision(trip, decision, chosen)) return []
       const option = findOption(decision, chosen[decision.id])
       const named = (decision.deadlines ?? []).map((deadline) => ({ ...deadline, decision: decision.id }))
       return option?.freeUntil && !named.some(({ date }) => date === option.freeUntil)

@@ -1,5 +1,5 @@
 /** The options of a decision sorted, grouped and told apart. Pure. */
-import type { TripDecision, TripOption } from '@/lib/tripOptions/model'
+import type { TripDecision, TripLink, TripOption } from '@/lib/tripOptions/model'
 import type { StayReach } from '@/lib/tripOptions/places'
 import type { OptionPrice } from '@/lib/tripOptions/resolve'
 
@@ -72,6 +72,61 @@ export function factFilters(options: TripOption[]): FactFilter[] {
 
 export const factOf = (option: TripOption, label: string) => option.facts?.find(([name]) => name === label)?.[1]
 
-/** What is true of every rate of a place, to say once. */
-export const sharedFacts = ([first, ...rest]: TripOption[]): [string, string][] =>
-  (first.facts ?? []).filter(([label, value]) => rest.every((option) => factOf(option, label) === value))
+/**
+ * What goes for a place whichever rate is taken, to say once: most of its rates say it and none says otherwise. A rate
+ * added later, such as the one booked, often says only what is its own.
+ */
+export function sharedFacts(options: TripOption[]): [string, string][] {
+  const found = new Map<string, string[]>()
+  for (const { facts } of options)
+    for (const [label, value] of facts ?? []) found.set(label, [...(found.get(label) ?? []), value])
+  return [...found]
+    .filter(([, values]) => values.length > options.length / 2 && new Set(values).size === 1)
+    .map(([label, [value]]) => [label, value])
+}
+
+/** Links of the place and not of one offer: those most of its rates have, as with the facts. */
+export function sharedLinks(options: TripOption[]): TripLink[] {
+  const all = new Map(options.flatMap(({ links }) => links ?? []).map((link) => [link.url, link]))
+  const having = (url: string) => options.filter(({ links }) => links?.some((link) => link.url === url)).length
+  return [...all.values()].filter(({ url }) => having(url) > options.length / 2)
+}
+
+/** The pictures of a place: those of the rate it opens on, else of the first rate that has any. */
+export const placePhotos = (lead: TripOption, options: TripOption[]) =>
+  [lead, ...options].find(({ photos }) => photos?.length)?.photos
+
+/** The rate a place opens on: the chosen one, else its first. */
+export const leadOf = (rows: OptionPrice[]) => rows.find(({ chosen }) => chosen) ?? rows[0]
+
+export const photosOf = (rows: OptionPrice[]) =>
+  placePhotos(
+    leadOf(rows).option,
+    rows.map(({ option }) => option),
+  )
+
+/** What is asked of a rate: the fact wanted under each label, and the day it must still be free to cancel on. */
+export interface Wanted {
+  kinds: Record<string, string>
+  freeOn?: string
+}
+
+/** Why a rate does not fit, in the words of its own facts. Nothing when it does. */
+export function missesOf(option: TripOption, { kinds, freeOn }: Wanted): string[] {
+  const misses = Object.entries(kinds).flatMap(([label, want]) => {
+    const has = factOf(option, label)
+    return !want || has === want ? [] : [has ?? `${label}: not known`]
+  })
+  return freeOn && !(option.freeUntil && option.freeUntil >= freeOn) ? [...misses, 'Not free to cancel'] : misses
+}
+
+/** Places with no rate that fits, the nearest to fitting first, each with why its best rate does not. */
+export function leftOut(groups: OptionPrice[][], wanted: Wanted): { rows: OptionPrice[]; why: string[] }[] {
+  return groups
+    .map((rows) => ({
+      rows,
+      why: rows.map(({ option }) => missesOf(option, wanted)).reduce((a, b) => (b.length < a.length ? b : a)),
+    }))
+    .filter(({ why }) => why.length)
+    .sort((a, b) => a.why.length - b.why.length)
+}

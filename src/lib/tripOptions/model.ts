@@ -9,6 +9,31 @@
  * Pure and DOM-free: the page, the WebMCP tools and the command line (`scripts/trip-options`) share it.
  */
 import { asRecord, cleanText, randomId } from '../library/model'
+import { readGuideParts, type GuidePart } from './guideParts'
+import {
+  TITLE,
+  clock,
+  filled,
+  inside,
+  isKey,
+  list,
+  readAll,
+  readCurrency,
+  readDate,
+  readFacts,
+  readLinks,
+  readLngLat,
+  readMap,
+  readMoneyIn,
+  readPhoto,
+  readUrl,
+  some,
+  text,
+  title,
+  whole,
+} from './readers'
+
+export { isKey, readCurrency, readDate, readLngLat, readUrl }
 
 export const TRIP_OPTIONS_FORMAT = 'trip-options'
 export const TRIP_OPTIONS_VERSION = 1
@@ -21,12 +46,11 @@ export const MAX_DECISIONS = 60
 export const MAX_OPTIONS = 200
 export const MAX_PLACES = 5000
 export const MAX_THINGS = 500
+export const MAX_GUIDES = 40
 export const MAX_JOURNEYS = 20_000
 export const MAX_NOTES = 500
 export const MAX_LOG = 300
 export const MAX_NOTE_LENGTH = 2000
-const TITLE = 200
-const TEXT = 4000
 
 export type LngLat = [number, number]
 export type DecisionKind = 'stay' | 'transport' | 'activity' | 'order' | 'other'
@@ -104,8 +128,8 @@ export interface Quantity {
 /** A price worked out from the trip, so it is right again when the days or the people change. */
 export interface CostRule extends Quantity, MoneyIn {
   label: string
-  /** One each when left out, one for everyone, or one for everyone but one person. */
-  who?: 'each' | 'party' | 'others'
+  /** One each when left out, one for everyone, one for everyone but one person, or one for each of so many people. */
+  who?: 'each' | 'party' | 'others' | number
   /** With one each, how many people one is for. */
   covers?: number
   category?: string
@@ -132,6 +156,8 @@ export interface TripOption {
   /** Options that are rates of one thing share a group. */
   group?: string
   badge?: string
+  /** What somebody must have already to get it, such as a card with a perk. It is never named as the cheapest. */
+  ifYouHave?: string
   summary?: string
   note?: string
   at?: LngLat
@@ -195,6 +221,8 @@ export interface TripDecision {
   id: string
   title: string
   kind: DecisionKind
+  /** A purchase in the day tables whose price or route this decision controls. */
+  purchase?: string
   question?: string
   /** First day it touches, from 0, and for a stay its nights. */
   day?: number
@@ -243,7 +271,13 @@ export interface DayPlan {
   note?: string
   timeline: TimelineStep[]
   /** Indexes into `journeys`, with when each leaves. */
-  journeys?: { journey: number; depart: string; thing?: string }[]
+  journeys?: {
+    journey: number
+    depart: string
+    thing?: string
+    /** The one it was planned with, when another way was taken. Never in a file. */
+    planned?: number
+  }[]
   links?: TripLink[]
 }
 
@@ -289,8 +323,11 @@ export interface TripJourney {
   /** When it leaves, for something that does not run every few minutes, and on which days in `note`. */
   departures?: string[]
   note?: string
-  /** Only on one that somebody added here. */
+  /** On one that somebody added here, or that can be taken in place of the planned one. */
   id?: string
+  /** Taken in place of another way: what it costs, and the labels of the costs of that day it does away with. */
+  costs?: CostItem[]
+  replaces?: string[]
   steps: JourneyStep[]
 }
 
@@ -383,6 +420,18 @@ export interface TripComparison {
   items: ComparisonItem[]
 }
 
+/** Something to read beside the options: made of `parts`, a page of the package, or both when the parts came later. */
+export interface TripGuide {
+  id: string
+  title: string
+  summary?: string
+  parts?: GuidePart[]
+  /** A path inside the package, to an `.html`, `.md` or `.txt` file. */
+  file?: string
+  /** When what it says was looked up. */
+  checked?: string
+}
+
 /** A whole other trip, priced and described but not a combination of the decisions. */
 export interface TripScenario {
   id: string
@@ -425,11 +474,19 @@ export interface Booking extends MoneyIn {
   party: number
   /** Rooms booked, when it is not what that many people usually take. */
   units?: number
+  /** The day the rest is taken from a card, or has to be paid by. */
+  due?: string
   at: string
   by: string
   /** The booking in the file was cancelled and its money came back. */
   cancelled?: true
 }
+
+/**
+ * Who paid for a booking: one of those who share rooms by its position in the groups, each for their own part, or an
+ * amount for each of them in the trip's currency.
+ */
+export type PaidBy = number | 'own' | number[]
 
 /** A price somebody checked for one number of people. */
 export interface CheckedPrice extends MoneyIn {
@@ -446,6 +503,12 @@ export interface TripWork {
   groups?: number[]
   /** By `decision/option`, or `buy/id` for a purchase. */
   bookings: Record<string, Booking>
+  /** Checklist keys to leave out of advance booking. An unchosen decision uses its bare id. */
+  noBooking?: string[]
+  /** What those who share rooms are called when it comes to paying, in the order of the groups. */
+  payers?: string[]
+  /** By the same key as `bookings`. */
+  paidBy?: Record<string, PaidBy>
   /** By `decision/option`, then by the number of people, or `3x3` for three people in three rooms. */
   prices: Record<string, Record<string, CheckedPrice>>
   chosen: Record<string, string>
@@ -459,10 +522,14 @@ export interface TripWork {
   places: Record<string, TripPlace>
   wants: string[]
   journeys: TripJourney[]
+  /** The way taken in place of the planned one, by `from/to`: the `id` of a journey. */
+  ways?: Record<string, string>
   /** Things to do people added, those they would like to do, and the day each was put on: null when it was dropped. */
   things: TripThing[]
   wantThings: string[]
   placed: Record<string, number | null>
+  /** Guides added here. One with the id of a guide of the file is read in its place. */
+  guides?: TripGuide[]
   /** By `decision/need`, how much people want of it instead of what the research took. */
   needs?: Record<string, number>
   /** Days written or rewritten by hand, by index. */
@@ -498,12 +565,62 @@ export interface TripOptions {
   places: Record<string, TripPlace>
   journeys: TripJourney[]
   paths: LngLat[][]
+  trains?: TripTrains
+  sights?: TripSight[]
   presets: TripPreset[]
   scenarios: TripScenario[]
   things: TripThing[]
   comparisons: TripComparison[]
+  guides?: TripGuide[]
   sources: TripLink[]
   work: TripWork
+}
+
+/** A departure, packed as numbers: leaves, arrives, where it ends, its name, and which train it is. */
+export type PackedRun = [dep: number, arr: number, to: number, name: number, train: number]
+
+/** The trains of one line from one station to another, on the dates of the trip. */
+export interface TrainRide {
+  line: string
+  /** Keys into `places`. */
+  from: string
+  to: string
+  /** What the signs say: "13 or 14", and the places named for that direction. */
+  platform?: string
+  towards?: string
+  /** Dates with the same trains share them. Minutes count from midnight, past 1440 after it. */
+  days: { dates: string[]; runs: PackedRun[] }[]
+}
+
+/** Departures looked up for the trip (`scripts/trip-options/add-times.mjs`), read with `trains.ts`. */
+export interface TripTrains {
+  source?: string
+  checked?: string
+  /** The words `to` and `name` of a run point at, or -1 for none. */
+  words: string[]
+  rides: TrainRide[]
+}
+
+export type WindowSide = 'left' | 'right' | 'both'
+/** Something to look out for from a train, such as a mountain it passes. */
+export interface TripSight {
+  id: string
+  name: string
+  at: LngLat
+  note?: string
+  url?: string
+  /** Where it is seen from: minutes after leaving, and the side of the train facing forward. */
+  rides: {
+    line: string
+    from: string
+    to: string
+    after: number
+    until?: number
+    side?: WindowSide
+    seats?: string
+    /** What holds for this ride, in place of the note of the sight. */
+    note?: string
+  }[]
 }
 
 export const emptyWork = (): TripWork => ({
@@ -550,86 +667,21 @@ export function createTripOptions({ title, startDate = '', dayCount = 3, party =
 
 // --- Reading untrusted values --------------------------------------------------------------------
 
-const list = (value: unknown, limit: number): unknown[] =>
-  Array.isArray(value) ? (value as unknown[]).slice(0, limit) : []
-const finite = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) ? value : undefined
-const inside = (value: unknown, low: number, high: number): number | undefined => {
-  const number = finite(value)
-  return number === undefined || number < low || number > high ? undefined : number
-}
-const whole = (value: unknown, low: number, high: number) => {
-  const number = inside(value, low, high)
-  return number === undefined ? undefined : Math.round(number)
-}
-const text = (value: unknown, max = TEXT) => cleanText(value, max, true) || undefined
-const title = (value: unknown) => cleanText(value, TITLE)
-export const isKey = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  /^[\w.-]{1,80}$/.test(value) &&
-  !['__proto__', 'constructor', 'prototype'].includes(value)
-const clock = (value: unknown) =>
-  typeof value === 'string' && /^([01]\d|2[0-3]|3[0-5]):[0-5]\d$/.test(value) ? value : undefined
-
-export function readDate(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value)) return undefined
-  const time = Date.parse(value + 'T00:00:00Z')
-  return Number.isFinite(time) && new Date(time).toISOString().startsWith(value) ? value : undefined
-}
-
-export function readLngLat(value: unknown): LngLat | undefined {
-  const [lng, lat] = list(value, 2)
-  const at = [inside(lng, -180, 180), inside(lat, -85, 85)]
-  return at[0] === undefined || at[1] === undefined ? undefined : [at[0], at[1]]
-}
-
-/** Only a web address: a file may come from anyone, and its links are offered to click. */
-export function readUrl(value: unknown): string | undefined {
-  if (typeof value !== 'string' || value.length > 4000) return undefined
-  try {
-    return ['https:', 'http:'].includes(new URL(value).protocol) ? value : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/** Drops the fields that came out undefined, so a file says only what it knows. */
-function filled<T extends object>(value: T): T {
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T
-}
-const some = <T>(items: T[]): T[] | undefined => (items.length ? items : undefined)
-const readAll = <T>(value: unknown, limit: number, read: (entry: Record<string, unknown>) => T | null): T[] =>
-  list(value, limit).flatMap((entry) => {
-    const record = asRecord(entry)
-    const item = record && read(record)
-    return item ? [item] : []
+export function readGuide(guide: Record<string, unknown>): TripGuide | null {
+  const file = typeof guide.file === 'string' ? guide.file : ''
+  const inPackage =
+    file.length <= 300 && /^[^/:?#\\][^:?#\\]*\.(html?|md|txt)$/i.test(file) && !file.split('/').includes('..')
+  const parts = some(readGuideParts(guide.parts))
+  if (!isKey(guide.id) || !title(guide.title) || (!inPackage && !parts)) return null
+  return filled<TripGuide>({
+    id: guide.id,
+    title: title(guide.title),
+    summary: text(guide.summary),
+    parts,
+    file: inPackage ? file : undefined,
+    checked: readDate(guide.checked),
   })
-function readMap<T>(value: unknown, limit: number, read: (entry: unknown, key: string) => T | undefined) {
-  const out: Record<string, T> = {}
-  for (const [key, entry] of Object.entries(asRecord(value) ?? {}).slice(0, limit)) {
-    const item = isKey(key) ? read(entry, key) : undefined
-    if (item !== undefined) out[key] = item
-  }
-  return out
 }
-
-const readLinks = (value: unknown, limit = 20) =>
-  readAll<TripLink>(value, limit, (link) => {
-    const url = readUrl(link.url)
-    return url ? { title: title(link.title) || new URL(url).hostname, url } : null
-  })
-
-function readPhoto(photo: Record<string, unknown>): TripPhoto | null {
-  const src = typeof photo.src === 'string' ? photo.src : ''
-  const inPackage = /^[^:?#\\]+\.(jpe?g|png|webp|gif|avif)$/i.test(src) && !src.split('/').includes('..')
-  if (!inPackage && !/^https:\/\//.test(src)) return null
-  return filled({ src, title: title(photo.title), credit: text(photo.credit, TITLE), source: readUrl(photo.source) })
-}
-
-const readMoneyIn = (value: Record<string, unknown>): MoneyIn => ({
-  currency: readCurrency(value.currency),
-  rate: inside(value.rate, 1e-6, 1e6),
-})
 
 export function readCost(cost: Record<string, unknown>): CostItem | null {
   const amount = inside(cost.amount, -1e10, 1e10)
@@ -652,14 +704,6 @@ export function readCost(cost: Record<string, unknown>): CostItem | null {
   })
 }
 
-const readFacts = (value: unknown) =>
-  some(
-    list(value, 20).flatMap((fact): [string, string][] => {
-      const [label, words] = list(fact, 2).map((part) => cleanText(part, 500))
-      return label && words ? [[label, words]] : []
-    }),
-  )
-
 export function readOption(option: Record<string, unknown>): TripOption | null {
   const name = title(option.title)
   if (!isKey(option.id) || !name) return null
@@ -669,6 +713,7 @@ export function readOption(option: Record<string, unknown>): TripOption | null {
     detail: text(option.detail, TITLE),
     group: isKey(option.group) ? option.group : undefined,
     badge: text(option.badge, 60),
+    ifYouHave: text(option.ifYouHave, 80),
     summary: text(option.summary),
     note: text(option.note),
     at: readLngLat(option.at),
@@ -705,7 +750,7 @@ function readRule(rule: Record<string, unknown>): CostRule | null {
     label,
     ...quantity,
     ...readMoneyIn(rule),
-    who: rule.who === 'party' || rule.who === 'others' ? rule.who : undefined,
+    who: rule.who === 'party' || rule.who === 'others' ? rule.who : whole(rule.who, 1, MAX_PARTY),
     covers: whole(rule.covers, 1, MAX_PARTY),
     category: text(rule.category, TITLE),
     basis: rule.basis === 'estimate' ? 'estimate' : undefined,
@@ -745,6 +790,7 @@ export function readDecision(decision: Record<string, unknown>): TripDecision | 
     id: decision.id,
     title: name,
     kind: DECISION_KINDS.find((kind) => kind === decision.kind) ?? 'other',
+    purchase: isKey(decision.purchase) ? decision.purchase : undefined,
     question: text(decision.question),
     day: whole(decision.day, 0, MAX_DAYS - 1),
     nights: whole(decision.nights, 1, MAX_DAYS),
@@ -980,6 +1026,7 @@ export function readBooking(booking: Record<string, unknown>): Booking | undefin
     paid,
     party,
     units: whole(booking.units, 1, MAX_PARTY),
+    due: readDate(booking.due),
     ...readMoneyIn(booking),
     ...signature(booking),
     cancelled: booking.cancelled === true || undefined,
@@ -1025,6 +1072,8 @@ export function readJourney(value: unknown): TripJourney {
     departures: some(list(journey.departures, 200).flatMap((time) => clock(time) ?? [])),
     note: text(journey.note),
     id: isKey(journey.id) ? journey.id : undefined,
+    costs: some(readAll(journey.costs, 50, readCost)),
+    replaces: some(list(journey.replaces, 50).map(title).filter(Boolean)),
     steps: readAll<JourneyStep>(journey.steps, 80, (step) =>
       filled<JourneyStep>({
         mode: step.mode === 'walk' || step.mode === 'wait' ? step.mode : 'ride',
@@ -1039,6 +1088,94 @@ export function readJourney(value: unknown): TripJourney {
       }),
     ),
   })
+}
+
+const isRun = (run: unknown): run is PackedRun =>
+  Array.isArray(run) &&
+  run.length === 5 &&
+  run.every((number: unknown) => Number.isInteger(number) && Number(number) >= -1 && Number(number) < 1e6) &&
+  run[0] >= 0 &&
+  run[1] >= run[0]
+
+function readTrains(value: unknown): TripTrains | undefined {
+  const file = asRecord(value)
+  const rides = readAll(file?.rides, 2000, (ride): TrainRide | null => {
+    const line = title(ride.line)
+    if (!line || !isKey(ride.from) || !isKey(ride.to)) return null
+    return filled<TrainRide>({
+      line,
+      from: ride.from,
+      to: ride.to,
+      platform: text(ride.platform, TITLE),
+      towards: text(ride.towards, TITLE),
+      days: readAll(ride.days, MAX_DAYS, (day) => ({
+        dates: list(day.dates, MAX_DAYS).flatMap((date) => readDate(date) ?? []),
+        runs: list(day.runs, 2000).filter(isRun),
+      })),
+    })
+  })
+  if (!file || !rides.length) return undefined
+  return filled<TripTrains>({
+    source: readUrl(file.source),
+    checked: readDate(file.checked),
+    // Kept one for one: a run names them by position.
+    words: list(file.words, 5000).map(title),
+    rides,
+  })
+}
+
+const readSight = (sight: Record<string, unknown>): TripSight | null => {
+  const at = readLngLat(sight.at)
+  if (!isKey(sight.id) || !title(sight.name) || !at) return null
+  const rides = readAll(sight.rides, 200, (ride) => {
+    const after = inside(ride.after, 0, 1440)
+    if (!title(ride.line) || !isKey(ride.from) || !isKey(ride.to) || after === undefined) return null
+    return filled<TripSight['rides'][number]>({
+      line: title(ride.line),
+      from: ride.from,
+      to: ride.to,
+      after,
+      until: inside(ride.until, after, 1440),
+      side: (['left', 'right', 'both'] as const).find((side) => side === ride.side),
+      seats: text(ride.seats, TITLE),
+      note: text(ride.note),
+    })
+  })
+  return filled<TripSight>({
+    id: sight.id,
+    name: title(sight.name),
+    at,
+    note: text(sight.note),
+    url: readUrl(sight.url),
+    rides,
+  })
+}
+
+function readPaidBy(value: unknown): PaidBy | undefined {
+  if (value === 'own') return value
+  if (Array.isArray(value)) {
+    const amounts = value.slice(0, MAX_PARTY).map((amount) => inside(amount, 0, 1e10) ?? 0)
+    return amounts.some(Boolean) ? amounts : undefined
+  }
+  return whole(value, 0, MAX_PARTY - 1)
+}
+
+function readWays(value: unknown): Record<string, string> | undefined {
+  const ways = Object.entries(asRecord(value) ?? {}).filter(
+    (entry): entry is [string, string] =>
+      isKey(entry[1]) && entry[0].split('/').length === 2 && entry[0].split('/').every(isKey),
+  )
+  return ways.length ? Object.fromEntries(ways.slice(0, 2000)) : undefined
+}
+
+function readPayments(value: unknown): Record<string, PaidBy> | undefined {
+  const paid = Object.entries(asRecord(value) ?? {})
+    .slice(0, 2000)
+    .flatMap(([key, entry]) => {
+      const [parts, by] = [key.split('/'), readPaidBy(entry)]
+      return parts.length === 2 && parts.every(isKey) && by !== undefined ? [[key, by] as const] : []
+    })
+  return paid.length ? Object.fromEntries(paid) : undefined
 }
 
 /** The groups that share rooms, or nothing when they do not add up to the people travelling. */
@@ -1075,6 +1212,15 @@ function readWork(value: unknown, filed: number, exchange: string | undefined): 
     party,
     groups: readGroups(work.groups, party ?? filed),
     bookings: readPairs(work.bookings, readBooking),
+    noBooking: some([
+      ...new Set(
+        list(work.noBooking, 2000).filter(
+          (key): key is string => typeof key === 'string' && key.split('/').length <= 2 && key.split('/').every(isKey),
+        ),
+      ),
+    ]),
+    payers: some(list(work.payers, MAX_PARTY).map(title)),
+    paidBy: readPayments(work.paidBy),
     prices: readPairs(work.prices, readPrices),
     chosen: readMap(work.chosen, MAX_DECISIONS, (id) => (isKey(id) ? id : undefined)),
     status: readMap(work.status, MAX_DECISIONS, (status) =>
@@ -1103,10 +1249,12 @@ function readWork(value: unknown, filed: number, exchange: string | undefined): 
     journeys: list(work.journeys, 2000)
       .map(readJourney)
       .filter(({ id, from, to }) => id && from && to),
+    ways: readWays(work.ways),
     needs: ((needs) => (Object.keys(needs).length ? needs : undefined))(readAmounts(work.needs)),
     things: unique(readAll(work.things, MAX_THINGS, readThing)),
     wantThings: [...new Set(list(work.wantThings, MAX_THINGS).filter(isKey))],
     placed: readMap(work.placed, MAX_THINGS, (day) => (day === null ? null : whole(day, 0, MAX_DAYS - 1))),
+    guides: some(unique(readAll(work.guides, MAX_GUIDES, readGuide))),
     days: readMap(work.days, MAX_DAYS, readDayPlan),
     reserve: inside(work.reserve, 0, 1e10),
     rates: Object.keys(rates).length ? rates : undefined,
@@ -1165,6 +1313,8 @@ export function readTripOptions(value: unknown): TripOptions {
         return at ? [at] : []
       }),
     ),
+    trains: readTrains(file.trains),
+    sights: some(unique(readAll(file.sights, 500, readSight))),
     presets: unique(
       readAll(file.presets, 40, (preset) =>
         isKey(preset.id) && title(preset.title)
@@ -1212,10 +1362,8 @@ export function readTripOptions(value: unknown): TripOptions {
     ),
     things: unique(readAll(file.things, MAX_THINGS, readThing)),
     comparisons: unique(readAll(file.comparisons, 20, readComparison)),
+    guides: some(unique(readAll(file.guides, MAX_GUIDES, readGuide))),
     sources: readLinks(file.sources, 100),
     work: readWork(file.work, party, exchange && rate ? (readCurrency(exchange.currency) ?? 'CAD') : undefined),
   })
 }
-
-export const readCurrency = (value: unknown) =>
-  typeof value === 'string' && /^[A-Z]{3}$/.test(value) ? value : undefined

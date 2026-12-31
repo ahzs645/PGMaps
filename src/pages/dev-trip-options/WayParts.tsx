@@ -1,22 +1,59 @@
 /** Ways of getting somewhere: the steps of one, and the lines of its rides as chips. */
 import { shown } from '@/lib/tripOptions/currency'
 import { duration } from '@/lib/tripOptions/format'
-import type { JourneyStep, TripJourney, TripOptions } from '@/lib/tripOptions/model'
-import { minutesBy } from '@/lib/tripOptions/places'
+import type { JourneyStep, TripJourney, TripOptions, Vehicle } from '@/lib/tripOptions/model'
+import { minutesBy, tripJourneys } from '@/lib/tripOptions/places'
+import { stepWords } from '@/lib/tripOptions/trains'
 import { cn } from '@/lib/utils'
+import { MarkButton } from './Pointing'
+import { stepMark } from './marks'
 
-const Dot = ({ colour }: { colour?: string }) => (
-  <span className="size-2 shrink-0 rounded-full bg-muted-foreground" style={{ backgroundColor: colour }} aria-hidden />
+export const VEHICLE_NAMES: Record<Vehicle, string> = {
+  train: 'Train',
+  bus: 'Bus',
+  tram: 'Tram',
+  boat: 'Boat',
+  car: 'Car or taxi',
+  bike: 'Bike',
+  plane: 'Plane',
+}
+
+export const Dot = ({ colour, className }: { colour?: string; className?: string }) => (
+  <span
+    className={cn('size-2 shrink-0 rounded-full bg-muted-foreground', className)}
+    style={{ backgroundColor: colour }}
+    aria-hidden
+  />
 )
 
-export function LineChips({ lines }: { lines: { name: string; colour?: string }[] }) {
+const CHIP = 'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-2xs'
+
+/** The lines somewhere, each opening its own card with `onLine`. */
+export function LineChips({
+  lines,
+  onLine,
+}: {
+  lines: { name: string; colour?: string }[]
+  onLine?: (name: string) => void
+}) {
   return (
     <span className="flex flex-wrap gap-1">
-      {lines.map(({ name, colour }) => (
-        <span key={name} className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-2xs">
-          <Dot colour={colour} /> {name}
-        </span>
-      ))}
+      {lines.map(({ name, colour }) =>
+        onLine ? (
+          <button
+            key={name}
+            type="button"
+            className={cn(CHIP, 'touch:py-2 hover:bg-muted')}
+            onClick={() => onLine(name)}
+          >
+            <Dot colour={colour} /> {name}
+          </button>
+        ) : (
+          <span key={name} className={CHIP}>
+            <Dot colour={colour} /> {name}
+          </span>
+        ),
+      )}
     </span>
   )
 }
@@ -46,15 +83,31 @@ export function StepBar({ steps }: { steps: JourneyStep[] }) {
   )
 }
 
-export function StepList({ steps }: { steps: JourneyStep[] }) {
+function StepWords({ trip, way, part }: { trip: TripOptions; way: number; part: number }) {
+  const { title, detail } = stepWords(trip, way, part)
   return (
-    <ol className="space-y-1">
-      {steps.map(({ label, minutes, mode, colour }, index) => (
-        <li key={index} className="flex items-baseline gap-3">
-          <span className="w-14 shrink-0 text-right tabular-nums">{duration(minutes)}</span>
-          <span className={cn('flex items-baseline gap-1.5', mode !== 'ride' && 'text-muted-foreground')}>
-            {mode === 'ride' && <Dot colour={colour} />} {label}
-          </span>
+    <span>
+      {title}
+      {detail && <span className="block text-muted-foreground">{detail}</span>}
+    </span>
+  )
+}
+
+/** The steps of a way. One that is drawn shows itself on the map. */
+export function StepList({ trip, way }: { trip: TripOptions; way: number }) {
+  return (
+    <ol className="-mx-2">
+      {tripJourneys(trip)[way].steps.map(({ minutes, mode, colour }, part) => (
+        <li key={part}>
+          <MarkButton
+            mark={stepMark(trip, way, part)}
+            className="flex w-full items-baseline gap-3 px-2 py-1 touch:py-2.5"
+          >
+            <span className="w-14 shrink-0 text-right tabular-nums">{duration(minutes)}</span>
+            <span className={cn('flex items-baseline gap-1.5', mode !== 'ride' && 'text-muted-foreground')}>
+              {mode === 'ride' && <Dot colour={colour} />} <StepWords {...{ trip, way, part }} />
+            </span>
+          </MarkButton>
         </li>
       ))}
     </ol>

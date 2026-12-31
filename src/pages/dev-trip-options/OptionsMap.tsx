@@ -1,7 +1,6 @@
 /** The trip on the map: all of it, one day line by line, or the options of the decision being looked at. */
 import { useEffect, useMemo, useState } from 'react'
-import { MapMarker, MapRoute, MarkerContent, MarkerTooltip, useMap } from '@/components/ui/map'
-import { dayColour } from '@/lib/trips/model'
+import { MapMarker, MarkerContent, MarkerTooltip, useMap } from '@/components/ui/map'
 import { cn } from '@/lib/utils'
 import {
   boundsOf,
@@ -12,6 +11,11 @@ import {
   type PriceLabel,
   type SpotPin,
 } from './mapContent'
+import { usePicked, usePointed, usePointing } from './Pointing'
+import { spotMark } from './mapLegend'
+import { MapPin } from './MapPin'
+import { placeMark } from './marks'
+import { TripLines } from './TripLines'
 
 export function OptionsMap({
   lines,
@@ -20,10 +24,10 @@ export function OptionsMap({
   spots,
   options,
   focused,
-  onWay,
+  onLine,
+  onPlace,
   onSpot,
   onOption,
-  onDay,
 }: {
   lines: Line[]
   /** The routes are only a backdrop to the options. */
@@ -33,67 +37,105 @@ export function OptionsMap({
   options: OptionPin[]
   focused: string | null
   onOption: (id: string) => void
-  onDay: (day: number) => void
-  /** A line of a journey was clicked: its position in `tripJourneys`. */
-  onWay: (journey: number) => void
+  onLine: (line: Line) => void
+  onPlace: (pin: PlacePin) => void
   onSpot: (pin: SpotPin) => void
 }) {
+  const { point } = usePointing()
+  const picked = usePicked()?.mark.key
   return (
     <>
-      {lines.map((line) => (
-        <MapRoute
-          key={line.id + line.walk}
-          id={`trip-options-${line.id}${line.walk ? '-walk' : ''}`}
-          coordinates={line.coordinates}
-          color={line.colour}
-          width={line.walk ? 2.5 : 4}
-          opacity={faint ? 0.25 : line.faint ? 0.35 : 0.85}
-          dashArray={line.walk ? [1, 1.5] : undefined}
-          interactive={line.way !== undefined}
-          onClick={line.way === undefined ? undefined : () => onWay(line.way ?? 0)}
-        />
-      ))}
+      <TripLines lines={lines} faint={faint} onLine={onLine} />
       {places.map((pin) => (
-        <MapMarker key={pin.id} longitude={pin.at[0]} latitude={pin.at[1]} onClick={() => onDay(pin.day)}>
+        <MapMarker
+          key={pin.id}
+          longitude={pin.at[0]}
+          latitude={pin.at[1]}
+          onClick={() => onPlace(pin)}
+          onMouseEnter={() => point(placeMark(pin.id, pin))}
+          onMouseLeave={() => point(null)}
+        >
           <MarkerContent>
-            <span
-              className={cn(
-                'flex items-center justify-center rounded-full border-2 border-white text-2xs font-semibold text-white shadow-md',
-                pin.order ? 'size-6' : 'size-3.5',
-              )}
-              style={{ backgroundColor: dayColour(pin.day) }}
-            >
+            <MapPin kind="visit" day={pin.day}>
               {pin.order}
+            </MapPin>
+          </MarkerContent>
+          {picked !== placeMark(pin.id, pin).key && (
+            <MarkerTooltip>
+              {pin.name} · Day {pin.day + 1}
+            </MarkerTooltip>
+          )}
+        </MapMarker>
+      ))}
+      {spots
+        .filter(({ kind }) => kind === 'stop')
+        .map((pin) => (
+          <MapMarker key={`stop-${pin.id}`} longitude={pin.at[0]} latitude={pin.at[1]} className="pointer-events-none">
+            <MarkerContent>
+              <span className="relative block" data-testid="stop-pin">
+                <MapPin kind="stop">{pin.letter}</MapPin>
+                <span className="absolute top-0 left-full ml-1 rounded-sm bg-background/90 px-1 text-xs font-medium leading-5 whitespace-nowrap text-foreground">
+                  {pin.name}
+                </span>
+              </span>
+            </MarkerContent>
+          </MapMarker>
+        ))}
+      {spots
+        .filter(({ kind }) => kind !== 'stop')
+        .map((pin) => (
+          <MapMarker
+            key={pin.kind + pin.id}
+            longitude={pin.at[0]}
+            latitude={pin.at[1]}
+            onClick={() => onSpot(pin)}
+            onMouseEnter={() => point(placeMark(pin.id, pin))}
+            onMouseLeave={() => point(null)}
+          >
+            <MarkerContent>
+              <span data-testid={`${pin.kind}-pin`}>
+                <MapPin kind={spotMark(pin)} />
+              </span>
+            </MarkerContent>
+            {picked !== placeMark(pin.id, pin).key && (
+              <MarkerTooltip>
+                {pin.name}
+                {pin.words && ` · ${pin.words}`}
+              </MarkerTooltip>
+            )}
+          </MapMarker>
+        ))}
+      <Prices options={options} focused={focused} onOption={onOption} />
+      <Marked />
+    </>
+  )
+}
+
+/** A ring round the place a row points at, with its name once it is picked. It lets every click through. */
+function Marked() {
+  const picked = usePicked()?.mark
+  const pointed = usePointed()
+  return [picked, pointed?.key === picked?.key ? null : pointed].map(
+    (mark) =>
+      mark?.at && (
+        <MapMarker key={mark.key} longitude={mark.at[0]} latitude={mark.at[1]} className="pointer-events-none">
+          <MarkerContent>
+            <span className="relative flex size-9 items-center justify-center" data-testid="marked">
+              <span
+                className={cn(
+                  'absolute inset-0 rounded-full border-2 border-primary bg-primary/15 shadow-md',
+                  mark !== picked && 'opacity-70',
+                )}
+              />
+              {mark === picked && (
+                <span className="absolute top-full mt-1 max-w-64 truncate rounded-md border bg-popover px-2 py-0.5 text-xs font-medium whitespace-nowrap text-popover-foreground shadow-md">
+                  {mark.name}
+                </span>
+              )}
             </span>
           </MarkerContent>
-          <MarkerTooltip>
-            {pin.name} · Day {pin.day + 1}
-          </MarkerTooltip>
         </MapMarker>
-      ))}
-      {spots.map((pin) => (
-        <MapMarker key={pin.kind + pin.id} longitude={pin.at[0]} latitude={pin.at[1]} onClick={() => onSpot(pin)}>
-          <MarkerContent>
-            <span
-              data-testid={`${pin.kind}-pin`}
-              className={cn(
-                'block border-2 shadow-md',
-                pin.kind === 'station' && 'size-2.5 rounded-xs border-foreground bg-background',
-                pin.kind === 'place' && 'size-3.5 rounded-full border-background bg-muted-foreground',
-                pin.kind === 'end' && 'size-4 rounded-full border-foreground bg-background',
-                pin.kind === 'picked' && 'size-4 rounded-full border-background bg-primary',
-                pin.wanted && 'bg-warning',
-              )}
-            />
-          </MarkerContent>
-          <MarkerTooltip>
-            {pin.name}
-            {pin.words && ` · ${pin.words}`}
-          </MarkerTooltip>
-        </MapMarker>
-      ))}
-      <Prices options={options} focused={focused} onOption={onOption} />
-    </>
+      ),
   )
 }
 
@@ -161,17 +203,18 @@ function Prices({
             <MarkerContent>
               <span
                 data-testid="option-pin"
-                className={cn(
-                  'block rounded-full border px-2 py-0.5 text-2xs font-semibold whitespace-nowrap shadow-md',
-                  lead.chosen
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-background text-foreground',
-                  lead.out && 'line-through opacity-60',
-                  focused === lead.id && pins.length === 1 && 'ring-2 ring-foreground',
-                )}
+                className="block"
                 style={shift ? { transform: `translateY(${shift}px)` } : undefined}
               >
-                {text}
+                <MapPin
+                  kind={lead.chosen ? 'chosen' : 'price'}
+                  className={cn(
+                    lead.out && 'line-through opacity-60',
+                    focused === lead.id && pins.length === 1 && 'ring-2 ring-foreground',
+                  )}
+                >
+                  {text}
+                </MapPin>
               </span>
             </MarkerContent>
             <MarkerTooltip>

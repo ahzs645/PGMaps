@@ -2,7 +2,7 @@
  * What there is to do and the days to do it on, in one window: everything by category with its price, one thing in full
  * with each day it could go on, and the days beside it with what does not work about them.
  */
-import { AlertTriangle, ArrowLeft, Star, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ChevronRight, MapPin, Star, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -26,8 +26,10 @@ import {
 } from '@/lib/tripOptions/thingChecks'
 import { placeThings, removeThing, resetPlaced, wantThing } from '@/lib/tripOptions/thingEdits'
 import { lengthWords, tripThings, wayTo } from '@/lib/tripOptions/things'
+import { tripPlaces } from '@/lib/tripOptions/places'
 import { cn } from '@/lib/utils'
 import { FindingList } from './FindingList'
+import { placeMark, type Mark } from './marks'
 import { MoreToDo } from './MoreToDo'
 import { PhotoStage, Thumb, type Photos } from './PhotoViews'
 import { Change, ExternalLinks, YOU, plural, type Edit } from './shared'
@@ -77,6 +79,8 @@ export function ThingsWindow({
   photos,
   thing: open,
   onThing,
+  onDay,
+  onMap,
   edit,
   phone,
 }: {
@@ -86,6 +90,9 @@ export function ThingsWindow({
   /** The one that is open, by its id. */
   thing: string | null
   onThing: (id: string | null) => void
+  /** Leave the window for a day, or for where something is. */
+  onDay: (day: number) => void
+  onMap: (mark: Mark) => void
   edit: Edit
   phone: boolean
 }) {
@@ -189,11 +196,11 @@ export function ThingsWindow({
       </div>
     </>
   )
-  const days = <DayBoard trip={trip} now={now} problems={problems} onThing={onThing} edit={edit} categories={things} />
+  const days = <DayBoard {...{ trip, now, problems, onThing, onDay, edit }} categories={things} />
   const detail = thing && (
     <ThingDetail
       key={thing.id}
-      {...{ trip, now, thing, photos, edit, onThing }}
+      {...{ trip, now, thing, photos, edit, onThing, onDay, onMap }}
       problems={problems.filter((problem) => problem.thing === thing.id)}
     />
   )
@@ -256,6 +263,7 @@ function DayBoard({
   problems,
   categories,
   onThing,
+  onDay,
   edit,
 }: {
   trip: TripOptions
@@ -263,6 +271,7 @@ function DayBoard({
   problems: DayProblem[]
   categories: TripThing[]
   onThing: (id: string) => void
+  onDay: (day: number) => void
   edit: Edit
 }) {
   const known = new Set(categories.map(({ id }) => id))
@@ -287,7 +296,7 @@ function DayBoard({
       ) : (
         <InlineAlert tone="success">Everything is open, near where you sleep, and fits its day.</InlineAlert>
       )}
-      <ol className="grid gap-2 workspace-md:grid-cols-2">
+      <ol className="grid gap-2 md:grid-cols-2">
         {now.days.map((day) => {
           const wrong = problems.some((problem) => problem.day === day.index && problem.level === 'stop')
           const area = now.beds[day.index]?.area
@@ -304,10 +313,16 @@ function DayBoard({
                 </span>
                 <span>{area && `Night in ${area}`}</span>
               </p>
-              <p className="flex items-center gap-1.5 text-sm font-medium">
+              <button
+                type="button"
+                title="Open this day"
+                className="flex items-center gap-1.5 text-left text-sm font-medium underline-offset-2 hover:underline touch:py-2"
+                onClick={() => onDay(day.index)}
+              >
                 {wrong && <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-label="Something is wrong" />}
                 {day.plan?.title || 'Nothing planned'}
-              </p>
+                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              </button>
               {!!day.things.length && (
                 <ul className="flex flex-wrap gap-1.5">
                   {day.things.map(({ id, title, arrive, leave }) => (
@@ -387,6 +402,8 @@ function ThingDetail({
   photos,
   problems,
   onThing,
+  onDay,
+  onMap,
   edit,
 }: {
   trip: TripOptions
@@ -395,6 +412,8 @@ function ThingDetail({
   photos: Photos
   problems: DayProblem[]
   onThing: (id: string | null) => void
+  onDay: (day: number) => void
+  onMap: (mark: Mark) => void
   edit: Edit
 }) {
   const choices = useMemo(() => dayChoices(trip, thing.id, now), [trip, thing.id, now])
@@ -404,6 +423,7 @@ function ThingDetail({
   const bed = now.beds.find((night) => night && (!thing.areas || (night.area && thing.areas.includes(night.area))))
   const way = wayTo(trip, thing, bed)
   const price = thingPrice(trip, thing)
+  const at = thing.at ?? (thing.place ? tripPlaces(trip)[thing.place]?.at : undefined)
   const facts: [string, string][] = [
     ['Time there', duration(thing.minutes)],
     [
@@ -423,6 +443,24 @@ function ThingDetail({
           {here && <Badge tone="info">{dayWords(now.days[here.day])}</Badge>}
         </div>
         {thing.summary && <p className="text-sm leading-6 text-muted-foreground">{thing.summary}</p>}
+        {(at || here) && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {at && (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => onMap(placeMark(thing.place ?? thing.id, { name: thing.title, at }))}
+              >
+                <MapPin aria-hidden /> Show on the map
+              </Button>
+            )}
+            {here && (
+              <Button size="xs" variant="outline" onClick={() => onDay(here.day)}>
+                Open its day
+              </Button>
+            )}
+          </div>
+        )}
       </header>
       {!!problems.length && (
         <InlineAlert tone="warning">
@@ -489,9 +527,9 @@ function ThingDetail({
         )}
       </section>
 
-      <dl className="grid gap-x-6 gap-y-3 text-xs workspace-sm:grid-cols-2">
+      <dl className="grid gap-x-6 gap-y-3 text-xs md:grid-cols-2">
         {facts.map(([label, value]) => (
-          <div key={label} className={cn(value.length > 160 && 'workspace-sm:col-span-2')}>
+          <div key={label} className={cn(value.length > 160 && 'md:col-span-2')}>
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="leading-5">{value}</dd>
           </div>

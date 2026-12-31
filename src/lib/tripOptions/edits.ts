@@ -62,7 +62,20 @@ export interface Author {
 
 export function edited(trip: TripOptions, work: Partial<TripWork>, { by, at }: Author, text: string): TripOptions {
   const entry = { at: at ?? new Date().toISOString(), by, text: text.slice(0, 200) }
-  return { ...trip, work: { ...trip.work, ...work, log: [...trip.work.log, entry].slice(-MAX_LOG) } }
+  const next = { ...trip.work, ...work, log: [...trip.work.log, entry].slice(-MAX_LOG) }
+  // A new choice needs its own answer, even when it came from a preset. A reservation always takes priority.
+  if (next.noBooking) {
+    const keep = next.noBooking.filter((key) => {
+      const [id] = key.split('/')
+      return (
+        (id === 'buy' || next.chosen[id] === trip.work.chosen[id]) &&
+        (!next.bookings[key] || next.bookings[key].cancelled)
+      )
+    })
+    if (keep.length) next.noBooking = keep
+    else delete next.noBooking
+  }
+  return { ...trip, work: next }
 }
 
 export const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
@@ -264,6 +277,7 @@ export function removeDecision(trip: TripOptions, id: string, author: Author) {
       chosen: without(chosen, id),
       marks: without(marks, id),
       status: without(status, id),
+      noBooking: trip.work.noBooking?.filter((key) => key.split('/')[0] !== id),
       notes: notes.filter((note) => note.about?.split('/')[0] !== id),
       bookings: others(bookings),
       prices: others(prices),

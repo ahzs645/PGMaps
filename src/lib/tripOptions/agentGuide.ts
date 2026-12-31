@@ -64,6 +64,14 @@ which prices are estimates and look them up before anyone buys.
 
 A comparison weighs towns or versions of the trip against each other. It is there to read. Nothing in it can be chosen.
 
+## Guides
+
+A guide is something to read: how to get around, which baths take tattoos. It is made of parts the page draws (texts,
+cards, tables, charts, sums, steps, photos), as data. Never write a page of HTML for the package. Ask for the parts and how
+to answer (\`guide-brief\`, \`trip_guide_brief\`), then hand it in with \`add-guide\` or \`trip_add_guide\`. Point at the
+trip's own options and things instead of saying their prices again. A guide the overview lists with a \`page\` and no
+\`parts\` is an old page: make it again when asked, under its own id. What people choose between is a decision, not a guide.
+
 ## Something else that has to be decided
 
 Anything can be a decision: phones, insurance, passes, luggage. Ask for the brief first (\`brief <topic>\` on the command
@@ -77,6 +85,8 @@ A package can keep its research in \`research/*.json\` and read it in when it is
 
 ## Rules
 
+- Only on request, use \`trip_set_booking_needed\` with a booking key and \`needed: false\` to skip a reminder. Use
+  \`needed: true\` to restore it. The file commands are \`skip-booking\` and \`restore-booking\`. Costs stay in the plan.
 - Record a booking only when the person says they made it. Recording books nothing.
 - An option marked \`booked\` is a real reservation. Choosing another does not cancel it: say what was paid and what its
   cancellation terms are.

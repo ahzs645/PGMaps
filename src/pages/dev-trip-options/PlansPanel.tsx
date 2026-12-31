@@ -19,6 +19,7 @@ export function PlansPanel({
   scenario,
   onScenario,
   onComparison,
+  onDecision,
   edit,
 }: {
   trip: TripOptions
@@ -26,9 +27,9 @@ export function PlansPanel({
   scenario: string | null
   onScenario: (id: string | null) => void
   onComparison: (id: string) => void
+  onDecision: (id: string) => void
   edit: Edit
 }) {
-  const groups = [...new Set(trip.scenarios.map(({ group }) => group))]
   return (
     <>
       {!!trip.comparisons.length && (
@@ -53,11 +54,35 @@ export function PlansPanel({
           </ul>
         </SidebarSection>
       )}
+      <WholeTrips {...{ trip, now, scenario, onScenario, onDecision, edit }} />
+    </>
+  )
+}
+
+export function WholeTrips({
+  trip,
+  now,
+  scenario,
+  onScenario,
+  onDecision,
+  edit,
+}: {
+  trip: TripOptions
+  now: ResolvedTrip
+  /** The other trip that is open. */
+  scenario: string | null
+  onScenario: (id: string | null) => void
+  onDecision: (id: string) => void
+  edit: Edit
+}) {
+  const groups = [...new Set(trip.scenarios.map(({ group }) => group))]
+  return (
+    <>
       <SidebarSection title="Ready-made plans">
         {trip.presets.length ? (
           <div className="space-y-2">
             {trip.presets.map((preset) => (
-              <Preset key={preset.id} trip={trip} now={now} preset={preset} edit={edit} />
+              <Preset key={preset.id} {...{ trip, now, preset, onDecision, edit }} />
             ))}
           </div>
         ) : (
@@ -84,7 +109,19 @@ export function PlansPanel({
   )
 }
 
-function Preset({ trip, now, preset, edit }: { trip: TripOptions; now: ResolvedTrip; preset: TripPreset; edit: Edit }) {
+function Preset({
+  trip,
+  now,
+  preset,
+  onDecision,
+  edit,
+}: {
+  trip: TripOptions
+  now: ResolvedTrip
+  preset: TripPreset
+  onDecision: (id: string) => void
+  edit: Edit
+}) {
   const chosen = { ...now.chosen, ...preset.chosen }
   const changes = choiceChanges(trip, now.chosen, chosen)
   const then = resolveTrip(trip, chosen)
@@ -104,12 +141,18 @@ function Preset({ trip, now, preset, edit }: { trip: TripOptions; now: ResolvedT
       </div>
       {changes.length ? (
         <DisclosureCard title={`Changes ${plural(changes.length, 'choice')}`}>
-          <ul className="space-y-1">
+          <ul className="-mx-2">
             {changes.map(({ decision, before, after }) => (
               <li key={decision.id}>
-                <span className="text-muted-foreground">{decision.title}:</span> {before?.title ?? 'nothing'} to{' '}
-                {after?.title ?? 'nothing'}
-                {before?.title === after?.title && after?.detail && ` (${after.detail})`}
+                <button
+                  type="button"
+                  className="w-full rounded-md px-2 py-1 text-left hover:bg-muted touch:py-2"
+                  onClick={() => onDecision(decision.id)}
+                >
+                  <span className="text-muted-foreground">{decision.title}:</span> {before?.title ?? 'nothing'} to{' '}
+                  {after?.title ?? 'nothing'}
+                  {before?.title === after?.title && after?.detail && ` (${after.detail})`}
+                </button>
               </li>
             ))}
           </ul>
@@ -143,7 +186,7 @@ function ScenarioGroup({
   open: string | null
   onOpen: (id: string | null) => void
 }) {
-  const [folded, setFolded] = useState(true)
+  const [folded, setFolded] = useState(!list.some(({ id }) => id === open))
   const most = Math.max(...list.map(({ total }) => total ?? 0), 1)
   return (
     <DisclosureCard

@@ -48,6 +48,7 @@ import {
   type MoveTargets,
 } from '@/lib/documentContents/contents'
 import { MAX_SAVED_CONTENTS_NAME } from '@/lib/documentContents/savedContents'
+import { scrollParent } from '@/lib/scrollParent'
 import { cn } from '@/lib/utils'
 
 /**
@@ -171,15 +172,6 @@ function releaseSession(current: DragSession) {
   window.removeEventListener('keydown', current.onKey, true)
   if (current.started) document.body.style.userSelect = current.userSelect
   if (current.grip.hasPointerCapture?.(current.pointerId)) current.grip.releasePointerCapture(current.pointerId)
-}
-
-/** The nearest ancestor that scrolls vertically, or the page's own scroller. */
-function scrollParent(element: HTMLElement | null): HTMLElement | null {
-  for (let node = element?.parentElement; node; node = node.parentElement) {
-    const { overflowY } = getComputedStyle(node)
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node
-  }
-  return (document.scrollingElement as HTMLElement | null) ?? null
 }
 
 function rowElements(root: HTMLElement | null): Map<string, HTMLElement> {
@@ -400,7 +392,7 @@ export function DocumentContents({
       current.started = true
       current.userSelect = document.body.style.userSelect
       document.body.style.userSelect = 'none'
-      current.scroller = scrollParent(current.grip)
+      current.scroller = scrollParent(current.grip) ?? (document.scrollingElement as HTMLElement | null)
       window.addEventListener('keydown', current.onKey, true)
       current.frame = requestAnimationFrame(autoScroll)
       setDrag({ key: current.key, from: current.from, to: current.from })

@@ -61,17 +61,20 @@ import {
   areaPlaces,
   destinations,
   kmBetween,
+  nearby,
   reach,
+  rideLines,
   staysByReach,
   tripStations,
   wantedPlaces,
   wayName,
   waysBetween,
 } from './places'
-import { comparePartySizes, receiptCsv, tripBookings, tripReceipt } from './receipt'
+import { categoryLines, comparePartySizes, receiptCsv, setBookingNeeded, tripBookings, tripReceipt } from './receipt'
 import { compareOptions, decisionApplies, resolveTrip, tripDeadlines, tripDecisions } from './resolve'
 import { sampleTrip } from './sample'
 import {
+  bookingText,
   describeArea,
   describeBookings,
   describeDay,
@@ -387,6 +390,102 @@ describe('how many are travelling', () => {
 describe('bookings', () => {
   const stateOf = (trip: TripOptions, key: string) => tripBookings(trip).find((item) => item.key === key)
 
+  it('can leave an optional ride undecided without a reminder and bring it back', () => {
+    const source = again(sample)
+    source.decisions.push({
+      id: 'shuttle',
+      kind: 'transport',
+      title: 'Take a shuttle',
+      day: 1,
+      deadlines: [{ date: '2027-07-29', label: 'Request shuttle' }],
+      findings: [{ sure: 'check', text: 'Where is the stop?' }],
+      options: [{ id: 'walk', title: 'Walk', costs: [{ category: 'Transport', label: 'Walk', amount: 0 }] }],
+    })
+    const skipped = again(setBookingNeeded(source, 'shuttle', false, me))
+    expect(describeBookings(skipped).noBookingNeeded).toMatchObject([{ key: 'shuttle', category: 'Transport' }])
+    const overview = describeTrip(skipped)
+    expect(overview.undecided).not.toContain('shuttle')
+    expect(overview.stillToBook.some((line) => line.key === 'shuttle')).toBe(false)
+    expect(overview.deadlines.some((line) => line.decision === 'shuttle')).toBe(false)
+    expect(overview.toCheck.some((line) => line.decision === 'shuttle')).toBe(false)
+    expect(tripMarkdown(skipped)).toContain('## No booking needed\n\n- Take a shuttle')
+    expect(resolveTrip(skipped).total).toBe(resolveTrip(source).total)
+    expect(resolveTrip(setBookingNeeded(skipped, 'shuttle', true, me)).undecided).toContain('shuttle')
+    const walking = chooseAll(skipped, { shuttle: 'walk' }, 'Walk', me)
+    expect(walking.work.noBooking).toBeUndefined()
+    // A way that costs nothing leaves nothing to book.
+    expect(stateOf(walking, 'shuttle/walk')).toBeUndefined()
+    expect(() => setBookingNeeded(skipped, 'missing', false, me)).toThrow(/current plan/)
+  })
+
+  it('keeps costs, protects existing bookings and clears skips after purchase or a change of choice', () => {
+    const skip = setBookingNeeded(sample, 'buy/admission', false, me)
+    expect(resolveTrip(skip).total).toBe(resolveTrip(sample).total)
+    const paid = recordBooking(skip, 'buy/admission', {}, me)
+    expect(paid.work.noBooking).toBeUndefined()
+    expect(() => setBookingNeeded(paid, 'buy/admission', false, me)).toThrow(/booked or paid/)
+    expect(() => setBookingNeeded(setParty(paid, 3, me), 'buy/admission', false, me)).toThrow(/booked or paid/)
+    const other = chooseOption(setBookingNeeded(sample, 'stay/hotel', false, me), 'stay', 'cabin', me)
+    expect(stateOf(other, 'stay/cabin')?.state).toBe('todo')
+    expect(other.work.noBooking).toBeUndefined()
+    const malformed = again({
+      ...sample,
+      work: { ...sample.work, noBooking: ['buy/admission', 'buy/admission', 'x/y/z', '', '__proto__'] },
+    })
+    expect(malformed.work.noBooking).toEqual(['buy/admission'])
+  })
+
+  it('copies a single stay with its dates, units, payments, policy and listing', () => {
+    const trip = recordBooking(sample, 'stay/hotel', { paid: 125 }, me)
+    const stay = stateOf(trip, 'stay/hotel')!
+    const text = bookingText(trip, { ...stay, estimate: true, url: 'https://example.org/room' })
+    expect(text).toContain('Jul 31, 2027 to Mon, Aug 2, 2027 · 2 nights')
+    expect(text).toContain('1 room, sleeping 2')
+    expect(text).toContain('$125 paid · $235 due (estimate)')
+    expect(text).toContain('Free cancellation up to three days before')
+    expect(text).toContain('https://example.org/room')
+    expect(text).not.toContain('Town admission')
+  })
+
+  it('keeps both dates and exchange details on one purchase, with the link from its checked price', () => {
+    const source = again(sample)
+    source.decisions.push({
+      id: 'fare',
+      title: 'Ferry fare',
+      kind: 'other',
+      purchase: 'boat',
+      options: [{ id: 'pair', title: 'Return' }],
+    })
+    for (const day of [0, 2]) {
+      source.calendar[day].costs!.boat = {
+        needs: [],
+        pick: { '': 0 },
+        values: [
+          [
+            {
+              label: day ? 'Sail back' : 'Sail out',
+              category: 'Transport',
+              amount: 20,
+              buy: 'boat',
+              note: 'Show voucher',
+            },
+          ],
+        ],
+      }
+    }
+    const trip = again(setPrice(source, 'buy/boat', 36, me, { link: 'https://example.org/ferry' }))
+    const line = stateOf(trip, 'buy/boat')!
+    expect(line).toMatchObject({ decision: 'fare', amount: 36, url: 'https://example.org/ferry' })
+    expect(compareOptions(trip, trip.decisions.at(-1)!)[0].own).toBe(36)
+    expect(describeBookings(trip).stillToBook.find((row) => row.key === 'buy/boat')?.parts).toMatchObject([
+      { day: 1, date: '2027-07-31' },
+      { day: 3, date: '2027-08-02' },
+    ])
+    expect(bookingText(trip, line)).toMatch(/Jul 31.*\nSail out\nShow voucher\nMon, Aug 2.*\nSail back/)
+    expect(bookingText(trip, line)).not.toContain('left')
+    expect(resolveTrip(recordBooking(trip, 'buy/boat', {}, me)).paid).toBe(36)
+  })
+
   it('lists what is booked and what is not, and records a booking', () => {
     expect(tripBookings(sample).map(({ key, state }) => [key, state])).toEqual([
       ['stay/hotel', 'todo'],
@@ -411,6 +510,11 @@ describe('bookings', () => {
       paid: 360,
       estimate: true,
     })
+    const text = bookingText(trip, stateOf(trip, 'stay/hotel')!)
+    expect(text).toContain('1 of 2 rooms booked')
+    expect(text).toContain('1 more to book')
+    expect(text).toContain('$360 paid')
+    expect(text).not.toContain('due')
     // Fewer people do not get money back.
     expect(resolveTrip(setParty(trip, 1, me)).days[0].costs[0]).toMatchObject({ amount: 360, paid: 360 })
   })
@@ -983,5 +1087,33 @@ describe('money in other currencies', () => {
     const old = { ...sampleTrip(), exchange: { currency: 'USD', rate: 1.3 } }
     const read = readTripOptions({ ...old, work: { ...old.work, rate: 1.45 } })
     expect(read.work.rates).toMatchObject({ USD: { rate: 1.45, set: true } })
+  })
+})
+
+describe('what a click opens', () => {
+  const trip = sampleTrip()
+  const now = resolveTrip(trip)
+
+  it('names the lines the trip rides, with the stops on them', () => {
+    expect(rideLines(trip).map(({ name, vehicle, stops }) => [name, vehicle, stops])).toEqual([
+      ['Car', 'car', []],
+      ['Shuttle bus', 'bus', ['stop', 'barkerville']],
+    ])
+  })
+
+  it('says which stay and which place is close, so each can be opened', () => {
+    const { stays, places } = nearby(trip, trip.places.wells.at)
+    expect(stays[0]).toMatchObject({ id: 'hotel', decision: 'stay', minutes: 1 })
+    expect(places.map(({ id }) => id)).toEqual(['wells'])
+  })
+
+  it('takes every category of the receipt apart without losing a cent', () => {
+    for (const { category, total } of now.categories) {
+      const lines = categoryLines(tripReceipt(trip), category)
+      expect(lines.reduce((sum, { amount }) => sum + amount, 0)).toBeCloseTo(total)
+      expect(new Set(lines.map(({ label, decision }) => `${label}/${decision}`)).size).toBe(lines.length)
+    }
+    expect(categoryLines(tripReceipt(trip), 'Lodging')).toMatchObject([{ decision: 'stay', nights: 2, days: [0, 1] }])
+    expect(tripReceipt(trip).days[0].lines.find(({ night }) => night)?.decision).toBe('stay')
   })
 })

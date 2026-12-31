@@ -3,13 +3,14 @@
  * trip package from a file, prices every option through the whole trip, shows it on the map, and writes the package
  * back out. Nothing about any one trip is in this page or this repository.
  */
-import { ArrowLeft, Download, FileJson, Route as RouteIcon, Undo2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, Download, FileJson, Package, Route as RouteIcon, Settings, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Map as MapInstance, MapMouseEvent } from 'maplibre-gl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { MapTableBridge, useMapTable } from '@/components/map/useMapTable'
-import { Button } from '@/components/ui/button'
+import { ActionMenu } from '@/components/ui/action-menu'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Map, MapControls, type MapRef } from '@/components/ui/map'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -23,13 +24,16 @@ import { ToolState } from '@/lib/state/web/ToolState'
 import { readAlso, shown } from '@/lib/tripOptions/currency'
 import { carryWork } from '@/lib/tripOptions/build'
 import { exportTripPackage, openTripPackage, packageName, tripJson } from '@/lib/tripOptions/files'
-import { duration } from '@/lib/tripOptions/format'
+import { duration, shortDate } from '@/lib/tripOptions/format'
 import type { LngLat, TripDecision, TripOptions } from '@/lib/tripOptions/model'
+import { libraryPath, readLibraryPath, type LibraryAt } from '@/lib/tripOptions/library'
+import { groupsOf, sharingWords } from '@/lib/tripOptions/party'
 import { tripReceipt } from '@/lib/tripOptions/receipt'
 import { tripThings } from '@/lib/tripOptions/things'
 import {
   areaOf,
   destinations,
+  rideLines,
   staysByReach,
   tripAreas,
   tripJourneys,
@@ -54,30 +58,40 @@ import { DaysPanel } from './dev-trip-options/DaysPanel'
 import { DecisionList, whenOf } from './dev-trip-options/DecisionList'
 import { DecisionPanel } from './dev-trip-options/DecisionPanel'
 import { opensWide } from './dev-trip-options/optionGroups'
-import { PartyControl } from './dev-trip-options/PartyControl'
 import { OptionsMap } from './dev-trip-options/OptionsMap'
+import { mapLegend } from './dev-trip-options/mapLegend'
 import { PlacesPanel } from './dev-trip-options/PlacesPanel'
 import { PlansPanel } from './dev-trip-options/PlansPanel'
 import { ReceiptPanel } from './dev-trip-options/ReceiptPanel'
+import { BillWindow, type BillBy } from './dev-trip-options/BillWindow'
 import { ComparisonWindow } from './dev-trip-options/ComparisonWindow'
-import { RatesUsed, ShownIn } from './dev-trip-options/CurrencyControls'
+import { LibraryWindow } from './dev-trip-options/LibraryWindow'
+import { MarksProvider, usePicked, usePointing } from './dev-trip-options/Pointing'
+import { isMarked, placeMark, wayMark } from './dev-trip-options/marks'
 import { ThingsWindow } from './dev-trip-options/ThingsWindow'
+import { SettingsWindow, settingsTab, type SettingsTab } from './dev-trip-options/SettingsWindow'
 import { StartPanel } from './dev-trip-options/StartPanel'
 import { TravelPanel, type TravelAt } from './dev-trip-options/TravelPanel'
 import {
+  apart,
   areaPins,
   boundsOf,
   dayLines,
+  dayStops,
   endPins,
   optionPins,
   placePins,
   reachLines,
+  sightPins,
   stationPins,
+  stopPins,
   travelLines,
   tripLines,
+  type Line,
   type SpotPin,
 } from './dev-trip-options/mapContent'
 import { plural } from './dev-trip-options/shared'
+import { TripLegend } from './dev-trip-options/TripLegend'
 import { optionRowId, optionRows, tableSources } from './dev-trip-options/tables'
 import { useTripOptionsTools } from './dev-trip-options/useTripOptionsTools'
 
@@ -104,6 +118,7 @@ interface Go {
   things?: boolean
   thing?: string | null
   comparison?: string
+  bill?: BillBy
 }
 const isView = (value: string | null): value is View => VIEWS.some((view) => view.value === value)
 
@@ -116,6 +131,10 @@ function chosenPlace(trip: TripOptions, area?: string): string | undefined {
     .find((place) => place && destinations(trip, place).length)
 }
 const startOf = (trip: TripOptions) => chosenPlace(trip) ?? tripJourneys(trip)[0]?.from
+
+/** "4 people as 2 couples": what is set under Trip settings, in the head of the page. */
+const travelling = (trip: TripOptions, { party }: ResolvedTrip) =>
+  [plural(party, 'person', 'people'), party > 1 && sharingWords(groupsOf(trip))].filter(Boolean).join(' · ')
 
 const onPhone = () => window.innerWidth < 768
 
@@ -142,6 +161,8 @@ function TripOptionsPage() {
   const [focused, setFocused] = useState<string | null>(null)
   const [scenario, setScenario] = useState<string | null>(null)
   const mapRef = useRef<MapRef>(null)
+  const picked = usePicked()
+  const { pick, clear } = usePointing()
 
   const asked = params.get('view')
   const view: View = isView(asked) ? asked : 'decide'
@@ -170,6 +191,7 @@ function TripOptionsPage() {
       to: known('to'),
       way: params.get('way') ? Number(params.get('way')) : undefined,
       station: known('station'),
+      line: rideLines(trip).find(({ name }) => name === params.get('line'))?.name,
     }
   }, [trip, params])
   const phone = useIsMobile()
@@ -179,6 +201,7 @@ function TripOptionsPage() {
   const go = useCallback(
     (to: Go) => {
       setFocused(null)
+      clear()
       setPicking({ on: false, at: null })
       setScenario(null)
       setParams((before) => {
@@ -195,13 +218,38 @@ function TripOptionsPage() {
         if (tripId && to.things) next.set('things', '1')
         if (tripId && to.thing) next.set('thing', to.thing)
         if (tripId && to.comparison) next.set('comparison', to.comparison)
-        for (const key of ['from', 'to', 'way', 'station'] as const) {
+        if (tripId && to.bill) next.set('bill', to.bill)
+        for (const key of ['from', 'to', 'way', 'station', 'line'] as const) {
           const value = to.travel?.[key]
           if (tripId && value !== undefined) next.set(key, String(value))
         }
         return next
       })
     },
+    [setParams, clear],
+  )
+
+  /** The settings lie over whatever is open and leave it as it is. */
+  const setSettings = useCallback(
+    (tab: SettingsTab | null) =>
+      setParams((before) => {
+        const next = new URLSearchParams(before)
+        if (tab) next.set('settings', tab)
+        else next.delete('settings')
+        return next
+      }),
+    [setParams],
+  )
+
+  /** So does everything there is to read: `index` for all of it, or the one that is open. */
+  const setLibrary = useCallback(
+    (at: LibraryAt | 'index' | null) =>
+      setParams((before) => {
+        const next = new URLSearchParams(before)
+        if (at) next.set('library', at === 'index' ? at : libraryPath(at))
+        else next.delete('library')
+        return next
+      }),
     [setParams],
   )
 
@@ -263,7 +311,8 @@ function TripOptionsPage() {
     kept,
     edit,
     show: useCallback(
-      (at) =>
+      (at) => {
+        if (at.library) return setLibrary(at.library)
         go(
           at.things
             ? { view: 'days', things: true, thing: at.thing }
@@ -274,8 +323,9 @@ function TripOptionsPage() {
                 : at.day === undefined
                   ? { view: 'decide', decision: at.decision }
                   : { view: 'days', day: at.day },
-        ),
-      [go],
+        )
+      },
+      [go, setLibrary],
     ),
     updateRates: daily.load,
     open: useCallback((tripId) => go({ trip: tripId, view: 'decide' }), [go]),
@@ -290,8 +340,13 @@ function TripOptionsPage() {
     if (!trip || !now) return { lines: [], places: [], options: [], spots: [] }
     const picked: SpotPin[] = picking.at ? [{ id: 'picked', name: 'New place', at: picking.at, kind: 'picked' }] : []
     if (view === 'travel') {
-      const ends = endPins(trip, travel)
-      const near = showStations ? stationPins(trip, travel.from && tripPlaces(trip)[travel.from]?.area) : []
+      const ends = travel.line ? [] : endPins(trip, travel)
+      const stops = travel.line && rideLines(trip).find(({ name }) => name === travel.line)?.stops
+      const near = stops
+        ? stationPins(trip).filter(({ id: stop }) => stops.includes(stop))
+        : showStations
+          ? stationPins(trip, travel.from && tripPlaces(trip)[travel.from]?.area)
+          : []
       const taken = new Set(ends.map((pin) => pin.id))
       return {
         lines: travelLines(trip, travel),
@@ -324,17 +379,39 @@ function TripOptionsPage() {
       lines: only ? dayLines(trip, only) : tripLines(trip, now),
       places: options.length ? [] : placePins(trip, only ? [only] : now.days),
       options,
-      spots: [],
+      spots: only
+        ? [
+            ...dayStops(trip, only),
+            ...sightPins(
+              trip,
+              (only.plan?.journeys ?? []).map(({ journey }) => journey),
+            ),
+          ]
+        : [],
     }
   }, [trip, now, decision, rows, day, view, travel, area, showStations, focused, picking.at])
 
+  // The way that is picked in a day has its stations on the map, by the letters of its steps.
+  const pickedWay = view === 'days' ? picked?.mark.way : undefined
+  const spots = useMemo(() => {
+    if (!trip || pickedWay === undefined) return drawn.spots
+    const stops = [...stopPins(trip, pickedWay), ...sightPins(trip, [pickedWay])]
+    return [...drawn.spots.filter(({ id: spot }) => !stops.some((stop) => stop.id === spot)), ...stops]
+  }, [trip, pickedWay, drawn.spots])
+
+  const faint = view === 'decide' && drawn.options.length > 0 && !focused
+  const legend = useMemo(() => mapLegend({ ...drawn, spots }, faint), [drawn, spots, faint])
+
+  const bill = params.get('bill')
+  const settings = settingsTab(params.get('settings'))
+  const library = params.get('library')
   const planning = params.get('things') === '1'
   const comparison = trip?.comparisons.find(({ id: key }) => key === params.get('comparison'))
   const openThings = (thing: string | null = null) => go({ view: 'days', things: true, thing })
   const comparing = !!decision && (params.get('compare') === '1' || opensWide(decision))
   const frame = useMemo(() => {
-    const spots = drawn.spots.filter((pin) => pin.kind !== 'station')
-    if (trip && view === 'travel' && !travel.to) {
+    const spots = drawn.spots.filter((pin) => pin.kind !== 'station' && pin.kind !== 'sight')
+    if (trip && view === 'travel' && !travel.to && !travel.line) {
       // Everywhere it can go may be the whole country: start with what is within the hour.
       const near = destinations(trip, travel.from ?? '').filter(({ ways }) => ways[0].journey.minutes <= 60)
       const from = tripPlaces(trip)[travel.from ?? '']
@@ -349,21 +426,37 @@ function TripOptionsPage() {
         ]
     return boundsOf(points)
   }, [drawn, trip, view, travel])
-  const frameRef = useRef(frame)
+  // A row that was picked, or else everything that is drawn.
+  const target = useMemo(() => {
+    if (!picked) return { bounds: frame, maxZoom: 15 }
+    const { mark, onMap } = picked
+    if (onMap) return null
+    const along = drawn.lines.filter((line) => isMarked(mark, line)).flatMap(({ coordinates }) => coordinates)
+    if (!mark.at) return { bounds: boundsOf(along), maxZoom: 16 }
+    // Something seen from a train goes with the stretch of line that is nearest to it.
+    const near = along.length ? along.reduce((a, b) => (apart(b, mark.at!) < apart(a, mark.at!) ? b : a)) : mark.at
+    return { bounds: boundsOf([mark.at, near]), maxZoom: along.length ? 13 : 16 }
+  }, [picked, frame, drawn.lines])
+  const targetRef = useRef(target)
   useEffect(() => {
-    frameRef.current = frame
+    targetRef.current = target
   })
   const fit = useCallback(() => {
-    if (!frameRef.current) return
-    mapRef.current?.fitBounds(frameRef.current, {
-      padding: onPhone() ? { top: 70, left: 40, right: 40, bottom: window.innerHeight * 0.55 } : 80,
-      maxZoom: 15,
+    if (!targetRef.current?.bounds) return
+    mapRef.current?.fitBounds(targetRef.current.bounds, {
+      padding: onPhone() ? { top: 70, left: 40, right: 40, bottom: window.innerHeight * 0.62 } : 80,
+      maxZoom: targetRef.current.maxZoom,
     })
   }, [])
   // Frame what was opened, not every change to it: a choice should not move the map under the person.
   const frameKey = [
     ...[trip?.id, decision?.id, day],
-    ...(view === 'travel' ? [travel.from, travel.to, travel.way] : view === 'places' ? ['places', area] : []),
+    ...(view === 'travel'
+      ? [travel.from, travel.to, travel.way, travel.line]
+      : view === 'places'
+        ? ['places', area]
+        : []),
+    picked?.mark.key,
   ].join('|')
   useEffect(fit, [frameKey, fit])
 
@@ -387,9 +480,23 @@ function TripOptionsPage() {
     const [from, to] = turned ? [journey.to, journey.from] : [journey.from, journey.to]
     go({ view: 'travel', travel: { from, to, way: index } })
   }
+  const openStation = (station: string, onMap = false) => {
+    go({ view: 'travel', travel: { ...(view === 'travel' ? travel : {}), station } })
+    const place = trip && tripPlaces(trip)[station]
+    if (place) pick(placeMark(station, place), onMap)
+  }
+  const openLine = ({ way, part, day: of, id: line }: Line) => {
+    if (picking.on) return
+    if (of !== undefined) go({ view: 'days', day: of })
+    else if (way === undefined) return
+    // The way that is open has its steps in the list, and so has a day: find the row. Any other line opens its way.
+    else if (view === 'days' || line.startsWith('open')) pick(wayMark(way, part), true)
+    else openWay(way)
+  }
   const openSpot = (pin: SpotPin) => {
-    if (pin.kind === 'station')
-      go({ view: 'travel', travel: { ...(view === 'travel' ? travel : {}), station: pin.id } })
+    if (picking.on) return
+    if (pin.kind === 'station') openStation(pin.id, true)
+    else if (pin.kind === 'sight' || (view === 'places' && pin.kind === 'place')) pick(placeMark(pin.id, pin), true)
     else if (pin.kind !== 'picked' && trip) {
       const from =
         view === 'travel' ? travel.from : (decision && focusedPlace) || chosenPlace(trip, area) || travel.from
@@ -467,7 +574,17 @@ function TripOptionsPage() {
 
   const openDecision = (next: string) =>
     go({ view: 'decide', decision: next, compare: trip ? opensWindow(trip, next) : undefined })
-  const seeRates = () => go({ view: 'receipt', decision: null })
+  /** A figure at the top is the way into what it is made of. */
+  const opens = (part: View, toggleLabel: string) => ({
+    onToggle: () => go({ view: view === part ? 'decide' : part }),
+    pressed: view === part,
+    toggleLabel,
+  })
+  const openDay = (next: number) => go({ view: 'days', day: next })
+  const openOption = (next: string, option?: string) => {
+    go({ view: 'decide', decision: next })
+    if (option) setFocused(option)
+  }
   const deciding = (at: TripDecision, current: ResolvedTrip) => ({
     trip: trip!,
     now: current,
@@ -480,15 +597,8 @@ function TripOptionsPage() {
     onBack: () => go({ decision: null }),
     onTravel: (from: string, to: string) => go({ view: 'travel', travel: { from, to } }),
     onPlaces: (next: string) => go({ view: 'places', area: next }),
-    onRates: seeRates,
+    onRates: () => setSettings('currency'),
   })
-
-  const currency = trip && (
-    <div className="space-y-1.5">
-      <ShownIn trip={trip} edit={edit} />
-      <RatesUsed trip={trip} onRates={seeRates} />
-    </div>
-  )
 
   const open = trip && now && receipt && (
     <>
@@ -507,20 +617,26 @@ function TripOptionsPage() {
               size="sm"
               aria-label="The plan now"
               items={[
-                { label: 'Total', value: shown(trip, now.total), note: readAlso(trip, now.total) || undefined },
-                { label: 'Still to pay', value: shown(trip, now.remaining) },
+                {
+                  label: 'Total',
+                  value: shown(trip, now.total),
+                  note: readAlso(trip, now.total) || undefined,
+                  ...opens('receipt', 'Total: open the receipt'),
+                },
+                {
+                  label: 'Still to pay',
+                  value: shown(trip, now.remaining),
+                  ...opens('bookings', 'Still to pay: open what to book'),
+                },
                 {
                   label: 'A day',
                   value: shown(trip, receipt.perDay),
                   note: `${duration(now.travelMinutes)} travel`,
+                  ...opens('days', 'A day: open the days'),
                 },
               ]}
             />
           )}
-          <PartyControl trip={trip} party={now.party} edit={edit}>
-            {phone && currency}
-          </PartyControl>
-          {!phone && currency}
           {!decision &&
             view !== 'bookings' &&
             now.unused.map(({ decision: at, option, paid }) => (
@@ -539,6 +655,7 @@ function TripOptionsPage() {
           label="Parts of the trip"
           variant="underline"
           stretch
+          className="gap-0"
           value={view}
           options={VIEWS}
           onChange={(next) => go({ view: next })}
@@ -552,26 +669,40 @@ function TripOptionsPage() {
             onCompare={() => go({ decision: decision.id, compare: true })}
           />
         ) : (
-          <DecisionList trip={trip} now={now} onOpen={openDecision} onThings={openThings} edit={edit} />
+          <DecisionList
+            trip={trip}
+            now={now}
+            onOpen={openDecision}
+            onThings={openThings}
+            onLibrary={() => setLibrary('index')}
+            edit={edit}
+          />
         ))}
       {view === 'places' && (
         <PlacesPanel
           key={area}
           trip={trip}
+          now={now}
           area={area}
+          stay={chosenPlace(trip, area)}
           onArea={(next) => go({ view: 'places', area: next })}
-          onDecision={(next, option) => {
-            go({ view: 'decide', decision: next })
-            if (option) setFocused(option)
-          }}
-          onTravel={(from) => go({ view: 'travel', travel: { from } })}
+          onDecision={openOption}
+          onTravel={(from, to) => go({ view: 'travel', travel: { from, to } })}
+          onDay={openDay}
           onThings={openThings}
           picking={{ ...picking, set: (on) => setPicking({ on, at: null }) }}
           edit={edit}
         />
       )}
       {view === 'travel' && (
-        <TravelPanel trip={trip} at={travel} onAt={(at) => go({ view: 'travel', travel: at })} edit={edit} />
+        <TravelPanel
+          trip={trip}
+          at={travel}
+          onAt={(at) => go({ view: 'travel', travel: at })}
+          onStation={openStation}
+          onStay={openOption}
+          edit={edit}
+        />
       )}
       {(view === 'travel' || view === 'places') && tripStations(trip).length > 0 && (
         <SidebarSection>
@@ -580,6 +711,7 @@ function TripOptionsPage() {
       )}
       {view === 'bookings' && (
         <BookingsPanel
+          onDay={openDay}
           trip={trip}
           now={now}
           edit={edit}
@@ -594,6 +726,8 @@ function TripOptionsPage() {
           day={day}
           onDay={(next) => go({ day: next })}
           onThings={openThings}
+          onWay={openWay}
+          onDecision={openDecision}
           edit={edit}
         />
       )}
@@ -604,24 +738,17 @@ function TripOptionsPage() {
           scenario={scenario}
           onScenario={setScenario}
           onComparison={(next) => go({ view: 'plans', comparison: next })}
+          onDecision={openDecision}
           edit={edit}
         />
       )}
-      {view === 'receipt' && <ReceiptPanel trip={trip} now={now} receipt={receipt} daily={daily} edit={edit} />}
-      {!decision && (
-        <SidebarSection title="Take it with you">
-          <div className="flex flex-wrap gap-2">
-            <Button size="xs" variant="outline" onClick={() => run(exportPackage('zip'))}>
-              <Download aria-hidden /> Export package
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => run(exportPackage('json'))}>
-              <FileJson aria-hidden /> JSON only
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => run(sendToTrips())}>
-              <RouteIcon aria-hidden /> Send to Trips
-            </Button>
-          </div>
-        </SidebarSection>
+      {view === 'receipt' && (
+        <ReceiptPanel
+          {...{ trip, now, receipt, edit }}
+          onDecision={openDecision}
+          onDay={openDay}
+          onBill={() => go({ view: 'receipt', bill: 'kind' })}
+        />
       )}
     </>
   )
@@ -639,7 +766,7 @@ function TripOptionsPage() {
       className={MAP_SIDEBAR_CLASS}
       titleClassName="text-base"
       title={trip?.title ?? 'Trip options'}
-      subtitle={trip ? undefined : 'Compare what a trip still has to decide'}
+      subtitle={trip && now ? travelling(trip, now) : trip ? undefined : 'Compare what a trip still has to decide'}
       back={
         id && (
           <Button variant="ghost" size="icon-xs" aria-label="All trips" onClick={() => go({ trip: null })}>
@@ -649,9 +776,59 @@ function TripOptionsPage() {
       }
       actions={
         trip && (
-          <Button variant="ghost" size="icon-xs" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}>
-            <Undo2 />
-          </Button>
+          <>
+            <Button variant="ghost" size="icon-xs" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}>
+              <Undo2 />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Guides and options"
+              title="Guides and options"
+              onClick={() => setLibrary('index')}
+            >
+              <BookOpen />
+            </Button>
+            <ActionMenu
+              label="Take it with you"
+              width={272}
+              trigger={<Download aria-hidden />}
+              triggerTitle="Take it with you"
+              triggerClassName={buttonVariants({ variant: 'ghost', size: 'icon-xs' })}
+              items={[
+                {
+                  id: 'zip',
+                  label: 'Export package',
+                  description: 'The trip with its photos and pages, to open here again or pass on',
+                  icon: <Package />,
+                  onSelect: () => run(exportPackage('zip')),
+                },
+                {
+                  id: 'json',
+                  label: 'JSON only',
+                  description: 'Just the trip file',
+                  icon: <FileJson />,
+                  onSelect: () => run(exportPackage('json')),
+                },
+                {
+                  id: 'trips',
+                  label: 'Send to Trips',
+                  description: 'A day-by-day list to tick off',
+                  icon: <RouteIcon />,
+                  onSelect: () => run(sendToTrips()),
+                },
+              ]}
+            />
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Trip settings"
+              title="Trip settings"
+              onClick={() => setSettings('people')}
+            >
+              <Settings />
+            </Button>
+          </>
         )
       }
     >
@@ -696,7 +873,8 @@ function TripOptionsPage() {
         {trip && (
           <OptionsMap
             {...drawn}
-            faint={view === 'decide' && drawn.options.length > 0 && !focused}
+            spots={spots}
+            faint={faint}
             focused={focused}
             onOption={(option) => {
               if (view === 'decide') return setFocused(option)
@@ -704,18 +882,27 @@ function TripOptionsPage() {
               if (at) go({ view: 'decide', decision: at.id })
               setFocused(option)
             }}
-            onWay={openWay}
+            onLine={openLine}
             onSpot={openSpot}
-            onDay={(next) => go({ view: 'days', day: next })}
+            onPlace={(pin) => {
+              if (day === null) go({ view: 'days', day: pin.day })
+              pick(placeMark(pin.id, pin), true)
+            }}
           />
         )}
       </Map>
+      <TripLegend rows={legend} />
       {trip && now && decision && comparing && (
         <PanelDialog
           key={decision.id}
-          title={decision.title}
-          subtitle={whenOf(trip, decision)}
+          title={
+            <>
+              {decision.title}{' '}
+              <span className="ml-1 text-sm font-normal text-muted-foreground">{whenOf(trip, decision)}</span>
+            </>
+          }
           {...large}
+          contentProps={phone ? undefined : { style: { height: '92dvh', maxWidth: 'min(110rem, 96vw)' } }}
           onClose={() => go({ decision: opensWide(decision) ? null : decision.id })}
         >
           <DecisionPanel wide key={decision.id} {...deciding(decision, now)} />
@@ -734,10 +921,59 @@ function TripOptionsPage() {
             photos={photos}
             thing={params.get('thing')}
             onThing={openThings}
+            onDay={openDay}
+            onMap={(mark) => {
+              go({ view: 'days' })
+              pick(mark)
+            }}
             edit={edit}
             phone={phone}
           />
         </PanelDialog>
+      )}
+      {trip && now && receipt && bill && (
+        <PanelDialog
+          title="Whole bill"
+          subtitle={`${plural(now.party, 'person', 'people')}${
+            trip.checked ? `, prices seen ${shortDate(trip.checked)} for ${trip.party}` : ''
+          }`}
+          {...large}
+          onClose={() => go({ view: 'receipt' })}
+        >
+          <BillWindow
+            {...{ trip, now, receipt }}
+            by={bill === 'day' ? 'day' : 'kind'}
+            onBy={(by) => go({ view: 'receipt', bill: by })}
+            onDecision={openDecision}
+            onDay={openDay}
+          />
+        </PanelDialog>
+      )}
+      {trip && now && library !== null && (
+        <LibraryWindow
+          {...{ trip, now, photos, edit, phone }}
+          frame={large}
+          at={readLibraryPath(library)}
+          onAt={setLibrary}
+          onClose={() => setLibrary(null)}
+          onDay={openDay}
+          onMap={(mark) => {
+            go({ view: 'days' })
+            pick(mark)
+          }}
+          onTravel={(from, to) => go({ view: 'travel', travel: { from, to } })}
+          onPlaces={(next) => go({ view: 'places', area: next })}
+          onRates={() => setSettings('currency')}
+        />
+      )}
+      {trip && now && settings && (
+        <SettingsWindow
+          {...{ trip, daily, edit }}
+          party={now.party}
+          tab={settings}
+          onTab={setSettings}
+          onClose={() => setSettings(null)}
+        />
       )}
       {trip && comparison && (
         <PanelDialog
@@ -757,7 +993,9 @@ function TripOptionsPage() {
 export default function DevTripOptions() {
   return (
     <ToolState>
-      <TripOptionsPage />
+      <MarksProvider>
+        <TripOptionsPage />
+      </MarksProvider>
     </ToolState>
   )
 }

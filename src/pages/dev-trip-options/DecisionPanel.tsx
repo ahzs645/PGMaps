@@ -8,11 +8,13 @@ import { DisclosureCard } from '@/components/ui/disclosure'
 import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
 import { insetBox } from '@/components/ui/inset-box'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { shown } from '@/lib/tripOptions/currency'
 import { chooseOption, optionName, removeDecision, setStatus } from '@/lib/tripOptions/edits'
 import { shortDate } from '@/lib/tripOptions/format'
 import type { TripDecision, TripOptions } from '@/lib/tripOptions/model'
 import { areaOf, staysByReach, wantedPlaces, type StayReach } from '@/lib/tripOptions/places'
+import { setBookingNeeded } from '@/lib/tripOptions/receipt'
 import { unmetNeeds } from '@/lib/tripOptions/rules'
 import {
   decisionApplies,
@@ -34,7 +36,10 @@ import { OptionRow } from './OptionParts'
 import { FindingList } from './FindingList'
 import { PhotoStrip, type Photos } from './PhotoViews'
 import { PlaceBrowser } from './PlaceBrowser'
-import { groupRows, showsPlaces, type Sort } from './optionGroups'
+import { MixPicker, canMix } from './MixPicker'
+import { OptionChart, chartedNeed } from './OptionChart'
+import { KindSelect } from './KindSelect'
+import { factFilters, groupRows, missesOf, showsPlaces, type Sort } from './optionGroups'
 import { ExternalLinks, Money, YOU, plural, type Edit } from './shared'
 
 /**
@@ -84,9 +89,16 @@ export function DecisionPanel({
   const far = useMemo(() => staysByReach(trip, decision), [trip, decision])
   const area = decision.kind === 'stay' ? areaOf(trip, decision) : undefined
   const wanted = area ? wantedPlaces(trip, area) : []
+  const [kinds, setKinds] = useState<Record<string, string>>({})
+  const [view, setView] = useState<'list' | 'chart' | 'each'>('list')
+  const places = showsPlaces(decision)
+  // The window has room to choose by kind. A place browser brings its own.
+  const filters = useMemo(() => (wide && !places ? factFilters(decision.options) : []), [wide, places, decision])
   const visible = rows.filter(
     ({ option, chosen }) =>
-      chosen || ((showOut || marks?.[option.id] !== 'out') && (!fitting || !unmetNeeds(trip, decision, option).length)),
+      (chosen ||
+        ((showOut || marks?.[option.id] !== 'out') && (!fitting || !unmetNeeds(trip, decision, option).length))) &&
+      !missesOf(option, { kinds }).length,
   )
   const short = decision.needs ? rows.filter(({ option }) => unmetNeeds(trip, decision, option).length).length : 0
   const groups = groupRows(visible, sort, far)
@@ -143,7 +155,7 @@ export function DecisionPanel({
           <ExternalLinks links={decision.links} />
         </div>
       )}
-      {!!decision.deadlines?.length && (
+      {status !== 'skipped' && !!decision.deadlines?.length && (
         <ul className="space-y-0.5 text-xs">
           {decision.deadlines.map(({ date, label }) => (
             <li key={date + label}>
@@ -168,14 +180,24 @@ export function DecisionPanel({
       )}
       {alerts}
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant={status === 'settled' ? 'outline' : 'default'}
-          disabled={status === 'open' && !chosen}
-          onClick={() => void edit((t) => setStatus(t, decision.id, status === 'settled' ? 'open' : 'settled', YOU))}
-        >
-          {status === 'settled' ? 'Reopen' : 'Mark settled'}
-        </Button>
+        {status === 'skipped' ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void edit((t) => setBookingNeeded(t, decision.id, true, YOU))}
+          >
+            Restore to booking list
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant={status === 'settled' ? 'outline' : 'default'}
+            disabled={status === 'open' && !chosen}
+            onClick={() => void edit((t) => setStatus(t, decision.id, status === 'settled' ? 'open' : 'settled', YOU))}
+          >
+            {status === 'settled' ? 'Reopen' : 'Mark settled'}
+          </Button>
+        )}
         {chosen && status === 'open' && (
           <Button size="sm" variant="ghost" onClick={() => void edit((t) => chooseOption(t, decision.id, null, YOU))}>
             Clear choice
@@ -250,7 +272,60 @@ export function DecisionPanel({
     </SidebarSection>
   )
 
-  if (wide && showsPlaces(decision))
+  const charted = wide && !places ? chartedNeed(decision) : undefined
+  const mixed = wide && !places && canMix(decision, now.party)
+  const views = [
+    { value: 'list' as const, label: phone ? 'List' : 'Table' },
+    ...(charted ? [{ value: 'chart' as const, label: 'Chart' }] : []),
+    ...(mixed ? [{ value: 'each' as const, label: 'One for each of you' }] : []),
+  ]
+  const bar = (views.length > 1 || !!filters.length) && (
+    <div className="flex flex-wrap items-center gap-2">
+      {views.length > 1 && (
+        <SegmentedControl label="How to look at them" size="sm" value={view} onChange={setView} options={views} />
+      )}
+      {filters.map((filter) => (
+        <KindSelect
+          key={filter.label}
+          filter={filter}
+          value={kinds[filter.label] ?? ''}
+          onChange={(value) => setKinds({ ...kinds, [filter.label]: value })}
+        />
+      ))}
+      {Object.values(kinds).some(Boolean) && (
+        <Button size="xs" variant="ghost" onClick={() => setKinds({})}>
+          Clear
+        </Button>
+      )}
+    </div>
+  )
+  const picked = visible.find(({ option }) => option.id === focused)
+  const other =
+    view === 'chart' && charted ? (
+      <div className="space-y-4">
+        <OptionChart {...{ trip, decision, focused, onFocus }} need={charted} rows={visible} />
+        {picked && (
+          <OptionGroup {...{ trip, decision, photos, focused, onFocus, far, onTravel, edit }} rows={[picked]} />
+        )}
+      </div>
+    ) : view === 'each' && mixed ? (
+      <MixPicker
+        {...{ trip, decision, edit }}
+        rows={visible}
+        people={now.party}
+        onAdded={(id) => {
+          setKinds({})
+          setView('list')
+          onFocus(id)
+        }}
+      />
+    ) : null
+  const counted =
+    visible.length < rows.length
+      ? `${visible.length} of ${plural(rows.length, 'option')}`
+      : plural(rows.length, 'option')
+
+  if (wide && places)
     return (
       <PlaceBrowser
         trip={trip}
@@ -298,7 +373,7 @@ export function DecisionPanel({
         <div className="flex min-h-0 flex-col gap-3 p-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold">{plural(rows.length, 'option')}</h3>
+              <h3 className="text-sm font-semibold">{counted}</h3>
               <div className="flex flex-wrap items-center gap-4">
                 <ShownIn trip={trip} edit={edit} />
                 <span className="w-52">{order}</span>
@@ -306,16 +381,21 @@ export function DecisionPanel({
             </div>
             <RatesUsed trip={trip} onRates={onRates} />
           </div>
-          <CompareTable
-            trip={trip}
-            decision={decision}
-            rows={groups.flat()}
-            far={far}
-            focused={focused}
-            onFocus={onFocus}
-            onTravel={onTravel}
-            edit={edit}
-          />
+          {bar}
+          {other ? (
+            <div className="min-h-0 flex-1 overflow-y-auto">{other}</div>
+          ) : (
+            <CompareTable
+              trip={trip}
+              decision={decision}
+              rows={groups.flat()}
+              far={far}
+              focused={focused}
+              onFocus={onFocus}
+              onTravel={onTravel}
+              edit={edit}
+            />
+          )}
           <div className="flex max-h-[40%] flex-wrap gap-2 overflow-y-auto">{more}</div>
         </div>
       </div>
@@ -324,12 +404,11 @@ export function DecisionPanel({
   return (
     <>
       <SidebarSection>{about}</SidebarSection>
-      <SidebarSection title={plural(rows.length, 'option')} actions={order}>
+      <SidebarSection title={counted} actions={order}>
         <div className="space-y-3">
           {onCompare && rows.length > 2 && (
             <Button size="sm" variant="outline" className="w-full" onClick={onCompare}>
-              <Maximize2 aria-hidden />{' '}
-              {showsPlaces(decision) ? 'Look through them in a window' : 'Compare side by side'}
+              <Maximize2 aria-hidden /> {places ? 'Look through them in a window' : 'Compare side by side'}
             </Button>
           )}
           {wide && (
@@ -338,8 +417,9 @@ export function DecisionPanel({
               <RatesUsed trip={trip} onRates={onRates} />
             </div>
           )}
+          {bar}
           {needs}
-          {cards}
+          {other ?? cards}
           {more}
         </div>
       </SidebarSection>
@@ -413,6 +493,7 @@ function OptionGroup({
             </Badge>
           )}
         </div>
+        {option.ifYouHave && <p className="text-xs font-medium">Only if you have {option.ifYouHave}</p>}
         {option.summary && <p className="text-xs leading-5 text-muted-foreground">{option.summary}</p>}
         <ul className="divide-y">
           {shown.map((row) => (

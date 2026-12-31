@@ -2,7 +2,16 @@
  * Where a trip goes and how to get about: its places by area, which of them people want to go to, every way between two
  * of them, and so how well each stay sits. Pure and DOM-free.
  */
-import type { JourneyStep, LngLat, TripDecision, TripJourney, TripOption, TripOptions, TripPlace } from './model'
+import type {
+  JourneyStep,
+  LngLat,
+  TripDecision,
+  TripJourney,
+  TripOption,
+  TripOptions,
+  TripPlace,
+  Vehicle,
+} from './model'
 
 /** Remembers a result for one trip. An edit makes a new trip, so nothing here goes stale. */
 function once<T>(work: (trip: TripOptions) => T): (trip: TripOptions) => T {
@@ -181,6 +190,42 @@ export const tripStations = once((trip): Station[] => {
   )
 })
 
+export interface RideLine {
+  name: string
+  colour?: string
+  vehicle?: Vehicle
+  /** The stations this trip uses on it, from one end to the other. */
+  stops: string[]
+}
+/** The lines the trip's journeys ride, in the order they come up. */
+export const rideLines = once((trip): RideLine[] => {
+  const places = tripPlaces(trip)
+  const lines = new Map<string, RideLine>()
+  for (const { steps } of tripJourneys(trip))
+    for (const { mode, line, colour, vehicle, from, to } of steps) {
+      if (mode !== 'ride' || !line) continue
+      const known = lines.get(line) ?? { name: line, colour, vehicle, stops: [] }
+      lines.set(line, known)
+      for (const stop of [from, to])
+        if (stop && Object.hasOwn(places, stop) && !known.stops.includes(stop)) known.stops.push(stop)
+    }
+  // The two farthest apart are its ends, near enough, and the others lie by how far along they are.
+  for (const line of lines.values()) {
+    let ends: [LngLat, LngLat] | undefined
+    let most = 0
+    for (const a of line.stops)
+      for (const b of line.stops) {
+        const km = kmBetween(places[a].at, places[b].at)
+        if (km > most) [most, ends] = [km, [places[a].at, places[b].at]]
+      }
+    if (!ends) continue
+    const [[ax, ay], [bx, by]] = ends
+    const along = (id: string) => (places[id].at[0] - ax) * (bx - ax) + (places[id].at[1] - ay) * (by - ay)
+    line.stops.sort((a, b) => along(a) - along(b))
+  }
+  return [...lines.values()]
+})
+
 // --- How far things are --------------------------------------------------------------------------
 
 const ROUNDABOUT = 1.3
@@ -310,21 +355,42 @@ export function staysByReach(trip: TripOptions, decision: TripDecision): Map<str
 }
 
 const NEARBY_MINUTES = 15
-/** The stays being weighed and the places a walk away from a point, closest first. */
-export function nearby(trip: TripOptions, at: LngLat) {
-  const close = (things: { name: string; at?: LngLat }[]) => {
-    const found = new Map<string, number>()
-    for (const { name, at: there } of things) {
-      const minutes = there ? walkMinutes(kmBetween(at, there)) : Infinity
-      if (minutes <= NEARBY_MINUTES) found.set(name, Math.min(minutes, found.get(name) ?? Infinity))
+export interface Near {
+  /** Of its place, or of its option for a stay. */
+  id: string
+  /** The decision a stay is an option of. */
+  decision?: string
+  name: string
+  at: LngLat
+  minutes: number
+}
+/** The stays being weighed and the places a walk away from a point, closest first and each name once. */
+export function nearby(trip: TripOptions, at: LngLat): { stays: Near[]; places: Near[] } {
+  const close = (things: (Omit<Near, 'minutes' | 'at'> & { at?: LngLat })[]) => {
+    const found = new Map<string, Near>()
+    for (const thing of things) {
+      const minutes = thing.at ? walkMinutes(kmBetween(at, thing.at)) : Infinity
+      if (thing.at && minutes <= NEARBY_MINUTES && minutes < (found.get(thing.name)?.minutes ?? Infinity))
+        found.set(thing.name, { ...thing, at: thing.at, minutes })
     }
-    return [...found].map(([name, minutes]) => ({ name, minutes })).sort((a, b) => a.minutes - b.minutes)
+    return [...found.values()].sort((a, b) => a.minutes - b.minutes)
   }
   const stays = [...trip.decisions, ...trip.work.decisions].flatMap((decision) =>
-    decision.kind === 'stay' ? [...decision.options, ...(trip.work.options[decision.id] ?? [])] : [],
+    decision.kind === 'stay'
+      ? [...decision.options, ...(trip.work.options[decision.id] ?? [])].map((option) => ({
+          id: option.id,
+          decision: decision.id,
+          name: option.title,
+          at: option.at,
+        }))
+      : [],
   )
   return {
-    stays: close(stays.map(({ title, at: there }) => ({ name: title, at: there }))),
-    places: close(Object.values(tripPlaces(trip)).filter(({ kind }) => kind !== 'stay' && !isStop(kind))),
+    stays: close(stays),
+    places: close(
+      Object.entries(tripPlaces(trip))
+        .filter(([, { kind }]) => kind !== 'stay' && !isStop(kind))
+        .map(([id, { name, at: there }]) => ({ id, name, at: there })),
+    ),
   }
 }
