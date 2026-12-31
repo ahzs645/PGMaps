@@ -1,0 +1,27 @@
+# EXAMPLE ONLY. Do not deploy until a separate private bucket and publication manifest are authorized.
+name = "pgmaps-mining-gateway-example"
+main = "budget-gateway.mjs"
+compatibility_date = "2026-12-30"
+workers_dev = false
+[vars]
+MONTHLY_READS = "1000000"
+DAILY_READS = "40000"
+MONTHLY_BYTES = "50000000000"
+BULK_READS = "100000"
+BULK_BYTES = "15000000000"
+RELEASE_ID = "none"
+ASSETS_JSON = "{}"
+# This example has no authorized assets and returns 404 for every data URL.
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "replace-with-private-approved-release-bucket"
+[[durable_objects.bindings]]
+name = "MINING_BUDGET"
+class_name = "MiningBudget"
+[[durable_objects.bindings]]
+name = "READ_BUDGET"
+class_name = "ReadBudget"
+script_name = "pgmaps-data"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MiningBudget"]
