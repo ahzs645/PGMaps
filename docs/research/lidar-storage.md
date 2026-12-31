@@ -86,6 +86,8 @@ The importer limits an index to 16 MiB and 4,096 entries. It reads one active cl
 
 For an indexed stream, failed ranges stop the read. The adapter disables the loader's full-download fallback for checked readers. Test a server that stops returning HTTP 206 after the header as well as one that refuses the first range.
 
+The Rust writer can split the COPC hierarchy into many small pages at the end of a block. When the decoder asks for a page within the final 64 KiB and beyond the initial 64 KiB, the importer reads from that position to the end once. Later requests inside that range get independent copies so a worker can take ownership of a page. The same HTTP 206 and length checks apply to this combined read.
+
 PDAL and the Rust writer can encode the same survey as WKT1 `COMPD_CS` or WKT2 `COMPOUNDCRS`. For supported projected systems the index, LAS inspector and point renderer share the horizontal EPSG lookup. The renderer uses the PGMaps projection definition for the map and keeps the original WKT for vertical units. Check both the loaded count and the location in the browser. A correct header alone cannot verify placement.
 
 ### Full-sheet check
@@ -104,6 +106,13 @@ Two new full runs on the same four-CPU machine used the same source SHA-256, 500
 | copc_converter 0.18.1 | 645,665,726 | 181.7 s |
 
 For a downstream check, a 100 m square from 511600 E, 5971650 N to 511700 E, 5971750 N (EPSG:3157) returned the same 566,934 points including 11,585 ground returns. Sorting by `original_row` before writing the plot made the Rust `rs_trees` results directly comparable. Both writers gave byte-identical treetop CSVs for `faib_lmf`, `dalponte2016` and `silva2016` (151 candidates each). Within each crown method the label files also matched. The methods assigned 401,845 and 449,442 returns respectively. This tests data preservation. Field validation is a separate question.
+
+I served each index and its blocks from a separate local HTTPS origin with CORS and HTTP 206 enabled. In the compiled viewer at 1,550 × 1,000 pixels, I opened the largest block at 511500 E, 5971500 N (11,934,776 returns) with the default camera and recorded the initial view. Reading the index alone requested no point data. The counts below include header checks and exclude the index.
+
+- PDAL displayed 576,069 points and requested 5,297,648 of 96,780,039 bytes. Combining the last hierarchy pages reduced the range requests from eight to six.
+- Rust displayed 581,731 points and requested 5,889,398 of 95,282,006 bytes. Combining the last hierarchy pages reduced the range requests from 122 to nine.
+
+For each writer the displayed count and total bytes stayed the same before and after combining pages. The writers organise the same returns into different nodes. Expect the display count and requested bytes to vary with the view.
 
 ### Rust processing already in PGMaps
 

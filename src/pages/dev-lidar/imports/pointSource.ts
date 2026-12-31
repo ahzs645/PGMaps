@@ -15,6 +15,16 @@ function horizontalProjection(wkt: string) {
 
 /** copc.js asks for a 64 KiB prefix even when the file itself is smaller. */
 export function copcGetter(source: LasSlices, signal: AbortSignal) {
+  // The Rust writer puts many tiny hierarchy pages together at the end. Keep one bounded
+  // read per active source, beyond the prefix. Return copies so a worker can transfer them.
+  const windowBytes = 64 * 1024
+  let tail: { start: number; bytes: Promise<ArrayBuffer> } | undefined
+  async function read(start: number, stop: number) {
+    const bytes = await source.slice(start, stop).arrayBuffer()
+    signal.throwIfAborted()
+    if (bytes.byteLength !== stop - start) throw Error('Truncated COPC byte range.')
+    return bytes
+  }
   return async (start: number, end: number) => {
     signal.throwIfAborted()
     if (
@@ -28,10 +38,14 @@ export function copcGetter(source: LasSlices, signal: AbortSignal) {
       throw Error('Invalid or oversized COPC byte range.')
     const stop = Math.min(end, source.size)
     if (stop === start) return new Uint8Array()
-    const bytes = await source.slice(start, stop).arrayBuffer()
-    signal.throwIfAborted()
-    if (bytes.byteLength !== stop - start) throw Error('Truncated COPC byte range.')
-    return new Uint8Array(bytes)
+    if (!tail && start >= windowBytes && source.size - start <= windowBytes)
+      tail = { start, bytes: read(start, source.size) }
+    if (tail && start >= tail.start) {
+      const bytes = await tail.bytes
+      signal.throwIfAborted()
+      return new Uint8Array(bytes.slice(start - tail.start, stop - tail.start))
+    }
+    return new Uint8Array(await read(start, stop))
   }
 }
 

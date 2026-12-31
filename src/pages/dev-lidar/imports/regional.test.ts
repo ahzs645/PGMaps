@@ -142,6 +142,33 @@ it('refuses whole file, incorrect size, truncated and oversized responses and un
   await expect(getter(0, 17 * 1024 ** 2)).rejects.toThrow(/oversized/)
   await expect(getter(-1, 1)).rejects.toThrow()
 })
+it('reads the short hierarchy pages at the end of a Rust block in one bounded request', async () => {
+  const size = 200000
+  const content = Uint8Array.from({ length: size }, (_, i) => i % 251)
+  const source = file(west, content)
+  const reads = vi.spyOn(source, 'slice')
+  const controller = new AbortController()
+  const get = copcGetter(source, controller.signal)
+  const start = size - 23036
+  const [header, page] = await Promise.all([get(start, start + 60), get(start + 60, start + 92)])
+  expect(header).toEqual(content.slice(start, start + 60))
+  expect(page).toEqual(content.slice(start + 60, start + 92))
+  // The decoder may transfer a page to a worker. Another read must still work.
+  structuredClone(page, { transfer: [page.buffer] })
+  expect(await get(start + 60, start + 92)).toEqual(content.slice(start + 60, start + 92))
+  expect(await get(size - 32, size)).toEqual(content.slice(-32))
+  expect(reads.mock.calls).toEqual([[start, size]])
+  expect(await get(70000, 70032)).toEqual(content.slice(70000, 70032))
+  expect(reads.mock.calls.at(-1)).toEqual([70000, 70032])
+  controller.abort()
+  await expect(get(start, start + 60)).rejects.toThrow()
+})
+
+it('rejects a short combined range even if it contains the first page', async () => {
+  const get = copcGetter({ size: 200000, slice: () => ({ arrayBuffer: async () => new ArrayBuffer(60) }) }, signal)
+  await expect(get(190000, 190060)).rejects.toThrow(/Truncated/)
+})
+
 it('keeps a loaded index across failures and aborts a pending replacement without firing its callback', async () => {
   let pending: AbortSignal | undefined
   const registry = testRegistry({
