@@ -51,7 +51,7 @@ A two-core integration test used controlled predictions to exercise both codecs,
 
 ## Interactive COPC exports
 
-Install PDAL with readers.las and writers.copc for this option. Existing builds have no PDAL requirement. Append the following options to the [regional command](lidar-faib-regional.md).
+For indexed derivatives choose PDAL with `readers.las` and `writers.copc` (the default), or install the optional [Rust copc_converter](https://crates.io/crates/copc_converter) with `cargo install copc_converter --version 0.18.1 --locked`. Only the chosen writer is required. Both use the same Python staging and verification. Ordinary builds need neither executable. Append the following options to the [regional command](lidar-faib-regional.md).
 
 ```sh
 --copc --copc-block-size 500 --copc-scratch "$SCRATCH"
@@ -68,17 +68,58 @@ python scripts/lidar/regional_copc.py "$STUDY" "$NEW_WINDOW.copc.laz" \
   --bounds 511700 5972150 511950 5972400
 ```
 
-Use --pdal to select an executable and --expected to verify a known source SHA-256. In PGMaps, open the LiDAR importer and select a .copc.laz file, or use its HTTPS URL from a host supporting range requests and CORS. The sidecar is for provenance. Local files work without hosting or uploading the data.
+Add `--copc-writer rust` to either the regional or standalone command for the Rust writer. Use `--pdal` or `--copc-converter` for an executable outside PATH. Use `--expected` with the standalone command to verify a known source SHA-256 before staging. Both writers support georeferenced point formats 6, 7 and 8 with space for a new unsigned 32-bit `original_row` field. Preserve the original sheet and check that the source CRS is projected in metres before choosing the block width.
 
 The exporter assigns an original row ID before cropping or partitioning. Use the pair of source SHA-256 and zero-based original_row to join to tree predictions. The COPC sequence changes during indexing. The exporter checks every record against the numbered LAS by source row, checks coordinate scales, offsets and CRS, and performs a real spatial query in each output. It rejects a pre-existing destination and publishes the block directory only after all records are verified.
 
 Allow scratch space for a numbered LAS for one source sheet, about 2.88 GB for the 84,608,005-return format 6 study source. PDAL memory also depends on point density. A single-file conversion of the entire sheet exceeded a roughly 4.8 GB process address-space limit on the test host. The default regional block width is 500 m. Use smaller blocks if dense areas need more memory.
+
+### Open an index in PGMaps
+
+1. Open [Import & data](/dev/lidar/data/) and choose **Regional COPC → Choose COPC folder**. Select the directory containing `index.json`. The top index owns the relative paths, including any nested sheet folders. A single sheet also works by selecting its index and matching blocks together. To try the interface without research data use `tests/fixtures/regional-copc/`, a synthetic two-block survey.
+2. Alternatively enter an HTTPS URL ending in `index.json` or `blocks-index.json` and click **Connect stream**. The host must allow cross-origin reads, respond with HTTP 206 to byte-range requests and expose `Content-Range` to the browser. Keep blocks under the index directory. Requests omit cookies, reject redirects and leave query parameters on the index request only. The older [PDAL index](lidar-storage/blocks-index.json) describes the layout, but requires its matching point files.
+3. Select a grid cell or choose **COPC block**. Missing local files appear grey. The largest available block is selected initially. Reading the index opens no point files. Click **Stream selected block** to check the file size, COPC header, count, EPSG codes, bounds and row field before streaming. Use **Fit index** to see the full grid again. **Close index** releases the selection.
+
+The importer limits an index to 16 MiB and 4,096 entries. It reads one active cloud, with a display budget of 750,000 points and individual range reads capped at 16 MiB. A Vite adapter in both builds passes local slices and checked HTTP ranges through the pinned `maplibre-gl-lidar` loader to copc.js. Keep the local and remote browser tests when updating that dependency. The viewer checks metadata. Full-file hash and record verification happen during offline conversion.
 
 ### Full-sheet check
 
 I converted the entire 093G086444 source into 14 blocks of 500 m in 229 seconds, including staging, conversion and verification. The set retained all 84,608,005 original returns. Its COPC files totaled 673,256,239 bytes compared with the original 550,572,701 bytes. This increase includes the extra row ID and spatial indexing. Keep derivatives only where repeated local access warrants the space.
 
 The browser importer accepted the COPC headers and EPSG 3157 for all 14 files and for an independent 250 m square containing 2,834,751 returns. The export checks included a spatial lookup per file. Browser checks covered import classification and size limits. Remote range serving and sustained 3D rendering were outside this run.
+
+### PDAL and Rust comparison, 31 December 2026
+
+Two new full runs on the same four-CPU machine used the same source SHA-256, 500 m grid and record checks. Each produced 14 COPCs and preserved 84,608,005 returns, including the same class counts and original row identities. Sizes exclude JSON. Times include staging and verification and are single observations under shared load.
+
+| Writer                |  COPC bytes | Elapsed |
+| --------------------- | ----------: | ------: |
+| PDAL 2.10.2           | 673,256,291 | 347.6 s |
+| copc_converter 0.18.1 | 645,665,726 | 181.7 s |
+
+For a downstream check, a 100 m square from 511600 E, 5971650 N to 511700 E, 5971750 N (EPSG:3157) returned the same 566,934 points including 11,585 ground returns. Sorting by `original_row` before writing the plot made the Rust `rs_trees` results directly comparable. Both writers gave byte-identical treetop CSVs for `faib_lmf`, `dalponte2016` and `silva2016` (151 candidates each). Within each crown method the label files also matched. The methods assigned 401,845 and 449,442 returns respectively. This tests data preservation. Field validation is a separate question.
+
+### Rust processing already in PGMaps
+
+- [rs_tile](../../scripts/lidar/speed/rs_tile/src/main.rs) decompresses LAZ chunks with laz-rs and builds a buffered ground TIN with Spade and Rayon. It writes bare earth, canopy heights and optional forest metrics. Its optional GPU path is separate from the CPU check below.
+- [rs_trees](../../scripts/lidar/tree-benchmark/rs_trees/src/main.rs) computes treetop and crown candidates on plots. [forest-inventory-rs](../../scripts/lidar/forest-inventory-rs/) contains the forest inventory implementation. For local LidarBC folders the existing [Canopy from your tiles](/dev/lidar/tiles/) page offers the browser workflow.
+- The [published analysis](../lidar-viewer.md#actual-reference-engine-executions) already runs GeoLibre/Whitebox through WASI, including slope and hillshade. Use the original projected DEM for derivatives. Fill a separate copy for D8 drainage and check masks and outlets. Roofer remains the source of the Buildings geometry.
+
+To compare the Rust terrain against the [published 093G086444 grid](../lidar-viewer.md#terrain-surface-and-height), run in the repository root with the original source LAZ and a new output directory.
+
+```sh
+cargo run --release --locked --manifest-path scripts/lidar/speed/rs_tile/Cargo.toml -- \
+  "$STUDY" "$OUTPUT" --grid 511498,5972415,1648,1396 --threads 3
+```
+
+Read `bem.f32` and `chm.f32` as row-major float32, north first. Keep finite cells common to both grids for the absolute differences. Count the one-sided gaps separately.
+
+| Compared to published product | Common cells | Median absolute difference | 95th percentile | Rust only | Published only |
+| ----------------------------- | -----------: | -------------------------: | --------------: | --------: | -------------: |
+| Ground elevation              |    2,277,097 |                    0.025 m |         0.156 m |     6,731 |          2,783 |
+| Surface height above ground   |    2,279,726 |                    0.040 m |         0.265 m |     5,579 |            154 |
+
+The methods answer slightly different questions. The published terrain averages ground returns within cells and bounds interpolation by support distance and triangle edges. The Rust terrain evaluates a return-based TIN at cell centres and normalises each return before taking the maximum height. The differences measure agreement between methods. The confidence layer continues to describe the published ground grid.
 
 ## Regression checks
 
@@ -88,9 +129,11 @@ The SHA-256 of the JSON file written by `benchmark_inventory_ids.mjs` for these 
 
 ```sh
 npm test -- src/pages/dev-lidar
+npx playwright test tests/e2e/lidar-workflows.spec.ts --workers=1
+python -m unittest discover -s scripts/lidar -p test_ground_confidence.py
 python -m unittest discover -s scripts/lidar -p test_inventory_storage.py
 python -m unittest discover -s scripts/lidar -p test_full_pointgroup.py
 python -m unittest discover -s scripts/lidar -p test_cuda_workers.py
 ```
 
-The COPC integration test runs when PDAL is on PATH. PointGroup tests require PyTorch. Production GPU inference, public hosting and asset deployment are separate operations.
+Each COPC integration test runs when its writer is on PATH. Browser checks need the local analysis products. Set `PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH` to a Chromium build with the WebMCP DevTools domain to include native tool checks. PointGroup tests require PyTorch. Production GPU inference, public hosting and asset deployment are separate operations.

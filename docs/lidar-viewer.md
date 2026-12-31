@@ -94,6 +94,24 @@ slope through nearest-value interpolation. The ground-support-distance layer
 makes the distance to actual ground returns visible; it is not a vertical error
 estimate. No independent vertical accuracy assessment was supplied.
 
+Open **Data → Terrain confidence** on the [Buildings map](/dev/lidar/buildings/).
+**Map ground classes** shows how the terrain was supported at each location.
+The 2,285,436 observed cells in 093G086444 break down as follows.
+
+| Code | Ground support                                | 1 m cells |  Share |
+| ---- | --------------------------------------------- | --------: | -----: |
+| 1    | Measured, with a ground return in the cell    | 1,446,262 | 63.28% |
+| 2    | Interpolated from nearby ground               |   833,618 | 36.48% |
+| 3    | Missing terrain inside the observed footprint |     5,556 |  0.24% |
+
+Zero in `ground-confidence.tif` marks no data outside the observed footprint.
+The nominal 3 m Web Mercator preview uses nearest-neighbour sampling and can
+miss small gaps. Click the map for the original class or choose **Support
+distance** and click for metres to the nearest ground cell. Each inspection
+checks the GeoTIFF against the published checksum and samples the projected
+1 m grid. Zero distance means the cell contains a ground return. Use the
+class raster to preserve missing terrain when calculating slopes or drainage.
+
 DSM: maximum valid return elevation per 1 m cell. The canopy-height proxy is
 `max(DSM - DTM, 0)` on supported cells, with values >80 m excluded. Because
 vegetation is unclassified, structures can remain in this elevated-surface
@@ -149,6 +167,55 @@ in UTM coordinates (`right_angles`, tolerance 1 m). The regularized GeoJSON is a
 separate download. Cartographic regularization does not validate building use or
 make candidate boundaries survey-grade.
 
+### Export to Blender and preview 3D Tiles
+
+In [Buildings](/dev/lidar/buildings/), select a patch, then use **Analyze →
+3D models → Blender export**. Choose the selected patch or all 178, then
+**Download GLB**. In Blender choose **File → Import → glTF 2.0**. The worker
+checks the pinned Roofer CityJSON sequence against its SHA-256 before decoding
+LoD2.2 solids. The full scene has 537 mesh parts and 19,120 triangles.
+Roof, wall and ground groups keep their materials and patch identifiers.
+These candidates remain unverified even when exported. The review ledger
+is separate.
+
+The local origin for every download is 512,300 m east and 5,971,700 m north
+in NAD83(CSRS) / UTM zone 10N (EPSG:3157), at 750 m CGVD2013 (EPSG:6647).
+The glTF root and parent node store the origin and provenance in `extras`.
+After Blender's default axis conversion add that origin to X, Y and Z in
+metres to recover projected positions. Imports from this sheet align without
+moving them or placing float32 vertices millions of metres from the origin.
+
+**Preview 3D Tiles** groups whole patches by their centres into 250 m cells.
+The pilot has one level and 15 GLB files. The existing deck.gl overlay reads
+the visible tiles from memory. Switch back to the selected mesh at any time.
+**Download tiles ZIP** includes the 3D Tiles 1.1 `tileset.json` and all its
+relative GLBs. Keep them together. The transform locates the scene on Earth,
+with each patch's modelled ground at zero for a flat map. Raised terrain
+pauses this preview. Use the Blender export for original relative heights
+and the documented CGVD2013 origin.
+
+### Survey inspection and browser assistants
+
+Choose **Data → Survey inspection** on a published analysis, or open a source
+in [Import & data](/dev/lidar/data/). The **Processing goal** selector gives
+the same checks and steps as the optional WebMCP tools. No assistant is
+required. The survey reports available point counts, complete class totals,
+coordinate references, acquisition date and ground evidence. Missing fields
+remain unknown. A thinned display cannot establish class proportions.
+
+On browsers with WebMCP, `inspect_lidar_survey` takes no arguments and
+`recommend_lidar_processing` takes one `goal` from `terrain`, `canopy`,
+`buildings` or `streaming`. Both read existing metadata. Neither starts
+processing, reads point records or sends a file. The published sample is
+available on its analysis pages. Imported data requires **Allow WebMCP survey
+inspection** for the current selection. Changing the selection or leaving the
+panel ends that permission. Paths, URLs, file names, WKT and coordinates
+are excluded. A source SHA-256 can identify a known survey.
+
+See [regional streaming and the Rust tools](research/lidar-storage.md#interactive-copc-exports)
+for folder import, HTTPS requirements, verified COPC creation and comparisons
+with the existing Rust terrain and tree implementations.
+
 ### Actual reference-engine executions
 
 `geolibre-wasm==1.7.1` uses the GeoLibre/Whitebox WASI engine through Wasmtime.
@@ -186,6 +253,8 @@ Create a Python environment and install `scripts/lidar/requirements.txt`, then:
 python scripts/lidar/run.py --source /absolute/path/to/source.laz
 python scripts/lidar/validate.py --analysis public/data/lidar-analysis/bc-093g086
 python scripts/lidar/test_processing.py
+python -m unittest discover -s scripts/lidar -p test_ground_confidence.py
+python -m unittest discover -s scripts/lidar -p test_inventory_storage.py
 npm run lidar:preview:build
 ```
 

@@ -1,4 +1,6 @@
 import type { FeatureCollection } from 'geojson'
+import type { SurveyReview } from '../survey'
+import type { LasSlices } from '@/lib/lidar/lasInspect'
 // A session is only accepted while its saved project (base64 of every original file) fits LIMITS.project,
 // so anything that loads can also be saved and restored. 71 MiB of bytes is ~94.7 MiB of base64.
 export const LIMITS = {
@@ -54,6 +56,12 @@ export interface PointSource {
   file?: File
   url?: string
   pointCount?: number
+  /** Bounded metadata about the source, never a histogram of the preview. */
+  survey?: SurveyReview
+  /** Session-only association for an indexed point source. */
+  regionalBlock?: string
+  /** The header and the viewer use the same range checks, with separate cancellation lifetimes. */
+  remoteSlices?: (signal: AbortSignal) => LasSlices
 }
 export interface ImportSession {
   layers: ImportedLayer[]

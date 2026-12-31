@@ -11,6 +11,7 @@ import { isForestMode } from './forestry'
 import { isSpeciesMode } from './species'
 
 import type { WorkflowPanelProps } from './WorkflowPanel'
+import { SelectedRoofSwitch } from './buildings/RoofExports'
 import { DEFAULT_LOCALE } from '@/lib/format'
 export function ScreeningPanel({ props, choose }: { props: WorkflowPanelProps; choose: (id: string) => void }) {
   const { data, options, features, selected, model } = props
@@ -168,11 +169,7 @@ export function ScreeningPanel({ props, choose }: { props: WorkflowPanelProps; c
                     original cropped points. {data.models.records.filter((r) => r.success).length}/{models.length}{' '}
                     engine successes; {models.filter((r) => r.closed_edge_incidence).length} pass closed-edge incidence.
                   </p>
-                  <CheckboxField
-                    label="Show selected LoD2.2 mesh"
-                    checked={props.meshVisible}
-                    onCheckedChange={props.onMeshVisible}
-                  />
+                  <SelectedRoofSwitch props={props} />
                   <Button size="sm" variant="outline" onClick={props.onPoints}>
                     Compare original 3D points
                   </Button>

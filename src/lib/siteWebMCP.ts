@@ -14,6 +14,15 @@ export interface MapExperience {
 
 export const MAP_EXPERIENCES: MapExperience[] = [
   {
+    id: 'lidar',
+    title: 'LiDAR survey tools',
+    description:
+      'Inspect the Prince George survey, check terrain confidence and explore building candidates. Import & data opens local clouds and regional indexes.',
+    path: '/dev/lidar/',
+    stage: 'lab',
+    tags: ['lidar', 'survey', 'point cloud', 'COPC', 'PDAL', 'terrain', '3D Tiles', 'GLB', 'buildings'],
+  },
+  {
     id: 'bc-air-quality',
     title: 'B.C. air quality',
     description:

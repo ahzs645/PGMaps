@@ -16,6 +16,9 @@ import { DEFAULT_LOCALE } from '@/lib/format'
 import { carryWithMap } from '@/lib/mapHtml/carried'
 import { controlCanvas, controlClouds, importedGrid } from '../carried'
 import { Notification } from '@/components/ui/notification'
+import { MapFillLayer } from '@/components/ui/map-layers'
+import { orderControlStreaming } from '../pointStreamingOrder'
+import type { RegionView } from '../state/web/regional'
 const EMPTY = { type: 'FeatureCollection' as const, features: [] }
 const colour = (value: string) => {
   let hash = 0
@@ -24,6 +27,10 @@ const colour = (value: string) => {
 }
 interface Props {
   session: ImportSession
+  region: RegionView | null
+  fitRegion: number
+  onBlock: (id: string) => void
+  onRegionVisible: (visible: boolean) => void
   basemap: Basemap
   fit: number
   selected: string
@@ -276,6 +283,12 @@ export function ImportMap(props: Props) {
     const bounds = unionBounds(latest.current.session.layers.filter((l) => l.visible).map((l) => l.bounds))
     if (bounds) m.fitBounds(bounds, { padding: 45, maxZoom: 20, duration: 0 })
   }, [ready, props.fit])
+  const extent = props.region?.region.extent
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m || !extent) return
+    m.fitBounds(extent, { padding: 48, maxZoom: 18, duration: 0 })
+  }, [ready, extent, props.fitRegion])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -307,6 +320,7 @@ export function ImportMap(props: Props) {
     m.addControl(control, 'top-left')
     hideNativeLoadSection(m.getContainer())
     pointControl.current = control
+    control.on('statechange', () => orderControlStreaming(control))
     control.on('loaderror', (event) => {
       if (active) latest.current.onPointStatus(errorText(event.error ?? 'Point-cloud load failed'))
     })
@@ -327,13 +341,14 @@ export function ImportMap(props: Props) {
     })
     // Reload only when the point source identity changes, not on every session update.
     const point = latest.current.session.point
+    const reads = new AbortController()
     latest.current.onPointStatus(
       point
         ? 'Loading ' + point.name + '…'
         : 'Choose a point cloud or the BC sample stream. GeoLibre styling and cross-sections are in the map control.',
     )
     if (point)
-      loadPointSource(control, point)
+      loadPointSource(control, point, reads.signal)
         .then((info) => {
           if (active) {
             const fields = Object.keys(control.getPointCloudData(info.id)?.extraAttributes ?? {})
@@ -351,6 +366,7 @@ export function ImportMap(props: Props) {
         })
     return () => {
       active = false
+      reads.abort()
       pointControl.current = null
       m.removeControl(control)
     }
@@ -359,6 +375,18 @@ export function ImportMap(props: Props) {
     <div className="relative h-full min-h-0" aria-label="Imported data map">
       <LidarMap
         basemap={props.basemap}
+        overlays={
+          props.region
+            ? [
+                {
+                  id: 'copc-index',
+                  label: 'Regional COPC blocks',
+                  checked: props.region.visible,
+                  onCheckedChange: props.onRegionVisible,
+                },
+              ]
+            : undefined
+        }
         onStyleReady={installLayers}
         center={[-122.812, 53.894]}
         zoom={13}
@@ -366,7 +394,25 @@ export function ImportMap(props: Props) {
         imageOverlays={() => pointCloudFrame(pointControl.current)}
         onMapCreate={createMap}
         onCreateError={(e) => setError(errorText(e))}
-      />
+      >
+        {props.region && (
+          <MapFillLayer
+            data={props.region.region.grid}
+            visible={props.region.visible}
+            selectedId={props.region.selected}
+            idProperty="id"
+            fillColor={['case', ['get', 'available'], '#078879', '#787c80']}
+            fillOpacity={0.14}
+            lineColor={['case', ['get', 'available'], '#006b62', '#616971']}
+            lineWidth={1.5}
+            lineOpacity={0.9}
+            selectionColor="#dc6817"
+            selectionWidth={3}
+            hoverFillOpacity={0.26}
+            onFeatureClick={props.onBlock}
+          />
+        )}
+      </LidarMap>
       {error && (
         <Notification
           id="lidar-import-map-error"

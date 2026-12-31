@@ -178,3 +178,28 @@ class PointFiles(unittest.TestCase):
                     source, root / "empty.copc.laz", bounds=[3, 3, 4, 4]
                 )
             self.assertFalse((root / "empty.copc.laz").exists())
+
+            # An incorrect source ID must stop before either writer creates output.
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                build(source, root / "wrong.copc.laz", expected="0" * 64)
+            self.assertFalse((root / "wrong.copc.laz").exists())
+
+            for fmt in (7, 8):
+                with self.subTest(writer=writer, point_format=fmt):
+                    colour = laspy.convert(data, point_format_id=fmt)
+                    for band, values in [
+                        ("red", xyz + 1),
+                        ("green", xyz + 2),
+                        ("blue", xyz + 3),
+                        ("nir", xyz + 4),
+                    ]:
+                        if band in colour.point_format.dimension_names:
+                            colour[band] = values.astype("u2")
+                    colour.write(source)
+                    target = root / f"colour{fmt}.copc.laz"
+                    build(source, target, expected=regional_copc.sha(source))
+                    result = laspy.read(target)
+                    self.assertEqual(result.point_format.id, fmt)
+                    np.testing.assert_array_equal(result.red, result.original_row + 1)
+                    if fmt == 8:
+                        np.testing.assert_array_equal(result.nir, result.original_row + 4)

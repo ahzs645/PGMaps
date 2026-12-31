@@ -34,11 +34,18 @@ function basemapLayers(map: Pick<Map, 'getStyle'>) {
 }
 
 /**
- * Puts the anchors back under the basemap's first label, in order, on a style that lacks them.
- * Run on every style load, before anything is placed against them.
+ * Keep survey cells above every basemap fill and below the labels. CARTO places
+ * a waterway label before its roads and building fills. Group any such early
+ * labels with the final labels in their original order when the style loads.
  */
-export function installLidarAnchors(map: Pick<Map, 'getStyle' | 'getLayer' | 'addLayer'>) {
-  const firstLabel = basemapLayers(map).find((layer) => layer.type === 'symbol')?.id
+export function installLidarAnchors(map: Pick<Map, 'getStyle' | 'getLayer' | 'addLayer' | 'moveLayer'>) {
+  const base = basemapLayers(map)
+  const firstLabel = base.find((layer) => layer.type === 'symbol')?.id
+  if (firstLabel && !map.getLayer(LABEL_ANCHOR)) {
+    const lastGeometry = base.findLastIndex((layer) => layer.type !== 'symbol')
+    const before = base[lastGeometry + 1]?.id
+    for (const layer of base.slice(0, lastGeometry + 1)) if (layer.type === 'symbol') map.moveLayer(layer.id, before)
+  }
   for (const layer of lidarAnchorLayers()) if (!map.getLayer(layer.id)) map.addLayer(layer, firstLabel)
 }
 

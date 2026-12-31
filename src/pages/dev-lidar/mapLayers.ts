@@ -50,7 +50,7 @@ export function installAnalysisLayers(
         layout: { visibility: visible(state.surfaceVisible && key === state.raster) },
         paint: {
           'raster-opacity': state.surfaceOpacity,
-          'raster-resampling': key === 'crowns' ? 'nearest' : 'linear',
+          'raster-resampling': key === 'crowns' || key === 'confidence' ? 'nearest' : 'linear',
           'raster-fade-duration': 0,
         },
       },

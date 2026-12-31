@@ -42,7 +42,9 @@ import { useLidarTerrain3dOn } from './lidarFrame'
 import type { Basemap } from './basemaps'
 import { orderControlStreaming } from './pointStreamingOrder'
 import { groundNear, nextViewGround } from './viewGround'
-import { readSourceGrid, type SourceGrid } from '@/lib/lidar/sourceGrids'
+import { readAnalysisGrid, type SourceGrid } from '@/lib/lidar/sourceGrids'
+import { useRead } from '@/lib/state/web/hooks'
+import { groundGridAtom, groundReading, noGroundRead } from './state/web/ground'
 import { LidarMap, MAP_CHIP, pointCloudFrame, RegionalHillshade } from './LidarMap'
 import { CAMERA_PARAM, formatCamera, parseCamera } from './mapCamera'
 import { DEFAULT_LOCALE } from '@/lib/format'
@@ -138,10 +140,22 @@ export function NativeLidarMap(props: Props) {
     latestOffset.current = { offset, onTerrain, origin }
   })
   const cloudId = useRef<string | null>(null)
-  const latest = useRef(props)
+  const groundRaster =
+    props.surfaceVisible &&
+    !props.regional &&
+    !props.workflowOptions.mode &&
+    (props.raster === 'confidence' || props.raster === 'support')
+      ? props.raster
+      : null
+  const [groundPick, setGroundPick] = useState<[number, number] | null>(null)
+  const gridRead = useRead(
+    groundRaster && groundPick ? groundGridAtom({ base: props.analysisBase, raster: groundRaster }) : noGroundRead,
+  )
+  const retryGround = gridRead.error ? gridRead.retry : undefined
+  const latest = useRef({ ...props, groundRaster, retryGround })
   useLayoutEffect(() => {
-    latest.current = props
-  }, [props])
+    latest.current = { ...props, groundRaster, retryGround }
+  }, [props, groundRaster, retryGround])
   const detailRef = useRef<Awaited<ReturnType<typeof loadHeightDetail>> | null>(null)
   const [detailStatus, setDetailStatus] = useState('Overview · about 3.5 m display cells')
   const [ready, setReady] = useState(false)
@@ -170,6 +184,7 @@ export function NativeLidarMap(props: Props) {
   const viewContext = useMemo(
     () => [
       ready,
+      groundRaster,
       props.cloud,
       props.modelActive,
       props.treeCrop,
@@ -181,6 +196,7 @@ export function NativeLidarMap(props: Props) {
     ],
     [
       ready,
+      groundRaster,
       props.cloud,
       props.modelActive,
       props.treeCrop,
@@ -200,6 +216,7 @@ export function NativeLidarMap(props: Props) {
     setPreviousViewContext(viewContext)
     if (ready) {
       setHeight(null)
+      setGroundPick(null)
       setStatus(
         props.treeCrop
           ? (props.pointStatus ??
@@ -355,6 +372,9 @@ export function NativeLidarMap(props: Props) {
             ? 'No regional value here'
             : `${layer.title} · ${v.toFixed(layer.unit === 'fraction' ? 4 : 2)} ${layer.unit} · ${layer.resolution} m cell`,
         )
+      } else if (latest.current.groundRaster) {
+        latest.current.retryGround?.()
+        setGroundPick([event.lngLat.lng, event.lngLat.lat])
       } else if (samples) {
         const value = heightAtLocation(samples, initial.summary.sample_grid, event.lngLat.lng, event.lngLat.lat)
         setHeight(
@@ -584,12 +604,7 @@ export function NativeLidarMap(props: Props) {
       const reading = groundNear(grid, centre.lng, centre.lat)
       setViewGround((current) => nextViewGround(current, reading))
     }
-    fetch(new URL('checksums.json', props.analysisBase))
-      .then((response) => {
-        if (!response.ok) throw Error('Source checksums unavailable')
-        return response.json() as Promise<Record<string, { sha256?: string }>>
-      })
-      .then((sums) => readSourceGrid(props.analysisBase, 'dtm-1m.tif', sums['dtm-1m.tif']?.sha256 ?? ''))
+    readAnalysisGrid(props.analysisBase, 'dtm-1m.tif', fetch)
       .then((loaded) => {
         if (!active) return
         grid = loaded
@@ -722,7 +737,17 @@ export function NativeLidarMap(props: Props) {
       )
   }, [ready, props.focus, props.summary])
 
-  const mapNote = notice || (height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status))
+  const groundNote =
+    groundRaster &&
+    (groundPick
+      ? gridRead.data
+        ? groundReading(gridRead.data, groundRaster, ...groundPick)
+        : gridRead.error || 'Reading the 1 m ground grid…'
+      : groundRaster === 'confidence'
+        ? 'Click for ground support in the 1 m source cell'
+        : 'Click for distance to the nearest ground cell')
+  const mapNote =
+    notice || groundNote || (height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status))
 
   return (
     <div

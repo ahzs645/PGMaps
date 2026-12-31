@@ -9,7 +9,7 @@ import type { CarriedCloud, CarriedGrid, CloudColouring } from '@/lib/mapHtml/ca
 import { localFrame } from '@/lib/geo/sceneCamera'
 import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 import { DIFFERENCE_CLASSES, type LidarGrid } from '@/lib/lidar/chmMapComparison'
-import { readSourceGrid } from '@/lib/lidar/sourceGrids'
+import { readAnalysisGrid } from '@/lib/lidar/sourceGrids'
 import { outputNames, type FolderTile, type TileRecord } from '@/lib/lidar/tileChmFolder'
 import { cellValue } from '@/lib/rasterSources/style'
 import type { RasterStyle } from '@/lib/rasterSources/types'
@@ -26,7 +26,7 @@ import type { ChmFolder } from './tileChm/chmFolderAccess'
 import { regionalValues, type RegionalLayer } from './regional/layers'
 import { treePointVertices, type PointAppearance } from './treePointLayer'
 import type { TreeCrop } from './treeIsolation'
-import type { AnalysisSummary, RasterKey } from './types'
+import { GROUND_CLASSES, type AnalysisSummary, type RasterKey } from './types'
 
 /**
  * What an imported grid measures, from its name and its values: a file says nothing of it itself. Unsure, it says
@@ -152,6 +152,13 @@ export function cropCloud(
 const SOURCE_GRIDS: { file: string; raster?: RasterKey; label: string; quantity: string; unit: string }[] = [
   { file: 'height-1m.tif', raster: 'height', label: 'Height above ground', quantity: 'height', unit: 'm' },
   { file: 'dtm-1m.tif', raster: 'terrain', label: 'Ground elevation', quantity: 'elevation', unit: 'm' },
+  {
+    file: 'ground-confidence.tif',
+    raster: 'confidence',
+    label: 'Terrain confidence',
+    quantity: 'ground confidence',
+    unit: 'class',
+  },
   { file: 'dsm-1m.tif', label: 'Surface elevation', quantity: 'elevation', unit: 'm' },
   { file: 'slope.tif', raster: 'slope', label: 'Ground slope', quantity: 'slope', unit: '°' },
   { file: 'elevated-first-return-cover.tif', raster: 'cover', label: 'Cover over 2 m', quantity: 'cover', unit: '%' },
@@ -174,24 +181,28 @@ export function analysisGrids(
   const { crs, bounds_utm: bounds, width, height } = summary
   if (!crs || !bounds || !width || !height) return []
   const place = gridOnCrs(Number(crs.replace('EPSG:', '')), bounds, width, height)
-  return SOURCE_GRIDS.map(({ file, raster, ...rest }) => {
+  return SOURCE_GRIDS.flatMap(({ file, raster, ...rest }): CarriedGrid[] => {
     const look = raster ? summary.rasters[raster] : summary.rasters.terrain
-    return {
-      ...place,
-      ...rest,
-      id: file.replace('.tif', ''),
-      detail: '1 m cells',
-      layers: raster ? [`analysis-${raster}`] : [],
-      opacity,
-      ...(raster === shown || raster === 'height' || raster === 'terrain' ? {} : { optional: true }),
-      style: { kind: 'ramp' as const, min: look.min, max: look.max, colors: look.colors },
-      read: async () => {
-        const response = await fetch(new URL('checksums.json', base))
-        if (!response.ok) throw Error('its checksums are not available')
-        const sums = (await response.json()) as Record<string, { sha256?: string }>
-        return readSourceGrid(base, file, sums[file]?.sha256 ?? '')
+    if (!look) return []
+    return [
+      {
+        ...place,
+        ...rest,
+        id: file.replace('.tif', ''),
+        detail: '1 m cells',
+        layers: raster ? [`analysis-${raster}`] : [],
+        opacity,
+        ...(raster === shown || raster === 'height' || raster === 'terrain' ? {} : { optional: true }),
+        style:
+          raster === 'confidence'
+            ? {
+                kind: 'categories',
+                categories: GROUND_CLASSES.map((label, i) => ({ value: i + 1, label, color: look.colors[i] })),
+              }
+            : { kind: 'ramp', min: look.min, max: look.max, colors: look.colors },
+        read: () => readAnalysisGrid(base, file, fetch),
       },
-    }
+    ]
   })
 }
 

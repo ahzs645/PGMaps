@@ -194,6 +194,7 @@ describe('bounded LiDAR loading', () => {
     expect(control.loadPointCloudStreaming).toHaveBeenCalledWith(file, {
       pointBudget: POINT_BUDGET,
       maxConcurrentRequests: 3,
+      getRange: expect.any(Function),
     })
     expect(control.loadPointCloudEptStreaming).toHaveBeenCalledWith(
       'https://example.org/ept.json',

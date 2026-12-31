@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils'
 import { formatNumber } from '@/lib/format'
 import type { AnalysisSummary, RasterKey } from './types'
 import { LIDAR_BC_SAMPLE_LAZ } from '@/lib/lidar/bcLidarIndex'
+import { publishedSurvey } from './survey'
+import { GroundConfidence, SurveyPanel } from './SurveyPanel'
 
 export function LidarResults({
   summary,
@@ -18,6 +20,7 @@ export function LidarResults({
   analysisBase: string
   selectRaster: (key: RasterKey) => void
 }) {
+  const survey = publishedSurvey(summary)
   return (
     <>
       <SidebarSection title="Tile results" subtitle="BC 093G086 · unvalidated candidates">
@@ -29,7 +32,7 @@ export function LidarResults({
             {
               label: 'Observed footprint',
               value: `${summary.observed_area_ha.toFixed(1)} ha`,
-              note: '84,608,005 source points',
+              note: formatNumber(summary.source_points) + ' source points',
             },
             {
               label: 'Elevated-return cover',
@@ -52,13 +55,15 @@ export function LidarResults({
               note: 'Planar patches; not building count',
             },
             {
-              label: 'Ground-supported area',
+              label: 'Usable heights',
               value: `${summary.ground_supported_percent.toFixed(2)}%`,
               note: 'Height estimates with terrain support',
             },
           ]}
         />
       </SidebarSection>
+      <GroundConfidence summary={summary} survey={survey} selectRaster={selectRaster} />
+      <SurveyPanel survey={survey} />
       <SidebarSection title="Processed surfaces" subtitle="Select a preview to show it on the map.">
         <div className="grid grid-cols-2 gap-2">
           {(

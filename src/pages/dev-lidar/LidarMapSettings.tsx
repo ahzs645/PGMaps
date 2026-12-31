@@ -7,7 +7,7 @@ import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import type { ColorSchemeType } from 'maplibre-gl-lidar'
 import { ImageryProvenance } from './ImageryProvenance'
-import type { AnalysisSummary, RasterKey } from './types'
+import type { RasterPreview, RasterKey } from './types'
 import type { LidarController } from './useLidarWorkspace'
 
 export function LidarMapSettings({ controller }: { controller: LidarController }) {
@@ -103,7 +103,7 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
         }
       >
         <div className="space-y-1" role="group" aria-label="Processed surface">
-          {(Object.entries(summary.rasters) as [RasterKey, AnalysisSummary['rasters'][RasterKey]][])
+          {(Object.entries(summary.rasters) as [RasterKey, RasterPreview][])
             .filter(([key]) => key !== 'crowns' || tool?.id === 'trees')
             .map(([key, layer]) => (
               <ToggleRow
