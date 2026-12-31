@@ -1,3 +1,5 @@
+import process from 'node:process'
+
 // Compare the local 27 Jun 2021 image on Area before (PGMAPS_SENTINEL_BASELINE=1)
 // and after selecting a saved polygon, using identical Prince George camera / gestures.
 // PGMAPS_SENTINEL_POLYGON=1 follows the actual selection, using a tighter camera
@@ -15,10 +17,10 @@ export async function beforeMap({ page }) {
 export async function setup({ page }) {
   const polygon = Boolean(process.env.PGMAPS_SENTINEL_POLYGON)
   await page.evaluate((polygon) => {
-    window.__m.jumpTo({ center: [-122.305, 53.642], zoom: polygon ? 17.8 : 14, pitch: 0, bearing: 0 })
+    globalThis.__m.jumpTo({ center: [-122.305, 53.642], zoom: polygon ? 17.8 : 14, pitch: 0, bearing: 0 })
   }, polygon)
   const layer = await page.waitForFunction((polygon) => {
-    const map = window.__m
+    const map = globalThis.__m
     const { layers, sources } = map.getStyle()
     return layers.find(({ type, source }) => {
       if (polygon)
