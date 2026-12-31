@@ -1,8 +1,8 @@
 import type { LazPerf } from 'laz-perf'
 import { readPointCloudHeader, type PointCloudHeader } from '@/lib/lidar/lasHeader'
 import { openPointReader } from './reader'
-import { planLargeLaz } from '@/lib/lidar/largeLaz'
-import { eachPoint } from '@/lib/lidar/tileChm'
+import { planLargeLaz, type LargeLazPlan } from '@/lib/lidar/largeLaz'
+import { eachPoint, type PointDecoder } from '@/lib/lidar/tileChm'
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { pemStructureAccumulator } from './pemStructure'
 import {
@@ -49,7 +49,10 @@ export function boundsOverlapShare(
 }
 export { isMetricCrs }
 
-type LazFactory = () => Promise<LazPerf>
+interface LazFactory {
+  (): Promise<LazPerf>
+  (plan: LargeLazPlan): Promise<PointDecoder>
+}
 type Reporter = (p: Progress) => void
 
 export function runRestoration(
@@ -166,7 +169,7 @@ export async function runRestoration(
         const p: ReturnPoint = { x: 0, y: 0, z: 0, classification: 0, first: false, withheld: false }
         let last = 0
         await eachPoint(
-          h.compressed ? await createLaz() : null,
+          h.compressed ? await createLaz(plan) : null,
           plan,
           async ({ start, bytes }) => {
             if (bytes > 64 * 1024 * 1024) throw Error('A point chunk exceeds 64 MiB. Rechunk the file in GIS.')

@@ -128,8 +128,20 @@ describe('the tile canopy run', () => {
     const jobs: TileChmJob[] = []
     const { registry } = setup((job) => {
       jobs.push(job)
-      if (job.type === 'chm') return chmReply(job)
-      return { id: job.id, type: 'ground', ground, ownGround: job.file.name === 'a.laz' ? [raw] : undefined }
+      if (job.type === 'chm') {
+        const passes = job.ownGround ? 1 : 2
+        return {
+          ...chmReply(job),
+          stats: { decompression: { batchCalls: passes, batchPoints: passes * 10, pointCalls: 0 } },
+        }
+      }
+      return {
+        id: job.id,
+        type: 'ground',
+        ground,
+        ownGround: job.file.name === 'a.laz' ? [raw] : undefined,
+        decompression: { batchCalls: 0, batchPoints: 0, pointCalls: 10 },
+      }
     })
     registry.set(tileChmRunAtom, request)
     await settled(registry, tileChmRunAtom)
@@ -142,10 +154,20 @@ describe('the tile canopy run', () => {
     expect(raw.byteLength).toBe(0)
     const states = registry.get(tileChmStatesAtom)
     expect(states['a.laz']).toMatchObject({
-      record: { stats: { reads: { passes: 2, cache: 'reused', cachedPoints: 1, cachedBytes: 12 } } },
+      record: {
+        stats: {
+          reads: { passes: 2, cache: 'reused', cachedPoints: 1, cachedBytes: 12 },
+          decompression: { batchCalls: 1, batchPoints: 10, pointCalls: 10 },
+        },
+      },
     })
     expect(states['b.laz']).toMatchObject({
-      record: { stats: { reads: { passes: 3, cache: 'overflow', cachedPoints: 0 } } },
+      record: {
+        stats: {
+          reads: { passes: 3, cache: 'overflow', cachedPoints: 0 },
+          decompression: { batchCalls: 2, batchPoints: 20, pointCalls: 10 },
+        },
+      },
     })
     // If both models were interrupted, both lenders can skip the saved edge pass.
     registry.set(tileChmRunAtom, { ...request })
@@ -154,7 +176,12 @@ describe('the tile canopy run', () => {
     expect(jobs[4]).toMatchObject({ type: 'chm', ownGround: undefined, extraGround: [ground] })
     expect(jobs[5]).toMatchObject({ type: 'chm', ownGround: undefined, extraGround: [ground] })
     expect(registry.get(tileChmStatesAtom)['b.laz']).toMatchObject({
-      record: { stats: { reads: { passes: 2, cache: 'saved-edges', edgeMs: 0 } } },
+      record: {
+        stats: {
+          reads: { passes: 2, cache: 'saved-edges', edgeMs: 0 },
+          decompression: { batchCalls: 2, batchPoints: 20, pointCalls: 0 },
+        },
+      },
     })
   })
 

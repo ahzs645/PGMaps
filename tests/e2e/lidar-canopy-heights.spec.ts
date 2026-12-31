@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { TileRecord } from '../../src/lib/lidar/tileChmFolder'
 
 test.use({ serviceWorkers: 'block' })
+const batchModule = /laz_batch(?:-[\w-]+)?\.wasm$/
 
 async function run(page: Page, folder: string, rust: boolean, count: number) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
@@ -52,7 +53,7 @@ async function run(page: Page, folder: string, rust: boolean, count: number) {
 
 function processingResults(records: TileRecord[]) {
   return records.map(({ seconds, made, stats, ...tile }) => {
-    const { timingsMs, normalization, reads, ...counts } = stats
+    const { timingsMs, normalization, decompression, reads, ...counts } = stats
     return { ...tile, counts, reads: reads && { ...reads, edgeMs: undefined } }
   })
 }
@@ -69,6 +70,7 @@ test('canopy worker produces identical GeoTIFFs with Rust, JavaScript and a miss
   const folder = await fixture(info)
   const js = await run(page, folder, false, 1)
   expect(js.records[0].stats.normalization?.engine).toBe('javascript')
+  expect(js.records[0].stats.decompression).toEqual({ batchCalls: 2, batchPoints: 160, pointCalls: 0 })
   const rust = await run(page, folder, true, 1)
   expect(rust.records[0].stats.normalization?.engine).toBe('rust-wasm')
   expect(processingResults(rust.records)).toEqual(processingResults(js.records))
@@ -79,25 +81,42 @@ test('canopy worker produces identical GeoTIFFs with Rust, JavaScript and a miss
   await expect(page.locator('li[data-status="done"]')).toContainText('JS fallback')
   expect(processingResults(fallback.records)).toEqual(processingResults(js.records))
   expect(fallback.hashes).toEqual(js.hashes)
+  await page.route(batchModule, (route) => route.abort())
+  const original = await run(page, folder, false, 1)
+  expect(original.records[0].stats.decompression).toEqual({ batchCalls: 0, batchPoints: 0, pointCalls: 160 })
+  expect(processingResults(original.records)).toEqual(processingResults(js.records))
+  expect(original.hashes).toEqual(js.hashes)
 })
 
 test('compare four neighbouring LAZ files in fresh browser contexts', async ({ browser }, info) => {
   const folder = process.env.PGMAPS_CHM_BENCH_DIR
   test.skip(!folder, 'Set PGMAPS_CHM_BENCH_DIR to a local folder of four adjoining tiles from one survey.')
-  test.setTimeout(5400000)
+  const compareLaz = process.env.PGMAPS_CHM_COMPARE_LAZ === '1'
+  test.setTimeout(compareLaz ? 8100000 : 5400000)
   const runs = []
-  for (const rust of [false, true]) {
+  for (const name of compareLaz ? ['original', 'rust', 'js'] : ['js', 'rust']) {
+    const rust = name !== 'js'
     const page = await browser.newPage({ serviceWorkers: 'block', baseURL: info.project.use.baseURL })
     try {
+      if (name === 'original') await page.route(batchModule, (route) => route.abort())
       const result = await run(page, folder!, rust, 4)
-      await writeFile(info.outputPath(rust ? 'rust.json' : 'js.json'), JSON.stringify(result, null, 2))
-      for (const record of result.records)
+      await writeFile(info.outputPath(name + '.json'), JSON.stringify(result, null, 2))
+      for (const record of result.records) {
         expect(record.stats.normalization?.engine).toBe(rust ? 'rust-wasm' : 'javascript')
+        if (compareLaz) {
+          const points = record.stats.points * record.stats.reads!.passes
+          expect(record.stats.decompression).toMatchObject(
+            name === 'original' ? { batchPoints: 0, pointCalls: points } : { batchPoints: points, pointCalls: 0 },
+          )
+        }
+      }
       runs.push(result)
     } finally {
       await page.close()
     }
   }
-  expect(runs[1].hashes).toEqual(runs[0].hashes)
-  expect(processingResults(runs[1].records)).toEqual(processingResults(runs[0].records))
+  for (const result of runs.slice(1)) {
+    expect(result.hashes).toEqual(runs[0].hashes)
+    expect(processingResults(result.records)).toEqual(processingResults(runs[0].records))
+  }
 })

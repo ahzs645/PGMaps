@@ -16,7 +16,7 @@ import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { colourCells } from '@/lib/rasterSources/style'
 import { crsProjection } from '@/lib/rasterSources/window'
 import type { NativeBox } from '@/lib/lidar/largeLaz'
-import { CHM_NEIGHBOUR_BUFFER_M, groundInBox, type GroundPoints } from '@/lib/lidar/tileChm'
+import { CHM_NEIGHBOUR_BUFFER_M, groundInBox, type GroundPoints, type TileChmStats } from '@/lib/lidar/tileChm'
 import { groundCacheBudgets } from '@/lib/lidar/tileChmTime'
 import type { TileChmJob, TileChmReply } from '@/lib/lidar/tileChm.worker'
 import {
@@ -325,7 +325,10 @@ async function runTiles(
     for (const [j, { name }] of lent) if (!(await folder.read(name))) toRead.push(j)
     const budgets = groundCacheBudgets(list, todo, new Set(toRead), workers.length)
     // Run-local and transferable. Never save whole-tile ground to the folder or to page state.
-    const scans = new Map<number, { edgeMs: number; ownGround?: Int32Array[] }>()
+    const scans = new Map<
+      number,
+      { edgeMs: number; ownGround?: Int32Array[]; decompression?: TileChmStats['decompression'] }
+    >()
     await onWorkers(
       toRead,
       workers,
@@ -347,7 +350,11 @@ async function runTiles(
           )
           if (stopped()) return
           await folder.write(lent.get(j)!.name, encodeGround(reply.ground))
-          scans.set(j, { edgeMs: performance.now() - start, ownGround: reply.ownGround })
+          scans.set(j, {
+            edgeMs: performance.now() - start,
+            ownGround: reply.ownGround,
+            decompression: reply.decompression,
+          })
           update(t.name, before?.status === 'done' ? before : { status: 'waiting', reusingGround: !!reply.ownGround })
         } catch (e) {
           if (stopped()) return
@@ -397,6 +404,11 @@ async function runTiles(
           )
           if (stopped()) return
           const names = outputNames(t)
+          if (reply.stats.decompression && scan?.decompression) {
+            reply.stats.decompression.batchCalls += scan.decompression.batchCalls
+            reply.stats.decompression.batchPoints += scan.decompression.batchPoints
+            reply.stats.decompression.pointCalls += scan.decompression.pointCalls
+          }
           const record: TileRecord = {
             method: CHM_METHOD,
             source: { name: t.name, size: t.size, lastModified: t.lastModified },

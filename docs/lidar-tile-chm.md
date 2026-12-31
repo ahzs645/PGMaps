@@ -24,8 +24,8 @@ FAIB's canopy height model as lidR runs it (`scripts/lidar/chm-compare/chm_lidr.
    The grid is the file's extent on whole metres; a return on a cell's edge goes to the cell east of
    it and south of it, as lidR places it.
 
-The file is decoded twice, chunk by chunk through laz-perf's `ChunkDecoder`, and never held whole: the
-first pass keeps ground returns, the second makes heights and keeps one value a cell. Change
+The browser decodes one chunk at a time. The first pass keeps ground returns.
+The second makes heights and keeps one value per cell. Change
 `CHM_METHOD` (`tileChmFolder.ts`) when the result changes, so finished tiles are made again.
 
 ### Checked against lidR
@@ -135,6 +135,10 @@ The range is a planning aid for compressed LAZ. Processor, ground density, other
 and saved edges can all change it. Download, optional coverage, and subsequent inventory
 are separate. During modelling the remaining time uses observed progress on this machine.
 The elapsed clock includes the edge pass. Each tile’s own model time starts after that pass.
+The lower estimate for standard POINT14 v3 tiles allows 0.35 s per million returns
+for edges and 1.5 s for a full model, before applying the ground reuse discount.
+The original rates of 0.7 s and 2.3 s apply to other tiles. The upper estimate
+keeps the allowance for the full decoder and competition for CPU time.
 For tiles eligible for reuse the lower estimate removes one third of the model time.
 The upper estimate allows for a repeat scan. The ground cache gets 96 MiB per selected
 worker, up to 384 MiB total and 96 MiB per file. The earliest pending models have priority.
@@ -146,6 +150,22 @@ triangulation and height times in milliseconds, even from a read-only folder. Th
 counts and edge time. Metadata reads are separate. A new joined tile usually takes
 two decodes with reuse or three on overflow or when its budget is exhausted. With
 saved edges or no neighbours the regular two-pass method runs.
+
+## Automatic LAZ decompression
+
+Standard LAS 1.4 format 6 LAZ files with a single POINT14 v3 item use
+[batched decompression](../scripts/lidar/laz-batch/README.md) automatically.
+The worker reads the coordinates, classification and flags needed for the
+model in one call per chunk. Other point formats, extra dimensions, oversized
+chunks and unavailable modules use the existing laz-perf reader. The model
+and the way adjacent tiles share ground are unchanged.
+
+The finished tile shows **batched LAZ** when every compressed chunk used
+the new reader and **mixed LAZ** if both readers ran. The timing download
+includes `stats.decompression.batchCalls`, `batchPoints` and `pointCalls`.
+The totals include fresh edge reads. A return read twice counts twice.
+The [four-tile comparison](lidar-terrain-workflow.md#batched-laz-decompression)
+includes both height engines.
 
 ## Optional Rust height calculation
 

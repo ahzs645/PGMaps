@@ -77,6 +77,8 @@ export interface TileChmStats {
   nearest: number
   emptyCells: number
   timingsMs: { ground: number; triangulate: number; heights: number }
+  /** Successful decoder calls across this tile's model and any fresh edge read. */
+  decompression?: { batchCalls: number; batchPoints: number; pointCalls: number }
   /** Absent on older records. Setup and batch times are included in the height pass. */
   normalization?: {
     engine: 'javascript' | 'rust-wasm' | 'mixed'
@@ -97,8 +99,19 @@ export interface TileChmStats {
   }
 }
 
+/** Each packed row is raw integer X, Y, Z and class with the withheld bit at 8.
+ * The view expires on the next decode. A null result requests full decoding. */
+export type PointDecoder =
+  | LazPerf
+  | {
+      decodeXYZ(bytes: Uint8Array, points: number): Int32Array | null
+      fallback: () => Promise<LazPerf>
+      batchCalls: number
+      batchPoints: number
+    }
+
 export interface TileChmInput {
-  module: LazPerf | null
+  module: PointDecoder | null
   plan: LargeLazPlan
   read: (chunk: LazChunk) => Promise<Uint8Array>
   /** Complete class 2 and 9 returns from this file's edge scan, as ordered raw LAS triples. */
@@ -132,7 +145,7 @@ type Visit = (xi: number, yi: number, zi: number, cls: number, withheld: boolean
 
 /** Decode every chunk of the plan, in order, calling `visit` for each record. */
 export async function eachPoint(
-  module: LazPerf | null,
+  decoder: PointDecoder | null,
   plan: LargeLazPlan,
   read: (chunk: LazChunk) => Promise<Uint8Array>,
   visit: Visit,
@@ -140,6 +153,8 @@ export async function eachPoint(
   signal?: AbortSignal,
 ) {
   const { header } = plan
+  const batch = decoder && 'decodeXYZ' in decoder ? decoder : null
+  let module = decoder && !('decodeXYZ' in decoder) ? decoder : null
   const length = header.pointLength
   const { classByte, classMask, withheldByte, withheldBit } = classFields(header.pointFormat)
   let input = 0,
@@ -151,7 +166,13 @@ export async function eachPoint(
       if (signal?.aborted) throw signal.reason ?? new DOMException('Cancelled', 'AbortError')
       const bytes = await read(chunk)
       if (bytes.byteLength !== chunk.bytes) throw Error('The file ended early. It may be truncated; download it again.')
-      if (!header.compressed) {
+      const rows = header.compressed && batch?.decodeXYZ(bytes, chunk.points)
+      if (rows) {
+        for (let p = 0; p < rows.length; p += 4) {
+          const flags = rows[p + 3]
+          visit(rows[p], rows[p + 1], rows[p + 2], flags & 255, (flags & 256) !== 0)
+        }
+      } else if (!header.compressed) {
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
         for (let i = 0, p = 0; i < chunk.points; i++, p += length)
           visit(
@@ -162,6 +183,7 @@ export async function eachPoint(
             (bytes[p + withheldByte] & withheldBit) !== 0,
           )
       } else {
+        if (!module && batch) module = await batch.fallback()
         if (!module) throw Error('A LAZ decoder is needed for this file.')
         if (bytes.byteLength > inputSize) {
           if (input) module._free(input)
@@ -528,7 +550,7 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
  * own model. Only a complete scan is usable. If the budget runs out, still finish lending edges.
  */
 export async function groundNear(
-  module: LazPerf | null,
+  module: PointDecoder | null,
   plan: LargeLazPlan,
   read: (chunk: LazChunk) => Promise<Uint8Array>,
   boxes: readonly NativeBox[],

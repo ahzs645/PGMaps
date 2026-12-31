@@ -151,7 +151,9 @@ test('one ground pass offers only terrain products and hands the elevation file 
   await choose(page.getByRole('combobox', { name: 'Analysis' }), 'terrain')
   await expect(page.getByLabel('Density / strata cell')).toHaveCount(0)
   await page.getByLabel('LAS / LAZ tiles', { exact: true }).setInputFiles('tests/fixtures/restoration-synthetic.laz')
+  const decoder = page.waitForResponse((response) => /laz_batch[^/]*\.wasm$/.test(response.url()) && response.ok())
   await page.getByRole('button', { name: 'Build terrain and slope' }).click()
+  await decoder
   await expect(page.getByTestId('returns-read')).toHaveText('80')
   await choose(page.getByLabel('Restoration layer'), 'slope')
   await page.getByRole('button', { name: 'Open DEM in Terrain & watersheds' }).click()

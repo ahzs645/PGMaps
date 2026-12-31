@@ -45,10 +45,8 @@ export function estimateTileRun(tiles: FolderTile[], pending: number[], join: bo
   // A cached file needs only triangulation, heights and writing after the edge pass.
   // Keep the upper bound for the full streaming fallback on ground-dense tiles.
   const cache = groundCacheBudgets(tiles, pending, lenders, workers)
-  const models = longestQueue(
-    pending.map((i) => tiles[i].points * (cache.has(i) ? 1 - GROUND_SHARE : 1)),
-    workers,
-  )
+  const modelWork = (i: number) => tiles[i].points * (cache.has(i) ? 1 - GROUND_SHARE : 1)
+  const models = longestQueue(pending.map(modelWork), workers)
   const fullModels = longestQueue(
     pending.map((i) => tiles[i].points),
     workers,
@@ -58,7 +56,18 @@ export function estimateTileRun(tiles: FolderTile[], pending: number[], join: bo
   // uses one slot even if more are selected. See docs/lidar-tile-chm.md.
   const busy = (jobs: number) => 1 + Math.max(0, Math.min(workers, jobs) - 1) / 3
   const high = edge * 2.2 * busy(lenders.size) + fullModels * 6 * busy(pending.length)
-  return { low: edge * 0.7 + models * 2.3, high, lenders: lenders.size, edge, models }
+  // Prince George POINT14 v3: roughly half the edge time and two thirds
+  // of the model time. Weight each queue entry before scheduling mixed folders.
+  // Keep edge and models in millions of returns for the live progress estimate.
+  const fastEdges = longestQueue(
+    Array.from(lenders, (i) => tiles[i].points * (tiles[i].batchLaz ? 0.35 : 0.7)),
+    workers,
+  )
+  const fastModels = longestQueue(
+    pending.map((i) => modelWork(i) * (tiles[i].batchLaz ? 1.5 : 2.3)),
+    workers,
+  )
+  return { low: fastEdges + fastModels, high, lenders: lenders.size, edge, models }
 }
 
 type ModelState =

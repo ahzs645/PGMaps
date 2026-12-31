@@ -114,6 +114,46 @@ outlet drained 11.8943 ha and touched both a gap and the window edge. Treat it
 as an exploratory result. The [fixed outlet tests](lidar-terrain.md) compare the
 same coordinate on two provincial DEM extents and on the LiDAR-derived ground.
 
+## Batched LAZ decompression
+
+The [chunk decoder](../scripts/lidar/laz-batch/README.md) runs automatically
+in the browser for standard POINT14 v3 tiles. It reads only the fields needed
+for canopy and terrain. The following runs used fresh Chromium 154 sessions,
+the same four 093G097 files, four workers, a 20 m ground buffer and 1 m
+LERC + DEFLATE tiles. The first two rows isolate the decoder change with
+Rust height normalization on. The third row uses the new default settings.
+
+| Decoder and heights | Page clock | Longest edge read | Longest height pass | Peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| laz-perf and Rust heights | 3 min 50 s | 96.7 s | 123.0 s | 2,680 |
+| Batched LAZ and Rust heights | 2 min 7 s | 46.8 s | 70.1 s | 2,649 |
+| Batched LAZ and JavaScript heights | 2 min 16 s | 43.1 s | 81.1 s | 2,411 |
+
+The decoder change saved **103 seconds (44.8%)** on this run.
+The four workers ran concurrently. The page clock includes both passes,
+triangulation and GeoTIFF writing. Timings exclude the download and folder
+selection. Peak memory is sampled proportional set size across Chromium
+processes at roughly one-second intervals. Individual runs on shared hardware
+can vary. The height pass still includes decoding and updating the grid.
+
+| Tile | Returns | laz-perf calls | Batch calls | Edge before → after | Heights before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SW | 68,075,239 | 136,150,478 | 2,724 | 84.3 → 41.7 s | 108.4 → 62.3 s |
+| SE | 76,086,791 | 152,173,582 | 3,044 | 92.3 → 44.9 s | 121.8 → 68.7 s |
+| NW | 73,847,616 | 147,695,232 | 2,954 | 90.4 → 44.3 s | 113.8 → 63.2 s |
+| NE | 79,391,313 | 158,782,626 | 3,176 | 96.7 → 46.8 s | 123.0 → 70.1 s |
+
+Two passes over 297,400,959 returns took 11,898 chunk calls in place of
+594,801,918 per-point decoder calls. Neither batched run needed fallback.
+All four GeoTIFFs and both VRTs matched byte for byte across all three
+runs. The grid, counts, masks and neighbour inputs agreed. The maximum
+mosaic retained 9,101,960 filled cells and the same 5,557 overlapping cells.
+
+These timings motivated lowering the optimistic estimate for eligible files.
+The old estimate started at 2 min 58 s. The updated lower estimate is about
+1 min 48 s for this folder. The upper estimate still allows slower machines,
+competing work and fallback to complete-record decompression.
+
 ## Rust and WebAssembly height normalization
 
 On the [canopy tile page](lidar-tile-chm.md#optional-rust-height-calculation),
@@ -163,9 +203,8 @@ Rust computed 296,283,962 of 296,497,697 eligible point heights.
 JavaScript handled the remaining 213,735, including extrapolation and
 the rest of a batch after an unusually long triangle walk. The pass also
 decodes LAZ, filters points and updates the raster. The four workers overlap.
-The next performance test should isolate LAZ decoding and its per-point
-calls during both passes. Rust interpolation accounted for only 20–27 s of
-each 110–121 s height pass.
+Rust interpolation accounted for 20–27 s of each 110–121 s height pass
+using laz-perf. This led to the [separate decoder comparison](#batched-laz-decompression).
 
 The four GeoTIFFs and two VRTs matched byte for byte across all runs.
 Reading both mosaics back showed identical heights and NoData masks. The

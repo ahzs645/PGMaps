@@ -49,6 +49,23 @@ export interface LargeLazPlan {
   epsg: number | null
 }
 
+// The Rust kernel handles exactly one layered POINT14 v3 item. Extra bytes,
+// RGB, older formats and non-standard coders stay on the full record reader.
+export function supportsLazBatch({ header, metadata }: Pick<LargeLazPlan, 'header' | 'metadata'>) {
+  if (!header.compressed || header.pointFormat !== 6 || header.pointLength !== 30) return false
+  const data = rawVlrs(metadata).find((r) => r.user === LASZIP_USER && r.record === LASZIP_RECORD)?.data
+  if (data?.length !== 40) return false
+  const v = new DataView(data.buffer, data.byteOffset, data.length)
+  return (
+    v.getUint16(0, true) === 3 &&
+    v.getUint16(2, true) === 0 &&
+    v.getUint16(32, true) === 1 &&
+    v.getUint16(34, true) === 10 &&
+    v.getUint16(36, true) === 30 &&
+    v.getUint16(38, true) === 3
+  )
+}
+
 /** Native-CRS box: [minX, minY, maxX, maxY]. */
 export type NativeBox = [number, number, number, number]
 
