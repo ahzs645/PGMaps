@@ -94,6 +94,7 @@ export function FullscreenPanel({
   return (
     <ToolkitFullscreenPanel
       {...props}
+      className={`lp-view-panel ${props.className ?? ''}`}
       actions={
         menuActions?.length || help ? (
           <>

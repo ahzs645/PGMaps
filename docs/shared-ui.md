@@ -32,6 +32,14 @@ shadcn-style variables for light and dark mode. A custom primary colour takes
 precedence over the workspace's Brandkit primary. Reset the field to use the
 brand colour or built-in theme. Map symbols and reports have their own settings.
 
+For just one tool, open **Switch workspace → Workspace theme** and load a
+[theme page link](workspace-interfaces.md#load-a-theme-from-a-page-link). The kit
+applies the colours to a local scope around its layouts and portals. Arcer's
+[desktop design](workspace-interfaces.md#how-arcer-maps-to-pgmaps) also maps the ribbon,
+docked views, controls and tables to the ArcGIS Pro interface.
+Use **Use site theme** to remove that override. The site navigation and other tools
+continue to use Appearance.
+
 - **Surfaces.** The page is `background`; a card on it (`bg-card`: a plain `insetBox`, a
   stat tile, a list of rows in a sidebar) is one step up, 9% against the page's 3.9% in the
   dark theme, which are shadcn's values, and white on white in the light theme, where the
@@ -1725,6 +1733,13 @@ that should fold at every width also calls `keepAttributionFolded` (the road pla
 `WorkspaceMapControls`), and `attributionControl={false}` or `compact: false` are left alone. Keep a
 layer's own credit to its data's names and their licences' short names, and name every licence in
 full in the page's sources (`/dev/floodplains`' _Sources and licences_).
+
+In a resizable workspace the licence text wraps at 26rem, including long links.
+The road plan opts into `data-map-credits-popover` on its size container. The
+compact button stays on the legend row while the full credits open above it
+and scroll on short maps. A map with a bottom-left scale that must stay by
+the readout sets `data-map-scale-pinned` on the layout root. The legend then
+stacks above the credits whenever the scale needs the rest of the row.
 
 `BasemapThumbnailLabel` (`basemap-thumbnail.tsx`) puts one tile over Prince George beside a
 basemap's name in `MapLayersControl`; `IMAGERY_BASEMAPS` uses it. Pass it any XYZ template, or one

@@ -10,6 +10,7 @@
  * `src/pages/dev-forestry/interface/visualsKit.tsx`.
  */
 import { createContext, useContext, type ReactNode } from 'react'
+import { WorkspaceThemeProvider } from './WorkspaceThemeProvider'
 import {
   Compass,
   LayoutDashboard,
@@ -121,7 +122,13 @@ export interface WorkspaceKit {
 const WorkspaceKitContext = createContext<WorkspaceKit | null>(null)
 
 export function WorkspaceKitProvider({ kit, children }: { kit: WorkspaceKit; children: ReactNode }) {
-  return <WorkspaceKitContext.Provider value={kit}>{children}</WorkspaceKitContext.Provider>
+  return (
+    <WorkspaceKitContext.Provider value={kit}>
+      <WorkspaceThemeProvider key={kit.storage} storage={kit.storage}>
+        {children}
+      </WorkspaceThemeProvider>
+    </WorkspaceKitContext.Provider>
+  )
 }
 
 export function useWorkspaceKit(): WorkspaceKit {
