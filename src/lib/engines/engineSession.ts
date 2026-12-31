@@ -50,7 +50,7 @@ import {
 } from './scenePosting'
 import type { Steps } from './steps'
 import { failedReason, helloReason, missingCapabilities, silentReason } from './chooseEngine'
-import type { LiveCamera, LiveScenePackage, LocalMesh } from './liveScene'
+import type { FrameCamera, LiveCamera, LiveScenePackage, LocalMesh } from './liveScene'
 
 /** In an engine's hello: it takes `pgmaps-frame` and draws in step with it. */
 export const LIVE_FRAMES = 'live-frames-v1'
@@ -86,6 +86,14 @@ export const NIGHT_LIGHT = 'night-light-v1'
 export const FRAME_LAMPS = 'frame-lamps-v1'
 /** In an engine's hello: it takes `stars` in `pgmaps-environment`. */
 export const SKY_STARS = 'sky-stars-v1'
+/** In an engine's hello: it takes `rollDegrees` in a frame's `camera`. */
+export const CAMERA_ROLL = 'camera-roll-v1'
+/** In an engine's hello: it takes a frame's `bared`. */
+export const BARED_CROWNS = 'bared-crowns-v1'
+/** Numbers to a place in a frame's `bared`: east, north, reach (m), height it goes up to, share of the snow gone 0 to 1. */
+export const BARED_FIELDS = 5
+/** Places in one `bared`, at most: past it an engine leaves the rest. */
+export const MAX_BARED = 32
 /** Numbers to a lamp in a frame's `lamps`: place, way it points, colour, strength, reach (m), half angle (degrees). */
 export const LAMP_FIELDS = 12
 /** Numbers to a mark in a frame's `marks`: start east, north, end east, north, half width (m), depth 0 to 1. */
@@ -111,7 +119,7 @@ export const DRAW_WAIT_MS = 60_000
 export type LiveMesh = LocalMesh
 
 export type LiveFrame = {
-  camera: LiveCamera
+  camera: FrameCamera
   near: number
   /** 16 numbers for each moving part, in the order the meshes declared them. Handed over: empty after the call. */
   transforms?: Float32Array
@@ -135,6 +143,12 @@ export type LiveFrame = {
    * an engine that takes `frame-lamps-v1`.
    */
   lamps?: Float32Array
+  /**
+   * The trees whose snow has come off, `BARED_FIELDS` numbers each, in the package's frame: at most `MAX_BARED`. They
+   * replace those given before and stay until a frame gives others; an empty one ends them. A new scene has none. Held
+   * until a frame goes. Not handed over; sent only to an engine that takes `bared-crowns-v1`.
+   */
+  bared?: Float32Array
 }
 
 /** A still view's camera, as `pgmaps-camera` (`engineCamera`), with any fields an engine takes beside it. */
@@ -313,6 +327,8 @@ export function createEngineSession(
   let heldClear = false
   /** The newest shape of each reshaped mesh not yet sent. */
   const heldShapes = new Map<string, { id: string; positions: Float32Array; normals?: Float32Array }>()
+  /** The bared trees not yet sent. */
+  let heldBared: Float32Array | null = null
   const sentAt = new Map<number, number>()
   /** How long the page has asked for frames since the engine last answered one or drew a scene. */
   let silentMs = 0
@@ -573,6 +589,7 @@ export function createEngineSession(
       heldMarks = []
       heldMarkCount = 0
       heldClear = false
+      heldBared = null
       postScene()
     },
     prepareScene,
@@ -597,6 +614,7 @@ export function createEngineSession(
       if (waiting || (live() && has(GROUND_MARKS))) holdMarks(frame)
       if (waiting || (live() && has(MESH_SHAPES)))
         for (const shape of frame.shapes ?? []) heldShapes.set(shape.id, shape)
+      if (frame.bared && (waiting || (live() && has(BARED_CROWNS)))) heldBared = frame.bared.slice()
       if (!live() || !sceneSent || !has(LIVE_FRAMES)) return false
       const at = now()
       if (drawn && lastFrameAt !== null) silentMs += Math.min(at - lastFrameAt, SILENCE_STEP_MS)
@@ -617,7 +635,9 @@ export function createEngineSession(
       if (sentAt.size >= MAX_UNANSWERED) return false
       lastSent += 1
       sentAt.set(lastSent, at)
-      const message: Record<string, unknown> = { type: 'pgmaps-frame', id: lastSent, camera: view, near }
+      const camera = { ...view }
+      if (!has(CAMERA_ROLL)) delete camera.rollDegrees
+      const message: Record<string, unknown> = { type: 'pgmaps-frame', id: lastSent, camera, near }
       const transfer: ArrayBuffer[] = []
       if (transforms && has(SCENE_MESHES)) {
         message.transforms = transforms
@@ -660,6 +680,11 @@ export function createEngineSession(
         message.shapes = shapes
       }
       heldShapes.clear()
+      if (heldBared && has(BARED_CROWNS)) {
+        message.bared = heldBared
+        transfer.push(heldBared.buffer as ArrayBuffer)
+      }
+      heldBared = null
       channel.post(message, transfer)
       return true
     },

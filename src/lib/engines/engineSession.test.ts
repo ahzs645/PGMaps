@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EngineChannel } from './engineChannel'
 import {
+  BARED_CROWNS,
+  CAMERA_ROLL,
   createEngineSession,
   AUTO_EXPOSURE,
   CANOPY_SNOW,
@@ -558,6 +560,40 @@ describe('marks, shapes and light for a live scene', () => {
     const third = frames(engine)[2]
     expect(Array.from(third.marks as Float32Array)).toEqual([...mark(3), ...mark(4), ...mark(5)])
     expect(frames(engine)[1].marks).toBeUndefined()
+  })
+
+  it('sends a tilt and bared trees only to an engine that takes them, and holds the newest trees until a frame goes', () => {
+    const bared = (east: number) => Float32Array.of(east, 0, 2, 710, 0.5)
+    const tilted = { ...camera, rollDegrees: 6 }
+    const plain = open()
+    plain.engine.say({ type: 'pgmaps-engine-hello', accepts: NEEDS })
+    plain.session.setScene(scene())
+    plain.session.frame({ camera: tilted, near: 0.1, bared: bared(1) })
+    expect(frames(plain.engine)[0]).toMatchObject({ camera })
+    expect(frames(plain.engine)[0].camera).not.toHaveProperty('rollDegrees')
+    expect(frames(plain.engine)[0]).not.toHaveProperty('bared')
+
+    const { engine, session } = open()
+    session.setScene(scene())
+    expect(session.frame({ camera: tilted, near: 0.1, bared: bared(1) })).toBe(false)
+    engine.say({ type: 'pgmaps-engine-hello', accepts: [...NEEDS, CAMERA_ROLL, BARED_CROWNS] })
+    const kept = bared(2)
+    session.frame({ camera: tilted, near: 0.1, bared: kept })
+    expect(frames(engine)[0].camera).toEqual(tilted)
+    expect(Array.from(frames(engine)[0].bared as Float32Array)).toEqual([...bared(2)])
+    expect(kept).toHaveLength(5)
+    session.frame({ camera, near: 0.1 })
+    expect(frames(engine)[1]).not.toHaveProperty('bared')
+    // Two unanswered: these wait, and a new scene drops them.
+    expect(session.frame({ camera, near: 0.1, bared: bared(3) })).toBe(false)
+    engine.say({ type: 'pgmaps-engine-frame', id: 2 })
+    session.frame({ camera, near: 0.1 })
+    expect(Array.from(frames(engine)[2].bared as Float32Array)).toEqual([...bared(3)])
+    session.frame({ camera, near: 0.1 })
+    session.frame({ camera, near: 0.1, bared: bared(4) })
+    session.setScene(scene())
+    session.frame({ camera, near: 0.1 })
+    expect(frames(engine).at(-1)).not.toHaveProperty('bared')
   })
 
   it('clears held marks when asked, says so to the engine, and drops them with a new scene', () => {
