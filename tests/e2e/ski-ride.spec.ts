@@ -54,3 +54,19 @@ test('a lift can be ridden up from its details on the map', async ({ page }) => 
   // Waiting for a bar, or towed by one: either way the ride's lift button offers the way off, not on.
   await expect(page.getByText(/Step out|Get off the lift/).first()).toBeVisible({ timeout: 45_000 })
 })
+
+test('a run can be watched from its details on the map until the person steers', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pgmaps-ski-ride-renderer', 'own'))
+  await page.goto('/dev/ski-hills/?hill=hart&show=trail')
+  await page
+    .getByRole('button', { name: /Easy run 1\b/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: 'Watch this run', exact: true }).click()
+  await expect(page).toHaveURL(/show=ride/)
+  const watching = page.getByText(/^Watching · /).first()
+  await expect(watching).toBeVisible({ timeout: 45_000 })
+  await page.keyboard.down('a')
+  await expect(watching).toBeHidden({ timeout: 45_000 })
+  await page.keyboard.up('a')
+})

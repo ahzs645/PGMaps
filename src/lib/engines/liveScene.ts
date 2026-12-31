@@ -605,12 +605,14 @@ export function* meshToPackageSteps<M extends LocalMesh>(frame: LocalFrame, mesh
   return { ...mesh, positions, normals }
 }
 
-/** A frame's camera: as `pgmaps-camera`, never rolled. */
+/** A frame's camera: as `pgmaps-camera`. */
 export type LiveCamera = {
   position: [number, number, number]
   bearingDegrees: number
   pitchDegrees: number
   verticalFovDegrees: number
+  /** Turned about the way it looks, clockwise as a head leaning right; level when absent. `camera-roll-v1`. */
+  rollDegrees?: number
 }
 
 /**
