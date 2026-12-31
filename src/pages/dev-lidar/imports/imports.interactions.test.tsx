@@ -170,6 +170,22 @@ describe('import workspace interface', () => {
       vi.unstubAllGlobals()
     }
   })
+  it('keeps direct survey metadata on its own connection when a source changes', async () => {
+    await mount()
+    await act(() =>
+      root()
+        .findByProps({ 'aria-label': 'Streaming COPC or EPT URL' })
+        .props.onChange({ target: { value: 'https://example.org/trees.copc.laz' } }),
+    )
+    const survey = { scope: 'stream', evidence: { format: 'copc', points: 12345 } }
+    await act(() => button('Connect stream').props.onClick())
+    const first = getImportSession().point!.id
+    await act(() => mapProps().onPointSurvey(first, survey))
+    expect(getImportSession().point).toMatchObject({ id: first, survey })
+    await act(() => button('BC sample EPT').props.onClick())
+    await act(() => mapProps().onPointSurvey(first, survey))
+    expect(getImportSession().point?.survey).toEqual({ scope: 'stream', evidence: { format: 'ept' } })
+  })
   it('offers every shared CRS in the picker', async () => {
     await mount()
     const options = root()

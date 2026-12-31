@@ -29,7 +29,7 @@ export async function setup({ page }) {
   if (layer === 'support') {
     await page.getByRole('tab', { name: 'Map', exact: true }).click({ timeout: 120_000 })
     await page
-      .getByText(/Ground interpolation distance/)
+      .getByText(/Distance to nearest ground cell|Ground interpolation distance/)
       .first()
       .click()
   } else if (layer === 'confidence') {

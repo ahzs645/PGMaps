@@ -62,7 +62,7 @@ export function fileSurvey(
   header: Pick<LasHeader, 'version' | 'format' | 'copc' | 'compressed' | 'points' | 'epsg' | 'verticalEpsg'> & {
     originalRow?: boolean
   },
-  bytes: number,
+  bytes?: number,
 ): SurveyReview {
   return {
     scope: 'file',

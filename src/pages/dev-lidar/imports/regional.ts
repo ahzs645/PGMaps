@@ -9,10 +9,10 @@ import {
   type CopcIndex,
 } from '@pgmaps/geo-toolkit/point-clouds/copc-index'
 import { projectionDefinition } from '@/lib/geo/projectedCrs'
-import { lasWktCrs } from '@/lib/lidar/lasHeader'
+import { lasWktCrs, pointCloudRecords, readPointCloudHeader } from '@/lib/lidar/lasHeader'
 import { inspectLas, type LasSlices } from '@/lib/lidar/lasInspect'
 import type { FetchFn } from '@/lib/state/services'
-import { regionSurvey } from '../survey'
+import { fileSurvey, regionSurvey, type SurveyReview } from '../survey'
 import type { Bounds, PointSource } from './types'
 
 export type RegionSource = { files: File[] } | { url: string }
@@ -183,10 +183,19 @@ export async function readRegion(source: RegionSource, fetch: FetchFn, signal: A
 
 /** Indexed files must match the declared size on every read. A standalone URL has no
  * manifest and some older hosts allow ranges without exposing Content-Range to JS. */
-function remoteSlices(url: string, indexedSize: number | undefined, fetch: FetchFn, signal: AbortSignal): LasSlices {
+function remoteSlices(
+  url: string,
+  indexedSize: number | undefined,
+  fetch: FetchFn,
+  signal: AbortSignal,
+): LasSlices & { readonly reportedSize?: number } {
   let size = indexedSize
+  let reportedSize: number | undefined
   const indexed = indexedSize !== undefined
   return {
+    get reportedSize() {
+      return reportedSize
+    },
     get size() {
       return size ?? Number.MAX_SAFE_INTEGER
     },
@@ -230,15 +239,34 @@ function remoteSlices(url: string, indexedSize: number | undefined, fetch: Fetch
         )
           throw Error('The server returned a truncated COPC range.')
         size ??= shortFile ? bytes.byteLength : total
+        reportedSize ??= total
         return bytes
       },
     }),
   }
 }
 
+/** Use only complete records in the decoder's first range. A later CRS stays unknown.
+ * An inferred short read is useful to the decoder but is not a reported file size. */
+function directSurvey(prefix: ArrayBuffer, bytes?: number): SurveyReview | undefined {
+  try {
+    const header = readPointCloudHeader(prefix, { headerOnly: true })
+    if (header.version !== '1.4' || !header.compressed || !header.points) return
+    const copc = pointCloudRecords(prefix).some((v) => v.user === 'copc' && v.record === 1)
+    if (copc) return { ...fileSurvey({ ...header, format: header.pointFormat, copc }, bytes), scope: 'stream' }
+  } catch {
+    // Inspection is optional. Let the streaming decoder handle unsupported headers.
+  }
+}
+
 /** Probe with the same first range as copc.js, then let the decoder reuse the prefix.
  * Never let an ordinary URL bypass the bounded reader or trigger a full-download retry. */
-export async function directCopc(url: string, fetch: FetchFn, signal: AbortSignal): Promise<LasSlices> {
+export async function directCopc(
+  url: string,
+  fetch: FetchFn,
+  signal: AbortSignal,
+  onSurvey?: (survey: SurveyReview) => void,
+): Promise<LasSlices> {
   const source = remoteSlices(url, undefined, fetch, signal)
   const prefix = await source.slice(0, 64 * 1024).arrayBuffer()
   signal.throwIfAborted()
@@ -252,6 +280,10 @@ export async function directCopc(url: string, fetch: FetchFn, signal: AbortSigna
       (header.getUint32(243, true) > 0 && header.getBigUint64(235, true) + 60n > BigInt(prefix.byteLength))
     )
       throw Error('The server returned a truncated COPC range.')
+  }
+  if (onSurvey) {
+    const survey = directSurvey(prefix, source.reportedSize)
+    if (survey) onSurvey(survey)
   }
   return {
     get size() {

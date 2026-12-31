@@ -284,6 +284,8 @@ test('requires ranges on a standalone COPC link and reuses the prefix when the s
   ranges = true
   await button(page, 'Connect stream').click()
   await expect(page.getByText(/272 loaded points/)).toBeVisible({ timeout: 45000 })
+  await expect(page.getByText('LAS version', { exact: true })).toBeVisible()
+  await expect(page.getByText('EPSG:3157', { exact: true })).toBeVisible()
   expect(reads).toEqual(['bytes=0-65535', 'bytes=0-65535'])
   expect(errors).toEqual([])
 })

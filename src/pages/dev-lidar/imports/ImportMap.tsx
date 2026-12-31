@@ -20,6 +20,7 @@ import { Notification } from '@/components/ui/notification'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { orderControlStreaming } from '../pointStreamingOrder'
 import type { RegionView } from '../state/web/regional'
+import type { SurveyReview } from '../survey'
 const EMPTY = { type: 'FeatureCollection' as const, features: [] }
 const colour = (value: string) => {
   let hash = 0
@@ -41,6 +42,7 @@ interface Props {
   onPick: (layer: string, index: number) => void
   onSample: (text: string) => void
   onPointStatus: (text: string, failed?: boolean) => void
+  onPointSurvey?: (id: string, survey: SurveyReview) => void
   /** The ground the map shows from above, after each move. Pitch does not change it. */
   onView?: (view: MapView) => void
 }
@@ -381,7 +383,11 @@ export function ImportMap(props: Props) {
         : 'Choose a point cloud or the BC sample stream. GeoLibre styling and cross-sections are in the map control.',
     )
     if (point)
-      loadPointSource(control, point, reads.signal)
+      loadPointSource(control, point, reads.signal, {
+        onSurvey: (survey) => {
+          if (active && !reads.signal.aborted) latest.current.onPointSurvey?.(point.id, survey)
+        },
+      })
         .then((info) => {
           if (active && !reads.signal.aborted) {
             const fields = Object.keys(control.getPointCloudData(info.id)?.extraAttributes ?? {})

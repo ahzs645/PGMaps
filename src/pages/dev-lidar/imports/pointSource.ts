@@ -4,6 +4,7 @@ import { crsDefinition, projectedCrsDefinition } from '@/lib/geo/projectedCrs'
 import { lasWktCrs } from '@/lib/lidar/lasHeader'
 import type { LasSlices } from '@/lib/lidar/lasInspect'
 import type { FetchFn } from '@/lib/state/services'
+import type { SurveyReview } from '../survey'
 import { directCopc } from './regional'
 import type { PointSource } from './types'
 export const POINT_BUDGET = 750000
@@ -56,12 +57,13 @@ export async function loadPointSource(
   control: Pick<LidarControl, 'loadPointCloud' | 'loadPointCloudStreaming' | 'loadPointCloudEptStreaming'>,
   source: PointSource,
   signal = new AbortController().signal,
-  fetch: FetchFn = globalThis.fetch,
+  { fetch = globalThis.fetch, onSurvey }: { fetch?: FetchFn; onSurvey?: (survey: SurveyReview) => void } = {},
 ) {
   const options = { pointBudget: POINT_BUDGET, maxConcurrentRequests: 3 }
   if (source.kind === 'ept') return control.loadPointCloudEptStreaming(source.url!, options)
   if (source.kind === 'copc') {
-    const slices = source.file ?? source.remoteSlices?.(signal) ?? (await directCopc(source.url!, fetch, signal))
+    const slices =
+      source.file ?? source.remoteSlices?.(signal) ?? (await directCopc(source.url!, fetch, signal, onSurvey))
     signal.throwIfAborted()
     const streaming = { ...options, horizontalProjection, getRange: copcGetter(slices, signal) }
     return control.loadPointCloudStreaming(source.file ?? source.url!, streaming)

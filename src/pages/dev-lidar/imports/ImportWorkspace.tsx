@@ -597,6 +597,10 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               setFeature(index)
             }}
             onSample={setSample}
+            onPointSurvey={(id, survey) => {
+              const current = getImportSession()
+              if (current.point?.id === id) setImportSession({ ...current, point: { ...current.point, survey } })
+            }}
             onPointStatus={(text, failed) => {
               setPointFailed(!!failed)
               setPointStatus(text)

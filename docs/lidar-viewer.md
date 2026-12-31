@@ -220,6 +220,11 @@ required. The survey reports available point counts, complete class totals,
 coordinate references, acquisition date and ground evidence. Missing fields
 remain unknown. A thinned display cannot establish class proportions.
 
+For a standalone COPC link, PGMaps inspects the first 64 KiB already read
+by the viewer. It shows the LAS version, point format, point count and any
+coordinate references it can read there. The file size stays unknown when
+the server hides the total. Survey inspection makes no extra requests.
+
 On browsers with WebMCP, `inspect_lidar_survey` takes no arguments and
 `recommend_lidar_processing` takes one `goal` from `terrain`, `canopy`,
 `buildings` or `streaming`. Both read existing metadata. Neither starts
