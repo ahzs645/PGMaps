@@ -31,6 +31,8 @@ const DevIndoorMaps = lazy(() => import('@/pages/DevIndoorMaps'))
 const DevIndoorLive = lazy(() => import('@/pages/DevIndoorLive'))
 const DevIndoorStats = lazy(() => import('@/pages/DevIndoorStats'))
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
+const DevReports = lazy(() => import('@/pages/DevReports'))
+const TreeTurnoverReport = lazy(() => import('@/pages/dev-reports/tree-turnover/TreeTurnoverReport'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
@@ -255,6 +257,8 @@ function Application() {
             <Route path="/misc" element={<MiscSection />} />
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
+            <Route path="/dev/reports" element={<DevReports />} />
+            <Route path="/dev/reports/tree-turnover" element={<TreeTurnoverReport />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
             <Route path={INDOOR_LIVE_PATH} element={<DevIndoorLive />} />
             <Route path="/dev/indoor-maps/stats" element={<DevIndoorStats />} />

@@ -44,11 +44,22 @@ import {
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
+import { treeTurnover } from './dev-reports/catalogue'
 import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './forestryLinks'
 
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
+  {
+    title: 'Reports',
+    description:
+      'Read research reports and inspect the observations behind each figure. Start with tree mortality and recruitment in B.C. forests.',
+    href: '/dev/reports',
+    label: '/dev/reports',
+    icon: FileText,
+    color: 'bg-teal-800',
+    subpages: [{ label: treeTurnover.label, href: treeTurnover.href }],
+  },
   {
     title: 'Sentinel-2 Lab',
     description:
@@ -595,7 +606,7 @@ export default function DevLibrary() {
           eyebrowIcon={Beaker}
           eyebrowClassName="text-muted-foreground"
           title="Development Pages"
-          description="Choose a development tool or prototype to open its dedicated subpage."
+          description="Choose a report, development tool or prototype."
         />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
