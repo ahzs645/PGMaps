@@ -29,13 +29,16 @@ const validPoint = (p) => inRange(p?.lat, 53.853, 53.933) && inRange(p?.lng, -12
 // Never send the incoming query, cookies or other request headers to the library.
 const asset =
   /^\/(?:(?:assets|data|engines|brand|map-styles|pluginWebUpdateNotice)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.[a-z0-9]+|favicon\.svg|manifest\.json|version\.json|[\w-]+-layouts\.json)$/i
+// Published by scripts/indoor-maps/visitor.mjs outside Vite's assets directory.
+const visitor =
+  /^\/unbc-visitor\/[a-f0-9]{64}\/(?:campus\.js|NOTICE\.txt|assets\/(?:(?:scene|route)\.worker-[\w-]+\.js|(?:campus|[1-4B])-[\w-]+\.bin))$/
 async function site(origin, path, req, res, send) {
   if (path === '/') {
     res.writeHead(302, { location: '/dev/indoor-maps?view=photos' })
     return res.end()
   }
   const page = path === '/dev/indoor-maps' || path === '/dev/indoor-maps/'
-  if (!page && !asset.test(path)) fail(404, 'Page not found.')
+  if (!page && !asset.test(path) && !visitor.test(path)) fail(404, 'Page not found.')
   const headers = { 'accept-encoding': 'identity', accept: page ? 'text/html' : '*/*' }
   if (!page && /^bytes=\d+-\d*$/.test(req.headers.range)) headers.range = req.headers.range
   const reply = await fetch(new URL(page ? '/' : path, origin), {

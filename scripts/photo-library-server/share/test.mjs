@@ -15,11 +15,13 @@ const listen = async (server) => {
 }
 test('public projection, server permissions, upload, camera editing and recoverable removal', async (t) => {
   const data = await mkdtemp(join(tmpdir(), 'campus-check-'))
+  const visitor = '/unbc-visitor/' + '1'.repeat(64)
   const app = createServer((req, res) => {
     if (req.url === '/')
       return res.end(
         '<html><head><meta name="pgmaps-public-photos" content="off" /><script>init()</script></head></html>',
       )
+    if (req.url.startsWith(visitor + '/')) return res.end('public campus file')
     if (req.url === '/assets/map.js' && !req.headers.cookie) {
       res.setHeader('content-type', 'text/javascript')
       return res.end('map()')
@@ -107,6 +109,9 @@ test('public projection, server permissions, upload, camera editing and recovera
   assert.match(page.body.toString(), /<script nonce=/)
   assert.equal((await call('/assets/map.js?cache=1', 'GET', undefined, 'private=1')).body.toString(), 'map()')
   assert.equal((await call('/unknown')).code, 404)
+  for (const file of ['campus.js', 'assets/scene.worker-abc.js', 'assets/1-file.bin'])
+    assert.equal((await call(visitor + '/' + file)).code, 200)
+  assert.equal((await call(visitor + '/records')).code, 404)
   const feed = async () => (await call('/api/photos')).body
   const p = (await feed())[0]
   assert.deepEqual(
