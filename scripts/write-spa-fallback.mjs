@@ -103,6 +103,7 @@ const spaRoutes = [
   'dev/site-diagram',
   'dev/mmgis',
   'dev/cloudburst',
+  'dev/sentinel',
   'dev/sentinel-lab',
   'dev/relief-lens',
   'dev/viewshed',
