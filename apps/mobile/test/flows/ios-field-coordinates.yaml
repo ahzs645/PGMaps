@@ -1,0 +1,23 @@
+appId: com.pgmaps.mobile.dev
+---
+- tapOn:
+    id: map-tab-field
+- tapOn:
+    id: place-on-map
+- tapOn:
+    point: 50%,40%
+- assertVisible:
+    id: point-location
+- assertNotVisible: '.*UTM.*'
+- takeScreenshot: point
+- tapOn:
+    id: point-location
+- assertVisible:
+    id: point-latitude
+- assertVisible:
+    id: point-longitude
+- waitForAnimationToEnd
+- takeScreenshot: coordinates
+- tapOn: Close
+- tapOn:
+    id: map-tab-explore

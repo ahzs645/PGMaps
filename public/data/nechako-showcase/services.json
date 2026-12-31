@@ -414,5 +414,18 @@
     },
     "capabilities_file": "capabilities/service-32.xml",
     "named_layers": 1
+  },
+  {
+    "source": {
+      "name": "eDNA Presense",
+      "type": "capabilities",
+      "resource": "https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?map=/home/scott/maps/eDNA/eDNA_Yearly_Seasonally.qgz&SERVICE=WMS&VERSION=1.1.1&tiled=true&REQUEST=GetCapabilities",
+      "is_base": false,
+      "is_on": true,
+      "layers": "",
+      "attributions": ""
+    },
+    "capabilities_file": "capabilities/service-33.xml",
+    "named_layers": 14
   }
 ]

@@ -11,7 +11,7 @@ import {
   type Raster,
   type ReturnPoint,
 } from './model'
-import { boundsOverlapShare, isMetricCrs, runRestoration } from './run'
+import { boundsOverlapShare, isMetricCrs, runRestoration, type Progress } from './run'
 import { openPointReader } from './reader'
 import {
   csrsUtmZone,
@@ -140,6 +140,25 @@ describe('restoration metric definitions', () => {
 })
 
 describe('complete local-file run and reusable GIS products', () => {
+  it.each([true, false])('streams terrain once and matches the full rasters (modern=%s)', async (modern) => {
+    const input = file(restorationLas({ modern }))
+    const all = await runRestoration([input], DEFAULT_OPTIONS, noLaz)
+    const updates: Progress[] = []
+    const r = await runRestoration([input], { terrainOnly: true, terrainCellM: 1 }, noLaz, (p) => updates.push(p))
+    expect(r.rasters).toEqual({ terrain: all.rasters.terrain, slope: all.rasters.slope })
+    expect(r.counts).toEqual({ read: 80, accepted: 80, excluded: 0, ground: 16, observed: 16, filled: 0 })
+    expect(updates.at(-1)).toMatchObject({ done: 80, total: 80, stage: 'terrain' })
+    expect(updates.some((p) => p.stage === 'metrics')).toBe(false)
+    expect(() => rasterGeoTiff(r, 'vegetation')).toThrow(/restoration/)
+    const zip = await JSZip.loadAsync(await (await restorationZip(r)).arrayBuffer())
+    expect(Object.keys(zip.files).sort()).toEqual(['manifest.json', 'slope.tif', 'terrain.tif'])
+    expect(JSON.parse(await zip.file('manifest.json')!.async('string'))).toMatchObject({ mode: 'terrain', passes: 1 })
+  })
+  it('enforces separate terrain and full restoration grid limits', async () => {
+    const input = [file(), file(restorationLas({ shiftX: 4_000_000 }), 'far.las')]
+    await expect(runRestoration(input, { terrainOnly: true, terrainCellM: 1 }, noLaz)).rejects.toThrow(/12,000,000/)
+    expect(() => makeGrid([0, 0, 3000, 3000], 1)).toThrow(/exceeds/)
+  })
   it.each([true, false])(
     'reads all modern=%s records including first-return and classification flags',
     async (modern) => {
@@ -202,6 +221,25 @@ describe('complete local-file run and reusable GIS products', () => {
     expect(r.counts.read).toBe(160)
     expect(r.rasters.ground.width).toBe(4)
     expect([...r.rasters.vegetation.values]).toEqual(new Array(8).fill(3))
+  })
+  it('counts return reads across unequal tiles and both passes without resetting progress', async () => {
+    // Keep the first two rows of the second tile and adjust its LAS 1.4 record count.
+    const half = restorationLas({ shiftX: 4 }).slice(0, -40 * 30)
+    new DataView(half.buffer).setBigUint64(247, 40n, true)
+    const updates: Progress[] = []
+    await runRestoration([file(), file(half, 'half.las')], DEFAULT_OPTIONS, noLaz, (p) => updates.push(p))
+    expect(updates.every((p) => p.total === 240)).toBe(true)
+    expect(updates.map(({ stage, fileNumber, done }) => [stage, fileNumber, done])).toEqual([
+      ['ground', 1, 0],
+      ['ground', 1, 80],
+      ['ground', 2, 80],
+      ['ground', 2, 120],
+      ['terrain', undefined, 120],
+      ['metrics', 1, 120],
+      ['metrics', 1, 200],
+      ['metrics', 2, 200],
+      ['metrics', 2, 240],
+    ])
   })
   it('round-trips float32 GeoTIFF values, CRS, pixel origin and NoData', async () => {
     const r = await run(),

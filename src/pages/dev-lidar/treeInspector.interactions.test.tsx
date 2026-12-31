@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { RegistryContext } from '@effect/atom-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { testRegistry } from '@/lib/state/testing'
 import { act, create, type ReactTestRenderer, type ReactTestInstance } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TreeInspector } from './TreeInspector'
@@ -7,6 +9,10 @@ import { isolateTreeReturns } from './useTreeIsolation'
 import { downloadText } from '@/lib/download'
 import { pointKey } from './treeInspection'
 import type { TreeCrop, TreeIsolation, IsolatedPoint } from './treeIsolation'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('./useTreeIsolation', () => ({ isolateTreeReturns: vi.fn() }))
 vi.mock('@/lib/download', () => ({ downloadText: vi.fn(), downloadBlob: vi.fn() }))
 vi.mock('./ProfileCanvas', () => ({
@@ -82,6 +88,9 @@ const crops: Record<string, TreeCrop> = Object.fromEntries(
   ]),
 )
 let controller: TreeInspectionController, renderer: ReactTestRenderer
+// The workspace's registry, one a test: a remount within a test finds the crops it kept, as a tool switch does.
+let registry = testRegistry()
+const inRegistry = (node: ReactNode) => <RegistryContext.Provider value={registry}>{node}</RegistryContext.Provider>
 let stored: Map<string, string>
 function Harness({ visible = true }: { visible?: boolean }) {
   const [id, setId] = useState('crown-1'),
@@ -132,6 +141,7 @@ async function tab(value: string) {
   await act(async () => renderer.root.findByProps({ 'data-tab-value': value }).props.onClick())
 }
 beforeEach(async () => {
+  registry = testRegistry()
   stored = new Map()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => stored.get(key) ?? null,
@@ -139,7 +149,7 @@ beforeEach(async () => {
   })
   vi.mocked(isolateTreeReturns).mockImplementation(async (_data, crown) => crops[crown.properties.id])
   await act(async () => {
-    renderer = create(<Harness />)
+    renderer = create(inRegistry(<Harness />))
   })
 })
 afterEach(async () => {
@@ -151,23 +161,21 @@ describe('tree inspector interactions without a browser renderer', () => {
   it('picks actual returns, saves view parameters and restores comparison IDs across workflow switches and reload', async () => {
     await click('Test pick observed return')
     expect(renderer.root.findByProps({ 'aria-label': 'Picked original return' })).toBeTruthy()
-    await act(async () =>
-      renderer.root.findByProps({ 'aria-label': 'Tree profile rotation' }).props.onChange({ target: { value: '90' } }),
-    )
+    await act(async () => renderer.root.findByProps({ 'aria-label': 'Tree profile rotation' }).props.onChange(90))
     await click('Pin for comparison')
     await click('Next')
     await click('Pin for comparison')
     expect(controller.state.pins).toEqual(['crown-1', 'crown-2'])
     expect(controller.state.settings.angle).toBe(90)
-    await act(async () => renderer.update(<Harness visible={false} />))
-    await act(async () => renderer.update(<Harness />))
+    await act(async () => renderer.update(inRegistry(<Harness visible={false} />)))
+    await act(async () => renderer.update(inRegistry(<Harness />)))
     expect(controller.state.pins).toHaveLength(2)
     const value = [...stored.values()][0]
     expect(value).not.toContain('"points"')
     expect(value).not.toContain('"lon"')
     await act(async () => renderer.unmount())
     await act(async () => {
-      renderer = create(<Harness />)
+      renderer = create(inRegistry(<Harness />))
     })
     expect(controller.state.settings.angle).toBe(90)
     expect(controller.state.pins).toEqual(['crown-1', 'crown-2'])

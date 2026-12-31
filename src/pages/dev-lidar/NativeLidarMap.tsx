@@ -1,3 +1,5 @@
+import { useRegional, TOP_LAYER } from './regional/useRegional'
+import type { RegionalLayer } from './regional/layers'
 import {
   DETAIL_LAYER,
   loadHeightDetail,
@@ -12,15 +14,18 @@ import type { ElevationProfile } from 'maplibre-gl-lidar'
 import type { TransectControl } from './NativeTransect'
 import { startNativeTransect, refreshNativeTransect } from './NativeTransect'
 import { applyTreeInspectionMap, inspectionPitch } from './treeInspectionMap'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import maplibregl, { type LayerSpecification, type Map as MapLibreMap, type StyleSpecification } from 'maplibre-gl'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import * as maplibregl from 'maplibre-gl'
+import { type Map as MapLibreMap } from 'maplibre-gl'
+import type { MapLayersOverlay } from '@/components/ui/map'
 import { hideNativeLoadSection } from './imports/las'
-import { LidarControl, type ColorSchemeType } from 'maplibre-gl-lidar'
+import { COLORMAPS, LidarControl, type ColorSchemeType, type ColormapName } from 'maplibre-gl-lidar'
+import { pluginRamp, pointRampColors, POINT_RAMP_COLORMAP, type PointRampChoice } from './pointCloudRamp'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import 'maplibre-gl-lidar/style.css'
 import type { AnalysisSummary, RasterKey } from './types'
 import { heightAtLocation } from './data'
-import { applyAnalysisLayers, applyPointCloudVisibility } from './mapLayers'
+import { applyAnalysisLayers, applyPointCloudVisibility, installAnalysisLayers } from './mapLayers'
 import { installWorkflowLayers, applyWorkflowLayers, WORKFLOW_LAYERS } from './workflowMapLayers'
 import { buildingMeshLayer } from './buildingMesh'
 import type { BuildingModel, WorkflowFeature, WorkflowOptions } from './analysisWorkflows'
@@ -33,16 +38,36 @@ import {
   type CanopyHeatmaps,
 } from './canopyHeatmaps'
 import { sceneOffset } from './roofInspection'
+import { useLidarTerrain3dOn } from './lidarFrame'
+import type { Basemap } from './basemaps'
+import { orderControlStreaming } from './pointStreamingOrder'
+import { groundNear, nextViewGround } from './viewGround'
+import { readSourceGrid, type SourceGrid } from '@/lib/lidar/sourceGrids'
+import { LidarMap, MAP_CHIP, pointCloudFrame, RegionalHillshade } from './LidarMap'
+import { CAMERA_PARAM, formatCamera, parseCamera } from './mapCamera'
+import { DEFAULT_LOCALE } from '@/lib/format'
+import { carryWithMap } from '@/lib/mapHtml/carried'
 import {
-  applyBasemap,
-  installVectorContext,
-  initialLidarStyle,
-  LABEL_ANCHOR,
-  prepareVectorContext,
-  VECTOR_STYLE_URL,
-  type Basemap,
-} from './basemaps'
-import { resizeMap } from '@pgmaps/geo-toolkit/map/map-resize'
+  ANALYSIS_LAYER_NAMES,
+  analysisGrids,
+  controlCanvas,
+  controlClouds,
+  cropCloud,
+  heatmapGrid,
+  regionalCarried,
+} from './carried'
+import { Notification } from '@/components/ui/notification'
+
+/** Keeps the address bar on the current view, so a copied link opens the same place. */
+function shareCamera(map: MapLibreMap) {
+  const url = new URL(window.location.href)
+  const { lng, lat } = map.getCenter()
+  url.searchParams.set(
+    CAMERA_PARAM,
+    formatCamera({ center: [lng, lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }),
+  )
+  window.history.replaceState(window.history.state, '', url)
+}
 
 interface Props {
   inspectionView?: 'top' | '3d'
@@ -63,27 +88,55 @@ interface Props {
   summary: AnalysisSummary
   analysisBase: string
   cloudUrl: string
+  regional: RegionalLayer | null
+  showTops: boolean
   raster: RasterKey
   trees: boolean
   buildings: boolean
+  /** Rendered inside the map, for pieces that read it through `useMap`. */
+  children?: ReactNode
   reference: boolean
   cloud: boolean
   minTreeHeight: number
   focus: { index: number; revision: number; center?: [number, number]; zoom?: number }
   color: ColorSchemeType
-  toolsOpen: boolean
-  onToolsOpenChange: (open: boolean) => void
+  /** The point colours, from the application's ramps (`pointCloudRamp.ts`). */
+  pointRamp: PointRampChoice
+  /** The point-cloud control, for PGMaps' own point cloud panel; null once the map goes. */
+  onPointControl?: (control: LidarControl | null) => void
   basemap: Basemap
+  /** Switches for the map's Basemap panel (labels, relief). */
+  mapOverlays?: ReadonlyArray<MapLayersOverlay>
   surfaceVisible: boolean
   surfaceOpacity: number
   labels: boolean
+  hillshade: boolean
   sceneGround: number | null
 }
 
 export function NativeLidarMap(props: Props) {
-  const container = useRef<HTMLDivElement>(null)
+  const [sharedView] = useState(() => parseCamera(new URLSearchParams(window.location.search).get(CAMERA_PARAM)))
+  const sharedCamera = useRef(!!sharedView)
   const map = useRef<MapLibreMap | null>(null)
   const lidar = useRef<LidarControl | null>(null)
+  // On 3D terrain the points and meshes stand at their own elevations (`sceneOffset`).
+  const onTerrain = useLidarTerrain3dOn()
+  // On the flat map, the ground under the view's centre (`viewGround.ts`), unless a tree or a
+  // benchmark has set the scene's ground.
+  const [viewGround, setViewGround] = useState<number | null>(null)
+  const ground = props.sceneGround ?? viewGround
+  const offset = sceneOffset(ground, onTerrain)
+  const origin = onTerrain
+    ? 'own elevations on 3D terrain'
+    : props.sceneGround !== null
+      ? `local ground origin ${props.sceneGround.toFixed(1)} m`
+      : viewGround !== null
+        ? `ground at the view ${viewGround} m`
+        : 'whole-tile origin'
+  const latestOffset = useRef({ offset, onTerrain, origin })
+  useLayoutEffect(() => {
+    latestOffset.current = { offset, onTerrain, origin }
+  })
   const cloudId = useRef<string | null>(null)
   const latest = useRef(props)
   useLayoutEffect(() => {
@@ -92,13 +145,28 @@ export function NativeLidarMap(props: Props) {
   const detailRef = useRef<Awaited<ReturnType<typeof loadHeightDetail>> | null>(null)
   const [detailStatus, setDetailStatus] = useState('Overview · about 3.5 m display cells')
   const [ready, setReady] = useState(false)
+  // Counts style loads: a theme or basemap change drops the page's layers, and every effect that
+  // set them up runs again on the next count.
+  const [styleRevision, setStyleRevision] = useState(0)
+
+  const { current: regionalGrid, notice } = useRegional(
+    map,
+    ready,
+    styleRevision,
+    props.regional,
+    props.surfaceVisible,
+    props.surfaceOpacity,
+    props.showTops,
+  )
   const [status, setStatus] = useState('Loading map and analysis layers…')
   const [error, setError] = useState('')
   const [height, setHeight] = useState<string | null>(null)
+  const [lastLayer, setLastLayer] = useState(props.regional)
+  if (lastLayer !== props.regional) {
+    setLastLayer(props.regional)
+    setHeight(null)
+  }
   const loadingCloud = useRef(false)
-  const contextLayers = useRef<LayerSpecification[]>([])
-  const [contextError, setContextError] = useState('')
-
   const viewContext = useMemo(
     () => [
       ready,
@@ -107,7 +175,7 @@ export function NativeLidarMap(props: Props) {
       props.treeCrop,
       props.inspectionView,
       props.pointStatus,
-      props.sceneGround,
+      origin,
       props.workflowOptions.mode,
       props.workflowOptions.threshold,
     ],
@@ -118,11 +186,15 @@ export function NativeLidarMap(props: Props) {
       props.treeCrop,
       props.inspectionView,
       props.pointStatus,
-      props.sceneGround,
+      origin,
       props.workflowOptions.mode,
       props.workflowOptions.threshold,
     ],
   )
+  const [source, setSource] = useState({ analysisBase: props.analysisBase, summary: props.summary, generation: 0 })
+  if (source.analysisBase !== props.analysisBase || source.summary !== props.summary)
+    setSource({ analysisBase: props.analysisBase, summary: props.summary, generation: source.generation + 1 })
+  const mapGeneration = source.generation
   const [previousViewContext, setPreviousViewContext] = useState(viewContext)
   if (previousViewContext !== viewContext) {
     setPreviousViewContext(viewContext)
@@ -131,9 +203,9 @@ export function NativeLidarMap(props: Props) {
       setStatus(
         props.treeCrop
           ? (props.pointStatus ??
-              `${props.treeCrop.points.length.toLocaleString()} isolated original returns · crown-column crop · candidates unvalidated`)
+              `${props.treeCrop.points.length.toLocaleString(DEFAULT_LOCALE)} isolated original returns · crown-column crop · candidates unvalidated`)
           : props.cloud
-            ? `Original points · ${props.sceneGround === null ? 'whole-tile' : `local ground ${props.sceneGround.toFixed(1)} m`} viewing origin · budget 750,000`
+            ? `Original points · ${origin} · budget 750,000`
             : props.modelActive
               ? 'Experimental Roofer model · amber roofs / blue walls · unverified patch input'
               : isHeatmapMode(props.workflowOptions.mode)
@@ -143,137 +215,38 @@ export function NativeLidarMap(props: Props) {
     }
   }
 
-  useEffect(() => {
-    // Recreate GPU resources only for a new source snapshot; option effects update the live map.
+  /**
+   * The page's own sources and layers, on the first load and again after every style change
+   * (`LidarMap`'s `onStyleReady`). Visibility and data are reapplied by the effects that follow
+   * `styleRevision`.
+   */
+  const installLayers = (instance: MapLibreMap) => {
+    const current = latest.current
+    installAnalysisLayers(instance, current.summary, current.analysisBase, {
+      ...current,
+      surfaceVisible: current.surfaceVisible && !current.regional,
+    })
+    installWorkflowLayers(instance)
+    setStyleRevision((count) => count + 1)
+  }
+
+  // Recreate GPU resources only for a new source snapshot; option effects update the live map.
+  const createMap = (instance: MapLibreMap) => {
     const initial = latest.current
-    if (!container.current) return
     let active = true
     let samples: Float32Array | null = null
     const abort = new AbortController()
-    const contextAbort = new AbortController()
-    let contextTimeout: number | undefined
-    let instance: MapLibreMap
-    try {
-      instance = new maplibregl.Map({
-        container: container.current,
-        style: initialLidarStyle(latest.current.basemap),
-        bounds: [
-          [initial.summary.bounds_wgs84[0], initial.summary.bounds_wgs84[1]],
-          [initial.summary.bounds_wgs84[2], initial.summary.bounds_wgs84[3]],
-        ],
-        fitBoundsOptions: { padding: 35 },
-        maxPitch: 75,
-        attributionControl: { compact: true },
-      })
-    } catch (e) {
-      // Publish a synchronous MapLibre/WebGL failure as visible error UI.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setError(e instanceof Error ? e.message : 'WebGL map could not start')
-      return
-    }
     map.current = instance
-    instance.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
-    instance.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left')
     instance.on('error', (event) => {
       if (active) setError(event.error?.message ?? 'A map resource could not load')
     })
     instance.on('load', () => {
       if (!active) return
-      for (const [key, layer] of Object.entries(initial.summary.rasters)) {
-        instance.addSource(`analysis-${key}`, {
-          type: 'image',
-          url: new URL(layer.file, initial.analysisBase).href,
-          coordinates: initial.summary.image_coordinates as [
-            [number, number],
-            [number, number],
-            [number, number],
-            [number, number],
-          ],
-        })
-        instance.addLayer(
-          {
-            id: `analysis-${key}`,
-            type: 'raster',
-            source: `analysis-${key}`,
-            layout: { visibility: latest.current.surfaceVisible && key === latest.current.raster ? 'visible' : 'none' },
-            paint: {
-              'raster-opacity': latest.current.surfaceOpacity,
-              'raster-resampling': key === 'crowns' ? 'nearest' : 'linear',
-              'raster-fade-duration': 0,
-            },
-          },
-          LABEL_ANCHOR,
-        )
-      }
-      instance.addSource('roof-candidates', {
-        type: 'geojson',
-        data: new URL('building-candidates.geojson', initial.analysisBase).href,
-      })
-      instance.addLayer({
-        id: 'roofs-fill',
-        type: 'fill',
-        source: 'roof-candidates',
-        layout: { visibility: latest.current.buildings ? 'visible' : 'none' },
-        paint: { 'fill-color': '#ffb347', 'fill-opacity': 0.3 },
-      })
-      instance.addLayer({
-        id: 'roofs-line',
-        type: 'line',
-        source: 'roof-candidates',
-        layout: { visibility: latest.current.buildings ? 'visible' : 'none' },
-        paint: { 'line-color': '#ffb347', 'line-width': 2 },
-      })
-      instance.addSource('tree-candidates', {
-        type: 'geojson',
-        data: new URL('tree-candidates.geojson', initial.analysisBase).href,
-      })
-      instance.addLayer({
-        id: 'trees',
-        type: 'circle',
-        source: 'tree-candidates',
-        layout: { visibility: latest.current.trees ? 'visible' : 'none' },
-        filter: ['>=', ['get', 'height_m'], latest.current.minTreeHeight],
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 1.3, 17, 4.2, 20, 7],
-          'circle-color': '#e9ffac',
-          'circle-stroke-color': '#284b25',
-          'circle-stroke-width': 0.7,
-          'circle-opacity': 0.92,
-        },
-      })
-      instance.addSource('reference-trees', {
-        type: 'geojson',
-        data: new URL('geolibre-tree-reference.geojson', initial.analysisBase).href,
-      })
-      instance.addSource('reference-area', {
-        type: 'geojson',
-        data: new URL('reference-area.geojson', initial.analysisBase).href,
-      })
-      instance.addLayer({
-        id: 'reference-area',
-        type: 'line',
-        source: 'reference-area',
-        layout: { visibility: latest.current.reference ? 'visible' : 'none' },
-        paint: { 'line-color': '#e052d2', 'line-width': 2, 'line-dasharray': [3, 2] },
-      })
-      instance.addLayer({
-        id: 'reference-trees',
-        type: 'circle',
-        source: 'reference-trees',
-        layout: { visibility: latest.current.reference ? 'visible' : 'none' },
-        paint: {
-          'circle-color': '#e052d2',
-          'circle-radius': 4.5,
-          'circle-stroke-color': '#fff',
-          'circle-stroke-width': 1,
-        },
-      })
-      installWorkflowLayers(instance)
       const control = new LidarControl({
         title: 'GeoLibre · 3D LiDAR',
         restoreFromUrl: false,
         shareUrl: false,
-        collapsed: !latest.current.toolsOpen,
+        collapsed: true,
         panelWidth: 290,
         closeOnOutsideClick: false,
         autoZoom: false,
@@ -286,13 +259,14 @@ export function NativeLidarMap(props: Props) {
       })
       instance.addControl(control, 'top-left')
       hideNativeLoadSection(instance.getContainer())
+      // PGMaps' point cloud panel (`PointCloudPanel`, on the map toolbar) replaces GeoLibre's own,
+      // so its button never shows and its panel never opens.
+      const button = control.getContainer()
+      if (button) button.hidden = true
       lidar.current = control
-      control.on('expand', () => {
-        if (active) latest.current.onToolsOpenChange(true)
-      })
-      control.on('collapse', () => {
-        if (active) latest.current.onToolsOpenChange(false)
-      })
+      latest.current.onPointControl?.(control)
+      // Coarse levels first, so the whole view has points before the centre is refined.
+      control.on('statechange', () => orderControlStreaming(control))
       control.on('loaderror', (event) => {
         if (active) setError(String(event.error ?? 'Point-cloud loading failed'))
       })
@@ -302,31 +276,10 @@ export function NativeLidarMap(props: Props) {
       control.on('streamingprogress', () => {
         const progress = control.getStreamingProgress()
         if (active && latest.current.cloud && progress)
-          setStatus(
-            `Original points · ${latest.current.sceneGround === null ? 'whole-tile origin' : `local ground origin ${latest.current.sceneGround.toFixed(1)} m`} · budget 750,000`,
-          )
+          setStatus(`Original points · ${latestOffset.current.origin} · budget 750,000`)
       })
       setReady(true)
       setStatus('Native MapLibre viewer · processed layers at 1 m source resolution')
-      // Fetch context independently: a provider outage must not block the LiDAR workspace.
-      contextTimeout = window.setTimeout(() => contextAbort.abort(), 20_000)
-      fetch(VECTOR_STYLE_URL, { signal: contextAbort.signal })
-        .then(async (response) => {
-          if (!response.ok) throw Error(`Vector basemap returned ${response.status}`)
-          return prepareVectorContext((await response.json()) as StyleSpecification)
-        })
-        .then((context) => {
-          if (!active) return
-          installVectorContext(instance, context)
-          contextLayers.current = context.layers
-          applyBasemap(instance, context.layers, latest.current.basemap, latest.current.labels)
-          setContextError('')
-        })
-        .catch(() => {
-          if (active)
-            setContextError('Vector context unavailable. Satellite is still available; LiDAR layers remain loaded.')
-        })
-        .finally(() => window.clearTimeout(contextTimeout))
     })
     fetch(new URL(initial.summary.sample_grid.file, initial.analysisBase), { signal: abort.signal })
       .then((r) => {
@@ -347,7 +300,9 @@ export function NativeLidarMap(props: Props) {
         : []
       if (workflowHits[0]?.properties?.id) latest.current.onWorkflowSelect(String(workflowHits[0].properties.id))
       const features = instance.getStyle()?.layers?.some((l) => l.id === 'trees')
-        ? instance.queryRenderedFeatures(event.point, { layers: ['trees', 'roofs-fill', 'reference-trees'] })
+        ? instance.queryRenderedFeatures(event.point, {
+            layers: ['trees', 'roofs-fill', 'reference-trees', ...(instance.getLayer(TOP_LAYER) ? [TOP_LAYER] : [])],
+          })
         : []
       if (features.length) {
         const feature = features[0]
@@ -355,13 +310,18 @@ export function NativeLidarMap(props: Props) {
         const content = document.createElement('div')
         const title = document.createElement('strong')
         title.textContent =
-          feature.layer.id === 'trees'
-            ? 'Crown candidate'
-            : feature.layer.id === 'reference-trees'
-              ? 'GeoLibre tree-test candidate'
-              : 'Roof-like patch'
+          feature.layer.id === TOP_LAYER
+            ? 'FAIB-style canopy peak'
+            : feature.layer.id === 'trees'
+              ? 'Crown candidate'
+              : feature.layer.id === 'reference-trees'
+                ? 'GeoLibre tree-test candidate'
+                : 'Roof-like patch'
         const detail = document.createElement('p')
-        detail.textContent = `Height ${Number(p.height_m).toFixed(1)} m${p.crown_area_m2 || p.area_m2 ? ` · area ${Number(p.crown_area_m2 ?? p.area_m2).toFixed(0)} m²` : ' · GeoLibre integer-Z attribute'}. Unvalidated candidate.`
+        detail.textContent =
+          feature.layer.id === TOP_LAYER
+            ? `Height ${Number(p.height_m).toFixed(2)} m · unvalidated peak`
+            : `Height ${Number(p.height_m).toFixed(1)} m${p.crown_area_m2 || p.area_m2 ? ` · area ${Number(p.crown_area_m2 ?? p.area_m2).toFixed(0)} m²` : ' · GeoLibre integer-Z attribute'}. Unvalidated candidate.`
         content.append(title, detail)
         new maplibregl.Popup().setLngLat(event.lngLat).setDOMContent(content).addTo(instance)
       }
@@ -386,6 +346,15 @@ export function NativeLidarMap(props: Props) {
                 : `≈${value.toFixed(0)} m above terrain · heatmap display sample`
               : `≈${value.toFixed(0)}% canopy cover >${options.threshold} m · 21 m window`,
         )
+      } else if (latest.current.surfaceVisible && latest.current.regional) {
+        const layer = latest.current.regional
+        const v =
+          regionalGrid.current?.layer === layer ? regionalGrid.current.sample(event.lngLat.lng, event.lngLat.lat) : null
+        setHeight(
+          v === null
+            ? 'No regional value here'
+            : `${layer.title} · ${v.toFixed(layer.unit === 'fraction' ? 4 : 2)} ${layer.unit} · ${layer.resolution} m cell`,
+        )
       } else if (samples) {
         const value = heightAtLocation(samples, initial.summary.sample_grid, event.lngLat.lng, event.lngLat.lat)
         setHeight(
@@ -397,33 +366,65 @@ export function NativeLidarMap(props: Props) {
     })
     // Read-only camera diagnostics let acceptance checks verify preservation across tool routes.
     const reportCamera = () => {
-      container.current?.setAttribute('data-map-center', instance.getCenter().toArray().join(','))
-      container.current?.setAttribute('data-map-zoom', String(instance.getZoom()))
+      instance.getContainer().setAttribute('data-map-center', instance.getCenter().toArray().join(','))
+      instance.getContainer().setAttribute('data-map-zoom', String(instance.getZoom()))
     }
     reportCamera()
     instance.on('moveend', reportCamera)
-    const observer = new ResizeObserver(() => resizeMap(instance))
-    observer.observe(container.current)
+    instance.on('moveend', () => {
+      if (active) shareCamera(instance)
+    })
+    const release = carryWithMap(instance, () => {
+      const { summary, analysisBase, surfaceVisible, surfaceOpacity, workflowOptions, heatmaps, treeCrop } =
+        latest.current
+      const { regional, raster, cloud, pointAppearance } = latest.current
+      const heatmap =
+        heatmaps && isHeatmapMode(workflowOptions.mode)
+          ? heatmapGrid(heatmaps, heatmapKey(workflowOptions), summary, analysisBase, workflowOptions.heatOpacity)
+          : null
+      return {
+        names: ANALYSIS_LAYER_NAMES,
+        // The page's legend is the grid's own, but for a workflow's and the crown regions'.
+        legend: workflowOptions.mode ? !heatmap : surfaceVisible && !regional && raster === 'crowns',
+        canvases: [controlCanvas(lidar.current)],
+        grids: [
+          ...(heatmap ? [heatmap] : []),
+          ...(regional ? [regionalCarried(regional, surfaceOpacity)] : []),
+          // The workflow's own heights are these with the roofs left out.
+          ...analysisGrids(summary, analysisBase, surfaceVisible && !regional ? raster : null, surfaceOpacity).map(
+            (grid) => (grid.id === 'height-1m' && heatmap?.id === 'canopy-height' ? { ...grid, optional: true } : grid),
+          ),
+        ],
+        clouds: [
+          ...(treeCrop
+            ? [cropCloud(treeCrop, 'analysis-tree-points', latestOffset.current.onTerrain, pointAppearance)]
+            : []),
+          ...(cloud ? controlClouds(lidar.current, 'Original returns') : []),
+        ],
+      }
+    })
     return () => {
       active = false
+      release()
       abort.abort()
-      contextAbort.abort()
-      window.clearTimeout(contextTimeout)
-      observer.disconnect()
       lidar.current = null
-      contextLayers.current = []
+      latest.current.onPointControl?.(null)
       map.current = null
-      instance.remove()
     }
-  }, [props.analysisBase, props.summary])
+  }
 
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance) return
-    applyAnalysisLayers(instance, Object.keys(props.summary.rasters), latest.current)
+    applyAnalysisLayers(instance, Object.keys(props.summary.rasters), {
+      ...latest.current,
+      surfaceVisible: props.surfaceVisible && !props.regional,
+    })
   }, [
     ready,
+    styleRevision,
     props.raster,
+    props.regional,
     props.surfaceVisible,
     props.surfaceOpacity,
     props.trees,
@@ -436,14 +437,14 @@ export function NativeLidarMap(props: Props) {
   useEffect(() => {
     if (!ready || !map.current) return
     applyWorkflowLayers(map.current, props.workflowOptions, props.workflowFeatures, props.selectedWorkflowId)
-  }, [ready, props.workflowOptions, props.workflowFeatures, props.selectedWorkflowId])
+  }, [ready, styleRevision, props.workflowOptions, props.workflowFeatures, props.selectedWorkflowId])
 
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance) return
     if (props.heatmaps) installCanopyHeatmaps(instance, props.heatmaps)
     applyCanopyHeatmaps(instance, props.workflowOptions)
-  }, [ready, props.heatmaps, props.workflowOptions])
+  }, [ready, styleRevision, props.heatmaps, props.workflowOptions])
 
   useEffect(() => {
     const instance = map.current
@@ -494,6 +495,7 @@ export function NativeLidarMap(props: Props) {
     }
   }, [
     ready,
+    styleRevision,
     props.analysisBase,
     props.summary.source_sha256,
     props.workflowOptions.mode,
@@ -513,13 +515,13 @@ export function NativeLidarMap(props: Props) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setError(`Tree points could not render: ${String(error)}`)
       }
-  }, [ready, props.treeCrop, props.pointAppearance])
+  }, [ready, styleRevision, props.treeCrop, props.pointAppearance])
 
   useEffect(() => {
     const instance = map.current
     if (!ready || !instance) return
     applyTreeInspectionMap(instance, props.inspectionOverlay, props.pickedReturn)
-  }, [ready, props.inspectionOverlay, props.pickedReturn])
+  }, [ready, styleRevision, props.inspectionOverlay, props.pickedReturn])
 
   useEffect(() => {
     const control = lidar.current
@@ -552,25 +554,54 @@ export function NativeLidarMap(props: Props) {
     if (instance.getLayer('analysis-building-model')) instance.removeLayer('analysis-building-model')
     if (props.buildingModel) {
       try {
-        instance.addLayer(buildingMeshLayer(props.buildingModel, -sceneOffset(props.sceneGround)))
+        instance.addLayer(buildingMeshLayer(props.buildingModel, -offset))
       } catch (e) {
         // Publish a synchronous MapLibre/WebGL failure as visible error UI.
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setError(`Building mesh could not render: ${String(e)}`)
       }
     }
-  }, [ready, props.buildingModel, props.sceneGround])
-
-  useEffect(() => {
-    if (ready && map.current) applyBasemap(map.current, contextLayers.current, props.basemap, props.labels)
-  }, [ready, props.basemap, props.labels])
+  }, [ready, styleRevision, props.buildingModel, offset])
 
   useEffect(() => {
     const control = lidar.current
     if (!ready || !control) return
     control.setZOffsetEnabled(true)
-    control.setZOffset(sceneOffset(props.sceneGround))
-  }, [ready, props.sceneGround])
+    control.setZOffset(offset)
+  }, [ready, offset])
+
+  // Points on the flat map follow the ground under the view's centre, read from the tile's 1 m DTM
+  // after each move; without it they stay on the tile's lowest elevation, which the status names.
+  const followView = ready && props.cloud && !onTerrain && props.sceneGround === null
+  useEffect(() => {
+    const instance = map.current
+    if (!followView || !instance) return
+    let active = true
+    let grid: SourceGrid | null = null
+    const read = () => {
+      if (!grid) return
+      const centre = instance.getCenter()
+      const reading = groundNear(grid, centre.lng, centre.lat)
+      setViewGround((current) => nextViewGround(current, reading))
+    }
+    fetch(new URL('checksums.json', props.analysisBase))
+      .then((response) => {
+        if (!response.ok) throw Error('Source checksums unavailable')
+        return response.json() as Promise<Record<string, { sha256?: string }>>
+      })
+      .then((sums) => readSourceGrid(props.analysisBase, 'dtm-1m.tif', sums['dtm-1m.tif']?.sha256 ?? ''))
+      .then((loaded) => {
+        if (!active) return
+        grid = loaded
+        read()
+      })
+      .catch(() => {})
+    instance.on('moveend', read)
+    return () => {
+      active = false
+      instance.off('moveend', read)
+    }
+  }, [followView, props.analysisBase])
 
   useEffect(() => {
     const control = lidar.current
@@ -587,7 +618,7 @@ export function NativeLidarMap(props: Props) {
           loadingCloud.current = false
           // Loading can replace the native automatic offset; restore the current local origin.
           control.setZOffsetEnabled(true)
-          control.setZOffset(sceneOffset(latest.current.sceneGround))
+          control.setZOffset(latestOffset.current.offset)
           applyPointCloudVisibility(control, info.id, latest.current.cloud)
           if (latest.current.cloud)
             map.current?.easeTo({ pitch: inspectionPitch(latest.current.inspectionView, true), duration: 700 })
@@ -602,19 +633,27 @@ export function NativeLidarMap(props: Props) {
   }, [ready, props.cloud, props.cloudUrl, props.color])
 
   useEffect(() => {
-    if (!ready) return
-    if (props.cloud && props.toolsOpen) lidar.current?.expand()
-    else lidar.current?.collapse()
-  }, [ready, props.cloud, props.toolsOpen])
+    const control = lidar.current
+    if (!ready || !control)
+      return // The plugin looks the colormap up by name each time it colours: replace the ramp under its
+      // own name, then select it, or recolour when it was already selected.
+    ;(COLORMAPS as Record<string, [number, number, number][]>)[POINT_RAMP_COLORMAP] = pluginRamp(
+      pointRampColors(props.pointRamp),
+    )
+    if ((control.getColormap() as string) === POINT_RAMP_COLORMAP) control.refreshPointColors()
+    else control.setColormap(POINT_RAMP_COLORMAP as ColormapName)
+  }, [ready, props.pointRamp])
 
   useEffect(() => {
-    if (!ready) return
+    // A shared link's view wins over the tool's starting view until it has been applied.
+    if (!ready || sharedCamera.current) return
     map.current?.easeTo({
-      pitch: inspectionPitch(props.inspectionView, !!(props.cloud || props.modelActive || props.treeCrop)),
+      pitch: inspectionPitch(props.inspectionView, !!(props.cloud || props.modelActive || props.treeCrop || onTerrain)),
       duration: 700,
     })
   }, [
     ready,
+    onTerrain,
     props.cloud,
     props.modelActive,
     props.treeCrop,
@@ -627,6 +666,10 @@ export function NativeLidarMap(props: Props) {
 
   useEffect(() => {
     if (!ready || !map.current) return
+    if (sharedCamera.current) {
+      sharedCamera.current = false
+      return
+    }
     const place = props.summary.highlights[props.focus.index]
     if (props.focus.center)
       map.current.easeTo({
@@ -634,7 +677,12 @@ export function NativeLidarMap(props: Props) {
         zoom: props.focus.zoom ?? 18,
         pitch: inspectionPitch(
           latest.current.inspectionView,
-          !!(latest.current.cloud || latest.current.modelActive || latest.current.treeCrop),
+          !!(
+            latest.current.cloud ||
+            latest.current.modelActive ||
+            latest.current.treeCrop ||
+            latestOffset.current.onTerrain
+          ),
         ),
         duration: 900,
       })
@@ -644,7 +692,12 @@ export function NativeLidarMap(props: Props) {
         zoom: place.zoom,
         pitch: inspectionPitch(
           latest.current.inspectionView,
-          !!(latest.current.cloud || latest.current.modelActive || latest.current.treeCrop),
+          !!(
+            latest.current.cloud ||
+            latest.current.modelActive ||
+            latest.current.treeCrop ||
+            latestOffset.current.onTerrain
+          ),
         ),
         duration: 900,
       })
@@ -658,37 +711,73 @@ export function NativeLidarMap(props: Props) {
           padding: 35,
           pitch: inspectionPitch(
             latest.current.inspectionView,
-            !!(latest.current.cloud || latest.current.modelActive || latest.current.treeCrop),
+            !!(
+              latest.current.cloud ||
+              latest.current.modelActive ||
+              latest.current.treeCrop ||
+              latestOffset.current.onTerrain
+            ),
           ),
         },
       )
   }, [ready, props.focus, props.summary])
 
+  const mapNote = notice || (height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status))
+
   return (
-    <div className="relative h-full min-h-0 overflow-hidden" data-lidar-map>
-      <div ref={container} className="absolute inset-0" aria-label="Interactive native LiDAR analysis map" />
-      <div
-        className="pointer-events-none absolute bottom-9 left-3 right-14 truncate rounded bg-background/90 px-2 py-1 text-[10px] text-foreground shadow"
-        role="status"
-        title={height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status)}
+    <div
+      // GeoLibre's own control is a MapLibre one; drop it below the app's floating phone toolbar, as the shared controls do.
+      className="relative h-full min-h-0 overflow-hidden max-md:[&_.maplibregl-ctrl-top-left]:top-[var(--map-mobile-toolbar-height,0px)]"
+      data-lidar-map
+    >
+      <LidarMap
+        key={mapGeneration}
+        label="Interactive native LiDAR analysis map"
+        basemap={props.basemap}
+        labels={props.labels}
+        overlays={props.mapOverlays}
+        onStyleReady={installLayers}
+        saveImage
+        imageOverlays={() => pointCloudFrame(lidar.current)}
+        status={
+          <div
+            className={`max-w-full truncate px-1.5 py-0.5 text-2xs leading-4 text-foreground max-md:hidden ${MAP_CHIP}`}
+            role="status"
+            title={mapNote}
+          >
+            {mapNote}
+          </div>
+        }
+        {...(sharedView ?? {
+          bounds: [
+            [props.summary.bounds_wgs84[0], props.summary.bounds_wgs84[1]],
+            [props.summary.bounds_wgs84[2], props.summary.bounds_wgs84[3]],
+          ],
+          fitBoundsOptions: { padding: 35 },
+        })}
+        onMapCreate={createMap}
+        onCreateError={(e) => setError(e instanceof Error ? e.message : 'WebGL map could not start')}
       >
-        {height ?? (props.workflowOptions.mode === 'canopy-height' ? detailStatus : status)}
+        {props.hillshade && <RegionalHillshade />}
+        {props.children}
+      </LidarMap>
+      {/* Phones have no status bar; the note sits under the toolbar there. */}
+      <div
+        className={`pointer-events-none absolute left-3 top-[calc(var(--map-mobile-toolbar-height,0px)_+_3.75rem)] max-w-[calc(100%-4.5rem)] truncate px-1.5 py-0.5 text-2xs leading-4 text-foreground md:hidden ${MAP_CHIP}`}
+        role="status"
+        title={mapNote}
+      >
+        {mapNote}
       </div>
       {error && (
-        <div
-          className="absolute bottom-20 left-3 right-3 max-h-[40%] overflow-y-auto overscroll-contain rounded border border-amber-500 bg-background/95 p-3 text-xs"
-          role="alert"
-        >
-          {error}
-          <button className="ml-3 underline" onClick={() => setError('')}>
-            Dismiss
-          </button>
-        </div>
-      )}
-      {contextError && props.basemap === 'vector' && (
-        <div role="status" className="absolute left-3 right-14 top-3 rounded border bg-background/95 p-2 text-[10px]">
-          {contextError}
-        </div>
+        <Notification
+          id="lidar-map-error"
+          tone="error"
+          title="LiDAR map"
+          message={error}
+          dismissLabel="Dismiss map error"
+          onDismiss={() => setError('')}
+        />
       )}
     </div>
   )

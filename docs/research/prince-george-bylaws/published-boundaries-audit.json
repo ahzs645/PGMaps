@@ -1,0 +1,64 @@
+{
+  "analysis_crs": "EPSG:3005",
+  "minimum_overlap_m2": 0.01,
+  "input_sha256": {
+    "assessment": "40c19112317051cc5cf526245495958b96d9cd153a2282b191cf0ca2a32fe99f",
+    "cadastre": "e502605c03c9274e851d9d913f0415eeac9b73661eb06fd651049ed2624f3bdf",
+    "schedule_j": "c3e66455a69dbd29d70a1c6a8aa332be4b3585164e8ce522027440eaa1f06e71",
+    "ocp_toa": "7a0fc4fa2c6fc77c56aea913a3bbb56c6aedaa521bd646013a19c75d8778484b",
+    "bia_appendix": "6d86e5a6a3a5842096564029eaf04a23ace750785133da56dfc2fc49520075ee",
+    "bia_city": "7fda0869f48588dfb0b1706832b154cb9390c46867578c9bde35e180f4d02564",
+    "schedule_k": "62a43fda159401efff464e08cc1584637c4f5fba9dc3ebc20fe58628b9f2c09e"
+  },
+  "schedule_j": {
+    "tiers": [
+      {
+        "tier_m": 200,
+        "area_m2": 125377.79,
+        "assessment_records": 3,
+        "distinct_assessment_footprints": 1,
+        "assessment_ids": ["D00011EVP9", "A0000MR4FE", "D00011809X"],
+        "city_pids": ["023384697"],
+        "schedule_k_fill_m2": 0.0
+      },
+      {
+        "tier_m": 400,
+        "area_m2": 501515.66,
+        "assessment_records": 6,
+        "distinct_assessment_footprints": 4,
+        "assessment_ids": ["D00011EVP9", "A0000MR4FE", "D00011809X", "A0000MR4FH", "A0000MR4G1", "A0000MR4G2"],
+        "city_pids": ["023458178", "015070531", "023384697", "007972890"],
+        "schedule_k_fill_m2": 0.0
+      }
+    ],
+    "shared_with_ocp_toa_m2": 446597.18,
+    "schedule_j_only_m2": 54918.49,
+    "ocp_only_m2": 60264.55
+  },
+  "appendix_a": {
+    "review_margin_m": 6,
+    "appendix_a_m2": 533065.2,
+    "city_gis_m2": 530024.42,
+    "shared_m2": 527538.04,
+    "appendix_a_only_m2": 5527.16,
+    "city_gis_only_m2": 2486.37,
+    "appendix_a_only_beyond_margin_m2": 924.39,
+    "city_gis_only_beyond_margin_m2": 0.0,
+    "assessment_record_flags": [
+      {
+        "id": "A0000MQUUU",
+        "address": "125 VICTORIA ST PRINCE GEORGE",
+        "pid": "004902173",
+        "appendix_only_m2": 82.0,
+        "operational_only_m2": 0.0
+      },
+      {
+        "id": "A0000MQUUV",
+        "address": "141 VICTORIA ST PRINCE GEORGE",
+        "pid": "004902262",
+        "appendix_only_m2": 474.65,
+        "operational_only_m2": 0.0
+      }
+    ]
+  }
+}

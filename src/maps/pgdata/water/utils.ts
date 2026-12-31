@@ -1,5 +1,4 @@
-import { formatDate } from '../shared'
-import { WATER_BOUNDARY_METRIC_OPTIONS, WATER_DATE_MAX_YEAR, WATER_DATE_MIN_YEAR, WATER_MONTH_INDEX } from './constants'
+import { facilityRating } from '@/lib/mapApps/waterLegend'
 import type {
   BoundaryFeatureCollection,
   BoundaryLevelConfig,
@@ -11,7 +10,44 @@ import type {
   WaterPointCategory,
   WaterSampleRow,
 } from './types'
-import { DEFAULT_LOCALE } from '@/lib/format'
+import { DEFAULT_LOCALE, formatDate } from '@/lib/format'
+import { noticeKindOf } from './noticeKinds'
+
+const WATER_BOUNDARY_METRIC_OPTIONS: Array<{ value: WaterBoundaryMetric; label: string }> = [
+  { value: 'avgSamplesPerFacility', label: 'Avg sample rows / facility' },
+  { value: 'sampleRows', label: 'Sample rows' },
+  { value: 'facilities', label: 'Facilities' },
+  { value: 'activeNotices', label: 'Active notices' },
+]
+
+const WATER_DATE_MIN_YEAR = 1900
+const WATER_DATE_MAX_YEAR = new Date().getFullYear() + 1
+const WATER_MONTH_INDEX: Record<string, number> = {
+  jan: 0,
+  january: 0,
+  feb: 1,
+  february: 1,
+  mar: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
+  may: 4,
+  jun: 5,
+  june: 5,
+  jul: 6,
+  july: 6,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  dec: 11,
+  december: 11,
+}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -28,7 +64,8 @@ export function firstString(record: Record<string, unknown>, keys: string[], fal
 function firstNumber(record: Record<string, unknown>, keys: string[]): number | null {
   for (const key of keys) {
     const value = record[key]
-    const parsed = typeof value === 'number' ? value : Number(String(value ?? '').replace(',', '.'))
+    if (value == null || String(value).trim() === '') continue
+    const parsed = typeof value === 'number' ? value : Number(String(value).replace(',', '.'))
     if (Number.isFinite(parsed)) return parsed
   }
   return null
@@ -46,13 +83,23 @@ function exactDate(year: number, month: number, day: number): Date | null {
   return date
 }
 
+const readDates = new Map<string, Date | null>()
+/** The samples hold 92,000 dates but few different ones, and making a `Date` of each held iOS up for 11 s. */
 function parseWaterDate(value: unknown): Date | null {
   if (value instanceof Date) return isExpectedWaterDate(value) ? value : null
   if (value == null || value === '') return null
 
   const text = String(value).trim()
   if (!text) return null
+  let date = readDates.get(text)
+  if (date === undefined) {
+    if (readDates.size >= 20_000) readDates.clear()
+    readDates.set(text, (date = parseDateText(text)))
+  }
+  return date
+}
 
+function parseDateText(text: string): Date | null {
   const dayMonthYear = text.match(/^(\d{1,2})[-\s/]([A-Za-z]{3,9})[-\s/](\d{4})$/)
   if (dayMonthYear) {
     const month = WATER_MONTH_INDEX[dayMonthYear[2].toLowerCase()]
@@ -159,11 +206,7 @@ export function normalizeFacility(record: Record<string, unknown>, index: number
   ])
   const validLatitude = latitude != null && Math.abs(latitude) <= 90 ? latitude : null
   const validLongitude = longitude != null && Math.abs(longitude) <= 180 ? longitude : null
-  const hazardRating = firstString(
-    record,
-    ['current_hazard_rating', 'hazard_rating', 'hazardRating', 'hazard'],
-    'Unknown',
-  )
+  const hazardRating = facilityRating(record)
   return {
     id: firstString(
       record,
@@ -254,6 +297,11 @@ export function normalizeNotice(record: Record<string, unknown>, index: number):
   ])
   const validLatitude = latitude != null && Math.abs(latitude) <= 90 ? latitude : null
   const validLongitude = longitude != null && Math.abs(longitude) <= 180 ? longitude : null
+  const type = firstString(
+    record,
+    ['noticeType', 'notice_type', 'type', 'advisoryType', 'advisory_type'],
+    'Active notice',
+  )
 
   return {
     id: firstString(record, ['noticeId', 'notice_id', 'id'], `notice-${index}`),
@@ -274,7 +322,8 @@ export function normalizeNotice(record: Record<string, unknown>, index: number):
       'water_system_name',
       'name',
     ]),
-    type: firstString(record, ['noticeType', 'notice_type', 'type', 'advisoryType', 'advisory_type'], 'Active notice'),
+    type,
+    kind: noticeKindOf(type),
     status: firstString(record, ['status', 'noticeStatus', 'notice_status'], 'Active'),
     date: firstDate(record, [
       'issuedDate',
@@ -392,6 +441,27 @@ function getNoticeSourceRecord(record: Record<string, unknown>, sourceName: stri
     sources.filter(isRecord).find((source) => String(source.source ?? '').toLowerCase() === sourceName.toLowerCase()) ??
     null
   )
+}
+
+/** The sources that list a notice, the one it is read from first. */
+export function noticeSourceNames(record: Record<string, unknown>): string[] {
+  const names: string[] = []
+  const primary = firstString(record, ['primary_source'])
+  if (primary) names.push(primary)
+  if (Array.isArray(record.sources)) {
+    for (const source of record.sources.filter(isRecord)) {
+      const name = typeof source.source === 'string' ? source.source.trim() : ''
+      if (name && !names.includes(name)) names.push(name)
+    }
+  }
+  return names
+}
+
+/** One source's own value for a notice, such as WaterToday's details beside Interior Health's reason. */
+export function getNoticeSourceDetail(notice: WaterNoticeRow, sourceName: string, key: string): string {
+  const source = getNoticeSourceRecord(notice.source, sourceName)
+  const value = source?.[key]
+  return typeof value === 'string' ? value.trim() : ''
 }
 
 export function getNoticeDetail(notice: WaterNoticeRow, key: string): string {

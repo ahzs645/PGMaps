@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { CalendarClock, Eye, EyeOff, Layers, MoreHorizontal, Ruler, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { MapTableButton } from '@/components/map/MapFeatureTable'
 import { MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
 import { StatGroup } from '@/components/ui/stat-group'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { actionRows, mapDatasetMeta } from './data'
-import { formatArea, formatDistance } from './geo'
-import type { LayerId, MeasurementMode, MeasurementStats, ScalePosition, YearRange } from './types'
+import { formatSketchArea, formatSketchDistance, type SketchMode, type SketchStats } from '@/lib/geo/mapSketch'
+import type { LayerId, ScalePosition, YearRange } from './types'
 import { YearFilterWidget } from './YearFilterWidget'
 
 const scalePositionOptions: Array<{ value: ScalePosition; label: string }> = [
@@ -34,7 +33,6 @@ export function DevInteractSidebar({
   onOpenSearch,
   onStartMeasurement,
   onStartCircleMeasurement,
-  onOpenTable,
   onFinishMeasurement,
   onClearMeasurement,
   openInEnabled,
@@ -46,8 +44,8 @@ export function DevInteractSidebar({
 }: {
   className?: string
   visibleLayers: Record<LayerId, boolean>
-  measurementMode: MeasurementMode
-  measurementStats: MeasurementStats
+  measurementMode: SketchMode
+  measurementStats: SketchStats | null
   measurementPointCount: number
   onToggleLayer: (layer: LayerId) => void
   onIsolateLayer: (layer: LayerId) => void
@@ -56,7 +54,6 @@ export function DevInteractSidebar({
   onOpenSearch: () => void
   onStartMeasurement: () => void
   onStartCircleMeasurement: () => void
-  onOpenTable: () => void
   onFinishMeasurement: () => void
   onClearMeasurement: () => void
   openInEnabled: boolean
@@ -107,31 +104,30 @@ export function DevInteractSidebar({
     >
       <SidebarSection>
         <p className="text-xs leading-5 text-muted-foreground">
-          Use this map to test the Felt-style presentation against the app's existing MapLibre stack.
+          Use this map to try search, measuring, layer visibility and feature popups on the app's MapLibre stack.
         </p>
         <div className="mt-3 space-y-2">
           {actionRows.map(({ label, icon: Icon }) => (
             <div key={label} className="relative" ref={label === 'Measure areas' ? measurementMenuRef : undefined}>
-              {label === 'Open table' ? (
-                <MapTableButton onClick={onOpenTable} />
-              ) : (
-                <button
-                  type="button"
-                  onClick={
-                    label === 'Search locations'
-                      ? onOpenSearch
-                      : label === 'Measure areas'
-                        ? () => setMeasurementMenuOpen((open) => !open)
-                        : undefined
-                  }
-                  aria-haspopup={label === 'Measure areas' ? 'menu' : undefined}
-                  aria-expanded={label === 'Measure areas' ? measurementMenuOpen : undefined}
-                  className="flex w-full items-center gap-3 rounded-md border border-border bg-background px-3 py-2 text-left text-sm font-medium shadow-sm transition-colors hover:bg-muted"
-                >
-                  <Icon className="size-4" />
-                  <span>{label}</span>
-                </button>
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                touchSize="default"
+                onClick={
+                  label === 'Search locations'
+                    ? onOpenSearch
+                    : label === 'Measure areas'
+                      ? () => setMeasurementMenuOpen((open) => !open)
+                      : undefined
+                }
+                aria-haspopup={label === 'Measure areas' ? 'menu' : undefined}
+                aria-expanded={label === 'Measure areas' ? measurementMenuOpen : undefined}
+                className="w-full justify-start"
+              >
+                <Icon className="size-4" />
+                <span>{label}</span>
+              </Button>
               {label === 'Measure areas' && measurementMenuOpen && (
                 <MeasurementShapeMenu onPolygon={choosePolygonMeasurement} onCircle={chooseCircleMeasurement} />
               )}
@@ -144,16 +140,18 @@ export function DevInteractSidebar({
         title="Legend"
         actions={
           <div className="relative" ref={legendMenuRef}>
-            <button
+            <Button
               type="button"
-              className="rounded-md p-1.5 hover:bg-muted touch:p-2.5"
+              variant="ghost"
+              size="icon-xs"
+              touchSize="default"
               aria-label="More legend options"
               aria-haspopup="menu"
               aria-expanded={legendMenuOpen}
               onClick={() => setLegendMenuOpen((open) => !open)}
             >
               <MoreHorizontal className="size-4" />
-            </button>
+            </Button>
             {legendMenuOpen && <LegendOptionsMenu />}
           </div>
         }
@@ -190,14 +188,16 @@ export function DevInteractSidebar({
       <SidebarSection
         title="Measurement"
         actions={
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
+            touchSize="default"
             onClick={onClearMeasurement}
-            className="rounded-md p-1.5 hover:bg-muted touch:p-2.5"
             aria-label="Delete measurement"
           >
             <Trash2 className="size-4" />
-          </button>
+          </Button>
         }
       >
         <div className="rounded-md border border-border bg-muted/30 p-3">
@@ -213,25 +213,27 @@ export function DevInteractSidebar({
             columns={2}
             className="mt-3"
             items={[
-              { label: 'Perimeter', value: measurementStats ? formatDistance(measurementStats.perimeter) : '-' },
+              { label: 'Perimeter', value: measurementStats ? formatSketchDistance(measurementStats.length) : '-' },
               {
                 label: 'Area',
-                value: measurementStats && measurementStats.area > 0 ? formatArea(measurementStats.area) : '-',
+                value: measurementStats && measurementStats.area > 0 ? formatSketchArea(measurementStats.area) : '-',
               },
             ]}
           />
           <div className="mt-3 flex gap-2">
             <Button
               size="sm"
+              touchSize="default"
               variant={measurementMode === 'drawing' ? 'secondary' : 'default'}
               onClick={onStartMeasurement}
               className="flex-1"
             >
-              <Ruler className="mr-2 size-4" />
+              <Ruler />
               Measure
             </Button>
             <Button
               size="sm"
+              touchSize="default"
               variant="outline"
               disabled={measurementPointCount < 3 || measurementMode !== 'drawing'}
               onClick={onFinishMeasurement}

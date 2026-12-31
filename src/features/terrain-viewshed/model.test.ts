@@ -11,8 +11,13 @@ import {
   type ViewshedSettings,
 } from './model'
 import { haversineMeters } from '@/pages/dev-forestry/visibility'
-import { localRasterResolution, parseRasters, rasterProjection, rasterSampler } from '@/pages/dev-forestry/localRaster'
-import { lngLatToMercator, mercatorToLngLat } from '@/pages/dev-forestry/terrain'
+import {
+  localRasterResolution,
+  parseRasters,
+  rasterProjection,
+  rasterSampler,
+} from '@/lib/forestry/terrain/localRaster'
+import { lngLatToMercator, mercatorToLngLat } from '@/lib/forestry/terrain/terrain'
 
 const SETTINGS: ViewshedSettings = { observer: { lng: 0, lat: 0 }, radiusMeters: 500, heightA: 1.2, heightB: 1.7 }
 const FLAT = { elevationAt: () => 100 }
@@ -35,6 +40,27 @@ describe('terrain viewshed', () => {
     expect(Array.from(result.cells)).toContain(3)
     expect(sunVisibility(result, { azimuth: 90, altitude: 2 }, 'A').status).toBe('blocked')
     expect(sunVisibility(result, { azimuth: 90, altitude: 2 }, 'B').status).toBe('clear')
+  })
+
+  it('gives each eye the answer it gets alone, whichever is the higher', () => {
+    // Ridges, a gap in the terrain and ground that rises, so every pair of verdicts turns up.
+    const source = {
+      elevationAt: (lng: number, lat: number) =>
+        lng < -0.003 && lat > 0.001 ? NaN : 100 + 12 * Math.sin(lng * 9000) * Math.cos(lat * 7000) + lng * 4000,
+    }
+    const alone = (height: number) =>
+      computeViewshed(source, { ...SETTINGS, heightA: height, heightB: height }, 10, 48, false).cells
+    const low = alone(1.2),
+      high = alone(15)
+    const pair = (a: Uint8Array, b: Uint8Array) =>
+      Array.from(a, (cell, i) =>
+        !cell ? 0 : cell === 5 || b[i] === 5 ? 5 : [1, 3, 2, 4][+(cell === 4) * 2 + +(b[i] === 4)],
+      )
+    const run = (heightA: number, heightB: number) =>
+      Array.from(computeViewshed(source, { ...SETTINGS, heightA, heightB }, 10, 48, false).cells)
+    expect(new Set(run(1.2, 15))).toEqual(new Set([0, 1, 3, 4, 5]))
+    expect(run(1.2, 15)).toEqual(pair(low, high))
+    expect(run(15, 1.2)).toEqual(pair(high, low))
   })
 
   it('missing ground never produces a clear viewshed or a clear sun', () => {

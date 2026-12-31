@@ -1,0 +1,24 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.cclup.fish.2010",
+  "title": "Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish)",
+  "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/cariboo-region/cariboochilcotin-rlup/legal-direction/cariboochilcotin_rlup_luor_24jun2010.pdf",
+  "madeUnder": "Land Act s. 93.4",
+  "made": "2010-06-07",
+  "transcribedFrom": "Published ministerial order PDF, selected objectives only",
+  "transcribedOn": "2026-12-20",
+  "notes": [
+    "Check Map 4, Gazette commencement under clause 4, amendments and the governing plan. The DataBC legalisation date is a mapping attribute."
+  ],
+  "provisions": [
+    {
+      "id": "Objectives 12 and 13",
+      "heading": "Critical habitat for fish, Map 4 and its exceptions",
+      "page": 5,
+      "quotes": [
+        "Cariboo-Chilcotin Critical Habitat for Fish as no-harvest areas",
+        "Road and fence construction where there is no other practicable location available."
+      ]
+    }
+  ]
+}

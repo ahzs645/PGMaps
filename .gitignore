@@ -4,11 +4,14 @@ node_modules
 # Build output
 dist
 dist-ssr
+/public/legalkit/docxodus/
 
 # Local env files
 .env
 .env.local
 .env.*.local
+# The standalone road designer's deployment defaults (no secrets); local overrides stay ignored.
+!standalone/forestry-road-design/.env
 
 # Editor directories and files
 .vscode/*
@@ -73,6 +76,10 @@ public/data/canada/
 /build/bc-outdoors-pmtiles/
 /build/bc-outdoors-plans/
 public/data/citypg/
+public/data/climate-areas/
+public/data/climate-health/
+public/data/commuting/
+public/data/corridor/
 public/data/climate-vulnerability/
 public/data/drought/
 public/data/environmental-burden/
@@ -80,6 +87,9 @@ public/data/epa/
 public/data/erstat-hospitals.json
 public/data/ev-charging/
 public/data/fallout/
+public/data/fish-access/
+public/data/fish-passage-crossings/
+public/data/ecolens/
 public/data/flood/
 public/data/fpcc/
 public/data/forest/
@@ -92,8 +102,10 @@ public/data/indicators/
 public/data/manifest.json
 public/data/monitors.csv
 public/data/monitors/
+public/data/ski-hills/
 public/data/snow-survey/
 public/data/network-availability/
+public/data/weather-replays/
 public/data/nechako-portal/
 public/data/open-litter-map/
 public/data/restaurant-classifications.json
@@ -102,12 +114,14 @@ public/data/restaurants.json
 public/data/satellite/
 public/data/spartan.csv
 public/data/transit/
-public/data/walkability/**
-!public/data/walkability/heatmap/
-public/data/walkability/heatmap/**
-!public/data/walkability/heatmap/factor_masks.json
+public/data/walkability/
+# Served from ahzs645/pgmaps-story-prague; the sync copies it from vendor/ only with VITE_DATA_HOSTS_LOCAL=1.
+public/data/story-documents/prague/
 # Generated from the canonical bcdatamapper WARS snapshot. Never force-add.
+public/data/bc-power/
 public/data/wars/
+public/data/traffic/
+public/data/enmods/
 public/data/water/
 
 # Generated CANUE source extracts stay local; commit compressed app-ready outputs instead.
@@ -155,8 +169,14 @@ public/data/forest/visual-inventory/
 public/data/bc/laep/
 
 # Local Worker simulator/cache; upstream sessions never become source artifacts.
+scripts/data-worker/.wrangler/
+scripts/data-worker/.dev.vars*
+scripts/shared-maps-worker/.wrangler/
+scripts/carrier-worker/.wrangler/
+scripts/carrier-worker/__pycache__/
 scripts/nechako-worker/.wrangler/
 scripts/nechako-worker/__pycache__/
+scripts/shared-maps-worker/__pycache__/
 
 # Prepared LiDAR octree; generated and cached by the Pages build.
 public/data/lidar/bc-093g086/
@@ -165,6 +185,37 @@ public/data/lidar/bc-093g086/
 public/data/lidar-analysis/
 dist-lidar-preview/
 scripts/lidar/__pycache__/
+scripts/lidar/chm-compare/__pycache__/
+scripts/lidar/**/__pycache__/
 
 # Intermediate LiDAR grids kept for snapshot regeneration (scripts/lidar/run.py --work)
 .lidar-work/
+
+# Road view engines built from their submodules (scripts/build-engines.mjs)
+public/engines/
+
+# Optional photo-matching models (npm run photo-match:fetch-models)
+public/models/
+
+# Browser-tool page snapshots
+.playwright-mcp/
+
+# Python bytecode caches, wherever a script runs
+__pycache__/
+
+# The cable-layout crate's native libraries for the phone app (scripts/build-cable-native.mjs)
+apps/mobile/modules/cable-layout/ios/CableLayoutNative.xcframework/
+apps/mobile/modules/cable-layout/android/libs/
+
+# Compiled linked map project data.
+public/data/linked-maps/
+
+# Reproducible native tree atlas
+/src/pages/dev-forestry/treeCards.generated/
+
+# Private Middle-earth reference assets and local standalone build.
+standalone/middle-earth/public/
+standalone/middle-earth/dist/
+
+# Private, locally generated IEA project data. Keep the catalog package in Git.
+public/data/projects/iea-data-centres/

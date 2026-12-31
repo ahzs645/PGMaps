@@ -1,4 +1,6 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
+import { InlineAlert } from '@/components/ui/map-panels'
+import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { NeuralTreeInspector } from './NeuralTreeInspector'
@@ -23,6 +25,7 @@ import {
   type NeuralModel,
   type NeuralSnapshot,
 } from './neuralData'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`
 export function NeuralComparison({ basemap, sourceSha }: { basemap: Basemap; sourceSha?: string }) {
@@ -52,8 +55,14 @@ export function NeuralComparison({ basemap, sourceSha }: { basemap: Basemap; sou
   }, [sourceSha, attempt])
   if (!data || (sourceSha && data.source_sha256 !== sourceSha))
     return (
-      <div role="status" className="p-6 text-sm">
-        {error || 'Loading verified preliminary neural results…'}
+      <div className="space-y-3 p-6">
+        {error ? (
+          <InlineAlert tone="error" title="Could not load the neural results">
+            {error}
+          </InlineAlert>
+        ) : (
+          <InlineAlert loading>Loading verified preliminary neural results…</InlineAlert>
+        )}
         {error && (
           <Button
             onClick={() => {
@@ -129,12 +138,12 @@ export function NeuralViews({
     <div className="flex h-full min-h-0 flex-col overflow-hidden" aria-label="Preliminary neural comparison">
       <div className="shrink-0 border-b bg-amber-50 px-3 py-2 text-xs leading-5 dark:bg-amber-950">
         <strong>
-          Preliminary · {data.common_returns.toLocaleString()} matched returns (
+          Preliminary · {data.common_returns.toLocaleString(DEFAULT_LOCALE)} matched returns (
           {percent(data.common_returns / data.total_returns)} of the tile)
         </strong>
         <span className="ml-2">
           {data.common_chunks}/{data.total_chunks} chunks completed by both models · snapshot{' '}
-          {new Date(data.snapshot_utc).toLocaleString()}
+          {new Date(data.snapshot_utc).toLocaleString(DEFAULT_LOCALE)}
         </span>
         <p>
           Full processing continues. This is a saved snapshot of the shared processed area. Tree IDs are local to each
@@ -156,16 +165,17 @@ export function NeuralViews({
           ]}
         />
         {view === 'coverage' ? (
-          <label>
-            <input type="checkbox" checked={difference} onChange={(e) => setDifference(e.target.checked)} /> Show
-            assigned / unassigned disagreement
-          </label>
+          <CheckboxField
+            label="Show assigned / unassigned disagreement"
+            checked={difference}
+            onCheckedChange={setDifference}
+          />
         ) : (
           view !== 'trees' && (
             <>
               <label>
                 Matched chunk{' '}
-                <NativeSelect
+                <StyledSelect
                   aria-label="Neural point sample"
                   className="rounded border bg-background p-1.5"
                   value={sample.id}
@@ -177,10 +187,10 @@ export function NeuralViews({
                 >
                   {data.samples.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.id} · {s.original_returns.toLocaleString()} returns
+                      {s.id} · {s.original_returns.toLocaleString(DEFAULT_LOCALE)} returns
                     </option>
                   ))}
-                </NativeSelect>
+                </StyledSelect>
               </label>
               <SegmentedControl
                 label="Neural point colours"
@@ -197,18 +207,19 @@ export function NeuralViews({
           )
         )}
         {view === 'profile' && (
-          <label>
-            Rotation {angle}°{' '}
-            <input
-              aria-label="Neural profile rotation"
-              type="range"
-              min="0"
-              max="180"
-              step="5"
-              value={angle}
-              onChange={(e) => setAngle(+e.target.value)}
-            />
-          </label>
+          <NumericRangeField
+            label="Rotation"
+            aria-label="Neural profile rotation"
+            layout="inline"
+            valueSeparator=" "
+            display={`${angle}°`}
+            className="w-32 space-y-1"
+            min={0}
+            max={180}
+            step={5}
+            value={angle}
+            onChange={setAngle}
+          />
         )}
         {view !== 'trees' && (
           <Button
@@ -302,18 +313,18 @@ export function NeuralViews({
                 </p>
                 {selectedCell && (
                   <p>
-                    Chunk {selectedCell.id}: {selectedCell.returns.toLocaleString()} returns · SegmentAnyTree{' '}
-                    {percent(selectedCell.sat_share)} assigned · ForAINet {percent(selectedCell.forainet_share)}{' '}
-                    assigned · disagreement {percent(selectedCell.disagreement)}.
+                    Chunk {selectedCell.id}: {selectedCell.returns.toLocaleString(DEFAULT_LOCALE)} returns ·
+                    SegmentAnyTree {percent(selectedCell.sat_share)} assigned · ForAINet{' '}
+                    {percent(selectedCell.forainet_share)} assigned · disagreement {percent(selectedCell.disagreement)}.
                   </p>
                 )}
               </>
             ) : (
               <>
                 <p>
-                  Display: {sample.points.length.toLocaleString()} of {sample.original_returns.toLocaleString()}{' '}
-                  original returns in chunk {sample.id}. The chunk was processed at 0.2 m voxel spacing, then labels
-                  were transferred to every original return.{' '}
+                  Display: {sample.points.length.toLocaleString(DEFAULT_LOCALE)} of{' '}
+                  {sample.original_returns.toLocaleString(DEFAULT_LOCALE)} original returns in chunk {sample.id}. The
+                  chunk was processed at 0.2 m voxel spacing, then labels were transferred to every original return.{' '}
                   {colour === 'instance'
                     ? 'Grey = unassigned. Colours distinguish local candidates within each model; they do not match trees across models.'
                     : 'Predicted point classes; original LAS classification is separate.'}

@@ -23,7 +23,8 @@ const files = execFileSync('rg', ['--files', ...sourceRoots, 'public/data/projec
       !f.endsWith('.generated.json'),
   )
   .sort()
-const colorRE = /#[\da-f]{8}\b|#[\da-f]{6}\b|#[\da-f]{4}\b|#[\da-f]{3}\b|\b(?:rgba?|hsla?|oklch)\([^()]*\)/gi
+// Mentions of rgb() in messages describe syntax and have no colour channels.
+const colorRE = /#[\da-f]{8}\b|#[\da-f]{6}\b|#[\da-f]{4}\b|#[\da-f]{3}\b|\b(?:rgba?|hsla?|oklch)\([^()]+\)/gi
 const tokenRE =
   /(?:[\w-]+:)*(?:bg|text|border|ring|fill|stroke|from|via|to|decoration|outline)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)(?:\/\d+)?\b/g
 const occurrences = [],
@@ -99,7 +100,7 @@ function unwrap(node) {
 function colorsIn(node) {
   const result = []
   function visit(n) {
-    if (ts.isStringLiteralLike(n) && /^(#[\da-f]{3,8}|rgba?\([^()]*\))$/i.test(n.text)) result.push(n.text)
+    if (isColor(n)) result.push(n.text)
     ts.forEachChild(n, visit)
   }
   visit(node)
@@ -136,17 +137,19 @@ for (const args of [
   ['src/maps/scorebuilder/constants/palettes.ts', 'SCORE_PALETTE_PROFILES', true],
   ['src/maps/foodmap/risk.ts', 'RISK_BAND_COLORS', true],
   ['src/maps/bcassessment/constants.ts', 'CATEGORY_COLORS'],
-  ['src/maps/bcassessment/constants.ts', 'VALUE_STOPS'],
-  ['src/maps/bcassessment/constants.ts', 'YEAR_STOPS'],
+  ['src/lib/mapApps/assessmentLegend.ts', 'VALUE_STOPS'],
+  ['src/lib/mapApps/assessmentLegend.ts', 'YEAR_STOPS'],
   ['src/maps/aqmap/lib/aqhiScale.ts', 'AQHI_LEVELS'],
   ['src/maps/pgdata/walkabilityMiBands.ts', 'WALKABILITY_MI_BANDS'],
-  ['src/maps/scorebuilder/lib/correlationColors.ts', 'BIVARIATE_3X3_PALETTE'],
-  ['src/maps/pgdata/WarsHeatmapControls.tsx', 'WARS_HEATMAP_PALETTES', true],
+  ['src/lib/mapApps/defaults.ts', 'BIVARIATE_3X3_PALETTE'],
+  ['src/maps/pgdata/warsDensity.ts', 'WARS_HEATMAP_PALETTES', true],
 ])
   extract(...args)
 // Discover literal arrays, positioned stops and keyed colour sets beyond the
 // curated groups above. No source module is executed by this audit.
-const isColor = (n) => n && ts.isStringLiteralLike(n) && /^(#[\da-f]{3,8}|rgba?\([^()]*\))$/i.test(n.text)
+function isColor(n) {
+  return n && ts.isStringLiteralLike(n) && /^(#[\da-f]{3,8}|rgba?\([^()]+\))$/i.test(n.text)
+}
 for (const [file, ast] of parsed) {
   if (!sourceRoots.some((prefix) => file.startsWith(prefix + '/'))) continue
   function visit(node, trail = '') {
@@ -292,6 +295,7 @@ function exportsSymbolFrom(file, symbol, target, seen = new Set()) {
   })
 }
 const imports = new Map()
+const importersBySymbol = new Map()
 for (const [file, ast] of parsed) {
   const deps = new Set()
   function visit(n) {
@@ -302,6 +306,18 @@ for (const [file, ast] of parsed) {
     ) {
       const dep = resolveImport(file, n.moduleSpecifier.text)
       if (dep) deps.add(dep)
+      // A palette member can only be referenced through a file that imports
+      // its symbol. Index those bindings once, including renamed imports.
+      const bindings = ts.isImportDeclaration(n) && n.importClause?.namedBindings
+      if (dep && n.parent === ast && bindings && ts.isNamedImports(bindings)) {
+        for (const entry of bindings.elements) {
+          const symbol = (entry.propertyName ?? entry.name).text
+          if (!importersBySymbol.has(symbol)) importersBySymbol.set(symbol, new Map())
+          const importers = importersBySymbol.get(symbol)
+          if (!importers.has(file)) importers.set(file, [])
+          importers.get(file).push({ dep, local: entry.name.text })
+        }
+      }
     }
     if (
       ts.isCallExpression(n) &&
@@ -335,11 +351,18 @@ function readApp(n) {
   ts.forEachChild(n, readApp)
 }
 readApp(app)
-function reaches(start, target, seen = new Set()) {
-  if (start === target) return true
-  if (seen.has(start)) return false
-  seen.add(start)
-  return [...(imports.get(start) ?? [])].some((dep) => reaches(dep, target, seen))
+// Each palette asks about the same routes. Walk each route once, including
+// dependencies added to the set during iteration. Cycles add no new files.
+const routeFiles = new Map()
+function reaches(start, target) {
+  if (!routeFiles.has(start)) {
+    const files = new Set([start])
+    for (const file of files) {
+      for (const dep of imports.get(file) ?? []) files.add(dep)
+    }
+    routeFiles.set(start, files)
+  }
+  return routeFiles.get(start).has(target)
 }
 for (const p of palettes) {
   const name = p.name.toLowerCase()
@@ -374,19 +397,10 @@ for (const p of palettes) {
   p.directReferences = []
   const [symbol, member, ...rest] = p.name.split('.')
   if (member && !rest.length && !project) {
-    for (const [file, ast] of parsed) {
+    for (const [file, bindings] of importersBySymbol.get(symbol) ?? []) {
       if (file === p.file) continue
-      const localNames = ast.statements.filter(ts.isImportDeclaration).flatMap((n) => {
-        if (!ts.isStringLiteral(n.moduleSpecifier)) return []
-        const dep = resolveImport(file, n.moduleSpecifier.text)
-        if (!dep) return []
-        const bindings = n.importClause?.namedBindings
-        return bindings && ts.isNamedImports(bindings)
-          ? bindings.elements
-              .filter((e) => (e.propertyName ?? e.name).text === symbol && exportsSymbolFrom(dep, symbol, p.file))
-              .map((e) => e.name.text)
-          : []
-      })
+      const ast = parsed.get(file)
+      const localNames = bindings.filter(({ dep }) => exportsSymbolFrom(dep, symbol, p.file)).map(({ local }) => local)
       if (!localNames.length) continue
       function reference(n) {
         if (

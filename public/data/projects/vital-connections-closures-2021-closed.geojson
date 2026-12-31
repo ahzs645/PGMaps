@@ -1,0 +1,125 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DBC-35063",
+        "label": "Highway 5 \u00b7 Hope to Merritt",
+        "status": "Closed",
+        "notes": "Both directions closed; the archived waypoint is a location cue, not the whole reach.",
+        "record_local_time": "2021-11-18T12:22:15-08:00",
+        "snapshot_local_time": "2021-11-18T15:00:00-08:00",
+        "government_pages": "59\u201360; 100",
+        "geometry_role": "DriveBC event reference point, not a closure extent"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.361712,
+          49.361634
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DBC-35071",
+        "label": "Highway 1 \u00b7 Popkum / east of Chilliwack to Hope",
+        "status": "Closed",
+        "notes": "Both sources report closure; their endpoint labels differ.",
+        "record_local_time": "2021-11-18T10:02:26-08:00",
+        "snapshot_local_time": "2021-11-18T15:00:00-08:00",
+        "government_pages": "59; 100",
+        "geometry_role": "DriveBC event reference point, not a closure extent"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.762705,
+          49.180404
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DBC-35108",
+        "label": "Highway 3 \u00b7 Sunshine Valley / Allison Pass",
+        "status": "Closed",
+        "notes": "Reports agree on closure; descriptions use different endpoints.",
+        "record_local_time": "2021-11-18T10:02:27-08:00",
+        "snapshot_local_time": "2021-11-18T15:00:00-08:00",
+        "government_pages": "59; 100",
+        "geometry_role": "DriveBC event reference point, not a closure extent"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.234878,
+          49.276137
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DBC-35154",
+        "label": "Highway 99 \u00b7 Pemberton area to Lillooet",
+        "status": "Closed",
+        "notes": "PECC reports closure; nearest pre-snapshot archive row is from Nov 17.",
+        "record_local_time": "2021-11-17T14:46:13-08:00",
+        "snapshot_local_time": "2021-11-18T15:00:00-08:00",
+        "government_pages": "100",
+        "geometry_role": "DriveBC event reference point, not a closure extent"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -122.614394,
+          50.307311
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DBC-35180",
+        "label": "Highway 1 \u00b7 Abbotsford to Chilliwack",
+        "status": "Closed",
+        "notes": "Both directions closed; the Ministry gives McCallum to Yale.",
+        "record_local_time": "2021-11-18T10:02:26-08:00",
+        "snapshot_local_time": "2021-11-18T15:00:00-08:00",
+        "government_pages": "59; 100",
+        "geometry_role": "DriveBC event reference point, not a closure extent"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -122.292837,
+          49.034037
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DBC-35191",
+        "label": "Highway 8 \u00b7 Merritt to Spences Bridge",
+        "status": "Closed",
+        "notes": "PECC reports corridor closure; the archive row describes a narrower reach.",
+        "record_local_time": "2021-11-18T12:26:16-08:00",
+        "snapshot_local_time": "2021-11-18T15:00:00-08:00",
+        "government_pages": "100",
+        "geometry_role": "DriveBC event reference point, not a closure extent"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.358996,
+          50.413376
+        ]
+      }
+    }
+  ]
+}

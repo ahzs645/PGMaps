@@ -1,0 +1,15 @@
+{
+  "id": "ntems-2022",
+  "label": "NTEMS forest canopy height 2022 (CFS)",
+  "theme": "canopy-height",
+  "detail": "30 m for Canada, yearly from Landsat and airborne LiDAR; strategic, not operational",
+  "page": "https://app.geo.ca/en-ca/map-browser/record/016d2624-30b4-45f3-87d7-30b06c6a30ca",
+  "credit": "Forest canopy height 2022 © Canadian Forest Service, NTEMS",
+  "licence": "Open Government Licence – Canada",
+  "checked": "2026-12-02",
+  "unavailable": "NFIS's map service sends no CORS headers and took 13 s for one 256 px image; the data is one national ZIP.",
+  "instead": "Download CA_canopy_height_2022.zip from opendata.nfis.org, clip it to your area, and load the clip.",
+  "access": {
+    "kind": "none"
+  }
+}

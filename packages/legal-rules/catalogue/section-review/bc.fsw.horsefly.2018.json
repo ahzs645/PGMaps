@@ -1,0 +1,40 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.fsw.horsefly.2018",
+  "reviewedOn": "2026-12-20",
+  "method": "Machine-assisted reading of selected watershed provisions and tables for spatial screening. Legal review remains outstanding.",
+  "sections": [
+    {
+      "n": "Schedule B, objective 8 and Table 2.0",
+      "relevance": "block",
+      "bearsOn": "Compare the cumulative ECA for all holders against each applicable basin and sub-basin maximum. Check the Molybdenite recommendation, Tisdall split and exceptions.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Schedule B, objectives 1–7 and 9",
+      "relevance": "block",
+      "bearsOn": "Review terrain stability, road sediment, crossings, active fluvial units, livestock barriers and runoff timing in snow-sensitive areas.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    }
+  ]
+}

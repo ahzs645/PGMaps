@@ -1,5 +1,8 @@
+import { openWorkbench, selectWorkbench } from './road-workbench'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
+import { choose } from './styled-select'
+import { chartToggle, pressChartToggle, profilePanel } from './road-chart-toggles'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 15_000, viewport: { width: 1512, height: 982 } })
 test.setTimeout(120_000)
@@ -54,7 +57,7 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   if ((page.viewportSize()?.width ?? 1512) < 768)
     await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toHaveText('Road design')
   else await expect(page.getByRole('heading', { name: 'Forest road design', exact: true })).toBeVisible()
@@ -69,11 +72,10 @@ async function prepare(page: Page) {
 
 /** The layout picker is a combobox in the page header. */
 async function chooseLayout(page: Page, name: string) {
-  await page
-    .getByTestId('road-workspace-header')
-    .getByRole('combobox', { name: 'Road view layout', exact: true })
-    .click()
-  await page.getByRole('option', { name, exact: true }).click()
+  await choose(
+    page.getByTestId('road-workspace-header').getByRole('combobox', { name: 'Road view layout', exact: true }),
+    { label: name },
+  )
 }
 
 async function saveProject(page: Page): Promise<RoadProject> {
@@ -166,14 +168,14 @@ test('profile zoom, pan, fit and vertical exaggeration affect only the display',
   await page.getByRole('button', { name: 'Pan profile forward', exact: true }).click()
   await page.getByRole('button', { name: 'Pan profile backward', exact: true }).click()
 
-  await page.getByLabel('Profile vertical exaggeration', { exact: true }).selectOption('5')
+  await choose(page.getByLabel('Profile vertical exaggeration', { exact: true }), '5')
   await expect.poll(async () => Number(await chart.getAttribute('data-vertical-exaggeration'))).toBeCloseTo(5, 5)
   await expectLinkedStation(page, 200)
   await page.getByRole('button', { name: 'Zoom profile out', exact: true }).click()
   expect(await rangeOf(chart)).toEqual(initial)
   await page.getByRole('button', { name: 'Fit full road profile', exact: true }).click()
   expect(await rangeOf(chart)).toEqual(initial)
-  await expect(page.getByLabel('Profile vertical exaggeration', { exact: true })).toHaveValue('fit')
+  await expect(page.getByLabel('Profile vertical exaggeration', { exact: true })).toHaveAttribute('data-value', 'fit')
   expect(await saveProject(page)).toEqual(original)
   expect(errors).toEqual([])
 })
@@ -187,7 +189,7 @@ test('an off-screen shared station is revealed and profile bands keep the same c
   await page.getByRole('button', { name: 'Zoom profile in', exact: true }).click()
   const zoomed = await rangeOf(chart)
   const bands = page.getByTestId('road-engineering-bands')
-  await bands.getByRole('button', { name: /Grade, curve, template & material bands/ }).click()
+  await pressChartToggle(page, profilePanel(page), 'Grade, curve, template & material bands')
   await expect(bands.locator('svg')).toBeVisible()
   expect(await rangeOf(bands)).toEqual(zoomed)
 
@@ -215,8 +217,7 @@ test('an off-screen shared station is revealed and profile bands keep the same c
     .poll(async () => Number(await page.getByLabel('Selected station metres', { exact: true }).inputValue()))
     .toBeCloseTo(target, 0)
   expect(await rangeOf(bands)).toEqual(await rangeOf(chart))
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: 'Mass haul', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: 'Mass haul' })
   const mass = page.getByTestId('road-mass-chart')
   await expect(mass).toBeVisible()
   await expect.poll(async () => rangeOf(mass)).toEqual(await rangeOf(chart))
@@ -236,8 +237,7 @@ test('terrain aspect and context visibility change actual map sources without mo
   const initial = (await mapState(page))!
   expect(initial.terrainHash).not.toBe(0)
   expect(initial.contextKinds).toContain('stream')
-  await page.getByRole('combobox', { name: 'Terrain display', exact: true }).click()
-  await page.getByRole('option', { name: 'Aspect', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Terrain display', exact: true }), { label: 'Aspect' })
   await page.getByRole('button', { name: 'Expand legend', exact: true }).click()
   await expect(page.getByText('Aspect · downslope direction', { exact: true })).toBeVisible()
   await expect.poll(async () => (await mapState(page))?.terrainHash).not.toBe(initial.terrainHash)
@@ -249,8 +249,7 @@ test('terrain aspect and context visibility change actual map sources without mo
   await page.getByRole('checkbox', { name: 'Show streams context', exact: true }).check()
   await expect.poll(async () => (await mapState(page))!.contextKinds).toEqual(initial.contextKinds)
   await page.getByRole('button', { name: 'Map display settings', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Terrain display', exact: true }).click()
-  await page.getByRole('option', { name: 'Hillshade', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Terrain display', exact: true }), { label: 'Hillshade' })
   await expect.poll(async () => (await mapState(page))?.terrainHash).toEqual(initial.terrainHash)
   expect(await saveProject(page)).toEqual(original)
   expect(errors).toEqual([])
@@ -396,6 +395,7 @@ test('every pane boundary drags, and each layout keeps its own sizes', async ({ 
   const linkedProfileHeightShare = await profileHeightShare()
 
   await page.reload()
+  await selectWorkbench(page)
   await expect(page.getByTestId('road-profile-chart')).toBeVisible()
   await expect.poll(() => widthOf(plan)).toBeCloseTo(linkedPlanWidth, -1)
   // Reload clears the training autosave notice, so available height can change.
@@ -479,15 +479,32 @@ test('header picker, no footer or status row, profile controls on the chart, sec
   )
 
   const chart = (await page.getByTestId('road-profile-chart').boundingBox())!
+  // Zoom and scale sit in the profile panel's title row, ahead of its toggles, not over the plot.
   const toolbar = page.getByRole('toolbar', { name: 'Profile view', exact: true })
   const bar = (await toolbar.boundingBox())!
-  expect(bar.y).toBeGreaterThanOrEqual(chart.y - 1)
-  expect(bar.y + bar.height).toBeLessThanOrEqual(chart.y + 32)
-  expect(bar.x + bar.width).toBeLessThanOrEqual(chart.x + chart.width + 1)
-  for (const name of ['Pan profile backward', 'Zoom profile in', 'Zoom profile out', 'Pan profile forward'])
-    await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible()
+  const fullscreen = (await page
+    .getByRole('button', { name: 'Fullscreen Road profile · ground & formation', exact: true })
+    .boundingBox())!
+  expect(bar.y + bar.height).toBeLessThanOrEqual(chart.y + 1)
+  expect(Math.abs(bar.y + bar.height / 2 - (fullscreen.y + fullscreen.height / 2))).toBeLessThan(4)
+  expect(bar.x + bar.width).toBeLessThanOrEqual(fullscreen.x)
+  // The full-road view shows only what can act: no pan arrows, reset or range readout.
+  await expect(toolbar.getByRole('button', { name: 'Zoom profile in', exact: true })).toBeVisible()
+  await expect(toolbar.getByRole('button', { name: 'Zoom profile out', exact: true })).toBeDisabled()
   await expect(toolbar.getByLabel('Profile vertical exaggeration', { exact: true })).toBeVisible()
-  await expect(page.getByTestId('road-profile-range')).toHaveText(/0\+000\.0–\d\+\d{3}\.\d/)
+  for (const name of ['Pan profile backward', 'Pan profile forward', 'Fit full road profile'])
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('road-profile-range')).toHaveCount(0)
+  // Zoomed, the readout and reset join the bar and the pan arrows sit on the plot's edges.
+  await toolbar.getByRole('button', { name: 'Zoom profile in', exact: true }).click()
+  // The range readout shares the title row, so a narrow panel leaves it out.
+  if (chart.width >= 720) await expect(page.getByTestId('road-profile-range')).toHaveText(/\d\+\d{3}\.\d–\d\+\d{3}\.\d/)
+  else await expect(page.getByTestId('road-profile-range')).toHaveCount(0)
+  await expect(toolbar.getByRole('button', { name: 'Fit full road profile', exact: true })).toBeVisible()
+  const forward = (await page.getByRole('button', { name: 'Pan profile forward', exact: true }).boundingBox())!
+  expect(forward.y).toBeGreaterThan(bar.y + bar.height)
+  expect(forward.x + forward.width).toBeLessThanOrEqual(chart.x + chart.width)
+  await toolbar.getByRole('button', { name: 'Fit full road profile', exact: true }).click()
 
   // The detail view picker sits in the panel's title row, beside the title and Section CSV.
   const sectionPanel = page.getByRole('region', { name: 'Cross-section', exact: true })
@@ -572,11 +589,62 @@ test('the covered estimate opens its calculation and rate edits recalculate the 
 
   // The preset restores every base rate.
   await tile.click()
-  await dialog.getByRole('combobox', { name: 'Rate preset', exact: true }).click()
-  await page.getByRole('option', { name: 'PG Maps placeholder rates', exact: true }).click()
+  await choose(dialog.getByRole('combobox', { name: 'Rate preset', exact: true }), {
+    label: 'PG Maps placeholder rates',
+  })
   await expect.poll(async () => money(await total.textContent())).toBeCloseTo(before, -1)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   expect((await saveProject(page)).settings).toEqual(original.settings)
+  expect(errors).toEqual([])
+})
+
+test('toggling a chart’s readouts never paints the plot at the old height', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const errors = await prepare(page)
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: 'Mass haul' })
+  const chart = page.getByTestId('road-mass-chart')
+  await expect(chart).toBeVisible()
+  const slot = page.locator('[data-chart-slot]').filter({ has: chart })
+  const panel = page.getByRole('region').filter({ has: chart }).last()
+  const { toggle: details } = await chartToggle(page, panel, 'Details below chart')
+  // Read in a ResizeObserver registered after the chart's own, so in the same delivery, between layout and
+  // paint: each pair is the plot's slot and the svg exactly as the next frame draws them.
+  await chart.evaluate((svg) => {
+    const viewport = svg.parentElement!.closest('[style*="overflow"]')!.parentElement!
+    const painted: [number, number][] = []
+    ;(window as unknown as { painted: typeof painted }).painted = painted
+    new ResizeObserver(() =>
+      painted.push([Math.floor(viewport.getBoundingClientRect().height), svg.getBoundingClientRect().height]),
+    ).observe(viewport)
+  })
+  // Until someone picks, a short chart starts folded and a tall one with its readouts (`Charts.tsx`), so
+  // the toggles alternate from whichever the panel opened with.
+  const start = await slot.getAttribute('data-chart-view')
+  expect(['both', 'chart']).toContain(start)
+  const other = start === 'both' ? 'chart' : 'both'
+  const views = [other, start, other, start]
+  for (const [toggles, view] of views.entries()) {
+    await details.click()
+    await expect(slot).toHaveAttribute('data-chart-view', view)
+    // The first observation, then one for each toggle so far.
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { painted: unknown[] }).painted.length))
+      .toBeGreaterThanOrEqual(toggles + 2)
+  }
+  const painted = await page.evaluate(() => (window as unknown as { painted: [number, number][] }).painted)
+  expect(painted.length).toBeGreaterThanOrEqual(5)
+  for (const [viewport, drawn] of painted) expect(drawn).toBe(viewport)
+  // Open readouts sit below the plot, not over it.
+  if ((await slot.getAttribute('data-chart-view')) !== 'both') await details.click()
+  await expect(slot).toHaveAttribute('data-chart-view', 'both')
+  await expect
+    .poll(() =>
+      slot.evaluate((element) => {
+        const plot = element.querySelector('[data-testid="road-mass-chart"]')!.getBoundingClientRect()
+        return Math.round(element.lastElementChild!.getBoundingClientRect().top - plot.bottom)
+      }),
+    )
+    .toBeGreaterThanOrEqual(0)
   expect(errors).toEqual([])
 })

@@ -14,12 +14,110 @@ export interface MapExperience {
 
 export const MAP_EXPERIENCES: MapExperience[] = [
   {
+    id: 'bc-air-quality',
+    title: 'B.C. air quality',
+    description:
+      'Live AQHI, forecasts and pollutant readings from B.C. air monitoring stations, with 30-day histories, objectives and CAAQS status.',
+    path: '/dev/gov/air',
+    stage: 'lab',
+    tags: ['air quality', 'aqhi', 'pm2.5', 'ozone', 'no2', 'so2', 'smoke', 'forecast', 'stations'],
+  },
+  {
+    id: 'voyage',
+    title: 'Voyage replay',
+    description: 'Replay the Scheldt approach to Kallo Lock with a bow camera, 3D riverbed and under-keel clearance.',
+    path: '/dev/voyage',
+    stage: 'lab',
+    tags: ['ship', 'vessel', 'river', 'bathymetry', 'draught', 'Antwerp'],
+  },
+  {
     id: 'government-map-catalog',
     title: 'Government map catalog',
     description: 'B.C. air-monitoring source maps, data-stream proposals, access findings and native recreation plans.',
     path: '/dev/gov',
     stage: 'lab',
     tags: ['government', 'air monitoring', 'aqhi', 'pollutants', 'data streams', 'catalog'],
+  },
+  {
+    id: 'city-access',
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, what would help, which proposed cycle links to build first, and how many ride each bus route.',
+    path: '/dev/access',
+    stage: 'lab',
+    tags: ['access', 'equity', 'bus', 'ridership', 'jobs', 'cycling', 'walking', 'services', 'prince george'],
+  },
+  {
+    id: 'visits',
+    title: 'Visits',
+    description:
+      'Read the curb and tree visits people bring back from PGMaps Field, accept or reject each one, and save the list the Sidewalks and Tree change maps use.',
+    path: '/dev/visits',
+    stage: 'lab',
+    tags: ['field', 'visits', 'review', 'curbs', 'trees', 'prince george'],
+  },
+  {
+    id: 'bike-parking',
+    title: 'Bike parking',
+    description:
+      'Where secure bike parking would serve the most doors downtown, at UNBC, at CNC and at the hospital in Prince George, in stages.',
+    path: '/dev/bike-parking',
+    stage: 'lab',
+    tags: ['cycling', 'bike parking', 'downtown', 'unbc', 'cnc', 'hospital', 'prince george'],
+  },
+  {
+    id: 'sidewalks',
+    title: 'Sidewalks',
+    description:
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, power chair, stroller or walker, where main streets and bus stops have none, and the missing curb ramps, cross slopes and obstacles the city’s 2017 survey found.',
+    path: '/dev/sidewalks',
+    stage: 'lab',
+    tags: ['sidewalks', 'accessibility', 'wheelchair', 'slope', 'curbs', 'walking', 'prince george'],
+  },
+  {
+    id: 'tree-change',
+    title: 'Tree change',
+    description:
+      'Which trees stood, went and came in South Fort George, Prince George, between LiDAR surveys in 2019 and 2024, and the share of land under canopy.',
+    path: '/dev/tree-change',
+    stage: 'lab',
+    tags: ['trees', 'canopy', 'lidar', 'urban forest', 'change', 'prince george'],
+  },
+  {
+    id: 'isochrone',
+    title: 'Walking distance',
+    description:
+      'Drag to explore streets and search for places within a walking time in San Francisco or Prince George.',
+    path: '/dev/isochrone',
+    stage: 'lab',
+    tags: ['walking', 'isochrone', 'travel time', 'places', 'prince george', 'san francisco'],
+  },
+  {
+    id: 'trip-options',
+    title: 'Trip options',
+    description:
+      'Work through what a trip still has to decide: compare hotels, transport and activities priced through the whole trip, on a map, and export the package.',
+    path: '/dev/trip-options',
+    stage: 'lab',
+    tags: ['trip', 'travel', 'options', 'decisions', 'budget', 'hotels', 'itinerary', 'package'],
+  },
+  {
+    id: 'trip-planner',
+    title: 'Trip planner',
+    description:
+      'A camping loop through B.C. worked out leg by leg on the road network, rated for grades, with open road, land and weather layers and places to stop.',
+    path: '/dev/trip-planner',
+    stage: 'lab',
+    tags: ['trip', 'rv', 'camping', 'routes', 'grades', 'weather', 'traffic cameras', 'layers'],
+  },
+  {
+    id: 'ask-map',
+    title: 'Ask the map',
+    description:
+      'Ask a plain map about drives, detours, parks, places nearby and live B.C. road and fire layers; answers are traced and labelled on the map.',
+    path: '/dev/ask-map',
+    stage: 'lab',
+    tags: ['question', 'assistant', 'routing', 'parks', 'hotels', 'construction', 'wildfire'],
   },
   {
     id: 'flatten',
@@ -61,6 +159,15 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     path: '/explorer',
     stage: 'primary',
     tags: ['datasets', 'search', 'layers', 'city', 'explorer'],
+  },
+  {
+    id: 'monitoring',
+    title: 'Environmental monitoring locations',
+    description:
+      'Map every BC Environmental Monitoring Data System sampling location, filter by kind of site and latest visit, and see its permit holder.',
+    path: '/monitoring',
+    stage: 'primary',
+    tags: ['environment', 'water quality', 'air', 'monitoring', 'enmods', 'ems', 'permits'],
   },
   {
     id: 'census',
@@ -106,8 +213,8 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'boundary-explorer',
     title: 'Boundary explorer',
     description: 'Search and compare administrative, health, census, watershed, and planning boundaries.',
-    path: '/dev/boundaries',
-    stage: 'lab',
+    path: '/misc?tab=boundaries',
+    stage: 'primary',
     tags: ['boundaries', 'census', 'health', 'watershed', 'administrative'],
   },
   {
@@ -138,8 +245,8 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'health-services',
     title: 'Health services access',
     description: 'Explore health-service locations and wait-time views for regional access research.',
-    path: '/dev/health/wait',
-    stage: 'lab',
+    path: '/projects/wait-times',
+    stage: 'primary',
     tags: ['health', 'services', 'wait times', 'access'],
   },
 ]

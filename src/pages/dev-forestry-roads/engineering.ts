@@ -22,10 +22,18 @@ import type {
   TerrainSource,
 } from './types'
 import { hasCompleteCoverage } from './analysisResult'
+import { materialPlanMissing } from './engineeringTypes'
 import { curveDesignAt, surfaceLayersAt } from './engine'
+import { barrelOpeningArea, culvertBarrels } from './culverts/culvertShape'
 import { sectionCrossfall, templateAt } from './templates'
 import { solveMaterialAllocation, type AllocationParcel } from './materialAllocation'
+import { fillPlacementCost } from './fillPlacement'
+import { lastResortSites } from './lastResortPits'
 import { materialDemandKey, requiredFillAt } from './allocationPolicy'
+import { resolveHorizons } from './groundHorizons'
+import { pappusVolume } from './curvedVolume'
+import { overbreakSwell } from './rockExcavation'
+import { culvertInletSide } from './culverts/culvertInlet'
 
 const EPS = 1e-7
 const R = 6371008.8
@@ -39,6 +47,8 @@ export interface EngineeringGeometry {
   offsetCoordinate(point: Coordinate, bearing: number, distance: number): Coordinate
   designElevationAt(chainage: number): number | null
   widthsAt(chainage: number): { leftWidth: number; rightWidth: number }
+  /** Signed plan curvature (1/m, positive right); omitted is a straight road. Corrects overbreak volumes. */
+  curvatureAt?(chainage: number): number
 }
 
 function activeLayers(alignment: Alignment, chainage: number, length: number): ResolvedGroundLayer[] {
@@ -46,20 +56,18 @@ function activeLayers(alignment: Alignment, chainage: number, length: number): R
   // The last cross-section uses the approach-side geology; an adjacent range that
   // starts at the road end must not be counted alongside the preceding material.
   const lookup = Math.abs(chainage - length) < 1e-6 ? Math.max(0, chainage - 1e-7) : chainage
-  return e.strata
-    .filter((s) => lookup >= s.start && lookup < s.end)
-    .sort((a, b) => a.topDepthM - b.topDepthM)
-    .map((s) => {
-      const m = e.materials.find((m) => m.id === s.materialId)!
-      return {
-        id: s.id,
-        materialId: s.materialId,
-        name: m.name,
-        color: m.color,
-        topDepthM: s.topDepthM,
-        bottomDepthM: s.bottomDepthM,
-      }
-    })
+  // A later horizon replaces an earlier one where they overlap, so the column never double-counts.
+  return resolveHorizons(e.strata.filter((s) => lookup >= s.start && lookup < s.end)).map((piece) => {
+    const m = e.materials.find((m) => m.id === piece.materialId)!
+    return {
+      id: piece.id,
+      materialId: piece.materialId,
+      name: m.name,
+      color: m.color,
+      topDepthM: piece.topDepthM,
+      bottomDepthM: piece.bottomDepthM,
+    }
+  })
 }
 
 /** Exact integral of max(linear ground-minus-formation depth − horizon, 0). */
@@ -100,11 +108,16 @@ type EarthworkInterval = AllocationParcel
 type Source = {
   id: string
   chainage: number
-  run: number
   entries: Array<MaterialCut & { remaining: number }>
   available: number
 }
-type Run = { start: number; end: number }
+
+/**
+ * Said with every allocation on a road with incomplete sections. Unknown ground is a gap in the
+ * data, not in the road: a truck drives over it, so material moves past it at its full distance.
+ */
+const unknownEarthworkNote = (lengthM: number) =>
+  `Haul is allocated along the whole road. ${Number(lengthM.toFixed(1)).toLocaleString('en-CA')} m of road with unknown earthwork adds no cut or fill to it; material hauled past that length is charged the full distance.`
 
 function emptyHaul(enabled: boolean, complete: boolean): HaulSummary {
   return {
@@ -131,8 +144,13 @@ function emptyHaul(enabled: boolean, complete: boolean): HaulSummary {
  * every class adds its loading rate. This is the piecewise haul-cost curve shown with the rates.
  */
 export function haulUnitCost(h: HaulSettings, distanceM: number) {
-  const charge = haulCharge(h, distanceM)
-  return charge.chargedKm * h[charge.rateKey] + h[charge.loadingRateKey]
+  // `haulCharge`'s classes, without building an object: the material plan prices millions of pairs.
+  if (distanceM <= h.freeHaulDistanceM + EPS)
+    return (Math.max(0, distanceM) / 1000) * h.freeHaulRate + h.freeHaulLoadingRate
+  const km = Math.max(0, distanceM - h.freeHaulDistanceM) / 1000
+  return distanceM <= h.overhaulDistanceM + EPS
+    ? km * h.overhaulRate + h.overhaulLoadingRate
+    : km * h.endHaulRate + h.endHaulLoadingRate
 }
 
 const HAUL_CLASS_RATES = {
@@ -145,7 +163,7 @@ const HAUL_CLASS_RATES = {
 >
 
 /** The haul class of a movement `distanceM` long and the kilometres its distance rate is charged over. */
-function haulCharge(h: HaulSettings, distanceM: number) {
+export function haulCharge(h: HaulSettings, distanceM: number) {
   const category: HaulMovement['category'] =
     distanceM <= h.freeHaulDistanceM + EPS
       ? 'freehaul'
@@ -171,7 +189,26 @@ export interface HaulCostLine {
   rateUnit: string
   rateKey: keyof HaulSettings | null
   amount: number
+  /** What the line prices, so its cost can be traced back to the road (`costAttribution.ts`). */
+  source: HaulCostLineSource
 }
+
+/**
+ * What a haul cost line prices: the movements of one haul class and volume basis (their distance
+ * charge or their loading), supply or disposal at one site, the unallocated remainder at the
+ * default rate, one site's preparation, or the sidecast into one permitted range.
+ */
+export type HaulCostLineSource =
+  | {
+      kind: 'transport'
+      part: 'distance' | 'loading'
+      category: HaulMovement['category']
+      basis: HaulMovement['volumeBasis']
+    }
+  | { kind: 'site'; siteId: string; material: 'borrow' | 'waste' }
+  | { kind: 'unallocated'; material: 'borrow' | 'waste' }
+  | { kind: 'sitePreparation'; siteId: string }
+  | { kind: 'sidecast'; rangeId: string }
 
 const HAUL_CLASS_NAMES: Record<HaulMovement['category'], string> = {
   freehaul: 'Free haul',
@@ -215,6 +252,7 @@ export function haulCostLines(e: AlignmentEngineering, result: EngineeringAnalys
           rateUnit: '$/m³·km',
           rateKey,
           amount: work * h[rateKey],
+          source: { kind: 'transport', part: 'distance', category, basis },
         })
       if (volume > EPS)
         lines.push({
@@ -227,13 +265,14 @@ export function haulCostLines(e: AlignmentEngineering, result: EngineeringAnalys
           rateUnit: '$/m³',
           rateKey: loadingRateKey,
           amount: volume * h[loadingRateKey],
+          source: { kind: 'transport', part: 'loading', category, basis },
         })
     }
   }
   const used: HaulSite[] = []
   for (const kind of ['borrow', 'waste'] as const) {
     const basis = kind === 'borrow' ? 'compacted' : 'bank'
-    for (const site of e.sites) {
+    for (const site of [...e.sites, ...lastResortSites(e)]) {
       if (site.kind !== kind) continue
       const volume = result.movements
         .filter(
@@ -256,11 +295,13 @@ export function haulCostLines(e: AlignmentEngineering, result: EngineeringAnalys
         rateUnit: '$/m³',
         rateKey: null,
         amount: volume * site.unitRate,
+        source: { kind: 'site', siteId: site.id, material: kind },
       })
     }
     const unallocated = kind === 'borrow' ? result.haul.unallocatedBorrowM3 : result.haul.unallocatedWasteM3
     const rateKey = kind === 'borrow' ? 'borrowRate' : 'wasteRate'
-    if (unallocated > EPS && result.haul.allocationMethod !== 'economic')
+    // A plan that was not adopted has no volume to price; its costs are zero and so are its rows.
+    if (unallocated > EPS && result.haul.allocationMethod !== 'economic' && !materialPlanMissing(result.haul))
       lines.push({
         id: `${kind}-unallocated`,
         group: kind,
@@ -271,9 +312,10 @@ export function haulCostLines(e: AlignmentEngineering, result: EngineeringAnalys
         rateUnit: '$/m³',
         rateKey,
         amount: unallocated * h[rateKey],
+        source: { kind: 'unallocated', material: kind },
       })
   }
-  for (const site of used)
+  for (const site of used.filter((s) => !s.lastResort))
     lines.push({
       id: `site-${site.id}`,
       group: 'sitePreparation',
@@ -284,6 +326,7 @@ export function haulCostLines(e: AlignmentEngineering, result: EngineeringAnalys
       rateUnit: '$',
       rateKey: null,
       amount: site.fixedCost,
+      source: { kind: 'sitePreparation', siteId: site.id },
     })
   for (const range of h.sidecastRanges ?? []) {
     const volume = result.movements
@@ -300,14 +343,19 @@ export function haulCostLines(e: AlignmentEngineering, result: EngineeringAnalys
         rateUnit: '$/bank m³',
         rateKey: null,
         amount: volume * range.unitRate,
+        source: { kind: 'sidecast', rangeId: range.id },
       })
   }
   return lines
 }
 
-function economicHaul(alignment: Alignment, intervals: EarthworkInterval[], coverageComplete: boolean) {
-  const e = alignment.engineering!,
-    h = e.haul
+function economicHaul(
+  e: AlignmentEngineering,
+  intervals: EarthworkInterval[],
+  coverageComplete: boolean,
+  unknownLengthM: number,
+) {
+  const h = e.haul
   const summary = emptyHaul(h.enabled, coverageComplete)
   summary.allocationMethod = 'economic'
   summary.sidecastBankM3 = 0
@@ -327,12 +375,8 @@ function economicHaul(alignment: Alignment, intervals: EarthworkInterval[], cove
   })
   summary.optimizationStatus = h.deferExternalSupply ? 'not-requested' : solved.status
   if (solved.status === 'infeasible') {
+    // No prescription was adopted, so no volume is reported as allocated or as left without a site.
     summary.complete = false
-    summary.unallocatedBorrowM3 = intervals.reduce(
-      (sum, p) => sum + p.fill + (p.demands ?? []).filter((d) => !d.subgrade).reduce((s, d) => s + d.volumeM3, 0),
-      0,
-    )
-    summary.unallocatedWasteM3 = intervals.reduce((sum, p) => sum + p.cut.reduce((s, m) => s + m.bank, 0), 0)
     warnings.push(
       `${solved.reason} No economic material prescription or movement cost was adopted; zero movement costs do not mean the work is free.`,
     )
@@ -377,25 +421,30 @@ function economicHaul(alignment: Alignment, intervals: EarthworkInterval[], cove
     }
   }
   summary.complete = coverageComplete && summary.unallocatedBorrowM3 < EPS && summary.unallocatedWasteM3 < EPS
-  if (!coverageComplete)
-    warnings.push(
-      'Economic allocation applies only inside each continuous supported run; material is not transferred across missing terrain or daylight.',
-    )
+  if (!coverageComplete) warnings.push(unknownEarthworkNote(unknownLengthM))
   warnings.push(
     h.deferExternalSupply
       ? 'Internal-use material plan only: external supply/disposal parcels remain explicitly unresolved for connected network pricing; this is not a complete economic prescription.'
-      : `Economic material flow solved to optimality within ${solved.variables} variables and ${solved.constraints} constraints, including fixed site openings. It does not schedule equipment or validate site permissions.`,
+      : solved.method === 'network'
+        ? `Economic material flow solved to optimality as a network of ${solved.variables.toLocaleString('en-CA')} movements between ${solved.constraints.toLocaleString('en-CA')} sources, fills and sites, including fixed site openings. It does not schedule equipment or validate site permissions.`
+        : `Economic material flow solved to optimality within ${solved.variables} variables and ${solved.constraints} constraints, including fixed site openings. It does not schedule equipment or validate site permissions.`,
   )
   return { summary, movements, costs, warnings }
 }
 
 /**
- * Reproducible allocation scenario: fill intervals in chainage order draw from the
- * nearest remaining cut in the same supported run. It is not a global optimizer.
+ * Reproducible allocation scenario: fill intervals in chainage order draw from the nearest
+ * remaining cut anywhere on the road. It is not a global optimizer. `e.sites` holds only the sites
+ * on the road, and `unknownLengthM` is the road length whose earthwork is unknown: it supplies and
+ * demands nothing, and movements cross it at full distance.
  */
-function allocateHaul(alignment: Alignment, intervals: EarthworkInterval[], coverageComplete: boolean) {
-  const e = alignment.engineering!,
-    h = e.haul
+function allocateHaul(
+  e: AlignmentEngineering,
+  intervals: EarthworkInterval[],
+  coverageComplete: boolean,
+  unknownLengthM: number,
+) {
+  const h = e.haul
   if (
     h.allocation === 'economic' ||
     h.deferExternalSupply ||
@@ -404,24 +453,17 @@ function allocateHaul(alignment: Alignment, intervals: EarthworkInterval[], cove
     h.sidecastRanges?.length ||
     intervals.some((p) => p.demands?.length)
   )
-    return economicHaul(alignment, intervals, coverageComplete)
+    return economicHaul(e, intervals, coverageComplete, unknownLengthM)
   const summary = emptyHaul(h.enabled, coverageComplete)
   const movements: HaulMovement[] = [],
     warnings: string[] = []
   const costs = { haul: 0, borrow: 0, waste: 0, sitePreparation: 0 }
   if (!h.enabled) return { summary, movements, costs, warnings }
-  const runs = new Map<number, Run>()
-  for (const p of intervals) {
-    const run = runs.get(p.run)
-    if (run) run.end = p.end
-    else runs.set(p.run, { start: p.start, end: p.end })
-  }
   const sources: Source[] = intervals
     .filter((p) => p.cut.some((m) => m.usable > EPS))
     .map((p) => ({
       id: p.id,
       chainage: p.chainage,
-      run: p.run,
       entries: p.cut.filter((m) => m.usable > EPS).map((m) => ({ ...m, remaining: m.usable })),
       available: p.cut.reduce((sum, m) => sum + m.usable, 0),
     }))
@@ -451,20 +493,17 @@ function allocateHaul(alignment: Alignment, intervals: EarthworkInterval[], cove
   }
   const siteFlow = (
     kind: HaulSite['kind'],
-    interval: Pick<EarthworkInterval, 'id' | 'chainage' | 'run'>,
+    interval: Pick<EarthworkInterval, 'id' | 'chainage'>,
     amount: number,
     materialId: string | null,
     compactedPerBank: number | null,
   ) => {
-    const run = runs.get(interval.run)!
     let remaining = amount
-    const candidates = availableSites.filter((s) => {
-      // Mandatory calculation stations are rounded to micrometres in analyzeRoad.
-      // Match that registration for reachability, keeping entered chainage for haul distances.
-      const station = Math.round(s.chainage * 1e6) / 1e6
-      return s.kind === kind && station >= run.start - EPS && station <= run.end + EPS
-    })
+    const candidates = availableSites.filter((s) => s.kind === kind)
     const compare = (a: (typeof candidates)[number], b: (typeof candidates)[number]) => {
+      // A pit of last resort serves only once every other site is used up.
+      if (!!a.lastResort !== !!b.lastResort) return a.lastResort ? 1 : -1
+      if (a.lastResort && b.lastResort && a.unitRate !== b.unitRate) return a.unitRate - b.unitRate
       const da = Math.abs(a.chainage - interval.chainage) + a.accessDistanceM
       const db = Math.abs(b.chainage - interval.chainage) + b.accessDistanceM
       if (h.siteSelection === 'delivered-cost') {
@@ -523,7 +562,7 @@ function allocateHaul(alignment: Alignment, intervals: EarthworkInterval[], cove
       for (const source of sources) {
         if (++comparisons > 20000000)
           throw new Error('Haul allocation budget exceeded; split this road into shorter design sections.')
-        if (source.run !== demand.run || source.available <= EPS) continue
+        if (source.available <= EPS) continue
         const d = Math.abs(source.chainage - demand.chainage)
         if (d < nearestDistance - EPS) {
           nearest = source
@@ -572,15 +611,44 @@ function allocateHaul(alignment: Alignment, intervals: EarthworkInterval[], cove
         siteFlow('waste', source, bank, material.materialId, material.factor)
       }
   summary.complete = coverageComplete && summary.unallocatedBorrowM3 < EPS && summary.unallocatedWasteM3 < EPS
-  if (!coverageComplete)
-    warnings.push(
-      'Haul is allocated separately within each continuously supported road section; material is not moved across a terrain/daylight gap.',
-    )
+  if (!coverageComplete) warnings.push(unknownEarthworkNote(unknownLengthM))
   if (summary.unallocatedBorrowM3 > EPS || summary.unallocatedWasteM3 > EPS)
     warnings.push(
       'Some borrow/waste has no reachable site capacity. Default supply/disposal rates are included, but its unknown haul distance and haul cost are excluded.',
     )
   return { summary, movements, costs, warnings }
+}
+
+/**
+ * The material plan, or an explicit "unsolved" plan when it cannot be calculated: a model over
+ * its size limit, a solver that did not finish or a failed conservation check. The road, its
+ * sections and its quantities do not depend on the plan, so they are kept; only movements and
+ * the haul, borrow and waste costs are left out, and the result says so.
+ */
+function allocateOrReport(
+  e: AlignmentEngineering,
+  intervals: EarthworkInterval[],
+  coverageComplete: boolean,
+  unknownLengthM: number,
+): ReturnType<typeof allocateHaul> {
+  try {
+    return allocateHaul(e, intervals, coverageComplete, unknownLengthM)
+  } catch (cause) {
+    const h = e.haul
+    // The allocation never ran to an answer. It found no borrow, no waste and no shortfall, so the
+    // summary states none: all fill is not "borrow with no source" because nothing looked for one.
+    const summary = emptyHaul(h.enabled, false)
+    summary.optimizationStatus = 'unsolved'
+    return {
+      summary,
+      movements: [],
+      costs: { haul: 0, borrow: 0, waste: 0, sitePreparation: 0 },
+      warnings: [
+        // The allocator states its limits in plain sentences; anything else is an internal fault.
+        `Material plan not solved: ${cause instanceof Error && cause.constructor === Error ? cause.message : 'the allocation stopped on an internal error.'} The road, sections and quantities are unaffected, but no material movement, borrow, waste or haul cost is included; zero there does not mean the work is free.`,
+      ],
+    }
+  }
 }
 
 function planarOffset(origin: Coordinate, coordinate: Coordinate): [number, number] {
@@ -605,8 +673,10 @@ function calculateCulvert(
   terrain: TerrainSource,
   geometry: EngineeringGeometry,
 ): CulvertAnalysis {
+  // `angle` runs from the inlet end to the outlet end: the right-facing perpendicular turned by the
+  // skew, reversed when the inlet is on the right. The barrel's line is the same either way.
   const location = geometry.positionAt(c.chainage),
-    angle = (location.bearing + 90 + c.skewDegrees + 360) % 360
+    angle = (location.bearing + 90 + c.skewDegrees + (culvertInletSide(c) === 'right' ? 180 : 0) + 360) % 360
   const start = geometry.offsetCoordinate(location.coordinate, angle, -c.lengthM / 2),
     end = geometry.offsetCoordinate(location.coordinate, angle, c.lengthM / 2)
   const station = analysis.stations.reduce((nearest, p) =>
@@ -650,8 +720,10 @@ function calculateCulvert(
     warnings.push(`Barrel is shorter than the centred daylight span (${requiredLengthM.toFixed(2)} m).`)
   const distances = Array.from({ length: 41 }, (_, i) => (c.lengthM * i) / 40)
   distances.push(c.lengthM / 2)
+  // The formation edges along the barrel, measured from the inlet end.
+  const axisSign = culvertInletSide(c) === 'right' ? -1 : 1
   for (const value of [-station.leftWidth / cosine, station.rightWidth / cosine])
-    if (Math.abs(value) <= c.lengthM / 2) distances.push(c.lengthM / 2 + value)
+    if (Math.abs(value) <= c.lengthM / 2) distances.push(c.lengthM / 2 + axisSign * value)
   const candidates = analysis.stations.filter(
     (s) => Math.abs(s.chainage - c.chainage) <= c.lengthM + 2 * (analysis.stations[1]?.chainage ?? 10),
   )
@@ -742,12 +814,19 @@ function calculateCulvert(
   const gradePercent = knownInverts ? (100 * (c.outletInvertM! - c.inletInvertM!)) / c.lengthM : null
   if (coverM === null && knownInverts)
     warnings.push('Cover is unknown where the road formation or terrain is unsupported.')
-  if (coverM !== null && coverM < c.minCoverM - EPS)
-    warnings.push(`Minimum sampled subgrade cover (${coverM.toFixed(2)} m) is below ${c.minCoverM.toFixed(2)} m.`)
+  if (coverM !== null && coverM < c.minCoverM - EPS) {
+    const deficit = c.minCoverM - coverM
+    const shortfall = deficit < 0.001 ? 'less than 0.001' : deficit.toFixed(3)
+    warnings.push(
+      `Minimum sampled subgrade cover is ${shortfall} m below the entered minimum (${c.minCoverM.toFixed(2)} m).`,
+    )
+  }
   if (gradePercent !== null && gradePercent >= -EPS)
     warnings.push('The entered outlet is not lower than the inlet; review flow direction and pipe grade.')
   if (profile.some((p) => p.groundElevation === null)) warnings.push('Terrain is missing along part of the barrel.')
-  const barrelAreaM2 = (Math.PI * c.diameterM ** 2) / 4
+  // One barrel's end area; a culvert with no shape fields is one round pipe, as before they existed.
+  const barrelAreaM2 = barrelOpeningArea(c).areaM2,
+    barrels = culvertBarrels(c)
   const barrelLengthM = knownInverts ? Math.hypot(c.lengthM, c.outletInvertM! - c.inletInvertM!) : null
   return {
     id: c.id,
@@ -762,12 +841,29 @@ function calculateCulvert(
     gradePercent,
     barrelLengthM,
     barrelAreaM2,
-    barrelInternalVolumeM3: barrelAreaM2 * (barrelLengthM ?? c.lengthM),
-    installedCost: (barrelLengthM ?? c.lengthM) * c.unitCost + c.fixedCost,
+    barrelInternalVolumeM3: barrels * barrelAreaM2 * (barrelLengthM ?? c.lengthM),
+    installedCost: barrels * (barrelLengthM ?? c.lengthM) * c.unitCost + c.fixedCost,
     profile,
     complete: coverM !== null && requiredLengthM !== null && associationResolved,
     warnings,
   }
+}
+
+/**
+ * The engine's own culvert results for culverts not (yet) in the road: the same calculation, the
+ * same checks. Batch placement previews draft culverts through it, so what it shows is what the
+ * road will calculate once they are added. A cross-drain without a ditch dip does not change the
+ * road's sections, so `analysis` is the road's current one.
+ */
+export function calculateCulverts(
+  culverts: readonly Culvert[],
+  alignment: Alignment,
+  analysis: RoadAnalysis,
+  terrain: TerrainSource,
+  geometry: EngineeringGeometry,
+): CulvertAnalysis[] {
+  if (!analysis.stations.length) return []
+  return culverts.map((c) => calculateCulvert(c, alignment, analysis, terrain, geometry))
 }
 
 export function calculateEngineering(
@@ -803,6 +899,10 @@ export function calculateEngineering(
     ]),
   )
   const materialMap = new Map(materials.map((m) => [m.id, m]))
+  // Rock quantities are reported once any material is marked rock; until then nothing here changes.
+  const hasRock = e.materials.some((m) => m.rock)
+  const rock = { cutM3: 0, shallowM3: 0, shallowAreaM2: 0, deepM3: 0, swellM3: 0, commonM3: 0 }
+  let overbreakShortfallM3 = 0
   let sectionWork = 0
   const stations: EngineeringStation[] = analysis.stations.map((s) => {
     const layers = activeLayers(alignment, s.chainage, analysis.length)
@@ -830,31 +930,59 @@ export function calculateEngineering(
       materialAreas: materials.map((m) => ({ materialId: m.id, cutAreaM2: s.complete ? areas.get(m.id)! : null })),
       usableCutVolumeM3: s.complete && s.index === 0 ? 0 : null,
       unusableCutVolumeM3: s.complete && s.index === 0 ? 0 : null,
+      strippingCutVolumeM3: s.complete && s.index === 0 ? 0 : null,
+      materialCutVolumesM3: s.complete && s.index === 0 ? {} : null,
       massM3: null,
+      ...(hasRock
+        ? {
+            rockCutVolumeM3: s.complete && s.index === 0 ? 0 : null,
+            shallowRockVolumeM3: s.complete && s.index === 0 ? 0 : null,
+            shallowRockAreaM2: s.complete && s.index === 0 ? 0 : null,
+            commonCutVolumeM3: s.complete && s.index === 0 ? 0 : null,
+            deepRockVolumeM3: s.complete && s.index === 0 ? 0 : null,
+          }
+        : {}),
     }
   })
-  let mass = 0,
-    massKnown = analysis.stations[0]?.complete ?? false,
-    run = 0,
-    previousComplete = false
-  if (stations.length && massKnown) stations[0].massM3 = 0
-  const intervals: EarthworkInterval[] = []
+  // The ordinate is the known earthwork so far. An interval with unknown ground adds nothing to
+  // it, and the balance carries on past it: the road is continuous where the data is not.
+  let mass = 0
+  if (stations.length) stations[0].massM3 = 0
+  const intervals: EarthworkInterval[] = [],
+    // The station each interval ends at, which carries the interval's quantities.
+    intervalStations: EngineeringStation[] = []
   for (let i = 1; i < stations.length; i++) {
     const a = analysis.stations[i - 1],
       b = analysis.stations[i],
       current = stations[i],
       previous = stations[i - 1]
     if (!a.complete || !b.complete) {
-      previousComplete = false
-      massKnown = false
+      current.massM3 = mass
       continue
     }
-    if (!previousComplete) run++
-    previousComplete = true
     const ds = b.chainage - a.chainage,
       cut: MaterialCut[] = []
+    // With the curvature correction applied, the interval's cut is the corrected one: each
+    // material's bank takes the interval's correction, as their moments are not kept apart.
+    const allPreparation = (station: RoadStation) =>
+      (station.preparationAreas ?? []).reduce((sum, p) => sum + p.areaM2, 0)
+    const averageEndCut = ((a.cutAreaM2! + allPreparation(a) + b.cutAreaM2! + allPreparation(b)) * ds) / 2
+    const cutScale =
+      settings.curvatureCorrection === 'apply' && averageEndCut > EPS && b.cutVolumeM3 !== null
+        ? b.cutVolumeM3 / averageEndCut
+        : 1
     let usable = 0,
-      unusable = 0
+      unusable = 0,
+      stripping = 0,
+      rockCut = 0,
+      shallowRock = 0,
+      deepRock = 0,
+      common = 0,
+      // Overbreak refilled short of its void (a rock factor below 1): fill the interval must find.
+      backfillShortfall = 0
+    const curvature =
+      settings.curvatureCorrection === 'apply' ? (geometry.curvatureAt?.((a.chainage + b.chainage) / 2) ?? 0) : 0
+    const byMaterial: Record<string, number> = {}
     for (let j = 0; j < materials.length; j++) {
       const m = materials[j]
       const preparation = (station: RoadStation) =>
@@ -862,26 +990,82 @@ export function calculateEngineering(
           .filter((p) => (p.materialId ?? defaults.id) === m.id)
           .reduce((sum, p) => sum + p.areaM2, 0)
       const bank =
-        ((previous.materialAreas[j].cutAreaM2! +
+        (((previous.materialAreas[j].cutAreaM2! +
           current.materialAreas[j].cutAreaM2! +
           preparation(a) +
           preparation(b)) *
           ds) /
-        2
-      const reusable = bank * m.reusableFraction * m.compactionFactor,
-        waste = bank * (1 - m.reusableFraction)
+          2) *
+        cutScale
+      let reusable = bank * m.reusableFraction * m.compactionFactor,
+        waste = bank * (1 - m.reusableFraction),
+        haulBank = bank
       const q = quantities.get(m.id)!
       q.bankCutM3 += bank
+      byMaterial[m.id] = bank
+      q.excavationCost += bank * m.cutRate
+      if (m.purpose === 'stripping') stripping += bank
+      else if (!m.rock && m.id !== defaults.id) common += bank
+      if (m.rock) {
+        // Shallow rock is part of the cut and takes the cut's correction; overbreak lies below the
+        // subgrade, so it is corrected by its own centroid.
+        const areaOf = (station: RoadStation) => station.rock?.areas.find((r) => r.materialId === m.id)
+        const ra = areaOf(a),
+          rb = areaOf(b)
+        const shallow = (((ra?.shallowAreaM2 ?? 0) + (rb?.shallowAreaM2 ?? 0)) * ds * cutScale) / 2
+        const deepArea = (area: typeof ra) => ({ area: area?.deepAreaM2 ?? 0, moment: area?.deepMomentM3 ?? 0 })
+        const deep =
+          (curvature !== 0 ? pappusVolume(deepArea(ra), deepArea(rb), curvature, ds) : null) ??
+          (((ra?.deepAreaM2 ?? 0) + (rb?.deepAreaM2 ?? 0)) * ds) / 2
+        const shallowCost = shallow * ((m.shallowCutRate ?? m.cutRate) - m.cutRate),
+          overbreakCost = deep * (m.overbreakRate ?? m.cutRate)
+        const swell = overbreakSwell(m, deep)
+        reusable += swell.usableCompactedM3
+        waste += swell.unusableBankM3
+        haulBank += swell.usableCompactedM3 / m.compactionFactor + swell.unusableBankM3
+        backfillShortfall += swell.shortfallCompactedM3
+        q.excavationCost += shallowCost + overbreakCost
+        const totals = (q.rock ??= {
+          shallowBankM3: 0,
+          shallowCost: 0,
+          overbreakBankM3: 0,
+          overbreakCost: 0,
+          swellCompactedM3: 0,
+        })
+        totals.shallowBankM3 += shallow
+        totals.shallowCost += shallow * (m.shallowCutRate ?? m.cutRate)
+        totals.overbreakBankM3 += deep
+        totals.overbreakCost += overbreakCost
+        totals.swellCompactedM3 += swell.swellCompactedM3
+        rockCut += bank
+        shallowRock += shallow
+        deepRock += deep
+        rock.swellM3 += swell.swellCompactedM3
+      }
       q.usableCompactedM3 += reusable
       q.unusableBankM3 += waste
-      q.excavationCost += bank * m.cutRate
       usable += reusable
       unusable += waste
-      if (bank > EPS)
-        cut.push({ materialId: m.id, bank, usable: reusable, unusable: waste, factor: m.compactionFactor })
+      if (haulBank > EPS)
+        cut.push({ materialId: m.id, bank: haulBank, usable: reusable, unusable: waste, factor: m.compactionFactor })
+    }
+    if (hasRock) {
+      const shallowArea = ((a.rock?.shallowWidthM ?? 0) + (b.rock?.shallowWidthM ?? 0)) * ds * 0.5
+      current.rockCutVolumeM3 = rockCut
+      current.shallowRockVolumeM3 = shallowRock
+      current.shallowRockAreaM2 = shallowArea
+      current.commonCutVolumeM3 = common
+      current.deepRockVolumeM3 = deepRock
+      rock.cutM3 += rockCut
+      rock.shallowM3 += shallowRock
+      rock.shallowAreaM2 += shallowArea
+      rock.deepM3 += deepRock
+      rock.commonM3 += common
     }
     current.usableCutVolumeM3 = usable
     current.unusableCutVolumeM3 = unusable
+    current.strippingCutVolumeM3 = stripping
+    current.materialCutVolumesM3 = byMaterial
     const chainage = (a.chainage + b.chainage) / 2
     const demands: NonNullable<EarthworkInterval['demands']> = []
     const addLayer = (id: string, materialId: string | undefined, areaA: number, areaB: number, subgrade = false) => {
@@ -930,23 +1114,64 @@ export function calculateEngineering(
         true,
       )
     }
-    if (massKnown) {
-      mass += usable - b.fillVolumeM3! - demands.filter((d) => !d.subgrade).reduce((sum, d) => sum + d.volumeM3, 0)
-      current.massM3 = mass
-    }
+    overbreakShortfallM3 += backfillShortfall
+    mass +=
+      usable -
+      b.fillVolumeM3! -
+      backfillShortfall -
+      demands.filter((d) => !d.subgrade).reduce((sum, d) => sum + d.volumeM3, 0)
+    current.massM3 = mass
+    intervalStations.push(current)
     intervals.push({
       id: `interval-${i}`,
       start: a.chainage,
       end: b.chainage,
       chainage,
-      run,
       cut,
-      fill: b.fillVolumeM3!,
+      fill: b.fillVolumeM3! + backfillShortfall,
       ...(demands.length ? { demands } : {}),
     })
   }
   const coverageComplete = hasCompleteCoverage(analysis)
-  const haul = allocateHaul(alignment, intervals, coverageComplete)
+  // Calculation stations are rounded to micrometres in analyzeRoad. Match that registration to
+  // decide whether a site is on the road, keeping its entered chainage for haul distances. A site
+  // beyond the road end has no road to it; one beside unknown ground is still on the road.
+  const roadEnd = analysis.stations.at(-1)?.chainage ?? 0
+  const planSites = [
+    ...e.sites.filter((site) => Math.round(site.chainage * 1e6) / 1e6 <= roadEnd + EPS),
+    ...lastResortSites(e),
+  ]
+  const haul = allocateOrReport(
+    { ...e, sites: planSites },
+    intervals,
+    coverageComplete,
+    Math.max(0, analysis.length - analysis.completeLength),
+  )
+  // What each interval takes from, and sends, off the road: its fill not met by cut hauled to it,
+  // and its bank cut not placed as fill. An infeasible or unsolved model adopts no prescription.
+  if (
+    haul.summary.enabled &&
+    haul.summary.optimizationStatus !== 'infeasible' &&
+    haul.summary.optimizationStatus !== 'unsolved'
+  ) {
+    const received = new Map<string, number>(),
+      placed = new Map<string, number>()
+    for (const m of haul.movements) {
+      if (m.kind !== 'cut-to-fill') continue
+      received.set(m.targetId, (received.get(m.targetId) ?? 0) + (m.compactedVolumeM3 ?? 0))
+      placed.set(m.sourceId, (placed.get(m.sourceId) ?? 0) + (m.bankVolumeM3 ?? 0))
+    }
+    if (analysis.stations[0]?.complete) stations[0].borrowVolumeM3 = stations[0].wasteVolumeM3 = 0
+    intervals.forEach((p, k) => {
+      const station = intervalStations[k]
+      const demand = p.fill + (p.demands ?? []).filter((d) => !d.subgrade).reduce((sum, d) => sum + d.volumeM3, 0)
+      const borrow = demand - (received.get(p.id) ?? 0),
+        waste = p.cut.reduce((sum, m) => sum + m.bank, 0) - (placed.get(p.id) ?? 0)
+      // A fully placed interval leaves rounding residue, not a volume.
+      station.borrowVolumeM3 = borrow > EPS ? borrow : 0
+      station.wasteVolumeM3 = waste > EPS ? waste : 0
+    })
+  }
   const warnings = [...haul.warnings]
   if (
     !e.sitePreparation?.length &&
@@ -976,6 +1201,16 @@ export function calculateEngineering(
     0,
   )
   const materialLayerPlacementCost = materialLayerVolumeM3 * settings.fillRate
+  // Fill priced by the material it is made of where a material has its own embankment rate.
+  const fill = fillPlacementCost({
+    intervals,
+    fillVolumeM3: analysis.fillVolumeM3,
+    movements: haul.movements,
+    materials: e.materials,
+    sites: planSites,
+    fillRequirements: e.fillRequirements,
+    fillRate: settings.fillRate,
+  })
   if (materialLayerVolumeM3 > EPS)
     warnings.push(
       'Material-allocated surface courses price material and haul separately; their placement uses the entered fill-placement rate. Only remaining generic surfacing uses the delivered surfacing rate/supply scenario.',
@@ -983,7 +1218,7 @@ export function calculateEngineering(
   const costs: EngineeringCosts = {
     cut: materialResults.filter((m) => m.purpose !== 'stripping').reduce((sum, m) => sum + m.excavationCost, 0),
     stripping: materialResults.filter((m) => m.purpose === 'stripping').reduce((sum, m) => sum + m.excavationCost, 0),
-    fill: analysis.fillVolumeM3 * settings.fillRate,
+    fill: fill.cost,
     surfacing:
       surfacingSupplyCost(
         Math.max(0, analysis.surfaceVolumeM3 - materialLayerVolumeM3),
@@ -1022,10 +1257,12 @@ export function calculateEngineering(
     usableCutM3,
     unusableCutM3,
     strippingCutM3,
-    balanceM3: usableCutM3 - analysis.fillVolumeM3 - materialLayerVolumeM3,
+    balanceM3: usableCutM3 - analysis.fillVolumeM3 - materialLayerVolumeM3 - overbreakShortfallM3,
     complete: coverageComplete && haul.summary.complete && culverts.every((c) => c.complete) && !outOfRange.length,
     warnings,
     ...(materialLayerVolumeM3 > EPS ? { materialLayerVolumeM3, materialLayerPlacementCost } : {}),
+    ...(hasRock ? { rock } : {}),
+    ...(e.materials.some((m) => m.fillRate !== undefined) ? { fillPlacement: fill.lines } : {}),
   }
 }
 

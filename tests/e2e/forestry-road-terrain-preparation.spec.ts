@@ -1,6 +1,9 @@
+import { openWorkbench } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import { writeArrayBuffer } from 'geotiff'
 import proj4 from 'proj4'
+import { openRoadPanel } from './road-sidebar'
+import { optionLabels } from './styled-select'
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, actionTimeout: 15_000 })
 test.setTimeout(180_000)
@@ -67,7 +70,7 @@ test('phone terrain preparation, independent imagery and survey evidence survive
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   const show = page.getByRole('button', { name: 'Show road controls', exact: true })
   if (await show.isVisible()) await show.click()
@@ -75,6 +78,10 @@ test('phone terrain preparation, independent imagery and survey evidence survive
     .getByRole('tablist', { name: 'Road workflow', exact: true })
     .getByRole('tab', { name: 'Terrain', exact: true })
     .click()
+  // The tiles name no vertical datum. It is entered here; left empty, the import asks for it rather
+  // than taking the training terrain's.
+  await openRoadPanel(page, 'Import options')
+  await page.getByLabel('Imported DEM vertical datum (metres)', { exact: true }).fill('CGVD2013; metres')
   await page
     .getByLabel('Terrain mosaic files', { exact: true })
     .setInputFiles([tile('ground-a.tif'), tile('ground-b.tif', 400)])
@@ -85,23 +92,27 @@ test('phone terrain preparation, independent imagery and survey evidence survive
   await expect
     .poll(() => mapBackgrounds(page))
     .toEqual([expect.objectContaining({ visible: 'visible', type: 'raster' })])
+  await openRoadPanel(page, 'Canopy and image backgrounds')
   await backgrounds.getByLabel('canopy.tif opacity (%)', { exact: true }).fill('45')
   await backgrounds.getByRole('checkbox', { name: 'canopy.tif', exact: true }).uncheck()
   await expect.poll(() => mapBackgrounds(page)).toEqual([expect.objectContaining({ visible: 'none' })])
   await backgrounds.getByRole('checkbox', { name: 'canopy.tif', exact: true }).check()
 
+  await openRoadPanel(page, 'Survey field book')
   const survey = page.getByTestId('road-survey-field-book')
-  await survey.getByRole('button', { name: 'Start at selected station ground', exact: true }).click()
+  await survey.getByRole('button', { name: /^Fill start from station / }).click()
   await page
-    .getByRole('textbox',{name:'Traverse CSV (station, bearing°, horizontal m, grade %)', exact: true })
+    .getByRole('textbox', { name: 'Traverse CSV (station, bearing°, horizontal m, grade %)', exact: true })
     .fill('station,bearing_deg,horizontal_m,grade_pct\nA,0,50,2\nB,90,50,-2')
   await page
-    .getByRole('textbox',{name:'Side shots (id, station index, signed offset m, height difference m)', exact: true })
+    .getByRole('textbox', { name: 'Side shots (id, station index, signed offset m, height difference m)', exact: true })
     .fill('left,0,-5,1')
   await survey.getByRole('button', { name: 'Reduce survey observations', exact: true }).click()
   await expect(survey).toContainText('3 stations · 100.00 m')
   await survey.getByRole('button', { name: 'Save field book to project', exact: true }).click()
-  await expect(page.getByRole('combobox',{name:'Saved survey field books', exact: true})).toContainText('Survey 1')
+  await expect
+    .poll(() => optionLabels(page.getByRole('combobox', { name: 'Saved survey field books', exact: true })))
+    .toContain('Survey 1')
   const csvPending = page.waitForEvent('download')
   await survey.getByRole('button', { name: 'Export survey CSV', exact: true }).click()
   expect((await csvPending).suggestedFilename()).toBe('survey-reduction.csv')

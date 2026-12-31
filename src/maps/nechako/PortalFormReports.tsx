@@ -1,5 +1,8 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
+import { StyledSelect } from '@/components/ui/form-field'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { ScatterPlot, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -19,6 +22,13 @@ import {
 } from './data/submissionReview'
 import { buildFormReportArchive, exportFormReportPdf } from './data/formReportExport'
 import { formReportGraph, formReportGraphOptions } from './data/formReportGraph'
+
+// Keep the chart's usual precision unless the number would fill the gutter or round to zero.
+const tickNumber = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3, useGrouping: false })
+function formatGraphTick(value: number) {
+  const label = tickNumber.format(value)
+  return label.length > 10 || (value !== 0 && Math.abs(value) < 0.001) ? value.toExponential(3) : label
+}
 
 function FormReportGraphs({ report }: { report: FormReport }) {
   const [selected, setSelected] = useState('')
@@ -51,7 +61,7 @@ function FormReportGraphs({ report }: { report: FormReport }) {
         <>
           <label className="grid gap-1 text-sm">
             Graph dataset
-            <NativeSelect
+            <StyledSelect
               aria-label="Report graph dataset"
               value={selection}
               onChange={(event) => setSelected(event.target.value)}
@@ -62,7 +72,7 @@ function FormReportGraphs({ report }: { report: FormReport }) {
                   {option.label}
                 </option>
               ))}
-            </NativeSelect>
+            </StyledSelect>
           </label>
           {graph?.error && <InlineAlert tone="error">{graph.error}</InlineAlert>}
           {graph?.data && (
@@ -71,26 +81,40 @@ function FormReportGraphs({ report }: { report: FormReport }) {
                 {graph.data.points.length} numeric values plotted from {graph.data.considered} returned entries ·{' '}
                 {graph.data.excluded} missing, nonnumeric or unsafe numeric values excluded.
               </p>
-              <ScatterPlot
-                series={[{ color: '#0f766e', points: graph.data.points }]}
-                extent={graph.data.extent}
-                height={330}
-                radius={4}
-                label={choice.label}
-                xAxis={{ label: graph.data.xLabel, format: (value) => (Number.isInteger(value) ? String(value) : '') }}
-                yAxis={{ label: choice.key.length > 30 ? `${choice.key.slice(0, 27)}…` : choice.key, width: 72 }}
-                zoom={zoom?.report === report && zoom.selection === selection ? zoom.domain : null}
-                onZoom={(domain) => setZoom({ report, selection, domain })}
-                empty={<InlineAlert>No supported numeric values were returned for this selection.</InlineAlert>}
-                renderTooltip={(point) => (
-                  <>
-                    <div className="font-medium">{point.label}</div>
-                    <div>
-                      {choice.key}: {String(point.original)}
-                    </div>
-                  </>
-                )}
-              />
+              <FigureMenu
+                build={() =>
+                  plots.scatter(choice.label, graph.data.xLabel, choice.key, [
+                    { name: choice.key, points: graph.data.points },
+                  ])
+                }
+              >
+                <ChartAxisTitles y={choice.key}>
+                  <ScatterPlot
+                    series={[{ color: '#0f766e', points: graph.data.points }]}
+                    extent={graph.data.extent}
+                    height={330}
+                    radius={4}
+                    label={choice.label}
+                    xAxis={{
+                      label: graph.data.xLabel,
+                      format: (value) => (Number.isInteger(value) ? String(value) : ''),
+                    }}
+                    yAxis={{ width: 80, format: formatGraphTick }}
+                    zoom={zoom?.report === report && zoom.selection === selection ? zoom.domain : null}
+                    onZoom={(domain) => setZoom({ report, selection, domain })}
+                    empty={<InlineAlert>No supported numeric values were returned for this selection.</InlineAlert>}
+                    renderTooltip={(point) => (
+                      <>
+                        <div className="font-medium">{point.label}</div>
+                        <div>
+                          {choice.key}: {String(point.original)}
+                        </div>
+                      </>
+                    )}
+                  />
+                </ChartAxisTitles>
+              </FigureMenu>
+
               <p className="text-xs text-muted-foreground">
                 Positions identify response entries, with gaps for excluded values. Decimal text uses numeric plot
                 coordinates; hover to read its original value. Units are those of the selected source field/statistic.
@@ -118,7 +142,7 @@ export function PortalFormReports() {
   const [view, setView] = useState('table')
   const [error, setError] = useState(''),
     [loading, setLoading] = useState(false)
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   useEffect(() => () => request.current?.abort(), [])
   const run = async (action: 'forms' | 'fields' | 'report') => {
     request.current?.abort()
@@ -217,7 +241,7 @@ export function PortalFormReports() {
         </Button>
         <label className="text-sm">
           Source form{' '}
-          <NativeSelect
+          <StyledSelect
             aria-label="Source report form"
             value={formId}
             onChange={(event) => {
@@ -234,7 +258,7 @@ export function PortalFormReports() {
                 {item.name} ({item.id})
               </option>
             ))}
-          </NativeSelect>
+          </StyledSelect>
         </label>
         <label className="text-sm">
           Known form ID{' '}

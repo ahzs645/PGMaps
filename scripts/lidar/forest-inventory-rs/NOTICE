@@ -1,0 +1,10 @@
+PGMaps research port, December 2026
+Mensuration equations and coefficient data adapted from bcgov/FAIBBase 2.0.0.
+Copyright Province of British Columbia. Author Yong Luo.
+https://github.com/bcgov/FAIBBase/tree/84b789542116ceb72110f7b173f661149402580c
+Apache License 2.0. See LICENSE-FAIBBase.txt.
+
+The source tables were generated with R and deduplicated within each taper form.
+The scalar Rust implementation, stricter input limits, profile integration,
+experimental bucking, overlap, inventory and comparison code are adaptations or
+additions. No provincial endorsement is implied.

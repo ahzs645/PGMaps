@@ -1,3 +1,5 @@
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
 import { StatGroup } from '@/components/ui/stat-group'
 import { BC_ENVIRO_SCREEN_METRICS, type BcEnviroScreenComponent } from '../constants'
 import { formatMetricValue } from '../lib/metrics'
@@ -73,11 +75,32 @@ export function BcEnviroScreenRegionProfile({ region }: BcEnviroScreenRegionProf
                   {formatNullable(profile.components[component.key], 2, 1)}
                 </span>
               </div>
-              <div className="mb-1 flex justify-between text-[10px] font-medium">
+              <div className="mb-1 flex justify-between text-3xs font-medium">
                 <span className="text-[#008837]">Better</span>
                 <span className="text-[#7b3294]">Worse</span>
               </div>
-              <div className="space-y-2">
+              <FigureMenu
+                className="space-y-2"
+                build={() =>
+                  plots.categories(
+                    component.label,
+                    'Provincial percentile',
+                    metrics.map((m) => m.shortLabel),
+                    [
+                      {
+                        name: 'Percentile',
+                        values: metrics.map((m) => {
+                          const v = region.normalizedMetrics[m.key]
+                          return profile.missingIndicators.includes(m.key) || v == null
+                            ? null
+                            : 100 * Math.min(1, Math.max(0, v))
+                        }),
+                      },
+                    ],
+                    true,
+                  )
+                }
+              >
                 {metrics.map((metric) => {
                   const missing = profile.missingIndicators.includes(metric.key)
                   const percentile = missing ? null : region.normalizedMetrics[metric.key]
@@ -85,7 +108,7 @@ export function BcEnviroScreenRegionProfile({ region }: BcEnviroScreenRegionProf
                   const bounded = percentile == null ? null : Math.min(1, Math.max(0, percentile))
                   return (
                     <div key={metric.key}>
-                      <div className="mb-0.5 flex items-start justify-between gap-2 text-[10px] leading-tight">
+                      <div className="mb-0.5 flex items-start justify-between gap-2 text-3xs leading-tight">
                         <span className="min-w-0 text-foreground">{metric.shortLabel}</span>
                         <span className="shrink-0 text-muted-foreground">
                           {missing ? 'Missing' : formatMetricValue(metric.key, rawValue, true)}
@@ -121,7 +144,7 @@ export function BcEnviroScreenRegionProfile({ region }: BcEnviroScreenRegionProf
                     </div>
                   )
                 })}
-              </div>
+              </FigureMenu>
             </div>
           )
         })}

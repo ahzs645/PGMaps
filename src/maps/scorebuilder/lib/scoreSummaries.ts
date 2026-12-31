@@ -32,3 +32,21 @@ export function buildScoreBandSummary(regions: ScoredBoundaryRegion[]): ScoreBan
     ).length,
   }))
 }
+
+/**
+ * How far a region's rank moved across the stress tests, relative to how many regions
+ * are ranked: moving six places means little among 135 regions and a lot among 20.
+ */
+export function rankStability(rankSpread: number, rankedCount: number): 'stable' | 'moderate' | 'sensitive' {
+  if (rankSpread <= Math.max(2, Math.round(rankedCount * 0.05))) return 'stable'
+  if (rankSpread <= Math.max(6, Math.round(rankedCount * 0.15))) return 'moderate'
+  return 'sensitive'
+}
+
+export function computeMedian(values: number[]): number {
+  if (!values.length) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const midpoint = Math.floor(sorted.length / 2)
+  if (sorted.length % 2 === 1) return sorted[midpoint]
+  return (sorted[midpoint - 1] + sorted[midpoint]) / 2
+}

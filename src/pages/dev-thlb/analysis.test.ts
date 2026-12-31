@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { albersToLngLat } from '@/lib/geo/bcAlbers'
 import { analyze } from './analysis'
 import { exampleInput } from './example'
-import { breakdown, buildWorkbook, resultGeoJson } from './exports'
+import { breakdown, buildWorkbook, resultGeoJson, thlbPlanSummary } from './exports'
 import { union } from './geometry'
-import { guessFields, parsePolygons } from './inputs'
+import { guessFields, parsePolygons, planAssessment } from './inputs'
+import { inputSignature } from './useAnalysis'
 import type { AnalysisInput, InputRole, Settings } from './types'
 
 const SETTINGS: Settings = { matureAge: 80, reductionPercent: null, demo: false }
@@ -41,6 +43,44 @@ function input(): AnalysisInput {
 }
 
 describe('THLB weighted overlay', () => {
+  it('previews the scheduled boundary and returns only its own measured row to planning', () => {
+    const square = (dx: number, size: number, dy = 0) =>
+      [
+        [dx, 0],
+        [dx + size, 0],
+        [dx + size, size],
+        [dx, size],
+        [dx, 0],
+      ].map(([x, y]) => albersToLngLat(1210000 + x, 960000 + dy + y))
+    const hole = square(25, 50, 25)
+    const plan = planAssessment('Test', {
+      type: 'MultiPolygon',
+      coordinates: [[square(0, 100), hole], [square(200, 100)]],
+    })
+    const smaller = planAssessment('Test', { type: 'Polygon', coordinates: [square(0, 100)] })
+    expect(inputSignature([], SETTINGS, plan)).not.toEqual(inputSignature([], SETTINGS, smaller))
+    expect(inputSignature([], SETTINGS, plan)).not.toEqual(inputSignature([], SETTINGS, null))
+    expect(plan.bbox).toEqual([1210000, 960000, 1210300, 960100])
+    const data = input()
+    data.areas.push(plan)
+    data.proxy = [{ ...smaller, factor: 0.4 }]
+    const result = analyze(data, SETTINGS)
+    const row = result.rows[1]
+    expect(row.areaHa).toBeCloseTo(1.75)
+    expect(row.proxyThlbHa).toBeCloseTo(0.3)
+    expect(thlbPlanSummary(result, plan.key)).toContain('0.30 ha known THLB')
+    expect(thlbPlanSummary(result, plan.key)).toContain('1.00 ha unknown')
+    expect(thlbPlanSummary(result, plan.key)).toContain('strategic')
+    expect(thlbPlanSummary(analyze(data, { ...SETTINGS, reductionPercent: 50 }), plan.key)).toContain(
+      '0.15 ha reduction at an assumed 50%',
+    )
+    expect(thlbPlanSummary(result, smaller.key)).toBeNull()
+    expect(thlbPlanSummary({ ...result, settings: { ...SETTINGS, demo: true } }, plan.key)).toBeNull()
+    data.proxy = []
+    data.assessedRoles = ['proxy']
+    expect(thlbPlanSummary(analyze(data, SETTINGS), plan.key)).toContain('THLB unknown across all')
+  })
+
   it('weights exact partial areas and reports gaps rather than counting source polygon totals', () => {
     const data = input()
     data.official = polygons('official', [

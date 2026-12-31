@@ -1,6 +1,9 @@
 import { SCORE_METRICS } from '../constants'
+import { METRIC_PARTS } from '../constants/metricParts'
 import type { ScoreMetricKey } from '../types'
+import { getMetricFormat } from './metrics'
 import type { RegionMetricRow } from './scoring'
+import { seededRandom } from '@/lib/seededRandom'
 
 export interface CorrelationStats {
   metricX: ScoreMetricKey
@@ -30,6 +33,8 @@ export interface CorrelationResult {
   stats: CorrelationStats | null
   points: CorrelationPoint[]
   residualMaxAbs: number
+  /** Residual that reaches full colour on the map; see `residualColorScale`. */
+  residualScale: number
 }
 
 export interface MetricCorrelation {
@@ -122,7 +127,7 @@ export function computeCorrelation(
   }
 
   if (xs.length < 2) {
-    return { stats: null, points: [], residualMaxAbs: 0 }
+    return { stats: null, points: [], residualMaxAbs: 0, residualScale: 0 }
   }
 
   const pearson = pearsonCoefficient(xs, ys)
@@ -168,7 +173,41 @@ export function computeCorrelation(
     },
     points,
     residualMaxAbs,
+    residualScale: residualColorScale(points.map((point) => point.residual)),
   }
+}
+
+/**
+ * The 90th percentile of the absolute residuals. Scaling colour to the largest residual
+ * lets one or two outliers wash every other region out to near-white.
+ */
+export function residualColorScale(residuals: number[]): number {
+  const sizes = residuals.map(Math.abs).sort((a, b) => a - b)
+  if (!sizes.length) return 0
+  const scale = sizes[Math.floor((sizes.length - 1) * 0.9)]
+  return scale > 0 ? scale : sizes[sizes.length - 1]
+}
+
+/**
+ * The strength of a relationship, from whichever of Pearson r and Spearman rho sees it,
+ * plus a note when they disagree enough to change how the number should be read.
+ */
+export function describeAssociation(pearson: number, spearman: number): { strength: string; note: string | null } {
+  const r = Math.abs(pearson)
+  const rho = Math.abs(spearman)
+  const size = Math.max(r, rho)
+  const strength =
+    size < 0.1 ? 'None' : size < 0.3 ? 'Weak' : size < 0.5 ? 'Moderate' : size < 0.7 ? 'Strong' : 'Very strong'
+  if (rho - r >= 0.2) {
+    return {
+      strength,
+      note: 'Regions rank alike but Pearson r is low, so outliers or a curved pattern are hiding it. Trust Spearman here.',
+    }
+  }
+  if (r - rho >= 0.2) {
+    return { strength, note: 'A few extreme regions are lifting Pearson r. Their ranks agree much less overall.' }
+  }
+  return { strength, note: null }
 }
 
 export function quantileBreaks(values: number[], n: number): number[] {
@@ -192,80 +231,135 @@ export function bucketIndex(value: number, breaks: number[]): number {
   return breaks.length
 }
 
-export function topMetricCorrelations(
-  rows: RegionMetricRow[],
-  options: { limit?: number; minN?: number; absoluteOnly?: boolean } = {},
-): MetricCorrelation[] {
-  const limit = options.limit ?? 10
-  const minN = options.minN ?? 8
-  const allKeys = SCORE_METRICS.map((metric) => metric.key)
-  const keyValueLists = new Map<ScoreMetricKey, Array<{ rowIndex: number; value: number }>>()
-  for (const key of allKeys) {
-    const list: Array<{ rowIndex: number; value: number }> = []
-    for (let i = 0; i < rows.length; i += 1) {
-      const value = rows[i].metrics[key]
-      if (Number.isFinite(value)) list.push({ rowIndex: i, value })
-    }
-    keyValueLists.set(key, list)
-  }
+/**
+ * Both metrics are per square kilometre. They share a divisor, so a small area reads high on both
+ * and they correlate even when the counts themselves are unrelated.
+ */
+export function bothPerLandArea(metricX: ScoreMetricKey, metricY: ScoreMetricKey): boolean {
+  return getMetricFormat(metricX) === 'density' && getMetricFormat(metricY) === 'density'
+}
 
-  const skipPairs = new Set<string>()
-  const equivalenceGroups: ScoreMetricKey[][] = [
-    [
-      'cimdComposite',
-      'cimdResidentialInstability',
-      'cimdEconomicDependency',
-      'cimdSituationalVulnerability',
-      'cimdEthnoCulturalComposition',
-    ],
-  ]
-  for (const group of equivalenceGroups) {
-    for (let a = 0; a < group.length; a += 1) {
-      for (let b = a + 1; b < group.length; b += 1) {
-        skipPairs.add(`${group[a]}|${group[b]}`)
-        skipPairs.add(`${group[b]}|${group[a]}`)
-      }
-    }
-  }
+export interface StrongestPairs {
+  /** Strongest first, and only those stronger than chance would give among this many. */
+  pairs: MetricCorrelation[]
+  compared: number
+}
 
-  const candidates: MetricCorrelation[] = []
-  for (let i = 0; i < allKeys.length; i += 1) {
-    for (let j = i + 1; j < allKeys.length; j += 1) {
-      const keyA = allKeys[i]
-      const keyB = allKeys[j]
-      if (skipPairs.has(`${keyA}|${keyB}`)) continue
-      const aList = keyValueLists.get(keyA) || []
-      const bList = keyValueLists.get(keyB) || []
-      if (aList.length < minN || bList.length < minN) continue
-      const xs: number[] = []
-      const ys: number[] = []
-      let aIdx = 0
-      let bIdx = 0
-      while (aIdx < aList.length && bIdx < bList.length) {
-        const aRow = aList[aIdx].rowIndex
-        const bRow = bList[bIdx].rowIndex
-        if (aRow === bRow) {
-          xs.push(aList[aIdx].value)
-          ys.push(bList[bIdx].value)
-          aIdx += 1
-          bIdx += 1
-        } else if (aRow < bRow) {
-          aIdx += 1
-        } else {
-          bIdx += 1
+const SHUFFLES = 199
+/** Multiplications the shuffles may take: about a tenth of a second. */
+const SHUFFLE_BUDGET = 1e8
+const CHANCE = 0.05
+
+/** Fisher's z over its standard error, so pairs measured in different numbers of regions compare. */
+function pairStrength(r: number, n: number): number {
+  return Math.abs(Math.atanh(Math.max(-1, Math.min(1, r)))) * Math.sqrt(n - 3)
+}
+
+/** Centred to mean 0 and unit length, so the product of two is their Pearson r. */
+function unitVector(values: number[]): Float64Array | null {
+  const average = mean(values)
+  const centred = Float64Array.from(values, (value) => value - average)
+  let square = 0
+  for (const value of centred) square += value * value
+  if (!(square > 0)) return null
+  const length = Math.sqrt(square)
+  return centred.map((value) => value / length)
+}
+
+/**
+ * How strong a pair must be to beat chance. Among a thousand pairs some correlate well with
+ * nothing behind them, so the measure is the strongest pair of all when each pair's regions are
+ * shuffled: 95% of shuffles have none above this limit. With many regions the shuffles would be
+ * slow and the limit is small, so the normal tail bound stands in for them.
+ */
+function chanceLimit(vectors: Array<{ x: Float64Array; y: Float64Array }>, pairs: number): number {
+  if (vectors.length < pairs) return Math.sqrt(2 * Math.log((2 * pairs) / CHANCE))
+  const random = seededRandom(1)
+  const strongest: number[] = []
+  for (let shuffle = 0; shuffle < SHUFFLES; shuffle += 1) {
+    // Pairs over the same number of regions share an order, which keeps related metrics related.
+    const orders = new Map<number, number[]>()
+    let most = 0
+    for (const { x, y } of vectors) {
+      let order = orders.get(x.length)
+      if (!order) {
+        order = Array.from(x, (_, index) => index)
+        for (let i = order.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(random() * (i + 1))
+          ;[order[i], order[j]] = [order[j], order[i]]
         }
+        orders.set(x.length, order)
       }
-      if (xs.length < minN) continue
-      const r = pearsonCoefficient(xs, ys)
-      if (!Number.isFinite(r) || r === 0) continue
-      const rho = spearmanCoefficient(xs, ys)
-      candidates.push({ metricX: keyA, metricY: keyB, pearson: r, rSquared: r * r, spearman: rho, n: xs.length })
+      let r = 0
+      for (let i = 0; i < x.length; i += 1) r += x[i] * y[order[i]]
+      most = Math.max(most, pairStrength(r, x.length))
     }
+    strongest.push(most)
   }
+  strongest.sort((a, b) => a - b)
+  return strongest[Math.ceil((1 - CHANCE) * (SHUFFLES + 1)) - 1]
+}
 
-  candidates.sort((a, b) => {
-    if (options.absoluteOnly === false) return b.pearson - a.pearson
-    return Math.abs(b.pearson) - Math.abs(a.pearson)
+/** Metrics built from one another, which correlate by design. */
+const BUILT_TOGETHER = new Set(
+  Object.entries(METRIC_PARTS).flatMap(([whole, parts]) => {
+    const group = [whole, ...(parts ?? [])]
+    return group.flatMap((a) => group.map((b) => `${a}|${b}`))
+  }),
+)
+
+/** The pairs of metrics from different topics that correlate more strongly than chance would. */
+export function strongestPairs(
+  rows: RegionMetricRow[],
+  { limit = 10, minN = 8 }: { limit?: number; minN?: number } = {},
+): StrongestPairs {
+  const metrics = SCORE_METRICS.flatMap(({ key, category }) => {
+    const values = rows.map((row) => row.metrics[key])
+    return values.filter(Number.isFinite).length >= minN ? [{ key, category, values }] : []
   })
-  return candidates.slice(0, limit)
+  const paired = (a: readonly number[], b: readonly number[]) => {
+    const xs: number[] = []
+    const ys: number[] = []
+    for (let row = 0; row < rows.length; row += 1) {
+      if (!Number.isFinite(a[row]) || !Number.isFinite(b[row])) continue
+      xs.push(a[row])
+      ys.push(b[row])
+    }
+    return { xs, ys }
+  }
+  const candidates: Array<{ a: (typeof metrics)[number]; b: (typeof metrics)[number]; r: number; n: number }> = []
+  // Kept only while the shuffles fit their budget: a large study area would hold hundreds of MB.
+  const vectors: Array<{ x: Float64Array; y: Float64Array }> = []
+  let work = 0
+  metrics.forEach((a, i) => {
+    for (const b of metrics.slice(i + 1)) {
+      // Two metrics from one topic are usually views of the same data, so they would fill
+      // the list with near-1.00 pairs that say nothing about how topics relate.
+      if (a.category === b.category) continue
+      if (BUILT_TOGETHER.has(`${a.key}|${b.key}`) || bothPerLandArea(a.key, b.key)) continue
+      const { xs, ys } = paired(a.values, b.values)
+      if (xs.length < minN) continue
+      const x = unitVector(xs)
+      const y = unitVector(ys)
+      if (!x || !y) continue
+      work += x.length * SHUFFLES
+      if (work <= SHUFFLE_BUDGET) vectors.push({ x, y })
+      else vectors.length = 0
+      candidates.push({ a, b, r: pearsonCoefficient(xs, ys), n: xs.length })
+    }
+  })
+  if (!candidates.length) return { pairs: [], compared: 0 }
+  const needed = chanceLimit(vectors, candidates.length)
+  return {
+    pairs: candidates
+      .filter(({ r, n }) => pairStrength(r, n) > needed)
+      .sort((first, second) => Math.abs(second.r) - Math.abs(first.r))
+      .slice(0, limit)
+      .map(({ a, b, r, n }) => {
+        const { xs, ys } = paired(a.values, b.values)
+        const spearman = spearmanCoefficient(xs, ys)
+        return { metricX: a.key, metricY: b.key, pearson: r, rSquared: r * r, spearman, n }
+      }),
+    compared: candidates.length,
+  }
 }

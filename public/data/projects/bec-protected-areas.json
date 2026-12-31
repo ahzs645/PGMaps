@@ -225,11 +225,13 @@
       "legend": [
         {
           "label": "Below 1%",
-          "color": "#d73027"
+          "color": "#d73027",
+          "layerId": "bec-representation"
         },
         {
           "label": "Other units (dimmed)",
-          "color": "#e5e7eb"
+          "color": "#e5e7eb",
+          "layerId": "bec-representation"
         }
       ]
     },
@@ -273,11 +275,13 @@
       "legend": [
         {
           "label": "1% to below 5%",
-          "color": "#fc8d59"
+          "color": "#fc8d59",
+          "layerId": "bec-representation"
         },
         {
           "label": "Other units (dimmed)",
-          "color": "#e5e7eb"
+          "color": "#e5e7eb",
+          "layerId": "bec-representation"
         }
       ]
     },
@@ -321,11 +325,13 @@
       "legend": [
         {
           "label": "5% to below 15%",
-          "color": "#fee08b"
+          "color": "#fee08b",
+          "layerId": "bec-representation"
         },
         {
           "label": "Other units (dimmed)",
-          "color": "#e5e7eb"
+          "color": "#e5e7eb",
+          "layerId": "bec-representation"
         }
       ]
     },
@@ -369,11 +375,13 @@
       "legend": [
         {
           "label": "15% to below 30%",
-          "color": "#91cf60"
+          "color": "#91cf60",
+          "layerId": "bec-representation"
         },
         {
           "label": "Other units (dimmed)",
-          "color": "#e5e7eb"
+          "color": "#e5e7eb",
+          "layerId": "bec-representation"
         }
       ]
     },
@@ -417,11 +425,13 @@
       "legend": [
         {
           "label": "30% or more",
-          "color": "#1a9850"
+          "color": "#1a9850",
+          "layerId": "bec-representation"
         },
         {
           "label": "Other units (dimmed)",
-          "color": "#e5e7eb"
+          "color": "#e5e7eb",
+          "layerId": "bec-representation"
         }
       ]
     },
@@ -507,15 +517,18 @@
       "legend": [
         {
           "label": "No PA overlap recorded in 2023 (source: \"No PA\")",
-          "color": "#7f1d1d"
+          "color": "#7f1d1d",
+          "layerId": "bec-representation"
         },
         {
           "label": "Invalid denominator",
-          "color": "#64748b"
+          "color": "#64748b",
+          "layerId": "bec-representation"
         },
         {
           "label": "Current code absent from study",
-          "color": "#d4d4d8"
+          "color": "#d4d4d8",
+          "layerId": "bec-representation"
         }
       ]
     },

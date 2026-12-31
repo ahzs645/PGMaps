@@ -1,0 +1,946 @@
+[
+  {
+    "id": "fdu",
+    "title": "Forest development unit of an approved FSP",
+    "source": "frpa",
+    "provision": "3(1)–(2)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "in",
+          "value": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "BC Timber Sales, under a timber sale licence"
+          ]
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "fdu",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    ],
+    "finding": "Outside a forest landscape area the holder may not apply for a cutting or road permit, harvest or build a road on land that no forest development unit of its approved forest stewardship plan contains.",
+    "actions": [
+      {
+        "kind": "obtain-approval",
+        "description": "Amend the forest stewardship plan to add the area to a forest development unit, and have the amendment approved, before applying."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "section-4-purpose",
+        "label": "The harvest or road is only for a FRPA §4 purpose: a safety hazard, seed collection leaving 1 ha or less, removing felled trees from landings and rights of way, up to 500 m³ at risk from insects, fire or disease, or a prescribed purpose",
+        "source": "frpa",
+        "provision": "4(1)–(2)",
+        "kind": "by-law",
+        "evidence": [
+          "The purpose and the volume or opening"
+        ]
+      },
+      {
+        "id": "earlier-permit",
+        "label": "The harvest or road is under a cutting or road permit issued before the forest stewardship plan that covered it expired or the holder left it (§3(1.1))",
+        "source": "frpa",
+        "provision": "3(1.1)",
+        "kind": "by-law",
+        "evidence": [
+          "The permit and its issue date",
+          "The plan’s expiry or the holder’s removal"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fdu-identifies",
+    "title": "What the FSP identifies in the unit",
+    "source": "instrument",
+    "provision": "14(2)–(3)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "in",
+          "value": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "BC Timber Sales, under a timber sale licence"
+          ]
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        },
+        {
+          "fact": "fdu",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "fdu-feature",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "fdu-feature-shown",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      [
+        {
+          "fact": "fdu-feature-unmapped",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "fdu-feature-shown",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    ],
+    "finding": "The forest stewardship plan must identify, for the forest development unit, each such area in effect 4 months before the plan or amendment was submitted; this one is not shown.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Check the plan against the area as it stood 4 months before submission. If it was in effect then, the plan is missing it; if it came later, record what governs it now, such as its order or the plan’s results and strategies."
+      }
+    ]
+  },
+  {
+    "id": "fsp-results",
+    "title": "The FSP's results and strategies for the block",
+    "source": "frpa",
+    "provision": "20.22(1)–(3), 20.23",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "in",
+          "value": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "BC Timber Sales, under a timber sale licence"
+          ]
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        },
+        {
+          "fact": "fdu",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "fsp-standing",
+          "op": "in",
+          "value": [
+            "It is in its term",
+            "It has expired",
+            "The holder has been removed from it (a forest stewardship plan)"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "fsp-soils",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ],
+      [
+        {
+          "fact": "fsp-timber",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ],
+      [
+        {
+          "fact": "fsp-wildlife",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ],
+      [
+        {
+          "fact": "fsp-water",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ],
+      [
+        {
+          "fact": "fsp-landscape",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ],
+      [
+        {
+          "fact": "fsp-stand",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ],
+      [
+        {
+          "fact": "fsp-visual",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ],
+      [
+        {
+          "fact": "fsp-heritage",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ],
+      [
+        {
+          "fact": "fsp-other",
+          "op": "eq",
+          "value": "Yes, and the design falls short of it"
+        }
+      ]
+    ],
+    "finding": "The holder must ensure the intended results the forest stewardship plan specifies are achieved, carry out the strategies it describes and comply with the provisions that relate to them; on these answers the block's design falls short of at least one that bears on it. A plan that has expired, or that the holder was removed from, still binds as it read then.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Name each result and strategy by its number in the plan, as the plan read when the permit was issued (FRPA §20.23), with the plan's approval and amendment, and change the design until it achieves each one, or amend the plan before harvest."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "replaced",
+        "label": "The plan has expired or the holder was removed from it, and the holder holds another forest stewardship plan, woodlot licence plan or forest operations plan for the same area with a provision identified as replacing the one concerned (§20.22(4))",
+        "source": "frpa",
+        "provision": "20.22(4)",
+        "kind": "by-law",
+        "when": [
+          [
+            {
+              "fact": "fsp-standing",
+              "op": "in",
+              "value": [
+                "It has expired",
+                "The holder has been removed from it (a forest stewardship plan)"
+              ]
+            },
+            {
+              "fact": "fsp-replacement",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        ],
+        "evidence": [
+          "The other plan and its approval",
+          "The provision identified as the replacement"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "site-plan",
+    "title": "Site plan before harvest",
+    "source": "frpa",
+    "provision": "10(1)–(2)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "in",
+          "value": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "BC Timber Sales, under a timber sale licence"
+          ]
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "site-plan",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    ],
+    "finding": "A site plan for the cutblock and its roads must be prepared before harvest starts, consistent with the forest stewardship plan and showing how the plan's results or strategies apply to the site.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Prepare the site plan with the block layout, unless a prescribed circumstance (FPPR §33) exempts it, and keep it with the block record."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "fppr-33-cutblock",
+        "label": "For the cutblock: harvesting that must proceed expeditiously to eliminate a safety hazard, collects seed leaving an opening of 1 ha or less, or is limited to 50 m³ or less, or a holder exempt under FPPR §44(3) (FPPR §33(1))",
+        "source": "instrument",
+        "provision": "33(1)",
+        "kind": "by-law",
+        "evidence": [
+          "The circumstance: the hazard, the seed collection and its opening, the volume, or the §44(3) exemption"
+        ]
+      },
+      {
+        "id": "fppr-33-road",
+        "label": "For the road: harvesting limited to removing timber to improve safety for road users, by eliminating a safety hazard, improving visibility, or adding or enlarging pullouts (FPPR §33(2))",
+        "source": "instrument",
+        "provision": "33(2)",
+        "kind": "by-law",
+        "evidence": [
+          "The road work and the timber it removes"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fom",
+    "title": "Forest operations map before applying",
+    "source": "frpa",
+    "provision": "15.1(1)–(2)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+          "op": "eq"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "fom-published",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      [
+        {
+          "fact": "fom-published",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "fom-report",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    ],
+    "finding": "A forest stewardship plan holder may apply for a cutting or road permit only after the forest operations map showing it has been made public for review and comment and a report on that review has gone to government.",
+    "actions": [
+      {
+        "kind": "submit",
+        "description": "Publish the map with both notices, run the review, then submit the review report before the permit application."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "section-4-purpose",
+        "label": "The harvest or road is only for a FRPA §4(1)(a)–(c) or (d)(ii) purpose (§15.1(4)): a safety hazard, seed collection leaving 1 ha or less, removing felled trees from landings and rights of way, up to 500 m³ at risk from insects, fire or disease, or a prescribed purpose",
+        "source": "frpa",
+        "provision": "15.1(4)",
+        "kind": "by-law",
+        "evidence": [
+          "The purpose and the volume or opening"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fom-review",
+    "title": "Forest operations map review period",
+    "source": "instrument",
+    "provision": "34.2(3)–(4)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+          "op": "eq"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        },
+        {
+          "fact": "fom-published",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "fom-review-days",
+          "op": "lt",
+          "value": {
+            "parameter": "fom-review-period"
+          }
+        }
+      ]
+    ],
+    "finding": "The review period ran shorter than 30 days from the date both notices were out, and the minister set no shorter period.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Count the period from the later of the website and newspaper notices. Run the review again for the full period, or file the minister’s determination of a shorter one."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "shorter-period",
+        "label": "The minister set a shorter period as needed to respond to risks to the environment, forest health or wildfire (FPPR §34.2(3)(b)(ii))",
+        "source": "instrument",
+        "provision": "34.2(3)(b)",
+        "kind": "decision",
+        "decidedBy": "The minister",
+        "evidence": [
+          "The minister’s determination of the shorter period"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fom-window",
+    "title": "Applying within 3 years of the map",
+    "source": "instrument",
+    "provision": "34.5",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+          "op": "eq"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        },
+        {
+          "fact": "fom-published",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "fom-years",
+          "op": "gt",
+          "value": {
+            "parameter": "fom-reliance"
+          }
+        }
+      ]
+    ],
+    "finding": "The permit application comes more than 3 years after the map's review period began, so the holder cannot rely on that map.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Publish a new forest operations map showing the cutblock or road and review it again before applying."
+      }
+    ]
+  },
+  {
+    "id": "bcts-fom",
+    "title": "BC Timber Sales forest operations map and notices",
+    "source": "frpa",
+    "provision": "15.2(2) with FPPR 34.9(1)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "BC Timber Sales, under a timber sale licence"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "bcts-fom-notice",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      [
+        {
+          "fact": "bcts-fom-notice",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "bcts-fom-notice-days",
+          "op": "lt",
+          "value": {
+            "parameter": "bcts-fom-notice-lead"
+          }
+        }
+      ]
+    ],
+    "exceptions": [
+      {
+        "id": "minister-exemption",
+        "label": "The minister granted a written exemption because timber should be harvested without delay (§15.3)",
+        "source": "frpa",
+        "provision": "15.3",
+        "kind": "decision",
+        "decidedBy": "The minister (Minister of Forests)",
+        "evidence": [
+          "The written exemption and the timber and area it covers"
+        ]
+      }
+    ],
+    "finding": "The timber sales manager must prepare a map for the operating period and make it publicly available for review. Notice must be published on a website and in a newspaper at least 30 days before the period begins.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Check the map and the dates of both published notices, or record the minister’s written exemption."
+      }
+    ]
+  },
+  {
+    "id": "bcts-fom-review",
+    "title": "BC Timber Sales forest operations map review period",
+    "source": "instrument",
+    "provision": "34.9(3)–(4)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "BC Timber Sales, under a timber sale licence"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        },
+        {
+          "fact": "bcts-fom-notice",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "bcts-fom-review-days",
+          "op": "lt",
+          "value": {
+            "parameter": "fom-review-period"
+          }
+        }
+      ]
+    ],
+    "exceptions": [
+      {
+        "id": "shorter-period",
+        "label": "The minister set a shorter period to respond to risks to the environment, forest health or wildfire (FPPR §34.9(3)(b)(ii))",
+        "source": "instrument",
+        "provision": "34.9(3)(b)(ii)",
+        "kind": "decision",
+        "decidedBy": "The minister (Minister of Forests)",
+        "evidence": [
+          "The minister’s determination of the shorter period"
+        ]
+      }
+    ],
+    "finding": "The recorded public review period is shorter than 30 days. Review the period stated in the notices and any shorter period determined by the minister.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Verify when both notices were published, the dates stated in them, and any ministerial decision before using the portal’s date range."
+      }
+    ]
+  },
+  {
+    "id": "bcts-fom-window",
+    "title": "BC Timber Sales forest operations map operating period",
+    "source": "instrument",
+    "provision": "34.7 with FRPA 15.2(1), (3)",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "BC Timber Sales, under a timber sale licence"
+        },
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        },
+        {
+          "fact": "bcts-fom-notice",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "bcts-fom-after-expiry",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "finding": "The planned activity falls after the map’s three-year operating period. Review which map and operating period apply and the timber sales manager’s authority under FRPA §15.2(3).",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Check the public review close, applicable operating period and any later map. Resolve discrepancies between the notice and the portal."
+      }
+    ]
+  },
+  {
+    "id": "permit-refusal",
+    "title": "Grounds on which the minister must refuse the permit",
+    "source": "forest-act",
+    "provision": "52.05(1)(b), 117(3)(a)",
+    "scope": [
+      [
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "No",
+            "Partly"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "tenure",
+          "op": "in",
+          "value": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "BC Timber Sales, under a timber sale licence"
+          ]
+        },
+        {
+          "fact": "fdu",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "A woodlot licence"
+        },
+        {
+          "fact": "wlp",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut"
+        },
+        {
+          "fact": "fom-published",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      [
+        {
+          "fact": "tenure",
+          "op": "eq",
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut"
+        },
+        {
+          "fact": "fom-published",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "fom-consistent",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    ],
+    "finding": "On these answers the minister must refuse the cutting or road permit: the applicant holds no plan for the area, did not publish the forest operations map, or the block or road departs from the locations the map shows.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Resolve the ground before applying: a plan that covers the area, a published and reviewed map, or a new map whose cutblock and road locations match the application."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "section-4-purpose",
+        "label": "The harvest or road is only for a FRPA §4 purpose: a safety hazard, seed collection leaving 1 ha or less, removing felled trees from landings and rights of way, up to 500 m³ at risk from insects, fire or disease, or a prescribed purpose, for which no forest stewardship plan or map is required",
+        "source": "frpa",
+        "provision": "4(1)–(2)",
+        "kind": "by-law",
+        "evidence": [
+          "The purpose and the volume or opening"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fop",
+    "title": "Forest operations plan in a forest landscape area",
+    "source": "forest-act",
+    "provision": "52.05(1)(c), 117(3)(b)",
+    "scope": [
+      [
+        {
+          "fact": "landscape-area",
+          "op": "in",
+          "value": [
+            "Yes",
+            "Partly"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "fop-held",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    ],
+    "finding": "In a forest landscape area the minister must refuse a cutting or road permit unless the applicant holds a forest operations plan for the area and the block and road match its proposed cutblocks and roads.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Confirm the forest operations plan in effect for the area and compare the block and road with the cutblocks and roads it proposes."
+      }
+    ]
+  },
+  {
+    "id": "cutting-permit",
+    "title": "Cutting permit",
+    "source": "forest-act",
+    "provision": "52.02",
+    "scope": [
+      [
+        {
+          "fact": "tenure",
+          "op": "in",
+          "value": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "A woodlot licence"
+          ]
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "cutting-permit",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    ],
+    "finding": "Harvest under the licence needs a cutting permit whose area takes in the block.",
+    "actions": [
+      {
+        "kind": "obtain-approval",
+        "description": "Apply for the cutting permit once the plan and map requirements are met, and record the licence and permit numbers with the block."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "authorized-without",
+        "label": "Harvesting without a cutting permit is specifically authorized under the Forest Act or another enactment (§52.02(3))",
+        "source": "forest-act",
+        "provision": "52.02(3)",
+        "kind": "by-law",
+        "evidence": [
+          "The enactment that authorizes it"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "spa-licence",
+    "title": "Special purpose area · licence or cutting permit",
+    "source": "forest-act",
+    "provision": "209(1)–(2)",
+    "when": [
+      [
+        {
+          "fact": "spa",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "finding": "No cutting permit, timber sale licence or forestry licence to cut may be issued with rights in a special purpose area unless an exception applies.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Take the block out of the special purpose area, or document the licence purpose that brings it within an exception."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "fltc-purpose",
+        "label": "A forestry licence to cut entered into for fire, forest health or public safety, or a cutting permit under one (§209(2)(a), (c))",
+        "source": "forest-act",
+        "provision": "209(2)",
+        "kind": "by-law",
+        "evidence": [
+          "The licence and the purpose it was entered into for"
+        ]
+      },
+      {
+        "id": "special-purposes",
+        "label": "An area-based or forest licence entered into for the special purpose area’s own purposes (§223(2)–(3))",
+        "source": "forest-act",
+        "provision": "223(2)–(3)",
+        "kind": "by-law",
+        "evidence": [
+          "The licence and the designation’s purpose"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "spa-road",
+    "title": "Special purpose area · new road",
+    "source": "forest-act",
+    "provision": "215",
+    "when": [
+      [
+        {
+          "fact": "spa",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "spa-new-road",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    ],
+    "finding": "No road permit may authorize a new road in the special purpose area unless a §215(2) ground applies.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Route the road outside the area, or document the §215(2) ground the official is to be satisfied of."
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "no-interference",
+        "label": "The road does not significantly interfere with the area’s purposes (§215(2)(a))",
+        "source": "forest-act",
+        "provision": "215(2)(a)",
+        "kind": "decision",
+        "decidedBy": "An authorized official, satisfied that the ground applies"
+      },
+      {
+        "id": "purpose-licence",
+        "label": "The road is needed for a fire, forest health or safety licence to cut, or a cutting permit under it (§215(2)(b), (d))",
+        "source": "forest-act",
+        "provision": "215(2)(b)",
+        "kind": "decision",
+        "decidedBy": "An authorized official, satisfied that the ground applies"
+      },
+      {
+        "id": "earlier-licence",
+        "label": "The road is needed for a licence to cut entered into before the designation (§215(2)(c))",
+        "source": "forest-act",
+        "provision": "215(2)(c)",
+        "kind": "decision",
+        "decidedBy": "An authorized official, satisfied that the ground applies"
+      }
+    ]
+  }
+]

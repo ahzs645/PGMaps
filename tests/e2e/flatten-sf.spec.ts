@@ -1,7 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
-test.use({ launchOptions: { executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] } })
+test.use({
+  launchOptions: {
+    executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH,
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
+  },
+})
 import { installHost, execute, summary, ready } from './flatten-helpers'
 
 test('native map preserves routing, search, exports and shared-route state', async ({ page, context }) => {
@@ -27,7 +32,16 @@ test('native map preserves routing, search, exports and shared-route state', asy
   await page.getByRole('button', { name: 'GPX', exact: true }).click()
   const file = await downloadPromise
   const xml = await readFile((await file.path())!, 'utf8')
-  expect(await page.evaluate((xml) => { const doc = new DOMParser().parseFromString(xml, 'application/xml'); return !doc.querySelector('parsererror') && doc.querySelectorAll('trkpt').length > 2 && doc.querySelectorAll('trkpt').length === doc.querySelectorAll('ele').length }, xml)).toBe(true)
+  expect(
+    await page.evaluate((xml) => {
+      const doc = new DOMParser().parseFromString(xml, 'application/xml')
+      return (
+        !doc.querySelector('parsererror') &&
+        doc.querySelectorAll('trkpt').length > 2 &&
+        doc.querySelectorAll('trkpt').length === doc.querySelectorAll('ele').length
+      )
+    }, xml),
+  ).toBe(true)
   await page.getByRole('button', { name: 'Swap', exact: true }).click()
   await ready(page)
   expect((await summary(page)).from.label).toBe(flat.to!.label)
@@ -46,7 +60,11 @@ test('native map preserves routing, search, exports and shared-route state', asy
   await installHost(shared)
   await shared.goto(selected.route.shareUrl)
   await ready(shared)
-  expect((await summary(shared)).route).toMatchObject({ distanceMeters: selected.route.distanceMeters, climbMeters: selected.route.climbMeters, index: selected.route.index })
+  expect((await summary(shared)).route).toMatchObject({
+    distanceMeters: selected.route.distanceMeters,
+    climbMeters: selected.route.climbMeters,
+    index: selected.route.index,
+  })
   await shared.close()
   await page.goto('/dev')
   await expect(page.getByRole('link', { name: 'Open Flatten', exact: true })).toBeVisible()
@@ -79,7 +97,7 @@ test('bike, calm streets, loops and cancelled searches update the native route',
   await page.getByRole('button', { name: 'Point to point', exact: true }).click()
   await page.getByRole('button', { name: 'Walk', exact: true }).click()
   await ready(page)
-  expect((await summary(page))).toMatchObject({ mode: 'walk', loop: false, error: null })
+  expect(await summary(page)).toMatchObject({ mode: 'walk', loop: false, error: null })
   await page.getByRole('button', { name: 'Toggle theme', exact: true }).click()
   await ready(page)
   expect((await summary(page)).map.routeLayer).toBe(true)
@@ -101,7 +119,8 @@ test('mobile uses the shared sheet without horizontal overflow', async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-const interactionHash = '#t~-122.45234~37.77116~-122.47790~37.77160~w~1.000~near_20Oak_20Street_20_26_20Shrader_20Street~The_20Dragon_2c_20Golden_20Gate_20Park'
+const interactionHash =
+  '#t~-122.45234~37.77116~-122.47790~37.77160~w~1.000~near_20Oak_20Street_20_26_20Shrader_20Street~The_20Dragon_2c_20Golden_20Gate_20Park'
 
 test('routes and elevation update before either endpoint is released', async ({ page }) => {
   test.setTimeout(90000)
@@ -110,21 +129,34 @@ test('routes and elevation update before either endpoint is released', async ({ 
   await ready(page)
   for (const which of ['from', 'to'] as const) {
     const before = await summary(page)
-    const profile = page.getByRole('slider', { name: 'Elevation profile', exact: true }).locator('polyline')
-    const originalProfile = await profile.getAttribute('points')
-    const marker = page.getByRole('button', { name: which === 'from' ? 'Move start point' : 'Move finish point', exact: true })
+    const profile = page
+      .getByRole('slider', { name: 'Elevation profile', exact: true })
+      .locator('[data-graphkit="line"]')
+    const originalProfile = await profile.getAttribute('d')
+    const marker = page.getByRole('button', {
+      name: which === 'from' ? 'Move start point' : 'Move finish point',
+      exact: true,
+    })
     const box = (await marker.boundingBox())!
-    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
     const dx = which === 'from' ? -100 : 100
     await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.move(x + dx, y + 50, { steps: 20 })
     // These checks deliberately happen before mouseup: a drop-only update fails.
-    await expect.poll(async () => {
-      const state = await summary(page)
-      return state.dragging && state[which]!.lon !== before[which]!.lon && state.route?.distanceMeters !== before.route.distanceMeters && state.map.routeLayer
-    }).toBe(true)
-    await expect.poll(() => profile.getAttribute('points')).not.toBe(originalProfile)
+    await expect
+      .poll(async () => {
+        const state = await summary(page)
+        return (
+          state.dragging &&
+          state[which]!.lon !== before[which]!.lon &&
+          state.route?.distanceMeters !== before.route.distanceMeters &&
+          state.map.routeLayer
+        )
+      })
+      .toBe(true)
+    await expect.poll(() => profile.getAttribute('d')).not.toBe(originalProfile)
     const held = (await marker.boundingBox())!
     expect(Math.hypot(held.x - box.x - dx, held.y - box.y - 50)).toBeLessThan(3)
     const preview = await summary(page)
@@ -146,15 +178,18 @@ test('held dots stay under the pointer during controls and route updates', async
   const before = await summary(page)
   const marker = page.getByRole('button', { name: 'Move finish point', exact: true })
   const origin = (await marker.boundingBox())!
-  const x = origin.x + origin.width / 2, y = origin.y + origin.height / 2
+  const x = origin.x + origin.width / 2,
+    y = origin.y + origin.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x + 85, y + 40, { steps: 20 })
   const followsPointer = async (dx: number, dy: number) => {
-    await expect.poll(async () => {
-      const box = (await marker.boundingBox())!
-      return Math.hypot(box.x - origin.x - dx, box.y - origin.y - dy)
-    }).toBeLessThan(3)
+    await expect
+      .poll(async () => {
+        const box = (await marker.boundingBox())!
+        return Math.hypot(box.x - origin.x - dx, box.y - origin.y - dy)
+      })
+      .toBeLessThan(3)
   }
   await followsPointer(85, 40)
   // Trigger page renders while the physical mouse remains held on the dot.
@@ -179,10 +214,14 @@ test('both endpoint dots drag and the selected endpoint moves on map clicks', as
   await ready(page)
   for (const which of ['from', 'to'] as const) {
     const before = await summary(page)
-    const marker = page.getByRole('button', { name: which === 'from' ? 'Move start point' : 'Move finish point', exact: true })
+    const marker = page.getByRole('button', {
+      name: which === 'from' ? 'Move start point' : 'Move finish point',
+      exact: true,
+    })
     const box = (await marker.boundingBox())!
     expect(box.width).toBeGreaterThanOrEqual(44)
-    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
     await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.move(x + (which === 'from' ? -100 : 100), y + 55, { steps: 20 })
@@ -213,22 +252,34 @@ test('touch dragging reaches the start dot while the mobile sheet is open', asyn
     await ready(page)
     const before = await summary(page)
     const marker = page.getByRole('button', { name: 'Move start point', exact: true })
-    expect(await marker.evaluate((element) => {
-      const box = element.getBoundingClientRect()
-      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
-    })).toBe(true)
+    expect(
+      await marker.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+      }),
+    ).toBe(true)
     const box = (await marker.boundingBox())!
-    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
     const client = await context.newCDPSession(page)
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
     for (let step = 1; step <= 20; step++) {
-      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 100 * step / 20, y: y + 50 * step / 20 }] })
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: x - (100 * step) / 20, y: y + (50 * step) / 20 }],
+      })
       await page.waitForTimeout(25)
     }
-    await expect.poll(async () => {
-      const state = await summary(page)
-      return state.dragging && state.from.lon !== before.from.lon && state.route?.distanceMeters !== before.route.distanceMeters
-    }).toBe(true)
+    await expect
+      .poll(async () => {
+        const state = await summary(page)
+        return (
+          state.dragging &&
+          state.from.lon !== before.from.lon &&
+          state.route?.distanceMeters !== before.route.distanceMeters
+        )
+      })
+      .toBe(true)
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect.poll(async () => (await summary(page)).from.lon).not.toBe(before.from.lon)
     await ready(page)
@@ -239,8 +290,13 @@ test('touch dragging reaches the start dot while the mobile sheet is open', asyn
     // The viewport stays still after a drag, so avoid tapping the moved dot.
     const target = await page.locator('.maplibregl-canvas').evaluate((canvas) => {
       const box = canvas.getBoundingClientRect()
-      for (const [rx, ry] of [[0.65, 0.4], [0.45, 0.35], [0.6, 0.2]]) {
-        const x = box.x + box.width * rx, y = box.y + box.height * ry
+      for (const [rx, ry] of [
+        [0.65, 0.4],
+        [0.45, 0.35],
+        [0.6, 0.2],
+      ]) {
+        const x = box.x + box.width * rx,
+          y = box.y + box.height * ry
         if (document.elementFromPoint(x, y) === canvas) return { x, y }
       }
       throw new Error('No exposed map canvas for the tap')

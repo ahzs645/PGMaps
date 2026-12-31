@@ -1,10 +1,12 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadBlob, downloadText } from '@/lib/download'
-import { formatDate } from '@/lib/format'
+import { DEFAULT_LOCALE, formatDate } from '@/lib/format'
 import { errorText, portalRead, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
 import { PortalExpressionBuilder } from './PortalExpressionBuilder'
 import { PortalSubmissionDialog } from './PortalSubmissionDialog'
@@ -295,7 +297,7 @@ export function PortalSubmissionSearch({
         <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs">
           <label className="flex min-w-0 items-center gap-2">
             Form
-            <NativeSelect
+            <StyledSelect
               aria-label="Submission form"
               className={`${selectClass} max-w-[250px]`}
               value={formId}
@@ -311,7 +313,7 @@ export function PortalSubmissionSearch({
                   {name}
                 </option>
               ))}
-            </NativeSelect>
+            </StyledSelect>
           </label>
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setHelpOpen(true)}>
             Help
@@ -398,9 +400,15 @@ export function PortalSubmissionSearch({
             ))}
           </nav>
         )}
-        <div className="min-h-[120px] flex-1 overflow-auto rounded border bg-background" data-nechako-submission-table>
-          <table className="w-full min-w-[650px] table-fixed text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-muted">
+        <TableFrame
+          fill
+          frameClassName="min-h-[120px]"
+          className="bg-background"
+          label="Submissions"
+          data-nechako-submission-table
+        >
+          <EngineeringTable variant="text" className="min-w-[650px] table-fixed">
+            <thead>
               <tr>
                 {[
                   ['Type', 'w-16'],
@@ -409,17 +417,14 @@ export function PortalSubmissionSearch({
                   ['Submission Date', 'w-28'],
                   ['Submitted By', 'w-28'],
                 ].map(([label, width]) => (
-                  <th key={label} className={`${width} border-b p-2 font-medium`}>
-                    {label}
-                  </th>
+                  <ColumnHeader key={label} label={label} className={width} />
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map((record) => (
-                <tr key={record.id} className="border-b hover:bg-muted/50" aria-selected={selected?.id === record.id}>
+                <tr key={record.id} aria-selected={selected?.id === record.id}>
                   <td
-                    className="p-2"
                     title={
                       record.parentId === undefined
                         ? 'Parent relationship not supplied'
@@ -430,7 +435,7 @@ export function PortalSubmissionSearch({
                   >
                     {submissionType(record)}
                   </td>
-                  <td className="p-2">
+                  <td>
                     <button
                       type="button"
                       className="block w-full truncate text-left text-primary underline-offset-2 hover:underline"
@@ -440,26 +445,26 @@ export function PortalSubmissionSearch({
                       {record.title || `Submission ${record.id}`}
                     </button>
                   </td>
-                  <td className="truncate p-2" title={record.name}>
+                  <td className="truncate" title={record.name}>
                     {record.name || '—'}
                   </td>
-                  <td className="truncate p-2" title={record.date}>
+                  <td className="truncate" title={record.date}>
                     {record.date || 'Not supplied'}
                   </td>
-                  <td className="truncate p-2" title={record.submittedBy}>
+                  <td className="truncate" title={record.submittedBy}>
                     {record.submittedBy || 'Not supplied'}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </EngineeringTable>
           {snapshot && !rows.length && <p className="p-4 text-sm text-muted-foreground">No matching submissions.</p>}
-        </div>
+        </TableFrame>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
         <span aria-live="polite">
-          {rows.length.toLocaleString()} {view === 'browser' ? 'captured submissions' : 'submissions'} · Page{' '}
-          {currentPage + 1} of {pages}
+          {rows.length.toLocaleString(DEFAULT_LOCALE)} {view === 'browser' ? 'captured submissions' : 'submissions'} ·
+          Page {currentPage + 1} of {pages}
         </span>
         <div className="flex gap-1">
           <Button
@@ -486,7 +491,7 @@ export function PortalSubmissionSearch({
         <div className="flex flex-wrap gap-2 border-t pt-2 text-xs">
           <label className="flex items-center gap-2">
             Selection Type:
-            <NativeSelect
+            <StyledSelect
               aria-label="Submission selection type"
               className={selectClass}
               disabled={busy}
@@ -500,11 +505,11 @@ export function PortalSubmissionSearch({
               <option value="area" disabled={!polygons.length}>
                 Select By Area
               </option>
-            </NativeSelect>
+            </StyledSelect>
           </label>
           <label className="flex min-w-0 items-center gap-2">
             Selection Layer:
-            <NativeSelect
+            <StyledSelect
               aria-label="Submission selection layer"
               className={`${selectClass} max-w-[240px]`}
               value={selection === 'extent' ? 'extent' : layerId}
@@ -527,18 +532,18 @@ export function PortalSubmissionSearch({
                   ))}
                 </>
               )}
-            </NativeSelect>
+            </StyledSelect>
           </label>
         </div>
       </div>
-      <p className="shrink-0 text-[11px] text-muted-foreground">
+      <p className="shrink-0 text-2xs text-muted-foreground">
         {view === 'search' && selection !== 'normal'
           ? geoApplied
             ? 'Filtered by source spatial selection. '
             : 'Click Search to apply the source spatial selection. '
           : ''}
         {snapshot
-          ? `${snapshot.manifest.recordCount.toLocaleString()} captured anonymous submissions · ${formatDate(snapshot.manifest.capturedAt)}`
+          ? `${snapshot.manifest.recordCount.toLocaleString(DEFAULT_LOCALE)} captured anonymous submissions · ${formatDate(snapshot.manifest.capturedAt)}`
           : 'Anonymous submission snapshot'}
       </p>
       {selected && snapshot && (
@@ -583,7 +588,7 @@ export function PortalSubmissionSearch({
               </label>
               <label className="flex items-center gap-2 text-sm">
                 Match
-                <NativeSelect
+                <StyledSelect
                   aria-label="Simple expression match"
                   className={selectClass}
                   value={simpleMode}
@@ -591,7 +596,7 @@ export function PortalSubmissionSearch({
                 >
                   <option value="AND">All words</option>
                   <option value="OR">Any word</option>
-                </NativeSelect>
+                </StyledSelect>
               </label>
               <Button
                 onClick={() => {

@@ -1,0 +1,50 @@
+{
+  "id": "power-poles",
+  "label": "Power poles · OSM",
+  "theme": "access",
+  "detail": "Individual power=pole nodes in the Geofabrik BC extract.",
+  "page": "https://download.geofabrik.de/north-america/canada/british-columbia/index.html",
+  "credit": "© OpenStreetMap contributors · ODbL 1.0 · via Geofabrik",
+  "licence": "ODbL 1.0",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "OpenStreetMap contributors"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.78186, 53.89971],
+    "zoom": 12
+  },
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/poles.geojson.gz",
+    "geometry": "point",
+    "color": "#037565",
+    "minZoom": 12,
+    "identify": [
+      {
+        "field": "OSM_ID",
+        "label": "OSM node"
+      },
+      {
+        "field": "REF",
+        "label": "Reference"
+      },
+      {
+        "field": "DESIGN",
+        "label": "Design"
+      },
+      {
+        "field": "MATERIAL",
+        "label": "Material"
+      },
+      {
+        "field": "HEIGHT",
+        "label": "Reported height"
+      },
+      {
+        "field": "VOLTAGE",
+        "label": "Voltage (V)"
+      }
+    ]
+  }
+}

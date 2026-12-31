@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { NativeSelect } from '@/components/ui/form-field'
+import { ExternalLink } from '@/components/ui/text-button'
+import { StyledSelect } from '@/components/ui/form-field'
 import { Button } from '@/components/ui/button'
 import { PaginationControls } from '@/components/ui/pagination-controls'
 import { usePagination } from '@/hooks/usePagination'
@@ -15,10 +16,12 @@ import { SHOWCASE_BASE, type CatalogueSource } from './data/showcase'
 import { PortalExpressionBuilder } from './PortalExpressionBuilder'
 import { checkedSavedSearches, QUERY_STORAGE_KEY, type SavedSearch } from './data/searchBuilder'
 import { RecordDialog } from '@/components/ui/record-dialog'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 
 export function useReadCheck(read = portalRead) {
   const [state, setState] = useState<{ loading: boolean; data?: unknown; error?: string }>({ loading: false })
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   useEffect(
     () => () => {
       const pending = request.current
@@ -263,7 +266,7 @@ export function PortalSearch({
         </fieldset>
         <fieldset className="space-y-3 rounded-lg border p-3">
           <legend className="px-1 text-sm font-medium">Geographic limit</legend>
-          <NativeSelect
+          <StyledSelect
             aria-label="Search geographic limit"
             value={areaMode}
             onChange={(event) => setAreaMode(event.target.value as typeof areaMode)}
@@ -272,7 +275,7 @@ export function PortalSearch({
             <option value="none">No geographic limit</option>
             <option value="extent">Longitude/latitude extent</option>
             <option value="polygon">Imported or drawn polygon layer</option>
-          </NativeSelect>
+          </StyledSelect>
           {areaMode === 'extent' && (
             <>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -317,7 +320,7 @@ export function PortalSearch({
           {areaMode === 'polygon' && (
             <label className="block text-sm">
               Search area layer
-              <NativeSelect
+              <StyledSelect
                 aria-label="Search area layer"
                 value={areaVectorId}
                 onChange={(event) => setAreaVectorId(event.target.value)}
@@ -337,7 +340,7 @@ export function PortalSearch({
                       {item.name}
                     </option>
                   ))}
-              </NativeSelect>
+              </StyledSelect>
               <p className="mt-2 text-xs text-muted-foreground">
                 The original client also sends vector search areas as GeoJSON. Live geographic filtering needs
                 verification after registration is fixed.
@@ -349,11 +352,9 @@ export function PortalSearch({
           <Button type="submit" disabled={results.loading || !available.length}>
             Search portal
           </Button>
-          <Button type="button" asChild variant="outline">
-            <a href="https://nechakowatershed-portal.ca/" target="_blank" rel="noreferrer">
-              Search in original portal
-            </a>
-          </Button>
+          <ExternalLink href="https://nechakowatershed-portal.ca/" variant="button" className="text-sm">
+            Search in original portal
+          </ExternalLink>
         </div>
       </form>
       <details className="space-y-3 rounded-lg border p-3">
@@ -574,22 +575,20 @@ function SubmissionResults({ data, onSelect }: { data: unknown; onSelect: (id: s
           Export submission results
         </Button>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[600px] text-left text-sm">
+      <TableFrame bordered={false}>
+        <EngineeringTable variant="text" className="min-w-[600px] text-sm">
           <thead>
             <tr>
               {columns.map((key) => (
-                <th key={key} className="p-2">
-                  {key.replace(/_/g, ' ')}
-                </th>
+                <ColumnHeader key={key} label={key.replace(/_/g, ' ')} />
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.slice(current * 25, (current + 1) * 25).map((row, index) => (
-              <tr key={index} className="border-t">
+              <tr key={index}>
                 {columns.map((key) => (
-                  <td key={key} className="p-2">
+                  <td key={key}>
                     {key === 'submission_id' && /^[1-9]\d*$/.test(String(row[key])) ? (
                       <button className="text-primary underline" onClick={() => onSelect(String(row[key]))}>
                         {String(row[key])}
@@ -602,8 +601,8 @@ function SubmissionResults({ data, onSelect }: { data: unknown; onSelect: (id: s
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </EngineeringTable>
+      </TableFrame>
     </div>
   )
 }
@@ -625,7 +624,7 @@ export function PortalFormats({ defaultSource = 'live' }: { defaultSource?: Cata
       </h2>
       <label className="block text-sm font-medium">
         Format registry source
-        <NativeSelect
+        <StyledSelect
           aria-label="Format registry source"
           className="ml-2 max-w-full rounded-md border bg-background p-2 text-base"
           value={source}
@@ -633,7 +632,7 @@ export function PortalFormats({ defaultSource = 'live' }: { defaultSource?: Cata
         >
           <option value="snapshot">Repository snapshot</option>
           <option value="live">Live portal registry</option>
-        </NativeSelect>
+        </StyledSelect>
       </label>
       <p className="text-sm text-muted-foreground">
         These formats are advertised by the portal. Listing a format does not verify import/export round trips or make

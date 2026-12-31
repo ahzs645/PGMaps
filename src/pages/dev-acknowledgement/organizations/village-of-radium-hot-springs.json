@@ -1,0 +1,22 @@
+{
+  "id": "village-of-radium-hot-springs",
+  "name": "Village of Radium Hot Springs",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://radiumhotsprings.ca/wp-content/uploads/2023/09/Accessibility-Committee-Final-Adopted-Sept-25-2023.pdf",
+  "sourceDate": "2023-09",
+  "retrieved": "2026-12-23",
+  "note": "Accessibility Plan adopted September 25, 2023.",
+  "statement": "We acknowledge that we reside, recreate and work on the traditional and unceded territory of the Ktunaxa and Secwepemc peoples and the chosen home of the Metis.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "From a 2023 plan. Check for newer wording.",
+  "acknowledges": ["Ktunaxa", "Secwepemc peoples", "Metis"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.62,
+      "longitude": -116.07611,
+      "acknowledges": ["Ktunaxa", "Secwepemc peoples", "Metis"]
+    }
+  ]
+}

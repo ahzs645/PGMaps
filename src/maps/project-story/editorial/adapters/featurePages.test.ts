@@ -11,6 +11,18 @@ const bounds: [number, number, number, number] = [14, 50, 15, 51]
 const features = (offset: number, count: number) =>
   Array.from({ length: count }, (_, i) => ({ type: 'Feature', properties: { OBJECTID: offset + i }, geometry: null }))
 describe('progressive feature pages', () => {
+  it('follows ArcGIS continuation flags on short GeoJSON pages and advances by actual row count', async () => {
+    const offsets: number[] = []
+    const request = (async (input: RequestInfo | URL) => {
+      const offset = Number(new URL(String(input)).searchParams.get('resultOffset'))
+      offsets.push(offset)
+      const more = offset === 0 ? { properties: { exceededTransferLimit: true } } : { exceededTransferLimit: false }
+      return new Response(JSON.stringify({ features: features(offset, 2), ...more }))
+    }) as typeof fetch
+    const result = await loadFeaturePages(plan, bounds, 0.01, new AbortController().signal, () => {}, request)
+    expect(offsets).toEqual([0, 2])
+    expect(result.map((f) => f.properties?.OBJECTID)).toEqual([0, 1, 2, 3])
+  })
   it('draws the first page, overlaps later requests, and publishes in stable order through the last page', async () => {
     const offsets: number[] = []
     const published: number[] = []

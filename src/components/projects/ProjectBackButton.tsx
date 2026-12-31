@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import { useParams } from 'react-router-dom'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 
@@ -10,24 +10,35 @@ export function ProjectBackButton({
   onBack,
   className,
   label,
+  iconOnly,
 }: {
   onBack: () => void
   className?: string
   label?: string
+  /** The arrow alone, left of a title that would otherwise sit under the button. */
+  iconOnly?: boolean
 }) {
   const { projectSlug } = useParams<{ projectSlug?: string }>()
   const destination = projectCatalogDestination(projectSlug)
+  const name = label ?? destination.label
+  if (iconOnly)
+    return (
+      <Button
+        variant="ghost"
+        size="icon-field"
+        type="button"
+        onClick={onBack}
+        aria-label={name}
+        title={name}
+        className={className}
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+      </Button>
+    )
   return (
-    <button
-      type="button"
-      onClick={onBack}
-      className={cn(
-        'inline-flex h-8 items-center gap-2 rounded-md border bg-background px-2.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-muted touch:h-10',
-        className,
-      )}
-    >
+    <Button variant="outline" size="field" touchSize="default" type="button" onClick={onBack} className={className}>
       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-      {label ?? destination.label}
-    </button>
+      {name}
+    </Button>
   )
 }

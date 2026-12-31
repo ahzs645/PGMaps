@@ -4,9 +4,9 @@
   "sector": "school-district",
   "framing": "single_specific",
   "pattern": "located_on_traditional_territories",
-  "sourceUrl": "https://www.sd44.ca/ContactUs/pages/default.aspx",
-  "note": "Contact page names Skwxwú7mesh Nation and Tsleil-Waututh Nation.",
-  "statement": "located on the traditional territories of the Skwxwú7mesh Nation and Tsleil-Waututh Nation",
+  "sourceUrl": "https://indigenous.sd44.ca/",
+  "note": "The district also names Métis Nation British Columbia as an educational partner.",
+  "statement": "acknowledges and honours the history and culture of the Skwxwú7mesh and Tsleil-Waututh First Nations in whose territory we reside",
   "statementKind": "exact_excerpt",
   "acknowledges": [
     "Skwxwú7mesh Nation",

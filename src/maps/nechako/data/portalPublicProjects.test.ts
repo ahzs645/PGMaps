@@ -45,10 +45,10 @@ const captures = index.projects.map((entry) => {
 })
 
 describe('Actual anonymous Nechako project captures', () => {
-  it('registers exactly the nine publicly observed projects, with source names and save dates', () => {
+  it('registers exactly the ten publicly observed projects, with source names and save dates', () => {
     expect(index.access).toBe('anonymous')
     expect(index.projects.map(({ id, name }) => [id, name])).toEqual(OBSERVED_PORTAL_PROJECTS)
-    expect(new Set(index.projects.map(({ id }) => id)).size).toBe(9)
+    expect(new Set(index.projects.map(({ id }) => id)).size).toBe(10)
     for (const { entry, envelope } of captures) {
       expect(envelope).toMatchObject({ success: true, status: 'success', loggedIn: false })
       const attributes = checkedPortalAttributes(envelope) as SourceAttributes
@@ -141,7 +141,7 @@ describe('Actual anonymous Nechako project captures', () => {
     },
   )
 
-  it('reads all nine native envelopes as projects and round trips their exact original source text', () => {
+  it('reads all ten native envelopes as projects and round trips their exact original source text', () => {
     const files = captures.flatMap(({ entry, text, envelope }) => {
       const parsed = parseCollectionFiles(text, entry.file)
       expect(parsed).toHaveLength(1)
@@ -158,7 +158,7 @@ describe('Actual anonymous Nechako project captures', () => {
       )
       return parsed
     })
-    expect(collectionStats(files)).toMatchObject({ files: 9, records: 9, jsonBytes: 6_253_465 })
+    expect(collectionStats(files)).toMatchObject({ files: 10, records: 10, jsonBytes: 6_259_301 })
     const restored = parseCollectionFiles(exportCollection(files), 'all-public-projects.json')
     expect(restored.map((file) => file.sourceText)).toEqual(captures.map(({ text }) => text))
     expect(restored.map((file) => file.records[0].sourceId)).toEqual(

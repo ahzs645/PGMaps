@@ -1,0 +1,31 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.fsw.milk-goat.2013",
+  "title": "Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013",
+  "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7003%20and%20F7004.pdf",
+  "madeUnder": "Government Actions Regulation s. 14",
+  "made": "2013-03-25",
+  "transcribedFrom": "Selected excerpts from the published order PDF. Decision date from the provincial register.",
+  "transcribedOn": "2026-12-20",
+  "notes": [
+    "Selected passages only. Verify the mapped unit, all objectives, applicable plans, exceptions and amendments with the district."
+  ],
+  "provisions": [
+    {
+      "id": "Schedule B, Milk",
+      "heading": "Milk River, objectives 1 and 2",
+      "page": 4,
+      "quotes": [
+        "Maintain an ECA less than 25% within Units Numbers"
+      ]
+    },
+    {
+      "id": "Schedule B, Goat",
+      "heading": "Goat River, objectives 1 and 2",
+      "page": 4,
+      "quotes": [
+        "Maintain an ECA less than 25% within Unit Numbers"
+      ]
+    }
+  ]
+}

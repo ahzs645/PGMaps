@@ -1,0 +1,16 @@
+[package]
+name = "rs_trees"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "The benchmark's CHM tree methods in Rust, written from the papers (see py_trees.py)"
+
+[dependencies]
+las = { version = "0.9", features = ["laz"] }
+spade = "2"
+rstar = "0.12"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

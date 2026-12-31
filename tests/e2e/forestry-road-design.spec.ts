@@ -1,5 +1,12 @@
+import { openWorkbench } from './road-workbench'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
+import { openRoadPanel } from './road-sidebar'
+import { choose, optionDisabled, optionEntries, optionLabels } from './styled-select'
+import { chooseExport, replaceSavedProjectWhenAsked } from './road-files'
+import { pressChartToggle, profilePanel } from './road-chart-toggles'
+import { forceCanvasTerrainPreview } from './road-terrain-renderer'
+import { culvertDetails } from './road-culverts'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 15_000, viewport: { width: 1512, height: 982 } })
 test.setTimeout(120_000)
@@ -39,6 +46,11 @@ async function mapState(page: Page) {
             : 0,
           roadCount: new Set(roads.map((feature) => feature.properties?.id)).size,
           roads: roads.map((feature) => ({ id: feature.properties?.id, chainage: feature.properties?.chainage })),
+          roadLines: roads.flatMap((feature) =>
+            feature.geometry.type === 'LineString'
+              ? [{ id: String(feature.properties?.id), coordinates: feature.geometry.coordinates }]
+              : [],
+          ),
           roadClicks: roads.flatMap((feature) => {
             if (!feature.properties?.selected || feature.geometry.type !== 'LineString') return []
             const position = map.project(feature.geometry.coordinates[1] as [number, number])
@@ -99,7 +111,9 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  // Reopening a saved file meets the project it was saved from: open the file in its place.
+  await replaceSavedProjectWhenAsked(page)
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   if ((page.viewportSize()?.width ?? 1512) < 768)
     await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toHaveText('Road design')
   else await expect(page.getByRole('heading', { name: 'Forest road design', exact: true })).toBeVisible()
@@ -125,8 +139,7 @@ function detailPicker(page: Page) {
   return page.getByRole('combobox', { name: 'Road detail view', exact: true })
 }
 async function showDetail(page: Page, name: string) {
-  await detailPicker(page).click()
-  await page.getByRole('option', { name, exact: true }).click()
+  await choose(detailPicker(page), { label: name })
   await expect(detailPicker(page)).toHaveText(name)
 }
 function engineeringInput(page: Page, name: string) {
@@ -172,6 +185,8 @@ async function linkedStation(page: Page, station: number) {
 }
 
 test('station, real map layers, profile, section, schedule and terrain remain linked', async ({ page }, testInfo) => {
+  // This journey checks the software road polygons as the camera rotates.
+  await forceCanvasTerrainPreview(page)
   const errors = await prepare(page)
   const initial = (await mapState(page))!
   expect(initial.roadCount).toBe(2)
@@ -208,8 +223,7 @@ test('station, real map layers, profile, section, schedule and terrain remain li
   const fromMap = await page.getByTestId('road-active-map-station').getAttribute('data-chainage')
   await expect(profile).toHaveAttribute('data-station', fromMap!)
 
-  await page.getByRole('combobox', { name: 'Terrain display', exact: true }).click()
-  await page.getByRole('option', { name: 'Slope', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Terrain display', exact: true }), { label: 'Slope' })
   await expect.poll(async () => (await mapState(page))?.imageHash).not.toBe(initial.imageHash)
   await page.getByRole('button', { name: 'Expand legend', exact: true }).click()
   await expect(page.getByTestId('road-plan-view').getByText('Slope 0°', { exact: true })).toBeVisible()
@@ -219,11 +233,9 @@ test('station, real map layers, profile, section, schedule and terrain remain li
   await expect.poll(async () => (await mapState(page))?.contoursVisible).toBe('none')
   await page.getByLabel('Contours', { exact: true }).check()
   await page.keyboard.press('Escape')
-  await page.getByRole('combobox', { name: 'Terrain display', exact: true }).click()
-  await page.getByRole('option', { name: 'Elevation', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Terrain display', exact: true }), { label: 'Elevation' })
   await expect(page.getByTestId('road-plan-view').getByText(/^Elevation -?\d+–-?\d+ m$/)).toBeVisible()
-  await page.getByRole('combobox', { name: 'Terrain display', exact: true }).click()
-  await page.getByRole('option', { name: 'Hillshade', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Terrain display', exact: true }), { label: 'Hillshade' })
 
   await showDetail(page, 'Section')
   await page.screenshot({
@@ -236,12 +248,13 @@ test('station, real map layers, profile, section, schedule and terrain remain li
   await expect(page.getByTestId('road-mass-chart')).toBeVisible()
   await showDetail(page, '3D')
   const terrain = page.getByTestId('road-terrain-preview')
+  await expect(terrain).toHaveAttribute('data-renderer', 'canvas')
   await expect(terrain.locator('polygon')).not.toHaveCount(0)
   const firstFace = terrain.locator('polygon').first()
   const beforeRotate = await firstFace.getAttribute('points')
   await page.getByRole('button', { name: 'Rotate terrain right', exact: true }).click()
   await expect(firstFace).not.toHaveAttribute('points', beforeRotate!)
-  await page.getByRole('button', { name: 'Follow station', exact: true }).click()
+  await page.getByRole('button', { name: 'Around station', exact: true }).click()
   await fillNumber(page, 'Selected station metres', 700)
   await linkedStation(page, 700)
   await expect(terrain).toHaveAttribute('data-station', '700')
@@ -266,17 +279,21 @@ test('station, real map layers, profile, section, schedule and terrain remain li
 test('pegging uses real map points with live leg grade and an undoable new road', async ({ page }) => {
   const errors = await prepare(page)
   const beforeDrawing = (await saveProject(page)).project
-  await page.getByRole('combobox', { name: 'Road view layout', exact: true }).click()
-  await page.getByRole('option', { name: 'Plan · profile · section · pegging', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road view layout', exact: true }), {
+    label: 'Plan · profile · section · pegging',
+  })
   await page.getByRole('button', { name: 'Peg road', exact: true }).click()
   const feedback = page.getByTestId('pegging-feedback')
-  await expect(feedback).toContainText('0 points')
+  await expect(feedback.getByTestId('pegging-readout')).toContainText('Points:0')
   await expect(page.getByRole('button', { name: 'Finish road', exact: true })).toBeDisabled()
   const box = (await page.locator('[data-testid="road-plan-view"] .maplibregl-canvas').boundingBox())!
-  await page.mouse.click(box.x + box.width * 0.28, box.y + box.height * 0.65)
+  // The tool card floats over the plan's lower left, so peg above it.
+  await page.mouse.click(box.x + box.width * 0.28, box.y + box.height * 0.3)
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5)
-  await expect(feedback).toContainText('1 points')
-  await expect(feedback).toContainText(/Leg [\d,.]+ m · ground [\d,.]+ m · grade -?[\d,.]+%/)
+  await expect(feedback.getByTestId('pegging-readout')).toContainText('Points:1')
+  await expect(feedback.getByTestId('pegging-readout')).toContainText(
+    /Leg:[\d,.]+ m.*Ground:[\d,.]+ m.*Grade:-?[\d,.]+%/,
+  )
   await expect(page.getByTestId('road-pegging-editor').locator('tbody tr')).toHaveCount(2)
   const movingLength = Number(await page.getByTestId('road-profile-chart').getAttribute('data-range-end'))
   await page.mouse.move(box.x + box.width * 0.58, box.y + box.height * 0.43)
@@ -292,18 +309,61 @@ test('pegging uses real map points with live leg grade and an undoable new road'
     .poll(async () => (await mapState(page))?.draft?.features[0]?.geometry)
     .toMatchObject({ type: 'LineString' })
   await page.mouse.click(box.x + box.width * 0.72, box.y + box.height * 0.36)
-  await expect(feedback).toContainText('3 points')
+  await expect(feedback.getByTestId('pegging-readout')).toContainText('Points:3')
   expect((await saveProject(page)).project).toEqual(beforeDrawing)
   await page.getByRole('button', { name: 'Finish road', exact: true }).click()
   await expect(feedback).toHaveCount(0)
-  await expect(page.getByLabel('Active road').locator('option:checked')).toHaveText('Road 3')
-  await expect(page.getByLabel('Selected horizontal point').locator('option')).toHaveCount(4)
+  await expect(page.getByLabel('Active road')).toHaveText('Road 3')
+  await openRoadPanel(page, 'Horizontal points')
+  await expect.poll(async () => (await optionLabels(page.getByLabel('Selected horizontal point'))).length).toBe(4)
   await expect.poll(async () => (await mapState(page))?.roadCount).toBe(3)
   await expect(page.getByTestId('road-profile-chart').locator('path[stroke="#a07845"]')).not.toHaveAttribute('d', '')
   await page.getByRole('button', { name: 'Undo road edit', exact: true }).click()
-  await expect(page.getByLabel('Active road').locator('option')).toHaveCount(2)
+  await expect.poll(async () => (await optionLabels(page.getByLabel('Active road'))).length).toBe(2)
   await page.getByRole('button', { name: 'Redo road edit', exact: true }).click()
-  await expect(page.getByLabel('Active road').locator('option:checked')).toHaveText('Road 3')
+  await expect(page.getByLabel('Active road')).toHaveText('Road 3')
+  expect(errors).toEqual([])
+})
+
+test('a road pegged from another road starts on its line, as a branch', async ({ page }) => {
+  const errors = await prepare(page)
+  const parent = (await saveProject(page)).project
+  const parentId = parent.activeAlignmentId
+  const parentName = parent.alignments.find((a: { id: string }) => a.id === parentId)!.name
+  await page.getByRole('button', { name: 'Peg road', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Finish road', exact: true })).toBeVisible()
+  // Read positions once the drawing bar has moved the plan down. The point of the active road
+  // nearest the plan's centre is inside the pane and away from the existing road its start meets.
+  const box = (await page.locator('[data-testid="road-plan-view"] .maplibregl-canvas').boundingBox())!
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const start = (await mapState(page))!.roadClicks.reduce((best, click) =>
+    Math.hypot(click.x - centre.x, click.y - centre.y) < Math.hypot(best.x - centre.x, best.y - centre.y)
+      ? click
+      : best,
+  )
+  // A few pixels off the road: the peg lands on its line.
+  await page.mouse.click(start.x + 4, start.y + 4)
+  await expect(page.getByTestId('road-workspace-header')).toContainText(`This road branches from ${parentName}.`)
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.2)
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.12)
+  await page.getByRole('button', { name: 'Finish road', exact: true }).click()
+  const saved = (await saveProject(page)).project
+  expect(saved.alignments).toHaveLength(parent.alignments.length + 1)
+  const branch = saved.alignments.find((a: { id: string }) => a.id === saved.activeAlignmentId)!
+  const [lng, lat] = branch.points[0].coordinate
+  // Distance in metres from the branch's first point to the parent's drawn centreline.
+  const line = (await mapState(page))!.roadLines.filter((l) => l.id === parentId).flatMap((l) => l.coordinates)
+  const kx = 111_320 * Math.cos((lat * Math.PI) / 180)
+  let nearest = Infinity
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = [(line[i - 1][0] - lng) * kx, (line[i - 1][1] - lat) * 111_320]
+    const [bx, by] = [(line[i][0] - lng) * kx, (line[i][1] - lat) * 111_320]
+    const dx = bx - ax,
+      dy = by - ay
+    const t = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)))
+    nearest = Math.min(nearest, Math.hypot(ax + t * dx, ay + t * dy))
+  }
+  expect(nearest).toBeLessThan(0.05)
   expect(errors).toEqual([])
 })
 
@@ -313,13 +373,15 @@ test('profile controls and one-sided turnout widening change calculated sections
   const errors = await prepare(page)
   const original = (await saveProject(page)).project
   const active = original.alignments.find((alignment) => alignment.id === original.activeAlignmentId)!
-  const pvi = page.getByRole('slider', { name: 'Vertical control 2 elevation', exact: true })
+  const pvi = page.getByRole('slider', { name: 'PVI 2 elevation', exact: true })
   const originalLevel = Number(await pvi.getAttribute('aria-valuenow'))
   await pvi.focus()
   await pvi.press('ArrowUp')
   await expect
     .poll(async () => Number(await pvi.getAttribute('aria-valuenow')))
     .toBeCloseTo(Math.round((originalLevel + 0.1) * 100) / 100, 2)
+  await openRoadPanel(page, 'Vertical alignment')
+  await openRoadPanel(page, 'Vertical alignment')
   await expect(page.getByRole('spinbutton', { name: 'PVI 2 level', exact: true })).toHaveValue(
     String(Math.round((originalLevel + 0.1) * 100) / 100),
   )
@@ -352,23 +414,25 @@ test('profile controls and one-sided turnout widening change calculated sections
 test('alternatives, comparison, undo and GeoJSON/project round trips preserve editable road data', async ({ page }) => {
   const errors = await prepare(page)
   await page.getByRole('button', { name: 'Duplicate active alignment', exact: true }).click()
-  await expect(page.getByLabel('Active road').locator('option')).toHaveCount(3)
+  await expect.poll(async () => (await optionLabels(page.getByLabel('Active road'))).length).toBe(3)
   await showDetail(page, 'Compare')
   await expect(page.getByRole('region', { name: 'Compare alternatives', exact: true }).locator('tbody tr')).toHaveCount(
     3,
   )
   await expect(page.getByRole('button', { name: 'Hillside access · training copy', exact: true })).toBeVisible()
-  // An unchanged copy reads 0 % against the baseline on every metric.
+  // An unchanged copy reads 0 % against the baseline. The training road's stream crossing has no
+  // recorded estimate, so its cost is incomplete on both and is not compared.
   const copy = page
     .getByTestId('road-compare')
     .locator('tbody tr')
     .filter({ has: page.getByRole('button', { name: 'Hillside access · training copy', exact: true }) })
-  await expect(copy.locator('td[data-metric="cost"]')).toContainText('0%')
+  await expect(copy.locator('td[data-metric="cost"]')).toContainText('Incomplete cost')
+  await expect(copy.locator('td[data-metric="length"]')).toContainText('0%')
   await expect(page.getByLabel('Comparison baseline')).toBeVisible()
   await page.getByRole('button', { name: 'Undo road edit', exact: true }).click()
-  await expect(page.getByLabel('Active road').locator('option')).toHaveCount(2)
+  await expect.poll(async () => (await optionLabels(page.getByLabel('Active road'))).length).toBe(2)
   await page.getByRole('button', { name: 'Redo road edit', exact: true }).click()
-  await expect(page.getByLabel('Active road').locator('option')).toHaveCount(3)
+  await expect.poll(async () => (await optionLabels(page.getByLabel('Active road'))).length).toBe(3)
 
   const saved = await saveProject(page)
   expect(saved.name).toMatch(/\.road\.json$/)
@@ -376,24 +440,35 @@ test('alternatives, comparison, undo and GeoJSON/project round trips preserve ed
   expect(saved.project.terrain.kind).toBe('demo')
   expect(saved.project.alignments).toHaveLength(3)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  const geo = await downloadText(page, page.getByRole('button', { name: 'Export GeoJSON', exact: true }))
+  const geo = await downloadText(page, await chooseExport(page, 'GeoJSON'))
   expect(geo.name).toMatch(/\.geojson$/)
   const collection = JSON.parse(geo.text) as GeoJSON.FeatureCollection
   expect(collection.type).toBe('FeatureCollection')
   expect(collection.features.some((feature) => feature.geometry.type === 'LineString')).toBe(true)
   expect(collection.features.some((feature) => feature.geometry.type === 'Point')).toBe(true)
   expect(geo.text).not.toContain('NaN')
+  // The crossing register travels as points the block planner reads (`designerCrossings.ts`).
+  const register = collection.features.filter(
+    (feature) => feature.properties?.register_format === 'pgmaps-designer-crossing/v1',
+  )
+  expect(register.length).toBeGreaterThan(0)
+  expect(register[0].properties).toMatchObject({ kind: 'crossing-review', register_source: expect.any(String) })
 
-  await page.getByRole('button', { name: 'Import road lines', exact: true }).click()
+  // Save & export only saves; road lines come in through the Design tab's Import line.
+  await page
+    .getByRole('dialog', { name: 'Save & export', exact: true })
+    .getByRole('button', { name: 'Close', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Import line', exact: true }).click()
   await page
     .getByTestId('road-file-input')
     .setInputFiles({ name: 'roundtrip.geojson', mimeType: 'application/geo+json', buffer: Buffer.from(geo.text) })
-  await expect.poll(async () => page.getByLabel('Active road').locator('option').count()).toBeGreaterThan(3)
+  await expect.poll(async () => (await optionLabels(page.getByLabel('Active road'))).length).toBeGreaterThan(3)
   await page.getByRole('button', { name: 'Open', exact: true }).click()
   await page
     .getByTestId('road-file-input')
     .setInputFiles({ name: 'roundtrip.road.json', mimeType: 'application/json', buffer: Buffer.from(saved.text) })
-  await expect(page.getByLabel('Active road').locator('option')).toHaveCount(3)
+  await expect.poll(async () => (await optionLabels(page.getByLabel('Active road'))).length).toBe(3)
   await expect(page.getByRole('alert')).toHaveCount(0)
   const reopened = (await saveProject(page)).project
   expect(reopened).toEqual(saved.project)
@@ -401,10 +476,16 @@ test('alternatives, comparison, undo and GeoJSON/project round trips preserve ed
 })
 
 test('stream terrain profiles show ground-only data and cannot edit the road vertical alignment', async ({ page }) => {
+  // Retain the fallback's ground-only transect and absence-of-road-polygon regression.
+  await forceCanvasTerrainPreview(page)
   const errors = await prepare(page)
   const original = (await saveProject(page)).project
   await workflow(page, 'Terrain').click()
-  await page.getByRole('button', { name: 'Synthetic drainage · stream', exact: true }).click()
+  await page
+    .getByTestId('road-streams')
+    .getByRole('button', { name: /Synthetic drainage/ })
+    .click()
+  await page.getByRole('button', { name: 'View terrain profile', exact: true }).click()
   const profilePanel = page.getByRole('region', { name: 'Terrain profile · elevation & distance', exact: true })
   await expect(profilePanel).toBeVisible()
   const plot = page.getByTestId('road-profile-chart')
@@ -419,9 +500,7 @@ test('stream terrain profiles show ground-only data and cannot edit the road ver
   const rectangle = (await plot.boundingBox())!
   await page.mouse.dblclick(rectangle.x + rectangle.width * 0.55, rectangle.y + rectangle.height * 0.45)
   expect((await saveProject(page)).project.alignments).toEqual(original.alignments)
-  await detailPicker(page).click()
-  await expect(page.getByRole('option', { name: 'Mass haul', exact: true })).toHaveAttribute('data-disabled', '')
-  await page.keyboard.press('Escape')
+  expect(await optionDisabled(detailPicker(page), 'Mass haul')).toBe(true)
   await showDetail(page, 'Stations')
   await expect(page.getByTestId('road-station-table')).toContainText('Gnd grade')
   await expect(page.getByTestId('road-station-table')).not.toContainText('Formation')
@@ -431,6 +510,7 @@ test('stream terrain profiles show ground-only data and cannot edit the road ver
   expect(terrainCsv.text).not.toContain('cut_volume')
   await showDetail(page, '3D')
   const terrain = page.getByTestId('road-terrain-preview')
+  await expect(terrain).toHaveAttribute('data-renderer', 'canvas')
   await expect(terrain).toHaveAttribute('data-terrain-only', 'true')
   await expect(terrain.locator('line[stroke="#a07845"]')).not.toHaveCount(0)
   await expect(terrain.locator('polygon.cursor-pointer')).toHaveCount(0)
@@ -526,7 +606,7 @@ test('failed saved-terrain restoration cannot autosave synthetic fallback over t
     terrainRequests++
     return route.fulfill({ status: 503, body: 'Temporarily unavailable' })
   })
-  await page.goto('/dev/forestry/road-design')
+  await openWorkbench(page, '/dev/forestry/road-design')
   await expect(page.getByRole('alert').first()).toContainText('has not been overwritten')
   expect(terrainRequests).toBeGreaterThan(0)
   await page.clock.install()
@@ -563,7 +643,7 @@ test('named templates, live previews, material horizons and libraries reach the 
   await fillNumber(page, 'Selected station metres', 250)
   const initialFormation = (await mapState(page))!.formation
   await workflow(page, 'Engineering').click()
-  await page.getByRole('combobox', { name: 'Template starting point', exact: true }).selectOption('double')
+  await choose(page.getByRole('combobox', { name: 'Template starting point', exact: true }), 'double')
   await page.getByRole('button', { name: 'Add named template', exact: true }).click()
   await page.getByLabel('Template name', { exact: true }).fill('Two-lane test section')
   await fillNumber(page, 'Template left width (m)', 5)
@@ -590,12 +670,12 @@ test('named templates, live previews, material horizons and libraries reach the 
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Save template', exact: true }).click()
   await page.getByRole('button', { name: 'Assign selected template', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Assignment 1 side', exact: true }).selectOption('left')
+  await choose(page.getByRole('combobox', { name: 'Assignment 1 side', exact: true }), 'left')
   await fillNumber(page, 'Assignment 1 start (m)', 200)
   await fillNumber(page, 'Assignment 1 end (m)', 400)
   await fillNumber(page, 'Assignment 1 transition (m)', 10)
   await expect.poll(async () => (await mapState(page))?.formation).not.toEqual(initialFormation)
-  await page.getByRole('button', { name: /Grade, curve, template & material bands/ }).click()
+  await pressChartToggle(page, profilePanel(page), 'Grade, curve, template & material bands')
   await expect(page.getByTestId('road-engineering-bands')).toContainText('Two-lane test section')
   await linkedStation(page, 250)
 
@@ -639,7 +719,11 @@ test('named templates, live previews, material horizons and libraries reach the 
   await page
     .getByTestId('road-library-input')
     .setInputFiles({ name: library.name, mimeType: 'application/json', buffer: Buffer.from(library.text) })
-  await expect(page.getByRole('combobox', { name: 'Library template', exact: true }).locator('option')).toHaveCount(2)
+  await expect
+    .poll(
+      async () => (await optionLabels(page.getByRole('combobox', { name: 'Library template', exact: true }))).length,
+    )
+    .toBe(2)
   const saved = await saveProject(page)
   const active = saved.project.alignments.find((a) => a.id === saved.project.activeAlignmentId)!
   expect(active.engineering?.templates).toHaveLength(2)
@@ -664,6 +748,7 @@ test('culvert edits, material-aware haul and engineering ledgers preserve map an
   await page.getByLabel('Culvert 1 name', { exact: true }).fill('Cross-drain A')
   await fillNumber(page, 'Culvert 1 horizontal barrel span (m)', 60)
   await fillNumber(page, 'Culvert 1 installed $/m', 200)
+  await culvertDetails(page, 'Levels')
   await page.getByLabel('Enter provisional inverts', { exact: true }).check()
   const inlet = Number(
     await page.getByRole('spinbutton', { name: 'Culvert 1 left inlet invert (m)', exact: true }).inputValue(),
@@ -671,7 +756,8 @@ test('culvert edits, material-aware haul and engineering ledgers preserve map an
   await fillNumber(page, 'Culvert 1 left inlet invert (m)', inlet - 3)
   await fillNumber(page, 'Culvert 1 right outlet invert (m)', inlet - 3.6)
   const originalBarrel = (await mapState(page))!.structures?.features[0].geometry
-  await fillNumber(page, 'Culvert 1 skew (°)', 20)
+  await culvertDetails(page, 'Geometry')
+  await fillNumber(page, 'Culvert 1 skew from square (°)', 20)
   await expect.poll(async () => (await mapState(page))?.structures?.features[0].geometry).not.toEqual(originalBarrel)
   await expect(page.getByRole('button', { name: 'Inspect structure Cross-drain A', exact: true })).toBeVisible()
   await fillNumber(page, 'Selected station metres', 400)
@@ -734,7 +820,8 @@ test('culvert edits, material-aware haul and engineering ledgers preserve map an
   await engineeringInput(page, 'Drainage').click()
   await page.getByRole('button', { name: 'Add culvert at station', exact: true }).click()
   await page.getByLabel('Culvert 2 name', { exact: true }).fill('Cross-drain B')
-  await page.getByLabel('Enter provisional inverts', { exact: true }).last().check()
+  await culvertDetails(page, 'Levels')
+  await page.getByLabel('Enter provisional inverts', { exact: true }).check()
   await page.getByRole('button', { name: 'Inspect structure Cross-drain B', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Inspect structure Cross-drain B', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -748,12 +835,17 @@ test('culvert edits, material-aware haul and engineering ledgers preserve map an
   )
   await expect(page.getByTestId('culvert-profile')).toContainText('Cross-drain A')
   await showDetail(page, '3D')
-  await expect(page.getByTestId('road-terrain-preview').getByRole('button', { name: /Cross-drain A/ })).toBeVisible()
+  const structures = page.getByRole('combobox', { name: '3D structure', exact: true })
+  // The structure selector preserves identity in both the GPU and software scenes.
+  await expect(structures).toContainText('Cross-drain A')
+  await expect(structures).toHaveAttribute('data-value', active.engineering!.culverts[0].id)
   const secondStructure = (await saveProject(page)).project.alignments.find(
     (a) => a.id === saved.project.activeAlignmentId,
   )!.engineering!.culverts[1]
-  await page.getByRole('combobox', { name: '3D structure', exact: true }).click()
-  await page.getByRole('option').filter({ hasText: secondStructure.name }).click()
+  await choose(
+    structures,
+    (await optionEntries(structures)).find((entry) => entry.label.includes(secondStructure.name))!.value,
+  )
   await expect(page.getByRole('button', { name: 'Inspect structure Cross-drain B', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -840,6 +932,7 @@ test('numeric pegging and radial D-lines preserve physical map positions, invali
   await page.getByRole('button', { name: 'Use selected D-line', exact: true }).click()
   await expect(detailPicker(page)).toHaveText('D-line')
   await workflow(page, 'Review').click()
+  await openRoadPanel(page, 'D-line / cable geometry')
   const initialCables = (await mapState(page))!.cables
   const startInset = page.getByRole('spinbutton', { name: 'Start inset (m)', exact: true }).last()
   await startInset.fill('10')
@@ -847,7 +940,7 @@ test('numeric pegging and radial D-lines preserve physical map positions, invali
   const endInset = page.getByRole('spinbutton', { name: 'End inset (m)', exact: true }).last()
   await endInset.fill('15')
   await endInset.press('Tab')
-  await page.getByRole('combobox', { name: 'Yarder position', exact: true }).last().selectOption('end')
+  await choose(page.getByRole('combobox', { name: 'Yarder position', exact: true }).last(), 'end')
   await expect.poll(async () => (await mapState(page))?.cables).not.toEqual(initialCables)
   const cableChart = page.getByTestId('road-cable-chart')
   await cableChart.focus()
@@ -856,7 +949,10 @@ test('numeric pegging and radial D-lines preserve physical map positions, invali
   const mapDistance = Number(await page.getByTestId('road-active-cable-position').getAttribute('data-distance'))
   expect(chartDistance).toBeCloseTo(175, 1)
   expect(mapDistance).toBeCloseTo(chartDistance, 1)
-  await page.getByTestId('road-cable-summary').locator('summary').click()
+  await page
+    .getByTestId('road-cable-summary')
+    .getByRole('button', { name: /^D-line geometry/ })
+    .click()
   await expect(page.getByTestId('road-cable-summary')).toContainText('Straight chord')
   const cableCsv = await downloadText(page, page.getByRole('button', { name: 'D-line CSV', exact: true }))
   expect(cableCsv.text).toContain('sampled_geometric_cable_length_m')

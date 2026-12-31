@@ -1,0 +1,152 @@
+[
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "The selected case’s review in the middle, with the cases, its evidence and its releases in the sidebar and the map beside it.",
+    "icon": "panels",
+    "preset": "review-map",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "headerTools": [
+      "controls",
+      "casePicker",
+      "presets",
+      "newReview",
+      "open",
+      "scenarios",
+      "export",
+      "interfaceSwitch",
+      "fullscreen"
+    ]
+  },
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "Find files, the review steps and the map's tools in a tabbed ribbon; each step's settings open beside the views.",
+    "icon": "ribbon",
+    "preset": "review-map",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": ["export"],
+      "label": "Review ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Cases",
+      "groups": [
+        {
+          "label": "File",
+          "sections": [
+            {
+              "label": "Review",
+              "primary": "newReview",
+              "rows": 2,
+              "items": ["newReview", "open"]
+            },
+            {
+              "label": "Current review",
+              "items": ["projectInfo"]
+            },
+            {
+              "label": "Save",
+              "primary": "export",
+              "items": ["export"]
+            }
+          ]
+        },
+        {
+          "label": "Cases",
+          "editor": "cases",
+          "editorTitle": "Step 1 · Cases",
+          "sections": [
+            {
+              "label": "Settings",
+              "primary": "cases",
+              "items": ["cases"]
+            },
+            {
+              "label": "Add",
+              "rows": 2,
+              "items": ["addBlock", "addCrossing", "addView", "addRoad"]
+            },
+            {
+              "label": "Examples",
+              "items": ["scenarios"]
+            },
+            {
+              "label": "Shapes",
+              "rows": 2,
+              "items": ["drawBlock", "importShapes", "scopePicker"]
+            },
+            {
+              "label": "Map",
+              "items": ["fitAll"]
+            }
+          ]
+        },
+        {
+          "label": "Evidence",
+          "editor": "review",
+          "editorTitle": "Step 2 · Evidence for the case",
+          "sections": [
+            {
+              "label": "Settings",
+              "primary": "review",
+              "items": ["review"]
+            },
+            {
+              "label": "Case",
+              "items": ["casePicker"]
+            }
+          ]
+        },
+        {
+          "label": "Releases",
+          "editor": "releases",
+          "editorTitle": "Step 3 · Releases and dates",
+          "sections": [
+            {
+              "label": "Settings",
+              "primary": "releases",
+              "items": ["releases"]
+            },
+            {
+              "label": "Rules",
+              "items": ["openWorkbench"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Layout",
+              "items": ["presets", "controls"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

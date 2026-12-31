@@ -1,4 +1,6 @@
+import { WINTER_RANGE_SPECIES, WINTER_RANGE_FALLBACK } from '@/lib/mapApps/wildlifeLegend'
 import RBush, { type BBox } from 'rbush'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export interface WinterRangeSourceProperties extends Record<string, unknown> {
   boundaryName?: string
@@ -85,17 +87,6 @@ export interface ProcessedWinterRange {
  * UWR `SPECIES_1` values are scientific-name codes, sometimes with a herd
  * suffix (`M-RATA-01`), so lookups match on the leading genus/species code.
  */
-const WINTER_RANGE_SPECIES: Array<{ code: string; label: string; color: string }> = [
-  { code: 'M-ALAM', label: 'Moose', color: '#92400e' },
-  { code: 'M-ODHE', label: 'Mule Deer', color: '#d97706' },
-  { code: 'M-RATA', label: 'Caribou', color: '#0d9488' },
-  { code: 'M-ORAM', label: 'Mountain Goat', color: '#0369a1' },
-  { code: 'M-OVCA', label: 'Bighorn Sheep', color: '#7c3aed' },
-  { code: 'M-CEEL', label: 'Elk', color: '#dc2626' },
-]
-
-const WINTER_RANGE_FALLBACK = { label: 'Other ungulate', color: '#64748b' }
-
 export const WARS_WINTER_RANGE_MOOSE_CODE = 'M-ALAM'
 
 function resolveSpecies(rawCode: string) {
@@ -179,28 +170,13 @@ function indexPolygon(rings: PolygonRings): IndexedPolygon | null {
   return { rings, minX, minY, maxX, maxY }
 }
 
-/** Even-odd ray cast against a single ring. */
-function isInsideRing(lon: number, lat: number, ring: Ring): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [lonI, latI] = ring[i]
-    const [lonJ, latJ] = ring[j]
-    if (latI > lat !== latJ > lat) {
-      const denominator = latJ - latI
-      if (denominator === 0) continue
-      if (lon < ((lonJ - lonI) * (lat - latI)) / denominator + lonI) inside = !inside
-    }
-  }
-  return inside
-}
-
 function isInsidePolygon(lon: number, lat: number, polygon: IndexedPolygon): boolean {
   if (lon < polygon.minX || lon > polygon.maxX || lat < polygon.minY || lat > polygon.maxY) return false
-  if (!isInsideRing(lon, lat, polygon.rings[0])) return false
+  if (!pointInRing(lon, lat, polygon.rings[0])) return false
   // Holes: a point inside any inner ring is outside the polygon.
   for (let i = 1; i < polygon.rings.length; i++) {
     const hole = polygon.rings[i]
-    if (isUsableRing(hole) && isInsideRing(lon, lat, hole)) return false
+    if (isUsableRing(hole) && pointInRing(lon, lat, hole)) return false
   }
   return true
 }
@@ -248,7 +224,11 @@ export function isInsideFootprint(lon: number, lat: number, footprint: WinterRan
 }
 
 /** True when the point sits inside the bounding envelope the polygons occupy. */
-export function isWithinFootprintExtent(lon: number, lat: number, footprint: WinterRangeFootprint): boolean {
+export function isWithinFootprintExtent(
+  lon: number,
+  lat: number,
+  footprint: Omit<WinterRangeFootprint, 'index'>,
+): boolean {
   return lon >= footprint.minLon && lon <= footprint.maxLon && lat >= footprint.minLat && lat <= footprint.maxLat
 }
 
@@ -349,4 +329,51 @@ export function getWinterRangeBounds(
     [minLon, minLat],
     [maxLon, maxLat],
   ]
+}
+
+/** The mobile reader already streams the provincial layer to MapLibre. Index
+ * the much smaller set of report coordinates and test each arriving polygon
+ * against it. This reverses the same containment test used by the web worker
+ * without retaining 200,000 GeoJSON objects on the phone. */
+export function winterRangeSampler(points: readonly GeoJSON.Position[]) {
+  const index = new RBush<BBox & { point: GeoJSON.Position }>()
+  index.load(points.map((point) => ({ minX: point[0], maxX: point[0], minY: point[1], maxY: point[1], point })))
+  const inside = new Set<GeoJSON.Position>()
+  let minLon = Infinity,
+    minLat = Infinity,
+    maxLon = -Infinity,
+    maxLat = -Infinity
+  function add(feature: WinterRangeSource['features'][number]) {
+    if (
+      resolveSpecies(String(feature.properties?.SPECIES_1 ?? '')).speciesCode !== WARS_WINTER_RANGE_MOOSE_CODE ||
+      !isUsableWinterRangeGeometry(feature.geometry)
+    )
+      return
+    for (const rings of toPolygons(feature.geometry)) {
+      const polygon = indexPolygon(rings)
+      if (!polygon) continue
+      minLon = Math.min(minLon, polygon.minX)
+      minLat = Math.min(minLat, polygon.minY)
+      maxLon = Math.max(maxLon, polygon.maxX)
+      maxLat = Math.max(maxLat, polygon.maxY)
+      for (const { point } of index.search(polygon)) {
+        if (!inside.has(point) && isInsidePolygon(point[0], point[1], polygon)) inside.add(point)
+      }
+    }
+  }
+  function finish() {
+    if (!Number.isFinite(minLon)) return null
+    const extent = { minLon, minLat, maxLon, maxLat }
+    return (filtered: readonly GeoJSON.Position[]): WinterRangeOverlap => {
+      let withinExtent = 0,
+        insideRange = 0
+      for (const point of filtered) {
+        if (!isWithinFootprintExtent(point[0], point[1], extent)) continue
+        withinExtent++
+        if (inside.has(point)) insideRange++
+      }
+      return { withinExtent, insideRange }
+    }
+  }
+  return { add, finish }
 }

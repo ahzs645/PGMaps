@@ -7,9 +7,11 @@ LiDAR library and Road design terrain tab link to it.
 Choose classified LAS/LAZ files from local storage, select grid sizes, and run.
 Files are read inside a disposable browser worker; neither raw files nor decoded
 points are sent to a processing service. The basemap still requests public map
-tiles. Cancel terminates the worker and releases its WASM heap. A completed run
-returns only typed raster arrays and metadata to the page. Changing inputs or
-grid sizes clears results to prevent exporting stale calculations.
+tiles: the map is the shared one every map page uses (theme-following basemap,
+the Map / Satellite choice, the shared legend panel), never a page-local style.
+Cancel terminates the worker and releases its WASM heap. A completed run returns
+only typed raster arrays and metadata to the page. Changing inputs or grid sizes
+clears results to prevent exporting stale calculations.
 
 ## Products and methods
 
@@ -138,8 +140,8 @@ python scripts/lidar/validate_browser_restoration.py \
   --source /path/to/source.laz --products /path/to/extracted-zip
 ```
 
-The opt-in real-data browser test uses the supplied BC tile:
-`bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz`, 550,572,701
+The opt-in real-data browser test uses LidarBC's 2024 tile 093G086 4.4.4,
+[`bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz`](https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/pointcloud/bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz), 550,572,701
 bytes, 84,608,005 returns, SHA-256
 `f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf`.
 The independent Python validator chunk-reads a single source, rebuilds the

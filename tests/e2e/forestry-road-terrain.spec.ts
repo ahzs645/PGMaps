@@ -1,8 +1,11 @@
+import { openWorkbench } from './road-workbench'
 import { expect, test, type Locator } from '@playwright/test'
-import { localRasterResolution } from '../../src/pages/dev-forestry/localRaster'
+import { localRasterResolution } from '../../src/lib/forestry/terrain/localRaster'
 import type { LocalRaster } from '../../src/pages/dev-forestry/types'
 import { positionAt } from '../../src/pages/dev-forestry-roads/engine'
 import { createDemoProject } from '../../src/pages/dev-forestry-roads/terrain'
+import { choose } from './styled-select'
+import { forceCanvasTerrainPreview } from './road-terrain-renderer'
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1512, height: 982 } })
 test.setTimeout(120_000)
@@ -71,6 +74,8 @@ async function settledCanvasMeasurements(canvas: Locator): Promise<CanvasMeasure
 }
 
 test('source gaps remain visible across station selection, charts and the terrain preview', async ({ page }, info) => {
+  // The pixel and SVG-mask assertions below specifically protect the software fallback.
+  await forceCanvasTerrainPreview(page)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(() => {
@@ -124,7 +129,7 @@ test('source gaps remain visible across station selection, charts and the terrai
     sha256: raster.sha256,
     raster,
   }
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Open', exact: true }).click()
@@ -136,7 +141,9 @@ test('source gaps remain visible across station selection, charts and the terrai
     buffer: Buffer.from(JSON.stringify(project)),
   })
   // The autosave notice changes the available chart height; settle it before comparing pixels.
-  await expect(page.getByTestId('road-workspace-header')).toContainText('Training session saved')
+  await expect(
+    page.getByTestId('road-workspace-header').getByRole('img', { name: /^Training session saved/ }),
+  ).toBeAttached()
   await page.getByRole('button', { name: 'Expand legend', exact: true }).click()
   await expect(page.getByTestId('road-plan-view')).toContainText(raster.name)
   const station = page.getByRole('spinbutton', { name: 'Selected station metres', exact: true })
@@ -148,8 +155,8 @@ test('source gaps remain visible across station selection, charts and the terrai
   await expect(page.getByTestId('road-section-chart')).toHaveAttribute('data-station', '200')
   expect(await page.getByTestId('road-section-chart').locator('[data-terrain-gap]').count()).toBeGreaterThan(0)
   expect(await page.getByTestId('road-profile-chart').locator('[data-terrain-gap]').count()).toBeGreaterThan(0)
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: '3D', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: '3D' })
+  await expect(page.getByTestId('road-terrain-preview')).toHaveAttribute('data-renderer', 'canvas')
   await expect(page.getByTestId('road-terrain-preview')).toHaveAttribute('data-station', '200')
   await expect(page.getByTestId('road-ground-canvas')).toHaveAttribute('data-face-count', /^[1-9][0-9]*$/)
   await station.fill('600')
@@ -157,9 +164,10 @@ test('source gaps remain visible across station selection, charts and the terrai
   await expect(warning).toContainText('No ground elevation at 0+600.0')
   const preview = page.getByTestId('road-terrain-preview')
   const canvas = page.getByTestId('road-ground-canvas')
-  await page.getByRole('button', { name: 'Follow station', exact: true }).click()
+  await page.getByRole('button', { name: 'Around station', exact: true }).click()
   await expect(preview).toHaveAttribute('data-infilled-cells', /^[1-9][0-9]*$/)
-  await expect(page.getByTestId('road-terrain-infill-note')).toHaveText('Estimated patches · display only')
+  await expect(page.getByTestId('road-terrain-fill-gaps')).toHaveAttribute('data-estimated-patches', 'true')
+  await expect(page.getByTestId('road-terrain-fill-gaps')).toHaveAttribute('title', /^Showing estimated patches/)
   await expect(canvas).toHaveAttribute('data-estimated-face-count', /^[1-9][0-9]*$/)
   // Known vertical design remains visible even where the source ground is unknown.
   await expect(preview.locator('polygon[data-design-over-terrain-gap="true"]')).not.toHaveCount(0)

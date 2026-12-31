@@ -130,7 +130,7 @@ describe('BEC representation project', () => {
     expect(provenance.crosswalk.studyBoundaryVersion).toBe('12')
     expect(provenance.crosswalk.missingStudyCodes).toEqual(attributes.coverage.missingStudyCodes)
     expect(provenance.crosswalk.currentCodesWithoutStudy).toEqual(attributes.coverage.currentCodesWithoutStudy)
-    expect(project.workspace?.map.maxZoom).toBe(9)
+    expect(project.workspace?.type === 'story-map' && project.workspace.map.maxZoom).toBe(9)
   })
 
   it('computes the overview bars from all 208 finite study results with an explicit unit denominator', () => {

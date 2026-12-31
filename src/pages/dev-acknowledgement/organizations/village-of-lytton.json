@@ -1,0 +1,20 @@
+{
+  "id": "village-of-lytton",
+  "name": "Village of Lytton",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.lytton.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Website footer.",
+  "statement": "The Village of Lytton respectfully acknowledges that we are located on the unceded traditional ancestral territory of the Nlaka’pamux.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nlaka’pamux"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.20482,
+      "longitude": -121.57405,
+      "acknowledges": ["Nlaka’pamux"]
+    }
+  ]
+}

@@ -17,7 +17,7 @@ const camera = vi.hoisted(() => {
     },
   }
 })
-vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
+vi.mock('@/lib/theme/ThemeProvider', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
 vi.mock('@/components/ui/map', () => ({
   useMap: () => ({ map: camera.map }),

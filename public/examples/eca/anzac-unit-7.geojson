@@ -1,0 +1,34 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Test footprint - Anzac Unit 7",
+    "description": "Synthetic rectangle for block planning practice only. No proposed or authorised operations."
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -122.032,
+          54.921
+        ],
+        [
+          -122.031,
+          54.921
+        ],
+        [
+          -122.031,
+          54.922
+        ],
+        [
+          -122.032,
+          54.922
+        ],
+        [
+          -122.032,
+          54.921
+        ]
+      ]
+    ]
+  }
+}

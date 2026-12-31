@@ -1,0 +1,7 @@
+__pycache__/
+result/
+inputs/
+satellite/
+*.safetensors
+evidence/
+09??.json

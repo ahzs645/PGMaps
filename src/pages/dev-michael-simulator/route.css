@@ -1,0 +1,556 @@
+.ms-route {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(19.8rem, 28vw, 28rem);
+  overflow: hidden;
+  background: #151a1a;
+  z-index: 2;
+}
+.ms-geography {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ms-bg);
+}
+.ms-mapbar,
+.ms-map-actions,
+.ms-map-legend,
+.ms-find,
+.ms-facts {
+  display: flex;
+  align-items: center;
+  gap: 0.58rem;
+}
+.ms-mapbar {
+  justify-content: space-between;
+  padding: 0.4rem 1rem;
+  background: #222827;
+  border-bottom: 1px solid var(--ms-outline);
+}
+.ms-map-actions button {
+  font-size: 0.79rem;
+}
+.ms-map-actions button[aria-pressed='true'] {
+  color: var(--ms-yellow);
+}
+.ms-map-container,
+.ms-trip-table {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: #213535;
+}
+.ms-map-container > div {
+  height: 100%;
+}
+.ms-trip-table {
+  display: flex;
+  flex-direction: column;
+  background: var(--ms-bg);
+}
+.ms-trip-table > div {
+  flex: 1;
+  min-height: 0;
+}
+.ms-map-legend {
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  padding: 0.62rem 1.25rem;
+  background: #212625;
+  color: #dce0db;
+  font-size: 0.73rem;
+}
+.ms-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.39rem;
+}
+.ms-map-legend i {
+  width: 0.64rem;
+  height: 0.64rem;
+  background: #fff6dd;
+  border: 1px solid #0c140b;
+  border-radius: 50%;
+}
+.ms-map-legend i.camp {
+  background: #8ae5c6;
+}
+.ms-map-legend i.repair {
+  background: #ff8971;
+}
+.ms-map-legend i.transfer {
+  width: 1.23rem;
+  height: 0;
+  border: 0;
+  border-top: 2px dashed #e6e4d6;
+  border-radius: 0;
+  background: none;
+}
+.ms-map-legend .ms-credits {
+  margin-left: auto;
+  color: #cacdce;
+  font-size: 0.7rem;
+}
+.ms-credits a:hover {
+  text-decoration: underline;
+}
+.ms-map-container .ms-place,
+.ms-map-container button.ms-picked {
+  display: block;
+  font-size: 0.81rem;
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.29;
+}
+.ms-place {
+  color: #fff9ec;
+  text-shadow:
+    0 0 0.25rem #0b1717,
+    0 0.07rem 0.14rem #0b1717,
+    0 0.04rem 0.5rem #071005,
+    1px 1px 0 #0b1717,
+    -1px -1px 0 #0b1717;
+}
+.ms-place:hover {
+  color: var(--ms-yellow);
+}
+.ms-map-container button.ms-picked {
+  padding: 0.41rem 0.71rem;
+  border: 1px solid var(--ms-outline);
+  background-color: #ffb443;
+  color: #251b0d;
+  border-radius: var(--radius);
+  box-shadow: 0 0.29rem 0.65rem #0004;
+  margin-bottom: 0.18rem;
+}
+.ms-map-container button.ms-picked:after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 0.22rem);
+  left: 50%;
+  width: 0.59rem;
+  height: 0.59rem;
+  background: var(--ms-yellow);
+  transform: translateX(-50%) rotate(45deg);
+}
+.ms-marker {
+  display: grid;
+  place-items: center;
+  background: #1d1d16c2;
+  border-radius: 50%;
+  width: 1.75rem;
+  height: 1.75rem;
+  box-shadow:
+    0 0 0 1px #ffd98e,
+    0 0 0 0.34rem #ffb44032;
+}
+.ms-marker span {
+  margin-top: -0.16rem;
+  width: 0.92rem;
+  height: 1.15rem;
+  clip-path: polygon(50% 0, 100% 100%, 50% 77%, 0 100%);
+  background: var(--ms-yellow);
+}
+.ms-journal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--ms-outline);
+  background: #1a1f1e;
+}
+.ms-journal p {
+  font-size: 0.9rem;
+  line-height: 1.53;
+  color: #d2d6cf;
+  text-wrap: pretty;
+}
+.ms-route-header,
+.ms-stop,
+.ms-route-footer {
+  padding: clamp(1rem, 1.8vw, 1.74rem);
+}
+.ms-route-header {
+  background: linear-gradient(144deg, #34352c, #222724);
+  border-bottom: 1px solid var(--ms-outline);
+}
+.ms-route-header h2 {
+  font: italic 800 clamp(1.92rem, 2.66vw, 2.7rem)/1.08 var(--ms-title);
+  text-transform: uppercase;
+  letter-spacing: -0.011em;
+  margin: 0.64rem 0 0.34rem;
+}
+.ms-route-header p,
+.ms-route-footer p,
+.ms-journal .ms-estimate {
+  font-size: 0.78rem;
+  color: #b9bfba;
+}
+.ms-find {
+  padding: 1rem 0.9rem 0;
+  gap: 0.36rem;
+  position: relative;
+}
+.ms-find button {
+  min-width: 0;
+}
+.ms-find > button {
+  flex-shrink: 0;
+}
+.ms-find > div {
+  min-width: 0;
+  flex: 1;
+}
+.ms-stop h3 {
+  margin: 0.64rem 0;
+  font: 700 2rem/1.08 var(--ms-title);
+}
+.ms-stop .ms-tag span {
+  color: #dbdfd8;
+  margin-left: auto;
+}
+.ms-facts {
+  margin-top: 0.92rem;
+  gap: 0.38rem 0.68rem;
+  flex-wrap: wrap;
+  color: #c5c9c4;
+  font-size: 0.76rem;
+}
+.ms-facts b {
+  color: #c6eedc;
+  font-weight: 600;
+}
+.ms-journal .ms-estimate {
+  margin-top: 0.69rem;
+  color: #f0d396;
+}
+.ms-journal .ms-sync {
+  margin-top: 0.55rem;
+  padding-left: 0;
+  color: var(--ms-yellow);
+}
+.ms-stop-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 1rem;
+}
+.ms-stop-buttons button {
+  padding-inline: 0.43rem;
+  font-size: 0.83rem;
+}
+.ms-stop-buttons button:last-child {
+  color: #cad0c9;
+}
+.ms-stop-buttons button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.ms-route-footer {
+  margin-top: auto;
+  padding-top: 0.94rem;
+  border-top: 1px solid var(--ms-outline);
+  font-size: 0.83rem;
+  line-height: 1.35;
+}
+.ms-route-footer b {
+  color: var(--ms-yellow);
+}
+.ms-route-footer p {
+  margin-top: 0.45rem;
+}
+@media (max-width: 1050px) {
+  .ms-map-legend {
+    gap: 0.55rem 0.76rem;
+    padding: 0.55rem 0.85rem;
+  }
+  .ms-map-legend .ms-credits {
+    font-size: 0.66rem;
+  }
+  .ms-map-actions {
+    gap: 0.31rem;
+  }
+  .ms-mapbar {
+    padding: 0.32rem 0.6rem;
+  }
+  .ms-map-actions button span {
+    display: none;
+  }
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  .ms-route {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .ms-route-header {
+    display: none;
+  }
+  .ms-find {
+    padding: 0.4rem 0.67rem;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #232a28;
+  }
+  .ms-stop,
+  .ms-route-footer {
+    padding: 0.77rem 1rem;
+  }
+  .ms-stop {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.48rem;
+  }
+  .ms-stop h3 {
+    font-size: 1.52rem;
+    margin: 0;
+  }
+  .ms-stop p,
+  .ms-journal .ms-estimate {
+    font-size: 0.8rem;
+    line-height: 1.39;
+    margin: 0;
+  }
+  .ms-stop-buttons {
+    grid-row: 3;
+    margin-top: 0.16rem;
+  }
+  .ms-facts {
+    margin-top: 0;
+    font-size: 0.69rem;
+  }
+  .ms-map-legend {
+    font-size: 0.64rem;
+    gap: 0.63rem;
+  }
+  .ms-map-legend .ms-credits {
+    display: none;
+  }
+  .ms-geography .ms-mapbar {
+    padding: 0.21rem 0.6rem;
+  }
+}
+@media (max-height: 575px) and (orientation: landscape) {
+  .ms-route {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 37vw);
+  }
+  .ms-route-header {
+    display: none;
+  }
+  .ms-find {
+    padding: 0.37rem 0.47rem 0;
+    gap: 0.28rem;
+  }
+  .ms-mapbar {
+    padding: 0.2rem 0.42rem;
+  }
+  .ms-map-actions button span,
+  .ms-map-legend .ms-credits {
+    display: none;
+  }
+  .ms-map-actions {
+    gap: 0;
+  }
+  .ms-stop,
+  .ms-route-footer {
+    padding: 0.65rem 0.85rem;
+  }
+  .ms-stop h3 {
+    font-size: 1.38rem;
+    margin: 0.32rem 0;
+  }
+  .ms-stop p,
+  .ms-facts {
+    font-size: 0.733rem;
+    line-height: 1.37;
+  }
+  .ms-facts,
+  .ms-stop-buttons {
+    margin-top: 0.58rem;
+  }
+  .ms-stop-buttons button {
+    font-size: 0.71rem;
+  }
+  .ms-map-legend {
+    font-size: 0.62rem;
+    padding: 0.3rem 0.66rem;
+  }
+}
+
+.ms-map-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #a2ddcb;
+}
+.ms-map-source:hover {
+  text-decoration: underline;
+}
+
+.ms-route.has-profile .ms-geography {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+.ms-profile {
+  padding: 0.62rem 1rem 0.22rem;
+  background: #17211f;
+  position: relative;
+  font-size: 0.76rem;
+  color: #c5d6d3;
+  font-variant-numeric: tabular-nums;
+}
+.ms-profile-position {
+  pointer-events: none;
+  position: absolute;
+  inset: auto calc(1rem + 8px) calc(0.22rem + 22px);
+  height: 50px;
+}
+.ms-profile-position span {
+  display: block;
+  position: absolute;
+  inset-block: 0;
+  border-left: 2px solid var(--ms-yellow);
+  box-shadow: 0 0 0.16rem #0008;
+}
+.ms-profile-position span:after {
+  position: absolute;
+  display: block;
+  content: '';
+  top: -0.13rem;
+  left: -0.31rem;
+  width: 0.51rem;
+  height: 0.51rem;
+  border-radius: 50%;
+  background: #ffb544;
+}
+.ms-height-pin {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: #94dec8;
+  border: 2px solid white;
+  box-shadow: 0 0.125rem 0.35rem #0b141280;
+}
+.ms-profile-chart svg:focus-visible {
+  outline: 1px solid var(--ms-yellow) !important;
+  outline-offset: 0.13rem;
+}
+.michael .ms-window:has(.ms-route.has-profile) .ms-clip.on-map {
+  bottom: auto;
+  top: 4rem;
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  .ms-route.has-profile {
+    grid-template-rows: minmax(0, 1.95fr) minmax(0, 1fr);
+  }
+  .ms-profile {
+    padding: 0.36rem 0.7rem 0;
+  }
+  .ms-profile-position {
+    inset: auto calc(0.7rem + 8px) 22px;
+  }
+  .ms-mapbar {
+    column-gap: 0.125rem;
+  }
+  .ms-map-actions {
+    gap: 0;
+  }
+}
+@media (max-width: 400px), (max-height: 450px) {
+  .ms-mapbar .ms-map-actions button {
+    min-width: 0;
+    padding-inline: 0.52rem;
+  }
+  .ms-map-legend {
+    padding: 0.35rem 0.45rem;
+    gap: 0.38rem;
+  }
+  .ms-map-legend span {
+    gap: 0.19rem;
+  }
+  .ms-route.has-profile .ms-map-legend {
+    display: none;
+  }
+  .ms-mapbar .ms-map-actions button.ms-icon {
+    min-width: 2rem;
+    width: 2rem;
+  }
+}
+@media (max-height: 390px) and (orientation: landscape) {
+  .ms-profile {
+    padding: 0.15rem 0.5rem 0;
+  }
+  .ms-profile-position {
+    inset: auto calc(0.5rem + 8px) 22px;
+  }
+}
+
+/* The table needs the entire width for its columns. This does not pause the film. */
+.ms-window:has(.ms-trip-table) .ms-clip.on-map {
+  display: none;
+}
+.ms-map-legend i.personal {
+  background: #b8eca5;
+}
+.ms-map-legend i.graphic {
+  background: #9eacbe;
+}
+.ms-map-container button.ms-shot {
+  display: flex;
+  align-items: center;
+  gap: 0.34rem;
+  max-width: min(18rem, 67vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  background: #ffedc7;
+}
+.ms-photo-journal {
+  display: grid;
+  gap: 0.84rem;
+  grid-template-columns: minmax(0, 1fr);
+  --atlas-accent: var(--ms-yellow);
+}
+.ms-photo-journal h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ms-photo-journal .ms-sync {
+  margin: 0;
+  justify-self: start;
+}
+.ms-photo-journal p {
+  overflow-wrap: anywhere;
+}
+.ms-photo-tools {
+  display: grid;
+  grid-template-columns: auto auto min-content;
+  gap: 0.4rem;
+}
+.ms-photo-tools button {
+  padding-inline: 0.45rem;
+  gap: 0.35rem;
+}
+.ms-photo-tools button:last-child {
+  min-width: 2.2rem;
+}
+@media (max-width: 1150px) {
+  .ms-map-actions button span {
+    display: none;
+  }
+}
+@media (max-width: 375px), (max-height: 450px) and (max-width: 670px) {
+  .ms-mapbar {
+    gap: 0.2rem;
+    padding-inline: 0.25rem;
+  }
+  .ms-mapbar .ms-map-actions {
+    gap: 0.04rem;
+  }
+  .ms-mapbar .ms-map-actions button {
+    padding-inline: 0.24rem;
+    width: 1.95rem;
+    min-width: 0;
+  }
+}

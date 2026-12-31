@@ -1,5 +1,8 @@
 /** Bounded terrain preparation in source grid metres. Null cells stay unknown. */
-import type { LocalRaster } from '../dev-forestry/types'
+import type { LocalRaster } from '@/lib/forestry/terrain/localRaster'
+import { DEFAULT_LOCALE } from '@/lib/format'
+import { escapeXml } from '@/lib/escapeXml'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export const MAX_PREPARED_CELLS = 4_194_304
 export const MAX_TERRAIN_SOURCES = 12
@@ -17,6 +20,65 @@ export interface TerrainBackgroundLayer {
   sha256: string
   visible: boolean
   opacity: number
+  /** The file's own width and height, when the image was resampled to the display budget. */
+  sourceSize?: [number, number]
+}
+/** Display pixels all background layers share. They are stored in the project, so this bounds its size. */
+export const MAX_BACKGROUND_PIXELS = 1_048_576
+/** A layer larger than what is left is resampled to at most this, so a canopy image and an orthophoto fit together. */
+export const BACKGROUND_LAYER_PIXELS = MAX_BACKGROUND_PIXELS / 2
+/** Below this a resampled image is too coarse to read; the import asks for a layer to be removed instead. */
+export const MIN_BACKGROUND_PIXELS = 16_384
+
+/**
+ * A north-up RGBA image averaged down to at most `budget` pixels, keeping its footprint. Each source
+ * pixel goes to the display pixel under its centre; colour is weighted by opacity, so no-data does
+ * not darken its neighbours. Returns the image unchanged when it already fits.
+ */
+export function resampleBackground<T extends Pick<TerrainBackgroundLayer, 'origin' | 'pixelSize' | 'width' | 'height'>>(
+  image: T & { rgba: ArrayLike<number> },
+  budget: number,
+): T & { rgba: number[]; sourceSize?: [number, number] } {
+  const { width, height } = image
+  if (width * height <= budget) return { ...image, rgba: Array.from(image.rgba) }
+  const factor = Math.sqrt(budget / (width * height))
+  const w = Math.max(2, Math.floor(width * factor)),
+    h = Math.max(2, Math.floor(height * factor))
+  const sums = new Float64Array(w * h * 4),
+    counts = new Uint32Array(w * h)
+  for (let y = 0; y < height; y++) {
+    const ty = Math.min(h - 1, Math.floor(((y + 0.5) * h) / height))
+    for (let x = 0; x < width; x++) {
+      const t = ty * w + Math.min(w - 1, Math.floor(((x + 0.5) * w) / width)),
+        s = (y * width + x) * 4,
+        alpha = image.rgba[s + 3]
+      sums[t * 4] += image.rgba[s] * alpha
+      sums[t * 4 + 1] += image.rgba[s + 1] * alpha
+      sums[t * 4 + 2] += image.rgba[s + 2] * alpha
+      sums[t * 4 + 3] += alpha
+      counts[t]++
+    }
+  }
+  const rgba = new Array<number>(w * h * 4)
+  for (let t = 0; t < w * h; t++) {
+    const alpha = sums[t * 4 + 3]
+    for (let b = 0; b < 3; b++) rgba[t * 4 + b] = alpha ? Math.round(sums[t * 4 + b] / alpha) : 0
+    rgba[t * 4 + 3] = counts[t] ? Math.round(alpha / counts[t]) : 0
+  }
+  // `origin` is the centre of the first pixel: keep the image's outer corner where it was.
+  const pixelSize: [number, number] = [(image.pixelSize[0] * width) / w, (image.pixelSize[1] * height) / h]
+  return {
+    ...image,
+    origin: [
+      image.origin[0] - image.pixelSize[0] / 2 + pixelSize[0] / 2,
+      image.origin[1] - image.pixelSize[1] / 2 + pixelSize[1] / 2,
+    ],
+    pixelSize,
+    width: w,
+    height: h,
+    rgba,
+    sourceSize: [width, height],
+  }
 }
 export function parseTerrainBackgrounds(raw: unknown): TerrainBackgroundLayer[] {
   if (!Array.isArray(raw) || raw.length > 6) throw Error('At most six independent terrain backgrounds are supported.')
@@ -51,13 +113,20 @@ export function parseTerrainBackgrounds(raw: unknown): TerrainBackgroundLayer[] 
       typeof l.visible !== 'boolean' ||
       !Number.isFinite(l.opacity) ||
       l.opacity < 0 ||
-      l.opacity > 1
+      l.opacity > 1 ||
+      (l.sourceSize !== undefined &&
+        (!Array.isArray(l.sourceSize) ||
+          l.sourceSize.length !== 2 ||
+          !l.sourceSize.every((n) => Number.isInteger(n) && n >= 2 && n <= 1_000_000)))
     )
       throw Error('Invalid independent terrain background.')
     pixels += l.width * l.height
     ids.add(l.id)
   }
-  if (pixels > 1_048_576) throw Error('Background stack exceeds 1,048,576 pixels; crop or resample imagery explicitly.')
+  if (pixels > MAX_BACKGROUND_PIXELS)
+    throw Error(
+      `Background layers hold at most ${MAX_BACKGROUND_PIXELS.toLocaleString('en-CA')} display pixels in all. Remove a background before adding another.`,
+    )
   return structuredClone(raw) as TerrainBackgroundLayer[]
 }
 export interface PointPreservation {
@@ -65,8 +134,15 @@ export interface PointPreservation {
   corridor?: { points: Array<[number, number]>; halfWidthM: number }
   polygons?: Array<Array<[number, number]>>
 }
+/** A retained TIN holds at most this many vertices and triangle indices (three per triangle). */
+export const MAX_RETAINED_TIN_VERTICES = 250_000
+export const MAX_RETAINED_TIN_INDICES = 1_500_000
 export interface TerrainPreparationRecord {
-  operation: 'point-cloud' | 'mosaic' | 'graded-pad' | 'design-surface'
+  /**
+   * `roadeng-tin`: the ground is RoadEng's own TIN, kept in `tin`, and analysis reads its facets
+   * (`tinGround.ts`); the grid is made from it for drawing.
+   */
+  operation: 'point-cloud' | 'mosaic' | 'graded-pad' | 'design-surface' | 'roadeng-tin'
   sources: Array<{ name: string; sha256: string; epsg: number; verticalReference: string }>
   method: string
   parameters: Record<string, string | number | boolean>
@@ -78,7 +154,7 @@ export function parseTerrainPreparation(raw: unknown): TerrainPreparationRecord 
   if (!raw || typeof raw !== 'object') throw Error('Terrain preparation must be an object.')
   const r = raw as TerrainPreparationRecord
   if (
-    !['point-cloud', 'mosaic', 'graded-pad', 'design-surface'].includes(r.operation) ||
+    !['point-cloud', 'mosaic', 'graded-pad', 'design-surface', 'roadeng-tin'].includes(r.operation) ||
     typeof r.method !== 'string' ||
     r.method.length > 500 ||
     !Array.isArray(r.sources) ||
@@ -115,28 +191,43 @@ export function parseTerrainPreparation(raw: unknown): TerrainPreparationRecord 
       !Array.isArray(t.elevations) ||
       !Array.isArray(t.triangles) ||
       !n ||
-      n > 250_000 ||
+      n > MAX_RETAINED_TIN_VERTICES ||
       t.coordinates.length !== n * 2 ||
-      t.triangles.length > 1_500_000 ||
+      t.triangles.length > MAX_RETAINED_TIN_INDICES ||
       t.triangles.length % 3 ||
-      !t.coordinates.every(finite) ||
-      !t.elevations.every(finite) ||
-      !t.triangles.every((i) => Number.isInteger(i) && i >= 0 && i < n)
+      !allFinite(t.coordinates) ||
+      !allFinite(t.elevations) ||
+      !allIndices(t.triangles, n)
     )
       throw Error('Invalid retained terrain TIN (limit 250,000 vertices).')
   }
-  return structuredClone(r)
+  // A TIN's arrays are copied flat: a structured clone of a million numbers costs every edit tens of ms.
+  const { tin, ...rest } = r
+  return {
+    ...structuredClone(rest),
+    ...(tin
+      ? {
+          tin: {
+            coordinates: tin.coordinates.slice(),
+            elevations: tin.elevations.slice(),
+            triangles: tin.triangles.slice(),
+          },
+        }
+      : {}),
+  }
+}
+function allFinite(values: unknown[]) {
+  for (let i = 0; i < values.length; i++) if (!finite(values[i])) return false
+  return true
+}
+function allIndices(values: unknown[], n: number) {
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i]
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v >= n) return false
+  }
+  return true
 }
 
-function inRing(x: number, y: number, ring: Array<[number, number]>) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i],
-      [c, d] = ring[j]
-    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) inside = !inside
-  }
-  return inside
-}
 function segmentDistanceSquared(x: number, y: number, a: [number, number], b: [number, number]) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
@@ -168,7 +259,7 @@ export function preservedPointMask(
     throw Error('Preservation region budget exceeded; simplify the corridor or crop the cloud.')
   const mask = new Uint8Array(x.length)
   for (let i = 0; i < x.length; i++) {
-    if (rings.some((r) => inRing(x[i], y[i], r))) mask[i] = 1
+    if (rings.some((r) => pointInRing(x[i], y[i], r))) mask[i] = 1
     if (!mask[i] && corridor)
       for (let j = 1; j < corridor.points.length; j++)
         if (
@@ -196,7 +287,7 @@ export function strategicPointIndices(
     preserved = mask.reduce((a, b) => a + b, 0)
   if (preserved > maxPoints)
     throw Error(
-      `${preserved.toLocaleString()} protected points exceed the ${maxPoints.toLocaleString()} point budget; crop the source or narrow the preservation region.`,
+      `${preserved.toLocaleString(DEFAULT_LOCALE)} protected points exceed the ${maxPoints.toLocaleString(DEFAULT_LOCALE)} point budget; crop the source or narrow the preservation region.`,
     )
   if (n <= maxPoints) return { indices: Array.from({ length: n }, (_, i) => i), cellM: null, preserved }
   const remaining = maxPoints - preserved
@@ -440,8 +531,6 @@ export function gradePad(r: LocalRaster, pad: GradedPad): LocalRaster {
   if (!touched) throw Error('The pad does not intersect known terrain cells.')
   return { ...r, name: pad.name.slice(0, 200) || 'Graded pad', values }
 }
-const xml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!)
 export function terrainAscii(r: LocalRaster): string {
   if (Math.abs(r.pixelSize[0] + r.pixelSize[1]) > 1e-8)
     throw Error('ESRI ASCII requires square cells; use LandXML for this grid.')
@@ -498,5 +587,5 @@ export function terrainSurfaceLandXml(r: LocalRaster, retained?: TerrainPreparat
           if (t.every((i) => r.values[i] !== null)) faces.push(`<F>${t.map((i) => i + 1).join(' ')}</F>`)
       }
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2"><Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units><CoordinateSystem epsgCode="${r.epsg}" name="EPSG:${r.epsg}"/><!-- Vertical reference: ${xml(r.verticalReference)}; ${r.sha256}. Null cells are omitted; no extrapolation. --><Surfaces><Surface name="${xml(r.name)}"><Definition surfType="TIN"><Pnts>${points.join('')}</Pnts><Faces>${faces.join('')}</Faces></Definition></Surface></Surfaces></LandXML>`
+  return `<?xml version="1.0" encoding="UTF-8"?><LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2"><Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units><CoordinateSystem epsgCode="${r.epsg}" name="EPSG:${r.epsg}"/><!-- Vertical reference: ${escapeXml(r.verticalReference)}; ${r.sha256}. Null cells are omitted; no extrapolation. --><Surfaces><Surface name="${escapeXml(r.name)}"><Definition surfType="TIN"><Pnts>${points.join('')}</Pnts><Faces>${faces.join('')}</Faces></Definition></Surface></Surfaces></LandXML>`
 }

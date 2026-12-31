@@ -123,6 +123,26 @@ export const BOUNDARY_SOURCE_OPTIONS: BoundarySourceOption[] = [
   // exists. To bring one back, add its entry here.
 ]
 
+// The full browser includes named watersheds. Measurement pickers still opt
+// into the sources their calculations support.
+const NAMED_WATERSHED_SOURCE_OPTION: BoundarySourceOption = {
+  value: 'namedWatershed',
+  label: 'Named watersheds',
+  description: 'Cumulative drainage areas separated by official FWA stream order',
+  group: 'Natural / resource',
+}
+
+export const BOUNDARY_EXPLORER_SOURCE_OPTIONS = BOUNDARY_SOURCE_OPTIONS.flatMap((option) =>
+  option.value === 'watershed' ? [option, NAMED_WATERSHED_SOURCE_OPTION] : [option],
+).map((option) =>
+  option.value === 'census'
+    ? {
+        ...option,
+        description: 'BC census hierarchy and national North/South CSDs',
+      }
+    : option,
+)
+
 export const STUDY_AREA_LEVEL_LABELS: Record<StudyAreaLevelWithDb, string> = {
   healthAuthority: 'Health Authority',
   hsda: 'HSDA',
@@ -139,7 +159,7 @@ export const STUDY_AREA_LEVEL_LABELS: Record<StudyAreaLevelWithDb, string> = {
   fsa: 'FSA (3 characters, 2021)',
   ct: 'Census Tract',
   da: 'Dissemination Area',
-  bcDaSimplified: 'BC-wide DA chunks',
+  bcDaSimplified: 'Dissemination Area (all BC)',
   db: 'Dissemination Block',
   communityPolygon: 'Community polygons',
   elementarySchoolCatchment: 'Elementary School Catchment',
@@ -208,7 +228,7 @@ export const ECONOMIC_REGION_BOUNDARY_LEVEL_OPTIONS: BoundaryLevelOption<Economi
 ]
 
 export const CENSUS_BOUNDARY_LEVEL_OPTIONS: BoundaryLevelOption<CensusBoundaryLevel>[] = [
-  ...createStudyAreaLevelOptions(['cd', 'csd', 'northSouthCsd', 'ct', 'da', 'db'] as const),
+  ...createStudyAreaLevelOptions(['cd', 'csd', 'northSouthCsd', 'ct', 'da', 'bcDaSimplified', 'db'] as const),
 ]
 
 export const COMMUNITY_BOUNDARY_LEVEL_OPTIONS: BoundaryLevelOption<CommunityBoundaryLevel>[] = [

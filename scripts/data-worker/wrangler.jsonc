@@ -1,0 +1,20 @@
+{
+  "name": "pgmaps-data",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "data.map.ahmad.sh/*", "zone_name": "ahmad.sh" }],
+  "r2_buckets": [{ "binding": "MAPS", "bucket_name": "maps" }],
+  "durable_objects": {
+    "bindings": [{ "name": "READ_BUDGET", "class_name": "ReadBudget" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ReadBudget"] }],
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["pgmaps-alerts@ahmadjalil.com"] }],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.01,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  }
+}

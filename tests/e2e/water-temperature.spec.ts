@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { choose } from './styled-select'
+import { graphs, openFigure } from './figure-menu'
 
 test.use({ serviceWorkers: 'block' })
 const stations = ['A', 'B', 'C', 'D', 'E'].map((id, index) => ({
@@ -21,15 +25,40 @@ const observations = Array.from({ length: 90 }, (_, index) => ({
   airtemp_c: index % 25,
 }))
 
-async function prepare(page: Page) {
+const boundary = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { boundaryCode: '8886' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-126, 53],
+            [-124.9, 53],
+            [-124.9, 54.5],
+            [-126, 54.5],
+            [-126, 53],
+          ],
+        ],
+      },
+    },
+  ],
+}
+
+async function prepare(page: Page, catalog = stations) {
+  await page.route('**/data/boundaries/BCFWA/named_watersheds_stream_order_8_50m.geojson.gz', (route) =>
+    route.fulfill({ json: boundary }),
+  )
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.route('**/__dev_water_temp/stations.json', (route) => route.fulfill({ json: stations }))
-  await page.route('**/__dev_water_temp/config.json', (route) =>
+  await page.route('https://nhgwatertemp.unbc.ca/data/stations.json', (route) => route.fulfill({ json: catalog }))
+  await page.route('https://nhgwatertemp.unbc.ca/data/config.json', (route) =>
     route.fulfill({ json: { last_updated: '2025-07-16', daymet_last_year: 2023 } }),
   )
-  await page.route('**/__dev_water_temp/data/*.json', (route) => route.fulfill({ json: observations }))
+  await page.route('https://nhgwatertemp.unbc.ca/data/data/*.json', (route) => route.fulfill({ json: observations }))
   await page.goto('/dev/water-temperature')
   await expect(page.getByRole('heading', { name: 'Nechako water temperature' })).toBeVisible()
 }
@@ -38,6 +67,24 @@ async function selectStation(page: Page, code: string) {
   await page.getByRole('button', { name: 'Browse stations', exact: true }).click()
   await page.getByRole('button', { name: `Select station ${code}`, exact: true }).click()
   await page.getByRole('button', { name: 'Close station browser', exact: true }).click()
+  await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none')
+}
+
+async function expectYAxisClear(region: Locator, title: string) {
+  const area = region.locator('.water-chart-area')
+  const label = area.getByText(title, { exact: true })
+  const ticks = area.locator('[data-axis-tick="left"]')
+  await expect(label).toBeVisible()
+  await expect(ticks.first()).toBeVisible()
+  const bounds = (await area.boundingBox())!
+  const box = (await label.boundingBox())!
+  const tickLeft = await ticks.evaluateAll((nodes) =>
+    Math.min(...nodes.map((node) => node.getBoundingClientRect().left)),
+  )
+  expect(box.y).toBeGreaterThanOrEqual(bounds.y - 1)
+  expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1)
+  expect(box.x).toBeGreaterThanOrEqual(bounds.x - 1)
+  expect(box.x + box.width).toBeLessThanOrEqual(tickLeft - 2)
 }
 
 async function dragZoom(page: Page, region: Locator) {
@@ -70,7 +117,10 @@ test('map and station list share selection, with a four-station limit and stable
   })
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
-    if (message.type() === 'error' || message.type() === 'warning') errors.push(message.text())
+    const browserGpuDiagnostic =
+      message.text().startsWith('[.WebGL-') && message.text().includes('GPU stall due to ReadPixels')
+    if (!browserGpuDiagnostic && (message.type() === 'error' || message.type() === 'warning'))
+      errors.push(message.text())
   })
   await prepare(page)
   await expect(page.getByRole('region', { name: 'Station browser', exact: true })).toHaveCSS('overflow-y', 'visible')
@@ -85,7 +135,7 @@ test('map and station list share selection, with a four-station limit and stable
   )
   await expect(page.getByRole('button', { name: 'Map station B', exact: true }).locator('circle')).toHaveAttribute(
     'stroke',
-    '#808080',
+    '#1b9e77',
   )
   await expect(page.getByTestId('range-summary')).toContainText('90 water observations')
   await expect(page.getByRole('button', { name: 'Map station A', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -165,8 +215,8 @@ test('date range links charts and CSV, and aggregation and seasonality controls 
   await page.getByRole('button', { name: 'Monthly', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Monthly', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Seasonal', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Season starts', exact: true }).selectOption('11')
-  await page.getByRole('combobox', { name: 'Season ends', exact: true }).selectOption('2')
+  await choose(page.getByRole('combobox', { name: 'Season starts', exact: true }), '11')
+  await choose(page.getByRole('combobox', { name: 'Season ends', exact: true }), '2')
   await page.getByRole('button', { name: 'Daily', exact: true }).click()
   await page.getByRole('button', { name: 'Browse stations', exact: true }).click()
   await page.getByLabel('Search stations', { exact: true }).fill('River B')
@@ -186,28 +236,19 @@ test('edge tooltips stay inside charts and years hover emphasizes one original y
       airtemp_c: year === 2022 ? 10 : 20,
     })),
   )
-  await page.route('**/__dev_water_temp/data/A.json', (route) => route.fulfill({ json: years }))
+  await page.route('https://nhgwatertemp.unbc.ca/data/data/A.json', (route) => route.fulfill({ json: years }))
   await selectStation(page, 'A')
   await expect(page.getByTestId('range-summary')).toContainText('730 water observations')
   const timeline = page.getByRole('region', { name: 'Water temperature over time', exact: true })
-  await expect(timeline.locator('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')).toHaveText([
-    '0',
-    '5',
-    '10',
-    '15',
-  ])
-  await expect(timeline.locator('.recharts-label')).toContainText('Water °C')
+  await expect(timeline.locator('[data-axis-tick="left"]')).toHaveText(['0', '5', '10', '15'])
+  await expectYAxisClear(timeline, 'Water °C')
   for (const fraction of [0.01, 0.99]) {
-    await inspectCurve(
-      page,
-      timeline.locator('.recharts-line-curve:not(.recharts-brush .recharts-line-curve)').first(),
-      fraction,
-    )
-    const tooltip = timeline.locator('.recharts-default-tooltip')
+    await inspectCurve(page, timeline.locator('svg[role="img"] [data-graphkit="line"]').first(), fraction)
+    const tooltip = timeline.locator('[role="tooltip"]')
     await expect(tooltip).toBeVisible()
     await expect(tooltip).toContainText('A')
     const card = await tooltip.boundingBox()
-    const chart = await timeline.locator('.recharts-wrapper').first().boundingBox()
+    const chart = await timeline.locator('[data-graphkit="timeline"]').first().boundingBox()
     expect(card!.x).toBeGreaterThanOrEqual(chart!.x - 1)
     expect(card!.x + card!.width).toBeLessThanOrEqual(chart!.x + chart!.width + 1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -218,7 +259,7 @@ test('edge tooltips stay inside charts and years hover emphasizes one original y
     'true',
   )
   await season.getByRole('button', { name: 'Years', exact: true }).click()
-  const curves = season.locator('.recharts-line-curve')
+  const curves = season.locator('[data-graphkit="line"]')
   await expect(curves).toHaveCount(2)
   for (const index of [0, 1]) {
     await inspectCurve(page, curves.nth(index), index === 0 ? 0.02 : 0.98)
@@ -242,7 +283,7 @@ test('failed observations retry, mobile controls fit, and selection survives res
   await page.setViewportSize({ width: 390, height: 844 })
   await prepare(page)
   let attempts = 0
-  await page.route('**/__dev_water_temp/data/A.json', (route) => {
+  await page.route('https://nhgwatertemp.unbc.ca/data/data/A.json', (route) => {
     attempts += 1
     return attempts === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: observations })
   })
@@ -268,7 +309,7 @@ test('dragging the navigator filters downstream plots and scatter zoom resets', 
   await prepare(page)
   await selectStation(page, 'A')
   await expect(page.getByTestId('range-summary')).toContainText('90 water observations')
-  const handle = page.locator('.recharts-brush-traveller').first()
+  const handle = page.locator('[data-graphkit="navigator"] [role="slider"]').first()
   await handle.scrollIntoViewIfNeeded()
   const box = await handle.boundingBox()
   expect(box).not.toBeNull()
@@ -301,7 +342,8 @@ test('reference dashboard shows simultaneous graphs, collapses stations, and kee
     const box = await region.boundingBox()
     expect(box!.y).toBeGreaterThanOrEqual(0)
     expect(box!.y + box!.height).toBeLessThanOrEqual(721)
-    await expect(region.locator('.recharts-wrapper')).toBeVisible()
+    await expect(region.locator('[data-graphkit="timeline"], [data-graphkit="xy"]')).toBeVisible()
+    await expectYAxisClear(region, title === 'Seasonality' ? '°C' : 'Water °C')
     if (title !== 'Water temperature over time') {
       const plot = await region.getByTestId('xy-plot').boundingBox()
       expect(plot!.height).toBeGreaterThan(150)
@@ -361,12 +403,18 @@ test('reference dashboard shows simultaneous graphs, collapses stations, and kee
   await expect(page.getByRole('button', { name: 'Browse stations', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Fullscreen Station map', exact: true }).click()
-  await expect(page.getByTestId('station-map')).toHaveAttribute('data-fullscreen', 'true')
-  const mapBox = await page.getByTestId('station-map').boundingBox()
+  await expect(page.getByRole('region', { name: 'Station map', exact: true })).toHaveAttribute(
+    'data-fullscreen',
+    'true',
+  )
+  const mapBox = await page.getByRole('region', { name: 'Station map', exact: true }).boundingBox()
   expect(mapBox!.height).toBeGreaterThanOrEqual(719)
   expect(mapBox!.width).toBeGreaterThanOrEqual(1279)
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('station-map')).not.toHaveAttribute('data-fullscreen', 'true')
+  await expect(page.getByRole('region', { name: 'Station map', exact: true })).not.toHaveAttribute(
+    'data-fullscreen',
+    'true',
+  )
   await expect(page.getByTestId('range-summary')).toContainText('180 water observations')
   await page.setViewportSize({ width: 1024, height: 720 })
   await selectStation(page, 'C')
@@ -418,7 +466,7 @@ test('scatter renders raw observations on canvas with precise point tooltips and
   const scatter = page.getByRole('region', { name: 'Air vs. water', exact: true })
   const canvas = scatter.getByTestId('scatter-points')
   await expect(canvas).toBeVisible()
-  await expect(scatter.locator('.recharts-scatter-symbol')).toHaveCount(0)
+  await expect(scatter.locator('[data-graphkit="scatter-canvas"]')).toHaveCount(1)
   await expect
     .poll(() =>
       canvas.evaluate((element: HTMLCanvasElement) => {
@@ -459,23 +507,26 @@ test('scatter renders raw observations on canvas with precise point tooltips and
 test('aggregate markers, period tooltips and all chart download formats retain the rendered observations', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
   await prepare(page)
   await selectStation(page, 'A')
   const timeline = page.getByRole('region', { name: 'Water temperature over time', exact: true })
   await page.getByRole('button', { name: 'Monthly', exact: true }).click()
-  const markers = timeline.locator('.recharts-line-dot:not(.recharts-brush .recharts-line-dot)')
+  const markers = timeline.locator('svg[role="img"] [data-graphkit="sample"]')
   await expect(markers).toHaveCount(3)
   await expect(markers.first()).toHaveAttribute('fill', '#e41a1c')
-  await markers.first().hover()
-  await expect(timeline.locator('.recharts-default-tooltip')).toContainText('January 2023')
-  await expect(timeline.locator('.recharts-default-tooltip')).toContainText('A')
-  await expect(timeline.locator('.recharts-label')).toContainText('Monthly mean °C')
+  // The first marker is centred on the clipping boundary. Hover the visible half.
+  const radius = Number(await markers.first().getAttribute('r'))
+  await markers.first().hover({ position: { x: radius + 1, y: radius } })
+  await expect(timeline.locator('[role="tooltip"]')).toContainText('January 2023')
+  await expect(timeline.locator('[role="tooltip"]')).toContainText('A')
+  await expectYAxisClear(timeline, 'Monthly mean °C')
   await page.getByRole('button', { name: 'Seasonal', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Season starts', exact: true }).selectOption('1')
-  await page.getByRole('combobox', { name: 'Season ends', exact: true }).selectOption('3')
+  await choose(page.getByRole('combobox', { name: 'Season starts', exact: true }), '1')
+  await choose(page.getByRole('combobox', { name: 'Season ends', exact: true }), '3')
   await expect(markers).toHaveCount(1) // A single seasonal mean must remain visible.
   await markers.first().hover()
-  await expect(timeline.locator('.recharts-default-tooltip')).toContainText('Jan 2023 – Mar 2023')
+  await expect(timeline.locator('[role="tooltip"]')).toContainText('Jan 2023 – Mar 2023')
   await page.getByRole('button', { name: 'Daily', exact: true }).click()
   await expect(markers).toHaveCount(0)
 
@@ -485,13 +536,16 @@ test('aggregate markers, period tooltips and all chart download formats retain t
       await region.getByRole('button', { name: `Fullscreen ${title}`, exact: true }).click()
       await dragZoom(page, region)
     }
-    await region.getByRole('button', { name: `Chart options ${title}`, exact: true }).click()
+    // The three dots open a popover beside the button, not a modal over the page.
+    const options = region.getByRole('button', { name: `${title} options`, exact: true })
+    await options.click()
     const dialog = page.getByRole('dialog', { name: `${title} options`, exact: true })
     await expect(dialog).toBeVisible()
-    expect(await dialog.evaluate((element) => element.closest('[data-theme]')?.getAttribute('data-theme'))).toBe(
-      await page.evaluate(() => (document.documentElement.classList.contains('dark') ? 'dark' : 'light')),
-    )
-    await expect(dialog).toContainText(title === 'Air vs. water' ? 'through 2023' : 'Drag')
+    await expect(dialog).not.toHaveAttribute('aria-modal', 'true')
+    const [button, menu] = [(await options.boundingBox())!, (await dialog.boundingBox())!]
+    expect(menu.width).toBeLessThan(320)
+    expect(Math.abs(menu.x + menu.width - (button.x + button.width))).toBeLessThan(12)
+    await expect(dialog).toContainText(title === 'Air vs. water' ? 'has no per-reading air source label' : 'Drag')
     for (const format of title === 'Air vs. water' ? ['SVG', 'PNG', 'PDF', 'JPEG'] : ['SVG', 'PNG', 'PDF']) {
       const download = page.waitForEvent('download')
       await dialog.getByRole('button', { name: `Download ${format}`, exact: true }).click()
@@ -506,11 +560,15 @@ test('aggregate markers, period tooltips and all chart download formats retain t
         const svg = bytes.toString()
         expect(svg).toContain(title)
         expect(svg).toContain('A: River A')
+        expect(svg).toContain(title === 'Seasonality' ? '>°C<' : '>Water °C<')
         expect(svg).not.toContain('Reset zoom')
         if (title === 'Air vs. water') expect(svg).toContain('data:image/png;base64,')
       } else if (format === 'PDF') {
         expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
-        expect(bytes.toString()).toContain('/Subtype /Image')
+        // Drawn as vectors with real text; only the scatter's canvas stays a picture.
+        expect(bytes.toString()).toContain('/BaseFont /Helvetica')
+        if (title === 'Air vs. water') expect(bytes.toString()).toContain('/Subtype /Image')
+        else expect(bytes.toString()).not.toContain('/Subtype /Image')
       } else if (format === 'PNG') {
         expect(bytes.subarray(1, 4).toString()).toBe('PNG')
         const redPixels = await page.evaluate(async (data) => {
@@ -531,6 +589,9 @@ test('aggregate markers, period tooltips and all chart download formats retain t
         }, bytes.toString('base64'))
         expect(redPixels, `${title} PNG must contain visible station observations`).toBeGreaterThan(20)
       } else expect(bytes.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]))
+      // A finished action closes the menu.
+      await expect(dialog).toHaveCount(0)
+      await options.click()
     }
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -548,7 +609,7 @@ test('chart loading remains visible when the station pane is collapsed', async (
   const pending = new Promise<void>((resolve) => {
     finish = resolve
   })
-  await page.route('**/__dev_water_temp/data/A.json', async (route) => {
+  await page.route('https://nhgwatertemp.unbc.ca/data/data/A.json', async (route) => {
     await pending
     await route.fulfill({ json: observations })
   })
@@ -560,4 +621,220 @@ test('chart loading remains visible when the station pane is collapsed', async (
   await expect(page.getByTestId('range-summary')).toContainText('90 water observations')
   for (const name of ['Water temperature over time', 'Seasonality', 'Air vs. water'])
     await expect(page.getByRole('region', { name, exact: true })).not.toHaveAttribute('aria-busy', 'true')
+})
+
+test('weather tab keeps source flags, requests only selected months, and exports the selection', async ({ page }) => {
+  const sample =
+    'TIMESTAMP,UTC Offset,AirT_C_Avg,AirT_C_Avg_Flag,Data_ID\n' +
+    'TS,UTC,Deg C,nan,nan\n' +
+    '2025-05-01 00:00:00,-07:00,0,P,source-a\n' +
+    '2025-05-01 00:15:00,-07:00,1.5,"C, DC",source-a\n' +
+    '2025-05-01 00:30:00,-07:00,NAN,M,source-a\n'
+  const path = '/data/weather/02FW005/2025-05.csv.gz'
+  await page.route('https://nhgwatertemp.unbc.ca/data/weather/stations.json', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '02FW005',
+          name: 'Cheslatta Lake',
+          latitude: 54,
+          longitude: -125,
+          records: 3,
+          start: '2025-05-01',
+          end: '2025-05-01',
+          offsets: ['-07:00'],
+          months: [
+            { month: '2025-04', url: '/data/weather/02FW005/2025-04.csv.gz' },
+            { month: '2025-05', url: path },
+          ],
+          fields: ['TIMESTAMP', 'UTC Offset', 'AirT_C_Avg', 'AirT_C_Avg_Flag', 'Data_ID'],
+          units: { AirT_C_Avg: 'Deg C' },
+          files: [{ name: 'original.csv', url: '/data/weather/original.csv' }],
+          metadataUrl: '/data/weather/02FW005/MetadataLog.xlsx',
+        },
+        {
+          id: '02FW007',
+          name: 'François Lake',
+          latitude: 54,
+          longitude: -124.5,
+          metadataUrl: '/data/weather/02FW007/MetadataLog.xlsx',
+        },
+      ],
+    }),
+  )
+  const months: string[] = []
+  await page.route('https://nhgwatertemp.unbc.ca/data/weather/**/*.csv.gz', (route) => {
+    months.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ contentType: 'application/gzip', body: gzipSync(sample) })
+  })
+  await prepare(page)
+  expect(months).toEqual([])
+  await page.getByRole('tab', { name: 'Weather stations' }).click()
+  await expect(page).toHaveURL(/view=weather/)
+  await expect(page.getByRole('table', { name: 'Weather observations' })).toContainText('2025-05-01 00:00:00 -07:00')
+  expect([...new Set(months)]).toEqual([path])
+  await choose(page.getByRole('combobox', { name: 'Quality codes' }), 'flagged')
+  const table = page.getByRole('table', { name: 'Weather observations' })
+  await expect(table).toContainText('C, DC')
+  await expect(table).toContainText('Missing')
+  await expect(table).not.toContainText('00:00:00')
+  // Beside the chart only the station's name shows; the rest is one hover away.
+  const about = page.getByRole('button', { name: 'About Cheslatta Lake', exact: true })
+  const tip = page.getByRole('tooltip')
+  await expect(page.getByText('Dependency caution', { exact: true })).toHaveCount(0)
+  await about.hover()
+  for (const text of ['02FW005', '2025-05-01 to 2025-05-01', '2 of 3 readings', 'Dependency caution'])
+    await expect(tip).toContainText(text)
+  await page.mouse.move(0, 0)
+  await expect(tip).toHaveCount(0)
+  // Downloads live in the pane's three-dots menu, not beside the chart.
+  await expect(page.getByRole('button', { name: 'Download selection' })).toHaveCount(0)
+  const options = page.getByRole('button', { name: 'Weather observations options', exact: true })
+  const menu = page.getByRole('dialog', { name: 'Weather observations options', exact: true })
+  await options.click()
+  await expect(menu.getByRole('button', { name: 'Original CSV', exact: true })).toBeVisible()
+  const download = page.waitForEvent('download')
+  await menu.getByRole('button', { name: 'Download selection' }).click()
+  const csv = await (await download).createReadStream()
+  const content: Buffer[] = []
+  for await (const chunk of csv!) content.push(Buffer.from(chunk))
+  expect(Buffer.concat(content).toString()).toContain('TS,UTC,Deg C,nan,nan')
+  expect(Buffer.concat(content).toString()).not.toContain('00:00:00')
+  await expect(menu).toBeHidden()
+  await openFigure(graphs(page).first(), 'Time series figure')
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const editor = page.locator('.gk-editor').first()
+  await expect(editor.getByLabel('Horizontal axis')).toHaveValue('Date (UTC-07:00)')
+  const file = page.waitForEvent('download')
+  await editor.getByRole('button', { name: 'Chart JSON' }).click()
+  const copy = JSON.parse(await readFile(await (await file).path(), 'utf8')).source
+  expect(copy.panels[0].series[0].points.map((p: { y: number | null }) => p.y)).toEqual([null, 1.5, null])
+  expect(copy.ticks[0].label).toBe('2025-05-01 00:00')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  await page.getByText('François Lake', { exact: true }).click()
+  const detail = page.getByRole('region', { name: 'Weather observations' })
+  await expect(detail.getByText('Awaiting processed data')).toBeVisible()
+  await options.click()
+  await expect(menu.getByRole('button', { name: 'Download selection' })).toHaveCount(0)
+  await page.evaluate(() => {
+    window.open = (url) => {
+      document.body.dataset.opened = String(url)
+      return null
+    }
+  })
+  await menu.getByRole('button', { name: 'Station metadata', exact: true }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-opened', /02FW007/)
+  expect([...new Set(months)]).toEqual([path])
+})
+
+test('water and weather stations share one map: its view, marker style and legend stay across tabs', async ({
+  page,
+}) => {
+  await page.route('https://nhgwatertemp.unbc.ca/data/weather/stations.json', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '02FW007',
+          name: 'François Lake',
+          latitude: 54.1,
+          longitude: -124.5,
+          metadataUrl: '/data/weather/02FW007/MetadataLog.xlsx',
+        },
+        {
+          id: '02FW008',
+          name: 'Isle Pierre',
+          latitude: 54.2,
+          longitude: -124.2,
+          metadataUrl: '/data/weather/02FW008/MetadataLog.xlsx',
+        },
+      ],
+    }),
+  )
+  await prepare(page)
+  const map = page.getByRole('region', { name: 'Station map', exact: true })
+  const canvas = map.locator('canvas.maplibregl-canvas')
+  const marker = (name: string) => page.getByRole('button', { name, exact: true })
+  const ring = (name: string) => marker(name).locator('circle')
+  const legend = map.getByRole('group', { name: 'Map legend', exact: true })
+
+  await marker('Map station A').click()
+  await expect(ring('Map station A')).toHaveAttribute('stroke', '#e41a1c')
+  // A view of the user's own, and a mark only this map instance carries.
+  await map.getByRole('button', { name: 'Zoom in', exact: true }).click()
+  await canvas.evaluate((element) => element.setAttribute('data-kept', 'yes'))
+  const box = await map.boundingBox()
+  await expect(legend).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Weather stations' }).click()
+  await expect(ring('Map weather station François Lake')).toHaveAttribute('stroke', '#e41a1c')
+  await expect(ring('Map weather station Isle Pierre')).toHaveAttribute('stroke', '#64748b')
+  await expect(ring('Map weather station Isle Pierre')).toHaveAttribute('fill-opacity', '0.25')
+  await expect(marker('Map station A')).toHaveCount(0)
+  await expect(page.locator('canvas.maplibregl-canvas')).toHaveCount(1)
+  await expect(canvas).toHaveAttribute('data-kept', 'yes')
+  await expect(legend).toBeVisible()
+  expect(await map.boundingBox()).toEqual(box)
+
+  await page.getByRole('tab', { name: 'Streamflow' }).click()
+  await expect(map).toBeHidden()
+  await page.getByRole('tab', { name: 'Water stations' }).click()
+  await expect(canvas).toHaveAttribute('data-kept', 'yes')
+  await expect(marker('Map station A')).toHaveAttribute('aria-pressed', 'true')
+  await expect(marker('Map weather station Isle Pierre')).toHaveCount(0)
+})
+
+test('streamflow compares date-aligned historical readings and switches gauges', async ({ page }) => {
+  const gaugeRequests: string[] = []
+  await page.route('https://api.weather.gc.ca/collections/hydrometric-daily-mean/items?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const gauge = params.get('STATION_NUMBER') ?? ''
+    gaugeRequests.push(gauge)
+    expect(params.get('datetime')).toBe('2024-06-01/2024-09-30')
+    return route.fulfill({
+      json: {
+        features: [
+          {
+            properties: {
+              STATION_NUMBER: gauge,
+              DATE: '2024-06-01',
+              DISCHARGE: 52,
+              DISCHARGE_SYMBOL_EN: 'Ice Conditions',
+            },
+          },
+          {
+            properties: {
+              STATION_NUMBER: gauge,
+              DATE: '2024-06-02',
+              DISCHARGE: 54,
+              DISCHARGE_SYMBOL_EN: null,
+            },
+          },
+        ],
+      },
+    })
+  })
+  await prepare(page, [
+    ...stations,
+    {
+      ...stations[0],
+      station_id: '01FW013',
+      station_code: '01FW013',
+      filename: '01FW013.json',
+      waterbody_name: 'Nechako River off Dellwood Road',
+      station_description: 'Nechako River off Dellwood Road',
+    },
+  ])
+  await page.route('https://nhgwatertemp.unbc.ca/data/data/01FW013.json', (route) =>
+    route.fulfill({ json: [{ date: '2024-06-02', temp_c: 12.5 }] }),
+  )
+  await page.getByRole('tab', { name: 'Streamflow' }).click()
+  await expect(page.getByRole('img', { name: 'Daily discharge at Vanderhoof' })).toBeVisible()
+  await expect(
+    page.getByRole('img', { name: 'Daily water temperature at Nechako River off Dellwood Road' }),
+  ).toBeVisible()
+  await expect(page.getByText('1 paired date in the applied range.')).toBeVisible()
+  await choose(page.getByRole('combobox', { name: 'Streamflow gauge' }), '08JC002')
+  await expect(page.getByRole('img', { name: 'Daily discharge at Isle Pierre' })).toBeVisible()
+  expect([...new Set(gaugeRequests)]).toEqual(['08JC001', '08JC002'])
 })

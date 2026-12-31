@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { NeuralViews } from './NeuralComparison'
 import { checkNeuralSnapshot, neuralAssignments, neuralCrop, neuralCoverage, type NeuralSnapshot } from './neuralData'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('./ComparisonMap', () => ({
   ComparisonMap: (p: {
     crop?: { id: string }
@@ -87,7 +91,7 @@ describe('matched preliminary neural results', () => {
     expect(maps()).toHaveLength(0)
     await act(async () =>
       renderer!.root
-        .findByProps({ 'aria-label': 'Neural profile rotation' })
+        .findAll((n) => typeof n.type === 'string' && n.props['aria-label'] === 'Neural profile rotation')[0]
         .props.onChange({ target: { value: '90' } }),
     )
     expect(renderer!.root.findAll((n) => n.props['data-profile']).map((n) => n.props['data-angle'])).toEqual([90, 90])

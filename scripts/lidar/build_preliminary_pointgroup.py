@@ -2,12 +2,12 @@
 """Freeze an immutable, matched snapshot of completed full-run chunks for the UI."""
 
 import argparse
-import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+from pointgroup_cache import read_tile, payload_path
 import rasterio
 from prepare_full_tile import DTYPE, atomic_json
 from pyproj import Transformer
@@ -20,7 +20,7 @@ def build(inputs, runs, dtm_path, output):
         m: {
             p.stem[5:]
             for p in (runs / m).glob("tile-*.json")
-            if p.with_suffix(".npz").exists()
+            if payload_path(p, json.loads(p.read_text())).exists()
         }
         for m in ["sat", "forainet"]
     }
@@ -48,14 +48,9 @@ def build(inputs, runs, dtm_path, output):
         data = {}
         meta = {}
         for m in done:
-            path = runs / m / f"tile-{key}.npz"
-            meta[m] = json.loads(path.with_suffix(".json").read_text())
-            if (
-                hashlib.sha256(path.read_bytes()).hexdigest()
-                != meta[m]["point_output_sha256"]
-            ):
-                raise ValueError("Checkpoint hash differs")
-            data[m] = np.load(path)
+            path = runs / m / f"tile-{key}.json"
+            meta[m] = json.loads(path.read_text())
+            data[m] = read_tile(path, meta[m])
         a, b = data["sat"], data["forainet"]
         for name in ["source_rows", "core"]:
             assert np.array_equal(a[name], b[name]), (key, name)
@@ -115,8 +110,6 @@ def build(inputs, runs, dtm_path, output):
                 },
             }
         )
-        for z in data.values():
-            z.close()
     # Cache point views spanning the observed extent and distinct behaviours.
     selected = []
     for q in [0.05, 0.25, 0.5, 0.75, 0.95]:
@@ -168,13 +161,13 @@ def build(inputs, runs, dtm_path, output):
             ]
             outputs = {}
             for m in done:
-                with np.load(runs / m / f"tile-{key}.npz") as data:
-                    core = data["core"]
-                    assert np.array_equal(data["source_rows"][core], raw["row"])
-                    outputs[m] = {
-                        "instance": data["instance"][core][indices].tolist(),
-                        "semantic": data["semantic"][core][indices].tolist(),
-                    }
+                data = read_tile(runs / m / f"tile-{key}.json")
+                core = data["core"]
+                assert np.array_equal(data["source_rows"][core], raw["row"])
+                outputs[m] = {
+                    "instance": data["instance"][core][indices].tolist(),
+                    "semantic": data["semantic"][core][indices].tolist(),
+                }
             samples.append(
                 {
                     "id": key,

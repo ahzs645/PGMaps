@@ -1,5 +1,8 @@
 import type { AirMonitor, AirQualityCorrectionModel } from '../types'
 
+export const DEFAULT_CORRECTION_MODEL: AirQualityCorrectionModel = 'epaBarkjohn'
+type MonitorReading = Pick<AirMonitor, 'pm25Recent' | 'metadata'>
+
 export interface CorrectionModelOption {
   value: AirQualityCorrectionModel
   label: string
@@ -47,23 +50,24 @@ export const CORRECTION_MODEL_OPTIONS: CorrectionModelOption[] = [
 ]
 
 function asFiniteNumber(value: unknown): number | null {
+  if (value == null || (typeof value === 'string' && !value.trim())) return null
   const numeric = typeof value === 'number' ? value : Number(value)
   return Number.isFinite(numeric) ? numeric : null
 }
 
-export function getRawPm25(monitor: AirMonitor): number | null {
+export function getRawPm25(monitor: MonitorReading): number | null {
   return asFiniteNumber(monitor.pm25Recent)
 }
 
-export function getHumidity(monitor: AirMonitor): number | null {
+export function getHumidity(monitor: MonitorReading): number | null {
   return asFiniteNumber(monitor.metadata?.humidity)
 }
 
-export function getTemperature(monitor: AirMonitor): number | null {
+export function getTemperature(monitor: MonitorReading): number | null {
   return asFiniteNumber(monitor.metadata?.temperature)
 }
 
-export function getPressure(monitor: AirMonitor): number | null {
+export function getPressure(monitor: MonitorReading): number | null {
   return asFiniteNumber(monitor.metadata?.pressure)
 }
 
@@ -89,7 +93,7 @@ function estimateUncertainty(
   return roundTenths(relative + humidityPenalty)
 }
 
-export function calculateCorrectedPm25(monitor: AirMonitor, model: AirQualityCorrectionModel): CorrectedPm25Result {
+export function calculateCorrectedPm25(monitor: MonitorReading, model: AirQualityCorrectionModel): CorrectedPm25Result {
   const rawPm25 = getRawPm25(monitor)
   const humidity = getHumidity(monitor)
   const temperature = getTemperature(monitor)

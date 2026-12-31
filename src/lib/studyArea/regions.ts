@@ -1,3 +1,6 @@
+import { BC_RFC_SNOW_BASINS_URL } from './rfc'
+import { bcDaManifest, overviewPaths, daCode } from './bcDa'
+import { regions as areaDefinitions } from '../mapApps/boundaries'
 import area from '@turf/area'
 import bbox from '@turf/bbox'
 import union from '@turf/union'
@@ -48,30 +51,30 @@ const BOUNDARY_INDEX_PATH = '/data/boundaries/BCMoH/index.json'
 // the full-detail canada-csd province chunks; north_south comes baked in.
 const CANADA_CSD_SIMPLIFIED_PATH = '/data/census/canada-csd-simplified.geojson'
 const CENSUS_FILE_BY_LEVEL: Record<CensusBoundaryLevel, string> = {
-  cd: '/data/census/prince_george_cd.geo.json',
+  cd: areaDefinitions.cd.file,
   csd: CANADA_CSD_SIMPLIFIED_PATH,
   northSouthCsd: CANADA_CSD_SIMPLIFIED_PATH,
-  ct: '/data/census/prince_george_ct.geo.json',
-  da: '/data/census/prince_george_da.geo.json',
-  db: '/data/census/prince_george_db.geo.json',
-  bcDaSimplified: '/data/census/bc-da-simplified/manifest.json',
+  ct: areaDefinitions.ct.file,
+  da: areaDefinitions.da.file,
+  db: areaDefinitions.db.file,
+  bcDaSimplified: bcDaManifest,
 }
 const CITY_FILE_BY_LEVEL: Record<CityBoundaryLevel, string> = {
-  elementarySchoolCatchment: '/data/boundaries/CityPG/elementary_school_catchments.geojson',
-  secondarySchoolCatchment: '/data/boundaries/CityPG/secondary_school_catchments.geojson',
+  elementarySchoolCatchment: areaDefinitions.elementarySchoolCatchment.file,
+  secondarySchoolCatchment: areaDefinitions.secondarySchoolCatchment.file,
 }
 // The walkability snapshot carries the exact same 31 CityPG community polygons
 // (matching OBJECTIDs/geometry) plus precomputed walkability variant scores, so the
 // community boundary source loads it directly and the plain boundary file stays as
 // a fallback. This keeps "Community polygons" and walkability metrics on one source.
 const COMMUNITY_FILE_BY_LEVEL: Record<CommunityBoundaryLevel, string> = {
-  communityPolygon: '/data/walkability/community_walkability.geojson',
+  communityPolygon: areaDefinitions.communityPolygon.file,
 }
 const COMMUNITY_FALLBACK_FILE_BY_LEVEL: Record<CommunityBoundaryLevel, string> = {
   communityPolygon: '/data/citypg/community_boundaries.geojson',
 }
 const REGIONAL_DISTRICT_FILE_BY_LEVEL: Record<RegionalDistrictBoundaryLevel, string> = {
-  regionalDistrict: '/data/boundaries/BC/regional_districts.geojson',
+  regionalDistrict: areaDefinitions.regionalDistrict.file,
 }
 const MUNICIPALITY_FILE_BY_LEVEL: Record<MunicipalityBoundaryLevel, string> = {
   municipality: '/data/boundaries/BC/municipalities.geojson',
@@ -105,8 +108,7 @@ const FIRE_ZONE_FILE_BY_LEVEL: Record<FireZoneBoundaryLevel, string> = {
   fireCentre: '/data/boundaries/BCWildfire/fire_zones.geojson',
   fireZone: '/data/boundaries/BCWildfire/fire_zones.geojson',
 }
-export const BC_RFC_ARCGIS_ROOT = 'https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services'
-export const BC_RFC_SNOW_BASINS_URL = `${BC_RFC_ARCGIS_ROOT}/Snow_Basins_Indices_View/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=true&f=geojson&resultRecordCount=1000`
+export { BC_RFC_ARCGIS_ROOT, BC_RFC_SNOW_BASINS_URL } from './rfc'
 const NR_ADMIN_FILE_BY_LEVEL: Record<NrAdminBoundaryLevel, string> = {
   nrArea: '/data/boundaries/BCNR/nr_areas.geojson',
   nrRegion: '/data/boundaries/BCNR/nr_regions.geojson',
@@ -412,15 +414,9 @@ async function loadCensusRegions(level: CensusBoundaryLevel, signal?: AbortSigna
   }
 
   if (level === 'bcDaSimplified') {
-    const manifest = await fetchJson<{
-      chunks: Array<{ path: string }>
-      levels?: Array<{ id: string; chunks: Array<{ path: string }> }>
-    }>(CENSUS_FILE_BY_LEVEL[level], signal)
-    const chunks = manifest.levels?.find((entry) => entry.id === 'overview')?.chunks ?? manifest.chunks
+    const manifest = await fetchJson<Parameters<typeof overviewPaths>[0]>(CENSUS_FILE_BY_LEVEL[level], signal)
     const collections = await Promise.all(
-      chunks.map((chunk) =>
-        fetchJson<BoundaryFeatureCollection>(`/data/census/bc-da-simplified/${chunk.path}`, signal),
-      ),
+      overviewPaths(manifest).map((path) => fetchJson<BoundaryFeatureCollection>(path, signal)),
     )
     const sortedRegions = sortRegions(
       collections.flatMap((collection) =>
@@ -430,7 +426,7 @@ async function loadCensusRegions(level: CensusBoundaryLevel, signal?: AbortSigna
             if (!feature) return null
 
             const properties = (feature.properties ?? {}) as Record<string, unknown>
-            const code = String(properties.boundaryCode ?? properties.DAUID ?? properties.id ?? '').trim()
+            const code = daCode(properties)
             if (!code) return null
 
             const displayName =

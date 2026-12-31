@@ -1,0 +1,21 @@
+{
+  "id": "city-of-west-kelowna",
+  "name": "City of West Kelowna",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.westkelownacity.ca/media/4gontwge/communications-and-engagement-strategic-plan-2026.pdf",
+  "sourceDate": "2026-06",
+  "retrieved": "2026-12-22",
+  "note": "From the Communications and Engagement Strategic Plan (June 2026); the About West Kelowna web page says the City “is gathered on the traditional territory of the syilx/Okanagan people”.",
+  "statement": "The City of West Kelowna is situated on the traditional territory of the syilx Okanagan People. We recognize and honour these lands where we live, work, play and connect.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["syilx Okanagan"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.82775,
+      "longitude": -119.62387,
+      "acknowledges": ["syilx Okanagan"]
+    }
+  ]
+}

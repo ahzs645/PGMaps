@@ -1,0 +1,149 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "Areas, sources and settings in a tabbed ribbon, as in road design; each step's settings open beside the map and the estimates.",
+    "icon": "ribbon",
+    "preset": "map-results",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "quickAccess": ["export"],
+      "label": "Timber volume ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Area",
+      "groups": [
+        {
+          "label": "File",
+          "sections": [
+            {
+              "label": "Timber volume",
+              "items": ["projectInfo"]
+            },
+            {
+              "label": "Import",
+              "primary": "importFiles",
+              "items": ["importFiles"]
+            },
+            {
+              "label": "Save",
+              "primary": "export",
+              "items": ["export"]
+            }
+          ]
+        },
+        {
+          "label": "Area",
+          "editor": "area",
+          "editorTitle": "Step 1 · Area",
+          "sections": [
+            {
+              "label": "Settings",
+              "primary": "area",
+              "items": ["area"]
+            },
+            {
+              "label": "Areas",
+              "rows": 2,
+              "items": ["importFiles", "drawArea", "clearAreas"]
+            },
+            {
+              "label": "Current",
+              "items": ["areaPicker"]
+            },
+            {
+              "label": "Map",
+              "items": ["fitArea"]
+            }
+          ]
+        },
+        {
+          "label": "Sources",
+          "editor": "sources",
+          "editorTitle": "Step 2 · Sources",
+          "sections": [
+            {
+              "label": "Settings",
+              "primary": "sources",
+              "items": ["sources"]
+            },
+            {
+              "label": "Bring a source",
+              "items": ["importFiles"]
+            }
+          ]
+        },
+        {
+          "label": "Settings",
+          "editor": "settings",
+          "editorTitle": "Step 3 · Inventory settings",
+          "sections": [
+            {
+              "label": "Settings",
+              "primary": "settings",
+              "items": ["settings"]
+            },
+            {
+              "label": "Utilization",
+              "items": ["utilizationPicker"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Map",
+              "rows": 2,
+              "items": ["heatMap", "fitArea"]
+            },
+            {
+              "label": "Layout",
+              "items": ["presets", "controls"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "Choose an area, see what can estimate its volume, and compare the estimates in the sidebar beside the map.",
+    "icon": "panels",
+    "preset": "map-results",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "headerTools": [
+      "controls",
+      "areaPicker",
+      "presets",
+      "importFiles",
+      "heatMap",
+      "export",
+      "interfaceSwitch",
+      "fullscreen"
+    ]
+  }
+]

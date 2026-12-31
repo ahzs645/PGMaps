@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeBoundarySearchText, searchBoundaryCatalog, type BoundarySearchRecord } from './searchIndex'
+import {
+  createBoundarySearch,
+  normalizeBoundarySearchText,
+  searchBoundaryCatalog,
+  type BoundarySearchRecord,
+} from './searchIndex'
 
 const records: BoundarySearchRecord[] = [
   {
@@ -122,5 +127,36 @@ describe('boundary search index', () => {
   it('can require an exact field value', () => {
     const matches = searchBoundaryCatalog(records, 'Nechako', { match: 'exact' })
     expect(matches.map(({ record }) => record.name)).toEqual(['Nechako'])
+  })
+})
+
+describe('createBoundarySearch', () => {
+  const search = createBoundarySearch(records)
+
+  it('gives one page, with the layers and the number of every match', () => {
+    const all = searchBoundaryCatalog(records, 'nechako')
+    const first = search.page('nechako', {}, 0, 1)
+    expect(first).toMatchObject({ total: all.length, page: 0, pageCount: all.length, items: [all[0]] })
+    expect(first.layers).toHaveLength(new Set(all.map(({ record }) => `${record.source}:${record.level}`)).size)
+    expect(search.page('nechako', {}, 1, 1).items).toEqual([all[1]])
+  })
+
+  it('keeps to the last page when asked past it', () => {
+    expect(search.page('nechako', {}, 99, 20)).toMatchObject({ page: 0, pageCount: 1 })
+    expect(search.page('nowhere at all', {}, 3, 20)).toMatchObject({ total: 0, page: 0, items: [] })
+  })
+
+  it('searches again when only the filters change', () => {
+    expect(search.page('nechako', { source: 'census' }, 0, 20).total).toBeLessThan(
+      search.page('nechako', {}, 0, 20).total,
+    )
+  })
+
+  it('gives every match for selecting them all, and each kind of area once', () => {
+    expect(search.targets('nechako', {}).map(({ id }) => id)).toEqual(
+      searchBoundaryCatalog(records, 'nechako').map(({ record }) => record.id),
+    )
+    expect(search.targets('nechako', {})[0]).not.toHaveProperty('searchText')
+    expect(search.facets).toHaveLength(new Set(records.map(({ source, level }) => `${source}:${level}`)).size)
   })
 })

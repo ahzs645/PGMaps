@@ -7,8 +7,16 @@
  * `readGeoFile` touches `File`.
  */
 
-export const GEO_FILE_ACCEPT = '.geojson,.json,.zip,.kml,.csv'
-export const GEO_FILE_FORMATS = 'GeoJSON, zipped shapefile, KML or CSV with latitude/longitude columns'
+import { unzipSync } from 'fflate'
+import { inspectLocalZip } from './boundedZip'
+import { parseXml, attributes, child, children, parts, value, type Xml } from './earth/xml'
+import { groupShapefileParts, SHAPEFILE_PARTS_ACCEPT, shapefileLayerProblem } from './shapefileParts'
+
+export const GEO_FILE_ACCEPT = `.geojson,.json,.zip,.kml,.kmz,.csv,${SHAPEFILE_PARTS_ACCEPT}`
+export const GEO_FILE_FORMATS =
+  'GeoJSON, a shapefile (zipped, or its .shp, .dbf and .prj), KML, KMZ or CSV with latitude/longitude columns'
+/** The extensions `readGeoFile` reads on their own. */
+const READABLE = /\.(geojson|json|zip|kml|kmz|csv)$/i
 
 export interface ImportedCollection {
   /** File name without its extension, as a layer name. */
@@ -183,92 +191,71 @@ export function parseCsvText(text: string): { collection: GeoJSON.FeatureCollect
   return { collection: { type: 'FeatureCollection', features }, skipped }
 }
 
-function decodeXml(text: string): string {
-  return text
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&')
-    .trim()
-}
-
-function tagContent(source: string, tag: string): string | null {
-  const match = new RegExp(`<(?:\\w+:)?${tag}\\b[^>]*>([\\s\\S]*?)</(?:\\w+:)?${tag}>`, 'i').exec(source)
-  return match ? match[1] : null
-}
-
-function allTags(source: string, tag: string): string[] {
-  return [...source.matchAll(new RegExp(`<(?:\\w+:)?${tag}\\b[^>]*>([\\s\\S]*?)</(?:\\w+:)?${tag}>`, 'gi'))].map(
-    (match) => match[1],
-  )
-}
-
-function kmlCoordinates(text: string): Array<[number, number]> {
-  return text
-    .trim()
-    .split(/\s+/)
-    .map((tuple) => tuple.split(',').map(Number))
-    .filter((parts) => parts.length >= 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1]))
-    .map(([lon, lat]) => [lon, lat])
-}
-
-function kmlGeometries(placemark: string): GeoJSON.Geometry[] {
-  const geometries: GeoJSON.Geometry[] = []
-  for (const point of allTags(placemark, 'Point')) {
-    const [coordinate] = kmlCoordinates(tagContent(point, 'coordinates') ?? '')
-    if (coordinate) geometries.push({ type: 'Point', coordinates: coordinate })
-  }
-  for (const line of allTags(placemark, 'LineString')) {
-    const coordinates = kmlCoordinates(tagContent(line, 'coordinates') ?? '')
-    if (coordinates.length >= 2) geometries.push({ type: 'LineString', coordinates })
-  }
-  for (const polygon of allTags(placemark, 'Polygon')) {
-    const outer = kmlCoordinates(tagContent(tagContent(polygon, 'outerBoundaryIs') ?? '', 'coordinates') ?? '')
-    if (outer.length < 4) continue
-    const holes = allTags(polygon, 'innerBoundaryIs')
-      .map((inner) => kmlCoordinates(tagContent(inner, 'coordinates') ?? ''))
-      .filter((ring) => ring.length >= 4)
-    geometries.push({ type: 'Polygon', coordinates: [outer, ...holes] })
-  }
-  return geometries
-}
-
-/** Placemarks with their name, description and ExtendedData as properties. */
+/** Vector conversion only. Count non-vector features too so imagery cannot disappear silently. */
 export function parseKmlText(text: string): { collection: GeoJSON.FeatureCollection; skipped: number } {
   const features: GeoJSON.Feature[] = []
   let skipped = 0
-  for (const placemark of allTags(text, 'Placemark')) {
-    const properties: Record<string, unknown> = {}
-    const name = tagContent(placemark, 'name')
-    if (name != null) properties.name = decodeXml(name)
-    const description = tagContent(placemark, 'description')
-    if (description != null)
-      properties.description = decodeXml(description)
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-    for (const match of placemark.matchAll(/<Data\b[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/Data>/gi)) {
-      properties[match[1]] = decodeXml(tagContent(match[2], 'value') ?? '')
+  function walk(parent: Xml, path: string[], time: Record<string, string>) {
+    for (const el of children(parent)) {
+      const name = value(el, 'name')
+      const stamp = value(child(el, 'TimeStamp'), 'when'),
+        span = child(el, 'TimeSpan')
+      const when = stamp ? { timestamp: stamp } : span ? { begin: value(span, 'begin'), end: value(span, 'end') } : time
+      if (el.localName === 'Folder' || el.localName === 'Document') {
+        walk(el, el.localName === 'Folder' && name ? [...path, name] : path, when)
+      } else if (el.localName === 'Placemark') {
+        const properties: Record<string, unknown> = {
+          ...when,
+          ...(path.length ? { folder: path.join(' / ') } : {}),
+          ...attributes(el),
+        }
+        if (name) properties.name = name
+        const description = value(el, 'description')
+        if (description)
+          properties.description = description
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+        const { result, invalid } = parts(el, true)
+        skipped += invalid || (result.length ? 0 : 1)
+        for (const { geometry } of result) {
+          // Preserve the existing two-dimensional convention for zero-height points.
+          if (geometry.type === 'Point' && geometry.coordinates[2] === 0) geometry.coordinates.pop()
+          features.push({ type: 'Feature', geometry, properties })
+        }
+      } else if (['GroundOverlay', 'ScreenOverlay', 'PhotoOverlay', 'NetworkLink', 'Tour'].includes(el.localName!))
+        skipped++
     }
-    for (const match of placemark.matchAll(/<SimpleData\b[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/SimpleData>/gi)) {
-      properties[match[1]] = decodeXml(match[2])
-    }
-    const geometries = kmlGeometries(placemark)
-    if (geometries.length === 0) {
-      skipped += 1
-      continue
-    }
-    const geometry: GeoJSON.Geometry =
-      geometries.length === 1 ? geometries[0] : { type: 'GeometryCollection', geometries }
-    features.push({ type: 'Feature', geometry, properties })
   }
-  // Multi-geometry placemarks become one feature per part.
+  try {
+    walk(parseXml(text), [], {})
+  } catch (e) {
+    throw new GeoFileImportError(e instanceof Error ? e.message : 'Invalid KML.')
+  }
+  if (!features.length)
+    throw new GeoFileImportError(
+      'No placemarks with geometry were found in this KML. Open it in the mission workbench Earth panel to view overlays and links.',
+    )
   const result = toFeatureCollection({ type: 'FeatureCollection', features })
-  if (result.collection.features.length === 0)
-    throw new GeoFileImportError('No placemarks with geometry were found in this KML.')
   return { collection: result.collection, skipped: skipped + result.skipped }
+}
+
+/**
+ * The KML inside a KMZ: its `doc.kml`, else the first `.kml` at the shallowest level, as Google Earth
+ * reads one. Pictures and other files in the archive are not read.
+ */
+export function kmlFromKmz(bytes: Uint8Array): string {
+  let entries: Record<string, Uint8Array>
+  try {
+    inspectLocalZip(bytes, { maxFileBytes: 32 * 1024 * 1024 })
+    entries = unzipSync(bytes, { filter: (file) => /\.kml$/i.test(file.name) })
+  } catch {
+    throw new GeoFileImportError('This KMZ could not be unzipped.')
+  }
+  const names = Object.keys(entries).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))
+  const name = names.find((n) => /(^|\/)doc\.kml$/i.test(n)) ?? names[0]
+  if (!name) throw new GeoFileImportError('This KMZ holds no KML file.')
+  return new TextDecoder().decode(entries[name])
 }
 
 /**
@@ -294,6 +281,70 @@ export async function readGeoFile(file: File): Promise<ImportedCollection> {
   if (lowerName.endsWith('.geojson') || lowerName.endsWith('.json'))
     return { name, ...parseGeoJsonText(await file.text()) }
   if (lowerName.endsWith('.kml')) return { name, ...parseKmlText(await file.text()) }
+  if (lowerName.endsWith('.kmz')) return { name, ...parseKmlText(kmlFromKmz(new Uint8Array(await file.arrayBuffer()))) }
   if (lowerName.endsWith('.csv')) return { name, ...parseCsvText(await file.text()) }
+  if (/\.(shp|dbf|prj|cpg|shx)$/i.test(lowerName))
+    throw new GeoFileImportError(
+      `${file.name} is one part of a shapefile. Add its .shp, .dbf and .prj together (or the whole folder), or zip them.`,
+    )
   throw new GeoFileImportError(`${file.name} is not a supported format. Use ${GEO_FILE_FORMATS}.`)
+}
+
+export interface ReadGeoFiles {
+  /** One a file or shapefile layer that read, in the order given. */
+  collections: ImportedCollection[]
+  /** `name: reason` for each file or layer that did not. */
+  failures: string[]
+  /** ArcGIS's index, metadata and lock files beside a shapefile, passed over by name. */
+  passedOver: string[]
+  /** Files that are not a vector format (a LAZ, a GeoTIFF), for the caller to use or name. */
+  unread: File[]
+}
+
+/**
+ * Reads files picked or dropped together, a folder's contents included: a loose shapefile's .shp,
+ * .dbf, .prj and .cpg are joined into one layer by name (`shapefileParts.ts`) and reprojected from
+ * its .prj, ArcGIS's .shx, .sbn, .sbx, .shp.xml and lock files are passed over, and every other
+ * readable file is read on its own. A layer missing its .shp or .prj fails with that reason.
+ */
+export async function readGeoFiles(files: readonly File[]): Promise<ReadGeoFiles> {
+  const { layers, extras, others } = groupShapefileParts(files, (file) => file.webkitRelativePath || file.name)
+  const result: ReadGeoFiles = { collections: [], failures: [], passedOver: extras.map((f) => f.name), unread: [] }
+  for (const layer of layers) {
+    const problem = shapefileLayerProblem(layer)
+    if (problem || !layer.shp || !layer.prj) {
+      result.failures.push(problem ?? `${layer.name}: a shapefile part is missing.`)
+      continue
+    }
+    try {
+      const shp = (await import('shpjs')).default
+      const parsed = await shp({
+        shp: await layer.shp.arrayBuffer(),
+        dbf: layer.dbf ? await layer.dbf.arrayBuffer() : undefined,
+        prj: await layer.prj.text(),
+        cpg: layer.cpg ? await layer.cpg.text() : undefined,
+      })
+      const read = toFeatureCollection(parsed)
+      if (!read.collection.features.length) throw new GeoFileImportError('The shapefile has no features with geometry.')
+      result.collections.push({ name: baseName(layer.shp.name), ...read })
+    } catch (error) {
+      result.failures.push(
+        `${layer.shp.name}: ${error instanceof GeoFileImportError ? error.message : 'could not be read as a shapefile.'}`,
+      )
+    }
+  }
+  for (const file of others) {
+    if (!READABLE.test(file.name)) {
+      result.unread.push(file)
+      continue
+    }
+    try {
+      result.collections.push(await readGeoFile(file))
+    } catch (error) {
+      result.failures.push(
+        `${file.name}: ${error instanceof GeoFileImportError ? error.message : 'could not be read.'}`,
+      )
+    }
+  }
+  return result
 }

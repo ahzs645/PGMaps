@@ -1,11 +1,22 @@
 import { readFileSync } from 'node:fs'
 import { act, create } from 'react-test-renderer'
 import { MemoryRouter } from 'react-router-dom'
+import { RegistryContext } from '@effect/atom-react'
 import { describe, expect, it, vi } from 'vitest'
+import { testRegistry } from '@/lib/state/testing'
 import { StatGroup } from '@/components/ui/stat-group'
 import { VriVolumeWorkspace } from './VriVolumeWorkspace'
 import type { VriVolumeData } from './vri'
 import type { AnalysisSummary } from '../types'
+// Radix's menu needs a DOM; the double is a plain <select> with the same props.
+vi.mock('@/components/ui/styled-select', async (actual) => ({
+  ...(await actual<typeof import('@/components/ui/styled-select')>()),
+  StyledSelect: (await import('@/components/ui/styledSelectTestDouble')).StyledSelectTestDouble,
+}))
+vi.mock('@/components/layout/MapSectionLayout', () => import('@/pages/dev-lidar/testing/mapSectionLayoutStub'))
+vi.mock('@/components/interfaces/RibbonTaskPane', async (importOriginal) =>
+  (await import('@/pages/dev-lidar/testing/ribbonPaneColumnsStub')).ribbonPaneColumnsStub(importOriginal),
+)
 const download = vi.hoisted(() => vi.fn())
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
 vi.mock('@/lib/download', () => ({ downloadText: download }))
@@ -16,6 +27,8 @@ vi.mock('../comparisons/ComparisonMap', () => ({
 }))
 const data: VriVolumeData = JSON.parse(readFileSync(new URL('./vri.generated.json', import.meta.url), 'utf8'))
 const summary = { source_sha256: data.source_sha256 } as AnalysisSummary
+/** The page's reads take `fetch` from the tool's registry: here, the stubbed global. */
+const withReads = () => testRegistry({ fetch: (url, init) => fetch(url, init) })
 describe('VRI estimates through the interface', () => {
   it('shows the baseline, switches rules, retains missing data and exports the selected scenario', async () => {
     vi.stubGlobal(
@@ -26,9 +39,11 @@ describe('VRI estimates through the interface', () => {
     try {
       await act(async () => {
         renderer = create(
-          <MemoryRouter>
-            <VriVolumeWorkspace summary={summary} basemap="none" />
-          </MemoryRouter>,
+          <RegistryContext.Provider value={withReads()}>
+            <MemoryRouter>
+              <VriVolumeWorkspace summary={summary} basemap="none" />
+            </MemoryRouter>
+          </RegistryContext.Provider>,
         )
       })
       const root = () => renderer!.root,
@@ -95,13 +110,16 @@ describe('VRI estimates through the interface', () => {
     try {
       await act(async () => {
         renderer = create(
-          <MemoryRouter>
-            <VriVolumeWorkspace summary={{ source_sha256: 'different' } as AnalysisSummary} basemap="none" />
-          </MemoryRouter>,
+          <RegistryContext.Provider value={withReads()}>
+            <MemoryRouter>
+              <VriVolumeWorkspace summary={{ source_sha256: 'different' } as AnalysisSummary} basemap="none" />
+            </MemoryRouter>
+          </RegistryContext.Provider>,
         )
       })
       expect(renderer!.root.findAllByProps({ 'aria-label': 'BC VRI volume map' })).toHaveLength(0)
-      expect(renderer!.root.findByProps({ role: 'status' }).children.join('')).toContain('source mismatch')
+      expect(renderer!.root.findAllByProps({ role: 'alert' })).toHaveLength(1)
+      expect(JSON.stringify(renderer!.toJSON())).toContain('source mismatch')
       await act(async () => renderer!.unmount())
     } finally {
       vi.unstubAllGlobals()

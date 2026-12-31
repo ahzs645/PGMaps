@@ -1,19 +1,24 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
+import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { writeClipboardText, copyTextWithSelection } from '@/hooks/useClipboardText'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { TreePine } from 'lucide-react'
+import { Layers } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { MapSidebarShell, InlineAlert } from '@/components/ui/map-panels'
 import { Button } from '@/components/ui/button'
 import { StepMarker, type StepStatus } from '@/components/ui/step-section'
 import { TabBar } from '@/components/ui/tab-bar'
 import { downloadBlob } from '@/lib/download'
+import { formatNumber } from '@/lib/format'
 import { useWebMCPTools, type WebMCPTool } from '@/lib/webmcp'
 import { AvastMap, type MapView } from './dev-avast/AvastMap'
 import { InputsPanel } from './dev-avast/InputsPanel'
 import { ResultsPanel } from './dev-avast/ResultsPanel'
 import { SettingsPanel } from './dev-avast/SettingsPanel'
 import { VriWhatIfPanel, whatIfRows, type WhatIfRow } from './dev-avast/VriWhatIfPanel'
-import { useVriFill } from './dev-avast/useVriFill'
 import {
   DEFAULT_VRI_RULES,
   describeVriRules,
@@ -28,14 +33,48 @@ import { guessProjectName } from './dev-avast/inputs'
 import { datasetName, geodatabaseLayers } from './dev-avast/outputs'
 import { albersBoxToLngLat, multiPolygonToLngLat } from './dev-avast/projection'
 import { DEFAULT_SETTINGS, summarize } from './dev-avast/report'
-import { useAvastInputs, useCandidates } from './dev-avast/useAvastInputs'
-import { runSignature, useAvastRun } from './dev-avast/useAvastRun'
+import { runSignature } from './dev-avast/state/run'
+import { avastBindings, useAvastInputs, useAvastRun, useCandidates, useVriFill } from './dev-avast/state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { blockRowsTsv, exportBlockRows } from './dev-avast/workbookRows'
-import type { AvastSettings, BBox, GeometrySettings, MultiPolygonCoords } from './dev-avast/types'
+import type { AvastSettings, BBox, CandidateSummary, GeometrySettings, MultiPolygonCoords } from './dev-avast/types'
 
 type Tab = 'inputs' | 'settings' | 'results' | 'vri'
 const SETTINGS_KEY = 'pgmaps:avast-volume:settings'
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+/** The fuchsia of the block outlines on the map. */
+const BLOCK_COLOR = '#d946ef'
+
+const wholeNumber = (value: number) => formatNumber(value, { maximumFractionDigits: 0 })
+const oneDecimal = (value: number) => formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** Reads the run's results as computed. Duplicates and excluded areas stay on the map, so `Totals` says which count. */
+const BLOCK_COLUMNS = [
+  textColumn<CandidateSummary>('id', 'Block ID', (row) => row.id || '(no Block ID)'),
+  textColumn<CandidateSummary>('operatingArea', 'Operating area', (row) => row.operatingArea),
+  numberColumn<CandidateSummary>('grossHa', 'Merch area (ha)', (row) => row.grossHa, { format: oneDecimal }),
+  numberColumn<CandidateSummary>('coveredHa', 'AVAST area (ha)', (row) => row.avastCoveredHa, { format: oneDecimal }),
+  numberColumn<CandidateSummary>('coveragePct', 'AVAST coverage (%)', (row) => row.avastCoveragePct, {
+    format: oneDecimal,
+    width: 150,
+  }),
+  numberColumn<CandidateSummary>('avastDensity', 'AVAST density (m³/ha)', (row) => row.weightedAvastM3ha, {
+    format: oneDecimal,
+    width: 160,
+  }),
+  numberColumn<CandidateSummary>('preferredVph', 'Preferred (m³/ha)', (row) => row.preferredVph, {
+    format: oneDecimal,
+    width: 140,
+  }),
+  numberColumn<CandidateSummary>('volume', 'Volume (m³)', (row) => row.reportedVolume, { format: wholeNumber }),
+  textColumn<CandidateSummary>('volumeSource', 'Volume source', (row) => row.volumeSource),
+  textColumn<CandidateSummary>(
+    'totals',
+    'Totals',
+    (row) => (row.excluded ? 'Excluded' : row.duplicate ? 'Duplicate' : 'Counted'),
+    { width: 110 },
+  ),
+]
 
 function loadSettings(): AvastSettings {
   try {
@@ -100,8 +139,17 @@ const unionBox = (boxes: BBox[]): BBox | null =>
     : null
 
 export default function DevAvastVolume() {
+  return (
+    <ToolState initialValues={avastBindings}>
+      <AvastVolumePage />
+    </ToolState>
+  )
+}
+
+function AvastVolumePage() {
   const inputs = useAvastInputs()
-  const candidateState = useCandidates(inputs.entries, inputs.datasets)
+  useBlockImport((file) => void inputs.addFiles('candidates', [{ file, path: file.name }]))
+  const candidateState = useCandidates()
   const { candidates } = candidateState
   const [settings, setSettings] = useState<AvastSettings>(loadSettings)
   const [tab, setTab] = useState<Tab>('inputs')
@@ -115,13 +163,7 @@ export default function DevAvastVolume() {
   const vri = useVriFill()
   const [vriRules, setVriRules] = useState<VriRules>(DEFAULT_VRI_RULES)
 
-  useEffect(() => {
-    const previous = document.title
-    document.title = 'AVAST volume · PGMaps Dev'
-    return () => {
-      document.title = previous
-    }
-  }, [])
+  useDocumentTitle('AVAST volume · PGMaps')
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
@@ -346,6 +388,45 @@ export default function DevAvastVolume() {
     if (next) focusKeys(flaggedKeys)
   }
 
+  const candidateBoxes = useMemo(
+    () => new Map(candidates.map((candidate) => [candidate.key, albersBoxToLngLat(candidate.bbox)])),
+    [candidates],
+  )
+  const tableSources = useMemo(
+    () =>
+      summary
+        ? [
+            defineTableSource<CandidateSummary>({
+              id: 'blocks',
+              label: 'Computed blocks',
+              color: BLOCK_COLOR,
+              shape: 'fill',
+              rows: summary.candidates,
+              columns: BLOCK_COLUMNS,
+              getRowId: (row) => row.key,
+              getRowCenter: (row) => {
+                const box = candidateBoxes.get(row.key)
+                return box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : null
+              },
+              getRowBounds: (row) => candidateBoxes.get(row.key) ?? null,
+            }),
+          ]
+        : [],
+    [candidateBoxes, summary],
+  )
+  // Picking a row reads like picking from the results list: it zooms to the block.
+  const table = useMapTable({
+    sources: tableSources,
+    inlineButton: true,
+    selectedRowId: selectedKey,
+    onSelectRow: (row: CandidateSummary) => {
+      setSelectedKey(row.key)
+      focusKeys([row.key])
+      setTab('results')
+    },
+    flyOnSelect: false,
+  })
+
   const canRun = !candidates.length
     ? candidateState.loading
       ? 'Reading candidate blocks…'
@@ -524,7 +605,9 @@ export default function DevAvastVolume() {
     <MapSidebarShell
       title="AVAST volume"
       subtitle="Planning volume for candidate blocks"
-      icon={TreePine}
+      icon={Layers}
+      back={<ForestryBackLink />}
+      density="compact"
       className={MAP_SIDEBAR_CLASS}
     >
       <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-2 pt-1 backdrop-blur">
@@ -547,7 +630,7 @@ export default function DevAvastVolume() {
           ).map(([value, label, step]) => ({
             value,
             label,
-            marker: <StepMarker step={step} status={statuses[value]} className="h-5 w-5 text-[11px]" />,
+            marker: <StepMarker step={step} status={statuses[value]} className="h-5 w-5 text-2xs" />,
             ...(value === 'vri' && { ariaLabel: 'Step 4, optional: fill AVAST gaps with VRI' }),
           }))}
           getTabProps={(option) => ({ 'data-avast-tab': option.value })}
@@ -692,8 +775,10 @@ export default function DevAvastVolume() {
       mobilePeekSubtitle={
         run.status === 'running' ? `${run.done} of ${run.total} blocks` : `${candidates.length} candidate blocks`
       }
+      table={table}
     >
       <AvastMap
+        table={table}
         candidates={candidates.length ? candidateFc : EMPTY}
         pieces={pieceFc}
         slope={slopeFc}

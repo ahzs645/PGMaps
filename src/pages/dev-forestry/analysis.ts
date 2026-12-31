@@ -9,9 +9,16 @@ import { reviewLandformDesign } from './landformDesign'
 import { traceSightlineProfile } from './sightlineProfile'
 import { buildCanopyGrid, type CanopyStand, type CanopySource } from './canopy'
 import { assessmentMaskSampler, parseMasks } from './assessmentMasks'
-import { parseRasters, rasterSampler } from './localRaster'
-import { demResolutionMeters, lngLatToMercator, mercatorToLngLat, type Bounds, type ElevationSource } from './terrain'
+import { parseRasters, rasterSampler } from '@/lib/forestry/terrain/localRaster'
+import {
+  demResolutionMeters,
+  lngLatToMercator,
+  mercatorToLngLat,
+  type Bounds,
+  type ElevationSource,
+} from '@/lib/forestry/terrain/terrain'
 import { activeLandform, alterationWeight, canonicalInput, unionContributions } from './integrity'
+import { greenUpReading } from './greenUp'
 import {
   DEFAULT_SIGHTLINE_OPTIONS,
   haversineMeters,
@@ -20,6 +27,7 @@ import {
   polygonBounds,
   pointInPolygon,
   polygonGridSamples,
+  preparePolygons,
   sampleAlongLine,
   spacingForSampleBudget,
   terrainNormal,
@@ -35,6 +43,7 @@ import {
 /** Fewest landform-grid cells a proposed opening may cover and still have its share of the landform measured. */
 export const MIN_LEDGER_CELLS_PER_PROPOSAL = 8
 import { VIEWING_ZONES, vegHeightForSlope, viewingZoneFor } from './vqo'
+import { standingPoint } from './viewpointStand'
 import type {
   AlterationBreakdown,
   AnalysisInput,
@@ -43,11 +52,19 @@ import type {
   TargetRole,
   TargetVisibility,
   InventoryEvidence,
+  RunGap,
 } from './types'
 export const MAX_TOTAL_SIGHTLINES = 250_000
+/** The largest sample points per polygon the run accepts from Simulation settings (its input's maximum). */
+export const MAX_SAMPLE_BUDGET = 20_000
 export type TerrainInfo = { tileCount: number; missingTileCount: number; resolutionMeters: number }
 export type AnalysisContext = {
   vegetation?: InventoryEvidence
+  /**
+   * VRI non-vegetated ground (BCLCS level 1 `N`: rock, water, ice) from the same read as the treed
+   * ground: what the perspective denominator leaves out by default.
+   */
+  nonVegetatedGround?: PolygonGeometry[]
   inspection?: { targetId: string; sampleIndex: number; stationIndex: number }
 }
 export type PreparedTarget = {
@@ -63,6 +80,22 @@ export type PreparedTarget = {
   siteDisturbance: boolean
   /** A partial cut: seen and sampled, but not counted as cleared ground (its Table 6 equivalent is added later). */
   partialCut?: boolean
+  /**
+   * How much the sightline ceiling (`MAX_TOTAL_SIGHTLINES`) widened this polygon's spacing, where it did. While it
+   * binds, a larger sample budget is coarsened straight back, so the run must not advise raising it.
+   */
+  sightlineCapCoarsening?: number
+}
+/** The finest grid spacing the terrain supports: no budget samples a polygon closer than this. */
+function minimumSpacingMeters(input: AnalysisInput, stations: CorridorStation[]) {
+  return Math.max(5, demResolutionMeters(stations[0]?.lat ?? 0, input.settings.demZoom) * 0.75)
+}
+function capCoarsened(target: PreparedTarget, factor: number): PreparedTarget {
+  return {
+    ...target,
+    spacingMeters: target.spacingMeters * factor,
+    sightlineCapCoarsening: (target.sightlineCapCoarsening ?? 1) * factor,
+  }
 }
 function validate(input: AnalysisInput) {
   canonicalInput(input)
@@ -78,15 +111,23 @@ function validate(input: AnalysisInput) {
     'greenUpAgeYears',
   ] as const)
     if (!(input.settings[key] > 0)) throw new Error(`${key} must be positive.`)
+  const stationsAt = input.settings.stationsAt
+  if (stationsAt !== undefined && stationsAt !== 'eye' && stationsAt !== 'pullout')
+    throw new Error('Choose where a viewpoint stood at puts its stations.')
   if (input.settings.sampleBudget > 100_000 || input.targets.length > 3000)
     throw new Error('This scenario exceeds the browser analysis limits. Split it into smaller assessments.')
   if (new Set(input.targets.map((t) => t.id)).size !== input.targets.length)
     throw new Error('Duplicate target IDs. Re-import the scene before analysis.')
+  const eye = input.viewpoint.eyeElevationMeters
+  if (eye !== undefined && !(Math.abs(eye) < 10_000)) throw new Error('The surveyed eye elevation is not a height.')
+  const height = input.viewpoint.eyeHeightMeters
+  if (height !== undefined && !(height > 0 && height < 10_000))
+    throw new Error("The stand's eye height is not a height above the ground.")
   for (const point of input.viewpoint.coordinates)
     if (point.length !== 2 || Math.abs(point[0]) > 180 || Math.abs(point[1]) > 85)
       throw new Error('The viewpoint must use WGS84 longitude and latitude.')
   for (const target of input.targets)
-    for (const value of [target.clearcutPercent, target.recoveryPercent])
+    for (const value of [target.clearcutPercent, target.recoveryPercent, target.fieldGreenUp?.greenedUpPercent])
       if (value != null && (value < 0 || value > 100))
         throw new Error('Clearcut and recovery percentages must be in [0, 100].')
 }
@@ -95,11 +136,17 @@ export function buildStations(input: AnalysisInput): CorridorStation[] {
   if (!coordinates.length) return []
   if (input.viewpoint.mode === 'spot' || coordinates.length === 1)
     return [{ lng: coordinates[0][0], lat: coordinates[0][1], distanceAlongMeters: 0 }]
+  // Calculation 2: a pullout stood at is assessed from where the eye stands, as the handbook
+  // assesses from the viewpoint; calculation 1 (absent) keeps the pullout's own two ends.
+  if (input.settings.stationsAt === 'eye') {
+    const eye = standingPoint(input.viewpoint)
+    if (eye) return [{ lng: eye.lng, lat: eye.lat, distanceAlongMeters: 0 }]
+  }
   return sampleAlongLine(coordinates, Math.max(10, input.settings.stationSpacingMeters))
 }
 export function prepareTargets(input: AnalysisInput, stations: CorridorStation[]): PreparedTarget[] {
   const landform = activeLandform(input.targets, input.activeLandformId)
-  const minimum = Math.max(5, demResolutionMeters(stations[0]?.lat ?? 0, input.settings.demZoom) * 0.75)
+  const minimum = minimumSpacingMeters(input, stations)
   let targets = input.targets
     .filter((t) => t.role !== 'landscape' || t.id === landform?.id)
     .map((target): PreparedTarget => {
@@ -144,7 +191,7 @@ export function prepareTargets(input: AnalysisInput, stations: CorridorStation[]
     const total = group.reduce((sum, t) => sum + cost(t), 0),
       allowance = Math.max(1, remaining - floor)
     const coarsen = total > allowance ? Math.sqrt(total / allowance) : 1
-    targets = targets.map((t) => (tier(t) === current ? { ...t, spacingMeters: t.spacingMeters * coarsen } : t))
+    if (coarsen > 1) targets = targets.map((t) => (tier(t) === current ? capCoarsened(t, coarsen) : t))
     remaining -= targets.filter((t) => tier(t) === current).reduce((sum, t) => sum + cost(t), 0)
   }
   return targets
@@ -192,8 +239,74 @@ type Pass = {
   surface: GroundPoint[]
   matrix: Uint8Array
   any: Uint8Array
+  bareEarth: Uint8Array
   distance: Float64Array
   visibleArea: Float64Array
+}
+/** How many under-resolved alterations the gap names before it counts the rest. */
+const NAMED_UNDER_RESOLVED = 3
+function namedList(names: string[]): string {
+  const shown = names.slice(0, NAMED_UNDER_RESOLVED),
+    more = names.length - shown.length
+  if (more > 0) return `${shown.join(', ')} and ${more} more`
+  return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : (shown[0] ?? '')
+}
+const hectares = (squareMeters: number) =>
+  (squareMeters / 10_000).toFixed(squareMeters >= 100_000 ? 0 : 1).replace(/\.0$/, '')
+/**
+ * What the `under-resolved` gap tells the reviewer: which alterations, and the one change that would resolve them.
+ * The landform's ledger has about `sampleBudget` cells, so an alteration with area A inside a landform of area L
+ * gets about budget × A / L of them; the advice is worked from A inside the landform, never the alteration's whole
+ * area, and never suggests a budget the sightline ceiling, the terrain's finest spacing or the setting's maximum
+ * would undo.
+ */
+function underResolvedText(
+  input: AnalysisInput,
+  stations: CorridorStation[],
+  land: Pass,
+  flagged: Pass[],
+  insideArea: (pass: Pass) => number,
+  prepared: PreparedTarget[],
+): string {
+  const names = flagged.map((p) => p.target.name),
+    one = flagged.length === 1
+  const head = `${one ? `An alteration (${namedList(names)}) covers` : `${flagged.length} alterations (${namedList(names)}) cover`} fewer than ${MIN_LEDGER_CELLS_PER_PROPOSAL} cells of the landform's shared grid, so ${one ? 'its' : 'their'} share would move in whole-cell steps.`
+  const tail = 'before exporting numerical fields.'
+  const inRange = prepared.filter((t) => t.inRange)
+  const atLimit = (reached: boolean) =>
+    `${head} The run ${reached ? 'reached' : 'would reach'} its limit of ${MAX_TOTAL_SIGHTLINES.toLocaleString('en-CA')} sightlines with ${inRange.length.toLocaleString('en-CA')} polygons in range of the viewpoint${stations.length > 1 ? ` across ${stations.length} stations` : ''}, ${reached ? "so it coarsened the landform's grid and more sample points per polygon would be coarsened straight back" : 'and would coarsen the grid straight back'}. Remove the polygons that are not part of the assessment, or delineate a tighter landform, ${tail}`
+  if ((land.target.sightlineCapCoarsening ?? 1) > 1) return atLimit(true)
+  const minimum = minimumSpacingMeters(input, stations),
+    budget = input.settings.sampleBudget
+  const finest = `${head} The landform's grid is already at the finest spacing the terrain supports (about ${Math.round(minimum)} m), so more sample points per polygon would not refine it. Choose a finer terrain zoom (Simulation settings), or delineate a tighter landform, ${tail}`
+  if (Math.sqrt(land.target.areaMeters / budget) <= minimum) return finest
+  const sized = flagged.map((pass) => ({ pass, inside: Math.max(1, insideArea(pass)) }))
+  const smallest = sized.reduce((a, b) => (b.inside < a.inside ? b : a))
+  const name = smallest.pass.target.name,
+    whole = smallest.pass.target.areaMeters
+  const clipped =
+    smallest.inside < whole * 0.9
+      ? ` Only about ${hectares(smallest.inside)} ha of ${name}'s ${hectares(whole)} ha lies in the landform.`
+      : ''
+  let needed = Math.ceil((land.target.areaMeters * MIN_LEDGER_CELLS_PER_PROPOSAL * 1.3) / smallest.inside / 500) * 500
+  // The estimate is a mean; an alteration still short of cells at or under it is thin, so ask for more than now.
+  if (needed <= budget) needed = Math.ceil((budget * 2) / 500) * 500
+  if (needed > MAX_SAMPLE_BUDGET)
+    return `${head}${clipped} Resolving ${name} would take about ${needed.toLocaleString('en-CA')} sample points per polygon, past the setting's ${MAX_SAMPLE_BUDGET.toLocaleString('en-CA')} maximum. Delineate a tighter landform, or remove ${name} if it is not part of the assessment, ${tail}`
+  if (Math.sqrt(land.target.areaMeters / needed) < minimum) return finest
+  // The sightlines the first tier (the landform and the blocks) would take at that budget, with every other polygon
+  // in range at one sample: past the ceiling, the grid would be coarsened straight back.
+  const cost =
+    inRange.reduce(
+      (n, t) =>
+        n +
+        (t.role === 'harvested'
+          ? 1
+          : Math.max(1, t.areaMeters / Math.max(minimum, Math.sqrt(t.areaMeters / needed)) ** 2)),
+      0,
+    ) * stations.length
+  if (cost > MAX_TOTAL_SIGHTLINES) return atLimit(false)
+  return `${head}${clipped} Raise the sample points per polygon to about ${needed.toLocaleString('en-CA')} (Simulation settings), or delineate a tighter landform, ${tail}`
 }
 export function computeAnalysis(
   source: ElevationSource,
@@ -209,7 +322,24 @@ export function computeAnalysis(
   const inputSignature = canonicalInput(input),
     stations = buildStations(input)
   if (!stations.length) throw new Error('Place a viewpoint before running an analysis.')
-  const stationPoints = stations.map((s) => ({ ...s, groundElevationMeters: source.elevationAt(s.lng, s.lat) }))
+  // The eye height every station of this viewpoint stands at: the stand's own (a view's height above
+  // the ground) where it has one, else the scene's. Every sightline, solid angle, profile and the
+  // result's settings read this one figure, so a sheet's camera and its sightline figure agree.
+  const eyeHeightMeters = input.viewpoint.eyeHeightMeters ?? input.settings.observerHeightMeters
+  // A surveyed eye elevation stands every station's eye there: its ground becomes the surveyed
+  // elevation less the eye height, so every sightline, solid angle and profile reads the same eye,
+  // and the terrain model's own ground is kept beside it for the summary.
+  const surveyedEye = input.viewpoint.eyeElevationMeters
+  const stationPoints = stations.map((s) => {
+    const ground = source.elevationAt(s.lng, s.lat)
+    return surveyedEye === undefined
+      ? { ...s, groundElevationMeters: ground }
+      : {
+          ...s,
+          groundElevationMeters: surveyedEye - eyeHeightMeters,
+          terrainGroundElevationMeters: ground,
+        }
+  })
   let prepared = prepareTargets(input, stations)
   let grids: GridSample[][] = []
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -219,39 +349,49 @@ export function computeAnalysis(
     const actual = grids.reduce((n, grid, i) => n + (prepared[i].inRange ? grid.length * stations.length : 0), 0)
     if (actual <= MAX_TOTAL_SIGHTLINES) break
     if (attempt === 7) throw new Error('The geometry cannot fit the sightline budget. Use fewer polygons or stations.')
-    prepared = prepared.map((t) => ({
-      ...t,
-      spacingMeters: t.spacingMeters * Math.sqrt(actual / MAX_TOTAL_SIGHTLINES) * 1.05,
-    }))
+    const factor = Math.sqrt(actual / MAX_TOTAL_SIGHTLINES) * 1.05
+    prepared = prepared.map((t) => capCoarsened(t, factor))
   }
   const bounds = analysisBounds(input, stations)
   // Partial-opening fractions do not locate leave patches. Do not silently clear their entire canopy.
   const masks = input.masks ?? [],
     maskAt = assessmentMaskSampler(masks)
   const localCanopy = input.localRasters?.find((r) => r.kind === 'canopy')
-  const cleared = prepared
-    .filter((t) => (t.role === 'block' && !t.partialCut) || (t.role === 'harvested' && t.alterationWeight >= 1))
-    .map((t) => bounded(t.geometry))
+  const cleared = preparePolygons(
+    prepared
+      .filter((t) => (t.role === 'block' && !t.partialCut) || (t.role === 'harvested' && t.alterationWeight >= 1))
+      .map((t) => t.geometry),
+  )
   const inventoryCanopy =
     input.settings.screeningEnabled && canopyStands.length && bounds
       ? buildCanopyGrid(canopyStands, bounds, [], { minCrownClosurePercent: input.settings.minCrownClosurePercent })
       : null
   const baseCanopy: CanopySource | null =
     input.settings.screeningEnabled && localCanopy ? rasterSampler(localCanopy) : inventoryCanopy
+  // VRI stands run over roads, beaches and shores, so the timber right round the eye is cleared:
+  // without it, 20 of 44 study views saw no landform at all (docs/forestry-visual-quality.md).
+  const nearEye = eyeClearing(
+    stations,
+    input.settings.screeningEnabled ? (input.settings.screeningEyeClearingMeters ?? 50) : 0,
+  )
   const canopy: CanopySource | null = baseCanopy
     ? {
+        // Called at every step of every sightline. Every test below only ever clears timber to 0, so
+        // ground the stand leaves bare is answered before them, and the eye's clearing before the masks.
         heightAtMercator(x, y) {
+          const height = baseCanopy.heightAtMercator(x, y)
+          if (height === 0 || nearEye(x, y)) return 0
           const [lng, lat] = mercatorToLngLat(x, y),
             m = maskAt(lng, lat)
           if (m.excludeGreen) return 0
-          if (!m.retained && !m.excludeAlteration && cleared.some((contains) => contains({ lng, lat }))) return 0
-          return baseCanopy.heightAtMercator(x, y)
+          if (!m.retained && !m.excludeAlteration && cleared.contains(lng, lat)) return 0
+          return height
         },
       }
     : null
   const options = {
     ...DEFAULT_SIGHTLINE_OPTIONS,
-    observerHeightMeters: input.settings.observerHeightMeters,
+    observerHeightMeters: eyeHeightMeters,
     targetOffsetMeters: input.settings.targetOffsetMeters,
     maxDistanceMeters: input.settings.maxViewDistanceMeters,
     stepMeters: Math.max(5, terrain.resolutionMeters * 0.9),
@@ -282,6 +422,7 @@ export function computeAnalysis(
     })
     const matrix = new Uint8Array(grid.length * stations.length),
       any = new Uint8Array(grid.length),
+      bareEarth = new Uint8Array(grid.length),
       distance = new Float64Array(grid.length).fill(-1),
       visibleArea = new Float64Array(stations.length)
     if (target.inRange)
@@ -294,8 +435,11 @@ export function computeAnalysis(
             target.role === 'landscape' ? { ...options, targetOffsetMeters: 0 } : options,
             canopy ?? undefined,
           )
-          const code = sight.status === 'unknown' ? 2 : sight.visible ? 1 : 0
+          // 3: hidden only by standing timber (the bare ground is in line of sight). Readers that know only 1 and 2
+          // read it as hidden, as before.
+          const code = sight.status === 'unknown' ? 2 : sight.visible ? 1 : sight.occludedBy === 'canopy' ? 3 : 0
           matrix[s * grid.length + p] = code
+          if (code === 1 || sight.occludedBy === 'canopy') bareEarth[p] = 1
           if (code === 1) {
             any[p] = 1
             visibleArea[s] += areas[p]
@@ -311,7 +455,7 @@ export function computeAnalysis(
           onProgress({ phase: 'sightlines', completed, total })
         }
       }
-    return { target, grid, samples, surface, normals, areas, matrix, any, distance, visibleArea }
+    return { target, grid, samples, surface, normals, areas, matrix, any, bareEarth, distance, visibleArea }
   })
   onProgress?.({ phase: 'sightlines', completed: total, total })
   const land = passes.find((p) => p.target.role === 'landscape')
@@ -326,6 +470,9 @@ export function computeAnalysis(
     .filter((t) => t.siteDisturbance && t.alterationWeight > 0)
     .map((t) => ({ contains: bounded(t.geometry), id: t.id }))
   const treed = forestedGround.map(bounded)
+  const nonVegetated = (context.nonVegetatedGround ?? []).map(bounded)
+  const perspectiveRule = input.settings.perspectiveDenominator ?? 'non-vegetated-out'
+  const privateOut = input.settings.privateLandOutOfDenominator === true
   // Supplied forest alterations, including access roads, remain in the assessable
   // land base after clearing. The operator must exclude natural non-forest ground.
   const historicForest = prepared.filter((t) => t.role !== 'landscape').map((t) => bounded(t.geometry))
@@ -350,19 +497,27 @@ export function computeAnalysis(
       const disturbance =
         mask.excludeAlteration || mask.excludeGreen || mask.retained ? [] : roads.filter((o) => o.contains(sample))
       for (const item of [...existing, ...proposed, ...disturbance]) hits.set(item.id, (hits.get(item.id) ?? 0) + 1)
+      // In the landform at all: natural non-green ground never is, private land only while it counts.
+      const assessable = !mask.excludeGreen && !(privateOut && mask.privateLand)
+      const kept = (onBasis: () => boolean) =>
+        assessable &&
+        (!verifiedGreen ||
+          input.settings.greenAreaConfirmed ||
+          (mask.forceGreen && !(privateOut && mask.privateLand)) ||
+          onBasis() ||
+          historicForest.some((contains) => contains(sample)))
+      const green = kept(() => treed.some((contains) => contains(sample)))
       return {
         ...unionContributions(
           existing.map((o) => o.weight),
           proposed.length > 0,
           disturbance.length > 0,
         ),
-        green:
-          !mask.excludeGreen &&
-          (!verifiedGreen ||
-            input.settings.greenAreaConfirmed ||
-            mask.forceGreen ||
-            treed.some((contains) => contains(sample)) ||
-            historicForest.some((contains) => contains(sample))),
+        // The planimetric figure's 1998 "green (forested)" portion.
+        green,
+        // The perspective figure's: net of non-vegetated ground by default, or the same as `green`.
+        perspectiveGreen:
+          perspectiveRule === 'non-treed-out' ? green : kept(() => !nonVegetated.some((contains) => contains(sample))),
       }
     }) ?? []
   let greenArea = 0
@@ -386,7 +541,7 @@ export function computeAnalysis(
       missing = false
     const sum = zero()
     ledger.forEach((cell, i) => {
-      if (!cell.green) return
+      if (!cell.perspectiveGreen) return
       const visible = land.matrix[s * ledger.length + i]
       if (visible === 2) {
         missing = true
@@ -397,12 +552,7 @@ export function computeAnalysis(
         missing = true
         return
       }
-      const angle = apparentSolidAngle(
-        { ...station, eyeHeightMeters: input.settings.observerHeightMeters },
-        land.surface[i],
-        land.areas[i],
-        land.normals[i],
-      )
+      const angle = apparentSolidAngle({ ...station, eyeHeightMeters }, land.surface[i], land.areas[i], land.normals[i])
       denominator += angle
       sum.existing += angle * cell.existing
       sum.proposed += angle * cell.proposed
@@ -479,12 +629,7 @@ export function computeAnalysis(
       }
       if (pass.any[i] === 2) unknownArea += area
       for (let s = 0; s < stations.length; s++) {
-        const angle = apparentSolidAngle(
-          { ...stationPoints[s], eyeHeightMeters: input.settings.observerHeightMeters },
-          pass.surface[i],
-          area,
-          normal,
-        )
+        const angle = apparentSolidAngle({ ...stationPoints[s], eyeHeightMeters }, pass.surface[i], area, normal)
         totalAngles[s] += angle
         if (pass.matrix[s * n + i] === 1) {
           angles[s] += angle
@@ -498,6 +643,7 @@ export function computeAnalysis(
       positions,
       elevations,
       anyVisible: pass.any,
+      anyBareEarthVisible: pass.bareEarth,
       visibleByStation: pass.matrix,
       visibleDistances: pass.distance,
       sampleCount: n,
@@ -569,39 +715,89 @@ export function computeAnalysis(
     !containsBounds(input.harvestInventory.bounds, polygonBounds(land.target.geometry))
   )
     existingInventory = 'partial'
-  if (input.settings.existingDisturbanceConfirmed) existingInventory = 'scenario-only'
-  const existingReady = input.settings.existingDisturbanceConfirmed === true || existingInventory === 'complete'
+  // The source's coverage and the reviewer's assumption are kept apart: ticking the assumption over a complete read
+  // leaves the read complete, so the outputs can say which of the two the figure rests on (`runExistingBasis`).
+  const existingAssumed = input.settings.existingDisturbanceConfirmed === true
+  const existingReady = existingAssumed || existingInventory === 'complete'
   const warnings: string[] = []
-  if (!verifiedGreen)
-    warnings.push(
-      'Green-area coverage is unverified. Whole-landform ratios are provisional and are not inserted into the FS1252 numerical fields.',
-    )
-  if (!existingReady)
-    warnings.push(
-      'Existing disturbance coverage has not been confirmed. A missing inventory is not zero existing alteration.',
-    )
-  if (unknownSightlines || unknownStationCount)
-    warnings.push(
-      'Some terrain/surface sightlines are unknown. Unknown is not screened or visible; no complete worst-case result can be asserted.',
-    )
-  if (terrain.missingTileCount) warnings.push(`${terrain.missingTileCount} DEM tiles did not load.`)
-  if (underResolvedTargetIds.length) {
-    // Points the landform needs for the smallest under-resolved proposal to
-    // cover the minimum number of cells: its area over the landform's.
-    const smallest = Math.min(
-      ...passes
-        .filter((p) => underResolvedTargetIds.includes(p.target.id))
-        .map((p) => Math.max(1, p.target.areaMeters)),
-    )
-    const needed = land
-      ? Math.ceil((land.target.areaMeters * MIN_LEDGER_CELLS_PER_PROPOSAL * 1.3) / smallest / 500) * 500
-      : null
-    warnings.push(
-      `An alteration covers fewer than ${MIN_LEDGER_CELLS_PER_PROPOSAL} cells of the landform's shared grid, so its share would move in whole-cell steps. Raise the sample points per polygon${needed ? ` to about ${needed.toLocaleString('en-CA')}` : ''} (Simulation settings), or delineate a tighter landform, before exporting numerical fields.`,
-    )
+  // Why the figures are withheld, each with the part of the page that supplies it (`runFigures.ts`).
+  const gaps: RunGap[] = []
+  if (!land)
+    gaps.push({
+      id: 'no-landform',
+      text: 'No active landform: choose or draw the landform the run is measured against.',
+      editor: 'landform',
+    })
+  if (!verifiedGreen) {
+    const text =
+      'Green-area coverage is unverified. Whole-landform ratios are provisional and are not inserted into the FS1252 numerical fields.'
+    warnings.push(text)
+    gaps.push({ id: 'green-area', text, editor: 'run' })
   }
-  if (input.settings.screeningEnabled && (!canopy || (!localCanopy && vegetation !== 'complete')))
-    warnings.push('Requested vegetation screening is incomplete; the numerical assessment is provisional.')
+  if (!existingReady) {
+    const text =
+      'Existing disturbance coverage has not been confirmed. A missing inventory is not zero existing alteration.'
+    warnings.push(text)
+    gaps.push({
+      id: 'existing-disturbance',
+      text:
+        existingInventory === 'partial'
+          ? 'Existing disturbance coverage has not been confirmed: the harvest inventory read does not cover the whole landform. Look up existing openings again, or confirm the included features.'
+          : existingInventory === 'unavailable'
+            ? 'Existing disturbance coverage has not been confirmed: the harvest inventory could not be read. Look up existing openings again, or confirm the included features.'
+            : 'Existing disturbance coverage has not been confirmed: look up existing openings, or confirm the included features. A missing inventory is not zero existing alteration.',
+      editor: 'run',
+      action: 'lookup-inventory',
+    })
+  }
+  if (unknownSightlines || unknownStationCount) {
+    const text =
+      'Some terrain/surface sightlines are unknown. Unknown is not screened or visible; no complete worst-case result can be asserted.'
+    warnings.push(text)
+    if (unknownStationCount) gaps.push({ id: 'unknown-sightlines', text, editor: 'run' })
+  }
+  if (terrain.missingTileCount) warnings.push(`${terrain.missingTileCount} DEM tiles did not load.`)
+  // A surveyed eye under the terrain model's ground starts every sightline inside that ground, so the run sees
+  // nothing (Marblehead VP4: a lake-level eye on a shore the 12 m model reads 3-12 m higher), while the road view's
+  // camera, inside the terrain mesh, looks through it.
+  const buriedEye =
+    surveyedEye === undefined
+      ? 0
+      : Math.max(
+          0,
+          ...stationPoints.map(
+            (s) => ('terrainGroundElevationMeters' in s ? s.terrainGroundElevationMeters : -Infinity) - surveyedEye,
+          ),
+        )
+  if (buriedEye > 0)
+    warnings.push(
+      `The surveyed eye elevation (${surveyedEye!.toFixed(1)} m) is up to ${buriedEye.toFixed(1)} m below the terrain model's ground at the viewpoint, so its sightlines start inside that ground and what they hide is the model, not the view. Check the elevation, or stand the eye on the model's ground.`,
+    )
+  if (underResolvedTargetIds.length && land) {
+    const text = underResolvedText(
+      input,
+      stations,
+      land,
+      passes.filter((p) => underResolvedTargetIds.includes(p.target.id)),
+      // The area of an alteration that counts in the landform's ledger, from the alteration's own samples: a block
+      // that only clips the landform's edge has far less there than its whole area.
+      (p) =>
+        p.samples.reduce((sum, sample, i) => {
+          const m = maskAt(sample.lng, sample.lat)
+          return inLand(sample) && !m.excludeGreen && !m.excludeAlteration && !(p.target.role === 'block' && m.retained)
+            ? sum + p.areas[i]
+            : sum
+        }, 0),
+      prepared,
+    )
+    warnings.push(text)
+    gaps.push({ id: 'under-resolved', text, editor: 'run' })
+  }
+  if (input.settings.screeningEnabled && (!canopy || (!localCanopy && vegetation !== 'complete'))) {
+    const text = 'Requested vegetation screening is incomplete; the numerical assessment is provisional.'
+    warnings.push(text)
+    gaps.push({ id: 'screening-incomplete', text, editor: 'run' })
+  }
   const missedMasks = land
     ? masks.filter((m) => {
         const overlap = intersect(
@@ -615,35 +811,69 @@ export function computeAnalysis(
         )
       })
     : []
-  if (missedMasks.length)
-    warnings.push(
-      `Assessment masks represented by fewer than eight shared-grid cells: ${missedMasks.map((m) => m.name).join(', ')}. Increase sampling before using these figures.`,
-    )
+  if (missedMasks.length) {
+    const text = `Assessment masks represented by fewer than eight shared-grid cells: ${missedMasks.map((m) => m.name).join(', ')}. Increase sampling before using these figures.`
+    warnings.push(text)
+    gaps.push({ id: 'masks-under-sampled', text, editor: 'run' })
+  }
   if (masks.some((m) => m.kind === 'retained'))
     warnings.push(
       'Retained patches are removed geometrically from proposed alteration. No second Table 5 retention credit is applied.',
     )
   const partialScreening =
     !!canopy && prepared.some((t) => t.role === 'harvested' && t.alterationWeight > 0 && t.alterationWeight < 1)
-  if (partialScreening)
-    warnings.push(
-      'Partial-opening fractions do not locate retained patches; retained canopy is not geometrically resolved.',
-    )
+  if (partialScreening) {
+    const text =
+      'Partial-opening fractions do not locate retained patches; retained canopy is not geometrically resolved.'
+    warnings.push(text)
+    if (input.settings.screeningEnabled)
+      gaps.push({ id: 'screening-incomplete', text: `${text} Screened figures are withheld.`, editor: 'run' })
+  }
   warnings.push(
     'Apparent-area integration is a screening approximation, not a calibrated photographic measurement. Grid spacing is not the native accuracy of the elevation source.',
   )
-  if (prepared.some((t) => t.role === 'harvested' && !t.siteDisturbance))
+  if (prepared.some((t) => t.role === 'harvested' && !t.siteDisturbance)) {
+    // A complete, dated field check overrides the model (`greenUp.ts`); say how many did.
+    const fieldChecked = input.targets.filter(
+      (t) =>
+        t.role === 'harvested' &&
+        !t.siteDisturbance &&
+        greenUpReading(t, input.assessmentYear, input.settings.greenUpAgeYears).used === 'field',
+    ).length
     warnings.push(
-      'Recovery uses an explicit percentage where supplied; otherwise the stated green-up-age planning assumption applies. Neither is an automatic field observation.',
+      fieldChecked
+        ? `Recovery of ${fieldChecked} existing opening${fieldChecked === 1 ? '' : 's'} is field-confirmed (dated and signed); the rest use an explicit percentage where supplied, otherwise the stated green-up-age planning assumption, which is modelled, not observed.`
+        : 'Recovery uses an explicit percentage where supplied; otherwise the stated green-up-age planning assumption applies. Neither is an automatic field observation.',
     )
-  if (input.settings.targetOffsetMeters !== 0)
-    warnings.push(
-      'Target offset is not zero: the sightline target is not the cut surface. Numerical PDF fields are withheld.',
-    )
-  if (land && !(greenArea > 0)) warnings.push('No assessable green landform area is available as a denominator.')
-  if (land && !perspectiveByStation.some((value) => value !== null))
-    warnings.push('No selected station has a complete visible landform denominator.')
+  }
+  if (input.settings.targetOffsetMeters !== 0) {
+    const text =
+      'Target offset is not zero: the sightline target is not the cut surface. Numerical PDF fields are withheld.'
+    warnings.push(text)
+    gaps.push({ id: 'target-offset', text, editor: 'run' })
+  }
+  if (land && !(greenArea > 0)) {
+    const text = 'No assessable green landform area is available as a denominator.'
+    warnings.push(text)
+    gaps.push({ id: 'no-green-area', text, editor: 'landform' })
+  }
+  if (land && !perspectiveByStation.some((value) => value !== null)) {
+    const text = 'No selected station has a complete visible landform denominator.'
+    warnings.push(text)
+    gaps.push({ id: 'no-station-denominator', text, editor: 'viewpoint' })
+  }
+  // Screening that hides most of the landform the bare ground shows turns the ratio into noise
+  // (one study view went 10.6% to 56.6%): withhold the screened figure.
+  const screenedShare =
+    input.settings.screeningEnabled && land ? screenedLandformShare(land.any, land.bareEarth, land.areas) : null
+  const screeningCollapsed = screenedShare !== null && screenedShare < MIN_SCREENED_LANDFORM_SHARE
+  if (screeningCollapsed) {
+    const text = `Screening hides ${Math.round((1 - screenedShare!) * 100)}% of the landform the bare ground shows, so the screened figure is withheld. Turn screening off, or clear more timber round the eye.`
+    warnings.push(text)
+    gaps.push({ id: 'screening-collapsed', text, editor: 'run' })
+  }
   const numericalReady =
+    !screeningCollapsed &&
     input.settings.targetOffsetMeters === 0 &&
     !!land &&
     greenArea > 0 &&
@@ -676,9 +906,13 @@ export function computeAnalysis(
       land,
       passes.filter((p) => p.target.role === 'block'),
       stationPoints,
-      input.settings.observerHeightMeters,
+      eyeHeightMeters,
     ),
-    settings: { ...input.settings },
+    // The eye height the run stood at, where a stand had its own (`AnalysisResult.settings`).
+    settings:
+      input.viewpoint.eyeHeightMeters === undefined
+        ? { ...input.settings }
+        : { ...input.settings, observerHeightMeters: eyeHeightMeters },
     stations: stationPoints,
     corridorLengthMeters: input.viewpoint.mode === 'corridor' ? lineLengthMeters(input.viewpoint.coordinates) : 0,
     assessmentStationIndex,
@@ -705,6 +939,7 @@ export function computeAnalysis(
       terrain: unknownSightlines || unknownStationCount ? 'partial' : 'complete',
       vegetation,
       existingInventory,
+      existingAssumed,
       greenBasis,
       unknownSightlines,
       unknownStationCount,
@@ -712,6 +947,58 @@ export function computeAnalysis(
       largestGroundCellPercent: land && greenArea > 0 ? (100 * Math.max(...land.areas)) / greenArea : null,
       numericalReady,
       warnings,
+      gaps: numericalReady ? [] : gaps,
     },
+  }
+}
+
+/** Least share of the bare-earth visible landform that screening may leave before its figure is withheld. */
+export const MIN_SCREENED_LANDFORM_SHARE = 0.25
+
+/** Visible landform area with screening over the area the bare ground shows, from any station. */
+export function screenedLandformShare(any: Uint8Array, bareEarth: Uint8Array, areas: ArrayLike<number>): number | null {
+  let screened = 0,
+    bare = 0
+  for (let i = 0; i < any.length; i++) {
+    if (bareEarth[i]) bare += areas[i]
+    if (any[i] === 1) screened += areas[i]
+  }
+  return bare > 0 ? screened / bare : null
+}
+
+/**
+ * A test for Mercator points within `radiusMeters` of any station, hashed so a sightline's canopy
+ * reads stay cheap. Always false for a radius of 0.
+ */
+export function eyeClearing(stations: ReadonlyArray<{ lng: number; lat: number }>, radiusMeters: number) {
+  if (!(radiusMeters > 0) || !stations.length) return () => false
+  const lat = stations[0].lat
+  // Web Mercator units per metre at the stations' latitude.
+  const r = radiusMeters / (40_075_016.686 * Math.cos((lat * Math.PI) / 180))
+  const cells = new Map<string, Array<[number, number]>>()
+  let west = Infinity,
+    south = Infinity,
+    east = -Infinity,
+    north = -Infinity
+  for (const station of stations) {
+    const [x, y] = lngLatToMercator(station.lng, station.lat)
+    const key = `${Math.floor(x / r)},${Math.floor(y / r)}`
+    const list = cells.get(key) ?? []
+    list.push([x, y])
+    cells.set(key, list)
+    west = Math.min(west, x)
+    south = Math.min(south, y)
+    east = Math.max(east, x)
+    north = Math.max(north, y)
+  }
+  return (x: number, y: number) => {
+    // Nearly every point a sightline reads is far from every station: no key to build for those.
+    if (x < west - r || x > east + r || y < south - r || y > north + r) return false
+    const cx = Math.floor(x / r),
+      cy = Math.floor(y / r)
+    for (let i = cx - 1; i <= cx + 1; i++)
+      for (let j = cy - 1; j <= cy + 1; j++)
+        for (const [sx, sy] of cells.get(`${i},${j}`) ?? []) if (Math.hypot(sx - x, sy - y) <= r) return true
+    return false
   }
 }

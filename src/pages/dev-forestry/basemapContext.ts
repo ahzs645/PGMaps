@@ -126,3 +126,134 @@ export const DEFAULT_ROAD_CLEARING_METERS = 20
 export function clearingWidthForRoadClass(roadClass: string | null): number {
   return (roadClass && ROAD_CLEARING_METERS[roadClass]) || DEFAULT_ROAD_CLEARING_METERS
 }
+
+/**
+ * The vector layers that name places, in both schemas the plan's basemap has used. OpenMapTiles: settlements and
+ * islands (`place`), lakes, bays and inlets (`water_name`) and summits (`mountain_peak`). The Protomaps schema CARTO's
+ * positron now serves: settlements (`places`, `kind` locality with a `kind_detail` of hamlet, village, town or city),
+ * lake labels as points (`water`, and `pois` with `kind` water at smaller zooms) and summits (`pois`, `kind` peak).
+ * A VIA report places its blocks by them ("6.5 km north of the town").
+ */
+export const PLACE_SOURCE_LAYERS = ['place', 'water_name', 'mountain_peak', 'places', 'pois', 'water'] as const
+export type PlaceSourceLayer = (typeof PLACE_SOURCE_LAYERS)[number]
+
+export type PlaceKind = 'settlement' | 'water' | 'peak' | 'island' | 'other'
+
+/** A named place the basemap labels, at its label point. */
+export type PlaceLabel = { name: string; kind: PlaceKind; lngLat: [number, number] }
+
+/** Place classes too large to place a block by (a province, a country). */
+const REGION_CLASSES = new Set([
+  'continent',
+  'country',
+  'state',
+  'province',
+  'county',
+  'region',
+  'macroregion',
+  'macrohood',
+])
+const SETTLEMENT_CLASSES = new Set([
+  'city',
+  'town',
+  'village',
+  'hamlet',
+  'suburb',
+  'neighbourhood',
+  'quarter',
+  'locality',
+  'isolated_dwelling',
+])
+/** Protomaps `pois` kinds that name a summit. */
+const PEAK_KINDS = new Set(['peak', 'volcano'])
+
+function labelPoint(geometry: GeoJSON.Geometry): [number, number] | null {
+  if (geometry.type === 'Point') return [geometry.coordinates[0], geometry.coordinates[1]]
+  if (geometry.type === 'MultiPoint' && geometry.coordinates.length)
+    return [geometry.coordinates[0][0], geometry.coordinates[0][1]]
+  // A water name drawn along a line: its middle vertex.
+  const line =
+    geometry.type === 'LineString'
+      ? geometry.coordinates
+      : geometry.type === 'MultiLineString'
+        ? geometry.coordinates[0]
+        : null
+  if (line?.length) {
+    const mid = line[Math.floor(line.length / 2)]
+    return [mid[0], mid[1]]
+  }
+  return null
+}
+
+/** What a feature of `sourceLayer` names, or null when it names nothing a report places blocks by. */
+function placeKind(sourceLayer: PlaceSourceLayer, props: Record<string, unknown>, geometry: GeoJSON.Geometry) {
+  const cls = String(props.class ?? '').toLowerCase()
+  const kind = String(props.kind ?? '').toLowerCase()
+  const detail = String(props.kind_detail ?? '').toLowerCase()
+  switch (sourceLayer) {
+    case 'water_name':
+      return 'water'
+    case 'mountain_peak':
+      return 'peak'
+    case 'place':
+      if (REGION_CLASSES.has(cls)) return null
+      return SETTLEMENT_CLASSES.has(cls) ? 'settlement' : cls === 'island' || cls === 'islet' ? 'island' : 'other'
+    case 'places':
+      if (REGION_CLASSES.has(kind) || REGION_CLASSES.has(detail)) return null
+      return SETTLEMENT_CLASSES.has(kind) || SETTLEMENT_CLASSES.has(detail)
+        ? 'settlement'
+        : kind === 'island' || detail === 'island' || detail === 'islet'
+          ? 'island'
+          : 'other'
+    case 'pois':
+      return kind === 'water' ? 'water' : PEAK_KINDS.has(kind) ? 'peak' : null
+    case 'water':
+      // Only the lake labels (points): the layer's polygons are the water itself and its lines are rivers.
+      return geometry.type === 'Point' ? 'water' : null
+  }
+}
+
+/**
+ * Named places from one source layer's features, once each by name and kind (tiles repeat a label at their edges).
+ * The English name is preferred where the tiles carry one.
+ */
+export function placesFromFeatures(
+  features: ReadonlyArray<GeoJSON.Feature | null | undefined>,
+  sourceLayer: PlaceSourceLayer,
+): PlaceLabel[] {
+  const out = new Map<string, PlaceLabel>()
+  for (const feature of features) {
+    if (!feature?.geometry) continue
+    const props = feature.properties ?? {}
+    const name = String(props['name:en'] ?? props.name_en ?? props.name ?? '').trim()
+    if (!name) continue
+    const kind = placeKind(sourceLayer, props, feature.geometry)
+    if (!kind) continue
+    const at = labelPoint(feature.geometry)
+    if (!at) continue
+    const key = `${kind}|${name}`
+    if (!out.has(key)) out.set(key, { name, kind, lngLat: at })
+  }
+  return [...out.values()]
+}
+
+/** Every named place the loaded basemap tiles label, from each vector source that carries the place layers. */
+export function collectPlacesFromMap(map: BasemapQueryMap): PlaceLabel[] {
+  const layers = map.getStyle()?.layers ?? []
+  const vectorSources = [
+    ...new Set(
+      layers
+        .filter((layer) => layer.source && layer['source-layer'])
+        .filter((layer) =>
+          [...PLACE_SOURCE_LAYERS, WATER_SOURCE_LAYER].includes(layer['source-layer'] as PlaceSourceLayer),
+        )
+        .map((layer) => layer.source!),
+    ),
+  ]
+  const out = new Map<string, PlaceLabel>()
+  for (const source of vectorSources)
+    for (const sourceLayer of PLACE_SOURCE_LAYERS)
+      for (const place of placesFromFeatures(map.querySourceFeatures(source, { sourceLayer }), sourceLayer))
+        if (!out.has(`${place.kind}|${place.name}`)) out.set(`${place.kind}|${place.name}`, place)
+  return [...out.values()]
+}

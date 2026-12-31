@@ -1,0 +1,47 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.fsw.four-rivers.2018",
+  "title": "Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018",
+  "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-020_to_f-7-023.pdf",
+  "madeUnder": "Government Actions Regulation s. 14",
+  "made": "2018-03-12",
+  "transcribedFrom": "Selected excerpts from the published order PDF. Decision date from the provincial register.",
+  "transcribedOn": "2026-12-20",
+  "notes": [
+    "Selected passages only. Verify the mapped unit, all objectives, applicable plans, exceptions and amendments with the district."
+  ],
+  "provisions": [
+    {
+      "id": "Schedule 2, Table 1",
+      "heading": "Missinka River, objectives 1–9",
+      "page": 5,
+      "quotes": [
+        "40% for the entire FSW"
+      ]
+    },
+    {
+      "id": "Schedule 2, Table 2",
+      "heading": "Hominka River, objectives 1–9",
+      "page": 6,
+      "quotes": [
+        "49% for the entire FSW"
+      ]
+    },
+    {
+      "id": "Schedule 2, Table 3",
+      "heading": "Table River, objectives 1–9",
+      "page": 7,
+      "quotes": [
+        "30% for the entire FSW"
+      ]
+    },
+    {
+      "id": "Schedule 2, Table 4",
+      "heading": "Anzac River, objectives 1–9",
+      "page": 8,
+      "quotes": [
+        "27% for the entire FSW"
+      ]
+    }
+  ]
+}

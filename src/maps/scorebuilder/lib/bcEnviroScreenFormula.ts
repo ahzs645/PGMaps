@@ -21,14 +21,14 @@ export type BcEnviroScreenFormulaContext = Record<string, number | null | undefi
 type Token =
   | { type: 'number'; value: number; offset: number }
   | { type: 'identifier'; value: string; offset: number }
-  | { type: 'operator'; value: '+' | '-' | '*' | '/' | '^'; offset: number }
+  | { type: 'operator'; value: '+' | '-' | '*' | '/' | '%' | '^'; offset: number }
   | { type: 'leftParen' | 'rightParen' | 'comma' | 'eof'; offset: number }
 
 type ExpressionNode =
   | { type: 'number'; value: number }
   | { type: 'variable'; name: string }
   | { type: 'unary'; operator: '+' | '-'; operand: ExpressionNode }
-  | { type: 'binary'; operator: '+' | '-' | '*' | '/' | '^'; left: ExpressionNode; right: ExpressionNode }
+  | { type: 'binary'; operator: '+' | '-' | '*' | '/' | '%' | '^'; left: ExpressionNode; right: ExpressionNode }
   | { type: 'call'; name: string; args: ExpressionNode[] }
 
 export interface CompiledBcEnviroScreenFormula {
@@ -51,7 +51,7 @@ export class BcEnviroScreenFormulaError extends Error {
   }
 }
 
-function tokenize(expression: string): Token[] {
+function tokenize(expression: string, allowed: ReadonlySet<string>): Token[] {
   if (expression.length > MAX_EXPRESSION_LENGTH) {
     throw new BcEnviroScreenFormulaError(`Formula exceeds ${MAX_EXPRESSION_LENGTH} characters`, MAX_EXPRESSION_LENGTH)
   }
@@ -73,8 +73,12 @@ function tokenize(expression: string): Token[] {
       continue
     }
     if (/[A-Za-z_]/.test(character)) {
-      const value = expression.slice(offset).match(/^[A-Za-z_][A-Za-z0-9_]*/)?.[0]
+      // A registered key such as bcEnviroScreen.ozone is a single column name.
+      // Never treat a dot as an operator or follow a property on an object.
+      const value = expression.slice(offset).match(/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*/)?.[0]
       if (!value) throw new BcEnviroScreenFormulaError('Invalid identifier', offset)
+      if (value.includes('.') && !allowed.has(value))
+        throw new BcEnviroScreenFormulaError('Unexpected character “.”', offset + value.indexOf('.'))
       tokens.push({ type: 'identifier', value, offset })
       offset += value.length
       continue
@@ -82,8 +86,8 @@ function tokenize(expression: string): Token[] {
     if (character === '(') tokens.push({ type: 'leftParen', offset })
     else if (character === ')') tokens.push({ type: 'rightParen', offset })
     else if (character === ',') tokens.push({ type: 'comma', offset })
-    else if ('+-*/^'.includes(character)) {
-      tokens.push({ type: 'operator', value: character as '+' | '-' | '*' | '/' | '^', offset })
+    else if ('+-*/%^'.includes(character)) {
+      tokens.push({ type: 'operator', value: character as '+' | '-' | '*' | '/' | '%' | '^', offset })
     } else throw new BcEnviroScreenFormulaError(`Unexpected character “${character}”`, offset)
     offset += 1
   }
@@ -117,8 +121,8 @@ class Parser {
 
   private parseMultiplication(depth: number): ExpressionNode {
     let left = this.parsePower(depth + 1)
-    while (this.isOperator('*') || this.isOperator('/')) {
-      const operator = (this.take() as Extract<Token, { type: 'operator' }>).value as '*' | '/'
+    while (this.isOperator('*') || this.isOperator('/') || this.isOperator('%')) {
+      const operator = (this.take() as Extract<Token, { type: 'operator' }>).value as '*' | '/' | '%'
       left = { type: 'binary', operator, left, right: this.parsePower(depth + 1) }
     }
     return left
@@ -224,6 +228,7 @@ function evaluateNode(node: ExpressionNode, context: BcEnviroScreenFormulaContex
     else if (node.operator === '-') result = left - right
     else if (node.operator === '*') result = left * right
     else if (node.operator === '/') result = right === 0 ? Number.NaN : left / right
+    else if (node.operator === '%') result = left % right
     else result = left ** right
     return Number.isFinite(result) ? result : null
   }
@@ -255,10 +260,17 @@ export function compileBcEnviroScreenFormula(
   expression: string,
   indicatorKeys: readonly string[],
 ): CompiledBcEnviroScreenFormula {
+  return compileMetricExpression(expression, [...BC_ENVIRO_SCREEN_FORMULA_VARIABLES, ...indicatorKeys])
+}
+
+export function compileMetricExpression(
+  expression: string,
+  indicatorKeys: readonly string[],
+): CompiledBcEnviroScreenFormula {
   const trimmed = expression.trim()
   if (!trimmed) throw new BcEnviroScreenFormulaError('Formula cannot be empty', 0)
-  const allowedVariables = new Set([...BC_ENVIRO_SCREEN_FORMULA_VARIABLES, ...indicatorKeys])
-  const ast = new Parser(tokenize(trimmed), allowedVariables).parse()
+  const allowedVariables = new Set(indicatorKeys)
+  const ast = new Parser(tokenize(trimmed, allowedVariables), allowedVariables).parse()
   return {
     expression: trimmed,
     variables: [...collectVariables(ast)].sort(),

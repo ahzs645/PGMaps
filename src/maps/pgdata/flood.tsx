@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Waves } from 'lucide-react'
-import { MapClusterLayer, MapPopup } from '@/components/ui/map'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
+import { FLOOD_POINT_BUCKETS, snowBasinKey } from '@/lib/mapApps/floodLegend'
+import { useAtom, useAtomValue } from '@effect/atom-react'
+import { useCallback, useMemo, useState } from 'react'
+import { Waves } from 'lucide-react'
+import { textColumn } from '@/components/map/tableColumns'
+import { defineTableSource } from '@/components/map/useMapTable'
+import { MapPopup } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import {
   InlineAlert,
@@ -16,269 +21,71 @@ import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobi
 import { AppSelect } from '@/components/ui/select'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
-import { DEFAULT_LOCALE, formatNumber } from '@/lib/format'
-import { BC_RFC_ARCGIS_ROOT, loadStudyAreaRegions, studyAreaRegionsToFeatureCollection } from '@/lib/studyArea'
+import { formatNumber } from '@/lib/format'
+import {
+  floodFigures,
+  getReturnPeriodScore,
+  FLOOD_MODE_OPTIONS,
+  FLOOD_RISK_OPTIONS,
+  meetsFloodRisk,
+  FLOOD_BASIN_PAINT,
+  type FloodPointMode,
+  type FloodRiskFilter,
+  type FloodStationProperties,
+  type FloodStationCollection,
+  type FloodStationFeature,
+} from './floodData'
+import { floodModeAtom, floodReadAtom, floodShownAtom } from './state/flood'
+import { useReadStatus } from './state/web'
 
-type FloodPointMode = 'current' | 'clever' | 'coffee'
-type FloodRiskFilter = 'all' | '2y' | '5y'
+export { getReturnPeriodScore } from './floodData'
 
-interface ArcGisFeature<T> {
-  attributes?: T
-  geometry?: {
-    x?: number
-    y?: number
-  }
-}
-
-interface ArcGisResponse<T> {
-  features?: Array<ArcGisFeature<T>>
-  error?: {
-    message?: string
-  }
-}
-
-interface CurrentStationAttributes {
-  Station_ID?: string
-  Station_Name?: string
-  LATITUDE?: number
-  LONGITUDE?: number
-  Current_Reading_?: string
-  Return_Period?: string
-  PCT_of_Mean_Ann_Disch_?: string
-  WSC_Real_Time_Data?: string
-  Updated_at?: number
-}
-
-interface ForecastStationAttributes {
-  Station_ID?: string
-  Basin?: string
-  Station_Name?: string
-  LATITUDE?: number
-  LONGITUDE?: number
-  Latest_Reading?: string
-  Return_Period_OBS?: string
-  Forecast_maximum_in_5_days?: string
-  Return_Period_FOR?: string
-  Forecast_average_in_5_days?: string
-  ReturnPeriodAve?: string
-  Forecast_minimum_in_5_days?: string
-  ReturnPeriodMin?: string
-  Hydrograph_url?: string
-  Issued_at?: string
-}
-
-interface FloodStationProperties {
-  id: string
-  name: string
-  mode: FloodPointMode
-  basin: string
-  reading: string
-  observedReturnPeriod: string
-  forecastReturnPeriod: string
-  forecastMaximum: string
-  hydrographUrl: string
-  sourceUrl: string
-  updatedAt: string
-  riskScore: number
-}
-
-type FloodStationFeature = GeoJSON.Feature<GeoJSON.Point, FloodStationProperties>
-type FloodStationCollection = GeoJSON.FeatureCollection<GeoJSON.Point, FloodStationProperties>
-type FloodBasinCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, Record<string, unknown>>
-
-const FLOOD_ENDPOINTS: Record<FloodPointMode, string> = {
-  current: `${BC_RFC_ARCGIS_ROOT}/StationInformation/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=true&f=json&resultRecordCount=2000`,
-  clever: `${BC_RFC_ARCGIS_ROOT}/CLM_MapHub_forecast/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=true&f=json&resultRecordCount=2000`,
-  coffee: `${BC_RFC_ARCGIS_ROOT}/coffee_MapHub_forecast/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=true&f=json&resultRecordCount=2000`,
-}
-
-const FLOOD_MODE_OPTIONS: Array<{ value: FloodPointMode; label: string }> = [
-  { value: 'current', label: 'Current return periods' },
-  { value: 'clever', label: 'CLEVER forecast' },
-  { value: 'coffee', label: 'COFFEE forecast' },
+type FloodColumns = Parameters<typeof defineTableSource<FloodStationFeature>>[0]['columns']
+const FLOOD_LEAD_COLUMNS: FloodColumns = [
+  textColumn<FloodStationFeature>('name', 'Station', (feature) => feature.properties.name, { width: 260 }),
+  textColumn<FloodStationFeature>('basin', 'Basin', (feature) => feature.properties.basin),
+]
+const FLOOD_TAIL_COLUMNS: FloodColumns = [
+  textColumn<FloodStationFeature>('reading', 'Reading', (feature) => feature.properties.reading, { width: 130 }),
+  textColumn<FloodStationFeature>('updatedAt', 'Updated', (feature) => feature.properties.updatedAt),
 ]
 
-const FLOOD_RISK_OPTIONS: Array<{ value: FloodRiskFilter; label: string }> = [
-  { value: 'all', label: 'All stations' },
-  { value: '2y', label: '2-year or higher' },
-  { value: '5y', label: '5-year or higher' },
-]
-
-function cleanText(value: unknown, fallback = 'Not reported'): string {
-  if (typeof value !== 'string') return fallback
-  return value.replace(/^=/, '').trim() || fallback
+/** The table's columns are the figures `floodFigures` names. Return periods read like "2-5 year", so they sort on their score. */
+function floodColumns(mode: FloodPointMode): FloodColumns {
+  const labels = floodFigures({ mode } as FloodStationProperties).map(({ label }) => label)
+  return [
+    ...FLOOD_LEAD_COLUMNS,
+    ...labels.map((label, index) => {
+      const figure = (feature: FloodStationFeature) => floodFigures(feature.properties)[index].value
+      return textColumn<FloodStationFeature>(
+        `figure-${index}`,
+        label,
+        figure,
+        label.toLowerCase().includes('return period')
+          ? { getSortValue: (feature) => getReturnPeriodScore(figure(feature)) }
+          : {},
+      )
+    }),
+    ...FLOOD_TAIL_COLUMNS,
+  ]
 }
-
-export function getReturnPeriodScore(value: string): number {
-  const normalized = value.replace(/^=/, '').trim().toLowerCase()
-  if (!normalized || normalized.includes('n/a') || normalized.includes('no data') || normalized.includes('no rtp'))
-    return -1
-  if (normalized.includes('<1')) return 0
-  const rangeMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*y?/)
-  if (rangeMatch) return Number(rangeMatch[1])
-  const singleMatch = normalized.match(/(\d+(?:\.\d+)?)\s*y/)
-  return singleMatch ? Number(singleMatch[1]) : 0
-}
-
-function formatArcGisDate(value: number | undefined): string {
-  if (!value) return 'Unknown'
-  return new Date(value).toLocaleString(DEFAULT_LOCALE, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
-
-async function fetchArcGis<T>(url: string, signal: AbortSignal): Promise<ArcGisResponse<T>> {
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error(`BC RFC request failed: ${response.status}`)
-  const json = (await response.json()) as ArcGisResponse<T>
-  if (json.error?.message) throw new Error(json.error.message)
-  return json
-}
-
-function stationGeometry<T extends { LATITUDE?: number; LONGITUDE?: number }>(
-  feature: ArcGisFeature<T>,
-): [number, number] | null {
-  const attrLon = feature.attributes?.LONGITUDE
-  const attrLat = feature.attributes?.LATITUDE
-  if (
-    typeof attrLon === 'number' &&
-    typeof attrLat === 'number' &&
-    Number.isFinite(attrLon) &&
-    Number.isFinite(attrLat) &&
-    Math.abs(attrLon) <= 180 &&
-    Math.abs(attrLat) <= 90
-  ) {
-    return [attrLon, attrLat]
-  }
-
-  const lon = feature.geometry?.x
-  const lat = feature.geometry?.y
-  if (typeof lon !== 'number' || typeof lat !== 'number') return null
-  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null
-  if (Math.abs(lon) > 180 || Math.abs(lat) > 90) return null
-  return [lon, lat]
-}
-
-function normalizeCurrentStation(feature: ArcGisFeature<CurrentStationAttributes>): FloodStationFeature | null {
-  const coordinates = stationGeometry(feature)
-  const attributes = feature.attributes
-  if (!coordinates || !attributes?.Station_ID) return null
-  const observedReturnPeriod = cleanText(attributes.Return_Period, 'N/A')
-  return {
-    type: 'Feature',
-    geometry: { type: 'Point', coordinates },
-    properties: {
-      id: attributes.Station_ID,
-      name: cleanText(attributes.Station_Name, attributes.Station_ID),
-      mode: 'current',
-      basin: 'Current WSC station',
-      reading: cleanText(attributes.Current_Reading_),
-      observedReturnPeriod,
-      forecastReturnPeriod: observedReturnPeriod,
-      forecastMaximum: cleanText(attributes.PCT_of_Mean_Ann_Disch_),
-      hydrographUrl: '',
-      sourceUrl: attributes.WSC_Real_Time_Data ?? '',
-      updatedAt: formatArcGisDate(attributes.Updated_at),
-      riskScore: getReturnPeriodScore(observedReturnPeriod),
-    },
-  }
-}
-
-function normalizeForecastStation(
-  mode: 'clever' | 'coffee',
-  feature: ArcGisFeature<ForecastStationAttributes>,
-): FloodStationFeature | null {
-  const coordinates = stationGeometry(feature)
-  const attributes = feature.attributes
-  if (!coordinates || !attributes?.Station_ID) return null
-  const forecastReturnPeriod = cleanText(attributes.Return_Period_FOR, 'N/A')
-  return {
-    type: 'Feature',
-    geometry: { type: 'Point', coordinates },
-    properties: {
-      id: `${mode}-${attributes.Station_ID}`,
-      name: cleanText(attributes.Station_Name, attributes.Station_ID),
-      mode,
-      basin: cleanText(attributes.Basin, 'Unassigned basin'),
-      reading: cleanText(attributes.Latest_Reading),
-      observedReturnPeriod: cleanText(attributes.Return_Period_OBS, 'N/A'),
-      forecastReturnPeriod,
-      forecastMaximum: cleanText(attributes.Forecast_maximum_in_5_days),
-      hydrographUrl: attributes.Hydrograph_url ?? '',
-      sourceUrl: '',
-      updatedAt: cleanText(attributes.Issued_at, 'Unknown'),
-      riskScore: getReturnPeriodScore(forecastReturnPeriod),
-    },
-  }
-}
-
-function filterByRisk(feature: FloodStationFeature, riskFilter: FloodRiskFilter): boolean {
-  if (riskFilter === 'all') return true
-  if (riskFilter === '2y') return feature.properties.riskScore >= 2
-  return feature.properties.riskScore >= 5
-}
-
-const FLOOD_POINT_BUCKETS = [
-  { id: 'normal', label: '< 2 year / normal', color: '#38bdf8', test: (score: number) => score >= 0 && score < 2 },
-  { id: 'twoyear', label: '2-5 year', color: '#facc15', test: (score: number) => score >= 2 && score < 5 },
-  { id: 'fiveyear', label: '5-10 year', color: '#f97316', test: (score: number) => score >= 5 && score < 10 },
-  { id: 'tenyear', label: '>= 10 year', color: '#dc2626', test: (score: number) => score >= 10 },
-  { id: 'nodata', label: 'No data', color: '#94a3b8', test: (score: number) => score < 0 },
-]
+const CURRENT_STATION_COLUMNS = floodColumns('current')
+const FORECAST_STATION_COLUMNS = floodColumns('clever')
 
 export function useFloodData(active: boolean) {
-  const [mode, setMode] = useState<FloodPointMode>('current')
+  const [mode, setMode] = useAtom(floodModeAtom)
   const [riskFilter, setRiskFilter] = useState<FloodRiskFilter>('all')
   const [showBasins, setShowBasins] = useState(true)
   const [showStations, setShowStations] = useState(true)
-  const [stations, setStations] = useState<FloodStationFeature[]>([])
-  const [basins, setBasins] = useState<FloodBasinCollection>({ type: 'FeatureCollection', features: [] })
+  const { stations, basins } = useAtomValue(floodShownAtom)
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!active) return
-    const controller = new AbortController()
-
-    async function load() {
-      try {
-        setLoading(true)
-        setError(null)
-        const [stationResponse, basinResponse] = await Promise.all([
-          mode === 'current'
-            ? fetchArcGis<CurrentStationAttributes>(FLOOD_ENDPOINTS.current, controller.signal)
-            : fetchArcGis<ForecastStationAttributes>(FLOOD_ENDPOINTS[mode], controller.signal),
-          loadStudyAreaRegions('bcRfc', 'rfcSnowBasin', controller.signal),
-        ])
-        const nextStations = (stationResponse.features ?? [])
-          .map((feature) =>
-            mode === 'current'
-              ? normalizeCurrentStation(feature as ArcGisFeature<CurrentStationAttributes>)
-              : normalizeForecastStation(mode, feature as ArcGisFeature<ForecastStationAttributes>),
-          )
-          .filter((feature): feature is FloodStationFeature => Boolean(feature))
-
-        const nextBasins = studyAreaRegionsToFeatureCollection(basinResponse) as FloodBasinCollection
-        setStations(nextStations)
-        setBasins(nextBasins)
-      } catch (err) {
-        if ((err as Error).name !== 'AbortError') setError((err as Error).message || 'Unable to load BC RFC flood data')
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
-      }
-    }
-
-    void load()
-    return () => controller.abort()
-  }, [active, mode])
+  // The read starts when the tab is open (`miscTabAtom`) and follows the layer chosen.
+  const read = useReadStatus(floodReadAtom)
+  const loading = active && read.loading
+  const error = read.error
 
   const filteredStations = useMemo(
-    () => stations.filter((feature) => filterByRisk(feature, riskFilter)),
+    () => stations.filter((feature) => meetsFloodRisk(feature.properties.riskScore, riskFilter)),
     [stations, riskFilter],
   )
 
@@ -314,6 +121,29 @@ export function useFloodData(active: boolean) {
     [basins],
   )
 
+  const tableSources = useMemo(
+    () =>
+      showStations
+        ? [
+            defineTableSource<FloodStationFeature>({
+              id: 'flood-stations',
+              label: 'Flood stations',
+              color: FLOOD_POINT_BUCKETS[0].color,
+              shape: 'point',
+              rows: filteredStations,
+              columns: mode === 'current' ? CURRENT_STATION_COLUMNS : FORECAST_STATION_COLUMNS,
+              getRowId: (feature) => feature.properties.id,
+              getRowCenter: (feature) => [feature.geometry.coordinates[0], feature.geometry.coordinates[1]],
+              flyZoom: 11,
+              status: error ? 'error' : loading ? 'loading' : 'ready',
+              emptyMessage: error ?? undefined,
+            }),
+          ]
+        : [],
+    [error, filteredStations, loading, mode, showStations],
+  )
+  const selectTableRow = useCallback((feature: FloodStationFeature) => setSelectedStationId(feature.properties.id), [])
+
   return {
     mode,
     setMode,
@@ -330,6 +160,9 @@ export function useFloodData(active: boolean) {
     selectedStation,
     selectedStationId,
     setSelectedStationId,
+    tableSources,
+    selectedTableRowId: selectedStationId,
+    selectTableRow,
     loading,
     error,
     highRiskCount,
@@ -390,16 +223,14 @@ export function FloodSidebar({ flood }: { flood: FloodState }) {
           ]}
         />
         {flood.loading && <InlineAlert loading>Loading BC RFC data...</InlineAlert>}
-        {flood.error && <InlineAlert tone="warning">{flood.error}</InlineAlert>}
+        {flood.error && <InlineAlert tone="error">{flood.error}</InlineAlert>}
         {selected && (
           <SelectedItemCard
             title={selected.name}
             subtitle={selected.basin}
             rows={[
-              { label: 'Observed', value: selected.observedReturnPeriod },
-              { label: 'Forecast', value: selected.forecastReturnPeriod },
+              ...floodFigures(selected),
               { label: 'Reading', value: selected.reading },
-              { label: 'Max forecast', value: selected.forecastMaximum },
               { label: 'Updated', value: selected.updatedAt },
             ]}
           />
@@ -433,13 +264,7 @@ function FloodPopup({ station, onClose }: { station: FloodStationFeature; onClos
         onClose={onClose}
         actions={sourceUrl ? <ExternalLink href={sourceUrl} /> : undefined}
       >
-        <KeyValueRows
-          rows={[
-            { label: 'Observed', value: props.observedReturnPeriod },
-            { label: 'Forecast', value: props.forecastReturnPeriod },
-            { label: 'Reading', value: props.reading },
-          ]}
-        />
+        <KeyValueRows rows={[...floodFigures(props), { label: 'Reading', value: props.reading }]} />
       </MapPopupCard>
     </MapPopup>
   )
@@ -454,10 +279,8 @@ function MobileFloodFeatureCard({ station, onClose }: { station: FloodStationFea
         <div className="rounded-md border border-border bg-background p-3">
           <KeyValueRows
             rows={[
-              { label: 'Observed', value: props.observedReturnPeriod },
-              { label: 'Forecast', value: props.forecastReturnPeriod },
+              ...floodFigures(props),
               { label: 'Reading', value: props.reading },
-              { label: 'Max forecast', value: props.forecastMaximum },
               { label: 'Updated', value: props.updatedAt },
             ]}
           />
@@ -468,70 +291,37 @@ function MobileFloodFeatureCard({ station, onClose }: { station: FloodStationFea
   )
 }
 
+const stationColors = FLOOD_POINT_BUCKETS.map(({ color }) => color)
+const describeStation = ({ properties: station }: FloodStationFeature) => ({
+  id: station.id,
+  color: FLOOD_POINT_BUCKETS.find((bucket) => bucket.test(station.riskScore))?.color ?? '',
+  title: station.name,
+  subtitle: station.basin,
+})
+
 export function FloodLayer({ flood }: { flood: FloodState }) {
-  const basinFillColor = useMemo(
-    () => [
-      'interpolate',
-      ['linear'],
-      ['coalesce', ['get', 'basinID'], 0],
-      1,
-      '#38bdf8',
-      8,
-      '#22c55e',
-      15,
-      '#f59e0b',
-      22,
-      '#a78bfa',
-      26,
-      '#64748b',
-    ],
-    [],
-  )
-
-  const pointCollections = useMemo(
-    () =>
-      FLOOD_POINT_BUCKETS.map(
-        (bucket) =>
-          [
-            bucket,
-            {
-              type: 'FeatureCollection' as const,
-              features: flood.stationCollection.features.filter((feature) => bucket.test(feature.properties.riskScore)),
-            },
-          ] as const,
-      ).filter(([, collection]) => collection.features.length > 0),
-    [flood.stationCollection],
-  )
-
   return (
     <>
       {flood.showBasins && flood.basins.features.length > 0 && (
         <MapFillLayer
           data={flood.basins}
-          fillColor={basinFillColor}
-          fillOpacity={0.14}
-          lineColor={basinFillColor}
-          lineOpacity={0.6}
-          lineWidth={0.8}
+          fillColor={FLOOD_BASIN_PAINT.fill['fill-color']}
+          fillOpacity={FLOOD_BASIN_PAINT.fill['fill-opacity']}
+          lineColor={FLOOD_BASIN_PAINT.line['line-color']}
+          lineOpacity={FLOOD_BASIN_PAINT.line['line-opacity']}
+          lineWidth={FLOOD_BASIN_PAINT.line['line-width']}
           idProperty="OBJECTID_12"
           visible
         />
       )}
-      {flood.showStations &&
-        pointCollections.map(([bucket, collection]) => (
-          <MapClusterLayer<FloodStationProperties>
-            key={bucket.id}
-            data={collection}
-            pointColor={bucket.color}
-            clusterColors={[`${bucket.color}99`, `${bucket.color}cc`, bucket.color]}
-            clusterThresholds={[20, 80]}
-            onPointClick={(feature) =>
-              flood.setSelectedStationId(
-                flood.selectedStationId === feature.properties.id ? null : feature.properties.id,
-              )
-            }
-          />
-        ))}
+      {flood.showStations && (
+        <CategoryClusterLayer
+          data={flood.stationCollection.features}
+          colors={stationColors}
+          describe={describeStation}
+          onPointClick={(id) => flood.setSelectedStationId(flood.selectedStationId === id ? null : id)}
+        />
+      )}
       {flood.selectedStation && (
         <ResponsiveFeatureDetail
           popup={<FloodPopup station={flood.selectedStation} onClose={() => flood.setSelectedStationId(null)} />}
@@ -547,10 +337,6 @@ export function FloodLayer({ flood }: { flood: FloodState }) {
 export function FloodLegend({ flood }: { flood: FloodState }) {
   return (
     <div className="w-full space-y-2 text-xs text-muted-foreground">
-      <div className="flex items-center gap-2 font-medium text-foreground">
-        <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-        RFC flood context
-      </div>
       {FLOOD_POINT_BUCKETS.slice(0, 4).map((bucket) => (
         <LegendItem
           key={bucket.id}
@@ -566,8 +352,9 @@ export function FloodLegend({ flood }: { flood: FloodState }) {
         />
       ))}
       <LegendItem
-        color="#60a5fa"
-        label="RFC snow-basin polygons"
+        color={snowBasinKey.entries[0].color}
+        label={snowBasinKey.entries[0].label}
+        className="border-t border-border pt-2"
         active={flood.showBasins}
         swatchShape="square"
         onClick={() => flood.setShowBasins((current) => !current)}

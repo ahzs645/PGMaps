@@ -1,0 +1,21 @@
+{
+  "id": "village-of-gold-river",
+  "name": "Village of Gold River",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://pub-goldriver.escribemeetings.com/Meeting.aspx?Id=c5b6c23c-6e8c-433a-aff7-c3fcc257e74f&Agenda=Agenda&lang=English",
+  "sourceDate": "2026-12-07",
+  "retrieved": "2026-12-22",
+  "note": "Printed at the head of the regular council agenda for December 7, 2026.",
+  "statement": "We are on the unceded traditional territory of the Mowachaht/Muchalaht First Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Mowachaht/Muchalaht First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.7806,
+      "longitude": -126.04747,
+      "acknowledges": ["Mowachaht/Muchalaht First Nation"]
+    }
+  ]
+}

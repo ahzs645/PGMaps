@@ -1,4 +1,5 @@
 /** Bounded horizontal alternatives, priced on checked new connectors and a real road graph. */
+import { screeningSummary } from '../../lib/watershed/corridorScreen'
 import { alignmentLength, analyzeRoad, distance, effectiveWidths, positionAt, surfaceLayersAt } from './engine'
 import { createEngineeringDesign } from './engineeringTypes'
 import { hasCompleteCoverage } from './analysisResult'
@@ -156,7 +157,7 @@ export function analyzeFullCostConnector(
   terrain: TerrainSource,
   settings: RoadSettings,
   context: ContextFeature[] = [],
-  options?: { referenceSurfaces?: Record<string, TerrainSource>; verticalReference?: string },
+  options?: Parameters<typeof analyzeRoad>[4],
 ): RoadAnalysis {
   const engineering = alignment.engineering ?? createEngineeringDesign()
   const advanced = hasMaterialPolicies(alignment)
@@ -545,7 +546,11 @@ export function compareFullCostCandidates(
       status: 'infeasible',
       totalCost: null,
       blockers: [],
-      warnings: [],
+      warnings: input.analysis.streamScreen
+        ? [
+            `Watershed review · ${screeningSummary(input.analysis.streamScreen)}. Review passage and structure allowances before selection.`,
+          ]
+        : [],
       ledger: null,
       allocations: [],
       accessPath: null,
@@ -556,6 +561,13 @@ export function compareFullCostCandidates(
     const reject = (status: 'infeasible' | 'unpriced', message: string) => {
       result.status = status
       result.blockers.push(message)
+    }
+    if (input.analysis.crossingEstimate?.complete === false) {
+      reject(
+        'unpriced',
+        'Stream crossing structures, geometry reviews or entered price evidence are incomplete. Known subtotals are not complete construction prices.',
+      )
+      return result
     }
     if (!input.checks.adoptable) {
       input.checks.failures.forEach((issue) => reject('infeasible', issue.message))
@@ -618,6 +630,13 @@ export function compareFullCostCandidates(
         reject(
           'infeasible',
           `${kind === 'waste' ? 'Outgoing waste' : 'Incoming aggregate'} travel on the new connector exceeds the entered loaded ${actualAdverse > adverse + EPS ? 'adverse' : 'favourable'} grade limit.`,
+        )
+      // The empty return climbs what the loaded trip descended.
+      const emptyLimit = planning.connectorChecks.maxEmptyAdverseGradePercent
+      if (emptyLimit !== null && actualFavourable > emptyLimit + EPS)
+        reject(
+          'infeasible',
+          `The empty return from ${kind === 'waste' ? 'outgoing waste' : 'incoming aggregate'} haul climbs more than the entered empty adverse grade limit.`,
         )
     }
     if (result.blockers.length) return result

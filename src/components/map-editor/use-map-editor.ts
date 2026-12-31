@@ -1,312 +1,294 @@
-'use client'
-
-import { useEffect, useState, type RefObject } from 'react'
-
-import { PG_CENTER } from '@/components/ui/map-styles'
-import { downloadText } from '@/lib/download'
+import { SHARE_FRAGMENT } from '@/lib/share/envelope'
+import { useRef, useState } from 'react'
 import type { MapRef } from '@/components/ui/map'
 import {
-  DEFAULT_MARKER_FILL,
-  DEFAULT_MARKER_INSET,
-  PATH_COLOR,
-  serializeEditorMap,
+  type Article,
+  type Design,
+  type EditorArea,
   type EditorMarker,
-  type EditorMarkerVariant,
   type EditorPath,
+  type Item,
   type LngLat,
-} from './editor-core'
-import { DEFAULT_MARKER_ICONS, searchIconify } from './iconify'
+  type Studio,
+  type Theme,
+  areaStyle,
+  markerStyle,
+  pathStyle,
+  elements,
+  kind,
+  newArea,
+  newMarker,
+  newPath,
+  removeItems,
+} from './document'
+import { areaOutline, centerOf, extent, validShape } from './geometry'
+import { useDocument } from './storage'
 
-export type EditorTool = 'select' | 'marker' | 'path'
-
-export type EditorTheme = {
-  primaryColor: string
-  backgroundColor: string
-  waterColor: string
-  landcoverColor: string
-}
-
-type MarkerDraft = {
-  variant: EditorMarkerVariant
-  icon: string
-  /** Optional image URL — overrides the icon when set. */
-  image?: string
-  size: number
-  color1: string
-  color2: string
-}
-
-type PathDraft = {
-  curved: boolean
-  dashed: boolean
-  arrow: boolean
-  color: string
-}
-
-const INITIAL_MARKERS: EditorMarker[] = [
-  {
-    id: 'start',
-    longitude: -122.815,
-    latitude: 53.9225,
-    variant: 'badge',
-    label: 'Start',
-    icon: 'mdi:flag',
-    color1: DEFAULT_MARKER_FILL,
-    color2: DEFAULT_MARKER_INSET,
-    size: 44,
-  },
-  {
-    id: 'river',
-    longitude: -122.731,
-    latitude: 53.9205,
-    variant: 'pin',
-    label: '',
-    icon: 'mdi:waves',
-    color1: DEFAULT_MARKER_FILL,
-    color2: DEFAULT_MARKER_INSET,
-    size: 44,
-  },
-  {
-    id: 'market',
-    longitude: -122.7245,
-    latitude: 53.8975,
-    variant: 'pin',
-    label: '',
-    icon: 'mdi:silverware-fork-knife',
-    color1: DEFAULT_MARKER_FILL,
-    color2: DEFAULT_MARKER_INSET,
-    size: 44,
-  },
-  {
-    id: 'lookout',
-    longitude: -122.804,
-    latitude: 53.8865,
-    variant: 'badge',
-    label: 'Lookout',
-    icon: 'mdi:camera',
-    color1: DEFAULT_MARKER_FILL,
-    color2: DEFAULT_MARKER_INSET,
-    size: 44,
-  },
-]
-
-const INITIAL_PATHS: EditorPath[] = [
-  {
-    id: 'route',
-    points: INITIAL_MARKERS.map((marker) => [marker.longitude, marker.latitude] as LngLat),
-    curved: true,
-    dashed: true,
-    arrow: true,
-    color: PATH_COLOR,
-    width: 3,
-  },
-]
-
-function newId() {
-  return typeof crypto !== 'undefined' && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `id-${Math.round(performance.now())}-${Math.floor(performance.now() % 1000)}`
-}
-
-/**
- * Owns all studio editor state — markers, paths, the active tool, the
- * marker/path drafts, the icon-search results, and the unsaved flag — plus the
- * actions that mutate them (place, draw, drop-at-center, recolor, export).
- */
-export function useMapEditor({ theme, mapRef }: { theme: EditorTheme; mapRef: RefObject<MapRef | null> }) {
-  const [tool, setTool] = useState<EditorTool>('select')
-  const [markers, setMarkers] = useState<EditorMarker[]>(INITIAL_MARKERS)
-  const [paths, setPaths] = useState<EditorPath[]>(INITIAL_PATHS)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [activePathId, setActivePathId] = useState<string | null>(null)
-  const [markerEditorOpen, setMarkerEditorOpen] = useState(false)
-  const [iconQuery, setIconQuery] = useState('')
-  const [iconResults, setIconResults] = useState<string[]>(DEFAULT_MARKER_ICONS)
-  const [markerDraft, setMarkerDraft] = useState<MarkerDraft>({
-    variant: 'pin',
-    icon: 'mdi:map-marker',
-    size: 44,
-    color1: DEFAULT_MARKER_FILL,
-    color2: DEFAULT_MARKER_INSET,
-  })
-  const [pathDraft, setPathDraft] = useState<PathDraft>({
-    curved: true,
-    dashed: true,
-    arrow: true,
-    color: PATH_COLOR,
-  })
-
-  // Unsaved-changes indicator for the Save tool (tasmap's dirty dot). Set by the
-  // mutation actions below rather than an effect (avoids cascading renders).
-  const [dirty, setDirty] = useState(false)
-  const markDirty = () => setDirty(true)
-
-  // Debounced iconify search.
-  useEffect(() => {
-    let cancelled = false
-    const handle = setTimeout(() => {
-      searchIconify(iconQuery).then((icons) => {
-        if (!cancelled) setIconResults(icons)
-      })
-    }, 250)
-    return () => {
-      cancelled = true
-      clearTimeout(handle)
-    }
-  }, [iconQuery])
-
-  const selectedMarker = markers.find((marker) => marker.id === selectedId) ?? null
-
-  const updateMarker = (id: string, patch: Partial<EditorMarker>) => {
-    markDirty()
-    setMarkers((current) => current.map((marker) => (marker.id === id ? { ...marker, ...patch } : marker)))
+export type Panel =
+  | 'story'
+  | 'colors'
+  | 'markers'
+  | 'paths'
+  | 'areas'
+  | 'layers'
+  | 'items'
+  | 'files'
+  | 'share'
+  | 'settings'
+export type Draw = 'markers' | 'paths' | 'areas' | 'building' | 'focus' | 'inspect'
+export function useMapEditor() {
+  const [params] = useState(() => new URLSearchParams(location.search))
+  const embed = params.has('embed')
+  const [preview, changePreview] = useState(
+    () => embed || params.has('view') || location.hash.startsWith(SHARE_FRAGMENT),
+  )
+  // Reader presentation changes stay local to that preview session.
+  const [reader, setReader] = useState<{ size?: number; visible?: boolean }>({})
+  const setPreview = (v: boolean) => {
+    setReader({})
+    changePreview(v)
   }
-
-  const deleteMarker = (id: string) => {
-    markDirty()
-    setMarkers((current) => current.filter((marker) => marker.id !== id))
-    setSelectedId((current) => (current === id ? null : current))
+  const store = useDocument()
+  const { doc: original, edit, notify } = store
+  const doc = preview
+    ? {
+        ...original,
+        meta: { ...original.meta, storySizePercent: reader.size ?? original.meta.storySizePercent },
+        settings: { ...original.settings, showStory: reader.visible ?? original.settings.showStory },
+      }
+    : original
+  const { studio: s } = doc
+  const [panel, setPanel] = useState<Panel>('story')
+  const [drawing, setDrawing] = useState<Draw | null>(null)
+  const [selection, setSelection] = useState<string[]>([])
+  const [active, setActive] = useState(0)
+  const [points, setPoints] = useState<LngLat[]>([])
+  const [outer, setOuter] = useState<LngLat[]>([])
+  const [marker, setMarker] = useState(() => markerStyle.parse({}))
+  const [path, setPath] = useState(() => pathStyle.parse({}))
+  const [area, setArea] = useState(() => areaStyle.parse({}))
+  const [inspected, setInspected] = useState<string[]>([])
+  const mapRef = useRef<MapRef | null>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const items = elements(s)
+  const selected = items.find((i) => i.id === selection[0])
+  const index = Math.min(active, Math.max(0, s.articles.length - 1))
+  const article = s.articles[index]
+  function studio(update: (v: Studio) => Studio, group?: string) {
+    edit((v) => ({ ...v, studio: update(v.studio) }), group)
   }
-
-  const recolorMarkersToTheme = () => {
-    markDirty()
-    setMarkers((current) =>
-      current.map((marker) => ({ ...marker, color1: theme.primaryColor, color2: theme.backgroundColor })),
+  function meta(p: Partial<Design['meta']>) {
+    if (preview) return setReader((r) => ({ ...r, size: p.storySizePercent }))
+    edit((v) => ({ ...v, meta: { ...v.meta, ...p } }), 'meta' + Object.keys(p).join())
+  }
+  function settings(p: Partial<Design['settings']>) {
+    if (preview) return setReader((r) => ({ ...r, visible: p.showStory }))
+    edit((v) => ({ ...v, settings: { ...v.settings, ...p } }), 'settings' + Object.keys(p).join())
+  }
+  function theme(p: Partial<Theme>) {
+    edit((v) => ({ ...v, theme: { ...v.theme, ...p } }), 'theme' + Object.keys(p).join())
+  }
+  function write(a: Article, patch: Partial<Article>) {
+    studio(
+      (v) => ({ ...v, articles: v.articles.map((t) => (t.id === a.id ? { ...t, ...patch } : t)) }),
+      a.id + Object.keys(patch).join(),
     )
   }
-
-  const updatePathDraft = (patch: Partial<PathDraft>) => {
-    setPathDraft((current) => ({ ...current, ...patch }))
-    if (activePathId) {
-      markDirty()
-      setPaths((current) => current.map((path) => (path.id === activePathId ? { ...path, ...patch } : path)))
-    }
+  function update(item: Item, patch: Partial<EditorMarker> | Partial<EditorArea> | Partial<EditorPath>, multi = false) {
+    const ids = multi && selection.includes(item.id) ? selection : [item.id]
+    const k = kind(item)
+    studio(
+      (v) => ({ ...v, [k]: v[k].map((m) => (ids.includes(m.id) ? { ...m, ...patch } : m)) }),
+      ids.join() + Object.keys(patch).join(),
+    )
   }
-
-  const enterTool = (next: EditorTool, options?: { keepEditor?: boolean }) => {
-    setTool(next)
-    setSelectedId(null)
-    if (next !== 'path') setActivePathId(null)
-    if (next !== 'marker' && !options?.keepEditor) setMarkerEditorOpen(false)
+  function remove(ids = selection) {
+    studio((v) => removeItems(v, new Set(ids)))
+    setSelection([])
   }
-
-  const selectMarker = (id: string) => {
-    setTool('select')
-    setSelectedId(id)
-    setMarkerEditorOpen(false)
+  function focus(ids: string[]) {
+    const map = mapRef.current
+    if (!map) return
+    const pts = items
+      .filter((i) => ids.includes(i.id))
+      .flatMap((i) => ('lngLat' in i ? [i.lngLat] : 'holes' in i ? areaOutline(i) : i.points))
+    if (!pts.length) return
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450
+    if (pts.length === 1) map.easeTo({ center: pts[0], duration })
+    else
+      map.fitBounds(extent(pts), {
+        padding: Math.min(64, map.getContainer().clientWidth * 0.18, map.getContainer().clientHeight * 0.18),
+        maxZoom: 16,
+        duration,
+      })
   }
-
-  /**
-   * tasmap behavior: a new marker drops at the current viewport center.
-   * `overrides` lets callers (e.g. the shape-tool rail) drop a marker with a
-   * specific icon/colour in one click without waiting on draft state.
-   */
-  const addMarkerAtCenter = (variant: EditorMarkerVariant, overrides?: Partial<MarkerDraft>) => {
-    const center = mapRef.current?.getCenter()
-    const lngLat: LngLat = center ? [center.lng, center.lat] : [PG_CENTER[0], PG_CENTER[1]]
-    const draft = { ...markerDraft, ...overrides }
-    const marker: EditorMarker = {
-      id: newId(),
-      longitude: lngLat[0],
-      latitude: lngLat[1],
-      variant,
-      label: variant === 'badge' ? 'Label' : '',
-      icon: draft.icon,
-      image: draft.image,
-      color1: draft.color1,
-      color2: draft.color2,
-      size: draft.size,
-    }
-    markDirty()
-    setMarkerDraft((current) => ({ ...current, ...overrides, variant }))
-    setMarkers((current) => [...current, marker])
-    setSelectedId(marker.id)
+  function cancel() {
+    setDrawing(null)
+    setPoints([])
+    setOuter([])
   }
-
-  const handleMapClick = (lngLat: LngLat) => {
-    if (tool === 'marker') {
-      markDirty()
-      const marker: EditorMarker = {
-        id: newId(),
-        longitude: lngLat[0],
-        latitude: lngLat[1],
-        variant: markerDraft.variant,
-        label: markerDraft.variant === 'badge' ? 'Label' : '',
-        icon: markerDraft.icon,
-        image: markerDraft.image,
-        color1: markerDraft.color1,
-        color2: markerDraft.color2,
-        size: markerDraft.size,
-      }
-      setMarkers((current) => [...current, marker])
-      setSelectedId(marker.id)
+  function navigate(next: Panel) {
+    cancel()
+    setPanel(next)
+    setSelection([])
+  }
+  function begin(mode: Draw) {
+    cancel()
+    setDrawing(mode)
+    setSelection([])
+  }
+  function select(item: Item, add = false) {
+    if (drawing) return
+    if (add && !preview) {
+      setSelection((v) => (v.includes(item.id) ? v.filter((k) => k !== item.id) : [...v, item.id]))
       return
     }
-    if (tool === 'path') {
-      markDirty()
-      if (!activePathId) {
-        const id = newId()
-        setPaths((current) => [...current, { id, points: [lngLat], ...pathDraft, width: 3 }])
-        setActivePathId(id)
-      } else {
-        setPaths((current) =>
-          current.map((path) => (path.id === activePathId ? { ...path, points: [...path.points, lngLat] } : path)),
-        )
+    setSelection([item.id])
+    if (!preview) setPanel(kind(item))
+    const a = s.articles.findIndex((v) => v.links.includes(item.id))
+    if (a >= 0) setActive(a)
+  }
+  function add(item: Item) {
+    const k = kind(item)
+    studio((v) => ({ ...v, [k]: [...v[k], item] }))
+    cancel()
+    setPanel(k)
+    setSelection([item.id])
+  }
+  function place(pos?: LngLat, style = marker) {
+    const c = mapRef.current?.getCenter()
+    add(newMarker(pos ?? (c ? [c.lng, c.lat] : doc.camera.center), style))
+    setMarker(style)
+  }
+  function finish(last = points) {
+    if (drawing === 'paths' && last.length >= 2) add(newPath(last, path))
+    else if (drawing === 'areas') {
+      if (area.type === 'polygon-hole' && !outer.length) {
+        if (!validShape({ type: 'polygon', points: last, holes: [] })) {
+          notify('Draw a simple outer ring with at least three corners.')
+          return
+        }
+        setOuter(last)
+        setPoints([])
+        return
       }
+      const shape = { ...area, points: outer.length ? outer : last, holes: outer.length ? [last] : [] }
+      if (!validShape(shape)) {
+        notify('Use distinct corners and keep the hole inside the outer ring.')
+        return
+      }
+      add(newArea(shape.points, shape))
+    }
+  }
+  function click(pos: LngLat) {
+    const map = mapRef.current
+    if (!drawing) {
+      setSelection([])
       return
     }
-    setSelectedId(null)
+    if (drawing === 'markers') place(pos)
+    else if (drawing === 'building' || drawing === 'inspect') {
+      if (!map) return
+      const features = map.queryRenderedFeatures(map.project(pos))
+      if (drawing === 'inspect') {
+        setInspected([...new Set(features.map((f) => f.layer.id))])
+        cancel()
+        return
+      }
+      const b = features.find((f) => f.layer.id.includes('building') || f.sourceLayer === 'building')
+      const geom = b?.geometry
+      const rings =
+        geom?.type === 'Polygon' ? geom.coordinates : geom?.type === 'MultiPolygon' ? geom.coordinates[0] : null
+      if (!rings) {
+        notify('Zoom in and select a visible building footprint.')
+        return
+      }
+      const [outside, ...holes] = rings.map((r) => r.slice(0, -1).map(([x, y]): LngLat => [x, y]))
+      add(
+        newArea(outside, {
+          ...area,
+          type: holes.length ? 'polygon-hole' : 'polygon',
+          holes,
+          height: Math.min(10000, Math.max(0, Number(b?.properties?.render_height || b?.properties?.height) || 0)),
+          label: 'Building',
+        }),
+      )
+    } else {
+      const next = [...points, pos]
+      if (next.length === 2 && drawing === 'focus') {
+        const box = extent(next)
+        if (box[0][0] === box[1][0] || box[0][1] === box[1][1]) {
+          notify('Choose the opposite corner.')
+          return
+        }
+        settings({ focus: box })
+        cancel()
+      } else if (next.length === 2 && drawing === 'areas' && !area.type.startsWith('polygon')) finish(next)
+      else setPoints(next)
+    }
   }
-
-  const finishPath = () => {
-    setActivePathId(null)
-    enterTool('select')
+  function go(i: number, move = true) {
+    const a = s.articles[i]
+    if (!a && i !== s.articles.length) return
+    setActive(i)
+    setSelection([])
+    if (move && a) focus(a.links)
   }
-
-  const clearAll = () => {
-    markDirty()
-    setMarkers([])
-    setPaths([])
-    setActivePathId(null)
-    setSelectedId(null)
+  function open(d: Design) {
+    navigate('story')
+    setActive(0)
+    store.open(d)
+    mapRef.current?.jumpTo(d.camera)
   }
-
-  const exportMap = () => {
-    const data = serializeEditorMap({ markers, paths, theme })
-    downloadText(JSON.stringify(data, null, 2), 'pgmap.json', 'application/json')
-    setDirty(false)
-  }
-
+  const current = selected ? centerOf(selected) : doc.camera.center
   return {
-    tool,
-    setTool,
-    markers,
-    paths,
-    selectedId,
-    setSelectedId,
-    selectedMarker,
-    activePathId,
-    markerEditorOpen,
-    setMarkerEditorOpen,
-    iconQuery,
-    setIconQuery,
-    iconResults,
-    markerDraft,
-    setMarkerDraft,
-    pathDraft,
-    dirty,
-    updateMarker,
-    deleteMarker,
-    recolorMarkersToTheme,
-    updatePathDraft,
-    enterTool,
-    selectMarker,
-    addMarkerAtCenter,
-    handleMapClick,
-    finishPath,
-    clearAll,
-    exportMap,
+    ...store,
+    doc,
+    editSelection: () => {
+      if (selected) setPanel(kind(selected))
+    },
+    open,
+    stageRef,
+    mapRef,
+    items,
+    panel,
+    navigate,
+    drawing,
+    cancel,
+    begin,
+    points,
+    outer,
+    setPoints,
+    finish,
+    click,
+    marker,
+    setMarker,
+    path,
+    setPath,
+    area,
+    setArea,
+    place,
+    selection,
+    selected,
+    select,
+    setSelection,
+    remove,
+    update,
+    write,
+    studio,
+    settings,
+    theme,
+    meta,
+    current,
+    index,
+    article,
+    go,
+    focus,
+    inspected,
+    preview,
+    embed,
+    params,
+    setPreview,
   }
 }
-
 export type MapEditorController = ReturnType<typeof useMapEditor>

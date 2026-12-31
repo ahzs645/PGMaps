@@ -1,0 +1,4532 @@
+[
+  {
+    "number": "9642",
+    "adopted": "2026-11-30",
+    "page": 2,
+    "kind": "Rezoning",
+    "subject": "2869 Hopkins Road",
+    "purpose": "That Lot 1, District Lot 1433, Cariboo District, Plan 11794, be rezoned from “RS2: Single Residential” to “RS3: Single Residential”",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012521787", "basis": "legal-description" }]
+  },
+  {
+    "number": "9554",
+    "adopted": "2026-11-30",
+    "page": 2,
+    "kind": "Rezoning",
+    "subject": "1970-1978 Tamarack Street",
+    "purpose": "That Lots 15 and 16, Block 332, District Lot 343, Cariboo District Plan 1268, be rezoned from \"RS4: Urban Residential\" to \"C7: Transitional Commercial\"",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9595",
+    "adopted": "2026-10-05",
+    "page": 2,
+    "kind": "Rezoning",
+    "subject": "5058 Ferguson Lake Road",
+    "purpose": "That Lot 4, District Lot 2425, Cariboo District, Plan 17413, Except Plans PGP39220 and EPP13168, be rezoned from “AF: Agriculture and Forestry” to “AR4: Rural Residential\".",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "004193610", "basis": "legal-description" }]
+  },
+  {
+    "number": "9635",
+    "adopted": "2026-08-31",
+    "page": 2,
+    "kind": "Text Amendment",
+    "subject": "Citywide",
+    "purpose": "Consequential Amendments to improve the development viability of Small-Scale, Multi-Unit Housing (SSMUH) across residential zones.",
+    "sections": "Section 2.3; Subsection 7.1.12; Table 7.4 - Parking Requirements; Sections 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 10.1, 10.2, 10.3, 10.4, 10.6, 10.7, 10.9, 10.10 and 10.11.",
+    "matches": []
+  },
+  {
+    "number": "9634",
+    "adopted": "2026-08-31",
+    "page": 2,
+    "kind": "Rezoning",
+    "subject": "4750 1st Avenue",
+    "purpose": "That a 4.4-hectare portion of Parcel A, District Lots 482, 1530 and 2608, Cariboo District, Plan PGP42492, Except Plans BCP12109, BCP12110, BCP13017 and BCP44818, be rezoned from “AF: Agriculture & Forestry” to “P1: Parks and Recreation”.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "024214922", "basis": "address" }]
+  },
+  {
+    "number": "9626",
+    "adopted": "2026-08-17",
+    "page": 2,
+    "kind": "Rezoning",
+    "subject": "7290 Tony Road",
+    "purpose": "That Lot 59, District Lot 1599, Cariboo District, Plan 11601 be rezoned from “RS1m: Suburban Residential” to “RS2m: Single Residential”.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012528242", "basis": "legal-description" }]
+  },
+  {
+    "number": "9564",
+    "adopted": "2026-08-17",
+    "page": 2,
+    "kind": "Rezoning",
+    "subject": "4445 North Nechako Road",
+    "purpose": "That District Lot 4051, Cariboo District, Except Plans B3724, 22731, BCP4770, BCP4772, BCP20972 and EPP125307, be rezoned as follows: 1. a 4.7 hectares portion be rezoned from “RS2: Single Residential” and “RT1: Two-Unit Residential” to “RM3: Multiple Residential”; and 2. a 0.8 hectares portion be rezoned from “RT1: Two-Unit Residential” to “RS2: Single Residential”.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "014702207", "basis": "address" }]
+  },
+  {
+    "number": "9552",
+    "adopted": "2026-08-17",
+    "page": 2,
+    "kind": "Rezoning",
+    "subject": "5310 Russman Road",
+    "purpose": "That District Lot 10223, Cariboo District, Except Plan 16496, be rezoned, as follows: 1. a 21.1 hectares portion from “AF: Agriculture and Forestry” to “AR2: Rural Residential”; 2. a 4.4 hectares portion from “AF: Agriculture and Forestry” to “AG: Greenbelt”; and 3.a 2.4 hectares portion from “AG: Greenbelt” to “AR2: Rural Residential”.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "013713485", "basis": "address" }]
+  },
+  {
+    "number": "9548",
+    "adopted": "2026-08-17",
+    "page": 2,
+    "kind": "Rezoning",
+    "subject": "2000 Central Street E",
+    "purpose": "To add a new zone \"Z22: Mixed-Use Corridor and, That Lot 1, District Lots 936 and 1430, Cariboo District, Plan 15037, be rezoned from \"RM3: Multiple Residential\" to \"Z22: Mixed-Use Corridor\".",
+    "sections": "Section 15.22 and, Schedule A",
+    "matches": []
+  },
+  {
+    "number": "9630",
+    "adopted": "2026-07-06",
+    "page": 3,
+    "kind": "Text Amendment",
+    "subject": "Citywide",
+    "purpose": "Consequential Amendments related to Small-Scale, Multi- Unit Housing (SSMUH) regulations.",
+    "sections": "Section 10.9 (subsection 10.9.5 1); Section 10.10 (subsection 10.10.5 1 ); and Section 10.11 (subsection 10.11.5 1)",
+    "matches": []
+  },
+  {
+    "number": "9627",
+    "adopted": "2026-06-22",
+    "page": 3,
+    "kind": "Rezoning",
+    "subject": "2670 Vanier Drive",
+    "purpose": "That Lot 98, District Lot 8175, Cariboo District, Plan 17631, be rezoned from “RS2: Single Residential” to “RM1: Multiple Residential”",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011326794", "basis": "legal-description" }]
+  },
+  {
+    "number": "9618",
+    "adopted": "2026-06-22",
+    "page": 3,
+    "kind": "Rezoning",
+    "subject": "8230 Peter Road",
+    "purpose": "That Lot A, District Lot 2424, Cariboo District, Plan 19109, be rezoned from “M2: General Industrial” to “RS2: Single Residential”.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "010615296", "basis": "legal-description" }]
+  },
+  {
+    "number": "9616",
+    "adopted": "2026-05-25",
+    "page": 3,
+    "kind": "Rezoning",
+    "subject": "2005 Highway 97 S",
+    "purpose": "That Subsection 15.6.6 1 be deleted in its entirety and replaced with the words: “The maximum total gross leasable floor area of retail and service uses for any site is 2,790 m², except the maximum total gross leasable floor area of retail and service uses per site is 3,000 m² on Lot 2, District Lot 913, Cariboo District, Plan EPP87364” That Subsection 15.6.6 3 be deleted in its entirety and replaced with the words: “The maximum gross leasable floor area of a retail and service use in one tenancy is 280 m², except the maximum total gross leasable floor area of retail and service uses per tenancy is 1,000 m² on Lot 2, District Lot 913, Cariboo District, Plan EPP87364” That Subsection 15.6.6 4 be deleted in its entirety and replaced with the words: “Outdoor use is not permitted except for a restaurant; parking and loading, provided that outdoor storage areas are enclosed by a screen, except outdoor use is also permitted for a service, personal use on Lot 2, District Lot 913, Cariboo District, Plan EPP87364”.",
+    "sections": "Section 15.6 (Subsections: 15.6.6 1, 15.6.6 3 and 15.6.6 4)",
+    "matches": []
+  },
+  {
+    "number": "9593",
+    "adopted": "2026-05-25",
+    "page": 3,
+    "kind": "Rezoning",
+    "subject": "2820-2880 15th Avenue",
+    "purpose": "That Lot 2, District Lot 1429, Cariboo District, Plan EPP72370 be rezoned from “P3: Major Institutional” to “RM6: Mid-rise Residential” as shown on Appendix “A”, attached to and forming part of this Bylaw; That section 10.14.3 - “RM6: Mid-rise Residential” – “Secondary uses” be amended by adding ““Broadcasting Studio” and “Exhibition & Convention Facility” only on Lot 2, District Lot 1429, Cariboo District, Plan EPP72370”.",
+    "sections": "Schedule \"A Section 10.14.3 - Secondary uses",
+    "matches": []
+  },
+  {
+    "number": "9591",
+    "adopted": "2026-05-25",
+    "page": 3,
+    "kind": "Rezoning",
+    "subject": "7955 Old Summit Lake Road",
+    "purpose": "That Lot 1, District Lot 4030, Cariboo District, Except Plan 30943, be rezoned as follows: a. a 2 hectares portion from “AF: Agriculture and Forestry” to “AR2: Rural Residential”; and b. a 13 hectares portion from “AF: Agriculture and Forestry” to “AR1: Rural Residential”; and That section “AR1: Rural Residential”, subsection “9.3.7 4” be deleted in its entirety, and replaced with the following: “Animal breeding & boarding and animal shelter are not permitted on lots less than 4.0 ha or within 100 m of any lot zoned AR2, AR3, AR4, RS, RT, RM, C, P, or Z, except they are permitted on Lot 1, District Lot 4030, Cariboo District, Plan 30943”.",
+    "sections": "Schedule \"A\" Subsection 9.3.7 4",
+    "matches": [{ "pid": "005235847", "basis": "address" }]
+  },
+  {
+    "number": "9602",
+    "adopted": "2026-04-27",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "2460 Foot Street",
+    "purpose": "That Lot 258, District Lot 2611, Cariboo District, Plan 21607, be rezoned from “RS2: Single Residential” to “RM1: Multiple Residential”.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008281769", "basis": "legal-description" }]
+  },
+  {
+    "number": "9519",
+    "adopted": "2026-03-09",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "9153 Twinberry Drive",
+    "purpose": "That a 10.6 ha portion of The South East¼ of District Lot 2432, Cariboo District, Except Plans 20571, PGP39486, PGP40491 and BCP28538, be rezoned from RS2: Single Residential, RM1: Multiple Residential, RM3: Multiple Residential, and AG Greenbelt to RM9: Manufactured Home Park; and That a 0.6 ha portion of The South East¼ of District Lot 2432, Cariboo District, Except Plans 20571, PGP39486, PGP40491 and BCP28538, be rezoned from RS2: Single Residential, RM1: Multiple Residential, and RM3: Multiple Residential to AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "015142370", "basis": "address" }]
+  },
+  {
+    "number": "9582",
+    "adopted": "2026-02-23",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "2940 14th Avenue",
+    "purpose": "That Parcel A (being a consolidation of Lots 1 – 12, See BB649873), Block 41, District Lot 1429, Cariboo District, Plan 646, be rezoned from “RM3: Multiple Residential” to “RM6: Mid-Rise Residential”.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "027457176", "basis": "address" }]
+  },
+  {
+    "number": "9592",
+    "adopted": "2026-01-12",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "1950 Gorse Street",
+    "purpose": "That a 0.38 hectare portion of Parcel X (Plan 17962) of District Lot 343, Cariboo District, Plan 1268, Except Plan 17963, be rezoned from \"P1: Parks and Recreation\" to \"P2: Minor Institutional\"",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032830700", "basis": "address" }]
+  },
+  {
+    "number": "9578",
+    "adopted": "2026-01-12",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "2011 PG Pulpmill Road",
+    "purpose": "That Section 12.5.3 “M5: Heavy Industrial”- “Secondary Uses” be amended by adding “Office, only on Lot 2, District Lot 2061, Cariboo District, Plan BCP 41101” as a new use.",
+    "sections": "Section 12.5.3",
+    "matches": [{ "pid": "027933202", "basis": "legal-description" }]
+  },
+  {
+    "number": "9570",
+    "adopted": "2025-12-15",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "1206 Freeman Street",
+    "purpose": "That Lots 13, 14, 15, Block 17, District Lot 1429, Cariboo District, Plan 646, be rezoned from “RS4: Urban Residential” to “RM1: Multiple Residential”.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9577",
+    "adopted": "2025-12-01",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "1538 Highway 97 South",
+    "purpose": "That Lot 1, District Lot 913, Cariboo District, Plan 29654, Except Plan 29773, be rezoned from C5: Visitor Commercial to C6: Highway Commercial\".",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005587760", "basis": "legal-description" }]
+  },
+  {
+    "number": "9567",
+    "adopted": "2025-12-01",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "1475 Edmonton Street",
+    "purpose": "To add a new zone \"P7: University Hospital of Northern British Columbia\" and That Lot A, District Lot 343, Cariboo District, Plan EPP61360 Except Plan EPP61362, be rezoned from \"P3: Major Institutional\" to \"P7: University Hospital of Northern British Columbia\" .",
+    "sections": "Section 13.8 and Schedule \"A\"",
+    "matches": [{ "pid": "030387884", "basis": "legal-description" }]
+  },
+  {
+    "number": "9569",
+    "adopted": "2025-11-03",
+    "page": 4,
+    "kind": "Rezoning",
+    "subject": "4922 Chief Lake Road",
+    "purpose": "That Lot 2, District Lot 2424, Cariboo District, Plan 33278, be rezoned from “RS1m: Suburban Residential” to “RM1: Multiple Residential” as shown on Appendix “A”, attached to and forming part of this Bylaw.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012009008", "basis": "address" }]
+  },
+  {
+    "number": "9526",
+    "adopted": "2025-10-20",
+    "page": 4,
+    "kind": "Text Amendments",
+    "subject": "Citywide",
+    "purpose": "Consequential Amendments related to Bylaw 9525, 2025",
+    "sections": "5.18.1; 6.5.9; 8.2.1; 8.3.1; 8.4.1; 8.5.1; 8.6.1; 8.6.2; 8.7; 8.8; 8.8.1; 8.9.1; 8.10.1; 9.1.4; and 11.6.6. - Schedule K",
+    "matches": []
+  },
+  {
+    "number": "9568",
+    "adopted": "2025-10-06",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "3556 Willowdale Drive",
+    "purpose": "That Lot 3, District Lot 4047, Cariboo District, Plan 17033, be rezoned from RS1: Suburban Residential to RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011475528", "basis": "legal-description" }]
+  },
+  {
+    "number": "9550",
+    "adopted": "2025-10-06",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "6174, 6166 Monterey Road West and PID 015-217- 493",
+    "purpose": "That Section 15.7- “Z17: Monterey Road Commercial” be deleted in its entirety and replaced with new Section 15.7- “Z17: Monterey Road Comprehensive\"",
+    "sections": "Section 15.17",
+    "matches": []
+  },
+  {
+    "number": "9546",
+    "adopted": "2025-10-06",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "4330 Giscome Road",
+    "purpose": "That Lot A, District Lot 632, Cariboo District, Plan 20590, Except Plans PGP36403 and PGP40335 be rezoned from \"Z16: Blackburn Commercial\" to \"M2: General Industrial\"",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "009887288", "basis": "legal-description" }]
+  },
+  {
+    "number": "9514",
+    "adopted": "2025-10-06",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "880 Guay Road",
+    "purpose": "That a 22.7 ha portion of Lot 1 Except: Part Subdivided by Plan BCP12745, District Lot 955, Cariboo District, Plan PGP39143, be rezoned from AG: Greenbelt and P6: Special Institutional to M2: General Industrial; and That a 3.3 ha portion of Lot 1 Except: Part Subdivided by Plan BCP127 45, District Lot 955, Cariboo District, Plan PGP39143, be rezoned from AF: Agriculture and Forestry and P6: Special Institutional to AG: Greenbelt.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "023150637", "basis": "address" }]
+  },
+  {
+    "number": "9573",
+    "adopted": "2025-09-17",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "1700 Yew Street",
+    "purpose": "That Lot 19, District Lot 343, Cariboo District, Plan 18815, be rezoned from RM3: Multiple Residential to RM4: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "010878611", "basis": "legal-description" }]
+  },
+  {
+    "number": "9558",
+    "adopted": "2025-08-18",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "7346 Caribou Road",
+    "purpose": "That Lot 97, District Lot 1599, Cariboo District, Plan 14373, be rezoned from RS1m: Suburban Residential to RS2m: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9528",
+    "adopted": "2025-08-18",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "4225 Turner Road",
+    "purpose": "That Lot 23, District Lot 4047, Cariboo District, Plan 11060, be rezoned from RS2m: Single Residential to RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012558052", "basis": "legal-description" }]
+  },
+  {
+    "number": "9561",
+    "adopted": "2025-07-28",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "101 George Street",
+    "purpose": "That Block E, District Lot 343, CD, Plan 8816, be rezoned from P1: Parks and Recreation to C1: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "014779145", "basis": "address" }]
+  },
+  {
+    "number": "9446",
+    "adopted": "2025-06-23",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "8640 St Lawrence Ave & 2800 Vista Ridge Drive",
+    "purpose": "That Lot 1 District Lot 1605 Cariboo District Plan 30863, Except Plans 34562 PGP38585,PGP41824,PGP46265,PGP46269,BCP25534,B CP36464,EPP41947, and EPP131558, be rezoned from RS2: Single Residential to RM5: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005287391", "basis": "legal-description" }]
+  },
+  {
+    "number": "9536",
+    "adopted": "2025-05-26",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "498-450 Ospika Blvd",
+    "purpose": "That Parcel 1, District Lot 2610, Cariboo District, Plan BCP26493 be rezoned from C4:Local Commercial to C4c: Local Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9527",
+    "adopted": "2025-03-24",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "3819 Balsum Rd",
+    "purpose": "That Lot 14, District Lot 4047, Cariboo District, Plan 17497, be rezoned from RS1m: Suburban Residential to RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011424508", "basis": "legal-description" }]
+  },
+  {
+    "number": "9520",
+    "adopted": "2025-03-24",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "356 George Street",
+    "purpose": "That Lot 5, Block 135, District Lot 343, Cariboo District, Plan 1268, be rezoned from C1: Downtown to C1c: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008355100", "basis": "legal-description" }]
+  },
+  {
+    "number": "9489",
+    "adopted": "2025-02-24",
+    "page": 5,
+    "kind": "Text Amendment",
+    "subject": "964 and 970 4th Avenue",
+    "purpose": "That Section 12.4.2 “M4: Transition Industrial” - “Principal Uses” be amended by adding “Health Service, Minor only on Lots 16 and 17, Block 136, District Lot 343, Cariboo District, Plan 1268” as a new use",
+    "sections": "Section 12.4.2",
+    "matches": []
+  },
+  {
+    "number": "9501",
+    "adopted": "2025-01-13",
+    "page": 5,
+    "kind": "Rezoning",
+    "subject": "2262 Knell Road East",
+    "purpose": "That Parcel C (being a consolidation of Lots 16 and 17, see CB1742134), District Lot 4039, Cariboo District, Plan 27675, be rezoned from M3: Business Industrial to M2: General Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9476",
+    "adopted": "2024-11-18",
+    "page": 6,
+    "kind": "Rezoning",
+    "subject": "3737 Highway 16 E",
+    "purpose": "That the northern 8.8 ha portion of Lot A, District Lot 632, Cariboo District, Plan PGP48073, be rezoned from C5: Visitor Commercial to M1: Light Industrial.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9491",
+    "adopted": "2024-10-07",
+    "page": 6,
+    "kind": "Rezoning",
+    "subject": "1115 La Salle Avenue",
+    "purpose": "That Parcel B (Being a Consolidation of Lots 5-8, see CB1119619), Block 12, District Lot 933, Cariboo District, Plan 727, be rezoned from RS2: Single Residential to RM3: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032139047", "basis": "address" }]
+  },
+  {
+    "number": "9488",
+    "adopted": "2024-09-09",
+    "page": 6,
+    "kind": "Text Amendment",
+    "subject": "3605 15th Avenue",
+    "purpose": "That Section 12.1.3 \"M1: Light Industrial\": \"secondary Uses\" be amended by adding \"Retail, Convenience only on Lot A, District Lot 936, Cariboo District, Plan 16962\" as a new secondary use.",
+    "sections": "Section 12.1.3",
+    "matches": [{ "pid": "007850841", "basis": "legal-description" }]
+  },
+  {
+    "number": "9480",
+    "adopted": "2024-09-09",
+    "page": 6,
+    "kind": "Rezoning",
+    "subject": "2679 Queensway",
+    "purpose": "That Parcel B (Being a Consolidation of Lots 7 and 8, see CB976688), Block 20, District Lot 933, Cariboo District, Plan 727, be rezoned from RS2: Single Residential to C6: Highway Commercial.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9453",
+    "adopted": "2024-09-09",
+    "page": 6,
+    "kind": "Text Amendment",
+    "subject": "556 North Nechako Road",
+    "purpose": "That Section 11.3.3 - \"C3: Neighbourhood Commercial\" : \"Secondary Uses\" be amended by inserting the words \"Liquor Primary Establishment, Major on on Block C, District Lot 1574, Cariboo District, Plan 8540, Except Plans 11535, 14080, 27425, and H699\".",
+    "sections": "Section 11.3.3",
+    "matches": [{ "pid": "006321992", "basis": "address" }]
+  },
+  {
+    "number": "9454",
+    "adopted": "2024-08-19",
+    "page": 6,
+    "kind": "Text Amendment",
+    "subject": "4141 Boeing Road",
+    "purpose": "That Section 15.1.3 \"Z1: Airport\": \"Secondary Uses\" be amended by adding \"hotel\" as a new secondary use.",
+    "sections": "Section 15.1.3",
+    "matches": []
+  },
+  {
+    "number": "9474",
+    "adopted": "2024-07-22",
+    "page": 6,
+    "kind": "Rezoning",
+    "subject": "7435 Eugene Road",
+    "purpose": "That Lot 68, District Lot 1599, Cariboo District, Plan 13589, be rezoned from RS1m: Suburban Residential to RS2: Single Residential.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032686277", "basis": "address" }]
+  },
+  {
+    "number": "9447",
+    "adopted": "2024-07-08",
+    "page": 6,
+    "kind": "Rezoning",
+    "subject": "4247 Estavilla Drive",
+    "purpose": "That Lot 1, District Lot 2433, Cariboo District, Plan 15353, be rezoned from AR3m: Rural Residential to RM1: Multiple Residential to facilitate an expansion of the existing daycare on the subject property",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012005053", "basis": "legal-description" }]
+  },
+  {
+    "number": "9443",
+    "adopted": "2024-07-08",
+    "page": 6,
+    "kind": "Rezoning Text Amendment",
+    "subject": "4330 Giscome Road",
+    "purpose": "That Schedule \"G\" be removed in its entirety; and Site-specific text amendments to Section 15.16 - \"Z16: Blackburn Commercial\" That Lot A, District Lot 632, Cariboo District, Plan 20590, Except Plans PGP36403 and PGP40335 be rezoned from AF: Agriculture and Forestry to Z16: Blackburn Commercial to facilitate a self-storage and warehousing development on the subject property.",
+    "sections": "Schedule \"G\"; Schedule \"A\" Sections: 15.16.1; 15.6.2; 15.16.3; 15.16.4 15.16.6 1. 15.16.6 2. 15.16.6 3. 15.16.7 1. 15.16.7 2. 15.16.7 4. 15.16.7 7.",
+    "matches": [{ "pid": "009887288", "basis": "legal-description" }]
+  },
+  {
+    "number": "9466",
+    "adopted": "2024-06-12",
+    "page": 7,
+    "kind": "Text Amendment",
+    "subject": "Citywide",
+    "purpose": "To implement provincial legislation regarding Small Scale Multi-Unit Housing and Transit Oriented Areas to fulfill the priorities for the Provincial “Homes for People” action plan",
+    "sections": "2.3; 5.6.1; 5.6.4; 5.6.6; 5.6.7; 5.7.1; 5.7.2; 5.7.3; 5.7.4; 5.7.6; 5.18; 5.18; 7.1.13; 7.1.30; Table 7.4; 9.5.2; 9.5.3; 9.5.5; 9.5.6; 10.1.2; 10.1.3; 10.1.5; 10.1.6; 10.2.2; 10.2.3; 10.2.5; 10.2.6; 10.3.2; 10.3.5; 10.3.6; 10.4.2; 10.4.5; 10.4.6; 10.4.7; 10.6.2; 10.6.3; 10.6.5; 10.6.6; 10.7.2; 10.7.3; 10.7.5; 10.7.6; 10.8.2; 10.8.3; 10.9.2; 10.9.3; 10.10.2; 10.10.3; 10.11.3; 10.12.2; 10.12.3; 10.13.2; 10.13.3; 10.14.3; 10.15.3; 10.16.2; 10.16.3; 15.9.2; 15.9.3; 15.9.5; 15.14.2; 15.14.3; 15.14.5; 15.18; 15.19.3; Schedule \"J\"",
+    "matches": []
+  },
+  {
+    "number": "9459",
+    "adopted": "2024-06-12",
+    "page": 7,
+    "kind": "Rezoning",
+    "subject": "1788-1804 Upland Street",
+    "purpose": "That the following lots be rezoned from RM4: Multiple Residential to RM5: Multiple Residential, as shown on Appendix \"A\", attached to and forming part of this Bylaw: • Lot 18, Block 319, District Lot 343, Cariboo District, Plan 1268; • Lot 19, Block 319, District Lot 343, Cariboo District, Plan 1268; • Lot 20, Block 319, District Lot 343, Cariboo District, Plan 1268; • Lot C (63402M), Block 319, District Lot 343, Cariboo District, Plan 1268; • Lot 11, Block 277, District Lot 343, Cariboo District, Plan 1268; • Lot 12, Block 277, District Lot 343, Cariboo District, Plan 1268; and • Parcel A (D4138), Block 277, District Lot 343, Cariboo District, Plan 1268.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9342",
+    "adopted": "2024-05-27",
+    "page": 7,
+    "kind": "Rezoning",
+    "subject": "145 Brunswick Street",
+    "purpose": "That Lots 5, 6, 7, 8, and 9, Block 19, District Lot 343, Plan 1268 be rezoned from C1: Downtown to M1: Light Industrial, as shown on Appendix \"A\", attached to and forming part of this Bylaw",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032216980", "basis": "address" }]
+  },
+  {
+    "number": "9372",
+    "adopted": "2024-05-06",
+    "page": 7,
+    "kind": "Rezoning",
+    "subject": "4292 22nd Ave",
+    "purpose": "That Lot 1, District Lot 2611, Cariboo District, Plan BCP36922, be rezoned from RM1: Multiple Residential and P1: Parks and Recreation to RM5: Multiple Residential, as shown on Appendix “A”, attached to and forming part of this Bylaw.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "027552055", "basis": "address" }]
+  },
+  {
+    "number": "9426",
+    "adopted": "2024-04-22",
+    "page": 7,
+    "kind": "Text Amendment",
+    "subject": "125 Dominion Street",
+    "purpose": "That Section 11.1.2 be amended by adding “vehicle repair, minor” only on Lots 4-6, Block 21, District Lot 343, Cariboo District, Plan 1268 as a principal use.",
+    "sections": "Section 11.1.2",
+    "matches": [{ "pid": "032165358", "basis": "address" }]
+  },
+  {
+    "number": "9390",
+    "adopted": "2024-04-22",
+    "page": 7,
+    "kind": "Text Amendment",
+    "subject": "401-403- 3rd Ave",
+    "purpose": "That Section 12.1.3 “Light Industrial”, be amended by adding “Liquor Primary Establishment, Minor” only on Lots 9- 10, Block 141, District Lot 343, Cariboo District, Plan 1268 as a new secondary use.",
+    "sections": "Section 12.1.3",
+    "matches": []
+  },
+  {
+    "number": "9441",
+    "adopted": "2024-04-08",
+    "page": 8,
+    "kind": "Rezoning",
+    "subject": "1879 - 1875 Croft Road",
+    "purpose": "That Lot 1, District Lot 4046, Cariboo District, Plan 20164, be rezoned from RS1m: Suburban Residential to RT1: Two- Unit Residential as shown on Appendix “A”, attached to and forming part of this Bylaw",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9436",
+    "adopted": "2024-04-08",
+    "page": 8,
+    "kind": "Rezoning",
+    "subject": "3854 Glendale Drive",
+    "purpose": "That Lot 8, District Lot 243, Cariboo District, Plan 16589, be rezoned from RS1m: Suburban Residential to RT2: Two-Unit Residential as shown on Appendix “A”, attached to and forming part of this Bylaw",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032592507", "basis": "address" }]
+  },
+  {
+    "number": "9387",
+    "adopted": "2024-04-08",
+    "page": 8,
+    "kind": "Rezoning",
+    "subject": "2690 Queensway",
+    "purpose": "That Block 28, District Lot 933, Cariboo District, Plan 727 Except Plan PGP37011, be rezoned from C7: Transitional Commercial to RM4: Multiple Residential, as shown on Appendix “A”, attached to and forming part of this Bylaw",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9440",
+    "adopted": "2024-03-25",
+    "page": 8,
+    "kind": "Rezoning",
+    "subject": "444-484 Douglas Road",
+    "purpose": "That Parcel 1, District Lot 937, Cariboo District, Plan 31125 be rezoned from C4: Local Commercial to C4c: Local commercial as shown on Appendix “A”, attached to and forming part of this Bylaw",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9331",
+    "adopted": "2024-03-11",
+    "page": 8,
+    "kind": "Rezoning Text Amendment",
+    "subject": "6172 Otway Road",
+    "purpose": "That Section 2 – “Interpretation”, subsection 2.3 – “Definitions”, the definition of “Self-Storage Facility” be deleted in its entirety and replaced with the following: “Self- Storage Facility: Fully enclosed buildings or structures in which individual storage units are rented or leased for the storage of goods, materials, and equipment. This does not include outdoor storage. In industrial “M” zones, storage units are not required to be fully enclosed to accommodate recreational and similar vehicles.” And that a 1.7 hectare portion of Lot 1, District Lot 1531, Cariboo District, Plan PGP46444, be rezoned from AG: Greenbelt to M1: Light Industrial",
+    "sections": "Schedule \"A\" Section 2 subsection 2.3",
+    "matches": [{ "pid": "024939153", "basis": "address" }]
+  },
+  {
+    "number": "9435",
+    "adopted": "2024-02-26",
+    "page": 8,
+    "kind": "Rezoning",
+    "subject": "4054 and 4076 Weisbrod Road",
+    "purpose": "That Lot 2, District Lot 2433, Cariboo District, Plan 16774 be rezoned from RT1: Two-Unit Residential to RM2: Multiple Residential to faciliatate a 14-unit multi family housing development intended for seniors on the subject property",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011689684", "basis": "legal-description" }]
+  },
+  {
+    "number": "9373",
+    "adopted": "2024-02-26",
+    "page": 8,
+    "kind": "Rezoning",
+    "subject": "2718 Sanderson Road",
+    "purpose": "That Lot 31, Block B, District Lot 8182, Cariboo district, Plan 9266, be rezoned from RS2: Single Residential to RT1: Two- Unit Residential to facilitate the development of a two-unit house (duplex) on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9279",
+    "adopted": "2024-02-05",
+    "page": 8,
+    "kind": "Rezoning",
+    "subject": "2026 McAndrew Crescent",
+    "purpose": "That Lot 26, District Lot 4377, Cariboo District, Plan 8233, be rezoned from AG: Greenbelt to RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "009998446", "basis": "legal-description" }]
+  },
+  {
+    "number": "9358",
+    "adopted": "2023-12-18",
+    "page": 8,
+    "kind": "Rezoning Text Amendment",
+    "subject": "1616 and 1650 Queensway",
+    "purpose": "That Parcel A (W19288), Parcel C (Plan B7858), Lot 19, and Lot 20, Block 257, District Lot 343, Cariboo District, Plan 1268 be rezoned from C5: Visitor Commercial and C4: Local Commercial to RM7: High-rise Residential That Section “10.15.2” – “RM7: High-rise Residential”: “Principal Uses” be amended by inserting the words “Housing, Supportive, only on Parcel A (W19288), Parcel C (Plan B7858), Lot 19, and Lot 20, Block 257, District Lot 343, Cariboo District, Plan 1268",
+    "sections": "Schedule \"A\" Section 10.15.2",
+    "matches": []
+  },
+  {
+    "number": "9427",
+    "adopted": "2023-12-04",
+    "page": 8,
+    "kind": "Rezoning",
+    "subject": "2591 Vance Road",
+    "purpose": "That Lot 1, District Lot 753, Caroboo District, Plan 10352, be rezoned from C6: Highway Commercial to C6c: Highway Commercial zoning designation.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012683493", "basis": "address" }]
+  },
+  {
+    "number": "9417",
+    "adopted": "2023-10-30",
+    "page": 9,
+    "kind": "Text Amendment",
+    "subject": "9800 Sintich Road",
+    "purpose": "To amend certain text by deleting \"Vehicle, Camper\" and \"Camper Vehicles\" and replacing with \"Vehicles, Recreation\" and \"Recreational Vehicles\" and updates the \"Regulations for Accessory Development\" to note that \"The occupancy and storage for recreational vehicles are not permitted in a manufactured home park, except that recreational vehicles may be stored within a designated area on the property legally defined as the North East ¼ of District Lot 750, Cariboo District, Except Plan 15470, 16630, 18608, 18991, 20076, 23849, PGP36675, PGP42228, and EPP73945",
+    "sections": "Section 2.3 Section 5.15 Section 7.1 Section 10.17.8 4. Section 11.1.2",
+    "matches": [{ "pid": "014999102", "basis": "address" }]
+  },
+  {
+    "number": "9414",
+    "adopted": "2023-09-25",
+    "page": 9,
+    "kind": "Rezoning",
+    "subject": "2270 - 2302 John Hart Highway",
+    "purpose": "That a 0.28 hectare portion of Parcel C (H7379), District Lot 4377, Cariboo District, Plan 1329, Except Plans H226, 17194, 26220, 29441 and 34131, be rezoned from C5: Visitor Commercial and C4l: Local Commercial to C2c: Regional Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9357",
+    "adopted": "2023-09-11",
+    "page": 9,
+    "kind": "Rezoning",
+    "subject": "2021 Foothills Boulevard",
+    "purpose": "That Lot A, District Lots 4050 and 4052, Cariboo District, Plan EPP72369, be rezoned from AG: Greenbelt and AF: Agriculture and Forestry to P1: Parks and Recreation",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030273366", "basis": "address" }]
+  },
+  {
+    "number": "9398",
+    "adopted": "2023-08-28",
+    "page": 9,
+    "kind": "Rezoning",
+    "subject": "4393 Handlen Road",
+    "purpose": "That Lot 1, District Lot 404 7, Cariboo District, Plan 31724, Except Plan 31959 be rezoned from C6: Highway Commercial to RM5: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "004695071", "basis": "address" }]
+  },
+  {
+    "number": "9335",
+    "adopted": "2023-08-16",
+    "page": 9,
+    "kind": "Rezoning",
+    "subject": "4443 and 4505 Ospika Blvd",
+    "purpose": "That Lot A, District Lot 2003, Cariboo District, Plan PGP40105, Except Plan PGP46853, be rezoned from AF: Agriculture and Forestry (9.6 hectares) to RS2: Single Residential, RM3: Multiple Residential, and AG: Greenbelt; and That Lot 1, District Lot 2003, Cariboo District, Plan PGP46853 be rezoned from AF: Agriculture and Forestry (2.1 hectares) to RS2: Single Residential, RM3: Multiple Residential, and AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9312",
+    "adopted": "2023-08-16",
+    "page": 9,
+    "kind": "Text Amendment Rezoning",
+    "subject": "2414 Queensway",
+    "purpose": "That Section 11.4.2 - “C4: Local Commercial:” “Principal Uses” be amended by inserting the words “vehicle wash, minor only on Lot 3 and Lot 4, Block 10, District Lot 934, Cariboo District, Plan 701”; Rezoning Lot 3 and Lot 4, Block 10, District Lot 934, Cariboo District, Plan 701 from M1: Light industrial to C4: Local Commercial",
+    "sections": "Schedule \"A\" 11.4.2",
+    "matches": []
+  },
+  {
+    "number": "9361",
+    "adopted": "2023-07-24",
+    "page": 9,
+    "kind": "Rezoning",
+    "subject": "2599 North Nechako Road",
+    "purpose": "Rezone a 1.37 hectare portion of the subject property be rezoned from RS2: Single Residential to RT1: Two-Unit Residential, to facilitate the development of two-unit housing within a proposed single-family subdivision on the subject property, or other uses, pursuant to the RT1: Two-Unit Residential zoning designation;",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9393",
+    "adopted": "2023-07-10",
+    "page": 9,
+    "kind": "Rezoning",
+    "subject": "7168 Elk Road",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS3: Single Residential, to facilitate a 2-lot subdivision on the subject property, or other uses, pursuant to the RS3: Single Residential zoning designation.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011392126", "basis": "address" }]
+  },
+  {
+    "number": "9354",
+    "adopted": "2023-07-10",
+    "page": 9,
+    "kind": "Rezoning",
+    "subject": "1710 6th Ave",
+    "purpose": "Rezone from RS4: Urban Residential to RM4: Multiple Residential, to facilitate a multifamily apartment on the subject property or other uses, pursuant to the RM4: Multiple Residential zoning designation.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031966250", "basis": "address" }]
+  },
+  {
+    "number": "9388",
+    "adopted": "2023-06-26",
+    "page": 10,
+    "kind": "Text Amendment",
+    "subject": "611 Brunswick Street",
+    "purpose": "Amend Section 11.1.5 1. – “C1, C1c, C1l: Downtown”: “Development Regulations” by deleting in its entirety and replaced with the words “The maximum residential density is 280 dwellings/ha, except the maximum residential density is 80 dwelling units on the consolidation of Parcel A (N24555) of Lot 8 and Lots 9-10, Block 173, District Lot 343, Cariboo District, Plan 1268”.",
+    "sections": "11.1.5 1. Schedule \"A\"",
+    "matches": [{ "pid": "032558201", "basis": "address" }]
+  },
+  {
+    "number": "9348",
+    "adopted": "2023-06-26",
+    "page": 10,
+    "kind": "Rezoning",
+    "subject": "Dawson Road (PID: 015-258-360)",
+    "purpose": "Rezone from RS2: Single Residential, RT3: Residential Cluster, and AG: Greenbelt to RM2: Multiple Residential, RS2: Single Residential, and AG: Greenbelt, to facilitate a multi-phase residential subdivision on the subject property, or other uses, pursuant to the RM2: Multiple Residential, RS2: Single Residential, and AG: Greenbelt zoning designations.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "015258360", "basis": "published-pid" }]
+  },
+  {
+    "number": "9362",
+    "adopted": "2023-04-24",
+    "page": 10,
+    "kind": "Text/ Rezoning",
+    "subject": "6285 Monterey Road",
+    "purpose": "Rezone from Z18: Monterey Road Residential, RS2m: Single Residential, and RT3: Residential Cluster to RM1: Multiple Residential, to facilitate a single-family and two-unit housing developmemt on the subject property, or other uses, pursuant to the RM1: Multiple Residential zoning designation and amend Section 10.9.5 10. - by deleting the words \"The minimum setback between principal buildings is 4.5 m.\" and replacing with the words \"The minimum setback between housing, single detached and housing, two-unit is 2.4 m, the minimum setback bewtween all other principal buildings is 4.5 m.\"",
+    "sections": "Schedule \"A\" 10.9.5 10.",
+    "matches": [{ "pid": "031945392", "basis": "address" }]
+  },
+  {
+    "number": "9352",
+    "adopted": "2023-04-12",
+    "page": 10,
+    "kind": "Rezoning",
+    "subject": "7379 Aldeen Road",
+    "purpose": "Rezone from RS1m: Surburban Residential to RS3: Single Residential, to facilitate a 2-lot subdivision on the subject propery, or other uses, pursuant to the RS3: Single Residential zoning designation.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032558121", "basis": "address" }]
+  },
+  {
+    "number": "9320",
+    "adopted": "2023-03-27",
+    "page": 10,
+    "kind": "Text/Rezoning",
+    "subject": "9048 Sintich Road",
+    "purpose": "Rezone from M2: General Industrial to M6: Special Heavy Industrial (2.7 hectares) and Section 12.6.2 - \"M6: Special Heavy Industrial\": \"Principal Uses\" be amended by inserting the words \"Service Station, Major only on Lot 1, District Lot 751, Cariboo District, Plan 14660, Except Plan 22376.\"",
+    "sections": "Schedule \"A\" 12.6.2",
+    "matches": [{ "pid": "012138401", "basis": "legal-description" }]
+  },
+  {
+    "number": "9353",
+    "adopted": "2023-03-13",
+    "page": 10,
+    "kind": "Rezoning",
+    "subject": "7062 Hart Highway",
+    "purpose": "Rezone from RS1: Suburban Residential to RT1: Two-Unit Residential, to facilitate development of a two-unit house (duplex) on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "009204938", "basis": "address" }]
+  },
+  {
+    "number": "9324",
+    "adopted": "2023-03-13",
+    "page": 10,
+    "kind": "Rezoning",
+    "subject": "7370 Boundary Avenue and 919 Talchako Road",
+    "purpose": "Rezone from Z10: Inland Plaza to M1: Light Industrial, to facilitate a warehousing development on the subject properties.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9288",
+    "adopted": "2023-03-13",
+    "page": 10,
+    "kind": "Rezoning",
+    "subject": "7171 Hart Highway",
+    "purpose": "Rezone from C3: Neighbourhood Commercial and C6: Highway Commercial to C2: Regional Commercial and RM5: Multiple Residential, to facilitate a mix of commercial and residential buildings on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9340",
+    "adopted": "2023-02-27",
+    "page": 10,
+    "kind": "Rezoning",
+    "subject": "1595 Torpy Road and Lot A (Plan 11017) Boundary Road",
+    "purpose": "Rezone from AF: Agriculture and Forestry to M2: General Industrial and AG: Greenbelt, to facilitate the expansion of Boundary Industrial Park, also known as Prince George Global Logistics Park on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9275",
+    "adopted": "2023-02-27",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "5001 North Nechako Road",
+    "purpose": "Rezone from AF: Agriculture and Forestry and U1: Minor Utilities to AG: Greenbelt, C3: Neighbourhood Commercial, RM3: Multiple Residential, RS2: Single Residential, and RT3: Residential Cluster, to facilitate the dedication of greenspace and the development of a mix of commercial and residential uses with varying densities on the subject property. Principal Uses\": \"C3: Neighbourhood Commercial\" be amended by inserting \"Retail, Liquor only on Lot 1, District Lot 450, Cariboo District, Plan 25854, Except Plan EPP89775.\"",
+    "sections": "Schedule \"A\" 11.3.2",
+    "matches": [{ "pid": "007558350", "basis": "address" }]
+  },
+  {
+    "number": "9359",
+    "adopted": "2023-02-06",
+    "page": 11,
+    "kind": "Text Amendment",
+    "subject": "102-2626 Vance Road",
+    "purpose": "Amend Section 11.6.2 - \"C6, C6c, C6l: Highway Commercial\": \"Principal Uses\" by inserting the words \"Liquor Primary Establishment, Minor only on Lot A, District Lot 1432, Cariboo District, Plan 26796\".",
+    "sections": "11.6.2",
+    "matches": [{ "pid": "006874142", "basis": "legal-description" }]
+  },
+  {
+    "number": "9349",
+    "adopted": "2023-02-06",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "1050 and 1082 20th Avenue",
+    "purpose": "Rezone from RS4: Urban Residential to RM5: Multiple Residential, to facilitate development of a mixed-use apartment on the subject properties.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9229",
+    "adopted": "2023-02-06",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "3221 / 3191 Highway 16",
+    "purpose": "Rezone from C5: Visitor Commercial and AG: Greenbelt to C6: Highway Commercial and AG: Greenbelt, to facilitate the development of a power-sports dealership and self-storage facility on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9337",
+    "adopted": "2023-01-16",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "1724 Strathcona Avenue",
+    "purpose": "Rezone from C4l: Local Commercial to C4lc: Local Commercial to facilitate the existing \"Retail, Cannabis\" use on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008878714", "basis": "address" }]
+  },
+  {
+    "number": "9321",
+    "adopted": "2023-01-16",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "2783 Vance Road",
+    "purpose": "Rezone from RS2: Single Residential to RT1: Two-Unit Residential, to facilitate the development of a two-unit house (duplex) on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "013013173", "basis": "address" }]
+  },
+  {
+    "number": "9215",
+    "adopted": "2023-01-16",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "1177 Foothills Boulevard",
+    "purpose": "Rezone from RM4: Mulitpe Residential to RM6: Mid-Rise Residential, to facilitate the development of a six-storey apartment building on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "004343603", "basis": "address" }]
+  },
+  {
+    "number": "9347",
+    "adopted": "2022-12-19",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "7468 Giscome Road",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2m: Single Residential, to facilitate a two-lot residential subdivision on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008459347", "basis": "address" }]
+  },
+  {
+    "number": "9338",
+    "adopted": "2022-12-19",
+    "page": 11,
+    "kind": "Text/Rezoning",
+    "subject": "5570 Hartway Drive and 6116 Monterey Road",
+    "purpose": "Rezone from M3: Business Industrial (2.6 hectares) to M2: General Industrial and to amend Section 12.2.2. - \"M2: General Industrial\": \"Principal Uses\" by inserting the words \"Retail, Convenience\" only on Lots 3 and 5, District Lot 4039, Cariboo District, Plan EPP56988\"",
+    "sections": "Schedule \"A\" 12.2.2",
+    "matches": []
+  },
+  {
+    "number": "9289",
+    "adopted": "2022-12-19",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "4488 Highway 16 W",
+    "purpose": "Rezone from AF: Agriculture and Forestry (0.85 hectares) to C6: Highway Commercial, to facilitate a slef-storage facility on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9116",
+    "adopted": "2022-12-19",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "4114 Balsum Road",
+    "purpose": "Rezone from P1: Parks and Recreation to RT1: Two-Unit Residential and RS2: Single Residential, to facilitate a six-lot subdivision on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008411590", "basis": "address" }]
+  },
+  {
+    "number": "9302",
+    "adopted": "2022-10-03",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "8366 Domagala Road",
+    "purpose": "Rezone from AR1: Rural Residential to AR3: Rural Residential, to facilitate a two-lot subdivision on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032302584", "basis": "address" }]
+  },
+  {
+    "number": "9270",
+    "adopted": "2022-10-03",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "1950 McLaren Road",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2m: Single Residential, to facilitate a two-lot subdivision on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032295430", "basis": "address" }]
+  },
+  {
+    "number": "9253",
+    "adopted": "2022-10-03",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "8191 Bunce Road",
+    "purpose": "Rezone from AR3m: Rural Residential to RS1:Suburban Residential, to facilitate a two-lot subdivision on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031971890", "basis": "address" }]
+  },
+  {
+    "number": "9258",
+    "adopted": "2022-08-29",
+    "page": 11,
+    "kind": "Rezoning",
+    "subject": "1677 7th Ave",
+    "purpose": "Rezone from RS4: Urban Residential to C8: Commercial Conversion, to facilitate Health Service, Minor (medical and dermatology clinic) as a use on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031701132", "basis": "address" }]
+  },
+  {
+    "number": "9318",
+    "adopted": "2022-08-15",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "1077 Boundary Road and 8875 Willow Cale Road",
+    "purpose": "Rezone a portion of the subject property from U1: Minor Utilities to M5: Heavy Industrial, to facilitate the development of an industrial warehouse on the subject properties.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9238",
+    "adopted": "2022-08-15",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "2361 and 2385 Hart Highway",
+    "purpose": "Rezone from C4: Local Commercial to RT2: Two-Unit Residential, to faciliate property redevelopment or retrofitting of the existing residences into a two-unit use on the subject properties.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9303",
+    "adopted": "2022-07-25",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "7550 Hart Highway",
+    "purpose": "Rezone from C4: Local Commercial to C4c: Local Commercial, to facilitate the existing \"Retail, Cannabis\" use on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012139831", "basis": "address" }]
+  },
+  {
+    "number": "9285",
+    "adopted": "2022-07-25",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "2093 Oak Street",
+    "purpose": "Rezone from RT1: Two-Unit Residential to RT2: Two-Unit Residential, to facilitate the development of s two-unit house (duplex) on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9280",
+    "adopted": "2022-07-25",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "1980 5th Avenue",
+    "purpose": "Rezone from RS4: Urban Residential to RT2: Two-Unit Residential, to facilitate the development of a two-unit house (duplex) on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "018335365", "basis": "address" }]
+  },
+  {
+    "number": "9273",
+    "adopted": "2022-07-25",
+    "page": 12,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "a. Replacing the definition of and reference to “Warehousing and Storage” with independent definitions for “Warehousing” and “Self-Storage Facility” b. Permitting \"Self-Storage Facility\" uses in C6: Highway Commercial and industrial zones.",
+    "sections": "2.3 7.4 8.2 11.6.2 12.1.2 12.2.2 12.3.2 12.4.2 12.5.2 13.3.2 13.4.3 15.16.3 15.17.2 15.17.3 15.17.6 6.",
+    "matches": []
+  },
+  {
+    "number": "9305",
+    "adopted": "2022-07-11",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "100 Tabor Boulevard",
+    "purpose": "Rezone from C4I: Local Commercial to C4Ic: Local Commercial, to facilitate the existing \"Retail, Cannabis\" use on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008197067", "basis": "address" }]
+  },
+  {
+    "number": "9274",
+    "adopted": "2022-07-11",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "1613 5th Ave",
+    "purpose": "Rezone from RS4: Urban Residential to CS: Commercial Conversion, to facilitate the development of a tattoo parlor on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031701663", "basis": "address" }]
+  },
+  {
+    "number": "9261",
+    "adopted": "2022-07-11",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "3961 Austin Road W",
+    "purpose": "Rezone from C7: Transitional Commercial and RS2m: Single Residential to RM5: Multiple Residential to facilitate the development of a mixed-use apartment on the subject property",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9260",
+    "adopted": "2022-07-11",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "7023 Irene Road",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2: Single Residential and RT1: Two-Unit Residential, to facilitate a future four (4) lot subdivision for three (3) single family dwellings and one (1) two-unit house on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031839967", "basis": "address" }]
+  },
+  {
+    "number": "9255",
+    "adopted": "2022-07-11",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "2989 Barr Road",
+    "purpose": "Rezone from AF: Agriculture & Forestry to RS2: Single residential to facilitate future development of a 20-lot subdivision on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008559147", "basis": "address" }]
+  },
+  {
+    "number": "9236",
+    "adopted": "2022-07-11",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "1914 and 1920 Juniper Street",
+    "purpose": "Rezone from RS4: Urban Residential to RT2: Two-Unit Residential, to facilitate the development of a two-unit house (duplex) on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9135",
+    "adopted": "2022-07-11",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "530 Freeman Street",
+    "purpose": "Rezone from RS4: Urban Residential to RT2: Two-Unit Residential, to facilitate the development of a two-unit house (duplex) on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9249",
+    "adopted": "2022-06-27",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "5576 Leland Road",
+    "purpose": "Rezone from RS1: Suburban Residential to RS2: Single Residential to facilitate a three-lot subdivisionon the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032110090", "basis": "address" }]
+  },
+  {
+    "number": "9278",
+    "adopted": "2022-06-13",
+    "page": 12,
+    "kind": "Rezoning",
+    "subject": "7025 Kennedy Crescent",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2: Single Residential to facilitate the development of a two lot subdivision.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9268",
+    "adopted": "2022-05-09",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "1933 Queensway",
+    "purpose": "Rezone from C6:Highway Commercial to C4l: Local Commercial to facilitate the development of a retail liquor store.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9247",
+    "adopted": "2022-05-09",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "7215 and 7163 Kelly Road",
+    "purpose": "Rezone from AF: Agriculture and Forestry to RM3: Mulitple Residential to facilitate development of a seniors' congregate housing facility.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9284",
+    "adopted": "2022-04-25",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "6011 and 6303 Giscome Road",
+    "purpose": "Rezone 6011 Giscome Road from C9: Outdoor Recreation to AR1: Rural Residential and 6303 Giscome Road from AR1: Rural Residential to C9: Outdoor Recreation to facilitate a land transfer for a lot line adjustment",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9203",
+    "adopted": "2022-04-25",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "9048 Sintich Road",
+    "purpose": "Rezone from M2: General Industrial and AF: Agriculture and Forestry to M2: General Industrial, to failitate the development of a hydrogen service station and contractor service",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012138401", "basis": "address" }]
+  },
+  {
+    "number": "9248",
+    "adopted": "2022-03-14",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "2740 Recplace Drive",
+    "purpose": "Rezone from Z8: Regional Shopping to C2: Regional Commercial to facilitate development of a mixed-use, health service centre on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030463441", "basis": "address" }]
+  },
+  {
+    "number": "9262",
+    "adopted": "2022-02-28",
+    "page": 13,
+    "kind": "Text",
+    "subject": "4141 Airport Road",
+    "purpose": "Retail, cannabis be added as a secondary use to the Z1: Airport Zone only on the subject property to facilitate a retail cannabis store.",
+    "sections": "15.1.3",
+    "matches": [{ "pid": "029633290", "basis": "address" }]
+  },
+  {
+    "number": "9219",
+    "adopted": "2022-02-28",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "7920 Highway 97 S",
+    "purpose": "Rezone from AF: Agriculture and Forestry to M1: Light Industrial, to facilitate the development of light industrial uses on the subject property.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9235",
+    "adopted": "2022-02-07",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "3300 Massey Drive",
+    "purpose": "Rezone from AG: Greenbelt and Z3: Retail & Warehouse Sales to AG: Greenbelt and C2c: Regional Commercial to facilitate the 'Service, Personal' and 'Retail, Cannabis' use.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008466335", "basis": "address" }]
+  },
+  {
+    "number": "9230",
+    "adopted": "2022-02-07",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "4798 Martin Road",
+    "purpose": "Rezone from AG: Greenbelt and P1: Parks and Recreation to RS2m: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "006595456", "basis": "address" }]
+  },
+  {
+    "number": "9179",
+    "adopted": "2022-02-07",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "3751 and 3777 Barnes Drive",
+    "purpose": "Rezone from AF: Agriculture and Forestry and AG: Greenbelt to RS1: Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9205",
+    "adopted": "2021-11-08",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "1330-1380 Foothills Boulevard",
+    "purpose": "Rezone from RM3: Multiple Residential to RM5: Mulitple Residential to facilitate construction of three (3) apartment buildings",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9174",
+    "adopted": "2021-11-08",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "2068 and 2542 PG Pulpmill Road",
+    "purpose": "Rezone from M6: Special Heavy Industrial (4.7 ha), AF: Agriculture & Forestry (33.5 ha), AG: Greenbelt (24.0 h), M3: Business Industrial (0.35 ha) and U1: Minor Utilities (4.5 ha) to M6: Special Heavy Industrial (27.4 ha),AF: Agriculture & Forestry (14.25 ha), AG: Greenbelt (21.6 ha) and U1: Minor Utilities (3.9 ha).",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9064",
+    "adopted": "2021-10-04",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "1880 Bowser Avenue, 1912, 1924, 1936, 1942, 1948, Willow Street and 1947 Vine Street",
+    "purpose": "Rezone from RS4: Urban Residential to C6: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9222",
+    "adopted": "2021-09-20",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "2599 North Nechako Road and 4439 Craig Drive",
+    "purpose": "Rezone from AF: Agriculture & Forestry, AG: Greenbelt, P1: Parks and Recreation, U1: Minor Utility to AG: Greenbelt, P1: Parks and Recreation, RM1: Multiple Residential, RS2: Single Residential and RT1: Two-Unit Residential, to facilitate a future subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9196",
+    "adopted": "2021-09-20",
+    "page": 13,
+    "kind": "Rezoning",
+    "subject": "2709 Petersen Road",
+    "purpose": "Rezone from RS1: Suburban Residential to RS2: Single Residential to facilitate a future subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012823929", "basis": "address" }]
+  },
+  {
+    "number": "9185",
+    "adopted": "2021-08-30",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "St. Lawrence Avenue",
+    "purpose": "Rezone from P1: Parks and Recreation to RS2: Single Residential and RS2: Single Residential to RM3: Multiple Residential to facilitate a future single-family residential development and multi-family development",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9181",
+    "adopted": "2021-08-30",
+    "page": 13,
+    "kind": "Text",
+    "subject": "1733 Nicholson Street",
+    "purpose": "M1: Light Industrial be amended by inserting the words \"Liquor Primary, Minor only on Lot 1, District Lot 936, Cariboo District, Plan 21687",
+    "sections": "12.1.3",
+    "matches": [{ "pid": "004668235", "basis": "legal-description" }]
+  },
+  {
+    "number": "9157",
+    "adopted": "2021-08-16",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "4500 Ospika Blvd",
+    "purpose": "Rezone from RM1: Mulitple Residential to RM5: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005850355", "basis": "address" }]
+  },
+  {
+    "number": "9192",
+    "adopted": "2021-06-28",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "1584 8th Avenue",
+    "purpose": "Rezone from RM7: High-Rise Residential to C7: Transitional Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031077986", "basis": "address" }]
+  },
+  {
+    "number": "9159",
+    "adopted": "2021-05-31",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "2139 Redwood Street",
+    "purpose": "Rezone from RT1: Two-Unit Residential to RM3: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "013650238", "basis": "address" }]
+  },
+  {
+    "number": "9138",
+    "adopted": "2021-05-31",
+    "page": 14,
+    "kind": "Text / Rezoning",
+    "subject": "606, 614, 622 Zelkwas Ave",
+    "purpose": "Rezone from P2: Minor Institutional to RM3: Multiple Residential and RM3: Multiple Residential be amended by inserting the words:\"Housing Supportive only on Lots 1-3, District Lot 937, Cariboo District, Plan 18167\".",
+    "sections": "Schedule \"A\" 10.11.2",
+    "matches": []
+  },
+  {
+    "number": "9189",
+    "adopted": "2021-05-10",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "1543 Victoria Street",
+    "purpose": "Rezone from C2: Regional Commercial to C2c: Regional Commercial to facilitate the retail sale of cannabis",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9172",
+    "adopted": "2021-04-12",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "443 Melville Avenue",
+    "purpose": "Rezone from RT1: Two-Unit Residential to RS4: Urban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "009646183", "basis": "address" }]
+  },
+  {
+    "number": "9167",
+    "adopted": "2021-04-12",
+    "page": 14,
+    "kind": "Text",
+    "subject": "7092 Domano Ave",
+    "purpose": "C6: Highway Commercial be amended by adding Community Care Facility, Major only on Lot 3, District Lot 754, Cariboo District, Plan 23130",
+    "sections": "11.6.2",
+    "matches": [{ "pid": "008588317", "basis": "legal-description" }]
+  },
+  {
+    "number": "9163",
+    "adopted": "2021-04-12",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "4555 Greenwood Street",
+    "purpose": "Rezone from AR3m: Rural Residential to RS1m: Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012582590", "basis": "address" }]
+  },
+  {
+    "number": "9155",
+    "adopted": "2021-03-22",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "9800 and 9912 Sintich Road",
+    "purpose": "Rezone from RM9: Manufactured Home Park to RM9: Manufactured Home Park and C61c: Highway Commercial and C61c: Highway Commercial to C61c: Highway Commercial and RM9: Manufactured Home Park",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9182",
+    "adopted": "2021-03-08",
+    "page": 14,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Addition of Subsection 15.21 - Z21: Integrated Health and Housing to Section 15 - Site Specific Zones",
+    "sections": "15.21",
+    "matches": []
+  },
+  {
+    "number": "9164",
+    "adopted": "2021-03-08",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "6499 -6437 Hart Hwy",
+    "purpose": "Rezone from C2: Regional Commercial to C2c: Regional Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9134",
+    "adopted": "2021-03-08",
+    "page": 14,
+    "kind": "Text",
+    "subject": "1919 17th Ave.",
+    "purpose": "\"RM5: Multiple Residential\" be amended by adding \"Housing, Supportive only on Lot 6, District Lot 343, Cariboo District, Plan 18815\".",
+    "sections": "10.13.2",
+    "matches": [{ "pid": "031682693", "basis": "address" }]
+  },
+  {
+    "number": "9153",
+    "adopted": "2020-12-21",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "6055 Monterey Rd.",
+    "purpose": "Rezone from C6l: Highway Commercial to C6lc: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "006163211", "basis": "address" }]
+  },
+  {
+    "number": "9149",
+    "adopted": "2020-12-21",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "2626 Vance Rd.",
+    "purpose": "Rezone from C6l: Highway Commercial to C6lc: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9139",
+    "adopted": "2020-12-21",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "409-445 George Str.",
+    "purpose": "Rezone from C1: Downtown to C1c: Downtown to facilitate the continued operation of Retail, Cannabis",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9074",
+    "adopted": "2020-12-21",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "1073 Central Str.",
+    "purpose": "Rezone from C6: Highway Commercial to C6l: Highway Commercial to facilitate Liquor Retail use",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9145",
+    "adopted": "2020-11-09",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "473 3rd Avenue",
+    "purpose": "Rezone from M1: Light Industrial to M4: Transition Industrial to facilitate a mix of light industrial offices",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "010314652", "basis": "address" }]
+  },
+  {
+    "number": "8704",
+    "adopted": "2020-11-09",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "4918 Highway 16 West",
+    "purpose": "Rezone from AG: Greenbelt to AG: Greenbelt and C6: Highway Commercial to facilitate the storate of recreational vehicles",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9133",
+    "adopted": "2020-10-05",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "1675 5th Avenue",
+    "purpose": "Rezone from RS4: Urban Residential to RM1: Multiple Residential to facilitate a full-day daycare",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "026706938", "basis": "address" }]
+  },
+  {
+    "number": "9127",
+    "adopted": "2020-09-14",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "280 Bellos Street",
+    "purpose": "Rezone from RS2: Single Residential to RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "010439544", "basis": "address" }]
+  },
+  {
+    "number": "9083",
+    "adopted": "2020-09-14",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "1919 17th Ave.",
+    "purpose": "Rezone from RM5: Multiple Residential, RM3: Multiple Residential and P2: Minor Institutional to RM5: Multiple Residential and C3: Neighbourhood Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031682693", "basis": "address" }]
+  },
+  {
+    "number": "9001",
+    "adopted": "2020-09-14",
+    "page": 14,
+    "kind": "Rezoning",
+    "subject": "2866 Hopkins Road",
+    "purpose": "Rezone from RS2: Single Residential to RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "025494139", "basis": "address" }]
+  },
+  {
+    "number": "9124",
+    "adopted": "2020-08-17",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "7008 Taft Drive",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2: Single Residential to facilitate the development of a two lot subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031441238", "basis": "address" }]
+  },
+  {
+    "number": "9114",
+    "adopted": "2020-07-13",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "5787 Albert Place",
+    "purpose": "Rezone from C4l: Local Commercial to C4lc: Local Commercial to facilitate the retail sale of cannabis",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "025748246", "basis": "address" }]
+  },
+  {
+    "number": "9119",
+    "adopted": "2020-06-29",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "9500 Woodvalley Drive",
+    "purpose": "Rezone from AF: Agriculture & Forestry, AG: Greenbelt, P1: Parks and Recreation, RM1: Multiple Residential, RS1: Suburban Residential, and RS2: Single Residential to AG: Greenbelt, P1: Parks and Recreation and RS2: Single Residential to facilitate future subdivision applications",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9086",
+    "adopted": "2020-06-29",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "805/855 1st Avenue and 190 Ontario St",
+    "purpose": "Rezone lots from M1: Light Industrial to Z21: Integrated Health and Housing",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9100",
+    "adopted": "2020-06-15",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "525 Alward Str.",
+    "purpose": "Rezone from RM5: Multiple Residential to C8: Commercial Conversion",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9110",
+    "adopted": "2020-05-11",
+    "page": 15,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Section 2: \"Interpretations\" - \"Definitions\"; Section 3.1:\"Enforcement\" - \"Right of Entry\"; Section 4.6: \"General Development Regulations\" - \"Subdivision\"; Section 11.1:\"Commercial Zones\"; Section 11.2: \"Commercial Zones\": Section 11.4: \"Commercial Zones\"; and Section 11.6:\"Commercial Zones\".",
+    "sections": "2 3.1 4.6 11.1 11.2 11.4 11.6",
+    "matches": []
+  },
+  {
+    "number": "9109",
+    "adopted": "2020-05-11",
+    "page": 15,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Certain text be removed and replaced to align with the BC Building Code regulations relating to secondary suites.",
+    "sections": "5.7.4",
+    "matches": []
+  },
+  {
+    "number": "9106",
+    "adopted": "2020-05-11",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "7454 Irene Road",
+    "purpose": "Rezone from RS1m: Suburban Residential to RT1: Two-Unit Residential to facilitate the development of one two-unit house",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011099739", "basis": "address" }]
+  },
+  {
+    "number": "9105",
+    "adopted": "2020-05-11",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "4244 Foothills Blvd",
+    "purpose": "Rezone from AF: Agriculture & Forestry (1.1 hectares) and AG: Greenbelt (2.0 hectares) to AF: Agriculture & Forestry (2.4 hectares) and AG; Greenbelt (0.7 hectares)",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9093",
+    "adopted": "2020-04-27",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "9902 Sintich Road",
+    "purpose": "Rezone from C6l: Highway Commercial to C6lc: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9050",
+    "adopted": "2020-04-27",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "2604, 2626 and 2658 Recplace Dr",
+    "purpose": "Rezone from P3: Major Institutional to RM5: Multiple Residential, to facilitate the development of three (3) four (4) storey apartment buildings",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9084",
+    "adopted": "2020-04-06",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "6934 Langer Cres",
+    "purpose": "Rezone from RS1m to RT1 to facilitate a new duplex",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9079",
+    "adopted": "2020-02-25",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "7481 Eugene Rd.",
+    "purpose": "Rezone from RS1m to RS2 to facilitate a three lot residential subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031661505", "basis": "address" }]
+  },
+  {
+    "number": "9041",
+    "adopted": "2020-02-03",
+    "page": 15,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Certain text and definitions be amended, added, removed and replaced to correct minor inconsistencies in numbering and wording",
+    "sections": "Multiple",
+    "matches": []
+  },
+  {
+    "number": "9059",
+    "adopted": "2019-11-04",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "1733 Upland St.",
+    "purpose": "Rezone from RM4: Multiple Residential to RS2: Single Residential to facilitate the construction of future accessory buildings",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "024359602", "basis": "address" }]
+  },
+  {
+    "number": "8865",
+    "adopted": "2019-10-23",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "5164 Hart Hwy",
+    "purpose": "Rezone from AG: Greenbelt to RM9: Manufactured Home Park to facilitate 14 additional manufactured home spaces",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9035",
+    "adopted": "2019-10-07",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "1360 Foley Rd.",
+    "purpose": "Rezone from M5: Heavy Industrial to M2: General Industrial to facilitate storing vehicles on-site (fleet service)",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8984",
+    "adopted": "2019-10-07",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "1224 Houston Lane",
+    "purpose": "Rezone from P2: Minor Institutional to C7: Transitional Commercial to facilitate an office use",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005982707", "basis": "address" }]
+  },
+  {
+    "number": "8942",
+    "adopted": "2019-10-07",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "9912 Sintich Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry and C4: Local Commercial to C61: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008443998", "basis": "address" }]
+  },
+  {
+    "number": "9042",
+    "adopted": "2019-09-09",
+    "page": 15,
+    "kind": "Text",
+    "subject": "4350 15th Ave.",
+    "purpose": "Addtion of \"retail, general only in religious assembly\"",
+    "sections": "13.2.3",
+    "matches": [{ "pid": "030571812", "basis": "address" }]
+  },
+  {
+    "number": "9021",
+    "adopted": "2019-07-15",
+    "page": 15,
+    "kind": "Rezoning",
+    "subject": "778 Foreman Rd.",
+    "purpose": "Rezone from C6: Highway Commercial, AF: Agriculture & Forestry, and AR3: Rural Residential to C6: Highway Commercial, C5: Visitor Commercial, RS2: Single Residential and AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9027",
+    "adopted": "2019-06-24",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "4257 Blackburn Rd.",
+    "purpose": "Rezone from AR3: Rural Residential and P1: Parks Recreation to AF: Agriculture and Forestry to facilitate a proposed future 85 lot rural residential subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "014997941", "basis": "address" }]
+  },
+  {
+    "number": "9004",
+    "adopted": "2019-06-13",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "1404 Patricia Blvd.",
+    "purpose": "Rezone from C5: Visitor Commercial to Z20: Patricia Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "017412030", "basis": "address" }]
+  },
+  {
+    "number": "9024",
+    "adopted": "2019-06-10",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "61 Parcels in Glenview Estates Neighbourhood",
+    "purpose": "Rezone from AR3m: Rural Residential to AR3: Rural Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8903",
+    "adopted": "2019-05-27",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "7919 Hwy 97 S",
+    "purpose": "Rezone from AF: Agriculture and Forestry to RM9: Manufactured Home Park to facilitate the development of a manufactured home park",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8997",
+    "adopted": "2019-04-29",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "8191 Sabyam Rd.",
+    "purpose": "Rezone from AR3m: Rural. Residential to RS2: Single Residential to facilitate a future subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031016146", "basis": "address" }]
+  },
+  {
+    "number": "8993",
+    "adopted": "2019-04-29",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "3840 Westwood Dr.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two-Unit Residential to vary from legal non-conforming fourplex to duplex",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012625612", "basis": "address" }]
+  },
+  {
+    "number": "8991",
+    "adopted": "2019-04-29",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "5776 Leland Rd.",
+    "purpose": "Rezone from AR3: Rural Residential to RS1: Suburban Residential to facilitate a future subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8869",
+    "adopted": "2019-04-29",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "Foothills Blvd.",
+    "purpose": "Rezone from AG: Greenbelt to RM1: Multiple Residential to facilitate a strata subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "9000",
+    "adopted": "2019-04-08",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "7250 Willow Cale Rd.",
+    "purpose": "Rezone from M5: Heavy Industrial to M5n: Heavy Industrial to permit a Cannabis Production Facility",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8998",
+    "adopted": "2019-04-08",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "3055 Massey Dr.",
+    "purpose": "Rezone from C2: Regional Commercial to C2c: Regional Commercial to facilitate the retail sale of cannabis",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "024396346", "basis": "address" }]
+  },
+  {
+    "number": "9002",
+    "adopted": "2019-03-25",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "5567 Chief Lake Rd.",
+    "purpose": "Rezone from RS2: Single Residential; C4: Local Commercial; C6: Highway Commercial and P1: Parks and Recreation to RS2: Single Residential and P1: Parks and Recreation",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "004420713", "basis": "address" }]
+  },
+  {
+    "number": "9006",
+    "adopted": "2019-03-11",
+    "page": 16,
+    "kind": "Text",
+    "subject": "City Wide",
+    "purpose": "Delete the words \"Medical Marihuana Production Facilities\" and replace with \"Cannabis Production Facilities\". Replace 5.17.2 ii) and replace it. Insert \"M5n\" and insert \"Cannabis Production Facility only in M5n\".",
+    "sections": "5.17.2 5.12.2 ii) 12.5 12.5.2",
+    "matches": []
+  },
+  {
+    "number": "8999",
+    "adopted": "2019-02-25",
+    "page": 16,
+    "kind": "Text",
+    "subject": "6565 Southridge Ave.",
+    "purpose": "Site specific text amendment to the Z8: Regional Shopping zone to add \"Retail, Cannabis\" as a principal use on Lot A, District Lot 2003, Cariboo District, Plan BCP26820 only",
+    "sections": "15.8.2",
+    "matches": [{ "pid": "026855020", "basis": "legal-description" }]
+  },
+  {
+    "number": "8982",
+    "adopted": "2019-02-04",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "8670 Hwy 16W",
+    "purpose": "Rezone from U1: Minor Utilities and AR2: Rural Residential to U1: Minor Utilities to facilitate water pump station",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8987",
+    "adopted": "2019-01-21",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "4585 Martin Rd.",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2m: Single residential to facilitate proposed subdivision.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031022464", "basis": "address" }]
+  },
+  {
+    "number": "8951",
+    "adopted": "2018-12-10",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "6766 Hart Hwy",
+    "purpose": "Rezone from Rs1m: Suburban Residential to RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8963",
+    "adopted": "2018-11-26",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "1180 3rd Ave.",
+    "purpose": "Rezone from C1: Downtown to C1I: Downtown to facilitate a liquor primary license",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "009495924", "basis": "address" }]
+  },
+  {
+    "number": "8962",
+    "adopted": "2018-11-26",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "4441, 4427 and 4413 Glen Shee Rd.",
+    "purpose": "Rezone from C4: Local Commercial and RM4: Multiple Residential to RM5: Multiple Residential to facilitate construction of apartment",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8935",
+    "adopted": "2018-11-26",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "6700 Southridge Ave.",
+    "purpose": "Rezone from P2: Minor Institutional to P2: Minor Institutional and RM5: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030718848", "basis": "address" }]
+  },
+  {
+    "number": "8792",
+    "adopted": "2018-11-26",
+    "page": 16,
+    "kind": "Rezoning",
+    "subject": "2863 Range Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RM2: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005182930", "basis": "address" }]
+  },
+  {
+    "number": "8974",
+    "adopted": "2018-10-15",
+    "page": 17,
+    "kind": "Text",
+    "subject": "City Wide",
+    "purpose": "Amend the City of Prince George Zoning Bylaw No. 7850, 2007 to include “Retail, Cannabis” as a permitted use within select commercial zones",
+    "sections": "2.3.6 5.17 5.17.1, 5.17.2 5.17.3 5.17.4 11.1 11.2 11.4 11.6 Table 7-4",
+    "matches": []
+  },
+  {
+    "number": "8971",
+    "adopted": "2018-09-17",
+    "page": 17,
+    "kind": "Text",
+    "subject": "6222 Monterey Rd.",
+    "purpose": "Amend “City of Prince George Zoning Bylaw No. 7850, 2007”by adding “Contractor Service, Major” permitted only on Lot 6 District Lot 4039 Cariboo District Plan EPP56988 to Section 12.3.2 Business Industrial zone.",
+    "sections": "12.3.2",
+    "matches": [{ "pid": "030094526", "basis": "legal-description" }]
+  },
+  {
+    "number": "8968",
+    "adopted": "2018-09-17",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "3865 Glendale Dr.",
+    "purpose": "Rezone from RS1m: Suburban Residential to RT1: Two-Unit Residential to facilitate the development of one two-unit house",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011738600", "basis": "address" }]
+  },
+  {
+    "number": "8967",
+    "adopted": "2018-09-17",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "3943 Knight Cres.",
+    "purpose": "Rezone from RS1m: Suburban Residential to RT1: Two-Unit Residential to facilitate the development of one two-unit house",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8966",
+    "adopted": "2018-09-17",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "3940 Knight Cres.",
+    "purpose": "Rezone from RS1m: Suburban Residential to RT1: Two-Unit Residential to facilitate the development of one two-unit house",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011585099", "basis": "address" }]
+  },
+  {
+    "number": "8965",
+    "adopted": "2018-09-17",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "4016 Knight Cres.",
+    "purpose": "Rezone from RS1m: Suburban Residental to RT1: Two-Unit Residential to facilitate the development of one (1) two-unit house",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8964",
+    "adopted": "2018-09-17",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "4608 Heather Rd.",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2: Single Residential to facilitate the development of a two lot subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030981271", "basis": "address" }]
+  },
+  {
+    "number": "8959",
+    "adopted": "2018-09-17",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "5917 Vanhill Rd.",
+    "purpose": "Rezone from AR2: Rural Residential to RM9: Manufactured Home Park and rezone from C6: Highway Commercial to RM9: Manufactured Home Park",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "032928459", "basis": "address" }]
+  },
+  {
+    "number": "8750",
+    "adopted": "2018-07-30",
+    "page": 17,
+    "kind": "Text/Rezoning",
+    "subject": "2409 and 2419 Queensway",
+    "purpose": "Rezone from C6: Highway Commercial to C4: Local Commercial. Add vehicle sale, minor and vehicle renta, minor to s11.4.2 Principal Uses for specific lots outlined in Bylaw",
+    "sections": "11.4.2",
+    "matches": []
+  },
+  {
+    "number": "8945",
+    "adopted": "2018-07-16",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "University Heights",
+    "purpose": "Rezone from RM2: Multiple Residential to RS2: Single Residential and AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8706",
+    "adopted": "2018-06-25",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "2989 Barr Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to RS2: Single Residental and AF: Agriculture and Forestry",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008559147", "basis": "address" }]
+  },
+  {
+    "number": "8927",
+    "adopted": "2018-06-11",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "2962 Northwood Pulpmill Rd. and 1267 Edinburgh Rd.",
+    "purpose": "Rezone from Agriculture & Forestry to RS2: Single Residential, and from RS2: Single Residential to AF: Agriculture & Forestry",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8934",
+    "adopted": "2018-05-02",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "2202 and 2204 Massey Dr.",
+    "purpose": "Rezone from P1: Parks and Recreation to P3: Major Institutional to facilitate the relocation and construction of a new municipal Fire Hall No. 1",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8896",
+    "adopted": "2018-04-30",
+    "page": 18,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Update zoning bylaw to incorporate secondary dwellings into the zoning bylaw",
+    "sections": "2.3.6 5 5.6 5.7 7 8 8.7 9.1 9.2 9.3 9.4 9.5 9.6 10.1 10.2 10.3 10.4",
+    "matches": []
+  },
+  {
+    "number": "8891",
+    "adopted": "2018-04-30",
+    "page": 17,
+    "kind": "Rezoning",
+    "subject": "1858 & 1866 Redwood St.",
+    "purpose": "Rezone from RS4: Urban Residential to C7: Transitional Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8947",
+    "adopted": "2018-04-16",
+    "page": 18,
+    "kind": "Text/Rezoning",
+    "subject": "Manufactured Home Parks",
+    "purpose": "Amend bylaw to incorporate manufactured home park development regulations in the zoning bylaw, and rezone 29 properties. Definitions of Housing, Manufactured; Manufactured Home Park; Residential Security/Operator Unit; Vehicle Camper; and Vehicle Sale, Minor be deleted and replaced. Add definition of Manufactured Home Space. Section 4.7.1 be deleted and replaced. Section 6.5 Minimum Landscapes Buffers be added. Section 8.8.32, 8.8.33 and 8.8.34 be added. Section 9.1.7 1., 9.2.7 3., 9.3.7 3., 9.4.7 3., 9.5.7 1., and 9.6.7 1. be deleted and replaced. Section 10.5 be deleted in its entirety. New Section 10.17 be added. Delete \"C9r\" from Section 11.9. Table 1-1 Table of Concordance be amended.",
+    "sections": "Schedule \"A\" 2.3.6 4.7.1 6.5.3 8.8.32 8.8.33 8.8.34 9.1.7 1. 9.2.7 3. 9.3.7 3. 9.4.7 3. 9.5.7 1. 9.6.7 1. 10.5 10.17 11.1.2 Table 1-1 11.9",
+    "matches": []
+  },
+  {
+    "number": "8933",
+    "adopted": "2018-04-16",
+    "page": 18,
+    "kind": "Rezoning",
+    "subject": "6303 Giscome Rd.",
+    "purpose": "Rezone from AR1: Rural Residential to C9: Outdoor Recreation",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031862004", "basis": "address" }]
+  },
+  {
+    "number": "8932",
+    "adopted": "2018-04-16",
+    "page": 18,
+    "kind": "Text",
+    "subject": "2880 15th Ave.",
+    "purpose": "Add \"Housing, Supportive\" to 10.11.2 Principal Uses for this parcel only. Replace the definition of \"Housing, Supportive\"",
+    "sections": "Definitions 10.11.2",
+    "matches": [{ "pid": "030878616", "basis": "address" }]
+  },
+  {
+    "number": "8931",
+    "adopted": "2018-04-16",
+    "page": 18,
+    "kind": "Rezoning",
+    "subject": "663 Carney St.",
+    "purpose": "Rezone from RS4: Urban Residential to RT2: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "007864311", "basis": "address" }]
+  },
+  {
+    "number": "8925",
+    "adopted": "2018-04-16",
+    "page": 18,
+    "kind": "Rezoning",
+    "subject": "725 Canada Games Way",
+    "purpose": "Rezone from C1: Downtown to C1 Downtown and C1l: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031693342", "basis": "address" }]
+  },
+  {
+    "number": "8645",
+    "adopted": "2018-03-05",
+    "page": 18,
+    "kind": "Rezoning",
+    "subject": "Fraser River Bench Lands",
+    "purpose": "Rezone from P1: Parks and Recreation and U1: Minor Utilities to AG: Greenbelt, RS2: Single Residential, and U1: Minor Utilities; Rezone from AG: Greenbelt, P1: Parks and Recreation, RS2: Single Residential, and RM3: Multiple Residential to AG: Greenbelt, P1: Parks and Recreation, RS2: Single Residential, RM3: Multiple Residential, and U2: Major Utilities",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8885",
+    "adopted": "2018-02-19",
+    "page": 18,
+    "kind": "Rezoning",
+    "subject": "Southeast corner of North Nechako Rd. and Foothills Blvd. Intersection",
+    "purpose": "Rezone from AF: Agriculture & Forestry to RS2: Single Residential and AG: Greenbelt, Remove from the Home Business Overlay",
+    "sections": "Schedule \"A\" Schedule B",
+    "matches": []
+  },
+  {
+    "number": "8930",
+    "adopted": "2018-02-05",
+    "page": 19,
+    "kind": "Text",
+    "subject": "City Wide",
+    "purpose": "Rename Schedule \"G\" identifying the Boundary, BCR and Danson Industrial Parks to Schedule \"H\"",
+    "sections": "Schedule G Schedule H",
+    "matches": []
+  },
+  {
+    "number": "8887",
+    "adopted": "2018-02-05",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "6055 Monterey Rd.",
+    "purpose": "Rezone from M3: Business Industrial and C6l: Highway Commercial to C6l: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "006163211", "basis": "address" }]
+  },
+  {
+    "number": "8874",
+    "adopted": "2018-02-05",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "2410 and 2418 Inlander St.",
+    "purpose": "Rezone from RS4: Urban Residential to RT1: Two Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8861",
+    "adopted": "2018-02-05",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "5920 O’Grady Rd.",
+    "purpose": "Rezone from C2: Regional Commercial to RM6: Mid-Rise Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8734",
+    "adopted": "2018-02-05",
+    "page": 19,
+    "kind": "Text",
+    "subject": "City Wide",
+    "purpose": "Various text amendments incorporating changes to clarify regulations in regards to medical marihuana production facilties",
+    "sections": "2.3.6 5.16 Table 7-4 9.1 9.2 12.1.2 12.2.2 12.3.2",
+    "matches": []
+  },
+  {
+    "number": "8884",
+    "adopted": "2018-01-22",
+    "page": 19,
+    "kind": "Text/Rezoning",
+    "subject": "1915 3rd Ave.",
+    "purpose": "Rezone from C5: Visitor Commercial to Z12: Non-Profit Housing; Delete and Replace Section 15.12 Z12, Section 2.3.6 Definitions, Table 7-4; Table 7.6",
+    "sections": "Schedule \"A\" 15.12 Z12 2.3.6 Table 7-4 Table 7.6",
+    "matches": [{ "pid": "003826481", "basis": "address" }]
+  },
+  {
+    "number": "8791",
+    "adopted": "2018-01-22",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "4278 22nd Ave.",
+    "purpose": "Rezone from RT3: Residential Cluster to RM5: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8693",
+    "adopted": "2018-01-22",
+    "page": 19,
+    "kind": "Text/Rezoning",
+    "subject": "University Heights",
+    "purpose": "Rezone from AG: Greenbelt, AF: Agriculture and Forestry and U2: Major Utilities to AG: Greenbelt, AF: Agriculture and Forestry, RS2: Single Residential, P1: Parks and Recreation, U2: Major Utilities, and Z19: University Heights Neighbourhood Core",
+    "sections": "Schedule \"A\" Schedule I Schedule B 15.19 Z19 5 7",
+    "matches": []
+  },
+  {
+    "number": "8918",
+    "adopted": "2018-01-08",
+    "page": 19,
+    "kind": "Text",
+    "subject": "City Wide",
+    "purpose": "Delete and replace Section 3.2 Offense and Penalty",
+    "sections": "3.2",
+    "matches": []
+  },
+  {
+    "number": "8897",
+    "adopted": "2017-12-04",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "1616 8th Ave.",
+    "purpose": "Rezone from RS4: Urban Residential to C8: Commercial Conversion",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030272131", "basis": "address" }]
+  },
+  {
+    "number": "8875",
+    "adopted": "2017-12-04",
+    "page": 19,
+    "kind": "Text",
+    "subject": "3036 Recplace Dr.",
+    "purpose": "Add \"Liquor Primary Establishment, Major\" to 15.8.2 Secondary Uses for this parcel only",
+    "sections": "15.8.2",
+    "matches": []
+  },
+  {
+    "number": "8833",
+    "adopted": "2017-10-16",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "950 Kerry St.",
+    "purpose": "Rezone from P1: Parks and Recreation and P3: Major Institutional to RS2: Single Residential and P3: Major Institutional",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "027435270", "basis": "address" }]
+  },
+  {
+    "number": "8811",
+    "adopted": "2017-10-16",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "788 Preston Rd.",
+    "purpose": "Rezone from RS1: Suburban Residential to C8: Commercial Conversion",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "006788068", "basis": "address" }]
+  },
+  {
+    "number": "8878",
+    "adopted": "2017-09-11",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "2626 Vance Rd.",
+    "purpose": "Rezone from C6: Highway Commercial to C6l: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8868",
+    "adopted": "2017-09-11",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "4797 Handlen Rd.",
+    "purpose": "Rezone from Rs1m: Suburban Residential to RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030875536", "basis": "address" }]
+  },
+  {
+    "number": "8856",
+    "adopted": "2017-09-11",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "6595 Foothills Blvd.",
+    "purpose": "Rezone from AF: Agriculture & Forestry to U2: Major Utilities; and AF: Agriculture & Forestry, M7: Concrete & Asphalt and U2: Major Utilities to U2: Major Utilities",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8827",
+    "adopted": "2017-08-21",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "846 and 930 North Nechako Rd.",
+    "purpose": "Rezone from AR3: Rural Residential to RT3: Residential Cluster and AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8814",
+    "adopted": "2017-08-21",
+    "page": 19,
+    "kind": "Text/Rezoning",
+    "subject": "2395 Queensway",
+    "purpose": "Rezone from RS3: Single Residential to C4: Local Commercial; Add vehicle sale, minor only and vehicle rential, minor only on Lot B, District Lots 417 and 934, Cariboo District, Plan 28447 to Section 11.4.2 Principle Uses",
+    "sections": "11.4.2 Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8777",
+    "adopted": "2017-08-21",
+    "page": 19,
+    "kind": "Rezoning",
+    "subject": "1377 Blackburn Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AG: Greenbelt to AG: Greenbelt and AR3: Rural Residential; Rezone AF: Agriculture and Forestry to AR3: Rural Residential; Rezone from AF: Agriculture and Forestry, AG: Greenbelt, and RS2m: Single Residential to AG: Greenbelt, AR3: Rural Residential and RS2m: Single Residential; Remove lots from Home Business Overlay",
+    "sections": "Schedule \"A\" Schedule B",
+    "matches": [{ "pid": "030789486", "basis": "address" }]
+  },
+  {
+    "number": "8843",
+    "adopted": "2017-07-24",
+    "page": 20,
+    "kind": "Text",
+    "subject": "399 2nd Ave.",
+    "purpose": "Add \"Liquor Primary Establishment, Minor\" to 12.1.3 Secondar Uses for this parcel only",
+    "sections": "12.1.3 Schedule \"A\"",
+    "matches": [{ "pid": "023804246", "basis": "address" }]
+  },
+  {
+    "number": "8840",
+    "adopted": "2017-06-12",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "2299 Westwood Dr.",
+    "purpose": "Rezone from Z4: Limited Retail to C6: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012046337", "basis": "address" }]
+  },
+  {
+    "number": "8859",
+    "adopted": "2017-05-29",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "808 Canada Games Way",
+    "purpose": "Rezone from C1: Downtown to C1l: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031693342", "basis": "address" }]
+  },
+  {
+    "number": "8850",
+    "adopted": "2017-05-29",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "1466 3rd Ave.",
+    "purpose": "Rezone from C1: Downtown to C1l: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "015975169", "basis": "address" }]
+  },
+  {
+    "number": "8809",
+    "adopted": "2017-04-24",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "1919 17th Ave.",
+    "purpose": "Rezone from P2: Minor Institutional to RM3: Multiple Residential, RM5: Multiple Residential and P2: Minor Institutional",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "031682693", "basis": "address" }]
+  },
+  {
+    "number": "8768",
+    "adopted": "2017-04-24",
+    "page": 20,
+    "kind": "Text/Rezoning",
+    "subject": "Monterey Rd. and Hwy 97",
+    "purpose": "Rezone from C5: Visitor Commercial, Z17: Monterey Road Commercial and RS2m: Single Residential to C5: Visitor Commercial, Z17 Monterey Road Commercial, RS2m: Single Residential and AG: Greenbelt",
+    "sections": "Schedule \"A\" 5.15.2 15.15 - Z17",
+    "matches": []
+  },
+  {
+    "number": "8834",
+    "adopted": "2017-04-03",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "1694 7th Ave.",
+    "purpose": "Rezone from RS4: Urban Residential to RM5: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8731",
+    "adopted": "2017-03-27",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "3450 15th Ave.",
+    "purpose": "Rezone from RM4: Multiple Residential to RM7: High-rise Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028345479", "basis": "address" }]
+  },
+  {
+    "number": "8665",
+    "adopted": "2017-03-27",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "3707 & 4025 Lansdowne Rd.",
+    "purpose": "Rezone from AG: Ggreenbelt, P5: Cemetery to AG: Greenbelt, P5: Cemetery and U2: Major Utilities",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8829",
+    "adopted": "2017-03-06",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "2880 & 2744 15th Ave.",
+    "purpose": "Rezone from P3: Major Institutional to P3: Major Institutional & RM3: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8804",
+    "adopted": "2017-01-23",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "990 Railway Ave.",
+    "purpose": "Rezone from U1: Minor Utilities and M3: Business Industrial to M3: Business Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8795",
+    "adopted": "2017-01-09",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "1211, 1233, 1337 PG Pulpmill Rd.",
+    "purpose": "Rezone from AG: Greenbelt, U1: Minor Utilities, and AR1: Rural Residential to U2: Major Utilities",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8714",
+    "adopted": "2017-01-09",
+    "page": 20,
+    "kind": "Text/Rezoning",
+    "subject": "Foothills Blvd & 18th Ave.",
+    "purpose": "Rezone from AR2: Rural Residential to Z2: Exhibition Park and add Animal Shelter to Section 15.2.2",
+    "sections": "Schedule \"A\" 15.2.2",
+    "matches": []
+  },
+  {
+    "number": "8700",
+    "adopted": "2016-12-19",
+    "page": 20,
+    "kind": "Text/Rezoning",
+    "subject": "2414 Vanier Dr.",
+    "purpose": "Rezone from P2: Minor Institutional to P2: Minor Institutional, RM8: Mixed-Use Residential and AG: Greenbelt and add new Section 10.16",
+    "sections": "Schedule \"A\" 10.16",
+    "matches": [{ "pid": "010740759", "basis": "address" }]
+  },
+  {
+    "number": "8786",
+    "adopted": "2016-11-21",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "508 George St.",
+    "purpose": "Rezone from C1: Downtown to C1l: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029979854", "basis": "address" }]
+  },
+  {
+    "number": "8769",
+    "adopted": "2016-11-21",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "2712 Sanderson Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012939153", "basis": "address" }]
+  },
+  {
+    "number": "8787",
+    "adopted": "2016-11-09",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "4271 & 4273 Punchaw Cres.",
+    "purpose": "Rezone from RT1: Two-Unit Residential to RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8778",
+    "adopted": "2016-11-09",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "2364 15th Ave.",
+    "purpose": "Rezone from RS4: Urban Residential to RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "026036991", "basis": "address" }]
+  },
+  {
+    "number": "8789",
+    "adopted": "2016-10-17",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "1165 5th Ave.",
+    "purpose": "Rezone from C1: Downtown to C1l: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029960851", "basis": "address" }]
+  },
+  {
+    "number": "8781",
+    "adopted": "2016-10-17",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "4300 Estavilla Dr.",
+    "purpose": "Rezone from AR3m: Rural Residential to RS1m: Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "026441284", "basis": "address" }]
+  },
+  {
+    "number": "8726",
+    "adopted": "2016-10-17",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "1595 Torpy Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AG: Greenbelt, M2: General Industrial and AF: Agriculture and Foresty",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8736",
+    "adopted": "2016-09-19",
+    "page": 20,
+    "kind": "Rezoning",
+    "subject": "1811 Spruce St.",
+    "purpose": "Rezone from RM4: Multiple Residential and RM6: Mid-rise Residential to RM6: Mid-rise Residential to facilitate the development of mid-rise-residential not-for-profit seniors’ housing",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029675880", "basis": "address" }]
+  },
+  {
+    "number": "8656",
+    "adopted": "2016-08-29",
+    "page": 20,
+    "kind": "Text",
+    "subject": "City Wide",
+    "purpose": "Provide definitions for liquor manufacturing uses and assign those uses to appropriate zones.",
+    "sections": "2.3.6 9.1.3 9.2.3 9.3.3 9.4.3 11.1.2 11.2.2 11.6.2 12.1.2 12.2.2 12.4.2 12.5.2 12.6.2",
+    "matches": []
+  },
+  {
+    "number": "8742",
+    "adopted": "2016-08-15",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "1710 5th Ave.",
+    "purpose": "Rezone from RS4: Urban Residential to RM3: Multiple Residential to facilitate the development of multiple residential housing",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029818150", "basis": "address" }]
+  },
+  {
+    "number": "8735",
+    "adopted": "2016-08-15",
+    "page": 21,
+    "kind": "Text/Rezoning",
+    "subject": "3300 Massey Dr.",
+    "purpose": "Add \"Vehicle Wash, Minor\" as a secondary use to the Z3: Retail and Warehouse Sales zone only for Lot B, District Lot 8170, Cariboo District, Plan 23659 to Section 15.3.3, Secondary Uses.",
+    "sections": "15.3.3",
+    "matches": [{ "pid": "008466335", "basis": "legal-description" }]
+  },
+  {
+    "number": "8761",
+    "adopted": "2016-07-25",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "2131 North Nechako Rd.",
+    "purpose": "Rezone from AF: Agriculture & Forestry to RS1: Suburban Residential and RS2: Single Residential to facilitate a residential subdivision.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005205425", "basis": "address" }]
+  },
+  {
+    "number": "8692",
+    "adopted": "2016-07-11",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "6161 Otway Rd.",
+    "purpose": "Rezone from AG: Greenbelt and AF: Agriculture and Forestry to M1: Light Industrial, AG: Greenbelt and AF: Agriculture and Forestry",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030537355", "basis": "address" }]
+  },
+  {
+    "number": "8669",
+    "adopted": "2016-07-11",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "2110 Steele Rd.",
+    "purpose": "Rezone from AG: Greenbelt and AF: Agriculture and Forestry to AG: Greenbelt and AF: Agriculture and Forestry and M3: Business Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8730",
+    "adopted": "2016-06-27",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "5354 Shellburn Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AF: Agriculture and Forestry and RS1: Suburban Residential to facilitate a 2 lot residential subdivision.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "006257721", "basis": "address" }]
+  },
+  {
+    "number": "8739",
+    "adopted": "2016-05-30",
+    "page": 21,
+    "kind": "Text",
+    "subject": "5877 Leslie Rd.",
+    "purpose": "Remove \"Community Care Facility, Therapeutic from Definitions, remove \"community care facility, therapeutic only on Lot C, DL 1597, Cariboo District, Plan 20539\" from Section 9.4.2, Principal Uses, add \"Animal Breeding and Boarding only on Lot C, DL 1597, Cariboo District, Plan 20539\" to Section 9.4.2, Principal Uses.",
+    "sections": "9.4.2",
+    "matches": [{ "pid": "009934693", "basis": "address" }]
+  },
+  {
+    "number": "8724",
+    "adopted": "2016-04-11",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "962 Central St.",
+    "purpose": "Rezone from RS2: Single Residential to C8: Commercial Conversion to facilitate the construction of a dental office with apartment housing",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8256",
+    "adopted": "2016-04-11",
+    "page": 21,
+    "kind": "Text",
+    "subject": "City Wide",
+    "purpose": "Housekeeping Amendments",
+    "sections": "All",
+    "matches": []
+  },
+  {
+    "number": "8715",
+    "adopted": "2016-03-21",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "1076 Johnson St.",
+    "purpose": "Rezone from RS4: Urban Residential to RT1: Two Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8699",
+    "adopted": "2016-03-21",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "1783 11th Ave.",
+    "purpose": "Rezone from RS4: Urban Residential to C8: Commercial Conversion",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030875455", "basis": "address" }]
+  },
+  {
+    "number": "8684",
+    "adopted": "2016-03-21",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "4650 Chief Lake Rd.",
+    "purpose": "Rezone from AR3m: Rural Residential to RS2m: Single Residential and RT1: Two-Unit Residential to facilitate the subdivision of the subject property into smaller lot sizes",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8713",
+    "adopted": "2016-03-07",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "4278 22nd Ave.",
+    "purpose": "Rezone from Z2: Exhibition Park and P1: Parks and Recreation to RT3: Residential Cluster",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8702",
+    "adopted": "2016-03-07",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "1975 Oak St. and 1902 Victoria St.",
+    "purpose": "Rezone from P1: Parks and Recreation to RM5: Multiple Residential to facilitate a higher density multiple housing zone",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8716",
+    "adopted": "2016-02-22",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "9147 Kelly Rd. North",
+    "purpose": "Rezone from AF: Agriculture and Forestry to RS1: Suburban Residential facilitate the subdivision of the 0.9 hectare lot into 5 residential lots with single detached housing.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8685",
+    "adopted": "2016-02-22",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "2101 North Nechako Rd. and 4096 Brink Pl.",
+    "purpose": "Rezone from AF: Agriculture & Forestry, RT3: Residential Cluster and AG: Agriculture Greenbelt to RS2: Single Residential, RT3: Residential Cluster and AG: Agriculture Greenbelt to facilitate the development of a future residential subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8711",
+    "adopted": "2016-02-01",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "6905 Old Summit Lake Rd.",
+    "purpose": "Rezone from AR2: rural Residential, AF: Agriculture and Forestry, and AG: Greenbelt to AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "015073041", "basis": "address" }]
+  },
+  {
+    "number": "8690",
+    "adopted": "2016-02-01",
+    "page": 21,
+    "kind": "Rezoning",
+    "subject": "2706 Sanderson Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011303689", "basis": "address" }]
+  },
+  {
+    "number": "8597",
+    "adopted": "2016-01-04",
+    "page": 21,
+    "kind": "Text/Rezoning",
+    "subject": "2332 Tyner Blvd",
+    "purpose": "Rezone from RS2: Single Residential to RM3: Multiple Residential. Section 8.8 Multiple Residential Form and Character Development Permit Guidelines be repealed and replaced.",
+    "sections": "8.8",
+    "matches": []
+  },
+  {
+    "number": "8611",
+    "adopted": "2015-11-30",
+    "page": 22,
+    "kind": "Text/Rezoning",
+    "subject": "7548 Hwy 97 S",
+    "purpose": "Repeal Section 15.10 Z10: Airport Plaza and substituted with a new Section 15.10 Z10: Inland Plaza. Repeal Section 8.2 Commercial Form & Character and substituted with a new Section 8.2 Commercial Form & Character.",
+    "sections": "15.10 8.2",
+    "matches": []
+  },
+  {
+    "number": "8681",
+    "adopted": "2015-10-20",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "5632 Leland Dr.",
+    "purpose": "Rezone from AR3: Rural Residential to RS1: Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8676",
+    "adopted": "2015-10-05",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "965 La Salle Ave.",
+    "purpose": "Rezone from RS2: Single Residential to P2: Minor Institutional",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029203139", "basis": "address" }]
+  },
+  {
+    "number": "8677",
+    "adopted": "2015-09-28",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "Recreation Place",
+    "purpose": "Rezone from C4: Local Commercial to RS2m: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8647",
+    "adopted": "2015-09-28",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "5952 Gauthier Rd/5917 Vanhill Rd",
+    "purpose": "Rezone from AG: Greenbelt, AR2: Rural Residential, and C6l: Highway Commercial to AG: Greenbelt, RS5: Manufactured Homes, C6: Highway Commercial and C6l: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8658",
+    "adopted": "2015-08-17",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "9094 Inglewood Rd.",
+    "purpose": "Rezone from AR2: Rural Residential to AR4: Rural Residential to facilitate the subdivision of the site",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030896185", "basis": "address" }]
+  },
+  {
+    "number": "8654",
+    "adopted": "2015-07-27",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "2640 Sanderson Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012940593", "basis": "address" }]
+  },
+  {
+    "number": "8592",
+    "adopted": "2015-07-27",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "503, 511, 527, 535 Alward St.",
+    "purpose": "Rezone from RS2: Single Residential to RM5: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8638",
+    "adopted": "2015-06-15",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "Recreation Pl.",
+    "purpose": "Rezone from P1: Parks and Recreation and P3: Major Institutional to Z8: Regional Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8585",
+    "adopted": "2015-05-11",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "4257 Blackburn Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AR3: Rural Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "014997941", "basis": "address" }]
+  },
+  {
+    "number": "8633",
+    "adopted": "2015-04-13",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "695 Union St.",
+    "purpose": "Rezone from RS2: Single Residential to RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "006619495", "basis": "address" }]
+  },
+  {
+    "number": "8586",
+    "adopted": "2015-04-13",
+    "page": 22,
+    "kind": "Text",
+    "subject": "",
+    "purpose": "Medical Marihuana Updates",
+    "sections": "1.5.1 2.3.6 5.16 9.1 9.1.2 9.1.7 5.1 9.2 9.2.2 9.2.7 9.2.7 7.1 12.1 12.1.2 12.2 12.2.2 12.3 12.3.2",
+    "matches": []
+  },
+  {
+    "number": "8617",
+    "adopted": "2014-12-15",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "3098 Clapperton",
+    "purpose": "Rezone from P3: Major Institutional and RS2: Single Residential to P2: Minor Institutional",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8614",
+    "adopted": "2014-12-15",
+    "page": 22,
+    "kind": "Text",
+    "subject": "1177 3rd Ave. (Lambda Cabaret)",
+    "purpose": "Delete Section 11.1.6 1 in its entirety and replace with a new Section 11.1.6 1. Add a new Section 11.1.6 1.1.",
+    "sections": "11.1.6 1 11.1.6 1.1",
+    "matches": []
+  },
+  {
+    "number": "8603",
+    "adopted": "2014-12-15",
+    "page": 22,
+    "kind": "Text",
+    "subject": "City of Prince George Bowl Neighbourhoods",
+    "purpose": "Delete Section 10.4 in its entirety and substituted with a new Section 10.4: Urban Residential. Delete Section 8.7 in its entirety and substituted with a new Section 8.7: Intensive Residential Development Permit Guidelines.",
+    "sections": "10.4 8.7",
+    "matches": []
+  },
+  {
+    "number": "8593",
+    "adopted": "2014-10-08",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "5343 Marleau Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RM3: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8609",
+    "adopted": "2014-09-29",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "470 Wainright St.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two–Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8571",
+    "adopted": "2014-09-29",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "Hwy 97 South",
+    "purpose": "Rezone from AG: Greenbelt, C9: Outdoor Recrfeation and AF: Agriculture and Forestry to AG: Greenbelt and M2: General Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8580",
+    "adopted": "2014-08-25",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "Hart Hwy and Monterey Rd.",
+    "purpose": "Rezone from AG: Greenbelt, M3: Business Industrial and M2: General Industrial to the M3: Business Industrial, AG: Greenbelt, and C6: Highway Commercial zoning designations.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8578",
+    "adopted": "2014-08-25",
+    "page": 23,
+    "kind": "Text/Rezoning",
+    "subject": "Monterey Rd. West",
+    "purpose": "Add section 15.8 Z18: Monterey Road Residential",
+    "sections": "15.8",
+    "matches": []
+  },
+  {
+    "number": "8575",
+    "adopted": "2014-08-25",
+    "page": 23,
+    "kind": "Text",
+    "subject": "Parcel B (04455), District Lot 4039, Cariboo District, Except Plans: H226, 28088, 28628, 29887, 30133, PGP37486, PGP39527, PGP43199, PGP43200, and PGP43805, Lot 1 and 2, District Lot 4039, Cariboo District, Plan PGP43805",
+    "purpose": "Add section 15.17 Z17: Monterey Road Commercial",
+    "sections": "15.17",
+    "matches": []
+  },
+  {
+    "number": "8500",
+    "adopted": "2014-08-25",
+    "page": 22,
+    "kind": "Rezoning",
+    "subject": "1689 9th Ave.",
+    "purpose": "Rezone from RS2: Single Residential to P2: Minor Institutional",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029356954", "basis": "address" }]
+  },
+  {
+    "number": "8406",
+    "adopted": "2014-07-30",
+    "page": 23,
+    "kind": "Text/Rezoning",
+    "subject": "4330 Giscome Rd.",
+    "purpose": "Add section 15.16 Z16: Blackburn Commercial and insert Schedule G, Area A and Area B for zone Z16.",
+    "sections": "1.5.1 15.16 Schedule G",
+    "matches": [{ "pid": "009887288", "basis": "address" }]
+  },
+  {
+    "number": "8573",
+    "adopted": "2014-06-09",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "Barnes Dr.",
+    "purpose": "Rezone from P1: Parks and Recreation and RS2: Single Residential to RS2: Single Residential and P1: Parks and Recreation",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8564",
+    "adopted": "2014-03-31",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "6464 Giscome Rd",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AR3: Rural Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029580862", "basis": "address" }]
+  },
+  {
+    "number": "8464",
+    "adopted": "2014-03-31",
+    "page": 23,
+    "kind": "Text",
+    "subject": "1970 Ospika Blvd. (Text Amendment)",
+    "purpose": "Adding to Section 11.4.2, “Liquor Primary Establishment, Major” only on Strata Lot 1, District Lot 250, CD, Plan PGS353",
+    "sections": "11.4.2",
+    "matches": []
+  },
+  {
+    "number": "8554",
+    "adopted": "2014-03-10",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "1338 Central St. East",
+    "purpose": "Rezone from RS2: Single Residential to C8: Commerical Conversion",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8484",
+    "adopted": "2014-02-24",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "9 properties on Hart Hwy",
+    "purpose": "Rezone from RS2m: Single Residential to M1: Light Industrial and AG: Greenbelt to M1: Light Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8553",
+    "adopted": "2014-02-03",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "1116 6th Ave.",
+    "purpose": "Rezone from C1: Downtown to C1l: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8541",
+    "adopted": "2013-12-16",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "1305 7th Ave.",
+    "purpose": "Rezone from P3: Major Institutional to C1: Downtown",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8440",
+    "adopted": "2013-12-16",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "Valleyview Lands",
+    "purpose": "Rezone from AG: Greenbelt and RS2: Single Residential to AG: Greenbelt, RS2: Single Residential, RT3: Residential Cluster and P1: Parks and Recreation, to facilitate future subdivision and residential development",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8511",
+    "adopted": "2013-12-11",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "6691 Hart Hwy",
+    "purpose": "Rezone from C4: Local Commercial to C6: Highway Commerical",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8532",
+    "adopted": "2013-11-18",
+    "page": 23,
+    "kind": "Text",
+    "subject": "3500 18th Ave. (Text Amendment)",
+    "purpose": "Amend Section 2.3.6 Definitions by adding “Service, Food Bank” and “Second Hand Goods”. Amend Section 12.1.2 Light Industrial by adding “service, food bank only on Lot A, District Lot 936, Cariboo District, Plan 16584”. Insert a new section to 12.1.4 Light Industrial to include “Retail, general of second hand goods only” as a secondary use to Food Bank Services Only.",
+    "sections": "2.3.6 12.1.2 12.1.4",
+    "matches": []
+  },
+  {
+    "number": "8530",
+    "adopted": "2013-11-04",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "3050 Boeing Rd",
+    "purpose": "Rezone from C6: Highway Commercial to C6l: Highway Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8526",
+    "adopted": "2013-10-15",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "2789 Sanderson Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "007762518", "basis": "address" }]
+  },
+  {
+    "number": "8438",
+    "adopted": "2013-09-23",
+    "page": 23,
+    "kind": "Rezoning",
+    "subject": "2936 Boeing Rd.",
+    "purpose": "Rezone from AF: Agriculture & Forestry to M1: Light Industrial to facilitate the construction of an industrial building",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8496",
+    "adopted": "2013-08-26",
+    "page": 24,
+    "kind": "Text",
+    "subject": "8524 McGuire Rd.",
+    "purpose": "Add Section 9.6 AR4: Rural Residential. Delete subsections 9.1.7 2. and 3., subsections 9.2.7 4. and 5., subsections 9.3.7 1., 4. and 5., and subsections 9.4.7 1. and 4. in their entirety and replace them with new subsections 9.1.7 2. and 3., subsections 9.2.7 4. and 5., subsections 9.3.7 1., 4. and 5., and subsections 9.4.7 1. and 4.",
+    "sections": "9.6 9.1.7 2 9.1.7 3 9.2.7 4 9.2.7 5 9.3.7 1 9.3.7 4 9.3.7 5 9.4.7 1 9.4.7 4",
+    "matches": [{ "pid": "029322197", "basis": "address" }]
+  },
+  {
+    "number": "8520",
+    "adopted": "2013-08-19",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "5184 Chief Lake Rd.",
+    "purpose": "Rezone from AR3m: Rural Residential to RS1: Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029431522", "basis": "address" }]
+  },
+  {
+    "number": "8517",
+    "adopted": "2013-08-19",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "2915 Andres Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005356733", "basis": "address" }]
+  },
+  {
+    "number": "8518",
+    "adopted": "2013-06-24",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "4679 Old Summit Lake Rd.",
+    "purpose": "Rezone from AG: Greenbelt, AF: Agriculture and Forestry, and AR2: Rural Residential to AG: Greenbelt and AR2: Rural Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "015087891", "basis": "address" }]
+  },
+  {
+    "number": "8514",
+    "adopted": "2013-06-24",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "1175 Carney St.",
+    "purpose": "Rezone from RS2: Single Residential to RS4: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "004701551", "basis": "address" }]
+  },
+  {
+    "number": "8485",
+    "adopted": "2013-06-24",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "414 Ewert St.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8512",
+    "adopted": "2013-06-10",
+    "page": 24,
+    "kind": "Text",
+    "subject": "1935 Victoria St. (Text Amendment)",
+    "purpose": "Amend Section 11.3.2 by adding the wording “Retail, Adult Orientated only on Lot A, District Lot 343, Cariboo District, Plan 9637”.",
+    "sections": "11.3.2",
+    "matches": [{ "pid": "009809465", "basis": "legal-description" }]
+  },
+  {
+    "number": "8501",
+    "adopted": "2013-06-10",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "3240 and 3244 10th Ave.",
+    "purpose": "Rezone from C6: Highway Commercial to C5: Visitor Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8487",
+    "adopted": "2013-05-06",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "University Heights",
+    "purpose": "Rezone from P2: Minor Institutional to RT3: Residential Cluster",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8445",
+    "adopted": "2013-05-06",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "14 lots on Cessna and Concord",
+    "purpose": "Rezone from RS1m: Suburban Residential to M2: General Industrial to allow for light industrial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8475",
+    "adopted": "2013-04-22",
+    "page": 24,
+    "kind": "Text",
+    "subject": "5877 Leslie Rd.",
+    "purpose": "Amend Section 2.3.6 by adding the definition of “Community Care Facility, Therapeutic”, and Amend Section 9.4.2 by adding the wording “Community Care Facility, Therapeutic” on Lot C, District Lot 1597,Cariboo District, Plan 20539.",
+    "sections": "2.3.6 9.4.2",
+    "matches": [{ "pid": "009934693", "basis": "address" }]
+  },
+  {
+    "number": "8488",
+    "adopted": "2013-03-18",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "7040 &7062 Tony Rd.",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2m: Single residential to facilitate proposed subdivision.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8486",
+    "adopted": "2013-03-18",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "1625 Juniper St.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8481",
+    "adopted": "2013-03-04",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "110 North Quinn",
+    "purpose": "Rezone from RS2: Single Residential to RS3: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8477",
+    "adopted": "2013-03-04",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "755 Douglas St.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two-Unit Residential to RT2: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029199301", "basis": "address" }]
+  },
+  {
+    "number": "8455",
+    "adopted": "2013-01-07",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "770 Bruswick St.",
+    "purpose": "Rezone from C5: Visitor Commercial to C1l: Downtown to facilitate liquor establishment",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8476",
+    "adopted": "2012-12-03",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "285 & 293 Moffat St.",
+    "purpose": "Rezone from RT2: Two-Unit Residential and RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8470",
+    "adopted": "2012-12-03",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "2514, 2540, and 2544 Recreation Place",
+    "purpose": "Rezone from P1: Parks and Recreation to Z8: Regional Shopping",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8469",
+    "adopted": "2012-12-03",
+    "page": 24,
+    "kind": "Rezoning",
+    "subject": "2833 Recreation Place",
+    "purpose": "Rezone from P1 : Parks and Recreation to Z8: Regional Shopping",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8449",
+    "adopted": "2012-10-15",
+    "page": 24,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Amend Section 2.3.6 by deleting the definition of “Community Care Facility, Major” and replacing it with a new definition. Amend Section 2.3.6 by deleting the definition of “Community Care Facility, Minor” and replacing it with a new definition. Delete Section 5.6.3 in its entirety and replace with a new Section 5.6.3. Delete Section 5.6.6 in its entirety. Delete Section 6.5.8 in its entirety and replace it with a new Section 6.5.8. Delete Section 11.4.4.3 in its entirety and replace with a new Section 11.4.4.3.",
+    "sections": "2.3.6 5.6.3 5.6.6 5.6.8 11.4.4.3",
+    "matches": []
+  },
+  {
+    "number": "8447",
+    "adopted": "2012-10-01",
+    "page": 25,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Delete Section 8. Development Permit Guidelines in its entirety and replace with a new Section 8. Development Permit Area Guidelines that includes Downtown Development Permit Guidelines. Delete and replace the definition of “Awning” in Section 2.3.6. Add new Schedule E: Preferred Street Wall Height and Schedule F: Downtown Commercial Street Types as references to the Downtown Development Permit Guidelines.",
+    "sections": "Section 8 2.3.6 Schedule E Schedule F",
+    "matches": []
+  },
+  {
+    "number": "8430",
+    "adopted": "2012-09-10",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "2112 Redwood St.",
+    "purpose": "Rezone from RT1: Two-Unit Residential to RT2: Two-Unit Residential to facilitate a subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8431",
+    "adopted": "2012-08-20",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "2963 Hopkins Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RT1: Two-Unit Residential.",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005356644", "basis": "address" }]
+  },
+  {
+    "number": "8424",
+    "adopted": "2012-07-30",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "1512 12th Ave.",
+    "purpose": "Rezone from C6: Highway Commercial to C6l: Highway Commercial to allow for Liquor Establishment",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "023165871", "basis": "address" }]
+  },
+  {
+    "number": "8224",
+    "adopted": "2012-07-30",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "1755 Foothills",
+    "purpose": "Rezone from RM3: Multiple Residential to RM3: Multiple Residential and C7: Transitional Commercial to facilitate an emergency service use",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8428",
+    "adopted": "2012-06-25",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "1613 7th Ave.",
+    "purpose": "Rezone from RS2: Single Residential to C8: Commercial Conversion",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028855507", "basis": "address" }]
+  },
+  {
+    "number": "8423",
+    "adopted": "2012-06-25",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "4659 Martin Rd.",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2m: Single Residential to facilitate subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8420",
+    "adopted": "2012-06-25",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "7235 Eugene Rd.",
+    "purpose": "Rezone from RS1m: Suburban Residential to RS2m: Single Residential to facilitate subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012331988", "basis": "address" }]
+  },
+  {
+    "number": "8415",
+    "adopted": "2012-06-25",
+    "page": 25,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Deleting the definition of “Official Community Plan” in Section 2.3 in its entirety and replacing it with a new definition of “Official Community Plan”. Deleting Section 6.5.8. in its entirety and replacing it with a new Section 6.5.8. to revise the reference to Road Network Map. Delete Section 8 –Development Permit Area Guidelines, in its entirety and replacing it with a new Schedule 8- Development Permit Area Guidelines, as attached to and forming part of this bylaw as Schedule “A”. Deleting Section 9.1.4 1. in its entirety and replacing it with a new Section 9.1.4 1. to revise reference to Urban Area in Growth Management Map. Deleting Section 9.1.4 2. in its entirety and replacing it with a new Section 9.1.4 2. to revise reference to Urban Area in Growth Management Map. Deleting Section 11.6.6 2. in its entirety and replacing it with a new Section 11.6.6 2. to revise reference to Service Commercial designation.",
+    "sections": "2.3 6.5.8 8 9.1.4 1 9.1.4 2 11.6.6 2",
+    "matches": []
+  },
+  {
+    "number": "8413",
+    "adopted": "2012-06-25",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "475 Vancouver St.",
+    "purpose": "Rezone from RS2: Single Residential to C8: Commercial Conversion to allow for an office use",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028817184", "basis": "address" }]
+  },
+  {
+    "number": "8407",
+    "adopted": "2012-06-25",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "4038 Cowart Rd.",
+    "purpose": "Rezone from M3: Business Industrial to C4l: Local Commercial and AG: Greenbelt to allow for Liquor Establishment",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "013137883", "basis": "address" }]
+  },
+  {
+    "number": "8132",
+    "adopted": "2012-06-25",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "8230 & 830 LaSalle Ave.",
+    "purpose": "Rezone from RS2: Single Residential to RM4: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8410",
+    "adopted": "2012-04-30",
+    "page": 25,
+    "kind": "Text",
+    "subject": "Intersection of Hwy 97 and Hwy 16",
+    "purpose": "Amend Section 8.6 Development Permit Guidelines by adding additional guidelines for Regional Commercial Areas at the Intersection of Highway 97 and Highway 16",
+    "sections": "8.6",
+    "matches": []
+  },
+  {
+    "number": "8379",
+    "adopted": "2012-04-30",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "2515, 2540, 2544 Recreation Pl.",
+    "purpose": "Rezone from P1: Parks and Recreation to Z8: Regional Shopping to facilitate the subdivision and subsequent commercial development",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8369",
+    "adopted": "2012-04-30",
+    "page": 25,
+    "kind": "Rezoning",
+    "subject": "2833 Recreation Place, 2909 Recplace Dr.",
+    "purpose": "Rezone from P1: Parks and Recreation to Z8: Regional Shopping to facilitate the subdivision and subsequent commercial development",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8361",
+    "adopted": "2012-02-06",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "1820 Gunn Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to M2: General Industrial to provide for general industrial land uses",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "013140582", "basis": "address" }]
+  },
+  {
+    "number": "8394",
+    "adopted": "2012-01-23",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "370 Burden St.",
+    "purpose": "Rezone from RS2: Single Residential to RS4: Single Residential, to facilitate the construction of a single-family dwelling",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005261911", "basis": "address" }]
+  },
+  {
+    "number": "8320",
+    "adopted": "2011-12-12",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "2333 Noranda Rd. West",
+    "purpose": "Rezone from AF: Agriculture & Forestry and C5: Visitor Commercial to RS2: Single Residential; RT1: Two-Unit Residential; and C5: Visitor Commercial to facilitate an 8-lot subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8368",
+    "adopted": "2011-11-07",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "361 Corless Cres.",
+    "purpose": "Rezone from RS2: Single Residential to RM1: Multiple Residential to allow for an out of school childcare program for up to 25 children under the community care facility",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008951489", "basis": "address" }]
+  },
+  {
+    "number": "8364",
+    "adopted": "2011-11-07",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "1040 Ahbau St.",
+    "purpose": "Rezone from P1: Parks and Recreation to C5: Visitor Commercial and C6: Highway Commercial to subdivide the subject property",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011977370", "basis": "address" }]
+  },
+  {
+    "number": "8319",
+    "adopted": "2011-11-07",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "Lands South of Westgate Ave. & Westmount Dr. and East of Helene Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to RS1: Suburban Residential, RS2: Single Residential, RS5: Manufactured Homes, RM1: Multiple Residential, RT3: Residential Cluster, P1: Parks and Recreation, and AG: Greenbelt to facilitate residential developmentLands south of Westgate Ave & Westmount Dr., East of Helene Rd.",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8380",
+    "adopted": "2011-10-17",
+    "page": 26,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Amend Section 15.9.5 Z9 Hill Avenue by deleting Maximum Floor Area Ratio under Regulations for Principal Development",
+    "sections": "15.9.5",
+    "matches": []
+  },
+  {
+    "number": "8373",
+    "adopted": "2011-10-03",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "6885 Domano Blvd.",
+    "purpose": "Rezone from RM3: Multiple Residential to RT1: Two-Unit Residential to allow construction of a two unit multiple family dwelling",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8367",
+    "adopted": "2011-10-03",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "1751 6th Ave.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two-Unit Residential to facilitate the construction of a two unit dwelling on-site",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012873624", "basis": "address" }]
+  },
+  {
+    "number": "8343",
+    "adopted": "2011-09-19",
+    "page": 26,
+    "kind": "Text",
+    "subject": "2602 and 2614 Petersen Rd.",
+    "purpose": "Amend Section 11.6.2 Highway Commercial Principal Uses by adding recycling centre intermediate allowed only on Lots 21 and 22, DL 753, CD Plan 8391",
+    "sections": "11.6.2",
+    "matches": []
+  },
+  {
+    "number": "8313",
+    "adopted": "2011-09-19",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "1643 4th Ave.",
+    "purpose": "Rezone from RS2: Single Residential to C8: Commercial Conversion to allow for a commercial office development",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028667735", "basis": "address" }]
+  },
+  {
+    "number": "8358",
+    "adopted": "2011-08-22",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "4315 Nordic Dr.",
+    "purpose": "Rezone from C4: Local Commercial to RS1m: Suburban Residential to be consistent with the surrounding residential uses and its current use",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "024612171", "basis": "address" }]
+  },
+  {
+    "number": "8349",
+    "adopted": "2011-08-22",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "405 Kelly St.",
+    "purpose": "Rezone from RS2: Single Residential to P2: Minor Institutional and RS2: Single Residential to facilitate the construction of a second access",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028709501", "basis": "address" }]
+  },
+  {
+    "number": "8334",
+    "adopted": "2011-07-25",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "Barnes Ridge",
+    "purpose": "Rezone from AF: Agriculture and Forestry; AG: Greenbelt; RS2: Single Residential and RT3: Residential Cluster to AF: Agriculture and Forestry; AG: Greenbelt; RS2: Single Residential and RT3: Residential Cluster in order to realign the AG: Greenbelt boundary, or other uses",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8336",
+    "adopted": "2011-06-27",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "1177 3rd Ave.",
+    "purpose": "Rezone from C1: Downtown to C1l: Downtown to allow for the development of a liquor primary establishment",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "010610634", "basis": "address" }]
+  },
+  {
+    "number": "8335",
+    "adopted": "2011-06-27",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "1261 3rd Ave.",
+    "purpose": "Rezone from C1: Downtown to C1l: Downtown to allow for a liquor primary establishment",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "013026399", "basis": "address" }]
+  },
+  {
+    "number": "8333",
+    "adopted": "2011-06-27",
+    "page": 26,
+    "kind": "Rezoning",
+    "subject": "2157 Laurier Cres.",
+    "purpose": "Rezone from RS2: Single Residential to RS3: Single Residential to facilitate subdivision and subsequent development of two single family houses",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028849680", "basis": "address" }]
+  },
+  {
+    "number": "8304",
+    "adopted": "2011-06-27",
+    "page": 26,
+    "kind": "Text",
+    "subject": "1627 6th Ave.",
+    "purpose": "Amend Section 2.3.6 Definitions by deleting housing, apartment and replacing with new definition. Amend Section 11.8.3 by adding housing, apartment. Amend Section 11.8.5 by deleting Sub-Section 1. and renumber.",
+    "sections": "2.3.6 11.8.3 11.8.5",
+    "matches": []
+  },
+  {
+    "number": "8337",
+    "adopted": "2011-06-13",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "1786 6th Ave.",
+    "purpose": "Rezone from RS2: Single Residential to RS4: Single Residential to facilitate the construction of a single-family dwelling",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012970271", "basis": "address" }]
+  },
+  {
+    "number": "8330",
+    "adopted": "2011-06-13",
+    "page": 27,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Add Schedule D, area for Scientific and Technical Consulting. Delete and replace Section 1.5.1. Amend Section 2.3 Definitions by adding “Consulting, Scientific and Technical”; add new definition of “Office”. Amend Section 12.1.2, 12.2.2, 12.3.2, 12.5.2, and 12.3.6.2 by adding “Consulting, Scientific and Technical “. Amend Table 7.4 Parking Requirements to require 2.2 parking spaces per 100 m2 of GFA.",
+    "sections": "Schedule D 1.5.1 2.3 12.1.2 12.2.2 12.3.2 12.5.2 12.3.6.2 Table 7.4",
+    "matches": []
+  },
+  {
+    "number": "8142",
+    "adopted": "2011-05-30",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "677 North Nechako Rd.",
+    "purpose": "Rezone from M2: General Industrial to P2: Minor Institutional",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8332",
+    "adopted": "2011-04-04",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "4600 Ferguson Lake Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AR2: Rural Residential and AF: Agriculture and Forestry to facilitate the subdivision of the subject property",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028644964", "basis": "address" }]
+  },
+  {
+    "number": "8323",
+    "adopted": "2011-02-21",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "1010 Clubhouse Dr.",
+    "purpose": "Rezone from C9: Outdoor Recreation to AG: Greenbelt to facilitate the subdivision application (SD100343)",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "023989491", "basis": "address" }]
+  },
+  {
+    "number": "8293",
+    "adopted": "2010-12-13",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "2371 Ross Cres. & 1891 6th Ave.",
+    "purpose": "Rezone rom P2: Minor Institutional to P1: Parks and Recreation and P2: Minor Institutional, and from P3: Major Institutional to P1: Parks and Recreation; and from RS2: Single Residential to P1: Parks and Recreation to facilitate the construction of Duchess Community Park",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8278",
+    "adopted": "2010-12-13",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "1306 Central St. East",
+    "purpose": "Rezone from RS2: Single Residential to C8: Commercial Conversion to facilitate a health service - minor use",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8274",
+    "adopted": "2010-12-13",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "7314 Caribou Rd.",
+    "purpose": "Rezone from U2: Major Utilities to RS1m: Suburban Residential to facilitate the sale of the subject property for residential development",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "012156931", "basis": "address" }]
+  },
+  {
+    "number": "8253",
+    "adopted": "2010-11-15",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "4768 Leslie Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AF: Agriculture and Forestry and AR2: Rural Residential to facilitate the subdivision of the property",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029706572", "basis": "address" }]
+  },
+  {
+    "number": "8317",
+    "adopted": "2010-11-01",
+    "page": 27,
+    "kind": "Text",
+    "subject": "4334 5th Ave.",
+    "purpose": "Amend Schedule C by including the North East corner of 5th Avenue and Tabor Boulevard as part of Area B (Z9 Hill Avenue).",
+    "sections": "Schedule C",
+    "matches": []
+  },
+  {
+    "number": "8292",
+    "adopted": "2010-11-01",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "8735 Westcrest Dr.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AR1: Rural Residential to allow for a smaller minimum lot size",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8275",
+    "adopted": "2010-11-01",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "West of Tyner Blvd & Ospika Blvd Intersection",
+    "purpose": "Rezone from to RM1: Multiple Residential, RS2: Single Residential, AG: Greenbelt, and AF: Agriculture and Forestry to RM1: Multiple Residential, RS2: Single Residential, RM3: Multiple Residential, AG: Greenbelt, and AF: Agriculture and Forestry to facilitate the next phase of development within the University Heights Neighbourhood",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8302",
+    "adopted": "2010-10-18",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "3198 Blackburn Rd. South",
+    "purpose": "Rezone from AF: Agriculture & Forestry and AR3m: Rural Residential to RS1: Suburban Residential and AR2: Rural Residential to facilitate a 1-lot subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8269",
+    "adopted": "2010-04-12",
+    "page": 27,
+    "kind": "Text",
+    "subject": "6565 Southridge Ave. (Text Amendment)",
+    "purpose": "Amend Section 15.8.2 – Regional Shopping Permitted Uses by adding “Retail, liquor permitted only on Lot A, DL 2003, CD Plan BCP26820.",
+    "sections": "15.8.2",
+    "matches": []
+  },
+  {
+    "number": "8264",
+    "adopted": "2010-03-29",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "1002 Railway Rd./990 Industrial Way",
+    "purpose": "Rezone from M2: General Industrial and U1: Minor Utilities to M2: General Industrial to allow consistency in zoning and land use policies",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8258",
+    "adopted": "2010-03-29",
+    "page": 27,
+    "kind": "Rezoning",
+    "subject": "774 Harper St.",
+    "purpose": "Rezone from RS2: Single Residential to RS3: Single Residential to facilitate a proposed subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028327772", "basis": "address" }]
+  },
+  {
+    "number": "8251",
+    "adopted": "2010-03-01",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "7779 Foreman Rd.",
+    "purpose": "Rezone from AR2: Rural Residential to AR3: Rural Residential to facilitate the subdivision of the property into 3 lots",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8241",
+    "adopted": "2010-02-15",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "A portion of 4750 1st Ave.",
+    "purpose": "Rezone from P1: Parks and Recreation to RS2: Single Residential to facilitate a proposed subdivision of a portion of land and subsequent consolidation with an adjacent residential property",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8191",
+    "adopted": "2010-02-15",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "North of Davis Rd. & Barnes Dr.",
+    "purpose": "Rezone from “AG: Greenbelt and AF: Agriculture and Forestry to AG: Greenbelt, AF: Agriculture and Forestry, RS2: Single Residential, and RT3: Residential Cluster”, and from “AF: Agriculture and Forestry to RS2: Single Residential and P1: Parks and Recreation” to allow a new residential development",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8238",
+    "adopted": "2010-01-04",
+    "page": 28,
+    "kind": "Text",
+    "subject": "4001 15th Ave.",
+    "purpose": "Amend Section 2.3 Definitions by adding “Claims Centre” definition. Amend Section 13.3.2 to allow Claims Centre only on Lot A, DL 2508, CD Plan 25445.",
+    "sections": "2.3 13.3.2",
+    "matches": [{ "pid": "007558163", "basis": "address" }]
+  },
+  {
+    "number": "8232",
+    "adopted": "2009-11-16",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "8387 Peter Rd.",
+    "purpose": "Rezone from AR3m: Rural Residential to RT1: Two-Unit Residential and RS1m: Suburban Residential to facilitate two-unit housing",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030759412", "basis": "address" }]
+  },
+  {
+    "number": "8225",
+    "adopted": "2009-11-02",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "2256 & 2290 Ross Cres.",
+    "purpose": "Rezone from RS2: Single Residential to RS3: Single Residential to facilitate a subdivision",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8226",
+    "adopted": "2009-10-19",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "321 & 327 Wainwright St.",
+    "purpose": "Rezone from RT2: Two-Unit Residential to RS4: Single Residential to facilitate single residential development",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8100",
+    "adopted": "2009-10-19",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "North of Tyner & Ospika Blvd Intersection",
+    "purpose": "Rezone from AF: Agriculture and Forestry to AF: Agriculture and Forestry, AG: Greenbelt, RS2: Single Residential and RM3: Multiple Residential; and AF: Agriculture and Forestry and AG: Greenbelt to AG: Greenbelt, RS2: Single Residential, RM2: Multiple Residential and P2: Minor Institutional; and AF: Agriculture and Forestry to AF: Agriculture and Forestry, AG: Greenbeltand RS2: Single Residential; and AF: Agriculture and Forestry to AF: Agriculture and Forestry, AG: Greenbelt, RS2: Single Residential, RM1: Multiple Residential, P1: Parks and Recreation and P2: Minor Institutional; and AF: Agriculture and Forestry to AF: Agriculture and Forestry and AG:Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8088",
+    "adopted": "2009-10-05",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "5952 – 5988 Gauthier Rd.",
+    "purpose": "Rezone from C6: Highway Commercial, AR2: Rural Residential; and AG: Greenbelt to C61: Highway Commercial; AR2: Rural Residential and AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8123",
+    "adopted": "2009-09-14",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "7364 & 7406 Hart Hwy",
+    "purpose": "Rezone from RS1: Suburban Residential, RM2: Multiple Residential, and RM1: Multiple Residential to RS1: Suburban Residential and RM2: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "7827",
+    "adopted": "2009-09-14",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "5867 Leland Rd.",
+    "purpose": "Rezone from AR2: Rural Residential and U1: Minor Utilities to RS2: Single Residential and U1: Minor Utilities",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "023134780", "basis": "address" }]
+  },
+  {
+    "number": "7818",
+    "adopted": "2009-09-14",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "5895 Leland Rd.",
+    "purpose": "Rezone from AR2: Rural Residential and U1: Minor Utilities to RS2: Single Residential and U1: Minor Utilities",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "023134798", "basis": "address" }]
+  },
+  {
+    "number": "8217",
+    "adopted": "2009-08-24",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "1100 Alward St.",
+    "purpose": "Rezone from P1: Parks and Recreation to P3: Major Institutional to allow a Cancer Patient Lodge",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "010830014", "basis": "address" }]
+  },
+  {
+    "number": "8063",
+    "adopted": "2009-08-10",
+    "page": 28,
+    "kind": "Rezoning",
+    "subject": "Glen Lyon Cascades Neighbourhood",
+    "purpose": "Amend the Ospika South Neighbourhood Plan to permit a residential density mix of 37% single-residential, 65%multiple residential within Area G,",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8199",
+    "adopted": "2009-07-13",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "6055 Monterey Rd.",
+    "purpose": "Rezone from M3: Business Industrial to M3: Business Industrial and C6l: Highway Commercial to allow a liquor retail store use within the existing structure",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "006163211", "basis": "address" }]
+  },
+  {
+    "number": "8109",
+    "adopted": "2009-06-15",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "2731 Merrit Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8104",
+    "adopted": "2009-06-15",
+    "page": 29,
+    "kind": "Text",
+    "subject": "2003 Hwy 97 South",
+    "purpose": "Amend Section 2.3.6 Definitions by amending “Gaming Facility” definition with new definition that includes horse racing teletheatre.",
+    "sections": "2.3.6",
+    "matches": []
+  },
+  {
+    "number": "8198",
+    "adopted": "2009-04-27",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "5th Ave. & Tabor Blvd.",
+    "purpose": "Rezone from C2: Regional Commercial to P1: Parks and Recreational and C2: Regional Commercial to facilitate subdivision with the intent to further create a small park / green-space pathway which will extend Hill Park",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8077",
+    "adopted": "2009-04-27",
+    "page": 29,
+    "kind": "Text",
+    "subject": "5th Ave. & Tabor Blvd.",
+    "purpose": "Add Section 15.15 Z15: Highland Community Centre. Add to Section 2.3 Definitions Health Service, Community Outreach.",
+    "sections": "15.15 2.3",
+    "matches": []
+  },
+  {
+    "number": "8034",
+    "adopted": "2009-04-27",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "1755 Foothills Blvd.",
+    "purpose": "• That East ½ of Lot 2, Block 10; District Lot 2508; Cariboo District; Plan 837 be rezoned from RM4: Multiple Residential to RM3: Multiple Residential; • That Parcel A (77727M) of Lot 3, Block 10; District Lot 2508; Cariboo District; Plan 837 be rezoned from AR2: Rural Residential to RM3: Multiple Residential; and • That East ½ of Lot 3; Block 10; District Lot 2508; Cariboo District; Plan 837 be rezoned from C4: Local Commercial to RM3: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030403847", "basis": "address" }]
+  },
+  {
+    "number": "8179",
+    "adopted": "2009-03-30",
+    "page": 29,
+    "kind": "Text",
+    "subject": "556 North Nechako Rd.",
+    "purpose": "Add to Section 11.3.2 C3: Neighbourhood Commercial Principal Use, service, industrial support to Parkhill Center and add maximum GLFA of industrial support service is 1,177 m2",
+    "sections": "11.3.2",
+    "matches": [{ "pid": "006321992", "basis": "address" }]
+  },
+  {
+    "number": "8082",
+    "adopted": "2009-03-30",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "Otway & Foothills",
+    "purpose": "Rezone from AF: Agriculture and Forestry and P1: Parks and Recreation to AG: Greenbelt, RS2: Single Residential and RM3: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8180",
+    "adopted": "2009-03-16",
+    "page": 29,
+    "kind": "Text",
+    "subject": "2233 Foothills and the corner of North Nechako and Foothills Blvd.",
+    "purpose": "Add Section 5.14.1 e) to allow a camper vehicle on properties designated for soil removal and/or deposit purposes.",
+    "sections": "5.14.1",
+    "matches": []
+  },
+  {
+    "number": "8196",
+    "adopted": "2009-01-19",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "3019 Charella Pl.",
+    "purpose": "Rezone from RS1: Suburban Residential to RS2: Single Residential to facilitate a proposed subdivision of the subject property into 2 residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "027903028", "basis": "address" }]
+  },
+  {
+    "number": "8032",
+    "adopted": "2008-12-15",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "5920 O’Grady Rd.",
+    "purpose": "Rezone from P1: Parks and Recreation, P2: Minor Institutional, and C2: Regional Commercial to C2: Regional Commercial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8164",
+    "adopted": "2008-10-06",
+    "page": 29,
+    "kind": "Text",
+    "subject": "2003 Hwy 97 South",
+    "purpose": "Amend Section 2.3.6 Definitions by deleting “gaming facility, major” and “gaming facility, minor” and replacing them with “gaming facility”; Amend Section 15.6.2 Z6: Casino & Accommodation by deleting “gaming facility, major” as a Principal Use and replacing it with “gaming facility” ; Amend Section 11.1.2 C1: Downtown by deleting “gaming facility, minor” as a Principal Use ; Delete Section 11.1.6 2.",
+    "sections": "2.3.6 15.6.2 11.1.2 11.1.6 2",
+    "matches": []
+  },
+  {
+    "number": "8033",
+    "adopted": "2008-10-06",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "Harper St.",
+    "purpose": "Rezone from RS2: Single Residential to RM3: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "7984",
+    "adopted": "2008-10-06",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "1011, 10012 & 10553 Willow Cale Rd.",
+    "purpose": "Rezone from AG: Greenbelt, AF: Agriculture and Forestry, M2: General Industrial and M5: Heavy Industrial to AG: Greenbelt, AF: Agriculture and Forestry, M2: General Industrial and M5: Heavy Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8120",
+    "adopted": "2008-09-29",
+    "page": 29,
+    "kind": "Rezoning",
+    "subject": "7307 Giscome Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry and AR3m: Rural Residential to AF: Agriculture and Forestry and AR2: Rural Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "004595912", "basis": "address" }]
+  },
+  {
+    "number": "8110",
+    "adopted": "2008-09-08",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "2990 Gunn Rd.",
+    "purpose": "Rezone from AF: Agriculture and Forestry to M2: General Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8118",
+    "adopted": "2008-08-25",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "543 & 555 Alward St.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8114",
+    "adopted": "2008-07-21",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "666 Carney St.",
+    "purpose": "Rezone from RS2: Single Residential to RS4: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8125",
+    "adopted": "2008-06-23",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "612 Freeman St.",
+    "purpose": "Rezone lands from RS2: Single Residential to RS4: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "030856043", "basis": "address" }]
+  },
+  {
+    "number": "8113",
+    "adopted": "2008-06-09",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "102 Quinn St.",
+    "purpose": "Rezone from RS2: Single Residential to RS2: Single Residential and RS3: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011118351", "basis": "address" }]
+  },
+  {
+    "number": "7980",
+    "adopted": "2008-06-09",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "4397 Austin Rd.",
+    "purpose": "Rezone from RS2: Single Residential to RM3: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8127",
+    "adopted": "2008-05-26",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "4300 Sturgeon Rd.",
+    "purpose": "A housekeeping bylaw to amend Schedule “A” to correctly reflect the intended amendment in Bylaw No. 7978",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8048",
+    "adopted": "2008-05-26",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "4422 Kimball Rd.",
+    "purpose": "Rezone from AG: Greenbelt to M1: Light Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "027501051", "basis": "address" }]
+  },
+  {
+    "number": "8107",
+    "adopted": "2008-04-28",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "2101 North Nechako Rd & 7096 Brink Pl.",
+    "purpose": "Rezone from AG: Greenbelt and AF: Agriculture & Forestry to AF: Agriculture & Forestry, AG: Greenbelt and RT3: Residential Cluster; and from AG: Greenbelt, AF: Agriculture & Forestry, RS1: Suburban Residential and RT3: Residential Cluster to AG: Greenbelt, AF: Agriculture & Forestry, RS1: Suburban Residential and RT3: Residential Cluster",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8119",
+    "adopted": "2008-04-14",
+    "page": 30,
+    "kind": "Text",
+    "subject": "5446 Hartway Dr.",
+    "purpose": "Replace Section 6.5.6 related to screening of a Wrecking Yard with new Section 6.5.6. Add new Sections 12.2.6 3. M3, 12.5.6 3. M5 and 14.2.6 3 U2 height of Wrecking Yard.",
+    "sections": "6.5.6 12.2.6 3 12.5.6 3 14.2.6 3",
+    "matches": [{ "pid": "023657014", "basis": "address" }]
+  },
+  {
+    "number": "8106",
+    "adopted": "2008-04-14",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "5446 Hartway Dr.",
+    "purpose": "Rezone from AG: Greenbelt, M2: General Industrial and M3: Business Industrial to AG: Greenbelt and M2: General Industrial",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "023657014", "basis": "address" }]
+  },
+  {
+    "number": "8096",
+    "adopted": "2008-04-14",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "3257, 3271, 3293 Westwood Dr.",
+    "purpose": "Rezone from RS2: Single Residential to RM4: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8105",
+    "adopted": "2008-03-31",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "6461 Hillcrest Pl.",
+    "purpose": "Rezone from AR3m: Rural Residential to RS1:Suburban Residential and RS2m: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "007078561", "basis": "address" }]
+  },
+  {
+    "number": "8111",
+    "adopted": "2008-03-17",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "2371 Ross Cres. & 1891 6th Ave.",
+    "purpose": "Rezone from P3: Major Institutional to P2: Minor Institutional",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8050",
+    "adopted": "2008-03-17",
+    "page": 30,
+    "kind": "Text",
+    "subject": "7754 Lemoyne Place",
+    "purpose": "Add Sections 15.11 Z11: Fraser River Bench Lands and 15.14 Z14: Fraser River Bench Lands Compact Community.",
+    "sections": "15.11 15.14",
+    "matches": []
+  },
+  {
+    "number": "7978",
+    "adopted": "2008-03-17",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "4200 & 4300 Sturgeon Rd.",
+    "purpose": "Rezone from AF: Agriculture & Forestry to RS2: Single Residential and AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8059",
+    "adopted": "2008-02-04",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "3089 Clapperton St.",
+    "purpose": "Rezone from RS2: Single Residential to P3: Major Institutional",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "029750903", "basis": "address" }]
+  },
+  {
+    "number": "8064",
+    "adopted": "2008-01-21",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "1961 Clearwood Cres.",
+    "purpose": "Rezone from AG: Greenbelt to RS2: Single Residential and AG:Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "7990",
+    "adopted": "2008-01-07",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "Portion of park north of 2642 Capella Dr.",
+    "purpose": "Rezone from P1: Parks and Recreation to P1: Parks and Recreation and RS1: Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8080",
+    "adopted": "2007-12-17",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "4905 Meadowbrook Rd.",
+    "purpose": "Rezone lands from P1: Parks and Recreation to RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "007214405", "basis": "address" }]
+  },
+  {
+    "number": "8052",
+    "adopted": "2007-12-17",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "4655 Shamrock Rd.",
+    "purpose": "Rezone from AF: Agriculture & Forestry, AG: Greenbelt and RSI:Suburban Residential to AR3: Rural Residential, AF: Agriculture and Forestry, AG:Greenbelt and RS1: Suburban Residential AR3: Rural Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "027676820", "basis": "address" }]
+  },
+  {
+    "number": "8045",
+    "adopted": "2007-12-17",
+    "page": 30,
+    "kind": "Rezoning",
+    "subject": "4855 Poty Rd.",
+    "purpose": "Rezone from AF: Agriculture & Forestry to AR1 : Rural Residential, AR2: Rural Residential and RS1: Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "028635108", "basis": "address" }]
+  },
+  {
+    "number": "7972",
+    "adopted": "2007-12-17",
+    "page": 30,
+    "kind": "Text/Rezoning",
+    "subject": "1686 Queensway",
+    "purpose": "Add Section 15.12 Z12: Non-Profit Housing Zoning District and rezone from C5: Visitor Commercial to Z12: Non-Profit Housing",
+    "sections": "15.12 Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8053",
+    "adopted": "2007-12-03",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "Portion of Sterling Park",
+    "purpose": "Rezone from P1: Parks and Recreation and U1: Minor Utilities to P1:Parks and Recreation, U1: Minor Utilities, and RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8043",
+    "adopted": "2007-10-27",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "532 & 556 Ewert St.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8027",
+    "adopted": "2007-10-15",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "4251 Guest Cres.",
+    "purpose": "Rezone from RM3: Multiple Residential to RM4: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8015",
+    "adopted": "2007-10-01",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "2345 Redwood St.",
+    "purpose": "Rezone from P2: Minor Institutional to RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "011540435", "basis": "address" }]
+  },
+  {
+    "number": "8028",
+    "adopted": "2007-09-10",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "4171 Estaville Dr.",
+    "purpose": "Rezone from AR3m: Rural Residential to RS1 : Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "7957",
+    "adopted": "2007-09-10",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "Phase 4 of Vista Ridge Development",
+    "purpose": "AF: Agriculture & Forestry and RS2: Single Residential to AG: Greenbelt, AF: Agriculture & Forestry and RS2: Single Residential; and from AF: Agriculture & Forestry, RS2: Single Residential and AG: Greenbelt to AF: Agriculture & Forestry, RS2: Single Residential and AG: Greenbelt; and from AF: Agriculture & Forestry, RS2: Single Residential and AG: Greenbelt to AG: Greenbelt",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "7979",
+    "adopted": "2007-08-27",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "2989 Ferry Ave.",
+    "purpose": "Rezone from RS2: Single Residential and P1: Parks and Recreation to RS2: Single Residential and RT1: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "014841371", "basis": "address" }]
+  },
+  {
+    "number": "8020",
+    "adopted": "2007-08-13",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "2581 Hart Hwy",
+    "purpose": "Rezone from RS1: Single Residential to RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "017982537", "basis": "address" }]
+  },
+  {
+    "number": "8019",
+    "adopted": "2007-08-13",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "2645 Vance Rd.",
+    "purpose": "Rezone from C6: Highway Commercial to RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "005878381", "basis": "address" }]
+  },
+  {
+    "number": "7975",
+    "adopted": "2007-08-13",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "1731 10th Ave.",
+    "purpose": "Rezone from RS2: Single Residential to RS4: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "004533178", "basis": "address" }]
+  },
+  {
+    "number": "7963",
+    "adopted": "2007-08-13",
+    "page": 31,
+    "kind": "Text/Rezoning",
+    "subject": "2003 Hwy 97 South",
+    "purpose": "Amend Definitions, Section 2.3 by replacing Gaming Facility, Major with new definition. To Rezone from AG: Greenbelt, P1: Parks and Recreation, and Z6: Casino & Accommodation to AG: Greenbelt, P1: Parks and Recreation, and Z6: Casino & Accomodation",
+    "sections": "2.3 Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "7959",
+    "adopted": "2007-08-13",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "4315 Cowart Rd.",
+    "purpose": "Rezone from AG:Greenbelt to AG: Greenbelt and RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "8023",
+    "adopted": "2007-07-23",
+    "page": 31,
+    "kind": "Text",
+    "subject": "6565 Southridge Ave.",
+    "purpose": "Add Sub-Section 15.8.6.4 to Z8: Regional Shopping to allow change in maximum gross floor area of financial service on Lot A, DL 2003, Cariboo District Plan BCP26820.",
+    "sections": "15.8.6.4",
+    "matches": []
+  },
+  {
+    "number": "8025",
+    "adopted": "2007-07-09",
+    "page": 31,
+    "kind": "Text",
+    "subject": "Citywide",
+    "purpose": "Amend Definitions, Section 2-3, by replacing Top of Bank, Top of Ravine Bank, Ravine, Training Works, Leave Strip with new definitions; Replace Guidelines in 8.2 to Riparian Protection Development Permit Areas; Add Equipment, Major to 12.3.2, M3: Business Industrial Permitted Uses and add Outdoor Storage to 12.3.3. – Add new Section 6.5.8 Landscaping and Screening regarding Outdoor Storage.",
+    "sections": "2.3 6.5.8 8.2 12.3.2 12.3.3",
+    "matches": []
+  },
+  {
+    "number": "7987",
+    "adopted": "2007-06-28",
+    "page": 32,
+    "kind": "Rezoning",
+    "subject": "757 Preston Rd.",
+    "purpose": "Rezone from C5: Visitor Commercial to RM1: Multiple Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "013889311", "basis": "address" }]
+  },
+  {
+    "number": "7976",
+    "adopted": "2007-06-28",
+    "page": 32,
+    "kind": "Rezoning",
+    "subject": "2987 Austin Rd.",
+    "purpose": "Rezone from RS2m: Single Residential to RS2: Single Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "7973",
+    "adopted": "2007-06-28",
+    "page": 31,
+    "kind": "Text",
+    "subject": "2150 Ferry Ave.",
+    "purpose": "Add new Sub-Section 15.8.6.3 to Z8: Regional Shopping to allow change in maximum gross floor area of financial service on Lot C, DL 8180, Cariboo District Plan BCP25328.",
+    "sections": "15.8.6.3",
+    "matches": []
+  },
+  {
+    "number": "7958",
+    "adopted": "2007-06-28",
+    "page": 31,
+    "kind": "Text/Rezoning",
+    "subject": "2880 – 15th Ave. (Text Amendment)",
+    "purpose": "Section 13.3.3 - Add Broadcasting Studio as secondary use; Section 13.3.6 (2) Remove from P3: Major Institutional Zone",
+    "sections": "13.3.3 13.3.6(2)",
+    "matches": []
+  },
+  {
+    "number": "7953",
+    "adopted": "2007-06-28",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "3865 Kenworth Rd West",
+    "purpose": "Rezone from AG; Greenbelt and RT1: Two-Unit Residential to AG: Greenbelt and RS1m: Suburban Residential",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  },
+  {
+    "number": "7948",
+    "adopted": "2007-06-28",
+    "page": 31,
+    "kind": "Rezoning",
+    "subject": "833 Johnson St.",
+    "purpose": "Rezone from RS2: Single Residential to RT2: Two-Unit Residential",
+    "sections": "Schedule \"A\"",
+    "matches": [{ "pid": "008985049", "basis": "address" }]
+  },
+  {
+    "number": "7926",
+    "adopted": "2007-06-11",
+    "page": 32,
+    "kind": "Rezoning",
+    "subject": "7754 Lemoyne Pl.",
+    "purpose": "Rezone from AG: Greenbelt and RS2: Single Residential to AG: Greenbelt, RS2: Single Residential, P1: Parks and Recreation, RM1: Multiple Residential Z11: Fraser River Bench Lands, RM3: Multiple Residential and RT3: Residential Cluster",
+    "sections": "Schedule \"A\"",
+    "matches": []
+  }
+]

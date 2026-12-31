@@ -6,7 +6,7 @@ These workflows run in the PGMaps browser application. Actual cached features an
 
 - Portal: `/dev/nechako/portal?panel=source-layers`, `?panel=monitoring`, `?panel=local-workbench`.
 - Data workbench: `/dev/nechako?view=source-layers`, `?view=monitoring`, `?view=local-workbench`.
-- Map Tools also opens Source layers and Local workbench while keeping the existing map/camera mounted.
+- The map's Add layers pane also opens Source layers and Local workbench while keeping the existing map/camera mounted.
 
 ## Source pickers and materialization
 

@@ -1,4 +1,7 @@
-import type { ParkClassification, TrailUserClass, TrailSurfaceClass } from './types'
+import type { ActiveLayer, ParkClassification, TrailUserClass, TrailSurfaceClass } from './types'
+
+/** What the Parks map shows until a visitor chooses, on the site and in PGMaps Field. */
+export const DEFAULT_PARK_LAYERS: readonly ActiveLayer[] = ['parks', 'trails']
 
 export const PARK_CLASSIFICATION_COLORS: Record<ParkClassification, string> = {
   Athletic: '#059669',
@@ -17,6 +20,10 @@ export const TRAIL_USER_CLASS_COLORS: Record<TrailUserClass, string> = {
   Multiuse: '#f59e0b',
   Equine: '#a855f7',
 }
+
+/** DOM markers are costly, so the amenities layer draws only this many. The sidebar says so. */
+export const AMENITY_COLOR = '#f59e0b'
+export const AMENITY_MARKER_CAP = 300
 
 export const TRAIL_SURFACE_ICONS: Record<TrailSurfaceClass, string> = {
   'Hard Surface': 'Paved',

@@ -1,0 +1,205 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.provincial.non-spatial-old-growth.2004",
+  "title": "Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004",
+  "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/biodiv-hab-mngt/bc_non-spatial_old_growth_fpc_30jun2004.pdf",
+  "madeUnder": "Forest Practices Code of British Columbia Act s. 4(1) (landscape units) and s. 4(2) (objectives); continued as a Land Act s. 93.4 objective by Land Act s. 93.8 (an objective under s. 4 of the Code in a landscape unit). FRPA s. 181 does not continue it: it grandparents only objectives for the areas s. 180 lists, and landscape units are not among them.",
+  "made": "2004-06-30",
+  "transcribedFrom": "signed PDF, text layer checked against the pages; the tables are data in packages/legal-rules/rules/bc/provincial/non-spatial-old-growth-order.json",
+  "transcribedOn": "2026-11-28",
+  "notes": [
+    "Signed by the Minister of Sustainable Resource Management. The order gives an effective date (B) but no signing date.",
+    "Superseded by: for the area of a later order of the minister or delegate that establishes old forest objectives, from that order's effective date (B). In the Omineca the Prince George TSA order of 20 October 2004 says it replaces these objectives for the Prince George TSA (its Order III), and the Mackenzie order of 9 April 2008 sets old forest objectives for the Mackenzie Forest District.",
+    "The preamble says it is not part of the order, and that licensees should consider the Implementation Policy of the Ministry of Sustainable Resource Management, which is not stored."
+  ],
+  "provisions": [
+    {
+      "id": "Preamble",
+      "heading": "Preamble (not part of the order)",
+      "page": 1,
+      "quotes": [
+        "The preamble is intended to provide context and it does not form part of the Order.",
+        "This order supplements, but does not replace, section 9 of the Forest Planning and Practice Regulation."
+      ]
+    },
+    {
+      "id": "Order I",
+      "heading": "Landscape units established",
+      "page": 2,
+      "quotes": [
+        "Pursuant to section 4(1) of the Forest Practices Code of British Columbia Act (Act), the",
+        "landscape units listed in Appendix 1, Table 1 are established as landscape units."
+      ]
+    },
+    {
+      "id": "Order II",
+      "heading": "Objectives established for the listed landscape units",
+      "page": 2,
+      "quotes": [
+        "Pursuant to section 4(2) of the Act, part A of this Order establishes landscape unit objectives"
+      ]
+    },
+    {
+      "id": "Order III",
+      "heading": "Land the order does not apply to",
+      "page": 2,
+      "quotes": [
+        "This Order does not apply to land contained within a woodlot licence, an area contained in a",
+        "community forest agreement that is less than 600 hectares, or to areas defined as the ‘trust",
+        "area’ as per the Islands Trust Act with the exception of Gambier and Anvil Island."
+      ]
+    },
+    {
+      "id": "A.1",
+      "heading": "Biodiversity emphasis for landscape units",
+      "page": 2,
+      "quotes": [
+        "biodiversity emphasis is assigned as",
+        "listed in Appendix 1, Table 1."
+      ]
+    },
+    {
+      "id": "A.2",
+      "heading": "Old growth objectives",
+      "page": 2,
+      "quotes": [
+        "licensees1 must maintain old forest by",
+        "biogeoclimatic variant2 within each landscape unit according to the age of old forest and",
+        "the percentage of old forest retention that is specified in Tables 1 through 4 and the",
+        "assignment of Natural Disturbance Types outlined in Appendix 3, and subject to",
+        "provisions 5 through 9 below.",
+        "In this Order, “licensee” refers to a party required to prepare a forest development plan under the Forest",
+        "a forest stewardship plan under the Forest and Range Practices"
+      ]
+    },
+    {
+      "id": "Table 1",
+      "heading": "Natural Disturbance Type One: age of old and percent old forest retention",
+      "page": 3,
+      "quotes": [
+        "Table 1. Natural Disturbance Type One",
+        "ESSF >250yrs >19 >19 >28"
+      ]
+    },
+    {
+      "id": "Table 2",
+      "heading": "Natural Disturbance Type Two: age of old and percent old forest retention",
+      "page": 3,
+      "quotes": [
+        "Table 2. Natural Disturbance Type Two",
+        "SBS >250yrs >9 >9 >13"
+      ]
+    },
+    {
+      "id": "Table 3",
+      "heading": "Natural Disturbance Type Three: age of old and percent old forest retention",
+      "page": 4,
+      "quotes": [
+        "Table 3. Natural Disturbance Type Three",
+        "SBS >140yrs >11 >11 >16"
+      ]
+    },
+    {
+      "id": "Table 4",
+      "heading": "Natural Disturbance Type Four: age of old and percent old forest retention",
+      "page": 4,
+      "quotes": [
+        "Table 4. Natural Disturbance Type Four",
+        "IDF >250 yrs >13 >13 >19"
+      ]
+    },
+    {
+      "id": "A.5",
+      "heading": "Potential reduction in low biodiversity emphasis areas",
+      "page": 5,
+      "quotes": [
+        "For landscape units with a low biodiversity emphasis, the old forest retention percent listed",
+        "in Tables 1-4 may be reduced by up to 2/3, to the extent necessary to address impacts on"
+      ]
+    },
+    {
+      "id": "A.6",
+      "heading": "Use of younger forests to meet old forest objectives",
+      "page": 5,
+      "quotes": [
+        "In intermediate and high emphasis landscape units where it can be demonstrated that",
+        "equal or better conservation benefits would result, stands less than the age of old, and"
+      ]
+    },
+    {
+      "id": "A.7",
+      "heading": "Recruitment and catastrophic natural disturbances",
+      "page": 5,
+      "quotes": [
+        "An immediate recruitment situation due to insufficient old forest in a variant;",
+        "A recruitment strategy approved by the Minister of Sustainable Resource Management or",
+        "his delegate7 can be used to meet the requirements of Objective 2, 3 and 4.8"
+      ]
+    },
+    {
+      "id": "A.8",
+      "heading": "Draft old growth management areas",
+      "page": 5,
+      "quotes": [
+        "delegate may specify in writing that these draft old growth management areas meet the",
+        "This requires that the draft old growth management areas are retained or managed for old forest values."
+      ]
+    },
+    {
+      "id": "A.9",
+      "heading": "Pilot project regulation areas",
+      "page": 5,
+      "quotes": [
+        "For the area encompassed by the Fort St John, Riverside and Stillwater pilot project"
+      ]
+    },
+    {
+      "id": "B",
+      "heading": "Effective date and future orders",
+      "page": 6,
+      "quotes": [
+        "This Order comes into effect June 30, 2004.",
+        "This Order does not affect Category A cutblocks approved pursuant to the Forest Practices",
+        "For the purposes of the Forest and Range Practices Act, and despite subsection 16(2) of",
+        "that Act, all forest stewardship plans submitted after the effective date must be consistent",
+        "cease to have effect for the area or areas affected by old forest established in the new order.",
+        "this Order remains in effect for the portion of the landscape unit for which the"
+      ]
+    },
+    {
+      "id": "C",
+      "heading": "Continuous effect of previously established old growth objectives",
+      "page": 6,
+      "quotes": [
+        "This Order does not apply to spatially located old growth management areas or non-",
+        "spatial old growth objectives established in a higher-level plan prior to the effective date"
+      ]
+    },
+    {
+      "id": "D",
+      "heading": "Review of the order",
+      "page": 6,
+      "quotes": [
+        "The minister therefore will review this Order no",
+        "later than March 31, 2007 to assess its effectiveness in achieving government’s"
+      ]
+    },
+    {
+      "id": "Appendix 1",
+      "heading": "Table 1: landscape units and their biodiversity emphasis",
+      "page": 7,
+      "quotes": [
+        "LANDSCAPE UNIT TABLE"
+      ]
+    },
+    {
+      "id": "Appendix 3",
+      "heading": "Biogeoclimatic units assigned to natural disturbance types",
+      "page": 25,
+      "quotes": [
+        "A Table of Biogeoclimatic Units assigned to Natural Disturbance Types",
+        "Contains all units mapped in QBEC_BC version 5 (April 2003)15"
+      ]
+    }
+  ]
+}

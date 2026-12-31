@@ -64,6 +64,11 @@
   /* Shared map controls use the application background and foreground pair. */
   color: hsl(var(--foreground));
 }
+.editorial-native-map .maplibregl-ctrl-attrib-inner {
+  /* Long service names must wrap so the plan credit stays on screen. */
+  overflow-wrap: anywhere;
+  max-width: calc(100vw - 4rem);
+}
 .editorial-feature-popup {
   /* Keep details interactive above the comparison range input. */
   z-index: 5;
@@ -74,4 +79,48 @@
 }
 .editorial-feature-popup .maplibregl-popup-tip {
   border-top-color: hsl(var(--background));
+}
+
+/* The map's zoom and compass stay on the right. */
+.editorial-expandable:not(.is-expanded):has(.editorial-native-map) > .editorial-expand {
+  inset: 10px auto auto 10px;
+  /* The sticky button sits 10px into the map. Focusing it should not
+     scroll the story to the 28px inset used by chapter headings. */
+  scroll-margin-top: calc(10px - 28px);
+}
+.editorial-expandable:has(.editorial-native-map) > .editorial-expand,
+.editorial-expandable.is-expanded:has(.maplibregl-map) > .editorial-expand {
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: calc(env(safe-area-inset-left) + 12px);
+  right: auto;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: var(--radius);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+}
+
+@media (max-width: 767px) {
+  .editorial-expandable.is-expanded .maplibregl-ctrl-bottom-right {
+    bottom: calc(env(safe-area-inset-bottom) + 60px);
+  }
+}
+
+/* The story scroller already reserves its header as scroll padding.
+   The slide offset only needs to account for the sticky comparison. */
+@media (max-width: 700px) {
+  .editorial-workspace .editorial-immersive:has(.editorial-native-map):has([role='slider']) {
+    --comparison-height: clamp(210px, 36dvh, 380px);
+
+    & .editorial-immersive-media {
+      height: var(--comparison-height);
+    }
+
+    & .editorial-slide {
+      min-height: calc(var(--editorial-viewport, 100dvh) - var(--editorial-top) - var(--comparison-height));
+      scroll-margin-top: var(--comparison-height);
+    }
+  }
 }

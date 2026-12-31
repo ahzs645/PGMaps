@@ -1,7 +1,9 @@
+import { locationResources, storyThemes } from '../adapters/researchMap'
 import type { ExplorerFeature } from './featureTypes'
 import { useEffect } from 'react'
 import { useMap } from '@/components/ui/map'
 import type { ResearchRecordsLocation } from '../adapters/researchRecordsTypes'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 export function LocationCameraFocus({ location }: { location: ResearchRecordsLocation | null }) {
   const { map, isLoaded } = useMap()
@@ -18,32 +20,75 @@ export function LocationCameraFocus({ location }: { location: ResearchRecordsLoc
 export function LocationPopupFeature({
   feature,
   name,
+  measurements,
   count,
   resourceTypes,
   resourceTypeColors,
   resourceTypeLabels,
   recordPlural,
+  source,
 }: {
   feature: ExplorerFeature<'location-popup'>
   name: string
+  measurements?: NonNullable<ResearchRecordsLocation['measurement']>[]
   count: number
   resourceTypes: Record<string, number>
   resourceTypeColors: Record<string, string>
   resourceTypeLabels: Record<string, string>
   recordPlural: string
+  source?: ResearchRecordsLocation['source']
 }) {
-  const sorted = Object.entries(resourceTypes)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, feature.maxCategories)
+  if (measurements?.length) {
+    return (
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">
+          {name} · {measurements[0].group}
+        </h3>
+        {measurements.map(({ category, value, unit }, index) => (
+          <div key={index} className="flex items-center gap-2 text-xs">
+            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: resourceTypeColors[category] }} />
+            <span className="flex-1 text-muted-foreground">{resourceTypeLabels[category]}</span>
+            <strong className="tabular-nums">
+              {value === null ? 'Unreported' : `${value.toLocaleString(DEFAULT_LOCALE)} ${unit}`}
+            </strong>
+          </div>
+        ))}
+      </div>
+    )
+  }
+  const sorted = locationResources(resourceTypes, feature.maxCategories)
   const maxTypeCount = sorted[0]?.[1] ?? 1
   const showComparisonBars = sorted.some(([, typeCount]) => typeCount !== maxTypeCount)
+
+  if (source) {
+    const region = sorted[0]?.[0]
+    return (
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">{name}</h3>
+        <p className="text-xs text-muted-foreground">
+          {region ? (resourceTypeLabels[region] ?? region) : null}
+          {region && source.month ? ' · ' : null}
+          {source.month ? <time dateTime={source.month}>{source.month}</time> : null}
+        </p>
+        {source.tags.length > 0 ? <p className="text-xs text-muted-foreground">{storyThemes(source.tags)}</p> : null}
+        <a
+          href={source.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block text-sm font-medium text-primary underline underline-offset-4"
+        >
+          Read the original story
+        </a>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-2">
       <div>
         <h3 className="text-sm font-semibold">{name}</h3>
         <p className="text-xs text-muted-foreground">
-          {count.toLocaleString()} {recordPlural} (filtered)
+          {count.toLocaleString(DEFAULT_LOCALE)} {recordPlural} (filtered)
         </p>
       </div>
       <div className="space-y-1">

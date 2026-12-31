@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildTin, gridFromPoints, rasterizeTin, readBreaklines, type Breakline } from './tinSurface'
 import type { GroundGrid } from './lasSurface'
-
-/** Seeded so every run samples the same cloud. */
-function random(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+import { seededRandom } from '@/lib/seededRandom'
 
 function cloud(list: Array<[number, number, number]>) {
   return {
@@ -22,7 +13,7 @@ function cloud(list: Array<[number, number, number]>) {
 
 /** Scattered points over a square, with its corners so the hull is the whole square. */
 function scatter(n: number, x0: number, y0: number, size: number, surface: (x: number, y: number) => number, seed = 1) {
-  const next = random(seed)
+  const next = seededRandom(seed)
   const list: Array<[number, number, number]> = []
   for (const [cx, cy] of [
     [0, 0],
@@ -234,7 +225,7 @@ describe('TIN surface', () => {
   })
 
   it('thins to the lowest point per cell, the same whatever the input order', () => {
-    const next = random(5)
+    const next = seededRandom(5)
     const list: Array<[number, number, number]> = []
     for (let i = 0; i < 4000; i++) list.push([next() * 10, next() * 10, 100 + next() * 5])
     const minX = Math.min(...list.map((p) => p[0])),

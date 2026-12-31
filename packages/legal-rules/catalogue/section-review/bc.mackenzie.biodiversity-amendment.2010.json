@@ -1,0 +1,75 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.mackenzie.biodiversity-amendment.2010",
+  "reviewedOn": "2026-11-27",
+  "method": "Each section read in full by a machine-assisted reviewer against the packs and the ground catalogue as of this date; not a legal review.",
+  "sections": [
+    {
+      "n": "1",
+      "relevance": "admin",
+      "bearsOn": "Amends the Mackenzie non-spatial order under Land Act s. 93.4; misdates the order it amends.",
+      "review": "n/a",
+      "topics": [
+        "objectives",
+        "old-growth"
+      ]
+    },
+    {
+      "n": "1(a)",
+      "relevance": "landscape",
+      "bearsOn": "Replaces the landscape unit map with the January 2010 map, which is not in this PDF.",
+      "review": "code",
+      "gapPriority": "low",
+      "gapNote": "Code reads DataBC's current landscape unit polygons by LANDSCAPE_UNIT_PROVID (mackenzieReads.ts); the January 2010 map is not attached to the copy reviewed.",
+      "topics": [
+        "landscape-biodiversity",
+        "old-growth"
+      ]
+    },
+    {
+      "n": "1(b)",
+      "relevance": "landscape",
+      "bearsOn": "Replaces Table 2 with a table of 72 rows whose figures match the 2008 table for every unit kept, dropping the seven units or groups that the 2010 spatial order gave legal OGMAs.",
+      "review": "rule",
+      "gapPriority": "low",
+      "gapNote": "Rules take the reviewer’s margins; Review → Mackenzie old forest calculates every row of the replaced table as evidence beside them (oldForest/mackenzie.ts). The table is data transcribed from the page images and checked equal to the 2008 table less the seven groups.",
+      "topics": [
+        "old-growth",
+        "landscape-biodiversity"
+      ]
+    },
+    {
+      "n": "1(c)",
+      "relevance": "admin",
+      "bearsOn": "Takes effect on Gazette notice.",
+      "review": "n/a",
+      "topics": [
+        "administration"
+      ]
+    },
+    {
+      "n": "1(d)",
+      "relevance": "plan",
+      "bearsOn": "Gave FSP holders 12 months from the amendment to amend their plans.",
+      "review": "none",
+      "gapPriority": "low",
+      "gapNote": "Expired.",
+      "encodable": "document-check",
+      "topics": [
+        "plans",
+        "administration"
+      ]
+    },
+    {
+      "n": "Table 2 (2010)",
+      "relevance": "landscape",
+      "bearsOn": "Sets the minimum share of the Crown forest land base to retain as old forest by landscape unit, emphasis option and biogeoclimatic group.",
+      "review": "code",
+      "gapNote": "The amended table on pages 2–4 supplies the targets in mackenzie.ts. A reviewer provides the applicable margins.",
+      "topics": [
+        "old-growth",
+        "landscape-biodiversity"
+      ]
+    }
+  ]
+}

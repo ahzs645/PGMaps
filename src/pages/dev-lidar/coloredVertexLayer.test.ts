@@ -15,6 +15,8 @@ function context() {
     DEPTH_TEST: 8,
     LEQUAL: 9,
     BLEND: 10,
+    CONSTANT_ALPHA: 14,
+    ONE_MINUS_CONSTANT_ALPHA: 15,
     CULL_FACE: 11,
     TRIANGLES: 12,
     POINTS: 13,
@@ -29,6 +31,7 @@ function context() {
     linkProgram: vi.fn(),
     getProgramParameter: vi.fn(() => true),
     getProgramInfoLog: vi.fn(() => 'link failed'),
+    isContextLost: vi.fn(() => false),
     deleteProgram: vi.fn(),
     createVertexArray: vi.fn(() => ({ id: ++id })),
     createBuffer: vi.fn(() => ({ id: ++id })),
@@ -46,18 +49,23 @@ function context() {
     enable: vi.fn(),
     depthFunc: vi.fn(),
     depthMask: vi.fn(),
+    colorMask: vi.fn(),
+    blendColor: vi.fn(),
+    blendFunc: vi.fn(),
     disable: vi.fn(),
     drawArrays: vi.fn(),
   }
   return { calls, gl: calls as unknown as WebGL2RenderingContext }
 }
 const vertices = new Float32Array(18)
-const layer = (primitive: 'triangles' | 'points') =>
+const layer = (primitive: 'triangles' | 'points', opacity?: () => number, offsetZ?: () => number) =>
   coloredVertexLayer({
     id: 'test-layer',
     origin: [0.3, 0.4, 0],
     vertices,
     primitive,
+    opacity,
+    offsetZ,
     vertexShader: 'vertex source',
     fragmentShader: 'fragment source',
   })
@@ -68,6 +76,44 @@ const args = (matrix?: number[], modern = false) =>
     : { modelViewProjectionMatrix: matrix }) as unknown as Parameters<CustomLayerInterface['render']>[1]
 
 describe('LiDAR colored vertex layer lifetime', () => {
+  it('changes the vertical origin with the ground without uploading the mesh again', () => {
+    const { gl, calls } = context()
+    let offset = -0.001
+    const item = layer('triangles', undefined, () => offset)
+    item.onAdd?.({} as Map, gl)
+    item.render(gl, args(identity, true))
+    expect(calls.uniformMatrix4fv.mock.calls[0][2][14]).toBe(Math.fround(offset))
+    offset = 0
+    item.render(gl, args(identity, true))
+    expect(calls.uniformMatrix4fv.mock.calls[1][2][14]).toBe(0)
+    expect(calls.bufferData).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips a hidden mesh and fades only its front surface without reuploading', () => {
+    const { gl, calls } = context()
+    let opacity = 0
+    const item = layer('triangles', () => opacity)
+    item.onAdd?.({} as Map, gl)
+    item.render(gl, args(identity))
+    expect(calls.drawArrays).not.toHaveBeenCalled()
+    opacity = 0.4
+    item.render(gl, args(identity))
+    expect(calls.drawArrays).toHaveBeenCalledTimes(2)
+    expect(calls.colorMask.mock.calls).toEqual([
+      [false, false, false, false],
+      [true, true, true, true],
+    ])
+    expect(calls.blendColor.mock.calls).toEqual([
+      [0, 0, 0, 0.4],
+      [0, 0, 0, 0],
+    ])
+    expect(calls.blendFunc).toHaveBeenCalledWith(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
+    opacity = 1
+    item.render(gl, args(identity))
+    expect(calls.drawArrays).toHaveBeenCalledTimes(3)
+    expect(calls.bufferData).toHaveBeenCalledTimes(1)
+  })
+
   it.each(['triangles', 'points'] as const)(
     'draws %s with the original interleaving and local-origin projection',
     (primitive) => {
@@ -115,6 +161,16 @@ describe('LiDAR colored vertex layer lifetime', () => {
     expect(() => item.onAdd?.({} as Map, gl)).toThrow('compile failed')
     expect(calls.deleteShader).toHaveBeenCalledTimes(2)
     expect(calls.createProgram).not.toHaveBeenCalled()
+  })
+
+  it('is not an error when the graphics context went while the layer was added', () => {
+    const { gl, calls } = context(),
+      item = layer('triangles')
+    calls.getShaderParameter.mockReturnValue(false)
+    calls.isContextLost.mockReturnValue(true)
+    expect(() => item.onAdd?.({} as Map, gl)).not.toThrow()
+    item.render(gl, {} as never)
+    expect(calls.drawArrays).not.toHaveBeenCalled()
   })
 
   it('releases a failed program and its shaders when linking fails', () => {

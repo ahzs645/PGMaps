@@ -1,7 +1,7 @@
 import proj4 from 'proj4'
 import { csrsUtmZone, projectionDefinition } from '@/lib/geo/projectedCrs'
-import { SCRIP_SOURCE, type Raster, type RestorationResult } from './model'
-import { ALL_PRODUCTS as PRODUCTS, type AnalysisProduct as Product } from './products'
+import { SCRIP_SOURCE, type Raster, type RestorationResult, type AnalysisResult } from './model'
+import { ALL_PRODUCTS as PRODUCTS, analysisRaster, type AnalysisProduct as Product } from './products'
 import { PEM_STRUCTURE_METHOD } from './pemStructure'
 
 export { csrsUtmZone, projectionDefinition }
@@ -39,8 +39,8 @@ export function rasterStats(r: Raster) {
     mean: count ? sum / count : null,
   }
 }
-export function rasterGeoTiff(result: RestorationResult, product: Product): ArrayBuffer {
-  const r = result.rasters[product]
+export function rasterGeoTiff(result: AnalysisResult, product: Product): ArrayBuffer {
+  const r = analysisRaster(result, product)
   // geotiff.js 2.x's writer casts samples to Uint8Array even with SampleFormat=3.
   // Write a standard little-endian, single-strip float32 TIFF to preserve fractional values/NaN.
   const shorts = (a: number[]) => {
@@ -115,25 +115,34 @@ export function rasterGeoTiff(result: RestorationResult, product: Product): Arra
   for (let i = 0; i < r.values.length; i++) view.setFloat32(pixelOffset + i * 4, r.values[i], true)
   return buffer
 }
-export function restorationManifest(result: RestorationResult) {
+export function restorationManifest(result: AnalysisResult) {
+  const terrainOnly = result.mode === 'terrain'
   return {
-    schema: 'pgmaps-lidar-restoration-v1',
-    method: 'ground-cell-mean-bilinear-v1',
+    schema: terrainOnly ? 'pgmaps-lidar-terrain-v1' : 'pgmaps-lidar-restoration-v1',
+    mode: result.mode,
+    passes: terrainOnly ? 1 : 2,
+    timingsMs: result.timingsMs,
+    method: terrainOnly ? 'ground-cell-mean-v1' : 'ground-cell-mean-bilinear-v1',
     sourceMethod: SCRIP_SOURCE,
-    structuralMethod: PEM_STRUCTURE_METHOD,
+    structuralMethod: terrainOnly ? undefined : PEM_STRUCTURE_METHOD,
     horizontalEpsg: result.epsg,
     verticalEpsg: result.verticalEpsg,
     options: result.options,
     sources: result.sources,
     counts: result.counts,
-    limitations: [
-      'Screening approximation: ground-cell means with three local gap passes, not lidR ground TIN. No exact R parity claimed.',
-      'Noise classes 7/18 and withheld returns are excluded. Height statistics use bilinear terrain and all remaining returns.',
-      'Density divides by full cell area, including boundary cells. No returns is NoData; observed zero is zero.',
-      'Vegetation metrics require terrain support for every accepted return in a cell. Mean height requires all first returns supported.',
-      'Strata are return percentages, not biomass, species, stem counts or field-verified restoration suitability.',
-      'Vertical heights must be metres. No vertical datum conversion, ground reclassification, thinning or overlap deduplication is performed.',
-    ],
+    limitations: terrainOnly
+      ? [
+          'Class 2 ground means exclude withheld returns. Three local gap-filling passes can extend support beyond observed cells.',
+          'Coordinates and elevations must use metres. No datum conversion is performed. Gaps and boundaries can truncate drainage.',
+        ]
+      : [
+          'Screening approximation: ground-cell means with three local gap passes, not lidR ground TIN. No exact R parity claimed.',
+          'Noise classes 7/18 and withheld returns are excluded. Height statistics use bilinear terrain and all remaining returns.',
+          'Density divides by full cell area, including boundary cells. No returns is NoData; observed zero is zero.',
+          'Vegetation metrics require terrain support for every accepted return in a cell. Mean height requires all first returns supported.',
+          'Strata are return percentages, not biomass, species, stem counts or field-verified restoration suitability.',
+          'Vertical heights must be metres. No vertical datum conversion, ground reclassification, thinning or overlap deduplication is performed.',
+        ],
     products: Object.fromEntries(
       Object.entries(result.rasters).map(([id, r]) => [
         id,
@@ -175,10 +184,11 @@ export function meanHeightPolygons(result: RestorationResult): GeoJSON.FeatureCo
   })
   return { type: 'FeatureCollection', features }
 }
-export async function restorationZip(result: RestorationResult): Promise<Blob> {
+export async function restorationZip(result: AnalysisResult): Promise<Blob> {
   const { default: JSZip } = await import('jszip')
   const zip = new JSZip()
-  for (const product of Object.keys(PRODUCTS) as Product[]) zip.file(`${product}.tif`, rasterGeoTiff(result, product))
+  for (const product of Object.keys(result.rasters) as Product[])
+    zip.file(`${product}.tif`, rasterGeoTiff(result, product))
   zip.file('manifest.json', JSON.stringify(restorationManifest(result), null, 2))
   return zip.generateAsync({ type: 'blob', compression: 'STORE' })
 }

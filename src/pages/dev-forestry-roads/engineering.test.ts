@@ -4,12 +4,13 @@ import {
   alignmentLength,
   analyzeRoad,
   distance,
+  engineeringGeometry,
   horizontalCurveSummary,
   nearestStation,
   offsetCoordinate,
   verticalCurveSummary,
 } from './engine'
-import { haulCostLines, haulUnitCost } from './engineering'
+import { calculateCulverts, haulCostLines, haulUnitCost } from './engineering'
 import { createEngineeringDesign, DEFAULT_HAUL_SETTINGS } from './engineeringTypes'
 import {
   sideValue,
@@ -249,18 +250,56 @@ describe('material intersections, mass and cost', () => {
     const e = analyzeRoad(a, flat, { ...settings, stationInterval: 100 }).engineering!
     expect(e.materials.find((m) => m.materialId === 'soil')!.bankCutM3).toBeCloseTo(180, 3)
     expect(e.materials.find((m) => m.materialId === '__unclassified')!.bankCutM3).toBeCloseTo(1420, 3)
-    a.engineering!.strata.push({
-      id: 'overlap',
-      materialId: 'soil',
-      start: 30,
-      end: 50,
-      topDepthM: 0.5,
-      bottomDepthM: 2,
-    })
-    expect(() => analyzeRoad(a, flat, settings)).toThrow(/cannot be counted twice/)
   })
 
-  it('propagates missing sections into material areas and cumulative mass without bridging the gap', () => {
+  it('lets a later horizon replace an earlier one where they overlap, without counting excavation twice', () => {
+    const a = road()
+    a.engineering!.materials = [
+      { id: 'soil', name: 'Soil', color: '#987', cutRate: 5, reusableFraction: 1, compactionFactor: 1 },
+      { id: 'rock', name: 'Rock', color: '#678', cutRate: 10, reusableFraction: 1, compactionFactor: 1 },
+    ]
+    // The 2 m cut is 10 m wide at ground and 6 m at formation, so depth a–b holds 10(b−a) − (b²−a²) m².
+    a.engineering!.strata = [
+      { id: 'top', materialId: 'soil', start: 20, end: 40, topDepthM: 0, bottomDepthM: 1 },
+      { id: 'later', materialId: 'rock', start: 30, end: 50, topDepthM: 0.5, bottomDepthM: 2 },
+    ]
+    const overlapping = analyzeRoad(a, flat, { ...settings, stationInterval: 100 })
+    const volume = (r: typeof overlapping, id: string) =>
+      r.engineering!.materials.find((m) => m.materialId === id)!.bankCutM3
+    // Soil: 9 m² over 20–30 and 4.75 m² (0–0.5 m) over 30–40. Rock: 11.25 m² (0.5–2 m) over 30–50.
+    expect(volume(overlapping, 'soil')).toBeCloseTo(137.5, 2)
+    expect(volume(overlapping, 'rock')).toBeCloseTo(225, 2)
+    expect(volume(overlapping, '__unclassified')).toBeCloseTo(1600 - 362.5, 2)
+    expect(overlapping.engineering!.materials.reduce((sum, m) => sum + m.bankCutM3, 0)).toBeCloseTo(
+      overlapping.cutVolumeM3,
+      6,
+    )
+    // The same ground entered as ranges split by hand gives the same quantities.
+    a.engineering!.strata = [
+      { id: 'top-a', materialId: 'soil', start: 20, end: 30, topDepthM: 0, bottomDepthM: 1 },
+      { id: 'top-b', materialId: 'soil', start: 30, end: 40, topDepthM: 0, bottomDepthM: 0.5 },
+      { id: 'later', materialId: 'rock', start: 30, end: 50, topDepthM: 0.5, bottomDepthM: 2 },
+    ]
+    const split = analyzeRoad(a, flat, { ...settings, stationInterval: 100 })
+    for (const id of ['soil', 'rock', '__unclassified'])
+      expect(volume(split, id)).toBeCloseTo(volume(overlapping, id), 6)
+    // A later lens inside an open-ended horizon leaves that horizon above and below it.
+    a.engineering!.strata = [
+      { id: 'deep', materialId: 'soil', start: 0, end: 100, topDepthM: 0.5, bottomDepthM: null },
+      { id: 'lens', materialId: 'rock', start: 0, end: 100, topDepthM: 1, bottomDepthM: 1.5 },
+    ]
+    const lens = analyzeRoad(a, flat, { ...settings, stationInterval: 100 })
+    expect(volume(lens, 'rock')).toBeCloseTo(100 * (5 - 1.25), 2)
+    expect(volume(lens, 'soil')).toBeCloseTo(100 * (15 - 3.75 - (5 - 1.25)), 2)
+    expect(lens.engineering!.stations[1].layers.map((l) => [l.materialId, l.topDepthM, l.bottomDepthM])).toEqual([
+      ['soil', 0.5, 1],
+      ['rock', 1, 1.5],
+      ['soil', 1.5, null],
+    ])
+    expect(new Set(lens.engineering!.stations[1].layers.map((l) => l.id)).size).toBe(3)
+  })
+
+  it('keeps missing sections out of material areas and carries the known mass balance past them', () => {
     const a = road()
     const hole: TerrainSource = {
       elevationAt: (lng, lat) => {
@@ -273,7 +312,13 @@ describe('material intersections, mass and cost', () => {
     expect(r.coveragePercent).toBeLessThan(100)
     expect(e.materials.reduce((sum, m) => sum + m.bankCutM3, 0)).toBeCloseTo(r.cutVolumeM3, 6)
     expect(e.stations.find((s) => s.chainage === 50)!.materialAreas.every((m) => m.cutAreaM2 === null)).toBe(true)
-    expect(e.stations.at(-1)!.massM3).toBeNull()
+    const mass = (chainage: number) => e.stations.find((s) => s.chainage === chainage)!.massM3
+    // No quantity is invented for 30–70 m: the ordinate holds there and the later cut still counts.
+    expect(mass(30)).toBeGreaterThan(0)
+    expect([40, 50, 60, 70].map(mass)).toEqual([mass(30), mass(30), mass(30), mass(30)])
+    expect(mass(80)).toBeGreaterThan(mass(30)!)
+    expect(e.stations.at(-1)!.massM3).toBeCloseTo(e.balanceM3, 6)
+    expect(r.stations.map((s) => s.massM3)).toEqual(e.stations.map((s) => s.massM3))
     expect(e.stations.at(-1)!.usableCutVolumeM3).toBeGreaterThan(0)
     expect(e.complete).toBe(false)
   })
@@ -323,7 +368,21 @@ describe('culvert geometry and cover', () => {
     expect(c.requiredLengthM).toBeCloseTo(32, 4)
     expect(c.coverM).toBeLessThan(0)
     expect(c.warnings.join(' ')).toMatch(/shorter than the centred daylight span/)
-    expect(c.warnings.join(' ')).toMatch(/below 0.50/)
+    expect(c.warnings.join(' ')).toMatch(/below the entered minimum \(0.50 m\)/)
+  })
+
+  it('states a small cover deficit without rounding both sides into an equal comparison', () => {
+    const a = road(802)
+    const invert = 802 - 0.6 - 0.5998
+    a.engineering!.culverts.push(culvert({ inletInvertM: invert, outletInvertM: invert, minCoverM: 0.6 }))
+    const result = analyzeRoad(a, flat, settings).engineering!.culverts[0]
+    expect(result.coverM).toBeCloseTo(0.5998, 7)
+    expect(result.warnings).toContain(
+      'Minimum sampled subgrade cover is less than 0.001 m below the entered minimum (0.60 m).',
+    )
+    // Equality remains a pass; only the message has changed, not the entered cover requirement.
+    a.engineering!.culverts[0].minCoverM = result.coverM!
+    expect(analyzeRoad(a, flat, settings).engineering!.culverts[0].warnings.join(' ')).not.toMatch(/subgrade cover/)
   })
 
   it('keeps unknown inverts and missing terrain distinct from zero cover or grade', () => {
@@ -697,54 +756,147 @@ describe('mass-haul allocation and unit costs', () => {
     const e = analyzeRoad(a, flat, settings).engineering!
     expect(e.haul.wasteBankM3).toBeCloseTo(1600, 4)
     expect(e.haul.unallocatedWasteM3).toBeCloseTo(1100, 4)
+    // Stripping is reported by interval too, and the intervals add up to the road's stripping.
+    expect(e.strippingCutM3).toBeCloseTo(1600, 4)
+    expect(e.stations[0].strippingCutVolumeM3).toBe(0)
+    expect(e.stations.find((s) => s.chainage === 30)!.strippingCutVolumeM3).toBeCloseTo(160, 4)
+    expect(e.stations.reduce((sum, s) => sum + s.strippingCutVolumeM3!, 0)).toBeCloseTo(e.strippingCutM3, 6)
+    expect(e.stations.reduce((sum, s) => sum + (s.wasteVolumeM3 ?? 0), 0)).toBeCloseTo(1600, 4)
     expect(e.haul.freeHaulM3 + e.haul.overhaulM3 + e.haul.endHaulM3).toBe(0)
     expect(e.haul.wasteFreeHaulBankM3 + e.haul.wasteOverhaulBankM3 + e.haul.wasteEndHaulBankM3).toBeCloseTo(500, 6)
     expect(e.movements.every((p) => p.volumeBasis === 'bank' && p.compactedVolumeM3 === null)).toBe(true)
     expect(e.costs.waste).toBeCloseTo(4300, 3)
   })
 
-  it('never matches cut to fill or a site across an unsupported road gap', () => {
-    const a = road()
-    a.vertical[1].elevation = 802
-    a.engineering!.haul.enabled = true
-    a.engineering!.sites = [
-      {
-        id: 'b',
-        name: 'Borrow',
-        kind: 'borrow',
-        chainage: 90,
-        accessDistanceM: 0,
-        capacityM3: null,
-        unitRate: 0,
-        fixedCost: 0,
-      },
-      {
-        id: 'w',
-        name: 'Waste',
-        kind: 'waste',
-        chainage: 10,
-        accessDistanceM: 0,
-        capacityM3: null,
-        unitRate: 0,
-        fixedCost: 0,
-      },
-    ]
+  describe('a road that nearly balances across a terrain gap', () => {
+    // Fill for the first half, cut for the second, and no ground under station 100: the walkthrough's
+    // road, which borrowed 1,692 m³ and wasted 1,923 m³ although usable cut exceeded fill by 39 m³.
     const hole: TerrainSource = {
       elevationAt: (lng, lat) => {
         const s = northing([lng, lat])
-        return s > 39 && s < 61 ? NaN : 800
+        return s > 95 && s < 105 ? NaN : 800
       },
     }
-    const e = analyzeRoad(a, hole, { ...settings, shrinkFactor: 1 }).engineering!
-    expect(e.movements.some((p) => p.kind === 'cut-to-fill')).toBe(false)
-    expect(e.haul.borrowCompactedM3).toBeGreaterThan(0)
-    expect(e.haul.wasteBankM3).toBeGreaterThan(0)
-    expect(
-      e.movements.every(
-        (p) => Math.max(p.fromChainage, p.toChainage) < 39 || Math.min(p.fromChainage, p.toChainage) > 61,
-      ),
-    ).toBe(true)
-    expect(e.warnings.join(' ')).toMatch(/not moved across/)
+    const site = (id: string, kind: 'borrow' | 'waste', chainage: number) => ({
+      id,
+      name: id,
+      kind,
+      chainage,
+      accessDistanceM: 140,
+      capacityM3: null,
+      unitRate: 0,
+      fixedCost: 0,
+    })
+    // The walkthrough's reusable cut factor.
+    const balancing = { ...settings, shrinkFactor: 0.9 }
+    const nearlyBalanced = () => {
+      const a = road(801, 200)
+      a.vertical[1].elevation = 798.9
+      a.engineering!.haul.enabled = true
+      a.engineering!.sites = [site('pit', 'borrow', 20), site('spoil', 'waste', 30)]
+      return a
+    }
+
+    it('hauls cut past the gap to the fill before it, without borrowing and wasting at once', () => {
+      const r = analyzeRoad(nearlyBalanced(), hole, balancing),
+        e = r.engineering!
+      expect(r.coveragePercent).toBeCloseTo(90, 6)
+      const usable = r.cutVolumeM3 * balancing.shrinkFactor,
+        surplus = usable - r.fillVolumeM3
+      // The premise: both sides of the gap carry real work, and the road as a whole nearly balances.
+      expect(r.fillVolumeM3).toBeGreaterThan(300)
+      expect(surplus).toBeGreaterThan(0)
+      expect(surplus).toBeLessThan(0.1 * r.fillVolumeM3)
+      expect(e.haul.borrowCompactedM3).toBeCloseTo(0, 6)
+      expect(e.haul.wasteBankM3).toBeCloseTo(surplus / balancing.shrinkFactor, 6)
+      // The surplus reaches the waste site on the far side of the gap.
+      expect(e.haul.unallocatedBorrowM3).toBe(0)
+      expect(e.haul.unallocatedWasteM3).toBe(0)
+      expect(e.movements.some((m) => m.kind === 'cut-to-fill' && m.fromChainage > 105 && m.toChainage < 95)).toBe(true)
+      expect(
+        e.movements.filter((m) => m.kind === 'cut-to-fill').reduce((sum, m) => sum + m.transportedVolumeM3, 0),
+      ).toBeCloseTo(r.fillVolumeM3, 6)
+      const waste = e.movements.filter((m) => m.kind === 'waste')
+      expect(waste.every((m) => m.fromChainage > 105 && m.toChainage === 30)).toBe(true)
+      // A movement over the gap is charged its whole distance, the unknown length included.
+      expect(waste.every((m) => m.distanceM === m.fromChainage - 30 + 140)).toBe(true)
+      // The quantities in the gap are still unknown, so the result is still not a complete estimate.
+      expect(e.haul.complete).toBe(false)
+      expect(e.complete).toBe(false)
+      expect(e.warnings.join(' ')).toMatch(/20 m of road with unknown earthwork/)
+    })
+
+    it('reaches a site that stands inside the gap or on an unknown first interval', () => {
+      const a = nearlyBalanced()
+      a.vertical[1].elevation = 797
+      a.engineering!.sites = [site('spoil', 'waste', 100)]
+      const inGap = analyzeRoad(a, hole, balancing).engineering!
+      expect(inGap.haul.wasteBankM3).toBeGreaterThan(0)
+      expect(inGap.haul.unallocatedWasteM3).toBe(0)
+      const start: TerrainSource = { elevationAt: (lng, lat) => (northing([lng, lat]) < 5 ? NaN : 800) }
+      a.engineering!.sites = [site('spoil', 'waste', 0)]
+      const atStart = analyzeRoad(a, start, balancing).engineering!
+      expect(atStart.haul.wasteBankM3).toBeGreaterThan(0)
+      expect(atStart.haul.unallocatedWasteM3).toBe(0)
+    })
+
+    it('solves the economic material flow across the gap as well', () => {
+      const a = nearlyBalanced()
+      a.engineering!.haul.allocation = 'economic'
+      const r = analyzeRoad(a, hole, balancing),
+        e = r.engineering!
+      expect(e.haul.optimizationStatus).toBe('optimal')
+      expect(e.haul.borrowCompactedM3).toBeCloseTo(0, 5)
+      expect(e.haul.wasteBankM3).toBeCloseTo(
+        (r.cutVolumeM3 * balancing.shrinkFactor - r.fillVolumeM3) / balancing.shrinkFactor,
+        5,
+      )
+      expect(e.haul.unallocatedWasteM3).toBe(0)
+    })
+
+    it('reports borrow and waste by interval, adding up to the haul totals', () => {
+      const sum = (values: (number | null | undefined)[]) => values.reduce<number>((total, v) => total + (v ?? 0), 0)
+      for (const allocation of ['nearest', 'economic'] as const) {
+        const a = nearlyBalanced()
+        a.engineering!.haul.allocation = allocation
+        // A pit too small for the fill, so part of the borrow has no site and still counts.
+        a.vertical[1].elevation = 801
+        a.engineering!.sites = [{ ...site('pit', 'borrow', 20), capacityM3: allocation === 'nearest' ? 50 : null }]
+        const short = analyzeRoad(a, hole, balancing),
+          e = short.engineering!
+        expect(e.haul.borrowCompactedM3).toBeCloseTo(short.fillVolumeM3, 5)
+        expect(sum(e.stations.map((s) => s.borrowVolumeM3))).toBeCloseTo(e.haul.borrowCompactedM3, 5)
+        expect(sum(e.stations.map((s) => s.wasteVolumeM3))).toBeCloseTo(e.haul.wasteBankM3, 5)
+        // Unknown intervals carry no value; known ones in fill borrow what they place.
+        expect(e.stations.find((s) => s.chainage === 100)!.borrowVolumeM3).toBeUndefined()
+        const at50 = short.stations.find((s) => s.chainage === 50)!
+        expect(e.stations.find((s) => s.chainage === 50)!.borrowVolumeM3).toBeCloseTo(at50.fillVolumeM3!, 5)
+      }
+      const surplus = nearlyBalanced()
+      surplus.vertical[0].elevation = 799
+      const cut = analyzeRoad(surplus, hole, balancing),
+        e = cut.engineering!
+      expect(e.haul.wasteBankM3).toBeGreaterThan(100)
+      expect(sum(e.stations.map((s) => s.wasteVolumeM3))).toBeCloseTo(e.haul.wasteBankM3, 5)
+      expect(sum(e.stations.map((s) => s.borrowVolumeM3))).toBeCloseTo(e.haul.borrowCompactedM3, 5)
+      // With haul off there is no allocation to report.
+      surplus.engineering!.haul.enabled = false
+      const off = analyzeRoad(surplus, hole, balancing).engineering!
+      expect(off.stations.every((s) => s.borrowVolumeM3 == null && s.wasteVolumeM3 == null)).toBe(true)
+    })
+
+    it('still stops material at a blocked range the user entered', () => {
+      const a = nearlyBalanced()
+      a.engineering!.haul.directionRanges = [{ id: 'washout', start: 95, end: 105, direction: 'blocked' }]
+      a.engineering!.sites.push(site('far spoil', 'waste', 150))
+      const r = analyzeRoad(a, hole, balancing),
+        e = r.engineering!
+      expect(e.haul.optimizationStatus).toBe('optimal')
+      expect(e.movements.some((m) => m.kind === 'cut-to-fill')).toBe(false)
+      expect(e.haul.borrowCompactedM3).toBeCloseTo(r.fillVolumeM3, 5)
+      expect(e.haul.wasteBankM3).toBeCloseTo(r.cutVolumeM3, 5)
+      expect(e.movements.every((m) => m.fromChainage < 95 === m.toChainage < 95)).toBe(true)
+    })
   })
 })
 
@@ -808,9 +960,98 @@ describe('culvert ditch dip', () => {
     expect(at(0, 'left')).toBeCloseTo(798.5, 6)
     expect(at(50, 'right')).toBeCloseTo(798.5, 6)
   })
+
+  it('dips the right ditch instead when the inlet is on the right', () => {
+    const a = road(799)
+    a.template = { ...a.template, ditchWidth: 1, ditchDepth: 0.5 }
+    a.engineering!.culverts = [culvert({ inletSide: 'right', inletInvertM: 797.5, ditchDipPercent: 2 })]
+    const s = analyzeRoad(a, flat, settings).stations.find((x) => Math.abs(x.chainage - 50) < 1e-6)!
+    const at = (offset: number) => s.section.find((p) => Math.abs(p.offset - offset) < 1e-6)!.design!
+    expect(at(3.5)).toBeCloseTo(797.5, 6)
+    expect(at(-3.5)).toBeCloseTo(798.5, 6)
+  })
+})
+
+describe('culvert inlet side', () => {
+  const analysed = (c: Culvert) => {
+    const a = road(801)
+    a.engineering!.culverts = [c]
+    return { a, r: analyzeRoad(a, flat, settings) }
+  }
+
+  it('keeps a culvert without the field exactly as before: inlet at the left end', () => {
+    const { r } = analysed(culvert())
+    const c = r.engineering!.culverts[0]
+    // The road runs north, so the left end is west of the centreline.
+    expect(c.start[0]).toBeLessThan(c.coordinate[0])
+    expect(c.end[0]).toBeGreaterThan(c.coordinate[0])
+    expect(c.profile[0].invertElevation).toBeCloseTo(800, 9)
+    expect(c.profile[c.profile.length - 1].invertElevation).toBeCloseTo(799.88, 9)
+    expect(c.gradePercent).toBeCloseTo(-1, 9)
+    // 'left' written out is the same culvert as one without the field.
+    expect(analysed(culvert({ inletSide: 'left' })).r.engineering!.culverts[0]).toEqual(c)
+  })
+
+  it('runs a right inlet from the east end with the same line, cover, grade and cost', () => {
+    const left = analysed(culvert()).r.engineering!.culverts[0]
+    const right = analysed(culvert({ inletSide: 'right' })).r.engineering!.culverts[0]
+    expect(right.start[0]).toBeCloseTo(left.end[0], 12)
+    expect(right.end[0]).toBeCloseTo(left.start[0], 12)
+    expect(right.profile[0].coordinate[0]).toBeGreaterThan(right.coordinate[0])
+    expect(right.profile[0].invertElevation).toBeCloseTo(800, 9)
+    expect(right.coverM).toBeCloseTo(left.coverM!, 9)
+    expect(right.gradePercent).toBeCloseTo(left.gradePercent!, 9)
+    expect(right.installedCost).toBeCloseTo(left.installedCost, 9)
+    expect(right.requiredLengthM).toBeCloseTo(left.requiredLengthM!, 9)
+  })
+
+  it('previews a culvert not in the road exactly as the road calculates it', () => {
+    const c = culvert({ inletSide: 'right', skewDegrees: 15 })
+    const { a, r } = analysed(c)
+    const without = { ...a, engineering: { ...a.engineering!, culverts: [] } }
+    const preview = calculateCulverts(
+      [c],
+      without,
+      analyzeRoad(without, flat, settings),
+      flat,
+      engineeringGeometry(without, flat),
+    )
+    expect(preview).toEqual(r.engineering!.culverts)
+  })
 })
 
 describe('haul cost lines', () => {
+  it('lists no borrow or waste for a plan that was not solved, so rows and total agree', () => {
+    // Cut at the start, fill at the end. Thirteen priced sites are one over what the economic
+    // model opens, so the allocation stops and the plan is unsolved.
+    const a = road()
+    a.vertical[1].elevation = 802
+    Object.assign(a.engineering!.haul, { enabled: true, allocation: 'economic', borrowRate: 12, wasteRate: 7 })
+    a.engineering!.sites = Array.from({ length: 13 }, (_, i) => ({
+      id: `site${i}`,
+      name: `Site ${i + 1}`,
+      kind: i % 2 ? ('borrow' as const) : ('waste' as const),
+      chainage: 5 + i * 7,
+      accessDistanceM: 30,
+      capacityM3: null,
+      unitRate: 3,
+      fixedCost: 100,
+    }))
+    const r = analyzeRoad(a, flat, settings),
+      e = r.engineering!
+    expect(e.haul.optimizationStatus).toBe('unsolved')
+    expect(r.fillVolumeM3).toBeGreaterThan(100)
+    // Nothing was allocated, so nothing is reported as left without a site.
+    expect(e.haul).toMatchObject({ unallocatedBorrowM3: 0, unallocatedWasteM3: 0, complete: false })
+    const lines = haulCostLines(a.engineering!, e)
+    expect(lines.filter((line) => line.group === 'borrow' || line.group === 'waste')).toEqual([])
+    expect(lines.reduce((total, line) => total + line.amount, 0)).toBeCloseTo(
+      e.costs.haul + e.costs.borrow + e.costs.waste + e.costs.sitePreparation,
+      6,
+    )
+    expect(e.costs.borrow + e.costs.waste + e.costs.haul).toBe(0)
+    expect(e.warnings.some((warning) => warning.startsWith('Material plan not solved: '))).toBe(true)
+  })
   it('prices every line as quantity × rate, keeps compacted and bank work apart and sums to the costs', () => {
     // Cut at the start, fill at the end; half the cut is unusable, so there is waste, and borrow with no site.
     const a = road()
@@ -983,7 +1224,9 @@ describe('template starters', () => {
   })
 
   it('refuses a starter that would copy an out-of-range section', () => {
-    expect(() => templateFromStarter({ ...uDitch, cutSlope: 0.05 }, 'current')).toThrow(/supported ranges/)
+    expect(() => templateFromStarter({ ...uDitch, cutSlope: 0.05 }, 'current')).toThrow(
+      /cut batter \(H:V\) must be 0\.1 to 10/,
+    )
   })
 })
 

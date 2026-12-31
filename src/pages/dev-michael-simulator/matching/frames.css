@@ -1,0 +1,85 @@
+.ms-frames .ms-frames-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.ms-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  gap: 1.25rem;
+  min-height: 0;
+  flex: 1;
+}
+.ms-picture,
+.ms-adjust {
+  min-width: 0;
+  min-height: 0;
+}
+.ms-picture {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: auto;
+}
+.ms-frame-time,
+.ms-frame-exit {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.ms-frame-exit {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ms-adjust {
+  overflow: auto;
+  padding: 0 0.4rem 0.45rem;
+}
+.ms-adjust p {
+  line-height: 1.5;
+}
+@media (max-width: 915px), (max-height: 570px) {
+  .ms-frames .ms-frames-body {
+    display: block;
+  }
+  .ms-match {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .ms-adjust {
+    overflow: visible;
+    padding: 0;
+  }
+  .ms-picture {
+    display: contents;
+  }
+  .ms-frame-exit {
+    margin-top: 1rem;
+  }
+  .ms-frame-time {
+    gap: 0.17rem;
+  }
+  .ms-frame-time label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .ms-match .ms-match-stage {
+    min-height: clamp(12rem, min(55vw + 6rem, 38dvh), 30rem);
+  }
+}
+@media (max-width: 915px) and (min-height: 570px) {
+  /* Let narrow-screen reviewers see the effect of adjusting the camera. */
+  .ms-match .ms-match-stage {
+    position: sticky;
+    top: 0;
+    z-index: 11;
+    background: hsl(var(--card));
+  }
+  .ms-adjust :is(input, button) {
+    scroll-margin-top: calc(38dvh + 1rem);
+  }
+}

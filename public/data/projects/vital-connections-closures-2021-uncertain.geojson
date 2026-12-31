@@ -1,0 +1,25 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DBC-35112",
+        "label": "Highway 3 \u00b7 Taylor Mill Road to Old Hedley Road",
+        "status": "Uncertain",
+        "notes": "PECC mentions flooding, but the matched DriveBC event was cleared Nov 17. Not a confirmed Nov 18 closure. The Nov 17 07:47 PST DriveBC text records a 27.9 km closure. It does not establish a closure at 15:00 PST on Nov 18.",
+        "record_local_time": "2021-11-17T13:18:11-08:00",
+        "snapshot_local_time": "2021-11-18T15:00:00-08:00",
+        "government_pages": "100",
+        "geometry_role": "DriveBC event reference point, not a closure extent"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -120.462426,
+          49.460765
+        ]
+      }
+    }
+  ]
+}

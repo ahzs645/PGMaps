@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { BitmapLayer } from '@deck.gl/layers'
+import { areaOpacity } from '@/lib/mapApps/explorer'
 import { useMap } from '@/components/ui/map'
 import { useDeckOverlay } from '@/components/ui/map-deck'
-import maplibregl from 'maplibre-gl'
+import * as maplibregl from 'maplibre-gl'
 
 type WalkabilityImageCoordinates = [[number, number], [number, number], [number, number], [number, number]]
 
@@ -116,7 +117,7 @@ export function WalkabilityDeckHeatmapLayer({
           id: `walkability-deck-heatmap-${layerKey}`,
           image: canvas,
           bounds: toDeckBitmapBounds(imageCoordinates),
-          opacity: 0.78,
+          opacity: areaOpacity.walkabilityGrid,
           pickable: true,
           onHover: (info: { coordinate?: [number, number]; bitmap?: { pixel: [number, number] } | null }) => {
             const popup = tooltipRef.current

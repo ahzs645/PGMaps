@@ -4,10 +4,10 @@
   "sector": "college",
   "framing": "single_specific",
   "pattern": "on_whose_lands_we_live_learn_work",
-  "sourceUrl": "https://www.vcc.ca/services/services-for-students/indigenous-services/welcome/",
+  "sourceUrl": "https://www.vcc.ca/indigenous-student/",
   "note": "Musqueam, Squamish, and Tsleil-Waututh, on whose territories the college works.",
-  "statement": "We respectfully acknowledge that Vancouver Community College is located on the traditional and unceded territories of the xʷməθkʷəy̓əm (Musqueam), Sḵwx̱wú7mesh (Squamish), and səlilwətaɬ (Tsleil-Waututh) Nations.",
-  "statementKind": "exact_statement",
+  "statement": "VCC is located on the traditional territories of the xʷməθkʷəy̓əm (Musqueam), Sḵwx̱wú7mesh (Squamish), and səlilwətaɬ (Tsleil-Waututh) peoples",
+  "statementKind": "exact_excerpt",
   "acknowledges": [
     "Musqueam",
     "Squamish",

@@ -48,7 +48,7 @@
       "id": "points",
       "label": "Facility points",
       "type": "point",
-      "checked": true,
+      "checked": false,
       "role": "points"
     }
   ],
@@ -114,7 +114,7 @@
     },
     {
       "label": "Data sources",
-      "detail": "Food, Census, Transit, CIMD"
+      "detail": "Parks, Heat, Food, Census, Transit, CIMD"
     }
   ],
   "lab": {

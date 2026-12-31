@@ -2,6 +2,11 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PortalAdministration, parsePortalAdministrationView } from './PortalAdministration'
 import { PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
+import { NechakoState } from './state/web'
+import { provideWindowTimers, withWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 const fixtures = vi.hoisted(() => ({ read: vi.fn(), status: vi.fn() }))
 vi.mock('@/lib/nechakoPortal', async (original) => ({
@@ -54,7 +59,7 @@ beforeEach(() => {
       return [{ id: 39, name: 'Fixture form', checked: false, edit_checked: false }]
     return []
   })
-  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('window', withWindowTimers(new EventTarget()))
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
 })
 afterEach(() => {
@@ -67,7 +72,11 @@ describe('administration role and source-read lifecycle', () => {
   it('lets a read-only administrator browse real user IDs without enabling permission mutations', async () => {
     const write = vi.fn()
     await act(async () => {
-      tree = create(<PortalAdministration initialView="permissions" write={write} />)
+      tree = create(
+        <NechakoState>
+          <PortalAdministration initialView="permissions" write={write} />
+        </NechakoState>,
+      )
       await tick()
     })
     await act(async () => {
@@ -89,7 +98,11 @@ describe('administration role and source-read lifecycle', () => {
   it('retains reviewed updates for a write-capable admin while never granting them to a non-admin', async () => {
     fixtures.status.mockResolvedValue({ available: true, loggedIn: true, isAdmin: true, canWrite: true })
     await act(async () => {
-      tree = create(<PortalAdministration initialView="permissions" write={vi.fn()} />)
+      tree = create(
+        <NechakoState>
+          <PortalAdministration initialView="permissions" write={vi.fn()} />
+        </NechakoState>,
+      )
       await tick()
     })
     act(() => tree!.root.findByProps({ 'aria-label': 'Permission user ID' }).props.onChange({ target: { value: '7' } }))
@@ -111,7 +124,11 @@ describe('administration role and source-read lifecycle', () => {
 
   it('clears private state immediately on session transition and ignores an in-flight former-identity reply', async () => {
     await act(async () => {
-      tree = create(<PortalAdministration initialView="submissions" />)
+      tree = create(
+        <NechakoState>
+          <PortalAdministration initialView="submissions" />
+        </NechakoState>,
+      )
       await tick()
     })
     let finish!: (value: unknown) => void
@@ -141,7 +158,11 @@ describe('administration role and source-read lifecycle', () => {
 
   it('holds the user selection during a detail read and aborts all permission requests on session change', async () => {
     await act(async () => {
-      tree = create(<PortalAdministration initialView="permissions" />)
+      tree = create(
+        <NechakoState>
+          <PortalAdministration initialView="permissions" />
+        </NechakoState>,
+      )
       await tick()
     })
     await act(async () => {
@@ -180,7 +201,11 @@ describe('administration role and source-read lifecycle', () => {
   it('presents a source denial as an error, and an anonymous administrator tab makes no catalogue request', async () => {
     fixtures.read.mockRejectedValue(new Error('Fixture source denied'))
     await act(async () => {
-      tree = create(<PortalAdministration initialView="submissions" />)
+      tree = create(
+        <NechakoState>
+          <PortalAdministration initialView="submissions" />
+        </NechakoState>,
+      )
       await tick()
     })
     await act(async () => {
@@ -194,7 +219,11 @@ describe('administration role and source-read lifecycle', () => {
     fixtures.read.mockClear()
     fixtures.status.mockResolvedValue({ available: true, loggedIn: false, isAdmin: false, canWrite: false })
     await act(async () => {
-      tree = create(<PortalAdministration initialView="system" />)
+      tree = create(
+        <NechakoState>
+          <PortalAdministration initialView="system" />
+        </NechakoState>,
+      )
       await tick()
     })
     expect(text(tree!.root)).toContain('Administrator access required')

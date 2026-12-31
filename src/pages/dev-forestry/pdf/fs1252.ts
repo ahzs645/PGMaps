@@ -4,11 +4,14 @@
  * Original vector text and the three reference pages are retained. No OCR,
  * image tracing, third-party fonts, server upload or runtime PDF dependency.
  */
-import { downloadBlob } from '@/lib/download'
 import { canonicalInput } from '../integrity'
+import { greenUpBasis, greenUpBasisLine, runGreenUpReadings } from '../greenUp'
 import { templateManifest as m } from './templateManifest'
+import { runFigures } from '../runFigures'
+import { runExistingBasis } from '../existingBasis'
 import type { AnalysisResult, TargetPolygon } from '../types'
 import { bearingDegrees, haversineMeters, polygonBounds } from '../visibility'
+import { sha256Hex } from '@/lib/sha256'
 export type FormMetadata = {
   district?: string
   licensee?: string
@@ -22,12 +25,69 @@ export type FormMetadata = {
   vsc?: string
   evc?: string
   recommendedVqc?: string
+  /** The order or plan that established the objective (the form's source-document box). */
   sourceDocument?: string
+  /**
+   * Not on the FS1252: a historical reference the reviewer read (an earlier VIA, a sheet), printed only in a report's
+   * references. Never the objective's authority, and never in an "established by" sentence.
+   */
+  referenceDocument?: string
   evaluator?: string
+  /** Not on the FS1252: the evaluator's designation ("RPF #4521") and own organisation, which VIA reports print. */
+  evaluatorDesignation?: string
+  evaluatorOrganisation?: string
+  /** Not on the FS1252: VIA reports read these (the district summary's inventory date and lake row). */
+  lakeManagementZone?: string
+  inventoryDate?: string
+  /**
+   * Not on the FS1252: the title the VIA report prints under its kind (`src/lib/documentTitle.ts`). Absent, it follows
+   * the licence and cutting permit, else the proposed blocks (`reportSubtitle`).
+   */
+  documentTitle?: string
+  /**
+   * Not on the FS1252: who made the maps and renders, and their designation, for a report that signs them apart from
+   * the assessment (the four-panel VIA's sign-off, 28 to 30). Never filled from *Use my details*, which is the
+   * evaluator's.
+   */
+  mapper?: string
+  mapperDesignation?: string
+  /** Not on the FS1252: how the renders were made, as the reviewer words it ("ArcGIS Pro and a game engine on LiDAR"). */
+  renderMethod?: string
+  /**
+   * Not on the FS1252: a post-harvest check's record (30). What changed in the blocks since the assessment before
+   * harvest; when harvesting was completed, who confirmed it, and where the harvested shapes were taken from. The
+   * reviewer's words, never inferred from the scene or a record read.
+   */
+  baselineChanges?: string
+  harvestCompletedOn?: string
+  harvestConfirmedBy?: string
+  harvestShapeSource?: string
+}
+/** Who gave a design row: the reviewer, or the model's measurement. */
+export type DesignSource = 'reviewer' | 'modelled'
+export type ModelledDistance = {
+  km: number
+  /** FS1252 Table 2 row 4's band the distance falls in ("> 1 and < 8 km"). */
+  band: string
+  /** What the distance was measured between, in words. */
+  measuredTo: string
+}
+/** FS1252 Table 2, row 4 (distance between alteration and viewpoint): its bands, as the appendix states them. */
+export const TABLE_2_DISTANCE_BANDS = 'Good (-1) over 8 km; Moderate (0) over 1 and under 8 km; Poor (+1) under 1 km'
+/** Each design row's source: the review's own, else every given row the reviewer's. */
+export function designSources(review: FormReview | undefined): Array<DesignSource | null> {
+  return (review?.design ?? []).map((value, i) => (value == null ? null : (review?.designSource?.[i] ?? 'reviewer')))
 }
 /** Five items because the supplied 2008 form is not the six-item 2022 VIA form. */
 export type FormReview = {
   design?: Array<-1 | 0 | 1 | null>
+  /**
+   * Where each design row came from: the reviewer's step 4 entry, the run's measurement (row 4, distance, only), or
+   * nothing. Absent: every given row is the reviewer's, as the Save & export options enter them.
+   */
+  designSource?: Array<DesignSource | null>
+  /** The run's measurement behind a modelled distance row (FS1252 Table 2, row 4); null when there is none. */
+  modelledDistance?: ModelledDistance | null
   roads?: 0 | 1 | 2 | 3 | null
   retention?: -2 | -1 | 0 | null
   retentionAlreadyNetted?: boolean
@@ -115,10 +175,6 @@ export function reviewAdjustment(x: number | null, review?: FormReview) {
   const y = design + review.roads + retention
   return { design, roads: review.roads, retention, y, adjusted: x * (1 + 0.14 * y) }
 }
-export async function sha256(data: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(data).buffer)
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
 function entries(dictionary: string) {
   return dictionary.trim().slice(2, -2).trim()
 }
@@ -127,8 +183,9 @@ function contentsRefs(value: string) {
   return s.startsWith('[') ? s.slice(1, -1).trim() : s
 }
 function numericFields(request: ExportRequest, station: number) {
-  const value = request.result.perspectiveByStation[station]
-  return request.result.quality?.numericalReady && value && Object.values(value).every(Number.isFinite) ? value : null
+  // One readiness rule (`runFigures`): a provisional run fills no numerical field.
+  const value = runFigures(request.result).atStation(station)
+  return value && Object.values(value).every(Number.isFinite) ? value : null
 }
 function formStream(request: ExportRequest, stationIndex: number, ordinal: number, count: number): string {
   const station = request.result.stations[stationIndex],
@@ -185,12 +242,30 @@ function formStream(request: ExportRequest, stationIndex: number, ordinal: numbe
     put(number(values.existingPercent), 273, 543, 24)
     put(number(values.cumulativePercent), 138, 555, 27)
     put(formClass(values.cumulativePercent), 273, 555, 25)
-  } else put('Numerical fields withheld: see appendix.', 368, 360, 163, 7)
+  }
   const review = request.reviews?.[stationIndex]
+  const sources = designSources(review)
   if (review?.design?.length === 5)
+    // A modelled row is marked X*, never the plain X a reviewer's observation takes ("M" is the form's Moderate).
     review.design.forEach((value, i) => {
-      if (value !== null) put('X', value === -1 ? 205 : value === 0 ? 242 : 278, 409 + i * 13.45, 10)
+      if (value !== null)
+        put(sources[i] === 'modelled' ? 'X*' : 'X', value === -1 ? 205 : value === 0 ? 242 : 278, 409 + i * 13.45, 10)
     })
+  // The notes box has room for one more line under the modelled-view line.
+  const modelled = review?.design?.length === 5 && sources.includes('modelled')
+  put(
+    !values
+      ? modelled
+        ? 'Numbers withheld; X* = modelled: see appendix.'
+        : 'Numerical fields withheld: see appendix.'
+      : modelled
+        ? 'X* = modelled, not observed: see appendix.'
+        : '',
+    368,
+    360,
+    163,
+    7,
+  )
   const adjustment = reviewAdjustment(values?.cumulativePercent ?? null, review)
   if (adjustment) {
     put(number(adjustment.roads, 0), 263, 598, 23)
@@ -218,6 +293,8 @@ function formStream(request: ExportRequest, stationIndex: number, ordinal: numbe
   )
   return s + 'Q\n'
 }
+/** The form's five design rows, in order, as the appendix names them. */
+const DESIGN_ROWS = ['force lines', 'natural character', 'edge treatment', 'distance', 'position on landform']
 function appendixStreams(request: ExportRequest, inputDigest: string): string[] {
   const streams: string[] = []
   let stream = '',
@@ -258,6 +335,15 @@ function appendixStreams(request: ExportRequest, inputDigest: string): string[] 
   add(
     'Scenario numerical entries: a = proposed incremental apparent alteration; b = road/site disturbance outside openings; c = existing non-recovered alteration. The form labels a as recent openings; this draft uses that field for the scenario proposal, not an observation of completed harvest.',
   )
+  // Line c says which green-up it used: a dated field check overrides the model, which is kept.
+  const greenUp = runGreenUpReadings(request.result),
+    greenUpLine = greenUpBasisLine(greenUpBasis(greenUp.map((entry) => entry.reading)))
+  add(`c. Existing openings not greened up: ${greenUpLine}.`)
+  for (const { name, reading } of greenUp)
+    if (reading.field)
+      add(
+        `${name}: ${reading.used === 'field' ? `${number(reading.greenedUpPercent, 0)}% greened up, ${reading.label}` : `field check not used (${reading.fieldIssue ?? 'incomplete'})`}; modelled ${reading.modelled.greenedUpPercent === null ? 'not counted' : `${number(reading.modelled.greenedUpPercent, 0)}%`} (${reading.modelled.detail.replace('≥', '>=')}).`,
+      )
   add(
     'Method: shared landform sampling ledger, terrain sightlines and surface-area/solid-angle weighting. This is an estimated apparent-area screening result, not a calibrated photograph or a professional determination of VQO achievement.',
   )
@@ -265,7 +351,7 @@ function appendixStreams(request: ExportRequest, inputDigest: string): string[] 
     `Assessment year: ${request.result.inputSnapshot?.assessmentYear ?? 'not available'}. Observer height: ${request.result.settings.observerHeightMeters} m. Display/analysis exaggeration: 1x. DEM sample spacing: ${number(request.result.demResolutionMeters)} m (not a claim of native DEM accuracy).`,
   )
   add(
-    `Green denominator: ${request.result.quality?.greenBasis ?? 'unverified'}. Existing disturbance evidence: ${request.result.quality?.existingInventory ?? 'unverified'}. Vegetation query: ${request.result.quality?.vegetation ?? 'unverified'}.`,
+    `Green denominator: ${request.result.quality?.greenBasis ?? 'unverified'}. Existing disturbance evidence: ${runExistingBasis(request.result)?.label ?? 'unverified'}. Vegetation query: ${request.result.quality?.vegetation ?? 'unverified'}.`,
   )
   for (const warning of request.result.quality?.warnings ?? ['No quality record. Numerical fields were withheld.'])
     add(warning)
@@ -288,15 +374,22 @@ function appendixStreams(request: ExportRequest, inputDigest: string): string[] 
     )
     add(
       values
-        ? `Estimated perspective: proposed ${number(values.proposedPercent, 3)}%; outside site disturbance ${number(values.disturbancePercent, 3)}%; existing ${number(values.existingPercent, 3)}%; total ${number(values.cumulativePercent, 3)}%. Initial numerical class ${formClass(values.cumulativePercent)}.`
+        ? `Estimated perspective: proposed ${number(values.proposedPercent, 3)}%; outside site disturbance ${number(values.disturbancePercent, 3)}%; existing ${number(values.existingPercent, 3)}% (${greenUpLine.charAt(0).toLowerCase()}${greenUpLine.slice(1)}); total ${number(values.cumulativePercent, 3)}%. Initial numerical class ${formClass(values.cumulativePercent)}.`
         : 'No complete supported numerical value for this station. The form intentionally leaves numerical fields blank.',
     )
     const adj = reviewAdjustment(values?.cumulativePercent ?? null, review)
+    const sources = designSources(review)
+    const modelled = DESIGN_ROWS.filter((_, i) => sources[i] === 'modelled')
     add(
       adj
-        ? `Explicit reviewer-supplied FS1252 five-factor adjustment: design ${adj.design}; roads ${adj.roads}; retention ${adj.retention}; Y=${adj.y}; adjusted ${number(adj.adjusted, 3)}%. No final EE rating inferred.`
+        ? `${modelled.length ? `FS1252 five-factor adjustment, ${modelled.join(', ')} modelled and the rest reviewer-supplied` : 'Explicit reviewer-supplied FS1252 five-factor adjustment'}: design ${adj.design}; roads ${adj.roads}; retention ${adj.retention}; Y=${adj.y}; adjusted ${number(adj.adjusted, 3)}%. No final EE rating inferred.`
         : 'Adjusted numerical class withheld because a complete set of five design ratings, road-impact rating and retention rating was not supplied.',
     )
+    const distance = review?.modelledDistance
+    if (distance && sources[3] === 'modelled')
+      add(
+        `Design row 4 (distance between alteration and viewpoint) is modelled, not a field observation: ${number(distance.km, 1)} km measured to ${distance.measuredTo}, in FS1252 Table 2 row 4's band ${distance.band} (${TABLE_2_DISTANCE_BANDS}). The form's Viewing Distance is a different measure: to the bounding-box centre of the selected landform.`,
+      )
     if (review?.retentionAlreadyNetted)
       add('Retention was already netted out of the alteration geometry; no second retention adjustment was applied.')
     if (review?.notes) add(`Reviewer notes: ${review.notes}`)
@@ -372,7 +465,7 @@ function planStream(request: ExportRequest) {
   return s
 }
 export async function exportFs1252(request: ExportRequest): Promise<Uint8Array> {
-  if (request.template.byteLength !== m.byteLength || (await sha256(request.template)) !== m.sha256)
+  if (request.template.byteLength !== m.byteLength || (await sha256Hex(request.template)) !== m.sha256)
     throw new Error(
       'The FS1252 template does not match the verified 2008/04 template. Export stopped rather than filling the wrong form.',
     )
@@ -389,7 +482,7 @@ export async function exportFs1252(request: ExportRequest): Promise<Uint8Array> 
     throw new Error('Choose 1-30 valid assessment stations.')
   if (!Number.isFinite(Date.parse(request.generatedAt))) throw new Error('Invalid export date.')
   request = { ...request, stationIndices: indices }
-  const inputDigest = await sha256(encoder.encode(request.result.inputSignature))
+  const inputDigest = await sha256Hex(encoder.encode(request.result.inputSignature))
   const appended: Array<{ id: number; bytes: Uint8Array }> = []
   let next = m.size
   const add = (body: string | Uint8Array) => {
@@ -434,7 +527,15 @@ export async function exportFs1252(request: ExportRequest): Promise<Uint8Array> 
         metadata: request.metadata ?? {},
         reviews: request.reviews ?? {},
         quality: request.result.quality,
-        perspectiveByStation: indices.map((i) => ({ station: i, ...request.result.perspectiveByStation[i] })),
+        // A provisional run's per-station values are kept as a labelled diagnostic, never as the form's figures.
+        perspectiveByStation: (() => {
+          const figures = runFigures(request.result)
+          return indices.map((i) =>
+            figures.state === 'ready'
+              ? { station: i, ...figures.atStation(i) }
+              : { station: i, withheld: figures.gaps[0]?.text ?? null, diagnostic: figures.diagnostic.atStation(i) },
+          )
+        })(),
       },
       null,
       2,
@@ -483,13 +584,13 @@ export async function exportFs1252(request: ExportRequest): Promise<Uint8Array> 
   }
   return output
 }
-/** Browser entry point, local template, no remote PDF service. */
-export async function downloadFs1252(request: Omit<ExportRequest, 'template'>): Promise<void> {
+/** Browser entry point, local template, no remote PDF service: the filled form and its file name. */
+export async function buildFs1252(request: Omit<ExportRequest, 'template'>): Promise<{ blob: Blob; fileName: string }> {
   const response = await fetch(`${import.meta.env.BASE_URL}forms/fs1252-2008-04.pdf`)
   if (!response.ok) throw new Error(`Could not load the local FS1252 template (${response.status}).`)
   const bytes = await exportFs1252({ ...request, template: new Uint8Array(await response.arrayBuffer()) })
-  downloadBlob(
-    new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' }),
-    `FS1252-simulation-${request.generatedAt.slice(0, 10)}.pdf`,
-  )
+  return {
+    blob: new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' }),
+    fileName: `FS1252-simulation-${request.generatedAt.slice(0, 10)}.pdf`,
+  }
 }

@@ -10,6 +10,7 @@ import { LOW_COST_NETWORKS } from './constants'
 import type { ExplorerDatasetId, ExplorerItem } from './types'
 import { clampScore, createPointBounds, formatNullableText, geometryBounds, normalize } from './utils'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { inReportRange, reportDay, type Range } from '@/lib/mapApps/reportRange'
 
 const EXPLORER_SESSION_NOW = Date.now()
 
@@ -148,28 +149,21 @@ export function buildMonitorItems(monitors: AirMonitor[]): ExplorerItem[] {
     })
 }
 
-export function buildRestaurantItems(
-  restaurants: Restaurant[],
-  dateFrom: number | null,
-  dateTo: number | null,
-): ExplorerItem[] {
+export function buildRestaurantItems(restaurants: Restaurant[], range: Range): ExplorerItem[] {
   return restaurants
     .filter((restaurant) => restaurant.latitude != null && restaurant.longitude != null)
+    .filter(
+      (restaurant) =>
+        (!range.from && !range.to) ||
+        restaurant.inspections?.some((insp) => inReportRange(insp.date || insp.inspection_date, range)),
+    )
     .map((restaurant) => {
       const latitude = restaurant.latitude as number
       const longitude = restaurant.longitude as number
 
-      // Apply temporal filter to inspections
-      let filteredInspections = restaurant.inspections || []
-      if (dateFrom || dateTo) {
-        filteredInspections = filteredInspections.filter((insp) => {
-          if (!insp.date) return false
-          const ts = new Date(insp.date).getTime()
-          if (dateFrom && ts < dateFrom) return false
-          if (dateTo && ts > dateTo) return false
-          return true
-        })
-      }
+      const filteredInspections = (restaurant.inspections || []).filter((insp) =>
+        inReportRange(insp.date || insp.inspection_date, range),
+      )
 
       const inspectionCount = filteredInspections.length
       const violationCount = countInspectionViolations(filteredInspections)
@@ -181,7 +175,9 @@ export function buildRestaurantItems(
       const geometry: GeoJSON.Point = { type: 'Point', coordinates: [longitude, latitude] }
 
       const latestDate = filteredInspections.length
-        ? Math.max(...filteredInspections.map((i) => new Date(i.date || 0).getTime()))
+        ? Math.max(
+            ...filteredInspections.map((i) => Date.parse(reportDay(i.date || i.inspection_date) ?? '1970-01-01')),
+          )
         : undefined
 
       return {
@@ -212,19 +208,10 @@ export function buildRestaurantItems(
     })
 }
 
-export function buildCrimeItems(
-  incidents: CrimeIncident[],
-  dateFrom: number | null,
-  dateTo: number | null,
-): ExplorerItem[] {
+export function buildCrimeItems(incidents: CrimeIncident[], range: Range): ExplorerItem[] {
   return incidents
     .filter((incident) => Number.isFinite(incident.latitude) && Number.isFinite(incident.longitude))
-    .filter((incident) => {
-      const ts = incident.date.getTime()
-      if (dateFrom && ts < dateFrom) return false
-      if (dateTo && ts > dateTo) return false
-      return true
-    })
+    .filter((incident) => inReportRange(incident.date, range))
     .map((incident) => {
       const category = getCrimeCategory(incident.crimeType)
       const ageDays = Math.max(0, (EXPLORER_SESSION_NOW - incident.date.getTime()) / 86_400_000)
@@ -618,20 +605,11 @@ export function buildIcbcItems(features: GeoJSON.Feature<GeoJSON.Point, IcbcCras
 
 export function buildWildlifeItems(
   features: GeoJSON.Feature<GeoJSON.Point, WildlifeAccidentProperties>[],
-  dateFrom: number | null,
-  dateTo: number | null,
+  range: Range,
 ): ExplorerItem[] {
   return features
     .filter((feature) => feature.geometry.type === 'Point')
-    .filter((feature) => {
-      if (!dateFrom && !dateTo) return true
-      const dateStr = feature.properties.accidentDate
-      if (!dateStr) return false
-      const ts = new Date(dateStr).getTime()
-      if (dateFrom && ts < dateFrom) return false
-      if (dateTo && ts > dateTo) return false
-      return true
-    })
+    .filter((feature) => inReportRange(feature.properties.accidentDate, range))
     .map((feature) => {
       const [longitude, latitude] = feature.geometry.coordinates
       const props = feature.properties

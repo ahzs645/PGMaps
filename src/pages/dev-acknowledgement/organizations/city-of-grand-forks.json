@@ -1,0 +1,19 @@
+{
+  "id": "city-of-grand-forks",
+  "name": "City of Grand Forks",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://www.grandforks.ca/",
+  "retrieved": "2026-12-22",
+  "note": "No acknowledgment was found, but the search is unfinished: the strategic plan, community plan and council agendas could not be opened.",
+  "statementKind": "not_found",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.03111,
+      "longitude": -118.43917,
+      "acknowledges": []
+    }
+  ]
+}

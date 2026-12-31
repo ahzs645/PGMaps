@@ -71,14 +71,15 @@ export const DATASETS = {
     fields: ['category', 'date', 'community', 'latitude', 'longitude'],
   },
   transit: {
-    title: 'Transit routes and service geometry',
-    description: 'Prince George transit route segments and related GTFS-derived service geometry.',
+    title: 'Prince George transit routes and stops',
+    description:
+      'The map combines scheduled BC Transit routes and stop assignments with City of Prince George stop amenities. The download contains route shapes, including regional services.',
     source: 'BC Transit GTFS / City of Prince George',
     coverage: 'Prince George transit service area',
     license: 'Open transit data',
     formats: ['GeoJSON', 'GTFS-derived'],
-    downloadUrl: '/data/transit/prince_george_gtfs_route_segments.geojson',
-    fields: ['route_id', 'route_short_name', 'route_long_name', 'geometry'],
+    downloadUrl: '/data/transit/prince_george_gtfs_routes.geojson',
+    fields: ['routeId', 'routeShortName', 'routeLongName', 'shapeId', 'geometry'],
   },
   icbc: {
     title: 'ICBC reported crash locations',
@@ -161,8 +162,8 @@ export const DATASETS = {
   water: {
     title: 'Drinking water facilities, samples, and combined notices',
     description:
-      'Drinking water facilities with bacteriological sample rows, chemical result rows, and combined active water notices from HealthSpace and WaterToday.',
-    source: 'BC drinking water public data extracts, Northern Health HealthSpace, and WaterToday',
+      'Drinking water facilities with bacteriological sample rows, chemical result rows, and combined active water notices from HealthSpace, WaterToday and Interior Health.',
+    source: 'BC drinking water public data extracts, Northern Health HealthSpace, WaterToday, and Interior Health',
     coverage: 'British Columbia drinking water facilities and active notices, mapped where coordinates are available',
     license: 'Source-dependent open data',
     formats: ['JSON', 'JSON manifest'],
@@ -198,6 +199,53 @@ export const DATASETS = {
       'Forecast_maximum_in_5_days',
       'Return_Period_FOR',
     ],
+  },
+  enmods: {
+    title: 'Environmental monitoring locations',
+    description:
+      'Every sampling location in the BC Environmental Monitoring Data System (EnMoDS), with the authorizations each belongs to. Locations only: sample results are not included.',
+    source: 'Ministry of Environment and Parks, Environmental Monitoring Data System',
+    coverage: 'British Columbia',
+    license: 'Open Government Licence - British Columbia',
+    formats: ['GeoJSON.GZ', 'JSON.GZ', 'JSON manifest'],
+    downloadUrl: '/data/enmods/manifest.json',
+    apiUrl:
+      'https://catalogue.data.gov.bc.ca/dataset/environmental-monitoring-data-system-enmods-spatial-sampling-locations',
+    fields: [
+      'ID',
+      'NAME',
+      'TYPE',
+      'GROUP_NAMES',
+      'ESTABLISHED_DATE',
+      'CLOSED_DATE',
+      'LATEST_FIELD_VISIT',
+      'OBSERVATION_COUNT',
+      'FIELD_VISIT_COUNT',
+      'WATERSHED_GROUP_CD',
+    ],
+  },
+  remediation: {
+    title: 'Environmental remediation sites',
+    description:
+      'Province-wide Site Registry locations of known and potentially contaminated properties. A listing does not establish current contamination, and points are not contamination boundaries.',
+    source: 'Province of British Columbia, Site Registry',
+    coverage: 'British Columbia',
+    // The page shows the licence recorded in the snapshot's own manifest once it loads.
+    license: 'See the catalogue record',
+    formats: ['GeoJSON', 'ArcGIS REST'],
+    apiUrl: 'https://catalogue.data.gov.bc.ca/dataset/environmental-remediation-sites',
+    fields: ['siteId', 'name', 'address', 'description', 'victoriaFile', 'regionalFile'],
+  },
+  parcelMap: {
+    title: 'ParcelMap public-land screen',
+    description:
+      'Parcel boundaries passing the first public ownership and reserve/park exclusion stage. These are research candidates, not verified available land or housing-suitable sites.',
+    source: 'ParcelMap BC / Land Title and Survey Authority of British Columbia, distributed by DataBC',
+    coverage: 'British Columbia',
+    license: 'Open Government Licence - British Columbia (ParcelMap BC base data)',
+    formats: ['PMTiles'],
+    apiUrl: 'https://catalogue.data.gov.bc.ca/dataset/2f4117d9-41fc-44db-87d4-dbdb77f14086',
+    fields: ['PID', 'OWNER_TYPE', 'REGIONAL_DISTRICT', 'PARCEL_CLASS', 'PARCEL_STATUS'],
   },
   bcAssessment: {
     title: 'BC Assessment properties',

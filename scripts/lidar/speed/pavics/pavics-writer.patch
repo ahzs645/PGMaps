@@ -1,0 +1,121 @@
+--- a/area_products_job.py
++++ b/area_products_job.py
+@@ -56,0 +57,63 @@
++
++# How the measured surfaces (bem.tif, chm.tif, slope_pct.tif) are stored. Measured on 20 tiles of a 2025
++# flight (`storage_formats.py`; docs/research/lidar-pipeline-speed-2026-12-06.md, **Storage**): size
++# against `deflate`, the way every area was stored before --format. LERC within 5 mm keeps every CHM value
++# (stored to the centimetre) and rounds the bare earth to the centimetre at most; the class rasters, the
++# hillshade and the per-tile files are stored as before whatever is chosen.
++FORMATS = {
++    "lerc-deflate": {"compress": "LERC_DEFLATE", "max_z_error": 0.005, "size": "about 0.5", "lossless": False,
++                     "says": "LERC within 5 mm, then DEFLATE (Esri's codec; ArcGIS, QGIS and PGMaps read it)"},
++    "lerc-zstd": {"compress": "LERC_ZSTD", "max_z_error": 0.005, "size": "about 0.5", "lossless": False,
++                  "says": "LERC within 5 mm, then ZSTD (not every ArcGIS release reads ZSTD)"},
++    "deflate": {"compress": "DEFLATE", "predictor": "FLOATING_POINT", "size": "1.00", "lossless": True,
++                "says": "DEFLATE with the floating-point predictor, lossless"},
++    "zstd": {"compress": "ZSTD", "predictor": "FLOATING_POINT", "level": 9, "size": "about 0.98", "lossless": True,
++             "says": "ZSTD level 9 with the floating-point predictor, lossless (ArcMap cannot open ZSTD)"},
++    "lzw": {"compress": "LZW", "predictor": "FLOATING_POINT", "size": "about 1.3", "lossless": True,
++            "says": "LZW with the floating-point predictor, lossless, the widest support"},
++    "none": {"compress": "NONE", "size": "about 3", "lossless": True, "says": "uncompressed"},
++}
++DEFAULT_FORMAT = "lerc-deflate"
++
++
++def format_options(name: str) -> list[str]:
++    """GDAL creation options (KEY=VALUE) for a measured surface in format `name`."""
++    f = FORMATS[name]
++    opts = [f"COMPRESS={f['compress']}"]
++    if "max_z_error" in f:
++        opts.append(f"MAX_Z_ERROR={f['max_z_error']}")
++    if "predictor" in f:
++        opts.append("PREDICTOR=YES" if f["predictor"] == "FLOATING_POINT" else f"PREDICTOR={f['predictor']}")
++    if "level" in f:
++        opts.append(f"LEVEL={f['level']}")
++    return opts
++
++
++def check_format(name: str):
++    """Refuse a format this machine's GDAL (rasterio's and the system's, which both write here) cannot
++    write, before any work: a 16 x 16 float COG written each way and read back."""
++    import tempfile
++
++    import rasterio
++    from osgeo import gdal
++    from rasterio.transform import from_origin
++
++    opts = format_options(name)
++    with tempfile.TemporaryDirectory() as d:
++        a = np.arange(256, dtype=np.float32).reshape(16, 16) / 100
++        a[0, 0] = np.nan
++        p = Path(d) / "r.tif"
++        with rasterio.open(p, "w", driver="COG", width=16, height=16, count=1, dtype="float32", crs="EPSG:3153",
++                           transform=from_origin(0, 16, 1, 1), nodata=np.nan, **{k.lower(): v for k, v in (o.split("=") for o in opts)}) as w:
++            w.write(a, 1)
++        with rasterio.open(p) as r:
++            back = r.read(1)
++            got = (r.compression.name if r.compression else "NONE").upper()
++        want = FORMATS[name]["compress"].replace("LERC_", "LERC").upper()
++        if not np.isnan(back[0, 0]) or np.nanmax(np.abs(back - a)) > FORMATS[name].get("max_z_error", 0) + 1e-6 or want.split("_")[0] not in got.replace("_", ""):
++            raise SystemExit(f"format {name}: rasterio wrote {got} and read back a different raster")
++        q = Path(d) / "g.tif"
++        src = gdal.Open(str(p))
++        if gdal.Translate(str(q), src, format="COG", creationOptions=opts) is None:
++            raise SystemExit(f"format {name}: this machine's GDAL cannot write {opts}")
++    return {"name": name, **{k: v for k, v in FORMATS[name].items() if k != "size"}, "gdal": gdal.__version__, "rasterio_gdal": rasterio.__gdal_version__}
+@@ -138 +201 @@
+-def mosaic(tiles: list[dict], tif_dir: Path, poly, buffer_m: float, out: Path) -> dict:
++def mosaic(tiles: list[dict], tif_dir: Path, poly, buffer_m: float, out: Path, fmt: str = DEFAULT_FORMAT) -> dict:
+@@ -179,0 +243 @@
++    store = {k.lower(): v for k, v in (o.split("=") for o in format_options(fmt))}
+@@ -182,2 +246 @@
+-                           transform=tr, nodata=np.nan, compress="DEFLATE", predictor="YES", blocksize=512,
+-                           overview_resampling=rs_, bigtiff="IF_SAFER") as d:
++                           transform=tr, nodata=np.nan, blocksize=512, overview_resampling=rs_, bigtiff="IF_SAFER", **store) as d:
+@@ -219,0 +283,4 @@
++    ap.add_argument("--format", default=DEFAULT_FORMAT, choices=list(FORMATS),
++                    help=f"how bem.tif, chm.tif and slope_pct.tif are stored (default {DEFAULT_FORMAT}); used by --mosaic-only and --derived-only")
++    ap.add_argument("--check-format", action="store_true", help="only check that this machine can write --format, and stop")
++    ap.add_argument("--plan", action="store_true", help="only print this part's tiles still to make (PLAN [...]), and stop")
+@@ -220,0 +288,3 @@
++    if a.check_format:
++        print("FORMAT OK", json.dumps(check_format(a.format)), flush=True)
++        return
+@@ -224,0 +295 @@
++        a.format_info = check_format(a.format)
+@@ -233,0 +305 @@
++        a.format_info = check_format(a.format)
+@@ -248,0 +321,7 @@
++    if a.plan:
++        years: dict[str, int] = {}
++        for t in order:
++            years[str(t["year"])] = years.get(str(t["year"]), 0) + 1
++        print("PLAN", json.dumps({"part": a.part, "area_ha": round(poly.area / 1e4), "tiles": len(order), "years": years,
++                                  "band": len(band), "done": len(band) - len(todo), "left": [t["sheet"] for t in todo]}), flush=True)
++        return
+@@ -416 +495,2 @@
+-    run["mosaic"] = mosaic(order, tif_dir, poly, a.buffer_m, out)
++    run["format"] = a.format_info
++    run["mosaic"] = mosaic(order, tif_dir, poly, a.buffer_m, out, a.format)
+@@ -418 +498 @@
+-    run["derived"] = derived(out, poly)
++    run["derived"] = derived(out, poly, a.format)
+@@ -444 +524 @@
+-def derived(out: Path, poly) -> dict:
++def derived(out: Path, poly, fmt: str = DEFAULT_FORMAT) -> dict:
+@@ -492 +572,6 @@
+-    subprocess.run(["gdal_translate", "-q", str(rounded), str(out / "slope_pct.tif"), *mz.COG, "-co", "PREDICTOR=YES", "-co", "RESAMPLING=AVERAGE"], check=True)
++    cog = mz.COG[:2]
++    for flag, option in zip(mz.COG[2::2], mz.COG[3::2]):
++        if not option.startswith("COMPRESS="):
++            cog.extend((flag, option))
++    stored = [x for o in format_options(fmt) for x in ("-co", o)]
++    subprocess.run(["gdal_translate", "-q", str(rounded), str(out / "slope_pct.tif"), *cog, *stored, "-co", "RESAMPLING=AVERAGE"], check=True)
+@@ -566 +651 @@
+-    d = derived(src, poly)
++    d = derived(src, poly, a.format)
+@@ -572,0 +658 @@
++        run["derived_format"] = a.format_info
+@@ -597,0 +684 @@
++          Stored as {FORMATS[a.format]['says']}{'' if FORMATS[a.format]['lossless'] else ' (each value within ' + format(FORMATS[a.format]['max_z_error'] * 1000, 'g') + ' mm of the one computed)'}.

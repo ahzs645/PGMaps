@@ -2,10 +2,10 @@
 import { createLazPerf, type LazPerf } from 'laz-perf'
 import wasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
 import { runRestoration } from './run'
-import type { RestorationOptions } from './model'
+import type { AnalysisOptions } from './model'
 
 const scope = globalThis as unknown as DedicatedWorkerGlobalScope
-scope.onmessage = async ({ data }: MessageEvent<{ files: File[]; options: RestorationOptions }>) => {
+scope.onmessage = async ({ data }: MessageEvent<{ files: File[]; options: AnalysisOptions }>) => {
   let laz: Promise<LazPerf> | undefined
   try {
     const result = await runRestoration(

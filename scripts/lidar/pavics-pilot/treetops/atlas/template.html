@@ -1,0 +1,1157 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prince George · Tree atlas</title>
+    <style>
+      :root {
+        --ink: #173833;
+        --muted: #536e67;
+        --line: #dce5df;
+        --gr: #08664e;
+        --paper: #fff;
+        --faint: #f1f6f2;
+        --shadow: 0 2px 8px #172d2413, 0 1px 2px #203b3414;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font:
+          14px/1.42 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Arial,
+          sans-serif;
+        margin: 0;
+        background: #eef3ed;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 9px 12px;
+        font-weight: 550;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+      }
+      button:hover {
+        background: #eaf3ee;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #63aa99;
+        outline-offset: 1px;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      svg {
+        height: 18px;
+        width: 18px;
+        vertical-align: middle;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 23px;
+        letter-spacing: -0.9px;
+        font-weight: 660;
+        line-height: 1.22;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.4px;
+      }
+      small,
+      .small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .cap {
+        text-transform: uppercase;
+        letter-spacing: 1.55px;
+        font-weight: 670;
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+      .spread,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .spread {
+        justify-content: space-between;
+      }
+      .gap {
+        display: grid;
+        gap: 10px;
+      }
+      .w {
+        width: 100%;
+      }
+      #root {
+        display: grid;
+        grid-template-columns: 332px minmax(0, 1fr);
+        height: 100dvh;
+        overflow: hidden;
+      }
+      aside {
+        background: #fff;
+        z-index: 3;
+        box-shadow: 3px 0 16px #1433270a;
+        border-right: 1px solid #d4ded8;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: auto;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding: 23px 22px 19px;
+      }
+      header .cap {
+        color: var(--gr);
+        margin-bottom: 3px;
+      }
+      .brand {
+        background: #0e5143;
+        border-radius: 15px;
+        width: 47px;
+        height: 47px;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+      .brand svg {
+        width: 35px;
+        height: 35px;
+      }
+      header button {
+        margin-left: auto;
+        border: none;
+        padding: 8px;
+        color: var(--muted);
+      }
+      section {
+        margin: 0 22px;
+        padding: 17px 0;
+        border-top: 1px solid var(--line);
+      }
+      nav {
+        display: flex;
+        gap: 2px;
+        background: #edf2ee;
+        padding: 4px;
+        border-radius: 12px;
+        margin: 0 20px 19px;
+      }
+      nav button {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        padding: 9px 5px;
+        color: var(--muted);
+        font-size: 13px;
+        gap: 5px;
+      }
+      nav button[aria-pressed='true'] {
+        color: var(--gr);
+        background: #fff;
+        box-shadow: 0 1px 4px #24453724;
+      }
+      nav svg {
+        width: 16px;
+        height: 16px;
+      }
+      #summary {
+        background: #f1f6f1;
+        border: 0;
+        padding: 16px 17px;
+        border-radius: 14px;
+        margin-bottom: 16px;
+      }
+      #count {
+        font-size: 38px;
+        font-weight: 570;
+        letter-spacing: -1.55px;
+        line-height: 1.2;
+        margin: 5px 0 0;
+        color: #133e32;
+      }
+      #countName {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      #facts {
+        display: flex;
+        gap: 12px;
+        margin-top: 14px;
+      }
+      #facts > div {
+        flex: 1;
+      }
+      #facts > div + div {
+        border-left: 1px solid #cfdfd4;
+        padding-left: 17px;
+      }
+      #facts b {
+        display: block;
+        font-size: 19px;
+        line-height: 1.3;
+        letter-spacing: -0.4px;
+      }
+      #facts small {
+        font-size: 11.5px;
+      }
+      #clear {
+        background: none;
+        padding: 0;
+        border: 0;
+        font-size: 12px;
+        text-decoration: underline;
+        color: var(--gr);
+      }
+      select {
+        width: 100%;
+        padding: 9px 8px;
+        border: 1px solid #cddbd3;
+        background: #fff;
+        border-radius: 8px;
+        margin-top: 9px;
+        font-size: 13px;
+      }
+      #legend {
+        display: grid;
+        gap: 3px;
+        margin: 10px 0 0;
+      }
+      #legend .item {
+        font-size: 13px;
+        display: grid;
+        grid-template-columns: 11px 1fr auto;
+        gap: 9px;
+        align-items: center;
+        min-height: 23px;
+      }
+      #legend span:last-child {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      i.dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+      #note {
+        margin: 10px 0 0;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      #method {
+        margin-top: auto;
+        padding: 10px 22px 17px;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      #minLabel {
+        font-weight: 580;
+        font-size: 13px;
+      }
+      input[type='range'] {
+        accent-color: #07654b;
+        width: 100%;
+        margin: 11px 0 1px;
+      }
+      output {
+        font-weight: 600;
+        color: var(--gr);
+      }
+      #filterlabel {
+        display: block;
+        margin-top: 8px;
+      }
+      #sample {
+        color: #fff;
+        background: var(--gr);
+        border-color: var(--gr);
+      }
+      #sample:hover {
+        background: #114b3c;
+      }
+      #sample svg {
+        margin-left: auto;
+      }
+      #tools {
+        padding: 0;
+        margin: 0 22px 16px;
+        border: 0;
+      }
+      #tools button {
+        font-size: 13px;
+      }
+      main {
+        position: relative;
+        isolation: isolate;
+        min-width: 0;
+        min-height: 0;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      .float {
+        position: absolute;
+        background: var(--paper);
+        box-shadow: var(--shadow);
+        border-radius: 11px;
+        border: 1px solid #27403214;
+      }
+      #finder {
+        top: 17px;
+        left: 18px;
+        width: min(308px, calc(100% - 105px));
+        z-index: 3;
+      }
+      #finder .row {
+        padding: 0 13px;
+      }
+      #query {
+        background: none;
+        border: 0;
+        font-size: 14px;
+        min-width: 0;
+        flex: 1;
+        height: 43px;
+        outline: 0;
+      }
+      #finder:focus-within {
+        box-shadow:
+          0 0 0 2px #4f8f7e,
+          var(--shadow);
+      }
+      #results {
+        max-height: 44vh;
+        overflow-y: auto;
+        margin: 0 6px 6px;
+        border-top: 1px solid var(--line);
+        padding-top: 4px;
+      }
+      #results button {
+        border: 0;
+        font-size: 13px;
+        font-weight: 500;
+        text-align: left;
+        justify-content: space-between;
+        width: 100%;
+      }
+      #results button small {
+        font-size: 11px;
+      }
+      #right {
+        position: absolute;
+        top: 17px;
+        right: 17px;
+        display: grid;
+        gap: 10px;
+        justify-items: end;
+      }
+      #right .float {
+        position: static;
+      }
+      #right button {
+        border: none;
+        min-width: 42px;
+        min-height: 43px;
+        font-size: 13px;
+      }
+      #right .group button {
+        padding: 0;
+      }
+      #right .group button + button {
+        border-top: 1px solid var(--line);
+      }
+      #right button[aria-pressed='true'] {
+        background: var(--gr);
+        color: white;
+      }
+      #right .group svg {
+        width: 20px;
+        height: 20px;
+      }
+      #right .group,
+      #right .group button {
+        border-radius: 11px;
+      }
+      #hint {
+        bottom: 34px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        font-weight: 540;
+        max-width: 90%;
+        padding: 8px 13px;
+        border-radius: 30px;
+        text-align: center;
+        pointer-events: none;
+      }
+      #credit {
+        position: absolute;
+        bottom: 0;
+        right: 0;
+        color: #3e5752;
+        background: #ffffffe6;
+        padding: 3px 9px;
+        border-radius: 5px 0 0;
+        font-size: 10.5px;
+      }
+      #scale {
+        position: absolute;
+        bottom: 12px;
+        left: 15px;
+        font-size: 11px;
+        font-weight: 600;
+        background: #ffffffda;
+        border-radius: 6px;
+        padding: 4px 7px;
+        text-align: center;
+      }
+      #scale div {
+        border: 1.5px solid #294a42;
+        border-top: 0;
+        height: 5px;
+      }
+      #inspect {
+        right: 16px;
+        bottom: 32px;
+        padding: 17px;
+        width: min(300px, calc(100% - 32px));
+        z-index: 2;
+        max-height: calc(100% - 110px);
+        overflow: auto;
+      }
+      #inspect h2 {
+        font-size: 20px;
+        margin-top: 5px;
+        padding-right: 17px;
+        line-height: 1.18;
+      }
+      #inspect p {
+        margin-top: 5px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      #inspect .line {
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      #inspect b.prominent {
+        display: block;
+        font-size: 20px;
+      }
+      #inspect .spread {
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      #dismiss {
+        position: absolute;
+        top: 7px;
+        right: 8px;
+        border: 0;
+        background: none;
+        padding: 6px;
+      }
+      #tip {
+        font-size: 12px;
+        pointer-events: none;
+        padding: 7px 11px;
+        z-index: 2;
+      }
+      #tip b {
+        font-weight: 620;
+      }
+      #searchClear {
+        border: none;
+        background: transparent;
+        padding: 2px;
+      }
+      #infoBox {
+        max-width: min(92vw, 510px);
+        border: none;
+        border-radius: 18px;
+        padding: 25px;
+        color: var(--ink);
+        box-shadow: 0 10px 40px #12251e35;
+      }
+      dialog::backdrop {
+        background: #14292160;
+      }
+      dialog p {
+        margin-top: 13px;
+      }
+      dialog a {
+        color: var(--gr);
+      }
+      dialog .cap {
+        margin-top: 18px;
+      }
+      #splash {
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        z-index: 6;
+        background: #eef3ed;
+      }
+      #splash p {
+        margin-top: 8px;
+      }
+      #splash h2 {
+        font-size: 20px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-height: 780px) and (min-width: 731px) {
+        header {
+          padding: 14px 20px;
+        }
+        nav {
+          margin-bottom: 12px;
+        }
+        section {
+          padding: 12px 0;
+        }
+        #summary {
+          padding: 13px 15px;
+          margin-bottom: 10px;
+        }
+        #count {
+          font-size: 32px;
+        }
+        #facts {
+          margin-top: 9px;
+        }
+        #legend .item {
+          min-height: 20px;
+        }
+        #note {
+          margin-top: 6px;
+        }
+      }
+      @media (max-width: 730px) {
+        #root {
+          display: flex;
+          flex-direction: column-reverse;
+        }
+        main {
+          flex: 1 1 auto;
+          min-height: 45dvh;
+        }
+        aside {
+          height: 39dvh;
+          min-height: 190px;
+          border: 0;
+          border-top: 1px solid var(--line);
+          padding: 0 0 12px;
+          display: block;
+        }
+        header {
+          padding: 11px 16px 6px;
+        }
+        header .cap {
+          font-size: 10px;
+          margin: 0;
+        }
+        h1 {
+          font-size: 18px;
+        }
+        .brand {
+          width: 34px;
+          height: 34px;
+          border-radius: 10px;
+        }
+        .brand svg {
+          width: 27px;
+          height: 27px;
+        }
+        nav {
+          margin: 4px 14px 10px;
+          position: sticky;
+          top: 0;
+          z-index: 2;
+        }
+        nav button {
+          padding: 8px 5px;
+        }
+        section {
+          margin: 0 15px;
+          padding: 12px 0;
+        }
+        #summary {
+          padding: 10px 14px;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 2px 8px;
+          margin: 0 14px 9px;
+        }
+        #summary > .spread {
+          grid-column: 1/-1;
+        }
+        #count {
+          font-size: 25px;
+          margin: 0;
+        }
+        #countName {
+          font-size: 11px;
+        }
+        #facts {
+          margin: 0;
+          grid-column: 2;
+          grid-row: 2/4;
+          align-items: center;
+          gap: 6px;
+        }
+        #facts b {
+          font-size: 15px;
+          white-space: nowrap;
+        }
+        #facts > div + div {
+          padding-left: 8px;
+        }
+        #facts small {
+          font-size: 10px;
+        }
+        #tools {
+          margin: 0 15px 10px;
+        }
+        #method {
+          padding: 3px 15px;
+        }
+        #finder {
+          left: 10px;
+          top: 10px;
+          width: calc(100% - 76px);
+        }
+        #query {
+          font-size: 16px;
+        }
+        #right {
+          right: 9px;
+          top: 10px;
+        }
+        #right span {
+          display: none;
+        }
+        #hint {
+          bottom: 40px;
+          width: max-content;
+          font-size: 11px;
+        }
+        #inspect {
+          bottom: 10px;
+          right: 8px;
+          left: 8px;
+          width: auto;
+          max-height: calc(100% - 80px);
+          padding: 12px 16px;
+        }
+        #credit {
+          font-size: 9px;
+          max-width: 68%;
+        }
+        #scale {
+          bottom: 8px;
+          left: 7px;
+        }
+        #tip {
+          display: none;
+        }
+      }
+
+      #rank {
+        margin: 0 22px 13px;
+        padding: 0;
+        border: 0;
+      }
+      #rank .cap {
+        color: var(--gr);
+      }
+      #rank button {
+        text-align: left;
+        font-size: 13px;
+        padding: 10px;
+        width: 100%;
+        display: grid;
+        grid-template-columns: 18px 1fr auto;
+        gap: 6px;
+      }
+      #rank button b {
+        color: var(--gr);
+        font-size: 15px;
+      }
+      #rank button small {
+        color: var(--gr);
+      }
+      #leader,
+      #others {
+        display: grid;
+        gap: 4px;
+        margin-top: 7px;
+      }
+      #rank summary {
+        cursor: pointer;
+        font-size: 12px;
+        color: var(--gr);
+        padding: 5px 0;
+      }
+      #rankNote {
+        display: block;
+        line-height: 1.35;
+        margin-top: 3px;
+      }
+      #rankingScope {
+        font-size: 12px;
+        font-weight: 550;
+      }
+      #tools #sample {
+        color: var(--gr);
+        background: white;
+        border-color: var(--line);
+      }
+      #tools #sample:hover {
+        background: #eaf3ee;
+      }
+      #rank #leader button {
+        background: #075847;
+        color: white;
+        border-color: #075847;
+      }
+      #rank #leader button b,
+      #rank #leader button small {
+        color: inherit;
+      }
+      #rank #leader button:hover {
+        background: #10493e;
+      }
+      #source,
+      #filter {
+        margin-top: 6px;
+      }
+      #filterlabel {
+        margin: 0;
+      }
+      #rankNote:empty {
+        display: none;
+      }
+      #inspect .alert {
+        color: #8e431a;
+        font-weight: 600;
+      }
+      @media (max-width: 730px) {
+        #rank {
+          margin: 0 15px 8px;
+        }
+        #rank button,
+        select {
+          min-height: 44px;
+        }
+        #rank summary {
+          padding: 10px 0;
+        }
+        #rank button {
+          font-size: 13px;
+        }
+        #rank button b {
+          font-size: 14px;
+        }
+        #inspect {
+          max-height: 45%;
+        }
+        #tools {
+          margin-top: 12px;
+        }
+      }
+      @media (min-width: 731px) and (max-width: 1022px) {
+        #inspect {
+          max-height: 45%;
+        }
+      }
+
+      #predictionTools .row {
+        gap: 6px;
+      }
+      #predictionTools .row select {
+        min-width: 0;
+        flex: 1;
+      }
+      #predictionTools .row select:first-child {
+        flex: 1.2;
+      }
+      #predictionTools label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        font-size: 12px;
+      }
+      #predictionTools input {
+        accent-color: var(--gr);
+        margin: 0;
+      }
+      #predictionNote {
+        margin: 7px 0 2px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      #predictionCard {
+        background: #f1f6f1;
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-top: 10px;
+      }
+      #predictionCard strong {
+        display: block;
+        font-size: 16px;
+      }
+      #predictionCard .cap {
+        margin-bottom: 4px;
+      }
+      #predictionCard .scoreTrack {
+        height: 5px;
+        background: #d2e2db;
+        margin: 5px 0 9px;
+        border-radius: 5px;
+      }
+      #predictionCard .scoreTrack div {
+        height: 100%;
+        background: var(--gr);
+        border-radius: 5px;
+      }
+      #legend.predictions {
+        max-height: 245px;
+        overflow-y: auto;
+      }
+      #rank #leader button {
+        font-size: 12px;
+      }
+      #rank #leader button b {
+        white-space: nowrap;
+      }
+      #rank button span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      #rank button {
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+      }
+      @media (max-width: 730px) {
+        #predictionTools label {
+          min-height: 32px;
+        }
+        #predictionTools .row select {
+          font-size: 14px;
+        }
+        #legend.predictions {
+          max-height: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <aside>
+        <header>
+          <div class="brand">
+            <svg viewBox="0 0 40 40" style="stroke: none">
+              <path fill="#a4dcaa" d="M14 3 5 17h4L2 28h8l-4 6h16l-4-6h7l-7-11h4Z" />
+              <path d="M26 7 17 21h4l-7 12h24l-7-12h4Z" fill="#f1f7cd" />
+              <path stroke="#154b41" d="M26 21v14m0-6 4-4m-4 3-3-3" />
+            </svg>
+          </div>
+          <div>
+            <div class="cap">Prince George · BC</div>
+            <h1>Tree atlas</h1>
+          </div>
+          <button id="about" aria-label="Data sources and limitations" title="About the data" data-i="info"></button>
+        </header>
+        <nav aria-label="Map colour">
+          <button data-mode="height" data-i="ruler" aria-pressed="true">Height</button
+          ><button data-mode="species" data-i="leaf" aria-pressed="false">Species</button
+          ><button data-mode="density" data-i="grid" aria-pressed="false">Density</button>
+        </nav>
+        <section id="summary" aria-live="polite">
+          <div class="spread">
+            <span id="scope" class="cap">Citywide</span><button id="clear" hidden>Clear area</button>
+          </div>
+          <div id="count">4,872,648</div>
+          <div id="countName">LiDAR treetops</div>
+          <div id="facts"></div>
+        </section>
+        <section id="rank">
+          <div class="spread"><span class="cap">Find tallest</span><span id="rankingScope"></span></div>
+          <select aria-label="Species evidence" id="source">
+            <option value="height">All LiDAR peaks</option>
+            <option value="parks">Individual City tree records</option>
+            <option value="trial">Model trial · 1,421 linked trees</option>
+            <option value="stand">Leading species of forest stands</option>
+          </select>
+          <label id="filterlabel" hidden><select id="filter" aria-label="Filter by species or group"></select></label>
+          <div id="predictionTools" hidden>
+            <div class="row">
+              <select id="colour" aria-label="Colour predictions by">
+                <option value="group">Tree group</option>
+                <option value="confidence">Species score</option>
+                <option value="species">Best match</option>
+              </select>
+              <select id="floor" aria-label="Minimum species confidence score">
+                <option value="0">All scores</option>
+                <option value="20">Score ≥ 20</option>
+                <option value="40">Score ≥ 40</option>
+                <option value="60">Score ≥ 60</option>
+                <option value="80">Score ≥ 80</option>
+              </select>
+            </div>
+            <label><input type="checkbox" id="shortlist" />Nearby matches with stronger agreement</label>
+            <p id="predictionNote">City test · 43% label and 88% group accuracy. Forest estimates are unverified.</p>
+          </div>
+          <div id="leader" aria-live="polite"></div>
+          <small id="rankNote"></small>
+          <details id="more">
+            <summary id="otherCount">More tall trees</summary>
+            <div id="others"></div>
+          </details>
+        </section>
+        <section>
+          <div class="spread"><strong id="keyTitle">Height above ground</strong><small id="keyHint"></small></div>
+          <div id="legend"></div>
+          <p id="note"></p>
+        </section>
+        <section>
+          <div class="spread">
+            <label id="minLabel" for="min">Minimum height</label><output id="minVal" for="min">3 m</output>
+          </div>
+          <input type="range" id="min" min="3" max="60" value="3" step="1" />
+          <div class="spread small"><span>3 m</span><span>60 m</span></div>
+        </section>
+        <section id="tools" class="gap">
+          <button class="w" id="sample">Explore a park tree <span data-i="arrow"></span></button
+          ><button class="w" id="csv" data-i="download">Export visible trees</button><small id="csvnote"></small>
+        </section>
+        <div id="method">
+          2024 LiDARBC survey · 3 m detection threshold<br />Canopy peaks can miss or split real trees.
+        </div>
+      </aside>
+      <main id="stage">
+        <canvas
+          id="map"
+          aria-label="Interactive Prince George tree map. Drag to pan, scroll to zoom, or use the map buttons. Select a tree to inspect it."
+        ></canvas>
+        <div id="finder" class="float">
+          <div class="row">
+            <span data-i="search"></span
+            ><input
+              id="query"
+              autocomplete="off"
+              aria-label="Find street, park or neighbourhood"
+              placeholder="Find a street, park or area"
+            /><button id="searchClear" aria-label="Clear search" data-i="close" hidden></button>
+          </div>
+          <div id="results" hidden></div>
+        </div>
+        <div id="right">
+          <button class="float" data-i="home" id="home" title="Fit all of Prince George" aria-label="Citywide view">
+            <span>Citywide</span>
+          </button>
+          <div class="float group">
+            <button id="plus" data-i="plus" aria-label="Zoom in"></button
+            ><button id="minus" data-i="minus" aria-label="Zoom out"></button>
+          </div>
+          <button
+            class="float"
+            id="box"
+            data-i="box"
+            title="Draw a rectangle to count trees"
+            aria-label="Count trees in an area"
+            aria-pressed="false"
+          >
+            <span>Count area</span>
+          </button>
+        </div>
+        <div id="tip" class="float" hidden></div>
+        <div class="float" id="inspect" aria-live="polite" hidden>
+          <button id="dismiss" data-i="close" aria-label="Close details"></button>
+          <div id="detail"></div>
+        </div>
+        <div class="float" id="hint"></div>
+        <div id="scale"></div>
+        <div id="credit">City of Prince George · LiDARBC · B.C. VRI &amp; Freshwater Atlas</div>
+        <div class="float" id="splash">
+          <h2>Mapping Prince George</h2>
+          <p id="loadMsg">Reading 4,872,648 treetops…</p>
+        </div>
+      </main>
+    </div>
+    <dialog id="infoBox">
+      <div class="spread">
+        <h2>How to read this map</h2>
+        <button id="infoClose" data-i="close" aria-label="Close"></button>
+      </div>
+      <p>
+        <b>Treetops.</b> The 2024 LiDARBC canopy surface covers 184 sheets. The detector keeps local peaks at least 3 m
+        tall inside city limits, after excluding known buildings and selected infrastructure. Some tall returns may
+        still be structures. Close crowns can merge, and branches can produce multiple peaks. Height is an estimate
+        above local ground. Crown width is the diameter of a circle with the estimated crown area.
+      </p>
+      <p>
+        <b>Species.</b> 5,502 City inventory records include 4,072 with a common name. We paired 3,301 eligible records
+        with distinct peaks within 2.5 m. Of these, 2,434 have a name. A proximity match can link a neighbouring crown.
+        A missing match means the LiDAR height is unknown for that record. The City records and LiDAR detections
+        overlap. Do not add them.
+      </p>
+      <p>
+        <b>Find tallest.</b> Select a result to jump to its peak. A Count area rectangle limits the ranking even after
+        zooming. Without a rectangle the ranking covers the entire city. Counts above it follow the viewport or
+        rectangle. Ties use ascending crown ID. Heights above 60 m are flagged for review. Check the original point
+        cloud for towers, utility lines and buildings before calling any peak a record tree.
+      </p>
+      <p>
+        <b>Tree groups.</b> City names are grouped by recorded genus. Deciduous includes the city's broadleaved genera
+        and larches. Larches are also conifers. Names require a linked peak. Group searches exclude the 20 named links
+        without a recorded genus. City points use their inventory location. Rankings use the matched peak position.
+      </p>
+      <div id="predictionHelp" hidden>
+        <p>
+          <b>Citywide predictions.</b> Each peak has a closest match among 23 species or cultivar labels, a crabapple
+          genus group and a pooled other class. The two models used crown shape and seasonal vegetation contrast from
+          2024 Sentinel-2 imagery where available. B.C. inventory stands are shown separately. Inventory names take
+          precedence in the detail card.
+        </p>
+        <p>
+          <b>Model scores.</b> Scores from 0 to 100 express model support. They are uncalibrated. At 60 or above, 251 of
+          329 matches agreed with held-out records. The test used 2,401 linked trees, five geographic folds and 34
+          blocks. The models matched 1,031 labels and 2,116 groups. Average recall across the 25 classes was 19.6%.
+          About 89% of city peaks are over 1 km from the nearest reference. Rare species and forest trees are
+          particularly uncertain. Some native species are absent from training.
+        </p>
+        <p>
+          <b>Tree group.</b> The separate conifer model uses a minimum score of 70 for either group. Lower scores show
+          as uncertain. Broadleaf excludes deciduous conifers. Group scores can disagree with the leading name. At this
+          threshold 1,812 of 1,922 assigned groups matched City records. The other 479 had uncertain groups. The
+          reported 88% includes all records using the higher of the two scores.
+        </p>
+        <p>
+          <b>Higher-agreement matches.</b> These require a species score of at least 60, agreement with a linear model
+          and the tree group, seasonal data, a typical canopy profile, height up to 60 m and a training site within 1
+          km. This filter is for review. It cannot verify species. City training rows use out-of-block predictions.
+        </p>
+        <p class="small">
+          Contains modified Copernicus Sentinel data 2024, accessed via Earth Search. Seasonal contrast compares summer
+          NDVI with April and October.
+        </p>
+      </div>
+      <p>
+        <b>Model trial.</b> Five species were tested on 1,421 linked trees in 27 blocks, holding out each tree’s block.
+        The LiDAR model matched 1,037 reference names. Two species models and a group model agreed with an Extra Trees
+        score of at least 0.70 on 371 names, of which 338 matched. Other trial results have a group only or need review.
+        Scores are uncalibrated. These estimates cover the test trees only.
+      </p>
+      <p>
+        <b>Surrounding stands.</b> B.C. vegetation inventory polygons give a leading species for the area around
+        4,245,065 peaks. A majority of the polygons use a 2015 reference year. Stand mixtures do not identify individual
+        trees. Up to three species are shown where available.
+      </p>
+      <p>
+        <b>Counts.</b> Counts use positions in view or in your rectangle. Density uses the number of qualifying peaks in
+        each 100 × 100 m grid cell, including partial city-edge cells. The grid follows BC Albers. The map stays
+        available offline. Use the Citywide button to fit the city and clear any counting rectangle. Press + or − to
+        zoom and the arrow keys to pan.
+      </p>
+      <div class="cap">Sources</div>
+      <p class="small">
+        <a
+          target="_blank"
+          rel="noopener"
+          href="https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Parks/MapServer/0"
+          >City of Prince George</a
+        >
+        parks, streets, paths, community labels, boundary and historical building outlines. The building inventory uses
+        2009 data with a 2014 update. Province of British Columbia,
+        <a target="_blank" rel="noopener" href="https://lidar.gov.bc.ca/">LiDARBC</a>,
+        <a
+          target="_blank"
+          rel="noopener"
+          href="https://catalogue.data.gov.bc.ca/dataset/2ebb35d8-c82f-4a17-9c96-612ac3532d55"
+          >Vegetation Resources Inventory</a
+        >
+        and Freshwater Atlas, under the
+        <a
+          target="_blank"
+          rel="noopener"
+          href="https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc"
+          >Open Government Licence – British Columbia</a
+        >. Proj4js © 2014 Mike Adair and contributors, MIT. Data compiled December 2026.
+      </p>
+    </dialog>
+    <script>
+      /*__PROJ__*/
+    </script>
+    <script id="streets" type="application/octet-stream">
+      __STREETS__
+    </script>
+    <script id="trees" type="application/octet-stream">
+      __TREES__
+    </script>
+    <script id="predictions" type="application/octet-stream" data-grid="__GRID_HASH__">
+      __PREDICTIONS__
+    </script>
+    <script id="evidence" type="application/json">
+      __EVIDENCE__
+    </script>
+    <script id="trialData" type="application/json">
+      __TRIAL__
+    </script>
+    <script>
+      /*__APP__*/
+    </script>
+  </body>
+</html>

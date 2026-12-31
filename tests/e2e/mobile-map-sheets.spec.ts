@@ -83,7 +83,7 @@ test.describe('mobile map sidebars', () => {
     expect(measurements.sheetTop).toBeGreaterThanOrEqual(measurements.toolbarBottom + 7)
   })
 
-  test('mobile sheet supports keyboard snap positions and accessible touch targets', async ({ page }) => {
+  test('mobile sheet supports keyboard snap positions and an accessible panel button', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/airquality', { waitUntil: 'domcontentloaded' })
 
@@ -100,13 +100,30 @@ test.describe('mobile map sidebars', () => {
     expect(toggleBox).not.toBeNull()
     expect(toggleBox!.width).toBeGreaterThanOrEqual(44)
     expect(toggleBox!.height).toBeGreaterThanOrEqual(44)
+  })
 
-    const zoomIn = page.getByRole('button', { name: 'Zoom in' })
-    await expect(zoomIn).toBeVisible({ timeout: 30_000 })
-    const zoomBox = await zoomIn.boundingBox()
-    expect(zoomBox).not.toBeNull()
-    expect(zoomBox!.width).toBeGreaterThanOrEqual(44)
-    expect(zoomBox!.height).toBeGreaterThanOrEqual(44)
+  test.describe('with touch', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+    // A map button is drawn at 36 px in a tap area of 44 px (docs/shared-ui.md), so the area is what counts.
+    test('map buttons answer across a 44 px tap area', async ({ page }) => {
+      await page.goto('/airquality', { waitUntil: 'domcontentloaded' })
+      for (const name of ['Zoom in', 'Zoom out', 'Add to map', 'Map layers and appearance']) {
+        const button = page.getByRole('button', { name, exact: true })
+        await expect(button).toBeVisible({ timeout: 30_000 })
+        const missed = await button.evaluate((element) => {
+          const box = element.getBoundingClientRect()
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+          return [
+            [-21, 0],
+            [21, 0],
+            [0, -21],
+            [0, 21],
+          ].filter(([dx, dy]) => !element.contains(document.elementFromPoint(x + dx, y + dy)))
+        })
+        expect(missed, name).toEqual([])
+      }
+    })
   })
 
   test('mobile food map deep-linked restaurant card can be dismissed', async ({ page }) => {

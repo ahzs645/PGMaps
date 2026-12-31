@@ -271,6 +271,90 @@ describe('vertical design and station-specific widths', () => {
     expect(result.stations[5].flags).toContain('Grade exceeds 8%')
   })
 
+  it('applies the short-pitch allowance of the design standards to the grade flag', () => {
+    // 200 m road: 4 % for 80 m, a 40 m pitch at 15 %, then 4 % again. The limit is 12 %.
+    const road = alignment(200)
+    road.vertical = [
+      { id: 'a', chainage: 0, elevation: 800, curveLength: 0 },
+      { id: 'b', chainage: 80, elevation: 803.2, curveLength: 0 },
+      { id: 'c', chainage: 120, elevation: 809.2, curveLength: 0 },
+      { id: 'd', chainage: 200, elevation: 812.4, curveLength: 0 },
+    ]
+    const flagged = (result: ReturnType<typeof analyzeRoad>) =>
+      result.stations.filter((s) => s.flags.some((f) => /^Grade exceeds|^Pitch over/.test(f))).map((s) => s.chainage)
+    const pitch = (shortPitchMaxLengthM: number) => ({
+      adverseGradePercent: null,
+      loadedDirection: null,
+      shortPitchGradePercent: 18,
+      shortPitchMaxLengthM,
+      designVehicle: null,
+      designSpeedKmh: null,
+      runningSurfaceWidthM: null,
+      maxClearingWidthM: null,
+      maxCrossDrainSpacingM: null,
+    })
+    const plain = analyzeRoad(road, flat, settings)
+    expect(flagged(plain).length).toBeGreaterThan(0)
+    expect(plain.warnings.some((w) => /stations exceed the 12% grade limit\./.test(w))).toBe(true)
+    // 18 % for pitches up to 100 m covers the 40 m pitch: nothing is flagged.
+    const allowed = analyzeRoad(road, flat, settings, [], { gradeStandards: pitch(100) })
+    expect(flagged(allowed)).toEqual([])
+    expect(allowed.warnings.some((w) => /exceed the grade/.test(w))).toBe(false)
+    // The same pitch against a 20 m allowance is too long.
+    const tooLong = analyzeRoad(road, flat, settings, [], { gradeStandards: pitch(20) })
+    expect(flagged(tooLong)).toEqual(flagged(plain))
+    expect(tooLong.warnings.some((w) => /exceed the grade standard \(12%; 18% for pitches up to 20 m\)/.test(w))).toBe(
+      true,
+    )
+  })
+
+  it('measures a pitch at the road end by its own length, on a profile and on the ground', () => {
+    const allowance = (shortPitchGradePercent: number, shortPitchMaxLengthM: number) => ({
+      adverseGradePercent: null,
+      loadedDirection: null,
+      shortPitchGradePercent,
+      shortPitchMaxLengthM,
+      designVehicle: null,
+      designSpeedKmh: null,
+      runningSurfaceWidthM: null,
+      maxClearingWidthM: null,
+      maxCrossDrainSpacingM: null,
+    })
+    const flagged = (result: ReturnType<typeof analyzeRoad>) =>
+      result.stations.flatMap((s) => s.flags.filter((f) => /^Grade exceeds|^Pitch over/.test(f)))
+    // 200 m road: 4 % to 150 m, then a 50 m pitch at 16 % to the end. 12 %, 18 % for 50 m.
+    const road = alignment(200)
+    road.vertical = [
+      { id: 'a', chainage: 0, elevation: 800, curveLength: 0 },
+      { id: 'b', chainage: 150, elevation: 806, curveLength: 0 },
+      { id: 'c', chainage: 200, elevation: 814, curveLength: 0 },
+    ]
+    expect(flagged(analyzeRoad(road, flat, settings, [], { gradeStandards: allowance(18, 50) }))).toEqual([])
+    // The same pitch at the road start.
+    road.vertical = [
+      { id: 'a', chainage: 0, elevation: 800, curveLength: 0 },
+      { id: 'b', chainage: 50, elevation: 808, curveLength: 0 },
+      { id: 'c', chainage: 200, elevation: 814, curveLength: 0 },
+    ]
+    expect(flagged(analyzeRoad(road, flat, settings, [], { gradeStandards: allowance(18, 50) }))).toEqual([])
+    // One metre over the allowance is refused, and the flag gives the pitch its true length.
+    expect(flagged(analyzeRoad(road, flat, settings, [], { gradeStandards: allowance(18, 49) }))[0]).toBe(
+      'Pitch over 12% runs 50 m; the allowance is 49 m',
+    )
+    // A ground-following road: level, then 16 % over its last 60 m.
+    const ramp: TerrainSource = {
+      elevationAt: (_lng, lat) => 800 + Math.max(0, (((lat - origin[1]) * Math.PI) / 180) * 6371008.8 - 140) * 0.16,
+    }
+    const ground = alignment(200)
+    ground.vertical = []
+    const sixty = analyzeRoad(ground, ramp, settings, [], { gradeStandards: allowance(18, 60) })
+    expect(sixty.maxGradePercent).toBeCloseTo(16, 3)
+    expect(flagged(sixty)).toEqual([])
+    expect(flagged(analyzeRoad(ground, ramp, settings, [], { gradeStandards: allowance(18, 59) }))[0]).toBe(
+      'Pitch over 12% runs 60 m; the allowance is 59 m',
+    )
+  })
+
   it('has an independent vertical design with tangent-continuous parabolic curves', () => {
     const road = alignment(200)
     road.vertical = [
@@ -341,7 +425,7 @@ describe('vertical design and station-specific widths', () => {
 })
 
 describe('missing terrain and computation boundaries', () => {
-  it('keeps gaps null, excludes missing intervals, and stops cumulative mass at the first gap', () => {
+  it('keeps gaps null, excludes missing intervals, and carries the known mass balance across the gap', () => {
     const source = {
       elevationAt: (lng: number, lat: number) => {
         const p = local([lng, lat])
@@ -353,12 +437,44 @@ describe('missing terrain and computation boundaries', () => {
     expect(hole.groundElevation).toBeNull()
     expect(hole.cutAreaM2).toBeNull()
     expect(hole.cutVolumeM3).toBeNull()
-    expect(hole.massM3).toBeNull()
     expect(result.coveragePercent).toBeCloseTo(80, 5)
     expect(result.cutVolumeM3).toBeCloseTo(80 * 7, 4)
     expect(result.stations.at(-1)!.cutVolumeM3).not.toBeNull()
-    expect(result.stations.at(-1)!.massM3).toBeNull()
-    expect(result.warnings.some((w) => w.includes('covered subtotals'))).toBe(true)
+    // The two unknown intervals add nothing: the ordinate holds through them, then goes on rising.
+    const mass = (chainage: number) => nearestStation(result.stations, chainage)!.massM3
+    expect(mass(40)).toBeCloseTo(40 * 7 * settings.shrinkFactor, 4)
+    expect(hole.massM3).toBe(mass(40))
+    expect(mass(60)).toBe(mass(40))
+    expect(mass(70)).toBeCloseTo(50 * 7 * settings.shrinkFactor, 4)
+    // The end ordinate is the balance of the covered quantities, which is what the totals report.
+    expect(result.stations.at(-1)!.massM3).toBeCloseTo(result.balanceM3, 6)
+    expect(result.warnings.some((w) => w.includes('covered subtotals') && w.includes('over 20 m of road'))).toBe(true)
+  })
+
+  it('reports surfacing by interval, unknown where the section is, adding up to the road total', () => {
+    const source = {
+      elevationAt: (lng: number, lat: number) => {
+        const p = local([lng, lat])
+        return p.north > 45 && p.north < 55 ? NaN : 800
+      },
+    }
+    const surfaced = alignment(100, 799)
+    surfaced.template.surfaceDepth = 0.25
+    const result = analyzeRoad(surfaced, source, settings)
+    // 6 m wide, 0.25 m deep, 10 m long.
+    expect(nearestStation(result.stations, 30)!.surfaceVolumeM3).toBeCloseTo(15, 6)
+    expect([50, 60].map((s) => nearestStation(result.stations, s)!.surfaceVolumeM3)).toEqual([null, null])
+    expect(result.stations[0].surfaceVolumeM3).toBe(0)
+    expect(result.stations.reduce((sum, s) => sum + (s.surfaceVolumeM3 ?? 0), 0)).toBeCloseTo(result.surfaceVolumeM3, 9)
+    expect(result.surfaceVolumeM3).toBeCloseTo(120, 6)
+  })
+
+  it('starts the mass balance at zero on a road whose first section has no ground', () => {
+    const source = { elevationAt: (lng: number, lat: number) => (local([lng, lat]).north < 5 ? NaN : 800) }
+    const result = analyzeRoad(alignment(100, 799), source, settings)
+    expect(result.stations[0].complete).toBe(false)
+    expect(result.stations.slice(0, 2).map((s) => s.massM3)).toEqual([0, 0])
+    expect(result.stations.at(-1)!.massM3).toBeCloseTo(result.balanceM3, 6)
   })
 
   it('rejects a hole inside the running surface even when the centre and daylight are valid', () => {

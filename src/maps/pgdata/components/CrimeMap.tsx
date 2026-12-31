@@ -1,14 +1,17 @@
+import { crimeWeight, crimeDensity } from '../crimeData'
 import { useMemo } from 'react'
-import { MapClusterLayer, MapMarker, MapPopup, MarkerContent } from '@/components/ui/map'
+import { MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
-import { MapHeatmapLayer } from '@/components/ui/map-layers'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
+import { DensityLayer } from '@/components/map/DensityLayer'
 import { KeyValueRows } from '@/components/ui/map-panels'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { SharedMap } from '@/components/ui/persistent-map'
 import { formatDate } from '@/lib/format'
 import { getCrimeCategory, getCrimeCategoryColor, CRIME_CATEGORY_COLORS } from '../constants'
-import type { CrimeIncident, CrimeCategory } from '../types'
-import { hexToRgba } from '@/lib/color'
+import type { CrimeIncident } from '../types'
+import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
+import { formatCrimeTime } from './CrimeTable'
 
 interface CrimeMapProps {
   incidents: CrimeIncident[]
@@ -18,31 +21,19 @@ interface CrimeMapProps {
   onIncidentClear: () => void
   showCrimeLayer: boolean
   loading?: boolean
+  table: MapTableController
 }
 
-type CrimeFeatureProperties = {
-  id: number
-  crimeType: string
-  category: string
-}
-
-function formatTime(time: string): string {
-  if (!time || time === '00:00:00') return ''
-  const parts = time.split(':')
-  if (parts.length < 2) return time
-  const h = parseInt(parts[0], 10)
-  const m = parts[1]
-  const ampm = h >= 12 ? 'PM' : 'AM'
-  const hour = h % 12 || 12
-  return `${hour}:${m} ${ampm}`
-}
+const categoryColors = Object.values(CRIME_CATEGORY_COLORS)
+const describeIncident = ({ properties: incident }: { properties: CrimeIncident }) => ({
+  id: incident.id,
+  color: getCrimeCategoryColor(incident.crimeType),
+  title: incident.crimeType,
+  subtitle: [formatDate(incident.date), incident.address].filter(Boolean).join(' · '),
+})
 
 function CrimeHeatmapLayer({ incidents }: { incidents: CrimeIncident[] }) {
-  const heatmapWeight = useMemo(() => {
-    if (incidents.length === 0) return 0
-    return Math.min(0.75, Math.max(0.12, 3600 / incidents.length))
-  }, [incidents.length])
-
+  const heatmapWeight = crimeWeight(incidents.length)
   const geojson = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
       type: 'FeatureCollection',
@@ -55,27 +46,7 @@ function CrimeHeatmapLayer({ incidents }: { incidents: CrimeIncident[] }) {
     [incidents, heatmapWeight],
   )
 
-  return (
-    <MapHeatmapLayer
-      data={geojson}
-      intensityStops={[
-        [8, 0.45],
-        [12, 1],
-        [15, 1.6],
-      ]}
-      radiusStops={[
-        [8, 8],
-        [12, 18],
-        [15, 28],
-      ]}
-      opacity={[
-        [10, 0.76],
-        [14, 0.68],
-        [16, 0.45],
-      ]}
-      colorRamp="crime"
-    />
-  )
+  return <DensityLayer data={geojson} density={crimeDensity} />
 }
 
 export function CrimeMap({
@@ -86,6 +57,7 @@ export function CrimeMap({
   onIncidentClear,
   showCrimeLayer,
   loading = false,
+  table,
 }: CrimeMapProps) {
   const incidentById = useMemo(() => {
     const map = new Map<number, CrimeIncident>()
@@ -93,63 +65,39 @@ export function CrimeMap({
     return map
   }, [incidents])
 
-  const collectionsByCategory = useMemo(() => {
-    if (!showCrimeLayer) return []
-    const grouped = new Map<CrimeCategory, GeoJSON.FeatureCollection<GeoJSON.Point, CrimeFeatureProperties>>()
-
-    incidents.forEach((inc) => {
-      const category = getCrimeCategory(inc.crimeType)
-      if (!grouped.has(category)) {
-        grouped.set(category, { type: 'FeatureCollection', features: [] })
-      }
-      grouped.get(category)!.features.push({
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [inc.longitude, inc.latitude],
-        },
-        properties: {
-          id: inc.id,
-          crimeType: inc.crimeType,
-          category,
-        },
-      })
-    })
-
-    return Array.from(grouped.entries()).sort((a, b) => a[0].localeCompare(b[0]))
-  }, [incidents, showCrimeLayer])
+  const points = useMemo(
+    () =>
+      incidents.map(
+        (incident): GeoJSON.Feature<GeoJSON.Point, CrimeIncident> => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [incident.longitude, incident.latitude] },
+          properties: incident,
+        }),
+      ),
+    [incidents],
+  )
 
   useFlyToSelection(selectedIncident, { zoom: 15 })
 
   return (
     <div className="h-full w-full">
       <SharedMap loading={loading} loadingLabel="Loading crime map data">
+        <MapTableBridge table={table} />
+        <MapScaleBar position="bottom-left" className="max-md:hidden" />
+
         {/* Crime cluster layers */}
-        {showCrimeLayer &&
-          !showHeatmap &&
-          collectionsByCategory.map(([category, collection]) => {
-            const color = CRIME_CATEGORY_COLORS[category]
-            const clusterColors: [string, string, string] = [hexToRgba(color, 0.65), hexToRgba(color, 0.8), color]
-            return (
-              <MapClusterLayer<CrimeFeatureProperties>
-                key={category}
-                data={collection}
-                pointColor={color}
-                clusterColors={clusterColors}
-                clusterThresholds={[50, 200]}
-                onPointClick={(feature) => {
-                  const id = feature.properties?.id
-                  if (id == null) return
-                  const selected = incidentById.get(id)
-                  if (selectedIncident?.id === id) {
-                    onIncidentClear()
-                    return
-                  }
-                  if (selected) onIncidentClick(selected)
-                }}
-              />
-            )
-          })}
+        {showCrimeLayer && !showHeatmap && (
+          <CategoryClusterLayer
+            data={points}
+            colors={categoryColors}
+            describe={describeIncident}
+            onPointClick={(id) => {
+              const incident = incidentById.get(Number(id))
+              if (selectedIncident && String(selectedIncident.id) === id) onIncidentClear()
+              else if (incident) onIncidentClick(incident)
+            }}
+          />
+        )}
 
         {showCrimeLayer && showHeatmap && <CrimeHeatmapLayer incidents={incidents} />}
 
@@ -184,7 +132,7 @@ export function CrimeMap({
                     <div className="mt-1 text-xs text-muted-foreground">{selectedIncident.address}</div>
                     <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                       <span>{formatDate(selectedIncident.date)}</span>
-                      {formatTime(selectedIncident.time) && <span>{formatTime(selectedIncident.time)}</span>}
+                      {formatCrimeTime(selectedIncident.time) && <span>{formatCrimeTime(selectedIncident.time)}</span>}
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">{selectedIncident.community}</div>
                     <div className="mt-1.5 flex items-center gap-2">
@@ -211,10 +159,10 @@ export function CrimeMap({
 function MobileCrimeFeatureCard({ incident, onClose }: { incident: CrimeIncident; onClose: () => void }) {
   const category = getCrimeCategory(incident.crimeType)
   const categoryColor = getCrimeCategoryColor(incident.crimeType)
-  const incidentTime = formatTime(incident.time)
+  const incidentTime = formatCrimeTime(incident.time)
 
   return (
-    <MobileFeatureCard title={incident.crimeType} subtitle={incident.address} onClose={onClose}>
+    <MobileFeatureCard cardKey={incident.id} title={incident.crimeType} subtitle={incident.address} onClose={onClose}>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span>{formatDate(incident.date)}</span>
         {incidentTime ? <span>{incidentTime}</span> : null}

@@ -1,6 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
-import type { StudyAreaLevelOption, StudyAreaSourceOption } from '@/lib/studyArea'
+import {
+  levelRelation,
+  type BoundarySource,
+  type StudyAreaLevelOption,
+  type StudyAreaSourceOption,
+} from '@/lib/studyArea'
 import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { SearchInput } from '@/components/ui/map-panels'
@@ -183,7 +188,7 @@ export function StudyAreaPickerRows<TSource extends string, TLevel extends strin
                           )}
                         >
                           <span className="min-w-0 flex-1 truncate font-medium">{level.label}</span>
-                          {levelIndex === 0 && (
+                          {levelIndex === 0 && levelRelation(option.value as BoundarySource) === 'nested' && (
                             <span className="shrink-0 rounded border bg-background px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wide text-muted-foreground">
                               Top
                             </span>
@@ -274,10 +279,7 @@ export function StudyAreaSourcePickerDialog<TSource extends string, TLevel exten
           />
         </div>
 
-        <div
-          data-testid="study-area-picker-scroll"
-          className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] p-3"
-        >
+        <div data-testid="study-area-picker-scroll" className="min-h-0 flex-1 overflow-y-auto p-3">
           <StudyAreaPickerRows {...rowProps} pickerQuery={pickerQuery} />
         </div>
 
@@ -333,10 +335,7 @@ export function StudyAreaSourcePickerPanel<TSource extends string, TLevel extend
         />
       </div>
 
-      <div
-        data-testid="study-area-picker-scroll"
-        className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] p-3"
-      >
+      <div data-testid="study-area-picker-scroll" className="min-h-0 flex-1 overflow-y-auto p-3">
         <StudyAreaPickerRows {...rowProps} pickerQuery={pickerQuery} />
       </div>
 

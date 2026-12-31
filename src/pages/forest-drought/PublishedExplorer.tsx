@@ -1,13 +1,16 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { CartesianChart } from '@/components/CartesianChart'
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
+import { useId, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Download, Link2, RefreshCw } from 'lucide-react'
 
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
-import { FormField, NativeSelect, SelectField } from '@/components/ui/form-field'
+import { TableFrame } from '@/components/ui/table-frame'
+import { FormField, StyledSelect, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
@@ -20,22 +23,20 @@ import {
   TREE_SPECIES,
   exportPublishedCsv,
   filterPublishedRows,
-  parsePublishedCsv,
   publishedSeries,
-  type PublishedDataset,
   type PublishedPeriod,
   type RiskCode,
   type SoilMoistureRegime,
   type SpeciesCode,
 } from '@/features/forest-drought/published'
+import { publishedCsvUrl } from '@/features/forest-drought/publishedLoader'
+import { usePublishedDataset } from './state/web'
 import { parsePublishedSelection } from './query'
 
 const RISK_TONES: Record<RiskCode, BadgeTone> = { L: 'success', M: 'warning', H: 'orange', VH: 'danger' }
 const riskLabel = (code: RiskCode) => RISK_LEVELS.find((item) => item.code === code)?.label ?? code
 const assetPath = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`
-// Include the scientific source revision in the service worker's cache key.
-// An older cached CSV must not shadow a newly pinned dataset on first load.
-const publishedCsvUrl = `${assetPath(PUBLISHED_SOURCE.csvPath)}?v=${PUBLISHED_SOURCE.sha256}`
+const publishedUrl = publishedCsvUrl()
 
 function RiskBadge({ risk }: { risk: RiskCode }) {
   return (
@@ -49,9 +50,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
   const { search: querySearch } = useLocation()
   const initialSelection = parsePublishedSelection(querySearch)
   const requestedBgc = initialSelection.bgc
-  const [dataset, setDataset] = useState<PublishedDataset | null>(null)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
+  const { dataset, error, retry } = usePublishedDataset()
   const [search, setSearch] = useState('')
   const [chosenBgc, setBgc] = useState<string | null>(null)
   const bgc = chosenBgc ?? (dataset?.bgcUnits.includes(requestedBgc) ? requestedBgc : '')
@@ -59,52 +58,6 @@ export function PublishedExplorer({ active }: { active: boolean }) {
   const [period, setPeriod] = useState<PublishedPeriod | ''>(initialSelection.period)
   const [species, setSpecies] = useState<SpeciesCode | 'all'>('all')
   const bgcId = useId()
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const timeout = window.setTimeout(
-      () =>
-        controller.abort(
-          new Error('Published data took longer than 30 seconds to load. Check your connection and retry.'),
-        ),
-      30_000,
-    )
-    let alive = true
-    void fetch(publishedCsvUrl, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`Published data could not load (HTTP ${response.status}).`)
-        if (!globalThis.crypto?.subtle)
-          throw new Error('Checking the published data requires a secure browser context. Use HTTPS or localhost.')
-        const bytes = await response.arrayBuffer()
-        const digest = await crypto.subtle.digest('SHA-256', bytes)
-        const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('')
-        if (hash !== PUBLISHED_SOURCE.sha256) {
-          // The service worker caches any 200 response for this URL. Drop a corrupt copy so the
-          // retry fetches the network instead of waiting for background revalidation.
-          await globalThis.caches
-            ?.open('pgmaps-data-v1')
-            .then((cache) => cache.delete(publishedCsvUrl))
-            .catch(() => undefined)
-          throw new Error(
-            'The published table does not match its pinned source checksum. Results have been withheld; reload or report this data-version mismatch.',
-          )
-        }
-        const parsed = parsePublishedCsv(new TextDecoder().decode(bytes))
-        if (alive) {
-          setDataset(parsed)
-          setError('')
-        }
-      })
-      .catch((cause: unknown) => {
-        if (alive) setError(cause instanceof Error ? cause.message : 'Published data could not load.')
-      })
-      .finally(() => window.clearTimeout(timeout))
-    return () => {
-      alive = false
-      controller.abort()
-      window.clearTimeout(timeout)
-    }
-  }, [attempt])
 
   const matchingBgc = useMemo(
     () => dataset?.bgcUnits.filter((unit) => unit.toLowerCase().includes(search.trim().toLowerCase())) ?? [],
@@ -141,15 +94,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
       {error && (
         <InlineAlert tone="error" title="Published estimates unavailable">
           <p>{error}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-2"
-            onClick={() => {
-              setError('')
-              setAttempt((value) => value + 1)
-            }}
-          >
+          <Button variant="outline" size="sm" className="mt-2" onClick={retry}>
             <RefreshCw aria-hidden="true" /> Retry data load
           </Button>
         </InlineAlert>
@@ -170,7 +115,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
             <section
               aria-labelledby="drought-selection-title"
-              className="min-w-0 space-y-5 self-start rounded-xl border bg-background p-4 sm:p-5"
+              className="min-w-0 space-y-5 self-start rounded-lg border bg-background p-4 sm:p-5"
             >
               <div>
                 <h2 id="drought-selection-title" className="text-base font-semibold">
@@ -194,7 +139,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                 label="BGC unit (BEC v11)"
                 description={`${matchingBgc.length} matching units. Search does not change a selected unit.`}
               >
-                <NativeSelect value={bgc} onChange={(event) => setBgc(event.target.value)}>
+                <StyledSelect value={bgc} onChange={(event) => setBgc(event.target.value)}>
                   <option value="">Select a BGC unit…</option>
                   {bgc && !matchingBgc.includes(bgc) && <option value={bgc}>{bgc} (selected)</option>}
                   {matchingBgc.map((unit) => (
@@ -202,7 +147,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                       {unit}
                     </option>
                   ))}
-                </NativeSelect>
+                </StyledSelect>
               </FormField>
               <SelectField
                 label="Soil moisture regime"
@@ -250,7 +195,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   <Download aria-hidden="true" /> Download selected site CSV
                 </Button>
                 <Button variant="ghost" size="sm" asChild className="w-full">
-                  <a href={publishedCsvUrl} download="fordrat-published-original.csv">
+                  <a href={publishedUrl} download="fordrat-published-original.csv">
                     Original published CSV
                   </a>
                 </Button>
@@ -266,7 +211,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
 
             <div className="min-w-0 space-y-5">
               {!current ? (
-                <section className="flex min-h-64 flex-col justify-center rounded-xl border border-dashed bg-background/60 p-6 text-center">
+                <section className="flex min-h-64 flex-col justify-center rounded-lg border border-dashed bg-background/60 p-6 text-center">
                   <h2 className="text-lg font-semibold">
                     {period === '' ? 'Choose a published climate period' : 'Choose a BGC unit and soil regime'}
                   </h2>
@@ -288,7 +233,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
               ) : (
                 <>
                   <section
-                    className="rounded-xl border bg-background p-4 sm:p-5"
+                    className="rounded-lg border bg-background p-4 sm:p-5"
                     aria-labelledby="drought-results-title"
                   >
                     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -322,7 +267,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   </section>
 
                   <section
-                    className="rounded-xl border bg-background p-4 sm:p-5"
+                    className="rounded-lg border bg-background p-4 sm:p-5"
                     aria-labelledby="drought-period-chart-title"
                   >
                     <h3 id="drought-period-chart-title" className="font-semibold">
@@ -333,50 +278,40 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                       observations.
                     </p>
                     {active && (
-                      <div
-                        className="h-60 w-full min-w-0"
-                        role="img"
-                        aria-label="Bar chart of published AET/PET across six periods; exact values are in the comparison table below."
-                      >
-                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                          <BarChart data={chartData} margin={{ top: 8, right: 4, bottom: 16, left: -20 }}>
-                            <CartesianGrid
-                              strokeDasharray="3 3"
-                              vertical={false}
-                              stroke="currentColor"
-                              opacity={0.12}
-                            />
-                            <XAxis
-                              dataKey="period"
-                              tick={{ fontSize: 10, fill: 'currentColor' }}
-                              interval={0}
-                              angle={-20}
-                              height={42}
-                            />
-                            <YAxis
+                      <>
+                        <FigureMenu
+                          build={() =>
+                            plots.bars(
+                              bgc + ' · SMR ' + smr,
+                              'AET/PET',
+                              chartData.map((d) => d.period),
+                              [{ name: 'AET/PET', color: '#047857', values: chartData.map((d) => d.value) }],
+                            )
+                          }
+                        >
+                          <div className="h-60 w-full min-w-0">
+                            <CartesianChart
+                              label="Bar chart of published AET/PET across six periods; exact values are in the comparison table below."
+                              labels={chartData.map((p) => p.period)}
+                              angle={35}
                               domain={[0, 1]}
-                              tick={{ fontSize: 11, fill: 'currentColor' }}
                               ticks={[0, 0.25, 0.5, 0.75, 1]}
+                              series={[
+                                {
+                                  id: 'ratio',
+                                  label: 'AET/PET',
+                                  kind: 'bar',
+                                  color: '#047857',
+                                  values: chartData.map((p) => p.value),
+                                  colors: chartData.map((item, index) =>
+                                    item.period === period ? '#047857' : index < 3 ? '#94a3b8' : '#a78bfa',
+                                  ),
+                                },
+                              ]}
                             />
-                            <Tooltip
-                              formatter={(value) => [String(Number(value)), 'AET/PET']}
-                              contentStyle={{
-                                background: 'hsl(var(--background))',
-                                color: 'hsl(var(--foreground))',
-                                borderRadius: 8,
-                              }}
-                            />
-                            <Bar dataKey="value" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                              {chartData.map((item, index) => (
-                                <Cell
-                                  key={item.period}
-                                  fill={item.period === period ? '#047857' : index < 3 ? '#94a3b8' : '#a78bfa'}
-                                />
-                              ))}
-                            </Bar>
-                          </BarChart>
-                        </ResponsiveContainer>
-                      </div>
+                          </div>
+                        </FigureMenu>
+                      </>
                     )}
                   </section>
                 </>
@@ -386,7 +321,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
 
           {current && (
             <section
-              className="min-w-0 overflow-hidden rounded-xl border bg-background"
+              className="min-w-0 overflow-hidden rounded-lg border bg-background"
               aria-labelledby="drought-species-title"
             >
               <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
@@ -405,11 +340,10 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   ))}
                 </div>
               </div>
-              <div
-                className="overflow-x-auto pb-1"
-                tabIndex={0}
-                role="region"
-                aria-label="Species and period comparison table; scroll horizontally for all periods"
+              <TableFrame
+                bordered={false}
+                className="pb-1"
+                label="Species and period comparison table; scroll horizontally for all periods"
               >
                 <EngineeringTable className="text-xs [&_td]:py-3">
                   <caption className="sr-only">
@@ -417,7 +351,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   </caption>
                   <thead>
                     <tr>
-                      <ColumnHeader label="Species" className="sticky left-0 z-10 text-left" />
+                      <ColumnHeader label="Species" className="sticky left-0 z-20 text-left" />
                       {PUBLISHED_PERIODS.map((item) => (
                         <ColumnHeader
                           key={item.id}
@@ -434,7 +368,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   </thead>
                   <tbody>
                     <tr>
-                      <th scope="row" className="sticky left-0 z-10 border-b bg-background px-2 py-3 text-left">
+                      <th scope="row" className="sticky left-0 z-[1] border-b bg-background px-2 py-3 text-left">
                         AET / PET
                       </th>
                       {series.map((row) => (
@@ -447,10 +381,10 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                       <tr key={tree.code}>
                         <th
                           scope="row"
-                          className="sticky left-0 z-10 border-b bg-background px-2 py-3 text-left font-medium"
+                          className="sticky left-0 z-[1] border-b bg-background px-2 py-3 text-left font-medium"
                         >
                           <span className="block">{tree.code}</span>
-                          <span className="block text-[11px] font-normal text-muted-foreground">{tree.name}</span>
+                          <span className="block text-2xs font-normal text-muted-foreground">{tree.name}</span>
                         </th>
                         {series.map((row) => (
                           <td key={row.period}>
@@ -461,7 +395,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                     ))}
                   </tbody>
                 </EngineeringTable>
-              </div>
+              </TableFrame>
               <p className="px-4 py-3 text-xs text-muted-foreground">
                 Download includes all ten species and original numeric precision, regardless of the species filter.
               </p>
@@ -469,7 +403,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
           )}
 
           {current && (
-            <section className="rounded-xl border bg-background p-4 sm:p-5" aria-labelledby="drought-soils-title">
+            <section className="rounded-lg border bg-background p-4 sm:p-5" aria-labelledby="drought-soils-title">
               <h2 id="drought-soils-title" className="text-base font-semibold">
                 Compare soil assumptions
               </h2>
@@ -493,7 +427,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
       )}
 
       <section
-        className="space-y-3 rounded-xl border bg-muted/20 p-4 text-xs leading-5 text-muted-foreground sm:p-5"
+        className="space-y-3 rounded-lg border bg-muted/20 p-4 text-xs leading-5 text-muted-foreground sm:p-5"
         aria-labelledby="published-source-title"
       >
         <h2 id="published-source-title" className="text-sm font-semibold text-foreground">

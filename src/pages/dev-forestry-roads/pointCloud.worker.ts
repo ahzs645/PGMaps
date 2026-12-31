@@ -13,6 +13,16 @@ import type { GroundGrid } from './lasSurface'
 import type { Breakline } from './tinSurface'
 import type { PointPreservation, TerrainPreparationRecord } from './terrainPreparation'
 import {
+  addVegetationCloud,
+  finishVegetationEvidence,
+  vegetationAccumulator,
+  vegetationBuffers,
+  type VegetationEvidenceOutcome,
+} from './vegetationEvidence'
+import { readPointCloudHeader } from '@/lib/lidar/lasHeader'
+import { cropFootprint, type CropFootprint, type PointCloudCrop } from './pointCloudCrop'
+import { cropRegionTest } from '@/lib/lidar/cropRegion'
+import {
   classifyGround,
   groundSummary,
   readPointCloud,
@@ -33,12 +43,26 @@ export interface PointCloudWorkerRequest {
   classify: boolean | 'auto'
   maxPoints?: number
   preserve?: PointPreservation
+  /** The CRS of a cloud that carries none, as the person stated it. A CRS a file states always wins. */
+  assumedEpsg?: number
   /** Grid the ground points here too, so only the grid crosses back to the page. */
   surface?: SurfaceRequest
   /** Post `crs` once the cloud is read and wait for a `breaklines` reply (see above). */
   askBreaklines?: boolean
   method?: GroundMethod
   params?: ClassifyGroundOptions['params']
+  /**
+   * Aggregate the unthinned returns into vegetation evidence for road finding
+   * (`vegetationEvidence.ts`) before the cloud is thinned. Only the grids come back.
+   */
+  vegetation?: boolean
+  /**
+   * Keep only the points in this area (`pointCloudCrop.ts`), dropped before thinning. Every file is
+   * decoded whole unless the page already read it cropped (`largeLaz*.ts`); vegetation evidence sees
+   * every return the worker is given. A `crop` message reports what
+   * was kept before the ground filter and the surface run.
+   */
+  crop?: PointCloudCrop
 }
 
 export interface SurfaceRequest {
@@ -71,11 +95,27 @@ export type PointCloudWorkerResponse =
   | { type: 'progress'; stage: PointCloudWorkerStage; done: number; total: number }
   /** The cloud's CRS: the header's, or for a LAZ without header keys, whitebox's `lidar_info`. */
   | { type: 'crs'; epsg: number | null; verticalEpsg: number | null }
+  /** With `crop`: what it kept, sent once every file is read and before classification and gridding. */
+  | {
+      type: 'crop'
+      total: number
+      inside: number
+      margin: number
+      kept: number
+      /** Points that go on to the surface: `kept` thinned to the point budget. */
+      points: number
+      /** Cells holding a kept point, margin included; in the cloud's CRS. */
+      footprint: CropFootprint
+      /** Cells holding a point inside the crop itself. */
+      insideFootprint: CropFootprint
+    }
   | {
       type: 'done'
       /** Without its point arrays when a surface was requested. */
       cloud: PointCloud
       surface?: SurfaceResult
+      /** With `vegetation`: the evidence grids, or why there are none. */
+      vegetation?: VegetationEvidenceOutcome
       summary: GroundSummary
       classifiedBy: GroundMethod | null
       timings: { readMs: number; classifyMs: number; gridMs: number }
@@ -98,24 +138,71 @@ async function run({
   classify,
   maxPoints,
   preserve,
+  assumedEpsg,
   method = 'ground_point_filter',
   params,
   surface: requested,
   askBreaklines,
+  vegetation,
+  crop,
 }: PointCloudWorkerRequest) {
   const post = (message: PointCloudWorkerResponse, transfer: Transferable[] = []) =>
     scope.postMessage(message, transfer)
   try {
     post({ type: 'progress', stage: 'reading', done: 0, total: 1 })
     let started = performance.now()
-    let cloud = await readPointCloud(new Uint8Array(bytes), { maxPoints, preserve })
+    // One evidence grid over every file's stated extent, fed each file before it is thinned.
+    let evidence: ReturnType<typeof vegetationAccumulator> | null = null
+    if (vegetation) {
+      const headers = [bytes, ...(additionalBytes ?? [])].map((b) => readPointCloudHeader(new Uint8Array(b)))
+      evidence = vegetationAccumulator([
+        Math.min(...headers.map((h) => h.min[0])),
+        Math.min(...headers.map((h) => h.min[1])),
+        Math.max(...headers.map((h) => h.max[0])),
+        Math.max(...headers.map((h) => h.max[1])),
+      ])
+    }
+    const accumulator = evidence && !('refused' in evidence) ? evidence : null
+    // Read after decoding, so a LAZ whose CRS only whitebox finds keeps it over the stated one.
+    const read = async (source: ArrayBuffer) =>
+      assumeCrs(
+        await readPointCloud(new Uint8Array(source), {
+          maxPoints,
+          preserve,
+          withIntensity: !!accumulator,
+          beforeThin: accumulator ? (full) => addVegetationCloud(accumulator, full) : undefined,
+          ...(crop ? { crop } : {}),
+        }),
+        assumedEpsg,
+      )
+    let cloud = await read(bytes)
     if (additionalBytes?.length) {
       const clouds = [cloud]
-      for (const source of additionalBytes)
-        clouds.push(await readPointCloud(new Uint8Array(source), { maxPoints, preserve }))
+      for (const source of additionalBytes) clouds.push(await read(source))
       cloud = mergePointClouds(clouds, maxPoints, preserve)
     }
     const readMs = performance.now() - started
+    if (crop && cloud.crop) {
+      if (!cloud.count)
+        throw Error(
+          `None of the ${cloud.crop.total.toLocaleString('en-CA')} points read lies inside the crop. Check the area against the tile, or widen it.`,
+        )
+      const inside = cropRegionTest(crop)
+      const ix: number[] = [],
+        iy: number[] = []
+      for (let i = 0; i < cloud.count; i++)
+        if (inside(cloud.x[i], cloud.y[i])) {
+          ix.push(cloud.x[i])
+          iy.push(cloud.y[i])
+        }
+      post({
+        type: 'crop',
+        ...cloud.crop,
+        points: cloud.count,
+        footprint: cropFootprint(cloud.x, cloud.y),
+        insideFootprint: cropFootprint(ix, iy),
+      })
+    }
     let request = requested
     if (askBreaklines) {
       const replied = new Promise<Breakline[]>((resolve) => (answerBreaklines = resolve))
@@ -143,6 +230,13 @@ async function run({
       gridMs = performance.now() - started
     }
     const summary = groundSummary(cloud)
+    const vegetationResult: VegetationEvidenceOutcome | undefined = !evidence
+      ? undefined
+      : accumulator
+        ? finishVegetationEvidence(accumulator)
+        : (evidence as { refused: string })
+    const vegetationTransfer =
+      vegetationResult && 'evidence' in vegetationResult ? vegetationBuffers(vegetationResult.evidence) : []
     const empty = {
       x: new Float64Array(),
       y: new Float64Array(),
@@ -155,15 +249,21 @@ async function run({
         type: 'done',
         cloud: result,
         surface,
+        ...(vegetationResult ? { vegetation: vegetationResult } : {}),
         summary,
         classifiedBy: classifying ? method : null,
         timings: { readMs, classifyMs, gridMs },
       },
-      [result.x.buffer, result.y.buffer, result.z.buffer, result.classification.buffer],
+      [result.x.buffer, result.y.buffer, result.z.buffer, result.classification.buffer, ...vegetationTransfer],
     )
   } catch (error) {
     post({ type: 'error', message: error instanceof Error ? error.message : String(error) })
   }
+}
+
+/** A cloud that carries no CRS takes the stated one; a cloud that carries a CRS is left as it is. */
+export function assumeCrs(cloud: PointCloud, assumedEpsg: number | undefined): PointCloud {
+  return cloud.epsg === null && assumedEpsg ? { ...cloud, epsg: assumedEpsg } : cloud
 }
 
 /**

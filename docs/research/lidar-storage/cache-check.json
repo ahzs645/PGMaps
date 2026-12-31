@@ -1,0 +1,215 @@
+{
+  "note": "Saved seven core labels with all rows marked as core and one synthetic vote per row, no halo. Three runs.",
+  "cases": [
+    {
+      "chunk": "0-28",
+      "method": "sat",
+      "rows": 660,
+      "npz": {
+        "bytes": 2296,
+        "write_ms": 0.938331002544146,
+        "read_ms": 0.6414820018108003
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 1149,
+        "write_ms": 0.49187400145456195,
+        "read_ms": 0.4939579957863316
+      }
+    },
+    {
+      "chunk": "0-28",
+      "method": "forainet",
+      "rows": 660,
+      "npz": {
+        "bytes": 2277,
+        "write_ms": 0.6494140034192242,
+        "read_ms": 0.406544997531455
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 1100,
+        "write_ms": 0.4575929997372441,
+        "read_ms": 0.4960309961461462
+      }
+    },
+    {
+      "chunk": "1-19",
+      "method": "sat",
+      "rows": 157614,
+      "npz": {
+        "bytes": 259411,
+        "write_ms": 64.15938900317997,
+        "read_ms": 4.814751002413686
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 62774,
+        "write_ms": 5.385885997384321,
+        "read_ms": 3.126463998341933
+      }
+    },
+    {
+      "chunk": "1-19",
+      "method": "forainet",
+      "rows": 157614,
+      "npz": {
+        "bytes": 271179,
+        "write_ms": 69.4612369989045,
+        "read_ms": 4.61711100069806
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 78172,
+        "write_ms": 4.075961995113175,
+        "read_ms": 3.421922003326472
+      }
+    },
+    {
+      "chunk": "11-11",
+      "method": "sat",
+      "rows": 53955,
+      "npz": {
+        "bytes": 85796,
+        "write_ms": 22.400458001357038,
+        "read_ms": 2.0012599998153746
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 15843,
+        "write_ms": 1.2048650023643859,
+        "read_ms": 1.085823998437263
+      }
+    },
+    {
+      "chunk": "11-11",
+      "method": "forainet",
+      "rows": 53955,
+      "npz": {
+        "bytes": 86361,
+        "write_ms": 24.3350279997685,
+        "read_ms": 2.1961449965601787
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 16006,
+        "write_ms": 1.220537997141946,
+        "read_ms": 1.1102410062449053
+      }
+    },
+    {
+      "chunk": "13-21",
+      "method": "sat",
+      "rows": 90324,
+      "npz": {
+        "bytes": 148686,
+        "write_ms": 39.08761600177968,
+        "read_ms": 2.887262002332136
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 36858,
+        "write_ms": 1.6033780048019253,
+        "read_ms": 1.652621998800896
+      }
+    },
+    {
+      "chunk": "13-21",
+      "method": "forainet",
+      "rows": 90324,
+      "npz": {
+        "bytes": 148597,
+        "write_ms": 38.809785997727886,
+        "read_ms": 3.0594320051022805
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 36057,
+        "write_ms": 1.6561969969188794,
+        "read_ms": 1.588494997122325
+      }
+    },
+    {
+      "chunk": "14-6",
+      "method": "sat",
+      "rows": 56064,
+      "npz": {
+        "bytes": 88512,
+        "write_ms": 20.348751997516956,
+        "read_ms": 1.9450050021987408
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 15811,
+        "write_ms": 1.1376729962648824,
+        "read_ms": 1.1122240030090325
+      }
+    },
+    {
+      "chunk": "14-6",
+      "method": "forainet",
+      "rows": 56064,
+      "npz": {
+        "bytes": 89969,
+        "write_ms": 20.68316900113132,
+        "read_ms": 2.159179995942395
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 17571,
+        "write_ms": 1.1461049944045953,
+        "read_ms": 1.0763999962364323
+      }
+    },
+    {
+      "chunk": "4-12",
+      "method": "sat",
+      "rows": 135145,
+      "npz": {
+        "bytes": 224999,
+        "write_ms": 54.51113899471238,
+        "read_ms": 3.80017399584176
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 57320,
+        "write_ms": 2.4545760024921037,
+        "read_ms": 2.243076996819582
+      }
+    },
+    {
+      "chunk": "4-12",
+      "method": "forainet",
+      "rows": 135145,
+      "npz": {
+        "bytes": 235366,
+        "write_ms": 58.098982997762505,
+        "read_ms": 4.1896129987435415
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 72141,
+        "write_ms": 2.6858069977606647,
+        "read_ms": 2.308795999852009
+      }
+    },
+    {
+      "chunk": "7-25",
+      "method": "sat",
+      "rows": 113727,
+      "npz": {
+        "bytes": 188594,
+        "write_ms": 43.43231500388356,
+        "read_ms": 3.8845719973323867
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 48840,
+        "write_ms": 2.4994049963424914,
+        "read_ms": 2.5619189982535318
+      }
+    },
+    {
+      "chunk": "7-25",
+      "method": "forainet",
+      "rows": 113727,
+      "npz": {
+        "bytes": 193093,
+        "write_ms": 48.60995399940293,
+        "read_ms": 3.3295120010734536
+      },
+      "delta-npz-zstd-v1": {
+        "bytes": 53801,
+        "write_ms": 2.1872920042369515,
+        "read_ms": 1.9795580010395497
+      }
+    }
+  ]
+}

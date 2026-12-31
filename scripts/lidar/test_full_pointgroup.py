@@ -4,10 +4,17 @@ import hashlib
 import json
 import tempfile
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 
 import numpy as np
-from merge_full_pointgroup import Components, merge, stitch_tile
+from merge_full_pointgroup import (
+    Components,
+    merge,
+    stitch_tile,
+    map_owner_labels,
+    label_counts,
+)
 from pointgroup_full_runtime import centres_for_core, merge_window
 
 
@@ -45,6 +52,33 @@ class FullPointGroupTests(unittest.TestCase):
         self.assertEqual(components.root(a), components.root(b))
         self.assertEqual(mapping[2], components.root(a))
         self.assertEqual(len(np.unique(components.resolve(values))), 1)
+
+    def test_sparse_ids_and_threshold_are_exact(self):
+        components = Components()
+        a = components.add()
+        previous = np.array([a] * 3 + [-1] * 8, dtype=np.int32)
+        labels = np.array([2000000000] * 10 + [0], dtype=np.int32)
+        mapping, halo = stitch_tile(components, previous, labels)
+        # 3 / 10 exactly must not join. The first three previous rows survive in the halo.
+        self.assertEqual(mapping, {0: 1, 2000000000: 2})
+        np.testing.assert_array_equal(halo, [a] * 3 + [2] * 7 + [1])
+        np.testing.assert_array_equal(
+            map_owner_labels(np.array([-1, 2000000000, 0]), mapping), [-1, 2, 1]
+        )
+        np.testing.assert_array_equal(previous, [a] * 3 + [-1] * 8)
+        mapping, halo = stitch_tile(components, previous, np.full(11, -1))
+        self.assertEqual(mapping, {})
+        np.testing.assert_array_equal(halo, previous)
+        np.testing.assert_array_equal(
+            map_owner_labels(np.full(11, -1), mapping), np.full(11, -1)
+        )
+
+    def test_counts_reconstruct_dense_and_sparse_labels(self):
+        for values in ([], [2000000010, 2000000011, 2000000010], [0, 2000000000, 0, 7]):
+            arr = np.array(values, dtype=np.int32)
+            ids, index, counts = label_counts(arr)
+            np.testing.assert_array_equal(ids[index], arr)
+            np.testing.assert_array_equal(counts, np.unique(arr, return_counts=True)[1])
 
     def write_fixture(self, root, duplicate_owner=False):
         inputs = root / "input"
@@ -121,6 +155,92 @@ class FullPointGroupTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "multiple core owners"):
                 merge(inputs, run)
             self.assertFalse((run / "merged/summary.json").exists())
+
+    @unittest.skipUnless(find_spec("zstandard"), "Zstd checkpoint integration")
+    def test_zstd_worker_resume_and_mixed_format_merge(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import torch
+        from prepare_full_tile import DTYPE, atomic_json
+        from run_full_pointgroup import run
+        from pointgroup_cache import read_tile
+        from full_tile_cuda import collect
+
+        class FixtureModel:
+            classes = 2
+
+            def subsample(self, local, seed):
+                return SimpleNamespace(
+                    pos=torch.from_numpy(local), origin_id=torch.arange(len(local))
+                )
+
+            def predict(self, xyz, ids, seed):
+                return (
+                    ids.numpy(),
+                    np.tile([0.0, 1.0], (len(ids), 1)),
+                    np.zeros(len(ids), dtype=np.int32),
+                    1,
+                )
+
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "pointgroup_full_runtime.PointGroup", return_value=FixtureModel()
+        ):
+            root = Path(tmp)
+            weights = root / "fixture"
+            weights.write_bytes(b"weights")
+            tiles = []
+            for i, x in enumerate([49, 51]):
+                file = f"tile-{i}-0.bin"
+                np.array([(x, 10, 3, i)], dtype=DTYPE).tofile(root / file)
+                tiles.append(dict(file=file, x=i, y=0, returns=1))
+            atomic_json(
+                root / "manifest.json",
+                dict(
+                    source_sha256="src",
+                    point_count=2,
+                    tile_size_m=50,
+                    origin_xy=[0, 0],
+                    scales=[1, 1, 1],
+                    offsets=[0, 0, 0],
+                    tiles=tiles,
+                ),
+            )
+            workers = []
+            for i, codec in enumerate(["zstd", "npz"]):
+                args = SimpleNamespace(
+                    input=root,
+                    output=root / codec,
+                    weights=weights,
+                    model="sat",
+                    device="cpu",
+                    threads=1,
+                    repo=root,
+                    only=None,
+                    cache=codec,
+                )
+                key = f"{i}-0"
+                run(args, verified_revision="test", owned={key})
+                with patch.object(
+                    FixtureModel,
+                    "predict",
+                    side_effect=AssertionError("resumed tile was recomputed"),
+                ):
+                    run(args, verified_revision="test", owned={key})
+                arrays = read_tile(args.output / f"tile-{key}.json")
+                self.assertEqual(len(arrays["core"]), 2)
+                self.assertEqual(arrays["core"].sum(), 1)
+                self.assertTrue((arrays["predictions_per_return"] > 0).all())
+                workers.append(args.output)
+            target = root / "collected"
+            collect(root, workers, target)
+            self.assertTrue((target / "tile-0-0.npz.zst").exists())
+            merge(root, target)
+            np.testing.assert_array_equal(
+                np.load(target / "merged/instance.npy"), [0, 0]
+            )
+            np.testing.assert_array_equal(
+                np.load(target / "merged/semantic.npy"), [1, 1]
+            )
 
     def test_annotated_laz_preserves_original_fields_and_source_order(self):
         import laspy

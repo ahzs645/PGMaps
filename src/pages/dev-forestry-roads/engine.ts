@@ -6,7 +6,10 @@
  * Quantities use average end areas; mass is compacted available cut minus fill.
  * They are covered subtotals, never estimates silently bridged across DEM holes.
  */
+import { screenCorridor, type ScreeningOptions } from '../../lib/watershed/corridorScreen'
+import { incompleteReasonSummary, incompleteReasonText } from './sectionCompleteness'
 import { checkVerticalDesign } from './verticalStandards'
+import { gradeRule, gradeRuleText, gradeSpanOf, reviewGrades, type DesignStandards } from './designStandards'
 import { MAX_DRAG_GRADE } from './verticalTools'
 import type {
   Alignment,
@@ -15,6 +18,7 @@ import type {
   ContextFeature,
   Coordinate,
   Crossing,
+  CurveDesign,
   RoadAnalysis,
   RoadSettings,
   RoadStation,
@@ -31,12 +35,22 @@ import {
   validateTemplate,
   validateComponentTransitions,
 } from './templates'
-import { calculateEngineering } from './engineering'
+import { calculateEngineering, type EngineeringGeometry } from './engineering'
+import { culvertInletSide } from './culverts/culvertInlet'
+import { estimateCrossings } from './crossingPlan'
+import type { CrossingCostItem } from './crossingPlanTypes'
 import { resolvedCableLine } from './cableGeometry'
+import { cableMechanicsProfile } from './cableMechanics'
+import { pappusVolume, sectionAreaMoments, withReportedArea } from './curvedVolume'
 import { assembledSection } from './assembledSection'
+import { resolveHorizons } from './groundHorizons'
+import { rockCutAt, rockSection } from './rockExcavation'
+import { batterSource } from './groundBatters'
 import { surfaceLayerAreas, validateSectionMaterials } from './sectionAssembly'
+import { hasSectionStructures, structureQuantities } from './sectionStructures'
 import type { SectionReferenceSources } from './sectionReferences'
-import { evaluateCurveCriteria, validateCurveCriteria } from './roadCriteria'
+import { evaluateCurveCriteria, validateCurveCriteria, validateCurveSettings } from './roadCriteria'
+import { hasStationing, withStationing } from './roadStationing'
 
 const R = 6371008.8
 const RAD = Math.PI / 180
@@ -93,6 +107,11 @@ function frame(origin: Coordinate) {
     fromXY: (p: XY): Coordinate => offsetCoordinate(origin, Math.atan2(p[0], p[1]) / RAD, norm(p)),
   }
 }
+/**
+ * The plane an alignment's curves are fitted in, centred on its first point. An import that keeps
+ * a file's tangent points measures deflections here, not on the file's grid.
+ */
+export const planFrame = frame
 
 type Piece = {
   start: XY
@@ -105,6 +124,8 @@ type Piece = {
   sweep?: number
   /** A clothoid: heading ψ(t) = psi0 + kappa0·t + (kappa1 − kappa0)·t²/(2L), from `start`. */
   spiral?: { psi0: number; kappa0: number; kappa1: number; radius: number }
+  /** On an arc: the id of the road point whose curve it is. */
+  pointId?: string
 }
 type Path = {
   pieces: Piece[]
@@ -114,6 +135,36 @@ type Path = {
   sharp: number[]
   boundaries: number[]
   first: Coordinate
+  fits: HorizontalCurveFit[]
+}
+
+/** The largest radius a horizontal point may carry. */
+export const MAX_HORIZONTAL_RADIUS_M = 10000
+
+/**
+ * How the radius entered at an interior horizontal point was applied. A curve needs `tangentM` of
+ * each leg, measured from the point; `backM` and `aheadM` are what each leg has left for it once a
+ * fitted neighbour has taken its own tangent.
+ */
+export interface HorizontalCurveFit {
+  pointId: string
+  /** 1-based, as the point is numbered everywhere else. */
+  point: number
+  radiusM: number
+  /**
+   * `fitted`; `sharp` (no radius entered); `straight` (no deflection to round); `tangent` (the
+   * curve needs more tangent than a leg has); `overlap` (it fits its legs alone, but not together
+   * with the neighbouring curve on a shared leg); `reversal` (the road doubles back on itself).
+   */
+  status: 'fitted' | 'sharp' | 'straight' | 'tangent' | 'overlap' | 'reversal'
+  deflectionDegrees: number
+  tangentM: number
+  backM: number
+  aheadM: number
+  /** The neighbouring point whose curve shares the short leg, for `overlap`. */
+  neighbourPoint?: number
+  /** The largest simple-curve radius the legs allow as the neighbours stand; null with spirals or no room. */
+  maxRadiusM: number | null
 }
 
 /** Clothoid heading and position at distance t, by Simpson's rule on the heading function. */
@@ -147,7 +198,7 @@ export function spiralTangent(radius: number, deflection: number, spiralLength: 
   return { trim: (radius + p) * Math.tan(deflection / 2) + k, thetaS }
 }
 
-function compile(alignment: Alignment): Path {
+function compile(alignment: Pick<Alignment, 'points'>): Path {
   if (alignment.points.length > 2000) throw new Error('Use at most 2,000 horizontal control points per alignment.')
   const warnings: string[] = []
   const valid = alignment.points.filter(
@@ -182,6 +233,7 @@ function compile(alignment: Alignment): Path {
     spiral?: { length: number; thetaS: number; psi0: number; sign: number }
   }
   const curves: Array<Fillet | null> = nodes.map(() => null)
+  const fits: Array<HorizontalCurveFit | undefined> = nodes.map(() => undefined)
   for (let i = 1; i < nodes.length - 1; i++) {
     const a = sub(nodes[i].xy, nodes[i - 1].xy),
       b = sub(nodes[i + 1].xy, nodes[i].xy)
@@ -189,8 +241,20 @@ function compile(alignment: Alignment): Path {
       v = unit(b),
       theta = Math.acos(clamp(u[0] * v[0] + u[1] * v[1], -1, 1))
     const radius = nodes[i].radiusM
-    if (!Number.isFinite(radius) || radius < 0 || radius > 10000)
+    if (!Number.isFinite(radius) || radius < 0 || radius > MAX_HORIZONTAL_RADIUS_M)
       throw new Error('Horizontal curve radii must be between 0 and 10,000 m.')
+    const fit: HorizontalCurveFit = {
+      pointId: nodes[i].id,
+      point: i + 1,
+      radiusM: radius,
+      status: theta < 1e-5 ? 'straight' : radius ? 'fitted' : 'sharp',
+      deflectionDegrees: theta / RAD,
+      tangentM: 0,
+      backM: norm(a),
+      aheadM: norm(b),
+      maxRadiusM: null,
+    }
+    fits[i] = fit
     if (!radius || theta < 1e-5) continue
     let spiralLength = Math.max(0, nodes[i].spiralM ?? 0)
     if (spiralLength > 0 && spiralLength / radius >= theta - 1e-6) {
@@ -199,7 +263,9 @@ function compile(alignment: Alignment): Path {
       spiralLength = 0
     }
     const { trim, thetaS } = spiralTangent(radius, theta, spiralLength)
+    fit.tangentM = trim
     if (theta > Math.PI - 1e-4 || trim >= norm(a) - EPS || trim >= norm(b) - EPS) {
+      fit.status = theta > Math.PI - 1e-4 ? 'reversal' : 'tangent'
       warnings.push(`Curve at point ${i + 1} does not fit its tangents; the sharp PI is retained.`)
       continue
     }
@@ -228,6 +294,27 @@ function compile(alignment: Alignment): Path {
       overlapping.add(i)
       overlapping.add(i + 1)
     }
+  }
+  // What each leg has left for a curve once a neighbour that does fit has taken its tangent. An
+  // overlapping pair is judged against each other's entered tangents, which is why neither fits.
+  const trims = curves.map((c) => c?.trim ?? 0)
+  for (const fit of fits) {
+    if (!fit) continue
+    const i = fit.point - 1
+    const back = fit.backM - trims[i - 1],
+      ahead = fit.aheadM - trims[i + 1]
+    if (overlapping.has(i)) {
+      fit.status = 'overlap'
+      fit.neighbourPoint = back <= ahead ? i : i + 2
+    }
+    fit.backM = Math.max(0, back)
+    fit.aheadM = Math.max(0, ahead)
+    const half = Math.tan((fit.deflectionDegrees * RAD) / 2)
+    const room = Math.min(fit.backM, fit.aheadM)
+    fit.maxRadiusM =
+      fit.status === 'straight' || fit.status === 'reversal' || nodes[i].spiralM || half < 1e-9 || room <= EPS
+        ? null
+        : Math.min(MAX_HORIZONTAL_RADIUS_M, room / half)
   }
   for (const i of overlapping) {
     curves[i] = null
@@ -273,6 +360,7 @@ function compile(alignment: Alignment): Path {
         center,
         angle,
         sweep: arcSweep,
+        pointId: nodes[i].id,
       })
       length += arcLength
       boundaries.push(length)
@@ -294,6 +382,7 @@ function compile(alignment: Alignment): Path {
         center: c.center,
         angle: c.angle,
         sweep: c.sweep,
+        pointId: nodes[i].id,
       })
       length += size
       boundaries.push(length)
@@ -312,7 +401,21 @@ function compile(alignment: Alignment): Path {
     warnings.push(
       `${sharp.length} horizontal PI${sharp.length === 1 ? ' has' : 's have'} no fitted curve; review the sharp corners.`,
     )
-  return { pieces, length, frame: f, warnings, sharp, boundaries, first }
+  return {
+    pieces,
+    length,
+    frame: f,
+    warnings,
+    sharp,
+    boundaries,
+    first,
+    fits: fits.filter((fit): fit is HorizontalCurveFit => !!fit),
+  }
+}
+
+/** How each interior point's entered radius was applied: fitted, or why not and what would fit. */
+export function horizontalCurveFits(alignment: Alignment): HorizontalCurveFit[] {
+  return compile(alignment).fits
 }
 
 function location(
@@ -358,6 +461,24 @@ function location(
   }
 }
 
+/**
+ * Signed plan curvature at a chainage, 1/m: positive on a right-hand curve, so that with offsets
+ * negative left the inside of the curve is the side whose offsets share its sign. Zero on tangents
+ * and at a sharp PI, whose turn has no length to sweep a section through.
+ */
+function signedCurvatureAt(path: Path, chainage: number): number {
+  const s = clamp(chainage, 0, path.length)
+  const p = path.pieces.find((piece) => s >= piece.station - EPS && s <= piece.station + piece.length + EPS)
+  if (!p) return 0
+  // Heading turns counter-clockwise (left) for positive sweep or spiral rate in the east/north frame.
+  if (p.spiral) {
+    const t = clamp(s - p.station, 0, p.length)
+    return -(p.spiral.kappa0 + ((p.spiral.kappa1 - p.spiral.kappa0) * t) / Math.max(p.length, EPS))
+  }
+  if (p.radius !== null && p.radius > 0) return -Math.sign(p.sweep ?? 0) / p.radius
+  return 0
+}
+
 export const alignmentLength = (alignment: Alignment): number => compile(alignment).length
 
 // Section and width lookups need the curve geometry at many stations; compile it once per point set.
@@ -373,9 +494,44 @@ function compiledPath(alignment: Alignment): Path {
   return path
 }
 
+/** Each arc's criteria, resolved once per alignment state: the engine reads them at every station. */
+const arcCriteriaCache = new WeakMap<
+  Alignment,
+  { path: Path; design: CurveDesign; points: Alignment['points']; arcs: Map<number, CurveCriteria> }
+>()
+type CurveCriteria = ReturnType<typeof evaluateCurveCriteria>
+function arcCriteria(alignment: Alignment, path: Path, design: CurveDesign, index: number): CurveCriteria {
+  let cached = arcCriteriaCache.get(alignment)
+  if (!cached || cached.path !== path || cached.design !== design || cached.points !== alignment.points) {
+    cached = { path, design, points: alignment.points, arcs: new Map() }
+    arcCriteriaCache.set(alignment, cached)
+  }
+  const known = cached.arcs.get(index)
+  if (known) return known
+  const pieces = path.pieces
+  const piece = pieces[index]
+  const radius = piece.radius!
+  const entry = pieces[index - 1]?.spiral?.kappa0 === 0 ? pieces[index - 1] : null
+  const exit = pieces[index + 1]?.spiral?.kappa1 === 0 ? pieces[index + 1] : null
+  const deflectionDegrees =
+    (Math.abs(piece.sweep ?? 0) + ((entry?.length ?? 0) + (exit?.length ?? 0)) / (2 * radius)) / RAD
+  const own = piece.pointId ? alignment.points.find((p) => p.id === piece.pointId)?.curve : undefined
+  const criteria = evaluateCurveCriteria(design, radius, deflectionDegrees, own)
+  cached.arcs.set(index, criteria)
+  return criteria
+}
+
 /**
  * Superelevation and widening at a station from the alignment's design-speed rules, or null
- * outside every curve's runoff. `inside` is the side toward the curve centre.
+ * outside every curve's transitions. `inside` is the side toward the curve centre.
+ *
+ * Each side of a curve has its own runoff (the curve's own, the runoff table's, or the road's one
+ * length) and reaches full superelevation `(1 − fraction) × runoff` inside the curve, the fraction
+ * being the share of the runoff outside it (1, the whole runoff on the tangent, unless the road or
+ * the curve states one). `ratio` runs from 0 where the runoff starts to 1 at full superelevation and
+ * scales the widening. With the road's tangent runout on, `rotationRatio` runs from 0 at normal crown,
+ * a tangent runout of `runoff × crown / e` before the runoff, to 1 at full superelevation; the
+ * section (`sectionCrossfall`) turns its outside lane first.
  */
 export function curveDesignAt(
   alignment: Alignment,
@@ -384,9 +540,13 @@ export function curveDesignAt(
   inside: 'left' | 'right'
   superPercent: number
   requiredSuperPercent: number
+  /** The curve's own e max, else the road's. */
+  maxSuperPercent: number
   extraWidth: number
   outsideExtraWidth: number
   ratio: number
+  /** Progress from normal crown to full superelevation, with the tangent runout; only when the road has one. */
+  rotationRatio?: number
   radius: number
   warnings: string[]
 } | null {
@@ -398,18 +558,27 @@ export function curveDesignAt(
   } catch {
     return null
   }
-  // Each side of a curve runs in linearly toward the arc and is full from SC to CS. A spiralled
-  // side runs over max(runoff, spiral) ending at the SC (CS): no longer than the spiral, it follows
-  // the curvature exactly; any excess starts on the tangent before the TS (after the ST), so the
-  // ratio never falls back to 0 at a spiral end.
-  const runoff = Math.max(0, d.runoffLengthM)
+  // A spiralled side runs over max(runoff, spiral) ending at the SC (CS): no longer than the spiral,
+  // it follows the curvature exactly; any excess starts on the tangent before the TS (after the ST),
+  // so the ratio never falls back to 0 at a spiral end.
   const pieces = path.pieces
+  const runout = d.tangentRunout === true
+  let template: ReturnType<typeof templateAt>['template'] | null = null
   // A station on a spiral belongs to that spiral's curve, whatever a neighbour's runoff reaches.
   const onSpiral = pieces.findIndex(
     (piece) => piece.spiral && chainage >= piece.station - EPS && chainage <= piece.station + piece.length + EPS,
   )
   const arcIndices = pieces.flatMap((piece, i) => (piece.radius === null ? [] : [i]))
-  let best: { piece: Piece; distance: number; ratio: number } | null = null
+  const progress = (distance: number, length: number) =>
+    distance <= EPS ? 1 : length > 0 && distance < length - EPS ? clamp(1 - distance / length, 0, 1) : 0
+  let best: {
+    piece: Piece
+    criteria: CurveCriteria
+    distance: number
+    ratio: number
+    rotation: number
+    key: number
+  } | null = null
   for (let arc = 0; arc < arcIndices.length; arc++) {
     const i = arcIndices[arc]
     const piece = pieces[i]
@@ -417,57 +586,78 @@ export function curveDesignAt(
     const before = piece.station - chainage,
       after = chainage - (piece.station + piece.length)
     const distance = Math.max(0, before, after)
-    // The entry spiral starts at zero curvature and the exit spiral ends there.
-    const entry = pieces[i - 1]?.spiral?.kappa0 === 0 ? pieces[i - 1] : null,
-      exit = pieces[i + 1]?.spiral?.kappa1 === 0 ? pieces[i + 1] : null
-    const spiral = before > 0 ? entry : after > 0 ? exit : null
-    let transition = spiral ? Math.max(runoff, spiral.length) : runoff
-    const neighbourIndex = before > 0 ? arcIndices[arc - 1] : after > 0 ? arcIndices[arc + 1] : undefined
-    if (neighbourIndex !== undefined) {
-      const neighbour = pieces[neighbourIndex]
-      if ((piece.sweep ?? 0) * (neighbour.sweep ?? 0) < 0) {
-        const neighbourSpiral =
-          before > 0
-            ? pieces[neighbourIndex + 1]?.spiral?.kappa1 === 0
-              ? pieces[neighbourIndex + 1]
-              : null
-            : pieces[neighbourIndex - 1]?.spiral?.kappa0 === 0
-              ? pieces[neighbourIndex - 1]
-              : null
-        const ownLength = spiral?.length ?? 0
-        const gap =
-          before > 0
-            ? piece.station - ownLength - (neighbour.station + neighbour.length + (neighbourSpiral?.length ?? 0))
-            : neighbour.station - (neighbourSpiral?.length ?? 0) - (piece.station + piece.length + ownLength)
-        // Opposing runoff must meet at normal crown. Share the intervening tangent,
-        // preserving each spiral's full length even when their lengths differ.
-        transition = Math.min(transition, ownLength + Math.max(0, gap) / 2)
+    const criteria = arcCriteria(alignment, path, d, i)
+    const inside: 'left' | 'right' = (piece.sweep ?? 0) > 0 ? 'left' : 'right'
+    const e = criteria.appliedSuperelevationPercent
+    const side = (which: 'in' | 'out') => {
+      // The entry spiral starts at zero curvature and the exit spiral ends there.
+      const spiral =
+        which === 'in'
+          ? pieces[i - 1]?.spiral?.kappa0 === 0
+            ? pieces[i - 1]
+            : null
+          : pieces[i + 1]?.spiral?.kappa1 === 0
+            ? pieces[i + 1]
+            : null
+      const runoff = Math.max(0, which === 'in' ? criteria.runoffInM : criteria.runoffOutM)
+      const length = spiral ? Math.max(runoff, spiral.length) : runoff
+      // A spiral takes the whole runoff before the arc; a simple curve its share outside the curve.
+      const outsideShare = spiral ? 1 : clamp(criteria.transitionFraction, 0, 1)
+      const intoArc = (1 - outsideShare) * length
+      const fullAt = which === 'in' ? piece.station + intoArc : piece.station + piece.length - intoArc
+      const toFull = which === 'in' ? fullAt - chainage : chainage - fullAt
+      // Opposing transitions must meet at normal crown: each may use its spiral and half the tangent.
+      let cap = Infinity
+      const neighbourIndex = arcIndices[which === 'in' ? arc - 1 : arc + 1]
+      if (neighbourIndex !== undefined) {
+        const neighbour = pieces[neighbourIndex]
+        if ((piece.sweep ?? 0) * (neighbour.sweep ?? 0) < 0) {
+          const neighbourSpiral =
+            which === 'in'
+              ? pieces[neighbourIndex + 1]?.spiral?.kappa1 === 0
+                ? pieces[neighbourIndex + 1]
+                : null
+              : pieces[neighbourIndex - 1]?.spiral?.kappa0 === 0
+                ? pieces[neighbourIndex - 1]
+                : null
+          const ownLength = spiral?.length ?? 0
+          const gap =
+            which === 'in'
+              ? piece.station - ownLength - (neighbour.station + neighbour.length + (neighbourSpiral?.length ?? 0))
+              : neighbour.station - (neighbourSpiral?.length ?? 0) - (piece.station + piece.length + ownLength)
+          cap = intoArc + ownLength + Math.max(0, gap) / 2
+        }
       }
+      const ratio = progress(toFull, Math.min(length, cap))
+      if (!runout) return { ratio, rotation: ratio }
+      template ??= templateAt(alignment, chainage).template
+      const outsideCrown = sideValue(template, inside === 'left' ? 'right' : 'left', 'CrossfallPercent')
+      const target = Math.max(e, sideValue(template, inside, 'CrossfallPercent'))
+      const tangentRunoutM = target > 0 && outsideCrown > 0 ? (length * outsideCrown) / target : 0
+      return { ratio, rotation: progress(toFull, Math.min(length + tangentRunoutM, cap)) }
     }
-    const ratio =
-      distance <= EPS ? 1 : transition > 0 && distance < transition - EPS ? clamp(1 - distance / transition, 0, 1) : 0
-    if (!best || ratio > best.ratio || (ratio === best.ratio && distance < best.distance))
-      best = { piece, distance, ratio }
+    const entrySide = side('in'),
+      exitSide = side('out')
+    const ratio = Math.min(entrySide.ratio, exitSide.ratio)
+    const rotation = Math.min(entrySide.rotation, exitSide.rotation)
+    const key = Math.max(ratio, rotation)
+    if (!best || key > best.key || (key === best.key && distance < best.distance))
+      best = { piece, criteria, distance, ratio, rotation, key }
   }
-  if (!best || best.ratio <= 0) return null
-  const { ratio } = best
-  const radius = best.piece.radius!
-  const pieceIndex = path.pieces.indexOf(best.piece)
-  const entry = path.pieces[pieceIndex - 1]?.spiral?.kappa0 === 0 ? path.pieces[pieceIndex - 1] : null
-  const exit = path.pieces[pieceIndex + 1]?.spiral?.kappa1 === 0 ? path.pieces[pieceIndex + 1] : null
-  const deflectionDegrees =
-    (Math.abs(best.piece.sweep ?? 0) + ((entry?.length ?? 0) + (exit?.length ?? 0)) / (2 * radius)) / RAD
-  const criteria = evaluateCurveCriteria(d, radius, deflectionDegrees)
+  if (!best || best.key <= 0) return null
+  const { ratio, criteria } = best
   return {
     // Counter-clockwise sweep in the east/north frame turns left.
     inside: (best.piece.sweep ?? 0) > 0 ? 'left' : 'right',
     superPercent: criteria.appliedSuperelevationPercent,
     requiredSuperPercent: criteria.requiredSuperelevationPercent,
+    maxSuperPercent: criteria.maxSuperelevationPercent,
     extraWidth: criteria.insideWideningM * ratio,
     outsideExtraWidth: criteria.outsideWideningM * ratio,
     warnings: criteria.warnings,
     ratio,
-    radius,
+    ...(runout ? { rotationRatio: best.rotation } : {}),
+    radius: best.piece.radius!,
   }
 }
 /**
@@ -484,6 +674,8 @@ export function horizontalCurveSummary(alignment: Alignment) {
     const circularDeflectionDegrees = Math.abs(p.sweep ?? 0) / RAD
     return [
       {
+        /** The road point whose curve this is. */
+        pointId: p.pointId ?? '',
         start: p.station,
         end: p.station + p.length,
         length: p.length,
@@ -668,6 +860,31 @@ export function surfaceLayersAt(alignment: Alignment, chainage: number) {
   return surfaceLayerAreas(t, t.leftWidth + left + widening('left'), t.rightWidth + right + widening('right'))
 }
 
+/** The compiled path and profile as the engineering calculation reads them. */
+function geometryOf(
+  alignment: Alignment,
+  path: Path,
+  profile: ReturnType<typeof verticalProfile>,
+  terrain: TerrainSource,
+): EngineeringGeometry {
+  return {
+    positionAt: (s) => location(path, s),
+    offsetCoordinate,
+    designElevationAt: (s) =>
+      profile.value(s)?.elevation ?? finite(terrain.elevationAt(...location(path, s).coordinate)),
+    widthsAt: (s) => effectiveWidths(alignment, s),
+    curvatureAt: (s) => signedCurvatureAt(path, s),
+  }
+}
+
+/**
+ * The geometry `analyzeRoad` hands the engineering calculation, for checking culverts that are not
+ * yet in the road (`calculateCulverts`) exactly as the road will calculate them.
+ */
+export function engineeringGeometry(alignment: Alignment, terrain: TerrainSource): EngineeringGeometry {
+  return geometryOf(alignment, compile(alignment), verticalProfile(alignment.vertical, []), terrain)
+}
+
 function verticalProfile(points: VerticalPoint[], warnings: string[]) {
   if (points.length > 500) throw new Error('Use at most 500 vertical control points per alignment.')
   const pv = [...points].sort((a, b) => a.chainage - b.chainage)
@@ -687,10 +904,16 @@ function verticalProfile(points: VerticalPoint[], warnings: string[]) {
       warnings.push(
         `The tangent from ${pv[i].chainage.toFixed(1)} m to ${pv[i + 1].chainage.toFixed(1)} m is ${(100 * slope(i)).toLocaleString('en-CA', { maximumFractionDigits: 0 })} %: check for PVIs placed almost on top of each other.`,
       )
+  const reasons: Array<'tangent' | 'overlap' | 'end' | undefined> = pv.map(() => undefined)
   const curves = pv.map((p, i) => {
-    if (!p.curveLength || !i || i === pv.length - 1) return null
+    if (!p.curveLength) return null
+    if (!i || i === pv.length - 1) {
+      reasons[i] = 'end'
+      return null
+    }
     const half = p.curveLength / 2
     if (half > p.chainage - pv[i - 1].chainage || half > pv[i + 1].chainage - p.chainage) {
+      reasons[i] = 'tangent'
       warnings.push(
         `Vertical curve at ${p.chainage.toFixed(1)} m does not fit its tangents; tangent grades are retained.`,
       )
@@ -711,7 +934,10 @@ function verticalProfile(points: VerticalPoint[], warnings: string[]) {
       overlaps.add(i)
       overlaps.add(i + 1)
     }
+  // The tangent each side has left for a curve once a fitted neighbour has taken its half.
+  const halves = curves.map((c) => (c ? c.length / 2 : 0))
   for (const i of overlaps) {
+    reasons[i] = 'overlap'
     curves[i] = null
     warnings.push(
       `Vertical curve at ${pv[i].chainage.toFixed(1)} m overlaps its neighbour; tangent grades are retained.`,
@@ -732,6 +958,13 @@ function verticalProfile(points: VerticalPoint[], warnings: string[]) {
             ? p.curveLength / (100 * Math.abs(slope(i) - slope(i - 1)))
             : null,
         valid: curves[i] !== null,
+        /** Why an entered curve was not applied; undefined when it was. */
+        reason: reasons[i],
+        /** 1-based PVI number, in station order. */
+        pvi: i + 1,
+        /** Tangent available on each side for this curve's half length; 0 at a road end. */
+        backM: i > 0 ? Math.max(0, p.chainage - pv[i - 1].chainage - halves[i - 1]) : 0,
+        aheadM: i < pv.length - 1 ? Math.max(0, pv[i + 1].chainage - p.chainage - halves[i + 1]) : 0,
       }))
       .filter((p) => p.length > 0),
     knots: pv.flatMap((p, i) => (curves[i] ? [curves[i]!.start, p.chainage, curves[i]!.end] : [p.chainage])),
@@ -758,9 +991,17 @@ export function verticalCurveSummary(alignment: Alignment) {
   return verticalProfile(alignment.vertical, []).curves
 }
 
+/** Elevation and grade (percent) of the designed profile at a station; null when the road has no PVIs. */
+export function designProfileAt(alignment: Alignment, chainage: number) {
+  return verticalProfile(alignment.vertical, []).value(chainage)
+}
+
 function validate(alignment: Alignment, settings: RoadSettings) {
-  if (Object.values(settings).some((v) => !Number.isFinite(v)))
+  // Every setting is a number but the quantity basis, which is a word.
+  if (Object.entries(settings).some(([key, v]) => key !== 'curvatureCorrection' && !Number.isFinite(v)))
     throw new Error('Design settings must be finite numbers.')
+  if (settings.curvatureCorrection !== undefined && !['report', 'apply'].includes(settings.curvatureCorrection))
+    throw new Error('Curvature correction must be report or apply.')
   if (
     settings.stationInterval < 2 ||
     settings.stationInterval > 100 ||
@@ -780,6 +1021,7 @@ function validate(alignment: Alignment, settings: RoadSettings) {
   validateTemplate(alignment.template)
   validateSectionMaterials(alignment.template, alignment.engineering)
   if (alignment.curveDesign) validateCurveCriteria(alignment.curveDesign)
+  for (const point of alignment.points) if (point.curve) validateCurveSettings(point.curve)
   if (alignment.engineering) validateEngineering(alignment.engineering)
   validateComponentTransitions(alignment)
   if (
@@ -804,6 +1046,11 @@ function validate(alignment: Alignment, settings: RoadSettings) {
   )
     throw new Error('Widenings need a valid station range, side, taper and extra width (0–50 m).')
 }
+/**
+ * The input checks every analysis starts with, on their own. They sample no terrain, so a caller
+ * can try several candidate inputs to find which one an analysis refuses (`analysisResult.ts`).
+ */
+export const validateRoadInputs: (alignment: Alignment, settings: RoadSettings) => void = validate
 
 type SectionResult = Pick<
   RoadStation,
@@ -821,6 +1068,8 @@ type SectionResult = Pick<
   | 'clearingWidthM'
   | 'leftClearingM'
   | 'rightClearingM'
+  | 'rock'
+  | 'structures'
 >
 /** A dip never deepens a ditch past this, whatever the inlet invert. */
 export const MAX_DITCH_DIP_DEPTH = 4
@@ -856,10 +1105,29 @@ function sectionAt(
     groundCache.set(key, value)
     return value
   }
+  const rockMaterials = new Set(alignment.engineering?.materials.filter((m) => m.rock).map((m) => m.id))
+  // Rock horizons entered at this station. Without one, marking a material rock changes nothing here.
+  const rockPieces = rockMaterials.size
+    ? resolveHorizons(
+        alignment.engineering!.strata.filter((h) => assignmentStation >= h.start && assignmentStation < h.end - 1e-7),
+      ).filter((piece) => rockMaterials.has(piece.materialId))
+    : []
   const enhanced = !!(
     t.components?.length ||
+    // Asymmetric ditches, benches, walls, barriers and sub-cuts are built by the assembled section.
+    hasSectionStructures(t) ||
     alignment.engineering?.sitePreparation?.some((p) => assignmentStation >= p.start && assignmentStation < p.end) ||
-    alignment.engineering?.materials.some((m) => m.cutSlope !== undefined || m.fillSlope !== undefined)
+    // A material's batter matters only on a side whose batters are not all the template's stated ones.
+    (alignment.engineering?.materials.some((m) => m.cutSlope !== undefined || m.fillSlope !== undefined) &&
+      (['left', 'right'] as const).some(
+        (side) => batterSource(t, side, 'cut') !== 'template' || batterSource(t, side, 'fill') !== 'template',
+      )) ||
+    // A rock ledge or rock batter is cut where the batter search meets the top of rock.
+    (rockPieces.length &&
+      (['left', 'right'] as const).some((side) => {
+        const rock = rockCutAt(t, side)
+        return !!rock && ((rock.ledgeWidthM ?? 0) > 0 || rock.cutSlope !== undefined)
+      }))
   )
   const section = enhanced
     ? assembledSection({
@@ -882,6 +1150,29 @@ function sectionAt(
         },
       })
     : legacySectionAt(coordinate, heading, z, alignment, s, halfWidth, terrain)
+  if (rockPieces.length) {
+    // Rock horizons here: the top of rock, the blasting level and the rock quantities.
+    const rock = rockSection({
+      section: section.section,
+      pieces: rockPieces,
+      template: t,
+      ...widths,
+      ditch: {
+        left: { widthM: sideValue(t, 'left', 'DitchWidth'), bottomWidthM: sideValue(t, 'left', 'DitchBottomWidth') },
+        right: {
+          widthM: sideValue(t, 'right', 'DitchWidth'),
+          bottomWidthM: sideValue(t, 'right', 'DitchBottomWidth'),
+        },
+      },
+      complete: section.complete,
+    })
+    return {
+      ...section,
+      section: rock.section,
+      ...(rock.rock ? { rock: rock.rock } : {}),
+      layerAreas: surfaceLayersAt(alignment, s),
+    }
+  }
   return { ...section, layerAreas: surfaceLayersAt(alignment, s) }
 }
 
@@ -932,9 +1223,9 @@ function legacySectionAt(
       ditchSideRun = Math.max(0, (ditchWidth - Math.min(ditchWidth, sideValue(t, name, 'DitchBottomWidth'))) / 2)
     const edgeZ = (z ?? NaN) - (width * crossfall) / 100
     // A culvert dip deepens the inlet-side ditch so its bottom falls to the inlet invert at the dip grade.
-    if (name === 'left' && ditchDepth > 0)
+    if (ditchDepth > 0)
       for (const culvert of alignment.engineering?.culverts ?? []) {
-        if (!culvert.ditchDipPercent || culvert.inletInvertM === null) continue
+        if (!culvert.ditchDipPercent || culvert.inletInvertM === null || culvertInletSide(culvert) !== name) continue
         const required = culvert.inletInvertM + (Math.abs(s - culvert.chainage) * culvert.ditchDipPercent) / 100
         ditchDepth = Math.max(ditchDepth, Math.min(MAX_DITCH_DIP_DEPTH, edgeZ - required))
       }
@@ -1181,10 +1472,11 @@ function* segmentCandidates(root: SegmentNode, box: Box): Generator<IndexedSegme
   }
 }
 
-function contextGeometry(context: ContextFeature[], path: Path, flat: ReturnType<typeof flattened>) {
+/** Context features in the road's own frame, with their bounding boxes. Enforces the context limits. */
+function projectedContext(context: ContextFeature[], path: Path) {
   if (context.length > 500) throw new Error('Use at most 500 context features per project.')
   let vertices = 0
-  const features = context.map((feature) => {
+  return context.map((feature) => {
     const lines = feature.geometry.type === 'LineString' ? [feature.geometry.coordinates] : feature.geometry.coordinates
     vertices += lines.reduce((n, a) => n + a.length, 0)
     if (vertices > 50_000) throw new Error('Crop context layers to at most 50,000 vertices before importing.')
@@ -1207,11 +1499,67 @@ function contextGeometry(context: ContextFeature[], path: Path, flat: ReturnType
       }
     return { feature, rings, box }
   })
+}
+
+/** The names of the avoidance areas a point lies in. */
+function avoidanceLookup(features: ReturnType<typeof projectedContext>) {
+  const avoid = features.filter((f) => f.feature.kind === 'avoid' && f.feature.geometry.type === 'Polygon')
+  return (xy: XY) =>
+    avoid
+      .filter(
+        ({ rings, box }) =>
+          intersects(box, [xy[0], xy[1], xy[0], xy[1]]) &&
+          ringContains(xy, rings[0]) &&
+          !rings.slice(1).some((ring) => ringContains(xy, ring)),
+      )
+      .map((f) => f.feature.name)
+}
+
+/**
+ * Where the road crosses the context, and what it must avoid. `ownIds` are the context features a
+ * mapped road was loaded from: the thinned road weaves across its own record, and each weave is not
+ * a crossing (one mapped road counted 55 crossings of itself, each a station and a profile line).
+ */
+/** Use the engine's exact intersection rules on the verified route vertices before ranking them. */
+export function screenRouteCandidate(
+  proposal: Coordinate[] | Alignment,
+  terrain: TerrainSource,
+  context: ContextFeature[],
+  options: ScreeningOptions,
+) {
+  const alignment = Array.isArray(proposal)
+    ? { points: proposal.map((coordinate, i) => ({ id: String(i), coordinate, radiusM: 0 })) }
+    : proposal
+  const path = compile(alignment)
+  const flat = flattened(path)
+  const { crossings } = contextGeometry(
+    context.filter((f) => f.kind === 'stream'),
+    path,
+    flat,
+  )
+  return screenCorridor({
+    pipes: Array.isArray(proposal) ? undefined : proposal.engineering?.culverts,
+    features: context,
+    intersections: crossings,
+    line: flat.map((p) => p.xy),
+    toLonLat: path.frame.fromXY,
+    terrain,
+    options,
+  })
+}
+
+function contextGeometry(
+  context: ContextFeature[],
+  path: Path,
+  flat: ReturnType<typeof flattened>,
+  ownIds: ReadonlySet<string> = new Set(),
+) {
+  const features = projectedContext(context, path)
   const crossings: Crossing[] = []
   const index = segmentIndex(flat.slice(1).map((b, i) => ({ a: flat[i], b, box: segmentBox(flat[i].xy, b.xy) })))
   let comparisons = 0
   for (const { feature, rings } of features)
-    for (const ring of rings)
+    for (const ring of ownIds.has(feature.id) ? [] : rings)
       for (let j = 1; j < ring.length; j++) {
         const c = ring[j - 1],
           d = ring[j],
@@ -1241,18 +1589,65 @@ function contextGeometry(context: ContextFeature[], path: Path, flat: ReturnType
         }
       }
   crossings.sort((a, b) => a.chainage - b.chainage)
-  const avoid = features.filter((f) => f.feature.kind === 'avoid' && f.feature.geometry.type === 'Polygon')
+  return { crossings, avoidAt: avoidanceLookup(features) }
+}
+
+/**
+ * One station before its interval quantities: where it is, its section, and the flags it carries on
+ * its own account (what its section raises, the horizontal checks, the avoidance areas it is in).
+ * `analyzeRoad` and `createRoadStationSampler` both build stations here, so a station evaluated
+ * between two calculated ones says what they say. Grade flags are judged over runs of stations and
+ * vertical checks over the whole profile; `analyzeRoad` adds those afterwards.
+ */
+function stationRecord(
+  index: number,
+  s: number,
+  alignment: Alignment,
+  path: Path,
+  profile: ReturnType<typeof verticalProfile>,
+  terrain: TerrainSource,
+  settings: RoadSettings,
+  references: SectionReferenceSources | undefined,
+  avoidAt: (xy: XY) => string[],
+): RoadStation {
+  const p = location(path, s),
+    groundElevation = finite(terrain.elevationAt(...p.coordinate)),
+    vertical = profile.value(s)
+  const designElevation = vertical?.elevation ?? groundElevation
+  const section = sectionAt(
+    p.coordinate,
+    p.bearing,
+    designElevation,
+    alignment,
+    s,
+    settings.crossSectionHalfWidth,
+    terrain,
+    references,
+  )
+  const flags = [...section.flags]
+  if (p.radius === 0) flags.push('Sharp horizontal PI: curve required')
+  else if (p.radius !== null && p.radius < settings.minRadius) flags.push(`Radius below ${settings.minRadius} m`)
+  const curveCriteria = curveDesignAt(alignment, s)
+  if (curveCriteria) flags.push(...curveCriteria.warnings)
+  for (const name of avoidAt(p.xy)) flags.push(`Avoidance area: ${name}`)
   return {
-    crossings,
-    avoidAt: (xy: XY) =>
-      avoid
-        .filter(
-          ({ rings, box }) =>
-            intersects(box, [xy[0], xy[1], xy[0], xy[1]]) &&
-            ringContains(xy, rings[0]) &&
-            !rings.slice(1).some((ring) => ringContains(xy, ring)),
-        )
-        .map((f) => f.feature.name),
+    index,
+    chainage: s,
+    coordinate: p.coordinate,
+    bearing: p.bearing,
+    groundElevation,
+    designElevation,
+    gradePercent: vertical?.grade ?? null,
+    groundGradePercent: null,
+    curveRadiusM: p.radius,
+    ...effectiveWidths(alignment, s),
+    ...section,
+    flags,
+    // Every flag the section builder raises is a reason the section could not be completed.
+    ...(section.complete ? {} : { incompleteReasons: [...section.flags] }),
+    cutVolumeM3: null,
+    fillVolumeM3: null,
+    massM3: null,
   }
 }
 
@@ -1288,6 +1683,14 @@ export function createRoadStationSampler(
     if (!entry) boundaries.push(range.start - 1e-5)
     if (!exit) boundaries.push(range.end + 1e-5)
   }
+  // Projected on the first station that needs it; most samplers are given no avoidance area.
+  let avoidance: ((xy: XY) => string[]) | undefined
+  const avoidAt = (xy: XY) => {
+    avoidance ??= references?.context?.some((feature) => feature.kind === 'avoid')
+      ? avoidanceLookup(projectedContext(references.context, path))
+      : () => []
+    return avoidance(xy)
+  }
   return {
     length: path.length,
     boundaries: [...new Set(boundaries.filter((s) => s >= 0 && s <= path.length))].sort((a, b) => a - b),
@@ -1295,48 +1698,44 @@ export function createRoadStationSampler(
     at(chainage) {
       if (!Number.isFinite(chainage) || chainage < 0 || chainage > path.length + EPS)
         throw Error('Road section station must lie inside the compiled alignment.')
-      const s = Math.min(path.length, chainage),
-        p = location(path, s)
-      const groundElevation = finite(terrain.elevationAt(...p.coordinate)),
-        vertical = profile.value(s)
-      const designElevation = vertical?.elevation ?? groundElevation
-      const section = sectionAt(
-        p.coordinate,
-        p.bearing,
-        designElevation,
+      return stationRecord(
+        0,
+        Math.min(path.length, chainage),
         alignment,
-        s,
-        settings.crossSectionHalfWidth,
+        path,
+        profile,
         terrain,
+        settings,
         referenceInputs,
+        avoidAt,
       )
-      return {
-        index: 0,
-        chainage: s,
-        coordinate: p.coordinate,
-        bearing: p.bearing,
-        groundElevation,
-        designElevation,
-        gradePercent: vertical?.grade ?? null,
-        groundGradePercent: null,
-        curveRadiusM: p.radius,
-        ...effectiveWidths(alignment, s),
-        ...section,
-        cutVolumeM3: null,
-        fillVolumeM3: null,
-        massM3: null,
-      }
     },
   }
 }
 
-/** Road quantities are formation cut/fill; added landing width is unsurfaced. */
-export function analyzeRoad(
+/**
+ * Road quantities are formation cut/fill; added landing width is unsurfaced. The stations its
+ * messages name follow the road's own stationing (`roadStationing.ts`), never the screen's.
+ */
+export function analyzeRoad(...args: Parameters<typeof analyzeRoadInChainage>): RoadAnalysis {
+  const stationing = args[0].stationing
+  const result = withStationing(stationing, () => analyzeRoadInChainage(...args))
+  return hasStationing(stationing) ? { ...result, stationing } : result
+}
+
+function analyzeRoadInChainage(
   alignment: Alignment,
   terrain: TerrainSource,
   settings: RoadSettings,
   context: ContextFeature[] = [],
-  options?: { referenceSurfaces?: Record<string, TerrainSource>; verticalReference?: string },
+  options?: {
+    watershed?: ScreeningOptions
+    referenceSurfaces?: Record<string, TerrainSource>
+    verticalReference?: string
+    sharedCrossingCosts?: readonly CrossingCostItem[]
+    /** The project's design standards. Omitted, grades are judged on the road-wide limit alone. */
+    gradeStandards?: DesignStandards
+  },
 ): RoadAnalysis {
   validate(alignment, settings)
   const path = compile(alignment),
@@ -1369,7 +1768,7 @@ export function analyzeRoad(
   }
   const profile = verticalProfile(alignment.vertical, warnings),
     flat = flattened(path),
-    { crossings, avoidAt } = contextGeometry(context, path, flat)
+    { crossings, avoidAt } = contextGeometry(context, path, flat, new Set(alignment.mappedRoad?.contextIds ?? []))
   if (!alignment.vertical.length)
     warnings.push('No vertical alignment: formation follows the sampled ground at the centreline.')
   if (alignment.vertical.some((p) => p.chainage > path.length + EPS))
@@ -1404,55 +1803,35 @@ export function analyzeRoad(
   for (let s = interval; s < path.length - EPS && stationValues.length < MAX_STATIONS; s += interval)
     stationValues.push(s)
   const chainages = stationValues.sort((a, b) => a - b).filter((s, i, a) => !i || s - a[i - 1] > 1e-6)
-  const stations: RoadStation[] = chainages.map((s, index) => {
-    const p = location(path, s),
-      groundElevation = finite(terrain.elevationAt(...p.coordinate)),
-      vertical = profile.value(s)
-    const designElevation = vertical?.elevation ?? groundElevation
-    const section = sectionAt(
-      p.coordinate,
-      p.bearing,
-      designElevation,
-      alignment,
-      s,
-      settings.crossSectionHalfWidth,
-      terrain,
-      references,
-    )
-    const flags = [...section.flags]
-    if (p.radius === 0) flags.push('Sharp horizontal PI: curve required')
-    else if (p.radius !== null && p.radius < settings.minRadius) flags.push(`Radius below ${settings.minRadius} m`)
-    const curveCriteria = curveDesignAt(alignment, s)
-    if (curveCriteria) flags.push(...curveCriteria.warnings)
-    for (const name of avoidAt(p.xy)) flags.push(`Avoidance area: ${name}`)
-    return {
-      index,
-      chainage: s,
-      coordinate: p.coordinate,
-      bearing: p.bearing,
-      groundElevation,
-      designElevation,
-      gradePercent: vertical?.grade ?? null,
-      groundGradePercent: null,
-      curveRadiusM: p.radius,
-      ...effectiveWidths(alignment, s),
-      ...section,
-      flags,
-      cutVolumeM3: null,
-      fillVolumeM3: null,
-      massM3: null,
-    }
-  })
+  const stations: RoadStation[] = chainages.map((s, index) =>
+    stationRecord(index, s, alignment, path, profile, terrain, settings, references, avoidAt),
+  )
   let cutVolumeM3 = 0,
     fillVolumeM3 = 0,
     surfaceVolumeM3 = 0,
     clearingAreaM2 = 0,
     completeLength = 0,
-    mass = 0,
-    massKnown = stations[0]?.complete ?? false
+    // The known earthwork so far: an incomplete interval adds nothing, and the balance carries on.
+    mass = 0
   const surfaceArea = (s: number) => {
     return surfaceLayersAt(alignment, s).reduce((sum, layer) => sum + layer.areaM2, 0)
   }
+  // Curvature-corrected (Pappus) volumes (`curvedVolume.ts`). Reported beside the average-end-area
+  // ones by default; with `curvatureCorrection: 'apply'` they replace them, so every total, cost,
+  // mass and haul figure reads the corrected volume.
+  const applyCorrection = settings.curvatureCorrection === 'apply'
+  const moments = new Map<number, ReturnType<typeof sectionAreaMoments>>()
+  const momentsOf = (station: RoadStation) => {
+    let value = moments.get(station.index)
+    if (!value) moments.set(station.index, (value = sectionAreaMoments(station.section)))
+    return value
+  }
+  let curvedCutM3 = 0,
+    curvedFillM3 = 0,
+    curvedLengthM = 0,
+    foldedIntervals = 0,
+    straightCutM3 = 0,
+    straightFillM3 = 0
   for (let i = 0; i < stations.length; i++) {
     const p = stations[i],
       a = stations[i > 0 ? i - 1 : i],
@@ -1463,12 +1842,13 @@ export function analyzeRoad(
         ? ((b.groundElevation - a.groundElevation) / ds) * 100
         : null
     if (!alignment.vertical.length) p.gradePercent = p.groundGradePercent
-    if (p.gradePercent !== null && Math.abs(p.gradePercent) > settings.maxGradePercent + EPS)
-      p.flags.push(`Grade exceeds ${settings.maxGradePercent}%`)
     if (!i) {
       p.cutVolumeM3 = p.complete ? 0 : null
       p.fillVolumeM3 = p.complete ? 0 : null
-      p.massM3 = p.complete ? 0 : null
+      p.surfaceVolumeM3 = p.complete ? 0 : null
+      p.curvedCutVolumeM3 = p.cutVolumeM3
+      p.curvedFillVolumeM3 = p.fillVolumeM3
+      p.massM3 = 0
       continue
     }
     if (a.complete && p.complete) {
@@ -1478,30 +1858,74 @@ export function analyzeRoad(
       p.fillVolumeM3 = ((a.fillAreaM2! + p.fillAreaM2!) / 2) * ds
       cutVolumeM3 += p.cutVolumeM3
       fillVolumeM3 += p.fillVolumeM3
+      const k = signedCurvatureAt(path, (a.chainage + p.chainage) / 2)
+      if (k !== 0) {
+        const [ma, mp] = [momentsOf(a), momentsOf(p)]
+        const cut = pappusVolume(
+          withReportedArea(ma.cut, a.cutAreaM2! + preparationArea(a)),
+          withReportedArea(mp.cut, p.cutAreaM2! + preparationArea(p)),
+          k,
+          ds,
+        )
+        const fill = pappusVolume(
+          withReportedArea(ma.fill, a.fillAreaM2!),
+          withReportedArea(mp.fill, p.fillAreaM2!),
+          k,
+          ds,
+        )
+        if (cut === null || fill === null) foldedIntervals++
+        p.curvedCutVolumeM3 = cut ?? p.cutVolumeM3
+        p.curvedFillVolumeM3 = fill ?? p.fillVolumeM3
+        curvedLengthM += ds
+      } else {
+        p.curvedCutVolumeM3 = p.cutVolumeM3
+        p.curvedFillVolumeM3 = p.fillVolumeM3
+      }
+      curvedCutM3 += p.curvedCutVolumeM3
+      curvedFillM3 += p.curvedFillVolumeM3
+      straightCutM3 += p.cutVolumeM3
+      straightFillM3 += p.fillVolumeM3
+      if (applyCorrection) {
+        cutVolumeM3 += p.curvedCutVolumeM3 - p.cutVolumeM3
+        fillVolumeM3 += p.curvedFillVolumeM3 - p.fillVolumeM3
+        p.cutVolumeM3 = p.curvedCutVolumeM3
+        p.fillVolumeM3 = p.curvedFillVolumeM3
+      }
       completeLength += ds
       // Width and surface depth may both transition linearly: their product is quadratic.
-      surfaceVolumeM3 +=
+      p.surfaceVolumeM3 =
         ((surfaceArea(a.chainage) + 4 * surfaceArea((a.chainage + p.chainage) / 2) + surfaceArea(p.chainage)) / 6) * ds
+      surfaceVolumeM3 += p.surfaceVolumeM3
       clearingAreaM2 +=
         (((a.clearingWidthM ?? a.leftDaylightM! + a.rightDaylightM!) +
           (p.clearingWidthM ?? p.leftDaylightM! + p.rightDaylightM!)) /
           2) *
         ds
-      if (massKnown) {
-        mass += p.cutVolumeM3 * settings.shrinkFactor - p.fillVolumeM3
-        p.massM3 = mass
-      }
-    } else massKnown = false
+      mass += p.cutVolumeM3 * settings.shrinkFactor - p.fillVolumeM3
+    } else {
+      p.surfaceVolumeM3 = null
+      p.curvedCutVolumeM3 = null
+      p.curvedFillVolumeM3 = null
+    }
+    p.massM3 = mass
   }
   const coveragePercent = clamp((completeLength / path.length) * 100, 0, 100)
-  if (coveragePercent < 100 - 1e-5)
+  if (coveragePercent < 100 - 1e-5) {
     warnings.push(
-      'Terrain coverage or daylight is incomplete. Quantities and cost are covered subtotals; the mass curve stops at the first gap.',
+      `Terrain coverage or daylight is incomplete over ${Number((path.length - completeLength).toFixed(1)).toLocaleString('en-CA')} m of road. Quantities and cost are covered subtotals, and the mass balance counts the known earthwork only.`,
     )
-  const badGrades = stations.filter(
-    (s) => s.gradePercent !== null && Math.abs(s.gradePercent) > settings.maxGradePercent + EPS,
-  ).length
-  if (badGrades) warnings.push(`${badGrades} stations exceed the ${settings.maxGradePercent}% grade limit.`)
+    const reasons = incompleteReasonText(incompleteReasonSummary(stations))
+    if (reasons) warnings.push(`Incomplete sections: ${reasons}`)
+  }
+  // Favourable and adverse limits and the short-pitch allowance are one rule: `designStandards.ts`.
+  const grades = reviewGrades(stations, gradeRule(settings, options?.gradeStandards), gradeSpanOf(alignment))
+  for (const [index, flag] of grades.flags) stations[index].flags.push(flag)
+  if (grades.breachStationCount)
+    warnings.push(
+      grades.rule.shortPitch || grades.rule.adversePercent !== grades.rule.favourablePercent
+        ? `${grades.breachStationCount} stations exceed the grade standard (${gradeRuleText(grades.rule)}).`
+        : `${grades.breachStationCount} stations exceed the ${settings.maxGradePercent}% grade limit.`,
+    )
   const verticalChecks =
     alignment.vertical.length > 1 && (alignment.verticalStandards || alignment.verticalControls?.length)
       ? checkVerticalDesign({
@@ -1522,7 +1946,19 @@ export function analyzeRoad(
   if (stations.some((s) => s.flags.some((v) => v.startsWith('Avoidance area:'))))
     warnings.push('The alignment enters a supplied avoidance area.')
   const balanceM3 = cutVolumeM3 * settings.shrinkFactor - fillVolumeM3
+  const streamScreen = options?.watershed
+    ? screenCorridor({
+        features: context,
+        intersections: crossings,
+        pipes: alignment.engineering?.culverts,
+        line: flat.map((p) => p.xy),
+        toLonLat: path.frame.fromXY,
+        terrain,
+        options: options.watershed,
+      })
+    : undefined
   const result: RoadAnalysis = {
+    ...(streamScreen ? { streamScreen } : {}),
     stations,
     centerline: flat.map((p) => path.frame.fromXY(p.xy)),
     crossings,
@@ -1542,15 +1978,25 @@ export function analyzeRoad(
     coveragePercent,
     warnings: [...new Set(warnings)],
     ...(verticalChecks.length ? { verticalChecks } : {}),
+    ...(stations.some((s) => s.structures?.length) ? { structures: structureQuantities(stations) } : {}),
+    curvatureCorrection: {
+      cutVolumeM3: curvedCutM3,
+      fillVolumeM3: curvedFillM3,
+      curvedLengthM,
+      uncorrectedIntervals: foldedIntervals,
+      ...(applyCorrection
+        ? { applied: true, averageEndCutVolumeM3: straightCutM3, averageEndFillVolumeM3: straightFillM3 }
+        : {}),
+    },
   }
   if (alignment.engineering) {
-    const engineering = calculateEngineering(alignment, result, settings, terrain, {
-      positionAt: (s) => location(path, s),
-      offsetCoordinate,
-      designElevationAt: (s) =>
-        profile.value(s)?.elevation ?? finite(terrain.elevationAt(...location(path, s).coordinate)),
-      widthsAt: (s) => effectiveWidths(alignment, s),
-    })
+    const engineering = calculateEngineering(
+      alignment,
+      result,
+      settings,
+      terrain,
+      geometryOf(alignment, path, profile, terrain),
+    )
     result.engineering = engineering
     result.estimatedCost = engineering.costs.total
     result.balanceM3 = engineering.balanceM3
@@ -1559,10 +2005,25 @@ export function analyzeRoad(
     })
     result.warnings = [...new Set([...result.warnings, ...engineering.warnings])]
   }
+  const crossingEstimate = estimateCrossings(alignment, result, context, options?.sharedCrossingCosts)
+  result.crossingEstimate = crossingEstimate
+  if (result.engineering) {
+    const costs = result.engineering.costs
+    costs.structures += crossingEstimate.incrementalSubtotal
+    costs.subtotal += crossingEstimate.incrementalSubtotal
+    costs.contingency = costs.subtotal * (alignment.engineering!.haul.contingencyPercent / 100)
+    costs.total = costs.subtotal + costs.contingency
+    result.estimatedCost = costs.total
+    result.engineering.complete = result.engineering.complete && crossingEstimate.complete
+  } else result.estimatedCost += crossingEstimate.incrementalSubtotal
+  result.warnings = [...new Set([...result.warnings, ...crossingEstimate.warnings])]
   return result
 }
 
-/** Assumed parabolic sag: geometric clearance only, not cable tension or payload. */
+/**
+ * Assumed parabolic sag: geometric clearance only, not cable tension or payload. A line with
+ * `sagModel: 'mechanics'` also carries the solved skyline and its load path (`cableMechanics.ts`).
+ */
 export function analyzeCable(input: CableLine, terrain: TerrainSource): CableAnalysis {
   const line = resolvedCableLine(input)
   if (
@@ -1595,5 +2056,20 @@ export function analyzeCable(input: CableLine, terrain: TerrainSource): CableAna
     return { distance: length * t, ground, cable, clearance: ground === null || cable === null ? null : cable - ground }
   })
   const complete = samples.every((p) => p.clearance !== null)
-  return { samples, length, minClearance: complete ? Math.min(...samples.map((p) => p.clearance!)) : null, complete }
+  const result: CableAnalysis = {
+    samples,
+    length,
+    minClearance: complete ? Math.min(...samples.map((p) => p.clearance!)) : null,
+    complete,
+  }
+  // Opt-in: the assumed-sag fields above are unchanged; the solved skyline is reported beside them.
+  if (line.sagModel === 'mechanics' && line.rigging)
+    result.mechanics = cableMechanicsProfile(
+      line.rigging,
+      a === null ? null : a + line.startHeight,
+      b === null ? null : b + line.endHeight,
+      length,
+      samples,
+    )
+  return result
 }

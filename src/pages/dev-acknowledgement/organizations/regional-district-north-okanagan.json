@@ -3,23 +3,19 @@
   "name": "Regional District of North Okanagan",
   "sector": "regional-district",
   "framing": "single_specific",
-  "sourceUrl": "https://www.rdno.ca/sites/default/files/2023-09/230906_RPT_Coldstream_Ranchlands_Dev_Plan.pdf",
-  "note": "Syilx and Secwépemc First Nations.",
-  "statement": "Coldstream Ranchlands is in the traditional territory of the Secwepemc First Nations and the Syilx Okanagan People.",
+  "sourceUrl": "https://www.rdno.ca/sites/default/files/2025-07/250716_RDNO_Accessibility_Plan.pdf",
+  "sourceDate": "2025-07",
+  "retrieved": "2026-12-22",
+  "note": "From the North Okanagan Accessibility Plan (July 2025), page 2.",
+  "statement": "We acknowledge that the Regional District of North Okanagan is on the traditional territory of the Syilx and Secwépemc First Nations.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Syilx",
-    "Secwépemc"
-  ],
+  "acknowledges": ["Syilx", "Secwépemc"],
   "campuses": [
     {
       "name": "RDNO office (Coldstream)",
-      "latitude": 50.2596,
-      "longitude": -119.2741,
-      "acknowledges": [
-        "Syilx",
-        "Secwépemc"
-      ]
+      "latitude": 50.2415,
+      "longitude": -119.2312,
+      "acknowledges": ["Syilx", "Secwépemc"]
     }
   ]
 }

@@ -1,9 +1,15 @@
 import type { RoadProject } from './types'
+import { isAccessInvestigation, mappedRoadRecordCount } from './investigationWorkspace'
+import { parseProject } from './project'
+import { keepStoragePersistent } from '../../lib/offline/persistentStorage'
+import { inObjectStore } from '@/lib/storage/objectStore'
 
 /**
  * Projects kept in this browser. Each project lives under `project:<id>` in the workspace's
  * IndexedDB store, `library` lists them for the picker and `active` names the one to reopen.
- * The ids are storage keys only; they never enter the project file.
+ * The ids are storage keys only; they never enter the project file. RoadEng's own terrain files
+ * live beside them in `roadEngTerrainStore.ts`; each entry lists the ones its project names
+ * (`roadEngTer`), and deleting a project removes those no other project names.
  */
 const DATABASE = 'pgmaps-forestry-roads-v1'
 const STORE = 'projects'
@@ -15,6 +21,14 @@ export interface LibraryEntry {
   name: string
   terrain: string
   roads: number
+  workspaceMode?: 'design' | 'access-investigation'
+  openingId?: string
+  blocks?: number
+  roadRecords?: number
+  /** SHA-256 of each RoadEng terrain file the project names (`roadEngTerrainStore.ts`). */
+  roadEngTer?: string[]
+  /** Fingerprint of the own large GeoTIFF the project's terrain was read from (`ownDemStore.ts`). */
+  ownDem?: string[]
   updatedAt: number
 }
 
@@ -28,31 +42,22 @@ export function libraryEntry(id: string, project: RoadProject, updatedAt = Date.
     id,
     name: project.name || 'Untitled road project',
     terrain: project.terrain.name,
-    roads: project.alignments.length,
+    // Neither an investigation's nor an empty design's hidden placeholder is a road.
+    roads: isAccessInvestigation(project)
+      ? 0
+      : project.alignments.filter((alignment) => alignment.id !== project.designPlaceholderId).length,
+    workspaceMode: isAccessInvestigation(project) ? 'access-investigation' : 'design',
+    ...(project.investigation ? { openingId: project.investigation.openingId } : {}),
+    blocks: project.context.filter((feature) => feature.kind === 'harvest').length,
+    roadRecords: mappedRoadRecordCount(project),
+    ...(project.terrain.roadEngSource?.original ? { roadEngTer: [project.terrain.roadEngSource.original.sha256] } : {}),
+    ...(project.terrain.ownDem ? { ownDem: [project.terrain.ownDem.fingerprint] } : {}),
     updatedAt,
   }
 }
 
-function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () => T): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1)
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE)
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => {
-      const db = request.result,
-        transaction = db.transaction(STORE, mode),
-        result = work(transaction.objectStore(STORE))
-      transaction.oncomplete = () => {
-        db.close()
-        resolve(result())
-      }
-      transaction.onerror = () => {
-        db.close()
-        reject(transaction.error)
-      }
-    }
-  })
-}
+const withStore = <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () => T): Promise<T> =>
+  inObjectStore({ database: DATABASE, store: STORE, refused: 'The browser did not keep the project.' }, mode, work)
 const get = <T>(store: IDBObjectStore, key: string) => {
   const request = store.get(key)
   return () => request.result as T | undefined
@@ -66,10 +71,33 @@ export async function readLibrary(): Promise<{ entries: LibraryEntry[]; activeId
       legacy = get<RoadProject>(store, LEGACY_KEY)
     return () => ({ entries: entries() ?? [], activeId: activeId() ?? null, legacy: legacy() })
   })
-  if (entries.length || !legacy) return { entries, activeId }
+  if (entries.length) {
+    // Older index rows counted the pilot's required internal alignment as a road. Refresh
+    // summaries from validated saved records once, keeping the original modification times.
+    const refreshed = await Promise.all(
+      entries.map(async (entry) => {
+        if (entry.workspaceMode !== undefined && entry.blocks !== undefined && entry.roadRecords !== undefined)
+          return entry
+        try {
+          const saved = await readProject(entry.id)
+          return saved ? libraryEntry(entry.id, parseProject(saved), entry.updatedAt) : entry
+        } catch {
+          return entry
+        }
+      }),
+    )
+    if (refreshed.some((entry, index) => entry !== entries[index]))
+      await withStore('readwrite', (store) => {
+        store.put(refreshed, 'library')
+        return () => undefined
+      })
+    return { entries: refreshed, activeId }
+  }
+  if (!legacy) return { entries, activeId }
   const id = crypto.randomUUID()
-  await writeProject(id, legacy, [])
-  return { entries: [libraryEntry(id, legacy)], activeId: id }
+  const migrated = parseProject(legacy)
+  await writeProject(id, migrated, [])
+  return { entries: [libraryEntry(id, migrated)], activeId: id }
 }
 
 export const readProject = (id: string) => withStore('readonly', (store) => get<RoadProject>(store, `project:${id}`))
@@ -77,6 +105,8 @@ export const readProject = (id: string) => withStore('readonly', (store) => get<
 /** Saves a project, makes it the one to reopen and returns the updated library. */
 export function writeProject(id: string, project: RoadProject, entries: readonly LibraryEntry[]) {
   const next = upsertEntry(entries, libraryEntry(id, project))
+  // A project kept only here must not be cleared with the browser's caches.
+  keepStoragePersistent()
   return withStore('readwrite', (store) => {
     store.put(project, `project:${id}`)
     store.put(next, 'library')
@@ -95,13 +125,27 @@ export function addProject(id: string, project: RoadProject, entries: readonly L
   })
 }
 
-export function deleteProject(id: string, entries: readonly LibraryEntry[]) {
+export async function deleteProject(id: string, entries: readonly LibraryEntry[]) {
   const next = entries.filter((e) => e.id !== id)
-  return withStore('readwrite', (store) => {
+  const saved = await withStore('readwrite', (store) => {
     store.delete(`project:${id}`)
     store.put(next, 'library')
     return () => next
   })
+  // RoadEng terrain files only the deleted project named; a failure here leaves them for next time.
+  try {
+    const { pruneRoadEngOriginals } = await import('./roadEngTerrainStore')
+    await pruneRoadEngOriginals(next.flatMap((e) => e.roadEngTer ?? []))
+  } catch {
+    // Pruning is housekeeping; the project is deleted either way.
+  }
+  try {
+    const { pruneOwnDems } = await import('./ownDemStore')
+    await pruneOwnDems(next.flatMap((e) => e.ownDem ?? []))
+  } catch {
+    // As above.
+  }
+  return saved
 }
 
 /** The training example keeps its own slot outside the library, as before. */

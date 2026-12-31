@@ -1,0 +1,192 @@
+{
+  "format": "pgmaps-block-plan/v2",
+  "area": {
+    "district": "Prince George",
+    "ndu": "Moist Interior - Mountain",
+    "startYear": 2026,
+    "source": "Synthetic demonstration near Prince George. Reporting unit chosen for illustration."
+  },
+  "baseline": [
+    {
+      "id": "opening-a",
+      "name": "Opening A",
+      "kind": "harvest",
+      "year": 2011,
+      "yearBasis": "plan-entry",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -122.78,
+              53.99
+            ],
+            [
+              -122.771,
+              53.99
+            ],
+            [
+              -122.771,
+              53.995000000000005
+            ],
+            [
+              -122.78,
+              53.995000000000005
+            ],
+            [
+              -122.78,
+              53.99
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "opening-b",
+      "name": "Opening B",
+      "kind": "harvest",
+      "year": 2021,
+      "yearBasis": "plan-entry",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -122.755,
+              53.991
+            ],
+            [
+              -122.746,
+              53.991
+            ],
+            [
+              -122.746,
+              53.996
+            ],
+            [
+              -122.755,
+              53.996
+            ],
+            [
+              -122.755,
+              53.991
+            ]
+          ]
+        ]
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "id": "block-1",
+      "name": "Block 1",
+      "stand": {
+        "year": 2026,
+        "age": 70,
+        "source": "Prince George · Synthetic inventory and yield curve",
+        "curve": [
+          {
+            "age": 0,
+            "volume": 0
+          },
+          {
+            "age": 20,
+            "volume": 18
+          },
+          {
+            "age": 40,
+            "volume": 108
+          },
+          {
+            "age": 60,
+            "volume": 214
+          },
+          {
+            "age": 80,
+            "volume": 286
+          },
+          {
+            "age": 100,
+            "volume": 326
+          },
+          {
+            "age": 120,
+            "volume": 340
+          }
+        ],
+        "history": [
+          {
+            "year": 1956,
+            "note": "Stand established"
+          },
+          {
+            "year": 2026,
+            "note": "Sample inventory"
+          }
+        ]
+      },
+      "shapes": [
+        {
+          "id": "shape-1",
+          "name": "As proposed",
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [
+                  -122.7701,
+                  53.99
+                ],
+                [
+                  -122.7611,
+                  53.99
+                ],
+                [
+                  -122.7611,
+                  53.995000000000005
+                ],
+                [
+                  -122.7701,
+                  53.995000000000005
+                ],
+                [
+                  -122.7701,
+                  53.99
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "schedules": [
+    {
+      "id": "none",
+      "name": "No further harvest",
+      "entries": {}
+    },
+    {
+      "id": "proposed",
+      "name": "Proposed",
+      "entries": {
+        "block-1": {
+          "year": 2026
+        }
+      }
+    },
+    {
+      "id": "deferred",
+      "name": "Deferred 10 years",
+      "follows": {
+        "schedule": "proposed",
+        "years": 10
+      },
+      "entries": {}
+    }
+  ],
+  "reviewSchedule": "proposed",
+  "reviews": {},
+  "landscape": {},
+  "packs": []
+}

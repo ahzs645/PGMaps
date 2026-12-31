@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { insetBox } from '@/components/ui/inset-box'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Field, NumberField, roadFieldClass } from './Controls'
 import { RoadSection } from './SidebarParts'
@@ -17,6 +19,7 @@ import {
   loadGravelCandidates,
   type GravelCandidate,
 } from './gravelCandidates'
+import { localDayOf } from '@/lib/localDay'
 
 export function GravelSourcesPanel({
   source,
@@ -118,7 +121,7 @@ export function GravelSourcesPanel({
               {lookup.message}
             </p>
             {lookup.candidates.map((candidate) => (
-              <div key={candidate.id} className="rounded border p-2 text-xs">
+              <div key={candidate.id} className={cn(insetBox(), 'text-xs')}>
                 <p>
                   {candidate.name} · {candidate.use} · {candidate.status}
                 </p>
@@ -134,7 +137,7 @@ export function GravelSourcesPanel({
                       ...createSurfacingSupply(),
                       name: candidate.name.slice(0, 200),
                       capacityM3: 0,
-                      sourceNotes: `BC Forest Tenure Special Use Permit candidate ${candidate.fileId}; ${candidate.use}; lifecycle/file status ${candidate.status}. Retrieved ${new Date().toISOString().slice(0, 10)}. ${GRAVEL_CATALOGUE}. Supply price, access rights, quality, capacity and haul distance unverified.`,
+                      sourceNotes: `BC Forest Tenure Special Use Permit candidate ${candidate.fileId}; ${candidate.use}; lifecycle/file status ${candidate.status}. Retrieved ${localDayOf()}. ${GRAVEL_CATALOGUE}. Supply price, access rights, quality, capacity and haul distance unverified.`,
                     })
                   }
                 >
@@ -144,7 +147,7 @@ export function GravelSourcesPanel({
             ))}
           </>
         )}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-2xs text-muted-foreground">
           Selecting a source reference clears the previous rates and haul assumptions, switches it off, and sets
           available quantity to zero. Enter confirmed capacity and delivery inputs before enabling it.
         </p>

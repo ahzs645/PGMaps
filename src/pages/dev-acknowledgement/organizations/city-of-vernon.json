@@ -3,21 +3,19 @@
   "name": "City of Vernon",
   "sector": "municipality",
   "framing": "single_specific",
-  "sourceUrl": "https://www.vernon.ca/sites/default/files/docs/meetings/agendas/241120_TC_AG_PKG.pdf",
-  "note": "Syilx people of the Okanagan Nation.",
-  "statement": "I recognize the City of Vernon is located in the traditional territory of the Syilx people of the Okanagan Nation.",
+  "sourceUrl": "https://www.vernon.ca/sites/default/files/2026-09/Official%20Community%20Plan%20Consolidated.pdf",
+  "sourceDate": "2025-12-15",
+  "retrieved": "2026-12-22",
+  "note": "Official Community Plan Bylaw 6200, adopted December 15, 2025 (consolidated September 2026), page 9.",
+  "statement": "We respectfully acknowledge that the City of Vernon is located on the traditional unceded territory of the syilx people of the Okanagan Nation, the original stewards of the tmxʷulaxʷ (land) upon which we are privileged to live, work, and play.",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Syilx"
-  ],
+  "acknowledges": ["syilx people of the Okanagan Nation"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 50.267,
-      "longitude": -119.272,
-      "acknowledges": [
-        "Syilx"
-      ]
+      "latitude": 50.2668,
+      "longitude": -119.2717,
+      "acknowledges": ["syilx people of the Okanagan Nation"]
     }
   ]
 }

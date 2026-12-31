@@ -1,6 +1,8 @@
 import { assetBase, CITIES, type CityConfig, type CityId } from './cities'
 import { Bundle, Geometry, Graph, Grid, loadBundle, type Route, type RouteStats, type TravelMode } from './engine.js'
 import { Index } from './search.js'
+import { DEFAULT_LOCALE } from '@/lib/format'
+import { escapeXml } from '@/lib/escapeXml'
 
 export const MILE = 1609.344
 export type Place = { lon: number; lat: number; label: string }
@@ -278,7 +280,7 @@ export function distanceText(meters: number, units: Units) {
   return `${(meters / (units === 'mi' ? MILE : 1000)).toFixed(1)} ${units}`
 }
 export function climbText(meters: number, units: Units) {
-  return `${Math.round(units === 'mi' ? meters * 3.28084 : meters).toLocaleString()} ${units === 'mi' ? 'ft' : 'm'}`
+  return `${Math.round(units === 'mi' ? meters * 3.28084 : meters).toLocaleString(DEFAULT_LOCALE)} ${units === 'mi' ? 'ft' : 'm'}`
 }
 export function routeStreets(model: Model, member: RouteMember): string[] {
   const names: string[] = []
@@ -291,11 +293,6 @@ export function routeStreets(model: Model, member: RouteMember): string[] {
 }
 
 export function routeGpx(member: RouteMember, name: string, creator = 'PGMaps Flatten SF'): string {
-  const xml = (value: string) =>
-    value.replace(
-      /[&<>"']/g,
-      (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]!,
-    )
   const cumulative = [0],
     points = member.coordinates
   for (let i = 1; i < points.length; i++) {
@@ -314,5 +311,5 @@ export function routeGpx(member: RouteMember, name: string, creator = 'PGMaps Fl
     const elevation = profile.z[cursor] + (profile.z[cursor + 1] - profile.z[cursor]) * t
     return `<trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"><ele>${elevation.toFixed(2)}</ele></trkpt>`
   })
-  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="${xml(creator)}" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${xml(name)}</name><trkseg>${samples.join('')}</trkseg></trk></gpx>`
+  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="${escapeXml(creator)}" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${escapeXml(name)}</name><trkseg>${samples.join('')}</trkseg></trk></gpx>`
 }

@@ -7,11 +7,11 @@ function isGzip(bytes: Uint8Array): boolean {
 }
 
 /**
- * Inflate gzip bytes to text. Detection is by magic bytes rather than filename
+ * Inflate gzip bytes. Detection is by magic bytes rather than filename
  * or `content-encoding`, because hosts differ on whether they decompress `.gz`
  * for us — Vite's dev server does, most static hosts do not.
  */
-async function inflateGzip(bytes: Uint8Array): Promise<string> {
+function inflateGzip(bytes: Uint8Array): Response {
   const DecompressionStreamCtor = (
     globalThis as typeof globalThis & {
       DecompressionStream?: DecompressionStreamConstructor
@@ -20,8 +20,19 @@ async function inflateGzip(bytes: Uint8Array): Promise<string> {
   if (!DecompressionStreamCtor) {
     throw new Error('This browser cannot decompress gzip map data')
   }
-  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStreamCtor('gzip'))
-  return new Response(stream).text()
+  // WebKit loads a Blob stream through a temporary URL. Reloading while the indoor map
+  // decodes its two floor files can invalidate both URLs. Keep the bytes in memory and
+  // feed the decoder in small chunks, including for much larger map datasets.
+  const chunk = 64 * 1024
+  let offset = 0
+  const input = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(bytes.subarray(offset, offset + chunk))
+      offset += chunk
+      if (offset >= bytes.length) controller.close()
+    },
+  })
+  return new Response(input.pipeThrough(new DecompressionStreamCtor('gzip')))
 }
 
 /**
@@ -78,13 +89,23 @@ export async function fetchBytes(
  */
 export async function fetchGzipText(url: string, signal?: AbortSignal): Promise<string> {
   const { bytes, contentType } = await fetchBytes(url, signal)
-  const text = isGzip(bytes) ? await inflateGzip(bytes) : new TextDecoder().decode(bytes)
+  const text = isGzip(bytes) ? await inflateGzip(bytes).text() : new TextDecoder().decode(bytes)
 
   if (text.trimStart().startsWith('<')) {
     throw new MissingFileError(url, contentType)
   }
 
   return text
+}
+
+/** Gzip bytes inflated by the browser, off the calling thread. */
+export const inflated = async (bytes: Uint8Array) => new Uint8Array(await inflateGzip(bytes).arrayBuffer())
+
+/** Fetch a packed binary file, inflated wherever the host left it compressed. */
+export async function fetchGzipBytes(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const { bytes, contentType } = await fetchBytes(url, signal)
+  if (contentType.startsWith('text/html')) throw new MissingFileError(url, contentType)
+  return isGzip(bytes) ? inflateGzip(bytes).arrayBuffer() : (bytes.buffer as ArrayBuffer)
 }
 
 export async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {

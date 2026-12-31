@@ -1,7 +1,8 @@
-import { toMetric } from './sourceGrids'
+import { toMetric } from '@/lib/lidar/sourceGrids'
 import type { TreeCrop } from './treeIsolation'
 import type { IsolatedPoint } from './treeIsolation'
 import { TREE_COLOURS } from './treeIsolation'
+import { escapeXml } from '@/lib/escapeXml'
 
 export const MAX_PROFILE_PINS = 4
 export const MAX_PINNED_RETURNS = 150000
@@ -51,8 +52,6 @@ export function profileScale(profiles: TreeProfile[]) {
   return { height, halfWidth, pixelsPerMetre: Math.min(190 / (halfWidth * 2), 280 / height) }
 }
 
-const xml = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!)
 const number = (value: number) => value.toFixed(2)
 
 /** Standalone scientific figure, also used by the interface; no invented stems or fills. */
@@ -114,7 +113,7 @@ export function treeProfilesSVG(profiles: TreeProfile[], angle: number, coloured
           `<text x="${centre - halfWidth * scale - 5}" y="${y(height) + 4}" text-anchor="end">${height}</text>`,
         )
       return `<g font-size="11" fill="#374151">
-      <text x="${centre}" y="27" text-anchor="middle" font-size="14" font-weight="600">${xml(profile.crop.id)}</text>
+      <text x="${centre}" y="27" text-anchor="middle" font-size="14" font-weight="600">${escapeXml(profile.crop.id)}</text>
       <text x="${centre}" y="44" text-anchor="middle">${profile.points.length.toLocaleString('en-US')} original returns</text>
       <rect x="${centre - halfWidth * scale}" y="${y(2)}" width="${halfWidth * 2 * scale}" height="${2 * scale}" fill="#fff1df"/>
       ${ticks.join('')}
@@ -131,8 +130,8 @@ export function treeProfilesSVG(profiles: TreeProfile[], angle: number, coloured
     .join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="510" viewBox="0 0 ${width} 510" role="img" aria-labelledby="profile-title profile-description">
     <title id="profile-title">Tree candidate side profiles · shared metre scale</title>
-    <desc id="profile-description">${profiles.map((p) => xml(p.crop.id)).join(', ')}. Horizontal projection at ${angle} degrees east toward north. Actual returns; the crop excludes heights below 2 metres. No stem reconstruction.</desc>
-    <metadata>${xml(metadata)}</metadata>
+    <desc id="profile-description">${profiles.map((p) => escapeXml(p.crop.id)).join(', ')}. Horizontal projection at ${angle} degrees east toward north. Actual returns; the crop excludes heights below 2 metres. No stem reconstruction.</desc>
+    <metadata>${escapeXml(metadata)}</metadata>
     <rect width="100%" height="100%" fill="white"/>
     <g font-family="Arial, sans-serif">${cards}
       <g font-size="11">

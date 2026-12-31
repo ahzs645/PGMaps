@@ -1,0 +1,21 @@
+{
+  "id": "village-of-midway",
+  "name": "Village of Midway",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://midwaybc.ca/wp-content/uploads/2026/11/24-Agenda-NOVEMBER-2-2026.pdf",
+  "sourceDate": "2026-11-02",
+  "retrieved": "2026-12-22",
+  "note": "Printed at the head of the inaugural council agenda for November 2, 2026; it names no Nation.",
+  "statement": "We wish to acknowledge that this meeting is taking place on non-treaty traditional lands.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.00865,
+      "longitude": -118.77818,
+      "acknowledges": []
+    }
+  ]
+}

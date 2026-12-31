@@ -1,0 +1,23 @@
+{
+  "id": "city-of-fernie",
+  "name": "City of Fernie",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://fernie.civicweb.net/document/208729",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Special council agenda of December 15, 2026; an older 2019 City page names the Ktunaxa people only.",
+  "statement": "We acknowledge that the City of Fernie is located within Qukin ʔamakʔis, the unceded territory of Yaq̓it ʔa·knuqⱡi’it First Nation. We recognize that we live and work within their vast lands. ʔakanuxunik̓ are from Yaq̓it ʔa·knuqⱡi‘it and are members of the Ktunaxa-speaking peoples of British Columbia, Idaho, and Montana.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "An older City page names the Ktunaxa people only.",
+  "acknowledges": ["Yaq̓it ʔa·knuqⱡi’it First Nation", "Ktunaxa-speaking peoples"],
+  "territoryOf": ["Yaq̓it ʔa·knuqⱡi’it First Nation"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.50405,
+      "longitude": -115.06263,
+      "acknowledges": ["Yaq̓it ʔa·knuqⱡi’it First Nation", "Ktunaxa-speaking peoples"]
+    }
+  ]
+}

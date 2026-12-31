@@ -1,0 +1,4 @@
+interface:
+  display_name: "PGMaps Individual Trees"
+  short_description: "Locate peaks, compare crowns and check species evidence"
+  default_prompt: "Use $pgmaps-lidar-trees to find the tallest trees and explain the species evidence in this area."

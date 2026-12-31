@@ -1,0 +1,153 @@
+.voyage {
+  height: 100%;
+  min-height: 660px;
+  grid-template-areas: 'heading heading' 'camera map' 'bed clearance' 'controls controls';
+  grid-template-columns: minmax(0, 2fr) minmax(352px, 1fr);
+  grid-template-rows: auto minmax(214px, 0.9fr) minmax(284px, 1.1fr) auto;
+}
+
+.voyage[data-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  height: 100dvh;
+  min-height: 0;
+  overflow: auto;
+}
+
+.voyage-heading {
+  grid-area: heading;
+}
+.voyage-draught {
+  width: clamp(116px, 13vw, 190px);
+}
+.voyage-camera {
+  grid-area: camera;
+}
+.voyage-bed {
+  grid-area: bed;
+}
+.voyage-map {
+  grid-area: map;
+}
+.voyage-clearance {
+  grid-area: clearance;
+}
+.voyage-controls {
+  grid-area: controls;
+}
+
+.voyage-compass {
+  width: clamp(94px, 14vh, 140px);
+  font-size: clamp(10px, 1.45vh, 14px);
+}
+.voyage-compass svg {
+  position: absolute;
+  inset: 0;
+}
+.voyage-haze {
+  background: linear-gradient(
+    hsl(var(--background)) 3%,
+    hsl(var(--muted)) 11%,
+    hsl(var(--muted) / 40%) 23%,
+    transparent 44%
+  );
+}
+
+/* Keep the entire route within the finite local shoreline, including on
+   short laptop screens and ultrawide monitors. */
+@media (min-width: 901px) {
+  .voyage {
+    padding-inline: max(12px, (100% - max(1090px, 164dvh)) / 2);
+  }
+}
+
+@media (min-width: 901px) and (max-height: 765px) {
+  .voyage {
+    gap: 8px;
+    padding-block: 8px;
+  }
+  .voyage-heading,
+  .voyage-controls {
+    padding-block: 5px;
+  }
+}
+
+@media (max-width: 900px) {
+  .voyage {
+    height: auto;
+    min-height: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto clamp(180px, 32vw, 280px) clamp(235px, 40vw, 365px) auto minmax(340px, auto);
+    grid-template-areas: 'heading heading' 'camera camera' 'bed bed' 'controls controls' 'map clearance';
+  }
+  .voyage-compass {
+    width: 94px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 767px) {
+  .voyage:not([data-fullscreen]) {
+    padding-top: calc(60px + env(safe-area-inset-top));
+  }
+}
+
+@media (max-width: 700px) {
+  .voyage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'heading' 'camera' 'bed' 'controls' 'clearance' 'map';
+    grid-template-rows: auto clamp(176px, 49vw, 264px) clamp(222px, 56vw, 300px) auto minmax(342px, auto) clamp(
+        252px,
+        60vw,
+        340px
+      );
+  }
+  .voyage-heading header > :last-child {
+    width: 100%;
+  }
+  .voyage-draught {
+    flex: 1;
+    min-width: 94px;
+  }
+}
+
+@media (max-width: 380px) {
+  .voyage-controls {
+    column-gap: 1px;
+    padding-inline: 4px;
+  }
+  .voyage-controls [data-select-trigger] {
+    padding-inline: 3px;
+  }
+}
+
+.voyage-section {
+  height: 42%;
+  max-height: 230px;
+}
+
+.voyage-clearance [aria-label='Voyage readings'] button {
+  padding-inline: 6px;
+  gap: 0;
+}
+.voyage-chart {
+  --gk-tooltip-bg: hsl(var(--card));
+}
+.voyage-chart input::-webkit-slider-thumb {
+  appearance: none;
+  width: 0;
+}
+.voyage-chart input::-moz-range-thumb {
+  border: 0;
+  width: 0;
+}
+.voyage-chart:has(input:focus-visible) {
+  outline: 2px solid hsl(var(--ring));
+  border-radius: var(--radius);
+}
+.voyage-label {
+  text-shadow:
+    0 0 2px hsl(var(--background)),
+    0 0 4px hsl(var(--background));
+}

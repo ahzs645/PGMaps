@@ -114,7 +114,7 @@
     },
     {
       "label": "Data sources",
-      "detail": "Parks, Food, Census, Property, Safety, Transit, CIMD"
+      "detail": "Parks, Heat, Food, Census, Property, Safety, Transit, CIMD"
     }
   ],
   "lab": {

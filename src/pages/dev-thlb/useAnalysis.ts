@@ -4,12 +4,13 @@ import { readLayer } from '../dev-avast/gdal'
 import { parsePolygons } from './inputs'
 import { exampleInput } from './example'
 import type { InputEntry } from './useInputs'
-import type { AnalysisInput, AnalysisResult, Settings } from './types'
+import type { AnalysisInput, AnalysisResult, PolygonInput, Settings } from './types'
 import type { Response } from './thlb.worker'
 
-export function inputSignature(entries: InputEntry[], settings: Settings) {
+export function inputSignature(entries: InputEntry[], settings: Settings, planArea: PolygonInput | null) {
   return JSON.stringify({
     entries: entries.map((entry) => [entry.dataset.id, entry.status, entry.layer, entry.fields]),
+    planArea: planArea && [planArea.id, planArea.key],
     settings,
   })
 }
@@ -37,24 +38,24 @@ export function useAnalysis() {
     worker.current = null
     setState((current) => ({ ...current, busy: false, message: 'Run cancelled.' }))
   }, [])
-  const run = useCallback(async (entries: InputEntry[], settings: Settings) => {
+  const run = useCallback(async (entries: InputEntry[], settings: Settings, planArea: PolygonInput | null) => {
     const token = ++generation.current
     worker.current?.terminate()
-    const signature = inputSignature(entries, settings)
+    const signature = inputSignature(entries, settings, planArea)
     setState({ busy: true, message: 'Reading assessment polygons…', error: null, result: null, signature })
     try {
       let input: AnalysisInput
       if (settings.demo) input = exampleInput()
       else {
         input = {
-          areas: [],
+          areas: planArea ? [planArea] : [],
           official: [],
           proxy: [],
           vri: [],
           deferral: [],
           admin: [],
           assessedRoles: entries.map((entry) => entry.role),
-          suppliedSources: [],
+          suppliedSources: planArea ? [{ role: 'areas', name: planArea.source, features: 1 }] : [],
         }
         const datasets = entries.map((entry) => entry.dataset)
         const ordered = [

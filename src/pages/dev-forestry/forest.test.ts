@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  CANOPY_CLOSES_AT_METERS,
+  DEFAULT_SPECIES_MIX,
+  LOWEST_TREE_SUN_DEGREES,
+  PACKAGE_SPECIES_IDS,
   SPECIES_CROWN_RATIO,
+  TREE_DRAWING_IDS,
   TREE_SPECIES_IDS,
   VARIANTS_PER_SPECIES,
+  drawingSpecies,
+  packageSpecies,
+  stemTurn,
+  treeDrawing,
+  treeSunDirection,
   blockThinning,
   REGIONAL_STAND,
   bufferLine,
@@ -13,7 +23,13 @@ import {
   placeTrees,
   speciesFromCode,
   speciesFromMix,
+  speciesMixFromInventory,
+  groundCoverFromBclcs,
   viewingGapToward,
+  viewingGapAlong,
+  viewingGapFor,
+  inViewingGap,
+  type InventoryStand,
 } from './forest'
 import { pointInPolygon, polygonAreaMeters } from './visibility'
 
@@ -254,7 +270,9 @@ describe('speciesFromMix', () => {
     // Spruce-leading, pine a trace since the beetle — VRI around Prince George.
     expect(counts.get('spruce')! / 10_000).toBeCloseTo(0.37, 2)
     expect(counts.get('pine')! / 10_000).toBeCloseTo(0.06, 2)
-    expect(new Set(counts.keys()).size).toBe(5)
+    // Douglas-fir is drawn as its own species, its 6% taken from the firs.
+    expect(counts.get('douglasFir')! / 10_000).toBeCloseTo(0.06, 2)
+    expect(new Set(counts.keys()).size).toBe(6)
   })
 
   it('handles the ends and a mix that adds to nothing', () => {
@@ -272,8 +290,8 @@ describe('placeTrees species', () => {
     expect(trees.length).toBeGreaterThan(500)
     expect(trees.every((tree) => TREE_SPECIES_IDS.includes(tree.species))).toBe(true)
     expect(trees.every((tree) => tree.variant >= 0 && tree.variant < VARIANTS_PER_SPECIES)).toBe(true)
-    // A stand is mixed, not one species repeated.
-    expect(new Set(trees.map((tree) => tree.species)).size).toBe(TREE_SPECIES_IDS.length)
+    // A stand is mixed, not one species repeated: every species of the regional mix turns up.
+    expect(new Set(trees.map((tree) => tree.species)).size).toBe(DEFAULT_SPECIES_MIX.length)
   })
 
   it('crowns each species around its own width', () => {
@@ -308,9 +326,29 @@ describe('speciesFromCode', () => {
     expect(speciesFromCode('SX')).toBe('spruce')
     expect(speciesFromCode('SE')).toBe('spruce')
     expect(speciesFromCode('BL')).toBe('fir')
-    expect(speciesFromCode('FDI')).toBe('fir')
+    expect(speciesFromCode('FDI')).toBe('douglasFir')
     expect(speciesFromCode('AT')).toBe('aspen')
     expect(speciesFromCode('EP')).toBe('birch')
+  })
+
+  it('gives hemlock, black spruce, cottonwood and the coastal/southern BC species their own drawings', () => {
+    // Round Purden Lake hemlock is 16% of the treed cover (VRI, 15 November 2026); it drew as fir.
+    expect(speciesFromCode('HW')).toBe('hemlock')
+    expect(speciesFromCode('HM')).toBe('hemlock')
+    expect(speciesFromCode('CW')).toBe('westernRedcedar')
+    expect(speciesFromCode('LW')).toBe('westernLarch')
+    expect(speciesFromCode('PY')).toBe('ponderosaPine')
+    expect(speciesFromCode('SS')).toBe('sitkaSpruce')
+    expect(speciesFromCode('YC')).toBe('yellowCedar')
+    expect(speciesFromCode('DR')).toBe('redAlder')
+    expect(speciesFromCode('MB')).toBe('bigleafMaple')
+    expect(speciesFromCode('QG')).toBe('garryOak')
+    expect(speciesFromCode('SB')).toBe('blackSpruce')
+    expect(speciesFromCode('AC')).toBe('cottonwood')
+    expect(speciesFromCode('ACT')).toBe('cottonwood')
+    // The neighbours they were drawn as keep their own.
+    expect(speciesFromCode('SW')).toBe('spruce')
+    expect(speciesFromCode('BA')).toBe('fir')
   })
 
   it('falls back through the code to its stem and its genus', () => {
@@ -541,6 +579,16 @@ describe('viewing gap toward a block', () => {
     expect(gap.lengthMeters).toBeCloseTo(1000 - 30, -1)
   })
 
+  it('retains the foreground opposite a long roadside opening before harvest', () => {
+    const roadside = box(
+      CENTRE.lng + metresEast(10),
+      CENTRE.lat - metresNorth(250),
+      CENTRE.lng + metresEast(240),
+      CENTRE.lat + metresNorth(250),
+    )
+    expect(viewingGapToward(CENTRE, roadside)).toBeNull()
+  })
+
   it('caps how far out it reaches, and opens nothing from inside the block', () => {
     const far = box(
       CENTRE.lng + metresEast(5000),
@@ -551,5 +599,290 @@ describe('viewing gap toward a block', () => {
     expect(viewingGapToward(CENTRE, far)!.lengthMeters).toBe(1500)
     const around = box(CENTRE.lng - 0.01, CENTRE.lat - 0.01, CENTRE.lng + 0.01, CENTRE.lat + 0.01)
     expect(viewingGapToward(CENTRE, around)).toBeNull()
+  })
+})
+
+describe('viewing gap along an inventory arrow', () => {
+  const metresNorth = (m: number) => m / 111_320
+  const metresEast = (m: number) => m / (111_320 * Math.cos((CENTRE.lat * Math.PI) / 180))
+  const at = (east: number, north: number): [number, number] => [
+    CENTRE.lng + metresEast(east),
+    CENTRE.lat + metresNorth(north),
+  ]
+  // An inventory arrow as the BC layer stores one: a thin polygon from 4 m beside its viewpoint to a head 2.5 km
+  // east-northeast, 120 m across.
+  const arrow: GeoJSON.Polygon = {
+    type: 'Polygon',
+    coordinates: [[at(4, -1), at(2400, 560), at(2440, 640), at(2500, 600), at(2380, 520), at(4, 1), at(4, -1)]],
+  }
+
+  it('opens along the arrow from the viewpoint it starts at', () => {
+    // Read as a block, the tail beside the eye opens nothing: what the road view did before.
+    expect(viewingGapToward(CENTRE, arrow)).toBeNull()
+    const gap = viewingGapAlong(CENTRE, arrow)!
+    expect(gap).not.toBeNull()
+    expect(gap.bearingDegrees).toBeCloseTo((Math.atan2(2500, 600) * 180) / Math.PI, 0)
+    expect(gap.halfAngleDegrees).toBeGreaterThanOrEqual(5)
+    expect(gap.halfAngleDegrees).toBeLessThan(10)
+    expect(gap.lengthMeters).toBe(1500)
+    expect(viewingGapFor(CENTRE, { kind: 'arrow', geometry: arrow })).toEqual(gap)
+  })
+
+  it('opens nothing when the whole arrow is at the eye', () => {
+    const stub: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[at(2, 0), at(30, 2), at(30, -2), at(2, 0)]] }
+    expect(viewingGapAlong(CENTRE, stub)).toBeNull()
+  })
+
+  it('stops short of a block it meets, so the block keeps its timber before harvest', () => {
+    // A block across the arrow 700–900 m out: its standing stems would fall inside a gap that ran to the tip.
+    const across = box(
+      CENTRE.lng + metresEast(700),
+      CENTRE.lat + metresNorth(-100),
+      CENTRE.lng + metresEast(900),
+      CENTRE.lat + metresNorth(400),
+    )
+    // One well off the arrow's line, and one the eye stands in: neither shortens it.
+    const aside = box(
+      CENTRE.lng + metresEast(-900),
+      CENTRE.lat + metresNorth(-900),
+      CENTRE.lng + metresEast(-700),
+      CENTRE.lat + metresNorth(-700),
+    )
+    const around = box(
+      CENTRE.lng + metresEast(-50),
+      CENTRE.lat + metresNorth(-50),
+      CENTRE.lng + metresEast(50),
+      CENTRE.lat + metresNorth(50),
+    )
+    const free = viewingGapAlong(CENTRE, arrow)!
+    expect(viewingGapAlong(CENTRE, arrow, { blocks: [aside, around] })).toEqual(free)
+    const gap = viewingGapFor(CENTRE, { kind: 'arrow', geometry: arrow, blocks: [across, aside, around] })!
+    expect(gap.bearingDegrees).toBe(free.bearingDegrees)
+    expect(gap.halfAngleDegrees).toBe(free.halfAngleDegrees)
+    // The block's west edge is 700 m east: inside the wedge the nearest of it is where the wedge's southern side
+    // crosses it, and the gap ends 30 m before that.
+    const sideBearing = ((gap.bearingDegrees + gap.halfAngleDegrees) * Math.PI) / 180
+    expect(gap.lengthMeters).toBeCloseTo(700 / Math.sin(sideBearing) - 30, -1)
+    expect(gap.lengthMeters).toBeLessThan(free.lengthMeters)
+    // A stem inside the block stands; one in front of it is left out.
+    const along = (metres: number) => [
+      metres * Math.sin((gap.bearingDegrees * Math.PI) / 180),
+      metres * Math.cos((gap.bearingDegrees * Math.PI) / 180),
+    ]
+    expect(inViewingGap(gap, along(750)[0], along(750)[1], 2)).toBe(false)
+    expect(inViewingGap(gap, along(400)[0], along(400)[1], 2)).toBe(true)
+  })
+
+  it('reads a block as a block', () => {
+    const block = box(
+      CENTRE.lng + metresEast(1000),
+      CENTRE.lat,
+      CENTRE.lng + metresEast(1100),
+      CENTRE.lat + metresNorth(50),
+    )
+    expect(viewingGapFor(CENTRE, { kind: 'block', geometry: block })).toEqual(viewingGapToward(CENTRE, block))
+  })
+})
+
+describe('which stems a viewing gap leaves out', () => {
+  // Due east, 5° either side, 300 m out.
+  const gap = { bearingDegrees: 90, halfAngleDegrees: 5, lengthMeters: 300 }
+
+  it('takes a stem whose crown reaches into the wedge, not only one standing in it', () => {
+    // 20 m out and 3 m to the side: the stem is 8.5° off, outside a 5° wedge, but its 2 m crown reaches 5.7° in.
+    expect(inViewingGap(gap, 20, 3, 0)).toBe(false)
+    expect(inViewingGap(gap, 20, 3, 2)).toBe(true)
+    // Further off, the same crown stands clear.
+    expect(inViewingGap(gap, 20, 6, 2)).toBe(false)
+  })
+
+  it('takes a crown over the eye, keeps stems behind and beyond, and keeps everything with no gap', () => {
+    expect(inViewingGap(gap, -1, 0.5, 2)).toBe(true)
+    expect(inViewingGap(gap, -40, 0, 2)).toBe(false)
+    expect(inViewingGap(gap, 310, 0, 2)).toBe(false)
+    expect(inViewingGap(gap, 200, 0, 0)).toBe(true)
+    expect(inViewingGap({ ...gap, lengthMeters: 0 }, 20, 0, 2)).toBe(false)
+  })
+})
+
+describe('species-true stands from the inventory', () => {
+  const centre = { lng: -122.6, lat: 53.9 }
+  const scale = { lng: 111_320 * Math.cos((53.9 * Math.PI) / 180), lat: 111_320 }
+  const around = (meters: number): GeoJSON.Polygon => ({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [centre.lng - meters / scale.lng, centre.lat - meters / scale.lat],
+        [centre.lng + meters / scale.lng, centre.lat - meters / scale.lat],
+        [centre.lng + meters / scale.lng, centre.lat + meters / scale.lat],
+        [centre.lng - meters / scale.lng, centre.lat + meters / scale.lat],
+        [centre.lng - meters / scale.lng, centre.lat - meters / scale.lat],
+      ],
+    ],
+  })
+  const grow = (stand: Partial<InventoryStand>) =>
+    placeTrees({
+      stands: [],
+      clearings: [],
+      centre,
+      radiusMeters: 150,
+      spacingMeters: 4,
+      inventory: [{ geometry: around(400), species: null, heightMeters: null, ...stand }],
+    })
+
+  it('merges the recorded codes onto the drawn species and renormalises', () => {
+    const mix = speciesMixFromInventory([
+      { code: 'AC', percent: 30, heightMeters: 35 },
+      { code: 'SX', percent: 25, heightMeters: 33 },
+      { code: 'EP', percent: 25 },
+      { code: 'BL', percent: 15 },
+      { code: 'ZZ', percent: 5 },
+    ])
+    // The unknown code is dropped and the rest renormalised.
+    expect(mix.map((entry) => entry.species)).toEqual(['cottonwood', 'spruce', 'birch', 'fir'])
+    expect(mix.reduce((sum, entry) => sum + entry.share, 0)).toBeCloseTo(1, 6)
+    expect(mix[0]).toMatchObject({ species: 'cottonwood', heightMeters: 35 })
+    expect(mix[2].heightMeters).toBeNull()
+  })
+
+  it('draws a mixed stand mixed, each species at its recorded height', () => {
+    const trees = grow({
+      species: 'aspen',
+      heightMeters: 30,
+      speciesMix: [
+        { species: 'aspen', share: 0.3, heightMeters: 30 },
+        { species: 'spruce', share: 0.7, heightMeters: 20 },
+      ],
+    })
+    const spruce = trees.filter((tree) => tree.species === 'spruce')
+    const aspen = trees.filter((tree) => tree.species === 'aspen')
+    expect(spruce.length / trees.length).toBeGreaterThan(0.62)
+    expect(spruce.length / trees.length).toBeLessThan(0.78)
+    const mean = (list: typeof trees) => list.reduce((sum, tree) => sum + tree.heightMeters, 0) / list.length
+    // Stems are drawn at height × U(0.55, 1.3), a mean of 0.925.
+    expect(mean(spruce)).toBeCloseTo(20 * 0.925, 0)
+    expect(mean(aspen)).toBeCloseTo(30 * 0.925, 0)
+  })
+
+  it('grows nothing on lake, rock or meadow, and a low thicket on tall shrub', () => {
+    expect(grow({ cover: 'water' })).toHaveLength(0)
+    expect(grow({ cover: 'rock' })).toHaveLength(0)
+    expect(grow({ cover: 'herb' })).toHaveLength(0)
+    const thicket = grow({ cover: 'shrubTall' })
+    expect(thicket.length).toBeGreaterThan(0)
+    expect(Math.max(...thicket.map((tree) => tree.heightMeters))).toBeLessThan(4)
+  })
+
+  it('reads BC land cover onto the ground the road view draws', () => {
+    expect(groundCoverFromBclcs('T', 'U', 'TC', 'OP')).toBeNull()
+    expect(groundCoverFromBclcs('W', null, null, 'LA')).toBe('water')
+    expect(groundCoverFromBclcs('N', 'U', 'ST', 'DE')).toBe('shrubTall')
+    expect(groundCoverFromBclcs('N', 'U', 'SL', 'OP')).toBe('shrubLow')
+    expect(groundCoverFromBclcs('N', 'U', 'HE', 'DE')).toBe('herb')
+    expect(groundCoverFromBclcs('N', 'W', 'HG', null)).toBe('wetland')
+    expect(groundCoverFromBclcs('N', 'U', 'RO', null)).toBe('rock')
+  })
+})
+
+describe('drawings, forms and the species other renderers are sent', () => {
+  it('keeps the first six species where they were, so their drawings and seeds do not move', () => {
+    expect(TREE_SPECIES_IDS.slice(0, 6)).toEqual(['pine', 'spruce', 'fir', 'douglasFir', 'aspen', 'birch'])
+    expect(TREE_DRAWING_IDS.slice(0, TREE_SPECIES_IDS.length)).toEqual(TREE_SPECIES_IDS)
+    expect(PACKAGE_SPECIES_IDS).toEqual(TREE_SPECIES_IDS)
+  })
+
+  it('keeps native species for component-aware renderers', () => {
+    expect(packageSpecies('hemlock')).toBe('hemlock')
+    expect(packageSpecies('blackSpruce')).toBe('blackSpruce')
+    expect(packageSpecies('cottonwood')).toBe('cottonwood')
+    for (const species of PACKAGE_SPECIES_IDS) expect(packageSpecies(species)).toBe(species)
+  })
+
+  it('gives a conifer a young drawing, a broadleaf none, and a shrub its own', () => {
+    expect(treeDrawing('spruce')).toBe('spruce')
+    expect(treeDrawing('spruce', 'young')).toBe('spruceYoung')
+    expect(treeDrawing('aspen', 'young')).toBe('aspen')
+    expect(treeDrawing('aspen', 'shrub')).toBe('shrub')
+    expect(drawingSpecies('hemlockYoung')).toBe('hemlock')
+    expect(drawingSpecies('shrub')).toBe('aspen')
+    for (const drawing of TREE_DRAWING_IDS) expect(TREE_SPECIES_IDS).toContain(drawingSpecies(drawing))
+  })
+
+  const around = (metres: number): GeoJSON.Polygon => {
+    const lat = metres / 111_320
+    const lng = lat / Math.cos((CENTRE.lat * Math.PI) / 180)
+    return box(CENTRE.lng - lng, CENTRE.lat - lat, CENTRE.lng + lng, CENTRE.lat + lat)
+  }
+  const grow = (stand: Partial<InventoryStand>) =>
+    placeTrees({
+      stands: [],
+      clearings: [],
+      centre: CENTRE,
+      radiusMeters: 150,
+      spacingMeters: 4,
+      inventory: [{ geometry: around(400), species: null, heightMeters: null, ...stand }],
+    })
+
+  it('draws a stand shorter than the canopy closes at as young conifers, and a taller one mature', () => {
+    const young = grow({ species: 'pine', heightMeters: CANOPY_CLOSES_AT_METERS - 4 })
+    expect(young.length).toBeGreaterThan(100)
+    expect(young.every((tree) => tree.form === 'young')).toBe(true)
+    const mature = grow({ species: 'pine', heightMeters: CANOPY_CLOSES_AT_METERS + 8 })
+    expect(mature.every((tree) => tree.form === undefined)).toBe(true)
+    // A broadleaf has no young drawing.
+    expect(grow({ species: 'aspen', heightMeters: 5 }).every((tree) => tree.form === undefined)).toBe(true)
+  })
+
+  it('marks a form without moving a stem: the same stand with and without the young drawing', () => {
+    // The form is read off the stand, never drawn from the stem's own random stream.
+    const young = grow({ species: 'spruce', heightMeters: CANOPY_CLOSES_AT_METERS - 1 })
+    const mature = grow({ species: 'spruce', heightMeters: CANOPY_CLOSES_AT_METERS + 1 })
+    expect(young.map((tree) => [tree.lng, tree.lat, tree.variant, tree.tone])).toEqual(
+      mature.map((tree) => [tree.lng, tree.lat, tree.variant, tree.tone]),
+    )
+  })
+
+  it('draws a tall-shrub thicket as shrubs', () => {
+    const thicket = grow({ cover: 'shrubTall' })
+    expect(thicket.length).toBeGreaterThan(100)
+    expect(thicket.every((tree) => tree.form === 'shrub' && tree.species === 'aspen')).toBe(true)
+  })
+})
+
+describe('stemTurn', () => {
+  it('turns a stem the same way every time, and its neighbour another', () => {
+    const turn = stemTurn(-122.4, 53.9)
+    expect(stemTurn(-122.4, 53.9)).toBe(turn)
+    expect(turn).toBeGreaterThanOrEqual(0)
+    expect(turn).toBeLessThan(Math.PI * 2)
+    expect(stemTurn(-122.40005, 53.9)).not.toBe(turn)
+  })
+
+  it('spreads a stand round the whole circle', () => {
+    const eighths = new Set<number>()
+    for (let i = 0; i < 400; i += 1)
+      eighths.add(Math.floor((stemTurn(-122.4 + i * 4e-5, 53.9 + i * 3e-5) / (Math.PI * 2)) * 8))
+    expect(eighths.size).toBe(8)
+  })
+})
+
+describe('treeSunDirection', () => {
+  it('points at the sun in the mercator frame: x east, y south, z up', () => {
+    const south = treeSunDirection({ elevationDegrees: 45, azimuthDegrees: 180 })
+    expect(south[0]).toBeCloseTo(0, 6)
+    expect(south[1]).toBeCloseTo(Math.SQRT1_2, 6)
+    expect(south[2]).toBeCloseTo(Math.SQRT1_2, 6)
+    const east = treeSunDirection({ elevationDegrees: 30, azimuthDegrees: 90 })
+    expect(east[0]).toBeGreaterThan(0.8)
+    expect(Math.hypot(...east)).toBeCloseTo(1, 6)
+  })
+
+  it('keeps a low or set sun above the horizon, on its own bearing', () => {
+    const low = treeSunDirection({ elevationDegrees: 3, azimuthDegrees: 225 })
+    const night = treeSunDirection({ elevationDegrees: -20, azimuthDegrees: 225 })
+    expect(low).toEqual(night)
+    expect(low[2]).toBeCloseTo(Math.sin((LOWEST_TREE_SUN_DEGREES * Math.PI) / 180), 6)
+    expect(low[0]).toBeLessThan(0)
+    expect(low[1]).toBeGreaterThan(0)
   })
 })

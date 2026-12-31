@@ -1,0 +1,755 @@
+[
+  {
+    "number": "8984",
+    "document": "1477",
+    "sha256": "ab8b76462a2427bd6e2a2bfb23c6ec5783ca5fe04f69d492c15589fec75e0c9a",
+    "page": 3,
+    "expected": "C7",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "005982707",
+      "lot": "PCL 1",
+      "districtLot": "933",
+      "plan": "28478"
+    }
+  },
+  {
+    "number": "9001",
+    "document": "5664",
+    "sha256": "7fe9ff46b818140a7175b0a0261f22f40c9a22c88c4a1019b5ef0020fed57cb5",
+    "page": 3,
+    "expected": "RT1",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "025494139",
+      "lot": "1",
+      "districtLot": "1433",
+      "plan": "BCP1357"
+    }
+  },
+  {
+    "number": "9106",
+    "document": "4149",
+    "sha256": "2fb4109ad508089ff9e00a1aabfa5e70bc018a451abc6d0241385e96040a5db2",
+    "page": 3,
+    "expected": "RT1",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "011099739",
+      "lot": "21",
+      "districtLot": "1599",
+      "plan": "11601"
+    }
+  },
+  {
+    "number": "9139",
+    "document": "6596",
+    "sha256": "a5a69a024ce9410beeb7c4819bff78bedceb88b82b116c27fd3b96b01dbe9691",
+    "page": 3,
+    "expected": "C1c",
+    "method": "cadastre",
+    "parcels": [
+      {
+        "pid": "012951692",
+        "lot": "1",
+        "districtLot": "343",
+        "plan": "1268"
+      },
+      {
+        "pid": "012951731",
+        "lot": "2",
+        "districtLot": "343",
+        "plan": "1268"
+      },
+      {
+        "pid": "009416277",
+        "lot": "3",
+        "districtLot": "343",
+        "plan": "1268"
+      },
+      {
+        "pid": "012952354",
+        "lot": "4",
+        "districtLot": "343",
+        "plan": "1268"
+      }
+    ],
+    "adoptionDocument": "6693",
+    "adoptionPage": 7
+  },
+  {
+    "number": "9157",
+    "document": "9814",
+    "sha256": "844c9c3cafbab0700eacdebf77810ed0c7c7500ba29c1fca546c1ab9be44b40d",
+    "page": 3,
+    "expected": "RM5",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "005850355",
+      "lot": "147",
+      "districtLot": "2003",
+      "plan": "28774"
+    }
+  },
+  {
+    "number": "9159",
+    "document": "8870",
+    "sha256": "1b78399c95af2e63e2140957dbb6d14403fdee8b377648904a06aad69ba11ff1",
+    "page": 3,
+    "expected": "RM3",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "013650238",
+      "lot": "6",
+      "districtLot": "777",
+      "plan": "5566"
+    }
+  },
+  {
+    "number": "9163",
+    "document": "8184",
+    "sha256": "5bba8010cdd4237e4af2c95de70d632771a5c92ac57e417d6472c058ff0e318c",
+    "page": 3,
+    "expected": "RS1m",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "012582590",
+      "lot": "4",
+      "districtLot": "2425",
+      "plan": "11026"
+    }
+  },
+  {
+    "number": "9164",
+    "document": "7998",
+    "sha256": "f6978e5305393b5a5f94d99fbb03feaf3c13574ac7c72802e68bee9bcde53e59",
+    "page": 3,
+    "expected": "C2c",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "011933518",
+      "lot": "1",
+      "districtLot": "4047",
+      "plan": "15861"
+    }
+  },
+  {
+    "number": "9189",
+    "document": "8449",
+    "sha256": "ac9ba64e6a298db9bc99257233a63907d9da7c8f52c516bded0d79c2f3908359",
+    "page": 3,
+    "expected": "C2c",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "008647844",
+      "lot": "1",
+      "districtLot": "343",
+      "plan": "22956"
+    }
+  },
+  {
+    "number": "9205",
+    "document": "10586",
+    "sha256": "d04b6ea9344981724f372b4093b9670f5dc51fe70a626d66179fd9e8f0ecafb3",
+    "page": 3,
+    "expected": "RM5",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "006532322",
+      "lot": "95",
+      "districtLot": "2507",
+      "plan": "20259"
+    }
+  },
+  {
+    "number": "9219",
+    "document": "12114",
+    "sha256": "dcae676870344a3c3df7bccb16609b9824190d893418de686831480da2d3acb7",
+    "page": 3,
+    "expected": "M1",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "003650162",
+      "lot": "1",
+      "districtLot": "750",
+      "plan": "16725"
+    }
+  },
+  {
+    "number": "9279",
+    "document": "28376",
+    "sha256": "a90603843202320207bc833d5ae315adce7f3239a06a46df27cd35e089bbe696",
+    "page": 3,
+    "expected": "RS2",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "009998446",
+      "lot": "26",
+      "districtLot": "4377",
+      "plan": "8233"
+    }
+  },
+  {
+    "number": "9372",
+    "document": "25661",
+    "sha256": "aa8fd475051b9c14e4fa916d68d7ea1f556843a350c15daf629adc941cd92396",
+    "page": 3,
+    "expected": "RM5",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "027552055",
+      "lot": "1",
+      "districtLot": "2611",
+      "plan": "BCP36922"
+    }
+  },
+  {
+    "number": "9393",
+    "document": "21700",
+    "sha256": "c5a2b457929e126590bf69b0a5098a0ac396db44d94cd27884ee83840e417595",
+    "page": 3,
+    "expected": "RS3",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "011392126",
+      "lot": "75",
+      "districtLot": "1599",
+      "plan": "14373"
+    }
+  },
+  {
+    "number": "9398",
+    "document": "22146",
+    "sha256": "54814a460ef264f3369dafb161f5797950331923d34227845358d019531fe12c",
+    "page": 3,
+    "expected": "RM5",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "004695071",
+      "lot": "1",
+      "districtLot": "4047",
+      "plan": "31724"
+    }
+  },
+  {
+    "number": "9435",
+    "document": "24287",
+    "sha256": "955c9561538bee7ea91f8dd17b63c8af249d9fbcaa59a9b456dea8919d33e2bb",
+    "page": 3,
+    "adoptionDocument": "28859",
+    "adoptionPage": 10,
+    "expected": "RM2",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "011689684",
+      "lot": "2",
+      "districtLot": "2433",
+      "plan": "16774"
+    }
+  },
+  {
+    "number": "9436",
+    "document": "28441",
+    "sha256": "33faa7e9ac9ab1356cda84e0c1718f283f53eb7b34a27735282103984126dc64",
+    "page": 3,
+    "expected": "RT2",
+    "method": "cadastre",
+    "adoptionDocument": "25286",
+    "adoptionPage": 7,
+    "parcels": [
+      {
+        "pid": "032592493",
+        "lot": "A",
+        "districtLot": "2433",
+        "plan": "EPP143235"
+      },
+      {
+        "pid": "032592507",
+        "lot": "B",
+        "districtLot": "2433",
+        "plan": "EPP143235"
+      }
+    ],
+    "scopeNote": "The map reconstructs the old Lot 8 from the two current lots that match the exhibit\u2019s outer outline and proposed split. The district lot wording in the bylaw requires review."
+  },
+  {
+    "number": "9440",
+    "document": "24804",
+    "sha256": "09ceef19adf7b7a4a2a8f4222716f63b7236ff9020d55dedc2e18fc6558ba3ae",
+    "page": 3,
+    "expected": "C4c",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "005225892",
+      "lot": "PCL 1",
+      "districtLot": "937",
+      "plan": "31125"
+    }
+  },
+  {
+    "number": "9441",
+    "document": "28442",
+    "sha256": "62ecef200ebdfeab5ef630de5fdea3487dbad4c990b997a12a7e30bf020359e4",
+    "page": 3,
+    "expected": "RT1",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "010175377",
+      "lot": "1",
+      "districtLot": "4046",
+      "plan": "20164"
+    }
+  },
+  {
+    "number": "9446",
+    "document": "33461",
+    "sha256": "8fb7fb37d3cf0591d6662cebc45e9f56410aa1f30143eefbd176f11b8fd52a64",
+    "page": 3,
+    "adoptionDocument": "33558",
+    "adoptionPage": 6,
+    "expected": "RM5",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_CP100205_AppendixA_Map_CP100205"]
+  },
+  {
+    "number": "9447",
+    "document": "26202",
+    "sha256": "28614a6160cb2b175dd9a49d8bbd0a6ca9403533b9a70c245bd8b09dc35deb25",
+    "page": 3,
+    "expected": "RM1",
+    "method": "native",
+    "layers": ["A91ekje48_awpsyw_6dc_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9459",
+    "document": "26078",
+    "sha256": "443137a414740f003b31bd11f6780f1d853c6e2f291df37e52b3ffd366cd438b",
+    "page": 3,
+    "expected": "RM5",
+    "method": "native",
+    "layers": ["A9f7t2hm_9f0c8f_dyg_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcels"],
+    "ring": true
+  },
+  {
+    "number": "9474",
+    "document": "26407",
+    "sha256": "f7b344e79767e4180c88c15baa70cb19bc29ec4bb6d771a487b4a50081305948",
+    "page": 3,
+    "expected": "RS2",
+    "method": "native",
+    "layers": ["715750-2024_RZ100817_Appendix_A_pdf_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9476",
+    "document": "29114",
+    "sha256": "1fe7f2d149764d6d977ed265373a8b333210cb38d2fd60ea8f3847eeb261bb32",
+    "page": 3,
+    "expected": "M1",
+    "method": "native",
+    "layers": ["A91yhfpy3_174do4f_em4_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "subtractLayers": ["A91yhfpy3_174do4f_em4_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_RZ100819"],
+    "ring": true,
+    "scopeNote": "The original subject ring minus the native fill marked Remain M1 gives the hatched northern C5-to-M1 area."
+  },
+  {
+    "number": "9480",
+    "document": "26957",
+    "sha256": "d0d55c261521354cedf108f92f9f0d1efe764ea10346b8d99322eace74d89018",
+    "page": 3,
+    "expected": "C6",
+    "method": "native",
+    "layers": ["A91n7co5j_iwb7hj_dgg_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9491",
+    "document": "28611",
+    "sha256": "029cbfdd1cb7c836568088a198bf5785d0f0666006939cd5bda620988200efd9",
+    "page": 3,
+    "expected": "RM3",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "032139047",
+      "lot": "B",
+      "districtLot": "933",
+      "plan": "727"
+    },
+    "scopeNote": "The signed map labels the whole site Parcel B. The current City cadastre identifies it as Lot B, Plan 727, with consolidation CB1119619."
+  },
+  {
+    "number": "9501",
+    "document": "29736",
+    "sha256": "f1caef2f4ef6740094d0c51734a3a0d93b9000edfa09a6b864f0779dcb12b863",
+    "page": 3,
+    "expected": "M2",
+    "method": "native",
+    "layers": ["A960ypi2_4sk8aw_c2o_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Area"]
+  },
+  {
+    "number": "9527",
+    "document": "31047",
+    "sha256": "8ae7b2c2ef15e676834c9820b0b1b1eb2079cf42b15ac16775b5a7cb428319d0",
+    "page": 3,
+    "expected": "RS2",
+    "method": "native",
+    "layers": ["A91sk81t9_cnzpex_11g_tmp_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9536",
+    "document": "33195",
+    "sha256": "a8df759fdbd649a106c0b1f896ae51c00aea8f9564aafd099856c3121245b5ef",
+    "page": 3,
+    "adoptionDocument": "33286",
+    "adoptionPage": 7,
+    "expected": "C4c",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "026837625",
+      "lot": "PCL 1",
+      "districtLot": "2610",
+      "plan": "BCP26493"
+    }
+  },
+  {
+    "number": "9546",
+    "document": "34842",
+    "sha256": "209aaa7647db475f1cc0328c54854f1d64e3db13d4c05895151c1a2a69b494eb",
+    "page": 3,
+    "adoptionDocument": "35119",
+    "adoptionPage": 5,
+    "expected": "M2",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "009887288",
+      "lot": "A",
+      "districtLot": "632",
+      "plan": "20590"
+    }
+  },
+  {
+    "number": "9554",
+    "document": "40287",
+    "sha256": "e8b42c8e6015a940ec6677dde657b19e7c203e75c13459776af579a4099728f1",
+    "page": 3,
+    "expected": "C7",
+    "method": "cadastre",
+    "parcels": [
+      {
+        "pid": "011788470",
+        "lot": "15",
+        "districtLot": "343",
+        "plan": "1268"
+      },
+      {
+        "pid": "011788488",
+        "lot": "16",
+        "districtLot": "343",
+        "plan": "1268"
+      }
+    ]
+  },
+  {
+    "number": "9558",
+    "document": "33983",
+    "sha256": "8c76d28d779da522aad34941c21bb177c248aa3691a9af0e64f50e2935d93b74",
+    "page": 3,
+    "expected": "RS2m",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9567",
+    "document": "35513",
+    "sha256": "99dcd3fb419ac1fe3c8c6d7a6ddb2f5b077cf7fdd22c00a0f04f69b4ce68e97d",
+    "page": 4,
+    "expected": "P7",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "030387884",
+      "lot": "A",
+      "districtLot": "343",
+      "plan": "EPP61360"
+    }
+  },
+  {
+    "number": "9568",
+    "document": "34844",
+    "sha256": "8eed34f1eb573dfbe56ea34e91a3ac619b7f0958d35991d8766501c58a5fe332",
+    "page": 3,
+    "expected": "RM1",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9569",
+    "document": "35324",
+    "sha256": "28d792798d13313241d3cc515baf4cb206405d51e94a64432a96eb12310afb75",
+    "page": 3,
+    "expected": "RM1",
+    "method": "native",
+    "layers": ["PGDOCS-#779701-v1-2025_RZ100852_Appendix_A_pdf_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9570",
+    "document": "35680",
+    "sha256": "4c9436aba9a51a95af4a9acd08d215b0352cd41d70c2a6726fcf0e53ddeae990",
+    "page": 3,
+    "expected": "RM1",
+    "method": "native",
+    "layers": ["2025_RZ100853_Appendix_A_pdf_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Area"],
+    "ring": true
+  },
+  {
+    "number": "9573",
+    "document": "34149",
+    "sha256": "4eb297a0ad5b0e6f0318b8bd9415f1617e9e1f06506c055c90a169e73724a195",
+    "page": 3,
+    "expected": "RM4",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "010878611",
+      "lot": "19",
+      "districtLot": "343",
+      "plan": "18815"
+    }
+  },
+  {
+    "number": "9577",
+    "document": "35464",
+    "sha256": "7c38c1f53ba8691839903f338922da9b58685a878f853078d960931c26159a61",
+    "page": 3,
+    "expected": "C6",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9582",
+    "document": "36450",
+    "sha256": "289318f2180ca9e75f1d6b497ce92f288bbdfcc98a2639feb534b69784c2425e",
+    "page": 3,
+    "expected": "RM6",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "027457176",
+      "lot": "PCL A",
+      "districtLot": "1429",
+      "plan": "646"
+    }
+  },
+  {
+    "number": "9591",
+    "document": "37367",
+    "sha256": "5c06d59b48305fcc6d3594382dec795dc824670d77903d2dc3e796c98a700117",
+    "page": 3,
+    "adoptionDocument": "37910",
+    "adoptionPage": 7,
+    "expected": "AR1",
+    "method": "trace",
+    "parcel": {
+      "pid": "005235847",
+      "lot": "1",
+      "districtLot": "4030",
+      "plan": "30943"
+    },
+    "scanDpi": 200,
+    "registration": [
+      {
+        "pixel": [225, 858],
+        "lngLat": [-122.75239486651316, 54.003412823482414],
+        "label": "northwest"
+      },
+      {
+        "pixel": [1469, 852],
+        "lngLat": [-122.74033633262722, 54.00342342294206],
+        "label": "northeast"
+      },
+      {
+        "pixel": [225, 1077],
+        "lngLat": [-122.75239358433804, 54.00216358716585],
+        "label": "southwest"
+      },
+      {
+        "pixel": [1238, 1208],
+        "lngLat": [-122.74258641380727, 54.00139770632733],
+        "label": "southern bend",
+        "holdout": true
+      },
+      {
+        "pixel": [1458, 1207],
+        "lngLat": [-122.74049340404868, 54.001399677501965],
+        "label": "southeast",
+        "holdout": true
+      }
+    ],
+    "maskPixels": [
+      [1218, 800],
+      [1530, 800],
+      [1530, 1089],
+      [1218, 1025]
+    ],
+    "edgeReviewMetres": 8,
+    "outsideMask": true
+  },
+  {
+    "number": "9591",
+    "document": "37367",
+    "sha256": "5c06d59b48305fcc6d3594382dec795dc824670d77903d2dc3e796c98a700117",
+    "page": 3,
+    "adoptionDocument": "37910",
+    "adoptionPage": 7,
+    "expected": "AR2",
+    "method": "trace",
+    "parcel": {
+      "pid": "005235847",
+      "lot": "1",
+      "districtLot": "4030",
+      "plan": "30943"
+    },
+    "scanDpi": 200,
+    "registration": [
+      {
+        "pixel": [225, 858],
+        "lngLat": [-122.75239486651316, 54.003412823482414],
+        "label": "northwest"
+      },
+      {
+        "pixel": [1469, 852],
+        "lngLat": [-122.74033633262722, 54.00342342294206],
+        "label": "northeast"
+      },
+      {
+        "pixel": [225, 1077],
+        "lngLat": [-122.75239358433804, 54.00216358716585],
+        "label": "southwest"
+      },
+      {
+        "pixel": [1238, 1208],
+        "lngLat": [-122.74258641380727, 54.00139770632733],
+        "label": "southern bend",
+        "holdout": true
+      },
+      {
+        "pixel": [1458, 1207],
+        "lngLat": [-122.74049340404868, 54.001399677501965],
+        "label": "southeast",
+        "holdout": true
+      }
+    ],
+    "maskPixels": [
+      [1218, 800],
+      [1530, 800],
+      [1530, 1089],
+      [1218, 1025]
+    ],
+    "edgeReviewMetres": 8,
+    "outsideMask": false
+  },
+  {
+    "number": "9592",
+    "document": "35835",
+    "sha256": "639199c71fb8a212dc8ebb02d876e109705904357347706ccd6827a16d6db991",
+    "page": 3,
+    "expected": "P2",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "subtractLayers": ["Appendix_Exhibit_Appendix/Exhibit_Map_RZ100861"],
+    "ring": true,
+    "scopeNote": "The original subject ring minus the native fill marked Remain P1 gives the hatched southwest area. The source map measures about 0.41 ha and the bylaw describes 0.38 ha. Verify the legal extent for site decisions.",
+    "scopeReview": true
+  },
+  {
+    "number": "9593",
+    "document": "37366",
+    "sha256": "93b5645905fb1f96ce3727846fcb4b43eac8a592db40322cb2039bfc3547e447",
+    "page": 3,
+    "expected": "RM6",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9595",
+    "document": "39821",
+    "sha256": "739b23d6b140f42f2feecead15217e01a72c1d2bd8b5380aef31598e712f22c3",
+    "page": 3,
+    "expected": "AR4",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9602",
+    "document": "37159",
+    "sha256": "43a0bb04d74f947a19d17638e1e01fc892e36844b9b30c81888dcc1d534786fb",
+    "page": 3,
+    "expected": "RM1",
+    "method": "cadastre",
+    "parcel": {
+      "pid": "008281769",
+      "lot": "258",
+      "districtLot": "2611",
+      "plan": "21607"
+    }
+  },
+  {
+    "number": "9618",
+    "document": "38225",
+    "sha256": "99a34a07e7e55ce8e340ec26b0bd21f56dcb51f0fcb414e9df99788fc2f4e702",
+    "page": 3,
+    "expected": "RS2",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9626",
+    "document": "39153",
+    "sha256": "2be9db914458fde6d18ff3b14143ffd1ccce7d0e4d6a93025f56b4b048f8e150",
+    "page": 3,
+    "expected": "RS2m",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  },
+  {
+    "number": "9627",
+    "document": "38236",
+    "sha256": "3aee4af7ea875f14705c116e495385c1ece0302d9f45c1c298c60376c8ad8191",
+    "page": 3,
+    "expected": "RM1",
+    "method": "native",
+    "layers": [
+      "2023_RZ100876_AppendixA_(Bylaw_No__9627__2026)_pdf_Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"
+    ],
+    "ring": true
+  },
+  {
+    "number": "9634",
+    "document": "39362",
+    "sha256": "5e07f5baaa30c4e29bc3f7d04a352bc98888af84e8174f60351512fcb8fb6085",
+    "page": 3,
+    "expected": "P1",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_RZ2026_017"],
+    "minimumPartArea": 5000,
+    "adoptionDocument": "39556",
+    "adoptionPage": 7
+  },
+  {
+    "number": "9642",
+    "document": "40300",
+    "sha256": "f11a278de69bb828fd901048377d66b4d5689a4e3f17a66e0f90cade0446cdc4",
+    "page": 3,
+    "expected": "RS3",
+    "method": "native",
+    "layers": ["Appendix_Exhibit_Appendix/Exhibit_Map_Subject_Parcel"],
+    "ring": true
+  }
+]

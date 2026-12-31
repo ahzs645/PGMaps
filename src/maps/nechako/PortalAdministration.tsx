@@ -1,8 +1,11 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { ExternalLink } from '@/components/ui/text-button'
+import { StyledSelect } from '@/components/ui/form-field'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { portalRead, errorText, NECHAKO_PORTAL } from '@/lib/nechakoPortal'
 import { useReadCheck } from './PortalChecks'
 import {
@@ -47,7 +50,7 @@ function HelpEditor({ write, canWrite }: { write?: Write; canWrite: boolean }) {
       {check.error && <InlineAlert tone="error">{check.error}</InlineAlert>}
       <label className="grid gap-1 text-sm">
         Source content
-        <NativeSelect
+        <StyledSelect
           aria-label="Source help content"
           disabled={busy}
           className="rounded border bg-background p-2 text-base"
@@ -68,7 +71,7 @@ function HelpEditor({ write, canWrite }: { write?: Write; canWrite: boolean }) {
               {String(row.content_name)} · {String(row.content_id)}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </label>
       {selected && (
         <>
@@ -276,23 +279,23 @@ function Permissions({ write, canWrite }: { write?: Write; canWrite: boolean }) 
             onChange={setKind}
             options={PERMISSION_KINDS.map((value) => ({ value, label: value.replace(/_/g, ' ') }))}
           />
-          <div className="max-h-80 overflow-auto rounded border">
-            <table className="w-full text-sm">
+          <TableFrame maxHeight="max-h-80" label="User permissions">
+            <EngineeringTable variant="text" className="text-sm">
               <thead>
                 <tr>
-                  <th className="p-2 text-left">Resource</th>
-                  <th>Read / use</th>
-                  {['form', 'submission'].includes(kind) && <th>Edit</th>}
+                  <ColumnHeader label="Resource" />
+                  <ColumnHeader label="Read / use" className="text-center" />
+                  {['form', 'submission'].includes(kind) && <ColumnHeader label="Edit" className="text-center" />}
                 </tr>
               </thead>
               <tbody>
                 {edited[kind].map((row) => (
-                  <tr key={row.id} className="border-t">
-                    <td className="p-2">
+                  <tr key={row.id}>
+                    <td>
                       {row.name} · {row.id}
                     </td>
                     {(['form', 'submission'].includes(kind) ? ['checked', 'editChecked'] : ['checked']).map((key) => (
-                      <td key={key} className="p-2 text-center">
+                      <td key={key} className="text-center">
                         <input
                           type="checkbox"
                           disabled={busy || !canWrite}
@@ -314,8 +317,8 @@ function Permissions({ write, canWrite }: { write?: Write; canWrite: boolean }) 
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </EngineeringTable>
+          </TableFrame>
           <Button
             variant="outline"
             disabled={!canWrite || busy}
@@ -461,9 +464,9 @@ export function PortalAdministration({
           </div>
         )}
       </div>
-      <a href={NECHAKO_PORTAL} target="_blank" rel="noreferrer" className="text-sm text-primary underline">
+      <ExternalLink href={NECHAKO_PORTAL} className="text-sm font-normal text-primary underline dark:text-primary">
         Open original administration for other source workflows
-      </a>
+      </ExternalLink>
     </div>
   )
 }

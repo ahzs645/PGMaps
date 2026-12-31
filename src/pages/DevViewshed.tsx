@@ -1,7 +1,10 @@
+import { FigureMenu } from '@/components/FigureMenu'
+import { LiveLine, Point } from '@/lib/chartMarks'
+import { panelsFigure } from '@/lib/analysisFigures'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { visibilityOutline } from '@/features/terrain-viewshed'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { StyleSpecification } from 'maplibre-gl'
 import { Eye, MapPin, Mountain, Sun } from 'lucide-react'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -16,10 +19,19 @@ import {
   type MapRef,
 } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
-import { InlineAlert, MapOverlay, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
+import { useMapContextMenuActions, type MapContextMenuAction } from '@/components/ui/map-context-menu'
+import {
+  InlineAlert,
+  LegendItem,
+  MapLegendPanel,
+  MapLegendSection,
+  MapSidebarShell,
+  SidebarSection,
+} from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { StatGroup } from '@/components/ui/stat-group'
+import { ExternalLink } from '@/components/ui/text-button'
 import { MapDrawCapture } from './dev-forestry/MapDrawCapture'
 import { TerrainSupport } from './dev-forestry/TerrainSupport'
 import {
@@ -107,20 +119,15 @@ export default function DevViewshed() {
   }, [date, minutes, zone, observer])
   const sunA = result && sun ? sunVisibility(result, sun, 'A') : null
   const sunB = result && sun ? sunVisibility(result, sun, 'B') : null
-  const skylinePath = useMemo(() => {
-    if (!result) return ''
-    let connected = false
-    return Array.from(result.horizonB, (height, index) => {
-      // Missing terrain breaks the profile instead of drawing an invented flat skyline.
-      if (result.horizonUnknown[index] || !Number.isFinite(height)) {
-        connected = false
-        return ''
-      }
-      const command = connected ? 'L' : 'M'
-      connected = true
-      return `${command}${(index / result.horizonB.length) * 360},${80 - Math.max(-5, Math.min(50, height)) * 1.4}`
-    }).join(' ')
+  const skyline = useMemo(() => {
+    if (!result) return []
+    // Preserve unknown rays and the full angular range in the portable data.
+    return Array.from(result.horizonB, (height, index) => ({
+      x: (index * 360) / result.horizonB.length,
+      y: result.horizonUnknown[index] || !Number.isFinite(height) ? null : height,
+    }))
   }, [result])
+  const skylineY = (degrees: number) => 80 - Math.max(-5, Math.min(50, degrees)) * 1.4
   const boundary = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -267,7 +274,7 @@ export default function DevViewshed() {
             Go to coordinates
           </Button>
         </form>
-        {coordinateError && <InlineAlert tone="warning">{coordinateError}</InlineAlert>}
+        {coordinateError && <InlineAlert tone="error">{coordinateError}</InlineAlert>}
         <NumericRangeField
           className="text-sm"
           inputClassName="h-auto accent-rose-600"
@@ -358,7 +365,7 @@ export default function DevViewshed() {
           </label>
           <label>
             Time zone
-            <NativeSelect
+            <StyledSelect
               aria-label="Sun time zone"
               value={zone}
               onChange={(event) => setZone(event.target.value)}
@@ -368,7 +375,7 @@ export default function DevViewshed() {
               <option value="UTC">UTC</option>
               <option value="America/Toronto">Toronto</option>
               <option value="Europe/London">London</option>
-            </NativeSelect>
+            </StyledSelect>
           </label>
         </div>
         <NumericRangeField
@@ -384,7 +391,7 @@ export default function DevViewshed() {
           onChange={setMinutes}
         />
         {!instant && (
-          <InlineAlert tone="warning">
+          <InlineAlert tone="error">
             Choose a valid date and time. This local time may be skipped by daylight saving.
           </InlineAlert>
         )}
@@ -408,22 +415,56 @@ export default function DevViewshed() {
           </div>
         )}
         {result && sun && (
-          <svg
-            viewBox="0 0 360 108"
-            role="img"
-            aria-label="Terrain skyline and current sun altitude"
-            className="w-full rounded border border-border bg-muted/30"
-          >
-            <title>Terrain skyline and sun altitude by compass direction</title>
-            <path d="M0 80H360" stroke="currentColor" opacity="0.25" />
-            <path d={skylinePath} fill="none" stroke={VIEWSHED_COLORS.visible} strokeWidth="1.5" />
-            <circle cx={sun.azimuth} cy={80 - Math.max(-5, Math.min(50, sun.altitude)) * 1.4} r="5" fill="#f59e0b" />
-            {['N', 'E', 'S', 'W', 'N'].map((label, i) => (
-              <text key={i} x={i * 89 + 2} y="100" fontSize="10" fill="currentColor">
-                {label}
-              </text>
-            ))}
-          </svg>
+          <>
+            <FigureMenu
+              label="Skyline figure"
+              build={() =>
+                panelsFigure(
+                  'Terrain skyline and sun',
+                  'Azimuth (° clockwise from north)',
+                  [
+                    {
+                      label: 'Standing observer',
+                      unit: 'Altitude (°)',
+                      series: [
+                        { name: 'Terrain skyline', color: VIEWSHED_COLORS.visible, points: skyline },
+                        {
+                          name: 'Sun',
+                          color: '#f59e0b',
+                          marksOnly: true,
+                          points: [{ x: sun.azimuth, y: sun.altitude }],
+                        },
+                      ],
+                      references: [{ label: 'Horizon', value: 0, extendScale: true }],
+                    },
+                  ],
+                  { domain: [0, 360], ticks: ['N', 'E', 'S', 'W', 'N'].map((label, i) => ({ label, value: i * 90 })) },
+                  `${date} ${timeLabel(minutes)} ${zone} · ${result.settings.radiusMeters} m radius. Missing terrain leaves gaps. Geometric sun centre.`,
+                )
+              }
+            >
+              <svg
+                viewBox="0 0 360 108"
+                role="img"
+                aria-label="Terrain skyline and current sun altitude"
+                className="w-full rounded border border-border bg-muted/30"
+              >
+                <title>Terrain skyline and sun altitude by compass direction</title>
+                <path d="M0 80H360" stroke="currentColor" opacity="0.25" />
+                <LiveLine
+                  points={skyline.map(({ x, y }) => ({ x, y: y === null ? null : skylineY(y) }))}
+                  stroke={VIEWSHED_COLORS.visible}
+                  strokeWidth="1.5"
+                />
+                <Point cx={sun.azimuth} cy={skylineY(sun.altitude)} r="5" fill="#f59e0b" />
+                {['N', 'E', 'S', 'W', 'N'].map((label, i) => (
+                  <text key={i} x={i * 89 + 2} y="100" fontSize="10" fill="currentColor">
+                    {label}
+                  </text>
+                ))}
+              </svg>
+            </FigureMenu>
+          </>
         )}
         <p className="text-xs text-muted-foreground">
           Checks terrain out to {(radius / 1000).toFixed(1)} km only. Increase the radius for distant ridges. Uses the
@@ -512,9 +553,9 @@ export default function DevViewshed() {
         )}
         <p className="text-xs text-muted-foreground">
           Terrain-only estimate using{' '}
-          <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer" className="underline">
+          <ExternalLink className="font-normal underline" hideIcon href="https://registry.opendata.aws/terrain-tiles/">
             AWS Terrain Tiles
-          </a>
+          </ExternalLink>
           . Trees and buildings are excluded. DEM accuracy may not resolve the difference between seated and standing
           heights. 3D terrain is drawn at 1× elevation.
         </p>
@@ -554,6 +595,7 @@ export default function DevViewshed() {
         />
         <MapLineLayer data={boundary} color="#cbd5e1" width={1} dashArray={[3, 3]} interactive={false} />
         <MapLineLayer data={sunLine} color="#f59e0b" width={2} dashArray={[3, 2]} />
+        <PlaceObserverMenuAction onPlace={placeObserver} />
         <MapDrawCapture
           active={placing}
           onPoint={([lng, lat]) => {
@@ -586,25 +628,42 @@ export default function DevViewshed() {
           <MarkerTooltip>Observer · drag to update visibility</MarkerTooltip>
         </MapMarker>
         <MapScaleBar position="bottom-right" className="max-md:hidden" />
-        <MapOverlay
-          data-viewshed-legend
-          position="top-left"
-          className="max-w-[240px] p-3 text-xs pointer-events-none max-md:!top-16"
+        <MapLegendPanel
+          title={<span data-viewshed-legend>{placing ? 'Click to place the observer' : 'Terrain visibility'}</span>}
+          description={result ? `${(radius / 1000).toFixed(1)} km radius · ${mode}` : analysis.message}
+          collapsible
+          defaultCollapsed="mobile"
+          width="sm"
         >
-          <p className="font-semibold">{placing ? 'Click to place the observer' : 'Terrain visibility'}</p>
-          <p className="mt-1 text-muted-foreground">
-            {result ? `${(radius / 1000).toFixed(1)} km radius · ${mode}` : analysis.message}
-          </p>
-          <div className="mt-2 space-y-1">
+          <MapLegendSection>
             {legend.map(([color, label]) => (
-              <div key={label} className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
-                {label}
-              </div>
+              <LegendItem key={label} color={color} label={label} />
             ))}
-          </div>
-        </MapOverlay>
+          </MapLegendSection>
+        </MapLegendPanel>
       </Map>
     </MapSectionLayout>
   )
+}
+
+/** Adds "Place the observer here" to the map's right-click menu, beside *Place on map*. */
+function PlaceObserverMenuAction({ onPlace }: { onPlace: (point: GeoPoint) => void }) {
+  const onPlaceRef = useRef(onPlace)
+  useEffect(() => {
+    onPlaceRef.current = onPlace
+  }, [onPlace])
+  const actions = useMemo<MapContextMenuAction[]>(
+    () => [
+      {
+        id: 'viewshed-place-observer',
+        label: 'Place the observer here',
+        description: 'Recompute what is visible from this point',
+        icon: Eye,
+        onSelect: ({ lng, lat }) => onPlaceRef.current({ lng, lat }),
+      },
+    ],
+    [],
+  )
+  useMapContextMenuActions(actions)
+  return null
 }

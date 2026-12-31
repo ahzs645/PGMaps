@@ -1,0 +1,50 @@
+{
+ "paired_vri/vri_as_published": {
+  "n": 134,
+  "min": 66.81468312412566,
+  "median": 66.81468312412566,
+  "max": 66.81468312412566
+ },
+ "paired_vri/lidar_original_ols": {
+  "n": 134,
+  "min": 51.81109745007036,
+  "median": 54.72340241794949,
+  "max": 58.7189155222903
+ },
+ "paired_vri/lidar_log1p": {
+  "n": 134,
+  "min": 77.7134877068272,
+  "median": 97.09972723127468,
+  "max": 115.26010552177956
+ },
+ "paired_vri/lidar_random_forest": {
+  "n": 134,
+  "min": 59.28536759351254,
+  "median": 62.5139741609773,
+  "max": 72.83973516345429
+ },
+ "recent3_paired/vri_as_published": {
+  "n": 51,
+  "min": 67.31840623840623,
+  "median": 67.31840623840623,
+  "max": 67.31840623840623
+ },
+ "recent3_paired/lidar_original_ols": {
+  "n": 51,
+  "min": 43.51838736645677,
+  "median": 50.466449427800356,
+  "max": 56.513051712250075
+ },
+ "recent3_paired/lidar_log1p": {
+  "n": 51,
+  "min": 35.8175015363303,
+  "median": 39.16123426896971,
+  "max": 43.497689954647356
+ },
+ "recent3_paired/lidar_random_forest": {
+  "n": 51,
+  "min": 53.38965770018296,
+  "median": 57.27671393894495,
+  "max": 61.195510387804916
+ }
+}

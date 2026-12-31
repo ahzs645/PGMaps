@@ -15,6 +15,22 @@ import numpy as np
 from prepare_full_tile import atomic_json
 
 
+def label_counts(values):
+    """Like unique with inverse and counts, exploiting nearby integer IDs."""
+    if values.size:
+        lo = int(values.min())
+        span = int(values.max()) - lo + 1
+        # Bound temporary storage even for widely separated instance numbers.
+        if span <= max(1024, values.size):
+            offsets = values - lo
+            counts = np.bincount(offsets)
+            present = np.flatnonzero(counts)
+            ranks = np.empty(span, dtype=np.int32)
+            ranks[present] = np.arange(len(present))
+            return present + lo, ranks[offsets], counts[present]
+    return np.unique(values, return_inverse=True, return_counts=True)
+
+
 class Components:
     def __init__(self):
         self.parents = []
@@ -40,7 +56,7 @@ class Components:
     def resolve(self, values):
         result = values.copy()
         valid = result >= 0
-        unique, inverse = np.unique(result[valid], return_inverse=True)
+        unique, inverse, _ = label_counts(result[valid])
         result[valid] = np.array([self.root(x) for x in unique], dtype=np.int32)[
             inverse
         ]
@@ -50,27 +66,53 @@ class Components:
 def stitch_tile(components, previous, labels, threshold=0.3):
     """Return local-ID mapping and halo assignments; match by source-point IoU."""
     previous = components.resolve(previous)
-    result = previous.copy()
-    mapping = {}
-    old_ids, old_counts = np.unique(previous[previous >= 0], return_counts=True)
+    valid = labels >= 0
+    local_ids, index, sizes = label_counts(labels[valid])
+    # Count only observed (local, previous) intersections. Sizes include
+    # singly assigned points, so the IoU denominator stays unchanged.
+    old_ids, _, old_counts = label_counts(previous[previous >= 0])
     old_sizes = dict(zip(old_ids.tolist(), old_counts.tolist()))
-    for local_id in np.unique(labels[labels >= 0]):
-        mask = labels == local_id
-        ids, counts = np.unique(previous[mask & (previous >= 0)], return_counts=True)
-        matches = []
-        for old, intersection in zip(ids, counts):
-            union = int(mask.sum()) + old_sizes[int(old)] - int(intersection)
-            if intersection / union > threshold:
-                matches.append(int(old))
-        if matches:
-            global_id = matches[0]
-            for other in matches[1:]:
-                global_id = components.join(global_id, other)
-        else:
-            global_id = components.add()
-        mapping[int(local_id)] = global_id
-        result[mask & (result < 0)] = global_id
-    return mapping, result
+    prior = previous[valid]
+    overlap = prior >= 0
+    matches = [[] for _ in local_ids]
+    if np.any(overlap):
+        # The radix exceeds every old ID. Sorted keys reproduce the prior
+        # ascending local-ID and component order, even with sparse labels.
+        radix = int(old_ids[-1]) + 1
+        keys = index[overlap].astype(np.int64) * radix + prior[overlap]
+        pairs, counts = np.unique(keys, return_counts=True)
+        for pair, n in zip(pairs.tolist(), counts.tolist()):
+            i, old = divmod(pair, radix)
+            if n / (int(sizes[i]) + old_sizes[old] - n) > threshold:
+                matches[i].append(old)
+
+    mapped = np.empty(len(local_ids), dtype=np.int32)
+    for i, group in enumerate(matches):
+        ident = group[0] if group else components.add()
+        for other in group[1:]:
+            ident = components.join(ident, other)
+        mapped[i] = ident
+    # Earlier halo assignments win. Only fresh predictions fill gaps.
+    previous[valid] = np.where(overlap, prior, mapped[index])
+    return dict(zip(local_ids.tolist(), mapped.tolist())), previous
+
+
+def map_owner_labels(labels, mapping):
+    """Only the owner's predictions supply labels, even when a halo has a tree."""
+    result = np.full(len(labels), -1, dtype=np.int32)
+    valid = labels >= 0
+    # stitch_tile constructs the mapping in increasing local-ID order.
+    if not np.any(valid):
+        return result
+    keys = np.fromiter(mapping, dtype=labels.dtype)
+    values = np.fromiter(mapping.values(), dtype=np.int32)
+    if keys[-1] < len(labels):
+        lookup = np.full(int(keys[-1]) + 1, -1, dtype=np.int32)
+        lookup[keys] = values
+        result[valid] = lookup[labels[valid]]
+    else:
+        result[valid] = values[np.searchsorted(keys, labels[valid])]
+    return result
 
 
 def merge(input_dir, run_dir):
@@ -86,6 +128,7 @@ def merge(input_dir, run_dir):
     ):
         raise ValueError("Inference does not cover this entire source")
     from pointgroup_full_runtime import file_sha
+    from pointgroup_cache import read_tile
 
     output = run_dir / "merged"
     output.mkdir(exist_ok=True)
@@ -111,37 +154,25 @@ def merge(input_dir, run_dir):
     started = time.monotonic()
     for number, tile in enumerate(manifest["tiles"]):
         key = f"{tile['x']}-{tile['y']}"
-        path = run_dir / f"tile-{key}.npz"
-        meta = json.loads((run_dir / f"tile-{key}.json").read_text())
-        if meta["point_output_sha256"] != file_sha(path):
-            raise ValueError("Tile checksum mismatch")
-        with np.load(path) as data:
-            rows = data["source_rows"].astype(np.int64)
-            core = data["core"]
-            labels = data["instance"]
-            sem = data["semantic"]
-            if (
-                len(np.unique(rows)) != len(rows)
-                or rows.min() < 0
-                or rows.max() >= count
-            ):
-                raise ValueError("Invalid source-row join")
-            if np.count_nonzero(core) != tile["returns"] or np.any(sem[core] < 0):
-                raise ValueError("Incomplete core predictions")
-            if np.any(written[rows[core]]):
-                raise ValueError("Source return has multiple core owners")
-            mapping, updated = stitch_tile(
-                components, np.asarray(provisional[rows]), labels
-            )
-            provisional[rows] = updated
-            ids = rows[core]
-            local = labels[core]
-            mapped = np.full(len(ids), -1, dtype=np.int32)
-            for local_id, global_id in mapping.items():
-                mapped[local == local_id] = global_id
-            instances[ids] = mapped
-            semantic[ids] = sem[core]
-            written[ids] = 1
+        data = read_tile(run_dir / f"tile-{key}.json")
+        rows = data["source_rows"].astype(np.int64)
+        core = data["core"]
+        labels = data["instance"]
+        sem = data["semantic"]
+        if len(np.unique(rows)) != len(rows) or rows.min() < 0 or rows.max() >= count:
+            raise ValueError("Invalid source-row join")
+        if np.count_nonzero(core) != tile["returns"] or np.any(sem[core] < 0):
+            raise ValueError("Incomplete core predictions")
+        if np.any(written[rows[core]]):
+            raise ValueError("Source return has multiple core owners")
+        mapping, updated = stitch_tile(
+            components, np.asarray(provisional[rows]), labels
+        )
+        provisional[rows] = updated
+        ids = rows[core]
+        instances[ids] = map_owner_labels(labels[core], mapping)
+        semantic[ids] = sem[core]
+        written[ids] = 1
         if number % 25 == 0:
             atomic_json(
                 output / "progress.json",

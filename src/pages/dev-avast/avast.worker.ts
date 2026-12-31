@@ -4,26 +4,29 @@
  * finishes. DEM tiles come through the forestry loader, which shares its
  * decoded-tile and Cache Storage caches with the other terrain tools.
  */
-import { loadElevationGrid } from '../dev-forestry/demLoader'
-import { demTileRange } from '../dev-forestry/terrain'
+import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
+import { demTileRange } from '@/lib/forestry/terrain/terrain'
 import { albersBoxToLngLat, albersToLngLat } from './projection'
 import { runOverlay, type ElevationFactory } from './run'
 import { buildVriIndex, vriFillCandidate } from './vriFill'
 import type { AvastWorkerRequest, AvastWorkerResponse } from './workerProtocol'
 
 let controller: AbortController | null = null
+let current: number | null = null
 
 const post = (message: AvastWorkerResponse) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(message)
 
 self.onmessage = async (event: MessageEvent<AvastWorkerRequest>) => {
   const message = event.data
   if (message.type === 'cancel') {
-    controller?.abort()
+    // A cancel for a run already replaced by a newer one must not stop the newer one.
+    if (message.runId === undefined || message.runId === current) controller?.abort()
     return
   }
   controller?.abort()
   const local = new AbortController()
   controller = local
+  current = message.runId
   if (message.type === 'vri') {
     const { runId, candidates, avastPieces, vri, minPieceHa } = message
     const search = buildVriIndex(vri)
