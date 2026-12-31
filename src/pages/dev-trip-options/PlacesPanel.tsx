@@ -9,7 +9,7 @@ import { shown } from '@/lib/tripOptions/currency'
 import { addPlace, removePlace, wantPlace } from '@/lib/tripOptions/edits'
 import { duration } from '@/lib/tripOptions/format'
 import type { LngLat, PlaceKind, TripDecision, TripOptions } from '@/lib/tripOptions/model'
-import { areaOf, areaPlaces, staysByReach, tripAreas, type AreaPlace } from '@/lib/tripOptions/places'
+import { areaOf, areaPlaces, areasByHeading, staysByReach, tripAreas, type AreaPlace } from '@/lib/tripOptions/places'
 import { compareOptions, tripDecisions } from '@/lib/tripOptions/resolve'
 import { cn } from '@/lib/utils'
 import { readTripPlace } from '@/lib/trips/place'
@@ -78,11 +78,20 @@ export function PlacesPanel({
         <div className="space-y-3">
           {areas.length > 1 && (
             <StyledSelect aria-label="Area" value={area} onChange={(event) => onArea(event.target.value)}>
-              {areas.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
+              {areasByHeading(trip).map(({ heading, areas: names }) => {
+                const options = names.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))
+                return heading ? (
+                  <optgroup key={heading} label={heading}>
+                    {options}
+                  </optgroup>
+                ) : (
+                  options
+                )
+              })}
             </StyledSelect>
           )}
           <ul className="-mx-2">

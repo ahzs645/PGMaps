@@ -8,6 +8,7 @@ import { setDay } from '@/lib/tripOptions/edits'
 import { duration, shortDate } from '@/lib/tripOptions/format'
 import type { TimelineStep, TripOptions } from '@/lib/tripOptions/model'
 import type { Receipt, ReceiptLine } from '@/lib/tripOptions/receipt'
+import { areasByHeading, headingOf } from '@/lib/tripOptions/places'
 import { minutesOf, type ResolvedDay, type ResolvedTrip } from '@/lib/tripOptions/resolve'
 import { checkDays } from '@/lib/tripOptions/thingChecks'
 import { dayColour } from '@/lib/trips/model'
@@ -55,6 +56,9 @@ export function DaysPanel({
   edit: Edit
 }) {
   const problems = useMemo(() => checkDays(trip, now), [trip, now])
+  // The region or country of each night, where the trip has more than one.
+  const grouped = areasByHeading(trip).length > 1
+  const headings = now.beds.map((bed, day) => (grouped ? headingOf(trip, (bed ?? now.beds[day - 1])?.area) : undefined))
   return (
     <SidebarSection
       title="Days"
@@ -72,27 +76,32 @@ export function DaysPanel({
       </div>
       <ol className="-mx-2 space-y-1">
         {now.days.map((day) => (
-          <li key={day.index} className={cn('rounded-md', open === day.index && 'bg-muted/40')}>
-            <button
-              type="button"
-              data-testid={`day-${day.index + 1}`}
-              aria-expanded={open === day.index}
-              className="w-full space-y-1.5 rounded-md px-2 py-2 text-left hover:bg-muted"
-              onClick={() => onDay(open === day.index ? null : day.index)}
-            >
-              <span className="flex items-baseline justify-between gap-2 text-2xs text-muted-foreground">
-                <span>
-                  Day {day.index + 1}
-                  {day.date && ` · ${shortDate(day.date)}`}
-                </span>
-                {!!receipt.days[day.index].total && <Money trip={trip} amount={receipt.days[day.index].total} />}
-              </span>
-              <span className="block text-sm font-medium">{day.plan?.title || 'Nothing planned'}</span>
-              {!!day.plan?.timeline.length && <DayBar day={day} />}
-            </button>
-            {open === day.index && (
-              <DayDetail trip={trip} day={day} lines={receipt.days[day.index].lines} edit={edit} />
+          <li key={day.index}>
+            {headings[day.index] && headings[day.index] !== headings[day.index - 1] && (
+              <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{headings[day.index]}</h3>
             )}
+            <div className={cn('rounded-md', open === day.index && 'bg-muted/40')}>
+              <button
+                type="button"
+                data-testid={`day-${day.index + 1}`}
+                aria-expanded={open === day.index}
+                className="w-full space-y-1.5 rounded-md px-2 py-2 text-left hover:bg-muted"
+                onClick={() => onDay(open === day.index ? null : day.index)}
+              >
+                <span className="flex items-baseline justify-between gap-2 text-2xs text-muted-foreground">
+                  <span>
+                    Day {day.index + 1}
+                    {day.date && ` · ${shortDate(day.date)}`}
+                  </span>
+                  {!!receipt.days[day.index].total && <Money trip={trip} amount={receipt.days[day.index].total} />}
+                </span>
+                <span className="block text-sm font-medium">{day.plan?.title || 'Nothing planned'}</span>
+                {!!day.plan?.timeline.length && <DayBar day={day} />}
+              </button>
+              {open === day.index && (
+                <DayDetail trip={trip} day={day} lines={receipt.days[day.index].lines} edit={edit} />
+              )}
+            </div>
           </li>
         ))}
       </ol>

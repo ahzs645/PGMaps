@@ -1,5 +1,6 @@
 /** What the trip options map draws, worked out from the trip alone. Pure. */
 import { shown, shownChange } from '@/lib/tripOptions/currency'
+import { changesBed, thingAt } from '@/lib/tripOptions/drives'
 import { duration } from '@/lib/tripOptions/format'
 import type { LngLat, TripDecision, TripOptions } from '@/lib/tripOptions/model'
 import {
@@ -13,6 +14,7 @@ import {
   type AreaPlace,
   type StayReach,
 } from '@/lib/tripOptions/places'
+import { findThing } from '@/lib/tripOptions/things'
 import type { OptionPrice, ResolvedDay, ResolvedTrip } from '@/lib/tripOptions/resolve'
 import { dayColour } from '@/lib/trips/model'
 
@@ -88,6 +90,38 @@ export function travelLines(
 /** From a stay to each place it is weighed by, where the way is known. */
 export const reachLines = (trip: TripOptions, reach: StayReach | undefined): Line[] =>
   (reach?.to ?? []).flatMap(({ journey }) => (journey === undefined ? [] : wayLines(trip, journey, 'reach')))
+
+/**
+ * A trip by car without its roads: a straight dashed line from bed to bed through the day's stops, and a pin for each.
+ * Days that know their journeys draw those instead.
+ */
+export function drives(
+  trip: TripOptions,
+  now: ResolvedTrip,
+  days: ResolvedDay[],
+): { lines: Line[]; places: PlacePin[] } {
+  if (!trip.byCar) return { lines: [], places: [] }
+  const places = new Map<string, PlacePin>()
+  const pin = (name: string, at: LngLat, day: number) => {
+    const id = `drive-${at.join()}`
+    if (!places.has(id)) places.set(id, { id, name, at, day })
+    return at
+  }
+  const lines = days.flatMap(({ index, plan, things }): Line[] => {
+    const [before, after] = [now.beds[index - 1] ?? null, now.beds[index]]
+    const start = before?.at && pin(before.area ?? 'Night', before.at, index - 1)
+    const stops = things.flatMap(({ id }) => {
+      const thing = findThing(trip, id)
+      const at = thing && thingAt(trip, thing)
+      return at ? [{ at: pin(thing.title, at, index), stop: things.find((item) => item.id === id)?.stop }] : []
+    })
+    const end = after?.at && pin(after.area ?? 'Night', after.at, index)
+    if (!start || !end || !changesBed(before, after) || plan?.journeys?.length) return []
+    const via = stops.flatMap(({ at, stop }) => (stop ? [at] : []))
+    return [{ id: `drive-${index}`, coordinates: [start, ...via, end], colour: dayColour(index), walk: true }]
+  })
+  return { lines, places: [...places.values()] }
+}
 
 export interface SpotPin {
   id: string

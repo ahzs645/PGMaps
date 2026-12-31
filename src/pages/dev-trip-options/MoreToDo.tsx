@@ -75,6 +75,9 @@ export function MoreToDo({ trip, edit, onAdded }: { trip: TripOptions; edit: Edi
   )
 }
 
+/** To start with. Any other word does as well. */
+const CATEGORIES = ['Sight', 'Museum', 'Food', 'Shopping', 'Outdoors', 'Theme park', 'Bath', 'City day', 'Day trip']
+
 function OwnThing({ trip, onAdd }: { trip: TripOptions; onAdd: (thing: Record<string, unknown>) => Promise<void> }) {
   const areas = tripAreas(trip)
   const [title, setTitle] = useState('')
@@ -84,6 +87,7 @@ function OwnThing({ trip, onAdd }: { trip: TripOptions; onAdd: (thing: Record<st
   const [price, setPrice] = useState('')
   const [travel, setTravel] = useState('30')
   const [link, setLink] = useState('')
+  const [onTheWay, setOnTheWay] = useState(false)
   const [error, setError] = useState('')
   return (
     <form
@@ -94,7 +98,7 @@ function OwnThing({ trip, onAdd }: { trip: TripOptions; onAdd: (thing: Record<st
           title,
           minutes,
           ...(category ? { category } : {}),
-          ...(area ? { areas: [area] } : {}),
+          ...(onTheWay ? { onTheWay } : area ? { areas: [area] } : {}),
           ...(travel ? { travel: { minutes: Number(travel) } } : {}),
           ...(price ? { rules: [{ label: 'Each', amount: Number(price) }] } : {}),
           ...(link ? { links: [{ title: 'Link', url: link }] } : {}),
@@ -121,7 +125,7 @@ function OwnThing({ trip, onAdd }: { trip: TripOptions; onAdd: (thing: Record<st
             onChange={(event) => setCategory(event.target.value)}
           />
           <datalist id="thing-categories">
-            {[...new Set(tripThings(trip).map((thing) => thing.category))].map((name) => (
+            {[...new Set([...tripThings(trip).map((thing) => thing.category), ...CATEGORIES])].map((name) => (
               <option key={name} value={name} />
             ))}
           </datalist>
@@ -135,7 +139,7 @@ function OwnThing({ trip, onAdd }: { trip: TripOptions; onAdd: (thing: Record<st
             ))}
           </StyledSelect>
         </FormField>
-        {!!areas.length && (
+        {!!areas.length && !onTheWay && (
           <FormField label="Near">
             <StyledSelect value={area} onChange={(event) => setArea(event.target.value)}>
               {areas.map((name) => (
@@ -144,7 +148,7 @@ function OwnThing({ trip, onAdd }: { trip: TripOptions; onAdd: (thing: Record<st
             </StyledSelect>
           </FormField>
         )}
-        <FormField label="Minutes to get there">
+        <FormField label={onTheWay ? 'Minutes off the road' : 'Minutes to get there'}>
           <input
             type="number"
             min={0}
@@ -172,6 +176,17 @@ function OwnThing({ trip, onAdd }: { trip: TripOptions; onAdd: (thing: Record<st
           />
         </FormField>
       </div>
+      <label className="flex min-h-9 items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={onTheWay}
+          onChange={(event) => {
+            setOnTheWay(event.target.checked)
+            setTravel(event.target.checked ? '0' : '30')
+          }}
+        />
+        A stop on the way between two nights
+      </label>
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       <Button size="sm" type="submit" disabled={!title.trim()}>
         Add

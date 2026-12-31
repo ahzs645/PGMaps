@@ -236,7 +236,11 @@ export function removeOption(trip: TripOptions, decisionId: string, optionId: st
   )
 }
 
-export type DecisionDraft = Partial<Omit<TripDecision, 'id' | 'options'>> & { title: string }
+export type DecisionDraft = Partial<Omit<TripDecision, 'id' | 'options'>> & {
+  title: string
+  /** The region, island or country its area is in. */
+  within?: string
+}
 
 export function addDecision(trip: TripOptions, draft: DecisionDraft, author: Author) {
   const taken = tripDecisions(trip).map(({ id }) => id)
@@ -244,8 +248,19 @@ export function addDecision(trip: TripOptions, draft: DecisionDraft, author: Aut
   if (draft.day !== undefined && draft.day >= trip.dayCount) throw Error(`This trip has ${trip.dayCount} days.`)
   const decision = readDecision({ ...draft, id: newKey(draft.title, taken), options: [] })
   if (!decision) throw Error('A decision needs a title.')
+  const { area } = decision
+  const within = cleanText(draft.within, 60)
+  const areas =
+    area && within
+      ? { areas: [{ name: area, within }, ...(trip.work.areas ?? []).filter(({ name }) => name !== area)] }
+      : {}
   return {
-    trip: edited(trip, { decisions: [...trip.work.decisions, decision] }, author, `Added decision: ${decision.title}`),
+    trip: edited(
+      trip,
+      { decisions: [...trip.work.decisions, decision], ...areas },
+      author,
+      `Added decision: ${decision.title}`,
+    ),
     decision,
   }
 }

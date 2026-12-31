@@ -131,12 +131,13 @@ Work (writes the file)
   note <text> [--about <decision or decision/option>]
                                         [--sure confirmed|reported|check] [--link <url>]: something found out
   add-decision <title> [--kind stay|transport|activity|order|other] [--day <n>] [--nights <n>]
+                                        [--area <town>] [--within <region or country>]
   add-option <decision> <title> --price <amount> [--currency] [--detail] [--note] [--link <url>] [--at <lng,lat>]
                                         [--like <option>] [--sleeps <n>] [--unit room|pod|cabin]
   set-day <number> <plan.json>          Write a day by hand; "reset" for the file's own
 
 Files
-  new <folder> --title <title> [--start YYYY-MM-DD] [--days <n>] [--party <n>] [--currency CAD]
+  new <folder> --title <title> [--start YYYY-MM-DD] [--days <n>] [--party <n>] [--currency CAD] [--by-car yes]
   export <out.zip>                      The package with the trip as it is now
 `
 
@@ -199,6 +200,7 @@ export async function runCli(args: string[], say: (text: string) => void = conso
       dayCount: number(flags, 'days'),
       party: number(flags, 'party'),
       currency: flags.currency,
+      byCar: !!flags['by-car'],
     })
     writeFileSync(file, tripJson(trip))
     writeFileSync(join(first, GUIDE_FILE), AGENT_GUIDE)
@@ -417,6 +419,8 @@ export async function runCli(args: string[], say: (text: string) => void = conso
           kind: flags.kind as DecisionKind | undefined,
           day: day === undefined ? undefined : day - 1,
           nights: number(flags, 'nights'),
+          area: flags.area,
+          within: flags.within,
         },
         author,
       )

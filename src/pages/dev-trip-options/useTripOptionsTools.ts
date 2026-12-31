@@ -685,6 +685,8 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
         question: text('The question in full.', 500),
         day: integer('Day it falls on, the first being 1.'),
         nights: integer('For a stay, how many nights.'),
+        area: text('For a stay, the city, town or park it is in. Days out are checked against it.', 60),
+        within: text('The region, island or country of that area, on a trip with several.', 60),
         agent: AGENT,
       },
       ['title', 'kind'],
@@ -701,6 +703,8 @@ export function tripOptionsTools(host: ToolHost): WebMCPTool[] {
               question: optionalString(input, 'question', 500),
               day: input.day === undefined ? undefined : dayIndex(input),
               nights: optionalNumber(input, 'nights'),
+              area: optionalString(input, 'area', 60),
+              within: optionalString(input, 'within', 60),
             },
             author(input),
           )

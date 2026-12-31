@@ -161,7 +161,9 @@ export function ThingsWindow({
                   <span className="block text-sm font-semibold">{item.title}</span>
                   <span className="block font-medium tabular-nums">{priceWords(trip, item) || 'No price yet'}</span>
                   <span className="block text-muted-foreground">
-                    {[lengthWords(item.minutes), item.areas?.join(', ')].filter(Boolean).join(' · ')}
+                    {[lengthWords(item.minutes), item.onTheWay ? 'On the way' : item.areas?.join(', ')]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                   <span className="mt-1 flex flex-wrap gap-1 empty:hidden">
                     {day !== undefined && <Badge tone="info">{dayWords(now.days[day])}</Badge>}
@@ -336,7 +338,7 @@ function DayBoard({
 function DayRow({
   trip,
   now,
-  choice: { day, here, moves, placed, arrive, change },
+  choice: { day, here, moves, placed, arrive, change, detour },
   moving,
   edit,
 }: {
@@ -351,6 +353,8 @@ function DayRow({
     to === null ? `Instead of ${title}` : `Swaps with ${title}, which goes to ${dayWords(now.days[to])}`,
   )
   const does = here ? 'In the plan' : makesRoom.join('. ') || 'Fits'
+  const drive =
+    detour === undefined ? '' : detour ? `, on the drive, which gets ${duration(detour)} longer` : ', on the drive'
   const swaps = moves.some(({ to }) => to !== null)
   return (
     <li
@@ -360,6 +364,7 @@ function DayRow({
       <span className="w-20 shrink-0 font-medium">{dayWords(now.days[day])}</span>
       <span className="min-w-0 flex-1 leading-5">
         {does}
+        {drive}
         {arrive && `, from ${arrive}`}
         {!here && (
           <span className="block">
@@ -408,7 +413,11 @@ function ThingDetail({
     ['Time there', duration(thing.minutes)],
     [
       'Getting there',
-      `${way.how === 'known' ? '' : 'About '}${duration(way.minutes)} one way${way.fare ? `, ${shown(trip, way.fare)} each` : ''}${thing.travel?.from && way.how === 'said' ? ` from ${thing.travel.from}` : ''}`,
+      thing.onTheWay
+        ? thing.travel?.minutes
+          ? `A stop on the way, ${duration(thing.travel.minutes)} off the road`
+          : 'A stop on the way'
+        : `${way.how === 'known' ? '' : 'About '}${duration(way.minutes)} one way${way.fare ? `, ${shown(trip, way.fare)} each` : ''}${thing.travel?.from && way.how === 'said' ? ` from ${thing.travel.from}` : ''}`,
     ],
     ...(hoursWords(thing) ? ([['Open', hoursWords(thing)]] as [string, string][]) : []),
     ...(thing.facts ?? []),

@@ -37,18 +37,27 @@ export function wrongDay(trip: TripOptions, now: Pick<ResolvedTrip, 'beds'>, thi
       problems.push(`${thing.title} is closed on ${listed(thing.closedWeekdays.map((n) => WEEKDAYS[n] + 's'))}.`)
     else if (thing.closedDates?.includes(date)) problems.push(`${thing.title} is closed on ${shortDate(date)}.`)
   }
-  const { before, after, early, late } = bedsAround(now.beds, day, thing)
+  const { before, after, early, late, stop, offRoad } = bedsAround(trip, now.beds, day, thing)
   const here = [...new Set([before?.area, after?.area].flatMap((area) => area ?? []))]
-  if (thing.areas && here.length && !early && !late)
+  if (stop || early || late) return problems
+  if (thing.onTheWay && offRoad && here.length) {
+    const passing = now.beds.findIndex((_, other) => bedsAround(trip, now.beds, other, thing).stop)
+    const road = [now.beds[passing - 1]?.area, now.beds[passing]?.area].flatMap((area) => area ?? []).join(' to ')
+    problems.push(
+      `${thing.title} is ${road ? `on the road from ${road}, not` : 'too far off the road'} from ${here.join(' to ')}.`,
+    )
+  } else if (thing.onTheWay && here.length)
+    problems.push(`${thing.title} is a stop on the way, too far for a day out from ${listed(here)}.`)
+  else if (thing.areas && here.length)
     problems.push(`${thing.title} is a day out from ${listed(thing.areas)}, and you are in ${listed(here)}.`)
   return problems
 }
 
 /** `on` names the day, where the words around it do not. */
-function noRoom({ title, needs, short }: PlacedThing, on = ''): string {
+function noRoom({ title, needs, short, stop }: PlacedThing, on = ''): string {
   const free = short?.free ?? 0
   const left = free < 30 ? 'and none is left' : `and the longest free stretch is ${duration(free)}`
-  return `${title} takes ${duration(needs)} with getting there and back, ${left}${on && ` on ${on}`}.`
+  return `${title} takes ${duration(needs)} with ${stop ? 'the detour' : 'getting there and back'}, ${left}${on && ` on ${on}`}.`
 }
 
 /** Hours the file or a person set by hand are held against the opening times too. */
@@ -160,6 +169,8 @@ export interface DayChoice {
   /** Everything this would set. */
   placed: Record<string, number | null>
   arrive?: string
+  /** It is a stop on that day's drive, and the minutes it adds to it. */
+  detour?: number
   /** What it does to the total. */
   change: number
 }
@@ -178,12 +189,16 @@ export function dayChoices(trip: TripOptions, id: string, now: ResolvedTrip = re
       things.every((item) => {
         if (!ids.includes(item.id)) return !item.short || tight.has(item.id)
         const about = findThing(trip, item.id)
-        return !item.short && (!about || !wrongDay(trip, plan, about, index).length)
+        return !item.short && (!about || !(wrongDay(trip, plan, about, index).length || shutThen(about, item)))
       }),
     )
   return now.days.map(({ index: day, things }): DayChoice => {
     const base = { day, here: day === from, moves: [], placed: { [id]: day }, change: 0 }
-    if (day === from) return { ...base, problems: [], arrive: things.find((item) => item.id === id)?.arrive }
+    const about = (plan: ResolvedTrip) => {
+      const item = plan.days[day].things.find((put) => put.id === id)
+      return { arrive: item?.arrive, ...(item?.stop ? { detour: item.stop.detour } : {}) }
+    }
+    if (day === from) return { ...base, problems: [], ...about(now) }
     const wrong = wrongDay(trip, now, thing, day)
     if (wrong.length) return { ...base, problems: wrong }
     const taken = (plan: ResolvedTrip, moves: DayChoice['moves'], placed: DayChoice['placed']): DayChoice => ({
@@ -191,7 +206,7 @@ export function dayChoices(trip: TripOptions, id: string, now: ResolvedTrip = re
       problems: [],
       moves,
       placed,
-      arrive: plan.days[day].things.find((item) => item.id === id)?.arrive,
+      ...about(plan),
       change: plan.total - now.total,
     })
     const alone = attempt(base.placed)
@@ -215,6 +230,7 @@ export function dayChoices(trip: TripOptions, id: string, now: ResolvedTrip = re
     }
     const left = attempt({ ...base.placed, ...Object.fromEntries(others.map((item) => [item.id, null])) })
     const put = left.days[day].things.find((item) => item.id === id)
-    return { ...base, problems: put ? [noRoom(put)] : [`${thing.title} does not fit.`] }
+    const shut = put && !put.short && shutThen(thing, put)
+    return { ...base, problems: [shut || (put ? noRoom(put) : `${thing.title} does not fit.`)] }
   })
 }

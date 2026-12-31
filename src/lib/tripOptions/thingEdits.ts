@@ -98,7 +98,7 @@ export function readThings(trip: TripOptions, value: unknown) {
     if (thing.place && !Object.hasOwn(known, thing.place)) wrong(`there is no place "${thing.place}". Give at instead.`)
     for (const key of ['open', 'close', 'last', 'best'] as const)
       if (raw[key] !== undefined && !thing[key]) wrong(`${key} must be a time such as 09:30.`)
-    const area = thing.areas?.length ? undefined : thing.at && nearestArea(trip, thing.at)
+    const area = thing.areas?.length || thing.onTheWay ? undefined : thing.at && nearestArea(trip, thing.at)
     const unknown = (thing.areas ?? []).filter((name) => !areas.includes(name))
     if (unknown.length && areas.length) wrong(`no area ${unknown.join(', ')}. Areas: ${areas.join(', ')}.`)
     const made: TripThing = { ...thing, ...(area ? { areas: [area] } : {}) }
@@ -223,6 +223,8 @@ export function thingsBrief(trip: TripOptions, about = ''): string {
     '',
     '- `minutes` is the time there. `travel` is one way, door to door, from where the trip sleeps in those `areas`.',
     `- \`areas\` are the trip’s own: ${tripAreas(trip).join(', ') || 'none yet, so leave it out'}. Weekdays count from 0, Sunday.`,
+    '- `onTheWay: true` is for a stop on the drive from one night to the next. Give it `at`, leave `areas` out, and `travel`',
+    '  is then the minutes off the road, 0 beside it.',
     '- `best` is when to be there if that matters, `last` the last entry, `onlyDates` the dates of a one-off event.',
     '- `rules` price it, one for each person unless `covers` or `"who": "party"` says otherwise, amount 0 when it is free.',
     '  `"basis": "estimate"` is for a price nobody saw. `ahead` is for what has to be bought before the day.',

@@ -38,11 +38,26 @@ export function kmBetween([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
 export const tripAreas = once((trip): string[] => [
   ...new Set(
     [
-      ...[...trip.decisions, ...trip.work.decisions].map(({ area }) => area),
+      ...[...trip.decisions, ...trip.work.decisions].flatMap(({ id, area, options }) => [
+        area,
+        ...[...options, ...(trip.work.options[id] ?? [])].map((option) => option.area),
+      ]),
       ...Object.values(tripPlaces(trip)).map(({ area }) => area),
     ].flatMap((area) => (area ? [area] : [])),
   ),
 ])
+
+/** The region, island or country an area is in, where somebody said so. */
+export const headingOf = (trip: TripOptions, area: string | undefined): string | undefined =>
+  [...(trip.work.areas ?? []), ...(trip.areas ?? [])].find(({ name }) => name === area)?.within
+
+/** Areas under their headings, in the trip's order. One list without a heading while there are not two to tell apart. */
+export function areasByHeading(trip: TripOptions): { heading?: string; areas: string[] }[] {
+  const areas = tripAreas(trip)
+  const headings = [...new Set(areas.map((area) => headingOf(trip, area)))]
+  if (headings.filter(Boolean).length < 2) return [{ areas }]
+  return headings.map((heading) => ({ heading, areas: areas.filter((area) => headingOf(trip, area) === heading) }))
+}
 
 const NEAR_AREA_KM = 40
 /** The area of the closest place that has one, if any is close. */
@@ -188,6 +203,11 @@ const WALK_KMH = 4.6
 /** On foot, streets not being straight. */
 export const walkMinutes = (km: number) => Math.max(1, Math.round((km * ROUNDABOUT * 60) / WALK_KMH))
 const WALKABLE = 20
+/** By car: slow for the first and last kilometres, then about 85 km/h on the highway. */
+const driveMinutes = (km: number) => {
+  const road = km * ROUNDABOUT
+  return (Math.min(road, 10) / 45 + Math.max(0, road - 10) / 85) * 60
+}
 
 /** Every known journey as distance and minutes, for guessing the others. */
 const samples = once((trip) => {
@@ -209,8 +229,9 @@ export function guessMinutes(trip: TripOptions, km: number): number {
     .slice(0, 9)
     .map(({ minutes, km: length }) => (minutes / length) * km)
     .sort((a, b) => a - b)
+  if (like.length) return Math.round(like[Math.floor(like.length / 2)])
   // Ten minutes to get to a line and wait, then about 20 km/h.
-  return Math.round(like.length ? like[Math.floor(like.length / 2)] : 10 + km * 3)
+  return Math.round(trip.byCar ? driveMinutes(km) : 10 + km * 3)
 }
 
 export interface Reach {
