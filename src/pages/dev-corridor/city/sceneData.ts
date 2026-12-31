@@ -30,6 +30,9 @@ export interface CityMain {
   material: string
   year: number | null
   diameter: number | null
+  /** Metres from the ground to the inside bottom of the pipe, at each end of `path`. Absent where the City has no
+   * record that can be believed, which is every water main and nearly every storm drain. */
+  depth?: [number, number]
 }
 
 export interface CityData {
@@ -57,3 +60,6 @@ export interface CityData {
   /** Optional generalized inventory. Never part of the selectable places list. */
   fixtures?: import('./fixtures').FixtureSheet
 }
+
+/** The part of the city the tabletop's Downtown model draws, in a file of its own. */
+export type CivicCentre = Pick<CityData, 'asOf' | 'buildings' | 'parks' | 'roads'>

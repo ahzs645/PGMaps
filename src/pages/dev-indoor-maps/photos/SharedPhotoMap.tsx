@@ -3,6 +3,8 @@ import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } 
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight, Images, Plus } from 'lucide-react'
 import { writeClipboardText } from '@pgmaps/geo-toolkit/ui/clipboard-text'
+import { StandaloneActions } from '@/components/layout/StandaloneHeader'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
@@ -33,106 +35,106 @@ function Access({
   busy,
   enter,
   leave,
-  upload,
+  error,
 }: {
   role: Role
   busy: boolean
   enter: (key: string) => void
   leave: () => void
-  upload: (file: File) => void
+  error: string
 }) {
   const [open, setOpen] = useState(false)
-  const [pending, setPending] = useState<File>()
   return (
-    <SidebarSection className="space-y-2">
+    <StandaloneActions>
       {role === 'viewer' ? (
-        !open ? (
-          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            Editor sign in
-          </Button>
-        ) : (
-          <form
-            className="space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const form = event.currentTarget
-              enter(String(new FormData(form).get('key')).trim())
-              form.reset()
-            }}
-          >
-            <FormField htmlFor="editing-key" label="Editing key">
-              <input
-                id="editing-key"
-                type="password"
-                name="key"
-                required
-                autoComplete="off"
-                className={FORM_INPUT_CLASS}
-              />
-            </FormField>
-            <div className="flex gap-2">
-              <Button size="sm" type="submit" disabled={busy}>
-                Sign in
-              </Button>
-              <Button size="sm" type="button" variant="outline" onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        )
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            {role === 'manager' ? 'Editor with removal' : 'Editor'}
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setOpen(false)
-                setPending(undefined)
-                leave()
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button size="sm" variant="outline" aria-label="Editor sign in">
+              Sign in
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-72">
+            {error && <InlineAlert tone="warning">{error}</InlineAlert>}
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const form = event.currentTarget
+                enter(String(new FormData(form).get('key')).trim())
+                form.reset()
               }}
             >
-              Sign out
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Uploads are public immediately. JPEG, PNG or WebP up to 12 MB.
-          </p>
-          {pending ? (
-            <div className="space-y-2">
-              <p className="break-words text-sm">Publish {pending.name} for everyone to see?</p>
+              <FormField htmlFor="editing-key" label="Editing key">
+                <input
+                  id="editing-key"
+                  type="password"
+                  name="key"
+                  required
+                  autoComplete="off"
+                  className={FORM_INPUT_CLASS}
+                />
+              </FormField>
               <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => {
-                    upload(pending)
-                    setPending(undefined)
-                  }}
-                >
-                  Publish photo
+                <Button size="sm" type="submit" disabled={busy}>
+                  Sign in
                 </Button>
-                <Button size="sm" disabled={busy} variant="outline" onClick={() => setPending(undefined)}>
+                <Button size="sm" type="button" variant="outline" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
               </div>
-            </div>
-          ) : (
-            <FileButton
+            </form>
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <>
+          <span className="hidden text-xs text-muted-foreground sm:inline">
+            {role === 'manager' ? 'Editor with removal' : 'Editor'}
+          </span>
+          <Button size="sm" variant="outline" disabled={busy} onClick={leave}>
+            Sign out
+          </Button>
+        </>
+      )}
+    </StandaloneActions>
+  )
+}
+
+function Upload({ busy, upload }: { busy: boolean; upload: (file: File) => void }) {
+  const [pending, setPending] = useState<File>()
+  return (
+    <SidebarSection className="space-y-2">
+      <p className="text-xs text-muted-foreground">Uploads are public immediately. JPEG, PNG or WebP up to 12 MB.</p>
+      {pending ? (
+        <div className="space-y-2">
+          <p className="break-words text-sm">Publish {pending.name} for everyone to see?</p>
+          <div className="flex gap-2">
+            <Button
               size="sm"
-              label="Upload photo"
               disabled={busy}
-              accept="image/jpeg,image/png,image/webp"
-              onFiles={(files) => {
-                if (files[0]) setPending(files[0])
+              onClick={() => {
+                upload(pending)
+                setPending(undefined)
               }}
             >
-              <Plus /> Upload photo
-            </FileButton>
-          )}
-        </>
+              Publish photo
+            </Button>
+            <Button size="sm" disabled={busy} variant="outline" onClick={() => setPending(undefined)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <FileButton
+          size="sm"
+          label="Upload photo"
+          disabled={busy}
+          accept="image/jpeg,image/png,image/webp"
+          onFiles={(files) => {
+            if (files[0]) setPending(files[0])
+          }}
+        >
+          <Plus /> Upload photo
+        </FileButton>
       )}
     </SidebarSection>
   )
@@ -260,9 +262,10 @@ export default function SharedPhotoMap() {
     })
   }
   const choosing = !!active && !busy
-  const actions = (
+  const account = (
     <Access
       key={role}
+      error={error}
       role={role}
       busy={busy}
       enter={(key) =>
@@ -281,6 +284,11 @@ export default function SharedPhotoMap() {
           setLink('')
         })
       }
+    />
+  )
+  const actions = canEdit && (
+    <Upload
+      busy={busy}
       upload={(file) =>
         run(async () => {
           const row = await sharing.upload(file)
@@ -531,6 +539,7 @@ export default function SharedPhotoMap() {
       mobileSnapKey={[chosen?.id, here?.[0], active?.draft.at?.lat, active?.draft.at?.lng, model].join(' ')}
       onMobileSheetStateChange={(state) => setHalf(state === 'half')}
     >
+      {account}
       <div className="absolute inset-0 flex flex-col">
         {model && preview && (
           <Suspense fallback={<p role="status">Opening the model…</p>}>

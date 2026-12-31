@@ -2,12 +2,12 @@ import * as Effect from 'effect/Effect'
 import { powerAssembly, type PowerAssembly } from '@pgmaps/geo-toolkit/calculations/power-assembly'
 import { readFamily, readFailure } from '@/lib/state/reads'
 import { DataFiles } from '@/lib/state/services'
-import type { CityData } from '../../city/sceneData'
+import type { CivicCentre } from '../../city/sceneData'
 import { checkedGrid, isMine, type Ground, type Grid, type Model, type Mine } from '../catalogue'
 import { checkedMap, frame, type SiteMap } from '../landmarks'
 import { corridorData } from '../../corridorData'
 
-const downtown = corridorData('city/downtown.json')
+const downtown = corridorData('city-8km/civic-centre.json')
 const gibraltar = corridorData('tabletop/grids/gibraltar.json')
 const milligan = corridorData('tabletop/grids/milligan.json')
 const willow = corridorData('tabletop/grids/willow.json')
@@ -64,7 +64,7 @@ export const photoAtom = readFamily('corridor:tabletop:photo', (scene: string | 
 )
 export type Subject =
   | { kind: 'mine'; id: Mine; grid: Ground; shade?: HTMLImageElement }
-  | { kind: 'city'; id: 'downtown'; data: CityData }
+  | { kind: 'city'; id: 'downtown'; data: CivicCentre }
   | {
       kind: 'power'
       id: 'span' | 'tower'
@@ -96,7 +96,7 @@ export const subjectAtom = readFamily('corridor:tabletop', (id: Model) =>
           return { kind: 'mine', id, grid: checkedGrid(id, data), shade }
         }
         if (id === 'downtown') {
-          const data = await files.json<CityData>(downtown, signal)
+          const data = await files.json<CivicCentre>(downtown, signal)
           if (!data.buildings.length || !data.roads.length) throw new Error('The downtown file is incomplete.')
           return { kind: 'city', id, data }
         }

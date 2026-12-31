@@ -230,6 +230,8 @@ its own with `photoServer(root, '<project>')`.
 
 ## Share the campus photo map publicly
 
+Both server addresses use [standalone mode](standalone-tools.md). The private address keeps the full campus workspace and the public address opens the photo map only. The ordinary PGMaps site keeps its global navigation.
+
 Use a dedicated HTTPS hostname. The optional gateway in `scripts/photo-library-server/share` publishes **all current and future photos** in one UNBC library, including unplaced ones. Anyone can copy the pictures, dimensions, positions, floors and camera settings. Check permission to publish before enabling it. It re-encodes the images and omits embedded metadata, filenames, notes, phone records, credits and other private fields. Text and faces visible in the picture remain visible.
 
 The public address opens `/dev/indoor-maps?view=photos`. It uses the same PGMaps map, filters, placement form and model as the private page. **Suggest perspective** makes a link with the proposed camera in the fragment. Send that link to an editor. Opening it previews the change. There is no submission inbox. **Editor sign in** accepts either key.

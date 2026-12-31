@@ -8,6 +8,7 @@ import {
   type BufferGeometry,
   type WebGLRenderer,
 } from 'three'
+import { CENTRE } from './sheets'
 import type { CityUniforms } from './terrain'
 import type { View } from './cityModel'
 
@@ -15,7 +16,11 @@ import type { View } from './cityModel'
  * overlapping roofs never darken a street twice. Unlike a depth map, the mask is independent of the
  * camera, lens and cursor. This is illustrative sun shading. Terrain occlusion is not modelled. */
 export function roofShadows(geometry: BufferGeometry, u: CityUniforms, span: number, size: number) {
-  const mask = new WebGLRenderTarget(size, size, { format: RedFormat, depthBuffer: false })
+  // As the painted ground: one mask over the whole model and one over its centre.
+  const masks = [span, CENTRE * 2].map((width) => ({
+    width,
+    target: new WebGLRenderTarget(size, size, { format: RedFormat, depthBuffer: false }),
+  }))
   const camera = new Camera()
   const material = new ShaderMaterial({
     uniforms: { sun: u.sun, cutoff: u.cutoff, widthM: { value: span } },
@@ -40,7 +45,11 @@ export function roofShadows(geometry: BufferGeometry, u: CityUniforms, span: num
   const factor = { value: 0 }
   let key = ''
   return {
-    uniforms: { shadeMap: { value: mask.texture }, shadowFactor: factor },
+    uniforms: {
+      whole: { value: masks[0].target.texture },
+      middle: { value: masks[1].target.texture },
+      factor,
+    },
     update(renderer: WebGLRenderer, { shown, minute, mode, through, split }: View) {
       const { x, y, z } = u.sun.value
       factor.value =
@@ -52,13 +61,16 @@ export function roofShadows(geometry: BufferGeometry, u: CityUniforms, span: num
       if (current === key) return
       key = current
       const previous = renderer.getRenderTarget()
-      renderer.setRenderTarget(mask)
-      renderer.render(projection, camera)
+      for (const { width, target } of masks) {
+        material.uniforms.widthM.value = width
+        renderer.setRenderTarget(target)
+        renderer.render(projection, camera)
+      }
       renderer.setRenderTarget(previous)
     },
     dispose() {
       material.dispose()
-      mask.dispose()
+      for (const { target } of masks) target.dispose()
     },
   }
 }

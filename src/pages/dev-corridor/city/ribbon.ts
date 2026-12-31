@@ -11,37 +11,43 @@ import {
 import type { XY } from './sceneData'
 import { undatedMainColour } from './cityModel'
 import { cutaway, type CityUniforms, type Ground } from './terrain'
-import { drapedPath } from './networkPath'
+import { below, drapedPath } from './networkPath'
+import { drawInTiles } from './tiles'
 
 export interface RibbonRun {
   id: number
   path: XY[]
   /** Null leaves the run grey on the installation timeline. */
   year: number | null
+  /** Metres below the drawn ground at each end, for a run that has its own. */
+  depth?: readonly [number, number]
 }
 interface RibbonStyle {
   colour: string
   /** Dash length in metres, 0 for a solid line. */
   dash: number
-  /** Metres below the drawn ground: a drawing order, never a depth. */
+  /** Metres below the drawn ground for a run without its own: a drawing order, never a depth. */
   level: number
   /** Share of a main's width. */
   width?: number
+  /** Drawn after what has a lower one. */
+  order?: number
 }
 
-/** Runs in one batched ribbon with a constant screen width. The vertical tier is only a drawing order. */
+/** Runs in one batched ribbon with a constant screen width. Without a depth of its own, a run's
+ * vertical tier is only a drawing order. */
 export function ribbon(
   runs: Iterable<RibbonRun>,
   ground: Ground,
   common: CityUniforms,
-  { colour, dash, level, width = 1 }: RibbonStyle,
+  { colour, dash, level, width = 1, order = 5 }: RibbonStyle,
 ) {
   // Drape once per run. Knowing the segment count lets us write directly into
   // Three's final buffers without holding another copy of every vertex.
   const paths: { path: ReturnType<typeof drapedPath>; id: number; year: number }[] = []
   let segments = 0
-  for (const { path: line, id, year } of runs) {
-    const path = drapedPath(ground.grid, line, -level)
+  for (const { path: line, id, year, depth } of runs) {
+    const path = drapedPath(ground.grid, line, below(depth ?? [level, level]))
     if (path.length < 2) continue
     segments += path.length - 1
     paths.push({ path, id, year: year ?? 0 })
@@ -147,6 +153,7 @@ export function ribbon(
       }`,
     }),
   )
-  mesh.renderOrder = 5
+  mesh.renderOrder = order
+  drawInTiles(mesh, 3)
   return { mesh, uniforms }
 }

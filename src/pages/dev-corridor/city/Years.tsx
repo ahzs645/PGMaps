@@ -233,7 +233,7 @@ export function AgeDock({
             <FigureMenu
               build={() => ({
                 ...sectionFigure({
-                  title: 'Downtown Prince George · ' + title,
+                  title: 'Prince George · ' + title,
                   unit,
                   xLabel: axis,
                   layers,

@@ -13,6 +13,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import {
+  DEPTH_SCALE,
   layerKeys,
   NETWORKS,
   mainInventory,
@@ -85,7 +86,7 @@ export function CompactNetworkKey({ data, view }: { data: CityData; view: View }
   if (view.mode === 'surface' || !visible.length) return null
   return (
     <div className="city-network-key city-compact-key">
-      <small>Utilities · schematic depths</small>
+      <small>Utilities · not to scale</small>
       {visible.map(({ kind, first }) => (
         <span
           key={kind}
@@ -141,6 +142,10 @@ export function CityLayers({
   )
   const underground: MapLayerSwitch[] = totals.map(({ kind: key, first, kilometres }) => {
     const { dash, label } = NETWORKS[key]
+    const vertical =
+      key === 'sanitary'
+        ? 'Sewers with a recorded depth are drawn ' + DEPTH_SCALE + ' times deeper than they lie.'
+        : 'The vertical offset is illustrative.'
     const colour = view.installed === null || first <= view.installed ? NETWORKS[key].colour : undatedMainColour
     return {
       key,
@@ -149,8 +154,8 @@ export function CityLayers({
       visible: view.shown[key],
       description:
         view.installed === null
-          ? 'Length within the scene. The vertical offset is illustrative.'
-          : 'Length through ' + view.installed + ', including undated sections. The vertical offset is illustrative.',
+          ? 'Length within the scene. ' + vertical
+          : 'Length through ' + view.installed + ', including undated sections. ' + vertical,
       unavailable: view.mode === 'surface' ? 'Switch to Lens or Overview to inspect mains' : undefined,
       swatch: (
         <svg width="19" height="7" aria-hidden="true">
@@ -215,7 +220,7 @@ export function CityLayers({
       key: 'completions',
       name: 'Completed permits',
       alone: true,
-      description: 'Downtown matches for completed new-building permits through ' + view.completed + '.',
+      description: 'Matches in this scene for completed new-building permits through ' + view.completed + '.',
       visible: view.shown.completions,
       onVisibleChange: set('completions'),
       status: view.shown.completions ? report.count + ' files' : undefined,
@@ -427,7 +432,7 @@ export function CityLayers({
       {view.mode !== 'surface' && (
         <div className="city-footnote">
           <Eye size={13} />
-          Schematic depths. For display only: contact BC 1 Call before digging.
+          Sewers at recorded depth × {DEPTH_SCALE}, other depths schematic. Contact BC 1 Call before digging.
         </div>
       )}
     </>

@@ -448,6 +448,9 @@
   font-size: 0.6875rem;
   align-items: center;
 }
+.city-footnote > svg {
+  flex: none;
+}
 /* Keep the depth warning in view even when the full list scrolls. */
 .city-layers:has(.city-footnote) {
   scroll-padding-bottom: 2.75rem;

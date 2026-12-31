@@ -25,7 +25,7 @@ import { checkArchive } from './history'
 import { withParcelYears } from './parcelYears'
 import { corridorJson } from '@/pages/dev-corridor/testing/corridorFile'
 
-const municipal: CityData = corridorJson('city/downtown.json')
+const municipal: CityData = corridorJson('city-8km/downtown.json')
 // Exercise both date bounds even when a deployment omits the assessment supplement.
 const data = withParcelYears(municipal, {
   asOf: municipal.asOf,
@@ -35,7 +35,7 @@ const data = withParcelYears(municipal, {
     .slice(0, 3)
     .map((b, i) => [b.id, [1914, 2003, 2025][i]]),
 })
-const relief: Relief = corridorJson('city/relief.json')
+const relief: Relief = corridorJson('city-8km/relief.json')
 const grid: Relief = { origin: data.origin, side: 3, spacing: 20, elevations: [1, 2, 3, 4, 5, 6, 7, 8, 9] }
 const search = makeSearch(data)
 const hall = search('city hall')[0]
@@ -52,21 +52,21 @@ describe('Prince George scene coordinates and light', () => {
   })
   it('replays reported installation years independently of parcel dates and the earlier outlines', () => {
     const years = inventoryYears(municipal.mains)
-    expect(years[0]).toEqual({ x: 1955, y: 41, through: 41 })
-    expect(years.at(-1)).toMatchObject({ x: 2025, through: 5300 })
+    expect(years[0]).toEqual({ x: 1955, y: 85, through: 85 })
+    expect(years.at(-1)).toMatchObject({ x: 2026, through: 12746 })
     const { view } = restore('installed=1955&built=2003&colour=year&split=53')
     expect(view).toMatchObject({ mode: 'overview', installed: 1955, through: null, colourYears: false, split: null })
     const drawn = data.mains.filter((_, index) => isShown(data, view, { kind: 'main', index }))
-    expect(drawn.filter((m) => m.year === null)).toHaveLength(6)
-    expect(drawn.filter((m) => m.kind === 'water' && m.year === 1955)).toHaveLength(41)
-    expect(drawn).toHaveLength(47)
+    expect(drawn.filter((m) => m.year === null)).toHaveLength(12)
+    expect(drawn.filter((m) => m.kind === 'water' && m.year === 1955)).toHaveLength(85)
+    expect(drawn).toHaveLength(97)
     const future: Selection = { kind: 'main', index: data.mains.findIndex((m) => m.year === 1956) }
     const link = sharedView(data, home, { ...view, mode: 'lens' }, future)
     expect(link.has('pick')).toBe(false)
     expect(startFrom(municipal, link).view).toMatchObject({ installed: 1955, mode: 'lens' })
     expect(isShown(data, restore('installed=1956').view, future)).toBe(true)
     expect(isShown(data, restore('mode=surface&installed=1956').view, future)).toBe(false)
-    for (const date of ['1954', '1956.1', '2026', '']) expect(restore('installed=' + date).view.installed).toBeNull()
+    for (const date of ['1954', '1956.1', '2027', '']) expect(restore('installed=' + date).view.installed).toBeNull()
   })
   it('does not substitute current issues if completion dates are unavailable when reopening a link', () => {
     const records = [
@@ -97,8 +97,8 @@ describe('Prince George scene coordinates and light', () => {
   })
   it('uses the City subtype independently of diameter, restoring only visible classes', () => {
     const mains = data.mains.filter((m) => m.kind === 'water')
-    expect(mains.filter((m) => networkOf(m) === 'transmission')).toHaveLength(85)
-    expect(mains.filter((m) => networkOf(m) === 'water')).toHaveLength(1132)
+    expect(mains.filter((m) => networkOf(m) === 'transmission')).toHaveLength(198)
+    expect(mains.filter((m) => networkOf(m) === 'water')).toHaveLength(2990)
     expect(networkOf({ ...mains[0], waterClass: 'other', diameter: 1000 })).toBe('otherWater')
     expect(networkOf({ ...mains[0], waterClass: undefined })).toBe('otherWater')
     const trunk: Selection = { kind: 'main', index: data.mains.findIndex((m) => networkOf(m) === 'transmission') }
@@ -136,11 +136,11 @@ describe('Prince George scene coordinates and light', () => {
   })
   it('shares the same extent, centre, axes and size across the two editions', () => {
     expect(checkSheets(data, relief).grid).toBe(relief)
-    expect(() => checkSheets(data, { ...relief, side: 200 })).toThrow()
+    expect(() => checkSheets(data, { ...relief, side: 400 })).toThrow()
     expect(() => checkSheets(data, { ...relief, origin: [-123, 52] })).toThrow()
     expect(() => checkSheets(data, { ...relief, spacing: 10 })).toThrow()
-    expect(relief.elevations.every((n) => n > 500 && n < 750)).toBe(true)
-    for (const point of [[-2000, 2000], home.at, focusOf(data, hall)] as XY[]) {
+    expect(relief.elevations.every((n) => n > 500 && n < 800)).toBe(true)
+    for (const point of [[-4000, 4000], home.at, focusOf(data, hall)] as XY[]) {
       const xy = fromGeo(toGeo(point, data.origin), data.origin)
       for (const k of [0, 1]) expect(xy[k]).toBeCloseTo(point[k], 6)
     }
@@ -211,7 +211,7 @@ describe('Prince George scene coordinates and light', () => {
 })
 describe('Finding, filtering and sharing features', () => {
   it('uses distinct inventory keys and rejects absent or hidden archive picks', () => {
-    const input = corridorJson('city/history/odb-v3.json')
+    const input = corridorJson('city-8km/history/odb-v3.json')
     const frame = { ...data, archive: checkArchive(input, data).buildings }
     const view: View = { ...DEFAULT_VIEW, mode: 'surface', split: 67 }
     const item: Selection = { kind: 'archive', index: 12 }
@@ -278,12 +278,12 @@ describe('Finding, filtering and sharing features', () => {
     expect(locked.has('lens')).toBe(false)
     expect(restore('mode=surface&lens=20,40').lens).toBeUndefined()
     expect(restore('pin=20,40&lens=60,80').lens).toBeUndefined()
-    expect(restore('lens=2001,10').lens).toBeUndefined()
+    expect(restore('lens=4001,10').lens).toBeUndefined()
     expect(restore('lens=14,').lens).toBeUndefined()
   })
   it('rejects stale indices, bad values and impossible camera geometry without a partial move', () => {
     const bad =
-      'camera=-2001,48,129,35,156&r=0&colour=other&mode=bogus&built=2098&light=1440&pin=,2&layers=bad,roads&pick=places-1-2001-01-01'
+      'camera=-4001,48,129,35,156&r=0&colour=other&mode=bogus&built=2098&light=1440&pin=,2&layers=bad,roads&pick=places-1-2001-01-01'
     expect(restore(bad)).toEqual({ camera: home, view: DEFAULT_VIEW, selection: null })
     expect(restore('camera=1,2,NaN,30,560').camera).toEqual(home)
     expect(restore('camera=1,2,289,0,560').camera).toEqual(home)

@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
 import { MiniMapProvider } from '@/components/map/mini-apps/MiniMapProvider'
+import { standaloneRedirect, standaloneSite } from '@/lib/standalone'
 import { Shell } from '@/components/layout/Shell'
 import { ColorVisionPreview } from '@/components/ui/color-vision-preview'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -172,15 +173,32 @@ function NotFound() {
 }
 
 function App() {
+  const location = useLocation()
+  if (standaloneSite === 'invalid')
+    return (
+      <p role="alert" className="p-6">
+        This standalone site has an invalid configuration.
+      </p>
+    )
+  if (standaloneSite) {
+    const redirect = standaloneRedirect(standaloneSite, location)
+    if (redirect) return <Navigate to={redirect} replace />
+    return <Application />
+  }
   return (
     <MiniMapProvider>
+      <SiteTools />
       <Application />
     </MiniMapProvider>
   )
 }
 
-function Application() {
+function SiteTools() {
   useSiteWebMCP()
+  return null
+}
+
+function Application() {
   usePageIcon()
 
   return (
