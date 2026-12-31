@@ -69,6 +69,8 @@ the whole tile; most of the rest lie on lidR's chunk lines.
   `<tile>_chm1m_preview.png` (the map's picture) and one `chm1m_<crs>_<year>.vrt` a survey.
 - **Resume.** The record is written last. A tile whose record names the same method, file size and
   date, and neighbours, and whose GeoTIFF is there, is not made again.
+  If a finished tile needs to supply missing ground to a neighbour, stopping that scan or
+  failing to read its points leaves the finished model available for the next attempt.
 - **The mosaic.** Tiles' grids sit on whole metres in one CRS, so the VRT places each at a whole-cell
   offset. A cell on the line between two tiles is filled from one tile's returns, not both.
 
@@ -163,7 +165,8 @@ and the way adjacent tiles share ground are unchanged.
 The finished tile shows **batched LAZ** when every compressed chunk used
 the new reader and **mixed LAZ** if both readers ran. The timing download
 includes `stats.decompression.batchCalls`, `batchPoints` and `pointCalls`.
-The totals include fresh edge reads. A return read twice counts twice.
+Each new model includes its own fresh edge read. A return read twice counts twice.
+The original record of a finished tile stays unchanged if it later lends ground.
 The [four-tile comparison](lidar-terrain-workflow.md#batched-laz-decompression)
 includes both height engines.
 

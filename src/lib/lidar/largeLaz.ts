@@ -13,6 +13,7 @@ import { readPointCloudHeader, type PointCloudHeader, type Vlr } from './lasHead
 import {
   LASZIP_RECORD,
   LASZIP_USER,
+  VARIABLE_CHUNK_SIZE,
   chunkTableOffset,
   parseLaszipVlr,
   readChunkTable,
@@ -49,6 +50,9 @@ export interface LargeLazPlan {
   epsg: number | null
 }
 
+/** Must match MAX_POINTS in scripts/lidar/laz-batch/src/lib.rs. */
+export const LAZ_BATCH_POINTS = 65_536
+
 // The Rust kernel handles exactly one layered POINT14 v3 item. Extra bytes,
 // RGB, older formats and non-standard coders stay on the full record reader.
 export function supportsLazBatch({ header, metadata }: Pick<LargeLazPlan, 'header' | 'metadata'>) {
@@ -56,6 +60,10 @@ export function supportsLazBatch({ header, metadata }: Pick<LargeLazPlan, 'heade
   const data = rawVlrs(metadata).find((r) => r.user === LASZIP_USER && r.record === LASZIP_RECORD)?.data
   if (data?.length !== 40) return false
   const v = new DataView(data.buffer, data.byteOffset, data.length)
+  // An oversized fixed chunk forces full decoding. Don't discount the whole
+  // file just for a possible short tail. Variable chunks are checked individually.
+  const { chunkSize } = parseLaszipVlr(data)
+  if (chunkSize !== VARIABLE_CHUNK_SIZE && Math.min(chunkSize, header.points) > LAZ_BATCH_POINTS) return false
   return (
     v.getUint16(0, true) === 3 &&
     v.getUint16(2, true) === 0 &&

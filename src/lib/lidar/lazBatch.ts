@@ -1,5 +1,5 @@
 import type { LazPerf } from 'laz-perf'
-import { supportsLazBatch, type LargeLazPlan } from './largeLaz'
+import { LAZ_BATCH_POINTS, supportsLazBatch, type LargeLazPlan } from './largeLaz'
 import type { PointDecoder } from './tileChm'
 
 interface Kernel {
@@ -40,7 +40,7 @@ export function pointDecoderFactory(createLaz: () => Promise<LazPerf>, url: stri
       batchCalls: 0,
       batchPoints: 0,
       decodeXYZ(bytes: Uint8Array, points: number) {
-        if (failed || bytes.length > 4 * 1024 * 1024 || points > 65536 || points <= 0) return null
+        if (failed || bytes.length > 4 * 1024 * 1024 || points > LAZ_BATCH_POINTS || points <= 0) return null
         try {
           new Uint8Array(w.memory.buffer, input, bytes.length).set(bytes)
           if (w.decode(bytes.length, points) !== points) throw Error('Incomplete LAZ batch')

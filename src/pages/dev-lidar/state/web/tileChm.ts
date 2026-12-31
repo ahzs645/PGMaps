@@ -44,10 +44,12 @@ export interface TilePicture {
   coordinates: Corners
 }
 
+type CompletedTile = { status: 'done'; record: TileRecord; picture: TilePicture | null; resumed: boolean }
+
 export type TileState =
   | { status: 'waiting'; reusingGround?: boolean }
-  | { status: 'working'; phase: string; share: number; since: number; reusingGround?: boolean }
-  | { status: 'done'; record: TileRecord; picture: TilePicture | null; resumed: boolean }
+  | { status: 'working'; phase: string; share: number; since: number; reusingGround?: boolean; lender?: CompletedTile }
+  | CompletedTile
   | { status: 'failed'; message: string }
 
 export interface Unreadable {
@@ -335,8 +337,13 @@ async function runTiles(
       async (j, worker) => {
         const t = list[j]
         const before = live[t.name]
+        // A missing edge file can require a fresh scan of an already finished neighbour.
+        // Keep its model available if this loan fails or the user stops during the scan.
+        const lender = before?.status === 'done' ? before : undefined
         const since = now()
-        update(t.name, { status: 'working', since, phase: 'edges', share: 0 })
+        const progress = (phase: string, share: number) =>
+          update(t.name, { status: 'working', since, phase, share, lender })
+        progress('edges', 0)
         try {
           const start = performance.now()
           const reply = await worker.run<Extract<TileChmReply, { type: 'ground' }>>(
@@ -346,7 +353,7 @@ async function runTiles(
               boxes: lent.get(j)!.boxes,
               cacheBytes: budgets.get(j),
             },
-            (phase, share) => update(t.name, { status: 'working', since, phase, share }),
+            progress,
           )
           if (stopped()) return
           await folder.write(lent.get(j)!.name, encodeGround(reply.ground))
@@ -355,9 +362,10 @@ async function runTiles(
             ownGround: reply.ownGround,
             decompression: reply.decompression,
           })
-          update(t.name, before?.status === 'done' ? before : { status: 'waiting', reusingGround: !!reply.ownGround })
+          update(t.name, lender ?? { status: 'waiting', reusingGround: !!reply.ownGround })
         } catch (e) {
           if (stopped()) return
+          if (lender) return update(t.name, lender)
           update(t.name, {
             status: 'failed',
             message: `Its ground for the neighbours could not be read: ${message(e)}`,
@@ -455,7 +463,10 @@ async function runTiles(
     )
   } finally {
     clearTimeout(timer)
-    for (const t of list) if (live[t.name]?.status === 'working') update(t.name, { status: 'waiting' })
+    for (const t of list) {
+      const state = live[t.name]
+      if (state?.status === 'working') update(t.name, state.lender ?? { status: 'waiting' })
+    }
   }
 }
 
@@ -499,6 +510,10 @@ export const settleStopped = (states: Record<string, TileState>) =>
   Object.fromEntries(
     Object.entries(states).map(([k, v]): [string, TileState] => [
       k,
-      v.status === 'working' || (v.status === 'waiting' && v.reusingGround) ? { status: 'waiting' } : v,
+      v.status === 'working'
+        ? (v.lender ?? { status: 'waiting' })
+        : v.status === 'waiting' && v.reusingGround
+          ? { status: 'waiting' }
+          : v,
     ]),
   )

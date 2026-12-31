@@ -23,6 +23,8 @@ The caller reads the output before decoding another chunk. The linker limits
 the decoder to 32 MiB of linear memory including temporary arithmetic decoders.
 
 Unsupported layouts and chunks above 65,536 points or 4 MiB use laz-perf.
+When the first fixed-size chunk exceeds the point limit, the whole file uses
+the full decoder and its timing estimate. Variable chunks are checked individually.
 The module checks the point count and the sum of the layer lengths before
 decompressing. If loading or decoding fails, the worker uses the original
 reader for the same bytes before delivering any points. It keeps the existing

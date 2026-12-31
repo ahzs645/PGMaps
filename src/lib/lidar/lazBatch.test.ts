@@ -81,6 +81,20 @@ describe('selective LAZ decompression', () => {
     expect(await create(plan)).toBe(await create())
     expect(lazy).toHaveBeenCalledTimes(1)
   })
+  it('keeps the full estimate and decoder for oversized fixed chunks, allowing short and variable chunks', async () => {
+    const { plan, create } = await fixture()
+    const v = rawVlrs(plan.metadata).find((r) => r.record === 22204)!.data
+    const view = new DataView(v.buffer, v.byteOffset, v.length)
+    const large = { ...plan, header: { ...plan.header, points: 200000 } }
+    view.setUint32(12, 65537, true)
+    expect(supportsLazBatch(plan)).toBe(true) // a single short chunk
+    expect(supportsLazBatch(large)).toBe(false)
+    expect(await create(large)).toBe(await create())
+    view.setUint32(12, 65536, true)
+    expect(supportsLazBatch(large)).toBe(true)
+    view.setUint32(12, 0xffffffff, true)
+    expect(supportsLazBatch(large)).toBe(true)
+  })
   it('retries a rejected batch once without keeping any partial output', async () => {
     const { plan, chunk, create, lazy } = await fixture()
     const decoder = await create(plan)
