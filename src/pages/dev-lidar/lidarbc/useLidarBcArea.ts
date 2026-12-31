@@ -120,9 +120,8 @@ export function useTileEvidence(product: LidarBcProduct, tile: TileOutline | nul
 }
 
 /**
- * Measures downloaded files over an area: GeoTIFFs in place, LAS/LAZ as an even sample of their points
- * (`readPointSample`, workers). The files stay until cleared and are measured again whenever the area
- * changes; a result belongs to the area and files it measured.
+ * Measures GeoTIFFs in place and samples the all-return occupancy grids built by LAS/LAZ workers.
+ * The files stay until cleared and are measured again whenever the area changes.
  */
 export function useDemMeasure(shape: AreaShape | null) {
   const [files, setFiles] = useState<File[]>([])
@@ -142,8 +141,8 @@ export function useDemMeasure(shape: AreaShape | null) {
     measureDemFiles(files, shape, {
       signal: abort.signal,
       onProgress: (value) => !abort.signal.aborted && setProgress({ shape, files, value }),
-      // A LAS/LAZ is read as an even sample of its points, in workers.
-      readPoints: (file, signal) => readPointSample(file as File, { signal }),
+      readPoints: (file, signal, progress) =>
+        readPointSample(file as File, { signal, onProgress: ({ read, total }) => progress(read / Math.max(1, total)) }),
     })
       .then((result) => !abort.signal.aborted && setAnswer({ shape, files, result, error: '' }))
       .catch(

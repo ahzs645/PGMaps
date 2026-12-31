@@ -17,6 +17,7 @@ import { colourCells } from '@/lib/rasterSources/style'
 import { crsProjection } from '@/lib/rasterSources/window'
 import type { NativeBox } from '@/lib/lidar/largeLaz'
 import { CHM_NEIGHBOUR_BUFFER_M, groundInBox, type GroundPoints } from '@/lib/lidar/tileChm'
+import { groundCacheBudgets } from '@/lib/lidar/tileChmTime'
 import type { TileChmJob, TileChmReply } from '@/lib/lidar/tileChm.worker'
 import {
   CHM_METHOD,
@@ -44,8 +45,8 @@ export interface TilePicture {
 }
 
 export type TileState =
-  | { status: 'waiting' }
-  | { status: 'working'; phase: string; share: number }
+  | { status: 'waiting'; reusingGround?: boolean }
+  | { status: 'working'; phase: string; share: number; since: number; reusingGround?: boolean }
   | { status: 'done'; record: TileRecord; picture: TilePicture | null; resumed: boolean }
   | { status: 'failed'; message: string }
 
@@ -255,6 +256,20 @@ export interface TileChmRunAsk {
   formatId: RasterFormatId
 }
 
+/** The folder VRT and optional downloads must use the same sources in the same order. */
+export function finishedSurveys(list: readonly FolderTile[], states: Record<string, TileState>) {
+  const surveys = new Map<string, { epsg: number; files: { file: string; grid: TileRecord['grid'] }[] }>()
+  for (const t of list) {
+    const s = states[t.name]
+    if (s?.status !== 'done' || !t.epsg) continue
+    const key = surveyOf(t)
+    const entry = surveys.get(key) ?? { epsg: t.epsg, files: [] }
+    entry.files.push({ file: outputNames(t).tif, grid: s.record.grid })
+    surveys.set(key, entry)
+  }
+  return surveys
+}
+
 /**
  * The run itself: `stopped` is true once the run is interrupted, and nothing is written after. `now`
  * is the registry's clock (ms), which stamps each tile's record.
@@ -263,15 +278,26 @@ async function runTiles(
   { folder, tiles: list, states, matchEdges, formatId }: TileChmRunAsk,
   workers: ChmWorker[],
   signal: AbortSignal,
-  setState: (name: string, state: TileState) => void,
+  publish: (states: Record<string, TileState>) => void,
   now: () => number,
 ) {
   const live = { ...states }
   const stopped = () => aborted(signal)
+  // Workers report separately. Paint the latest fractions together to avoid queuing
+  // many redraws on a busy device. Stage transitions and finished records are immediate.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    clearTimeout(timer)
+    timer = undefined
+    if (!stopped()) publish({ ...live })
+  }
   const update = (name: string, state: TileState) => {
     if (stopped()) return
+    const prev = live[name]
     live[name] = state
-    setState(name, state)
+    if (prev?.status === 'working' && state.status === 'working' && state.phase === prev.phase)
+      timer ??= setTimeout(flush, 750)
+    else flush()
   }
   let mosaics: Promise<void> = Promise.resolve()
   /** Rewrites each survey's VRT; one write at a time, since workers finish together. */
@@ -279,19 +305,12 @@ async function runTiles(
     (mosaics = mosaics
       .catch(() => undefined)
       .then(async () => {
-        const surveys = new Map<string, { epsg: number; files: { file: string; grid: TileRecord['grid'] }[] }>()
-        for (const t of list) {
-          const s = live[t.name]
-          if (s?.status !== 'done' || !t.epsg) continue
-          const key = surveyOf(t)
-          const entry = surveys.get(key) ?? { epsg: t.epsg, files: [] }
-          entry.files.push({ file: outputNames(t).tif, grid: s.record.grid })
-          surveys.set(key, entry)
-        }
-        for (const [key, { epsg, files }] of surveys) await folder.write(vrtName(key), chmVrt(epsg, files))
+        for (const [key, { epsg, files }] of finishedSurveys(list, live))
+          await folder.write(vrtName(key), chmVrt(epsg, files))
       }))
   try {
     const todo = list.map((_, i) => i).filter((i) => live[list[i].name]?.status !== 'done')
+    for (const i of todo) if (live[list[i].name]?.status === 'failed') update(list[i].name, { status: 'waiting' })
     // Ground each tile lends its neighbours, read once and kept beside the models.
     const lent = new Map<number, { name: string; boxes: NativeBox[] }>()
     if (matchEdges)
@@ -303,20 +322,32 @@ async function runTiles(
           }
     const toRead: number[] = []
     for (const [j, { name }] of lent) if (!(await folder.read(name))) toRead.push(j)
+    const budgets = groundCacheBudgets(list, todo, new Set(toRead), workers.length)
+    // Run-local and transferable. Never save whole-tile ground to the folder or to page state.
+    const scans = new Map<number, { edgeMs: number; ownGround?: Int32Array[] }>()
     await onWorkers(
       toRead,
       workers,
       async (j, worker) => {
         const t = list[j]
         const before = live[t.name]
-        update(t.name, { status: 'working', phase: 'edges', share: 0 })
+        const since = now()
+        update(t.name, { status: 'working', since, phase: 'edges', share: 0 })
         try {
+          const start = performance.now()
           const reply = await worker.run<Extract<TileChmReply, { type: 'ground' }>>(
-            { type: 'ground', file: folder.files.find((f) => f.name === t.name)!, boxes: lent.get(j)!.boxes },
-            (phase, share) => update(t.name, { status: 'working', phase, share }),
+            {
+              type: 'ground',
+              file: folder.files.find((f) => f.name === t.name)!,
+              boxes: lent.get(j)!.boxes,
+              cacheBytes: budgets.get(j),
+            },
+            (phase, share) => update(t.name, { status: 'working', since, phase, share }),
           )
+          if (stopped()) return
           await folder.write(lent.get(j)!.name, encodeGround(reply.ground))
-          update(t.name, before?.status === 'done' ? before : { status: 'waiting' })
+          scans.set(j, { edgeMs: performance.now() - start, ownGround: reply.ownGround })
+          update(t.name, before?.status === 'done' ? before : { status: 'waiting', reusingGround: !!reply.ownGround })
         } catch (e) {
           if (stopped()) return
           update(t.name, {
@@ -333,7 +364,12 @@ async function runTiles(
       async (i, worker) => {
         const t = list[i]
         if (live[t.name]?.status === 'failed') return
-        update(t.name, { status: 'working', phase: 'ground', share: 0 })
+        const scan = scans.get(i)
+        scans.delete(i)
+        const ownGround = scan?.ownGround
+        const reusingGround = !!ownGround
+        const since = now()
+        update(t.name, { status: 'working', since, phase: 'ground', share: 0, reusingGround })
         const t0 = performance.now()
         try {
           const neighbours = matchEdges ? neighboursOf(list, i) : []
@@ -344,15 +380,18 @@ async function runTiles(
             if (!blob) throw Error(`The ground lent by ${list[j].name} is missing.`)
             extraGround.push(groundInBox(decodeGround(new Uint8Array(await blob.arrayBuffer())), reach))
           }
+          const cachedPoints = ownGround?.reduce((n, c) => n + c.length / 3, 0) ?? 0
+          const cachedBytes = ownGround?.reduce((n, c) => n + c.buffer.byteLength, 0) ?? 0
           const reply = await worker.run<Extract<TileChmReply, { type: 'chm' }>>(
             {
               type: 'chm',
               file: folder.files.find((f) => f.name === t.name)!,
+              ownGround,
               extraGround,
               format: formatFor('height', formatId),
             },
-            (phase, share) => update(t.name, { status: 'working', phase, share }),
-            extraGround.flatMap((g) => [g.xy.buffer, g.z.buffer]),
+            (phase, share) => update(t.name, { status: 'working', since, phase, share, reusingGround }),
+            [...extraGround.flatMap((g) => [g.xy.buffer, g.z.buffer]), ...(ownGround ?? []).map((c) => c.buffer)],
           )
           if (stopped()) return
           const names = outputNames(t)
@@ -362,7 +401,24 @@ async function runTiles(
             epsg: reply.epsg,
             grid: reply.grid,
             neighbours: neighbours.map((j) => list[j].name),
-            stats: reply.stats,
+            stats: {
+              ...reply.stats,
+              reads: {
+                passes: scan && !reusingGround ? 3 : 2,
+                cache: reusingGround
+                  ? 'reused'
+                  : scan
+                    ? budgets.has(i)
+                      ? 'overflow'
+                      : 'unbudgeted'
+                    : lent.has(i)
+                      ? 'saved-edges'
+                      : 'none',
+                cachedPoints,
+                cachedBytes,
+                edgeMs: scan?.edgeMs ?? 0,
+              },
+            },
             filledCells: reply.summary.filledCells,
             maxHeightM: reply.summary.maxHeightM,
             format: formatId,
@@ -384,6 +440,7 @@ async function runTiles(
       stopped,
     )
   } finally {
+    clearTimeout(timer)
     for (const t of list) if (live[t.name]?.status === 'working') update(t.name, { status: 'waiting' })
   }
 }
@@ -412,7 +469,7 @@ export const tileChmRunAtom = toolRuntime
                 ask,
                 workers,
                 signal,
-                (name, state) => get.registry.update(tileChmStatesAtom, (s) => ({ ...s, [name]: state })),
+                (states) => get.registry.set(tileChmStatesAtom, states),
                 () => clock.currentTimeMillisUnsafe(),
               ),
             catch: (e) => message(e),
@@ -428,6 +485,6 @@ export const settleStopped = (states: Record<string, TileState>) =>
   Object.fromEntries(
     Object.entries(states).map(([k, v]): [string, TileState] => [
       k,
-      v.status === 'working' ? { status: 'waiting' } : v,
+      v.status === 'working' || (v.status === 'waiting' && v.reusingGround) ? { status: 'waiting' } : v,
     ]),
   )

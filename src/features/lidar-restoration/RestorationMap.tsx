@@ -12,8 +12,8 @@ import {
   type ImageryBasemap,
 } from '@/components/ui/map-satellite-imagery'
 import { PG_CENTER } from '@/components/ui/map-styles'
-import { indexAt, type RestorationResult } from './model'
-import { ALL_PRODUCTS as PRODUCTS, type AnalysisProduct as Product } from './products'
+import { indexAt, type AnalysisResult } from './model'
+import { ALL_PRODUCTS as PRODUCTS, analysisRaster, type AnalysisProduct as Product } from './products'
 import { projectionDefinition, rasterCorners, rasterStats } from './outputs'
 
 /** The preview ramp, low to high; the legend draws the same two stops. */
@@ -26,13 +26,13 @@ function RasterLayer({
   product,
   basemap,
 }: {
-  result: RestorationResult
+  result: AnalysisResult
   product: Product
   basemap: ImageryBasemap
 }) {
   const { map, isLoaded } = useMap()
   const [picked, setPicked] = useState<{ product: Product; text: string } | null>(null)
-  const g = result.rasters[product]
+  const g = analysisRaster(result, product)
   const preview = useMemo(() => {
     const stats = rasterStats(g),
       min = stats.min ?? 0,
@@ -41,27 +41,30 @@ function RasterLayer({
     // MapLibre 5 requests mipmaps for square power-of-two image textures when
     // nearest resampling is selected, but ImageSource creates no mipmaps. One
     // transparent east column avoids that black-texture path without changing data.
-    const pad = g.width === g.height && (g.width & (g.width - 1)) === 0 ? 1 : 0
-    canvas.width = g.width + pad
-    canvas.height = g.height
+    // Bound the preview texture even for a long strip of streamed tiles.
+    // Cell inspection and exports always read the original grid.
+    const scale = Math.min(1, 2048 / Math.max(g.width, g.height))
+    const width = Math.ceil(g.width * scale),
+      height = Math.ceil(g.height * scale)
+    const pad = width === height && (width & (width - 1)) === 0 ? 1 : 0
+    canvas.width = width + pad
+    canvas.height = height
     const context = canvas.getContext('2d')!
-    const pixels = context.createImageData(canvas.width, g.height)
-    g.values.forEach((v, i) => {
-      if (!Number.isFinite(v)) return
-      const t = Math.max(0, Math.min(1, (v - min) / (max - min || 1)))
-      const pixel = Math.floor(i / g.width) * canvas.width + (i % g.width)
-      pixels.data.set(
-        [
-          Math.round(RAMP_LOW[0] + (RAMP_HIGH[0] - RAMP_LOW[0]) * t),
-          Math.round(RAMP_LOW[1] + (RAMP_HIGH[1] - RAMP_LOW[1]) * t),
-          Math.round(RAMP_LOW[2] + (RAMP_HIGH[2] - RAMP_LOW[2]) * t),
-          230,
-        ],
-        pixel * 4,
-      )
-    })
+    const pixels = context.createImageData(canvas.width, height)
+    for (let row = 0; row < height; row++) {
+      const start = Math.floor(((row + 0.5) * g.height) / height) * g.width
+      for (let col = 0; col < width; col++) {
+        const v = g.values[start + Math.floor(((col + 0.5) * g.width) / width)]
+        if (!Number.isFinite(v)) continue
+        const t = Math.max(0, Math.min(1, (v - min) / (max - min || 1)))
+        const pixel = 4 * (row * canvas.width + col)
+        for (let band = 0; band < 3; band++)
+          pixels.data[pixel + band] = Math.round(RAMP_LOW[band] + (RAMP_HIGH[band] - RAMP_LOW[band]) * t)
+        pixels.data[pixel + 3] = 230
+      }
+    }
     context.putImageData(pixels, 0, 0)
-    return { url: canvas.toDataURL(), stats, width: canvas.width }
+    return { url: canvas.toDataURL(), stats, width: g.width * (canvas.width / width) }
   }, [g])
   const coordinates = rasterCorners({ ...g, width: preview.width }, result.epsg) as MapQuadCoordinates
   useEffect(() => {
@@ -130,7 +133,7 @@ function RasterLayer({
   )
 }
 
-export function RestorationMap({ result, product }: { result: RestorationResult | null; product: Product }) {
+export function RestorationMap({ result, product }: { result: AnalysisResult | null; product: Product }) {
   const [basemap, setBasemap] = useStoredImageryBasemap('pgmaps-restoration-basemap')
   return (
     <Map

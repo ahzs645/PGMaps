@@ -78,7 +78,11 @@ export function histogram(values: ArrayLike<number>, { domain, bins = 20, includ
       above++
       continue
     }
-    const bin = Math.min(count - 1, Math.floor((value - low) / width))
+    let bin = Math.min(count - 1, Math.floor((value - low) / width))
+    // Subtracting the base elevation can round an exact break down.
+    // Compare against the same floating-point edges we report in charts and CSVs.
+    while (bin + 1 < count && value >= low + (bin + 1) * width) bin++
+    while (bin > 0 && value < low + bin * width) bin--
     counts[bin]++
     binned++
     sum += value

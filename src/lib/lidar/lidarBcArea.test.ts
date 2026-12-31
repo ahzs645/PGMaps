@@ -1,3 +1,4 @@
+import { pointCells, emptyCells, pointCell } from './pointCells'
 import { describe, expect, it } from 'vitest'
 import type { Polygon } from 'geojson'
 import { fromArrayBuffer, writeArrayBuffer } from 'geotiff'
@@ -299,37 +300,36 @@ describe('measuring a downloaded point cloud', () => {
     ],
   }
   // Points every metre over the west half of the block, from a tile that spans all of it.
-  const xs: number[] = [],
-    ys: number[] = []
-  for (let x = 595000.5; x < 595100; x += 1)
-    for (let y = 5994800.5; y < 5995000; y += 1) {
-      xs.push(x)
-      ys.push(y)
-    }
-  const sample = {
-    xs: Float64Array.from(xs),
-    ys: Float64Array.from(ys),
-    epsg: 3157,
-    box: [594900, 5994700, 595300, 5995100] as [number, number, number, number],
-    points: xs.length,
+  function returns(dx = 0) {
+    const grid = pointCells([594800, 5994700, 595300, 5995100])
+    const cells = emptyCells(grid)
+    for (let x = 595000.5; x < 595100; x += 1)
+      for (let y = 5994800.5; y < 5995000; y += 1) {
+        const i = pointCell(grid, x + dx, y)
+        cells[i >> 3] |= 1 << (i & 7)
+      }
+    return { grid, cells, epsg: 3157 }
   }
   const laz = Object.assign(new Blob(['LASF']), { name: 'tile.laz' })
 
   it('counts the samples with a point near them, through the reader passed in', async () => {
-    const result = await measureDemFiles([laz], block, { readPoints: async () => sample })
+    const progress: number[] = []
+    const result = await measureDemFiles([laz], block, {
+      onProgress: (value) => progress.push(value),
+      readPoints: async (_, __, report) => {
+        report(0.3)
+        report(0.75)
+        return returns()
+      },
+    })
+    expect(progress).toEqual([0.3, 0.75, 1])
     expect(result.elevationShare).toBeCloseTo(0.5, 1)
     expect(result.emptyShare).toBeCloseTo(0.5, 1)
     expect(result.files[0].extentShare).toBeCloseTo(1, 2)
   })
 
   it('finds zero coverage inside the block when returns are elsewhere within overlapping file bounds', async () => {
-    const outsideBlock = {
-      ...sample,
-      box: [594800, 5994700, 595300, 5995100] as typeof sample.box,
-      xs: sample.xs.map((x) => x - 150),
-    }
-    const result = await measureDemFiles([laz], block, { readPoints: async () => outsideBlock })
-    expect(outsideBlock.points).toBeGreaterThan(0)
+    const result = await measureDemFiles([laz], block, { readPoints: async () => returns(-150) })
     expect(result.files[0].extentShare).toBeCloseTo(1, 2)
     expect(result.files[0].elevationShare).toBe(0)
   })

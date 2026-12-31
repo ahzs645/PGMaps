@@ -60,6 +60,7 @@ const spaRoutes = [
     'change',
     'walk',
     'restoration',
+    'terrain',
   ].map((tool) => `dev/lidar/${tool}`),
   'dev/legal-rules',
   'dev/contract-review',

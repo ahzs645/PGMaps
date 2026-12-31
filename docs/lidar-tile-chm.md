@@ -1,7 +1,7 @@
 # Canopy from your tiles
 
 `/dev/lidar/tiles/` (_Canopy from your tiles_, `src/pages/dev-lidar/tileChm/`) makes a 1 m canopy
-height model of each LidarBC point cloud tile in a folder, in the browser, one tile at a time. The
+height model of each LidarBC point cloud tile in a folder, in the browser, one to four tiles at a time. The
 person downloads the tiles (from LidarBC, or through _BC coverage_), chooses the folder, and the page
 writes a GeoTIFF for each tile and a VRT mosaicking them.
 
@@ -59,9 +59,12 @@ the whole tile; most of the rest lie on lidR's chunk lines.
   neighbours' ground returns within `CHM_NEIGHBOUR_BUFFER_M` (20 m) of its extent, the buffer the
   research note found within 3 cm of a whole-area run. A run first reads, once a tile, the ground each
   tile lends its neighbours (`*_edges_<hash>.bin`, named for the file and the boxes so a changed file
-  or a new neighbour reads it again), then makes the tiles. This costs one more pass of each tile.
-- **Outputs**, in `chm-1m/` inside the folder: `<tile>_chm1m.tif` (Float32, 256-cell tiles, Deflate
-  with the floating-point predictor, NaN for no data, the tile's own CRS; `chmGeoTiff.ts`),
+  or a new neighbour reads it again), then makes the tiles. The edge scan also keeps the tile’s own
+  ground as ordered, signed LAS XYZ integers for the model worker. The model reuses that ground
+  when the complete list fits. Otherwise it streams the tile again. No extra point cache is written
+  to disk.
+- **Outputs** in `chm-1m/` inside the folder include `<tile>_chm1m.tif` (Float32, 256-cell tiles,
+  selected compression, NaN for no data, the tile's own CRS, `chmGeoTiff.ts`),
   `<tile>_chm1m.json` (the record: method, source file, neighbours used, counts, time),
   `<tile>_chm1m_preview.png` (the map's picture) and one `chm1m_<crs>_<year>.vrt` a survey.
 - **Resume.** The record is written last. A tile whose record names the same method, file size and
@@ -93,7 +96,172 @@ the whole tile; most of the rest lie on lidR's chunk lines.
 Each worker holds one tile's ground model: about half a gigabyte for the Albreda tile (4.2 million
 ground returns, 8.3 million triangles).
 
+## Planning a browser run
+
+For a block, start with **BC coverage**. The download step looks up the selected extent in
+New Graph Environment’s LidarBC STAC catalogue (CC BY 4.0) and matches the stored asset URL.
+It labels product medians when a file is missing from the catalogue, the search fails, or the
+selection spans over 0.25° in either direction. A COPC's size cannot stand in for its source LAZ.
+Counts for the entire map view still use the product median.
+
+The optional downloaded-file check makes a separate read. Each LAS or LAZ worker marks cells
+containing any return as it decodes. Each batch transfers at most 512 KiB. The cells are 2 m in
+the source projection, coarser if a side would exceed 2,048 cells. The page tests up to 250,000
+BC Albers sample locations against these grids. The resulting percentage estimates where
+returns exist. Vegetation also counts, and small gaps can fall between samples.
+
+Choose the same flight and include a ring of adjacent tiles around the area of interest.
+Joining the ground can correct high or low heights at interior edges. It leaves the outer
+perimeter exposed. At a shared cell the standard VRT uses the last valid source in file order.
+For joined tiles from a single flight, **Download maximum VRT** keeps the highest valid
+height across those cells. It uses GDAL 3.12 or newer and leaves the source tiles
+and standard VRT intact. The map still shows the per-tile previews. Keep the GeoTIFFs beside
+whichever VRT you open. Older GIS readers should use the standard VRT.
+
+For **Tree inventory**, flatten the chosen mosaic to a single 1 m GeoTIFF and select
+**Local · canopy height**. Provide at least 30 m of context around the property.
+The buffered work rectangle must fit within 160 ha. For example, from the output folder
+with GDAL 3.12 or newer installed, run
+
+```sh
+gdal_translate -co TILED=YES -co COMPRESS=DEFLATE chm1m_3157_2024_max.vrt canopy.tif
+```
+
+The folder estimate starts with LAS header counts and the selected number of workers.
+It schedules the edge and model passes separately, since every required edge must be ready
+before the first model starts. A lone tile runs on one worker. The low end uses the faster
+Albreda measurements below. The upper end allows extra time for competing workers.
+The range is a planning aid for compressed LAZ. Processor, ground density, other work,
+and saved edges can all change it. Download, optional coverage, and subsequent inventory
+are separate. During modelling the remaining time uses observed progress on this machine.
+The elapsed clock includes the edge pass. Each tile’s own model time starts after that pass.
+For tiles eligible for reuse the lower estimate removes one third of the model time.
+The upper estimate allows for a repeat scan. The ground cache gets 96 MiB per selected
+worker, up to 384 MiB total and 96 MiB per file. The earliest pending models have priority.
+Each point takes 12 bytes, with possible unused space in the last 65,536-point chunk.
+The model worker receives these buffers by transfer and drops them before triangulation.
+**Download tile timings and details** gives the per-tile records, including ground,
+triangulation and height times in milliseconds, even from a read-only folder. The
+`stats.reads` fields record the number of full decodes, cache outcome, point and byte
+counts and edge time. Metadata reads are separate. A new joined tile usually takes
+two decodes with reuse or three on overflow or when its budget is exhausted. With
+saved edges or no neighbours the regular two-pass method runs.
+
 ## Speed
+
+See the [matched before and after measurements](lidar-terrain-workflow.md) for the
+current browser path. The four-tile page clock went from 6 min 40 s to 5 min 14 s
+in a pair of fresh runs. The earlier runs below illustrate how much CPU load matters.
+
+### Prince George, 13 July 2024 survey
+
+Four adjacent 093G097 tiles, EPSG 3157, tested in headless Chromium 154 on a shared
+4-vCPU, 16 GiB machine. The catalogue sizes matched all four LAZ files, 1,929,106,455
+bytes total. The old 574 MB per-file approximation would give about 2.30 GB.
+The browser used **Read a folder only**, four workers, joined ground and LERC + DEFLATE.
+Other jobs were active. Repeat measurements on the target machine before planning a batch.
+
+| Tile | Returns | LAZ | Read ground | Triangulate | Heights | Model including write |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SW 3.1.4 | 68.08 M | 436 MB | 291 s | 83 s | 476 s | 14 min 16 s |
+| SE 3.2.3 | 76.09 M | 494 MB | 344 s | 57 s | 466 s | 14 min 36 s |
+| NW 3.3.2 | 73.85 M | 481 MB | 295 s | 43 s | 506 s | 14 min 10 s |
+| NE 3.4.1 | 79.39 M | 519 MB | 346 s | 55 s | 493 s | 15 min 3 s |
+
+The models ran concurrently after about **3 min 42 s** for the shared ground pass.
+Allow **about 19 minutes** for this job under similar load. The page clock showed
+18 min 43 s and the automation saw all four results after 18 min 45 s. A separate
+single-tile run of 3.2.3 took 7 min 5 s without neighbours. The first four-tile
+forecast of 4 min 38 s to 10 min 51 s was too short. The revised range for the same
+headers is 3 min 58 s to 21 min 42 s. This example informed the revision. A measured
+pace can also change when load shifts or a worker moves to a different phase.
+
+| Separate operation | Input | Elapsed |
+| --- | --- | ---: |
+| Fetch three additional LAZ files and the DEM references in parallel | Original LAZ already on disk | 1 min 48 s |
+| Check downloaded point coverage | 76.09 M returns, 20.45 ha block | 3 min 19 s |
+| Check coverage on four clips | 22.16 M returns, 16 ha at the junction | 48 s |
+| Joined canopy on those clips | 4 workers, two runs | 2 min 41 s and 3 min 1 s |
+| Tree inventory, then ZIP export | Original 20.45 ha block | 22 s + 12 s |
+| Tree inventory, then ZIP export | 40.83 ha spanning both seams | 24 s + 16 s |
+| Same inventory from maximum mosaic | Same block and settings | 32 s + 20 s |
+| Restoration including ground and slope | One full 76.09 M tile | 4 min 33 s |
+| Prepare four unthinned clips and hashes outside the browser | 660 × 740 m rectangle, low priority | 13 min 13 s |
+| Restoration on the four clips | 22.16 M returns, 30 m context | 3 min 2 s |
+
+These timings measure individual operations. They exclude manual setup, interactive
+inspection and, for inventory, flattening the VRT. The four full tiles exceed the
+two-pass vegetation workflow's input limit. Terrain-only mode streams these files.
+Canopy modelling used all 297,400,959 returns as input.
+
+**Check the joins.** For 3.2.3 compare the canopy with the highest eligible return in
+each cell minus the corresponding provincial 1 m DEM, floored at zero. This is a second
+ground model from the same survey. Differences over 2 m within 30 m of the north or
+west grid edges fell from 254 to 2 cells after joining. The worst difference fell from
+38.87 to 2.05 m there. Of the remaining 93 discrepancies across the tile, 91 lie on
+the exposed south or east sides. All 204,326 supported cells on the original interior
+block stayed within 1 cm of their earlier values.
+
+The VRT and its four source rasters agreed on source order and NoData. Of 5,557 cells
+with valid heights from multiple tiles, 712 were over 2 m lower than the highest
+contributing height. Joining ground leaves this choice of canopy value unchanged.
+Check the raw returns before interpreting a narrow break on a tile line.
+Inside the crossing block, 1,190 cells had eligible returns from multiple input tiles.
+Comparing to the maximum return elevation across files minus the provincial DEM,
+the average absolute difference was 1.205 m with the standard VRT and 0.088 m with
+the maximum VRT. The number more than 2 m apart fell from 184 to zero. Both VRTs
+were checked against independent pixel merges.
+
+**Check the inventory.** The crossing gave 9,094 crown candidates, 44 proposed stands
+and 9,736 additional review points. Every candidate matched the sampled mosaic height
+within 1 cm. Of 8,197 candidates with both diameter estimates, 1,404 crossed the
+height/diameter threshold of 100 when switching models. A local canopy raster supplies
+no measured diameters or stem sections. Keep review points out of totals and verify
+stems in the field. Roughly half this block was outside the model's calibration range.
+With the maximum mosaic, the same inventory gave 9,083 candidates, 45 stands and 9,711
+review points. The two sets shared 9,072 locations at centimetre precision.
+
+**Check the drainage extent separately.** The [Chromium comparison](../scripts/lidar/whitebox-browser/README.md)
+uses PGMaps routing and the existing Whitebox WebAssembly package. At E 516217.5,
+N 5980633.5, the 1 m provincial DEM gave Whitebox catchments of 20.5563 ha on the
+small clip and 36.4552 ha with 500 m more terrain on every side. The larger PGMaps
+catchment was 36.4571 ha. Neither expanded polygon touched a grid or NoData boundary.
+Always test for boundary contact and rerun at the same outlet with more upstream terrain
+when needed. A canopy buffer is too small to guarantee drainage coverage.
+On the clipped LiDAR ground model the same coordinates landed off the channel and
+returned only one contributing cell. Check the outlet on the actual surface, including
+upstream gaps, before accepting a basin. Slope in Restoration is percent grade.
+The Whitebox test exports degrees.
+
+### What to optimize
+
+The [existing Rust processor](../scripts/lidar/speed/README.md) ran as a native release
+build on the same machine. In the tile's UTM grid we used `--fields used`, a 20 m
+buffer, `QUANTIZE=0 DROP_OVERLAP=0 CELL_EDGE=down NEIGHBOUR_CHM=0 HEIGHT_STEP=0`.
+The 76.09 M tile alone on one thread took 77.21 s, including 25.01 s decompression,
+5.05 s parsing and 41.88 s for ground and heights. On four threads with three LAZ
+neighbours it took 83.47 s, including 47.85 s reading neighbours.
+
+For all four, read each file once with `--read-only --dump-returns` and `--border-out`
+using the three other extents grown by 20 m as `--border-boxes`. Then use `--returns`,
+`--direct-returns` and the other three borders as `--neighbours`. The four-thread
+sequential run spent 353 s reading, 234 s modelling and used 4.13 GB of temporary
+data. It reproduced the uncached native 3.2.3 grid exactly. The native output was
+raw Float32. Browser runs also compressed GeoTIFFs, rendered maps and made previews.
+CPU contention varied, so the 9 min 47 s native result cannot predict a WASM speedup.
+
+Across 9,107,417 common source cells, 9,104,415 agreed within 1 cm. Of 413 cells
+differing by over 2 m, 107 were within 30 m of an edge. The other 306 were clustered
+on 3.3.2 where the provincial DEM has no values. The median distance from their
+centres to a ground return was 12.47 m. Another 101 cells had a height only in Chromium.
+Check sparse ground, edge extrapolation and masks before substituting the Rust engine.
+
+The [browser terrain and timing checks](lidar-terrain-workflow.md) cover reuse on the
+same survey, one-pass terrain, Whitebox drainage and an isolated Rust/WASM experiment.
+The [height benchmark](../scripts/lidar/height-bench/README.md) compares point heights
+before rasterization.
+
+### Albreda, 2020 survey
 
 Headless Chrome (Playwright's Chromium) on a cloud container with 4 vCPUs of an Intel Xeon at 2.1 GHz
 and 15 GB, one tile at a time (the page's default below 8 cores), three neighbouring 2020 tiles of

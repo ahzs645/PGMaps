@@ -8,6 +8,7 @@ export type LidarToolId =
   | 'canopy'
   | 'maps'
   | 'tiles'
+  | 'terrain'
   | 'trees'
   | 'forestry'
   | 'species'
@@ -112,6 +113,15 @@ export const LIDAR_TOOLS: LidarTool[] = [
     defaultMode: null,
   },
   {
+    id: 'terrain',
+    title: 'Terrain & watersheds',
+    description:
+      'Analyse a bare-earth GeoTIFF with Whitebox in this browser. Check drainage at an outlet and inspect the terrain.',
+    outputs: 'Slope · aspect · curvature · hillshade · D8 streams · watershed · profiles',
+    modes: [],
+    defaultMode: null,
+  },
+  {
     id: 'trees',
     title: 'Trees',
     description: 'Isolate crown candidates and inspect the original returns.',
@@ -185,6 +195,7 @@ export function resolveLidarRoute(pathname: string, search: string) {
     const stock = params.get('stock')
     if (stock === 'biomass' || stock === 'carbon') canonical += '&stock=' + stock
   }
+  if (tool?.id === 'terrain' && params.get('source') === 'restoration') canonical += '?source=restoration'
   if (tool?.id === 'inventory' && params.get('stems') === '1' && !canonical.includes('stock='))
     canonical += (canonical.includes('?') ? '&' : '?') + 'stems=1'
   if (tool?.id === 'forsite') {

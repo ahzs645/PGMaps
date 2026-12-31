@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FeatureCollection, Polygon } from 'geojson'
 import { Download, FolderOpen, Play, Square } from 'lucide-react'
@@ -16,8 +16,9 @@ import { AppSelect } from '@/components/ui/select'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { downloadBlob } from '@/lib/download'
 import { DEFAULT_LOCALE } from '@/lib/format'
-import { CHM_OUTPUT_FOLDER, outputNames, surveyOf, vrtName } from '@/lib/lidar/tileChmFolder'
+import { CHM_OUTPUT_FOLDER, chmVrt, outputNames, surveyOf, vrtName } from '@/lib/lidar/tileChmFolder'
 import { CHM_MAX_HEIGHT_M, CHM_NEIGHBOUR_BUFFER_M } from '@/lib/lidar/tileChm'
+import { duration as seconds, estimateTileRun, GROUND_CACHE_MIB, modelSecondsLeft } from '@/lib/lidar/tileChmTime'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { styleLegend } from '@/lib/rasterSources/style'
 import type { Basemap } from '../basemaps'
@@ -26,7 +27,7 @@ import { LidarLayersControl, LidarLayersPane, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { LIDAR_BASE } from '../workspaceTools'
 import { canWriteFolders, memoryFolder, pickWritableFolder } from './chmFolderAccess'
-import { gridCorners, MAX_WORKERS, phaseLabel, useTileChmRun, type TileState } from './useTileChmRun'
+import { finishedSurveys, gridCorners, MAX_WORKERS, phaseLabel, useTileChmRun, type TileState } from './useTileChmRun'
 
 const BC_CENTRE: [number, number] = [-122.8, 53.9]
 const STATUS_COLOURS: Record<TileState['status'], string> = {
@@ -42,7 +43,6 @@ const STATUS_TEXT: Record<TileState['status'], string> = {
   failed: 'Failed',
 }
 const count = (n: number) => n.toLocaleString(DEFAULT_LOCALE)
-const seconds = (s: number) => (s < 90 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`)
 const megabytes = (bytes: number) => `${(bytes / 1e6).toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 0 })} MB`
 
 function FitTo({ bounds }: { bounds: [number, number, number, number] | null }) {
@@ -63,19 +63,31 @@ function FitTo({ bounds }: { bounds: [number, number, number, number] | null }) 
 }
 
 function StatusLine({ state }: { state: TileState | undefined }) {
-  if (!state || state.status === 'waiting') return <span className="text-muted-foreground">Waiting</span>
-  if (state.status === 'working')
+  if (!state || state.status === 'waiting')
+    return <span className="text-muted-foreground">{state?.reusingGround ? 'Ground ready' : 'Waiting'}</span>
+  if (state.status === 'working') {
+    const reusing = state.phase === 'ground' && state.reusingGround
+    const label = reusing ? 'Reusing ground' : phaseLabel(state.phase)
+    const indeterminate = reusing || state.phase === 'triangulate' || state.phase === 'writing'
     return (
       <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate">{phaseLabel(state.phase)}</span>
-        <progress className="h-1.5 w-16 shrink-0" value={state.share} max={1} aria-label={phaseLabel(state.phase)} />
+        <span className="truncate">{label}</span>
+        {!indeterminate && <span>{Math.floor(100 * state.share)}%</span>}
+        <progress
+          className="h-1.5 w-16 shrink-0"
+          value={indeterminate ? undefined : state.share}
+          max={1}
+          aria-label={label}
+        />
       </span>
     )
+  }
   if (state.status === 'failed') return <span className="text-destructive">{state.message}</span>
   const { record } = state
   return (
     <span className="text-muted-foreground">
-      {state.resumed ? 'Made earlier' : `Made in ${seconds(record.seconds)}`}
+      {state.resumed ? 'Made earlier' : `Model ${seconds(record.seconds)}`}
+      {!state.resumed && record.stats.reads && ` · ${record.stats.reads.passes} reads`}
       {record.maxHeightM != null && ` · tallest ${record.maxHeightM.toFixed(1)} m`}
     </span>
   )
@@ -92,35 +104,11 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
   useEffect(() => {
     if (!run.running) return
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [run.running])
-
-  const outlines = useMemo<FeatureCollection<Polygon> | null>(() => {
-    if (!run.tiles.length) return null
-    return {
-      type: 'FeatureCollection',
-      features: run.tiles.flatMap((t) => {
-        if (!t.epsg) return []
-        const corners = gridCorners(t.epsg, t.box[0], t.box[3], t.box[2], t.box[1])
-        const status = run.states[t.name]?.status ?? 'waiting'
-        return [
-          {
-            type: 'Feature' as const,
-            id: t.name,
-            properties: { name: t.name, status, colour: STATUS_COLOURS[status], points: t.points },
-            geometry: { type: 'Polygon' as const, coordinates: [[...corners, corners[0]]] },
-          },
-        ]
-      }),
+    return () => {
+      window.clearInterval(timer)
+      setNow(Date.now())
     }
-  }, [run.tiles, run.states])
-  const bounds = useMemo<[number, number, number, number] | null>(() => {
-    const ring = outlines?.features.flatMap((f) => f.geometry.coordinates[0])
-    if (!ring?.length) return null
-    const xs = ring.map((p) => p[0]),
-      ys = ring.map((p) => p[1])
-    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
-  }, [outlines])
+  }, [run.running])
 
   const choose = async () => {
     setPickError(null)
@@ -132,15 +120,18 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
     }
   }
 
-  const made = run.tiles.filter(
-    (t) => run.states[t.name]?.status === 'done' && !(run.states[t.name] as { resumed?: boolean }).resumed,
-  )
-  const meanSeconds = made.length
-    ? made.reduce((s, t) => s + (run.states[t.name] as Extract<TileState, { status: 'done' }>).record.seconds, 0) /
-      made.length
+  const left = run.tiles.length - run.counts.done
+  const plan = useMemo(() => {
+    if (run.running && run.estimate) return run.estimate
+    const pending = run.tiles.flatMap((t, i) => (run.states[t.name]?.status === 'done' ? [] : [i]))
+    return estimateTileRun(run.tiles, pending, run.matchEdges, run.workerCount)
+  }, [run.tiles, run.states, run.matchEdges, run.workerCount, run.running, run.estimate])
+  const elapsed = run.started == null ? 0 : Math.max(0, (now - run.started) / 1000)
+  const remaining = run.running
+    ? modelSecondsLeft(run.tiles, run.states, run.workerCount, now, { ...plan, elapsed })
     : null
-  const left = run.counts.waiting + run.counts.working
   const surveys = [...new Set(run.tiles.map(surveyOf))]
+  const mosaics = [...finishedSurveys(run.tiles, run.states)]
   const totalBytes = run.tiles.reduce((s, t) => s + t.size, 0)
 
   const download = async (name: string) => {
@@ -166,7 +157,7 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
       >
         <div className="flex flex-wrap gap-2">
           {writable && (
-            <Button size="sm" onClick={choose} disabled={run.running}>
+            <Button size="sm" onClick={choose} disabled={run.running || run.scanning}>
               <FolderOpen className="size-4" aria-hidden="true" />
               Choose folder
             </Button>
@@ -176,7 +167,7 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
             variant={writable ? 'outline' : 'default'}
             label={writable ? 'Read a folder only' : 'Choose folder'}
             multiple
-            disabled={run.running}
+            disabled={run.running || run.scanning}
             inputProps={{ ...({ webkitdirectory: '' } as object) }}
             onFiles={(files) => void run.open(memoryFolder(files))}
           >
@@ -245,25 +236,37 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
           <div className="space-y-2">
             <ToggleRow
               active={run.matchEdges}
-              disabled={run.running}
+              disabled={run.running || run.scanning}
               onClick={() => run.setMatchEdges(!run.matchEdges)}
               label="Join the ground over shared edges"
-              description={`Each tile borrows its neighbours’ ground returns within ${CHM_NEIGHBOUR_BUFFER_M} m of its edge, so the ground model runs on over the edge. Costs one more read of each tile.`}
+              description={`Each tile borrows ground within ${CHM_NEIGHBOUR_BUFFER_M} m of its edges. The first read also keeps the tile’s own ground when it fits in memory. Otherwise, joining can take a third read.`}
             />
+            <p className="text-xs text-muted-foreground">
+              {!run.matchEdges
+                ? 'Each tile uses only its own ground.'
+                : plan.lenders
+                  ? `${plan.lenders} tiles can lend ground. The outside perimeter is still exposed.`
+                  : left
+                    ? 'No neighbouring ground available for the remaining tiles.'
+                    : 'Check the outside perimeter.'}{' '}
+              Heights near exposed edges can be too high or low. Include a ring of adjoining tiles from the same survey
+              for areas of interest.
+            </p>
             <RasterFormatField kind="height" value={run.formatId} onChange={run.setFormatId} />
             <div className="flex items-center justify-between gap-2 text-xs">
               <span>
                 Tiles at once
                 <InfoTip label="Tiles at once">
                   Each tile being made holds its ground model, about half a gigabyte for a 28-million-return tile. Two
-                  at once suits a laptop with 16 GB of memory; one is safest with 8 GB.
+                  at once suits a laptop with 16 GB of memory. One is safest with 8 GB. Joining reserves up to{' '}
+                  {GROUND_CACHE_MIB * run.workerCount} MiB across this run to reuse ground.
                 </InfoTip>
               </span>
               <AppSelect
                 className="w-24"
                 triggerAriaLabel="Tiles at once"
                 value={String(run.workerCount)}
-                disabled={run.running}
+                disabled={run.running || run.scanning}
                 onValueChange={(v) => run.setWorkerCount(Number(v))}
                 options={Array.from({ length: MAX_WORKERS }, (_, i) => ({
                   value: String(i + 1),
@@ -271,6 +274,13 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
                 }))}
               />
             </div>
+            {!run.running && left > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Allow about {seconds(plan.low)}–{seconds(plan.high)} for {count(left)} {left === 1 ? 'tile' : 'tiles'}
+                {plan.lenders > 0 ? ', including the shared ground pass' : ''}. This LAZ estimate depends on the
+                computer, ground density and saved work.
+              </p>
+            )}
             <div className="flex gap-2">
               {run.running ? (
                 <Button size="sm" variant="outline" onClick={run.stop}>
@@ -278,21 +288,32 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
                   Stop
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => void run.start()} disabled={left === 0}>
+                <Button size="sm" onClick={() => void run.start(plan)} disabled={left === 0 || run.scanning}>
                   <Play className="size-4" aria-hidden="true" />
-                  {run.counts.done > 0 && left > 0
-                    ? `Make the other ${count(left)}`
-                    : left
-                      ? `Make ${count(left)} tiles`
-                      : 'All made'}
+                  {run.counts.failed > 0
+                    ? 'Retry unfinished tiles'
+                    : run.counts.done > 0 && left > 0
+                      ? `Make the other ${count(left)}`
+                      : left
+                        ? `Make ${count(left)} ${left === 1 ? 'tile' : 'tiles'}`
+                        : 'All made'}
                 </Button>
               )}
             </div>
-            {run.running && run.started && (
-              <p className="text-xs text-muted-foreground" aria-live="polite">
-                {seconds((now - run.started) / 1000)} so far
-                {meanSeconds != null &&
-                  ` · about ${seconds((meanSeconds * left) / Math.max(1, run.workerCount))} left at ${seconds(meanSeconds)} a tile`}
+            {run.started != null && (
+              <p className="text-xs text-muted-foreground">
+                {seconds(elapsed)} {run.running ? 'so far' : 'total for this run'}
+                {run.running &&
+                  run.estimate &&
+                  (remaining != null
+                    ? remaining < 2
+                      ? ' · finishing'
+                      : ` · about ${seconds(remaining)} left at this pace`
+                    : elapsed >= run.estimate.high
+                      ? ' · taking longer than estimated'
+                      : elapsed >= run.estimate.low
+                        ? ' · measuring progress'
+                        : ` · about ${seconds(run.estimate.low - elapsed)}–${seconds(run.estimate.high - elapsed)} left`)}
               </p>
             )}
             {run.runError && <InlineAlert tone="error">{run.runError}</InlineAlert>}
@@ -337,16 +358,62 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
       {run.counts.done > 0 && (
         <SidebarSection title="Mosaic">
           <p className="text-xs text-muted-foreground">
-            A GDAL virtual raster for each survey sets its finished tiles side by side; QGIS and GDAL open it with the
-            GeoTIFFs beside it. A cell on the line between two tiles takes the later tile’s returns only.
+            Keep each VRT beside its survey’s GeoTIFFs. QGIS and GDAL use the last valid tile at overlaps in the
+            standard VRT.
           </p>
+          {mosaics.some(([, m]) => m.files.length > 1) && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              The maximum VRT keeps the tallest valid height in each overlap. Use it for tiles from the same flight with
+              joined ground. Requires GDAL 3.12 or newer.
+            </p>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() =>
+              downloadBlob(
+                new Blob(
+                  [
+                    JSON.stringify(
+                      run.tiles.flatMap((t) => {
+                        const state = run.states[t.name]
+                        return state?.status === 'done' ? [state.record] : []
+                      }),
+                      null,
+                      2,
+                    ),
+                  ],
+                  { type: 'application/json' },
+                ),
+                'canopy-records.json',
+              )
+            }
+          >
+            Download tile timings and details
+          </Button>
           <ul className="mt-2 space-y-1 text-xs">
-            {[...new Set(run.tiles.filter((t) => run.states[t.name]?.status === 'done').map(surveyOf))].map((s) => (
-              <li key={s} className="flex items-center justify-between gap-2">
+            {mosaics.map(([s, { epsg, files }]) => (
+              <li key={s} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="truncate font-mono">{vrtName(s)}</span>
                 {!run.folder?.writable && (
                   <Button size="sm" variant="outline" onClick={() => void download(vrtName(s))}>
                     Download
+                  </Button>
+                )}
+                {files.length > 1 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={run.running}
+                    onClick={() =>
+                      downloadBlob(
+                        new Blob([chmVrt(epsg, files, 'max')], { type: 'application/xml' }),
+                        vrtName(s).replace(/\.vrt$/, '_max.vrt'),
+                      )
+                    }
+                  >
+                    Download maximum VRT
                   </Button>
                 )}
               </li>
@@ -380,6 +447,43 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
           : 'Choose a folder of tiles'
       }
     >
+      <TileMap basemap={basemap} tiles={run.tiles} states={run.states} folder={run.folder} />
+    </LidarToolLayout>
+  )
+}
+
+// Progress belongs to the sidebar. Rebuild map sources only when an outline or picture changes.
+type TileMapProps = Pick<ReturnType<typeof useTileChmRun>, 'tiles' | 'states' | 'folder'> & { basemap: Basemap }
+const TileMap = memo(
+  function TileMap({ basemap, ...run }: TileMapProps) {
+    const outlines = useMemo<FeatureCollection<Polygon> | null>(() => {
+      if (!run.tiles.length) return null
+      return {
+        type: 'FeatureCollection',
+        features: run.tiles.flatMap((t) => {
+          if (!t.epsg) return []
+          const corners = gridCorners(t.epsg, t.box[0], t.box[3], t.box[2], t.box[1])
+          const status = run.states[t.name]?.status ?? 'waiting'
+          return [
+            {
+              type: 'Feature' as const,
+              id: t.name,
+              properties: { name: t.name, status, colour: STATUS_COLOURS[status], points: t.points },
+              geometry: { type: 'Polygon' as const, coordinates: [[...corners, corners[0]]] },
+            },
+          ]
+        }),
+      }
+    }, [run.tiles, run.states])
+    const bounds = useMemo<[number, number, number, number] | null>(() => {
+      const ring = outlines?.features.flatMap((f) => f.geometry.coordinates[0])
+      if (!ring?.length) return null
+      const xs = ring.map((p) => p[0]),
+        ys = ring.map((p) => p[1])
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+    }, [outlines])
+
+    return (
       <div className="relative min-h-0 flex-1">
         <Map
           className="absolute inset-0"
@@ -435,6 +539,15 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
           )}
         </Map>
       </div>
-    </LidarToolLayout>
-  )
-}
+    )
+  },
+  (prev, next) =>
+    prev.basemap === next.basemap &&
+    prev.tiles === next.tiles &&
+    prev.folder === next.folder &&
+    next.tiles.every((t) => {
+      const a = prev.states[t.name],
+        b = next.states[t.name]
+      return a === b || (a?.status === 'working' && b?.status === 'working')
+    }),
+)

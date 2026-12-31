@@ -146,6 +146,20 @@ test('rejects malformed files and can run again with LAS on the LiDAR route', as
   await expect(page.getByTestId('returns-read')).toHaveText('80')
 })
 
+test('one ground pass offers only terrain products and hands the elevation file to Whitebox', async ({ page }) => {
+  await prepare(page, '/dev/lidar/restoration/')
+  await choose(page.getByRole('combobox', { name: 'Analysis' }), 'terrain')
+  await expect(page.getByLabel('Density / strata cell')).toHaveCount(0)
+  await page.getByLabel('LAS / LAZ tiles', { exact: true }).setInputFiles('tests/fixtures/restoration-synthetic.laz')
+  await page.getByRole('button', { name: 'Build terrain and slope' }).click()
+  await expect(page.getByTestId('returns-read')).toHaveText('80')
+  await choose(page.getByLabel('Restoration layer'), 'slope')
+  await page.getByRole('button', { name: 'Open DEM in Terrain & watersheds' }).click()
+  await expect(page).toHaveURL(/\/dev\/lidar\/terrain\/?\?source=restoration/)
+  await expect(page.getByRole('button', { name: 'Run Whitebox' })).toBeEnabled({ timeout: 60_000 })
+  await expect(page.getByText('terrain.tif', { exact: false }).first()).toBeVisible()
+})
+
 test('mobile controls and results remain reachable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await prepare(page)

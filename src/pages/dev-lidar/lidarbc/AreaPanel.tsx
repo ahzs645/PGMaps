@@ -58,8 +58,17 @@ const percent = formatShare
 const hectares = (m2: number) =>
   `${(m2 / 10_000).toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: m2 < 100_000 ? 1 : 0 })} ha`
 const productName = (product: LidarBcProduct) => `${product.label} · ${product.grid}`
-const sizeText = (bytes: number, unmeasured: number) =>
-  `≈ ${formatBytes(bytes)}${unmeasured ? ` + ${unmeasured} of unmeasured size` : ''}`
+const sizeText = ({ bytes, unmeasured, estimated }: ReturnType<typeof pickedBytes>) =>
+  [
+    bytes
+      ? estimated
+        ? `≈ ${formatBytes(bytes)} (${estimated} estimated)`
+        : `${formatBytes(bytes)} from catalogue`
+      : '',
+    unmeasured ? `${unmeasured} of unknown size` : '',
+  ]
+    .filter(Boolean)
+    .join(' + ')
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString(DEFAULT_LOCALE)} ${n === 1 ? one : many}`
 
@@ -453,6 +462,7 @@ export function CoverageStep({
 
 /** Step 3: choose among the ways to get one kind of data, then the files to download. */
 export function DownloadStep({
+  sizes,
   ready,
   kind,
   onKind,
@@ -461,6 +471,7 @@ export function DownloadStep({
   onChoose,
   onPickFiles,
 }: {
+  sizes: ReadonlyMap<string, number>
   ready: boolean
   kind: DataKind
   onKind: (kind: DataKind) => void
@@ -478,7 +489,7 @@ export function DownloadStep({
             seen.set(f.row.id, { id: f.row.id, productId: f.row.productId, tile: f.row.tile, gainShare: f.gainShare })
     return [...seen.values()]
   }, [options, chosen])
-  const size = pickedBytes(files)
+  const size = pickedBytes(files, sizes)
   const label = DATA_KINDS.find((k) => k.id === kind)!.label
   return (
     <StepSection
@@ -487,7 +498,7 @@ export function DownloadStep({
       status={!ready ? 'todo' : files.length ? 'done' : 'current'}
       summary={
         ready
-          ? `${label}: ${plural(files.length, 'file')}${files.length ? ` · ${sizeText(size.bytes, size.unmeasured)}` : ''}`
+          ? `${label}: ${plural(files.length, 'file')}${files.length ? ` · ${sizeText(size)}` : ''}`
           : 'After the check'
       }
       defaultOpen
@@ -498,7 +509,8 @@ export function DownloadStep({
           Each option is one survey&rsquo;s files on one grid. The recommended one takes the newest survey first and,
           within it, the finest grid (a 6.5 MB 1:2,500 DEM tile before a 600 MB 1:20,000 sheet over the same ground),
           and adds an older file only for ground the newer ones leave. Files likely empty under your blocks are left out
-          and counted. Sizes are the product&rsquo;s median: the index lists none.
+          and counted. Sizes come from matching files in the New Graph Environment catalogue (CC BY 4.0). Estimates use
+          the product median when an exact size is unavailable.
         </InfoTip>
       </p>
       {!ready ? (
@@ -536,7 +548,12 @@ export function DownloadStep({
                       subtitle={`${grids.map((g) => `${g.grid} ${g.format}`).join(' + ')} · ${option.detail}${option.id === 'best' ? ` · ${option.years.join(', ')}` : ''}`}
                       meta={
                         option.files.length
-                          ? `${plural(option.files.length, 'file')} · ${sizeText(option.bytes, option.unmeasured)}${left.length ? ` · left out: ${left.join(', ')}` : ''}`
+                          ? `${plural(option.files.length, 'file')} · ${sizeText(
+                              pickedBytes(
+                                option.files.map((f) => f.row),
+                                sizes,
+                              ),
+                            )}${left.length ? ` · left out: ${left.join(', ')}` : ''}`
                           : `Listed over ${percent(option.listedShare)}, but ${empty ? 'likely empty there' : 'reaching only a sliver'}: nothing to download`
                       }
                       trailing={
@@ -560,20 +577,25 @@ export function DownloadStep({
                 count={files.length}
                 noun={['file to download', 'files to download']}
                 sticky={false}
-                aside={<span className="text-2xs">{sizeText(size.bytes, size.unmeasured)}</span>}
+                aside={<span className="text-2xs">{sizeText(size)}</span>}
               />
               <ul aria-label="Files to download" className="max-h-72 space-y-1 overflow-y-auto text-xs">
                 {files.map((f) => {
                   const product = productById(f.productId)!
                   const file = storedFile(product, f.tile.properties)
+                  const exact = sizes.get(file.url ?? '')
                   return (
                     <li key={f.id} className="flex items-center gap-2">
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{f.tile.properties.maptile}</span>{' '}
                         <span className="text-muted-foreground">
                           {f.tile.properties.year} · {product.grid} {file.format}
-                          {product.medianBytes ? ` · ~${formatBytes(product.medianBytes)}` : ''} · adds{' '}
-                          {percent(f.gainShare)}
+                          {exact
+                            ? ` · ${formatBytes(exact)}`
+                            : product.medianBytes
+                              ? ` · ~${formatBytes(product.medianBytes)}`
+                              : ''}{' '}
+                          · adds {percent(f.gainShare)}
                         </span>
                       </span>
                       {file.url && (
@@ -640,10 +662,10 @@ export function MeasureStep({
         <InfoTip label="How files are measured" showLabel>
           LidarBC&rsquo;s files cannot be read by this page from the province (its store sends no CORS headers), so pick
           the GeoTIFFs or point clouds you downloaded. For GeoTIFFs, each file is read in place, only the rows the
-          blocks cross: a 600 MB sheet costs a few megabytes. The blocks are sampled on a grid at most 1 m apart, up to
-          250,000 points, and each point reads the file&rsquo;s cell under it (or one within a point&rsquo;s spacing of
-          it, for a large area). For LAS and LAZ, the check estimates coverage using sampled return locations, not
-          ground classification. Nothing is uploaded.
+          blocks cross: a 600 MB sheet costs a few megabytes. The blocks are sampled on a grid starting at 1 m spacing,
+          up to 250,000 points, and each point reads the file&rsquo;s cell under it (or one within a point&rsquo;s
+          spacing of it, for a large area). For LAS and LAZ, every return contributes to a grid of 2 m cells, wider for
+          files spanning over 4 km. The check samples that grid inside the blocks. Nothing is uploaded.
         </InfoTip>
       </p>
       {!ready ? (
@@ -658,11 +680,18 @@ export function MeasureStep({
               disabled={measure.running}
               inputProps={{ 'aria-label': 'Pick downloaded files to measure' }}
               onFiles={(files) => measure.run(files)}
-            />
+            >
+              Pick GeoTIFFs, LAZ or LAS…
+            </FileButton>
             {measure.running && <TextButton onClick={measure.cancel}>Cancel</TextButton>}
           </div>
           <p className="text-2xs text-muted-foreground">Up to {MEASURE_MAX_FILES} files at once.</p>
-          {measure.running && <InlineAlert loading>Reading… {Math.round(measure.progress * 100)}%</InlineAlert>}
+          {measure.running && (
+            <InlineAlert loading>
+              Reading file {Math.min(measure.files.length, 1 + Math.floor(measure.progress * measure.files.length))} of{' '}
+              {measure.files.length} · {Math.min(99, Math.floor(measure.progress * 100))}%
+            </InlineAlert>
+          )}
           {measure.error && <InlineAlert tone="error">{measure.error}</InlineAlert>}
           {lazFiles.length > 0 && (
             <div className="space-y-1">
@@ -709,8 +738,8 @@ export function MeasureStep({
               </p>
               {pointClouds && (
                 <p className="text-2xs text-muted-foreground">
-                  Return coverage is estimated from sampled points. It includes vegetation and other non-ground returns.
-                  No sampled returns does not mean the file is empty.
+                  Return coverage samples cells containing any return. Block samples are {result.spacingM.toFixed(1)} m
+                  apart. It includes vegetation and other non-ground returns. Gaps between samples can be missed.
                 </p>
               )}
               <KeyValueRows
@@ -725,9 +754,9 @@ export function MeasureStep({
                           ? 'Does not reach the blocks'
                           : file.elevationShare === 0
                             ? isPointCloudFile(file.name)
-                              ? 'No sampled returns in the selected area'
+                              ? 'No returns at the sampled locations'
                               : 'No elevations here'
-                            : `${percent(file.elevationShare)} ${isPointCloudFile(file.name) ? 'estimated return coverage' : 'elevation coverage'} (bounds reach ${percent(file.extentShare)})`)}
+                            : `${percent(file.elevationShare)} ${isPointCloudFile(file.name) ? `estimated return coverage${file.cellM ? ' at ' + file.cellM + ' m' : ''}` : 'elevation coverage'} (bounds reach ${percent(file.extentShare)})`)}
                     </span>
                   ),
                 }))}
@@ -775,22 +804,24 @@ function MeasuredLegend({ coverageLabel, gapLabel }: { coverageLabel: string; ga
 
 /** The tiles picked on the map or in the lists, to download as links or save as a list. */
 export function PickedTiles({
+  sizes,
   picked,
   onRemove,
   onClear,
   onFocus,
 }: {
+  sizes: ReadonlyMap<string, number>
   picked: readonly PickedTile[]
   onRemove: (id: string) => void
   onClear: () => void
   onFocus: (tile: PickedTile) => void
 }) {
   if (!picked.length) return null
-  const { bytes, unmeasured } = pickedBytes(picked)
+  const size = pickedBytes(picked, sizes)
   return (
     <SidebarSection
       title={`Selected tiles (${picked.length})`}
-      subtitle={`${sizeText(bytes, unmeasured)} to download · click a tile again to unselect it`}
+      subtitle={`${sizeText(size)} to download · click a tile again to unselect it`}
       actions={
         <TextButton onClick={onClear} aria-label="Clear the selected tiles">
           Clear
