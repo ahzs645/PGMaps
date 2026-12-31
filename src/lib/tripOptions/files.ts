@@ -51,17 +51,27 @@ export const tripJson = (trip: TripOptions) => JSON.stringify(trip) + '\n'
 
 const PACKED = /\.(jpe?g|png|webp|gif|avif|zip|pdf|mp4|woff2?)$/i
 
+const unpacked = (bytes: Uint8Array): Zippable =>
+  Object.fromEntries(
+    Object.entries(unzipSync(bytes)).flatMap(([name, data]) =>
+      // A folder is an empty entry; photos are packed already, so packing them again only takes time.
+      name.endsWith('/') ? [] : [[name, [data, { level: PACKED.test(name) ? 0 : 6 }]]],
+    ),
+  )
+
+/** The package with more files beside its trip file, and everything else as it was. */
+export function addToPackage(bytes: Uint8Array, root: string, files: Record<string, Uint8Array>): Uint8Array {
+  const added = Object.fromEntries(Object.entries(files).map(([name, data]) => [root + name, data]))
+  return zipSync({ ...unpacked(bytes), ...added })
+}
+
 /**
  * The package again with the trip as it is now, the plan in words and the agent guide. `original` is the zip it was
  * opened from; without one the package is just those three files.
  */
 export function exportTripPackage(trip: TripOptions, original?: { bytes: Uint8Array; root: string }): Uint8Array {
   const root = original?.root ?? ''
-  const files: Zippable = {}
-  if (original)
-    for (const [name, data] of Object.entries(unzipSync(original.bytes)))
-      // A folder is an empty entry; photos are packed already, so packing them again only takes time.
-      if (!name.endsWith('/')) files[name] = [data, { level: PACKED.test(name) ? 0 : 6 }]
+  const files = original ? unpacked(original.bytes) : {}
   files[root + TRIP_OPTIONS_FILE] = strToU8(tripJson(trip))
   files[root + PLAN_FILE] = strToU8(tripMarkdown(trip))
   files[root + GUIDE_FILE] = strToU8(AGENT_GUIDE)

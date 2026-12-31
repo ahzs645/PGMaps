@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import { addOption, markOption, takeRates } from '@/lib/tripOptions/edits'
-import type { TripOption, TripOptions } from '@/lib/tripOptions/model'
+import { addOption, markOption, takeRates, wantPlace } from '@/lib/tripOptions/edits'
+import type { TripOption, TripOptions, Vehicle } from '@/lib/tripOptions/model'
+import { tripPlaces } from '@/lib/tripOptions/places'
 import { compareOptions, resolveTrip, tripDecisions } from '@/lib/tripOptions/resolve'
+import { categoryColours, exploreList, finderOf, plannedIds, sameName } from '@/lib/tripOptions/explore'
+import { placeLinks } from '@/lib/tripOptions/placeLinks'
 import { roadTripSample } from '@/lib/tripOptions/roadTripSample'
 import { sampleTrip } from '@/lib/tripOptions/sample'
+import { daysWords, toDoGroups, toDoList } from '@/lib/tripOptions/toDo'
 import { dayColour } from '@/lib/trips/model'
 import { factColumns } from './CompareTable'
 import { averageScore, orderItems } from './ComparisonWindow'
@@ -18,6 +22,7 @@ import {
   sharedLinks,
   showsPlaces,
 } from './optionGroups'
+import { DISPLAY, layerOf, readDisplay, withFigure, withLayer } from './display'
 import { dayRows } from './dayRows'
 import { readLines } from './DaysPanel'
 import {
@@ -26,6 +31,7 @@ import {
   drives,
   optionPins,
   placePins,
+  plannedRoutes,
   priceLabels,
   railLines,
   tripLines,
@@ -33,7 +39,7 @@ import {
   type OptionPin,
   stopPins,
 } from './mapContent'
-import { mapLegend } from './mapLegend'
+import { inView, mapLegend } from './mapLegend'
 import { dayMark, decisionMark, hourMark, isMarked, stepMark, wayMark } from './marks'
 import { optionRows, tableSources } from './tables'
 import { tripOptionsTools, type ToolHost } from './useTripOptionsTools'
@@ -293,8 +299,61 @@ describe('what the page draws', () => {
       'Place you want to see',
       'Place',
     ])
+    // Closer in it names only what is there, and a map with a great many lines sums them up.
+    const far = {
+      ...car,
+      title: 'Far',
+      coordinates: [
+        [10, 10],
+        [12, 12],
+      ] as [number, number][],
+    }
+    const near = inView({ ...none, lines: [car, far], spots: [pin] }, [
+      [10.9, 10.9],
+      [11, 11],
+    ])
+    expect(near).toMatchObject({ lines: [{ title: 'Far' }], spots: [] })
+    const many = Array.from({ length: 12 }, (_, index) => ({ ...car, title: `Line ${index}` }))
+    expect(rows({ lines: many })).toEqual(['12 lines, named closer in'])
     const options = optionPins(trip, stay, compareOptions(trip, stay))
     expect(rows({ lines: whole, options }, true)).toEqual(['In the plan', 'Another option'])
+  })
+
+  it('lists what the trip is for by city, once each, without stations and check-ins', () => {
+    const items = toDoList(trip, now)
+    expect(items.map(({ title }) => title)).toEqual(['Wells', 'Barkerville', 'Prince George'])
+    expect(items.every(({ days }) => days.length)).toBe(true)
+    const starred = toDoList(wantPlace(trip, 'bowron', true, me), now)
+    expect(starred.at(-1)).toMatchObject({ place: 'bowron', days: [] })
+    expect(toDoGroups(trip, starred, 'area').flatMap(({ items: inside }) => inside)).toHaveLength(starred.length)
+    expect(toDoGroups(trip, starred, 'kind').flatMap(({ items: inside }) => inside)).toHaveLength(starred.length)
+    // A road trip has its stops, each region under its own heading.
+    const road = roadTripSample()
+    const groups = toDoGroups(road, toDoList(road, resolveTrip(road)), 'area')
+    const headings = groups.map(({ heading }) => heading)
+    expect(headings.filter((heading, index) => heading !== headings[index - 1])).toHaveLength(new Set(headings).size)
+    expect(daysWords([0, 1, 2, 10])).toBe('Days 1 to 3 and 11')
+    expect(daysWords([1])).toBe('Day 2')
+    expect(daysWords([4, 5])).toBe('Days 5 to 6')
+  })
+
+  it('draws the routes of the plan once each, by what they ride, and keeps what was turned off', () => {
+    const routes = plannedRoutes(trip, now)
+    expect(routes.length).toBeGreaterThan(0)
+    expect(routes.every(({ backdrop, layer }) => backdrop && layer)).toBe(true)
+    expect(new Set(routes.map(({ coordinates }) => JSON.stringify(coordinates))).size).toBe(routes.length)
+    expect([undefined, 'tram', 'bus', 'plane'].map((vehicle) => layerOf(vehicle as Vehicle))).toEqual([
+      'train',
+      'train',
+      'bus',
+      'car',
+    ])
+    const off = withLayer(withFigure(DISPLAY, 'paid', true), 'bus', false)
+    expect(off).toEqual({ figures: ['total', 'remaining', 'day', 'paid'], hidden: ['bus'] })
+    expect(readDisplay(JSON.stringify(off))).toEqual(off)
+    expect(withLayer(off, 'bus', true).hidden).toEqual([])
+    expect(readDisplay('{"figures":["gone","paid"],"hidden":7}')).toEqual({ figures: ['paid'], hidden: [] })
+    expect(readDisplay(null)).toEqual(DISPLAY)
   })
 
   it('names the drives of a road trip by their day, and says they are drawn straight', () => {
@@ -554,5 +613,96 @@ describe('prices on the map', () => {
     const labels = priceLabels(chosen, 11, 'b')
     expect(labels.map(({ text }) => text)).toEqual(['$300', '$200', '$100', '$50'])
     expect(new Set(labels.slice(0, 3).map(({ shift }) => shift)).size).toBe(3)
+  })
+})
+
+describe('exploring', () => {
+  it('lists what the trip has by what it is, whether a day goes there or not', () => {
+    const trip = sampleTrip()
+    const found = exploreList(trip)
+    const planned = new Set(toDoList(trip, resolveTrip(trip)).map(({ title }) => title))
+    expect(found.some(({ title }) => !planned.has(title))).toBe(true)
+    expect(new Set(found.map(({ title }) => title)).size).toBe(found.length)
+    const places = tripPlaces(trip)
+    for (const { place, category } of found) {
+      expect(category).toBeTruthy()
+      if (place) expect(['station', 'pier', 'stay']).not.toContain(places[place].kind)
+    }
+  })
+
+  it('says what a place is, not how a day there is planned', () => {
+    const trip = sampleTrip()
+    const [id, { name }] = Object.entries(tripPlaces(trip)).find(([key]) => key === 'barkerville')!
+    const as = (category: string) => {
+      const thing = { id: 'x', title: name, category, place: id } as NonNullable<TripOptions['things']>[number]
+      return exploreList({ ...trip, things: [thing] }).find(({ place }) => place === id)
+    }
+    expect(as('Museum')).toMatchObject({ category: 'Museum', thing: 'x' })
+    expect(as('City day')?.category).toBe('Sight')
+  })
+
+  it('knows a place near by that the trip has already', () => {
+    expect(sameName('Togetsukyo', 'Togetsu-kyō Bridge')).toBe(true)
+    expect(sameName('Nara', 'Narai Station')).toBe(false)
+    const found = [{ id: 'a', title: 'The old mill', category: 'Sight', at: [10, 50] as [number, number] }]
+    const find = finderOf(found)
+    expect(find({ name: 'Alte Mühle', at: [10.0003, 50] })?.id).toBe('a')
+    expect(find({ name: 'Alte Mühle', at: [10.01, 50] })).toBeUndefined()
+    expect(find({ name: 'Old Mill', at: [0, 0] })).toBeUndefined()
+    expect(find({ name: 'the old mill', at: [0, 0] })?.id).toBe('a')
+    expect(find({ name: 'Upper Town The Old Mill', at: [10.005, 50.002] })?.id).toBe('a')
+    expect(find({ name: 'Upper Town The Old Mill', at: [11, 50] })).toBeUndefined()
+  })
+
+  it('tells what a day goes to from what is only known', () => {
+    const trip = sampleTrip()
+    const now = resolveTrip(trip)
+    const found = exploreList(trip)
+    const planned = plannedIds(now, found)
+    const visited = new Set(now.days.flatMap(({ plan }) => plan?.timeline.map(({ place }) => place) ?? []))
+    expect(planned.size).toBeGreaterThan(0)
+    expect(planned.size).toBeLessThan(found.length)
+    for (const { id, place } of found) if (place && visited.has(place)) expect(planned.has(id)).toBe(true)
+  })
+
+  it('names each category once in the legend, and not the pins as places', () => {
+    const pin = { id: 'a', name: 'A', at: [0, 0] as [number, number], kind: 'place' as const }
+    const spots = [
+      { ...pin, colour: '#111111', words: 'Museum' },
+      { ...pin, id: 'b', colour: '#111111', words: 'Museum', wanted: true },
+      { ...pin, id: 'c', colour: '#222222', words: 'Bath' },
+    ]
+    const rows = mapLegend({ lines: [], places: [], options: [], spots })
+    expect(rows.map(({ label, colour }) => [label, colour])).toEqual([
+      ['Museum', '#111111'],
+      ['Bath', '#222222'],
+    ])
+  })
+
+  it('gives each category a colour of its own', () => {
+    const colours = categoryColours(['Sight', 'Bath', 'Day trip', 'Outdoors', 'Sight'])
+    expect(colours.size).toBe(4)
+    expect(new Set(colours.values()).size).toBe(4)
+  })
+})
+
+describe('links to a place elsewhere', () => {
+  const at: [number, number] = [-121.5, 53.1]
+  const urls = (place: Partial<Parameters<typeof placeLinks>[0]>) =>
+    Object.fromEntries(placeLinks({ name: 'Old mill', at, ...place }).map(({ title, url }) => [title, url]))
+
+  it('goes to a map, pictures and an article', () => {
+    expect(urls({ area: 'Wells', url: 'https://example.org' })).toEqual({
+      Website: 'https://example.org',
+      'Google Maps': 'https://www.google.com/maps/search/Old%20mill/@53.10000,-121.50000,17z',
+      Photos: 'https://www.google.com/search?udm=2&q=Old%20mill%20Wells',
+      Wikipedia: 'https://en.wikipedia.org/wiki/Special:Search?search=Old%20mill',
+    })
+    expect(urls({ article: 'https://en.wikipedia.org/wiki/Mill' }).Wikipedia).toBe('https://en.wikipedia.org/wiki/Mill')
+    expect(Object.keys(urls({ category: 'Food' }))).toEqual(['Google Maps', 'Photos'])
+  })
+
+  it('keeps our own note on a place out of them', () => {
+    expect(JSON.stringify(placeLinks({ name: 'Old mill · From a friend', at }))).not.toContain('friend')
   })
 })

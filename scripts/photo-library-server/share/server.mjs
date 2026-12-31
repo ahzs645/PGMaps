@@ -110,6 +110,8 @@ function project(p) {
     version: version(p),
     level: floors.includes(p.level) ? p.level : '',
     pano: p.pano === true,
+    // How far its place can be relied on. Without it every photo would be called a rough match.
+    ...(p.camera && ['checked', 'good'].includes(p.check) ? { check: p.check } : {}),
     ...(inRange(p.width, 1, 100000) && inRange(p.height, 1, 100000) ? { width: p.width, height: p.height } : {}),
     ...Object.fromEntries(
       ['altitudeMeters', 'roll', 'hfov', 'shiftX', 'shiftY']

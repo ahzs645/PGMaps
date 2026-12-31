@@ -19,6 +19,7 @@ import { findThing } from '@/lib/tripOptions/things'
 import type { OptionPrice, ResolvedDay, ResolvedTrip } from '@/lib/tripOptions/resolve'
 import { letterOf, sightsOn, stopsOnWay } from '@/lib/tripOptions/trains'
 import { dayColour } from '@/lib/trips/model'
+import { layerOf, type Layer } from './display'
 
 export interface Line {
   id: string
@@ -31,6 +32,10 @@ export interface Line {
   /** The day it stands for, with the whole trip shown. */
   day?: number
   faint?: boolean
+  /** What turns it off on the map. A way nobody drew has none. */
+  layer?: Layer
+  /** It is there to look at beside the places, and the map does not go to it. */
+  backdrop?: boolean
   /** It runs back along another ride of its journey, so each is drawn to the right of the track. */
   beside?: boolean
   /** What it says under the pointer. */
@@ -89,6 +94,7 @@ export function wayLines(trip: TripOptions, index: number, id = 'way', faint?: b
         colour: walk ? WALK_COLOUR : (step.colour ?? RIDE_COLOUR),
         way: index,
         part,
+        layer: walk ? 'walk' : layerOf(step.vehicle),
         faint,
         title: walk ? step.label : (step.line ?? step.label),
         words: [between(step.from, step.to), duration(step.minutes)].filter(Boolean).join(', '),
@@ -236,6 +242,8 @@ export interface SpotPin {
   /** The letter of a stop in the steps of the way that is open. */
   letter?: string
   wanted?: boolean
+  /** What it is by category, where the days are left out. */
+  colour?: string
   words?: string
 }
 const isStop = ({ kind }: AreaPlace) => kind === 'station' || kind === 'pier'
@@ -306,9 +314,10 @@ export const tripLines = (trip: TripOptions, now: ResolvedTrip): Line[] =>
   now.days.flatMap((day) =>
     dayWays(trip, day)
       .flat()
-      .map(({ id, coordinates, part }) => ({
+      .map(({ id, coordinates, part, layer }) => ({
         id: `day-${id}`,
         coordinates,
+        layer,
         // Straight from one place to another, where nobody drew the way.
         walk: part === undefined,
         colour: dayColour(day.index),
@@ -317,6 +326,21 @@ export const tripLines = (trip: TripOptions, now: ResolvedTrip): Line[] =>
         words: day.plan?.title,
       })),
   )
+
+/** Every ride and walk of the plan, each stretch once, to lie behind the places. */
+export function plannedRoutes(trip: TripOptions, now: ResolvedTrip): Line[] {
+  const drawn = new Set<number>()
+  return now.days.flatMap((day) =>
+    dayWays(trip, day)
+      .flat()
+      .flatMap((line) => {
+        const path = line.part === undefined ? undefined : tripJourneys(trip)[line.way ?? -1]?.steps[line.part]?.path
+        if (path === undefined || drawn.has(path)) return []
+        drawn.add(path)
+        return [{ ...line, backdrop: true }]
+      }),
+  )
+}
 
 /** Everywhere the trip rides one line, each stretch once. */
 export function railLines(trip: TripOptions, name: string): Line[] {

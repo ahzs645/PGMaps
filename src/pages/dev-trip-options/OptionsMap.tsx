@@ -94,7 +94,7 @@ export function OptionsMap({
           >
             <MarkerContent>
               <span data-testid={`${pin.kind}-pin`}>
-                <MapPin kind={spotMark(pin)} />
+                <MapPin kind={spotMark(pin)} colour={pin.colour} />
               </span>
             </MarkerContent>
             {picked !== placeMark(pin.id, pin).key && (

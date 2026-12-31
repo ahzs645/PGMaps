@@ -4,7 +4,7 @@ import { photoModel } from '../campusPhotoScene'
 import { picturePixels } from '../campusPhotoFile'
 import type { GroundHeight } from '../campusGround'
 import { cameraFromAlike, findAlike, type Alike, type Solved } from './alike'
-import { areaOf, arrivalFix, foundFix } from './arrivals'
+import { areaOf, arrivalFix, foundFix, levelFrom } from './arrivals'
 import { isMatched, isTrusted, type LibraryPhoto, type PhotoCamera } from './library'
 import type { PhotoLibrary } from './usePhotoLibrary'
 
@@ -78,7 +78,7 @@ export function useAlikeSearch(
             const from = placedBy?.from
             const moved = placedBy && { ...(photo.camera && { from: photo.camera }), to: placedBy.camera }
             if (from && onFound) {
-              change(id, { fix: foundFix(photo.fix, from, new Date().toISOString(), moved) })
+              change(id, { fix: foundFix(photo, from, new Date().toISOString(), moved) })
               onFound(id)
             }
             if (!came) return
@@ -135,7 +135,7 @@ export function useAlikeSearch(
     if (!camera || !from) return
     change(photo.id, {
       camera,
-      level: photo.level ?? from.level,
+      level: levelFrom(photo, from),
       how: FROM_ALIKE,
       check: 'rough',
       points: undefined,
@@ -155,9 +155,10 @@ export function useAlikeSearch(
     stop: () => search.current?.abort(),
     /** The camera of a photo beside one alike, or else that one's own. */
     placeBeside: async (photo: LibraryPhoto, alike: Alike) => {
-      const own = solved.current.get(photo.id)?.camera ?? (await solve(photo, alike))?.camera
+      const known = solved.current.get(photo.id)
+      const own = known?.camera ?? (await solve(photo, alike))?.camera
       const camera = own ?? alike.photo.camera
-      return camera && { camera, level: alike.photo.level, how: own ? FROM_ALIKE : NEXT_TO }
+      return camera && { camera, level: (known?.from ?? alike.photo).level, how: own ? FROM_ALIKE : NEXT_TO }
     },
     /** What the search worked out of a photo that was looked up alone, and the photo it is measured from. */
     solvedOf: (id: string) => solved.current.get(id),

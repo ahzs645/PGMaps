@@ -57,6 +57,7 @@ test('public projection, server permissions, upload, camera editing and recovera
         id: 'one',
         name: 'private.jpg',
         camera: { lat: 53.89, lng: -122.81, bearing: 140, pitch: 2, roll: 2, hfov: 69, altitudeMeters: 770 },
+        check: 'good',
         phone: {},
         notes: 'hidden',
         title: 'Internal',
@@ -116,7 +117,20 @@ test('public projection, server permissions, upload, camera editing and recovera
   const p = (await feed())[0]
   assert.deepEqual(
     Object.keys(p).sort(),
-    ['id', 'version', 'lat', 'lng', 'level', 'bearing', 'pano', 'pitch', 'altitudeMeters', 'roll', 'hfov'].sort(),
+    [
+      'id',
+      'version',
+      'lat',
+      'lng',
+      'level',
+      'bearing',
+      'pano',
+      'check',
+      'pitch',
+      'altitudeMeters',
+      'roll',
+      'hfov',
+    ].sort(),
   )
   assert.equal((await sharp((await call('/image/large/one')).body).metadata()).exif, undefined)
   for (const path of [

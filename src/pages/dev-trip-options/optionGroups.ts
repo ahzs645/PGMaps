@@ -3,8 +3,8 @@ import type { TripDecision, TripLink, TripOption } from '@/lib/tripOptions/model
 import type { StayReach } from '@/lib/tripOptions/places'
 import type { OptionPrice } from '@/lib/tripOptions/resolve'
 
-export type Sort = 'file' | 'price' | 'total' | 'travel' | 'near'
-const SORTS: Record<Exclude<Sort, 'file' | 'near'>, (row: OptionPrice) => number> = {
+export type Sort = 'file' | 'price' | 'total' | 'travel' | 'near' | 'votes'
+const SORTS: Record<Exclude<Sort, 'file' | 'near' | 'votes'>, (row: OptionPrice) => number> = {
   price: (row) => row.own,
   total: (row) => row.total,
   travel: (row) => row.travelMinutes,
@@ -14,13 +14,20 @@ const SORTS: Record<Exclude<Sort, 'file' | 'near'>, (row: OptionPrice) => number
 export const groupOf = (option: TripOption) => option.group ?? '\0' + option.id
 
 /** Rows of one hotel together, each group where its first row falls in the chosen order. */
-export function groupRows(rows: OptionPrice[], sort: Sort, far?: Map<string, StayReach>): OptionPrice[][] {
+export function groupRows(
+  rows: OptionPrice[],
+  sort: Sort,
+  far?: Map<string, StayReach>,
+  votes: (row: OptionPrice) => number = () => 0,
+): OptionPrice[][] {
   const by =
     sort === 'near'
       ? (row: OptionPrice) => far?.get(row.option.id)?.average ?? 1e6
-      : sort === 'file'
-        ? null
-        : SORTS[sort]
+      : sort === 'votes'
+        ? (row: OptionPrice) => -votes(row)
+        : sort === 'file'
+          ? null
+          : SORTS[sort]
   const sorted = by ? [...rows].sort((a, b) => by(a) - by(b)) : rows
   const groups = new Map<string, OptionPrice[]>()
   for (const row of sorted) {
