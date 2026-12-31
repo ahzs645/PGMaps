@@ -30,6 +30,7 @@ interface Props {
   region: RegionView | null
   fitRegion: number
   onBlock: (id: string) => void
+  onBlockReady: () => void
   onRegionVisible: (visible: boolean) => void
   basemap: Basemap
   fit: number
@@ -38,7 +39,7 @@ interface Props {
   view3d: boolean
   onPick: (layer: string, index: number) => void
   onSample: (text: string) => void
-  onPointStatus: (text: string) => void
+  onPointStatus: (text: string, failed?: boolean) => void
   /** The ground the map shows from above, after each move. Pitch does not change it. */
   onView?: (view: MapView) => void
 }
@@ -320,16 +321,23 @@ export function ImportMap(props: Props) {
     m.addControl(control, 'top-left')
     hideNativeLoadSection(m.getContainer())
     pointControl.current = control
+    // Reveal the map only on the first returns, so subsequent progress cannot close a reopened phone sheet.
+    const point = latest.current.session.point
+    let revealBlock = !!point?.regionalBlock
     control.on('statechange', () => orderControlStreaming(control))
     control.on('loaderror', (event) => {
-      if (active) latest.current.onPointStatus(errorText(event.error ?? 'Point-cloud load failed'))
+      if (active) latest.current.onPointStatus(errorText(event.error ?? 'Point-cloud load failed'), true)
     })
     control.on('streamingprogress', () => {
       const progress = control.getStreamingProgress()
-      if (active && progress)
-        latest.current.onPointStatus(
-          progress.loadedPoints.toLocaleString(DEFAULT_LOCALE) + ' loaded points · streaming budget 750,000',
-        )
+      if (!active || !progress) return
+      if (revealBlock && progress.loadedPoints > 0) {
+        revealBlock = false
+        latest.current.onBlockReady()
+      }
+      latest.current.onPointStatus(
+        progress.loadedPoints.toLocaleString(DEFAULT_LOCALE) + ' loaded points · streaming budget 750,000',
+      )
     })
     control.on('load', () => {
       // GeoLibre lowers each cloud it loads; on terrain it keeps its own elevations.
@@ -340,7 +348,6 @@ export function ImportMap(props: Props) {
         latest.current.onPointStatus('Picked point: ' + JSON.stringify(event.point).slice(0, 1800))
     })
     // Reload only when the point source identity changes, not on every session update.
-    const point = latest.current.session.point
     const reads = new AbortController()
     latest.current.onPointStatus(
       point
@@ -362,7 +369,7 @@ export function ImportMap(props: Props) {
           }
         })
         .catch((e) => {
-          if (active) latest.current.onPointStatus(errorText(e))
+          if (active) latest.current.onPointStatus(errorText(e), true)
         })
     return () => {
       active = false

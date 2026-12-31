@@ -223,6 +223,35 @@ test('does not download the whole block when a server stops respecting ranges af
   expect(errors).toEqual([])
 })
 
+test.describe('regional COPC on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+  test('keeps the panel open on failure and reveals the cloud when points arrive', async ({ page }) => {
+    const errors = monitor(page)
+    await page.goto('/dev/lidar/data/')
+    const open = button(page, 'Show panel')
+    await open.click({ timeout: 60000 })
+    await page.getByLabel('Drag to resize sheet').press('End')
+    await page.getByLabel('Streaming COPC or EPT URL').fill('https://lidar.example.org/sample/index.json')
+    await page.route('https://lidar.example.org/**', (r) =>
+      r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }),
+    )
+    await button(page, 'Connect stream').click()
+    await expect(page.getByText(/Cannot open the index/)).toBeVisible()
+    await expect(open).toHaveCount(0)
+    await page.locator('input[webkitdirectory]').setInputFiles(dir)
+    await button(page, 'Stream selected block').click()
+    await expect(page.getByText(/272 loaded points/)).toBeInViewport({ timeout: 45000 })
+    await expect(open).toBeVisible()
+    await button(page, 'Top view').click()
+    await expect(button(page, '3D view')).toBeVisible()
+    await open.click()
+    await page.getByLabel('Drag to resize sheet').press('End')
+    await button(page, 'Fit index').click()
+    await expect(open).toBeVisible()
+    expect(errors).toEqual([])
+  })
+})
+
 test('shows unavailable cells and refuses a remote endpoint without byte ranges', async ({ page }) => {
   const errors = monitor(page)
   const index = resolve(dir, 'index.json')

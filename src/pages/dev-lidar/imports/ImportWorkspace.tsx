@@ -56,6 +56,10 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
   const [region, setRegion] = useAtom(regionViewAtom)
   const [regional, runRegion] = useOwnedRun(regionRunAtom)
   const [fitRegion, setFitRegion] = useState(0)
+  const [sheetCollapse, setSheetCollapse] = useState(0)
+  const revealMap = () => setSheetCollapse((n) => n + 1)
+  const [pointFailed, setPointFailed] = useState(false)
+  const blockFailed = pointFailed && !!region && session.point?.regionalBlock === region.selected
   const busy = importing || regional.waiting
   const survey = useMemo(() => {
     if (!region) return session.point?.survey
@@ -337,6 +341,8 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       title="Import & data"
       subtitle="Your point clouds, grids and candidate layers · local to this tab"
       label="LiDAR import and project workspace"
+      collapseSheetKey={sheetCollapse}
+      reserveMobileSheet
       mobilePeekSubtitle={`${session.layers.length} layer${session.layers.length === 1 ? '' : 's'}${session.point ? ' · point cloud' : ''}`}
       sidebar={
         <>
@@ -474,7 +480,10 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
             view={region}
             blocked={busy}
             reading={regional.waiting}
-            error={failureText(regional, 'Could not open the regional index or block.')}
+            error={
+              failureText(regional, 'Could not open the regional index or block.') ??
+              (blockFailed ? pointStatus : undefined)
+            }
             active={region ? session.point?.name : undefined}
             onFolder={(files) => openIndex({ files })}
             onPick={pickBlock}
@@ -482,6 +491,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
             onFit={() => {
               if (region) setRegion({ ...region, visible: true })
               setFitRegion((n) => n + 1)
+              revealMap()
             }}
             onCancel={() => runRegion(Atom.Reset)}
             onClear={clearIndex}
@@ -548,7 +558,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       {message && (
         <p
           role="status"
-          className="max-h-[10dvh] shrink-0 overflow-y-auto border-b bg-amber-50 p-2 text-xs dark:bg-amber-950"
+          className="max-h-[10dvh] shrink-0 overflow-y-auto border-b bg-amber-50 p-2 text-xs max-md:order-1 dark:bg-amber-950"
         >
           {message}
         </p>
@@ -565,6 +575,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
             region={region}
             fitRegion={fitRegion}
             onBlock={pickBlock}
+            onBlockReady={revealMap}
             onRegionVisible={(visible) => setRegion((current) => (current ? { ...current, visible } : null))}
             basemap={basemap}
             selected={layer?.id ?? ''}
@@ -576,7 +587,10 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               setFeature(index)
             }}
             onSample={setSample}
-            onPointStatus={setPointStatus}
+            onPointStatus={(text, failed) => {
+              setPointFailed(!!failed)
+              setPointStatus(text)
+            }}
             onView={setMapView}
           />
         </div>
@@ -584,7 +598,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
           role="toolbar"
           aria-label="Imported data map toolbar"
           data-map-chrome=""
-          className="absolute left-2 top-2 z-20 flex flex-wrap gap-1 rounded-md border border-border bg-background/95 p-1 shadow-sm backdrop-blur"
+          className="absolute left-2 top-2 z-20 flex flex-wrap gap-1 rounded-md border border-border bg-background/95 p-1 shadow-sm backdrop-blur max-md:top-[calc(var(--map-mobile-toolbar-height,0px)_+_0.5rem)]"
         >
           <Button size="sm" variant="outline" onClick={() => setFit((n) => n + 1)}>
             Fit layers
@@ -596,7 +610,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       </div>
       <div className="max-h-[16dvh] shrink-0 overflow-y-auto border-t p-2 text-2xs" aria-live="polite">
         {sample && <p>{sample}</p>}
-        <p>{pointStatus}</p>
+        <p>{blockFailed ? 'Could not load the block. Check Regional COPC for details.' : pointStatus}</p>
       </div>
     </LidarToolLayout>
   )
