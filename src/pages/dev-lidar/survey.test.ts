@@ -103,6 +103,8 @@ it('exposes read-only, scoped WebMCP tools with separate results and strict goal
   expect(() => inspect.execute({}, { signal: AbortSignal.abort() })).toThrow()
   const header = {
     file: 'private.laz',
+    version: '1.2',
+    format: 3,
     copc: false,
     compressed: true,
     epsg: null,
@@ -114,7 +116,28 @@ it('exposes read-only, scoped WebMCP tools with separate results and strict goal
   expect(processingRecommendation(file, 'terrain').steps.join(' ')).not.toContain('rs_tile')
   expect(JSON.stringify(file)).not.toContain('private')
   expect(file.evidence.classes).toBeUndefined()
+  expect(file.las).toMatchObject({ version: '1.2', pointFormat: 3 })
   expect(surveyTools(file)[1].execute({ goal: 'canopy' }, opts)).toMatchObject({
     checks: expect.arrayContaining([expect.stringMatching(/histogram/)]),
   })
+})
+
+it('checks regional writer prerequisites on the original header and skips conversion for COPC', () => {
+  const header = { version: '1.4', format: 6, copc: false, compressed: true, epsg: 3157, points: 2 ** 32 - 1 }
+  const checks = (change: Partial<typeof header> & { originalRow?: boolean }) => {
+    const file = fileSurvey({ ...header, ...change }, 1000)
+    const plan = processingRecommendation(file, 'streaming')
+    expect(surveyTools(file)[1].execute({ goal: 'streaming' }, { signal: new AbortController().signal })).toEqual({
+      scope: 'file',
+      ...plan,
+    })
+    return plan.checks.join(' ')
+  }
+  for (const format of [6, 7, 8]) expect(checks({ format })).not.toMatch(/regional export/i)
+  expect(checks({ version: '1.2', format: 0 })).toContain('LAS 1.2 point format 0')
+  expect(checks({ format: 9 })).toContain('format 6, 7 or 8')
+  expect(checks({ originalRow: true })).toContain('already has original_row')
+  expect(checks({ points: 2 ** 32 })).toContain('Split a copy')
+  expect(checks({ epsg: 4326 })).toContain('projected EPSG code in metres')
+  expect(checks({ copc: true, originalRow: true })).not.toMatch(/regional export/i)
 })

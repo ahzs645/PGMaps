@@ -125,7 +125,7 @@ test('streams each local block on demand, without reading a complete File into a
     }
   })
   const reads = () =>
-    page.evaluate(() => (window as Window & { copcReads: { file: string; full: boolean }[] }).copcReads)
+    page.evaluate(() => (window as unknown as Window & { copcReads: { file: string; full: boolean }[] }).copcReads)
   await page.goto('/dev/lidar/data/')
   await page.locator('input[webkitdirectory]').setInputFiles(dir, { timeout: 60000 })
   await expect(page.getByText('2 of 2', { exact: true })).toBeVisible()
@@ -145,6 +145,28 @@ test('streams each local block on demand, without reading a complete File into a
   expect(errors).toEqual([])
 })
 
+/** The point-click handler reads attributes from the renderer, after decompression and upload. */
+async function rowStorage(page: Page) {
+  return page.evaluate(() => {
+    const container = document.querySelector('.maplibregl-map')
+    const key = container && Object.keys(container).find((k) => k.startsWith('__reactFiber$'))
+    if (!key) return
+    type Map = import('maplibre-gl').Map
+    type Control = import('maplibre-gl-lidar').LidarControl
+    type Hook = { memoizedState?: { current?: Map } | Map; next?: Hook }
+    type Fiber = { memoizedState?: Hook; return?: Fiber }
+    let fiber = (container as unknown as Record<string, Fiber>)[key]
+    for (let d = 0; fiber && d < 200; d++, fiber = fiber.return!)
+      for (let h = fiber.memoizedState, n = 0; h && n < 40; h = h.next, n++) {
+        const v = h.memoizedState
+        const map = v && typeof v === 'object' && 'current' in v ? v.current : (v as Map | undefined)
+        const control = map?._controls?.find((c): c is Control => 'getPointCloudData' in c)
+        const id = control?.getPointClouds()[0]?.id
+        if (id) return control?.getPointCloudData(id)?.extraAttributes?.original_row?.constructor.name
+      }
+  })
+}
+
 test('renders a Rust COPC with a compound WKT2 in the original survey area', async ({ page }) => {
   const errors = monitor(page)
   await page.goto('/dev/lidar/data/')
@@ -152,16 +174,25 @@ test('renders a Rust COPC with a compound WKT2 in the original survey area', asy
     .getByLabel('Import LiDAR or processed layers')
     .setInputFiles(resolve(dir, '../compound-wkt2.copc.laz'), { timeout: 60000 })
   await expect(page.getByText(/512 loaded points/)).toBeVisible({ timeout: 45000 })
+  await expect.poll(() => rowStorage(page)).toBe('Uint32Array')
   // The footprint is centred at 512470 E, 5971712.5 N in EPSG:3157, away from the default view.
   await expect(page.getByText(/53\.8937\d° N, 122\.8102\d° W/).first()).toBeVisible({ timeout: 15000 })
   expect(errors).toEqual([])
 })
 
-async function serveSurvey(page: Page, block: string, refuseAfterHeader = false) {
+async function serveSurvey(page: Page, block: string, refuse?: 'prefix' | 'hierarchy' | 'node') {
   const ranges: string[] = []
   const bytes = await readFile(resolve(dir, block))
   // The loader's first 64 KiB range spans this tiny file. Metadata reads use smaller ranges.
-  const initialRead = 'bytes=0-' + (bytes.length - 1)
+  // One hierarchy page, one point node. The first COPC VLR gives the root page's offset.
+  const root = Number(bytes.readBigUInt64LE(375 + 54 + 40))
+  const node = Number(bytes.readBigUInt64LE(root + 16))
+  const expectedRanges = {
+    prefix: `bytes=0-${bytes.length - 1}`,
+    hierarchy: `bytes=${root}-${root + 31}`,
+    node: `bytes=${node}-${node + bytes.readInt32LE(root + 24) - 1}`,
+  }
+  const refusedRange = refuse && expectedRanges[refuse]
   await page.route('https://lidar.example.org/**', async (route) => {
     const request = route.request()
     const headers = {
@@ -175,8 +206,7 @@ async function serveSurvey(page: Page, block: string, refuseAfterHeader = false)
     expect(request.url()).toBe('https://lidar.example.org/sample/' + block)
     const range = request.headers().range ?? ''
     ranges.push(range)
-    if (!range || (refuseAfterHeader && range === initialRead))
-      return route.fulfill({ status: 200, headers, body: 'No range support' })
+    if (!range || range === refusedRange) return route.fulfill({ status: 200, headers, body: 'No range support' })
     expect(range).toMatch(/^bytes=\d+-\d+$/)
     const [start, end] = range.slice(6).split('-').map(Number)
     expect(end).toBeLessThan(bytes.length)
@@ -189,7 +219,7 @@ async function serveSurvey(page: Page, block: string, refuseAfterHeader = false)
   await page.goto('/dev/lidar/data/')
   await page.getByLabel('Streaming COPC or EPT URL').fill('https://lidar.example.org/sample/index.json')
   await button(page, 'Connect stream').click()
-  return { ranges, initialRead }
+  return { ranges, refusedRange }
 }
 
 test('chooses a block on the map and uses byte ranges throughout an HTTPS stream', async ({ page }) => {
@@ -207,21 +237,24 @@ test('chooses a block on the map and uses byte ranges throughout an HTTPS stream
   expect(ranges).toHaveLength(0)
   await button(page, 'Stream selected block').click()
   await expect(page.getByText(/240 loaded points/)).toBeVisible({ timeout: 45000 })
+  await expect.poll(() => rowStorage(page)).toBe('Uint32Array')
   expect(ranges[0]).toBe('bytes=0-374')
   expect(ranges.length).toBeGreaterThan(2)
   expect(ranges).not.toContain('')
   expect(errors).toEqual([])
 })
 
-test('does not download the whole block when a server stops respecting ranges after the header', async ({ page }) => {
-  const errors = monitor(page)
-  const { ranges, initialRead } = await serveSurvey(page, west, true)
-  await button(page, 'Stream selected block').click()
-  await expect(page.getByText(/^COPC needs HTTP 206/)).toBeVisible({ timeout: 45000 })
-  expect(ranges).toContain(initialRead)
-  expect(ranges).not.toContain('')
-  expect(errors).toEqual([])
-})
+for (const stage of ['prefix', 'hierarchy', 'node'] as const) {
+  test(`reports a failed COPC ${stage} range without attempting a full download`, async ({ page }) => {
+    const errors = monitor(page)
+    const { ranges, refusedRange } = await serveSurvey(page, west, stage)
+    await button(page, 'Stream selected block').click()
+    await expect(page.getByText(/^COPC needs HTTP 206/)).toBeVisible({ timeout: 45000 })
+    expect(ranges).toContain(refusedRange)
+    expect(ranges).not.toContain('')
+    expect(errors).toEqual([])
+  })
+}
 
 test.describe('regional COPC on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
@@ -342,11 +375,17 @@ test('native WebMCP sees the published sample, requires consent for a local inde
     checks: expect.arrayContaining([expect.stringMatching(/No building class/)]),
   })
   await published.close()
-  await page.goto('/dev/lidar/data/')
+  const source = 'https://synthetic.invalid/private.copc.laz?key=redacted'
+  await page.goto('/dev/lidar/data/?copc=' + encodeURIComponent(source))
+  await expect(page.getByLabel('Streaming COPC or EPT URL')).toHaveValue(source, { timeout: 60000 })
   await page.locator('input[webkitdirectory]').setInputFiles(dir, { timeout: 60000 })
   const consent = page.getByRole('checkbox', { name: 'Allow WebMCP survey inspection' })
   await expect(consent).not.toBeChecked()
   const local = await toolsFor(page)
+  expect(await local.invoke('list_map_experiences', { query: 'LiDAR' })).toMatchObject({
+    currentPath: '/dev/lidar/data/',
+    experiences: expect.arrayContaining([expect.objectContaining({ id: 'lidar', active: true })]),
+  })
   expect(local.tools.has(inspect)).toBe(false)
   expect(local.tools.has(plan)).toBe(false)
   await consent.click()

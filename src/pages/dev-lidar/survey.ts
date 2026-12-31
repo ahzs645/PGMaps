@@ -7,6 +7,7 @@ import {
 } from '@pgmaps/geo-toolkit/point-clouds/survey'
 import type { CopcBlock, CopcIndex } from '@pgmaps/geo-toolkit/point-clouds/copc-index'
 import type { WebMCPTool } from '@/lib/webmcp'
+import type { LasHeader } from '@/lib/lidar/lasInspect'
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import type { AnalysisSummary } from './types'
 
@@ -14,6 +15,7 @@ import type { AnalysisSummary } from './types'
 export interface SurveyReview {
   scope: 'published' | 'file' | 'stream' | 'block' | 'index'
   evidence: SurveyEvidence
+  las?: { version: string; pointFormat: number; uint32OriginalRow?: boolean }
   region?: { blocks: number; sources: number; blockSize: number; available?: number; writer?: 'rust' | 'pdal' }
 }
 
@@ -57,11 +59,14 @@ export function publishedSurvey(summary: AnalysisSummary): SurveyReview {
 }
 
 export function fileSurvey(
-  header: { copc: boolean; compressed: boolean; points: number; epsg: number | null; verticalEpsg?: number | null },
+  header: Pick<LasHeader, 'version' | 'format' | 'copc' | 'compressed' | 'points' | 'epsg' | 'verticalEpsg'> & {
+    originalRow?: boolean
+  },
   bytes: number,
 ): SurveyReview {
   return {
     scope: 'file',
+    las: { version: header.version, pointFormat: header.format, uint32OriginalRow: header.originalRow },
     evidence: {
       format: header.copc ? 'copc' : header.compressed ? 'laz' : 'las',
       points: header.points,
@@ -119,7 +124,7 @@ export const SURVEY_GOALS = {
 } satisfies Record<SurveyGoal, string>
 
 /** Keep host-specific suggestions identical in the sidebar and in WebMCP. */
-export function processingRecommendation({ evidence, scope, region }: SurveyReview, goal: SurveyGoal) {
+export function processingRecommendation({ evidence, scope, region, las }: SurveyReview, goal: SurveyGoal) {
   const plan = surveyPlan(evidence, goal)
   const original = evidence.format === 'las' || evidence.format === 'laz'
   const sample = evidence.sourceHash === SAMPLE_HASH && evidence.crs === 'EPSG:3157'
@@ -149,8 +154,23 @@ export function processingRecommendation({ evidence, scope, region }: SurveyRevi
         'Prepare footprints and reconstruct roof geometry for this survey separately. The Buildings exports cover the published BC sample.',
       )
   } else if (original) {
+    // regional_copc.py stages the same numbered records for both writers.
+    if (las && (las.version !== '1.4' || ![6, 7, 8].includes(las.pointFormat)))
+      plan.checks.push(
+        `This file uses LAS ${las.version} point format ${las.pointFormat}. Regional export requires LAS 1.4 point format 6, 7 or 8. Convert a copy only if the required attributes can be preserved.`,
+      )
+    if (las?.uint32OriginalRow)
+      plan.checks.push(
+        'This file already has original_row. Preserve it under another name in a copy before regional export.',
+      )
+    if (evidence.points !== undefined && evidence.points >= 2 ** 32)
+      plan.checks.push(
+        'Regional export requires fewer than 4,294,967,296 points per file. Split a copy first and keep a mapping to the original rows.',
+      )
+    if (!evidence.horizontalUnit)
+      plan.checks.push('For the PGMaps regional grid, confirm a supported projected EPSG code in metres.')
     plan.steps.push(
-      'For a compatible projected LAS 1.4 survey in metres, build 500 m blocks with regional_copc.py --block-size 500. Use PDAL by default or choose the Rust writer with --copc-writer rust.',
+      'With a compatible projected LAS 1.4 source in metres and no existing original_row field, build 500 m blocks with regional_copc.py --block-size 500. Use PDAL by default or choose the Rust writer with --copc-writer rust.',
     )
   } else if (region) {
     if (region.available !== undefined && region.available < region.blocks)

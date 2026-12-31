@@ -71,6 +71,8 @@ export function SurveyPanel({ survey }: { survey: SurveyReview }) {
         <KeyValueRows
           rows={[
             { label: 'Format', value: evidence.format.toUpperCase() },
+            survey.las && { label: 'LAS version', value: survey.las.version },
+            survey.las && { label: 'Point format', value: String(survey.las.pointFormat) },
             { label: 'Source points', value: formatNumber(evidence.points, { fallback: 'Unknown' }) },
             evidence.bytes !== undefined && { label: 'Size', value: formatBytes(evidence.bytes) },
             { label: 'Horizontal CRS', value: evidence.crs ?? 'Unknown or mixed' },
@@ -133,6 +135,7 @@ export function SurveyPanel({ survey }: { survey: SurveyReview }) {
             <p className="text-3xs leading-4 text-muted-foreground">
               Browser assistants can read this selection’s survey metadata and processing guidance. File names, paths,
               URLs and point records stay private.
+              {evidence.sourceHash && ' The source hash can identify a known survey.'}
             </p>
           </>
         )}
