@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Drill, FileText, Mountain } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
@@ -42,6 +42,8 @@ import { ValidationDialog, type Inspection } from './ValidationDialog'
 import { Underground } from './Underground'
 import { useHoles } from './useHoles'
 import { arrange, WORKSPACE } from './workspace'
+
+const ReportDialog = lazy(() => import('./report/ReportDialog'))
 
 const TITLE = 'BC drillhole explorer'
 const VIEWS = [
@@ -154,6 +156,7 @@ export function Explorer({
   const setParams = useSetUrlParams()
   const view: View = VIEWS.find(({ value }) => value === params.get('view'))?.value ?? 'holes'
   const [inspection, setInspection] = useState<(Inspection & { report: string; revision: number }) | null>(null)
+  const [reportOpen, setReportOpen] = useState(false)
   const [text, setText] = useState('')
   const [period, setPeriod] = useState<string>(ALL_YEARS)
   const [withData, setWithData] = useState(false)
@@ -293,7 +296,19 @@ export function Explorer({
               setParams({ check: null, view: null, hole: choice.id })
             }}
           />
-          <DashboardActions width={920}>
+          {reportOpen && hole && (
+            <Suspense fallback={<p role="status">Opening report tools…</p>}>
+              <ReportDialog
+                key={hole.site.id}
+                data={data}
+                hole={hole}
+                holes={holes}
+                metal={read ?? metal}
+                onClose={() => setReportOpen(false)}
+              />
+            </Suspense>
+          )}
+          <DashboardActions width={1080}>
             <p className="text-sm font-semibold tabular-nums">
               {whole.format(rows.length)} {view === 'reports' ? 'report' : 'hole'}
               {rows.length === 1 ? '' : 's'}
@@ -303,6 +318,16 @@ export function Explorer({
                 </span>
               )}
             </p>
+            {view === 'holes' && (
+              <Button
+                size="sm"
+                onClick={() => setReportOpen(true)}
+                disabled={!hole}
+                title={hole ? 'Build a drillhole report and save figures' : 'Choose a hole first'}
+              >
+                <FileText /> Build report
+              </Button>
+            )}
             {assayed && (
               <Button size="sm" variant="outline" onClick={() => setParams({ check: '1' })}>
                 Interpolation checks

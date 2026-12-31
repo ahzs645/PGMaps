@@ -7,9 +7,10 @@ function standIn(photos: LibraryPhoto[]) {
   const sent: { photos?: LibraryPhoto[]; gone?: { photos?: string[] } }[] = []
   let theirs: LibraryPhoto[] = []
   let down = false
+  let now = { revision: 0, photos }
   const ask = (async (_: string, init?: RequestInit) => {
     if (down) return new Response('{"error":"No room."}', { status: 500 })
-    if (!init?.method) return Response.json({ photos, things: [] })
+    if (!init?.method) return Response.json({ ...now, things: [] })
     sent.push(JSON.parse(String(init.body)))
     return Response.json({ revision: 1, kept: { photos: theirs, things: [] } })
   }) as typeof fetch
@@ -17,7 +18,8 @@ function standIn(photos: LibraryPhoto[]) {
     sent,
     library: photoServer('/photo-library/', 'unbc', ask),
     keepsTheirs: (list: LibraryPhoto[]) => (theirs = list),
-    down: (now: boolean) => (down = now),
+    down: (is: boolean) => (down = is),
+    hasNow: (is: typeof now) => (now = is),
   }
 }
 const a: LibraryPhoto = { id: 'a', name: 'a.heic' }
@@ -47,6 +49,44 @@ describe('the library on a server', () => {
     down(false)
     await library.keepRecords([a, b])
     expect(sent).toEqual([{ photos: [b], gone: { photos: [] } }])
+  })
+})
+
+describe('news from other devices', () => {
+  it('takes what others changed, added and removed, and keeps what is not sent yet', async () => {
+    const c = { id: 'c', name: 'c.heic' }
+    const { library, sent, hasNow } = standIn([a, b, c])
+    await library.loadRecords()
+    expect(await library.news(() => [a, b, c])).toBeUndefined()
+    const mine = { ...b, title: 'Mine' }
+    hasNow({
+      revision: 3,
+      photos: [
+        { ...a, title: 'Theirs' },
+        { ...b, title: 'Theirs' },
+        { id: 'd', name: 'd.heic' },
+      ],
+    })
+    const next = await library.news(() => [a, mine, c])
+    expect(next).toEqual([{ ...a, title: 'Theirs' }, mine, { id: 'd', name: 'd.heic' }])
+    await library.keepRecords(next!)
+    expect(sent).toEqual([{ photos: [mine], gone: { photos: [] } }])
+  })
+  it('does not bring back a photo that was removed here a moment ago', async () => {
+    const { library, sent, hasNow } = standIn([a, b])
+    await library.loadRecords()
+    hasNow({ revision: 2, photos: [{ ...a, title: 'Theirs' }, b] })
+    const next = await library.news(() => [a])
+    expect(next).toEqual([{ ...a, title: 'Theirs' }])
+    await library.keepRecords(next!)
+    expect(sent).toEqual([{ photos: [], gone: { photos: ['b'] } }])
+  })
+  it('tells what the server has of a photo that two devices changed', async () => {
+    const { library, keepsTheirs } = standIn([a])
+    await library.loadRecords()
+    const both = { ...a, title: 'Both' }
+    keepsTheirs([both])
+    expect(await library.keepRecords([{ ...a, title: 'Mine' }])).toEqual([both])
   })
 })
 

@@ -50,7 +50,10 @@ describe('What the gardens hold', () => {
   it('keeps every boulder as big as it was measured', () => {
     for (const stone of gardens.stones) {
       const points = drawn(stoneThing(stone, 'real'))
-      expect(Math.max(...points.map(({ reach }) => reach))).toBeCloseTo(stone[2] / 2)
+      // Never quite as far out on all sides as a ring would be.
+      const reach = Math.max(...points.map((point) => point.reach))
+      expect(reach / stone[2]).toBeGreaterThan(0.45)
+      expect(reach / stone[2]).toBeLessThan(0.65)
       expect(Math.max(...points.map(({ up }) => up))).toBeCloseTo(stone[3])
       expect(stone[2]).toBeLessThan(3)
       expect(stone[3]).toBeLessThan(1.6)

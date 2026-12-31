@@ -1,16 +1,17 @@
-/** What is wrong with a photo's match, in a person's words, and what was done about it. */
-import { useId } from 'react'
+/** What is wrong with a photo's match, and the talk about it between people and whoever puts it right. */
+import { useState } from 'react'
 import { Check, Flag, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
+import { SelectField } from '@/components/ui/form-field'
 import { TextButton } from '@/components/ui/text-button'
 import { cn } from '@/lib/utils'
-import { fixAbouts, fixStates, type FixAbout, type FixState } from './fixes'
+import { fixAbouts, fixStates, talkOf, type FixAbout, type FixState } from './fixes'
+import { FixTalk } from './FixTalk'
 import type { Correction } from './useCorrection'
 
 export function FixForm({
-  correction: { fix, change, remove },
+  correction,
   onNote,
   onDraw,
   wide = false,
@@ -23,7 +24,9 @@ export function FixForm({
   /** Side by side under the picture, and not one over the other in the sidebar. */
   wide?: boolean
 }) {
-  const id = useId()
+  const { fix, change, remove } = correction
+  /** The note whose talk is open. */
+  const [replying, setReplying] = useState<string>()
   const draw = onDraw && (
     <Button size="sm" variant="outline" onClick={onDraw}>
       Draw on the photo
@@ -32,6 +35,7 @@ export function FixForm({
   if (!fix)
     return (
       <div className="space-y-2">
+        <FixTalk talk={[]} correction={correction} asks={ASKS} />
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => change({ state: 'open' })}>
             <Flag /> Needs correction
@@ -39,14 +43,30 @@ export function FixForm({
           {draw}
         </div>
         <p className="text-xs text-muted-foreground">
-          Say what is off, or draw it. It goes on the list of corrections, for a person or an AI agent to work through.
+          Say what is off, or draw it. It goes on the list of corrections, and whoever works on it, a person or an AI
+          agent, answers here.
         </p>
       </div>
     )
   const notes = fix.notes ?? []
+  const talk = talkOf(fix, null)
+  const settle = fix.state === 'look' && (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" variant="outline" onClick={() => change({ state: 'done' })}>
+        <Check /> It is right now
+      </Button>
+      <Button size="sm" variant="outline" onClick={() => change({ state: 'open' })}>
+        <RotateCcw /> Still wrong
+      </Button>
+    </div>
+  )
   return (
-    <div className={cn(wide ? 'grid gap-2 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)]' : 'space-y-2')}>
-      <div className={cn('grid gap-2', !wide && 'grid-cols-2')}>
+    <div
+      className={cn(
+        wide ? 'grid gap-3 md:h-full md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)]' : 'space-y-2',
+      )}
+    >
+      <div className={cn('grid gap-2', wide ? 'content-start' : 'grid-cols-2')}>
         <SelectField
           label="State"
           value={fix.state}
@@ -70,52 +90,49 @@ export function FixForm({
           ))}
         </SelectField>
       </div>
-      <FormField label="Comment" htmlFor={`${id}-text`}>
-        <textarea
-          id={`${id}-text`}
-          className={cn(FORM_INPUT_CLASS, 'min-h-16')}
-          placeholder="What is off, and how it should be"
-          maxLength={4000}
-          value={fix.text ?? ''}
-          onChange={(event) => change({ text: event.target.value })}
-        />
-      </FormField>
-      <div className="space-y-2">
-        {fix.answer && (
-          <div className="space-y-1 rounded-md border p-2 text-xs" role="note" aria-label="What was done">
-            <p className="font-medium">What was done</p>
-            <p className="whitespace-pre-wrap">{fix.answer}</p>
-          </div>
-        )}
-        {fix.state === 'look' && (
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => change({ state: 'done' })}>
-              <Check /> It is right now
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => change({ state: 'open' })}>
-              <RotateCcw /> Still wrong
-            </Button>
-          </div>
-        )}
+      <div className={cn('space-y-2', wide && 'md:h-full md:min-h-0')}>
+        <FixTalk low={wide} talk={talk} correction={correction} asks={talk.length ? 'Add a comment' : ASKS} />
+        {!wide && settle}
+      </div>
+      <div className={cn('space-y-2', wide && 'md:min-h-0 md:overflow-y-auto')}>
+        {wide && settle}
         {!!notes.length && (
-          <ol className="space-y-1 text-xs" aria-label="Notes on the picture">
-            {notes.map(({ id: note, text, color, kind }, i) => (
-              <li key={note} className="flex items-start gap-1.5">
-                <span
-                  className="grid h-4 min-w-4 shrink-0 place-items-center rounded-sm px-0.5 text-2xs font-medium text-white tabular-nums"
-                  style={{ backgroundColor: color }}
-                >
-                  {i + 1}
-                </span>
-                {onNote ? (
-                  <TextButton className="min-w-0 truncate text-left" onClick={() => onNote(note)}>
-                    {text || NAMES[kind]}
-                  </TextButton>
-                ) : (
-                  <span className="min-w-0 break-words">{text || NAMES[kind]}</span>
-                )}
-              </li>
-            ))}
+          <ol className="space-y-2 text-xs" aria-label="Notes on the picture">
+            {notes.map(({ id: note, text, color, kind }, i) => {
+              const replies = talkOf(fix, note)
+              return (
+                <li key={note} className="space-y-1.5">
+                  <div className="flex items-start gap-1.5">
+                    <span
+                      className="grid h-4 min-w-4 shrink-0 place-items-center rounded-sm px-0.5 text-2xs font-medium text-white tabular-nums"
+                      style={{ backgroundColor: color }}
+                    >
+                      {i + 1}
+                    </span>
+                    {onNote ? (
+                      <TextButton className="min-w-0 truncate text-left" onClick={() => onNote(note)}>
+                        {text || NAMES[kind]}
+                      </TextButton>
+                    ) : (
+                      <span className="min-w-0 break-words">{text || NAMES[kind]}</span>
+                    )}
+                    <TextButton
+                      className="ml-auto shrink-0"
+                      aria-expanded={replying === note}
+                      aria-label={`Reply to note ${i + 1}`}
+                      onClick={() => setReplying(replying === note ? undefined : note)}
+                    >
+                      {replies.length ? `${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}` : 'Reply'}
+                    </TextButton>
+                  </div>
+                  {replying === note && (
+                    <div className="border-l pl-2">
+                      <FixTalk talk={replies} note={note} correction={correction} asks="Reply to this note" />
+                    </div>
+                  )}
+                </li>
+              )
+            })}
           </ol>
         )}
         <div className="flex flex-wrap items-center gap-2">
@@ -123,7 +140,7 @@ export function FixForm({
           <ConfirmRemoveButton
             label="Remove this correction"
             question="Remove the correction?"
-            detail="Its comment and the notes on the picture go with it. The photo stays."
+            detail="Its comments and the notes on the picture go with it. The photo stays."
             onConfirm={remove}
           >
             Remove correction
@@ -133,4 +150,5 @@ export function FixForm({
     </div>
   )
 }
+const ASKS = 'What is off, and how it should be'
 const NAMES = { sketch: 'Drawn by hand', pin: 'Pin', line: 'Line', area: 'Area' } as const

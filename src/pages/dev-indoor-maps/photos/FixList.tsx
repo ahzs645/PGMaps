@@ -6,7 +6,7 @@ import { SidebarSection } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { Dot } from './Dot'
-import { fixAbouts, fixColours, fixLine, fixStates, photosToFix, type FixState } from './fixes'
+import { fixAbouts, fixColours, fixLine, fixStateLine, fixStates, photosToFix, talkOf, type FixState } from './fixes'
 import type { LibraryPhoto } from './library'
 
 export type FixesShown = '' | 'left' | FixState
@@ -67,6 +67,7 @@ export function FixList({
             {(photo) => {
               const fix = photo.fix!
               const url = urls.get(photo.id)
+              const talk = talkOf(fix).length
               return (
                 <ResultRow
                   title={<span className="line-clamp-2 whitespace-normal">{fixLine(fix)}</span>}
@@ -74,12 +75,13 @@ export function FixList({
                     photo.title ?? photo.name,
                     fix.about !== 'unsure' && fixAbouts[fix.about],
                     fix.notes && `${fix.notes.length} drawn`,
+                    talk > 1 && `${talk} comments`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                   meta={
                     <span className="inline-flex items-center gap-1">
-                      <Dot colour={fixColours[fix.state]} /> {fixStates[fix.state]}
+                      <Dot colour={fixColours[fix.state]} /> {fixStateLine(fix)}
                     </span>
                   }
                   leading={

@@ -12,6 +12,7 @@ import {
   loadRecords,
   loadThings,
   photoFile,
+  recordNews,
   removePhotoFiles,
 } from './libraryStore'
 import { server } from './photoServer'
@@ -23,6 +24,8 @@ import { mergedThings, thingRow, thingsGeoJson, thingsTable, withPhotos, type Th
 const QUIET_MS = 500
 /** While photos are read, how often the page shows them and keeps their records. */
 const SHOW_MS = 1200
+/** How often an open page asks the server what others changed, such as an answer to a comment. */
+const NEWS_MS = 60_000
 const NOT_KEPT = server
   ? 'The photo server did not keep the last changes. Save the library before you close this tab.'
   : 'This browser could not keep the library. Save it before you close this tab.'
@@ -51,7 +54,10 @@ function told(show: (now: Progress) => void) {
  * A list that is kept in this browser. `now` is the list itself, which a long import and a person's change can both add
  * to; the page shows it at once, or a little later when a change says it can wait.
  */
-function useKeptList<T>(keep: (list: readonly T[]) => Promise<void>, failed: () => void) {
+function useKeptList<T extends { id: string }>(
+  keep: (list: readonly T[]) => Promise<readonly T[] | undefined | void>,
+  failed: () => void,
+) {
   const now = useRef<readonly T[]>(undefined)
   const [shown, setShown] = useState<readonly T[]>()
   const unkept = useRef(false)
@@ -61,7 +67,16 @@ function useKeptList<T>(keep: (list: readonly T[]) => Promise<void>, failed: () 
     window.clearTimeout(keeping.current)
     if (!unkept.current || !now.current) return
     unkept.current = false
-    keep(now.current).catch(failed)
+    const sent = now.current
+    const theirs = (list: readonly T[] | undefined | void) => {
+      if (!list?.length || !now.current) return
+      const as = new Map(list.map((one) => [one.id, one]))
+      const was = new Set(sent)
+      // One that was changed again meanwhile goes to the server next.
+      now.current = now.current.map((one) => (was.has(one) && as.get(one.id)) || one)
+      setShown(now.current)
+    }
+    keep(sent).then(theirs).catch(failed)
   }, [keep, failed])
   const showNow = useCallback(() => {
     window.clearTimeout(showing.current)
@@ -186,6 +201,36 @@ export function usePhotoLibrary(ground?: GroundHeight) {
       stop.current?.abort()
     }
   }, [loadPhotosList, loadThingsList, show])
+  const { now: photosNow } = photos
+  const adding = !!reading
+  useEffect(() => {
+    if (!server || !ready || adding) return
+    let live = true
+    let asking = false
+    const ask = async () => {
+      if (asking || document.visibilityState !== 'visible') return
+      asking = true
+      try {
+        const before = new Set(photosNow.current?.map(({ id }) => id))
+        const next = await recordNews(() => photosNow.current ?? [])
+        if (!live || !next) return
+        loadPhotosList(next)
+        const more = next.flatMap(({ id }) => (before.has(id) ? [] : [id]))
+        if (more.length) await loadPictures(more, (some) => live && show(some))
+      } catch {
+        // The next time it may answer. A change that is not kept says so itself.
+      } finally {
+        asking = false
+      }
+    }
+    const timer = window.setInterval(ask, NEWS_MS)
+    document.addEventListener('visibilitychange', ask)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', ask)
+    }
+  }, [ready, adding, photosNow, loadPhotosList, show])
 
   /** Holds the new pictures against all that are here. */
   async function copiesOf(

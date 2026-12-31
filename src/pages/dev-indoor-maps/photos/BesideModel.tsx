@@ -646,7 +646,7 @@ export function BesideModel({
       {/* The sidebar has it beside the pane. */}
       {inWindow && marking.open && (
         // One height, so the pictures stay where they are once there is more to write in.
-        <div className="max-h-48 shrink-0 overflow-y-auto border-t pt-2 md:h-36">
+        <div className="max-h-48 shrink-0 overflow-y-auto border-t pt-2 md:h-44">
           <FixForm wide correction={correction} onNote={(note) => onMarking({ open: true, note })} />
         </div>
       )}

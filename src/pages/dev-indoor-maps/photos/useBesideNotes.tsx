@@ -4,7 +4,8 @@ import { NotesToolbar, type NoteTool } from '@/components/notes/NotesToolbar'
 import { PictureNotes } from '@/components/notes/PictureNotes'
 import type { PicturePoint } from '@/components/notes/pictureNoteShapes'
 import { MAP_NOTE_COLORS } from '@/lib/fieldNotes/mapNotes'
-import { MAX_PHOTO_NOTES, MAX_POINTS, shareOf, type PhotoNote, type Share } from './fixes'
+import { MAX_PHOTO_NOTES, MAX_POINTS, shareOf, talkOf, type PhotoNote, type Share } from './fixes'
+import { FixTalk } from './FixTalk'
 import type { Correction } from './useCorrection'
 
 /** Whether the bar is open, and the note whose words are. The page has them, as the sidebar opens both too. */
@@ -16,7 +17,7 @@ export interface Marking {
 const NONE: readonly PhotoNote[] = []
 
 export function useBesideNotes({
-  correction: { fix, change },
+  correction,
   marking,
   onMarking,
   shape,
@@ -35,6 +36,7 @@ export function useBesideNotes({
   /** Where places of what is shown are on the model, and the camera they were found with. */
   spotsOf: (points: readonly Share[]) => Pick<PhotoNote, 'spots' | 'camera'>
 }): { bar: ReactNode; over: (on: 'photo' | 'model') => ReactNode; drawing: boolean } {
+  const { fix, change } = correction
   const [tool, setTool] = useState<NoteTool>(null)
   const [color, setColor] = useState<string>(MAP_NOTE_COLORS[0])
   const [arrow, setArrow] = useState(true)
@@ -48,7 +50,9 @@ export function useBesideNotes({
     ? notes.flatMap((note, i) => {
         const points = note.points.map(toSeen)
         // One that is partly behind the one who looks round has no whole shape to draw.
-        return points.every((point) => point !== undefined) ? [{ ...note, points, number: i + 1 }] : []
+        return points.every((point) => point !== undefined)
+          ? [{ ...note, points, number: i + 1, replies: talkOf(fix!, note.id).length }]
+          : []
       })
     : []
   const draw = (on: 'photo' | 'model', kind: PhotoNote['kind'], drawn: PicturePoint[]) => {
@@ -117,6 +121,17 @@ export function useBesideNotes({
         }
         onRemove={(id) => change({ notes: notes.filter((note) => note.id !== id) })}
         onToolDone={() => setTool(null)}
+        under={(note) =>
+          fix && (
+            <FixTalk
+              key={note}
+              talk={talkOf(fix, note)}
+              note={note}
+              correction={correction}
+              asks="Reply to this note"
+            />
+          )
+        }
       />
     ),
   }
