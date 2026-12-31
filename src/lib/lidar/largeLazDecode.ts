@@ -4,6 +4,7 @@
  */
 import type { LazPerf } from 'laz-perf'
 import type { LazChunk } from './lazChunkTable'
+import { pointCell, emptyCells, type PointCells } from './pointCells'
 import type { Selection } from './largeLaz'
 import { cropRegionTest } from './cropRegion'
 
@@ -14,7 +15,7 @@ export interface DecodeBatch {
   scale: [number, number, number]
   offset: [number, number, number]
   chunks: LazChunk[]
-  selection: Selection
+  selection: Selection | PointCells
 }
 
 /** WASM buffers reused across batches: one chunk's compressed bytes and one decoded point. */
@@ -34,7 +35,13 @@ export async function decodeBatch(
   const { selection, scale, offset, length } = batch
   const expected = batch.chunks.reduce((n, c) => n + c.points, 0)
   const room = selection.kind === 'overview' ? Math.ceil(expected / selection.stride) + batch.chunks.length : expected
-  let records = new Uint8Array(Math.max(1, Math.min(room, 4_000_000)) * length)
+  const grid = selection.kind === 'coverage' ? selection : null
+  const cells = grid && emptyCells(grid)
+  const mark = (x: number, y: number) => {
+    const i = pointCell(grid!, x * scale[0] + offset[0], y * scale[1] + offset[1])
+    if (i >= 0) cells![i >> 3] |= 1 << (i & 7)
+  }
+  let records = cells ?? new Uint8Array(Math.max(1, Math.min(room, 4_000_000)) * length)
   let count = 0
   const keep = (bytes: Uint8Array, at: number) => {
     if ((count + 1) * length > records.byteLength) {
@@ -65,6 +72,10 @@ export async function decodeBatch(
       if (batch.compressed) throw Error('A LAZ decoder is needed for this file.')
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
       for (let i = 0, p = 0; i < chunk.points; i++, p += length) {
+        if (cells) {
+          mark(view.getInt32(p, true), view.getInt32(p + 4, true))
+          continue
+        }
         if (ib) {
           const x = view.getInt32(p, true),
             y = view.getInt32(p + 4, true)
@@ -97,6 +108,10 @@ export async function decodeBatch(
           heap = module.HEAPU8
           ints = new Int32Array(heap.buffer)
         }
+        if (cells) {
+          mark(ints[slot], ints[slot + 1])
+          continue
+        }
         if (ib) {
           const x = ints[slot],
             y = ints[slot + 1]
@@ -108,5 +123,6 @@ export async function decodeBatch(
       decoder.delete()
     }
   }
+  if (cells) return { records: cells, count: expected, read: expected }
   return { records: records.slice(0, count * length), count, read: expected }
 }

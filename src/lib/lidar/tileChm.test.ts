@@ -115,6 +115,29 @@ describe('tileChm', () => {
     expect(stats.ground).toBe(37)
   })
 
+  it('retains all own ground during the edge scan, or drops the entire cache when full', async () => {
+    const { plan, read } = plainPlan([
+      ...sloped(),
+      { x: 1000, y: 2000, z: -0.01, cls: 9 },
+      { x: 1010, y: 2000, z: 0, cls: 2, withheld: true },
+      { x: 1010, y: 2000, z: 0, cls: 7 },
+      { x: 1004.2, y: 2004.5, z: ground(1004.2, 2004.5) + 30, cls: 5 },
+    ])
+    const scan = (bytes: number) =>
+      groundNear(null, plan, read, [[1009, 2000, 1010, 2010]], undefined, undefined, bytes)
+    const full = await scan(37 * 12)
+    const overflow = await scan(37 * 12 - 1)
+    expect(full.z.length).toBe(6)
+    expect(full.ownGround?.[0].length).toBe(37 * 3)
+    expect(full.ownGround?.[0].at(-1)).toBe(-1)
+    expect(overflow.ownGround).toBeUndefined()
+    expect(overflow.xy).toEqual(full.xy)
+    expect(overflow.z).toEqual(full.z)
+    const input = { module: null, plan, read, now: () => 0, extraGround: [{ xy: full.xy, z: full.z }] }
+    const streamed = await tileChm({ ...input, ownGround: overflow.ownGround })
+    expect(await tileChm({ ...input, ownGround: full.ownGround })).toEqual(streamed)
+  })
+
   it('extrapolates outside the triangulation by inverse distance, else the nearest return', () => {
     const xy = new Float64Array([0, 0, 10, 0, 0, 10, 10, 10])
     const surface = new GroundSurface({ xy, z: new Float64Array([1, 2, 3, 4]), n: 4 }, 0, 0)
@@ -157,12 +180,30 @@ describe('tileChm', () => {
     const module = await createLazPerf()
     const read = async (c: { start: number; bytes: number }) =>
       new Uint8Array(await file.slice(c.start, c.start + c.bytes).arrayBuffer())
-    const { grid, stats } = await tileChm({ module, plan, read })
+    const { grid, stats } = await tileChm({ module, plan, read, now: () => 0 })
     expect(stats.points).toBe(plan.header.points)
     expect(stats.ground).toBeGreaterThan(3)
     const filled = grid.values.filter((v) => v === v)
     expect(filled.length + stats.emptyCells).toBe(grid.width * grid.height)
     expect(Math.min(...filled)).toBeGreaterThanOrEqual(0)
     expect(Math.max(...filled)).toBeLessThanOrEqual(80)
+    let reads = 0
+    const counted = (chunk: { start: number; bytes: number }) => {
+      reads++
+      return read(chunk)
+    }
+    const { ownGround } = await groundNear(
+      module,
+      plan,
+      counted,
+      [[grid.west, grid.north - 1, grid.west + 1, grid.north]],
+      undefined,
+      undefined,
+      plan.header.points * 12,
+    )
+    const cached = await tileChm({ module, plan, read: counted, ownGround, now: () => 0 })
+    expect(reads).toBe(plan.chunks.length * 2)
+    expect(cached.stats).toEqual(stats)
+    expect(new Uint8Array(cached.grid.values.buffer)).toEqual(new Uint8Array(grid.values.buffer))
   })
 })

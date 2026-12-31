@@ -1,3 +1,4 @@
+import type { PointCells } from './pointCells'
 import type { LargeLazPlan, Selection } from './largeLaz'
 import type { LargeLazJob, LargeLazReply } from './largeLaz.worker'
 
@@ -119,12 +120,12 @@ export function thinRecords(records: Uint8Array, count: number, length: number, 
  * them. For outputs larger than memory: a whole BC tile unpacked is 3–5 GB, which LAZ to LAS writes
  * straight to disk. At most `workers × 2` batches are decoded ahead of the one being written, so a
  * slow disk holds the readers back rather than filling memory. `onRecords` may be async; the next
- * batch is handed on only after it settles.
+ * batch is handed on only after it settles. A coverage selection streams a bitmap per batch with the number of returns read.
  */
 export function streamLargeLaz(
   file: File,
   plan: LargeLazPlan,
-  selection: Selection,
+  selection: Selection | PointCells,
   onRecords: (records: Uint8Array, count: number) => void | Promise<void>,
   { signal, onProgress }: { signal?: AbortSignal; onProgress?: (p: LargeLazProgress) => void } = {},
 ): Promise<{ count: number }> {

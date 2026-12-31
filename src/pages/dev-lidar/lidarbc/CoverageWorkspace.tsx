@@ -1,3 +1,8 @@
+import { useAtomValue } from '@effect/atom-react'
+import { shownRead } from '@/lib/state/results'
+import { checkCatalogueArea, type CatalogueArea } from '@/lib/lidar/stacCatalogue'
+import { catalogueSearchAtom } from '../state/catalogue'
+import { noRead } from '../state/reads'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson'
@@ -35,7 +40,7 @@ import { AREA_MAX_PARTS as MAX_BLOCKS, type AreaShape, type TileOutline } from '
 import { downloadOptions, type DataKind } from '@/lib/lidar/lidarBcDownloadPlan'
 import { areaCoverage, tileId, type AreaCoverage, type TileCoverage } from '@/lib/lidar/lidarBcAreaCoverage'
 import { sampleRgba } from '@/lib/lidar/demFileCoverage'
-import { areaChoices, joinedArea, type PickedTile } from '@/lib/lidar/lidarBcSelection'
+import { areaChoices, catalogueSizes, joinedArea, type PickedTile } from '@/lib/lidar/lidarBcSelection'
 import type { Basemap } from '../basemaps'
 import { LidarLayersControl, LidarLayersPane, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
@@ -221,6 +226,23 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
   }, [blocks])
   const areaShape = joined.shape
   const areaState = useLidarBcArea(areaShape)
+  // Only explicit blocks and picks initiate size lookups. Never query on camera movement.
+  const lookup = useMemo(() => {
+    const boxes = [...picked, ...(selected ? [selected] : [])].map((p) => bboxOf(p.tile.geometry))
+    if (areaShape) boxes.push(bboxOf(areaShape))
+    if (!boxes.length) return null
+    const area: CatalogueArea = {
+      bbox: [
+        Math.min(...boxes.map((b) => b[0])),
+        Math.min(...boxes.map((b) => b[1])),
+        Math.max(...boxes.map((b) => b[2])),
+        Math.max(...boxes.map((b) => b[3])),
+      ],
+    }
+    return checkCatalogueArea(area) ? null : area
+  }, [areaShape, picked, selected])
+  const search = shownRead(useAtomValue(lookup ? catalogueSearchAtom({ area: lookup, attempt: 0 }) : noRead))
+  const sizes = useMemo(() => catalogueSizes(search.data), [search.data])
   const measure = useDemMeasure(areaShape)
   const evidence = useTileEvidence(selectedProduct, selected?.tile ?? null)
   const perBlock = useMemo(() => {
@@ -509,10 +531,12 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
                   !!selectedProps.spacing && { label: 'Cell size', value: selectedProps.spacing },
                   !!selectedProps.projection && { label: 'Projection', value: selectedProps.projection },
                   { label: 'Format', value: file.format },
-                  selectedProduct.medianBytes != null && {
-                    label: 'Typical size',
-                    value: `~${formatBytes(selectedProduct.medianBytes)}`,
-                  },
+                  file.url && sizes.has(file.url)
+                    ? { label: 'Catalogue size', value: formatBytes(sizes.get(file.url)!) }
+                    : selectedProduct.medianBytes != null && {
+                        label: 'Typical size',
+                        value: `~${formatBytes(selectedProduct.medianBytes)}`,
+                      },
                 ]}
               />
               {selectedProduct.id !== 'pointcloud' && (
@@ -627,6 +651,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
             />
           )}
           <DownloadStep
+            sizes={sizes}
             ready={!!areaState.coverage}
             kind={kind}
             onKind={setKind}
@@ -642,6 +667,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
           />
           <MeasureStep ready={blocks.length > 0} measure={measure} shown={measureShown} onShown={setMeasureShown} />
           <PickedTiles
+            sizes={sizes}
             picked={picked}
             onRemove={(id) => {
               setPicked((list) => list.filter((p) => p.id !== id))

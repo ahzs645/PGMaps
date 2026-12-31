@@ -16,6 +16,13 @@ describe('histogram', () => {
     expect(histogramPeak(h)).toBe(2)
   })
 
+  it('includes elevations at the published decimal break in the upper bin', () => {
+    const h = histogram([600, 600.0499999, 600.05, 601], { bins: 20 })
+    expect(h.bins[1].from).toBe(600.05)
+    expect(h.bins[0].count).toBe(2)
+    expect(h.bins[1].count).toBe(1)
+  })
+
   it('counts values outside the domain and missing values apart, never in the end bins', () => {
     const h = histogram([-2, 0.1, NaN, Infinity, 3, 0.9], { domain: [0, 1], bins: 2 })
     expect(h.bins.map((bin) => bin.count)).toEqual([1, 1])

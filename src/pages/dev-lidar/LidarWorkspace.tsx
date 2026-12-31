@@ -33,6 +33,7 @@ const CatalogueWorkspace = lazy(() =>
   import('./stacCatalogue/CatalogueWorkspace').then((m) => ({ default: m.CatalogueWorkspace })),
 )
 const TileChmWorkspace = lazy(() => import('./tileChm/TileChmWorkspace').then((m) => ({ default: m.TileChmWorkspace })))
+const TerrainWorkspace = lazy(() => import('./terrain/TerrainWorkspace'))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
 
 /** The transect the map draws, read here alone so the workspace does not re-render for each profile. */
@@ -300,6 +301,18 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         }
       >
         <TileChmWorkspace basemap={basemap} />
+      </Suspense>
+    )
+  else if (tool.id === 'terrain')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening terrain and watersheds…
+          </InlineAlert>
+        }
+      >
+        <TerrainWorkspace basemap={basemap} />
       </Suspense>
     )
   else if (tool.id === 'forsite')

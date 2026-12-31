@@ -5,7 +5,7 @@ import { StepSection } from '@/components/ui/step-section'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { useEffect, useRef, useState } from 'react'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Download, Sprout, FileArchive, FileJson, Grid2x2 } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { Button } from '@/components/ui/button'
@@ -19,9 +19,10 @@ import {
   runRestorationWorker,
   type AnalysisProduct as Product,
   type Progress,
-  type RestorationResult,
+  type AnalysisResult,
 } from '@/features/lidar-restoration'
 import { RestorationMap } from '@/features/lidar-restoration/RestorationMap'
+import { passTerrainFile } from '@/features/lidar-restoration/handoff'
 import { PEM_SOURCE } from '@/features/lidar-restoration/pemStructure'
 import {
   meanHeightPolygons,
@@ -35,7 +36,9 @@ import { LIDAR_BC_SAMPLE_LAZ } from '@/lib/lidar/bcLidarIndex'
 export default function DevLidarRestoration() {
   const [files, setFiles] = useState<File[]>([])
   const [options, setOptions] = useState(DEFAULT_OPTIONS)
-  const [result, setResult] = useState<RestorationResult | null>(null)
+  const [result, setResult] = useState<AnalysisResult | null>(null)
+  const [terrainOnly, setTerrainOnly] = useState(false)
+  const navigate = useNavigate()
   const [product, setProduct] = useState<Product>('vegetation')
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState('')
@@ -56,7 +59,12 @@ export default function DevLidarRestoration() {
     setResult(null)
     setProgress({ stage: 'ground', file: '', done: 0, total: 1 })
     try {
-      const next = await runRestorationWorker(files, options, controller.signal, setProgress)
+      const next = await runRestorationWorker(
+        files,
+        terrainOnly ? { terrainOnly: true, terrainCellM: options.terrainCellM } : options,
+        controller.signal,
+        setProgress,
+      )
       if (!controller.signal.aborted) setResult(next)
     } catch (error) {
       if (!controller.signal.aborted) setError(error instanceof Error ? error.message : String(error))
@@ -67,15 +75,22 @@ export default function DevLidarRestoration() {
       }
     }
   }
-  async function exportResult(kind: 'tif' | 'zip' | 'polygons' | 'manifest') {
+  async function exportResult(kind: 'tif' | 'zip' | 'polygons' | 'manifest' | 'whitebox') {
     if (!result) return
     setError('')
     setExporting(true)
     try {
-      if (kind === 'zip') downloadBlob(await restorationZip(result), 'pgmaps-restoration.zip')
+      if (kind === 'whitebox') {
+        passTerrainFile(new File([rasterGeoTiff(result, 'terrain')], 'terrain.tif', { type: 'image/tiff' }))
+        navigate('/dev/lidar/terrain/?source=restoration')
+      } else if (kind === 'zip')
+        downloadBlob(
+          await restorationZip(result),
+          result.mode === 'terrain' ? 'pgmaps-terrain.zip' : 'pgmaps-restoration.zip',
+        )
       else if (kind === 'tif')
         downloadBlob(new Blob([rasterGeoTiff(result, product)], { type: 'image/tiff' }), `${product}.tif`)
-      else if (kind === 'polygons')
+      else if (kind === 'polygons' && result.mode === 'restoration')
         downloadText(JSON.stringify(meanHeightPolygons(result)), 'mean-height-cells.geojson', 'application/geo+json')
       else
         downloadText(
@@ -97,6 +112,7 @@ export default function DevLidarRestoration() {
     if (!tiles.length) setError('No .las or .laz files there.')
   }
   const busy = Boolean(progress)
+  const terrain = result?.rasters.terrain
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
@@ -124,9 +140,25 @@ export default function DevLidarRestoration() {
         summary="Class 2 ground required; horizontal and vertical coordinates in metres."
         contentClassName="px-3 pb-3"
       >
-        <p className="mb-2 text-xs text-muted-foreground">
-          LAS / LAZ tiles, up to 768 MiB and 150 million returns per run. Adjacent tiles must share a CRS and have no
-          overlapping bounds.
+        <SelectField
+          label="Analysis"
+          value={terrainOnly ? 'terrain' : 'restoration'}
+          disabled={busy || exporting}
+          onChange={(e) => {
+            const terrain = e.target.value === 'terrain'
+            setTerrainOnly(terrain)
+            setProduct(terrain ? 'terrain' : 'vegetation')
+            invalidate()
+          }}
+        >
+          <option value="restoration">Restoration metrics · two passes</option>
+          <option value="terrain">Terrain and slope only · one pass</option>
+        </SelectField>
+        <p className="my-2 text-xs text-muted-foreground">
+          {terrainOnly
+            ? 'Stream LAS or chunked LAZ, up to 400 million returns and 12 million grid cells. Skips vegetation analysis.'
+            : 'Up to 768 MiB and 150 million returns per run.'}{' '}
+          Use adjacent tiles in the same CRS. Small overlaps in projected tile bounds are allowed.
         </p>
         <FileDropField
           label="LAS / LAZ tiles"
@@ -166,26 +198,28 @@ export default function DevLidarRestoration() {
               ['meanCellM', 'Mean-height cell'],
               ['structureCellM', 'PEM-style structural cell'],
             ] as const
-          ).map(([key, label]) => (
-            <NumberField
-              key={key}
-              label={label}
-              unit="m"
-              value={options[key]}
-              min={0.5}
-              max={100}
-              step={0.5}
-              disabled={busy || exporting}
-              onValueChange={(v) => {
-                setOptions((old) => ({ ...old, [key]: v }))
-                invalidate()
-              }}
-            />
-          ))}
+          )
+            .filter(([key]) => !terrainOnly || key === 'terrainCellM')
+            .map(([key, label]) => (
+              <NumberField
+                key={key}
+                label={label}
+                unit="m"
+                value={options[key]}
+                min={0.5}
+                max={100}
+                step={0.5}
+                disabled={busy || exporting}
+                onValueChange={(v) => {
+                  setOptions((old) => ({ ...old, [key]: v }))
+                  invalidate()
+                }}
+              />
+            ))}
         </div>
         <div className="mt-4 flex gap-2">
           <Button disabled={!files.length || busy || exporting} onClick={() => void run()}>
-            Run restoration metrics
+            {terrainOnly ? 'Build terrain and slope' : 'Run restoration metrics'}
           </Button>
           {busy && (
             <Button
@@ -208,10 +242,19 @@ export default function DevLidarRestoration() {
                 : progress.stage === 'terrain'
                   ? 'Building ground grid'
                   : 'Counting normalized returns'}{' '}
-              · {Math.round((100 * progress.done) / progress.total)}%
+              · {Math.floor((100 * progress.done) / progress.total)}% of {terrainOnly ? 'one pass' : 'both passes'}
             </p>
-            <progress className="w-full" value={progress.done} max={progress.total} />
-            <p className="break-all text-xs">{progress.file}</p>
+            <progress
+              className="w-full"
+              aria-label={terrainOnly ? 'Ground scan progress' : 'Returns read across both passes'}
+              value={progress.done}
+              max={progress.total}
+            />
+            {progress.fileNumber && (
+              <p className="break-all text-xs">
+                File {progress.fileNumber} of {files.length} · {progress.file}
+              </p>
+            )}
           </div>
         )}
         {error && (
@@ -234,29 +277,49 @@ export default function DevLidarRestoration() {
               value={product}
               onChange={(e) => setProduct(e.target.value as Product)}
             >
-              {(Object.entries(PRODUCTS) as Array<[Product, (typeof PRODUCTS)[Product]]>).map(([id, p]) => (
-                <option key={id} value={id}>
-                  {p.label} ({p.unit})
-                </option>
-              ))}
+              {(Object.entries(PRODUCTS) as Array<[Product, (typeof PRODUCTS)[Product]]>)
+                .filter(([id]) => id in result.rasters)
+                .map(([id, p]) => (
+                  <option key={id} value={id}>
+                    {p.label} ({p.unit})
+                  </option>
+                ))}
             </SelectField>
             <p className="mt-2 text-xs text-muted-foreground">{PRODUCTS[product].description}</p>
             <dl className="mt-3 space-y-1 text-xs" aria-label="Run summary">
+              <div>
+                {(result.timingsMs.total / 1000).toFixed(1)} s in worker ·{' '}
+                {result.mode === 'terrain' ? 'one pass' : 'two passes'}
+              </div>
               <div>
                 Read: <strong data-testid="returns-read">{result.counts.read.toLocaleString(DEFAULT_LOCALE)}</strong>{' '}
                 returns
               </div>
               <div>Excluded noise / withheld: {result.counts.excluded.toLocaleString(DEFAULT_LOCALE)}</div>
               <div>Ground returns: {result.counts.ground.toLocaleString(DEFAULT_LOCALE)}</div>
-              <div>
-                Terrain support: {((100 * result.counts.normalized) / (result.counts.accepted || 1)).toFixed(2)}% of
-                accepted returns
-              </div>
+              {result.mode === 'terrain' ? (
+                <div>
+                  Grid cells with measured ground{' '}
+                  {((100 * result.counts.observed) / result.rasters.terrain.values.length).toFixed(2)}% ·{' '}
+                  {result.counts.filled.toLocaleString(DEFAULT_LOCALE)} filled
+                </div>
+              ) : (
+                <div>
+                  Terrain support: {((100 * result.counts.normalized) / (result.counts.accepted || 1)).toFixed(2)}% of
+                  accepted returns
+                </div>
+              )}
               <div>
                 EPSG:{result.epsg} · vertical: {result.verticalEpsg ? `EPSG:${result.verticalEpsg}` : 'not declared'}
               </div>
             </dl>
-            {result.counts.normalized < result.counts.accepted && (
+            {result.mode === 'terrain' &&
+              result.counts.observed + result.counts.filled < result.rasters.terrain.values.length && (
+                <InlineAlert tone="warning">
+                  Ground coverage has gaps. Check the margins and upstream area before drawing a watershed.
+                </InlineAlert>
+              )}
+            {result.mode === 'restoration' && result.counts.normalized < result.counts.accepted && (
               <div className="mt-3">
                 <InlineAlert tone="warning">
                   Some returns have no usable ground beneath them. Incomplete vegetation cells remain NoData; inspect
@@ -272,6 +335,23 @@ export default function DevLidarRestoration() {
             status="todo"
             contentClassName="px-3 pb-3"
           >
+            {terrain &&
+              (terrain.cellM <= 5 ? (
+                <div className="mb-3">
+                  <Button variant="outline" disabled={exporting} onClick={() => void exportResult('whitebox')}>
+                    Open DEM in Terrain &amp; watersheds
+                  </Button>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Opens Whitebox with the ground grid. Export any other layers before leaving this page.{' '}
+                    {(terrain.values.length > 4_194_304 || Math.max(terrain.width, terrain.height) > 8192) &&
+                      'Crop the DEM there or use a larger cell here to include the whole area.'}
+                  </p>
+                </div>
+              ) : (
+                <p className="mb-3 text-xs text-muted-foreground">
+                  For Whitebox drainage, choose ground cells of 5 m or finer.
+                </p>
+              ))}
             <ResponsiveToolbar
               label="GIS exports"
               moreLabel="More GIS exports"
@@ -294,15 +374,19 @@ export default function DevLidarRestoration() {
                   disabled: exporting,
                   onSelect: () => void exportResult('zip'),
                 },
-                {
-                  id: 'polygons',
-                  label: 'Mean-height cells GeoJSON',
-                  icon: Grid2x2,
-                  iconOrder: 2,
-                  menuOrder: 6,
-                  disabled: exporting,
-                  onSelect: () => void exportResult('polygons'),
-                },
+                ...(result.mode === 'restoration'
+                  ? [
+                      {
+                        id: 'polygons',
+                        label: 'Mean-height cells GeoJSON',
+                        icon: Grid2x2,
+                        iconOrder: 2,
+                        menuOrder: 6,
+                        disabled: exporting,
+                        onSelect: () => void exportResult('polygons'),
+                      },
+                    ]
+                  : []),
                 {
                   id: 'manifest',
                   label: 'Run manifest',
@@ -319,7 +403,9 @@ export default function DevLidarRestoration() {
               <Link to="/dev/forestry/road-design" className="underline">
                 Road design
               </Link>{' '}
-              to use it as terrain. Mean-height polygons are individual cell footprints, capped at 50,000 cells.
+              to use it as terrain.{' '}
+              {result.mode === 'restoration' &&
+                'Mean-height polygons are individual cell footprints, capped at 50,000 cells.'}
             </p>
             {exporting && (
               <p role="status" className="mt-2 text-xs">
@@ -334,29 +420,39 @@ export default function DevLidarRestoration() {
           Screening approximation: the ground grid uses cell means and limited gap filling. SCRIP uses a ground TIN in
           R; these slope and height results are not an exact reproduction.
         </InlineAlert>
-        <p className="mt-3 text-xs text-muted-foreground">
-          Every accepted return is counted, without thinning. Noise (classes 7/18) and withheld returns are excluded.
-          Understory is &gt;0.5–2 m; midstory &gt;2–10 m; overstory &gt;10 m. Their denominator is all accepted returns
-          with ground support. Buildings can contribute elevated returns. These are return metrics, not biomass or
-          verified restoration priorities.
-        </p>
-        <p className="mt-3 text-xs text-muted-foreground">
-          No-return cells stay missing; observed zero ground density stays zero. Boundary densities use full cell area.
-          No vertical datum conversion is performed. The map image is a preview; exported grids preserve exact source
-          coordinates.
-        </p>
-        <a href={SCRIP_SOURCE} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs underline">
-          BC Government SCRIP source · Apache 2.0
-        </a>
-        <p className="mt-3 text-xs text-muted-foreground">
-          PEM-style summaries use non-ground returns at or below 100 m, with height moments strictly above 2 m. Sample
-          deviation uses n − 1; RMS is the square root of mean squared height. First-return canopy cover has a
-          first-return denominator. The separate coefficient of variation is an additional browser metric. Percentile
-          CHMs and exact LAStools parity are not implemented.
-        </p>
-        <a href={PEM_SOURCE} target="_blank" rel="noreferrer" className="mt-2 block text-xs underline">
-          PEMlidr method reference
-        </a>
+        {terrainOnly ? (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Ground elevation uses class 2 returns in metres. Withheld returns are excluded. Up to three local passes
+            fill small gaps. Slope is percent rise on the 3 × 3 ground neighbourhood. Whitebox reports slope in degrees.
+            Inspect gaps and upstream coverage before interpreting flow. No vertical datum conversion is performed.
+          </p>
+        ) : (
+          <>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Every accepted return is counted, without thinning. Noise (classes 7/18) and withheld returns are
+              excluded. Understory is &gt;0.5–2 m; midstory &gt;2–10 m; overstory &gt;10 m. Their denominator is all
+              accepted returns with ground support. Buildings can contribute elevated returns. These are return metrics,
+              not biomass or verified restoration priorities.
+            </p>
+            <p className="mt-3 text-xs text-muted-foreground">
+              No-return cells stay missing; observed zero ground density stays zero. Boundary densities use full cell
+              area. No vertical datum conversion is performed. The map image is a preview; exported grids preserve exact
+              source coordinates.
+            </p>
+            <a href={SCRIP_SOURCE} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs underline">
+              BC Government SCRIP source · Apache 2.0
+            </a>
+            <p className="mt-3 text-xs text-muted-foreground">
+              PEM-style summaries use non-ground returns at or below 100 m, with height moments strictly above 2 m.
+              Sample deviation uses n − 1; RMS is the square root of mean squared height. First-return canopy cover has
+              a first-return denominator. The separate coefficient of variation is an additional browser metric.
+              Percentile CHMs and exact LAStools parity are not implemented.
+            </p>
+            <a href={PEM_SOURCE} target="_blank" rel="noreferrer" className="mt-2 block text-xs underline">
+              PEMlidr method reference
+            </a>
+          </>
+        )}
       </SidebarSection>
     </MapSidebarShell>
   )
@@ -364,7 +460,9 @@ export default function DevLidarRestoration() {
     <MapSectionLayout
       sidebar={sidebar}
       mobilePeekTitle="LiDAR road restoration"
-      mobilePeekSubtitle={result ? 'Restoration metrics ready' : 'Choose local LAS / LAZ files'}
+      mobilePeekSubtitle={
+        result ? (terrainOnly ? 'Terrain ready' : 'Restoration metrics ready') : 'Choose local LAS / LAZ files'
+      }
       mobileInitialSheetState="half"
     >
       <RestorationMap result={result} product={product} />

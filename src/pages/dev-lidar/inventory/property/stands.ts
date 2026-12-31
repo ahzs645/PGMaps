@@ -21,6 +21,21 @@ function edges(s: Shape) {
       }
   return keys
 }
+/** Adjacent clipped hexagons compute the same boundary intersection independently.
+ * A difference of one floating-point step can leave an open ring in the sweep.
+ * Use the hex grid's micrometre precision just for the dissolve. */
+function standShape(cells: Unit[]): Shape {
+  if (cells.length === 1) return cells[0].shape
+  const parts = cells.flatMap((c) =>
+    c.shape.map((p) => p.map((r) => r.map(([x, y]): XY => [+x.toFixed(6), +y.toFixed(6)]))),
+  )
+  const joined = clip.union(parts)
+  const expected = cells.reduce((sum, cell) => sum + area(cell.shape), 0)
+  if (Math.abs(area(joined) - expected) > 0.01)
+    throw Error('Stand area disagrees with its inventory cells. Check the boundary.')
+  return joined
+}
+
 // Area-weighted Ward merges with a shared edge, never just a point. Disconnected fragments remain separate.
 export function cluster<T extends Unit>(units: T[], min: number, max: number) {
   const species = Array.from(new Set(units.flatMap((c) => Object.keys(c.mix))))
@@ -85,6 +100,6 @@ export function cluster<T extends Unit>(units: T[], min: number, max: number) {
     .map(({ cells }, i) => {
       const id = 'S' + String(i + 1).padStart(3, '0')
       for (const c of cells) c.stand = id
-      return { id, cells, shape: clip.union(cells[0].shape, ...cells.slice(1).map((c) => c.shape)) }
+      return { id, cells, shape: standShape(cells) }
     })
 }

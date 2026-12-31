@@ -1,6 +1,8 @@
 import type { LazPerf } from 'laz-perf'
 import { readPointCloudHeader, type PointCloudHeader } from '@/lib/lidar/lasHeader'
 import { openPointReader } from './reader'
+import { planLargeLaz } from '@/lib/lidar/largeLaz'
+import { eachPoint } from '@/lib/lidar/tileChm'
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { pemStructureAccumulator } from './pemStructure'
 import {
@@ -11,6 +13,12 @@ import {
   slopeRaster,
   MAX_INPUT_BYTES,
   MAX_SOURCE_POINTS,
+  MAX_TERRAIN_CELLS,
+  type AnalysisOptions,
+  type AnalysisResult,
+  type ReturnPoint,
+  type TerrainOptions,
+  type TerrainResult,
   type RestorationOptions,
   type RestorationResult,
 } from './model'
@@ -18,7 +26,14 @@ import {
 export interface PointFile extends Blob {
   name: string
 }
-export type Progress = { stage: 'ground' | 'terrain' | 'metrics'; file: string; done: number; total: number }
+/** Return reads across all requested passes, weighted by each file's point count. */
+export type Progress = {
+  stage: 'ground' | 'terrain' | 'metrics'
+  file: string
+  fileNumber?: number
+  done: number
+  total: number
+}
 const MAX_TILE_BOUNDS_OVERLAP = 0.1
 /** Overlapping bounding-box area as a share of the smaller tile's box. */
 export function boundsOverlapShare(
@@ -34,14 +49,36 @@ export function boundsOverlapShare(
 }
 export { isMetricCrs }
 
-export async function runRestoration(
+type LazFactory = () => Promise<LazPerf>
+type Reporter = (p: Progress) => void
+
+export function runRestoration(
+  files: PointFile[],
+  options: TerrainOptions,
+  createLaz: LazFactory,
+  onProgress?: Reporter,
+): Promise<TerrainResult>
+export function runRestoration(
   files: PointFile[],
   options: RestorationOptions,
-  createLaz: () => Promise<LazPerf>,
-  onProgress?: (p: Progress) => void,
-): Promise<RestorationResult> {
+  createLaz: LazFactory,
+  onProgress?: Reporter,
+): Promise<RestorationResult>
+export function runRestoration(
+  files: PointFile[],
+  options: AnalysisOptions,
+  createLaz: LazFactory,
+  onProgress?: Reporter,
+): Promise<AnalysisResult>
+export async function runRestoration(
+  files: PointFile[],
+  options: AnalysisOptions,
+  createLaz: LazFactory,
+  onProgress?: Reporter,
+): Promise<AnalysisResult> {
+  const start = performance.now()
   if (!files.length) throw Error('Choose at least one LAS or LAZ file.')
-  if (files.reduce((n, f) => n + f.size, 0) > MAX_INPUT_BYTES)
+  if (!options.terrainOnly && files.reduce((n, f) => n + f.size, 0) > MAX_INPUT_BYTES)
     throw Error('Inputs exceed 768 MiB. Crop the clouds or process fewer tiles at once.')
   // Read public header + ordinary VLRs without bringing a full file onto the page.
   const headers: PointCloudHeader[] = []
@@ -86,7 +123,10 @@ export async function runRestoration(
       throw Error('Tile bounds overlap. Clip overlaps in GIS first so return densities are not double-counted.')
     headers.push(h)
   }
-  if (headers.reduce((n, h) => n + h.points, 0) > MAX_SOURCE_POINTS)
+  const points = headers.reduce((n, h) => n + h.points, 0)
+  if (options.terrainOnly && points > 400_000_000)
+    throw Error('Terrain inputs exceed 400 million returns. Process fewer tiles at once.')
+  if (!options.terrainOnly && points > MAX_SOURCE_POINTS)
     throw Error('Inputs exceed 150 million returns. Process fewer tiles at once.')
   const bounds: [number, number, number, number] = [
     Math.min(...headers.map((h) => h.min[0])),
@@ -94,40 +134,112 @@ export async function runRestoration(
     Math.max(...headers.map((h) => h.max[0])),
     Math.max(...headers.map((h) => h.max[1])),
   ]
-  const terrainGrid = makeGrid(bounds, options.terrainCellM),
-    densityGrid = makeGrid(bounds, options.densityCellM),
-    meanGrid = makeGrid(bounds, options.meanCellM),
-    structureGrid = makeGrid(bounds, options.structureCellM)
+  const terrainGrid = makeGrid(bounds, options.terrainCellM, options.terrainOnly ? MAX_TERRAIN_CELLS : undefined)
+  const products = options.terrainOnly
+    ? { mode: 'terrain' as const, options }
+    : {
+        mode: 'restoration' as const,
+        options,
+        density: makeGrid(bounds, options.densityCellM),
+        mean: makeGrid(bounds, options.meanCellM),
+        structure: makeGrid(bounds, options.structureCellM),
+      }
+  const details = {
+    epsg: headers[0].epsg!,
+    verticalEpsg: headers[0].verticalEpsg,
+    sources: files.map((f, i) => ({ name: f.name, bytes: f.size, points: headers[i].points })),
+  }
   const ground = groundAccumulator(terrainGrid)
+  const total = options.terrainOnly ? points : 2 * points
+  let scanned = 0
   async function scan(
     stage: 'ground' | 'metrics',
     visit: Parameters<Awaited<ReturnType<typeof openPointReader>>['scan']>[0],
   ) {
-    for (const file of files) {
-      onProgress?.({ stage, file: file.name, done: 0, total: 1 })
+    for (const [index, file] of files.entries()) {
+      const report = (done: number) =>
+        onProgress?.({ stage, file: file.name, fileNumber: index + 1, done: scanned + done, total })
+      report(0)
+      if (options.terrainOnly) {
+        const h = headers[index]
+        const plan = await planLargeLaz(file, { epsg: h.epsg, crsRecords: [] })
+        const p: ReturnPoint = { x: 0, y: 0, z: 0, classification: 0, first: false, withheld: false }
+        let last = 0
+        await eachPoint(
+          h.compressed ? await createLaz() : null,
+          plan,
+          async ({ start, bytes }) => {
+            if (bytes > 64 * 1024 * 1024) throw Error('A point chunk exceeds 64 MiB. Rechunk the file in GIS.')
+            return new Uint8Array(await file.slice(start, start + bytes).arrayBuffer())
+          },
+          (x, y, z, cls, withheld) => {
+            p.x = x * h.scale[0] + h.offset[0]
+            p.y = y * h.scale[1] + h.offset[1]
+            p.z = z * h.scale[2] + h.offset[2]
+            p.classification = cls
+            p.withheld = withheld
+            visit(p)
+          },
+          (done) => {
+            if (done - last >= 250_000 || done === h.points) {
+              report(done)
+              last = done
+            }
+          },
+        )
+        scanned += h.points
+        continue
+      }
       const reader = await openPointReader(new Uint8Array(await file.arrayBuffer()), createLaz)
       try {
-        reader.scan(visit, (done, total) => onProgress?.({ stage, file: file.name, done, total }))
+        reader.scan(visit, (done) => {
+          if (done > 0) report(done)
+        })
+        scanned += headers[index].points
       } finally {
         reader.dispose()
       }
     }
   }
-  await scan('ground', ground.add)
-  onProgress?.({ stage: 'terrain', file: '', done: 0, total: 1 })
-  const { terrain, filled } = ground.finish()
-  const metrics = metricsAccumulator(terrain, densityGrid, meanGrid)
-  const structure = pemStructureAccumulator(structureGrid)
+  let excluded = 0
+  await scan(
+    'ground',
+    options.terrainOnly
+      ? (point) => {
+          if (!accepted(point)) excluded++
+          else if (point.classification === 2) ground.add(point)
+        }
+      : ground.add,
+  )
+  const read = performance.now()
+  onProgress?.({ stage: 'terrain', file: '', done: scanned, total })
+  const { terrain, filled, observed, ground: groundCount } = ground.finish()
+  const slope = slopeRaster(terrain)
+  const gridded = performance.now()
+  const times = { ground: read - start, terrain: gridded - read }
+  if (products.mode === 'terrain')
+    return {
+      ...details,
+      mode: 'terrain',
+      options: products.options,
+      counts: { read: points, accepted: points - excluded, excluded, ground: groundCount, filled, observed },
+      rasters: { terrain, slope },
+      timingsMs: { ...times, total: gridded - start },
+    }
+  const metrics = metricsAccumulator(terrain, products.density, products.mean)
+  const structure = pemStructureAccumulator(products.structure)
   await scan('metrics', (point) => {
     const height = metrics.add(point)
     if (accepted(point)) structure.add(point.x, point.y, height, point.classification, point.first)
   })
+  const rasters = { terrain, slope, ...metrics.finish(), ...structure.finish() }
+  const end = performance.now()
   return {
-    epsg: headers[0].epsg!,
-    verticalEpsg: headers[0].verticalEpsg,
-    options,
-    sources: files.map((f, i) => ({ name: f.name, bytes: f.size, points: headers[i].points })),
+    ...details,
+    mode: 'restoration',
+    options: products.options,
     counts: { ...metrics.counts, filled },
-    rasters: { terrain, slope: slopeRaster(terrain), ...metrics.finish(), ...structure.finish() },
+    rasters,
+    timingsMs: { ...times, metrics: end - gridded, total: end - start },
   }
 }

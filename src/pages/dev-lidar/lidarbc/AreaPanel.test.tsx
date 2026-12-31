@@ -39,9 +39,10 @@ const tif: FileMeasure = { ...las, name: 'terrain.tif' }
 describe('downloaded LidarBC coverage labels', () => {
   it('reports a zero-return estimate without claiming that an overlapping LAZ is empty', () => {
     const html = render([{ ...las, name: 'tile.laz' }], 0)
-    expect(html).toContain('No sampled returns in the selected area')
-    expect(html).toContain('No sampled returns does not mean the file is empty.')
+    expect(html).toContain('No returns at the sampled locations')
+    expect(html).toContain('Gaps between samples can be missed.')
     expect(html).toContain('Estimated return coverage')
+    expect(html).toMatch(/>Pick GeoTIFFs, LAZ or LAS…<\/button>/)
     expect(html).not.toContain('Empty in file')
     expect(html).not.toContain('Elevations')
   })
@@ -56,7 +57,7 @@ describe('downloaded LidarBC coverage labels', () => {
   it('distinguishes the combined summary from each source and keeps the raster-only label', () => {
     const mixed = render([las, { ...tif, elevationShare: 0.4 }], 0.4)
     expect(mixed).toContain('Elevation or return coverage')
-    expect(mixed).toContain('No sampled returns in the selected area')
+    expect(mixed).toContain('No returns at the sampled locations')
     expect(mixed).toContain('40% elevation coverage')
     const raster = render([tif], 0)
     expect(raster).toContain('No elevations here')

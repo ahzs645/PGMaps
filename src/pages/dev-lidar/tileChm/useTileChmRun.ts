@@ -2,6 +2,7 @@ import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import * as Option from 'effect/Option'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { estimateTileRun } from '@/lib/lidar/tileChmTime'
 import { useRasterFormatChoice } from '@/components/ui/raster-format-field'
 import { neighboursOf, type FolderTile } from '@/lib/lidar/tileChmFolder'
 import { useOwnedRun } from '@/lib/state/web/hooks'
@@ -18,6 +19,7 @@ import type { ChmFolder } from './chmFolderAccess'
 
 export {
   defaultWorkers,
+  finishedSurveys,
   gridCorners,
   MAX_WORKERS,
   phaseLabel,
@@ -41,6 +43,7 @@ export function useTileChmRun() {
   const [workerCount, setWorkerCount] = useState(defaultWorkers)
   const [matchEdges, setMatchEdges] = useState(true)
   const [formatId, setFormatId] = useRasterFormatChoice('lidar-chm', 'height')
+  const [estimate, setEstimate] = useState<ReturnType<typeof estimateTileRun> | null>(null)
   const [started, setStarted] = useState<number | null>(null)
   const scanning = AsyncResult.isWaiting(scan)
   const running = AsyncResult.isWaiting(run)
@@ -61,17 +64,22 @@ export function useTileChmRun() {
 
   const open = useCallback(
     (next: ChmFolder) => {
+      setStarted(null)
       runTiles(Atom.Reset)
       openFolder({ folder: next, matchEdges })
     },
     [runTiles, openFolder, matchEdges],
   )
 
-  const start = useCallback(() => {
-    if (!folder || running) return
-    setStarted(Date.now())
-    runTiles({ folder, tiles, states: registry.get(tileChmStatesAtom), matchEdges, workerCount, formatId })
-  }, [folder, running, tiles, registry, matchEdges, workerCount, formatId, runTiles])
+  const start = useCallback(
+    (plan: ReturnType<typeof estimateTileRun>) => {
+      if (!folder || running) return
+      setEstimate(plan)
+      setStarted(Date.now())
+      runTiles({ folder, tiles, states: registry.get(tileChmStatesAtom), matchEdges, workerCount, formatId })
+    },
+    [folder, running, tiles, registry, matchEdges, workerCount, formatId, runTiles],
+  )
 
   const stop = useCallback(() => {
     runTiles(Atom.Reset)
@@ -92,12 +100,19 @@ export function useTileChmRun() {
     scanning,
     running,
     started,
+    estimate,
     counts,
     runError: failureOf(run) ?? failureOf(scan),
     workerCount,
     setWorkerCount,
     matchEdges,
-    setMatchEdges,
+    setMatchEdges: (value: boolean) => {
+      setMatchEdges(value)
+      if (folder && counts.done) {
+        setStarted(null)
+        openFolder({ folder, matchEdges: value })
+      }
+    },
     formatId,
     setFormatId,
     neighbourNames,

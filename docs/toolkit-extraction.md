@@ -31,6 +31,12 @@ policy and boundary convention. Legend rendering preserves unequal numeric
 intervals. Donut drawing is independent of map clustering. Raster decoding/grid
 classification preserves source evidence and uncertain/no-data cells.
 
+The toolkit's `/analysis/whitebox` owns the terrain and drainage command sequences,
+Whitebox D8 conversion and stream threshold counts. PGMaps supplies the browser
+worker, Whitebox WASM, file formats, coverage and outlet checks, threshold presets
+and map controls. The host uses the existing GraphKit histogram, profile and
+figure interfaces. See [Terrain & watersheds](lidar-terrain.md).
+
 Project scene/layer contracts, native editorial types and validation, reusable
 story components, diagrams and presentation CSS are package-owned. Runtime
 catalog registration and native/imported story orchestration stay in PG Maps.
