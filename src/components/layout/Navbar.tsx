@@ -136,6 +136,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/cloudburst': 'Cloudburst',
   '/dev/relief-lens': 'Relief lens',
   '/dev/viewshed': 'Viewshed',
+  '/dev/drone': 'Drone forecast',
   '/dev/voyage': 'Voyage replay',
   '/dev/illustrated-map': 'Illustrated map',
   '/dev/poster': 'City poster',

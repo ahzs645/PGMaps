@@ -105,6 +105,7 @@ const spaRoutes = [
   'dev/sentinel',
   'dev/sentinel-lab',
   'dev/relief-lens',
+  'dev/drone',
   'dev/viewshed',
   'dev/viewshed/terrain',
   'dev/access',
