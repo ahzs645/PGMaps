@@ -4,7 +4,18 @@ import { mapDestination } from '@/components/map/mini-apps/mapPresentation'
 import { findMaps, type MapAppId } from '@/lib/mapApps/catalogue'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Search, ShieldAlert, MapPin, Database, LayoutGrid, PackageOpen, Handshake, Route } from 'lucide-react'
+import {
+  Search,
+  ShieldAlert,
+  MapPin,
+  Database,
+  LayoutGrid,
+  PackageOpen,
+  Handshake,
+  Route,
+  Trees,
+  BookOpen,
+} from 'lucide-react'
 import { fetchJson } from '@/lib/fetchJson'
 import { requestMapSearch } from '@/lib/mapSearch'
 import { CANUE_V2_CATALOG_URL, type CanueV2Catalog } from '@/maps/pgdata/canueV2'
@@ -74,6 +85,24 @@ function staticSearchIndex(): SearchItem[] {
 
   // Browser collection pages sit alongside the shared, individually addressable maps.
   const sections: SearchItem[] = [
+    {
+      id: 'nav-reports',
+      label: 'Research reports',
+      sublabel: 'Browse studies, view charts and download observations',
+      section: 'Reports',
+      sectionPath: '/dev/reports',
+      icon: BookOpen,
+      iconColor: 'text-teal-600',
+    },
+    {
+      id: 'nav-tree-turnover',
+      label: 'BC tree turnover report',
+      sublabel: 'Forest mortality, recruitment and climate in British Columbia',
+      section: 'Reports',
+      sectionPath: '/dev/reports/tree-turnover',
+      icon: Trees,
+      iconColor: 'text-teal-600',
+    },
     {
       id: 'nav-mini-maps',
       label: 'Mini maps',
