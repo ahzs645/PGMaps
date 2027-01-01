@@ -8,7 +8,7 @@ test.use({
   hasTouch: true,
   launchOptions: {
     executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'],
   },
 })
 test.setTimeout(120_000)

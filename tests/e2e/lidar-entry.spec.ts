@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { restorationLas } from '../fixtures/restoration'
-import { choose, expectSelected } from './styled-select'
+import { expectSelected } from './styled-select'
 
 test.use({
   serviceWorkers: 'block',
@@ -151,7 +151,13 @@ test('a keyboard-only local open skips example downloads and returns focus to th
   await expect(plot(page)).toBeFocused()
   await expect(stage(page)).toBeVisible()
   await expect(page).toHaveURL(path)
-  await choose(plot(page), 'potree')
+  // Adding the local plot makes this a searchable menu. Its input unmounts
+  // when the picker opens, so Cancel must return focus to the plot trigger.
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('combobox', { name: 'Search Forest plot' })).toBeFocused()
+  await page.keyboard.type('potree')
+  await expect(page.getByRole('option', { name: /Open Potree 2/ })).toBeVisible()
+  await page.keyboard.press('Enter')
   await checkPicker(page, 'Potree 2')
   await button(page, 'Cancel').press('Enter')
   await expect(plot(page)).toBeFocused()

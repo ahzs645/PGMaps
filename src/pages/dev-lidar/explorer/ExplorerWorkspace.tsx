@@ -49,13 +49,26 @@ interface PlotChooser {
   plotRef?: (node: HTMLButtonElement | null) => void
 }
 function PlotSelect({ id, select, plots, attach, plotRef }: Omit<PlotChooser, 'detach'> & { id: string }) {
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const registerTrigger = useCallback(
+    (button: HTMLButtonElement | null) => {
+      trigger.current = button
+      plotRef?.(button)
+    },
+    [plotRef],
+  )
   return (
     <StyledSelect
-      triggerRef={plotRef}
+      triggerRef={registerTrigger}
       aria-label="Forest plot"
       className={SELECT + ' w-full max-w-[186px] font-semibold sm:min-w-[165px]'}
       value={id}
-      onChange={(e) => (e.target.value === 'open' ? attach() : select(e.target.value))}
+      onValueChange={(value) => {
+        // The menu's search box unmounts. Give the file dialog a stable focus target for Cancel.
+        if (value === 'file' || value === 'potree' || value === 'open') trigger.current?.focus({ preventScroll: true })
+        if (value === 'open') attach()
+        else select(value)
+      }}
     >
       {plots.map((plot) => (
         <option key={plot} value={plot}>
