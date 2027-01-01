@@ -120,7 +120,7 @@ test('an agent can prepare, check and export a local CSV and reuse its settings'
   expect(pdf).toContain('/FontFile2')
   expect(pdf).toContain('Bitstream')
   expect(pdf).toContain('/ToUnicode')
-  const title = dialog(page).getByLabel('Figure title')
+  const title = dialog(page).getByRole('textbox', { name: 'Figure title', exact: true })
   for (const name of ['figure.qpt', 'publication.json']) {
     await title.fill('')
     await expect(title).toHaveAttribute('data-follows-name', 'true')
@@ -297,7 +297,6 @@ test('Nechako workspace colours retain typed rules and closing restores the exis
   await expect(page.locator('[data-nechako-map-export]')).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Close', exact: true }).click()
   await expect.poll(() => toolNames(page)).not.toContain('export_publication_map')
-  await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
   await page.getByRole('button', { name: 'Export map image', exact: true }).click()
   await page.getByLabel('Map image title', { exact: true }).fill('My existing draft')
   await publication(page).click()

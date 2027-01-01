@@ -43,18 +43,18 @@ test('WebMCP tools follow the page and update the visible map workspace', async 
     ])
 
   await executeTool(page, 'go_to_map_scene', { scene: 'Future Heat' })
-  const context = await executeTool<{
-    activeScene: { number: number; title: string }
-    layers: Array<{ id: string; visible: boolean }>
-  }>(page, 'get_map_project_context', {})
-  expect(context.activeScene).toMatchObject({ number: 2, title: 'Projected hot-day surface' })
+  const context = () =>
+    executeTool<{
+      activeScene: { number: number; title: string }
+      layers: Array<{ id: string; visible: boolean }>
+    }>(page, 'get_map_project_context', {})
+  await expect
+    .poll(async () => (await context()).activeScene)
+    .toMatchObject({ number: 2, title: 'Projected hot-day surface' })
   await expect(page.getByRole('button', { name: /Future Heat/ })).toHaveClass(/border-primary/)
 
   await executeTool(page, 'set_map_layer_visibility', { layer: 'hospitals', action: 'hide' })
-  const updated = await executeTool<{
-    layers: Array<{ id: string; visible: boolean }>
-  }>(page, 'get_map_project_context', {})
-  expect(updated.layers.find((layer) => layer.id === 'hospitals')?.visible).toBe(false)
+  await expect.poll(async () => (await context()).layers.find((layer) => layer.id === 'hospitals')?.visible).toBe(false)
   expect(runtimeErrors).toEqual([])
 })
 
