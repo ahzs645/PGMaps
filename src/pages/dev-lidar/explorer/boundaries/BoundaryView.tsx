@@ -147,260 +147,266 @@ function BoundaryEditor({ cloud, mask: external, onApply }: Props) {
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:flex-row">
-      <BoundaryPlot {...{ cloud, mask, outlines, editing, operation, draft, current, add, finish, undo, cancel }} />
-      <aside
-        aria-label="Boundary controls"
-        className="shrink-0 bg-background md:order-first md:w-[308px] md:overflow-y-auto md:border-r xl:w-[326px]"
-      >
-        <Section title="Boundary audit" action={<span className="text-muted-foreground">{num(area, 2)} m²</span>}>
-          <div role="status" className="flex items-baseline justify-between gap-2 tabular-nums">
-            <span>
-              <strong className="text-lg font-semibold tracking-tight">{num(count)}</strong> of {num(cloud.ids.length)}{' '}
-              returns
-            </span>
-            <span className="font-semibold text-teal-700 dark:text-teal-300">
-              {num((count / Math.max(1, cloud.ids.length)) * 100, 1)}% kept
-            </span>
-          </div>
-          <SegmentedControl<Operation>
-            label="Boundary operation"
-            value={operation}
-            onChange={setOperation}
-            options={[
-              {
-                value: 'include',
-                label: 'Include',
-                icon: Plus,
-                activeClassName: 'bg-teal-700 text-white dark:bg-teal-700',
-              },
-              {
-                value: 'exclude',
-                label: 'Exclude',
-                icon: Minus,
-                activeClassName: 'bg-rose-700 text-white dark:bg-rose-700',
-              },
-            ]}
-          />
-          <p className="leading-relaxed text-muted-foreground">
-            {active
-              ? `${editing === null ? 'New outline' : 'Editing #' + (editing + 1)} · ${draft.length} corners. ${draft.length < 3 ? 'Add at least three corners.' : 'Finish or tap the first corner.'}`
-              : 'Tap the plot to draw. Finish an outline to filter the 3D views.'}
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              size="field"
-              touchSize="default"
-              className={ACTION + ' bg-teal-700 text-white hover:bg-teal-800'}
-              disabled={draft.length < 3}
-              onClick={finish}
-            >
-              <Check />
-              Finish
-            </Button>
-            <Button
-              size="field"
-              variant="outline"
-              touchSize="default"
-              className={ACTION}
-              disabled={!active && !undoStack.length}
-              onClick={undo}
-            >
-              <Undo2 />
-              Undo
-            </Button>
-            {active ? (
-              <Button size="field" variant="ghost" touchSize="default" className={ACTION} onClick={cancel}>
-                Cancel
-              </Button>
-            ) : (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col [container-type:inline-size]">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [@container(min-width:620px)]:flex-row">
+        <BoundaryPlot {...{ cloud, mask, outlines, editing, operation, draft, current, add, finish, undo, cancel }} />
+        <aside
+          aria-label="Boundary controls"
+          className="shrink-0 bg-background [@container(min-width:620px)]:order-first [@container(min-width:620px)]:w-[308px] [@container(min-width:620px)]:overflow-y-auto [@container(min-width:620px)]:border-r"
+        >
+          <Section title="Boundary audit" action={<span className="text-muted-foreground">{num(area, 2)} m²</span>}>
+            <div role="status" className="flex items-baseline justify-between gap-2 tabular-nums">
+              <span>
+                <strong className="text-lg font-semibold tracking-tight">{num(count)}</strong> of{' '}
+                {num(cloud.ids.length)} returns
+              </span>
+              <span className="font-semibold text-teal-700 dark:text-teal-300">
+                {num((count / Math.max(1, cloud.ids.length)) * 100, 1)}% kept
+              </span>
+            </div>
+            <SegmentedControl<Operation>
+              label="Boundary operation"
+              value={operation}
+              onChange={setOperation}
+              options={[
+                {
+                  value: 'include',
+                  label: 'Include',
+                  icon: Plus,
+                  activeClassName: 'bg-teal-700 text-white dark:bg-teal-700',
+                },
+                {
+                  value: 'exclude',
+                  label: 'Exclude',
+                  icon: Minus,
+                  activeClassName: 'bg-rose-700 text-white dark:bg-rose-700',
+                },
+              ]}
+            />
+            <p className="leading-relaxed text-muted-foreground">
+              {active
+                ? `${editing === null ? 'New outline' : 'Editing #' + (editing + 1)} · ${draft.length} corners. ${draft.length < 3 ? 'Add at least three corners.' : 'Finish or tap the first corner.'}`
+                : 'Tap the plot to draw. Finish an outline to filter the 3D views.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 size="field"
-                variant="ghost"
+                touchSize="default"
+                className={ACTION + ' bg-teal-700 text-white hover:bg-teal-800'}
+                disabled={draft.length < 3}
+                onClick={finish}
+              >
+                <Check />
+                Finish
+              </Button>
+              <Button
+                size="field"
+                variant="outline"
                 touchSize="default"
                 className={ACTION}
-                disabled={!mask}
-                onClick={() => commit([])}
+                disabled={!active && !undoStack.length}
+                onClick={undo}
               >
-                Clear
+                <Undo2 />
+                Undo
               </Button>
+              {active ? (
+                <Button size="field" variant="ghost" touchSize="default" className={ACTION} onClick={cancel}>
+                  Cancel
+                </Button>
+              ) : (
+                <Button
+                  size="field"
+                  variant="ghost"
+                  touchSize="default"
+                  className={ACTION}
+                  disabled={!mask}
+                  onClick={() => commit([])}
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
             )}
-          </div>
-          {error && (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          )}
-          {draft.length > 0 && (
-            <details>
-              <summary className="cursor-pointer font-medium">Edit corner coordinates</summary>
-              <div className="mt-2 grid grid-cols-3 gap-1.5">
-                <label className="space-y-1">
-                  Corner
-                  <StyledSelect
-                    className={SELECT + ' w-full'}
-                    value={current}
-                    onChange={(e) => setVertex(Number(e.target.value))}
-                  >
-                    {draft.map((_, i) => (
-                      <option key={i} value={i}>
-                        #{i + 1}
-                      </option>
-                    ))}
-                  </StyledSelect>
-                </label>
-                {([0, 1] as const).map((axis) => (
-                  <NumberField
-                    key={axis}
-                    label={axis ? 'Y (m)' : 'X (m)'}
-                    min={0}
-                    max={cloud.size}
-                    step={0.1}
-                    value={draft[current][axis]}
-                    inputClassName={SELECT + ' w-full'}
-                    updateOn="commit"
-                    onValueChange={(v) => {
-                      const point: XY = [...draft[current]]
-                      point[axis] = millimetres(v)
-                      setDraft(draft.map((p, i) => (i === current ? point : p)))
-                      setError('')
-                    }}
-                  />
+            {draft.length > 0 && (
+              <details>
+                <summary className="cursor-pointer font-medium">Edit corner coordinates</summary>
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  <label className="space-y-1">
+                    Corner
+                    <StyledSelect
+                      className={SELECT + ' w-full'}
+                      value={current}
+                      onChange={(e) => setVertex(Number(e.target.value))}
+                    >
+                      {draft.map((_, i) => (
+                        <option key={i} value={i}>
+                          #{i + 1}
+                        </option>
+                      ))}
+                    </StyledSelect>
+                  </label>
+                  {([0, 1] as const).map((axis) => (
+                    <NumberField
+                      key={axis}
+                      label={axis ? 'Y (m)' : 'X (m)'}
+                      min={0}
+                      max={cloud.size}
+                      step={0.1}
+                      value={draft[current][axis]}
+                      inputClassName={SELECT + ' w-full'}
+                      updateOn="commit"
+                      onValueChange={(v) => {
+                        const point: XY = [...draft[current]]
+                        point[axis] = millimetres(v)
+                        setDraft(draft.map((p, i) => (i === current ? point : p)))
+                        setError('')
+                      }}
+                    />
+                  ))}
+                </div>
+                <Button
+                  size="field"
+                  variant="ghost"
+                  touchSize="default"
+                  className={ACTION + ' mt-1'}
+                  onClick={() => setDraft(draft.filter((_, i) => i !== current))}
+                >
+                  Delete corner
+                </Button>
+              </details>
+            )}
+          </Section>
+          <Section title="Outlines" action={<span className="text-muted-foreground">{outlines.length} applied</span>}>
+            {!!outlines.length && (
+              <ol className="space-y-1">
+                {outlines.map(({ operation: op, vertices }, i) => (
+                  <li key={i} className="flex items-center gap-1">
+                    <span
+                      className={
+                        op === 'include'
+                          ? 'font-medium text-teal-700 dark:text-teal-300'
+                          : 'font-medium text-rose-700 dark:text-rose-300'
+                      }
+                    >
+                      #{i + 1} {op === 'include' ? 'Include' : 'Exclude'}
+                    </span>
+                    <span className="mr-auto text-[11px] text-muted-foreground">· {vertices.length} corners</span>
+                    <Button
+                      size="icon-field"
+                      touchSize="default"
+                      variant="ghost"
+                      aria-label={`Edit outline ${i + 1}`}
+                      disabled={active}
+                      onClick={() => {
+                        request.current++
+                        setOperation(op)
+                        setEditing(i)
+                        setDraft(vertices)
+                        setVertex(0)
+                        setError('')
+                      }}
+                    >
+                      <Pencil />
+                    </Button>
+                    <Button
+                      size="icon-field"
+                      touchSize="default"
+                      variant="ghost"
+                      aria-label={`Remove outline ${i + 1}`}
+                      disabled={active}
+                      onClick={() => commit(outlines.filter((_, j) => i !== j))}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </li>
                 ))}
-              </div>
+              </ol>
+            )}
+            <div className="flex items-end gap-2">
+              <NumberField
+                label="Inset (m)"
+                inputClassName={SELECT + ' w-full'}
+                min={0.01}
+                max={cloud.size / 2}
+                step={0.1}
+                value={distance}
+                onValueChange={setDistance}
+              />
+              <Button
+                variant="outline"
+                size="field"
+                touchSize="default"
+                className={ACTION}
+                disabled={active}
+                onClick={shrink}
+              >
+                {last < 0 ? 'Inset plot' : 'Inset outline #' + (last + 1)}
+              </Button>
+            </div>
+            <p className="leading-relaxed text-muted-foreground">
+              Inclusions combine. Exclusions remove returns on and inside their edges. Inset moves each edge of a convex
+              inclusion inward.
+            </p>
+          </Section>
+          <Section title="Local GeoJSON">
+            <div className="flex gap-2">
               <Button
                 size="field"
-                variant="ghost"
+                variant="outline"
                 touchSize="default"
-                className={ACTION + ' mt-1'}
-                onClick={() => setDraft(draft.filter((_, i) => i !== current))}
+                className={ACTION + ' flex-1'}
+                disabled={!outlines.length || active}
+                onClick={() =>
+                  downloadText(
+                    boundaryGeoJSON(cloud, outlines),
+                    cloud.id + '-boundaries.geojson',
+                    'application/geo+json',
+                  )
+                }
               >
-                Delete corner
+                <Download />
+                Save edits
               </Button>
-            </details>
-          )}
-        </Section>
-        <Section title="Outlines" action={<span className="text-muted-foreground">{outlines.length} applied</span>}>
-          {!!outlines.length && (
-            <ol className="space-y-1">
-              {outlines.map(({ operation: op, vertices }, i) => (
-                <li key={i} className="flex items-center gap-1">
-                  <span
-                    className={
-                      op === 'include'
-                        ? 'font-medium text-teal-700 dark:text-teal-300'
-                        : 'font-medium text-rose-700 dark:text-rose-300'
-                    }
-                  >
-                    #{i + 1} {op === 'include' ? 'Include' : 'Exclude'}
-                  </span>
-                  <span className="mr-auto text-[11px] text-muted-foreground">· {vertices.length} corners</span>
-                  <Button
-                    size="icon-field"
-                    touchSize="default"
-                    variant="ghost"
-                    aria-label={`Edit outline ${i + 1}`}
-                    disabled={active}
-                    onClick={() => {
-                      request.current++
-                      setOperation(op)
-                      setEditing(i)
-                      setDraft(vertices)
-                      setVertex(0)
-                      setError('')
-                    }}
-                  >
-                    <Pencil />
-                  </Button>
-                  <Button
-                    size="icon-field"
-                    touchSize="default"
-                    variant="ghost"
-                    aria-label={`Remove outline ${i + 1}`}
-                    disabled={active}
-                    onClick={() => commit(outlines.filter((_, j) => i !== j))}
-                  >
-                    <Trash2 />
-                  </Button>
-                </li>
-              ))}
-            </ol>
-          )}
-          <div className="flex items-end gap-2">
-            <NumberField
-              label="Inset (m)"
-              inputClassName={SELECT + ' w-full'}
-              min={0.01}
-              max={cloud.size / 2}
-              step={0.1}
-              value={distance}
-              onValueChange={setDistance}
-            />
-            <Button
-              variant="outline"
-              size="field"
-              touchSize="default"
-              className={ACTION}
-              disabled={active}
-              onClick={shrink}
-            >
-              {last < 0 ? 'Inset plot' : 'Inset outline #' + (last + 1)}
-            </Button>
-          </div>
-          <p className="leading-relaxed text-muted-foreground">
-            Inclusions combine. Exclusions remove returns on and inside their edges. Inset moves each edge of a convex
-            inclusion inward.
-          </p>
-        </Section>
-        <Section title="Local GeoJSON">
-          <div className="flex gap-2">
-            <Button
-              size="field"
-              variant="outline"
-              touchSize="default"
-              className={ACTION + ' flex-1'}
-              disabled={!outlines.length || active}
-              onClick={() =>
-                downloadText(boundaryGeoJSON(cloud, outlines), cloud.id + '-boundaries.geojson', 'application/geo+json')
-              }
-            >
-              <Download />
-              Save edits
-            </Button>
-            <Button
-              size="field"
-              variant="outline"
-              touchSize="default"
-              className={ACTION + ' flex-1'}
-              disabled={active}
-              onClick={() => file.current?.click()}
-            >
-              <Upload />
-              Open file
-            </Button>
-            <input
-              ref={file}
-              hidden
-              type="file"
-              aria-label="Open boundary GeoJSON"
-              accept=".geojson,.json"
-              onChange={open}
-            />
-          </div>
-          <p className="leading-relaxed text-muted-foreground">
-            Open saved edits or one WGS84 polygon within this plot. Save before changing plots. Shared links omit these
-            edits. Source data and full-run metrics stay unchanged.
-          </p>
-          <details className="text-muted-foreground">
-            <summary className="cursor-pointer font-medium text-foreground">Plot controls</summary>
-            <p className="mt-2 leading-relaxed">
-              Coordinates start at the southwest corner of the {cloud.detailTile ? 'tile' : 'plot'}. Arrows move 1 m, or
-              0.1 m with Shift. Enter adds a corner, F finishes, Backspace undoes and Escape cancels. Dim returns fall
-              outside the boundary. Counts precede other view filters.
+              <Button
+                size="field"
+                variant="outline"
+                touchSize="default"
+                className={ACTION + ' flex-1'}
+                disabled={active}
+                onClick={() => file.current?.click()}
+              >
+                <Upload />
+                Open file
+              </Button>
+              <input
+                ref={file}
+                hidden
+                type="file"
+                aria-label="Open boundary GeoJSON"
+                accept=".geojson,.json"
+                onChange={open}
+              />
+            </div>
+            <p className="leading-relaxed text-muted-foreground">
+              Open saved edits or one WGS84 polygon within this plot. Save before changing plots. Shared links omit
+              these edits. Source data and full-run metrics stay unchanged.
             </p>
-          </details>
-        </Section>
-      </aside>
+            <details className="text-muted-foreground">
+              <summary className="cursor-pointer font-medium text-foreground">Plot controls</summary>
+              <p className="mt-2 leading-relaxed">
+                Coordinates start at the southwest corner of the {cloud.detailTile ? 'tile' : 'plot'}. Arrows move 1 m,
+                or 0.1 m with Shift. Enter adds a corner, F finishes, Backspace undoes and Escape cancels. Dim returns
+                fall outside the boundary. Counts precede other view filters.
+              </p>
+            </details>
+          </Section>
+        </aside>
+      </div>
     </div>
   )
 }

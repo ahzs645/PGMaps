@@ -2,7 +2,16 @@ import type { SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
 import { availableAttributes, channelFor, continuous, RAMPS, type Attribute, type Ramp, type Range } from './attributes'
 import { hasBackdrop, type BackdropKey } from './overlays/backdrop'
 import type { Cloud } from './cloud'
-import { instanceScores, NO_FILTERS, SURFACES, type Filters, type SceneMode, type SurfaceField } from './sceneData'
+import {
+  instanceScores,
+  LAYER_KINDS,
+  NO_FILTERS,
+  SURFACES,
+  type Filters,
+  type LayerKind,
+  type SceneMode,
+  type SurfaceField,
+} from './sceneData'
 import { displayTileValue, tileValue, TILE_METRICS, type TileMetric } from './tileMetrics'
 
 export const HOME: SceneCamera = { azimuth: -30, elevation: 28, panX: 0, panY: 0, zoom: 1 }
@@ -26,7 +35,10 @@ export const VIEWS = {
 }
 export type TileMode = 'fm' | 'sat' | 'delta'
 export interface ViewState {
+  /** The layer whose style, legend and exports are active. 'tiles' opens the tile map instead of a scene. */
   mode: SceneMode
+  /** Other layers drawn in the same scene, in LAYER_KINDS order. */
+  also: LayerKind[]
   projection: 'orthographic' | 'perspective'
   model: string
   attribute: Attribute
@@ -67,6 +79,9 @@ export function tileStyle(
   // SegmentAnyTree does not supply ForestMamba scores.
   return { model: s.compare, attribute: s.attribute === 'score' && s.compare === 'sat' ? 'instance' : s.attribute }
 }
+/** Points can be drawn on their own, or with another layer whose style is active. */
+export const pointMode = (s: Pick<ViewState, 'mode' | 'also'>): SceneMode =>
+  s.also.includes('points') ? 'points' : s.mode
 export type Patch = (value: Partial<ViewState>) => void
 // Camera updates also render the legend and inspection rows. Keep their pinned-locale formatters.
 const numberStyles = new Map<number, Intl.NumberFormat>()
@@ -105,13 +120,18 @@ export function readView(cloud: Cloud, hash: string) {
     'n_trees',
   )
   const compare = choice<TileMode>('compare', ['fm', 'sat', 'delta'], 'fm')
-  const mode = p.has('panel')
-    ? 'points'
-    : choice<SceneMode>(
-        'view',
-        cloud.tiles ? ['points', 'voxels', 'surface', 'tiles'] : ['points', 'voxels', 'surface'],
-        'points',
-      )
+  // Raster sheets join any scene. Every other panel works with the returns.
+  const panel = p.get('panel')
+  const mode =
+    panel !== null && panel !== 'rasters'
+      ? 'points'
+      : choice<SceneMode>(
+          'view',
+          cloud.tiles ? ['points', 'voxels', 'surface', 'tiles'] : ['points', 'voxels', 'surface'],
+          'points',
+        )
+  const listed = mode === 'tiles' ? [] : (p.get('also')?.split(',') ?? [])
+  const also = LAYER_KINDS.filter((kind) => kind !== mode && listed.includes(kind))
   const surface = choice(
     'surface',
     (Object.keys(SURFACES) as SurfaceField[]).filter(
@@ -165,6 +185,7 @@ export function readView(cloud: Cloud, hash: string) {
   const state: ViewState = {
     tileRange,
     mode,
+    also,
     projection: choice(
       'projection',
       ['perspective', 'orthographic'] as const,
@@ -175,7 +196,8 @@ export function readView(cloud: Cloud, hash: string) {
     compare,
     tile,
     model: model.id,
-    dimLowScores: flag('dimLowScores') && !!instanceScores(cloud, mode, p.get('model') ?? model.id, attribute),
+    dimLowScores:
+      flag('dimLowScores') && !!instanceScores(cloud, pointMode({ mode, also }), p.get('model') ?? model.id, attribute),
     surface,
     ramp: choice('palette', Object.keys(RAMPS) as Ramp[], startCanopy ? CANOPY_STYLE.ramp : 'Forest'),
     reverse: flag('reverse'),
@@ -210,7 +232,9 @@ export function readView(cloud: Cloud, hash: string) {
     snow: flag('snow'),
     hull: flag('hull'),
     sheet,
-    hidePoints: !!sheet && flag('noPoints'),
+    // A raster link names the returns only when they were drawn with its sheets.
+    hidePoints:
+      panel === 'rasters' ? !/^1,/.test(p.get('rsPoints') ?? '') : (!!sheet || !p.get('sheet')) && flag('noPoints'),
     grid: startCanopy && !p.has('noGrid') ? CANOPY_STYLE.grid : !flag('noGrid'),
     shape: choice('shape', ['circle', 'square'] as const, startCanopy ? CANOPY_STYLE.shape : 'circle'),
     size: number('size', 0, 8, 0),
@@ -232,10 +256,11 @@ export function viewHash(cloud: Cloud, s: ViewState, camera: SceneCamera, picked
   const set = (key: string, v: number | string | boolean | number[] | null | undefined) => {
     if (v != null && v !== false) p.set(key, v === true ? '1' : String(v))
   }
+  if (s.also.length) set('also', s.also.join(','))
   if (s.projection === 'perspective') set('projection', s.projection)
   set('palette', s.ramp)
   set('reverse', s.reverse)
-  if (s.dimLowScores && instanceScores(cloud, s.mode, s.model, s.attribute)) set('dimLowScores', true)
+  if (s.dimLowScores && instanceScores(cloud, pointMode(s), s.model, s.attribute)) set('dimLowScores', true)
   set('scale', s.scale)
   if (cloud.tiles) {
     set('metric', s.metric)
@@ -269,7 +294,7 @@ export function viewHash(cloud: Cloud, s: ViewState, camera: SceneCamera, picked
   set('snow', s.snow)
   set('hull', s.hull)
   // Attached imagery is held only in memory. A restored view must remain visible without it.
-  if (s.sheet && s.sheet !== 'orthophoto') {
+  if (s.sheet !== 'orthophoto') {
     set('sheet', s.sheet)
     set('noPoints', s.hidePoints)
   }

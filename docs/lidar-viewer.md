@@ -57,7 +57,7 @@ To [compare proposed crown splits](research/lidar-crown-refinement.md), choose *
 
 To [inspect a cross-section](research/lidar-crown-sections.md), open **Points & profile** and select **Cross-section**. The map above the profile marks the strip. Change its rotation, width and offset, then use **Section CSV** to save just those returns. Selecting **Cross-section** again restores the 3D view.
 
-In Canopy at `/dev/lidar/canopy/`, select **Map → FAIB-style products**. Pick one of the 1 m surfaces or 60 forestry metrics at 20 m and toggle the independent treetop overlay. Click to inspect values. The browser loads individual compressed grids on demand. The metre grids use centimetres or hundredths of a percentage point, with missing cells transparent. The 20 m grids retain their float32 values. Map corners are transformed from EPSG 3153 and clicks use the projected source lattice. These experimental layers require independent validation.
+In Canopy at `/dev/lidar/canopy/`, select **Map → FAIB-style products**. Pick one of the 1 m surfaces or 60 forestry metrics at 20 m and turn the treetops on in **Layers**. Click to inspect values. The browser loads individual compressed grids on demand. The metre grids use centimetres or hundredths of a percentage point, with missing cells transparent. The 20 m grids retain their float32 values. Map corners are transformed from EPSG 3153 and clicks use the projected source lattice. These experimental layers require independent validation.
 
 ## Architecture and ownership
 
@@ -295,7 +295,7 @@ unbounded attempt.
 
 For the standalone viewer, initialize the pinned toolkit and JSON URL submodules and run `npm ci --ignore-scripts` followed by `npm run ci:prepare` in a checkout with the build dependencies. The standalone entry uses the application's theme provider, toolkit stylesheet and MapLibre worker entry. Keep the exact `maplibre-gl` alias aligned with the root Vite configuration so the build emits the worker. Run `npm run lidar:preview:build` to create `dist-lidar-preview/`. The host must route tool URLs to its index and serve the analysis and point cloud under `/data/`. For a local copy of the published analysis, `npm run lidar:fetch-analysis` checks the deployment's checksums and replaces the local analysis directory.
 
-A standalone smoke test can use a plain background style and the checksum-verified analysis files. Open `/dev/lidar/inventory/` and inspect `faib-watershed:7-25:52`. A 2 m, 0° section at offset zero should export 605 rows plus the header. In `/dev/lidar/canopy/`, open **Map**, select **Canopy height · chm**, inspect a supported cell and enable **Treetops ≥4 m**. Check for a value in metres at 1 m resolution and successful requests for the MapLibre worker, canopy grid and treetop grid. The plain style avoids a dependency on third-party basemap availability during this check.
+A standalone smoke test can use a plain background style and the checksum-verified analysis files. Open `/dev/lidar/inventory/` and inspect `faib-watershed:7-25:52`. A 2 m, 0° section at offset zero should export 605 rows plus the header. In `/dev/lidar/canopy/`, open **Map**, select **Canopy height · chm**, inspect a supported cell, then open **Layers** and turn on **Treetops ≥4 m**. Check for a value in metres at 1 m resolution and successful requests for the MapLibre worker, canopy grid and treetop grid. The plain style avoids a dependency on third-party basemap availability during this check.
 
 Create a Python environment and install `scripts/lidar/requirements.txt`, then:
 
@@ -413,6 +413,21 @@ The [earlier workspace checks](research/lidar-tool-workspaces.md) describe
 the original six tools. `npm run lidar:inspector:browser` expects that layout,
 the standalone build and a local EPT copy. Use the [current browser checks](#browser-checks)
 for the survey and model workflows.
+
+## Stand map
+
+`/dev/lidar/stand/` is one map of tile 093G086. Canopy, Trees, Forestry, Species, Buildings and Transects are its views: **View** changes the side panel, and each view keeps the address it had as a page (`/dev/lidar/canopy/` and so on, `?view=` links included).
+
+- **Layers** lists every layer the views draw, under the same groups in each view. A layer turned on there stays on when the view changes, so canopy gaps can lie over the species map. A view's own analysis comes on with the view, marked _This view_, and can be turned off in the list. A kept layer uses the settings last chosen in its own view.
+- _Tree crowns_ is drawn as green outlines when it is kept under another view. In the Trees view each crown has its own colour.
+- The orange squares are the 3D explorer's seven 50 m plots. Click an outline, or a plot under **Map → Open a plot in 3D**. The explorer's **Stand map** button returns to the same view, camera and layers. Opened any other way, it goes to the plot the explorer shows.
+
+The code is `src/pages/dev-lidar/stand/`: `views.ts` (which pages are views), `modes.ts` (the list's rows and what a switch changes), `mapLayers.ts` (drawing the kept layers and the plots), `plots.ts` (the outlines and the way back) and `layerGroups.tsx` (the list). Selected building models stay in the Buildings view.
+
+```bash
+npm run lidar:fetch-analysis
+npx playwright test tests/e2e/lidar-stand.spec.ts --workers=1
+```
 
 ## Focused tool routes
 

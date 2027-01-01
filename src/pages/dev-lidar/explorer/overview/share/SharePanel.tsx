@@ -230,6 +230,10 @@ export function SharePanel({ c, link, canEmbed, onClose, onNavigate, saved }: Pr
               value:
                 saved.name === 'dates' ? 'Compare dates' : saved.name === 'rasters' ? 'Raster layers' : 'Source voxels',
             },
+            saved.name === 'rasters' && {
+              label: 'Above them',
+              value: c.shownKinds.length ? c.shownKinds.join(', ') : 'No other layers',
+            },
             saved.name === 'dates' && { label: 'Product', value: comparisons[comparisonProduct(code)][0] },
           ]}
         />

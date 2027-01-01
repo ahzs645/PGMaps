@@ -1,5 +1,5 @@
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import {
   CalendarDays,
   Box,
@@ -10,7 +10,6 @@ import {
   Grid2X2,
   Layers3,
   MapPinned,
-  Mountain,
   ListFilter,
   Search,
   ChevronDown,
@@ -24,7 +23,7 @@ import { ActionMenu } from '@/components/ui/action-menu'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { isRevelstoke, hasDates } from './overview/related/surveys'
-import { NAZKO, type Cloud } from './cloud'
+import type { Cloud } from './cloud'
 import type { PanelSession, PlotSessions } from './panelSession'
 import type { LocalSurvey } from './surveyFile'
 import { usePlot } from './usePlot'
@@ -62,7 +61,6 @@ function DatesPanel({
 }
 
 const SourceVoxels = lazy(() => import('./columns/SourceVoxels').then((m) => ({ default: m.SourceVoxels })))
-const RasterView = lazy(() => import('./rasters/RasterView').then((m) => ({ default: m.RasterView })))
 const AcquisitionView = lazy(() =>
   import('./acquisition/AcquisitionView').then((m) => ({ default: m.AcquisitionView })),
 )
@@ -72,12 +70,8 @@ const SectionView = lazy(() => import('./section/SectionView').then((m) => ({ de
 const MethodsView = lazy(() => import('./methods/MethodsView').then((m) => ({ default: m.MethodsView })))
 const BoundaryView = lazy(() => import('./boundaries/BoundaryView').then((m) => ({ default: m.BoundaryView })))
 
-const views = [
-  { value: 'points', label: 'Points', icon: Box },
-  { value: 'voxels', label: 'Voxels', icon: Boxes },
-  { value: 'surface', label: 'Surface', icon: Mountain },
-  { value: 'tiles', label: 'Tiles', icon: Grid2X2 },
-] as const
+const sceneTab = { value: 'scene', label: '3D scene', icon: Box } as const
+const tilesTab = { value: 'tiles', label: 'Tiles', icon: Grid2X2 } as const
 const panels = [
   { value: 'dates', label: 'Compare dates', icon: CalendarDays },
   { value: 'section', label: 'Cross-section', icon: ScanLine },
@@ -90,6 +84,13 @@ const panels = [
   { value: 'acquisition', label: 'Scanner & occlusion', icon: Route },
 ] as const
 export type Panel = (typeof panels)[number]['value']
+/** Shown beside the 3D scene. Every other panel is a view of its own, because its task or data differs. */
+export type ScenePanelName = 'rasters' | 'section' | 'boundaries'
+/** One tool at a time shares the scene with the Layers panel. */
+export type SceneTool = Exclude<ScenePanelName, 'rasters'>
+export type SeparateView = Exclude<Panel, ScenePanelName>
+export const isScenePanel = (panel: Panel): panel is ScenePanelName =>
+  panel === 'rasters' || panel === 'section' || panel === 'boundaries'
 export function supportsPanel(view: Panel, cloud: Cloud, plots: readonly string[]) {
   if (view === 'counts') return !!cloud.voxels
   if (view === 'dates') return isRevelstoke(cloud.id) && hasDates(plots)
@@ -106,6 +107,7 @@ export function readPanel(hash: string) {
 export function ViewSwitcher({
   c,
   panel,
+  tool,
   open,
   attach,
   detach,
@@ -116,8 +118,10 @@ export function ViewSwitcher({
   plots,
 }: {
   c: SceneController
-  panel: Panel | null
-  open: (v: ExplorerView) => void
+  /** The separate view in place of the scene, if any. */
+  panel: SeparateView | null
+  tool: SceneTool | null
+  open: (v: ExplorerView | 'scene') => void
   attach: () => void
   detach?: () => void
   onFind: () => void
@@ -127,27 +131,37 @@ export function ViewSwitcher({
   plots: readonly string[]
 }) {
   const mobile = useIsMobile()
-  const current = panel === 'counts' ? undefined : panels.find((p) => p.value === panel)
+  const current = panels.find((p) => p.value === panel)
+  const tiles = !!c.cloud.tiles
+  const value = panel ?? (c.s.mode === 'tiles' ? 'tiles' : 'scene')
+  const available = panels.filter(
+    (p) =>
+      (c.cloud.detailTile || supportsPanel(p.value, c.cloud, plots)) &&
+      (p.value !== 'dates' || isRevelstoke(c.cloud.id)),
+  )
   const item = ({ value, label, icon: Icon }: (typeof panels)[number]) => ({
     id: value,
     label,
     icon: <Icon className="size-4" />,
     onSelect: () => open(value),
-    checked: panel === value ? true : undefined,
-    radio: true,
+    checked: panel === value || tool === value ? true : undefined,
+    radio: !isScenePanel(value),
   })
   return (
-    <div className="lidar-views order-last flex w-full min-w-0 items-center gap-1 lg:order-none lg:mx-auto lg:w-auto">
-      <TabBar<ExplorerView>
-        variant="pill"
-        label="Visualization"
-        value={panel === 'counts' ? 'voxels' : (panel ?? c.s.mode)}
-        options={c.cloud.tiles ? views : views.slice(0, 3)}
-        onChange={open}
-        stretch={mobile}
-        activeClassName="bg-teal-700 text-white dark:bg-teal-700 dark:text-white"
-        className="min-w-0 flex-1 max-sm:[&_button]:px-1 max-sm:[&_svg]:hidden lg:flex-initial"
-      />
+    <div className="lidar-views flex min-w-0 items-center gap-1 lg:mx-auto">
+      {/* With one scene and nothing else open there is no choice to make. */}
+      {(tiles || panel) && (
+        <TabBar<ExplorerView | 'scene'>
+          variant="pill"
+          label="Visualization"
+          value={value}
+          options={tiles ? [sceneTab, tilesTab] : [sceneTab]}
+          onChange={open}
+          stretch={mobile}
+          activeClassName="bg-teal-700 text-white dark:bg-teal-700 dark:text-white"
+          className="min-w-0 max-sm:[&_svg]:hidden"
+        />
+      )}
       <button
         type="button"
         title="Find a visualization"
@@ -180,19 +194,16 @@ export function ViewSwitcher({
         }
         items={[
           { id: 'find', label: 'Find a visualization…', icon: <Search className="size-4" />, onSelect: onFind },
-          { type: 'label', id: 'view', label: 'Plot views' },
-          ...panels
-            .filter(
-              (p) =>
-                p.value !== 'acquisition' &&
-                p.value !== 'structure' &&
-                (c.cloud.detailTile || supportsPanel(p.value, c.cloud, plots)) &&
-                (p.value !== 'dates' || isRevelstoke(c.cloud.id)),
-            )
+          { type: 'label', id: 'scene', label: 'Beside the 3D scene' },
+          ...available.filter((p) => isScenePanel(p.value)).map(item),
+          { type: 'separator', id: 'separate' },
+          { type: 'label', id: 'view', label: 'Separate views' },
+          ...available
+            .filter((p) => !isScenePanel(p.value) && p.value !== 'acquisition' && p.value !== 'structure')
             .map(item),
           { type: 'separator', id: 'products' },
           { type: 'label', id: 'file', label: 'Local products & examples' },
-          ...panels.filter((p) => p.value === 'acquisition' || p.value === 'structure').map(item),
+          ...available.filter((p) => p.value === 'acquisition' || p.value === 'structure').map(item),
           { type: 'separator', id: 'sources' },
           { id: 'file-open', label: 'Open LAS or LAZ…', icon: <FolderOpen className="size-4" />, onSelect: openFile },
           { id: 'potree-open', label: 'Open Potree 2…', icon: <FolderOpen className="size-4" />, onSelect: openPotree },
@@ -230,7 +241,7 @@ export function ExtraView({
   request: number
   sessions: PlotSessions
   product: ComparisonProduct
-  panel: Panel
+  panel: SeparateView
   open: (view: ExplorerView) => void
   plots: readonly string[]
   select: (id: string) => void
@@ -241,20 +252,8 @@ export function ExtraView({
     switch (panel) {
       case 'dates':
         return <DatesPanel session={sessions.dates} cloud={cloud} survey={survey} product={product} request={request} />
-      case 'section':
-        return <SectionView c={c} onOpen3D={() => open('points')} />
       case 'counts':
         return <SourceVoxels session={sessions.counts} cloud={cloud} onSample={() => open('voxels')} />
-      case 'rasters':
-        return (
-          <RasterView
-            session={sessions.rasters}
-            cloud={cloud}
-            terrainUrl={cloud.id === NAZKO ? survey?.terrain : undefined}
-          />
-        )
-      case 'boundaries':
-        return <BoundaryView cloud={cloud} mask={c.boundary} onApply={c.setBoundary} />
       case 'methods':
         return (
           <MethodsView
@@ -310,5 +309,37 @@ export function ExtraView({
         {render()}
       </Suspense>
     </ErrorBoundary>
+  )
+}
+
+/** A tool that works on the returns in the scene. Its edits show there at once. */
+export function SceneToolPanel({ c, tool, close }: { c: SceneController; tool: SceneTool; close: ReactNode }) {
+  const { label, icon: Icon } = panels.find((p) => p.value === tool)!
+  return (
+    <section
+      aria-label={label + ' panel'}
+      className="lidar-tool flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background text-foreground shadow-lg"
+    >
+      <header className="flex min-h-9 shrink-0 items-center gap-1.5 border-b py-0.5 pl-3 pr-1">
+        <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <h2 className="mr-auto text-xs font-semibold">{label}</h2>
+        {close}
+      </header>
+      <ErrorBoundary key={tool}>
+        <Suspense
+          fallback={
+            <div role="status" className="m-auto p-3 text-sm">
+              Loading {label.toLowerCase()}…
+            </div>
+          }
+        >
+          {tool === 'section' ? (
+            <SectionView c={c} />
+          ) : (
+            <BoundaryView cloud={c.cloud} mask={c.boundary} onApply={c.setBoundary} />
+          )}
+        </Suspense>
+      </ErrorBoundary>
+    </section>
   )
 }

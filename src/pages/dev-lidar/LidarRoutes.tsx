@@ -4,6 +4,7 @@ import type { WorkflowOptions, AnalysisMode } from './analysisWorkflows'
 import { ToolState } from '@/lib/state/web/ToolState'
 import type { RasterKey } from './types'
 import type { LidarToolId } from './workspaceTools'
+import type { StandOverlays } from './stand/modes'
 
 // Keep only navigation preferences while the map workspace is unmounted. The import
 // session owns its files independently. Products, renderers and fetches belong to a tool.
@@ -16,6 +17,10 @@ export interface LidarPreferences {
   panelOpen: boolean
   treeView: 'top' | '3d'
   transectWidth: number
+  /** The stand map's choices from its Layers list, so they are still on after a visit to the 3D explorer. */
+  pinned: readonly AnalysisMode[]
+  overlays: StandOverlays
+  plotsVisible: boolean
 }
 
 function createRouteMemory() {

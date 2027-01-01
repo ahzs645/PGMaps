@@ -71,7 +71,7 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
           hideLabel
           value={options.mode ?? ''}
           onChange={(event) => props.onMode(event.target.value as AnalysisMode)}
-          description="Map context and overlays follow the selected workflow."
+          description="The map shows the selected workflow. Layers you turned on yourself stay."
         >
           <option value="" disabled>
             Choose an analysis…

@@ -157,6 +157,14 @@ export function LidarGalleryLayers() {
 }
 const ignorePick = () => undefined
 
+/** A page's own group in the Layers pane, above the ones every LiDAR map has. */
+export interface LidarLayerGroup {
+  name: string
+  title?: string
+  icon: ReactNode
+  layers: readonly MapLayerSwitch[]
+}
+
 function useLayersButton() {
   const { map } = useMap()
   const [open, setOpen] = useLidarLayersPaneOpen()
@@ -232,7 +240,13 @@ function PaneTools({ label }: { label?: string }) {
  * layers (drawn here too, `GalleryMapLayers`) and 3D terrain, which *Hide all* leaves alone. A child of the map, never
  * of its controls (`LidarLayersControl`). Outside the workspace it shows nothing.
  */
-export function LidarLayersPane({ overlays }: { overlays?: ReadonlyArray<MapLayersOverlay> }) {
+export function LidarLayersPane({
+  overlays,
+  groups = [],
+}: {
+  overlays?: ReadonlyArray<MapLayersOverlay>
+  groups?: ReadonlyArray<LidarLayerGroup>
+}) {
   const frame = useLidarFrame()
   const [shownBasemap, setBasemap] = useLidarBasemap()
   const [terrain3d, setTerrain3d] = useLidarTerrain3d()
@@ -293,10 +307,13 @@ export function LidarLayersPane({ overlays }: { overlays?: ReadonlyArray<MapLaye
         <MapLayersPane
           onClose={() => setOpen(false)}
           label="LiDAR map layers"
-          overlays={[...mapLayers, ...galleryLayerSwitches(gallery)]}
+          overlays={[...groups.flatMap((group) => group.layers), ...mapLayers, ...galleryLayerSwitches(gallery)]}
           basemap={basemap}
           testId="lidar-map-layers"
         >
+          {groups.map((group) => (
+            <LayerSwitchGroup key={group.name} {...group} />
+          ))}
           <LayerSwitchGroup
             name="Map"
             title="Drawn on every LiDAR map"
@@ -389,6 +406,7 @@ export function LidarMap({
   pane,
   labels = true,
   overlays,
+  layerGroups,
   label,
   onMapCreate,
   onStyleReady,
@@ -406,6 +424,8 @@ export function LidarMap({
   labels?: boolean
   /** Extra switches for the map's Layers pane. */
   overlays?: ReadonlyArray<MapLayersOverlay>
+  /** The page's own groups for the Layers pane. */
+  layerGroups?: ReadonlyArray<LidarLayerGroup>
   label?: string
   onMapCreate: (map: MapLibreMap) => void | (() => void)
   /** Runs on the first load and after every style change, to add the page's layers again. */
@@ -530,7 +550,7 @@ export function LidarMap({
       {/* Under the relief and the LiDAR layers: the anchor is put back on every style load. */}
       <SatelliteImagery visible={basemap === 'satellite'} beforeId={IMAGERY_ANCHOR} />
       <LidarTerrain />
-      {pane === 'secondary' ? <LidarGalleryLayers /> : <LidarLayersPane overlays={overlays} />}
+      {pane === 'secondary' ? <LidarGalleryLayers /> : <LidarLayersPane overlays={overlays} groups={layerGroups} />}
       <CarriedWithMap give={() => ({ names: { [LABEL_ANCHOR]: '' } })} />
       {children}
     </ToolkitMap>

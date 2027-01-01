@@ -1,23 +1,12 @@
+import { useLayoutEffect } from 'react'
 import { act, create } from 'react-test-renderer'
 import { describe, expect, it, vi } from 'vitest'
-import { PointScene } from '@pgmaps/geo-toolkit/visualizations/react'
-import { provideWindowTimers } from '@/lib/testing/windowTimers'
 import type { Cloud } from '../cloud'
-import type { PanelSession } from '../panelSession'
 import { HOME } from '../viewState'
-import { RasterCanvas } from './RasterCanvas'
-import { RasterView } from './RasterView'
-import { LocalImport, SheetControls } from './SheetControls'
 import { pointProducts, product } from './products'
-import { nativeCode, rasterCode, readRasterSettings, restoreLayers } from './rasterSettings'
+import { linkedCamera, nativeCode, rasterCode, readRasterSettings, restoreLayers } from './rasterSettings'
 import { toSheet } from './stack'
-
-provideWindowTimers()
-
-vi.mock('@pgmaps/geo-toolkit/visualizations/react', async () => ({
-  PointScene: (await import('react')).forwardRef(() => null),
-}))
-vi.mock('./SheetControls', () => ({ LocalImport: () => null, SheetControls: () => null, SheetRow: () => null }))
+import { STACK_PICKS, useRasterStack, type RasterStack } from './useRasterStack'
 
 function fixture(): Cloud {
   return {
@@ -40,6 +29,7 @@ function fixture(): Cloud {
   }
 }
 const hash = '#plot=1-19&panel=rasters'
+const hiddenPoints = { visible: false, colour: 'height', size: 2 } as const
 const valid =
   '&rsLayers=-dsm%2Cdtm%2Cchm&rsActive=dtm&rsMode=flat&rsGap=9&rsGain=2.5&rsMissing=1&rsPoints=1%2Crgb%2C4&rsCanopy=forainet&rsStyle=dtm%2CTurbo%2C1%2C1%2C202%2C205&rsView=20%2C40%2C2%2C8%2C9'
 
@@ -108,20 +98,54 @@ describe('Raster view codes', () => {
     expect(rasterCode(cloud, hash + valid + 'a'.repeat(2001))).toBe('')
   })
 
-  it('retains exact picks, native products and local sheets only within one mounted plot session', () => {
+  it('lists sheets on request and keeps local files and exact picks out of links', () => {
     const cloud = fixture()
-    const session: PanelSession = { initialHash: hash + valid }
-    const node = () => <RasterView cloud={cloud} session={session} />
+    let wanted = false
+    let rasters!: RasterStack
+    function Host({ link }: { link: string }) {
+      const stack = useRasterStack(cloud, link, wanted)
+      useLayoutEffect(() => {
+        rasters = stack
+      })
+      return null
+    }
     let tree!: ReturnType<typeof create>
     act(() => {
-      tree = create(node())
+      tree = create(<Host link="" />)
     })
-    const canvas = () => tree.root.findByType(RasterCanvas).props
-    const scene = () => tree.root.findByType(PointScene).props
-    expect(session.code).toBe(valid)
-    expect(canvas().active).toBe(1)
-    const counts = canvas().counts
-    const camera = { azimuth: 12.3456, elevation: 23.4567, zoom: 1.98564, panX: 2.5, panY: 3.8 }
+    // Nothing is gridded until the list is opened, and then every sheet starts hidden.
+    expect(rasters.products).toBeNull()
+    wanted = true
+    act(() => tree.update(<Host link="" />))
+    expect(rasters.sheets.map((s) => s.visible)).toEqual([false, false, false])
+    expect(rasters.stack).toBeNull()
+    act(() => rasters.showDefaults())
+    expect(rasters.sheets.every((s) => s.visible)).toBe(true)
+    expect(rasters.code(hiddenPoints)).toBe('')
+    act(() => tree.unmount())
+
+    wanted = false
+    act(() => {
+      tree = create(<Host link={hash + valid} />)
+    })
+    expect(rasters.active?.id).toBe('dtm')
+    expect(rasters.code({ visible: true, colour: 'rgb', size: 4 })).toBe(valid.replace(/&rsView=.*/, ''))
+    const placed = rasters.place(-2)
+    const { positions, pickIndices } = placed.triangles!
+    const heights = positions.filter((_, i) => i % 3 === 2)
+    expect(Math.max(...heights)).toBeCloseTo(-2, 1)
+    expect(Math.min(...pickIndices!.filter((i) => i >= 0))).toBeGreaterThanOrEqual(STACK_PICKS)
+    // A number from another layer is left alone. A raster number becomes a position in the plot.
+    expect(rasters.pick(4)).toBe(false)
+    act(() => {
+      rasters.pick(STACK_PICKS)
+    })
+    const [east, north] = rasters.centre!
+    expect(east).toBeGreaterThanOrEqual(120)
+    expect(east).toBeLessThanOrEqual(132)
+    expect(north).toBeGreaterThanOrEqual(160)
+    expect(north).toBeLessThanOrEqual(172)
+
     const privateLayer = toSheet(
       product({
         id: 'local-private-filename',
@@ -134,34 +158,20 @@ describe('Raster view codes', () => {
         values: new Float64Array(144).fill(8675309),
       }),
     )
-    act(() => {
-      scene().onCameraChange(camera)
-      scene().onPick(0)
-      canvas().setMode('relief')
-      tree.root.findByType(LocalImport).props.onAdd(privateLayer)
-    })
-    const code = session.code!
-    expect(decodeURIComponent(code)).toContain('rsView=12.35,23.46,1.986,3,4')
-    expect(decodeURIComponent(code)).not.toMatch(/local|secret|private|hidden|8675309|Greys|rsActive/i)
+    act(() => rasters.add(privateLayer))
+    expect(rasters.active).toBe(privateLayer)
+    const code = rasters.code(hiddenPoints)
+    expect(decodeURIComponent(code)).not.toMatch(/local|secret|private|hidden|8675309|Greys|rsActive|rsView/i)
     expect(rasterCode(cloud, hash + code)).toBe(code)
-    act(() => tree.update(<div>Points</div>))
-    act(() => tree.update(node()))
-    expect(canvas().counts).toBe(counts)
-    expect(canvas().settings.mode).toBe('relief')
-    expect(canvas().sheets[0]).toBe(privateLayer)
-    expect(canvas().active).toBe(0)
-    expect(scene().camera).toEqual(camera)
-    expect(tree.root.findByProps({ 'aria-label': 'Clear raster inspection' })).toBeTruthy()
-    act(() => tree.root.findByType(SheetControls).props.onRemove())
-    expect(canvas().sheets).not.toContain(privateLayer)
+    act(() => rasters.remove(privateLayer.id))
+    expect(rasters.sheets).not.toContain(privateLayer)
     act(() => tree.unmount())
-    let fresh!: ReturnType<typeof create>
-    act(() => {
-      fresh = create(<RasterView cloud={cloud} session={{ initialHash: hash + code }} />)
-    })
-    expect(fresh.root.findByType(RasterCanvas).props.sheets).toHaveLength(3)
-    expect(fresh.root.findByType(PointScene).props.camera.azimuth).toBe(12.35)
-    expect(fresh.root.findAllByProps({ 'aria-label': 'Clear raster inspection' })).toHaveLength(0)
-    act(() => fresh.unmount())
+  })
+
+  it('opens an older raster link from the camera it was shared with', () => {
+    const cloud = fixture()
+    expect(linkedCamera(cloud, hash + valid)).toMatchObject({ azimuth: 20, elevation: 40, zoom: 2 })
+    expect(linkedCamera(cloud, hash)).toBeNull()
+    expect(linkedCamera(cloud, '#plot=1-19&rsView=20,40,2,8,9')).toBeNull()
   })
 })

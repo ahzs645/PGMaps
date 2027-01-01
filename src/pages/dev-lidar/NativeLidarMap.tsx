@@ -45,7 +45,8 @@ import { groundNear, nextViewGround } from './viewGround'
 import { readAnalysisGrid, type SourceGrid } from '@/lib/lidar/sourceGrids'
 import { useRead } from '@/lib/state/web/hooks'
 import { groundGridAtom, groundReading, noGroundRead } from './state/web/ground'
-import { LidarMap, MAP_CHIP, pointCloudFrame, RegionalHillshade } from './LidarMap'
+import { LidarMap, MAP_CHIP, pointCloudFrame, RegionalHillshade, type LidarLayerGroup } from './LidarMap'
+import { applyStandLayers, applyStandPlots, PLOT_HIT_LAYER, type StandLayer } from './stand/mapLayers'
 import { CAMERA_PARAM, formatCamera, parseCamera } from './mapCamera'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { carryWithMap } from '@/lib/mapHtml/carried'
@@ -109,6 +110,11 @@ interface Props {
   basemap: Basemap
   /** Switches for the map's Basemap panel (labels, relief). */
   mapOverlays?: ReadonlyArray<MapLayersOverlay>
+  /** The stand map's own groups in the Layers pane, what it keeps drawn, and its 3D plots. */
+  layerGroups?: ReadonlyArray<LidarLayerGroup>
+  standLayers?: readonly StandLayer[]
+  plots?: boolean
+  onPlotSelect?: (id: string | null) => void
   surfaceVisible: boolean
   surfaceOpacity: number
   labels: boolean
@@ -310,6 +316,11 @@ export function NativeLidarMap(props: Props) {
     instance.on('click', (event) => {
       if (!active) return
       if (latest.current.transectControl?.active) return
+      const plot = instance.getLayer(PLOT_HIT_LAYER)
+        ? instance.queryRenderedFeatures(event.point, { layers: [PLOT_HIT_LAYER] })[0]
+        : undefined
+      latest.current.onPlotSelect?.(plot ? String(plot.properties.id) : null)
+      if (plot) return
       const workflowHits = instance.getLayer('workflow-gaps')
         ? instance.queryRenderedFeatures(event.point, {
             layers: WORKFLOW_LAYERS.filter((id) => id !== 'workflow-selected'),
@@ -384,6 +395,11 @@ export function NativeLidarMap(props: Props) {
         )
       }
     })
+    const overPlot = (over: boolean) => () => {
+      if (!latest.current.transectControl?.active) instance.getCanvas().style.cursor = over ? 'pointer' : ''
+    }
+    instance.on('mouseenter', PLOT_HIT_LAYER, overPlot(true))
+    instance.on('mouseleave', PLOT_HIT_LAYER, overPlot(false))
     // Read-only camera diagnostics let acceptance checks verify preservation across tool routes.
     const reportCamera = () => {
       instance.getContainer().setAttribute('data-map-center', instance.getCenter().toArray().join(','))
@@ -465,6 +481,14 @@ export function NativeLidarMap(props: Props) {
     if (props.heatmaps) installCanopyHeatmaps(instance, props.heatmaps)
     applyCanopyHeatmaps(instance, props.workflowOptions)
   }, [ready, styleRevision, props.heatmaps, props.workflowOptions])
+
+  // After the heatmaps, which the kept layers are placed against.
+  useEffect(() => {
+    if (ready && map.current) applyStandLayers(map.current, props.standLayers ?? [])
+  }, [ready, styleRevision, props.standLayers])
+  useEffect(() => {
+    if (ready && map.current) applyStandPlots(map.current, !!props.plots)
+  }, [ready, styleRevision, props.plots])
 
   useEffect(() => {
     const instance = map.current
@@ -761,6 +785,7 @@ export function NativeLidarMap(props: Props) {
         basemap={props.basemap}
         labels={props.labels}
         overlays={props.mapOverlays}
+        layerGroups={props.layerGroups}
         onStyleReady={installLayers}
         saveImage
         imageOverlays={() => pointCloudFrame(lidar.current)}

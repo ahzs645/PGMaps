@@ -5,6 +5,7 @@ import { ANALYSIS_MODES, type AnalysisMode } from './analysisWorkflows'
 export const LIDAR_BASE = '/dev/lidar/'
 export const isTerrainHandoff = (source: string | null) => source === 'restoration' || source === 'import'
 export type LidarToolId =
+  | 'stand'
   | 'coverage'
   | 'canopy'
   | 'maps'
@@ -41,6 +42,15 @@ export const EXPLORER_TOOL: LidarTool = {
 }
 export const LIDAR_TOOLS: LidarTool[] = [
   EXPLORER_TOOL,
+  {
+    id: 'stand',
+    title: 'Stand map',
+    description:
+      'One map of the processed BC 093G086 tile. Combine canopy, trees, openings, species and buildings, and open a plot in 3D.',
+    outputs: 'Canopy · trees · forestry · species · buildings · transects',
+    modes: [],
+    defaultMode: null,
+  },
   {
     id: 'coverage',
     title: 'BC coverage',
