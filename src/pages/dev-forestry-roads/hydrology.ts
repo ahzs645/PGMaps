@@ -12,277 +12,30 @@ import { carveCulvert, roadFrame, type CulvertChannel } from './designSurface'
 import { cellCentre, cloneSurfaceGrid, type SurfaceGrid, type ToGrid, type ToLonLat } from './surfaceGrid'
 import type { Coordinate, Culvert, RoadAnalysis } from './types'
 
-/** D8 neighbour order: E, SE, S, SW, W, NW, N, NE (rows run south). */
-const D_ROW = [0, 1, 1, 1, 0, -1, -1, -1]
-const D_COL = [1, 1, 0, -1, -1, -1, 0, 1]
-/** Flow leaves the grid (edge or missing neighbour) at this cell. */
-export const OUTLET = -1
-/** The cell itself is missing. */
-export const MISSING = -2
-
-/** Binary min-heap of cell indices keyed by elevation, in typed arrays. */
-class CellHeap {
-  keys: Float64Array
-  cells: Int32Array
-  size = 0
-  constructor(capacity: number) {
-    this.keys = new Float64Array(capacity)
-    this.cells = new Int32Array(capacity)
-  }
-  push(cell: number, key: number) {
-    let i = this.size++
-    const keys = this.keys,
-      cells = this.cells
-    while (i > 0) {
-      const parent = (i - 1) >> 1
-      if (keys[parent] <= key) break
-      keys[i] = keys[parent]
-      cells[i] = cells[parent]
-      i = parent
-    }
-    keys[i] = key
-    cells[i] = cell
-  }
-  /** Removes the lowest cell; read `topKey` first if its key is needed. */
-  pop(): number {
-    const keys = this.keys,
-      cells = this.cells,
-      top = cells[0],
-      n = --this.size
-    if (n > 0) {
-      const key = keys[n],
-        cell = cells[n]
-      let i = 0
-      for (;;) {
-        let child = 2 * i + 1
-        if (child >= n) break
-        if (child + 1 < n && keys[child + 1] < keys[child]) child++
-        if (keys[child] >= key) break
-        keys[i] = keys[child]
-        cells[i] = cells[child]
-        i = child
-      }
-      keys[i] = key
-      cells[i] = cell
-    }
-    return top
-  }
-  get topKey() {
-    return this.keys[0]
-  }
-}
-
-export interface FilledSurface {
-  filled: SurfaceGrid
-  /** Filled − original, ≥ 0; NaN where the cell is missing. Shows where water would pond. */
-  depth: Float64Array
-}
-
-/**
- * Priority-Flood+ε (Barnes, Lehman & Mulla 2014): flood inwards from the outlets — the grid edge
- * and every cell next to a missing one — raising each depression to its spill level plus `epsilon`
- * per cell, so every filled cell has a strictly lower neighbour and D8 never stalls on a flat.
- * Raised cells go through a plain FIFO rather than the heap, which is what keeps it near O(n).
- */
-export function fillDepressions(grid: SurfaceGrid, { epsilon = 1e-5 }: { epsilon?: number } = {}): FilledSurface {
-  const { width: w, height: h } = grid
-  const n = w * h,
-    z = new Float64Array(grid.values),
-    closed = new Uint8Array(n)
-  const heap = new CellHeap(n),
-    pit = new Int32Array(n)
-  let pitHead = 0,
-    pitTail = 0
-  for (let row = 0; row < h; row++)
-    for (let col = 0; col < w; col++) {
-      const i = row * w + col
-      if (Number.isNaN(z[i])) {
-        closed[i] = 1
-        continue
-      }
-      let seed = row === 0 || col === 0 || row === h - 1 || col === w - 1
-      for (let k = 0; !seed && k < 8; k++) if (Number.isNaN(z[(row + D_ROW[k]) * w + col + D_COL[k]])) seed = true
-      if (seed) {
-        closed[i] = 1
-        heap.push(i, z[i])
-      }
-    }
-  while (pitHead < pitTail || heap.size) {
-    let c: number
-    if (pitHead < pitTail) {
-      c = pit[pitHead++]
-      if (pitHead === pitTail) pitHead = pitTail = 0
-    } else c = heap.pop()
-    const zc = z[c],
-      row = (c / w) | 0,
-      col = c - row * w
-    for (let k = 0; k < 8; k++) {
-      const r = row + D_ROW[k],
-        q = col + D_COL[k]
-      if (r < 0 || q < 0 || r >= h || q >= w) continue
-      const j = r * w + q
-      if (closed[j]) continue
-      closed[j] = 1
-      if (z[j] <= zc + epsilon) {
-        z[j] = zc + epsilon
-        pit[pitTail++] = j
-      } else heap.push(j, z[j])
-    }
-  }
-  const depth = new Float64Array(n)
-  for (let i = 0; i < n; i++) depth[i] = z[i] - grid.values[i]
-  return { filled: cloneSurfaceGrid(grid, z), depth }
-}
-
-/**
- * D8: each cell drains to the neighbour with the steepest drop per distance (diagonals at √2 cell).
- * {@link OUTLET} where no neighbour is lower — on a filled surface, only cells on the grid edge or
- * beside missing data — and {@link MISSING} for missing cells.
- */
-export function flowDirections(filled: SurfaceGrid): Int8Array {
-  const { width: w, height: h, values: z } = filled
-  const dirs = new Int8Array(w * h)
-  for (let row = 0; row < h; row++)
-    for (let col = 0; col < w; col++) {
-      const i = row * w + col,
-        zi = z[i]
-      if (Number.isNaN(zi)) {
-        dirs[i] = MISSING
-        continue
-      }
-      let best = 0,
-        dir = OUTLET
-      for (let k = 0; k < 8; k++) {
-        const r = row + D_ROW[k],
-          q = col + D_COL[k]
-        if (r < 0 || q < 0 || r >= h || q >= w) continue
-        const zj = z[r * w + q]
-        if (Number.isNaN(zj)) continue
-        const drop = (zi - zj) * (k & 1 ? Math.SQRT1_2 : 1)
-        if (drop > best) {
-          best = drop
-          dir = k
-        }
-      }
-      dirs[i] = dir
-    }
-  return dirs
-}
-
-/** Downstream cell of `i`, or −1 at an outlet or a missing cell. */
-export function downstream(dirs: Int8Array, width: number, i: number): number {
-  const k = dirs[i]
-  return k < 0 ? -1 : i + D_ROW[k] * width + D_COL[k]
-}
-
-/** Contributing area in m² of every cell, itself included; 0 for missing cells. */
-export function flowAccumulation(dirs: Int8Array, grid: Pick<SurfaceGrid, 'width' | 'cellM'>): Float64Array {
-  const n = dirs.length,
-    w = grid.width,
-    area = grid.cellM * grid.cellM
-  const acc = new Float64Array(n),
-    inflow = new Uint8Array(n),
-    queue = new Int32Array(n)
-  for (let i = 0; i < n; i++) {
-    if (dirs[i] === MISSING) continue
-    acc[i] = area
-    const j = downstream(dirs, w, i)
-    if (j >= 0) inflow[j]++
-  }
-  let head = 0,
-    tail = 0
-  for (let i = 0; i < n; i++) if (dirs[i] !== MISSING && !inflow[i]) queue[tail++] = i
-  while (head < tail) {
-    const i = queue[head++],
-      j = downstream(dirs, w, i)
-    if (j < 0) continue
-    acc[j] += acc[i]
-    if (!--inflow[j]) queue[tail++] = j
-  }
-  return acc
-}
-
-export interface StreamProperties {
-  id: string
-  /** Contributing area at the segment's downstream end, hectares. */
-  areaHa: number
-  lengthM: number
-}
-export type StreamCollection = GeoJSON.FeatureCollection<GeoJSON.LineString, StreamProperties>
-
-interface StreamSegment {
-  cells: number[]
-  lengthM: number
-}
-
-/** Cell paths of stream segments, split at confluences, heads shorter than `minLengthM` dropped. */
-function streamSegments(
-  acc: Float64Array,
-  dirs: Int8Array,
-  grid: SurfaceGrid,
-  thresholdM2: number,
-  minLengthM: number,
-): StreamSegment[] {
-  const n = acc.length,
-    w = grid.width
-  const inflow = new Uint8Array(n)
-  for (let i = 0; i < n; i++) {
-    if (!(acc[i] >= thresholdM2)) continue
-    const j = downstream(dirs, w, i)
-    if (j >= 0) inflow[j]++
-  }
-  const segments: StreamSegment[] = []
-  for (let start = 0; start < n; start++) {
-    if (!(acc[start] >= thresholdM2) || inflow[start] === 1) continue
-    const cells = [start]
-    let lengthM = 0,
-      i = start
-    for (;;) {
-      const j = downstream(dirs, w, i)
-      if (j < 0) break
-      lengthM += dirs[i] & 1 ? grid.cellM * Math.SQRT2 : grid.cellM
-      cells.push(j)
-      if (inflow[j] !== 1) break
-      i = j
-    }
-    if (cells.length < 2) continue
-    const head = inflow[start] === 0,
-      endsAtConfluence = inflow[cells[cells.length - 1]] > 1
-    if (head && endsAtConfluence && lengthM < minLengthM) continue
-    segments.push({ cells, lengthM })
-  }
-  return segments
-}
-
-/**
- * Stream lines where the contributing area reaches `thresholdM2`, in lon/lat, one feature per
- * reach between heads, confluences and outlets. First-order reaches shorter than `minLengthM`
- * that end at a confluence are dropped as stubs.
- */
-export function extractStreams(
-  acc: Float64Array,
-  dirs: Int8Array,
-  grid: SurfaceGrid,
-  toLonLat: ToLonLat,
-  {
-    thresholdM2,
-    minLengthM = 5 * grid.cellM,
-    idPrefix = 'stream',
-  }: { thresholdM2: number; minLengthM?: number; idPrefix?: string },
-): StreamCollection {
-  return {
-    type: 'FeatureCollection',
-    features: streamSegments(acc, dirs, grid, thresholdM2, minLengthM).map((segment, index) => ({
-      type: 'Feature',
-      properties: {
-        id: `${idPrefix}-${index + 1}`,
-        areaHa: acc[segment.cells[segment.cells.length - 1]] / 10_000,
-        lengthM: segment.lengthM,
-      },
-      geometry: { type: 'LineString', coordinates: segment.cells.map((i) => toLonLat(cellCentre(grid, i))) },
-    })),
-  }
-}
+// The road analysis retains its original imports. The same pure grid operations
+// run against rectangular terrain previews in Urban studio.
+import {
+  D8_ROW_OFFSETS as D_ROW,
+  D8_COLUMN_OFFSETS as D_COL,
+  downstream,
+  extractStreams,
+  fillDepressions,
+  flowAccumulation,
+  flowDirections,
+  type StreamCollection,
+} from '@pgmaps/geo-toolkit/grids'
+export {
+  OUTLET,
+  MISSING,
+  downstream,
+  extractStreams,
+  fillDepressions,
+  flowAccumulation,
+  flowDirections,
+  type FilledSurface,
+  type StreamCollection,
+  type StreamProperties,
+} from '@pgmaps/geo-toolkit/grids'
 
 /** Standard round culvert diameters (m) the size check picks from. */
 export const STANDARD_CULVERT_DIAMETERS_M = [0.3, 0.4, 0.5, 0.6, 0.8, 0.9, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.4, 3.0]

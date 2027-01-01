@@ -1,0 +1,102 @@
+/* Size the drawing against its pane after the workspace toolbar and peek sheet.
+   A fully open editor slides over the drawing without shrinking it further. */
+.street-stage {
+  top: var(--map-mobile-toolbar-height, 0px);
+  bottom: min(6rem, var(--map-mobile-sheet-visible-height, 0px));
+  container: street / size;
+}
+
+@container street (max-width: 354px) {
+  .street-stage .street-tools {
+    gap: 4px;
+  }
+  .street-stage .street-tools [role='group'] button {
+    padding-inline: 4px;
+  }
+}
+
+@container street (max-height: 520px) {
+  .street-stage .street-layout {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .street-stage .street-heading {
+    padding: 6px 10px 0;
+  }
+  .street-stage .street-heading h2 {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .street-stage .street-drawing {
+    padding: 4px;
+  }
+  .street-stage .street-controls {
+    gap: 4px;
+  }
+  .street-stage .street-range {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  .street-stage .street-range input {
+    min-width: 0;
+    margin: 0;
+    height: 32px;
+  }
+}
+
+@container street (min-height: 380px) and (max-height: 520px) {
+  .street-stage .street-range {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .street-stage .street-range input {
+    flex: 1;
+  }
+}
+
+/* On short landscape panes keep zoom on the toolbar and the controls together.
+   The street name is also available in the sidebar and mobile sheet. */
+@container street (min-width: 475px) and (max-height: 379px) {
+  .street-stage .street-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(236px, 41%, 285px);
+    grid-template-rows: auto minmax(154px, 1fr);
+    gap: 4px 8px;
+  }
+  .street-stage .street-tools {
+    grid-column: 1 / -1;
+    min-height: 40px;
+    padding-right: 105px;
+  }
+  .street-stage .street-heading {
+    position: absolute;
+    top: 10px;
+    right: 8px;
+    padding: 0;
+  }
+  .street-stage .street-heading > :first-child {
+    display: none;
+  }
+  .street-stage .street-paper {
+    min-height: 0;
+  }
+  .street-stage .street-controls {
+    align-self: center;
+  }
+}
+
+@container street (min-width: 510px) and (min-height: 310px) and (max-height: 379px) {
+  .street-stage .street-layout {
+    grid-template-rows: auto minmax(154px, 1fr) auto;
+  }
+  .street-stage .street-paper,
+  .street-stage .street-controls {
+    grid-column: 1 / -1;
+  }
+  .street-stage .street-controls {
+    display: grid;
+    grid-template-columns: minmax(212px, 2fr) minmax(0, 3fr);
+    gap: 12px;
+  }
+}

@@ -1,41 +1,13 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { LngLatBounds, type Map as MapLibreMap, type StyleSpecification } from 'maplibre-gl'
+import { LngLatBounds, type Map as MapLibreMap } from 'maplibre-gl'
 import { Map as AppMap, MapControls, MapMarker, MarkerContent, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { snapPoint, type RouteMember } from './routing'
-import { assetBase, type CityConfig } from './cities'
+import type { CityConfig } from './cities'
+import { mapStyle } from './mapStyle'
 import type { FlattenController } from './useFlatten'
 import { StreetCanvas } from './StreetCanvas'
 import { SmoothRoute } from './SmoothRoute'
-
-function mapStyle(dark: boolean, city: CityConfig): StyleSpecification {
-  const DATA = city.data
-  const [[south, west], [north, east]] = DATA.hillshade.bounds
-  return {
-    version: 8,
-    sources: {
-      'flatten-hillshade': {
-        type: 'image',
-        url: assetBase(city.id) + DATA.hillshade.url.split('/').pop(),
-        coordinates: [
-          [west, north],
-          [east, north],
-          [east, south],
-          [west, south],
-        ],
-      },
-    },
-    layers: [
-      { id: 'flatten-background', type: 'background', paint: { 'background-color': dark ? '#141b24' : '#f5f6f7' } },
-      {
-        id: 'flatten-hillshade',
-        type: 'raster',
-        source: 'flatten-hillshade',
-        paint: { 'raster-opacity': dark ? 0.23 : 0.8, 'raster-resampling': 'linear' },
-      },
-    ],
-  }
-}
 
 function Scene({
   controller,

@@ -27,7 +27,7 @@ with the application. `/dev/design` and `/dev/water-temperature` share it.
 | A titled block inside it                          | `SidebarSection` (`title`, `icon`, `actions`; `headingLevel={3}` when nested under another heading)                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Numbered steps of a procedure                     | `StepSection` (`step-section.tsx`): `step`, `title`, `status` (`done` / `current` / `todo`), `reference`, one-line `summary`; folds to its header and keeps its content mounted. `collapsible={false}` gives a plain heading for a step already in its own tab panel. `StepMarker` is the numbered/checked circle on its own, for tabs. For a long procedure, show one step at a time: `TabBar` with a `StepMarker` per tab, each step's panel kept mounted and `hidden` when not selected (the forestry visual-quality sidebar is the reference). |
 | Settings people set once (mode, period)           | `MobileCollapsibleSection` (folds on phones only)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| A disclosure at every width                       | `CollapsibleSection collapseOn="always"`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| A disclosure at every width                       | `CollapsibleSection collapseOn="always"` with an optional decorative `icon`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Headline numbers                                  | `StatGroup` (`stat-group.tsx`): `variant="inline"` for a row of numbers, `variant="tiles"` with `size="sm"` (dense sidebar grid) or `size="md"` (dialogs). `StatGrid`/`StatTile` are legacy wrappers around it. Per item, `onToggle` + `pressed` (+ `pressedClassName`) turn a tile into an on/off switch, e.g. highlighting the blocks it counts.                                                                                                                                                                                                 |
 | Pick one of 2–4 views                             | `SegmentedControl` (`segmented-control.tsx`). `variant="solid"`, per-option `icon`/`activeClassName` for toolbars.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Switch which panel shows                          | `TabBar` (`tab-bar.tsx`), tablist semantics and arrow keys. Opt-in: `stretch` (tabs share the width without a nested scroll area; long labels truncate), `stacked` (marker above the label, for five or so tabs in a sidebar), and per option `marker` (in place of `icon`) and `ariaLabel` (when the visible label is abbreviated). Default label-sized tabs can scroll horizontally. Keep underline borders inside the row: negative bottom margins create vertical overflow in a horizontal scroll port.                                        |
@@ -328,6 +328,20 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   chrome, so bare HTML there has no card. `MarkerTooltip` uses this surface too.
 - Phone peek text: `mobilePeekTitle` / `mobilePeekSubtitle` on
   `MapSectionLayout`, parts separated with `·`.
+
+### Building footprints and decorative layers
+
+[Urban studio](urban-studio.md) switches between `MapFillLayer` and
+`MapExtrusionLayer` with the same data, string feature IDs, colour expressions
+and selection. Supply heights above ground in metres, preserving unknowns in
+the input. Use `interactive={false}` on background fills, circles and lines to
+let drawing tools receive clicks. Turning off hover alone leaves clicks active.
+Escape imported attributes with `mapTooltipHtml` in pointer cards.
+
+`MapLabelLayer` shares the same `data` and `sourceKey` as a `MapLineLayer`
+for street names or a `MapCircleLayer` for point labels. Native labels appear
+in the exported map canvas. Use a style without a glyphs URL to keep names
+local with MapLibre 5.16.
 
 ## Settled map observation and HTML-marker clustering
 

@@ -49,6 +49,7 @@ const spaRoutes = [
   ].map((tool) => `dev/forestry/${tool}`),
   'dev/gov',
   'dev/mmgis',
+  'dev/urban',
   'dev/viewshed',
   'dev/viewshed/terrain',
   'dev/flatten',

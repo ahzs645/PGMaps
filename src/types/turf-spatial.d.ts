@@ -1,3 +1,15 @@
+declare module '@turf/bbox-clip' {
+  import type { Feature, Polygon } from 'geojson'
+
+  export default function bboxClip(geometry: Polygon, bounds: [number, number, number, number]): Feature<Polygon>
+}
+
+declare module '@turf/tesselate' {
+  import type { Feature, FeatureCollection, Polygon } from 'geojson'
+
+  export default function tesselate(polygon: Feature<Polygon>): FeatureCollection<Polygon>
+}
+
 declare module '@turf/buffer' {
   import type { Feature, GeoJsonProperties, Geometry, MultiPolygon, Polygon } from 'geojson'
 

@@ -61,13 +61,18 @@ export class Graph {
   DM: number
   CM: number
   nodeFlags: Uint8Array
+  indptr: Int32Array
   head: Int32Array
   arcEdge: Int32Array
+  arcFlags: Uint8Array
+  arcLen: Uint16Array
   nodeLon(node: number): number
   nodeLat(node: number): number
   nodeZ(node: number): number
   modeBit(mode: TravelMode): number
   arcTail(arc: number): number
+  /** All outbound path costs, in the units of the supplied per-arc costs. */
+  tree(src: number, mode: TravelMode, cost: ArrayLike<number>): { dist: Float64Array }
   route(from: number, to: number, mode: TravelMode, weights: Weights): Route | null
   pareto(
     from: number,

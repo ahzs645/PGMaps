@@ -53,8 +53,8 @@ trusted and what the check assumes. The method is specified in the
 | Rainfall intensity           | 50 mm/h default; 1–500 mm/h                                            | same                                                              | Clamped                                                                 |
 | Runoff coefficient C         | 0.35 default; 0.05–1                                                   | same                                                              | Clamped                                                                 |
 | Pipe Manning n               | 0.024 default; 0.009–0.05                                              | same                                                              | Clamped                                                                 |
-| Flat-routing gradient        | ε = 0.00001 m per cell                                                 | `hydrology.ts`, `fillDepressions`                                 | Fixed                                                                   |
-| Stream stub length           | First-order reaches under 5 cells that end at a confluence             | `hydrology.ts`, `extractStreams` (`minLengthM`)                   | Dropped from the drawn streams                                          |
+| Flat-routing gradient        | ε = 0.00001 m per cell                                                 | GeoToolkit `grids/drainage.ts`, `fillDepressions`                                 | Fixed                                                                   |
+| Stream stub length           | First-order reaches under 5 cells that end at a confluence             | GeoToolkit `grids/drainage.ts`, `extractStreams` (`minLengthM`)                   | Dropped from the drawn streams                                          |
 | Culvert search distance      | 15 m of chainage                                                       | `hydrology.ts`, `analyzeDrainage` (`culvertSearchM`)              | A culvert further away is not associated with the crossing or low point |
 | Diversion threshold          | 20 m along the road                                                    | `hydrology.ts`, `analyzeDrainage` (`divertThresholdM`)            | Carried further without a culvert: reported as redirected               |
 | Crossing re-entry            | 50 m of existing-ground path outside the footprint                     | `hydrology.ts`, `analyzeDrainage` (`followCells`)                 | A stream that leaves and re-enters within 50 m counts as one crossing   |
@@ -68,10 +68,10 @@ trusted and what the check assumes. The method is specified in the
 | Standard diameters           | 0.3, 0.4, 0.5, 0.6, 0.8, 0.9, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.4, 3.0 m | `hydrology.ts`, `STANDARD_CULVERT_DIAMETERS_M`                    | No size carries Q: minimum shown as "> 3.0"                             |
 | Culverts per road            | 100; diameter 0.1–20 m; length 0.2–500 m; skew −80° to 80°             | `engineeringProject.ts`, `parseEngineering`                       | Project refused                                                         |
 | Culvert off the road or grid | Chainage outside 0 to road length, or no cell found                    | `designSurface.ts`, `burnRoad`; `hydrology.ts`                    | Warning: "outside the road or the surface grid; not checked"            |
-| Pour-point snap radius | 0–2,000 m | `drainageCatchments.ts`, `snapPourPoint` | Invalid requests reject; no supported cell reports an error |
-| Catchment/watershed grid | 4,194,304 cells | `drainageCatchments.ts`, `MAX_CATCHMENT_CELLS` | Rejects rather than truncates cells |
-| Polygon boundaries | 200,000 raw edges per basin and 200,000 combined watershed vertices | `MAX_CATCHMENT_BOUNDARY_EDGES` | Rejects; increase minimum basin area or coarsen the analysis |
-| Watersheds | 1,000 qualifying outlet basins | `MAX_WATERSHEDS` | Rejects; increase the minimum area |
+| Pour-point snap radius | 0–2,000 m | GeoToolkit `grids/drainageCatchments.ts`, `snapPourPoint` | Invalid requests reject; no supported cell reports an error |
+| Catchment/watershed grid | 4,194,304 cells | GeoToolkit `grids/drainageGrid.ts`, `MAX_CATCHMENT_CELLS` | Rejects rather than truncates cells |
+| Polygon boundaries | 200,000 raw edges per basin and 200,000 combined watershed vertices | GeoToolkit `grids/drainageCatchments.ts`, `MAX_CATCHMENT_BOUNDARY_EDGES` | Rejects; increase minimum basin area or coarsen the analysis |
+| Watersheds | 1,000 qualifying outlet basins | GeoToolkit `grids/drainageCatchments.ts`, `MAX_WATERSHEDS` | Rejects; increase the minimum area |
 | Portable evidence | 20 road records, 5,000 features per record, 200,000 vertices | `drainageEvidence.ts`, `MAX_DRAINAGE_RECORDS`, `MAX_DRAINAGE_EVIDENCE_VERTICES` | Invalid or oversized evidence is rejected |
 
 **Runtime.** The check runs on the page's main thread and cannot be cancelled. On the published
@@ -146,10 +146,11 @@ pretend to contain a full drainage raster.
 - **D8 sends each cell's water to one neighbour,** the steepest of eight. Water never splits.
   On open hillsides this concentrates diffuse runoff into parallel lines aligned with the grid,
   and stream positions depend on DEM detail and noise.
-- **The grid edge and data holes are outlets.** Every cell on the edge of the sampled rectangle,
-  and every cell next to a missing one, drains off the grid. Water from beyond the edge is never
-  counted, so a catchment that extends past the buffer is reported smaller than it is. Every run
-  warns about this finite catchment; missing sampled ground receives an additional warning.
+- **Grid edges and data holes can truncate catchments.** Cells on the sampled edge and cells
+  next to missing ground seed the fill. They still drain towards a lower supported neighbour if
+  one exists. A cell without one becomes a terminal outlet. Water from beyond the edge is never
+  counted, so a catchment extending past the buffer can be underreported. Every run warns about
+  the finite area. Missing sampled ground receives an additional warning.
   The same happens where the terrain itself ends (the published LiDAR is one tile) or
   has no-data gaps (often water bodies in a DTM). The buffer cannot add ground the terrain does
   not have.

@@ -1,7 +1,21 @@
 /** Terrain-only geometry. Unknown terrain is NOT an unobstructed sightline. */
+import {
+  metersPerDegree,
+  pointInPolygon,
+  polygonAreaMeters,
+  polygonBounds,
+  polygonInteriorPoint,
+  polygonParts,
+  type GeoPoint,
+  type PolygonGeometry,
+} from '@pgmaps/geo-toolkit/calculations'
 import type { CanopySource } from './canopy'
 import { EARTH_RADIUS_METERS, lngLatToMercator, mercatorToLngLat, type ElevationSource } from './terrain'
-export type GeoPoint = { lng: number; lat: number }
+
+export { metersPerDegree, pointInPolygon, polygonAreaMeters, polygonBounds, polygonInteriorPoint }
+export type { GeoPoint, PolygonGeometry }
+export type { BBox as Bounds } from '@pgmaps/geo-toolkit/calculations'
+
 export type GroundPoint = GeoPoint & { groundElevationMeters: number }
 export type SightlineOptions = {
   observerHeightMeters: number
@@ -49,10 +63,6 @@ export function bearingDegrees(a: GeoPoint, b: GeoPoint): number {
       360) %
     360
   )
-}
-export function metersPerDegree(latitude: number): { lng: number; lat: number } {
-  const lat = (Math.PI * EARTH_RADIUS_METERS) / 180
-  return { lat, lng: lat * Math.cos((latitude * Math.PI) / 180) }
 }
 export function testSightline(
   source: ElevationSource,
@@ -149,88 +159,11 @@ export function sampleAlongLine(
   output.push({ lng: last[0], lat: last[1], distanceAlongMeters: total })
   return output
 }
-export type PolygonGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon
-export type Bounds = [number, number, number, number]
-const ringsOf = (geometry: PolygonGeometry): GeoJSON.Position[][][] =>
-  geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
-function inRing(ring: GeoJSON.Position[], x: number, y: number): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i],
-      [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
-export function pointInPolygon(geometry: PolygonGeometry, lng: number, lat: number): boolean {
-  return ringsOf(geometry).some(
-    (rings) => !!rings[0] && inRing(rings[0], lng, lat) && !rings.slice(1).some((ring) => inRing(ring, lng, lat)),
-  )
-}
-export function polygonBounds(geometry: PolygonGeometry): Bounds {
-  const box: Bounds = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const rings of ringsOf(geometry))
-    for (const ring of rings)
-      for (const [x, y] of ring) {
-        if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 180 || Math.abs(y) > 85)
-          throw new Error('Invalid longitude/latitude polygon. Reproject the input to WGS84.')
-        box[0] = Math.min(box[0], x)
-        box[1] = Math.min(box[1], y)
-        box[2] = Math.max(box[2], x)
-        box[3] = Math.max(box[3], y)
-      }
-  return box
-}
-export function polygonAreaMeters(geometry: PolygonGeometry): number {
-  const [minX, minY, , maxY] = polygonBounds(geometry)
-  if (!Number.isFinite(minX)) return 0
-  const scale = metersPerDegree((minY + maxY) / 2)
-  let total = 0
-  for (const rings of ringsOf(geometry))
-    rings.forEach((ring, index) => {
-      let twice = 0
-      // Work relative to the local origin to avoid cancellation of ~1e14 m² terms.
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
-        twice +=
-          ((ring[j][0] - minX) * (ring[i][1] - minY) - (ring[i][0] - minX) * (ring[j][1] - minY)) *
-          scale.lng *
-          scale.lat
-      total += ((index ? -1 : 1) * Math.abs(twice)) / 2
-    })
-  return Math.max(0, total)
-}
-/** Interior scanline point: unlike a bounding-box centre it cannot land in a hole or a gap. */
-export function polygonInteriorPoint(geometry: PolygonGeometry): GeoPoint | null {
-  let best: GeoPoint | null = null,
-    width = 0
-  for (const rings of ringsOf(geometry)) {
-    const ys = [...new Set(rings.flatMap((ring) => ring.map((p) => p[1])))].sort((a, b) => a - b)
-    for (let k = 1; k < ys.length; k++) {
-      const y = (ys[k] + ys[k - 1]) / 2,
-        xs: number[] = []
-      for (const ring of rings)
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          if (ring[i][1] > y !== ring[j][1] > y)
-            xs.push(ring[i][0] + ((y - ring[i][1]) * (ring[j][0] - ring[i][0])) / (ring[j][1] - ring[i][1]))
-        }
-      xs.sort((a, b) => a - b)
-      for (let j = 1; j < xs.length; j++) {
-        const x = (xs[j] + xs[j - 1]) / 2,
-          span = xs[j] - xs[j - 1]
-        if (span > width && pointInPolygon(geometry, x, y)) {
-          width = span
-          best = { lng: x, lat: y }
-        }
-      }
-    }
-  }
-  return best
-}
 export type GridSample = GeoPoint & { areaMeters: number; fallback?: boolean }
 export function polygonGridSamples(geometry: PolygonGeometry, spacingMeters: number): GridSample[] {
   if (!(spacingMeters > 0) || !Number.isFinite(spacingMeters)) throw new Error('Grid spacing must be positive.')
   const output: GridSample[] = []
-  for (const rings of ringsOf(geometry)) {
+  for (const rings of polygonParts(geometry)) {
     const component: GeoJSON.Polygon = { type: 'Polygon', coordinates: rings }
     const [minLng, minLat, maxLng, maxLat] = polygonBounds(component)
     if (!Number.isFinite(minLng)) continue

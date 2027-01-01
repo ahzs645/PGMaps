@@ -22,18 +22,11 @@ export type ToLonLat = (xy: [number, number]) => Coordinate
 
 export const cellX = (grid: SurfaceGrid, col: number) => grid.origin[0] + col * grid.cellM
 export const cellY = (grid: SurfaceGrid, row: number) => grid.origin[1] - row * grid.cellM
-/** Projected centre of cell `index`. */
-export function cellCentre(grid: SurfaceGrid, index: number): [number, number] {
-  const row = Math.floor(index / grid.width)
-  return [cellX(grid, index - row * grid.width), cellY(grid, row)]
-}
-/** Index of the cell containing (x, y), or -1 outside the grid. */
-export function cellIndexAt(grid: SurfaceGrid, x: number, y: number): number {
-  const col = Math.round((x - grid.origin[0]) / grid.cellM),
-    row = Math.round((grid.origin[1] - y) / grid.cellM)
-  if (!(col >= 0 && row >= 0 && col < grid.width && row < grid.height)) return -1
-  return row * grid.width + col
-}
+export {
+  drainageCellCentre as cellCentre,
+  drainageCellIndexAt as cellIndexAt,
+  cloneDrainageSurface as cloneSurfaceGrid,
+} from '@pgmaps/geo-toolkit/grids'
 
 /** Bilinear between cell centres; NaN when outside or when any of the four neighbours is missing. */
 export function sampleBilinear(grid: SurfaceGrid, x: number, y: number): number {
@@ -52,10 +45,6 @@ export function sampleBilinear(grid: SurfaceGrid, x: number, y: number): number 
     bottom = v[r1 * w + c0] * (1 - tx) + v[r1 * w + c1] * tx
   // NaN propagates through the products, so a missing neighbour always yields NaN.
   return top * (1 - ty) + bottom * ty
-}
-
-export function cloneSurfaceGrid(grid: SurfaceGrid, values = new Float64Array(grid.values)): SurfaceGrid {
-  return { origin: [grid.origin[0], grid.origin[1]], cellM: grid.cellM, width: grid.width, height: grid.height, values }
 }
 
 /**

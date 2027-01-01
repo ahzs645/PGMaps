@@ -206,28 +206,7 @@ export function computeViewshed(
   }
 }
 
-/** Low-order solar ephemeris: geometric solar centre, true-north azimuth clockwise. */
-export function solarPosition(date: Date, observer: GeoPoint): { azimuth: number; altitude: number } {
-  const r = Math.PI / 180
-  const days = date.getTime() / 86400000 - 10957.5 // Days from J2000, noon Jan 1 2000 UTC.
-  const anomaly = r * (357.5291 + 0.98560028 * days)
-  const centre = r * (1.9148 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly) + 0.0003 * Math.sin(3 * anomaly))
-  const longitude = anomaly + centre + r * 102.9372 + Math.PI
-  const obliquity = r * 23.4397
-  const declination = Math.asin(Math.sin(longitude) * Math.sin(obliquity))
-  const ascension = Math.atan2(Math.sin(longitude) * Math.cos(obliquity), Math.cos(longitude))
-  const hour = r * (280.16 + 360.9856235 * days + observer.lng) - ascension
-  const lat = observer.lat * r
-  return {
-    azimuth:
-      (Math.atan2(Math.sin(hour), Math.cos(hour) * Math.sin(lat) - Math.tan(declination) * Math.cos(lat)) / r +
-        180 +
-        360) %
-      360,
-    altitude:
-      Math.asin(Math.sin(lat) * Math.sin(declination) + Math.cos(lat) * Math.cos(declination) * Math.cos(hour)) / r,
-  }
-}
+export { solarPosition, dateTimeInZone } from '@pgmaps/geo-toolkit/planning'
 
 export function sunVisibility(result: ViewshedResult, sun: { azimuth: number; altitude: number }, height: 'A' | 'B') {
   if (sun.altitude < 0) return { status: 'below-horizon' as const, horizon: 0 }
@@ -236,26 +215,4 @@ export function sunVisibility(result: ViewshedResult, sun: { azimuth: number; al
   if (!Number.isFinite(result.groundMeters) || !Number.isFinite(horizon)) return { status: 'unknown' as const, horizon }
   if (sun.altitude <= horizon) return { status: 'blocked' as const, horizon }
   return { status: result.horizonUnknown[index] ? ('unknown' as const) : ('clear' as const), horizon }
-}
-
-/** Resolve a wall-clock date/time with the zone's offset on that date, including DST. */
-export function dateTimeInZone(date: string, minutes: number, timeZone: string): Date | null {
-  const target = Date.parse(`${date}T00:00:00Z`) + minutes * 60000
-  if (!Number.isFinite(target)) return null
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  })
-  const wallTime = (timestamp: number) => {
-    const parts = Object.fromEntries(formatter.formatToParts(new Date(timestamp)).map((p) => [p.type, p.value]))
-    return Date.parse(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:00Z`)
-  }
-  let timestamp = target
-  for (let i = 0; i < 3; i++) timestamp += target - wallTime(timestamp)
-  return wallTime(timestamp) === target ? new Date(timestamp) : null
 }

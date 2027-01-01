@@ -83,8 +83,10 @@ road-design criteria or universally appropriate LiDAR processing parameters.
   LiDAR DTM, imported GeoTIFF and coarse regional DEM. It carries source
   resolution, horizontal CRS, vertical reference and checksum.
 - `surfaceGrid.ts`, `designSurface.ts`, `hydrology.ts` and `drainageRun.ts` build the
-  design surface and the drainage check; `tinSurface.ts` triangulates ground points with
-  breaklines; `pointCloud.ts` reads LAS/LAZ and classifies ground. All take terrain and
+  design surface and the drainage check. The `hydrology.ts` and `drainageCatchments.ts`
+  adapters share grid routing, streams and basins with Landform through
+  `@pgmaps/geo-toolkit/grids`. Crossing checks and sizing remain road-specific.
+  `tinSurface.ts` triangulates ground points with breaklines. `pointCloud.ts` reads LAS/LAZ and classifies ground. All take terrain and
   projections as arguments and have no DOM or network access. `pointCloud.worker.ts` and
   `pointCloudClient.ts` run point clouds off the main thread.
 - `routing.ts` provides deterministic, bounded terrain-cost A\* route

@@ -18,7 +18,7 @@ export interface TransitStop {
 type TransitStopFeature = GeoJSON.Feature<GeoJSON.Point, Record<string, unknown>>
 
 const TRANSIT_STOPS_PATH = '/data/citypg/transit_bus_stops.geojson'
-const GTFS_SUMMARY_PATH = '/data/transit/prince_george_gtfs_summary.json'
+export const GTFS_SUMMARY_PATH = '/data/transit/prince_george_gtfs_summary.json'
 
 function parseNumber(value: unknown): number | null {
   const parsed = typeof value === 'number' ? value : Number(value)
@@ -39,7 +39,7 @@ interface GtfsStopSummary {
   serviceSpanHours: number
 }
 
-function parseGtfsSummary(payload: unknown): Map<string, GtfsStopSummary> {
+export function parseGtfsSummary(payload: unknown): Map<string, GtfsStopSummary> {
   const summaries = new Map<string, GtfsStopSummary>()
   const rows = Array.isArray(payload) ? payload : []
   rows.forEach((row) => {

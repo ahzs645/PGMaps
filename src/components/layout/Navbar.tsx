@@ -69,6 +69,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/design': 'Design',
   '/dev/load': 'Map Loader',
   '/dev/mmgis': 'Mission workbench',
+  '/dev/urban': 'Urban studio',
   '/dev/interact': 'Interact',
   '/dev/interact/sewage': 'Sewage',
   '/dev/health/wait': 'Wait Times',
@@ -221,7 +222,7 @@ export function Navbar() {
   }, [closeMobileMenu])
 
   const activeNavLabel =
-    EXTRA_PAGE_LABELS[location.pathname] ??
+    EXTRA_PAGE_LABELS[location.pathname.replace(/\/$/, '')] ??
     navLinks.find(({ path }) => path !== '/' && isNavActive(path))?.label ??
     null
   const mobileMenuLabel = isProjectPage ? 'Project' : (activeNavLabel ?? 'PGMaps')
