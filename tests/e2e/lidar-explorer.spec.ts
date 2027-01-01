@@ -22,7 +22,18 @@ async function openCore(page: Page) {
   await page.goto(path, { waitUntil: 'domcontentloaded' })
   await expectSelected(page.getByLabel('Forest plot', { exact: true }), '1-19')
   await expect(stage(page)).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Points', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(stage(page)).toHaveAttribute('aria-label', /points$/)
+}
+
+/** The list stands beside a wide scene and opens from the scene's own button elsewhere. */
+async function openLayers(page: Page) {
+  const list = page.getByRole('region', { name: 'Layers', exact: true })
+  // Its button is out of reach until a closing dialog is gone.
+  const toggle = button(page, 'Scene layers')
+  await expect(toggle).toBeVisible()
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  await expect(list).toBeVisible()
+  return list
 }
 
 test('opens the inventory core, shares the camera and restores the same display', async ({ page }) => {
@@ -35,9 +46,8 @@ test('opens the inventory core, shares the camera and restores the same display'
   await page.keyboard.press('Escape')
   await expect(button(page, 'Measure distance')).toHaveAttribute('aria-pressed', 'false')
   await choose(page.getByLabel('Camera view', { exact: true }), 'Top')
-  await button(page, 'Scene layers').click()
-  await page.getByText('Convex hull of loaded returns', { exact: true }).last().click()
-  await page.keyboard.press('Escape')
+  await openLayers(page)
+  await button(page, 'Show Convex hull of loaded returns').click()
   await button(page, 'Share view').click()
   const url = new URL(
     await page.getByRole('textbox', { name: 'View link', exact: true }).inputValue({ timeout: 20000 }),
@@ -50,14 +60,29 @@ test('opens the inventory core, shares the camera and restores the same display'
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expectSelected(page.getByLabel('Camera view', { exact: true }), 'Top')
   await expect(page.getByText('Outline · loaded sample')).toBeVisible()
-  await page.getByRole('tab', { name: 'Voxels', exact: true }).click()
-  await expect(stage(page)).toHaveAttribute('aria-label', /voxels/)
+  // Voxels, a surface and raster grids join the returns in the same scene.
+  await openLayers(page)
+  await button(page, 'Show voxels layer').click()
+  await expect(stage(page)).toHaveAttribute('aria-label', /points, voxels$/)
   await expect(page.getByRole('tab', { name: 'Source · 0.5 m' })).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Surface', exact: true }).click()
-  await expect(stage(page)).toHaveAttribute('aria-label', /surface/)
+  await button(page, 'Hide voxels layer').click()
+  await button(page, 'Show surface layer').click()
+  await expect(stage(page)).toHaveAttribute('aria-label', /points, surface$/)
+  await button(page, 'Show every raster layer').click()
+  await expect(page.getByText(/points \+ [\d,]+ cells \+ 3 rasters/)).toBeVisible()
+  await button(page, 'Share view').click()
+  const combined = await page.getByRole('textbox', { name: 'View link', exact: true }).inputValue()
+  await page.goto(combined, { waitUntil: 'domcontentloaded' })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByText(/points \+ [\d,]+ cells \+ 3 rasters/)).toBeVisible({ timeout: 60_000 })
+  // A section opens beside the scene, which keeps its layers and the plot details.
   await button(page, 'More views').click()
   await page.getByRole('menu').getByText('Cross-section', { exact: true }).click()
-  await expect(page.getByRole('button', { name: /Open in 3D|Back to 3D|3D view/ }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Cross-section', exact: true })).toBeVisible()
+  await expect(stage(page)).toHaveAttribute('aria-label', /points, surface$/)
+  await expect(page.getByRole('tab', { name: 'Details', exact: true })).toBeVisible()
+  await button(page, 'Close cross-section').click()
+  await expect(stage(page)).toBeVisible()
 })
 
 test('focuses a canopy point, shares perspective and restores axis views for measurement', async ({ page }) => {
@@ -94,9 +119,10 @@ test('focuses a canopy point, shares perspective and restores axis views for mea
   await expect(canvas).toHaveCSS('background-image', 'none')
   await choose(view, 'Canopy')
   await expect(canvas).toHaveCSS('background-image', /linear-gradient/)
-  await page.getByRole('tab', { name: 'Voxels', exact: true }).click()
+  await openLayers(page)
+  await button(page, 'Show voxels layer').click()
   await expect(stage(page)).toHaveCSS('background-image', 'none')
-  await page.getByRole('tab', { name: 'Points', exact: true }).click()
+  await button(page, 'Hide voxels layer').click()
   await expectSelected(view, 'Canopy')
   expect(pageErrors).toEqual([])
 })
@@ -118,12 +144,20 @@ test('searches available views, restores keyboard focus and keeps secondary view
   await dialog.getByLabel('Search views and measurements').fill('polygon')
   await dialog.getByRole('button', { name: /Plot boundaries/ }).click()
   await expect(dialog).toHaveCount(0)
-  const points = page.getByRole('tab', { name: 'Points', exact: true })
-  await expect(points).toHaveAttribute('aria-selected', 'false')
-  await expect(points).toHaveAttribute('tabindex', '0')
-  await points.focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('tab', { name: 'Voxels', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('region', { name: 'Plot boundaries panel' })).toBeVisible()
+  await expect(stage(page)).toBeVisible()
+  await openLayers(page)
+  const voxels = button(page, 'Show voxels layer')
+  await voxels.focus()
+  await page.keyboard.press('Enter')
+  await expect(stage(page)).toHaveAttribute('aria-label', /voxels/)
+  await expect(button(page, 'Hide voxels layer')).toBeFocused()
+  await button(page, 'More views').click()
+  await page.getByRole('menu').getByText('Processing steps', { exact: true }).click()
+  const scene = page.getByRole('tab', { name: '3D scene', exact: true })
+  await expect(scene).toHaveAttribute('aria-selected', 'false')
+  await expect(scene).toHaveAttribute('tabindex', '0')
+  await scene.press('Enter')
   await expect(stage(page)).toHaveAttribute('aria-label', /voxels/)
 })
 
@@ -188,7 +222,11 @@ test.describe('touch layout', () => {
       .first()
       .tap()
     await expect(stage(page)).toHaveAttribute('aria-label', /surface/)
-    await page.getByRole('tab', { name: 'Points', exact: true }).tap()
+    await button(page, 'Scene layers').tap()
+    await button(page, 'Show points layer').tap()
+    await button(page, 'Hide surface layer').tap()
+    await expect(stage(page)).toHaveAttribute('aria-label', /points$/)
+    await button(page, 'Close layers').tap()
     for (const [width, height] of [
       [390, 844],
       [844, 390],

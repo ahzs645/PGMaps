@@ -252,3 +252,41 @@ it('refreshes swaths, boundary masks and grid membership independently of the co
   act(() => read().updateMode('points'))
   expect([...read().points!.indices]).toEqual([2])
 })
+
+it('combines layers, moves the styling between them and restores the same scene from a link', () => {
+  const read = example()
+  act(() => read().toggleLayer('surface'))
+  act(() => read().toggleLayer('voxels'))
+  expect(read().s).toMatchObject({ mode: 'points', also: ['voxels', 'surface'] })
+  expect(read().shownKinds).toEqual(['points', 'voxels', 'surface'])
+  // Picking a voxel makes it the layer that the toolbar edits. The others stay.
+  const voxels = read().layers.layers.find((l) => l.kind === 'voxels')!
+  act(() => read().pick(voxels.start))
+  expect(read().s).toMatchObject({ mode: 'voxels', also: ['points', 'surface'] })
+  expect(read().selectedCell).toBe(voxels.indices[0])
+  act(() => read().patch({ minimum: 2 }))
+  act(() => read().styleLayer('points'))
+  expect(read().s).toMatchObject({ mode: 'points', minimum: 1 })
+  act(() => read().styleLayer('voxels'))
+  expect(read().s.minimum).toBe(2)
+  const link = read().share()
+  expect(validateViewCode(read().cloud, link)).toEqual({ hash: link })
+  expect(readView(read().cloud, link).state).toEqual(read().s)
+  // Hiding the styled layer hands the styling to one that is still shown.
+  act(() => read().toggleLayer('voxels'))
+  expect(read().shownKinds).toEqual(['points', 'surface'])
+  expect(read().s.mode).toBe('points')
+  act(() => read().updateMode('surface'))
+  expect(read().shownKinds).toEqual(['surface'])
+})
+
+it('keeps an empty scene empty in its link and brings the points back', () => {
+  const read = example()
+  act(() => read().hideAll())
+  expect(read().shownKinds).toEqual([])
+  const link = read().share()
+  expect(validateViewCode(read().cloud, link)).toEqual({ hash: link })
+  expect(readView(read().cloud, link).state.hidePoints).toBe(true)
+  act(() => read().showPoints())
+  expect(read().shownKinds).toEqual(['points'])
+})

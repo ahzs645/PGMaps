@@ -320,3 +320,11 @@ export function restoreLayers(
   })
   return { sheets, active: sheets.some((s) => s.id === active) ? active : sheets[0].id, settings, points, camera }
 }
+
+/** Raster links once kept a camera of their own. Open them from where they were shared. */
+export function linkedCamera(cloud: Cloud, hash: string): SceneCamera | null {
+  const params = new URLSearchParams(hash.slice(1, 2001))
+  if (params.get('panel') !== 'rasters' || !params.has('rsView')) return null
+  const { camera } = readRasterSettings(cloud, hash)
+  return camera === HOME ? null : camera
+}

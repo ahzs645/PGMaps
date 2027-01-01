@@ -9,8 +9,10 @@ import { downloadBlob } from '@/lib/download'
 import type { Cloud } from '../../cloud'
 import type { PlotResponse } from '../../load.worker'
 import { OrthophotoDialog } from '../../overlays/OrthophotoDialog'
+import { LayersPanel } from '../../LayersPanel'
 import { SceneCanvas } from '../../SceneCanvas'
 import { ScenePanel } from '../../ScenePanel'
+import { ClosePanel, SceneStage } from '../../SceneStage'
 import { sceneCsv } from '../../sceneExport'
 import { SectionView } from '../../section/SectionView'
 import { useScene, type SceneController } from '../../useScene'
@@ -32,6 +34,7 @@ function DetailScene({ cloud, parent, id }: { cloud: Cloud; parent: SceneControl
   const c = useScene(cloud, initial)
   const [profile, setProfile] = useState(false)
   const [panel, togglePanel] = useState(false)
+  const [layers, setLayers] = useState(false)
   const [error, setError] = useState('')
   const scene = useRef<PointSceneHandle>(null)
   const select = (tab: DetailTab) => {
@@ -108,7 +111,27 @@ function DetailScene({ cloud, parent, id }: { cloud: Cloud; parent: SceneControl
               </div>
             </aside>
           )}
-          <SceneCanvas c={c} scene={scene} panel={panel} onPanel={() => togglePanel((v) => !v)} />
+          <SceneStage
+            layers={
+              layers && (
+                <LayersPanel
+                  c={c}
+                  onStyles={() => togglePanel(true)}
+                  onClose={() => setLayers(false)}
+                  closeButton={<ClosePanel label="Close layers" onClick={() => setLayers(false)} />}
+                />
+              )
+            }
+          >
+            <SceneCanvas
+              c={c}
+              scene={scene}
+              panel={panel}
+              onPanel={() => togglePanel((v) => !v)}
+              layersOpen={layers}
+              onLayers={() => setLayers(!layers)}
+            />
+          </SceneStage>
         </div>
       )}
       <div className="flex shrink-0 flex-wrap justify-between gap-x-3 px-3 py-1.5 text-[11px] leading-snug text-muted-foreground">

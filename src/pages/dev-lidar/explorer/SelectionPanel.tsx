@@ -8,6 +8,8 @@ import { pointAt, type Cloud } from './cloud'
 import { ACTION } from './DisplayControls'
 import { returnColumn } from './returnColumn'
 import { metricDistance } from './sceneData'
+import { StackValues } from './rasters/StackReading'
+import type { RasterStack } from './rasters/useRasterStack'
 import type { SceneController } from './useScene'
 import { num } from './viewState'
 
@@ -47,8 +49,11 @@ export function SelectionPanel({
   c,
   onRefine,
   needsSurvey,
+  rasters,
 }: {
   c: SceneController
+  /** Visible raster sheets, read at the position of the picked return. */
+  rasters?: RasterStack
   onRefine?: (index: number) => void
   needsSurvey?: boolean
 }) {
@@ -157,6 +162,12 @@ export function SelectionPanel({
               </div>
             ))}
           </dl>
+          {rasters && xy && (
+            <section aria-label="Raster layers here" className="my-1 border-t py-1.5 text-[11px]">
+              <h4 className="mb-0.5 font-semibold">Raster layers here</h4>
+              <StackValues rasters={rasters} centre={[cloud.origin[0] + xy[0], cloud.origin[1] + xy[1]]} />
+            </section>
+          )}
           {i !== null && cloud.voxels && <SurveyColumn cloud={cloud} index={i} />}
           {xy && (
             <details className="my-2 text-[11px]">

@@ -51,7 +51,7 @@ export function pointChoices(c: SceneController) {
   const { cloud, model, s } = c
   const available = availableAttributes(cloud, model)
   const field = (key: Attribute, label = attributeLabel(cloud, key), source?: Segmentation) => {
-    const active = !(s.hidePoints && c.backdrop) && s.attribute === key && (!source || source.id === model.id)
+    const active = c.pointsShown && s.attribute === key && (!source || source.id === model.id)
     return choice((source?.id ?? 'field') + '-' + key, label, active, () => showColour(c, key, source?.id))
   }
   const basic: Attribute[] = available.includes('rgb') ? ['rgb', 'height'] : ['height']

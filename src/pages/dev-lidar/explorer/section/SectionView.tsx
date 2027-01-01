@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Crosshair, ScanLine, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -17,14 +17,14 @@ const zLabel = ({ cloud }: SceneController) => (cloud.local && !cloud.local.norm
 
 function SectionKey({ c }: { c: SceneController }) {
   const { s, channel, model } = c
-  const range = s.scale ?? channel.domain
+  const range = c.pointRange
   const scale = useMemo(
     () => (continuous(channel) ? resolveRamp(range, s.ramp, s.reverse) : null),
     [channel, range, s.ramp, s.reverse],
   )
   if (scale)
     return (
-      <div className="w-40 max-w-full sm:w-56">
+      <div className="w-40 max-w-full [@container(min-width:620px)]:w-56">
         <ScaleBar
           domain={range}
           gradient={scale.gradient}
@@ -153,14 +153,30 @@ function Inspection({ c, band, onPick }: { c: SceneController; band: Band; onPic
 
 /** A section and the 3D scene share one filter, one colour buffer and one source-row pick. */
 export function SectionView({ c, onOpen3D }: { c: SceneController; onOpen3D?: () => void }) {
-  const { s, cloud, channel, selection, model, changeSection, updateMode } = c
+  const { s, cloud, channel, selection, model, changeSection } = c
   const [equal, setEqual] = useState(false)
   const band = s.filters.section
+  // A link can open the tool without a band. Removing the band later is a choice, so leave it removed.
+  const started = useRef(!!band)
   useEffect(() => {
-    if (s.mode !== 'points') updateMode('points')
-    if (!band) changeSection('y')
-  }, [band, changeSection, s.mode, updateMode])
-  if (!band || !c.colors) return null
+    if (started.current) return
+    started.current = true
+    changeSection('y')
+  }, [changeSection])
+  if (!band || !c.colors)
+    return (
+      <div role="status" className="m-auto flex flex-col items-center gap-2 p-4 text-center text-xs">
+        <p>{band ? 'The section shows the points layer, which is hidden.' : 'No section band is set.'}</p>
+        <Button
+          size="field"
+          variant="outline"
+          touchSize="default"
+          onClick={() => (band ? c.showPoints() : changeSection('y'))}
+        >
+          {band ? 'Show points' : 'Add a section band'}
+        </Button>
+      </div>
+    )
 
   const pick = (row: number | null) => {
     // The section uses all matching source rows, even when a 3D draw limit is active.
@@ -185,133 +201,135 @@ export function SectionView({ c, onOpen3D }: { c: SceneController; onOpen3D?: ()
     c.filter({ section: adjustBand({ ...band, axis }, 'move', center, cloud.size) })
   }
   return (
-    <section
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-contain text-xs md:flex-row"
-      aria-label="Cross-section"
-    >
-      <aside className="shrink-0 space-y-3 border-b px-3 py-2.5 md:w-[292px] md:overflow-y-auto md:border-b-0 md:border-r md:p-4 lg:w-[326px] xl:w-[360px]">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <ScanLine className="size-4 text-teal-600" />
-            Section band
-          </h2>
-          <SegmentedControl
-            label="Section direction"
-            size="sm"
-            fullWidth={false}
-            value={band.axis}
-            options={[
-              { value: 'y', label: cloud.crs ? 'E–W' : 'Along X' },
-              { value: 'x', label: cloud.crs ? 'N–S' : 'Along Y' },
-            ]}
-            onChange={orient}
-          />
-        </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 md:block md:space-y-4">
-          <ReturnPlot plan c={c} band={band} onPick={pick} />
-          <div className="space-y-2 md:space-y-3">
-            <NumericRangeField
-              label={label}
-              value={band.center}
-              min={offset}
-              max={offset + size}
-              step={0.25}
-              display={metres(band.center)}
-              className="space-y-1"
-              inputClassName="h-4 accent-teal-600"
-              onChange={(center) => c.filter({ section: { ...band, center } })}
-            />
-            <NumericRangeField
-              label="Band width"
-              value={band.width}
-              min={0.5}
-              max={size}
-              step={0.5}
-              display={metres(band.width)}
-              className="space-y-1"
-              inputClassName="h-4 accent-teal-600"
-              onChange={(width) => c.filter({ section: { ...band, width } })}
-            />
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col [container-type:inline-size]">
+      <section
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-contain text-xs [@container(min-width:620px)]:flex-row"
+        aria-label="Cross-section"
+      >
+        <aside className="shrink-0 space-y-3 border-b px-3 py-2.5 [@container(min-width:620px)]:w-[240px] [@container(min-width:620px)]:overflow-y-auto [@container(min-width:620px)]:border-b-0 [@container(min-width:620px)]:border-r [@container(min-width:900px)]:w-[320px]">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <ScanLine className="size-4 text-teal-600" />
+              Section band
+            </h2>
             <SegmentedControl
-              label="Outside profile"
+              label="Section direction"
               size="sm"
-              value={s.ghost ? 'dim' : 'hide'}
+              fullWidth={false}
+              value={band.axis}
               options={[
-                { value: 'hide', label: 'Hide others' },
-                { value: 'dim', label: 'Dim' },
+                { value: 'y', label: cloud.crs ? 'E–W' : 'Along X' },
+                { value: 'x', label: cloud.crs ? 'N–S' : 'Along Y' },
               ]}
-              onChange={(v) => c.patch({ ghost: v === 'dim' })}
+              onChange={orient}
             />
           </div>
-        </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Drag the band to move it or a white grip to resize.
-          <span className="hidden md:inline">
-            {' '}
-            Tap outside to reposition. Arrow keys move the band. Hold Shift to resize.
-          </span>
-        </p>
-      </aside>
-      <div className="flex min-w-0 shrink-0 flex-col md:flex-1 md:overflow-y-auto">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-          <div aria-live="polite" aria-atomic="true">
-            <h3 className="font-semibold tabular-nums">
-              {num(selection.rows.length)} {cloud.ids.length < cloud.sourceCount ? 'sampled ' : ''}returns
-            </h3>
-            <p className="text-[11px] text-muted-foreground">
-              {label} {num(offset + low, 2)}–{metres(offset + high)}
-            </p>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 [@container(min-width:620px)]:block [@container(min-width:620px)]:space-y-4">
+            <ReturnPlot plan c={c} band={band} onPick={pick} />
+            <div className="space-y-2 [@container(min-width:620px)]:space-y-3">
+              <NumericRangeField
+                label={label}
+                value={band.center}
+                min={offset}
+                max={offset + size}
+                step={0.25}
+                display={metres(band.center)}
+                className="space-y-1"
+                inputClassName="h-4 accent-teal-600"
+                onChange={(center) => c.filter({ section: { ...band, center } })}
+              />
+              <NumericRangeField
+                label="Band width"
+                value={band.width}
+                min={0.5}
+                max={size}
+                step={0.5}
+                display={metres(band.width)}
+                className="space-y-1"
+                inputClassName="h-4 accent-teal-600"
+                onChange={(width) => c.filter({ section: { ...band, width } })}
+              />
+              <SegmentedControl
+                label="Outside profile"
+                size="sm"
+                value={s.ghost ? 'dim' : 'hide'}
+                options={[
+                  { value: 'hide', label: 'Hide others' },
+                  { value: 'dim', label: 'Dim' },
+                ]}
+                onChange={(v) => c.patch({ ghost: v === 'dim' })}
+              />
+            </div>
           </div>
-          <StyledSelect
-            className={SELECT + ' max-w-[56%] max-sm:!text-xs'}
-            aria-label="Section colour"
-            value={channel.key}
-            onChange={(e) => c.attribute(e.target.value as Attribute)}
-          >
-            {availableAttributes(cloud, model).map((key) => (
-              <option key={key} value={key}>
-                {!cloud.crs && (key === 'east' || key === 'north')
-                  ? axisLabel(key === 'east' ? 'x' : 'y')
-                  : attributeLabel(cloud, key)}
-              </option>
-            ))}
-          </StyledSelect>
-        </div>
-        <OtherFilters c={c} band={band} />
-        <div className="relative flex min-h-[max(295px,35dvh)] shrink-0 flex-col bg-[#0b1821] pt-1 text-slate-100 md:h-auto md:min-h-[310px] md:flex-1">
-          <ReturnPlot c={c} band={band} onPick={pick} equal={equal} />
-          {!selection.rows.length && (
-            <p className="pointer-events-none absolute inset-x-4 top-1/3 mx-auto w-fit rounded bg-slate-950/90 px-4 py-2 text-center">
-              No matching returns. Move or widen the band.
-            </p>
-          )}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5">
-            <SectionKey c={c} />
-            <label className="inline-flex items-center gap-2 whitespace-nowrap text-[11px]">
-              <input type="checkbox" checked={equal} onChange={(e) => setEqual(e.target.checked)} />
-              Equal scales
-            </label>
-            {selection.bounds && (
-              <span className="hidden text-[11px] tabular-nums text-slate-300 lg:inline">
-                {zLabel(c)} {num(selection.bounds[2], 2)} to {metres(selection.bounds[5])}
-              </span>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Drag the band to move it or a white grip to resize.
+            <span className="hidden [@container(min-width:620px)]:inline">
+              {' '}
+              Tap outside to reposition. Arrow keys move the band. Hold Shift to resize.
+            </span>
+          </p>
+        </aside>
+        <div className="flex min-w-0 shrink-0 flex-col [@container(min-width:620px)]:flex-1 [@container(min-width:620px)]:overflow-y-auto">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <div aria-live="polite" aria-atomic="true">
+              <h3 className="font-semibold tabular-nums">
+                {num(selection.rows.length)} {cloud.ids.length < cloud.sourceCount ? 'sampled ' : ''}returns
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                {label} {num(offset + low, 2)}–{metres(offset + high)}
+              </p>
+            </div>
+            <StyledSelect
+              className={SELECT + ' max-w-[56%] max-sm:!text-xs'}
+              aria-label="Section colour"
+              value={channel.key}
+              onChange={(e) => c.attribute(e.target.value as Attribute)}
+            >
+              {availableAttributes(cloud, model).map((key) => (
+                <option key={key} value={key}>
+                  {!cloud.crs && (key === 'east' || key === 'north')
+                    ? axisLabel(key === 'east' ? 'x' : 'y')
+                    : attributeLabel(cloud, key)}
+                </option>
+              ))}
+            </StyledSelect>
+          </div>
+          <OtherFilters c={c} band={band} />
+          <div className="relative flex min-h-[max(270px,35dvh)] shrink-0 flex-col bg-[#0b1821] pt-1 text-slate-100 [@container(min-width:620px)]:min-h-[268px] [@container(min-width:620px)]:flex-1">
+            <ReturnPlot c={c} band={band} onPick={pick} equal={equal} />
+            {!selection.rows.length && (
+              <p className="pointer-events-none absolute inset-x-4 top-1/3 mx-auto w-fit rounded bg-slate-950/90 px-4 py-2 text-center">
+                No matching returns. Move or widen the band.
+              </p>
+            )}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5">
+              <SectionKey c={c} />
+              <label className="inline-flex items-center gap-2 whitespace-nowrap text-[11px]">
+                <input type="checkbox" checked={equal} onChange={(e) => setEqual(e.target.checked)} />
+                Equal scales
+              </label>
+              {selection.bounds && (
+                <span className="hidden text-[11px] tabular-nums text-slate-300 [@container(min-width:900px)]:inline">
+                  {zLabel(c)} {num(selection.bounds[2], 2)} to {metres(selection.bounds[5])}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <Inspection c={c} band={band} onPick={pick} />
+            {onOpen3D && (
+              <Button
+                size="field"
+                touchSize="default"
+                className={ACTION + ' bg-teal-700 text-white hover:bg-teal-800'}
+                onClick={onOpen3D}
+              >
+                Open in 3D <ArrowUpRight />
+              </Button>
             )}
           </div>
         </div>
-        <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 px-3 py-2">
-          <Inspection c={c} band={band} onPick={pick} />
-          {onOpen3D && (
-            <Button
-              size="field"
-              touchSize="default"
-              className={ACTION + ' bg-teal-700 text-white hover:bg-teal-800'}
-              onClick={onOpen3D}
-            >
-              Open in 3D <ArrowUpRight />
-            </Button>
-          )}
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
   )
 }

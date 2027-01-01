@@ -6,6 +6,9 @@ import { resolveRamp, type Attribute, type Channel, type Ramp, type Range } from
 import type { Cloud, Coordinates, Segmentation } from './cloud'
 
 export type SceneMode = 'points' | 'voxels' | 'surface' | 'tiles'
+/** Everything one scene can show together. Raster sheets and reference images sit below these. */
+export const LAYER_KINDS = ['points', 'voxels', 'surface'] as const
+export type LayerKind = (typeof LAYER_KINDS)[number]
 export type SurfaceField = 'max' | 'mean' | 'min' | 'count' | 'terrain' | 'elevation'
 export type Bounds = [number, number, number, number, number, number]
 
