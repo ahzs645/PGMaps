@@ -160,18 +160,115 @@ export function pickOutline([x, y, z]: Coordinates, half: [number, number, numbe
   return { positions, colors: new Uint8Array(positions.length).fill(255) }
 }
 
-/** Guides, outlines and sheet edges share one line buffer. None of them can be picked. */
+/** Guides, outlines and sheet edges share one line buffer. Only the segments of a layer with picks can be picked. */
 export function joinLines(...parts: (SceneGeometry | undefined)[]): SceneGeometry {
   const list = parts.filter((p): p is SceneGeometry => !!p && p.positions.length > 0)
   if (list.length === 1) return list[0]
   const size = list.reduce((n, p) => n + p.positions.length, 0)
   const positions = new Float32Array(size),
-    colors = new Uint8Array(size)
+    colors = new Uint8Array(size),
+    pickIndices = list.some((p) => p.pickIndices) ? new Int32Array(size / 6).fill(-1) : undefined
   let at = 0
   for (const part of list) {
     positions.set(part.positions, at)
     colors.set(part.colors, at)
+    if (part.pickIndices) pickIndices?.set(part.pickIndices, at / 6)
     at += part.positions.length
   }
-  return { positions, colors }
+  return pickIndices ? { positions, colors, pickIndices } : { positions, colors }
+}
+
+/** Move a layer's pick numbers into its own block. The vertices are shared with the original. */
+export function numberFrom(geometry: SceneGeometry, firstPick: number): SceneGeometry {
+  const { pickIndices } = geometry
+  return pickIndices ? { ...geometry, pickIndices: pickIndices.map((i) => (i < 0 ? i : i + firstPick)) } : geometry
+}
+
+/** Returns and the points of other layers share one overlay buffer. */
+export function joinPoints(...parts: (SceneGeometry | undefined)[]): SceneGeometry | undefined {
+  const list = parts.filter((p): p is SceneGeometry => !!p && p.positions.length > 0)
+  if (list.length < 2) return list[0]
+  const size = list.reduce((n, p) => n + p.positions.length, 0)
+  const positions = new Float32Array(size),
+    colors = new Uint8Array(size),
+    pickIndices = new Int32Array(size / 3).fill(-1)
+  let at = 0
+  for (const part of list) {
+    positions.set(part.positions, at)
+    colors.set(part.colors, at)
+    if (part.pickIndices) pickIndices.set(part.pickIndices, at / 3)
+    at += part.positions.length
+  }
+  return { positions, colors, pickIndices }
+}
+
+// Outward normal axis, sign and shade of each cube face, matching the cubes the scene draws itself.
+const CUBE_FACES = [
+  [0, 1, 0.83],
+  [0, -1, 0.83],
+  [1, 1, 0.68],
+  [1, -1, 0.68],
+  [2, 1, 1],
+  [2, -1, 1],
+] as const
+
+/**
+ * Cubes as triangles, for layers drawn while the scene's one cube slot is taken. Faces between two cubes are left
+ * out. Centres sit on one grid of `size`. `scale` draws each cube smaller about its centre, and then keeps every face.
+ * Triangle picks count the cubes from 0.
+ */
+export function cubeTriangles(centres: Float32Array, colors: Uint8Array, size: number, scale = 1): SceneGeometry {
+  const n = centres.length / 3
+  const cell = new Int32Array(centres.length)
+  const low = [0, 0, 0],
+    high = [0, 0, 0]
+  for (let i = 0; i < centres.length; i++) {
+    const k = i % 3
+    cell[i] = Math.round((centres[i] - centres[k]) / size)
+    low[k] = Math.min(low[k], cell[i])
+    high[k] = Math.max(high[k], cell[i])
+  }
+  // One empty cell on every side, so a neighbour outside the grid has a number of its own.
+  const wide = high[0] - low[0] + 3,
+    deep = high[1] - low[1] + 3
+  const key = (x: number, y: number, z: number) => x - low[0] + 1 + wide * (y - low[1] + 1 + deep * (z - low[2] + 1))
+  const filled = new Set<number>()
+  if (scale === 1) for (let i = 0; i < n; i++) filled.add(key(cell[3 * i], cell[3 * i + 1], cell[3 * i + 2]))
+  const open = (i: number, axis: number, sign: number) => {
+    if (scale !== 1) return true
+    const at = [cell[3 * i], cell[3 * i + 1], cell[3 * i + 2]]
+    at[axis] += sign
+    return !filled.has(key(at[0], at[1], at[2]))
+  }
+  const faces: number[] = []
+  for (let i = 0; i < n; i++)
+    CUBE_FACES.forEach(([axis, sign], face) => {
+      if (open(i, axis, sign)) faces.push(i * 6 + face)
+    })
+  const positions = new Float32Array(faces.length * 18),
+    rgb = new Uint8Array(faces.length * 18),
+    pickIndices = new Int32Array(faces.length * 2)
+  const half = (size * scale) / 2
+  faces.forEach((code, f) => {
+    const i = Math.floor(code / 6)
+    const [axis, sign, shade] = CUBE_FACES[code % 6]
+    const u = (axis + 1) % 3,
+      v = (axis + 2) % 3
+    ;[
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, -1],
+      [1, 1],
+      [-1, 1],
+    ].forEach(([a, b], corner) => {
+      const at = f * 18 + corner * 3
+      positions[at + axis] = centres[3 * i + axis] + sign * half
+      positions[at + u] = centres[3 * i + u] + a * half
+      positions[at + v] = centres[3 * i + v] + b * half
+      for (let k = 0; k < 3; k++) rgb[at + k] = colors[3 * i + k] * shade
+    })
+    pickIndices[2 * f] = pickIndices[2 * f + 1] = i
+  })
+  return { positions, colors: rgb, pickIndices }
 }

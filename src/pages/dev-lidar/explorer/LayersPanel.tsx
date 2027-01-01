@@ -29,13 +29,20 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { cn } from '@/lib/utils'
+import { OcclusionRow } from './acquisition/OcclusionRow'
+import { ScannerRow } from './acquisition/ScannerRow'
 import { resolveRamp } from './attributes'
+import { BasemapRow } from './basemap/BasemapRow'
+import { SourceRow } from './columns/SourceRow'
+import { supportsExtra } from './extras/extraCode'
+import type { SceneExtras } from './extras/useSceneExtras'
 import { hasBackdrop, type BackdropKey } from './overlays/backdrop'
 import { supportsOrthophoto } from './overview/location/orthophoto'
 import { LocalImport, SheetControls } from './rasters/SheetControls'
 import { colourRange, moveSheet, type Sheet } from './rasters/stack'
 import type { RasterStack } from './rasters/useRasterStack'
 import { SHEETS } from './SceneLayers'
+import { BranchRow } from './structure/BranchRow'
 import { TILE_METRICS } from './tileMetrics'
 import type { SceneController } from './useScene'
 import { num } from './viewState'
@@ -319,6 +326,7 @@ function RasterGroup({ c, rasters, startOpen }: { c: SceneController; rasters: R
 export function LayersPanel({
   c,
   rasters,
+  extras,
   rastersOpen = false,
   onStyles,
   onClose,
@@ -327,6 +335,8 @@ export function LayersPanel({
   c: SceneController
   /** Absent for a close-up, which has no raster grids of its own. */
   rasters?: RasterStack
+  /** Layers that do not come from the returns. Absent for a close-up. */
+  extras?: SceneExtras
   rastersOpen?: boolean
   onStyles: () => void
   onClose: () => void
@@ -373,12 +383,14 @@ export function LayersPanel({
       onVisibleChange: (edl) => patch({ edl }),
     },
   ]
-  const anything = c.shownKinds.length > 0 || !!s.sheet || !!rasters?.visible || s.hull || s.grid
+  const anything =
+    c.shownKinds.length > 0 || !!s.sheet || !!rasters?.visible || !!extras?.shown.length || s.hull || s.grid
   const all = (visible: boolean) => {
     if (visible) c.showPoints()
     else {
       c.hideAll()
       rasters?.showOnly([])
+      extras?.hideAll()
     }
     // Shading draws nothing by itself, so it keeps its setting.
     setLayersShown(
@@ -411,6 +423,14 @@ export function LayersPanel({
         <LayerListProvider value={[...sheets, ...guides]}>
           <ul>
             <LayerKinds c={c} onStyles={onStyles} />
+            {extras && (
+              <>
+                {supportsExtra(cloud, 'source') && <SourceRow c={c} extras={extras} />}
+                <BranchRow c={c} extras={extras} />
+                <ScannerRow c={c} extras={extras} />
+                <OcclusionRow c={c} extras={extras} />
+              </>
+            )}
             {rasters?.supported && (
               <RasterGroup key={String(rastersOpen)} c={c} rasters={rasters} startOpen={rastersOpen} />
             )}
@@ -427,6 +447,7 @@ export function LayersPanel({
                 </TextButton>
               </li>
             )}
+            {extras && <BasemapRow c={c} extras={extras} />}
             <LayerSwitchGroup
               name="Guides and shading"
               icon={<Ruler className={iconClass} aria-hidden />}

@@ -24,7 +24,8 @@ import { continuous, resolveRamp, valueText, type Range } from './attributes'
 import { ScaleBar } from './DisplayControls'
 import { SheetInspection, sheetNotice, useSheetInspection } from './overlays/SheetInspection'
 import { SheetLegend } from './SceneLayers'
-import { joinLines, joinTriangles, shiftBy } from './sceneAssembly'
+import { joinLines, joinPoints, joinTriangles, shiftBy } from './sceneAssembly'
+import type { SceneExtras } from './extras/useSceneExtras'
 import { StackLabels } from './rasters/StackLabels'
 import { StackReading } from './rasters/StackReading'
 import { stackOutline } from './rasters/stackOutline'
@@ -104,7 +105,15 @@ const sheets = ({ sheets: list }: RasterStack) => {
 }
 
 const empty = { positions: new Float32Array(), colors: new Uint8Array() }
-function SceneLegend({ c, inspecting = false }: { c: SceneController; inspecting?: boolean }) {
+function SceneLegend({
+  c,
+  extras,
+  inspecting = false,
+}: {
+  c: SceneController
+  extras?: SceneExtras
+  inspecting?: boolean
+}) {
   const { s, channel, gridDomain, model } = c
   const [expanded, setExpanded] = useState(false)
   const summaryId = useId()
@@ -251,6 +260,17 @@ function SceneLegend({ c, inspecting = false }: { c: SceneController; inspecting
         )}
         {!inspecting && <OtherLegends c={c} />}
         {!inspecting && <SheetLegend c={c} />}
+        {extras?.shown.map(
+          (extra) =>
+            extra.legend && (
+              <div
+                key={extra.key}
+                className="mt-2 w-44 max-w-full border-t border-white/20 pt-1.5 text-[11px] first:mt-0 first:border-t-0 first:pt-0"
+              >
+                {extra.legend}
+              </div>
+            ),
+        )}
         {!inspecting && c.backdrop && !c.shownKinds.length && (
           <p className="mt-1 text-[10px] text-teal-100">Select a cell to inspect its value</p>
         )}
@@ -277,10 +297,13 @@ export function SceneCanvas({
   onRefine,
   needsSurvey,
   rasters,
+  extras,
   layersOpen = false,
   onLayers,
 }: {
   c: SceneController
+  /** Layers that do not come from the returns. Absent in a close-up. */
+  extras?: SceneExtras
   /** Raster sheets drawn below everything else. */
   rasters?: RasterStack
   layersOpen?: boolean
@@ -322,35 +345,48 @@ export function SceneCanvas({
     () => (sheetMesh && c.sheetLift ? shiftBy(sheetMesh, [0, 0, c.sheetLift]) : sheetMesh),
     [sheetMesh, c.sheetLift],
   )
+  const others = extras?.drawn
   // Opaque sheets below the returns would cover them from underneath.
   const stacked = rasters?.stack && (camera.elevation > 0 || !layers.length) ? rasters : null
   const stackTop = c.bounds[2] - (layers.length || c.backdrop ? (rasters?.settings?.gap ?? 0) : 0)
   const place = stacked?.place
   const placed = useMemo(() => place?.(stackTop), [place, stackTop])
   const mesh = useMemo(
-    () => joinTriangles(lifted, triangles, placed?.triangles),
-    [lifted, triangles, placed?.triangles],
+    () => joinTriangles(lifted, triangles, placed?.triangles, others?.triangles),
+    [lifted, triangles, placed?.triangles, others?.triangles],
   )
+  const points = useMemo(() => joinPoints(overlay, others?.points), [overlay, others?.points])
   const cellMark = placed && rasters?.centre ? stackOutline(rasters, placed.shift) : undefined
   // With only raster sheets in the scene, the grid and hull belong under them.
   const floor = placed && !layers.length && !c.backdrop ? placed.lower : 0
   const guides = useMemo(() => (floor ? shiftBy(c.lines, [0, 0, floor]) : c.lines), [c.lines, floor])
   const lines = useMemo(
-    () => joinLines(guides, c.highlight, placed?.lines, cellMark),
-    [guides, c.highlight, placed?.lines, cellMark],
+    () => joinLines(guides, c.highlight, placed?.lines, cellMark, others?.lines),
+    [guides, c.highlight, placed?.lines, cellMark, others?.lines],
   )
-  const bounds = useMemo<typeof c.bounds>(() => {
+  const plotBounds = useMemo<typeof c.bounds>(() => {
     if (!placed) return c.bounds
     const [x0, y0, , x1, y1, high] = c.bounds
     return [x0, y0, placed.lower, x1, y1, layers.length ? high : stackTop]
   }, [placed, c.bounds, layers.length, stackTop])
+  const bounds = extras ? extras.fit(plotBounds) : plotBounds
+  const ground = extras?.ground && camera.elevation > 0 ? extras.ground : undefined
+  // Scenery goes under the lowest sheet. At the height of the plot it would cover the sheets below the returns.
+  const groundHeight = placed?.lower ?? (c.backdrop ? c.backdrop.lower + c.sheetLift : 0)
   if (!geometry) return null
   const filtered = selection.rows.length !== cloud.ids.length
   const isPoints = s.mode === 'points'
   const hidden = !layers.length
   const active = hidden ? false : isPoints ? c.picked !== null || !!ruler : c.selectedCell !== null
-  const reading = !!stacked && !!rasters?.centre && !active && !inspection.cell
+  const card = active || inspection.cell ? null : extras?.inspection
+  const reading = !card && !!stacked && !!rasters?.centre && !active && !inspection.cell
   const pick = (index: number | null) => {
+    if (extras?.pick(index)) {
+      c.clearPick()
+      rasters?.setCentre(null)
+      inspection.pick(null)
+      return
+    }
     if (index !== null && rasters?.pick(index)) {
       c.clearPick()
       inspection.pick(null)
@@ -367,7 +403,7 @@ export function SceneCanvas({
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[#0b1821]" aria-label="Interactive scene">
       <div
         className="lidar-stage relative min-h-0 flex-1 overflow-hidden"
-        data-inspecting={active || reading || !!inspection.cell || undefined}
+        data-inspecting={active || reading || !!card || !!inspection.cell || undefined}
         onKeyDownCapture={(e) => {
           if (
             perspective &&
@@ -411,7 +447,8 @@ export function SceneCanvas({
         </span>
         <PointScene
           {...(primary ?? empty)}
-          overlayPoints={overlay}
+          overlayPoints={points}
+          {...(ground ? { ground, groundHeight } : {})}
           triangles={mesh}
           ref={scene}
           bounds={bounds}
@@ -599,7 +636,7 @@ export function SceneCanvas({
             )}
           </div>
         </div>
-        {hidden && !c.backdrop && !stacked && (
+        {hidden && !c.backdrop && !stacked && !extras?.content && !ground && (
           <p
             role="status"
             className="pointer-events-none absolute left-1/2 top-1/2 z-[3] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-background px-4 py-3 text-center text-sm shadow"
@@ -633,6 +670,8 @@ export function SceneCanvas({
           />
         ) : reading ? (
           <StackReading rasters={rasters} onClose={() => rasters.setCentre(null)} />
+        ) : card ? (
+          card
         ) : active ? (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col">
             {/* In narrow scenes reserve a strip for the legend below the inspection panel. */}
@@ -642,7 +681,9 @@ export function SceneCanvas({
             {!ruler && <SceneLegend c={c} inspecting />}
           </div>
         ) : (
-          (layers.length > 0 || c.backdrop || s.hull) && <SceneLegend c={c} />
+          (layers.length > 0 || c.backdrop || s.hull || extras?.shown.some((extra) => extra.legend)) && (
+            <SceneLegend c={c} extras={extras} />
+          )
         )}
       </div>
       <div className="lidar-status flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0d1d29] px-3 py-2 text-[11px] tabular-nums text-slate-300">
@@ -656,6 +697,7 @@ export function SceneCanvas({
               : layers
                   .map((l) => num(l.indices.length) + ' ' + (l.kind === 'surface' ? 'cells' : l.kind))
                   .concat(stacked ? sheets(stacked) : [])
+                  .concat(extras?.shown.flatMap((extra) => extra.summary ?? []) ?? [])
                   .join(' + ')}
             {cloud.local ? ' · file' : cloud.sourceCount > cloud.ids.length ? ' · sample' : ' · core'}
           </span>

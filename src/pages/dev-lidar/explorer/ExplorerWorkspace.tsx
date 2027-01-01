@@ -42,6 +42,7 @@ import { comparisonProduct, type ViewChoice } from './viewChoices'
 import { ScenePanel } from './ScenePanel'
 import { DEFAULT_PLOT, PLOTS, usePlot } from './usePlot'
 import { CANOPY, CANOPY_STYLE, num, plotId, tileStyle } from './viewState'
+import { useSceneExtras } from './extras/useSceneExtras'
 import { useScene } from './useScene'
 
 import { plotSessions, type SavedPanel } from './panelSession'
@@ -332,6 +333,7 @@ function Explore({
   const c = useScene(cloud, initialHash, () => {
     if (mobile) setPhonePanel(null)
   })
+  const extras = useSceneExtras(cloud, initialHash)
   const isTiles = !extra && c.s.mode === 'tiles'
   const rasters = useRasterStack(
     cloud,
@@ -688,6 +690,7 @@ function Explore({
                 <LayersPanel
                   c={c}
                   rasters={rasters}
+                  extras={extras}
                   rastersOpen={layers?.rasters ?? false}
                   onStyles={onStyles}
                   onClose={() => setLayers({ open: false, rasters: false })}
@@ -702,6 +705,7 @@ function Explore({
               c={c}
               scene={scene}
               rasters={rasters}
+              extras={extras}
               layersOpen={layersOpen}
               onLayers={() => (layersOpen ? setLayers({ open: false, rasters: false }) : openLayers(rasters.visible))}
               needsSurvey={needsSurvey}
