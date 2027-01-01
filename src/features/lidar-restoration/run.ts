@@ -155,10 +155,7 @@ export async function runRestoration(
   const ground = groundAccumulator(terrainGrid)
   const total = options.terrainOnly ? points : 2 * points
   let scanned = 0
-  async function scan(
-    stage: 'ground' | 'metrics',
-    visit: Parameters<Awaited<ReturnType<typeof openPointReader>>['scan']>[0],
-  ) {
+  async function scan(stage: 'ground' | 'metrics', visit: (point: ReturnPoint) => void) {
     for (const [index, file] of files.entries()) {
       const report = (done: number) =>
         onProgress?.({ stage, file: file.name, fileNumber: index + 1, done: scanned + done, total })
