@@ -9,6 +9,10 @@
 # cannot pass yet for a real reason (it needs a browser API Hermes lacks) goes in exceptions.json
 # with that reason, not here.
 
+# Tree turnover report. Rate calculations and selection also drive the printed figures.
+src/pages/dev-reports/tree-turnover/analysis.ts
+src/pages/dev-reports/tree-turnover/document.ts
+
 # Road designer: the engine (the AGENTS.md rule on engine.ts … pointCloudCrop.ts)
 src/pages/dev-forestry-roads/engine.ts
 src/lib/watershed/*.ts

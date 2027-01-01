@@ -24,6 +24,7 @@ import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { surveyLinks } from './dev-lidar/change/demos'
+import { treeTurnover } from './dev-reports/catalogue'
 import { CCISS_SHINY_APP, FOREST_DISTRICT_MAP, TIMBER_SALES_MAP } from './forestryLinks'
 
 type ForestryTool = Pick<DevEntry, 'title' | 'description' | 'href' | 'icon' | 'relatedLink' | 'subpages'> & {
@@ -214,6 +215,12 @@ const groups: { name: string; note?: string; entries: ForestryTool[] }[] = [
     name: 'Research and practice',
     note: 'Samples and models to explore. They do not use your plan.',
     entries: [
+      {
+        title: treeTurnover.title,
+        description: treeTurnover.description,
+        href: treeTurnover.href,
+        icon: Trees,
+      },
       {
         title: 'FRESH harvest lab',
         description:
