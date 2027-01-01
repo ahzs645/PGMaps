@@ -17,6 +17,12 @@ import type { XY } from './walking'
 export const metresText = (metres: number) => Math.round(metres).toLocaleString('en-CA') + ' m'
 export { timeText } from '../../lib/routeTools/indoorTiming'
 
+/** The figures compare one-second thresholds, so keep the seconds even for walks over a minute. */
+export function figureTime(seconds: number) {
+  const s = Math.round(seconds)
+  return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '')
+}
+
 // Washrooms, doors, lifts and stairs are named for what they are.
 const fixture = /washroom|all.gender|entrance$|\blift\b|elevator|stairs?$/i
 /** What a place is for. A title the floor labels do not know may be a person's name, so it is left out. */
@@ -53,7 +59,7 @@ export const aTarget: Record<StatTarget, string> = {
   lift: 'a lift',
   stairs: 'stairs',
 }
-export const paceNote = `Closest means quickest. Minutes assume ${Math.round(statPace.walk * 60)} m a minute, plus ${statPace.stairs} s for each floor by stairs. A lift adds ${statPace.liftWait} s, plus ${statPace.liftStorey} s a floor.`
+export const paceNote = `We time the shortest mapped route to each destination. The closest is the one with the lowest estimated time. We allow ${Math.round(statPace.walk * 60)} m a minute, plus ${statPace.stairs} s for each floor by stairs. A lift adds ${statPace.liftWait} s, plus ${statPace.liftStorey} s a floor.`
 /** Few of the main building's stairs are on the public network. */
 export const liftNote =
   "Most walks between floors take a lift, because few of the main building's stairs are on the public network."

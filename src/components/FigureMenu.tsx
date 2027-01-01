@@ -24,7 +24,7 @@ export function FigureMenu({
   children,
   ...props
 }: FigureAction & { disabled?: boolean } & ComponentPropsWithRef<'div'>) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const [at, setAt] = useState<{ x: number; y: number; trigger?: HTMLElement | SVGElement } | null>(null)
   const [open, setOpen] = useState(false)
   const hold = useRef<{ x: number; y: number; timer: number } | null>(null)
   const held = useRef(false)
@@ -36,21 +36,24 @@ export function FigureMenu({
   }
   useEffect(() => release, [])
 
-  function show(x: number, y: number) {
+  function show(x: number, y: number, trigger?: HTMLElement | SVGElement) {
     release()
     chosen.current = false
-    setAt({ x, y })
+    setAt({ x, y, trigger })
   }
   function onContextMenu(event: MouseEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement | SVGElement
     // A mark's own right-click, or a graph inside this one, comes first.
-    if (event.defaultPrevented || (event.target as Element).closest(NATIVE)) return
+    if (event.defaultPrevented || target.closest(NATIVE)) return
     event.preventDefault()
     event.stopPropagation()
     if (at && held.current) return // the long press already opened it
+    // A virtual anchor has no trigger for Escape to return to. Keep the focused mark.
+    const trigger = target.matches(':focus-visible') ? target : undefined
     // The Menu key gives no pointer position in some browsers.
     const box = event.currentTarget.getBoundingClientRect()
-    if (event.clientX || event.clientY) show(event.clientX, event.clientY)
-    else show(box.left + box.width / 2, box.top + box.height / 2)
+    if (event.clientX || event.clientY) show(event.clientX, event.clientY, trigger)
+    else show(box.left + box.width / 2, box.top + box.height / 2, trigger)
   }
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     held.current = false
@@ -113,6 +116,7 @@ export function FigureMenu({
             sideOffset={2}
             className="p-1"
             onContextMenu={(event) => event.preventDefault()}
+            onEscapeKeyDown={() => at.trigger?.focus()}
             onFocusOutside={(event) => {
               // Lifting the finger after a long press puts the focus on the graph.
               if (held.current) event.preventDefault()
@@ -128,6 +132,8 @@ export function FigureMenu({
               className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-xs outline-none hover:bg-accent focus-visible:bg-accent touch:min-h-10"
               onClick={() => {
                 chosen.current = true
+                // Let the dialog remember the graph as its opener before the menu disappears.
+                at.trigger?.focus()
                 setAt(null)
                 setOpen(true)
               }}
