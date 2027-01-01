@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeftRight, ArrowUp, Download, Eye, EyeOff, Trash2, Upload } from 'lucide-react'
+import { ArrowLeftRight, Download, Trash2, Upload } from 'lucide-react'
 import { numericDomain } from '@pgmaps/geo-toolkit/scales'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -14,98 +14,6 @@ import { MetricControls } from './OverlayControls'
 import { num } from '../viewState'
 import { alignedProduct, localRoles, type Frame, type LocalRole, type Product } from './products'
 import { colourRange, masked, sheetCsv, toSheet, type Sheet } from './stack'
-
-const icon = 'size-7 shrink-0 touch:size-9'
-
-export function SheetRow({
-  sheet,
-  active,
-  first,
-  last,
-  onSelect,
-  onToggle,
-  onSolo,
-  onMove,
-}: {
-  sheet: Sheet
-  active: boolean
-  first: boolean
-  last: boolean
-  onSelect: () => void
-  onToggle: () => void
-  onSolo: () => void
-  onMove: (step: -1 | 1) => void
-}) {
-  const eye = (sheet.visible ? 'Hide ' : 'Show ') + sheet.label
-  const range = colourRange(sheet)
-  const gradient = useMemo(
-    () => (range ? resolveRamp(range, sheet.ramp, sheet.reverse).gradient : 'transparent'),
-    [range, sheet.ramp, sheet.reverse],
-  )
-  return (
-    <div
-      className={
-        'flex min-w-0 items-center rounded-md border p-1 ' +
-        (active ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50' : 'border-transparent hover:bg-muted')
-      }
-    >
-      <Button variant="ghost" size="icon" className={icon} title={eye} aria-label={eye} onClick={onToggle}>
-        {sheet.visible ? (
-          <Eye className="text-teal-700 dark:text-teal-300" />
-        ) : (
-          <EyeOff className="text-muted-foreground" />
-        )}
-      </Button>
-      <button
-        type="button"
-        className="min-w-0 flex-1 rounded px-1.5 py-1 text-left"
-        aria-pressed={active}
-        aria-label={'Edit ' + sheet.label}
-        title={sheet.label}
-        onClick={onSelect}
-      >
-        <span className="block truncate text-xs font-medium">{sheet.label}</span>
-        <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{sheet.reference}</span>
-        <span className="mt-1 block h-1 rounded" style={{ background: gradient }} />
-      </button>
-      {!(first && last) && (
-        <>
-          <Button
-            variant="ghost"
-            size="field"
-            className="px-1.5 text-[11px]"
-            aria-label={'Isolate ' + sheet.label}
-            onClick={onSolo}
-          >
-            Solo
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={first}
-            className={icon}
-            title="Move up"
-            aria-label={'Move up ' + sheet.label}
-            onClick={() => onMove(-1)}
-          >
-            <ArrowUp />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={last}
-            className={icon}
-            title="Move down"
-            aria-label={'Move down ' + sheet.label}
-            onClick={() => onMove(1)}
-          >
-            <ArrowDown />
-          </Button>
-        </>
-      )}
-    </div>
-  )
-}
 
 export function SheetControls({
   sheet,

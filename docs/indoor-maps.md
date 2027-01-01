@@ -5672,7 +5672,7 @@ How the walk was compared with some 600 indoor photos in December 2026, and brou
    ([Things seen in photos](#things-seen-in-photos)). A script can send a file of them.
 4. **Measure it.** Take places from the building plan and heights from the photos. Say in this document which figures are assumed.
 5. **Change the data**, from the table below. Then look at it from the photo's own camera again.
-6. **Release it.** `npm run check:all`, `main`, and a look at the live page.
+6. **Release it.** `npm run check:merge`, `main`, and a look at the live page.
 7. **Only then mark it _on the map_**, with a note of what was done and what is still not known. A thing that is half done stays _to fix_.
 
 | What differs                                          | Where it is changed                                         |

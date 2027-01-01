@@ -526,12 +526,15 @@ export function LayerSwitchGroup({
                   ]}
                 />
               )}
-              <LayerEye
-                visible={shown}
-                label={`every layer in ${name}`}
-                title={shown ? `Hide ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`}
-                onToggle={() => setLayersShown(layers, !shown)}
-              />
+              {/* A group of layers shown only by their own eyes has nothing for this one to show. */}
+              {(shown || switchable.some((layer) => !layer.alone)) && (
+                <LayerEye
+                  visible={shown}
+                  label={`every layer in ${name}`}
+                  title={shown ? `Hide ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`}
+                  onToggle={() => setLayersShown(layers, !shown)}
+                />
+              )}
             </>
           )
         }

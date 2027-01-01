@@ -1,6 +1,6 @@
 # Raster layers
 
-In the [LiDAR explorer](../DATA.md), choose **More views → Raster layers**. On a phone, open **More**. To compare ground and canopy, select **Sheets**, pick a cell and read the values below the scene. Use **Solo** when one sheet obscures another.
+In the [LiDAR explorer](../DATA.md), open **Layers** and turn on **Raster layers**, or choose **More views → Raster layers**. On a phone, tap the layers button on the scene. The grids are stacked below the points, voxels and surface of the same scene. To compare ground and canopy, pick a cell and read every sheet there. Use **Options → Show only this raster** when one sheet obscures another.
 
 ## Choose a plot
 
@@ -15,14 +15,14 @@ The ordinary app excludes the private survey products. A successful **Open surve
 
 ## Read the stack
 
-- **Layer order** runs from top to bottom. Use the arrows to reorder sheets, the eye to toggle one, and the row label to edit its style. **Solo** isolates a sheet and turns off loaded points. **Hide all** clears the scene. **Show all** enables every sheet, including comparisons that started hidden. The point overlay has its own switch.
-- **Sheets** displays flat cells in the selected colours. **Lit relief** raises metre-valued cells from each layer’s own minimum, applies the relief scale and shades slopes with northwest light at 45°. Structural tiles and colour-only imports stay flat. Layer spacing separates the sheets for display. Use the numerical readout for measurements because vertical gaps and baselines differ.
-- **Loaded points** places every loaded return above the stack at its measured horizontal position, preserving vertical differences between returns. Relief scaling affects the sheets only. Choose height, RGB or intensity where available and adjust point size. Point-view filters and drawing limits leave these grids and this overlay unchanged.
+- **Layer order** runs from top to bottom. Use a row's options to reorder it or to show it alone, the eye to toggle it, and the row itself to edit its style. The group's eye hides every sheet, or shows the ones a plot starts with. Points, voxels and the surface have their own rows above.
+- **Flat sheets** displays flat cells in the selected colours. **Lit relief** raises metre-valued cells from each layer’s own minimum, applies the relief scale and shades slopes with northwest light at 45°. Structural tiles and colour-only imports stay flat. Layer spacing separates the sheets for display. Use the numerical readout for measurements because vertical gaps and baselines differ.
+- The stack sits below the other layers with the same gap as between its sheets. Returns keep their own colours, filters and size. Filters leave these grids unchanged, because each grid describes the whole plot. Sheets are hidden while the camera is level with or below them, unless nothing else is shown.
 - Adjust **Colour limits** to clip the palette. **Mask outside colour limits** hides out-of-range cells. **Mark NoData in grey** makes missing cells visible and pickable. Zero and negative heights remain valid. The viewer leaves gaps unfilled.
 
 Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. With the scene focused, the arrow keys orbit, Shift and arrows pan, + and − zoom, Home resets the camera, Enter picks the centre and Escape clears the pick. A lighter preview may appear during navigation.
 
-A pick compares every sheet at one projected location, including hidden and masked layers. A point supplies its own coordinates, a structural tile supplies its centre and a raster pick uses the displayed column centre. The readout gives the native row and column for the active raster. **Outside grid** means the location lies beyond that layer’s footprint. **NoData** means the cell lies inside the footprint but has no measurement. The return count is the number of loaded returns in the containing **1 m²** cell.
+A pick compares every sheet at one projected location, including hidden and masked layers. A selected return, voxel or surface cell lists the visible sheets at its own position. A structural tile supplies its centre and a raster pick uses the displayed column centre. The readout gives the native row and column for the active raster. **Outside grid** means the location lies beyond that layer’s footprint. **NoData** means the cell lies inside the footprint but has no measurement. The return count is the number of loaded returns in the containing **1 m²** cell.
 
 ## Native grids and vertical references
 
@@ -50,7 +50,7 @@ Sixteen of the 27 metrics are shared. The other eleven support ForestMamba (FM),
 
 ## Add a local GeoTIFF
 
-Choose **Add a local GeoTIFF**, select the value reference and click **Choose GeoTIFF**. Use normalized height or elevation for values in metres. Elevation retains the file’s vertical datum. Choose **Other values (colour only)** for a flat scalar layer. For an RGB or RGBA orthophoto use **Points → Scene layers**.
+Choose **Add a local GeoTIFF**, select the value reference and click **Choose GeoTIFF**. Use normalized height or elevation for values in metres. Elevation retains the file’s vertical datum. Choose **Other values (colour only)** for a flat scalar layer. For an RGB or RGBA orthophoto use **Layers → Open orthophoto**.
 
 - Supply a single-band, north-up, pixel-is-area `.tif` or `.tiff`, optionally gzip-compressed. The embedded EPSG code must match the plot.
 - Use square 1 m or 0.5 m cells with edges aligned to the plot’s northwest frame at that spacing. At least one valid cell must overlap the plot. PGMaps copies the overlapping native pixels without reprojection, interpolation or vertical datum conversion.
@@ -58,11 +58,11 @@ Choose **Add a local GeoTIFF**, select the value reference and click **Choose Ge
 
 ## Keep, share or export a view
 
-| Action                                     | What it preserves                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Switch to Points or another panel and back | The current plot keeps its full stack, local layers, exact camera and inspection in memory. Changing plots, opening another view code or reloading starts a new session.                                                                                                                                              |
-| **Share view**                             | A code saves native sheet order, visibility, active native layer, spacing, relief, NoData display, palettes, masks, model choices, structural metric, point overlay and rounded camera. Imported GeoTIFFs, their names and styles, and raster picks stay out of the code.                                             |
-| **PNG**                                    | The rendered scene includes visible local layers and loaded points. The controls and text readout sit outside the image.                                                                                                                                                                                              |
-| **Cells · CSV**                            | One row per native cell of the active layer, including masked values and empty NoData values. Rows include projected centre coordinates, cell size, source, model where applicable, units, reference and status. Tile exports add the tile ID and metric. Local exports include the file name and source fingerprint. |
+| Action                          | What it preserves                                                                                                                                                                                                                                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open another view and come back | The current plot keeps its full stack, local layers and inspection in memory. Changing plots, opening another view code or reloading starts a new session.                                                                                                                                                                  |
+| **Share view**                  | A code saves native sheet order, visibility, active native layer, spacing, relief, NoData display, palettes, masks, model choices, structural metric, the layers above and the camera. Links made before the scene was shared still open. Imported GeoTIFFs, their names and styles, and raster picks stay out of the code. |
+| **PNG**                         | The rendered scene includes every visible layer, local ones too. The controls and text readout sit outside the image.                                                                                                                                                                                                       |
+| **Cells · CSV**                 | One row per native cell of the active layer, including masked values and empty NoData values. Rows include projected centre coordinates, cell size, source, model where applicable, units, reference and status. Tile exports add the tile ID and metric. Local exports include the file name and source fingerprint.       |
 
 For a survey, attach the matching `.pgmaps` file if needed, select the plot, then choose **Share view → Open a view code**. Clear any local boundary before sharing or opening a code. Hosted inventory cores can also offer a link. The code may include the underlying Points filters and selected return ID. It carries no survey file or cell values. If an imported layer was the only visible sheet when you saved, turn on a native layer or reattach the GeoTIFF to see data.

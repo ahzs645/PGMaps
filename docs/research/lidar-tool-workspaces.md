@@ -11,6 +11,8 @@
 | `/dev/lidar/buildings/` | Roofer models and roof-patch inspection |
 | `/dev/lidar/transects/` | Native GeoLibre cross-section drawing, terrain-normalized profiles and exports |
 
+The six are views of the [stand map](../lidar-viewer.md#stand-map) (`/dev/lidar/stand/`), which has one entry in the tool switcher and a **View** menu of its own.
+
 The compact header switches tools. Each analysis selector is limited to the current workspace; downloads follow its analysis. Non-default analyses retain `?view=…`, for example `/dev/lidar/forestry/?view=plots`. Roof inspection can open directly with `/dev/lidar/buildings/?panel=roofs`. Unknown tools show a library message instead of silently opening an unrelated tool.
 
 Old `?view=…` links on `/` (the standalone preview) or `/dev/lidar` normalize to the matching route with history replacement. Existing context/analysis/inspection aliases resolve to canopy/forestry/buildings respectively. New navigation uses ordinary React Router history; back/forward restores the corresponding tool and analysis.
@@ -24,7 +26,7 @@ Old `?view=…` links on `/` (the standalone preview) or `/dev/lidar` normalize 
 - `LidarHeader`, `LidarSidebar`, `LidarMapSettings`, `LidarMapToolbar` and `LidarLegend` own their presentation boundaries and use shared UI primitives.
 - `WorkflowPanel` dispatches to domain panels. Existing canopy, forestry, species and tree panels stay separate; `ScreeningPanel` owns gap/plot/proximity/model controls and model review state. `WorkflowDownloads` scopes products and documentation links to the active analysis.
 
-Map centre, zoom and basemap survive tool changes. Overlays and point-cloud visibility follow the new task. Automatic workflow activation does not refit the map; the explicit **Fit whole tile** action and explicit feature selection move the camera. MapLibre can make sub-metre centre adjustments while changing pitch or resizing. Read-only camera attributes on its container support acceptance checks without exporting the map object.
+Map centre, zoom and basemap survive tool changes. Point-cloud visibility follows the new task. Overlays do too, except those chosen in the stand map's Layers list, which stay. Automatic workflow activation does not refit the map; the explicit **Fit whole tile** action and explicit feature selection move the camera. MapLibre can make sub-metre centre adjustments while changing pitch or resizing. Read-only camera attributes on its container support acceptance checks without exporting the map object.
 
 The tool switcher remembers the last analysis used in each tool. Analysis parameters and selections are retained by mode in the shared controller for the current session; returning to trees restores the selected crown. Library cards intentionally open each tool's default analysis. Full reloads start at the URL's analysis and its default selection. Existing source-bound tree comparisons, review notes/edits and building/species review records remain browser-local with their existing export/import mechanisms; moving files does not migrate or discard their storage keys.
 

@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Eye,
   Grid2X2,
+  Layers3,
   Minus,
   Plus,
   RotateCcw,
@@ -22,7 +23,12 @@ import { StyledSelect } from '@/components/ui/form-field'
 import { continuous, resolveRamp, valueText, type Range } from './attributes'
 import { ScaleBar } from './DisplayControls'
 import { SheetInspection, sheetNotice, useSheetInspection } from './overlays/SheetInspection'
-import { SceneLayers, SheetLegend } from './SceneLayers'
+import { SheetLegend } from './SceneLayers'
+import { joinLines, joinTriangles, shiftBy } from './sceneAssembly'
+import { StackLabels } from './rasters/StackLabels'
+import { StackReading } from './rasters/StackReading'
+import { stackOutline } from './rasters/stackOutline'
+import type { RasterStack } from './rasters/useRasterStack'
 import { Snowfall } from './Snowfall'
 import { SelectionPanel } from './SelectionPanel'
 import { SURFACES, metricDistance } from './sceneData'
@@ -59,6 +65,42 @@ function selectionNotice(c: SceneController) {
     )
   }
   return ''
+}
+
+/** A compact scale for each layer drawn beside the styled one. */
+function OtherLegends({ c }: { c: SceneController }) {
+  const { s, channel } = c
+  const others = c.shownKinds.filter((kind) => kind !== s.mode)
+  if (!others.length) return null
+  return (
+    <div className="mt-2 w-44 max-w-full space-y-1.5 border-t border-white/20 pt-1.5 text-[11px]">
+      {others.map((kind) => {
+        const points = kind === 'points'
+        const domain = points ? (s.filters.field ?? channel.domain) : c.grids[kind].domain
+        const unit = points ? channel.unit : kind === 'surface' && s.surface !== 'count' ? 'm' : ''
+        const numeric = domain && (!points || continuous(channel))
+        return (
+          <div key={kind}>
+            <span className="block font-medium">
+              {points ? channel.label : kind === 'voxels' ? 'Returns per voxel' : SURFACES[s.surface]}
+            </span>
+            {numeric && (
+              <ScaleBar
+                domain={domain}
+                gradient={resolveRamp(domain, s.ramp, s.reverse).gradient}
+                format={(v) => num(v, 3) + (unit ? ' ' + unit : '')}
+              />
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+const sheets = ({ sheets: list }: RasterStack) => {
+  const n = list.filter((sheet) => sheet.visible).length
+  return n + (n === 1 ? ' raster' : ' rasters')
 }
 
 const empty = { positions: new Float32Array(), colors: new Uint8Array() }
@@ -121,21 +163,21 @@ function SceneLegend({ c, inspecting = false }: { c: SceneController; inspecting
             Legend
             <ChevronUp className={expanded ? 'rotate-180' : ''} aria-hidden />
           </Button>
-          {c.backdrop && !expanded && (
+          {c.backdrop && points && !expanded && (
             <Button
               variant="ghost"
               size="sm"
               className="gap-1 border-l border-white/15 px-2 text-xs text-teal-100 hover:bg-white/10 hover:text-white"
-              onClick={() => c.patch({ hidePoints: !s.hidePoints })}
+              onClick={() => c.toggleLayer('points')}
             >
               <Eye aria-hidden />
-              {s.hidePoints ? 'Show points' : 'Hide points'}
+              {c.pointsShown ? 'Hide points' : 'Show points'}
             </Button>
           )}
         </div>
       )}
       <div id={summaryId} className={inspecting ? 'contents' : 'lidar-legend-content'}>
-        {!(c.backdrop && s.hidePoints) && (
+        {(points ? c.pointsShown : true) && (
           <>
             <div
               className={
@@ -207,11 +249,12 @@ function SceneLegend({ c, inspecting = false }: { c: SceneController; inspecting
             ) : null}
           </>
         )}
+        {!inspecting && <OtherLegends c={c} />}
         {!inspecting && <SheetLegend c={c} />}
-        {!inspecting && c.backdrop && s.hidePoints && (
+        {!inspecting && c.backdrop && !c.shownKinds.length && (
           <p className="mt-1 text-[10px] text-teal-100">Select a cell to inspect its value</p>
         )}
-        {!inspecting && s.sheet && points && !c.backdrop && (
+        {!inspecting && s.sheet && !c.backdrop && (
           <p className="mt-1 text-[10px] text-teal-100">
             {c.camera.elevation <= 0 ? 'Sheet hidden in side and bottom views' : 'No measured cells for this sheet'}
           </p>
@@ -233,22 +276,31 @@ export function SceneCanvas({
   onPanel,
   onRefine,
   needsSurvey,
+  rasters,
+  layersOpen = false,
+  onLayers,
 }: {
   c: SceneController
+  /** Raster sheets drawn below everything else. */
+  rasters?: RasterStack
+  layersOpen?: boolean
+  onLayers?: () => void
   scene: ReadonlyRef<PointSceneHandle>
   panel: boolean
   onPanel: () => void
   onRefine?: (index: number) => void
   needsSurvey?: boolean
 }) {
-  const { s, geometry, cloud, grid, camera, setCamera, selection, ruler } = c
-  const perspective = s.mode === 'points' && s.projection === 'perspective'
+  const { s, geometry, cloud, camera, setCamera, selection, ruler } = c
+  const { primary, overlay, triangles, layers } = c.layers
+  const onlyPoints = s.mode === 'points' && !s.also.length
+  const perspective = onlyPoints && s.projection === 'perspective'
   const orientations = perspective ? { Canopy: CANOPY } : VIEWS
   const name = Object.entries(orientations).find(
     ([, v]) => v.azimuth === camera.azimuth && v.elevation === camera.elevation,
   )?.[0]
   const preset = (view: keyof typeof VIEWS | 'Canopy') => {
-    if (s.mode === 'points') c.patch({ projection: view === 'Canopy' ? 'perspective' : 'orthographic' })
+    if (onlyPoints) c.patch({ projection: view === 'Canopy' ? 'perspective' : 'orthographic' })
     setCamera(view === 'Canopy' ? CANOPY : VIEWS[view])
   }
   const azimuth = (camera.azimuth * Math.PI) / 180
@@ -262,13 +314,52 @@ export function SceneCanvas({
       const zoom = Math.max(0.5, Math.min(30, old.zoom * factor))
       return { ...old, zoom, panX: (old.panX * zoom) / old.zoom, panY: (old.panY * zoom) / old.zoom }
     })
-  const sheet = s.mode === 'points' && s.hidePoints ? c.backdrop : null
+  // A reference sheet can be inspected only with nothing above it. The pointer would reach the returns first.
+  const sheet = layers.length ? null : c.backdrop
   const inspection = useSheetInspection(sheet)
+  const sheetMesh = inspection.triangles ?? c.backdrop?.triangles
+  const lifted = useMemo(
+    () => (sheetMesh && c.sheetLift ? shiftBy(sheetMesh, [0, 0, c.sheetLift]) : sheetMesh),
+    [sheetMesh, c.sheetLift],
+  )
+  // Opaque sheets below the returns would cover them from underneath.
+  const stacked = rasters?.stack && (camera.elevation > 0 || !layers.length) ? rasters : null
+  const stackTop = c.bounds[2] - (layers.length || c.backdrop ? (rasters?.settings?.gap ?? 0) : 0)
+  const place = stacked?.place
+  const placed = useMemo(() => place?.(stackTop), [place, stackTop])
+  const mesh = useMemo(
+    () => joinTriangles(lifted, triangles, placed?.triangles),
+    [lifted, triangles, placed?.triangles],
+  )
+  const cellMark = placed && rasters?.centre ? stackOutline(rasters, placed.shift) : undefined
+  // With only raster sheets in the scene, the grid and hull belong under them.
+  const floor = placed && !layers.length && !c.backdrop ? placed.lower : 0
+  const guides = useMemo(() => (floor ? shiftBy(c.lines, [0, 0, floor]) : c.lines), [c.lines, floor])
+  const lines = useMemo(
+    () => joinLines(guides, c.highlight, placed?.lines, cellMark),
+    [guides, c.highlight, placed?.lines, cellMark],
+  )
+  const bounds = useMemo<typeof c.bounds>(() => {
+    if (!placed) return c.bounds
+    const [x0, y0, , x1, y1, high] = c.bounds
+    return [x0, y0, placed.lower, x1, y1, layers.length ? high : stackTop]
+  }, [placed, c.bounds, layers.length, stackTop])
   if (!geometry) return null
   const filtered = selection.rows.length !== cloud.ids.length
   const isPoints = s.mode === 'points'
-  const hidden = !!sheet
+  const hidden = !layers.length
   const active = hidden ? false : isPoints ? c.picked !== null || !!ruler : c.selectedCell !== null
+  const reading = !!stacked && !!rasters?.centre && !active && !inspection.cell
+  const pick = (index: number | null) => {
+    if (index !== null && rasters?.pick(index)) {
+      c.clearPick()
+      inspection.pick(null)
+      return
+    }
+    rasters?.setCentre(null)
+    if (hidden) inspection.pick(index)
+    else c.pick(index)
+  }
   const toolbar = 'flex items-center rounded-lg border border-white/15 bg-[#102534]/95 p-1 text-white shadow'
   const tool =
     'size-8 shrink-0 rounded-md text-slate-100 hover:bg-white/10 hover:text-white aria-pressed:bg-teal-600 aria-pressed:text-white touch:size-10'
@@ -276,7 +367,7 @@ export function SceneCanvas({
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[#0b1821]" aria-label="Interactive scene">
       <div
         className="lidar-stage relative min-h-0 flex-1 overflow-hidden"
-        data-inspecting={active || !!inspection.cell || undefined}
+        data-inspecting={active || reading || !!inspection.cell || undefined}
         onKeyDownCapture={(e) => {
           if (
             perspective &&
@@ -319,26 +410,32 @@ export function SceneCanvas({
           {sheet && inspection.cell ? sheetNotice(sheet, inspection.cell) : active ? selectionNotice(c) : ''}
         </span>
         <PointScene
-          {...(hidden ? empty : geometry)}
-          triangles={inspection.triangles ?? c.backdrop?.triangles}
+          {...(primary ?? empty)}
+          overlayPoints={overlay}
+          triangles={mesh}
           ref={scene}
-          bounds={c.bounds}
-          lines={c.lines}
+          bounds={bounds}
+          lines={lines}
           background={s.snow ? '#183347' : s.light ? '#edf2f5' : perspective ? '#02090e' : '#0b1821'}
           backgroundTop={perspective && !s.light && !s.snow ? '#24596a' : undefined}
           fieldOfView={perspective ? 60 : undefined}
-          label={cloud.label + ' · ' + (sheet?.label ?? s.mode)}
+          label={
+            cloud.label + ' · ' + (c.shownKinds.join(', ') || sheet?.label || (stacked ? 'raster layers' : 'no layers'))
+          }
           shape={s.shape}
           pointSize={s.size || undefined}
           eyeDomeLighting={s.edl}
           edlStrength={s.strength}
           gesturePreview
-          selected={hidden || c.displayIndex === -1 ? null : c.displayIndex}
-          pickRadius={hidden ? 0 : undefined}
-          onPick={hidden ? inspection.pick : c.pick}
+          selected={layers[0]?.kind === s.mode && c.displayIndex !== -1 ? c.displayIndex : null}
+          pickRadius={hidden && (sheet || stacked) ? 0 : undefined}
+          onPick={pick}
           onCameraChange={setCamera}
           camera={camera}
         />
+        {placed && rasters?.frame && (
+          <StackLabels scene={scene} camera={camera} rasters={rasters} shift={placed.shift} />
+        )}
         {s.snow && <Snowfall />}
         <div className="lidar-commands pointer-events-none absolute inset-x-0 top-0 z-[2] flex items-start justify-between gap-2 p-2.5 sm:p-4">
           <div className="flex min-w-0 flex-col items-start gap-2">
@@ -365,7 +462,7 @@ export function SceneCanvas({
                     Custom
                   </option>
                 )}
-                {isPoints && <option value="Canopy">Canopy</option>}
+                {onlyPoints && <option value="Canopy">Canopy</option>}
                 {Object.keys(VIEWS).map((k) => (
                   <option value={k} key={k}>
                     {k}
@@ -411,7 +508,7 @@ export function SceneCanvas({
               <div className="pointer-events-auto flex flex-wrap gap-1">
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-md border border-teal-400/40 bg-teal-950 px-2 py-1.5 text-[11px] font-medium text-teal-50"
+                  className="lidar-chip flex items-center gap-2 rounded-md border border-teal-400/40 bg-teal-950 px-2 py-1.5 text-[11px] font-medium text-teal-50"
                   aria-label={c.canReturn ? 'Leave segment isolation' : 'Clear return filters'}
                   title={c.canReturn ? 'Return to previous view' : 'Clear return filters'}
                   onClick={c.canReturn ? c.leaveIsolation : c.resetFilters}
@@ -426,7 +523,7 @@ export function SceneCanvas({
                 {selection.rows.length > 0 && !(isPoints && s.ghost) && (
                   <button
                     type="button"
-                    className="flex items-center gap-1.5 rounded-md border border-white/20 bg-[#102534] px-2 text-[11px] text-white"
+                    className="lidar-chip flex items-center gap-1.5 rounded-md border border-white/20 bg-[#102534] px-2 text-[11px] text-white"
                     onClick={() => {
                       c.patch({ fit: !s.fit })
                       setCamera((old) => ({ ...old, zoom: 1, panX: 0, panY: 0 }))
@@ -484,14 +581,34 @@ export function SceneCanvas({
                 <Minus />
               </Button>
             </div>
-            <SceneLayers
-              c={c}
-              onStyles={() => {
-                if (!panel) onPanel()
-              }}
-            />
+            {onLayers && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Scene layers"
+                title={layersOpen ? 'Hide layers' : 'Show layers'}
+                aria-expanded={layersOpen}
+                className={
+                  'rounded-lg border border-white/15 text-white shadow hover:bg-slate-700 hover:text-white ' +
+                  (layersOpen ? 'bg-teal-700' : 'bg-[#102534]/95')
+                }
+                onClick={onLayers}
+              >
+                <Layers3 />
+              </Button>
+            )}
           </div>
         </div>
+        {hidden && !c.backdrop && !stacked && (
+          <p
+            role="status"
+            className="pointer-events-none absolute left-1/2 top-1/2 z-[3] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-background px-4 py-3 text-center text-sm shadow"
+          >
+            {s.sheet || rasters?.visible
+              ? 'Sheets are hidden in this view. Choose a view from above.'
+              : 'All layers are hidden.'}
+          </p>
+        )}
         {!geometry.indices.length && !hidden && (
           <div
             role="status"
@@ -514,24 +631,32 @@ export function SceneCanvas({
             dismiss={() => inspection.pick(null)}
             showPoints={() => c.patch({ hidePoints: false })}
           />
+        ) : reading ? (
+          <StackReading rasters={rasters} onClose={() => rasters.setCentre(null)} />
         ) : active ? (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col">
             {/* In narrow scenes reserve a strip for the legend below the inspection panel. */}
             <div className="relative min-h-0 flex-1 [@container(min-width:640px)]:static [&>section]:pointer-events-auto">
-              <SelectionPanel c={c} needsSurvey={needsSurvey} onRefine={onRefine} />
+              <SelectionPanel c={c} rasters={stacked ?? undefined} needsSurvey={needsSurvey} onRefine={onRefine} />
             </div>
             {!ruler && <SceneLegend c={c} inspecting />}
           </div>
         ) : (
-          <SceneLegend c={c} />
+          (layers.length > 0 || c.backdrop || s.hull) && <SceneLegend c={c} />
         )}
       </div>
       <div className="lidar-status flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#0d1d29] px-3 py-2 text-[11px] tabular-nums text-slate-300">
         <span className="flex min-w-0 items-center gap-2">
           <Box className="size-3.5 shrink-0 text-teal-300" />
           <span>
-            {hidden ? 'Points hidden' : num(geometry.indices.length)}{' '}
-            {hidden ? '' : grid ? (s.mode === 'voxels' ? 'voxels' : 'cells') : 'points'}
+            {hidden
+              ? c.backdrop || !stacked
+                ? 'Points hidden'
+                : sheets(stacked)
+              : layers
+                  .map((l) => num(l.indices.length) + ' ' + (l.kind === 'surface' ? 'cells' : l.kind))
+                  .concat(stacked ? sheets(stacked) : [])
+                  .join(' + ')}
             {cloud.local ? ' · file' : cloud.sourceCount > cloud.ids.length ? ' · sample' : ' · core'}
           </span>
         </span>

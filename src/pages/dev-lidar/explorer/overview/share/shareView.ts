@@ -33,7 +33,8 @@ export function validateViewCode(cloud: Cloud, input: string): Validation {
   if (panel === 'section' && state.filters.section) hash += section
   if (panel === 'counts' && cloud.voxels) hash += '&panel=counts' + sourceCode(cloud, code)
   if (panel === 'rasters' && !cloud.local && cloud.id !== 'local' && !cloud.detailTile)
-    hash += '&panel=rasters' + rasterCode(cloud, code)
+    // The raster code says whether the returns are drawn.
+    hash = hash.replace('&noPoints=1', '') + '&panel=rasters' + rasterCode(cloud, code)
   if (panel === 'dates' && isRevelstoke(cloud.id) && !cloud.detailTile)
     hash += '&panel=dates&product=' + comparisonProduct(code)
   if (hash.length > MAX_CODE) return tooLong

@@ -401,10 +401,11 @@ equivalence with the RoadEng tutorial's filling or outlet-selection algorithms.
 - **D8 sends each cell's water to one neighbour,** the steepest of eight. Water never splits.
   On open hillsides this concentrates diffuse runoff into parallel lines aligned with the grid,
   and stream positions depend on DEM detail and noise.
-- **The grid edge and data holes are outlets.** Every cell on the edge of the routed tiles, and
-  every cell next to a missing one, drains off the grid. Water from beyond the edge is never
-  counted, so a catchment that extends past the buffer is reported smaller than it is. Every run
-  warns about this finite catchment; missing sampled ground receives an additional warning.
+- **Grid edges and data holes can truncate catchments.** Every cell on the edge of the
+  routed tiles or next to a missing cell seeds the fill. It can still drain to a lower
+  neighbour. Without one it becomes an outlet. Water from beyond the edge is never
+  counted, so a catchment that extends past the buffer can be underreported. Every run
+  warns about this finite catchment. Missing sampled ground receives an additional warning.
   The same happens where the terrain itself ends (the published LiDAR is one tile) or
   has no-data gaps (often water bodies in a DTM). The buffer cannot add ground the terrain does
   not have.

@@ -11,6 +11,7 @@ import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/Ribbo
 import { LIDAR_TOOL_ICONS, LidarToolPicker } from './LidarToolPicker'
 import { useLidarFrame, type LidarFrame } from './lidarFrame'
 import { LIDAR_BASE, LIDAR_TOOLS, type LidarToolId } from './workspaceTools'
+import { toolEntry } from './stand/views'
 
 export { LidarFrameProvider, type LidarFrame } from './lidarFrame'
 
@@ -82,7 +83,7 @@ export function LidarToolLayout({
   const sidebarNode = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
-      icon={LIDAR_TOOL_ICONS[toolId] ?? Layers3}
+      icon={LIDAR_TOOL_ICONS[toolEntry(toolId)] ?? Layers3}
       title={heading}
       subtitle={subtitle ?? tool?.description}
       hideTitleOnMobile

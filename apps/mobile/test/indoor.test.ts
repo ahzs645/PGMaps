@@ -345,7 +345,7 @@ describe('UNBC visitor in Field', () => {
         393,
         852,
       )
-      layer.draw(gl, matrix, -storeyElevation('1'), 1, 'flat')
+      layer.draw(gl, matrix, -storeyElevation('1'), 1, { theatre: 'flat', gates: 1 })
       const [x, y] = layer.project(book.at, 393, 852)!
       const floors = [{ scene, layer }]
       const box = { x0: x - 8, x1: x + 8, y0: y - 8, y1: y + 8 }

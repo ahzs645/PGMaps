@@ -46,6 +46,7 @@ import {
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { treeTurnover } from './dev-reports/catalogue'
+import { urbanViews } from './dev-urban/views'
 import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './forestryLinks'
 
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
@@ -199,6 +200,15 @@ const devEntries: DevEntry[] = [
     icon: Globe2,
     color: 'bg-teal-700',
     label: '/dev/mmgis',
+  },
+  {
+    title: 'Urban studio',
+    description: 'Explore a site plan, inspect the surrounding neighbourhood, design a street and study the terrain.',
+    href: '/dev/urban',
+    icon: Building2,
+    color: 'bg-indigo-700',
+    label: '/dev/urban',
+    subpages: urbanViews.map(({ value, label }) => ({ label, href: `/dev/urban?view=${value}` })),
   },
   {
     title: 'LiDAR explorer',

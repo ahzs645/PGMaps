@@ -36,6 +36,17 @@ import { useWorkflowData } from './useWorkflowData'
 import type { WorkflowOptions } from './analysisWorkflows'
 import { useLidarNavigation } from './useLidarNavigation'
 import { toolForMode, type LidarToolId } from './workspaceTools'
+import {
+  isModeShown,
+  pinnedFeatures,
+  pinnedOptions,
+  pinnedUnderActive,
+  setPinned,
+  type StandOverlay,
+  type StandOverlays,
+} from './stand/modes'
+import type { StandLayer } from './stand/mapLayers'
+import { isStandView } from './stand/views'
 export type PanelTab = 'layers' | 'analysis' | 'results' | 'buildings' | 'methods' | 'files'
 export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: string; cloudBase: string }) {
   const navigation = useLidarNavigation()
@@ -95,6 +106,13 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   }))
   const setTransectProfile = useAtomSet(transectProfileAtom)
   const [benchmarkPreview, setBenchmarkPreview] = useState<BenchmarkPreview | null>(null)
+  // The stand map's Layers list (`stand/`): analyses kept on whatever view is open, the open view's own analysis
+  // switched off, and the overlays chosen there, which a change of view leaves alone.
+  const [pinned, setPinnedModes] = useState(() => memory?.read()?.pinned ?? [])
+  const [activeHidden, setActiveHidden] = useState(false)
+  const [overlays, setOverlays] = useState<StandOverlays>(() => memory?.read()?.overlays ?? {})
+  const [plotsVisible, setPlotsVisible] = useState(() => memory?.read()?.plotsVisible ?? true)
+  const [openPlot, setOpenPlot] = useState<string | null>(null)
   const [treeView, setTreeView] = useState<'top' | '3d'>(() => memory?.read()?.treeView ?? 'top')
   useEffect(() => {
     memory?.save({
@@ -106,8 +124,24 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
       panelOpen,
       treeView,
       transectWidth: transectControl.width,
+      pinned,
+      overlays,
+      plotsVisible,
     })
-  }, [memory, remembered, lastModes, focus, labels, raster, panelOpen, treeView, transectControl.width])
+  }, [
+    memory,
+    remembered,
+    lastModes,
+    focus,
+    labels,
+    raster,
+    panelOpen,
+    treeView,
+    transectControl.width,
+    pinned,
+    overlays,
+    plotsVisible,
+  ])
   const focusBenchmark = useCallback((centre: [number, number], ground: number) => {
     setSceneGround(ground)
     setCloud(false)
@@ -119,22 +153,38 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     summary?.source_sha256 ?? '',
   )
   const treeProduct = useTreeIsolation(treesRequested, analysisBase, summary?.source_sha256 ?? '')
-  const workflowRows = useMemo(
-    () =>
-      analysisOptions.mode === 'trees'
+  const rowsFor = useCallback(
+    (options: WorkflowOptions) =>
+      options.mode === 'trees'
         ? treeProduct.data
-          ? treeFeatures(treeProduct.data, analysisOptions)
+          ? treeFeatures(treeProduct.data, options)
           : []
         : workflowProducts.data
           ? sortedWorkflowFeatures(
               workflowProducts.data.workflows,
-              analysisOptions,
+              options,
               workflowProducts.data.forestry,
               workflowProducts.data.species,
               workflowProducts.data.speciesContext,
             )
           : [],
-    [workflowProducts.data, treeProduct.data, analysisOptions],
+    [workflowProducts.data, treeProduct.data],
+  )
+  const workflowRows = useMemo(() => rowsFor(analysisOptions), [rowsFor, analysisOptions])
+  const modeState = useMemo(
+    () => ({ active: analysisOptions.mode, hidden: activeHidden, pinned }),
+    [analysisOptions.mode, activeHidden, pinned],
+  )
+  const heatmaps = workflowProducts.data?.heatmaps ?? null
+  const standLayers = useMemo(
+    (): StandLayer[] =>
+      isStandView(tool?.id)
+        ? pinnedUnderActive(modeState).map((mode) => {
+            const options = pinnedOptions(mode, remembered.get(mode))
+            return { mode, options, features: pinnedFeatures(options, rowsFor), heatmaps }
+          })
+        : [],
+    [tool?.id, modeState, remembered, rowsFor, heatmaps],
   )
   const selectedWorkflow =
     workflowRows.find((f) => f.properties.id === analysisOptions.selectedId) ?? workflowRows[0] ?? null
@@ -279,7 +329,8 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   }
   const applyAnalysis = (mode: AnalysisMode) => {
     setRegionalId('')
-    setShowTops(false)
+    setShowTops(overlays.tops ?? false)
+    setActiveHidden(false)
     setWorkflowsRequested(true)
     setAnalysisOptions((previous) => ({
       ...(remembered.get(mode) ?? previous),
@@ -290,12 +341,12 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     }))
     setTransectControl((previous) => ({ ...previous, active: false }))
     const presentation = analysisPresentation(mode)
-    setSurfaceVisible(presentation.surfaceVisible)
+    setSurfaceVisible(overlays.surface ?? presentation.surfaceVisible)
     setSurfaceOpacity(presentation.surfaceOpacity)
     setCloud(presentation.cloud)
-    setTrees(presentation.trees)
-    setBuildings(presentation.buildings)
-    setReference(presentation.reference)
+    setTrees(overlays.trees ?? presentation.trees)
+    setBuildings(overlays.buildings ?? presentation.buildings)
+    setReference(overlays.reference ?? presentation.reference)
     setToolsOpen(presentation.toolsOpen)
     setMinTreeHeight(presentation.minTreeHeight)
     setColor(presentation.color)
@@ -362,23 +413,27 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   if (summary && enteredRouteContext !== routeContext) {
     setEnteredRouteContext(routeContext)
     setRegionalId('')
-    setShowTops(false)
+    setShowTops(overlays.tops ?? false)
+    setActiveHidden(false)
+    setOpenPlot(null)
     setOwner(tool?.id)
     setPickedReturn(null)
     setBenchmarkPreview(null)
     setSceneGround(null)
-    setSurfaceVisible(false)
-    setTrees(false)
-    setBuildings(false)
-    setReference(false)
+    // The overview has no analysis of its own: it opens on the canopy surface.
+    setSurfaceVisible(overlays.surface ?? tool?.id === 'stand')
+    setTrees(overlays.trees ?? false)
+    setBuildings(overlays.buildings ?? false)
+    setReference(overlays.reference ?? false)
     setToolsOpen(false)
-    if (tool?.id === 'trees' || tool?.id === 'transects') setTreesRequested(true)
+    if (tool?.id === 'trees' || tool?.id === 'transects' || pinned.includes('trees')) setTreesRequested(true)
+    if (pinned.length) setWorkflowsRequested(true)
     if (navigation.mode) applyAnalysis(navigation.mode)
     else {
       setAnalysisOptions((p) => ({ ...p, mode: null }))
       setCloud(tool?.id === 'transects')
       setTransectControl((p) => ({ ...p, active: tool?.id === 'transects' }))
-      setTab(tool?.id === 'transects' ? 'layers' : 'analysis')
+      setTab(tool?.id === 'transects' || tool?.id === 'stand' ? 'layers' : 'analysis')
     }
     if (navigation.panel === 'buildings' && tool?.id === 'buildings') setTab('buildings')
   }
@@ -404,6 +459,29 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     else if (isHeatmapMode(analysisOptions.mode))
       setAnalysisOptions((previous) => ({ ...previous, heatOpacity: previous.heatOpacity > 0 ? 0 : 0.8 }))
     else setSurfaceVisible((previous) => !previous)
+  }
+  /** Shows or hides an analysis from the Layers list. The open view's own stays selectable; the rest are drawn under it. */
+  const showMode = (mode: AnalysisMode, on: boolean) => {
+    setPinnedModes((current) => setPinned(current, mode, on))
+    if (on) {
+      if (mode === 'trees') setTreesRequested(true)
+      setWorkflowsRequested(true)
+    }
+    if (mode !== analysisOptions.mode) return
+    setActiveHidden(!on && !isHeatmapMode(mode))
+    if (isHeatmapMode(mode)) setAnalysisOptions((p) => ({ ...p, heatOpacity: on ? p.heatOpacity || 0.8 : 0 }))
+    else if (on && isSpeciesMode(mode)) setAnalysisOptions((p) => ({ ...p, speciesOpacity: p.speciesOpacity || 0.72 }))
+  }
+  const showOverlay = (overlay: StandOverlay, on: boolean) => {
+    setOverlays((current) => ({ ...current, [overlay]: on }))
+    const set = {
+      surface: setSurfaceVisible,
+      trees: setTrees,
+      buildings: setBuildings,
+      reference: setReference,
+      tops: setShowTops,
+    }[overlay]
+    set(on)
   }
   const forestLegend = isSpeciesMode(analysisOptions.mode)
     ? speciesLegend(analysisOptions)
@@ -504,6 +582,15 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     selectRegional,
     showTops: regionalAvailable && showTops,
     setShowTops,
+    modeState,
+    modeShown: (mode: AnalysisMode) => isModeShown(mode, modeState, analysisOptions),
+    showMode,
+    showOverlay,
+    standLayers,
+    plotsVisible,
+    setPlotsVisible,
+    openPlot,
+    setOpenPlot,
     openTools,
     review,
     inspectRoof,

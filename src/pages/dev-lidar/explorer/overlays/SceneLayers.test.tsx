@@ -1,9 +1,9 @@
 import { act, create } from 'react-test-renderer'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu'
 import type { Cloud } from '../cloud'
 import { ScaleBar } from '../DisplayControls'
-import { SceneLayers, SheetLegend } from '../SceneLayers'
+import { LayersPanel } from '../LayersPanel'
+import { SheetLegend } from '../SceneLayers'
 import { useScene, type SceneController } from '../useScene'
 import { readView, viewHash } from '../viewState'
 
@@ -28,7 +28,7 @@ function render(cloud: Cloud, hash: string) {
     const c = useScene(cloud, hash)
     return (
       <>
-        <SceneLayers c={c} onStyles={() => {}} />
+        <LayersPanel c={c} onStyles={() => {}} onClose={() => {}} closeButton={null} />
         <SheetLegend c={c} />
       </>
     )
@@ -41,20 +41,18 @@ function render(cloud: Cloud, hash: string) {
     act(() => renderer.unmount())
   })
   const { root } = renderer
-  const items = (): ActionMenuItem[] => root.findByType(ActionMenu).props.items.filter(Boolean)
-  const current = () => root.findByType(SceneLayers).props.c as SceneController
+  const eye = (label: string) => root.findAllByType('button').find((b) => b.props['aria-label'] === label)
+  const current = () => root.findByType(LayersPanel).props.c as SceneController
   const scales = () => root.findAllByType(ScaleBar)
-  return { items, current, scales }
+  return { eye, current, scales }
 }
 
 it('restores only available sheets, with RGB independent of the scene palette and camera depth', () => {
   const cloud = { ...plot, rgb: Uint8Array.of(0, 0, 0, 100, 50, 150) }
-  const { current, items, scales } = render(cloud, '#sheet=ground&noPoints=1&el=-90')
+  const { current, eye, scales } = render(cloud, '#sheet=ground&noPoints=1&el=-90')
   expect(current().s).toMatchObject({ sheet: null, hidePoints: false })
-  expect(items().some((item) => item.id === 'ground')).toBe(false)
-  const rgb = items().find((item) => item.id === 'rgb')
-  if (!rgb || !('onSelect' in rgb)) throw Error('Missing survey RGB option')
-  act(rgb.onSelect)
+  expect(eye('Show Ground elevation · shaded')).toBeUndefined()
+  act(() => eye('Show Survey RGB')!.props.onClick())
   expect(current().camera.elevation).toBeGreaterThan(0)
   expect(current().backdrop?.label).toBe('Survey RGB')
   expect(scales()).toHaveLength(0)
@@ -69,8 +67,8 @@ it('restores only available sheets, with RGB independent of the scene palette an
 
 it('distinguishes reconstructed terrain elevation from normalized point height in the legend', () => {
   const cloud = { ...plot, crs: 3157, id: '1-19', elevation: Float64Array.of(504, 510) }
-  const { current, items, scales } = render(cloud, '#sheet=ground&noPoints=1')
-  expect(items().some((item) => item.id === 'rgb')).toBe(false)
+  const { current, eye, scales } = render(cloud, '#sheet=ground&noPoints=1')
+  expect(eye('Show Survey RGB')).toBeUndefined()
   expect(current().s).toMatchObject({ sheet: 'ground', hidePoints: true })
   expect(current().backdrop?.unit).toBe('m CGVD2013')
   expect(scales().map((scale) => scale.props.domain)).toEqual([[500, 509]])

@@ -99,9 +99,9 @@ test('picks registered orthophoto and terrain cells, skips gaps and shares only 
   expect(shared).not.toMatch(/sheet|noPoints|orthophoto|private-flight|:\/|blob:|data:/i)
   await page.keyboard.press('Escape')
 
-  await button('Scene layers').click()
-  await page.getByRole('menu').getByText('Ground elevation · shaded', { exact: true }).click()
-  await button('Hide points').click()
+  // The list is already open beside a wide scene. Its button is out of reach until the dialog is gone.
+  await expect(button('Scene layers')).toHaveAttribute('aria-expanded', 'true')
+  await button('Show Ground elevation · shaded').click()
   await pick(page, 25.5, 25.5)
   await expect(selection).toHaveText('Ground elevation. Row 26 · Column 26. 794.42 m CGVD2013.')
   // A click just inside the empty cell must miss even beside a measured neighbour.

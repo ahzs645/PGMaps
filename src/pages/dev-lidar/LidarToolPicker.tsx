@@ -1,6 +1,7 @@
 import type { ElementType } from 'react'
 import { AppSelect } from '@/components/ui/select'
-import { LIDAR_TOOLS, type LidarToolId } from './workspaceTools'
+import type { LidarToolId } from './workspaceTools'
+import { toolEntry, TOOL_ENTRIES } from './stand/views'
 import {
   Box,
   Building2,
@@ -10,6 +11,7 @@ import {
   FolderCog,
   Grid3x3,
   Layers3,
+  Layers2,
   Library,
   Leaf,
   ListTree,
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react'
 export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
   explorer: Box,
+  stand: Layers2,
   coverage: Grid3x3,
   data: Upload,
   catalogue: Library,
@@ -47,9 +50,9 @@ export function LidarToolPicker({ toolId, openTool }: { toolId: LidarToolId; ope
     <AppSelect
       className="min-w-0 flex-1"
       triggerAriaLabel="LiDAR tool"
-      value={toolId}
+      value={toolEntry(toolId)}
       onValueChange={(value) => openTool(value as LidarToolId)}
-      options={LIDAR_TOOLS.map((tool) => ({ value: tool.id, label: tool.title }))}
+      options={TOOL_ENTRIES.map((tool) => ({ value: tool.id, label: tool.title }))}
     />
   )
 }

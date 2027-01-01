@@ -1,6 +1,6 @@
 name: Deploy to GitHub Pages
 
-# Builds the site from main and publishes it. The tests ran before the push (`npm run check:all`,
+# Builds the site from main and publishes it. The tests ran before the push (`npm run check:merge`,
 # AGENTS.md, **CI workflows**), so this only checks what needs the products built here.
 # Nothing under docs/ and no Markdown file reaches the site, so a push that only touches those
 # skips it.
@@ -118,7 +118,7 @@ jobs:
           key: smartimposter-worker-v1-${{ hashFiles('vendor/smartimposter-webgpu/upstream.lock.json', 'vendor/smartimposter-webgpu/toolchain.json') }}-newest
           restore-keys: smartimposter-worker-v1-${{ hashFiles('vendor/smartimposter-webgpu/upstream.lock.json', 'vendor/smartimposter-webgpu/toolchain.json') }}-
 
-      # build:deploy is build without `tsc -b`, which check:all runs before the push.
+      # build:deploy is build without `tsc -b`, which check:merge runs before the push.
       - run: npm run build:deploy
         env:
           # A deploy must include both pinned workers.

@@ -39,8 +39,11 @@
   .lidar-stage .lidar-commands :is(button, select) {
     height: 32px;
   }
-  .lidar-stage .lidar-commands button {
+  .lidar-stage .lidar-commands button:not(.lidar-chip) {
     width: 32px;
+  }
+  .lidar-stage .lidar-commands .lidar-chip {
+    white-space: nowrap;
   }
   .lidar-stage .lidar-legend {
     max-width: calc(100% - 98px);
@@ -95,9 +98,15 @@
     gap: 4px;
     padding: 2px 6px;
   }
+  .lidar-explorer .lidar-tools {
+    flex: 0 1 190px;
+  }
   .lidar-explorer .lidar-plot {
-    flex: 0 1 186px;
-    max-width: calc(100% - 452px);
+    order: 0;
+    flex: 0 1 170px;
+  }
+  .lidar-explorer > header > :last-child {
+    order: 0;
   }
   .lidar-explorer .lidar-plot > svg {
     display: none;
@@ -135,5 +144,60 @@
   }
   .lidar-explorer > footer {
     padding-block: 1px;
+  }
+}
+
+/* The scene's panels follow the width of the viewer, which the dataset panel and the window both change. */
+.lidar-panels {
+  container: lidar-panels / inline-size;
+}
+.lidar-panels-row,
+.lidar-tool-row {
+  flex-direction: column;
+}
+.lidar-layers-pane {
+  flex: 0 1 52%;
+}
+.lidar-tool-card {
+  flex: 0 1 58%;
+}
+.lidar-scene {
+  min-height: 132px;
+}
+@container lidar-panels (min-width: 560px) {
+  .lidar-panels-row {
+    flex-direction: row;
+  }
+  .lidar-layers-pane {
+    flex: 0 0 clamp(250px, 34%, 296px);
+  }
+  .lidar-tool-row[data-side='right'] {
+    flex-direction: row;
+  }
+  .lidar-tool-row[data-side='right'] .lidar-tool-card {
+    flex: 0 0 clamp(286px, 44%, 420px);
+  }
+  .lidar-tool-row[data-side='bottom'] .lidar-tool-card {
+    flex: 0 1 clamp(230px, 46%, 400px);
+  }
+}
+.lidar-tool-card[hidden] {
+  display: none;
+}
+
+/* A phone on its side has width to spare and no height. */
+@media (max-height: 500px) {
+  @container lidar-panels (min-width: 440px) {
+    .lidar-panels-row,
+    .lidar-tool-row[data-side] {
+      flex-direction: row;
+    }
+    .lidar-layers-pane {
+      flex: 0 0 clamp(220px, 46%, 296px);
+    }
+    .lidar-tool-row[data-side] .lidar-tool-card {
+      flex: 0 0 58%;
+      padding: 4px;
+    }
   }
 }

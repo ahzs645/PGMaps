@@ -15,7 +15,7 @@ provideWindowTimers()
 vi.mock('@pgmaps/geo-toolkit/visualizations/react', async () => ({
   PointScene: (await import('react')).forwardRef(() => null),
 }))
-vi.mock('./SceneLayers', () => ({ SceneLayers: () => null, SheetLegend: () => null }))
+vi.mock('./SceneLayers', () => ({ SheetLegend: () => null }))
 vi.mock('./columns/VoxelColumn', () => ({ VoxelColumn: () => null }))
 
 function mount(element: ReactElement) {
@@ -180,7 +180,10 @@ describe('Sheet inspection in a point scene', () => {
     expect(reading()).toBeUndefined()
     pick(10)
     act(() => controller().updateMode('voxels'))
-    expect(scene().triangles).toBeUndefined()
+    expect(reading()).toBeUndefined()
+    // The sheet stays below the voxels, which take the pointer.
+    expect(scene().triangles?.positions.length).toBeGreaterThan(0)
+    expect(scene().triangles?.pickIndices).toBeUndefined()
     act(() => controller().updateMode('points'))
     expect(reading()).toBeUndefined()
     pick(10)

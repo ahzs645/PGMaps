@@ -96,7 +96,7 @@ export function BoundaryPlot({
   return (
     <section
       aria-label="Top-down boundary locator"
-      className="flex h-[min(54dvh,118vw)] min-h-[315px] min-w-0 shrink-0 flex-col gap-2 bg-[#0b1821] px-3 py-2 text-[11px] text-slate-200 md:h-auto md:flex-1 md:gap-3 md:p-4"
+      className="flex h-[min(54dvh,calc(100cqw+44px))] min-h-[260px] min-w-0 shrink-0 flex-col gap-2 bg-[#0b1821] px-3 py-2 text-[11px] text-slate-200 [@container(min-width:620px)]:h-auto [@container(min-width:620px)]:flex-1 [@container(min-width:620px)]:gap-3 [@container(min-width:620px)]:p-4"
     >
       <div className="flex items-center justify-between gap-2 tabular-nums">
         <span>

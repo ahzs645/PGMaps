@@ -9,7 +9,13 @@ import {
   type GroundPoint,
 } from '@pgmaps/geo-toolkit/terrain/sightline'
 import type { Vector3 } from '@/lib/forestry/terrain/terrainNormal'
-import { pointInRing } from '@/lib/geo/pointInRing'
+import {
+  pointInPolygon,
+  polygonAreaMeters as areaAtLatitude,
+  polygonBounds,
+  polygonParts as ringsOf,
+  type PolygonGeometry,
+} from '@pgmaps/geo-toolkit/calculations/polygon'
 export { terrainNormal, type Vector3 } from '@/lib/forestry/terrain/terrainNormal'
 export {
   bearingDegrees,
@@ -66,27 +72,17 @@ export function sampleAlongLine(
   output.push({ lng: last[0], lat: last[1], distanceAlongMeters: total })
   return output
 }
-export type PolygonGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon
+export { pointInPolygon, polygonBounds, type PolygonGeometry }
 export type Bounds = [number, number, number, number]
-const ringsOf = (geometry: PolygonGeometry): GeoJSON.Position[][][] =>
-  geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
-function inRing(ring: GeoJSON.Position[], x: number, y: number): boolean {
-  return pointInRing(x, y, ring)
-}
-export function pointInPolygon(geometry: PolygonGeometry, lng: number, lat: number): boolean {
-  return ringsOf(geometry).some(
-    (rings) => !!rings[0] && inRing(rings[0], lng, lat) && !rings.slice(1).some((ring) => inRing(ring, lng, lat)),
-  )
-}
 /**
  * One ring's edges, bucketed into horizontal bands so a test at latitude `y`
- * walks only the edges whose span holds `y`. The crossing test is `inRing`'s,
+ * walks only the edges whose span holds `y`. The crossing test is `pointInPolygon`'s,
  * on the same vertices in the same order, so the answer is identical: an edge
  * can only flip the parity when `min(yi, yj) <= y < max(yi, yj)`, and every
  * such edge sits in the band that holds `y`.
  */
 type PreparedRing = {
-  /** Flat [xi, yi, xj, yj] per edge, where j is the vertex before i, as in `inRing`. */
+  /** Flat [xi, yi, xj, yj] per edge, where j is the vertex before i, as in `pointInPolygon`. */
   edges: Float64Array
   minY: number
   maxY: number
@@ -208,37 +204,9 @@ export function preparePolygons(polygons: ReadonlyArray<PolygonGeometry>, within
   return { contains: (lng, lat) => indexAt(lng, lat) >= 0, indexAt, partCount: parts.length }
 }
 
-export function polygonBounds(geometry: PolygonGeometry): Bounds {
-  const box: Bounds = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const rings of ringsOf(geometry))
-    for (const ring of rings)
-      for (const [x, y] of ring) {
-        if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 180 || Math.abs(y) > 85)
-          throw new Error('Invalid longitude/latitude polygon. Reproject the input to WGS84.')
-        box[0] = Math.min(box[0], x)
-        box[1] = Math.min(box[1], y)
-        box[2] = Math.max(box[2], x)
-        box[3] = Math.max(box[3], y)
-      }
-  return box
-}
+/** Keep the one-argument callback signature, using each polygon's own mid-latitude. */
 export function polygonAreaMeters(geometry: PolygonGeometry): number {
-  const [minX, minY, , maxY] = polygonBounds(geometry)
-  if (!Number.isFinite(minX)) return 0
-  const scale = metersPerDegree((minY + maxY) / 2)
-  let total = 0
-  for (const rings of ringsOf(geometry))
-    rings.forEach((ring, index) => {
-      let twice = 0
-      // Work relative to the local origin to avoid cancellation of ~1e14 m² terms.
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
-        twice +=
-          ((ring[j][0] - minX) * (ring[i][1] - minY) - (ring[i][0] - minX) * (ring[j][1] - minY)) *
-          scale.lng *
-          scale.lat
-      total += ((index ? -1 : 1) * Math.abs(twice)) / 2
-    })
-  return Math.max(0, total)
+  return areaAtLatitude(geometry)
 }
 /** Interior scanline point: unlike a bounding-box centre it cannot land in a hole or a gap. */
 export function polygonInteriorPoint(geometry: PolygonGeometry): GeoPoint | null {

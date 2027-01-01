@@ -381,6 +381,8 @@ export default defineConfig({
       'laz-perf',
       'pdfjs-dist',
       'pdf-lib',
+      // The first planning overlay runs in a worker after a site may already have been edited.
+      '@turf/bbox-clip',
       'jsts/org/locationtech/jts/operation/relate/RelateOp.js',
       'jsts/org/locationtech/jts/algorithm/InteriorPointLine.js',
       'svg2pdf.js',

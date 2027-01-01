@@ -56,7 +56,7 @@ function Menu({
 
 function PointColours({ c, onStyles }: Pick<Props, 'c' | 'onStyles'>) {
   const { cloud, s, channel } = c
-  const visible = !(s.hidePoints && c.backdrop)
+  const visible = c.pointsShown
   const { basic, fields, segments, species, all, segmentActive, speciesActive } = pointChoices(c)
   const styles: ActionMenuItem = {
     id: 'styles',
@@ -196,7 +196,7 @@ function PaletteMenu({ c, onStyles }: Pick<Props, 'c' | 'onStyles'>) {
         })),
         { type: 'separator', id: 'options' },
         { id: 'reverse', label: 'Reverse colours', checked: s.reverse, onSelect: () => patch({ reverse: !s.reverse }) },
-        ...(!s.hidePoints || !c.backdrop
+        ...(c.pointsShown
           ? [{ id: 'scale', label: 'Adjust colour range', icon: <ArrowLeftRight />, onSelect: onStyles }]
           : []),
       ]}

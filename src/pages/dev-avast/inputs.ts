@@ -3,6 +3,7 @@
  * to BC Albers, plus the field guesses the input step starts from. Pure: no
  * DOM or network access.
  */
+import { guessField } from '@pgmaps/geo-toolkit/calculations/joins'
 import { bboxOf, multiPolygonArea, normalise, squareMetresToHa, toMultiPolygon } from './geometry'
 import type { Candidate, DensityFeature } from './types'
 
@@ -58,16 +59,7 @@ const SOURCE_TYPE_GUESSES = ['Source_Type', 'SOURCE_TYPE', 'SourceType']
 const DENSITY_GUESSES = ['CMM_m3ha', 'CMM_M3HA', 'VOL_M3HA', 'Vol_m3ha', 'LiDAR_m3ha', 'VOLUME_M3HA', 'M3HA', 'm3ha']
 const SLOPE_GUESSES = ['Avg_Slope', 'AVG_SLOPE', 'SLOPE_PCT', 'Slope_Pct', 'MEAN_SLOPE']
 
-/** The first guess present in `fields`, matched exactly and then case-insensitively. */
-export function guessField(fields: string[], guesses: string[]): string | null {
-  for (const guess of guesses) if (fields.includes(guess)) return guess
-  const lower = new Map(fields.map((field) => [field.toLowerCase(), field]))
-  for (const guess of guesses) {
-    const hit = lower.get(guess.toLowerCase())
-    if (hit) return hit
-  }
-  return null
-}
+export { guessField }
 
 export function guessCandidateFields(fields: string[]): CandidateFields {
   return {

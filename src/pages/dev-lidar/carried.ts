@@ -528,4 +528,13 @@ export const ANALYSIS_LAYER_NAMES = {
   trees: 'Tree candidates',
   'reference-area': 'Reference area',
   'reference-trees': 'Reference trees',
+  'stand-trees': 'Tree crowns',
+  'stand-trees-lines': 'Tree crowns',
+  'stand-gaps': 'Canopy gaps',
+  'stand-plots': 'Plots',
+  'stand-plots-lines': 'Plots',
+  'stand-clearance-lines': 'Clearance',
+  'explorer-plots-casing': '3D explorer plots',
+  'explorer-plots-line': '3D explorer plots',
+  'explorer-plots-hit': '3D explorer plots',
 }

@@ -1,5 +1,5 @@
 import { isSpeciesMode, speciesLegend, SPECIES_COLOURS } from './species'
-import type { GeoJSONSource, Map, LayerSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification, GeoJSONSource, Map, LayerSpecification } from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
 import { LABEL_ANCHOR } from './basemaps'
 import { isForestMode, FOREST_PALETTES } from './forestry'
@@ -13,7 +13,39 @@ export const PLOT_P95_RAMP = [
   [20, '#a855f7'],
   [35, '#581c87'],
 ] as const
+export const PLOT_P95_COLOUR = ['interpolate', ['linear'], ['get', 'p95_m'], ...PLOT_P95_RAMP.flat()]
 export const CLEARANCE_COLOUR = '#f472b6'
+
+/** A feature's fill by the analysis: each crown's own colour, the species, or the analysis's ramp. */
+export function workflowColour(options: WorkflowOptions): ExpressionSpecification | undefined {
+  if (options.mode === 'trees') return ['get', 'tree_colour']
+  const categorical = isSpeciesMode(options.mode) && speciesLegend(options).categorical
+  if (categorical)
+    return [
+      'match',
+      ['coalesce', ['get', 'leading'], ''],
+      ...Object.entries(SPECIES_COLOURS).flat(),
+      '#94a3b8',
+    ] as unknown as ExpressionSpecification
+  const { min, max, colors } = isSpeciesMode(options.mode)
+    ? speciesLegend(options)
+    : isForestMode(options.mode)
+      ? FOREST_PALETTES[options.mode]
+      : { min: 0, max: 0, colors: [] }
+  if (!colors.length) return undefined
+  const ramp: ExpressionSpecification = [
+    'interpolate',
+    ['linear'],
+    ['get', 'map_value'],
+    min,
+    colors[0],
+    (min + max) / 2,
+    colors[1],
+    max,
+    colors[2],
+  ]
+  return isSpeciesMode(options.mode) ? ['case', ['==', ['get', 'map_value'], null], '#94a3b8', ramp] : ramp
+}
 export const WORKFLOW_LAYERS = [
   'workflow-gaps',
   'workflow-plots',
@@ -46,7 +78,7 @@ export function installWorkflowLayers(map: Map) {
       source: 'workflow-features',
       layout: hidden,
       paint: {
-        'fill-color': ['interpolate', ['linear'], ['get', 'p95_m'], ...PLOT_P95_RAMP.flat()],
+        'fill-color': PLOT_P95_COLOUR as unknown as ExpressionSpecification,
         'fill-opacity': 0.55,
       },
     })
@@ -140,7 +172,7 @@ export function applyWorkflowLayers(
       'fill-color',
       options.treeShowPoints
         ? ['case', ['==', ['get', 'id'], selectedId ?? ''], '#f59e0b', '#64748b']
-        : ['get', 'tree_colour'],
+        : workflowColour(options),
     )
     if (options.treeShowPoints)
       map.setPaintProperty('workflow-forest', 'fill-opacity', [
@@ -150,47 +182,8 @@ export function applyWorkflowLayers(
         0.06,
       ])
   }
-  if (isSpeciesMode(options.mode)) {
-    const legend = speciesLegend(options)
-    const colour = legend.categorical
-      ? [
-          'match',
-          ['coalesce', ['get', 'leading'], ''],
-          ...Object.entries(SPECIES_COLOURS).flatMap(([code, colour]) => [code, colour]),
-          '#94a3b8',
-        ]
-      : [
-          'case',
-          ['==', ['get', 'map_value'], null],
-          '#94a3b8',
-          [
-            'interpolate',
-            ['linear'],
-            ['get', 'map_value'],
-            legend.min,
-            legend.colors[0],
-            (legend.min + legend.max) / 2,
-            legend.colors[1],
-            legend.max,
-            legend.colors[2],
-          ],
-        ]
-    map.setPaintProperty('workflow-forest', 'fill-color', colour as import('maplibre-gl').ExpressionSpecification)
-  }
-  if (isForestMode(options.mode)) {
-    const palette = FOREST_PALETTES[options.mode]
-    map.setPaintProperty('workflow-forest', 'fill-color', [
-      'interpolate',
-      ['linear'],
-      ['get', 'map_value'],
-      palette.min,
-      palette.colors[0],
-      (palette.min + palette.max) / 2,
-      palette.colors[1],
-      palette.max,
-      palette.colors[2],
-    ])
-  }
+  if (isSpeciesMode(options.mode) || isForestMode(options.mode))
+    map.setPaintProperty('workflow-forest', 'fill-color', workflowColour(options))
   const active =
     options.mode === 'trees'
       ? ['workflow-forest', 'workflow-forest-lines', 'workflow-tree-tops']
