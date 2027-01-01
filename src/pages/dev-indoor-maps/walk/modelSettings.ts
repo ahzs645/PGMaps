@@ -3,6 +3,7 @@
  * morning light unless a person asks for another, as a model in the dark has no edges to hold a photo against. No DOM.
  */
 import { parseConditions, resolveLight, type Conditions, type ResolvedLight } from '@/lib/engines/conditions'
+import { readGateChoice, type GateChoice } from '../gates'
 import type { Theatre } from '../hallFrames'
 import { WALK_CONDITIONS, WALK_LIGHT } from './engines'
 
@@ -23,12 +24,15 @@ export interface ModelSettings {
   detailed: boolean
   /** The seats of the lecture theatre and their tables, for a photo of the empty steps or of open tables. */
   theatre: Theatre
+  /** Whether the Bookstore's folding gate is shut. By its hours, that is when the photo was taken. */
+  gate: GateChoice
 }
 export const MODEL_SETTINGS: ModelSettings = {
   light: 'day',
   conditions: { ...WALK_CONDITIONS, sun: { kind: 'clock', time: '15:30' } },
   detailed: false,
   theatre: 'seats',
+  gate: 'hours',
 }
 const theatres: readonly Theatre[] = ['steps', 'seats', 'tablets']
 
@@ -41,6 +45,7 @@ export function readModelSettings(raw: unknown): ModelSettings {
     conditions: parseConditions(kept.conditions, MODEL_SETTINGS.conditions),
     detailed: kept.detailed === true,
     theatre: theatres.find((one) => one === kept.theatre) ?? MODEL_SETTINGS.theatre,
+    gate: readGateChoice(kept.gate),
   }
 }
 

@@ -3,7 +3,8 @@
  * Heights are those of the floor's drawing (`storeys.ts`). No DOM and no map.
  */
 import type { ClosedFaces } from '../closedBuildings'
-import { fromHall, hallFaces, type Hall } from '../hallFrames'
+import type { FoldingGate } from '@/lib/foldingGate/foldingGate'
+import { fromHall, gatesOf, hallFaces, type Hall } from '../hallFrames'
 import { halls } from './halls'
 import type { WallDoor } from '../exteriorDoors'
 import { venueOf, type Storey } from '../mapFloors'
@@ -13,12 +14,14 @@ import { addFloor, around, coveredBy, openIn, plates, walledBy, type Drawings } 
 import { clearOfFlights, clearOfHalls, hallCeilings, hallRoofs, roofsOver, underRoofs } from './indoorRoofs'
 import { addShell, isGlass, shellFaces, yardOf } from './indoorShell'
 import type { Part } from './part'
+import { gateParts } from './gates'
 import { NO_SEAT, seatPart, seatParts } from './seats'
 import type { RoomWindows } from './roomWindows'
 import { clearOfLedge, clearOfRound, notRound, roundCeiling } from './roundRoom'
 import { CELL, flightShift, heightGrid, SLAB, slabOf, storeysWith, zeroOf, type HeightGrid } from './storeys'
 import { floors as mainFloors, wellsUnder } from './stairWells'
 import { isLevel, STOREY } from './venueFloor'
+import { campusSpot } from './venueFrames'
 
 export { indoorWays, type IndoorWay } from './indoorWays'
 export { outdoorsDrop } from './storeys'
@@ -47,7 +50,7 @@ const USUAL = 3
 const LOWEST = 1.5
 
 /**
- * The parts: `floor`, `walls`, `ceiling`, `halls`, `glass`, the seats of a theatre (`seatParts`), and the closed buildings as `outside` and `outside-glass`.
+ * The parts: `floor`, `walls`, `ceiling`, `halls`, `glass`, the seats of a theatre (`seatParts`), folding gates (`gateParts`), and the closed buildings as `outside` and `outside-glass`.
  * Those two, with `yard` and `yard-glass` for what stands beside the rooms at its real height, are in place of the
  * outdoors' own `building-main`, which has no openings.
  */
@@ -272,7 +275,14 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
   addHalls(faces, floor)
   addVestibules(faces, floor)
   line()
-  return faces.parts({ glass: 0.75, 'outside-glass': 0.75, 'yard-glass': 0.75 }, ['doors', ...seatParts])
+  const gates = gatesOn(floor)
+  return faces
+    .parts({ glass: 0.75, 'outside-glass': 0.75, 'yard-glass': 0.75, 'gate-glass': 0.8 }, [
+      'doors',
+      ...seatParts,
+      ...gateParts,
+    ])
+    .map((part) => (gateParts.includes(part.id) ? { ...part, gates } : part))
 }
 
 /** Each stair: what it takes up of the plan, with a cell round it for its railing, between which heights, and its head. */
@@ -342,14 +352,17 @@ function addVestibules(faces: Collector, floor: Storey) {
 
 /** The tall halls as they are measured. What the map thins out to look past is solid here, but for the glass. */
 function addHalls(faces: Collector, floor: Storey) {
-  for (const { shape, material, up, grain, door, seat, one } of hallShapes(floor))
-    faces.put(seat ?? (door ? 'doors' : isGlass(material) ? 'glass' : 'halls'), shape, material, up > -0.5, grain, one)
+  for (const { shape, material, up, grain, door, gate, seat, one } of hallShapes(floor)) {
+    const clear = isGlass(material)
+    const own = gate ? (clear ? 'gate-glass' : 'gate') : door ? 'doors' : clear ? 'glass' : 'halls'
+    faces.put(seat ?? own, shape, material, up > -0.5, grain, one)
+  }
 }
 /** Where they have floors, ramps and steps of their own. */
 function hallFloors(floor: Storey) {
   const laid = heightGrid()
-  for (const { shape, up, over, seat } of hallShapes(floor))
-    if (up > 0.5 && !over && !seat)
+  for (const { shape, up, over, seat, gate } of hallShapes(floor))
+    if (up > 0.5 && !over && !seat && !gate)
       for (let k = 2; k < shape.length; k++) laid.add([shape[0], shape[k - 1], shape[k]], 'high')
   return laid
 }
@@ -358,7 +371,8 @@ const unpainted = (hall: Hall): Hall => ({
   ...hall,
   parts: hall.parts.filter((part) => !(part.shape === 'face' && part.paint)),
 })
-function* hallShapes(floor: Storey) {
+/** A hall that shows from a floor, as which of its own floors, and how far up it goes for that. */
+function* hallsFrom(floor: Storey) {
   for (const hall of halls) {
     // The Sport Centre's hall shows from all of its levels.
     // And a ceiling from the foot of the stair that goes up under it.
@@ -369,9 +383,24 @@ function* hallShapes(floor: Storey) {
         ? (Object.keys(hall.floors)[0] as Storey)
         : floor
     if (!own || hall.floors[own] === undefined) continue
+    yield { hall, own, over, shift: hall.floors[own] - (isLevel(floor) ? zeroOf(floor) - zeroOf('1') : 0) }
+  }
+}
+/** The folding gates on a floor, in the campus's metres. */
+const gatesOn = (floor: Storey) =>
+  [...hallsFrom(floor)].flatMap(({ hall, own, shift }) =>
+    gatesOf(hall, own).map(
+      (gate): FoldingGate => ({
+        ...gate,
+        track: gate.track.map(([t, u]) => campusSpot(venueOf(floor), fromHall(hall, t, u))),
+        foot: gate.foot + shift + zeroOf(floor),
+      }),
+    ),
+  )
+function* hallShapes(floor: Storey) {
+  for (const { hall, own, over, shift } of hallsFrom(floor)) {
     const seat = hall.seats && seatPart(hall.shows ?? [])
-    const shift = hall.floors[own] - (isLevel(floor) ? zeroOf(floor) - zeroOf('1') : 0)
-    for (const { corners, place, material, normal, door, seat: one } of hallFaces(unpainted(hall), own)) {
+    for (const { corners, place, material, normal, door, gate, seat: one } of hallFaces(unpainted(hall), own)) {
       // Over the drawing's own floor.
       const lift = Math.abs(normal[2]) > 0.99 ? 0.012 : 0
       const shape = corners.map(([t, u, h]): Spot => {
@@ -381,7 +410,7 @@ function* hallShapes(floor: Storey) {
       // A floor's joints go on into those of the floor round it.
       const grain = lift ? undefined : place
       // The rows are too close for the size of a person here, so one walks through them.
-      yield { shape, material, up: normal[2], grain, over, door, seat, one: seat && (one ?? NO_SEAT) }
+      yield { shape, material, up: normal[2], grain, over, door, gate, seat, one: seat && (one ?? NO_SEAT) }
     }
   }
 }

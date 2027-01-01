@@ -557,13 +557,6 @@
       "strength": 0.5,
       "source": "Photographs of the hallway of Building 06, Floor 3."
     },
-    "carpet-strip": {
-      "name": "Dark carpet strip",
-      "light": "#6e7072",
-      "dark": "#393b3d",
-      "pattern": "plain",
-      "source": "Photographs of the bend of the hallway of Building 06, Floor 3."
-    },
     "lobby-lino": {
       "name": "Orange-pink linoleum",
       "light": "#cda28d",
@@ -676,13 +669,6 @@
       "pattern": "plain",
       "source": "Campus photos 036 and 120."
     },
-    "pale-fur": {
-      "name": "Cream fur",
-      "light": "#e9dfc4",
-      "dark": "#8d8672",
-      "pattern": "plain",
-      "source": "Campus photos 036 and 120."
-    },
     "dark-fur": {
       "name": "Dark brown fur",
       "light": "#4a382b",
@@ -775,6 +761,22 @@
       "dark": "#c9c9c6",
       "pattern": "plain",
       "source": "Photograph of the Canfor Theatre from the back row."
+    },
+    "warm-cream-wall": {
+      "name": "Warm cream painted wall",
+      "light": "#ead4b4",
+      "dark": "#857763",
+      "pattern": "plain",
+      "source": "Median of two photographs of room 05-123, January 2026, against the white boards in the same pictures."
+    },
+    "warm-planks": {
+      "name": "Orange-brown floor boards",
+      "light": "#b9774a",
+      "dark": "#6b452c",
+      "pattern": "boards",
+      "size": [1.2, 0.1],
+      "strength": 0.45,
+      "source": "Median of two photographs of room 05-123, January 2026, against the white boards in the same pictures."
     }
   },
   "surfaces": {

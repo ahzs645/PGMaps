@@ -16,6 +16,10 @@ from photo_roofs import FLOORS, RAISED
 OUT = PAGE / 'wall-storeys.json'
 # 06 has its upper floor here in the model itself. Only its roof went up (lidar_roofs.py).
 OWN = {'06': ((-60, 125), {12300: 13850}, (4400, 9100))}
+# Its round front stands out past the model's roof (`06-round-front` in outside/teaching.json), here with a metre to spare:
+# the walk looks a place up by whole metres.
+BEYOND = {'06': [(-21.8, 137.5), (-19.4, 137.9), (-17.2, 138), (-14.6, 137.8), (-12.3, 137.2), (-10.1, 136.3), (-7.9, 135),
+                 (-6.1, 133.6), (-4.6, 132), (-3, 129.8), (-10, 125), (-20, 130)]}
 
 
 def storeys(faces):
@@ -37,7 +41,10 @@ def storeys(faces):
             near = sh.union_all([near, outline])
             # A strip under a metre is the edge of the roof, not another storey.
             shown = [f for f in floors if f < roof - 1000]
-            ring = sh.get_coordinates(outline.buffer(0.6, join_style='mitre').simplify(0.1)).round(2)
+            whole = outline.buffer(0.6, join_style='mitre')
+            if name in BEYOND:
+                whole = whole.union(sh.Polygon(BEYOND[name]))
+            ring = sh.get_coordinates(whole.simplify(0.1)).round(2)
             yield dict(building=name, floors=shown, ring=ring[:-1].tolist())
 
 

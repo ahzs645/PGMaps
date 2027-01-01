@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { gatePosts } from '@/lib/foldingGate/foldingGate'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
@@ -23,6 +24,7 @@ import { createWalking } from '../walking'
 import type { DrawingFloor } from '../interiorDrawing'
 import { footing } from './footing'
 import { indoorParts, indoorWays, outdoorsDrop, type Drawings } from './indoors'
+import { gatesIn, withGates } from './gates'
 import { mainFrame } from './outdoors'
 import type { Part } from './part'
 import type { RoomWindows } from './roomWindows'
@@ -189,6 +191,21 @@ describe('a floor for someone who stands on it', () => {
     expect(through / doors).toBeGreaterThan(0.95)
   })
 
+  it('has the folding gate of the Bookstore, which stops one only while it is shut', () => {
+    const gates = gatesIn(parts)
+    expect(gates).toHaveLength(1)
+    // The middle of it, a step before it and a step past it.
+    const { at, way } = gatePosts(gates[0], 0)[gates[0].panels / 2]
+    const [nx, nz] = [way[1], -way[0]]
+    const [x, z] = [at[0] - nx, at[1] - nz]
+    const y = stand.under(x, z, ground.floor1 + 0.3)!
+    expect(y).toBeCloseTo(gates[0].foot, 1)
+    const past = (open: number) => {
+      const end = withGates(stand, gates, () => open).walk([x, y, z], 2 * nx, 2 * nz)
+      return (end[0] - x) * nx + (end[2] - z) * nz
+    }
+    expect([past(0) < 0.75, past(1) > 1.9]).toEqual([true, true])
+  })
   it('lets people walk where directions go', () => {
     const lines = graph.e.filter(
       ({ a, b, change }) => change === undefined && floorOf(graph, a) === '1' && floorOf(graph, b) === '1',

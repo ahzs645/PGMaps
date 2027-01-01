@@ -69,6 +69,7 @@ import type { ShutPlace } from './shutPlaces'
 import { fifthFloorScene } from './fifthFloor'
 import { logoOverlayAtom } from './state/logoPictures'
 import { useIndoorMaterials } from './state/buildingLook'
+import { useGateNow } from './state/gates'
 import { mainFloorAtom, type FloorAsk } from './state/mainFloor'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
@@ -718,6 +719,15 @@ function useVenueLayer(
     floor?.layer.setStrength(strength)
     floor?.previous?.setStrength(strength)
   }, [map, isLoaded, theatre, strength, shown, scene, venue, held])
+  const gateOpen = useGateNow()
+  const seenGate = useRef<FloorLayer>(undefined)
+  useEffect(() => {
+    const layer = held.current.get(venue)?.layer
+    // A floor that comes has its gate as it should be. After that one sees it move.
+    const soon = seenGate.current !== layer || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    layer?.setGates(gateOpen, soon)
+    seenGate.current = layer
+  }, [map, isLoaded, gateOpen, shown, scene, venue, held])
   useEffect(() => {
     if (!map || !isLoaded) return
     const drawn = held.current

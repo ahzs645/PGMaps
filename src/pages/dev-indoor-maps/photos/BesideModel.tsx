@@ -46,6 +46,7 @@ import { inertProps } from '@/lib/inertProps'
 import { cn } from '@/lib/utils'
 import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
+import { useGateThen } from '../state/gates'
 import { ModelView, type RealisticModel } from '../walk/ModelPicture'
 import { placeOf } from '../walk/outdoors'
 import { ModelViewOptions } from '../walk/ModelViewOptions'
@@ -466,6 +467,7 @@ export function BesideModel({
     },
   })
   const { lightFor } = view
+  const gateOpen = useGateThen(view.settings.gate, photo.time)
   const light = useMemo(() => lightFor(photo.time), [lightFor, photo.time])
   // What `npm run photo-corrections -- check` holds many photos against, from outside.
   useEffect(() => {
@@ -478,6 +480,7 @@ export function BesideModel({
         <ModelView
           {...{ picture, engine, pose, indoors, light }}
           theatre={view.settings.theatre}
+          gateOpen={gateOpen}
           month={monthOf(photo)}
         />
       ) : null,

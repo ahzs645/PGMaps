@@ -96,7 +96,7 @@ export function liveFloors(id: string, { floors, start, gap }: LiveBuilding): Li
           projection,
           lift(floor),
           fade.opacity(),
-          'flat',
+          { theatre: 'flat', gates: 1 },
           map.getPitch() > 0,
           fill,
         )

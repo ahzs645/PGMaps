@@ -31,6 +31,7 @@ import type { Photo } from './campusShot'
 import { venueOf, type Storey } from './mapFloors'
 import { levelName } from './photos/library'
 import { horizonAtom, horizonCheckAtom, horizonCheckIdle, horizonIdle } from './state/web'
+import { useGateThen } from './state/gates'
 import { ModelView, type RealisticModel } from './walk/ModelPicture'
 import { ModelViewOptions } from './walk/ModelViewOptions'
 import type { ModelSettingsInUse } from './walk/useModelSettings'
@@ -147,6 +148,7 @@ export function CampusPhotoCompare({
   const stage: CompareMode = masked ? 'blend' : terrain || mode === 'edges' ? 'photo' : mode === 'model' ? 'view' : mode
   const time = photo.exif.takenExactly ?? photo.exif.takenAt ?? undefined
   const { lightFor } = view
+  const gateOpen = useGateThen(view.settings.gate, time)
   const sunlight = useMemo(() => lightFor(time), [lightFor, time])
   const scene: PhotoScene = {
     // The plain one is there at once, and stays until the other is built.
@@ -158,6 +160,7 @@ export function CampusPhotoCompare({
         indoors={real.indoors}
         light={sunlight}
         theatre={view.settings.theatre}
+        gateOpen={gateOpen}
       />
     ) : (
       <Projection pose={pose} model={model} status={setEngine} />
