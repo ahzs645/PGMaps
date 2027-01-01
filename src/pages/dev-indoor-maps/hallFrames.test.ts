@@ -137,6 +137,20 @@ describe('The parts of a hall', () => {
     ])
   })
 
+  it('lay the courses of a pier level, and run the grain of a slender post up it', () => {
+    const rise = (box: number[]) =>
+      hallFaces(hall([{ ...known, shape: 'box', boxes: [box] }]), '1')
+        .filter(({ normal }) => Math.abs(normal[2]) < 0.5)
+        .map(({ corners, place }) =>
+          [0, 1].filter((k) => {
+            const spread = Math.max(...place.map((one) => one[k])) - Math.min(...place.map((one) => one[k]))
+            return Math.abs(spread - (corners[1][2] - corners[0][2])) < 1e-9
+          }),
+        )
+    expect(rise([0, 0.8, 0, 0.4, 0, 3])).toEqual([[1], [1], [1], [1]])
+    expect(rise([0, 0.2, 0, 0.2, 0, 3])).toEqual([[0], [0], [0], [0]])
+  })
+
   it('make a limb closed, with its faces outwards', () => {
     const faces = limb(
       [

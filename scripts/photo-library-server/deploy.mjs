@@ -5,6 +5,8 @@
  *   npm run photo-server -- --public     sends the server, and shows the public page from then on
  *   npm run photo-server -- --view <folder> --page <page.html> --title <its name> [--project unbc]
  *                                        puts a 3D view beside a project's photos: a page and all it needs
+ *   npm run photo-server -- --plan-drawing <folder> [--project unbc]
+ *                                        puts the small files of the floor plan drawing there, one for each floor
  *   npm run photo-server -- --public --immich <address>
  *                                        also lets people choose photos from that Immich, each with their own key
  *   npm run photo-server -- --print      shows what would be applied and changes nothing
@@ -40,6 +42,7 @@ const { values } = parseArgs({
     view: { type: 'string' },
     page: { type: 'string', default: 'index.html' },
     title: { type: 'string' },
+    'plan-drawing': { type: 'string' },
     project: { type: 'string', default: 'unbc' },
     storage: { type: 'string', default: '20Gi' },
     namespace: { type: 'string', default: 'pgmaps-photos' },
@@ -190,6 +193,30 @@ const pack = (folder, ...what) =>
     stdio: ['pipe', 'pipe', 'inherit'],
     env: { ...process.env, COPYFILE_DISABLE: '1' },
   })
+
+if (values['plan-drawing']) {
+  const folder = values['plan-drawing']
+  const { project } = values
+  const files = (await readdir(folder)).filter((file) => /^[B1-5]\.json$/.test(file)).sort()
+  if (!files.length || !/^[a-z0-9-]+$/.test(project)) {
+    console.error('Give a folder with files such as 1.json, one for each floor of the drawing.')
+    process.exit(2)
+  }
+  const floors = files.map((file) => file.slice(0, -5))
+  for (const [i, file] of files.entries()) {
+    const { version, floor } = JSON.parse(await readFile(path.join(folder, file), 'utf8'))
+    if (version !== 1 || floor !== floors[i]) throw Error(`${file} is not the drawing of Floor ${floors[i]}.`)
+  }
+  // It has no view.json, so it is not in the list of 3D views. Only these files go: the original stays where it is.
+  const to = `/data/${project}/views`
+  const packed = pack(folder, ...files)
+  packed.stdin.end()
+  await inside(`mkdir -p ${to} && rm -rf ${to}/.next && mkdir ${to}/.next && tar -xzf - -C ${to}/.next`, packed.stdout)
+  await inside(`cat > ${to}/.next/index.json`, JSON.stringify({ version: 1, floors }))
+  await inside(`rm -rf ${to}/plan-drawing && mv ${to}/.next ${to}/plan-drawing`)
+  console.log(`Floors ${floors.join(', ')} of the drawing are beside the photos of ${project}.`)
+  process.exit(0)
+}
 
 if (values.view) {
   const { view, page, title, project } = values

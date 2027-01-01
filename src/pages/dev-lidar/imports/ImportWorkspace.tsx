@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { useAtomSet } from '@effect/atom-react'
+import { useLidarFrame } from '../lidarFrame'
+import { occlusionInputAtom } from '../state/web/occlusion'
+import { importedPlot } from '../occlusion/plot'
 import { InfoTip } from '@/components/ui/info-tip'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -20,10 +24,13 @@ import { errorText, type PointSource } from './types'
 import { CRS_OPTION_GROUPS } from '@/lib/geo/projectedCrs'
 import { DEFAULT_LOCALE } from '@/lib/format'
 export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; cloudBase: string }) {
+  const frame = useLidarFrame()
+  const setOcclusion = useAtomSet(occlusionInputAtom)
   const session = useImportSession(),
     { get: getImportSession, set: setImportSession, reset: resetImportSession } = useImportSessionStore(),
     epoch = useRef(0),
     pending = useRef<AbortController | null>(null)
+  const plot = importedPlot(session.point)
   // Cancelling aborts the work itself (reads, checksums, gzip, GeoTIFF decoding, project layers),
   // not just its result; the epoch still discards anything that completes after a cancel.
   const stopPending = () => {
@@ -151,6 +158,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       name: file.name + ' · whole-file overview',
       kind: 'file',
       file: overview,
+      thinned: stride > 1,
       pointCount: count,
     })
     setLarge({ file, plan, stride, overview, overviewPoints: count, detail: null })
@@ -187,7 +195,14 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       const hectares = ((box[2] - box[0]) * (box[3] - box[1])) / 10_000
       const detail = new File([writeLas(plan, records, count) as BlobPart], stem(file.name) + '.detail.las')
       point(
-        { id: crypto.randomUUID(), name: file.name + ' · full detail', kind: 'file', file: detail, pointCount: count },
+        {
+          id: crypto.randomUUID(),
+          name: file.name + ' · full detail',
+          kind: 'file',
+          file: detail,
+          pointCount: count,
+          thinned: read.count > count,
+        },
         true,
       )
       setLarge({ ...large, detail: { points: count, hectares, thinned: read.count > count ? read.count : null } })
@@ -212,6 +227,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
         name: large.file.name + ' · whole-file overview',
         kind: 'file',
         file: large.overview,
+        thinned: large.stride > 1,
         pointCount: large.overviewPoints,
       },
       true,
@@ -258,10 +274,11 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
             title="Add data"
             actions={
               <InfoTip label="About importing">
-                Files stay in this browser tab. Save project preserves processed layers; reattach point sources after
-                restore. Analysis tools use the bundled BC example. LAS/LAZ up to 2M points or 64 MiB load whole; larger
-                files are read in chunks into an even overview, with full detail for an area you zoom to. COPC streams.
-                The layer CRS applies only to files without an embedded CRS; an embedded EPSG code always wins.
+                Files stay in this tab. Save project keeps processed layers. Reattach point sources after restore.
+                Canopy occlusion can use an unthinned LAS/LAZ plot up to 32 MiB and 500,000 returns. Open a bare-earth
+                GeoTIFF in Terrain &amp; watersheds. Other tools may use the bundled BC example. LAS/LAZ files up to 2
+                million points and 64 MiB load whole. For larger files, zoom in on the overview to load full detail.
+                COPC streams. The layer CRS applies only to files without an embedded CRS.
               </InfoTip>
             }
           >
@@ -367,6 +384,19 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               >
                 BC sample EPT
               </Button>
+              {frame && plot && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setOcclusion((prev) => ({ ...prev, file: plot }))
+                    frame.openTool('occlusion')
+                  }}
+                >
+                  Analyse canopy occlusion
+                </Button>
+              )}
               {session.point && (
                 <Button
                   size="sm"

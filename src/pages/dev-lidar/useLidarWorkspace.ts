@@ -44,7 +44,8 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   const [owner, setOwner] = useState<string | undefined>()
   const [firstTreeFocus, setFirstTreeFocus] = useState(navigation.tool?.id === 'trees')
   const [treesRequested, setTreesRequested] = useState(false)
-  const { summary, error, retrySummary } = useLidarSummary(analysisBase)
+  const usePublishedData = tool?.id !== 'occlusion'
+  const { summary, error, retrySummary } = useLidarSummary(analysisBase, usePublishedData)
   const [raster, setNativeRaster] = useState<RasterKey>('height')
   const [regionalId, setRegionalId] = useState('')
   const [showTops, setShowTops] = useState(false)
@@ -92,7 +93,11 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     setCloud(false)
     setFocus((p) => ({ index: -1, revision: p.revision + 1, center: centre, zoom: 19 }))
   }, [])
-  const workflowProducts = useWorkflowData(workflowsRequested, analysisBase, summary?.source_sha256 ?? '')
+  const workflowProducts = useWorkflowData(
+    usePublishedData && workflowsRequested,
+    analysisBase,
+    summary?.source_sha256 ?? '',
+  )
   const treeProduct = useTreeIsolation(treesRequested, analysisBase, summary?.source_sha256 ?? '')
   const workflowRows = useMemo(
     () =>
