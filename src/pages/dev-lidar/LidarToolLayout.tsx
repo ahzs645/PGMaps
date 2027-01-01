@@ -18,6 +18,7 @@ import {
   TreePine,
   Trees,
   Upload,
+  Boxes,
 } from 'lucide-react'
 import type { MapTableController } from '@/components/map/useMapTable'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
@@ -43,6 +44,7 @@ export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
   canopy: TreeDeciduous,
   maps: Columns2,
   tiles: FolderCog,
+  occlusion: Boxes,
   terrain: Mountain,
   trees: TreePine,
   forestry: Trees,

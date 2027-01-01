@@ -66,6 +66,8 @@ export interface PointSource {
   regionalBlock?: string
   /** The header and the viewer use the same range checks, with separate cancellation lifetimes. */
   remoteSlices?: (signal: AbortSignal) => LasSlices
+  /** Overviews and sampled detail lose pulse numbering. */
+  thinned?: boolean
 }
 export interface ImportSession {
   layers: ImportedLayer[]

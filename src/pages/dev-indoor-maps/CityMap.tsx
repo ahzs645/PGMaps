@@ -12,6 +12,8 @@ import { outdoorRoute, pathsShown } from './outdoorVisibility'
 import type { Theatre } from './hallFrames'
 import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
+import { PlanDrawingChoice } from './drawing/PlanDrawingChoice'
+import { usePlanDrawing } from './drawing/usePlanDrawing'
 import { TheatreChoice } from './TheatreSeats'
 import { CampusGround, CampusModel } from './CampusModel'
 import { LOWEST_ROAD } from './creekNames'
@@ -164,6 +166,8 @@ const INSIDE = 16.8
 const NEAR = 15.9
 /** Nothing here is wider than the paths, which a phone with its panel half open fits at 12.8. */
 const FARTHEST = 12
+/** How solid our own floor is under UNBC's drawing of it. */
+const PALE_FLOOR = 0.4
 
 /** Where the page asks the map to look. A new object is a new request, even for the same place. */
 export type Aim =
@@ -793,6 +797,7 @@ export default function CityMap({
     !outline &&
     !past &&
     (seen.inside || (!!trip && !overview) || !!step || !!stats?.tint)
+  const plan = usePlanDrawing(inside && !editorView ? storeys.main : undefined)
   const floor1Open = inside && !planEditor && (storeys.main === '1' || storeys.main === 'B')
   const outside = useMemo(
     () =>
@@ -998,6 +1003,7 @@ export default function CityMap({
                   <BuildingLookChoice />
                   <TheatreChoice />
                   {!editorView && <StandingChoice />}
+                  {!editorView && <PlanDrawingChoice floor={inside ? storeys.main : undefined} dark={dark} />}
                 </MapBasemapControl>
               </div>
               <div ref={setFitSlot} className="contents" />
@@ -1096,7 +1102,8 @@ export default function CityMap({
               onOpen={setOpened}
               labels={editorView?.labels}
               without={ranksOff}
-              strength={editorView?.floor}
+              plan={plan}
+              strength={plan?.pale ? PALE_FLOOR : editorView?.floor}
               onSeveral={editorView && ((taps, at) => editorView.onSeveral(taps, at, setTapped))}
             />
           )}

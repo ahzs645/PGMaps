@@ -1,0 +1,24 @@
+[package]
+name = "lidar-occlusion"
+description = "Estimate airborne LiDAR pulse origins and map voxel sampling in native Rust and WebAssembly"
+edition = "2021"
+license = "MIT"
+version = "0.1.0"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+web = ["dep:wasm-bindgen", "dep:las"]
+
+[dependencies]
+las = { version = "0.11.3", features = ["laz"], optional = true }
+wasm-bindgen = { version = "=0.2.108", optional = true }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+opt-level = "s"

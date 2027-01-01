@@ -133,7 +133,7 @@ describe('The inside in real materials', () => {
     }
   })
 
-  // As photographs show. The drawing has 33 steps, with the landing at 2.27 m.
+  // As photographs show: ten steps to the landing at 1.7 m, then 19. The drawing has 33, with the landing at 2.27 m.
   it.each(['1', '2'] as const)(
     'has the 29 steps of stair 07-236 and its landing where they are, on Floor %s',
     (floor) => {
@@ -152,7 +152,7 @@ describe('The inside in real materials', () => {
         const along = at.map(([t]) => t)
         if (Math.max(...heights) - Math.min(...heights) > 0.004 || Math.max(...along) - Math.min(...along) < 0.01)
           continue
-        const step = (heights[0] / 4.4) * 29
+        const step = heights[0] < 1.7 ? heights[0] / 0.17 : 10 + ((heights[0] - 1.7) / 2.7) * 19
         // Floor 2 has the undersides of the steps too.
         if (Math.abs(step - Math.round(step)) > 0.05) continue
         flat.set(Math.round(step), [...(flat.get(Math.round(step)) ?? []), ...along])
@@ -160,9 +160,9 @@ describe('The inside in real materials', () => {
       const steps = [...flat].filter(([step]) => step > 0 && step < 29)
       expect(steps).toHaveLength(28)
       const deep = new Map(steps.map(([step, along]) => [step, Math.max(...along) - Math.min(...along)]))
-      expect(Math.min(...flat.get(11)!)).toBeCloseTo(3.4, 1)
-      expect(deep.get(11)).toBeGreaterThan(0.95)
-      for (const [step, depth] of deep) if (step !== 11 && step !== 10) expect(depth, 'step ' + step).toBeLessThan(0.6)
+      expect(Math.min(...flat.get(10)!)).toBeCloseTo(3.17, 1)
+      expect(deep.get(10)).toBeGreaterThan(0.95)
+      for (const [step, depth] of deep) if (step !== 10 && step !== 9) expect(depth, 'step ' + step).toBeLessThan(0.6)
     },
   )
 

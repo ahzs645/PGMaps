@@ -39,6 +39,7 @@ const ForsiteWorkspace = lazy(() => import('./inventory/property/ForsiteWorkspac
 const CatalogueWorkspace = lazy(() =>
   import('./stacCatalogue/CatalogueWorkspace').then((m) => ({ default: m.CatalogueWorkspace })),
 )
+const OcclusionWorkspace = lazy(() => import('./occlusion/OcclusionWorkspace'))
 const TileChmWorkspace = lazy(() => import('./tileChm/TileChmWorkspace').then((m) => ({ default: m.TileChmWorkspace })))
 const TerrainWorkspace = lazy(() => import('./terrain/TerrainWorkspace'))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
@@ -326,6 +327,18 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         }
       >
         <ChmMapsWorkspace summary={summary} error={error} analysisBase={props.analysisBase} onRetry={retrySummary} />
+      </Suspense>
+    )
+  else if (tool.id === 'occlusion')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening canopy occlusion…
+          </InlineAlert>
+        }
+      >
+        <OcclusionWorkspace />
       </Suspense>
     )
   else if (tool.id === 'tiles')

@@ -16,6 +16,7 @@ import {
   type DisplayFloor,
   type Storey,
 } from './mapFloors'
+import { lineHeight, planColours, type PlanDrawing, type PlanStroke } from './drawing/planDrawing'
 import { campusPalette, drawingColours, drawnColour, pathTypes, selectedRoomOpacity, signPlate } from './presentation'
 import {
   chooseLabels,
@@ -63,6 +64,8 @@ export interface OverlayState {
   projectGround?: (at: XY) => Point
   /** One colour for all of them, or that of its type for each with a `tone`. */
   paths?: readonly (FloorLine & { tone?: string })[]
+  /** UNBC's floor plan drawing, or where it and our floor differ. */
+  plan?: { strokes: readonly PlanStroke[]; rooms: PlanDrawing['rooms'] }
   /** What is blocked off now, on any floor. */
   areas?: readonly ClosedArea[]
   /** The doors that are shut and the lifts that are broken now, with each door's opening as it is drawn. */
@@ -457,6 +460,22 @@ function drawFloor(
 
   // Batch the network into one stroke below directions and labels. Only the
   // actually drawn floor supplies points, including during a floor change.
+  for (const { lines, of, width: wide } of state.plan?.strokes ?? []) {
+    context.beginPath()
+    for (const line of lines) {
+      const up = lineHeight(scene, state.plan!.rooms, line, (x, z) => surface(scene, x, z))
+      let pen = false
+      for (let i = 0; i < line.length; i += 2) {
+        const p = on(frame.put(line[i], line[i + 1], up))
+        if (p && pen) context.lineTo(p[0], p[1])
+        else if (p) context.moveTo(p[0], p[1])
+        pen = !!p
+      }
+    }
+    context.lineWidth = wide
+    context.strokeStyle = planColours[of][dark ? 'dark' : 'light']
+    context.stroke()
+  }
   if (state.paths) {
     const base = storeyElevation(storey)
     const tones = pathTypes.filter(({ kind }) => state.paths!.some((line) => line.tone === kind))

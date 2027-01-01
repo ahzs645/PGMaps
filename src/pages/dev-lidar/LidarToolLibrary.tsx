@@ -19,6 +19,7 @@ const TOOL_COLORS: Record<LidarToolId, string> = {
   canopy: 'bg-emerald-700',
   maps: 'bg-teal-700',
   tiles: 'bg-emerald-700',
+  occlusion: 'bg-teal-700',
   terrain: 'bg-cyan-700',
   trees: 'bg-emerald-700',
   forestry: 'bg-green-800',
@@ -68,7 +69,7 @@ export function LidarToolLibrary({ valid = true }: { valid?: boolean }) {
           eyebrowIcon={Layers3}
           eyebrowClassName="text-muted-foreground"
           title="LiDAR tools"
-          description="BC's LiDAR coverage, your own point clouds and the processed BC 093G086 tile: canopy, trees, volume, buildings and terrain. Imported data stays in its own workspace; the examples use the bundled tile, with each method and its limits inside the tool."
+          description="BC's LiDAR coverage, your own point clouds and the processed BC 093G086 tile: canopy, trees, volume, buildings and terrain. Open a local scan in Import & data or Canopy occlusion. Each tool explains its example and limits."
         />
         {!valid && (
           <div role="alert" className="-mt-4 mb-6">

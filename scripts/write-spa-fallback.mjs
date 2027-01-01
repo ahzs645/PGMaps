@@ -46,6 +46,7 @@ const spaRoutes = [
     'canopy',
     'maps',
     'tiles',
+    'occlusion',
     'trees',
     'forestry',
     'species',
