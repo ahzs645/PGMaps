@@ -8,9 +8,10 @@
     },
     "grey-block": {
       "name": "Grey-buff split-face block",
-      "light": "#c1b8a8",
+      "light": "#c4bdb0",
       "dark": "#66625c",
-      "pattern": "block"
+      "pattern": "block",
+      "strength": 0.6
     },
     "ribbed-concrete": {
       "name": "Ribbed concrete",
@@ -35,7 +36,7 @@
     },
     "pink-panel": {
       "name": "Pinkish-beige metal panel",
-      "light": "#cfc1b8",
+      "light": "#d2c7c2",
       "dark": "#776c67",
       "pattern": "panels",
       "size": [1.5, 1.4]
@@ -97,7 +98,8 @@
       "light": "#bdbab4",
       "dark": "#6a6865",
       "pattern": "stone",
-      "size": [0.5, 0.38]
+      "size": [0.38, 0.3],
+      "strength": 0.7
     },
     "stucco": {
       "name": "Tan stucco",
@@ -271,11 +273,9 @@
     },
     "pavers": {
       "name": "Concrete pavers",
-      "light": "#beb7ab",
-      "dark": "#5f5c57",
-      "pattern": "panels",
-      "size": [0.6, 0.6],
-      "strength": 0.8
+      "light": "#c3bcac",
+      "dark": "#645f55",
+      "pattern": "herringbone"
     },
     "steps": {
       "name": "Concrete steps",
@@ -285,7 +285,7 @@
     },
     "green-glass": {
       "name": "Green-tinted glass",
-      "light": "#86b3a9",
+      "light": "#78a6aa",
       "dark": "#5d8a86",
       "pattern": "plain"
     },
@@ -309,14 +309,14 @@
     },
     "curtain-wall": {
       "name": "Curtain-wall glass",
-      "light": "#7fa3a8",
+      "light": "#6f98a0",
       "dark": "#527982",
       "pattern": "glazing",
       "size": [1.5, 1.2]
     },
     "curtain-pane": {
       "name": "Curtain-wall glass between modelled bars",
-      "light": "#7fa3a8",
+      "light": "#6f98a0",
       "dark": "#527982",
       "pattern": "plain"
     },
@@ -366,7 +366,7 @@
     },
     "bronze-rail": {
       "name": "Brown steel railing",
-      "light": "#5e483b",
+      "light": "#51423b",
       "dark": "#7d6656",
       "pattern": "plain"
     },
@@ -404,7 +404,7 @@
     },
     "glulam": {
       "name": "Glued timber beams",
-      "light": "#b9794a",
+      "light": "#d0a582",
       "dark": "#835838",
       "pattern": "boards",
       "size": [5.0, 0.12],
@@ -508,11 +508,11 @@
     },
     "grey-siding": {
       "name": "Pale grey siding",
-      "light": "#c3c6c4",
+      "light": "#c6cbca",
       "dark": "#6f7372",
       "pattern": "boards",
       "size": [3.6, 0.2],
-      "strength": 0.4
+      "strength": 0.15
     },
     "grey-siding-dark": {
       "name": "Grey siding",
@@ -568,8 +568,8 @@
       "name": "Small grey pavers",
       "light": "#a8a49c",
       "dark": "#595753",
-      "pattern": "block",
-      "size": [0.2, 0.1]
+      "pattern": "herringbone",
+      "size": [0.1, 0.1]
     },
     "timber-slats": {
       "name": "Upright timber slats",
@@ -1439,7 +1439,7 @@
         "wall": "grey-block",
         "edge": "concrete",
         "roof": "membrane",
-        "slope": "pale-seams",
+        "slope": "dark-seams",
         "deck": "pavers",
         "glass": "curtain-wall",
         "skylight": "skylight-glass",

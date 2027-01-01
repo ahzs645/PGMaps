@@ -214,7 +214,13 @@ export function outsideFaces(part: OutsidePart, look: Look): OutsideFace[] {
             [(t0 + t1) / 2, (u0 + u1) / 2, h1],
             // A post's own width goes across.
             [u1 - u0, t1 - t0],
-          ),
+          ).map(({ corners, normal: [x, y, z] }) => ({
+            corners,
+            // Across and up, not along the post, which would lay a wall's courses on their side.
+            place: corners.map(
+              ([t, u, h]): XY => (Math.abs(z) > 0.5 ? [t, u] : [Math.abs(x) > Math.abs(y) ? u : t, h]),
+            ),
+          })),
         )
       break
     case 'block': {

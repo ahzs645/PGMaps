@@ -20,7 +20,8 @@ class InnerWindows(unittest.TestCase):
         self.assertEqual(iw.onto(sh.box(-500, 400, 1500, 600), strip, np.array([0., 1.])).area, 0)
 
     def test_every_floor_shows_its_windows_on_top_of_its_walls(self):
-        for level, least in {'B': 1, '1': 88, '2': 78, '3': 68, '4': 49}.items():
+        # The screens of the stairs in Building 06 have no strips: `hallways-06` draws them whole.
+        for level, least in {'B': 1, '1': 88, '2': 78, '3': 64, '4': 49}.items():
             faces = added(level)
             glass = faces[(np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 3] == iw.GLASS)]
             tops = set(glass[:, 0, 1].tolist())

@@ -107,6 +107,53 @@ class PlanWalls(unittest.TestCase):
                 left = sh.intersection(sh.polygons(top[:, :, [0, 2]].astype(float)), wp.less(plan_fixes.shape(fix), walls.buffer(5)))
                 self.assertLess(sh.area(left).sum(), 4000, (level, fix['rings'][0][:2]))
 
+    def test_no_wall_lies_under_the_floor_it_stands_on(self):
+        """Buildings 07, 08 and 10 lie 1 or 2 m over the zero of Floor 1. Walls entered at that zero did not show there."""
+        for level in wp.BASES:
+            faces = self.drawn(level)
+            paint = faces[(np.ptp(faces[:, :, 1], axis=1) == 0) & ~np.isin(faces[:, 0, 3], (wp.WALL, 0x557e8c))]
+            tree = sh.STRtree(sh.polygons(paint[:, :, [0, 2]].astype(float)))
+            walls = self.standing(faces)
+            for fix in self.fixes:
+                if fix['floor'] != level or fix['kind'] != 'wall' or fix['low'] < 0:
+                    continue
+                top, at = wp.BASES[level] + fix['top'], plan_fixes.shape(fix).representative_point()
+                over = paint[tree.query(at, 'intersects')][:, 0, 1]
+                over = over[(over > top) & (over <= top + 2000)]
+                if len(over) and not any(y > over.max() and w.intersects(at) for y, w in walls.items()):
+                    self.fail((level, fix['low'], fix['rings'][0][:2], over.max()))
+
+    def standing(self, faces):
+        """What the walls cover, by the height of their tops."""
+        top = faces[(np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 3] == wp.WALL)]
+        return {int(y): wp.plan(top[top[:, 0, 1] == y]) for y in np.unique(top[:, 0, 1])}
+
+    def test_the_walls_and_doorways_of_the_plan_stay(self):
+        """The drawing itself is private and not needed for this. Metres in the map's own plan."""
+        walls = {
+            'B': [(37.2, -75.25)],  # 09-139 and 09-140
+            '1': [(0, -166.85), (22.35, -166.95), (-18.5, -14.15), (-15.6, 57.6), (-14.9, 59.9), (-1.6, -93.3), (66.8, 93.2)],
+            '2': [(0, -166.85), (22.35, -166.95), (-22.3, -47.5), (-20.3, -41)],  # washrooms of 10, and 04-206 to the bay beside it
+            '3': [(0, -166.85), (22.35, -166.95), (-21.38, 131.05)],  # the last is the pier at the door of 06-348
+            '4': [(0, -166.85), (22.35, -166.95), (56.8, 114.4)],
+        }
+        doorways = {
+            'B': [(58.98, -83.85), (63.38, -80.88), (45.22, -159.33)],  # 09-118, 09-115 and 10-B504
+            '1': [(-15.2, 58.8), (-21.2, 2), (1.5, -160.9)],  # 07-228, 04-127, and no wall in 10-1310
+            '2': [(-3.16, -65), (3.57, 107.8), (57.95, 128.65), (43.1, 133.3)],  # 08-211, 06-204, the corridor of 03, 03-1056A
+            '3': [(49.85, 17.47), (59.47, 136.81), (-42.4, 120.8)],  # stair 05-S301, 03-2026 and 06-394
+            '4': [(7.43, -66.13), (-30.83, -27.8), (-37.4, -56.05), (-25.4, -27.95)],  # 08-437, 04-420, and two walls too many in 04
+        }
+        for level in wp.BASES:
+            solid = wp.union(list(self.standing(self.drawn(level)).values()))
+            for places, there in ((walls[level], True), (doorways[level], False)):
+                for x, z in places:
+                    self.assertEqual(solid.intersects(sh.Point(1000 * x, 1000 * z)), there, (level, x, z))
+        count = {kind: sum(f['kind'] == kind for f in self.fixes) for kind in ('wall', 'floor', 'gone')}
+        self.assertGreaterEqual(count['wall'], 608)
+        self.assertGreaterEqual(count['floor'], 472)
+        self.assertGreaterEqual(count['gone'], 96)
+
     def test_an_opening_has_no_floor(self):
         fixes = [f for f in self.fixes if f['kind'] == 'open']
         self.assertEqual(len(fixes), 1)  # over stair 07-236, behind the window by the table

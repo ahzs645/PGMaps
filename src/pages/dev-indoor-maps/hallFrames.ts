@@ -145,6 +145,8 @@ export interface Hall {
    * at one place are drawn too many.
    */
   flights?: { floors: string[]; area: number[]; along: number[][]; up: number[][] }[]
+  /** For the walk through the rooms: a board this high at the foot of the drawing's walls, along the hall's own floors. */
+  skirting?: { material: string; height: number }
   parts: HallPart[]
 }
 
@@ -357,6 +359,9 @@ const onSeat = (
 const onSeats = (face: Flat, seats: ReturnType<typeof seatsOf>, ends: boolean) =>
   seats.flatMap((one, seat) => (ends && !one.end ? [] : [{ ...onSeat(face, one), seat }]))
 
+const acrossAndUp = ({ corners, normal: [x, y, z] }: Flat) =>
+  corners.map(([t, u, h]): XY => (Math.abs(z) > 0.5 ? [t, u] : [Math.abs(x) > Math.abs(y) ? u : t, h]))
+
 /** Every face of a hall on one floor, in the hall's own metres. */
 export function hallFaces(hall: Hall, floor: string): Face[] {
   const out: Face[] = []
@@ -390,7 +395,11 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
                 beam(move([(t0 + t1) / 2, (u0 + u1) / 2, h0]), move([(t0 + t1) / 2, (u0 + u1) / 2, h1]), [
                   u1 - u0,
                   t1 - t0,
-                ]),
+                ]).map((face) =>
+                  // The grain of a slender post runs up it. Anything wider takes its pattern across and up, or its
+                  // courses would lie on their side.
+                  h1 - h0 > 6 * Math.max(t1 - t0, u1 - u0) ? face : { ...face, place: acrossAndUp(face) },
+                ),
               )
             break
           case 'wall':

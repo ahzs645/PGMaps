@@ -8,6 +8,7 @@ import type { Floor } from '../campus'
 import ground from '../campus-ground.json'
 import { closedDoors, closedFaces, floorDoors } from '../closedBuildings'
 import { mainOpenings } from '../doorOpenings'
+import seenDoors from '../door-leaves.json'
 import type { WallDoor } from '../exteriorDoors'
 import { fromHall, type Theatre } from '../hallFrames'
 import { halls } from '../indoorMaterials'
@@ -135,7 +136,7 @@ describe('a floor for someone who stands on it', () => {
       triangles += positions.length / 9
     }
     expect(triangles).toBeGreaterThan(200_000)
-    expect(triangles).toBeLessThan(560_000)
+    expect(triangles).toBeLessThan(580_000)
   })
 
   it('has a ceiling under Floor 2, with walls up to it', () => {
@@ -551,11 +552,13 @@ describe('a hall with a measured roof', () => {
 describe('a hallway with a measured ceiling', () => {
   // Places under the wood panels, from the photos of 21 and 22 December 2026 laid flat on the ceilings.
   it.each([
-    ['Floor 3 in the bend by the lockers', '3', 9.16, 2.9, [-10.2, 128.85]],
-    ['Floor 3 by the lockers', '3', 9.16, 2.9, [-16.8, 130.65]],
-    ['Floor 3 by the classrooms', '3', 9.16, 2.9, [-2.2, 117.2]],
-    ['Floor 3 by the north window', '3', 9.16, 2.9, [6.0, 102.6]],
-    ['Floor 3 past the blue wall', '3', 9.16, 2.9, [-26.8, 128.1]],
+    ['Floor 3 in the bend by the lockers', '3', 9.16, 3, [-10.2, 128.85]],
+    ['Floor 3 by the lockers', '3', 9.16, 3, [-16.8, 130.65]],
+    ['Floor 3 by the classrooms', '3', 9.16, 3, [-2.2, 117.2]],
+    ['Floor 3 by the north window', '3', 9.16, 3, [6.0, 102.6]],
+    ['Floor 3 past the blue wall', '3', 9.16, 3, [-26.8, 128.1]],
+    // Its own ceiling is higher than the hallway's. A flat roof of the closed building hung under it.
+    ['Floor 3 over stair 06-309', '3', 9.16, 3.33, campusSpot('main', [-7.3, 117.3])],
     ['Floor 2 in the lobby', '2', 4.42, 3.23, [3.9, 104.6]],
     ['Floor 1 before the lift', '1', 0, 3.2, [12.2, 95]],
   ] as const)(
@@ -598,7 +601,8 @@ describe('the opening behind the window by the table on Floor 3 of Building 06',
       [8.4, 97.2],
     ] as const)
       expect(under(x, z)[0]).toBeLessThan(4.4)
-    expect(under(6, 101)[0]).toBeCloseTo(9.16, 1)
+    // Clear of the table and the seats by the window.
+    expect(under(5.4, 102.8)[0]).toBeCloseTo(9.16, 1)
   }, 60_000)
 })
 
@@ -647,7 +651,28 @@ describe('a room under outdoor stairs', () => {
         const over = levels('ceiling', ...place)
         expect(over.length).toBeGreaterThan(0)
         for (const found of over) expect(Math.abs(found - height)).toBeLessThan(0.03)
-        expect(levels('outside', ...place).filter((found) => found > -0.2 && found < height)).toEqual([])
+        for (const part of ['outside', 'yard'])
+          expect(levels(part, ...place).filter((found) => found > -0.2 && found < height)).toEqual([])
+      }
+    // The steps beside the rooms were counted out by another way, and hung over the ramp.
+    for (const along of [-4.6, -4.2, -3.8, -3.4, -3])
+      for (const north of [-0.4, -0.8, -1.2])
+        expect(levels('yard', ...round(along, north)).filter((found) => found > 0.1 && found < 2)).toEqual([])
+  })
+  it('has one wall between the ramp and 07-239, with the carpet up to it', () => {
+    // The drawing has the wall twice. Its second one is gone, and so is the ledge at its foot.
+    for (const along of [-3, -2.5, 2.5, 3])
+      expect(levels('floor', ...round(along, 0.3)).filter((found) => found > -0.2 && found < 1)).toEqual([])
+    // Nor do its side, or the foot of the stone outside, come through the carpet before the wall.
+    const [centre, east, back] = [round(0, 0), round(1, 0), round(0, 1)]
+    for (const { positions: p } of parts.filter(({ id }) => id === 'floor' || id === 'outside'))
+      for (let i = 0; i < p.length; i += 3) {
+        const height = p[i + 1] - ground.floor1
+        if (height < -0.27 || height > 0.02) continue
+        const [x, z] = [p[i] - centre[0], p[i + 2] - centre[1]]
+        const along = Math.abs(x * (east[0] - centre[0]) + z * (east[1] - centre[1]))
+        const north = x * (back[0] - centre[0]) + z * (back[1] - centre[1])
+        expect(along > 2 && along < 3.2 && north > 0.21 && north < 0.41).toBe(false)
       }
   })
   it('keeps the lower steps on the side of 07-239 where they are', () => {
@@ -834,10 +859,12 @@ describe('a window or an opening between two rooms', () => {
   })
   it('leaves the study bay with a table that has a top', () => {
     const [x, z] = spot(19.5, 27.5)
-    expect(levels('walls', x, z).filter((y) => y > 0.1 && y < 2)).toEqual([expect.closeTo(0.95, 1)])
+    expect(levels('walls', x, z).filter((y) => y > 0.1 && y < 2)).toEqual([expect.closeTo(0.72, 1)])
   })
   it.each([
-    ['its side to the hall', 0.5, [18.6, 32], [18.6, 30.5], true],
+    ['its thin top', 0.7, [18.6, 32], [18.6, 30.5], true],
+    ['its foot, set back under the top', 0.5, [18.6, 32], [18.6, 30.5], false],
+    ['the foot itself', 0.5, [18.6, 32], [18.6, 29], true],
     ['nothing over the table round the column', 1.5, [17, 24.2], [17, 27.5], false],
     ['the wall with the bell behind the third one', 2, [25, 25.5], [25, 28], true],
   ] as const)('draws the tables of the study bay whole: %s', (_, up, from, to, wall) => {
@@ -867,6 +894,48 @@ describe('a window or an opening between two rooms', () => {
       if (Math.max(p[i + 1], p[i + 4], p[i + 7]) - ground.floor1 > 11 && Math.hypot(p[i] - x, p[i + 2] - z) < 4)
         rows.add(surface!.values[i + 2])
     expect(rows.has(indoorRow('blue-wall'))).toBe(true)
+  })
+  it('paints the wall over a door as the wall beside it', () => {
+    const { positions: p, surface } = third.find(({ id }) => id === 'walls')!
+    const rows = new Set<number>()
+    // The birch door in the blue wall by the Pride Centre. Over its frame, under the ceiling, on the side of the hallway.
+    const [x, z] = spot(-16.48, 131.55)
+    const [hx, hz] = spot(-16.48, 130.55)
+    const facesHall = (px: number, pz: number) => (px - x) * (hx - x) + (pz - z) * (hz - z) > 0.03
+    // The underside of that wall is not painted.
+    const over = ground.floor1 + 9.1 + 2.2
+    for (let i = 0; i < p.length; i += 9) {
+      const [cx, cy, cz] = [0, 1, 2].map((k) => (p[i + k] + p[i + k + 3] + p[i + k + 6]) / 3)
+      if (cy > over && cy < over + 0.8 && Math.hypot(cx - x, cz - z) < 0.45 && facesHall(cx, cz))
+        rows.add(surface!.values[i + 2])
+    }
+    expect(rows.has(indoorRow('blue-wall'))).toBe(true)
+    expect(rows.has(indoorRow('plaster'))).toBe(false)
+  })
+  it('has a wall and a pinboard beside Over the Edge, where the plan has a narrow window', () => {
+    const [from, to] = [spot(-25.8, 128.9), spot(-26.35, 130.6)]
+    // 1.3 m over Floor 3 of Building 06.
+    const passed = across(third, 9.1 + 1.3, [...from], [...to])
+    expect(passed).toContain('walls')
+    expect(passed).toContain('halls')
+    expect(passed).not.toContain('glass')
+  })
+  it('has a skirting board in the hallway of Building 06, and none across its doorways', () => {
+    for (const [floor, built] of [
+      ['2', second],
+      ['3', third],
+    ] as const) {
+      const { positions: p, surface } = built.find(({ id }) => id === 'walls')!
+      const boards: number[][] = []
+      for (let i = 0; i < p.length; i += 9)
+        if (surface!.values[i + 2] === indoorRow('dark-metal'))
+          boards.push([0, 1, 2].map((k) => (p[i + k] + p[i + k + 3] + p[i + k + 6]) / 3))
+      expect(boards.length).toBeGreaterThan(100)
+      for (const { at } of seenDoors.filter((door) => door.floor === floor)) {
+        const [x, z] = spot(at[0], at[1])
+        expect(boards.filter(([bx, , bz]) => Math.hypot(bx - x, bz - z) < 0.3)).toEqual([])
+      }
+    }
   })
   // Photos 265, 272, 274, 472 and 477, and the building plan.
   it.each([

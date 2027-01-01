@@ -30,6 +30,8 @@ export interface Lid {
   triangles: number[][]
   /** What a table is made of. A room has a ceiling. */
   table?: string
+  /** The outline of a table's base, where that stands back under the top. Without it the table is closed down to the floor. */
+  base?: number[][]
 }
 export interface RoomWindows {
   styles: Record<string, WindowStyle>
@@ -67,6 +69,15 @@ export function holeOf({ a, b, foot, style }: StandingWindow): Window {
     // Some walls are drawn twice, a few degrees apart.
     loose: true,
   }
+}
+
+/** Whether a window stands at a place, from under this height to over it. */
+export function goesPast({ a, b, foot, style }: StandingWindow, [x, z]: readonly [number, number], height: number) {
+  const run = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const [u, w] = [(b[0] - a[0]) / run, (b[1] - a[1]) / run]
+  const along = (x - a[0]) * u + (z - a[1]) * w
+  const off = Math.abs((z - a[1]) * u - (x - a[0]) * w)
+  return along > 0 && along < run && off < 0.3 && foot + style.low < height - 1 && foot + style.high > height + 0.05
 }
 
 /** The frame, the posts, the rails, the boards and the glass. */
