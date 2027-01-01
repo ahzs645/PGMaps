@@ -14,6 +14,8 @@ import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
 import { PlanDrawingChoice } from './drawing/PlanDrawingChoice'
 import { usePlanDrawing } from './drawing/usePlanDrawing'
+import { GateOnMap } from './GateChoice'
+import { gatedFloors } from './gates'
 import { TheatreChoice } from './TheatreSeats'
 import { CampusGround, CampusModel } from './CampusModel'
 import { LOWEST_ROAD } from './creekNames'
@@ -1002,6 +1004,7 @@ export default function CityMap({
                 <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase}>
                   <BuildingLookChoice />
                   <TheatreChoice />
+                  {inside && storeys.main && gatedFloors.has(storeys.main) && <GateOnMap />}
                   {!editorView && <StandingChoice />}
                   {!editorView && <PlanDrawingChoice floor={inside ? storeys.main : undefined} dark={dark} />}
                 </MapBasemapControl>

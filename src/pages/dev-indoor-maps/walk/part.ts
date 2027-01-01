@@ -3,6 +3,7 @@
  * middle of the main drawing, with heights above the sea. Whatever draws them reads only this. No DOM and no map.
  */
 import { mercator } from '../mercator'
+import type { FoldingGate } from '@/lib/foldingGate/foldingGate'
 import type { Frame } from '../mapFloors'
 import type { XY } from '../solids'
 
@@ -26,6 +27,8 @@ export interface Part {
   ones?: Uint16Array
   /** Shut doors, which stop nobody. */
   passed?: true
+  /** The folding gates that it is the posts or the panes of, in the campus's metres. It has them shut. */
+  gates?: readonly FoldingGate[]
 }
 
 /** The campus's metres from longitude and latitude, and back. */

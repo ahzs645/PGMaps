@@ -131,7 +131,7 @@ export function floorCanvas(
         floorMatrix(camera, width, height),
         -storeyElevation(scene.storey),
         1,
-        theatre,
+        { theatre, gates: 1 },
         camera.pitch > 0,
         undefined,
         // The tall halls rise as the map's middle comes to them.

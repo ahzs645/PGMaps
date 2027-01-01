@@ -6,8 +6,10 @@ import { ConditionsFields } from '@/components/ui/light-conditions'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { lightAt } from '@/lib/engines/conditions'
+import { GateField } from '../GateChoice'
 import { TheatreSeats } from '../TheatreSeats'
 import type { Indoors } from './indoor.worker'
+import { gatesIn } from './gates'
 import { hasSeats } from './seats'
 import { WALK_ENGINES, WALK_LIGHT_NAME, WALK_OWN_PICTURE } from './engines'
 import { CAMPUS, lightOfTime, modelLights, type ModelLight } from './modelSettings'
@@ -81,6 +83,9 @@ export function ModelViewOptions({
           <div className="space-y-1.5">
             <TheatreSeats value={settings.theatre} onChange={(theatre) => change({ theatre })} />
           </div>
+        )}
+        {rooms && gatesIn(rooms.parts).length > 0 && (
+          <GateField value={settings.gate} onChange={(gate) => change({ gate })} />
         )}
         <div className="space-y-1">
           <SelectField

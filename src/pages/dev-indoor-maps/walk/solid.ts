@@ -3,7 +3,7 @@
  */
 import type { Part } from './part'
 
-export interface Solid extends Pick<Part, 'id' | 'ground' | 'clear' | 'passed' | 'months' | 'ones'> {
+export interface Solid extends Pick<Part, 'id' | 'ground' | 'clear' | 'passed' | 'months' | 'ones' | 'gates'> {
   positions: Float32Array
   normals: Float32Array
   /** Red, green and blue as on a screen, 0 to 255. */

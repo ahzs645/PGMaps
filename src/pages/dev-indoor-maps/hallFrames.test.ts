@@ -6,6 +6,7 @@ import {
   between,
   covers,
   fromHall,
+  gatesOf,
   hallFaces,
   limb,
   raisedWalls,
@@ -18,6 +19,7 @@ import { eyeOf, hallCuts, hallRise, planOf, stands } from './hallMesh'
 import { halls } from './indoorMaterials'
 import { palette } from './indoorPalette'
 import { storeyElevation, type Frame } from './mapFloors'
+import { gatedFloors } from './gates'
 import { seatedFloors } from './presentation'
 
 const hall = (parts: Hall['parts'], more: Partial<Hall> = {}): Hall => ({
@@ -461,6 +463,19 @@ describe('The halls of the campus', () => {
     // It hangs in the gap beside the cushion, which is 0.42 m wide.
     expect(Math.min(...thick.map(Math.abs))).toBeGreaterThan(0.21)
     expect(thick[1] - thick[0]).toBeLessThan(0.03)
+  })
+
+  it('have their folding gates on the floors that offer them, in halls of nothing else', () => {
+    const gated = halls.filter((hall) => Object.keys(hall.floors).some((floor) => gatesOf(hall, floor).length))
+    expect(new Set(gated.flatMap(({ floors }) => Object.keys(floors)))).toEqual(gatedFloors)
+    for (const hall of gated) {
+      expect(new Set(hall.parts.map(({ shape }) => shape))).toEqual(new Set(['gate']))
+      const [shut, open] = [0, 1].map((far) => hallFaces(hall, '1', far))
+      expect(open.map(({ material, corners }) => [material, corners.length])).toEqual(
+        shut.map(({ material, corners }) => [material, corners.length]),
+      )
+      expect(open.map(({ corners }) => corners)).not.toEqual(shut.map(({ corners }) => corners))
+    }
   })
 
   it('have their seats on the floors that offer them', () => {

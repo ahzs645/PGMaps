@@ -41,6 +41,8 @@ export interface FloorView {
   focus?: FloorFocus
   /** What of the lecture theatres shows. */
   theatre: Theatre
+  /** How far the folding gates are open, from 0 to 1. */
+  gates: number
 }
 
 /** Another look for the same floor: its real materials (`indoorMaterials.ts`), which load only when chosen. */
@@ -218,7 +220,7 @@ export function floorMesh(
       projection: ArrayLike<number>,
       offset: number,
       alpha: number,
-      theatre: Theatre,
+      { theatre, gates }: Pick<FloorView, 'theatre' | 'gates'>,
       tilted = false,
       standing?: Float32Array,
       focus?: FloorFocus,
@@ -321,7 +323,7 @@ export function floorMesh(
       else draw(common, plain)
       gl.bindVertexArray(null)
       // Before the ground, which is higher than the halls of some floors.
-      gpu.halls?.draw(gl, { matrix, depth: planes, alpha, focus, theatre })
+      gpu.halls?.draw(gl, { matrix, depth: planes, alpha, focus, theatre, gates })
       if (gpu.standing) {
         gl.useProgram(gpu.program)
         if (alpha < 1) gl.enable(gl.BLEND)
