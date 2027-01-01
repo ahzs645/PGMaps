@@ -70,6 +70,13 @@ const groups: { name: string; note?: string; entries: ForestryTool[] }[] = [
         icon: MapPinned,
       },
       {
+        title: 'Land history',
+        description:
+          'Draw a polygon to check fire and harvest dates, hectares affected, projected tree height and vegetation recovery from Sentinel-2.',
+        href: '/dev/sentinel',
+        icon: Trees,
+      },
+      {
         title: 'Historic air photos',
         description:
           'BC’s historic air photo frames over a point, the best of each year, laid on the map on their estimated footprints, for dating a road, a crossing or a clearing.',

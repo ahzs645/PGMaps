@@ -23,6 +23,7 @@ import {
   Drill,
   Clock3,
   Compass,
+  Drone,
   FileText,
   Handshake,
   Landmark,
@@ -59,6 +60,15 @@ const devEntries: DevEntry[] = [
     icon: FileText,
     color: 'bg-teal-800',
     subpages: [{ label: treeTurnover.label, href: treeTurnover.href }],
+  },
+  {
+    title: 'Land history',
+    description:
+      'Draw an area in B.C. to date fires and harvests, look for vegetation recovery and check projected tree height. Explore five years of soil cover in Delta.',
+    href: '/dev/sentinel',
+    label: '/dev/sentinel',
+    icon: Satellite,
+    color: 'bg-emerald-700',
   },
   {
     title: 'Sentinel-2 Lab',
@@ -199,6 +209,15 @@ const devEntries: DevEntry[] = [
     color: 'bg-cyan-700',
     label: '/dev/lidar',
     subpages: surveyLinks,
+  },
+  {
+    title: 'Drone forecast',
+    description:
+      'Compare aircraft limits with five days of weather, explore winds by height and check B.C. aviation, park and wildfire references.',
+    href: '/dev/drone',
+    icon: Drone,
+    color: 'bg-sky-700',
+    label: '/dev/drone',
   },
   {
     title: 'Viewshed',

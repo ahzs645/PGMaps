@@ -35,10 +35,15 @@ export const fireCircle = {
     [283, 356],
     [358, 431],
   ] as readonly XY[],
-  pit: { inner: 0.55, outer: 0.76, height: 0.35 },
+  pit: { inner: 0.55, outer: 0.76, height: 0.35, blocks: 18 },
 }
 
-const STONE: RGB = [103, 105, 109]
+/** The blocks of the fire pit, no two side by side the same. */
+const STONES: readonly RGB[] = [
+  [103, 105, 109],
+  [116, 118, 121],
+  [94, 97, 102],
+]
 const ASH: RGB = [58, 56, 55]
 /** Metres each piece reaches into the ground, so a slope never shows under it. */
 export const BURIED = 0.6
@@ -134,17 +139,22 @@ function fire(add: Piece, buried: number) {
         add(r * c, r * s, up, CONCRETE, light)
     }
   }
-  turned(
-    add,
-    [
-      [pit.outer, -buried],
-      [pit.outer, pit.height],
-      [pit.inner, pit.height],
-      [pit.inner, 0.08],
-    ],
-    STONE,
-    24,
-  )
+  // Two courses of split blocks, the upper over the joints of the lower.
+  const half = pit.height / 2
+  for (const [course, low, high] of [
+    [0, -buried, half],
+    [1, half, pit.height],
+  ])
+    for (let i = 0; i < pit.blocks; i++) {
+      const from = ((i + course / 2) * 2 * Math.PI) / pit.blocks
+      const ring: Ring[] = [
+        [pit.outer, low],
+        [pit.outer, high],
+        [pit.inner, high],
+        [pit.inner, Math.max(low, 0.08)],
+      ]
+      turned(add, ring, STONES[(i + course) % STONES.length], 1, from, from + (2 * Math.PI) / pit.blocks)
+    }
   turned(
     add,
     [

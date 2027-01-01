@@ -17,6 +17,7 @@ export const publicPathMappings = [
     'datascrapers/climate/echoscreen/project-layers/echoscreen-northern-health-hospitals.geojson',
     'health/echoscreen-northern-health-hospitals.geojson',
   ],
+  ['datascrapers/bc/drone/output', 'bc/drone'],
   ['datascrapers/bc/ecolens/output', 'ecolens'],
   ['datascrapers/bc/laep/output', 'bc/laep'],
   ['datascrapers/bc/mhcca-cvi/output', 'climate-vulnerability'],

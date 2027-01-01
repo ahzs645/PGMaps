@@ -112,6 +112,15 @@ describe('the outside of the buildings', () => {
     expect(pane.corners[0]).toEqual([1, expect.closeTo(-0.05), 0])
   })
 
+  it('lays the courses of a wall level on every side of a box, not along its longest edge', () => {
+    const post = outsideFaces({ ...common, shape: 'box', boxes: [[0, 1, 0, 0.5, 2, 9]] }, 'real')
+    expect(post).toHaveLength(6)
+    // A place is across and up. On a side, up is the height itself.
+    for (const { corners, place } of post)
+      if (new Set(corners.map(([, , h]) => h)).size > 1)
+        expect(place.map(([, up]) => up)).toEqual(corners.map((c) => c[2]))
+  })
+
   it('has rocks of the size asked for, with fewer faces on the simple map', () => {
     const rocks = { ...common, shape: 'rocks' as const, rocks: [[3, 4, 1, 2, 1, 0.8, 0]] }
     const faces = outsideFaces(rocks, 'real')

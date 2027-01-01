@@ -9,10 +9,11 @@ import { mainOpenings, type Opening } from '../doorOpenings'
 import { indoorRow } from '../indoorPalette'
 import { liftCars } from '../liftCars'
 import { readDetails } from '../roomAreas'
-import { HEAD, addLeaf, leafIn } from './doorLeaves'
+import { HEAD, addLeaf, doorIn, doorway } from './doorLeaves'
 import { collector, type Spot } from './indoorFaces'
 import { eachFace } from './indoorFloor'
 import { addLiftFront, liftFronts } from './liftFronts'
+import { drawnSpot } from './venueFrames'
 
 const read = (name: string) => readFileSync(new URL('../' + name, import.meta.url))
 const tiles = unzipSync(new Uint8Array(read('../../../scripts/indoor-maps/visitor.zip')), {
@@ -40,13 +41,13 @@ describe('the doors that photographs show', () => {
   it('stand each in one doorway of the drawing', () => {
     for (const { floor, at, look } of seen) {
       const openings = mainOpenings(drawing(floor))
-      const own = openings.filter((line) => leafIn(floor as Floor, line) === look)
+      const own = openings.filter((line) => doorIn(floor as Floor, line)?.look === look)
       const near = own.filter(([a, b]) => Math.hypot((a[0] + b[0]) / 2 - at[0], (a[1] + b[1]) / 2 - at[1]) < 0.1)
       expect(near, floor + ' ' + at).toHaveLength(1)
     }
   })
   it('leave the doorways open that no photograph shows', () => {
-    expect(mainOpenings(drawing('1')).filter((line) => leafIn('1', line))).toHaveLength(
+    expect(mainOpenings(drawing('1')).filter((line) => doorIn('1', line))).toHaveLength(
       seen.filter(({ floor }) => floor === '1').length,
     )
   })
@@ -55,12 +56,40 @@ describe('the doors that photographs show', () => {
       [0, 0],
       [1.8, 0],
     ]
-    const parts = partsOf((faces) => addLeaf(faces, line, look, 0))
+    const parts = partsOf((faces) => addLeaf(faces, line, { look }, 0))
     expect(parts.map(({ id }) => id).sort()).toEqual(['doors', 'halls'])
     for (const { positions } of parts) {
       const ups = positions.filter((_, i) => i % 3 === 1)
       expect(Math.max(...ups) - Math.min(...ups)).toBeGreaterThan(HEAD - 0.02)
     }
+  })
+  it('end where the wall beside them does, where the drawing has the doorway wider', () => {
+    const line: Opening = [
+      [0, 0],
+      [1.2, 0],
+    ]
+    const door = { floor: '3', at: [0.6, 0], look: 'brown' }
+    expect(doorway(door, line)).toEqual(line)
+    expect(doorway({ ...door, end: [0.3, 0] }, line)).toEqual([[0.3, 0], line[1]])
+    expect(doorway({ ...door, end: [0.9, 0] }, line)).toEqual([line[0], [0.9, 0]])
+  })
+  it('stand open on their hinges, clear of the way through', () => {
+    const line: Opening = [
+      [0, 0],
+      [1.8, 0],
+    ]
+    const leaves = partsOf((faces) => addLeaf(faces, line, { look: 'fire', open: [0, 1] }, 0)).find(
+      ({ id }) => id === 'doors',
+    )!
+    const spots: (readonly number[])[] = []
+    for (let i = 0; i < leaves.positions.length; i += 3)
+      spots.push(drawnSpot('main', [leaves.positions[i], leaves.positions[i + 2]]))
+    // Each turned a quarter round its own jamb, both to the side that `open` points to.
+    for (const [x, z] of spots) {
+      expect(Math.min(Math.abs(x), Math.abs(x - 1.8))).toBeLessThan(0.06)
+      expect(z).toBeGreaterThan(-0.06)
+    }
+    expect(Math.max(...spots.map(([, z]) => z))).toBeCloseTo(0.9, 1)
   })
 })
 

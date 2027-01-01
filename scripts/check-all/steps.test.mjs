@@ -31,6 +31,7 @@ test('the wasm files are rebuilt only when something they come from changed', ()
     CHECKS.map((step) => step.name),
   )
   assert.ok(names(['crates/cable-layout/src/lib.rs']).includes('cable layout wasm'))
+  assert.ok(names(['crates/lidar-occlusion/src/grid.rs']).includes('LiDAR occlusion wasm'))
   assert.ok(names(['src/lib/heic/heic_decode.wasm']).includes(WASM[1].name))
 })
 

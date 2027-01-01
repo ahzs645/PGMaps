@@ -54,6 +54,8 @@ export interface PointSource {
   file?: File
   url?: string
   pointCount?: number
+  /** Overviews and sampled detail lose pulse numbering. */
+  thinned?: boolean
 }
 export interface ImportSession {
   layers: ImportedLayer[]

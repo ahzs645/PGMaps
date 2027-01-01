@@ -152,7 +152,7 @@ const BEHIND = 7
 const ASIDE = 1.6
 
 /** The real door is this many metres to the left on the wall, seen from outside, in street photos. */
-const leftward: Record<string, number> = { '06-215': 1.7, '09-270': 0.9 }
+const leftward: Record<string, number> = { '09-270': 0.9 }
 const lifts: Record<string, number> = heights.doors
 
 /** The door of each entrance on the outside of its building, and the entrances with no wall to put one in. */
