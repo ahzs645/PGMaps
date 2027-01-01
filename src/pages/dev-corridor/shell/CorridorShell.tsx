@@ -31,11 +31,14 @@ export function CorridorWorkspace({
 export function CorridorViewMenu({
   view,
   onView,
+  linkFor,
   className,
 }: {
   view: CorridorView
   /** For a view with work to stop before it leaves. By default the link is followed. */
   onView?: (view: CorridorView) => void
+  /** An explicit handoff can carry the current selection to a compatible view. */
+  linkFor?: (view: CorridorView) => string | undefined
   className?: string
 }) {
   const navigate = useNavigate()
@@ -48,7 +51,7 @@ export function CorridorViewMenu({
         const next = corridorViews.find(({ id }) => id === value)?.id
         if (!next || next === view) return
         if (onView) onView(next)
-        else void navigate(corridorLink(next))
+        else void navigate(linkFor?.(next) ?? corridorLink(next))
       }}
     >
       {corridorViews.map(({ id, label }) => (

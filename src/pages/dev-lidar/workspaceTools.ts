@@ -8,6 +8,7 @@ export type LidarToolId =
   | 'canopy'
   | 'maps'
   | 'tiles'
+  | 'occlusion'
   | 'terrain'
   | 'trees'
   | 'forestry'
@@ -93,6 +94,14 @@ export const LIDAR_TOOLS: LidarTool[] = [
     outputs: 'Heatmaps · 1 m detail · height profiles',
     modes: ['canopy-height', 'canopy-density', 'strata'],
     defaultMode: 'canopy-height',
+  },
+  {
+    id: 'occlusion',
+    title: 'Canopy occlusion',
+    description: 'Trace airborne laser pulses through a forest plot to see where the scan may have missed vegetation.',
+    outputs: 'LAS/LAZ · sensor track · pulse paths · 3D voxel slices',
+    modes: [],
+    defaultMode: null,
   },
   {
     id: 'maps',

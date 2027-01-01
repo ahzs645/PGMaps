@@ -25,3 +25,8 @@ export const lineTowerAtom = perLine<number | null>('tower', null)
 export const linePinsAtom = perLine<string[]>('pins', [])
 export const lineAcknowledgedAtom = perLine<string[]>('acknowledged', [])
 export const linePlansAtom = perLine<Plans>('plans', {})
+
+/** Return from a site study to the exact span or pass that supplied its centre. */
+export const observationIndexAtom = Atom.family((mode: 'lidar' | 'fire') =>
+  Atom.make<number>(mode === 'lidar' ? 2 : 0).pipe(Atom.keepAlive, Atom.withLabel(`corridor:${mode}:index`)),
+)

@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { CorridorHeader, CorridorViewMenu, CorridorWorkspace } from '../shell/CorridorShell'
+import { diagramForPoint } from '../shell/handoff'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { MapControlGroup, MapControlItem, MapControlStack } from '@/components/ui/map-control-button'
@@ -523,7 +524,28 @@ function Explorer() {
   return (
     <main ref={main} className="rc" data-task-columns="" data-testid="resource-explorer">
       <CorridorHeader className="rc-nav">
-        <CorridorViewMenu view={theme} />
+        <CorridorViewMenu
+          view={theme}
+          linkFor={(view) => {
+            if (view !== 'diagram') return
+            if (turbine && choice)
+              return (
+                diagramForPoint(choice.at, choice.name, 500, surface.terrain) +
+                '&turbine=' +
+                turbine.hub +
+                ',' +
+                turbine.rotor
+              )
+            const at = choice?.at ?? (mode === 'geology' ? rockPoint(selected) : null)
+            if (at)
+              return diagramForPoint(
+                at,
+                choice?.name ?? 'Bedrock site',
+                theme === 'mining' ? 1200 : 500,
+                surface.terrain,
+              )
+          }}
+        />
         <SegmentedControl
           value={theme}
           label="Resource view"

@@ -64,10 +64,12 @@ const TimberVolume = lazy(() => import('@/pages/TimberVolumeWorkspace'))
 const DevForestryVisuals = lazy(() => import('@/pages/ForestryVisualsWorkspace'))
 const DevCcissSuitability = lazy(() => import('@/pages/DevCcissSuitability'))
 const DevAcknowledgement = lazy(() => import('@/pages/DevAcknowledgement'))
+const DevSentinel = lazy(() => import('@/pages/DevSentinel'))
 const DevSentinelLab = lazy(() => import('@/pages/DevSentinelLab'))
 const DevCloudburst = lazy(() => import('@/pages/DevCloudburst'))
 const DevReliefLens = lazy(() => import('@/pages/dev-relief-lens'))
 const DevViewshed = lazy(() => import('@/pages/DevViewshed'))
+const DevDrone = lazy(() => import('@/pages/DevDrone'))
 const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
@@ -281,6 +283,7 @@ function Application() {
             <Route path="/dev/view/edit" element={<LegacyRedirect to="/dev/georeference" />} />
             <Route path="/dev/data" element={<DevData />} />
             <Route path="/dev/corridor" element={<DevCorridor />} />
+            <Route path="/dev/site-diagram" element={<DevCorridor entry="diagram" />} />
             <Route path="/dev/mmgis" element={<DevMmgis />} />
             <Route path="/dev/interact" element={<DevInteract />} />
             <Route path="/dev/interact/sewage" element={<DevInteractSewage />} />
@@ -338,10 +341,12 @@ function Application() {
             <Route path="/help/*" element={<Help />} />
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />
             <Route path="/dev/networks" element={<Navigate to="/misc?tab=network" replace />} />
+            <Route path="/dev/sentinel" element={<DevSentinel />} />
             <Route path="/dev/sentinel-lab" element={<DevSentinelLab />} />
             <Route path="/dev/cloudburst" element={<DevCloudburst />} />
             <Route path="/dev/relief-lens" element={<DevReliefLens />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />
+            <Route path="/dev/drone" element={<DevDrone />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
             <Route path="/dev/traffic" element={<DevTraffic />} />
             <Route path="/dev/transit" element={<DevTransit />} />

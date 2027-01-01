@@ -9,6 +9,7 @@ import {
   Caravan,
   Waves,
   RadioTower,
+  SunMedium,
   UtilityPole,
   Recycle,
   Beaker,
@@ -22,6 +23,7 @@ import {
   Drill,
   Clock3,
   Compass,
+  Drone,
   FileText,
   Handshake,
   Landmark,
@@ -48,6 +50,15 @@ import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './f
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
+  {
+    title: 'Land history',
+    description:
+      'Draw an area in B.C. to date fires and harvests, look for vegetation recovery and check projected tree height. Explore five years of soil cover in Delta.',
+    href: '/dev/sentinel',
+    label: '/dev/sentinel',
+    icon: Satellite,
+    color: 'bg-emerald-700',
+  },
   {
     title: 'Sentinel-2 Lab',
     description:
@@ -86,6 +97,19 @@ const devEntries: DevEntry[] = [
     ],
   },
   {
+    title: 'Site diagram',
+    description:
+      'Study sunlight, shadows and wind on a 3D site. Style the buildings and landscape, draw on the scene and export a presentation board.',
+    href: '/dev/site-diagram',
+    label: '/dev/site-diagram',
+    icon: SunMedium,
+    color: 'bg-amber-700',
+    subpages: [
+      { label: 'Blank studio', href: '/dev/site-diagram?blank=1' },
+      { label: 'Live city', href: '/dev/corridor?view=city' },
+    ],
+  },
+  {
     title: 'Corridor watch',
     description:
       'Watch power lines and pipelines through real B.C. events: replay the 2021 Coldwater flood, the 2023 Shuswap fire and the 2018 Shelley rupture, test what-ifs and plan the response.',
@@ -101,6 +125,7 @@ const devEntries: DevEntry[] = [
       { label: 'LiDAR spans', href: '/dev/corridor?site=mcbride-2021&tower=scanned-line:0' },
       { label: 'Teare Creek fire', href: '/dev/corridor?condition=fire-teare-creek' },
       { label: 'Live city, Prince George', href: '/dev/corridor?view=city' },
+      { label: 'Site diagram', href: '/dev/corridor?view=diagram' },
       { label: 'BC mining', href: '/dev/corridor?view=mining' },
       { label: 'BC forests', href: '/dev/corridor?view=forests' },
       { label: 'BC energy', href: '/dev/corridor?view=energy' },
@@ -173,6 +198,15 @@ const devEntries: DevEntry[] = [
     color: 'bg-cyan-700',
     label: '/dev/lidar',
     subpages: surveyLinks,
+  },
+  {
+    title: 'Drone forecast',
+    description:
+      'Compare aircraft limits with five days of weather, explore winds by height and check B.C. aviation, park and wildfire references.',
+    href: '/dev/drone',
+    icon: Drone,
+    color: 'bg-sky-700',
+    label: '/dev/drone',
   },
   {
     title: 'Viewshed',

@@ -18,6 +18,7 @@ export function Shell({ children }: ShellProps) {
   const site = standaloneSite === 'invalid' ? null : standaloneSite
   const weatherStudio = useMatch('/dev/weather-studio')
   const corridor = useMatch('/dev/corridor')
+  const siteDiagram = useMatch('/dev/site-diagram')
   const simulator = useMatch('/dev/michael-simulator')
   const [params] = useSearchParams()
   const inField = useMatch(SKI_PATH) && fieldMapHost(params)
@@ -37,7 +38,7 @@ export function Shell({ children }: ShellProps) {
         {site ? (
           <StandaloneHeader site={site} actions={setActions} />
         ) : (
-          !corridor && !simulator && !weatherStudio && !inField && <Navbar />
+          !corridor && !siteDiagram && !simulator && !weatherStudio && !inField && <Navbar />
         )}
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">
           <HeaderTarget.Provider value={actions}>{children}</HeaderTarget.Provider>

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { diagramForPoint } from '../shell/handoff'
 import { useLayoutEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, RotateCcw, X } from 'lucide-react'
 import { cssPictureColour } from '@/lib/theme/picture'
@@ -281,6 +283,9 @@ export function Cell({
         })}
       </dl>
       <strong className={b & PASS ? 'yes' : 'bc-soft'}>{cause}</strong>
+      <Link className="bc-link" to={diagramForPoint([lng, lat], cell === pg ? 'Prince George' : 'Screening cell', 500)}>
+        Study this cell in Site diagram
+      </Link>
     </section>
   )
 }

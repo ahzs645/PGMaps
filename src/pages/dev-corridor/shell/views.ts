@@ -6,6 +6,7 @@ export const corridorViews = [
   { id: 'lidar', label: 'LiDAR spans', title: 'LiDAR spans' },
   { id: 'fire', label: 'Fire history', title: 'Fire history' },
   { id: 'city', label: 'Live city · Prince George', title: 'Live city · Prince George' },
+  { id: 'diagram', label: 'Site diagram', title: 'Site diagram' },
   { id: 'mining', label: 'BC mining', title: 'BC mining' },
   { id: 'forests', label: 'BC forests', title: 'BC forests' },
   { id: 'energy', label: 'BC energy', title: 'BC energy' },
