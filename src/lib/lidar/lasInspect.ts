@@ -6,7 +6,6 @@
  *
  * No DOM and no network: the file is any `ChunkedFile`.
  */
-import type { ChunkedFile } from './largeLaz'
 import { pointCloudRecords, readPointCloudHeader, recordsCrs, type Vlr } from './lasHeader'
 
 const checkAborted = (signal?: AbortSignal) => {
@@ -21,13 +20,47 @@ export interface LasHeader {
   format: number
   hasCRS: boolean
   epsg: number | null
+  verticalEpsg?: number | null
   /** CRS records (GeoKeys or WKT) from the VLRs or LAS 1.4 extended VLRs, for files rewritten from this one. */
   crsRecords: Vlr[]
+}
+/** Local file slices or a checked HTTP byte-range reader. No access to a whole-file read. */
+export interface LasSlices {
+  size: number
+  slice(start: number, end: number): { arrayBuffer(): Promise<ArrayBuffer> }
+}
+export interface InspectedLas extends LasHeader {
+  min: [number, number, number]
+  max: [number, number, number]
+  verticalEpsg: number | null
+  originalRow: boolean
+}
+// LAS 1.4 Extra Bytes descriptors have 192 bytes each. Type 5 is an unsigned 32-bit integer.
+function hasOriginalRow(records: Vlr[]) {
+  const decoder = new TextDecoder()
+  return records.some((v) => {
+    if (v.user !== 'LASF_Spec' || v.record !== 4 || v.data.length % 192 !== 0) return false
+    for (let i = 0; i < v.data.length; i += 192) {
+      if (
+        v.data[i + 2] === 5 &&
+        decoder.decode(v.data.subarray(i + 4, i + 36)).replace(/\0.*$/s, '') === 'original_row'
+      ) {
+        // copc.js applies enabled scale and offset fields before exposing the row number.
+        // Accept explicit identity values, and ignore fields whose option bit is clear.
+        const options = v.data[i + 3]
+        const row = new DataView(v.data.buffer, v.data.byteOffset + i, 192)
+        return (
+          (!(options & 8) || row.getFloat64(112, true) === 1) && (!(options & 16) || row.getFloat64(136, true) === 0)
+        )
+      }
+    }
+    return false
+  })
 }
 const MAX_METADATA = 16 * 1024 * 1024
 const isCrsRecord = (v: Vlr) => v.user === 'LASF_Projection' && (v.record === 34735 || v.record === 2112)
 /** Header, VLRs and LAS 1.4 extended VLRs read in bounded slices, parsed by the shared LAS reader. */
-export async function inspectLas(file: ChunkedFile, signal?: AbortSignal): Promise<LasHeader> {
+export async function inspectLas(file: LasSlices, signal?: AbortSignal): Promise<InspectedLas> {
   checkAborted(signal)
   const prefix = new Uint8Array(await file.slice(0, 375).arrayBuffer())
   if (prefix.length < 227 || new TextDecoder().decode(prefix.subarray(0, 4)) !== 'LASF')
@@ -82,6 +115,10 @@ export async function inspectLas(file: ChunkedFile, signal?: AbortSignal): Promi
     format: header.pointFormat,
     compressed: header.compressed,
     epsg: crs.epsg,
+    verticalEpsg: crs.verticalEpsg,
+    min: header.min,
+    max: header.max,
+    originalRow: hasOriginalRow(records),
     crsRecords: records.filter(
       (v) => isCrsRecord(v) || (v.user === 'LASF_Projection' && (v.record === 34736 || v.record === 34737)),
     ),

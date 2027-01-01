@@ -1,4 +1,3 @@
-import type { LayerSpecification, Map } from 'maplibre-gl'
 import type { BasemapChoice } from '@/components/ui/map-satellite-imagery'
 
 /**
@@ -11,62 +10,14 @@ import type { BasemapChoice } from '@/components/ui/map-satellite-imagery'
 export type Basemap = BasemapChoice
 export const SATELLITE_SERVICE = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer'
 
-/** Imagery goes under this, relief under the next, and the LiDAR layers under the labels anchor. */
-export const IMAGERY_ANCHOR = 'lidar-imagery-anchor'
-export const RELIEF_ANCHOR = 'lidar-relief-anchor'
-export const LABEL_ANCHOR = 'basemap-label-anchor'
-const ANCHORS = [IMAGERY_ANCHOR, RELIEF_ANCHOR, LABEL_ANCHOR]
-
-/** The anchor layers, bottom to top: invisible backgrounds that only mark places in the stack. */
-export function lidarAnchorLayers(): LayerSpecification[] {
-  return ANCHORS.map((id) => ({ id, type: 'background', paint: { 'background-opacity': 0 } }))
-}
-
-/** The basemap's own layers: everything drawn from one of its vector sources. */
-function basemapLayers(map: Pick<Map, 'getStyle'>) {
-  const style = map.getStyle()
-  const vector = new Set(
-    Object.entries(style?.sources ?? {})
-      .filter(([, source]) => source.type === 'vector')
-      .map(([id]) => id),
-  )
-  return (style?.layers ?? []).filter((layer) => 'source' in layer && vector.has(layer.source as string))
-}
-
-/**
- * Puts the anchors back under the basemap's first label, in order, on a style that lacks them.
- * Run on every style load, before anything is placed against them.
- */
-export function installLidarAnchors(map: Pick<Map, 'getStyle' | 'getLayer' | 'addLayer'>) {
-  const firstLabel = basemapLayers(map).find((layer) => layer.type === 'symbol')?.id
-  for (const layer of lidarAnchorLayers()) if (!map.getLayer(layer.id)) map.addLayer(layer, firstLabel)
-}
-
-/** The labels this module hid, per map, so showing them again leaves the style's own hidden ones hidden. */
-const hiddenLabels = new WeakMap<object, Set<string>>()
-
-/**
- * Shows or hides the basemap's labels. `freshStyle` after a style load: the new style's layers
- * carry their own visibility, so nothing hidden on the old one is remembered.
- */
-export function applyBasemapLabels(
-  map: Pick<Map, 'getStyle' | 'getLayer' | 'setLayoutProperty'>,
-  labels: boolean,
-  freshStyle = false,
-) {
-  let hidden = hiddenLabels.get(map)
-  if (!hidden || freshStyle) hiddenLabels.set(map, (hidden = new Set()))
-  if (labels) {
-    for (const id of hidden) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible')
-    hidden.clear()
-    return
-  }
-  for (const layer of basemapLayers(map))
-    if (layer.type === 'symbol' && layer.layout?.visibility !== 'none') {
-      map.setLayoutProperty(layer.id, 'visibility', 'none')
-      hidden.add(layer.id)
-    }
-}
+export {
+  IMAGERY_ANCHOR,
+  RELIEF_ANCHOR,
+  LABEL_ANCHOR,
+  lidarAnchorLayers,
+  installLidarAnchors,
+  applyBasemapLabels,
+} from '@/lib/lidar/mapAnchors'
 
 export interface ImageryCitation {
   source: string

@@ -3,9 +3,10 @@ import { ANALYSIS_MODES } from './analysisWorkflows'
 import { LIDAR_TOOLS, resolveLidarRoute, toolPath } from './workspaceTools'
 
 describe('focused LiDAR routes', () => {
-  it('keeps only the restoration handoff on the terrain route', () => {
+  it('keeps only the supported DEM handoffs on the terrain route', () => {
     const path = '/dev/lidar/terrain/'
     expect(resolveLidarRoute(path, '?source=restoration').canonical).toBe(path + '?source=restoration')
+    expect(resolveLidarRoute(path, '?source=import&unrelated=1').canonical).toBe(path + '?source=import')
     expect(resolveLidarRoute(path, '?source=other').canonical).toBe(path)
   })
   it('assigns every existing analysis to exactly one workspace', () => {

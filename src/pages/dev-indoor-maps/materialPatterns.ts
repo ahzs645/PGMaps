@@ -31,6 +31,8 @@ export const materialPatterns = {
   tiles: { code: 13, size: [0.6, 0.6] },
   /** Grass and low shrubs, in tufts. */
   planted: { code: 14, size: [0.09, 0.09] },
+  /** Small pavers, each meeting the side of the next, as `groundTextures.ts` lays them on the ground. The size is half a paver. */
+  herringbone: { code: 15, size: [0.1, 0.1] },
 } as const satisfies Record<string, { code: number; size: readonly [number, number] }>
 export type MaterialPattern = keyof typeof materialPatterns
 
@@ -98,6 +100,13 @@ export const patternShader = `
     }else if(kind==14){
       vec2 q=mat2(.8,.6,-.6,.8)*p;
       tone=s*((cloud(vec2(q.x*2.6,q.y*.8))-.5)*.3+(cloud(vec2(q.x*.7,q.y*2.2)+9.)-.5)*.2)+(cloud(place*1.1)-.5)*.14;
+    }else if(kind==15){
+      // Steps 0 and 1 are the halves of a paver that lies across, 2 and 3 of one that lies up.
+      vec2 i=floor(p); float at=mod(i.x-i.y,4.), across=at<1.5?1.:0.;
+      vec2 start=across>.5?vec2(i.x-at,i.y):vec2(i.x,i.y-(3.-at)), end=start+vec2(1.+across,2.-across);
+      vec2 rim=min(p-start,end-p); float fine=max(e.x,e.y), w=max(.075,fine*.5);
+      tone=s*((hash(start)-.5)*.1-.24*(1.-smoothstep(w-fine*.5,w+fine*.5,min(rim.x,rim.y)))*(.075/w));
+      tone+=(cloud(place*.6)-.5)*.05;
     }
     return tint*(1.+tone*look.w);
   }`

@@ -3,6 +3,12 @@
 The [PAVICS canopy queue](pavics/README.md) uses the Rust processor here for the provincial BCTS run.
 Its guide covers the source mirror, the dense tile comparisons and the restart checks.
 
+For [PGMaps Import & data](../../../docs/research/lidar-storage.md#rust-processing-already-in-pgmaps),
+run `python rs_to_tif.py OUT EPSG:3157 --split OUT/viewer` on a zone 10N NAD83(CSRS)
+grid. Substitute the actual EPSG code of the computed grid, including EPSG:3153 for
+`--albers`. Import `bare-earth.tif` and `canopy-height.tif` separately. The existing
+`python rs_to_tif.py OUT reference.tif bem_chm.tif` still writes both bands for FAIB.
+
 The earlier tests below support `docs/research/lidar-pipeline-speed-2026-12-06.md`. They ran on
 Google Colab with the point clouds and results on the VM, separately from `../area-run/`.
 

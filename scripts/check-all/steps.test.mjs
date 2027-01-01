@@ -31,7 +31,12 @@ test('the wasm files are rebuilt only when something they come from changed', ()
     CHECKS.map((step) => step.name),
   )
   assert.ok(names(['crates/cable-layout/src/lib.rs']).includes('cable layout wasm'))
+  assert.ok(names(['crates/lidar-occlusion/src/grid.rs']).includes('LiDAR occlusion wasm'))
   assert.ok(names(['src/lib/heic/heic_decode.wasm']).includes(WASM[1].name))
+  assert.ok(names(['scripts/lidar/laz-batch/src/lib.rs']).includes('LiDAR LAZ decoder wasm'))
+  assert.ok(names(['src/lib/lidar/laz_batch.wasm']).includes('LiDAR LAZ decoder wasm'))
+  assert.ok(names(['scripts/lidar/height-bench/walk.rs']).includes('LiDAR canopy heights wasm'))
+  assert.ok(names(['src/lib/lidar/canopy_height.wasm']).includes('LiDAR canopy heights wasm'))
 })
 
 test('the checks start only by hand', () => {

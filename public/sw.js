@@ -178,6 +178,10 @@ self.addEventListener('fetch', (event) => {
   // must take effect on the next load, so it never renders from cache while the network answers.
   if (
     /\/(manifest|index|catalog|metadata)\.json$/.test(pathname) ||
+    // The ground previews, their legends and the source cells behind them keep the same
+    // URLs across builds. A stale summary can hide a new layer or pair it with old checksums.
+    /^\/data\/lidar-analysis\/[^/]+\/((summary|checksums)\.json|(support|confidence)\.png)$/.test(pathname) ||
+    /^\/data\/lidar-analysis\/[^/]+\/(dtm-1m|ground-confidence|ground-support-distance)\.tif$/.test(pathname) ||
     pathname === '/workspace-layouts.json' ||
     pathname === '/block-planning-layouts.json' ||
     pathname === '/legal-review-layouts.json' ||
@@ -224,7 +228,7 @@ self.addEventListener('fetch', (event) => {
 })
 
 async function putResponse(cacheName, request, response) {
-  if (!response.ok) return
+  if (!response.ok || response.status === 206) return
   // Navigation returns the original response while this write runs in the
   // background. Clone before yielding so the browser cannot consume it first.
   const cachedResponse = response.clone()

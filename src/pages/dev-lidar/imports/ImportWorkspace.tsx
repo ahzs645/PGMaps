@@ -1,6 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAtom, useAtomSet } from '@effect/atom-react'
+import { Atom } from 'effect/reactivity'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { failureText } from '@/lib/state/results'
+import { regionRunAtom, regionViewAtom } from '../state/web/regional'
+import { fileSurvey, regionSurvey } from '../survey'
+import { SurveyPanel } from '../SurveyPanel'
+import { indexName, indexAddress, type RegionSource } from './regional'
+import { RegionalPanel } from './RegionalPanel'
+import { useLidarFrame } from '../lidarFrame'
+import { occlusionInputAtom } from '../state/web/occlusion'
+import { importedPlot } from '../occlusion/plot'
 import { InfoTip } from '@/components/ui/info-tip'
-import { SidebarSection } from '@/components/ui/map-panels'
+import { MapOverlay, SidebarSection } from '@/components/ui/map-panels'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/form-field'
 import { cn } from '@/lib/utils'
@@ -20,10 +32,13 @@ import { errorText, type PointSource } from './types'
 import { CRS_OPTION_GROUPS } from '@/lib/geo/projectedCrs'
 import { DEFAULT_LOCALE } from '@/lib/format'
 export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; cloudBase: string }) {
+  const frame = useLidarFrame()
+  const setOcclusion = useAtomSet(occlusionInputAtom)
   const session = useImportSession(),
     { get: getImportSession, set: setImportSession, reset: resetImportSession } = useImportSessionStore(),
     epoch = useRef(0),
     pending = useRef<AbortController | null>(null)
+  const plot = importedPlot(session.point)
   // Cancelling aborts the work itself (reads, checksums, gzip, GeoTIFF decoding, project layers),
   // not just its result; the epoch still discards anything that completes after a cancel.
   const stopPending = () => {
@@ -34,7 +49,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
   const [selected, setSelected] = useState(session.layers[0]?.id ?? ''),
     [feature, setFeature] = useState<number | null>(null),
     [fit, setFit] = useState(0),
-    [busy, setBusy] = useState(false),
+    [importing, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [pointStatus, setPointStatus] = useState(''),
     [sample, setSample] = useState(''),
@@ -44,6 +59,24 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
     [view3d, setView3d] = useState(false),
     [large, setLarge] = useState<LargeCloud | null>(null),
     [mapView, setMapView] = useState<MapView | null>(null)
+  const [region, setRegion] = useAtom(regionViewAtom)
+  const [regional, runRegion] = useOwnedRun(regionRunAtom)
+  const [fitRegion, setFitRegion] = useState(0)
+  const [sheetCollapse, setSheetCollapse] = useState(0)
+  const revealMap = () => setSheetCollapse((n) => n + 1)
+  const [pointFailed, setPointFailed] = useState(false)
+  const blockFailed = pointFailed && !!region && session.point?.regionalBlock === region.selected
+  const busy = importing || regional.waiting
+  const survey = useMemo(() => {
+    if (!region) return session.point?.survey
+    const { index, source } = region.region
+    const selected = index.files.find((b) => b.file === region.selected)
+    return regionSurvey(
+      index,
+      'files' in source ? source.files.size : undefined,
+      session.point?.regionalBlock === region.selected ? selected : undefined,
+    )
+  }, [region, session.point])
   useEffect(() => stopPending, [])
   const choose = (id: string) => {
     setSelected(id)
@@ -53,11 +86,65 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
   const layer = session.layers.find((l) => l.id === selected) ?? session.layers[0]
   const point = (next: PointSource, keepLarge = false) => {
     if (!keepLarge) setLarge(null)
+    if (!next.regionalBlock) {
+      runRegion(Atom.Reset)
+      setRegion(null)
+    }
     const old = getImportSession()
-    setImportSession({ ...old, point: next, missingPoints: old.missingPoints.filter((n) => n !== next.name) })
+    const survey =
+      next.survey ??
+      (keepLarge ? old.point?.survey : undefined) ??
+      (next.kind !== 'file' ? { scope: 'stream' as const, evidence: { format: next.kind } } : undefined)
+    setImportSession({
+      ...old,
+      point: { ...next, survey },
+      missingPoints: old.missingPoints.filter((n) => n !== next.name),
+    })
     setView3d(true)
   }
+  const clearIndex = () => {
+    runRegion(Atom.Reset)
+    setRegion(null)
+    const old = getImportSession()
+    if (old.point?.regionalBlock) setImportSession({ ...old, point: null })
+    setMessage('')
+  }
+  const openIndex = (source: RegionSource) => {
+    setMessage('')
+    runRegion({
+      kind: 'index',
+      source,
+      opened: () => {
+        const old = getImportSession()
+        if (old.point?.regionalBlock) setImportSession({ ...old, point: null })
+        setView3d(false)
+        setFitRegion((n) => n + 1)
+      },
+    })
+  }
+  const pickBlock = (key: string) => {
+    if (!region || importing || !region.region.index.files.some((b) => b.file === key)) return
+    runRegion(Atom.Reset)
+    setRegion({ ...region, selected: key })
+    setMessage('')
+  }
+  const streamBlock = () => {
+    if (!region) return
+    setMessage('')
+    runRegion({
+      kind: 'block',
+      view: region,
+      opened: (source) => {
+        point(source)
+        setMessage('Header checked for ' + source.name + '. Display budget · 750,000 points.')
+      },
+    })
+  }
   async function files(files: File[], projectOnly = false) {
+    if (!projectOnly && files.some((f) => indexName(f.name)) && files.some((f) => /\.copc\.laz$/i.test(f.name))) {
+      openIndex({ files })
+      return
+    }
     stopPending()
     const run = epoch.current,
       controller = new AbortController(),
@@ -78,6 +165,8 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
           if (project) {
             const restored = await restoreProject(file, signal)
             if (run !== epoch.current) return
+            clearIndex()
+            setLarge(null)
             setImportSession(restored)
             choose(restored.layers[0]?.id ?? '')
             setFit((n) => n + 1)
@@ -98,7 +187,9 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               name: file.name,
               kind: header.copc ? 'copc' : 'file',
               file,
+              epsg: header.epsg,
               pointCount: header.points,
+              survey: fileSurvey(header, file.size),
             })
             results.push(
               file.name +
@@ -151,7 +242,10 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       name: file.name + ' · whole-file overview',
       kind: 'file',
       file: overview,
+      epsg: plan.epsg,
+      thinned: stride > 1,
       pointCount: count,
+      survey: fileSurvey(header, file.size),
     })
     setLarge({ file, plan, stride, overview, overviewPoints: count, detail: null })
     return (
@@ -187,7 +281,15 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       const hectares = ((box[2] - box[0]) * (box[3] - box[1])) / 10_000
       const detail = new File([writeLas(plan, records, count) as BlobPart], stem(file.name) + '.detail.las')
       point(
-        { id: crypto.randomUUID(), name: file.name + ' · full detail', kind: 'file', file: detail, pointCount: count },
+        {
+          id: crypto.randomUUID(),
+          name: file.name + ' · full detail',
+          kind: 'file',
+          file: detail,
+          epsg: plan.epsg,
+          pointCount: count,
+          thinned: read.count > count,
+        },
         true,
       )
       setLarge({ ...large, detail: { points: count, hectares, thinned: read.count > count ? read.count : null } })
@@ -212,6 +314,8 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
         name: large.file.name + ' · whole-file overview',
         kind: 'file',
         file: large.overview,
+        epsg: large.plan.epsg,
+        thinned: large.stride > 1,
         pointCount: large.overviewPoints,
       },
       true,
@@ -220,6 +324,11 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
   }
   function connect(value: string) {
     try {
+      const index = indexAddress(value)
+      if (index) {
+        openIndex({ url: index.href })
+        return
+      }
       const source = streamingUrl(value)
       point({
         ...source,
@@ -251,6 +360,8 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       title="Import & data"
       subtitle="Your point clouds, grids and candidate layers · local to this tab"
       label="LiDAR import and project workspace"
+      collapseSheetKey={sheetCollapse}
+      reserveMobileSheet
       mobilePeekSubtitle={`${session.layers.length} layer${session.layers.length === 1 ? '' : 's'}${session.point ? ' · point cloud' : ''}`}
       sidebar={
         <>
@@ -258,10 +369,11 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
             title="Add data"
             actions={
               <InfoTip label="About importing">
-                Files stay in this browser tab. Save project preserves processed layers; reattach point sources after
-                restore. Analysis tools use the bundled BC example. LAS/LAZ up to 2M points or 64 MiB load whole; larger
-                files are read in chunks into an even overview, with full detail for an area you zoom to. COPC streams.
-                The layer CRS applies only to files without an embedded CRS; an embedded EPSG code always wins.
+                Files stay in this tab. Save project keeps processed layers. Reattach point sources after restore.
+                Canopy occlusion can use an unthinned LAS/LAZ plot up to 32 MiB and 500,000 returns. Open a bare-earth
+                GeoTIFF in Terrain &amp; watersheds. Other tools may use the bundled BC example. LAS/LAZ files up to 2
+                million points and 64 MiB load whole. For larger files, zoom in on the overview to load full detail.
+                COPC streams. The layer CRS applies only to files without an embedded CRS.
               </InfoTip>
             }
           >
@@ -338,13 +450,13 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               onOverview={showOverview}
             />
           )}
-          <SidebarSection title="Stream a point cloud" subtitle="COPC or EPT over HTTPS">
+          <SidebarSection title="Stream a point cloud" subtitle="COPC, EPT or regional index.json over HTTPS">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 aria-label="Streaming COPC or EPT URL"
                 type="url"
                 className="min-w-[140px] flex-1 rounded border bg-background p-1"
-                placeholder="https://…/ept.json or …/.copc.laz"
+                placeholder="https://…/index.json"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
               />
@@ -367,13 +479,28 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               >
                 BC sample EPT
               </Button>
+              {frame && plot && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setOcclusion((prev) => ({ ...prev, file: plot }))
+                    frame.openTool('occlusion')
+                  }}
+                >
+                  Analyse canopy occlusion
+                </Button>
+              )}
               {session.point && (
                 <Button
                   size="sm"
                   variant="outline"
+                  disabled={busy}
                   onClick={() => {
                     setImportSession({ ...getImportSession(), point: null })
                     setLarge(null)
+                    setMessage('')
                     setPointStatus('')
                   }}
                 >
@@ -382,6 +509,32 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               )}
             </div>
           </SidebarSection>
+          <RegionalPanel
+            view={region}
+            blocked={busy}
+            reading={regional.waiting}
+            error={
+              failureText(regional, 'Could not open the regional index or block.') ??
+              (blockFailed ? pointStatus : undefined)
+            }
+            active={region ? session.point?.name : undefined}
+            onFolder={(files) => openIndex({ files })}
+            onPick={pickBlock}
+            onStream={streamBlock}
+            onFit={() => {
+              if (region) setRegion({ ...region, visible: true })
+              setFitRegion((n) => n + 1)
+              revealMap()
+            }}
+            onCancel={() => runRegion(Atom.Reset)}
+            onClear={clearIndex}
+          />
+          {survey && (
+            <SurveyPanel
+              key={region ? region.id + '/' + region.selected + '/' + survey.scope : session.point?.id}
+              survey={survey}
+            />
+          )}
           <SidebarSection title="Project">
             <div className="flex flex-wrap gap-2">
               <Button
@@ -398,6 +551,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
                 onClick={() => {
                   stopPending()
                   setBusy(false)
+                  clearIndex()
                   resetImportSession()
                   setLarge(null)
                   choose('')
@@ -407,7 +561,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               >
                 Clear session
               </Button>
-              {busy && (
+              {importing && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -437,7 +591,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
       {message && (
         <p
           role="status"
-          className="max-h-[10dvh] shrink-0 overflow-y-auto border-b bg-amber-50 p-2 text-xs dark:bg-amber-950"
+          className="max-h-[10dvh] shrink-0 overflow-y-auto border-b bg-amber-50 p-2 text-xs max-md:order-1 dark:bg-amber-950"
         >
           {message}
         </p>
@@ -451,6 +605,11 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
         <div className="absolute inset-0">
           <ImportMap
             session={session}
+            region={region}
+            fitRegion={fitRegion}
+            onBlock={pickBlock}
+            onBlockReady={revealMap}
+            onRegionVisible={(visible) => setRegion((current) => (current ? { ...current, visible } : null))}
             basemap={basemap}
             selected={layer?.id ?? ''}
             feature={feature}
@@ -461,15 +620,23 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
               setFeature(index)
             }}
             onSample={setSample}
-            onPointStatus={setPointStatus}
+            onPointSurvey={(id, survey) => {
+              const current = getImportSession()
+              if (current.point?.id === id) setImportSession({ ...current, point: { ...current.point, survey } })
+            }}
+            onPointStatus={(text, failed) => {
+              setPointFailed(!!failed)
+              setPointStatus(text)
+            }}
             onView={setMapView}
           />
         </div>
-        <div
+        <MapOverlay
+          position="top-left"
+          clearChrome
           role="toolbar"
           aria-label="Imported data map toolbar"
-          data-map-chrome=""
-          className="absolute left-2 top-2 z-20 flex flex-wrap gap-1 rounded-md border border-border bg-background/95 p-1 shadow-sm backdrop-blur"
+          className="left-16 flex flex-wrap gap-1 p-1"
         >
           <Button size="sm" variant="outline" onClick={() => setFit((n) => n + 1)}>
             Fit layers
@@ -477,11 +644,11 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
           <Button size="sm" variant="outline" onClick={() => setView3d((v) => !v)}>
             {view3d ? 'Top view' : '3D view'}
           </Button>
-        </div>
+        </MapOverlay>
       </div>
       <div className="max-h-[16dvh] shrink-0 overflow-y-auto border-t p-2 text-2xs" aria-live="polite">
         {sample && <p>{sample}</p>}
-        <p>{pointStatus}</p>
+        <p>{blockFailed ? 'Could not load the block. Check Regional COPC for details.' : pointStatus}</p>
       </div>
     </LidarToolLayout>
   )

@@ -50,6 +50,13 @@ function fakeMap(style: StyleSpecification) {
       if (before && !layers.some((existing) => existing.id === before)) throw Error(`No layer ${before} to go under`)
       layers.splice(before ? layers.findIndex((existing) => existing.id === before) : layers.length, 0, layer)
     },
+    moveLayer(id: string, before?: string) {
+      const [layer] = layers.splice(
+        layers.findIndex((existing) => existing.id === id),
+        1,
+      )
+      this.addLayer(layer, before)
+    },
     setLayoutProperty(id: string, name: string, value: unknown) {
       const layer = layers.find((existing) => existing.id === id)!
       layer.layout = { ...layer.layout, [name]: value } as never
@@ -64,7 +71,7 @@ function fakeMap(style: StyleSpecification) {
 
 const summary = {
   rasters: Object.fromEntries(
-    (['height', 'terrain', 'slope', 'cover', 'crowns', 'support'] as const).map((key) => [
+    (['height', 'terrain', 'slope', 'cover', 'crowns', 'support', 'confidence'] as const).map((key) => [
       key,
       { file: `${key}.png`, title: key },
     ]),
@@ -132,6 +139,22 @@ describe('LiDAR layers across a theme or basemap change', () => {
     expect(at('analysis-height')).toBeLessThan(at(LABEL_ANCHOR))
     expect(at('canopy-heatmap-height')).toBeLessThan(at(LABEL_ANCHOR))
     expect(at(LABEL_ANCHOR)).toBeLessThan(at('place-labels'))
+  })
+
+  it('keeps the ground under buildings visible when a waterway label precedes roads and footprints', () => {
+    const style = basemap('light')
+    style.layers.splice(2, 0, { id: 'waterway_label', source: 'carto', type: 'symbol', 'source-layer': 'waterway' })
+    style.layers.splice(4, 0, { id: 'building-top', source: 'carto', type: 'fill', 'source-layer': 'building' })
+    const map = fakeMap(style)
+    install(map)
+    const ids = map.ids()
+    expect(ids.indexOf('building-top')).toBeLessThan(ids.indexOf('analysis-support'))
+    expect(ids.indexOf('building-top')).toBeLessThan(ids.indexOf('analysis-confidence'))
+    expect(ids.indexOf('analysis-confidence')).toBeLessThan(ids.indexOf('waterway_label'))
+    expect(ids.indexOf('waterway_label')).toBeLessThan(ids.indexOf('place-labels'))
+    expect(map.getLayer('analysis-confidence')?.paint).toMatchObject({ 'raster-resampling': 'nearest' })
+    install(map)
+    expect(map.ids()).toEqual(ids)
   })
 
   it('installs on the plain background of No basemap, which has no labels', () => {

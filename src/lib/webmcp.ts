@@ -41,7 +41,7 @@ export function useWebMCPTools(tools: WebMCPTool[]) {
   }, [tools])
 
   useEffect(() => {
-    const modelContext = document.modelContext
+    const modelContext = globalThis.document?.modelContext
     const registrationTools = latestTools.current
     if (typeof modelContext?.registerTool !== 'function' || registrationTools.length === 0) return
 
@@ -51,6 +51,8 @@ export function useWebMCPTools(tools: WebMCPTool[]) {
         {
           ...definition,
           execute: async (input, options) => {
+            // A client may still hold a callback after a private selection was closed or replaced.
+            controller.signal.throwIfAborted()
             const current = latestTools.current.find((tool) => tool.name === definition.name)
             if (!current) throw new Error(`The ${definition.name} tool is no longer available on this page.`)
             return current.execute(input, options)

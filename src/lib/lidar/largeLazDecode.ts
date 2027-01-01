@@ -26,6 +26,15 @@ export interface DecodeScratch {
 }
 export const newScratch = (): DecodeScratch => ({ input: 0, inputSize: 0, output: 0 })
 
+/** Subtracting a large LAS offset can move an exact edge off the integer grid. Snap only within rounding error. */
+function gridEdge(edge: number, offset: number, scale: number) {
+  const position = (edge - offset) / scale
+  const nearest = Math.round(position)
+  const distance = nearest * scale
+  const rounding = 2 * Number.EPSILON * Math.max(Math.abs(edge), Math.abs(offset), Math.abs(distance))
+  return Math.abs(distance + offset - edge) <= rounding ? nearest : position
+}
+
 export async function decodeBatch(
   module: LazPerf | null,
   batch: DecodeBatch,
@@ -55,10 +64,10 @@ export async function decodeBatch(
   const box = selection.kind === 'area' ? selection.box : null
   // The box in the file's integer units, edges included, so the per-point test needs no floating-point maths.
   const ib = box && [
-    Math.ceil((box[0] - offset[0]) / scale[0] - 1e-9),
-    Math.ceil((box[1] - offset[1]) / scale[1] - 1e-9),
-    Math.floor((box[2] - offset[0]) / scale[0] + 1e-9),
-    Math.floor((box[3] - offset[1]) / scale[1] + 1e-9),
+    Math.ceil(gridEdge(box[0], offset[0], scale[0])),
+    Math.ceil(gridEdge(box[1], offset[1], scale[1])),
+    Math.floor(gridEdge(box[2], offset[0], scale[0])),
+    Math.floor(gridEdge(box[3], offset[1], scale[1])),
   ]
   const stride = selection.kind === 'overview' ? selection.stride : 1
   // A crop region is tested on the real coordinates, only for points already inside the box.

@@ -387,6 +387,47 @@ describe('service worker engine files', () => {
 })
 
 describe('service worker data files', () => {
+  const analysis = '/data/lidar-analysis/bc-093g086/'
+  it.each([
+    'summary.json',
+    'checksums.json',
+    'support.png',
+    'confidence.png',
+    'ground-support-distance.tif',
+    'ground-confidence.tif',
+    'dtm-1m.tif',
+  ])('refreshes a previous LiDAR %s on the first online read and keeps the new copy offline', async (name) => {
+    const worker = offlineWorker()
+    const path = analysis + name
+    await worker.cacheOf('pgmaps-data-v1').put(path, new Response('previous'))
+    worker.serve(path, 'current')
+    expect(await (await worker.get(path))!.text()).toBe('current')
+    worker.state.online = false
+    expect(await (await worker.get(path))!.text()).toBe('current')
+  })
+
+  it('leaves ground cell ranges to the browser and never replaces the complete raster with a partial response', async () => {
+    const worker = offlineWorker()
+    const path = analysis + 'ground-confidence.tif'
+    worker.serve(path, 'complete')
+    await worker.get(path)
+    worker.network.set(ORIGIN + path, () => new Response('part', { status: 206 }))
+    expect(await worker.get(path, { Range: 'bytes=0-3' })).toBeUndefined()
+    expect((await worker.get(path))?.status).toBe(206)
+    worker.state.online = false
+    expect(await (await worker.get(path))!.text()).toBe('complete')
+  })
+
+  it('still serves other data immediately while it refreshes', async () => {
+    const worker = offlineWorker()
+    for (const path of [analysis + 'height-1m.tif', '/data/other/summary.json']) {
+      await worker.cacheOf('pgmaps-data-v1').put(path, new Response('previous'))
+      worker.serve(path, 'current')
+      expect(await (await worker.get(path))!.text()).toBe('previous')
+      expect(await (await worker.get(path))!.text()).toBe('current')
+    }
+  })
+
   it('keeps a GeoTIFF read whole, and leaves one read in ranges alone', async () => {
     const worker = offlineWorker()
     worker.serve('/data/lidar-analysis/bc-093g086/dtm-1m.tif', 'terrain')

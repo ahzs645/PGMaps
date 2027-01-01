@@ -202,6 +202,20 @@ Rules for a run:
 
 ## What was measured
 
+### Drone forecast, 31 December 2026
+
+On `/dev/drone`, switching from Street to Satellite used to remove the street tiles
+immediately. With the satellite response delayed by 250 ms, two sampled frames were
+entirely blank. With `MapRasterHandoff` the same switch had zero blank frames and
+zero extra empty area. Both switches made 20 tile requests. The drag, zoom in and
+zoom out had no missing layers or entirely blank frames in either run. They made
+18, 20 and 37 requests after the change, compared with 18, 16 and 45 before it.
+Newly exposed edges still filled during zoom out.
+
+Use `--setup scripts/map-loading/setups/drone.mjs --layer-prefix drone-base --host services.arcgisonline.com`.
+The setup uses contrasting solid tiles in software Chromium to measure coverage and
+requests independently of network speed. The previous layer prefix was `raster-layer-`.
+
 ### Land history, 31 December 2026
 
 On `/dev/sentinel`, use `scripts/map-loading/setups/sentinel.mjs` to follow the saved Prince George image at zoom 14. Compare `PGMAPS_SENTINEL_BASELINE=1` with the default **Fire area** selection. The local Chromium harness recorded 186 frames before selection and 190 after across drag and zoom. With `PGMAPS_SENTINEL_POLYGON=1`, the drawing itself stayed present over 237 frames at zoom 17.8. The peak additional empty share during zoom-out was 4.7%, filled by the end of the gesture. Across all three runs there were no missing layers, wholly blank frames or additional matching image, boundary or DataBC requests. These checks used local imagery and SwiftShader. They do not measure online tile latency.
@@ -528,6 +542,61 @@ On 20 December 2026 the same 1400 × 900 check compared the original whole-zoom 
 | After | 156 / 24 / 31 | 8 | 12 | 6 | 1 |
 
 Equal wheel input covers less ground now. A second check at 1250 × 960 held the camera stops fixed at Marguerite, zooms 11.9 → 13.9 → 11.9 → 9.5 → 11.9, using 700 ms native transitions and 2.5 seconds between stops. The full map requested 9 → 5 Hillcrest reads, 108 → 61 AWS terrain tiles, 44 → 45 CARTO requests and one RFC request both times. MapLibre stream source replacements after initial load fell from four to two. The basemap still loads its own tiles as the camera moves. A fast zoom-out can expose ground beyond the buffer before wider coverage arrives. Software rendering and varying network times limit these checks to layer presence and loading work.
+
+### LiDAR survey layers
+
+Use the frozen server and a local copy of the 093G086444 analysis. For
+`/dev/lidar/buildings/` set `PGMAPS_LIDAR_LAYER` to `mesh`, `tiles`, `support`
+or `confidence` and pass `--setup scripts/map-loading/setups/lidar-survey.mjs`.
+Use `--no-isolate` for the sparse 3D layers and
+`--center -122.8125,53.894 --zoom 17` for the two ground rasters. For
+`/dev/lidar/data/`, pass `--setup scripts/map-loading/setups/lidar-regional.mjs`
+and point `PGMAPS_COPC_FOLDER` to a sheet directory with its index and blocks.
+It defaults to the two-block test folder. To count survey requests add
+`--host /lidar-analysis/ --host tiles.invalid --host .copc.laz`.
+
+In Chromium at 1400 × 900, every layer stayed attached throughout the drag,
+zoom in and zoom out. These are frame counts on a software renderer.
+They measure presence only. The baseline counted frames without a request filter.
+
+| Layer | Before, by gesture | After, by gesture | Survey requests during gestures after |
+| --- | --- | --- | --- |
+| One selected mesh | 70 / 28 / 38 | 68 / 32 / 41 | 0 |
+| 3D Tiles | New | 131 / 33 / 38 | 0 |
+| Ground support distance | 162 / 20 / 28 | 167 / 22 / 33 | 0 |
+| Terrain confidence | New | 164 / 23 / 31 | 0 |
+| Regional index | New | 172 / 24 / 34 | 0 |
+
+Check the screenshots during and after the drag. A model can stay attached
+while the camera moves past it. The 3D Tiles pilot reads the local CityJSON
+sequence on demand and resolves the GLBs in memory. Both ground rasters
+remained visible with the base hidden. On the regular map keep CARTO labels
+together above its fills so roads and buildings cannot hide the ground
+under roofs. Click the map to inspect the original 1 m GeoTIFF cells.
+
+The regional check used 14 blocks. At the initial fit, dragging and then
+zooming could leave the survey entirely outside the viewport. The setup
+zooms in two levels before moving. Check that the grid stays visible
+within the survey and that choosing a cell does not read point data.
+The browser tests cover the separate **Stream selected block** action.
+
+### Local restoration ground classes
+
+Use `--setup scripts/map-loading/setups/lidar-restoration.mjs` on
+`/dev/forestry/road-restoration/` with `--host arcgisonline.com --host cartocdn.com`.
+The setup supplies a style without labels and a plain imagery tile. It
+checks that Satellite stays below the original result raster, even on the
+second switch. For a real survey set `PGMAPS_RESTORATION_LAZ` to a local
+LAS or LAZ file and pass `--center` and `--zoom` within its footprint.
+
+On a 333,583-return campus crop at `--center -122.813231,53.892936 --zoom 18.5`,
+the drag, zoom in and zoom out had no missing frames in either run (168 / 23 /
+32 frames before and 132 / 23 / 30 after in software Chromium at 1400 × 900).
+Switching to Satellite, back to Map and to Satellite again blanked 2 / 2 / 3
+frames before, with imagery above the result on both Satellite views. With
+the shared LiDAR anchors the same source stayed visible throughout, with zero
+blank frames. Both runs made one style request and two imagery requests,
+none during pan or zoom. Use these counts only to check layer presence.
 
 ### Local LiDAR inventory
 

@@ -1,5 +1,5 @@
-//! Experimental batch walk over the same triangles used by GroundSurface.
-//! Benchmark only. The setup exports let JS copy typed arrays into owned vectors.
+//! Canopy worker and benchmark. One instance owns a tile's triangulation and
+//! fixed query/output buffers. No allocation after prepare: JS holds live views.
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -10,6 +10,7 @@ struct Model {
     opposite: Vec<i32>,
     xyz: Vec<f64>,
     heights: Vec<f64>,
+    cursor: [u32; 2],
 }
 
 thread_local! {
@@ -37,14 +38,15 @@ pub extern "C" fn address(index: u32) -> usize {
         3 => m.opposite.as_mut_ptr() as usize,
         4 => m.xyz.as_mut_ptr() as usize,
         5 => m.heights.as_mut_ptr() as usize,
+        6 => m.cursor.as_mut_ptr() as usize,
         _ => 0,
     })
 }
 
-// Outside the hull or on an unusually long walk, return the query to JS for
-// the existing nearest-neighbour interpolation and precision rules.
+// NaN requests JS extrapolation. None stops before the query so JS can
+// replay a long walk with its nearest-point index and original walk state.
 impl Model {
-    fn interpolate(&self, px: f64, py: f64, base: &mut usize, flip: &mut usize) -> f64 {
+    fn interpolate(&self, px: f64, py: f64, base: &mut usize, flip: &mut usize) -> Option<f64> {
         'walk: for _ in 0..4096 {
             *flip = (*flip + 1) % 3;
             let ids = &self.vertices[*base..*base + 3];
@@ -62,7 +64,7 @@ impl Model {
                 if side * third < 0. {
                     let next = self.opposite[*base + j];
                     if next < 0 {
-                        return f64::NAN;
+                        return Some(f64::NAN);
                     }
                     *base = next as usize / 3 * 3;
                     continue 'walk;
@@ -74,26 +76,45 @@ impl Model {
             let (cx, cy) = (self.xy[2 * c], self.xy[2 * c + 1]);
             let det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
             if det == 0. {
-                return f64::NAN;
+                return Some(f64::NAN);
             }
             let wa = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / det;
             let wb = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / det;
-            return wa * self.z[a] + wb * self.z[b] + (1. - wa - wb) * self.z[c];
+            return Some(wa * self.z[a] + wb * self.z[b] + (1. - wa - wb) * self.z[c]);
         }
-        f64::NAN
+        None
     }
 }
 
 #[no_mangle]
-pub extern "C" fn normalize(scale: f64, ox: f64, oy: f64) {
+pub extern "C" fn normalize(
+    scale: f64,
+    ox: f64,
+    oy: f64,
+    count: usize,
+    last: usize,
+    flip: usize,
+) -> usize {
     MODEL.with_borrow_mut(|m| {
-        let (mut base, mut flip) = (0, 0);
-        for (i, p) in m.xyz.chunks_exact(3).enumerate() {
-            let ground = m.interpolate(p[0] - ox, p[1] - oy, &mut base, &mut flip);
+        let (mut base, mut flip) = (last * 3, flip);
+        for (i, p) in m.xyz[..3 * count].chunks_exact(3).enumerate() {
+            let before = (base, flip);
+            let Some(ground) = m.interpolate(p[0] - ox, p[1] - oy, &mut base, &mut flip) else {
+                m.cursor = [(before.0 / 3) as u32, before.1 as u32];
+                return i;
+            };
             let units = (p[2] - ground) / scale;
             // Math.round breaks ties towards positive infinity.
             let lo = units.floor();
-            m.heights[i] = if units - lo >= 0.5 { lo + 1. } else { lo } * scale;
+            let rounded = if units - lo >= 0.5 { lo + 1. } else { lo };
+            // Preserve Math.round's negative zero.
+            m.heights[i] = if rounded == 0. {
+                0f64.copysign(units)
+            } else {
+                rounded
+            } * scale;
         }
-    });
+        m.cursor = [(base / 3) as u32, flip as u32];
+        count
+    })
 }

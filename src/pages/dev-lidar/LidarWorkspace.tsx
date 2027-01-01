@@ -1,10 +1,17 @@
 import { MapTableBridge, useMapTable } from '@/components/map/useMapTable'
+import { useAtom } from '@effect/atom-react'
+import { settledSuccess } from '@/lib/state/results'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { roofTilesAtom, roofTilesVisibleAtom } from './state/web/roofs'
+import { useLidarTerrain3dOn } from './lidarFrame'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { NativeLidarMap } from './NativeLidarMap'
 import { NativeTransect } from './NativeTransect'
 import { ToolState } from '@/lib/state/web/ToolState'
+import { useWebMCPTools } from '@/lib/webmcp'
+import { publishedSurvey, surveyTools } from './survey'
 import { useTransectProfile } from './state/web'
 import { TreeBenchmarks } from './TreeBenchmarks'
 import { pointKey } from './treeInspection'
@@ -32,9 +39,11 @@ const ForsiteWorkspace = lazy(() => import('./inventory/property/ForsiteWorkspac
 const CatalogueWorkspace = lazy(() =>
   import('./stacCatalogue/CatalogueWorkspace').then((m) => ({ default: m.CatalogueWorkspace })),
 )
+const OcclusionWorkspace = lazy(() => import('./occlusion/OcclusionWorkspace'))
 const TileChmWorkspace = lazy(() => import('./tileChm/TileChmWorkspace').then((m) => ({ default: m.TileChmWorkspace })))
 const TerrainWorkspace = lazy(() => import('./terrain/TerrainWorkspace'))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
+const RoofTilesLayer = lazy(() => import('./buildings/RoofTilesLayer').then((m) => ({ default: m.RoofTilesLayer })))
 
 /** The transect the map draws, read here alone so the workspace does not re-render for each profile. */
 function TransectPane(props: Omit<Parameters<typeof NativeTransect>[0], 'profile'>) {
@@ -125,8 +134,32 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
     [analysisOptions.mode, mappedRows, models],
   )
   const toolId = tool?.id
+  const terrainRaised = useLidarTerrain3dOn()
+  const [tilesVisible, setTilesVisible] = useAtom(roofTilesVisibleAtom)
+  // The preview belongs to the map. The Analyze panel unmounts on every sidebar tab change.
+  const [tileResult] = useOwnedRun(roofTilesAtom)
+  const roofTiles = analysisOptions.mode === 'models' ? settledSuccess(tileResult) : undefined
+  const showingTiles = tilesVisible && !terrainRaised && roofTiles
+  // Import & data provides only the user's current selection, after consent.
+  useWebMCPTools(
+    summary && (!toolId || tool?.modes.length || toolId === 'transects') ? surveyTools(publishedSurvey(summary)) : [],
+  )
   const mapOverlays = useMemo(
     () => [
+      ...(roofTiles
+        ? [
+            {
+              id: 'lidar-roof-tiles',
+              label: 'Roof candidates · 3D Tiles',
+              checked: tilesVisible && !terrainRaised,
+              disabled: terrainRaised,
+              onCheckedChange: setTilesVisible,
+              description: terrainRaised
+                ? 'Switch to a flat basemap to view these tiles.'
+                : 'Modelled ground at zero for every patch.',
+            },
+          ]
+        : []),
       {
         id: 'labels',
         label: 'Basemap labels',
@@ -142,7 +175,7 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         onCheckedChange: setHillshade,
       },
     ],
-    [basemap, labels, setLabels, hillshade, setHillshade],
+    [basemap, labels, setLabels, hillshade, setHillshade, roofTiles, terrainRaised, tilesVisible, setTilesVisible],
   )
   // Reference layers from the layer gallery, shared by every LiDAR map and kept in this browser.
   const gallery = useLayerGallery('lidar')
@@ -209,7 +242,7 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         workflowFeatures={mappedRows}
         selectedWorkflowId={selectedWorkflow?.properties.id ?? null}
         onWorkflowSelect={selectWorkflow}
-        buildingModel={analysisOptions.mode === 'models' && meshVisible ? model : null}
+        buildingModel={analysisOptions.mode === 'models' && meshVisible && !showingTiles ? model : null}
         modelActive={analysisOptions.mode === 'models'}
         summary={summary}
         analysisBase={analysisBase}
@@ -235,6 +268,11 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         sceneGround={sceneGround}
       >
         <MapTableBridge table={table} />
+        {showingTiles && (
+          <Suspense fallback={null}>
+            <RoofTilesLayer product={showingTiles} />
+          </Suspense>
+        )}
       </NativeLidarMap>
       <LidarMapToolbar controller={controller} pointControl={pointControl}>
         {table.button}
@@ -289,6 +327,18 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         }
       >
         <ChmMapsWorkspace summary={summary} error={error} analysisBase={props.analysisBase} onRetry={retrySummary} />
+      </Suspense>
+    )
+  else if (tool.id === 'occlusion')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening canopy occlusion…
+          </InlineAlert>
+        }
+      >
+        <OcclusionWorkspace />
       </Suspense>
     )
   else if (tool.id === 'tiles')

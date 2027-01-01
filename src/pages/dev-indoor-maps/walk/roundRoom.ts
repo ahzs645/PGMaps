@@ -69,8 +69,38 @@ export function clearOfRound(faces: readonly Face[]): Face[] {
   return faces.flatMap((face) => {
     const { shape, low } = face
     if (low > LEVEL + 2 || !shape.every((p) => reach(p) < STAIRS + 1)) return [face]
-    return leftOf(face, without(shape, isStep(face) ? under : near))
+    if (isStep(face)) return leftOf(face, without(shape, under))
+    // The foot of the stone outside stands in the wall beside the ramps, and came out by its end.
+    const foot = [(p: Point) => 0.1 - p[1], (p: Point) => TO - north(p), near[2]]
+    return leftOf(
+      face,
+      without(shape, near).flatMap((left) => without(left, foot)),
+    )
   })
+}
+
+/** How far east or west of the centre a place is, along the walls beside the ramps. */
+const along = ([x, , z]: Point) => (x - X) * Math.cos(TURN) + (z - Z) * Math.sin(TURN)
+/** The second drawing of those walls: how far along it goes in the room, and from where to where it is north of the first. */
+const [TWICE, FROM, TO] = [3.8, 0.19, 0.42]
+/** Just under the carpet, or the side of the ledge shows as a thread on it. */
+const CARPET = -0.29
+
+/**
+ * The drawing has the walls between the ramps and the room twice, side by side. Photographs show one, 0.42 m thick. The
+ * hall `b7-room-239` leaves out the second one's sides (`ownWalls`), and here goes the ledge that is left at its foot.
+ */
+export function clearOfLedge(shape: readonly Spot[]): Point[][] {
+  const whole = shape.map(([x, y, z]): Point => [x, y, z])
+  if (!whole.some((p) => reach(p) < STAIRS)) return [whole]
+  const beside = (side: number) => [
+    (p: Point) => side * along(p),
+    (p: Point) => TWICE - side * along(p),
+    (p: Point) => north(p) - FROM,
+    (p: Point) => TO - north(p),
+    (p: Point) => p[1] - CARPET,
+  ]
+  return without(whole, beside(1)).flatMap((rest) => without(rest, beside(-1)))
 }
 
 /** The rest of the closed buildings, as the steps' undersides are not how the concrete under them looks. */

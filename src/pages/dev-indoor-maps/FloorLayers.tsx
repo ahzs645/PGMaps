@@ -29,6 +29,7 @@ import { openingOf } from './doorPlaces'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
 import type { Theatre } from './hallFrames'
+import { planStrokes, type PlanDrawing, type PlanDrawingMode } from './drawing/planDrawing'
 import { beside, besideWell, edgePoints, evened, floorSurround, type FloorSurround } from './floorSurround'
 import { groundOver, groundPlaces } from './groundOver'
 import { dugIn } from './outdoorPieces'
@@ -136,6 +137,7 @@ export function FloorLayers({
   labels,
   without,
   strength = 1,
+  plan,
   room,
   onSeveral,
   ref,
@@ -181,6 +183,8 @@ export function FloorLayers({
   without?: OverlayState['without']
   /** How solid the floors are, from 0 to 1. */
   strength?: number
+  /** UNBC's floor plan drawing over the main building's open floor. */
+  plan?: { drawing: PlanDrawing; mode: PlanDrawingMode }
   /** Shares what the chosen place and the marks outdoors cover, so that neither hides the other. */
   room?: LabelRoom
   /** Several things were under one tap. False leaves it to the first of them. */
@@ -315,6 +319,10 @@ export function FloorLayers({
       paths:
         shown && scene.storey !== '5' && storeys[venueOf(scene.storey)] === scene.storey
           ? indoorPaths?.get(scene.storey)
+          : undefined,
+      plan:
+        shown && plan && scene.storey === plan.drawing.floor
+          ? { strokes: planStrokes(plan.drawing, plan.mode, scale), rooms: plan.drawing.rooms }
           : undefined,
       tint: scene.storey === '5' ? undefined : tint?.get(scene.storey),
       labels,
@@ -490,7 +498,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, labels, without, named, marks, areas, shut])
+  }, [map, route, selected, shown, dark, indoorPaths, plan, storeys, tint, labels, without, named, marks, areas, shut])
 
   const needsMain = !reviewFifth || compareFourth
   const unbuilt = needsMain && built.error ? { retry: () => ask && build(ask) } : undefined

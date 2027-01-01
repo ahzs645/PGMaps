@@ -14,6 +14,15 @@ export interface MapExperience {
 
 export const MAP_EXPERIENCES: MapExperience[] = [
   {
+    id: 'lidar',
+    title: 'LiDAR survey tools',
+    description:
+      'Inspect the Prince George survey, check terrain confidence and explore building candidates. Import & data opens local clouds and regional indexes.',
+    path: '/dev/lidar/',
+    stage: 'lab',
+    tags: ['lidar', 'survey', 'point cloud', 'COPC', 'PDAL', 'terrain', '3D Tiles', 'GLB', 'buildings'],
+  },
+  {
     id: 'bc-air-quality',
     title: 'B.C. air quality',
     description:
@@ -262,17 +271,24 @@ export function findMapExperiences(query = ''): MapExperience[] {
   )
 }
 
+const lidarPath = /^\/dev\/lidar(?:\/|$)/i
+
 function summary(experience: MapExperience, currentPath: string) {
   return {
     ...experience,
-    active: currentPath === experience.path || currentPath === experience.path.split('?')[0],
+    active:
+      currentPath === experience.path ||
+      currentPath === experience.path.split('?')[0] ||
+      (experience.id === 'lidar' && lidarPath.test(currentPath)),
   }
 }
 
 export function useSiteWebMCP() {
   const navigate = useNavigate()
   const location = useLocation()
-  const currentPath = `${location.pathname}${location.search}`
+  // Discovery is available before survey consent. LiDAR query parameters can
+  // carry a signed COPC address, a camera location or a private area.
+  const currentPath = lidarPath.test(location.pathname) ? location.pathname : `${location.pathname}${location.search}`
 
   const tools = useMemo<WebMCPTool[]>(
     () => [

@@ -10,6 +10,7 @@ import { remediationDevDataPlugin } from './scripts/remediation-dev-data'
 import { waterTempDevDataPlugin } from './scripts/water-temp-dev-data'
 import { ieaDevDataPlugin } from './scripts/iea-data-centres/devData'
 import { sourceRevisions } from './scripts/source-revisions-plugin'
+import { copcRangePlugin } from './scripts/lidar/copc-range-plugin'
 import { offlinePrecache } from './scripts/offline-precache-plugin'
 import { appSiteAssociation } from './scripts/app-site-association-plugin'
 import { indoorDirectoryPlugin } from './scripts/indoor-directory-plugin'
@@ -233,6 +234,7 @@ export default defineConfig({
   base: process.env.VITE_BASE_PATH ?? '/',
   plugins: [
     react(),
+    copcRangePlugin(),
     sourceRevisions(),
     webUpdateNotice({
       versionType: 'git_commit_hash',
@@ -404,7 +406,8 @@ export default defineConfig({
     ],
     // Finds its WebAssembly with `new URL('./zstd.wasm', import.meta.url)`, which pre-bundling moves away
     // from the file; served as it is, the address holds in dev, and the build copies the file.
-    exclude: ['@bokuweb/zstd-wasm'],
+    // The LiDAR adapter goes through copcRangePlugin in dev just as it does in production.
+    exclude: ['@bokuweb/zstd-wasm', 'maplibre-gl-lidar'],
   },
   build: {
     rollupOptions: {

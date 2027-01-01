@@ -108,5 +108,8 @@ export class SharedRequestCache<T> {
 }
 
 function abortError() {
-  return new DOMException('Aborted', 'AbortError')
+  // The shared readers also run in Hermes, which has no DOMException.
+  const error = new Error('Aborted')
+  error.name = 'AbortError'
+  return error
 }

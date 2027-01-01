@@ -19,16 +19,17 @@ def run(
     inventory="faib-watershed",
     copc=False,
     pdal="pdal",
+    copc_writer="pdal",
+    copc_converter="copc_converter",
     copc_scratch=None,
     copc_block_size=500,
 ):
     from regional_cover import resolve_device
 
     if copc:
-        import shutil
+        from regional_copc import require_writer
 
-        if not shutil.which(pdal):
-            raise RuntimeError("COPC export requires PDAL with writers.copc")
+        require_writer(copc_writer, pdal, copc_converter)
     device = resolve_device(device)
     base = Path(__file__).parent
     ancillary = ancillary or source
@@ -103,12 +104,16 @@ def run(
             stage,
             output / "copc",
             pdal=pdal,
+            copc_writer=copc_writer,
+            copc_converter=copc_converter,
             scratch=copc_scratch,
             block_size=copc_block_size,
         )
 
 
 if __name__ == "__main__":
+    from regional_copc import writer_arguments
+
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source", type=Path, required=True)
     p.add_argument(
@@ -136,9 +141,7 @@ if __name__ == "__main__":
         action="store_true",
         help="Export lossless, spatially indexed original source sheets after validation",
     )
-    p.add_argument(
-        "--pdal", default="pdal", help="PDAL executable for optional COPC export"
-    )
+    writer_arguments(p)
     p.add_argument(
         "--copc-scratch",
         type=Path,

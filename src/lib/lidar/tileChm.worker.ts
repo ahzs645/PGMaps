@@ -1,7 +1,11 @@
 /// <reference lib="webworker" />
 /** Runs `tileChm.ts` on a LAS/LAZ `File` off the page, read a chunk at a time. */
-import { createLazPerf, type LazPerf } from 'laz-perf'
+import { createLazPerf } from 'laz-perf'
 import wasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
+import batchUrl from './laz_batch.wasm?url'
+import { pointDecoderFactory } from './lazBatch'
+import heightUrl from './canopy_height.wasm?url'
+import { loadHeightFactory } from './heightWasm'
 import { inspectLas } from './lasInspect'
 import { planLargeLaz, type NativeBox } from './largeLaz'
 import { chmGeoTiff } from './chmGeoTiff'
@@ -34,6 +38,7 @@ export type TileChmJob =
       type: 'chm'
       file: File
       ownGround?: Int32Array[]
+      rustHeights?: boolean
       extraGround?: GroundPoints[]
       box?: NativeBox
       format?: TiffFormat
@@ -51,16 +56,28 @@ export type TileChmReply =
       stats: TileChmStats
       epsg: number | null
     }
-  | { id: number; type: 'ground'; ground: GroundPoints; ownGround?: Int32Array[] }
+  | {
+      id: number
+      type: 'ground'
+      ground: GroundPoints
+      ownGround?: Int32Array[]
+      decompression?: TileChmStats['decompression']
+    }
   | { id: number; type: 'error'; message: string }
 
 const scope = globalThis as unknown as DedicatedWorkerGlobalScope
-let laz: Promise<LazPerf> | undefined
+const pointDecoder = pointDecoderFactory(() => createLazPerf({ locateFile: () => wasmUrl }), batchUrl)
+let heights: ReturnType<typeof loadHeightFactory> | undefined
 
 scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
   try {
     const plan = await planLargeLaz(job.file, await inspectLas(job.file))
-    const module = plan.header.compressed ? await (laz ??= createLazPerf({ locateFile: () => wasmUrl })) : null
+    const module = plan.header.compressed ? await pointDecoder(plan) : null
+    const decompression = (passes: number) => {
+      if (!module) return undefined
+      const { batchCalls, batchPoints } = 'decodeXYZ' in module ? module : { batchCalls: 0, batchPoints: 0 }
+      return { batchCalls, batchPoints, pointCalls: passes * plan.header.points - batchPoints }
+    }
     const read = async (c: { start: number; bytes: number }) =>
       new Uint8Array(await job.file.slice(c.start, c.start + c.bytes).arrayBuffer())
     if (job.type === 'ground') {
@@ -79,7 +96,13 @@ scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
         undefined,
         job.cacheBytes,
       )
-      const reply: TileChmReply = { id: job.id, type: 'ground', ground: { xy, z }, ownGround }
+      const reply: TileChmReply = {
+        id: job.id,
+        type: 'ground',
+        ground: { xy, z },
+        ownGround,
+        decompression: decompression(1),
+      }
       scope.postMessage(reply, [xy.buffer, z.buffer, ...(ownGround ?? []).map((c) => c.buffer)])
       return
     }
@@ -89,6 +112,7 @@ scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
       plan,
       read,
       ownGround: job.ownGround,
+      heightFactory: job.rustHeights ? await (heights ??= loadHeightFactory(heightUrl)) : undefined,
       extraGround: job.extraGround,
       box: job.box,
       onProgress: (phase, done, total) => {
@@ -103,6 +127,7 @@ scope.onmessage = async ({ data: job }: MessageEvent<TileChmJob>) => {
         scope.postMessage({ id: job.id, type: 'progress', phase, done, total } satisfies TileChmReply)
       },
     })
+    stats.decompression = decompression(job.ownGround ? 1 : 2)
     if (!plan.epsg) throw Error('The file names no CRS (EPSG code), so its canopy model cannot be placed on a map.')
     scope.postMessage({ id: job.id, type: 'progress', phase: 'writing', done: 0, total: 1 } satisfies TileChmReply)
     const codecs = job.format ? await loadTiffCodecs(job.format) : undefined

@@ -15,7 +15,7 @@ import { addShell, isGlass, shellFaces, yardOf } from './indoorShell'
 import type { Part } from './part'
 import { NO_SEAT, seatPart, seatParts } from './seats'
 import type { RoomWindows } from './roomWindows'
-import { clearOfRound, notRound, roundCeiling } from './roundRoom'
+import { clearOfLedge, clearOfRound, notRound, roundCeiling } from './roundRoom'
 import { CELL, flightShift, heightGrid, SLAB, slabOf, storeysWith, zeroOf, type HeightGrid } from './storeys'
 import { floors as mainFloors, wellsUnder } from './stairWells'
 import { isLevel, STOREY } from './venueFloor'
@@ -85,7 +85,8 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
   const rooms = heightGrid()
   for (const { slabs } of stack) slabs.each(rooms.set)
   const { shell: beside, yard } = yardOf(closed ? shellFaces(closed, floor) : [], rooms)
-  for (const { shape, material } of yard)
+  // The lower steps of the round stairs go through the wall of the rooms, with no floor under some of them.
+  for (const { shape, material } of round.length ? clearOfRound(yard) : yard)
     faces.put(isGlass(material) ? 'yard-glass' : 'yard', shape, material || 'plaster')
   const cleared = clearOfFlights(clearOfHalls(beside, own, floor), stack[start].slabs)
   const outside = round.length ? clearOfRound(cleared) : cleared
@@ -153,7 +154,7 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
       !!closed && (mask || small ? stack.every((storey) => !storey.slabs.has(x, z)) : !slabs.has(x, z))
     const seen = level > start ? 'below' : 'above'
     const top = wallTop(level)
-    const under = addFloor(faces, {
+    const under = addFloor(name === '1' ? withoutLedge(faces) : faces, {
       drawing,
       floor: name,
       dark,
@@ -294,6 +295,14 @@ const flightsOf = (drawings: Drawings) =>
 const vestibules = [
   { door: '04-260', floor: '2', at: [-16.452, -12.422], out: [0.97349, 0.22875], deep: 2.6, wide: 2.5, high: 2.6 },
 ] as const
+
+/** The same list, which leaves the ledge by room 07-239 out of the floor. */
+const withoutLedge = (faces: Collector): Collector => ({
+  ...faces,
+  put(part, corners, ...rest) {
+    for (const shape of part === 'floor' ? clearOfLedge(corners) : [corners]) faces.put(part, shape, ...rest)
+  },
+})
 
 /** A floor, two walls and a ceiling from the door to the hallway, where one would look down past the floor's edge. */
 function addVestibules(faces: Collector, floor: Storey) {

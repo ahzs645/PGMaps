@@ -8,6 +8,7 @@ import { ScreeningPanel } from './ScreeningPanel'
 import { SpeciesPanel } from './SpeciesPanel'
 import { TreeIsolationPanel, type TreePanelData } from './TreeIsolationPanel'
 import { WorkflowDownloads } from './WorkflowDownloads'
+import { RoofExports } from './buildings/RoofExports'
 import {
   ANALYSIS_MODES,
   type AnalysisMode,
@@ -44,6 +45,7 @@ export interface WorkflowPanelProps {
   model: BuildingModel | null
   meshVisible: boolean
   onMeshVisible: (visible: boolean) => void
+  onRoofPreview?: () => void
   onMode: (mode: AnalysisMode) => void
   onOptions: (options: Partial<WorkflowOptions>) => void
   onSelect: (id: string) => void
@@ -137,6 +139,7 @@ export function WorkflowPanel(props: WorkflowPanelProps) {
           onPoints={props.onForestPoints}
         />
       )}
+      {data && options.mode === 'models' && <RoofExports key={data.models.cityjson_sha256} props={props} />}
       <ScreeningPanel props={props} choose={choose} />
       {data && options.mode !== 'trees' && <WorkflowDownloads mode={options.mode} />}
     </div>

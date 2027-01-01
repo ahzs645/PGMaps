@@ -12,7 +12,7 @@
     "05-180": { "seen": "yes", "leaves": 2, "wide": 0.98 },
     "05-185": { "seen": "no", "leaves": 2, "wide": 0.98 },
     "06-201": { "seen": "partly", "leaves": 2, "wide": 0.9 },
-    "06-215": { "seen": "yes", "leaves": 2, "wide": 0.9 },
+    "06-215": { "seen": "yes", "leaves": 2, "wide": 0.9, "shift": 0.5, "over": 1.05, "frame": "white-trim" },
     "06-388": { "seen": "yes", "leaves": 2, "wide": 0.9, "over": 0.7 },
     "07-100": { "seen": "yes", "leaves": 2, "wide": 0.98, "over": 0.7 },
     "07-201": { "seen": "yes", "leaves": 6, "wide": 0.84, "meets": 2.4 },

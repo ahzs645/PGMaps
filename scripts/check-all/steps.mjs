@@ -57,6 +57,25 @@ export const WASM = [
     ],
     run: '(cd crates/heic-decode && cargo test --release --locked) && npm run wasm:heic -- --check',
   },
+  {
+    name: 'LiDAR occlusion wasm',
+    paths: ['crates/lidar-occlusion/'],
+    run: '(cd crates/lidar-occlusion && cargo test --locked --all-features) && npm run wasm:occlusion -- --check && node crates/lidar-occlusion/tests/wasm.mjs',
+  },
+  {
+    name: 'LiDAR LAZ decoder wasm',
+    paths: ['scripts/lidar/laz-batch/', 'src/lib/lidar/laz_batch.wasm'],
+    run: 'node scripts/lidar/laz-batch/build.mjs --check',
+  },
+  {
+    name: 'LiDAR canopy heights wasm',
+    paths: [
+      'scripts/lidar/height-bench/walk.rs',
+      'scripts/lidar/height-bench/build.mjs',
+      'src/lib/lidar/canopy_height.wasm',
+    ],
+    run: 'node scripts/lidar/height-bench/build.mjs --check',
+  },
 ]
 
 export function stepsFor(changedFiles) {

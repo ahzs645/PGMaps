@@ -1,10 +1,13 @@
-"""Build a verified, optional COPC for the PGMaps point-cloud importer."""
+"""Build verified, indexed point clouds with PDAL or the Rust copc_converter."""
 
 import argparse
 from contextlib import ExitStack
+from decimal import Decimal
 import hashlib
 import json
+from math import ceil, floor
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -15,13 +18,37 @@ import numpy as np
 from prepare_full_tile import atomic_json
 
 
+def writer_arguments(parser):
+    parser.add_argument(
+        "--copc-writer",
+        choices=("pdal", "rust"),
+        default="pdal",
+        help="Use PDAL (default) or the optional Rust copc_converter CLI",
+    )
+    parser.add_argument("--pdal", default="pdal", help="Path to the PDAL executable")
+    parser.add_argument(
+        "--copc-converter", default="copc_converter", help="Path to the Rust executable"
+    )
+
+
+def require_writer(copc_writer, pdal, copc_converter):
+    if copc_writer == "rust":
+        if not shutil.which(copc_converter):
+            raise RuntimeError("Install the Rust copc_converter or pass --copc-converter")
+    elif copc_writer == "pdal":
+        if not shutil.which(pdal):
+            raise RuntimeError("COPC export requires PDAL with writers.copc")
+    else:
+        raise ValueError("Unknown COPC writer")
+
+
 def sha(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def stage(source, work, bounds, block_size):
-    # PDAL reorders points. Number all input records before any selection.
+    # Both writers reorder points. Number every input row before any selection.
     with laspy.open(source) as reader:
         h = reader.header.copy()
         if h.point_format.id not in (6, 7, 8) or h.parse_crs() is None:
@@ -29,6 +56,21 @@ def stage(source, work, bounds, block_size):
         if h.point_count >= 2**32 or "original_row" in h.point_format.dimension_names:
             raise ValueError("Cannot add an unambiguous uint32 original_row")
         h.add_extra_dim(laspy.ExtraBytesParams(name="original_row", type=np.uint32))
+        if bounds is not None:
+            # ScaledArrayView rounds comparison limits to the nearest LAS step.
+            # Use half-open integer limits, reversing comparisons if the axis
+            # runs backwards. Decimal keeps exact survey edges on their step.
+            def limits(lower, upper, axis):
+                origin = Decimal(str(h.offsets[axis]))
+                scale = Decimal(str(h.scales[axis]))
+                lo = (Decimal(str(lower)) - origin) / scale
+                hi = (Decimal(str(upper)) - origin) / scale
+                if scale < 0:
+                    return floor(hi) + 1, floor(lo) + 1
+                return ceil(lo), ceil(hi)
+
+            west, east = limits(bounds[0], bounds[2], 0)
+            south, north = limits(bounds[1], bounds[3], 1)
         offset = 0
         writers = {}
         if (
@@ -46,12 +88,11 @@ def stage(source, work, bounds, block_size):
                 rows = np.arange(len(block), dtype=np.uint32) + offset
                 offset += len(block)
                 if bounds is not None:
-                    west, south, east, north = bounds
                     mask = (
-                        (block.x >= west)
-                        & (block.x < east)
-                        & (block.y >= south)
-                        & (block.y < north)
+                        (block.X >= west)
+                        & (block.X < east)
+                        & (block.Y >= south)
+                        & (block.Y < north)
                     )
                     block = block[mask]
                     rows = rows[mask]
@@ -96,6 +137,7 @@ def stage(source, work, bounds, block_size):
 
 
 def verify(reference, result, cropped):
+    classes = np.zeros(256, dtype=np.int64)
     with laspy.mmap(reference) as original, laspy.open(result) as reader:
         h = reader.header
         if (
@@ -111,6 +153,7 @@ def verify(reference, result, cropped):
         seen = np.zeros(h.point_count, dtype=bool)
         index = np.array(original.original_row) if cropped else None
         for block in reader.chunk_iterator(250_000):
+            classes += np.bincount(np.asarray(block.classification), minlength=256)
             rows = block.array["original_row"]
             pos = np.searchsorted(index, rows) if index is not None else rows
             if (
@@ -137,7 +180,18 @@ def verify(reference, result, cropped):
         sample = reader.query(laspy.copc.Bounds(xy - 1, xy + 1))
         if row not in sample.original_row:
             raise ValueError("COPC spatial query missed the reference row")
-    return h
+    return h, {str(i): int(n) for i, n in enumerate(classes) if n}
+
+
+def block_name(folder, x, y):
+    # The folder stays local. Its name becomes part of a relative URL only
+    # when it passes the viewer's copcBlockPath rules and fits a filename.
+    suffix = f"-{x}-{y}.copc.laz"
+    if re.search(r"^[\s\ufeff]|[\\/%:?#\x00-\x1f\x7f]", folder) or len(
+        (folder + suffix).encode("utf-8")
+    ) > 255:
+        folder = "block"
+    return folder + suffix
 
 
 def build(
@@ -146,6 +200,8 @@ def build(
     *,
     bounds=None,
     pdal="pdal",
+    copc_writer="pdal",
+    copc_converter="copc_converter",
     expected=None,
     scratch=None,
     block_size=None,
@@ -162,8 +218,7 @@ def build(
         or bounds[1] >= bounds[3]
     ):
         raise ValueError("Expected finite west, south, east, north in source CRS")
-    if not shutil.which(pdal):
-        raise RuntimeError("COPC export requires PDAL with writers.copc")
+    require_writer(copc_writer, pdal, copc_converter)
     if dest.exists() or (not block_size and dest.with_suffix(".json").exists()):
         raise FileExistsError(dest)
     digest = sha(source)
@@ -183,10 +238,19 @@ def build(
                 extent = bounds
             else:
                 x, y = cell
-                name = f"{dest.name}-{x}-{y}.copc.laz"
+                name = block_name(dest.name, x, y)
                 extent = [x, y, x + block_size, y + block_size]
             result = folder / name
-            meta = convert(pdal, reference, result, extent, source, digest, count)
+            if copc_writer == "rust":
+                # Keep the temporary octree alongside the uncompressed staging file.
+                subprocess.run(
+                    [copc_converter, str(reference), str(result), "--threads", "4",
+                     "--memory-limit", "2G", "--temp-dir", str(reference.parent)],
+                    check=True,
+                )
+            else:
+                write_pdal(pdal, reference, result)
+            meta = describe(reference, result, extent, source, digest, count, copc_writer)
             files.append(meta)
             atomic_json(result.with_suffix(".json"), meta)
             reference.unlink()
@@ -208,7 +272,7 @@ def build(
         return manifest
 
 
-def convert(pdal, reference, result, bounds, source, digest, count):
+def write_pdal(pdal, reference, result):
     pipeline = [
         dict(type="readers.las", filename=str(reference)),
         dict(
@@ -226,7 +290,14 @@ def convert(pdal, reference, result, bounds, source, digest, count):
         text=True,
         check=True,
     )
-    h = verify(reference, result, bounds is not None)
+
+
+def describe(reference, result, bounds, source, digest, count, writer):
+    h, classes = verify(reference, result, bounds is not None)
+    crs = h.parse_crs()
+    components = crs.sub_crs_list if crs.is_compound else [crs]
+    horizontal = next((c for c in components if c.is_projected or c.is_geographic), None)
+    vertical = next((c for c in components if c.is_vertical), None)
     meta = dict(
         schema_version=1,
         source=source.name,
@@ -236,7 +307,11 @@ def convert(pdal, reference, result, bounds, source, digest, count):
         sha256=sha(result),
         bytes=result.stat().st_size,
         points=h.point_count,
-        crs=h.parse_crs().to_wkt(),
+        writer=writer,
+        crs=crs.to_wkt(),
+        horizontal_epsg=horizontal.to_epsg() if horizontal else None,
+        vertical_epsg=vertical.to_epsg() if vertical else None,
+        classification_counts=classes,
         minimum=h.mins.tolist(),
         maximum=h.maxs.tolist(),
         selection_xy=bounds,
@@ -282,7 +357,7 @@ if __name__ == "__main__":
         type=int,
         help="Write a directory of COPCs on this source-coordinate grid",
     )
-    p.add_argument("--pdal", default="pdal")
+    writer_arguments(p)
     p.add_argument("--scratch", type=Path)
     p.add_argument("--expected", help="Expected source SHA-256")
     info = build(**vars(p.parse_args()))

@@ -57,12 +57,15 @@ Development unregisters service workers so cached production resources cannot in
 | Project index                                                  | Network first with `no-store`, canonical offline fallback | Additions and removals must be visible whenever the Projects UI loads.                        |
 | Revisioned project packages                                    | Cache first                                               | The index changes the package URL whenever file contents change.                              |
 | `manifest.json`, `index.json`, `catalog.json`, `metadata.json` | Network first with revalidation                           | These are mutable pointers to snapshots.                                                      |
+| Published LiDAR ground products under `/data/lidar-analysis/`   | Network first with revalidation                           | The map needs the current classes, distances, legend and checksums on the first visit.        |
 | External renderers under `/engines/`                           | Network first with revalidation                           | Engine builds keep their file names; the page and engine must load the same build.            |
 | Engine files asked for with `?v=` and a content hash           | Cache first; a new version replaces the one before        | The engine's build names them by their contents, so a changed file has a new address.         |
 | Everything under Vite's `/assets/`                             | Cache first                                               | Vite filenames are content hashed, whatever the extension.                                    |
 | Other local static and data files, GeoTIFFs included           | Stale while revalidate                                    | Existing map data renders quickly and refreshes in the background.                            |
 | Terrain and basemap tiles from the listed hosts                | Kept copy while fresh, then network, then the kept copy   | A map already looked at draws with no network. See **Third-party tiles**.                     |
 | A request with a `Range` header                                | Left to the browser                                       | A partial response cannot be stored, and a stored whole file must not answer a range.         |
+
+For each published LiDAR survey, the worker revalidates `summary.json`, `checksums.json`, `support.png`, `confidence.png`, `ground-support-distance.tif`, `ground-confidence.tif` and `dtm-1m.tif` when requested. An old summary can hide the terrain confidence layer. An old grid can fail the current checksum. Offline, each request can use its last complete copy. Range requests still go directly to the browser. This rule covers only these named survey products and leaves imported files and external point clouds alone.
 
 The hashed-asset rule matches the folder, not a list of extensions. An earlier rule matched only `.js` and `.css`, which left out MapLibre's worker (`maplibre-gl-worker-*.mjs`), the WebAssembly files and the fonts: offline, every map waited on "Loading map data" for ever.
 

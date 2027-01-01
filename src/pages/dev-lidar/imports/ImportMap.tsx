@@ -7,6 +7,7 @@ import 'maplibre-gl-lidar/style.css'
 import type { Basemap } from '../basemaps'
 import { useLidarTerrain3dOn } from '../lidarFrame'
 import { rasterPreview, rasterValue } from './raster'
+import { GROUND_CLASSES } from '@/lib/lidar/groundClasses'
 import { featureName } from './vector'
 import { hideNativeLoadSection } from './las'
 import { loadPointSource, POINT_BUDGET } from './pointSource'
@@ -16,6 +17,10 @@ import { DEFAULT_LOCALE } from '@/lib/format'
 import { carryWithMap } from '@/lib/mapHtml/carried'
 import { controlCanvas, controlClouds, importedGrid } from '../carried'
 import { Notification } from '@/components/ui/notification'
+import { MapFillLayer } from '@/components/ui/map-layers'
+import { orderControlStreaming } from '../pointStreamingOrder'
+import type { RegionView } from '../state/web/regional'
+import type { SurveyReview } from '../survey'
 const EMPTY = { type: 'FeatureCollection' as const, features: [] }
 const colour = (value: string) => {
   let hash = 0
@@ -24,6 +29,11 @@ const colour = (value: string) => {
 }
 interface Props {
   session: ImportSession
+  region: RegionView | null
+  fitRegion: number
+  onBlock: (id: string) => void
+  onBlockReady: () => void
+  onRegionVisible: (visible: boolean) => void
   basemap: Basemap
   fit: number
   selected: string
@@ -31,7 +41,8 @@ interface Props {
   view3d: boolean
   onPick: (layer: string, index: number) => void
   onSample: (text: string) => void
-  onPointStatus: (text: string) => void
+  onPointStatus: (text: string, failed?: boolean) => void
+  onPointSurvey?: (id: string, survey: SurveyReview) => void
   /** The ground the map shows from above, after each move. Pitch does not change it. */
   onView?: (view: MapView) => void
 }
@@ -134,9 +145,13 @@ export function ImportMap(props: Props) {
         const l = latest.current.session.layers.find((l) => l.id === latest.current.selected)
         if (l?.kind === 'raster' && l.visible) {
           const value = rasterValue(l, event.lngLat.lng, event.lngLat.lat)
-          latest.current.onSample(
-            l.name + ': ' + (value === null ? 'NoData / outside extent' : String(value)) + ' · native cell value',
-          )
+          const reading =
+            value === null
+              ? 'NoData / outside extent'
+              : l.lidarProduct === 'confidence'
+                ? GROUND_CLASSES[value - 1] + ' ground (' + value + ')'
+                : String(value)
+          latest.current.onSample(l.name + ': ' + reading + ' · native cell value')
         }
       }
     })
@@ -276,6 +291,12 @@ export function ImportMap(props: Props) {
     const bounds = unionBounds(latest.current.session.layers.filter((l) => l.visible).map((l) => l.bounds))
     if (bounds) m.fitBounds(bounds, { padding: 45, maxZoom: 20, duration: 0 })
   }, [ready, props.fit])
+  const extent = props.region?.region.extent
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m || !extent) return
+    m.fitBounds(extent, { padding: 48, maxZoom: 18, duration: 0 })
+  }, [ready, extent, props.fitRegion])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -307,16 +328,32 @@ export function ImportMap(props: Props) {
     m.addControl(control, 'top-left')
     hideNativeLoadSection(m.getContainer())
     pointControl.current = control
+    // Reveal the map only on the first returns, so subsequent progress cannot close a reopened phone sheet.
+    const point = latest.current.session.point
+    let revealBlock = !!point?.regionalBlock
+    const reads = new AbortController()
+    control.on('statechange', () => orderControlStreaming(control))
     control.on('loaderror', (event) => {
-      if (active) latest.current.onPointStatus(errorText(event.error ?? 'Point-cloud load failed'))
+      if (!active || reads.signal.aborted) return
+      if (point?.kind === 'copc') {
+        // A failed hierarchy page or node leaves a partial cloud. Cancel the other reads
+        // and drop the incomplete point buffers before reporting the failure.
+        reads.abort()
+        control.stopStreaming()
+      }
+      latest.current.onPointStatus(errorText(event.error ?? 'Point-cloud load failed'), true)
     })
     // GeoLibre can clear its count between requests before the next queue appears.
     // Keep the previous count labelled as history, scoped to this source only.
     let lastCount = 0
     control.on('streamingprogress', () => {
       const progress = control.getStreamingProgress()
-      if (!active || !progress) return
+      if (!active || reads.signal.aborted || !progress) return
       if (progress.loadedPoints > 0) {
+        if (revealBlock) {
+          revealBlock = false
+          latest.current.onBlockReady()
+        }
         lastCount = progress.loadedPoints
         latest.current.onPointStatus(
           lastCount.toLocaleString(DEFAULT_LOCALE) + ' loaded points · streaming budget 750,000',
@@ -340,16 +377,19 @@ export function ImportMap(props: Props) {
         latest.current.onPointStatus('Picked point: ' + JSON.stringify(event.point).slice(0, 1800))
     })
     // Reload only when the point source identity changes, not on every session update.
-    const point = latest.current.session.point
     latest.current.onPointStatus(
       point
         ? 'Loading ' + point.name + '…'
         : 'Choose a point cloud or the BC sample stream. GeoLibre styling and cross-sections are in the map control.',
     )
     if (point)
-      loadPointSource(control, point)
+      loadPointSource(control, point, reads.signal, {
+        onSurvey: (survey) => {
+          if (active && !reads.signal.aborted) latest.current.onPointSurvey?.(point.id, survey)
+        },
+      })
         .then((info) => {
-          if (active) {
+          if (active && !reads.signal.aborted) {
             const fields = Object.keys(control.getPointCloudData(info.id)?.extraAttributes ?? {})
             latest.current.onPointStatus(
               info.name +
@@ -361,18 +401,35 @@ export function ImportMap(props: Props) {
           }
         })
         .catch((e) => {
-          if (active) latest.current.onPointStatus(errorText(e))
+          if (active && !reads.signal.aborted) latest.current.onPointStatus(errorText(e), true)
         })
     return () => {
       active = false
+      reads.abort()
       pointControl.current = null
       m.removeControl(control)
     }
   }, [ready, pointId])
   return (
-    <div className="relative h-full min-h-0" aria-label="Imported data map">
+    // GeoLibre positions its floating panel below this native control. Keep the toggle clear of the phone header.
+    <div
+      className="relative h-full min-h-0 [&_.maplibregl-ctrl-top-left]:top-[var(--map-mobile-toolbar-height,0px)] [&_.lidar-control-toggle]:size-11"
+      aria-label="Imported data map"
+    >
       <LidarMap
         basemap={props.basemap}
+        overlays={
+          props.region
+            ? [
+                {
+                  id: 'copc-index',
+                  label: 'Regional COPC blocks',
+                  checked: props.region.visible,
+                  onCheckedChange: props.onRegionVisible,
+                },
+              ]
+            : undefined
+        }
         onStyleReady={installLayers}
         center={[-122.812, 53.894]}
         zoom={13}
@@ -380,7 +437,25 @@ export function ImportMap(props: Props) {
         imageOverlays={() => pointCloudFrame(pointControl.current)}
         onMapCreate={createMap}
         onCreateError={(e) => setError(errorText(e))}
-      />
+      >
+        {props.region && (
+          <MapFillLayer
+            data={props.region.region.grid}
+            visible={props.region.visible}
+            selectedId={props.region.selected}
+            idProperty="id"
+            fillColor={['case', ['get', 'available'], '#078879', '#787c80']}
+            fillOpacity={0.14}
+            lineColor={['case', ['get', 'available'], '#006b62', '#616971']}
+            lineWidth={1.5}
+            lineOpacity={0.9}
+            selectionColor="#dc6817"
+            selectionWidth={3}
+            hoverFillOpacity={0.26}
+            onFeatureClick={props.onBlock}
+          />
+        )}
+      </LidarMap>
       {error && (
         <Notification
           id="lidar-import-map-error"

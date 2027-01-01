@@ -128,6 +128,21 @@ describe('tile CHM folder', () => {
   })
 })
 
+it('only discounts eligible LAZ files in the optimistic queue, keeping the full fallback and live work', () => {
+  const tiles = [0, 100].map((x) => ({ ...tile(x + '.laz', [x, 0, x + 100, 100]), points: 10000000 }))
+  const original = estimateTileRun(tiles, [0, 1], true, 1)
+  const mixed = estimateTileRun([{ ...tiles[0], batchLaz: true }, tiles[1]], [0, 1], true, 1)
+  expect(mixed.low).toBeCloseTo(10 * (0.35 + 0.7) + 6.7 * 1.5 + 10 * 2.3)
+  expect({ ...mixed, low: original.low }).toEqual(original)
+  const all = estimateTileRun(
+    tiles.map((t) => ({ ...t, batchLaz: true })),
+    [0, 1],
+    true,
+    2,
+  )
+  expect(all.low).toBeCloseTo(10 * 0.35 + 6.7 * 1.5)
+})
+
 it('estimates separate worker queues for shared edges and unfinished models', () => {
   const tiles = [0, 100, 200].map((x) => ({ ...tile(x + '.laz', [x, 0, x + 100, 100]), points: 10000000 }))
   expect(estimateTileRun(tiles, [0], false, 4)).toMatchObject({ low: 23, high: 60, lenders: 0 })

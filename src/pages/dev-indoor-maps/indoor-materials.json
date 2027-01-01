@@ -3,12 +3,12 @@
   "materials": {
     "polished-floor": {
       "name": "Polished concrete",
-      "light": "#d8d5ce",
-      "dark": "#5a5a57",
+      "light": "#b5ada2",
+      "dark": "#524e49",
       "pattern": "concrete",
       "size": [3, 3],
       "strength": 0.65,
-      "source": "Colour between the pale floor in photo 08 and the grey tiles in photo 03; used for every hallway."
+      "source": "Median of 35 campus photographs of the hallways of Building 07, December 2026, against the white walls in the same pictures; used for every hallway."
     },
     "sealed-floor": {
       "name": "Sealed concrete",
@@ -174,6 +174,27 @@
       "pattern": "plain",
       "source": "Not photographed. A usual finish for this use, with a hint of the colour that the simple drawing gives it."
     },
+    "red-brown-door": {
+      "name": "Red-brown wood door",
+      "light": "#94522d",
+      "dark": "#6d3c20",
+      "pattern": "plain",
+      "source": "Campus photographs of the doors of Floor 3 of Building 06, 31 December 2026."
+    },
+    "kick-steel": {
+      "name": "Steel plate at the foot of a door",
+      "light": "#8d8a84",
+      "dark": "#6a6863",
+      "pattern": "plain",
+      "source": "Campus photographs of the doors of Floor 3 of Building 06, 31 December 2026."
+    },
+    "tan-wall": {
+      "name": "Tan wall",
+      "light": "#cdbb9f",
+      "dark": "#7a6f5d",
+      "pattern": "plain",
+      "source": "Campus photographs of Floors 2 and 3 of Building 06, 31 December 2026."
+    },
     "door-metal": {
       "name": "Glazed metal door",
       "light": "#6f9099",
@@ -221,15 +242,6 @@
       "size": [5, 0.16],
       "strength": 0.7,
       "source": "Photos 08 and 14."
-    },
-    "hall-tile": {
-      "name": "Large grey tile",
-      "light": "#b3bbb8",
-      "dark": "#50585a",
-      "pattern": "panels",
-      "size": [1.2, 1.2],
-      "strength": 1.3,
-      "source": "Photo 03, floor. The size of a tile was not measured."
     },
     "hall-concrete": {
       "name": "Bare concrete",
@@ -320,6 +332,15 @@
       "size": [3.5, 3.5],
       "strength": 0.7,
       "source": "Photos 08 and 14."
+    },
+    "hall-slate": {
+      "name": "Grey-green slate tiles",
+      "light": "#8d8e89",
+      "dark": "#474c4a",
+      "pattern": "panels",
+      "size": [0.31, 0.31],
+      "strength": 1,
+      "source": "Campus photographs of the hallways of Building 07, December 2026, against the white walls in the same pictures."
     },
     "slate-band": {
       "name": "Dark slate",
@@ -491,13 +512,22 @@
       "strength": 0.5,
       "source": "Photographs of the east entrance of Building 07. Lighter than they show, so that names stay easy to read."
     },
+    "room-carpet": {
+      "name": "Dark patterned carpet tile",
+      "light": "#6a5f4e",
+      "dark": "#433b30",
+      "pattern": "stone",
+      "size": [0.5, 0.5],
+      "strength": 0.12,
+      "source": "Photographs of room 07-239 and its ramps, December 2026, against the white walls in the same pictures."
+    },
     "lounge-carpet": {
       "name": "Patterned brown carpet",
       "light": "#b8a48d",
       "dark": "#5f5144",
-      "pattern": "stone",
-      "size": [0.4, 0.25],
-      "strength": 0.18,
+      "pattern": "stucco",
+      "size": [0.22, 0.08],
+      "strength": 0.5,
       "source": "Photographs of room 07-217."
     },
     "corridor-carpet": {

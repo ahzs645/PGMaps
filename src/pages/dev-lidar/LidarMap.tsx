@@ -134,8 +134,8 @@ const LIDAR_IDENTIFY_OFF = 'The LiDAR tools keep the map’s clicks for their ow
 const NO_GALLERY: GalleryLayersEntry['state']['entries'] = []
 
 /**
- * What the LiDAR maps take from the gallery: tiles only. A prepared raster draws through the application's deck.gl, and
- * the LiDAR plugin brings a deck.gl of its own version, which refuses a second on the same page.
+ * What the LiDAR maps take from the gallery: tiles only. The LiDAR control and
+ * the 3D Tiles overlay share the application's deck.gl and luma.gl runtime.
  */
 export const lidarDrawsGalleryLayer = (layer: GalleryLayer) => layer.access.kind !== 'categorical-blocks'
 

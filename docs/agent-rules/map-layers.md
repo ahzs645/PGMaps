@@ -4,6 +4,10 @@
 
 ## Map layer loading
 
+- On the [drone forecast](../map-layer-loading.md#drone-forecast-31-december-2026),
+  keep the previous basemap or radar frame visible while the new tiles load.
+  Keying the radar component by time would discard the previous frame.
+
 - Land history keeps the saved images, selected polygon and clipped overlaps independent of the camera. Query records when the drawing is finished and cancel stale reads on replacement. Test with `scripts/map-loading/setups/sentinel.mjs` and the [Land history measurements](../map-layer-loading.md#land-history-31-december-2026).
 
 - The gallery's GeoJSON snapshots start at their display zoom. Keep the source
@@ -49,6 +53,7 @@
 
 - Keep tree mass dots and hybrid stock cells in the property runner's existing analysis. Style the existing comparison sources so a change of metric or camera never re-reads the forest model. Only detected crowns have point coordinates.
 
+- Keep LiDAR survey cells above all basemap fills. CARTO's early waterway label precedes the building fills and roads, which can hide ground interpolation under roofs. `installLidarAnchors` groups the labels first. Use nearest-neighbour sampling for confidence and check the 1 m grid on click. Keep the Buildings tiles on the shared deck.gl overlay and regional COPC on bounded reads. Test with [the survey and regional setups](../map-layer-loading.md#lidar-survey-layers).
 - Keep the local LiDAR inventory on the shared comparison map. Check movement with `scripts/map-loading/setups/hybrid-inventory.mjs` inside the survey bounds. A drag at the initial fit can take the entire example off screen.
 - Test the property path with `scripts/map-loading/setups/property-inventory.mjs`. Read the selected rasters and model on Run only. Camera changes and thematic switches reuse that result.
 
