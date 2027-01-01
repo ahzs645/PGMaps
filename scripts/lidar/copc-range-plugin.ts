@@ -45,16 +45,20 @@ export function copcRangePlugin(): Plugin {
         return (
           decoder +
           code
-            .replaceAll(wasm, 'pgmapsLazPerfUrl')
+            .split(wasm)
+            .join('pgmapsLazPerfUrl')
             // Each load owns its projection, even while a previous file is still decoding.
             .replace(
               full,
               '(options?.projection ? Object.assign(new PointCloudLoader(), { pgmapsProjection: options.projection }) : this._loader).load(source, onProgress)',
             )
             // Both the LAS 1.2/1.4 reader and its loaders.gl fallback need the same transformation.
-            .replaceAll(regular, 'if (this.pgmapsProjection || wkt) try {')
-            .replaceAll(projection, () => 'this.pgmapsProjection ?? ' + projection)
-            .replaceAll(vertical, () => 'if (wkt) ' + vertical)
+            .split(regular)
+            .join('if (this.pgmapsProjection || wkt) try {')
+            .split(projection)
+            .join('this.pgmapsProjection ?? ' + projection)
+            .split(vertical)
+            .join('if (wkt) ' + vertical)
             // Keep metre coordinates in double precision until the fallback subtracts its local origin.
             .replace(positions, positions.replace('fp64: false', 'fp64: !!this.pgmapsProjection'))
             .replace(
