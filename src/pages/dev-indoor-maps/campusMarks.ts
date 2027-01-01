@@ -29,8 +29,8 @@ export interface CampusMark {
   /** The back of it can be read too. */
   bothSides?: true
   /** What it looks like, so that the campus model can stand it there. It has to face a way too. */
-  shape?: SignShape
-  /** The words on a `slim` one, a line of it to a line. Without them it has plain lines. */
+  shape?: string
+  /** The words on one whose design has room for its own, a line of it to a line. Without them it has plain lines. */
   says?: string
   /** What flies from a flagpole outdoors. */
   flag?: Flag
@@ -236,54 +236,12 @@ export const waysToFace = winds.map((name, i) => ({ name, degrees: i * 45 }))
 /** The closest of them. */
 export const wayFaced = (degrees: number) => waysToFace[Math.round(degrees / 45) % 8]
 
-/** The signs and boards that the campus model can build (`signPieces.ts`), by what they look like. */
-export const signShapes = {
-  upright: 'Tall panel on a base',
-  slim: 'Tall narrow panel on a base',
-  entrance: 'Long entrance sign',
-  'map-board': 'Map in a frame',
-  board: 'Large board on a post',
-  small: 'Small sign on a post',
-  'on-post': 'Small sign on a lamp post',
-  plate: 'Plate on a fence or gate',
-  'wall-map': 'Map in a frame on a wall',
-  'wall-board': 'Pay parking board on a wall',
-  'wall-plaque': 'Bronze plaque on a wall',
-  'office-hung': 'Green office sign under a canopy',
-  'office-wall': 'Green office sign on a wall',
-  'rail-board': 'Green board on a deck’s railing',
-  pillar: 'Pillar with a plaque',
-  // Of the road. Those on a lamp post stand at its middle, so their own post is inside it.
-  stop: 'Stop sign',
-  'stop-plate': 'Stop sign with a small plate',
-  yield: 'Yield sign',
-  crossing: 'Pedestrian crossing',
-  charging: 'Blue electric vehicle charging sign over an arrow',
-  speed: 'Speed limit, 30 km/h',
-  'speed-board': 'Board that shows your speed',
-  arrow: 'Keep right',
-  'no-parking': 'No parking',
-  'no-parking-words': 'No parking over a notice',
-  reserved: 'Red parking sign',
-  accessible: 'Accessible parking',
-  words: 'White notice',
-  symbol: 'Small white sign with a symbol',
-  idling: 'No idling, yellow over blue',
-  'lot-plate': 'Green sign on a parking lot’s lamp post',
-  ways: 'Building directions on a lamp post',
-  directions: 'Green board on two posts',
-  'street-name': 'Street name',
-  // In the gardens and by the greenhouse.
-  welcome: 'White welcome board on two posts',
-  round: 'Round sign in a square frame',
-  society: 'Pale green panel between two posts',
-  donors: 'Brown board on two posts',
-  gabled: 'Gabled building sign',
-  stand: 'Dark slanted stand with a plaque',
-} as const
-export type SignShape = keyof typeof signShapes
-export const isSignShape = (value: unknown): value is SignShape =>
-  typeof value === 'string' && Object.keys(signShapes).includes(value)
+/**
+ * What a sign looks like: a design of `signs/sign-designs.json`, by its id. The dev server reads this file without that one, so
+ * here it only has to look like an id, and a test holds every mark's against the designs.
+ */
+export const isSignShape = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(value)
 
 /** What can fly from a flagpole (`flagPieces.ts`). One whose design is not known is plain cloth. */
 export const flags = {
@@ -432,8 +390,8 @@ export function markProblems(value: unknown): string[] {
     if (!outdoors || (isMarkKind(kind) && !markKinds[kind].front))
       problems.push('Only a sign or a board outdoors is shown in 3D.')
   }
-  if (says !== undefined && (!filled(says) || shape !== 'slim'))
-    problems.push('Only a tall narrow sign can say something.')
+  if (says !== undefined && (!filled(says) || shape === undefined))
+    problems.push('Only a sign that is shown in 3D can say something.')
   if (searchOnly !== undefined && searchOnly !== true) problems.push('Found by a search only can only be true.')
   if (flag !== undefined) {
     if (!isFlag(flag)) problems.push(`There is no flag "${String(flag)}".`)

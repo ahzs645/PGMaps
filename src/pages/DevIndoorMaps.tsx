@@ -71,6 +71,7 @@ import {
   Footprints,
   Images,
   PersonStanding,
+  Signpost,
   Library,
   Link2,
   LockKeyhole,
@@ -215,6 +216,7 @@ import {
 } from './dev-indoor-maps/campus'
 
 const InteriorExplorer = lazy(() => import('./dev-indoor-maps/InteriorExplorer'))
+const SignsPage = lazy(() => import('./dev-indoor-maps/SignsPage'))
 const BuildingPlans = lazy(() => import('./dev-indoor-maps/BuildingPlans'))
 const FloorReviewMap = lazy(() => import('./dev-indoor-maps/FloorReviewMap'))
 const loadCityMap = () => import('./dev-indoor-maps/CityMap')
@@ -258,6 +260,12 @@ function IndoorMaps() {
     return (
       <Suspense fallback={<p role="status">Opening the campus walk…</p>}>
         <WalkView />
+      </Suspense>
+    )
+  if (params.get('view') === 'signs')
+    return (
+      <Suspense fallback={<p role="status">Opening the signs…</p>}>
+        <SignsPage />
       </Suspense>
     )
   if (params.get('view') === 'photo')
@@ -2482,6 +2490,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         <Button size="sm" variant="outline" asChild>
           <Link to="?view=walk">
             <PersonStanding /> Walk around campus
+          </Link>
+        </Button>
+        <Button size="sm" variant="outline" asChild>
+          <Link to="?view=signs">
+            <Signpost /> Campus signs
           </Link>
         </Button>
         <Button size="sm" variant="outline" asChild>

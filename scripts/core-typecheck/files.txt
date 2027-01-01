@@ -829,6 +829,16 @@ src/pages/dev-indoor-maps/roomLabels.ts
 src/pages/dev-indoor-maps/stepCamera.ts
 src/pages/dev-indoor-maps/instructionLink.ts
 src/pages/dev-indoor-maps/indoorLevels.ts
+src/pages/dev-indoor-maps/signs/cutShape.ts
+src/pages/dev-indoor-maps/signs/ribbon.ts
+src/pages/dev-indoor-maps/signs/straight.ts
+src/pages/dev-indoor-maps/signs/signLetters.ts
+src/pages/dev-indoor-maps/signs/signArt.ts
+src/pages/dev-indoor-maps/signs/signEdit.ts
+src/pages/dev-indoor-maps/signs/signDraft.ts
+src/pages/dev-indoor-maps/signs/signSvg.ts
+src/pages/dev-indoor-maps/signs/signFaces.ts
+src/pages/dev-indoor-maps/signs/signFile.ts
 src/pages/dev-indoor-maps/guideStep.ts
 src/pages/dev-indoor-maps/routeHelp.ts
 src/pages/dev-indoor-maps/visitChange.ts

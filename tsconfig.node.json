@@ -3,6 +3,7 @@
     "composite": true,
     "skipLibCheck": true,
     "target": "ES2020",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true,
@@ -23,7 +24,10 @@
     "scripts/lidar/copc-range-plugin.ts",
     "scripts/app-site-association-plugin.ts",
     "scripts/indoor-directory-plugin.ts",
+    "scripts/edited-list-plugin.ts",
     "scripts/indoor-marks-plugin.ts",
+    "scripts/indoor-signs-plugin.ts",
+    "scripts/road-sign-art-plugin.ts",
     "scripts/indoor-paths-plugin.ts",
     "scripts/indoor-access-plugin.ts",
     "scripts/indoor-logos-plugin.ts",
@@ -32,6 +36,11 @@
     "scripts/library-plugin.ts",
     "scripts/local-review.ts",
     "src/pages/dev-indoor-maps/campusMarks.ts",
+    "src/pages/dev-indoor-maps/signs/signArt.ts",
+    "src/pages/dev-indoor-maps/signs/cutShape.ts",
+    "src/pages/dev-indoor-maps/signs/ribbon.ts",
+    "src/pages/dev-indoor-maps/signs/straight.ts",
+    "src/pages/dev-indoor-maps/signs/signLetters.ts",
     "src/pages/dev-indoor-maps/openHours.ts",
     "src/pages/dev-indoor-maps/pathEditsFile.ts",
     "src/pages/dev-indoor-maps/accessFiles.ts",
@@ -53,6 +62,7 @@
     "src/types/shpjs.d.ts",
     "src/maps/aqmap/lib/smokeLayers.ts",
     "src/lib/geo/pointInRing.ts",
+    "vendor/signforge/src/road/plain.ts",
     "src/lib/parseCsv.ts"
   ]
 }

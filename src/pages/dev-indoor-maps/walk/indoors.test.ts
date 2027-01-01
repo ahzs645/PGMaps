@@ -138,7 +138,7 @@ describe('a floor for someone who stands on it', () => {
       triangles += positions.length / 9
     }
     expect(triangles).toBeGreaterThan(200_000)
-    expect(triangles).toBeLessThan(580_000)
+    expect(triangles).toBeLessThan(590_000)
   })
 
   it('has a ceiling under Floor 2, with walls up to it', () => {

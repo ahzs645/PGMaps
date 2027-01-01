@@ -14,6 +14,7 @@ import type { Venue } from './mapFloors'
 import { beam, flat, type Point } from './hallFrames'
 import { PAUSE } from './pause'
 import type { Shell } from './shellFaces'
+import { signFaces, type SignPart } from './signs/signFaces'
 import { kindOf, split, turned, type Point as Spot, type SurfaceKind } from './shellSurfaces'
 
 type XY = [number, number]
@@ -70,6 +71,8 @@ export type OutsidePart = Common &
     | { shape: 'wall'; line: number[][]; from: number; to: number }
     /** Flat shapes, each corner along, across and up. */
     | { shape: 'face'; faces: number[][][] }
+    /** A design of `signs/`, which the Signs page edits. `paints` has a look and a material for each of its colours. */
+    | ({ shape: 'sign' } & SignPart<{ look: keyof typeof plainLooks; material: string }>)
     /** Panes on a wall, each from and to along the line, and up. `out` is how far they stand off it, 0.05 if not given. */
     | {
         shape: 'panes'
@@ -294,6 +297,13 @@ export function outsideFaces(part: OutsidePart, look: Look): OutsideFace[] {
             place: three.map((k) => whole.place[k]),
           })),
         )
+      }
+      break
+    case 'sign':
+      for (const { corners, paint } of signFaces(part, 1)) {
+        const [dt, du] = part.right
+        const long = Math.hypot(dt, du)
+        add([{ corners, place: corners.map(([t, u, h]) => [(t * dt + u * du) / long, h]) }], paint)
       }
       break
     case 'panes': {

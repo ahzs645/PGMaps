@@ -14,7 +14,7 @@ import type { FloorDetails } from '../roomAreas'
 import type { Point } from '../shellSurfaces'
 import { halls } from './halls'
 import { HEAD, addLeaf, doorIn, doorway } from './doorLeaves'
-import { outline, type Collector, type Spot } from './indoorFaces'
+import { type Collector, type Edge, neighbours, outline, SLIP, type Spot, welded } from './indoorFaces'
 import { addLiftFront, liftFronts } from './liftFronts'
 import { addLockers } from './lockerBanks'
 import { apart, byPlace, isGlass, parallel, windowsOf, without, type Face, type Window } from './indoorShell'
@@ -419,31 +419,49 @@ export function addFloor(
   const drawnWalls: DrawnWall[] = []
   const boards = skirtings(floor)
   if (own) addLevelWalls(faces, { sides, tops: walls, level: floor, top, shell, outdoors })
-  for (const [a, b] of own ? [] : outline(walls)) {
-    const run = Math.hypot(b[0] - a[0], b[2] - a[2])
-    if (run < 0.02) continue
+  const edges = own ? [] : welded(outline(walls))
+  /** What a wall is of, by the middle of one side. */
+  const materialAt = (x: number, z: number) =>
+    raised.find(({ hall, area }) => within(area, toHall(hall, x, z), 0.05))?.material ??
+    painted.find(({ hall, line }) => awayFrom(line, toHall(hall, x, z)) < PAINT)?.material ??
+    'plaster'
+  const nextTo = neighbours(edges)
+  const endOf = wallEnds(nextTo, windows, materialAt)
+  const stands = new Set(
+    edges.filter((edge) => {
+      const [a, b] = edge
+      if (longOf(edge) < 0.001) return false
+      const [x, z] = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]
+      if (walled(x, z)) return false
+      // Of a floor that is seen through a hall, no wall stands up in the room under that hall's roof.
+      if (mask && roofed([x, a[1] + 1, z])) return false
+      const [ox, oz] = outOf(edge)
+      const off = [0.25, 0.5].map((by) => [x + ox * by, z + oz * by])
+      if (off.every(([x, z]) => !under.has(x, z) && outdoors(x, z))) return false
+      return !sideOfTable(tables, x, z, [ox, oz])
+    }),
+  )
+  for (const edge of stands) {
+    if (isLeftOver(edge, stands, nextTo)) continue
+    const [a, b] = edge
     const [x, z] = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]
-    if (walled(x, z)) continue
-    // Of a floor that is seen through a hall, no wall stands up in the room under that hall's roof.
-    if (mask && roofed([x, a[1] + 1, z])) continue
-    // The way out of the wall, as all of the tops go round the same way.
-    const [ox, oz] = [(a[2] - b[2]) / run, (b[0] - a[0]) / run]
-    const off = [0.25, 0.5].map((by) => [x + ox * by, z + oz * by])
-    if (off.every(([x, z]) => !under.has(x, z) && outdoors(x, z))) continue
-    if (sideOfTable(tables, x, z, [ox, oz])) continue
+    const out = outOf(edge)
     // Between two levels, down to the lower one.
     let foot = a[1]
     for (const [dx, dz] of around) {
       const height = under.at(x + dx, z + dz)
       if (height < foot && height > a[1] - 1.6) foot = height
     }
-    const material =
-      raised.find(({ hall, area }) => within(area, toHall(hall, x, z), 0.05))?.material ??
-      painted.find(({ hall, line }) => awayFrom(line, toHall(hall, x, z)) < PAINT)?.material ??
-      'plaster'
+    const material = materialAt(x, z)
     drawnWalls.push({ a, b, material })
-    addSkirting(faces, boards, a, b, foot, [ox, oz], windows)
-    addWall(faces, a, b, foot, end, material, { windows, out: [ox, oz] })
+    addSkirting(faces, boards, a, b, foot, out, windows)
+    const openings = { windows, out }
+    const half: Spot = [x, a[1], z]
+    const halves = material === 'plaster' && longOf(edge) < THICK ? endOf(edge) : undefined
+    if (halves) {
+      addWall(faces, a, half, foot, end, halves[0], openings)
+      addWall(faces, half, b, foot, end, halves[1], openings)
+    } else addWall(faces, a, b, foot, end, material, openings)
   }
   for (const [a, b, low] of panes) addWall(faces, a, b, low, end, 'indoor-glass')
 
@@ -581,6 +599,51 @@ function besideDoor(walls: readonly DrawnWall[], a: Point2, b: Point2, side: num
   return near.sort((one, other) => other.off - one.off)[0] ?? NO_WALL
 }
 
+/** How thick a wall is at most, metres, and how close to the glass one ends. */
+const [THICK, BY_GLASS] = [0.35, 0.2]
+const longOf = ([a, b]: Edge) => Math.hypot(b[0] - a[0], b[2] - a[2])
+/** The way out of a wall, as all of the tops go round the same way. */
+const outOf = ([a, b]: Edge): Point2 => [(a[2] - b[2]) / longOf([a, b]), (b[0] - a[0]) / longOf([a, b])]
+/** A step in a wall is at most this deep, metres. */
+const STEP = 0.1
+/**
+ * A step between two walls that are not drawn, because the outside wall stands for them. Alone it is a thin strip from the
+ * floor to the ceiling in front of that wall and its windows.
+ */
+function isLeftOver(edge: Edge, stands: ReadonlySet<Edge>, nextTo: ReturnType<typeof neighbours>) {
+  let run = longOf(edge)
+  for (const way of [0, 1] as const) {
+    let next = nextTo(edge)[way]
+    while (next && stands.has(next) && run < THICK) {
+      run += longOf(next)
+      next = nextTo(next)[way]
+    }
+    if (!next || stands.has(next)) return false
+  }
+  return run < THICK
+}
+/**
+ * The colours of a wall's two sides, for the end of it beside a window. The end shows between the frame and the wall, where
+ * it is a strip of the other room's colour unless each half has the colour of its own side.
+ */
+function wallEnds(
+  nextTo: ReturnType<typeof neighbours>,
+  windows: Openings['windows'],
+  materialAt: (x: number, z: number) => string,
+) {
+  return ([a, b]: Edge): [string, string] | undefined => {
+    const [before, after] = nextTo([a, b])
+    if (!before || !after) return
+    const [x, z] = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]
+    const byGlass = [...windows([a, b])].some(({ way: [u, w], off, from, to }) =>
+      [from, to].some((at) => Math.hypot(at * u - off * w - x, at * w + off * u - z) < BY_GLASS),
+    )
+    if (!byGlass) return
+    const [one, other] = [before, after].map(([p, q]) => materialAt((p[0] + q[0]) / 2, (p[2] + q[2]) / 2))
+    return one === 'plaster' && other === 'plaster' ? undefined : [one, other]
+  }
+}
+
 interface Openings {
   windows: ReturnType<typeof byPlace<Window>>
   /** The way out of the wall on this side. */
@@ -630,16 +693,27 @@ function holesIn(a: Spot, b: Spot, run: number, low: number, high: number, windo
   const way = [(b[0] - a[0]) / run, (b[2] - a[2]) / run]
   const holes = [...windows([a, b])].flatMap((pane): Hole[] => {
     const deep = apart(pane, [a, b])
+    const same = Math.sign(pane.way[0] * way[0] + pane.way[1] * way[1])
     // The window has posts of its own.
     if (pane.loose && run < MULLION && Math.abs(deep) < ASIDE && (run < 0.05 || !parallel(pane.way, way, 0.985))) {
       const at = ((a[0] + b[0]) * pane.way[0] + (a[2] + b[2]) * pane.way[1]) / 2
       const inside = at > pane.from + 0.04 && at < pane.to - 0.04
+      // Its front has an underside over the glass like the wall beside it, and its flanks have none.
+      const by = parallel(pane.way, way, 0.7) ? deep * same : 0
       return inside
+        ? [{ from: 0, to: run, low: Math.max(low, pane.low), high: Math.min(high, pane.high), deep: by }]
+        : []
+    }
+    // A step in a wall that an outside window goes past.
+    if (!pane.loose && run < STEP && Math.abs(deep) < INSIDE && !parallel(pane.way, way, 0.7)) {
+      const at = ((a[0] + b[0]) * pane.way[0] + (a[2] + b[2]) * pane.way[1]) / 2
+      return at > pane.from + STEP && at < pane.to - STEP
         ? [{ from: 0, to: run, low: Math.max(low, pane.low), high: Math.min(high, pane.high), deep: 0 }]
         : []
     }
-    if (run < 0.05 || Math.abs(deep) > INSIDE || !parallel(pane.way, way, pane.loose ? 0.985 : undefined)) return []
-    const same = Math.sign(pane.way[0] * way[0] + pane.way[1] * way[1])
+    // A short wall is turned a little where it was made to meet the next one (`welded`).
+    const least = pane.loose ? 0.985 : Math.cos(0.032 + SLIP / run)
+    if (run < 0.05 || Math.abs(deep) > INSIDE || !parallel(pane.way, way, least)) return []
     const start = a[0] * pane.way[0] + a[2] * pane.way[1]
     const ends = [pane.from, pane.to].map((at) => (at - start) * same)
     const [from, to] = [Math.max(0, Math.min(...ends)), Math.min(run, Math.max(...ends))]

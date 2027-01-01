@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest'
 import raw from './campus-marks.json'
-import { readMarks, signShapes, type SignShape } from './campusMarks'
-import { hasLetters, written } from './signLetters'
+import { readMarks } from './campusMarks'
 import { signThing, stands, type StandingSign } from './signPieces'
+import { trianglesOf } from './signs/signArt'
+import { designOf, outdoorDesigns } from './signs/signDesigns'
+import { hasLetters, written } from './signs/signLetters'
 import type { Piece, Vector } from './solids'
 
 const signs = readMarks(raw).filter(stands)
@@ -19,8 +21,13 @@ const reach = (points: Vector[], axis: 0 | 1 | 2) => {
   return Math.max(...values) - Math.min(...values)
 }
 
+it('has a design for every sign on the map', () => {
+  const known = new Set(outdoorDesigns.map(({ id }) => id))
+  expect(signs.filter(({ shape }) => !known.has(shape)).map(({ id }) => id)).toEqual([])
+})
+
 it('builds every sign that is on the map, on the ground', () => {
-  expect(signs).toHaveLength(147)
+  expect(signs).toHaveLength(148)
   for (const mark of signs) {
     const points = drawn(mark)
     expect(points.length % 3, mark.id).toBe(0)
@@ -61,21 +68,27 @@ it('paints the back only where it can be read', () => {
   expect(backs({ bothSides: true }).length).toBeGreaterThan(0)
 })
 
+it('has another design behind where a sign names one', () => {
+  // The middle of what is painted black high up, on the east and west of the post.
+  const heads = (own: Partial<StandingSign>) => {
+    const east: number[] = []
+    const add: Piece = (x, north, up, colour) => {
+      if (north < -0.1 && up > 2.58 && up < 2.64 && Math.abs(x) < 0.2 && colour[0] < 60) east.push(x)
+    }
+    signThing(sign({ shape: 'crossing', bothSides: true, ...own })).draw(() => add, [0], 0)
+    return east.length ? east.reduce((a, b) => a + b) / east.length : undefined
+  }
+  expect(heads({})).toBeLessThan(0)
+  expect(heads({ shape: 'crossing-right' })).toBeGreaterThan(0)
+})
+
 it('goes on below ground that slopes', () => {
-  const hung: SignShape[] = [
-    'plate',
-    'on-post',
-    'wall-map',
-    'wall-board',
-    'wall-plaque',
-    'rail-board',
-    'office-hung',
-    'office-wall',
-  ]
-  for (const shape of Object.keys(signShapes) as SignShape[]) {
-    const low = Math.min(...drawn(sign({ shape }), 0.6).map((p) => p[2]))
-    if (hung.includes(shape)) expect(low, shape).toBeGreaterThan(0.3)
-    else expect(low, shape).toBeCloseTo(-0.6)
+  for (const { id, post, blocks, frame } of outdoorDesigns) {
+    const low = Math.min(...drawn(sign({ shape: id }), 0.6).map((p) => p[2]))
+    // A plate on a wall or a rail has nothing in the ground.
+    const hung = post === undefined && !frame && !blocks?.some((block) => block.low === undefined)
+    if (hung) expect(low, id).toBeGreaterThan(0.3)
+    else expect(low, id).toBeCloseTo(-0.6)
   }
 })
 
@@ -85,12 +98,40 @@ it('needs to know what a sign looks like and which way it faces', () => {
 })
 
 it('has every letter of the words on a sign', () => {
-  const said = signs.flatMap(({ says }) => says ?? [])
-  expect(said.length).toBeGreaterThan(1)
-  expect(said.filter((words) => !hasLetters(words))).toEqual([])
-  expect(hasLetters('AGORA & 2')).toBe(false)
-  expect(written('IL', 0.6).wide).toBeCloseTo((1.7 + 4) * 0.1)
-  // Every stroke is a strip of some length.
-  for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/-.')
-    for (const strip of written(letter, 0.6).strips) expect(strip.flat().every(Number.isFinite), letter).toBe(true)
+  const own = signs.filter(({ says }) => says)
+  expect(own.length).toBeGreaterThan(1)
+  for (const { id, says, shape } of own) {
+    expect(hasLetters(says!), id).toBe(true)
+    expect(
+      designOf(shape)?.items.some(({ type }) => type === 'said'),
+      id,
+    ).toBe(true)
+  }
+  expect(hasLetters('L’Agora & 2: 50 %')).toBe(true)
+  expect(hasLetters('ʔəkʷ')).toBe(false)
+  // Every letter stands on its line, and is cut without a gap however many hollows it has.
+  for (const letter of 'ABDOPQRabdegopq0689&%') {
+    const { patches, wide } = written(letter, 0.6)
+    const size = (ring: readonly number[][]) =>
+      Math.abs(
+        ring.reduce(
+          (sum, [x, y], i) => sum + x * ring[(i + 1) % ring.length][1] - y * ring[(i + 1) % ring.length][0],
+          0,
+        ),
+      ) / 2
+    const want = patches.reduce(
+      (sum, { outline, holes = [] }) => sum + size(outline) - holes.reduce((all, hole) => all + size(hole), 0),
+      0,
+    )
+    const cut = trianglesOf(patches)
+    let got = 0
+    for (let i = 0; i < cut.length; i += 3) got += size(cut.slice(i, i + 3))
+    expect(got, letter).toBeCloseTo(want, 5)
+    expect(wide, letter).toBeGreaterThan(0.3)
+    expect(
+      patches.some(({ holes }) => holes),
+      letter,
+    ).toBe(true)
+  }
+  expect(Math.max(...written('H', 0.6).patches[0].outline.map(([, up]) => up))).toBeCloseTo(0.6)
 })

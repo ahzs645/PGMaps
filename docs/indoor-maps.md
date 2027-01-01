@@ -1107,6 +1107,12 @@ stood between the viewer and the floor, and its room names showed through them. 
 that such a block touches. Real materials lower the blocks to the floor, so `dressFloor` carries those sides down with
 them (`feet`). Without that, one wall side in ten had holes.
 
+**Strips on a wall of the walk.** Four things made thin strips of another colour, and `addFloor` in `walk/indoorFloor.ts` has a rule
+for each. Two walls that the drawing has up to 2 cm apart meet in the middle (`welded`): a slit between them shows the back of
+the wall's other side. A step between two walls that are not drawn is not drawn either (`isLeftOver`). The end of a wall
+beside a window has on each half the colour of its own side (`wallEnds`). And an outside window also cuts a step of up to 10 cm
+that it goes past. A deeper step than 2 cm is the drawing's own, and the sun still shows it as a line.
+
 Three rules in the walk come from the same comparison. A wall ends under the steps of a lecture theatre and not between its seats. A
 wall goes up to the roof when the edge of a hall's floor lies on it. And `"paint": true` on a `face` in `indoor-halls.json` keeps a
 painted wall's colour up to the ceiling.
@@ -2068,11 +2074,12 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   Words that could not be read are plain lines. The splats are too coarse to measure a sign's face from, and
   nothing of them or of the photos is in the repo.
   `slim` is the tall narrow green panel on a foot of pebbled concrete that stands by a building or a road. Only this shape
-  can have `says`: its words, one line of the sign to a line. `signLetters.ts` draws them as strokes, and the two signs at
-  the way in from University Way use the same letters. A test fails if a sign needs a character that is not in its table.
+  can have `says`: its words, one line of the sign to a line. What is painted on each shape is a drawing that can be changed:
+  see [The signs](#the-signs).
 - **Road signs** are marks of the kind `road-sign`, 113 of them: 23 stop signs, 3 yield signs, 14 pedestrian crossing signs, 5 speed
   limits of 30 km/h, the board that shows a driver's speed, and the parking, notice and direction signs on lamp posts and
-  posts of their own. Their panels are the usual sizes (a stop sign is 60 cm) at the usual heights, not measured ones. One on a
+  posts of their own. Stop, yield, crossing, speed limit, keep right, no parking, charging and accessible parking are
+  the province's own drawings at their smallest size (a stop sign is 60 cm), from SignForge. They hang at the usual heights, not measured ones. One on a
   lamp post is `at` the middle of the lamp post, so its own post is inside it, and every panel is 10 cm out from the middle.
   The paint is drawn before the metal and the post, as the model is a little see-through and what is drawn later behind
   something is hidden.
@@ -4279,6 +4286,43 @@ free from the next half hour is shown as "Free within 30 minutes" and no room is
 
 `room-seats.json` has the seats of the student centre's rooms, from the NUSC booking form (May 2025).
 
+## The signs
+
+`/dev/indoor-maps?view=signs` shows every sign of the campus in one place: outdoors, on buildings and in the halls, each
+with where it stands and a button to stand in front of it. From that place a wall hides the cashier's sign and one of the exit signs. A click opens its drawing. Shapes, lines and words can be
+moved, pulled by their corners, recoloured, put in another order, added and removed, or the whole drawing can go out as an SVG file
+and come back from a drawing program. **Save to project** writes the file through the local dev server
+(`scripts/indoor-signs-plugin.ts`); on the public site **Download** gives the same file.
+
+`signs/sign-designs.json` (format `sign-designs`, one line to a shape) is the only home of what is painted on a sign. The
+map, the walk, the buildings and the halls all draw from it:
+
+- A mark outdoors has the design's id as its `shape`. `signPieces.ts` stands it up, with its `post`, `blocks` and `frame`.
+- A building's or a hall's part is `{ "shape": "sign", "design", "spot": [t, u, h], "right": [dt, du], "paints" }`. `right` is the
+  way its words run, and its length is the scale. Materials are for the whole building, so `paints` gives each colour one, and the closest is
+  taken for a colour it leaves out. The place is called `spot` because `at` on a part means that it is there more than once.
+- Metres: `x` to the right of the middle as its reader sees it, `y` up from the ground, or from the sign's own foot on a wall.
+  Later shapes lie over earlier ones. `plate` is a metal sheet of its own, with a bare back and a clamp on a post.
+- `back` is the id of the design on the other side, for a mark with `bothSides`. Without it both sides are the same.
+- `text` is real letters: Arimo and Tinos, whose outlines come from SignForge (`signs/signLetters.ts`). `most` is the widest it may be.
+  `said` is where the mark's own `says` goes. `print` is plain lines, for words that nobody could read. **Never make up words**: a
+  sign says only what a photo shows.
+
+**Road signs** come from [SignForge](https://github.com/ahzs645/signforge), a submodule in `vendor/signforge`. **Add a road sign** in the gallery, and **Another
+road sign** on a road sign's own page, open its catalogue of British Columbia's signs. `signs/roadSigns.ts` turns the one that is taken into shapes at its real
+size, and `from` keeps its number.
+
+- Only `state/roadSigns.ts` loads the catalogue, and only when somebody opens it: its index is 1 MB. Each picture then comes by itself, when it is shown.
+  SignForge has them in files of a whole section, up to 7 MB; `scripts/road-sign-art-plugin.ts` makes a file of each sign, in the build, the dev server and the
+  tests, and leaves out the old manuals. `signs/roadSignArt.test.ts` draws every sign of the catalogue that way: run it after taking a newer SignForge.
+- SignForge's code is MIT. The designs of the signs belong to the Province: see `vendor/signforge/NOTICE.md` before using them for anything else.
+- To take a newer one: `git -C vendor/signforge fetch && git -C vendor/signforge checkout <commit>`, then `npx vitest run src/pages/dev-indoor-maps/signs` and a look at
+  the picker. Designs that were taken before stay as they are. Changes to the catalogue itself belong in that repository.
+- R-004, the speed limit, has hollow digits there. Ours are those of the 30 km/h sign C-022.
+- **Crossing signs** come in two: the figure walks onto the road. PS-003-L (`crossing`) stands on the reader's left of the road and PS-003-R (`crossing-right`) on
+  the right. Two were read in photos, one of each, and both follow this; the other twelve follow the rule. A test holds all of them to it.
+- No parking, fire lane, yard waste and the drop-off sign are the university's own, with the province's symbols in them.
+
 ## Campus marks
 
 Small things worth finding that the drawing has no room for: emergency exits,
@@ -5635,6 +5679,7 @@ How the walk was compared with some 600 indoor photos in December 2026, and brou
 | A window or an opening between rooms                  | `room-windows.json`, then `wall_posts.py`                   |
 | A wall that is missing, extra or in the wrong place   | `scripts/indoor-maps/plan-fixes.json`, then `wall_posts.py` |
 | A piece of the closed building that hangs in a room   | `clears` on the hall, in `indoor-halls.json`                |
+| What a sign looks like, or its words                  | `?view=signs`, which writes `signs/sign-designs.json`       |
 
 **Changing the list by script.** The photo library keeps only one earlier copy a day, so save its records first. Send only the things that
 changed, each whole and with a new `changed`, as `{"things": […]}` to `/photo-library/<project>/records`. Then read them back, and
