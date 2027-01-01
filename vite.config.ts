@@ -94,9 +94,17 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  // Only imported dynamically from a worker; pre-bundle at startup so the first LAZ import does
-  // not hit a mid-session re-optimisation ("Failed to fetch dynamically imported module").
-  optimizeDeps: { include: ['whitebox-wasm', 'whitebox-wasm/tools', 'laz-perf'] },
+  // Pre-bundle worker dependencies so the first LAZ import or publication
+  // preview cannot trigger a reload and discard the user's local layers.
+  optimizeDeps: {
+    include: [
+      'whitebox-wasm',
+      'whitebox-wasm/tools',
+      'laz-perf',
+      'jsts/org/locationtech/jts/algorithm/InteriorPointLine.js',
+      'svg2pdf.js',
+    ],
+  },
   build: {
     rollupOptions: {
       output: {

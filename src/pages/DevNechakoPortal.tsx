@@ -270,6 +270,7 @@ export default function DevNechakoPortal() {
           </div>
         ) : (
           <PortalLayers
+            mapVisible={!panel || panel === 'map-export'}
             workspace={workspace}
             setWorkspace={setWorkspace}
             onBounds={setBounds}

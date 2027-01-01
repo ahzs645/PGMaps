@@ -15,12 +15,14 @@ export function ProjectExplorerMap({
   data,
   boundary,
   timelineMode,
+  pauseTimeline,
   onExitTimeline,
 }: {
   config: ProjectMapExplorerWorkspaceDef
   data: ResearchRecordsAdapterData
   boundary: AggregateBoundaryState
   timelineMode: boolean
+  pauseTimeline: boolean
   onExitTimeline: () => void
 }) {
   const { locationGeoJSON, selectedLocation, setSelectedLocationId } = data
@@ -117,7 +119,8 @@ export function ProjectExplorerMap({
           </div>
         </MapPopup>
       ) : null}
-      {timelineMode && timelineFeature?.type === 'timeline' ? (
+      {/* Stop playback while printing without resetting the adapter's active decade. */}
+      {timelineMode && !pauseTimeline && timelineFeature?.type === 'timeline' ? (
         <Timeline
           startDate={new Date(firstDecade, 0, 1)}
           endDate={new Date(lastDecade, 0, 1)}

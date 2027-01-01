@@ -1,3 +1,6 @@
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
+import { workspaceSources } from '@/features/publication/workspace'
+import { requiredString, useWebMCPTools } from '@/lib/webmcp'
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { useCallback, useMemo, useReducer, useRef, useState } from 'react'
 import type * as MapLibreGL from 'maplibre-gl'
@@ -12,6 +15,7 @@ import { DEFAULT_TABLE_PANE_HEIGHT, MapTableButton } from '@/components/map/MapF
 import {
   GEO_FILE_FORMATS,
   GeoFileImportError,
+  parseCsvText,
   parseGeoJsonText,
   readGeoFile,
   type ImportedCollection,
@@ -77,6 +81,14 @@ function DevData() {
     return ids
   }, [activeLayer, state.layers, tableLayer])
   const { getLayer, register } = useLayerData(state.layers, wantedIds)
+
+  const sources = useMemo(() => workspaceSources(state.layers, getLayer), [state.layers, getLayer])
+  const publication = usePublicationMaps(sources)
+  const printLayerId =
+    activeLayer?.id ??
+    tableLayer?.id ??
+    [...sources].reverse().find((s) => !s.hidden && layerById.get(s.id)?.source.kind === 'upload')?.id ??
+    (sources.find((s) => !s.hidden) ?? sources[0])?.id
 
   const selectedLayer = selected ? layerById.get(selected.layerId) : undefined
   const shownSelection = selected && selectedLayer?.visible ? selected : null
@@ -157,9 +169,34 @@ function DevData() {
       dispatch({ type: 'add', layer })
       const box = featuresBounds(imported.collection.features as DataFeature[])
       if (box) setFit((current) => ({ bounds: box, nonce: current.nonce + 1 }))
+      return layer.id
     },
     [register],
   )
+
+  useWebMCPTools([
+    {
+      name: 'add_observations_csv',
+      title: 'Add observation points from CSV',
+      description:
+        'Add user-provided CSV text to this tab as a local layer. Use lat/latitude and lon/lng/longitude columns in WGS 84. Invalid rows are counted and skipped. Never supply file paths or URLs.',
+      inputSchema: {
+        type: 'object',
+        properties: { name: { type: 'string', maxLength: 100 }, csv: { type: 'string', maxLength: 500000 } },
+        required: ['name', 'csv'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: true },
+      execute(input) {
+        const name = requiredString(input, 'name', 100)
+        const imported = { name, ...parseCsvText(requiredString(input, 'csv', 500000)) }
+        const layerId = addImported(name + '.csv', imported)
+        setLibraryOpen(false)
+        setImportError(null)
+        return { layerId, features: imported.collection.features.length, skipped: imported.skipped }
+      },
+    },
+  ])
 
   const handleFiles = useCallback(
     async (files: File[]) => {
@@ -230,6 +267,8 @@ function DevData() {
       onCloseLayer={() => setActiveLayerId(null)}
       onOpenTable={openTable}
       onZoomToLayer={zoomToLayer}
+      printReady={sources.some((s) => s.id === printLayerId)}
+      onPublication={sources.length ? (id) => publication.open(id ?? printLayerId) : undefined}
       onAddData={() => {
         setImportError(null)
         setLibraryOpen(true)
@@ -385,6 +424,7 @@ function DevData() {
         />
       )}
 
+      {publication.dialog}
       <AddDataDialog
         open={libraryOpen}
         onOpenChange={setLibraryOpen}

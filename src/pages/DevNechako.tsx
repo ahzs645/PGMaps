@@ -307,6 +307,7 @@ export default function DevNechako() {
         </div>
         <PortalLayers
           key={workspaceRevision + catalogueSource}
+          mapVisible={view === 'layers'}
           workspace={workspace}
           setWorkspace={setWorkspace}
           onBounds={setMapBounds}

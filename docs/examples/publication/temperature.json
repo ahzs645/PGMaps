@@ -1,0 +1,16 @@
+{
+  "schema": "pgmaps-publication-v1",
+  "options": {
+    "method": "idw",
+    "page": "comparison",
+    "field": "temperature",
+    "units": "°C",
+    "distance": 700,
+    "title": "Air temperature along a simulated river",
+    "credit": "Synthetic observations · PGMaps example",
+    "ramp": "heat",
+    "classes": 5,
+    "classification": "equal-interval",
+    "dpi": 300
+  }
+}

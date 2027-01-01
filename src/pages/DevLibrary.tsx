@@ -164,7 +164,7 @@ const devEntries: DevEntry[] = [
   {
     title: 'Data Table',
     description:
-      'Felt-style bottom data table — resizable pane, All/Visible filter, and a virtualized grid over City of PG layers.',
+      'Import CSV or GIS layers, explore City data, and export publication maps with charts and editable QGIS projects.',
     href: '/dev/data',
     icon: Table2,
     color: 'bg-amber-600',

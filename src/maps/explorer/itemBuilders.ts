@@ -122,6 +122,7 @@ export function buildMonitorItems(monitors: AirMonitor[]): ExplorerItem[] {
         id: `air:${monitor.id}`,
         datasetId: 'airMonitors' as const,
         geometryType: 'point' as const,
+        measures: { parameterCount },
         name: monitor.name,
         subtitle: `${monitor.network} | ${formatNullableText(monitor.city, 'Unknown city')}`,
         relevance,
@@ -187,6 +188,7 @@ export function buildRestaurantItems(
       return {
         id: `food:${restaurant.details_url}`,
         datasetId: 'restaurants' as const,
+        measures: { inspectionCount, violationCount },
         geometryType: 'point' as const,
         name: restaurant.name,
         subtitle: `${rating} hazard | ${restaurant.facility_type}`,
@@ -325,6 +327,7 @@ export function buildTrailItems(trails: Trail[]): ExplorerItem[] {
         datasetId: 'trails',
         geometryType: 'line',
         name: trail.name,
+        measures: { lengthMetres: trail.length ?? null },
         subtitle: `${formatNullableText(trail.userClass, 'Unknown class')} | ${formatNullableText(trail.parkName, 'No park')}`,
         relevance,
         relevanceBreakdown: [
@@ -369,6 +372,7 @@ export function buildParkItems(parks: Park[]): ExplorerItem[] {
       datasetId: 'parks',
       geometryType: 'polygon',
       name: park.name,
+      measures: { areaKm2: park.area == null ? null : areaKm2 },
       subtitle: `${formatNullableText(park.classification, 'Unclassified')} | ${formatNullableText(park.subType, 'No subtype')}`,
       relevance,
       relevanceBreakdown: [
@@ -430,6 +434,13 @@ export function buildCensusAreaItems(units: CensusUnit[], level: CensusAreaLevel
       geometryType: 'polygon',
       name: unit.name,
       subtitle: `${label} ${unit.id}`,
+      measures: {
+        populationDensity: unit.populationDensity,
+        population: unit.population,
+        households: unit.households,
+        dwellings: unit.dwellings,
+        areaKm2: unit.areaSqKm,
+      },
       relevance,
       relevanceBreakdown: [
         { label: 'Base', points: 22 },
@@ -474,6 +485,7 @@ export function buildCensusBlockItems(units: CensusUnit[]): ExplorerItem[] {
       geometryType: 'polygon',
       name: unit.name,
       subtitle: `DB ${unit.id}`,
+      measures: { population: unit.population, dwellings: unit.dwellings, areaKm2: unit.areaSqKm },
       relevance,
       relevanceBreakdown: [
         { label: 'Base', points: 20 },
@@ -510,6 +522,7 @@ export function buildTransitStopItems(transitStops: TransitStop[]): ExplorerItem
         datasetId: 'transitStops' as const,
         geometryType: 'point' as const,
         name: stop.name,
+        measures: { weekdayTrips: stop.weekdayTrips, serviceSpanHours: stop.serviceSpanHours },
         subtitle: stop.frequent ? 'Frequent service' : `${stop.weekdayTrips} weekday trips`,
         relevance,
         relevanceBreakdown: [
@@ -595,6 +608,7 @@ export function buildIcbcItems(features: GeoJSON.Feature<GeoJSON.Point, IcbcCras
         datasetId: 'icbcCrashes' as const,
         geometryType: 'point' as const,
         name: props.location || 'Crash location',
+        measures: { crashCount: props.crashCount },
         subtitle: `${crashCount.toLocaleString(DEFAULT_LOCALE)} crashes | ${props.datasetTitle}`,
         relevance,
         relevanceBreakdown: [
@@ -646,6 +660,7 @@ export function buildWildlifeItems(
         datasetId: 'wildlifeAccidents' as const,
         geometryType: 'point' as const,
         name: `${props.species || 'Wildlife'} (${props.year})`,
+        measures: { quantity: props.quantity },
         subtitle: `${formatNullableText(props.nearestTown, 'Unknown town')} | ${quantity} animal(s)`,
         relevance,
         relevanceBreakdown: [
@@ -690,6 +705,12 @@ export function buildBcAssessmentItems(properties: Property[]): ExplorerItem[] {
       datasetId: 'bcAssessment',
       geometryType: 'polygon',
       name: property.address || property.roll || 'Parcel',
+      measures: {
+        totalAssessed: property.totalAssessed,
+        land: property.totalLand,
+        building: property.totalBuilding,
+        yearBuilt: property.yearBuilt ?? null,
+      },
       subtitle: `${property.category} | $${(property.totalAssessed || 0).toLocaleString(DEFAULT_LOCALE)}`,
       relevance,
       relevanceBreakdown: [

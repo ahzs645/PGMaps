@@ -74,7 +74,7 @@ export function humanizeKey(key: string): string {
     globalid: 'Global ID',
   }
   const known = special[key.toLowerCase()]
-  if (known) return known
+  if (typeof known === 'string') return known
   const words = key
     .replace(/_TEXT$/i, '')
     .replace(/[_-]+/g, ' ')

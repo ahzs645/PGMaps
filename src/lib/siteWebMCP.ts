@@ -55,12 +55,52 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['air', 'health', 'pollution', 'pm2.5', 'monitors'],
   },
   {
+    id: 'publication-maps',
+    title: 'City data and publication maps',
+    path: '/dev/data',
+    stage: 'lab',
+    description:
+      'Import CSV points or spatial data, analyse filtered layers and prepare print figures or editable QGIS projects.',
+    tags: [
+      'qgis',
+      'publication',
+      'research figures',
+      'print',
+      'qgz',
+      'csv',
+      'observations',
+      'kde',
+      'hexagons',
+      'gi*',
+      'heatmap',
+      'choropleth',
+      'interpolation',
+    ],
+  },
+  {
     id: 'explorer',
     title: 'Multi-dataset explorer',
-    description: 'Browse point, line, and polygon datasets together and filter them by source or geometry.',
+    description: 'Filter point, line and polygon datasets and prepare publication maps from individual datasets.',
     path: '/explorer',
     stage: 'primary',
-    tags: ['datasets', 'search', 'layers', 'city', 'explorer'],
+    tags: ['datasets', 'search', 'layers', 'city', 'explorer', 'qgis', 'research figures'],
+  },
+  {
+    id: 'mmgis',
+    title: 'MMGIS mission workbench',
+    description: 'Prepare publication maps of mission layers with the current time, search and legend filters.',
+    path: '/dev/mmgis',
+    stage: 'lab',
+    tags: ['mission', 'field stations', 'time window', 'qgis', 'research figures'],
+  },
+  {
+    id: 'nechako-portal',
+    title: 'Nechako Watershed Portal',
+    description:
+      'Prepare publication maps from visible vector layers in the watershed portal. WMS and tiles use the PNG composer.',
+    path: '/dev/nechako/portal',
+    stage: 'lab',
+    tags: ['nechako', 'watershed', 'vectors', 'qgis', 'research figures'],
   },
   {
     id: 'census',
@@ -158,7 +198,10 @@ export function findMapExperiences(query = ''): MapExperience[] {
 function summary(experience: MapExperience, currentPath: string) {
   return {
     ...experience,
-    active: currentPath === experience.path || currentPath === experience.path.split('?')[0],
+    active:
+      currentPath === experience.path ||
+      currentPath === experience.path.split('?')[0] ||
+      currentPath.split('?')[0] === experience.path,
   }
 }
 
@@ -173,7 +216,7 @@ export function useSiteWebMCP() {
         name: 'list_map_experiences',
         title: 'List PGMaps experiences',
         description:
-          'Discover PGMaps workspaces beyond the project catalog, including food safety, air quality, census, index building, boundaries, Indigenous research, outdoors planning, and infrastructure.',
+          'Discover PGMaps workspaces beyond the project catalog. Search for QGIS to find publication maps in City data, Explorer, MMGIS and Nechako. Other topics include food safety, air quality, census, boundaries and infrastructure.',
         inputSchema: {
           type: 'object',
           properties: {

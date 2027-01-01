@@ -1,0 +1,14 @@
+{
+  "schema": "pgmaps-publication-v1",
+  "options": {
+    "method": "kde",
+    "page": "comparison",
+    "kernel": "quartic",
+    "distance": 700,
+    "title": "Sampling density along a simulated river",
+    "ramp": "heat",
+    "showPoints": false,
+    "credit": "Synthetic observations · PGMaps example",
+    "dpi": 300
+  }
+}

@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { Download } from 'lucide-react'
+import { Download, FileOutput } from 'lucide-react'
 import { AppSelect } from '@/components/ui/select'
 import {
   FilterChipGroup,
@@ -53,6 +53,7 @@ interface ExplorerSidebarProps {
   dateRange: { from: string; to: string }
   onDateRangeChange: (range: { from: string; to: string }) => void
   onExport: (format: 'csv' | 'geojson') => void
+  onPublication?: () => void
   showHeatmap: boolean
   onToggleHeatmap: () => void
 }
@@ -81,6 +82,7 @@ export function ExplorerSidebar({
   dateRange,
   onDateRangeChange,
   onExport,
+  onPublication,
   showHeatmap,
   onToggleHeatmap,
 }: ExplorerSidebarProps) {
@@ -215,6 +217,16 @@ export function ExplorerSidebar({
             {RELEVANCE_DESCRIPTION}
           </div>
           <div className="flex shrink-0 gap-1">
+            <button
+              type="button"
+              title="Publication map"
+              aria-label="Publication map"
+              className={cn(exportButtonClass, 'p-1.5 disabled:opacity-50')}
+              disabled={!onPublication}
+              onClick={onPublication}
+            >
+              <FileOutput className="size-3.5" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={() => onExport('csv')}

@@ -1,72 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { captureRuntimeErrors, executeTool, installWebMCPTestHost, toolNames } from './webmcp-helpers'
 
-async function installWebMCPTestHost(page: Page) {
-  await page.addInitScript(() => {
-    type TestTool = {
-      name: string
-      execute: (input: Record<string, unknown>, options: { signal: AbortSignal }) => Promise<unknown>
-    }
-    const tools = new Map<string, TestTool>()
-    Object.defineProperty(document, 'modelContext', {
-      configurable: true,
-      value: {
-        registerTool: async (tool: TestTool, options?: { signal?: AbortSignal }) => {
-          tools.set(tool.name, tool)
-          options?.signal?.addEventListener(
-            'abort',
-            () => {
-              if (tools.get(tool.name) === tool) tools.delete(tool.name)
-            },
-            { once: true },
-          )
-        },
-      },
-    })
-    Object.assign(window, {
-      __webMCPTest: {
-        names: () => [...tools.keys()].sort(),
-        execute: async (name: string, input: Record<string, unknown>) => {
-          const tool = tools.get(name)
-          if (!tool) throw new Error(`Tool ${name} is not registered`)
-          return tool.execute(input, { signal: new AbortController().signal })
-        },
-      },
-    })
-  })
-}
-
-function toolNames(page: Page) {
-  return page.evaluate(() =>
-    (
-      window as typeof window & {
-        __webMCPTest: { names: () => string[] }
-      }
-    ).__webMCPTest.names(),
-  )
-}
-
-function executeTool<T>(page: Page, name: string, input: Record<string, unknown>) {
-  return page.evaluate(
-    ({ name, input }) =>
-      (
-        window as typeof window & {
-          __webMCPTest: {
-            execute: (toolName: string, toolInput: Record<string, unknown>) => Promise<unknown>
-          }
-        }
-      ).__webMCPTest.execute(name, input) as Promise<T>,
-    { name, input },
-  )
-}
-
-function captureRuntimeErrors(page: Page) {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text())
-  })
-  return errors
-}
+// Production's service worker can answer data requests before page.route sees them.
+const fixtureTest = test.extend({ serviceWorkers: 'block' })
 
 test('WebMCP tools follow the page and update the visible map workspace', async ({ page }) => {
   test.setTimeout(60_000)
@@ -78,13 +14,18 @@ test('WebMCP tools follow the page and update the visible map workspace', async 
     .poll(() => toolNames(page))
     .toEqual(['find_map_projects', 'list_map_experiences', 'open_map_experience', 'open_map_project'])
 
-  const search = await executeTool<{
-    projects: Array<{ slug: string; title: string }>
-  }>(page, 'find_map_projects', { query: 'climate and health' })
-  expect(search.projects[0]).toMatchObject({
-    slug: 'echoscreen-climate-health',
-    title: 'EchoScreen Cumulative Impacts Study',
-  })
+  // The catalog tool registers before its asynchronous project index arrives.
+  await expect
+    .poll(async () => {
+      const search = await executeTool<{
+        projects: Array<{ slug: string; title: string }>
+      }>(page, 'find_map_projects', { query: 'climate and health' })
+      return search.projects[0]
+    })
+    .toMatchObject({
+      slug: 'echoscreen-climate-health',
+      title: 'EchoScreen Cumulative Impacts Study',
+    })
 
   await executeTool(page, 'open_map_project', { slug: 'echoscreen-climate-health' })
   await expect(page).toHaveURL(/\/projects\/echoscreen-climate-health$/)
@@ -117,7 +58,7 @@ test('WebMCP tools follow the page and update the visible map workspace', async 
   expect(runtimeErrors).toEqual([])
 })
 
-test('research tools filter shared data and open a mapped location', async ({ page }) => {
+fixtureTest('research tools filter shared data and open a mapped location', async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 390, height: 844 })
   const runtimeErrors = captureRuntimeErrors(page)
@@ -196,7 +137,9 @@ test('research tools filter shared data and open a mapped location', async ({ pa
       'filter_research_map',
       'get_research_map_context',
       'list_map_experiences',
+      'list_publication_layers',
       'open_map_experience',
+      'prepare_publication_map',
       'select_research_location',
     ])
 
@@ -225,7 +168,7 @@ test('research tools filter shared data and open a mapped location', async ({ pa
   expect(runtimeErrors).toEqual([])
 })
 
-test('site discovery opens food safety and its tools filter and select the visible data', async ({ page }) => {
+fixtureTest('site discovery opens food safety and its tools filter and select the visible data', async ({ page }) => {
   test.setTimeout(60_000)
   const runtimeErrors = captureRuntimeErrors(page)
   await installWebMCPTestHost(page)
@@ -336,13 +279,13 @@ test('site discovery opens food safety and its tools filter and select the visib
       'rank_food_options',
       'select_food_establishment',
     ])
-  await expect(page.getByText('2 of 2 on map')).toBeVisible()
+  await expect(page.getByText('2 establishments', { exact: true })).toBeVisible()
 
   const initial = await executeTool<{
-    dataset: { establishments: number; filteredEstablishments: number }
+    dataset: { establishments: number; filteredEstablishments: number; mappedEstablishments: number }
     crossDataset: { propertyCrimeIncidentsLoaded: number }
   }>(page, 'get_food_safety_context', {})
-  expect(initial.dataset).toMatchObject({ establishments: 2, filteredEstablishments: 2 })
+  expect(initial.dataset).toMatchObject({ establishments: 2, filteredEstablishments: 2, mappedEstablishments: 2 })
   await expect
     .poll(async () => {
       const context = await executeTool<{
@@ -362,7 +305,7 @@ test('site discovery opens food safety and its tools filter and select the visib
     visualizationMode: 'violations',
     timelineMonths: 0,
   })
-  await expect(page.getByPlaceholder('Search restaurants...')).toHaveValue('River')
+  await expect(page.getByRole('textbox', { name: 'Search establishments', exact: true })).toHaveValue('River')
 
   const filtered = await executeTool<{
     dataset: { filteredEstablishments: number }

@@ -17,6 +17,7 @@ export function WorkspacePanel({
   status,
   onExportLayer,
   onExportMap,
+  onPublication,
 }: {
   mission: Mission
   change: (m: Mission | ((m: Mission) => Mission)) => void
@@ -26,6 +27,7 @@ export function WorkspacePanel({
   status: string
   onExportLayer: (format: 'csv' | 'geojson') => void
   onExportMap: () => void
+  onPublication?: () => void
 }) {
   const file = useRef<HTMLInputElement>(null),
     [bookmark, setBookmark] = useState(''),
@@ -129,6 +131,9 @@ export function WorkspacePanel({
             onClick={() => onExportLayer('geojson')}
           >
             Export layer GeoJSON
+          </Button>
+          <Button size="sm" variant="outline" disabled={!onPublication} onClick={onPublication}>
+            Publication map
           </Button>
           <Button size="sm" variant="outline" onClick={onExportMap}>
             Export map image

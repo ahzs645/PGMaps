@@ -1,0 +1,12 @@
+{
+  "schema": "pgmaps-publication-v1",
+  "options": {
+    "design": "clusters",
+    "field": "temperature",
+    "units": "°C",
+    "distance": 840,
+    "title": "Local clustering along the simulated river",
+    "credit": "Synthetic observations · PGMaps example",
+    "dpi": 300
+  }
+}

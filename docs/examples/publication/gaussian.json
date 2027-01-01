@@ -1,0 +1,11 @@
+{
+  "schema": "pgmaps-publication-v1",
+  "options": {
+    "design": "density",
+    "kernel": "gaussian",
+    "distance": 350,
+    "title": "Sampling density along a simulated river",
+    "credit": "Synthetic observations · PGMaps example",
+    "dpi": 300
+  }
+}

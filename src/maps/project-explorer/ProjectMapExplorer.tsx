@@ -1,11 +1,13 @@
 import { RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { Button } from '@/components/ui/button'
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectPackages'
 import { useResearchExplorerWebMCP } from '@/lib/projectWebMCP'
 
+import { researchPublicationSources } from './adapters/researchPublication'
 import { useResearchRecordsAdapter } from './adapters/useResearchRecordsAdapter'
 import { ProjectExplorerMap } from './ProjectExplorerMap'
 import { ProjectExplorerSidebar } from './ProjectExplorerSidebar'
@@ -24,6 +26,14 @@ export function ProjectMapExplorer({
 }) {
   const [timelineMode, setTimelineMode] = useState(false)
   const data = useResearchRecordsAdapter(config, timelineMode)
+  const { locationGeoJSON, filteredLocations, selectedDecade } = data
+  const sources = useMemo(
+    () => researchPublicationSources(title, locationGeoJSON, filteredLocations, selectedDecade),
+    [title, locationGeoJSON, filteredLocations, selectedDecade],
+  )
+  const { open, close, dialog } = usePublicationMaps(sources)
+  // WebMCP can change filters behind the dialog. Invalidate the old decade and link credit with its data.
+  useEffect(() => close(), [sources, close])
   const boundary = useAggregateBoundary(config.features.find((feature) => feature.type === 'aggregate-boundary'))
   useResearchExplorerWebMCP({ title, data })
 
@@ -64,6 +74,7 @@ export function ProjectMapExplorer({
           title={title}
           onBack={onBack}
           backLabel={backLabel}
+          onPublication={sources.length ? () => open() : undefined}
           config={config}
           data={data}
           boundary={boundary}
@@ -87,11 +98,13 @@ export function ProjectMapExplorer({
       }
       showMobilePeek
     >
+      {dialog}
       <ProjectExplorerMap
         config={config}
         data={data}
         boundary={boundary}
         timelineMode={timelineMode}
+        pauseTimeline={!!dialog}
         onExitTimeline={() => {
           data.setSelectedLocationId(null)
           setTimelineMode(false)

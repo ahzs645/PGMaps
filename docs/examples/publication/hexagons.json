@@ -1,0 +1,15 @@
+{
+  "schema": "pgmaps-publication-v1",
+  "options": {
+    "method": "hex",
+    "field": "temperature",
+    "units": "°C",
+    "distance": 400,
+    "ramp": "heat",
+    "page": "comparison",
+    "title": "Mean air temperature by occupied hexagon",
+    "showPoints": false,
+    "credit": "Synthetic observations · PGMaps example",
+    "dpi": 300
+  }
+}

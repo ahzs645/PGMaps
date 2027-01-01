@@ -107,6 +107,8 @@ export function WorkbenchMapEvents({
       map.setTerrain({ source: id, exaggeration: 1 })
     } else if (map.getTerrain()?.source === id) map.setTerrain(null)
     return () => {
+      // The parent map can already have dropped its style during route navigation.
+      if (!map.getStyle()) return
       if (map.getTerrain()?.source === id) map.setTerrain(null)
       if (map.getSource(id)) map.removeSource(id)
     }

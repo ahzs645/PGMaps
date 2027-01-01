@@ -2,6 +2,10 @@
 
 PGMaps is the frontend map app. Data scraper tooling and scraper-related source documentation live in the `bcdatamapper` submodule:
 
+## Publication maps and research figures
+
+Open **Publication map** in City data, MMGIS, Explorer, the Nechako portal or supported story and research projects to turn filtered features into a print layout, a vector PDF or a portable QGIS project. The [publication guide](docs/publication-maps.md) covers the ten paper styles, analysis choices, templates, WebMCP tools and local commands. Try the [river example](docs/examples/publication/temperature.json) or [redraw published figures](docs/examples/publication/studies/README.md).
+
 ## Agent-native maps with WebMCP
 
 The project catalog and its interactive workspaces expose page-scoped

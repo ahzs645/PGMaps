@@ -1,7 +1,10 @@
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
+import { portalPublicationSources } from './data/publication'
 import { NativeSelect } from '@/components/ui/form-field'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { Button } from '@/components/ui/button'
+import { DialogShell } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadBlob } from '@/lib/download'
 import { errorText, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
@@ -9,15 +12,43 @@ import { composeMapImage, type ComposedMapImage } from './data/composeMapImage'
 import { DEFAULT_MAP_IMAGE_OPTIONS, MAP_IMAGE_SIZES, type MapImageOptions } from './data/mapImage'
 import type { Workspace } from './data/workspace'
 
-export function PortalMapExport({
-  map,
-  workspace,
-  mapWarning = '',
-}: {
+interface MapProps {
   map: RefObject<MapLibreMap | null>
   workspace: Workspace
   mapWarning?: string
-}) {
+}
+
+/** The visible workspace owns one set of publication tools, even with the PNG composer closed. */
+export function PortalMapExport({ open, onClose, ...props }: MapProps & { open: boolean; onClose: () => void }) {
+  const { vectors } = props.workspace
+  const sources = useMemo(() => portalPublicationSources(vectors), [vectors])
+  const { open: openPublication, close: closePublication, dialog } = usePublicationMaps(sources)
+  useEffect(() => {
+    window.addEventListener(PORTAL_CONNECTION_EVENT, closePublication)
+    return () => window.removeEventListener(PORTAL_CONNECTION_EVENT, closePublication)
+  }, [closePublication])
+  return (
+    <>
+      <DialogShell
+        title="Export Map"
+        subtitle="Compose and download the current map as a PNG image."
+        open={open}
+        onClose={onClose}
+        size="xl"
+      >
+        {open && <MapImageComposer {...props} onPublication={sources.length ? () => openPublication() : undefined} />}
+      </DialogShell>
+      {dialog}
+    </>
+  )
+}
+
+function MapImageComposer({
+  map,
+  workspace,
+  mapWarning = '',
+  onPublication,
+}: MapProps & { onPublication?: () => void }) {
   const [options, setOptions] = useState<MapImageOptions>(DEFAULT_MAP_IMAGE_OPTIONS)
   const [customSize, setCustomSize] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -71,6 +102,17 @@ export function PortalMapExport({
   const inputClass = 'mt-1 block w-full rounded border bg-background p-2 text-base'
   return (
     <div className="space-y-4" data-nechako-map-export>
+      {onPublication && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border p-3">
+          <Button variant="outline" disabled={busy} onClick={onPublication}>
+            Publication map
+          </Button>
+          <span className="min-w-44 flex-1 text-xs text-muted-foreground">
+            Analyse visible vector layers and export print figures or editable QGIS projects. WMS and tiles stay in the
+            PNG composer.
+          </span>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">
         Compose a PNG from the current map view with a title, north arrow, scale bar, legend and source credits. The
         complete visible extent keeps its proportions; unused space appears as a margin.

@@ -3,11 +3,19 @@ import { createPortal } from 'react-dom'
 import { Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
 import { downloadProjectPackage, type ProjectPackage } from '@/lib/projectPackages'
+import type { storyPublicationSources } from './storyPublication'
+
+interface Props {
+  project: ProjectPackage
+  publication: ReturnType<typeof storyPublicationSources>
+}
 
 /** Use the same slot beside search as other maps' dataset information. */
-export function StorySourceInfo({ project }: { project: ProjectPackage }) {
+export function StorySourceInfo({ project, publication }: Props) {
   const [open, setOpen] = useState(false)
+  const { open: openPublication, dialog } = usePublicationMaps(publication.sources)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => {
     const findSlot = () => {
@@ -23,8 +31,8 @@ export function StorySourceInfo({ project }: { project: ProjectPackage }) {
     observer.observe(document.body, { childList: true, subtree: true })
     return () => observer.disconnect()
   }, [])
-  if (!slot) return null
-  return createPortal(
+  if (!slot) return dialog
+  const info = createPortal(
     <PanelDialog
       open={open}
       onOpenChange={setOpen}
@@ -52,12 +60,39 @@ export function StorySourceInfo({ project }: { project: ProjectPackage }) {
         },
       }}
       footer={
-        <Button variant="outline" className="w-full sm:w-auto" onClick={() => downloadProjectPackage(project)}>
-          Download story JSON
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={() => downloadProjectPackage(project)}>
+            Download story JSON
+          </Button>
+          {publication.sources.length > 0 && (
+            <Button
+              onClick={() => {
+                setOpen(false)
+                openPublication()
+              }}
+            >
+              Publication map
+            </Button>
+          )}
+        </div>
       }
     >
       <div className="space-y-4">
+        {(publication.sources.length > 0 || publication.issues.length > 0) && (
+          <div className="space-y-1 text-sm">
+            {publication.sources.length > 0 && (
+              <p>
+                Print visible GeoJSON layers at their full extent or open them in QGIS. Story filters apply. The basemap
+                and tile layers are excluded.
+              </p>
+            )}
+            {publication.issues.map((issue, i) => (
+              <p key={i} className="text-xs text-muted-foreground">
+                {issue}
+              </p>
+            ))}
+          </div>
+        )}
         <p className="text-sm leading-6 text-muted-foreground">{project.sourceNote}</p>
         {project.details?.map((detail, index) => (
           <p key={index} className="text-sm leading-6 text-muted-foreground">
@@ -78,5 +113,11 @@ export function StorySourceInfo({ project }: { project: ProjectPackage }) {
       </div>
     </PanelDialog>,
     slot,
+  )
+  return (
+    <>
+      {info}
+      {dialog}
+    </>
   )
 }

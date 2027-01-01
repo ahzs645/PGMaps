@@ -1,4 +1,8 @@
-import { useState } from 'react'
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
+import type { PublicationSource } from '@/features/publication/model'
+import { inferAttributes } from '@/lib/featureAttributes'
+import { simpleStyle } from '@/lib/layerStyle'
+import { useMemo, useState } from 'react'
 import { HeatmapMashupLayer } from '@/components/HeatmapMashupLayer'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -57,6 +61,25 @@ export default function ExplorerSection() {
     geometrySet,
   )
   const handleExport = useExplorerExport(filteredItems)
+  const sources = useMemo<PublicationSource[]>(() => {
+    const collections = [...pointCollections, ...lineCollections, ...polygonCollections]
+    return legendDatasets.map((dataset) => {
+      const features = collections.find((c) => c.datasetId === dataset.id)!.data.features
+      return {
+        id: dataset.id,
+        name: dataset.label,
+        credit: dataset.source,
+        geometry: dataset.geometryType === 'polygon' ? 'fill' : dataset.geometryType,
+        features,
+        style: simpleStyle(dataset.color),
+        attributes: inferAttributes(features, [
+          { key: 'populationDensity', label: 'People / km²' },
+          { key: 'areaKm2', label: 'Area (km²)' },
+        ]).filter((field) => !['itemId', 'datasetId', 'relevance'].includes(field.key)),
+      }
+    })
+  }, [pointCollections, lineCollections, polygonCollections, legendDatasets])
+  const publication = usePublicationMaps(sources)
 
   const showLegend = showHeatmap || (activeDatasetIds.length > 0 && geometryFilters.length > 0)
 
@@ -95,11 +118,21 @@ export default function ExplorerSection() {
           dateRange={dateRange}
           onDateRangeChange={setDateRange}
           onExport={handleExport}
+          onPublication={
+            sources.length
+              ? () =>
+                  publication.open(
+                    selectedItem?.datasetId ??
+                      (showHeatmap ? sources.find((s) => s.geometry === 'point')?.id : undefined),
+                  )
+              : undefined
+          }
           showHeatmap={showHeatmap}
           onToggleHeatmap={() => setShowHeatmap((current) => !current)}
         />
       }
     >
+      {publication.dialog}
       <div className="relative h-full">
         <ExplorerMap
           pointCollections={showHeatmap ? [] : pointCollections}
