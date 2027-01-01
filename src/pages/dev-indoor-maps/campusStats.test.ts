@@ -135,15 +135,24 @@ describe('walking statistics', () => {
     expect(compared).toBeGreaterThan(500)
   })
 
-  it.each(profiles)('gives the same closest place for a room as for its point on the map: %s', (profile) => {
-    const field = stats.field('washroom', profile)
-    for (const from of [...sample, ...stats.rooms.filter((r) => !inMain(r))]) {
-      const row = field.find((r) => r.room === from)
-      if (!row) continue
-      const [nearest] = stats.nearest(from, 'washroom', profile, 1) ?? []
-      expect(nearest?.metres, from.number).toBe(row.metres)
-      expect([nearest?.floors, nearest?.lifts]).toEqual([row.floors, row.lifts])
-      if (nearest) expect(nearest.seconds).toBeCloseTo(row.seconds!, 6)
+  it.each(profiles)('gives the same first two choices for a room as for its point on the map: %s', (profile) => {
+    for (const kind of ['washroom', 'exit'] as const) {
+      const field = stats.field(kind, profile)
+      for (const from of [...sample, ...stats.rooms.filter((r) => !inMain(r))]) {
+        const row = field.find((r) => r.room === from)
+        if (!row) continue
+        const [nearest, next] = stats.nearest(from, kind, profile, 2) ?? []
+        expect(nearest?.place, from.number).toBe(row.nearest)
+        expect(nearest?.metres, from.number).toBe(row.metres)
+        expect([nearest?.floors, nearest?.lifts]).toEqual([row.floors, row.lifts])
+        if (nearest) expect(nearest.seconds).toBeCloseTo(row.seconds!, 6)
+        expect(row.next?.place, from.number).toBe(next?.place)
+        if (next) {
+          expect(row.next?.place).not.toBe(row.nearest)
+          expect(row.next?.seconds).toBeCloseTo(next.seconds, 6)
+          expect([row.next?.metres, row.next?.floors, row.next?.lifts]).toEqual([next.metres, next.floors, next.lifts])
+        }
+      }
     }
   })
 
@@ -241,6 +250,14 @@ describe('walking statistics', () => {
 })
 
 describe('the closest place', () => {
+  it('ranks a shorter walk that rides a lift second when it takes longer', () => {
+    const row = stats.field('exit', 'walk').find((r) => r.room.number === '10-2022')!
+    expect([row.nearest?.number, row.next?.place.number]).toEqual(['08-267', '10-1314'])
+    expect([row.lifts, row.next?.lifts]).toEqual([0, 1])
+    expect(row.next?.metres).toBeLessThan(row.metres!)
+    expect(row.next?.seconds).toBeGreaterThan(row.seconds!)
+  })
+
   it('is the quickest to reach, with its distance beside it', () => {
     // A lift to another floor is a shorter walk from 04-155 than the washrooms on its own floor.
     const found = stats.nearest(room('04-155'), 'washroom', 'walk', 99)!
@@ -265,6 +282,9 @@ describe('the closest place', () => {
   })
 
   it('takes an unconfirmed lift only where nothing else is reached, and says so', () => {
+    const options = stats.field('exit', 'walk').find((r) => r.room.number === '06-305')!
+    expect(options.nearest?.number).toBe('06-388')
+    expect(options.next).toBeUndefined()
     for (const number of ['06-305', '06-306', '06-307', '06-342', '06-344']) {
       const [exit] = stats.nearest(room(number), 'exit', 'walk')!
       expect([exit.place.number, exit.lifts, exit.unconfirmedLift, exit.needsLift]).toEqual([
@@ -295,6 +315,8 @@ describe('the closest place', () => {
     expect(doubted.nearest(room('06-305'), 'exit', 'walk')![0].unconfirmedLift).toBe(true)
     const row = doubted.field('exit', 'walk').find((r) => r.room.number === '06-305')!
     expect([row.metres, row.unconfirmedLift, row.needsLift]).toEqual([exit.metres, true, true])
+    const next = doubted.nearest(row.room, 'exit', 'walk')![1]
+    expect(row.next).toMatchObject({ place: next.place, metres: next.metres, unconfirmedLift: true })
   })
 
   it('counts lifts apart from the floors they pass, and says which ways out need one', () => {

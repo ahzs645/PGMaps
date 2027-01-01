@@ -27,13 +27,14 @@ import {
   type FigureTarget,
   type StatScope,
 } from './dev-indoor-maps/campusStatsLink'
-import type { CampusStats, GroupStat, StatProfile } from './dev-indoor-maps/campusStatsTypes'
+import { statTargets, type CampusStats, type GroupStat, type StatProfile } from './dev-indoor-maps/campusStatsTypes'
 import {
   aTarget,
   cautions,
   climbText,
   distanceClasses,
   exitNote,
+  figureTime,
   liftNote,
   metresText,
   paceNote,
@@ -44,21 +45,20 @@ import {
   roomNumber,
   sportNote,
   spreadOf,
-  timeText,
-  walkKind,
   type DistanceClasses,
   type Reached,
   type Spread,
 } from './dev-indoor-maps/campusStatsView'
 import { storeyName, venueNames, venueOf, type Storey } from './dev-indoor-maps/mapFloors'
+import { CampusFigures } from './dev-indoor-maps/figures/CampusFigures'
 import { INDOOR_PATH } from './dev-indoor-maps/path'
 import { campusStatsAtom } from './dev-indoor-maps/state/stats'
 import { useDark } from './dev-indoor-maps/useDark'
 import { WalkSummary } from './dev-indoor-maps/WalkSummary'
 
 const measures = [
-  { value: 'washroom', label: 'Washroom', icon: Toilet },
-  { value: 'exit', label: 'Way out', icon: DoorOpen },
+  { value: 'washroom', label: statTargets.washroom, icon: Toilet },
+  { value: 'exit', label: statTargets.exit, icon: DoorOpen },
 ] as const
 const routes = [
   { value: 'walk', label: profileName.walk },
@@ -78,7 +78,15 @@ export default function DevIndoorStats() {
           eyebrowIcon={Building2}
           eyebrowClassName="text-muted-foreground"
           title="Walking distances"
-          description="How far each room is from the closest washroom and way out. Choose a bar or a row to open it on the map."
+          description="Compare mapped walks to washrooms and ways out. Open a room on the map to see its route."
+          info={
+            <span className="block space-y-2">
+              <span className="block">Right-click or press and hold a chart to save the figure or its data.</span>
+              <span className="block">{paceNote}</span>
+              <span className="block">{liftNote}</span>
+              <span className="block">{exitNote}</span>
+            </span>
+          }
         />
         <Figures />
       </div>
@@ -99,9 +107,11 @@ function Figures() {
   }
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <SegmentedControl
           label="Walk to"
+          className="max-[360px]:[&_svg]:hidden max-[360px]:[&_button]:px-1.5"
+          size="sm"
           options={measures}
           fullWidth={false}
           variant="solid"
@@ -110,6 +120,7 @@ function Figures() {
         />
         <SegmentedControl
           label="Route"
+          size="sm"
           options={routes}
           fullWidth={false}
           value={profile}
@@ -130,11 +141,17 @@ function Figures() {
           stats={stats}
           target={target}
           profile={profile}
+          figure={params.get('figure')}
+          onFigure={(value) => set('figure', value)}
           within={params.get('within') ?? ''}
           onWithin={(value) => set('within', value)}
         />
       )}
       <div className="max-w-3xl space-y-1 text-xs leading-5 text-muted-foreground">
+        <p>
+          Storage and plant rooms are excluded. Most rooms without a mapped walk are in controlled sections. Percentiles
+          use rooms with a route and are calculated separately for distance and time.
+        </p>
         <p>{paceNote}</p>
         <p>{liftNote}</p>
         <p>{exitNote}</p>
@@ -143,13 +160,10 @@ function Figures() {
   )
 }
 
-function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="min-w-0 space-y-3 rounded-lg border bg-card p-4 text-card-foreground">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {action}
-      </div>
+      <h2 className="text-sm font-semibold">{title}</h2>
       {children}
     </section>
   )
@@ -159,12 +173,16 @@ function Measured({
   stats,
   target,
   profile,
+  figure,
+  onFigure,
   within,
   onWithin,
 }: {
   stats: CampusStats
   target: FigureTarget
   profile: StatProfile
+  figure: string | null
+  onFigure: (value?: string) => void
   within: string
   onWithin: (value?: string) => void
 }) {
@@ -183,46 +201,52 @@ function Measured({
   }, [spread, classes])
   if (!bars) return <EmptyHint>No room has a walk to {aTarget[target]}.</EmptyHint>
   const total = spread.rooms.length + spread.missed
-  const kind = walkKind(profile)
   const needLift = spread.rooms.filter((r) => r.needsLift).length
   return (
     <>
       <StatGroup
-        aria-label={`${kind} to ${aTarget[target]}`}
-        columns={3}
+        aria-label={`${statTargets[target]} · ${profileName[profile]}`}
         variant="tiles"
         items={[
-          { label: 'Half within', value: metresText(spread.median), note: timeText(spread.medianSeconds) },
-          { label: '9 in 10 within', value: metresText(spread.p90), note: timeText(spread.p90Seconds) },
+          { label: 'Median', value: metresText(spread.median), note: figureTime(spread.medianSeconds) },
+          {
+            label: '90th percentile',
+            wrapLabel: true,
+            value: metresText(spread.p90),
+            note: figureTime(spread.p90Seconds),
+          },
           {
             label: 'Furthest',
             value: metresText(spread.rooms[0].metres),
-            note: timeText(spread.rooms[0].seconds),
+            note: figureTime(spread.rooms[0].seconds),
           },
         ]}
       />
-      {spread.missed > 0 && (
-        <p className="text-sm text-muted-foreground">
-          The figures cover {spread.rooms.length.toLocaleString('en-CA')} of {total.toLocaleString('en-CA')} rooms. The
-          other {spread.missed} have no {kind} on the public network, most because they are in controlled sections.
-          Storage and plant rooms are left out.
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted-foreground">
+        <p className="min-w-0 flex-1 basis-64">
+          <strong className="text-foreground">
+            {spread.rooms.length.toLocaleString('en-CA')} of {total.toLocaleString('en-CA')} rooms
+          </strong>{' '}
+          have a public route to {aTarget[target]}
+          {profile === 'nosteps' && ' without using stairs'}.
+          {needLift > 0 && <> For {needLift.toLocaleString('en-CA')}, reaching the closest door requires a lift.</>}
         </p>
-      )}
-      {needLift > 0 && (
-        <p className="text-sm text-muted-foreground">
-          On the public network, {needLift.toLocaleString('en-CA')} of these rooms have no way out without a lift.
-        </p>
-      )}
-      <Card
-        title={`Rooms by walk to ${aTarget[target]}`}
-        action={
-          <Button asChild size="sm" variant="outline">
-            <Link to={statsMapUrl({ profile, colour: target })}>
-              <MapPin /> Colour the rooms on the map
-            </Link>
-          </Button>
-        }
-      >
+        <Button asChild size="sm" variant="outline">
+          <Link to={statsMapUrl({ profile, colour: target })}>
+            <MapPin /> Colour the rooms on the map
+          </Link>
+        </Button>
+      </div>
+      <CampusFigures
+        stats={stats}
+        target={target}
+        profile={profile}
+        spread={spread}
+        classes={classes}
+        figure={figure}
+        onFigure={onFigure}
+      />
+      <Card title={`Rooms by walk to ${aTarget[target]}`}>
         <ValueHistogram
           histogram={bars}
           plot={GraphKitHistogramPlot}
@@ -231,7 +255,7 @@ function Measured({
           unit="rooms"
           formatValue={(v) => Math.round(v) + ' m'}
           barColor={(bin) => classes.colour(bin.from)}
-          markers={[{ value: spread.median, label: 'Half within' }]}
+          markers={[{ value: spread.median, label: 'Median' }]}
         />
       </Card>
       <div className="grid items-start gap-4 lg:grid-cols-2">
