@@ -71,6 +71,20 @@ Reading and writing GIS files is package-owned too: `@pgmaps/geo-toolkit/vector-
 gdal3.js, and `src/pages/dev-avast/gdal.ts` gives it PG Maps' copy. `/bc-albers` converts between WGS84 and
 EPSG:3005; `src/lib/geo/bcAlbers.ts` re-exports it.
 
+### Urban planning and terrain
+
+[Urban studio](urban-studio.md) combines shared toolkit capabilities with Prince George data.
+
+| Public import | Shared work | PGMaps responsibilities |
+| --- | --- | --- |
+| `/calculations` | Drawing measurements, polygon intersections, common-latitude area, nearest features and field matching | File limits, topology policy and source validation. Interact and Urban studio use the same map sketch controls. |
+| `/planning` | Local geometry, cached footprint clipping, sections, sightlines, scenario changes, in-site statistics, floor allocation, recorded-year cohorts, street allocation, solar paths and shadow sweeps | Intersection engine, data sources, street templates, worker limits, wall-clock defaults, daily exposure sampling, saved study boundaries, pinned streets and reporting. The studio uses the toolkit’s viewshed calculations for local time and solar position. |
+| `/grids` | Terrain sampling, coverage, derivatives, contours, water threshold, elevation profiles, terrain position, static depression storage, D8 routing and catchments | Raster and LiDAR readers, interpolation, previews and datum notes. Landform and forestry road design share terrain colours and the flow calculations in `/analysis/flow`. |
+| `/map` | Interactive flat and extruded footprints, native labels, pointer handling, shared sources and layer order | Building colours, zoom, feature selection, light and dark map styles, local attribution and available data |
+| `/projects` and `/export` | Immutable history, validated project files, collection inspection, CSV, KML, DXF and OBJ serialization and physical print sheets | The studio schema, local storage key, meshes and provenance |
+
+The host also shares one street graph with Flatten, municipal sources with existing PGMaps pages, GTFS parsing and destination categories with Score Builder, and terrain readers with forestry and road design. These host data paths stay outside the toolkit.
+
 ## Independent consumer
 
 The toolkit repository's `examples/toolkit-consumer` is a separate Vite application using package exports
@@ -91,6 +105,10 @@ The [standalone Middle-earth study](../standalone/middle-earth/README.md)
 applies all four to a larger map
 with locally prepared artwork. Its data and browser comparisons stay outside
 the deployed app.
+
+Its `/planning` route edits a synthetic proposal on a parcel. Browser checks
+verify 2D and 3D paint, selection, and the recalculated measures without PGMaps
+datasets or network services.
 
 The consumer's `/charts` route demonstrates the chart toolkit with synthetic energy data:
 a linked numeric timeline, supplied range bands, canvas scatter points, shared

@@ -105,6 +105,7 @@ const spaRoutes = [
   'dev/corridor',
   'dev/site-diagram',
   'dev/mmgis',
+  'dev/urban',
   'dev/cloudburst',
   'dev/sentinel',
   'dev/sentinel-lab',
