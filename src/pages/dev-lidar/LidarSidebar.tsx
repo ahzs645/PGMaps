@@ -38,7 +38,13 @@ export function LidarSidebarTabs({ controller }: { controller: LidarController }
   )
 }
 
-export function LidarSidebar({ controller }: { controller: LidarController }) {
+export function LidarSidebar({
+  controller,
+  openPlot,
+}: {
+  controller: LidarController
+  openPlot: (id: string) => void
+}) {
   const {
     summary,
     setCloud,
@@ -74,7 +80,7 @@ export function LidarSidebar({ controller }: { controller: LidarController }) {
   return (
     <>
       <div id="lidar-panel-layers" role="tabpanel" aria-labelledby="lidar-tab-layers" hidden={tab !== 'layers'}>
-        <LidarMapSettings controller={controller} />
+        <LidarMapSettings controller={controller} openPlot={openPlot} />
       </div>
       <div id="lidar-panel-analysis" role="tabpanel" aria-labelledby="lidar-tab-analysis" hidden={tab !== 'analysis'}>
         {showPanel && tab === 'analysis' && (

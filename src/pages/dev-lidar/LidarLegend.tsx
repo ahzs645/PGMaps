@@ -5,6 +5,7 @@ import { CLEARANCE_COLOUR, GAP_COLOURS, PLOT_P95_RAMP } from './workflowMapLayer
 import { isSpeciesMode, SPECIES_COLOURS, speciesLegend } from './species'
 import type { LidarController } from './useLidarWorkspace'
 import { GROUND_CLASSES } from './types'
+import { KeptLegend } from './stand/StandLegend'
 
 /** The map's legend, floating in its bottom-right corner like every other map page's. */
 export function LidarLegend({ controller, className }: { controller: LidarController; className?: string }) {
@@ -18,8 +19,33 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
     legend,
     workflowProducts,
     workflowRows,
+    standLayers,
   } = controller
   if (!summary || !legend) return null
+  const names = workflowProducts.data?.species.species
+  const kept = standLayers.map((layer) => (
+    <KeptLegend
+      key={layer.mode}
+      layer={layer}
+      rows={workflowLegendRows(layer.options, layer.features.length) ?? <SpeciesRows names={names} />}
+    />
+  ))
+  // The open view's analysis switched off in the Layers list: only what is still drawn is explained.
+  const { active } = controller.modeState
+  if (active && !controller.modeShown(active) && !surfaceVisible)
+    return (
+      <MapLegendPanel
+        title={kept.length ? 'Layers on the map' : 'Analysis hidden'}
+        description={kept.length ? undefined : 'Turn it on in Layers.'}
+        collapsible
+        defaultCollapsed="mobile"
+        width="sm"
+        className={className}
+        aria-label="Processed surface legend"
+      >
+        {kept}
+      </MapLegendPanel>
+    )
   const categorical = isSpeciesMode(analysisOptions.mode) && speciesLegend(analysisOptions).categorical
   const forestUnit = isSpeciesMode(analysisOptions.mode)
     ? speciesLegend(analysisOptions).unit
@@ -34,7 +60,9 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
       ? (ANALYSIS_MODES.find((item) => item.id === analysisOptions.mode)?.label ?? legend.title)
       : surfaceVisible
         ? legend.title
-        : 'Processed surface hidden'
+        : standLayers.length
+          ? 'Layers on the map'
+          : 'Processed surface hidden'
   const rows = workflowLegendRows(analysisOptions, workflowRows.length)
   const ground = !rows && !forestLegend && !controller.regional && surfaceVisible && raster === 'confidence'
   const description =
@@ -44,7 +72,7 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
         ? undefined
         : !forestLegend && analysisOptions.mode
           ? ANALYSIS_MODES.find((item) => item.id === analysisOptions.mode)?.note
-          : !surfaceVisible && !forestLegend
+          : !surfaceVisible && !forestLegend && !standLayers.length
             ? basemap === 'map'
               ? 'Vector context only'
               : basemap === 'satellite'
@@ -61,20 +89,7 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
       className={className}
       aria-label="Processed surface legend"
     >
-      {categorical && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label="Species colour legend">
-          {Object.entries(SPECIES_COLOURS).map(([code, colour]) => (
-            <span key={code} className="flex items-center gap-1" title={workflowProducts.data?.species.species[code]}>
-              <MapSwatch color={colour} />
-              {code}
-            </span>
-          ))}
-          <span className="flex items-center gap-1">
-            <MapSwatch className="bg-slate-400" />
-            Unknown
-          </span>
-        </div>
-      )}
+      {categorical && <SpeciesRows names={names} />}
       {rows}
       {ground &&
         GROUND_CLASSES.map((name, i) => (
@@ -95,7 +110,26 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
           }
         />
       )}
+      {kept}
     </MapLegendPanel>
+  )
+}
+
+/** The inventory species' colours. */
+function SpeciesRows({ names }: { names?: Record<string, string> }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label="Species colour legend">
+      {Object.entries(SPECIES_COLOURS).map(([code, colour]) => (
+        <span key={code} className="flex items-center gap-1" title={names?.[code]}>
+          <MapSwatch color={colour} />
+          {code}
+        </span>
+      ))}
+      <span className="flex items-center gap-1">
+        <MapSwatch className="bg-slate-400" />
+        Unknown
+      </span>
+    </div>
   )
 }
 

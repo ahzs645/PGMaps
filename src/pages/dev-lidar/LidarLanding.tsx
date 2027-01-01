@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useOutletContext } from 'react-router-dom'
-import { ArrowLeft, FolderOpen } from 'lucide-react'
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { ArrowLeft, FolderOpen, Map } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { ExplorerBarContext } from './explorerBar'
 import type { LidarRouteMemory } from './LidarRoutes'
 import { LidarToolLibrary } from './LidarToolLibrary'
 import { LidarToolPicker } from './LidarToolPicker'
+import { standReturnPath } from './stand/plots'
 import { useLidarNavigation } from './useLidarNavigation'
 import { LIDAR_BASE, toolPath, type LidarToolId } from './workspaceTools'
 
@@ -16,6 +17,8 @@ export default function LidarLanding({ children }: { children?: ReactNode }) {
   const navigation = useLidarNavigation()
   const { tool } = navigation
   const memory = useOutletContext<LidarRouteMemory>()
+  const { state } = useLocation()
+  const navigate = useNavigate()
   const openTool = (id: LidarToolId) => {
     const mode = memory?.read()?.lastModes.get(id)
     if (mode) navigation.openMode(mode)
@@ -51,6 +54,17 @@ export default function LidarLanding({ children }: { children?: ReactNode }) {
         <Link to={toolPath('data')} aria-label="Import &amp; data" title="Import &amp; data">
           <FolderOpen aria-hidden />
         </Link>
+      </Button>
+      {/* The plot shown is the explorer's own state, so where this leads is read when it is pressed. */}
+      <Button
+        variant="ghost"
+        size="icon-field"
+        className="shrink-0"
+        aria-label="Stand map"
+        title="Show this place on the stand map"
+        onClick={() => navigate(standReturnPath(state, slot?.dataset.plot))}
+      >
+        <Map aria-hidden />
       </Button>
     </nav>
   )

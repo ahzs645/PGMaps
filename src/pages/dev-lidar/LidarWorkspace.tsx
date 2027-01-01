@@ -26,6 +26,11 @@ import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
 import { LidarFrameProvider, LidarToolLayout, type LidarFrame } from './LidarToolLayout'
 import { lidarTableSources } from './lidarTable'
 import { useLidarWorkspace } from './useLidarWorkspace'
+import { standLayerGroups } from './stand/layerGroups'
+import { plotPath, standPlot, type StandReturn } from './stand/plots'
+import { StandPlotPopup } from './stand/StandPlotPopup'
+import { StandViewPicker } from './stand/StandViewPicker'
+import { isStandView, STAND_TOOL } from './stand/views'
 import { ModelComparisonWorkspace } from './comparisons/ModelComparisonWorkspace'
 import { InventoryWorkspace } from './inventory/InventoryWorkspace'
 import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react'
@@ -50,6 +55,8 @@ const RoofTilesLayer = lazy(() => import('./buildings/RoofTilesLayer').then((m) 
 function TransectPane(props: Omit<Parameters<typeof NativeTransect>[0], 'profile'>) {
   return <NativeTransect profile={useTransectProfile()} {...props} />
 }
+
+const NO_FEATURES: never[] = []
 
 export function LidarWorkspace(props: { analysisBase: string; cloudBase: string }) {
   const navigate = useNavigate()
@@ -131,9 +138,7 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
   const roofTiles = analysisOptions.mode === 'models' ? settledSuccess(tileResult) : undefined
   const showingTiles = tilesVisible && !terrainRaised && roofTiles
   // Import & data provides only the user's current selection, after consent.
-  useWebMCPTools(
-    summary && (!toolId || tool?.modes.length || toolId === 'transects') ? surveyTools(publishedSurvey(summary)) : [],
-  )
+  useWebMCPTools(summary && (!toolId || isStandView(toolId)) ? surveyTools(publishedSurvey(summary)) : [])
   const mapOverlays = useMemo(
     () => [
       ...(roofTiles
@@ -192,6 +197,12 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
       </div>
     )
   const inspectorPane = tool.id === 'transects' || (tool.id === 'trees' && analysisOptions.mode === 'trees')
+  // The explorer is another page: leave it the address of this view, camera included, to come back to.
+  const openPlot = (id: string) => {
+    const state: StandReturn = { standMap: window.location.pathname + window.location.search }
+    navigate(plotPath(id), { state })
+  }
+  const plot = standPlot(controller.openPlot)
   const mapPane = summary && (
     <div
       className="relative h-full min-h-0 flex-1 overflow-hidden"
@@ -229,7 +240,7 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         onTransectProfile={setTransectProfile}
         heatmaps={workflowProducts.data?.heatmaps ?? null}
         workflowOptions={analysisOptions}
-        workflowFeatures={mappedRows}
+        workflowFeatures={controller.modeState.hidden ? NO_FEATURES : mappedRows}
         selectedWorkflowId={selectedWorkflow?.properties.id ?? null}
         onWorkflowSelect={selectWorkflow}
         buildingModel={analysisOptions.mode === 'models' && meshVisible && !showingTiles ? model : null}
@@ -251,6 +262,10 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         onPointControl={setPointControl}
         basemap={basemap}
         mapOverlays={mapOverlays}
+        layerGroups={standLayerGroups(controller)}
+        standLayers={controller.standLayers}
+        plots={controller.plotsVisible}
+        onPlotSelect={controller.setOpenPlot}
         surfaceVisible={surfaceVisible}
         surfaceOpacity={surfaceOpacity}
         labels={labels}
@@ -258,6 +273,9 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         sceneGround={sceneGround}
       >
         <MapTableBridge table={table} />
+        {plot && controller.plotsVisible && (
+          <StandPlotPopup key={plot.id} plot={plot} onOpen={openPlot} onClose={() => controller.setOpenPlot(null)} />
+        )}
         {showingTiles && (
           <Suspense fallback={null}>
             <RoofTilesLayer product={showingTiles} />
@@ -413,8 +431,16 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
                 ? '3D LiDAR'
                 : 'Processed map'
         }
-        metadata={<LidarSidebarTabs controller={controller} />}
-        sidebar={<LidarSidebar controller={controller} />}
+        title={STAND_TOOL.title}
+        subtitle={tool.description}
+        mobilePeekSubtitle={`${tool.id === 'stand' ? 'Overview' : tool.title} · drag up for controls`}
+        metadata={
+          <>
+            {isStandView(tool.id) && <StandViewPicker view={tool.id} openTool={openTool} />}
+            <LidarSidebarTabs controller={controller} />
+          </>
+        }
+        sidebar={<LidarSidebar controller={controller} openPlot={openPlot} />}
         sidebarRef={sidebar}
         sidebarOpen={panelOpen}
         onSidebarOpenChange={setPanelOpen}

@@ -5,11 +5,13 @@ import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { LIDAR_TOOL_ICONS } from './LidarToolPicker'
-import { LIDAR_TOOLS, toolPath, type LidarToolId } from './workspaceTools'
+import { STAND_VIEWS, TOOL_ENTRIES } from './stand/views'
+import { toolPath, type LidarToolId } from './workspaceTools'
 
 /** Each tool's tile colour: data and coverage slate, forest emerald, terrain cyan, buildings amber. */
 const TOOL_COLORS: Record<LidarToolId, string> = {
   explorer: 'bg-teal-700',
+  stand: 'bg-emerald-700',
   coverage: 'bg-slate-700',
   catalogue: 'bg-slate-700',
   data: 'bg-slate-700',
@@ -34,12 +36,22 @@ const explorerFiles = [
   { label: 'Open local LAS / LAZ in the 3D explorer', href: explorerPath + '#file=1' },
   { label: 'Open local Potree 2 in the 3D explorer', href: explorerPath + '#file=potree' },
 ]
+/** The stand map's views keep their own addresses. */
+const standViews = STAND_VIEWS.filter((view) => view.id !== 'stand').map((view) => ({
+  label: view.label,
+  href: toolPath(view.id),
+}))
+const SUBPAGES: Partial<Record<LidarToolId, { label: string; href: string }[]>> = {
+  explorer: explorerFiles,
+  stand: standViews,
+  compare: surveyLinks,
+}
 const RESTORATION_PATH = '/dev/lidar/restoration'
 
 /** The LiDAR hub: every LiDAR page as a card, on the same frame as /dev and /dev/forestry. */
 const LIDAR_ENTRIES: DevEntry[] = [
-  ...LIDAR_TOOLS.map((tool) => ({
-    subpages: tool.id === 'explorer' ? explorerFiles : tool.id === 'compare' ? surveyLinks : undefined,
+  ...TOOL_ENTRIES.map((tool) => ({
+    subpages: SUBPAGES[tool.id],
     title: tool.title,
     description: tool.description,
     detail:

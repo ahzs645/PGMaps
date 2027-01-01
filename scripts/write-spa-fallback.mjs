@@ -42,6 +42,7 @@ const spaRoutes = [
   'dev/view/edit',
   'dev/lidar',
   ...[
+    'stand',
     'coverage',
     'canopy',
     'maps',

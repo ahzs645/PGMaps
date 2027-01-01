@@ -1,4 +1,5 @@
-import { regionalLayers, topCount } from './regional/layers'
+import { regionalLayers } from './regional/layers'
+import { StandLayersSection, StandPlotsSection } from './stand/StandSidebar'
 import { SelectField } from '@/components/ui/form-field'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -10,7 +11,13 @@ import { ImageryProvenance } from './ImageryProvenance'
 import type { RasterPreview, RasterKey } from './types'
 import type { LidarController } from './useLidarWorkspace'
 
-export function LidarMapSettings({ controller }: { controller: LidarController }) {
+export function LidarMapSettings({
+  controller,
+  openPlot,
+}: {
+  controller: LidarController
+  openPlot: (id: string) => void
+}) {
   const {
     summary,
     tool,
@@ -19,14 +26,6 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
     setSurfaceOpacity,
     raster,
     selectRaster,
-    trees,
-    setTrees,
-    buildings,
-    setBuildings,
-    reference,
-    setReference,
-    minTreeHeight,
-    setMinTreeHeight,
     color,
     setColor,
     openTools,
@@ -35,6 +34,8 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
   if (!summary) return null
   return (
     <>
+      <StandLayersSection controller={controller} />
+      <StandPlotsSection openPlot={openPlot} />
       <SidebarSection
         title="Map context"
         actions={
@@ -82,15 +83,9 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
               </optgroup>
             ))}
           </SelectField>
-          <ToggleRow
-            active={controller.showTops}
-            tone="amber"
-            label={'Treetops ≥4 m · ' + topCount.toLocaleString('en-CA') + ' gold markers'}
-            onClick={() => controller.setShowTops(!controller.showTops)}
-          />
           <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-            Experimental PGMaps estimates for 093G086444 · BC Albers (EPSG 3153). Transparent cells have no data.
-            Treetops mark canopy peaks. Field validation is pending.
+            Experimental PGMaps estimates for 093G086444 · BC Albers (EPSG 3153). Transparent cells have no data. Field
+            validation is pending. Their treetops are in the layers list.
           </p>
         </SidebarSection>
       )}
@@ -104,7 +99,7 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
       >
         <div className="space-y-1" role="group" aria-label="Processed surface">
           {(Object.entries(summary.rasters) as [RasterKey, RasterPreview][])
-            .filter(([key]) => key !== 'crowns' || tool?.id === 'trees')
+            .filter(([key]) => key !== 'crowns' || tool?.id === 'trees' || tool?.id === 'stand')
             .map(([key, layer]) => (
               <ToggleRow
                 key={key}
@@ -116,52 +111,6 @@ export function LidarMapSettings({ controller }: { controller: LidarController }
             ))}
         </div>
       </SidebarSection>
-      {tool?.id !== 'transects' && (
-        <SidebarSection
-          title="Candidate overlays"
-          actions={
-            <InfoTip label="About candidate overlays">
-              The height filter changes which candidates are drawn; detection is not rerun. Green markers are crowns;
-              amber outlines are roof-like patches.
-            </InfoTip>
-          }
-        >
-          <div className="space-y-2">
-            <ToggleRow
-              active={trees}
-              tone="emerald"
-              label="Dominant crown candidates"
-              onClick={() => setTrees(!trees)}
-            />
-            {(tool?.id === 'buildings' || tool?.id === 'forestry') && (
-              <ToggleRow
-                active={buildings}
-                tone="amber"
-                label="Roof-like planar patches"
-                onClick={() => setBuildings(!buildings)}
-              />
-            )}
-            {tool?.id === 'trees' && (
-              <ToggleRow
-                active={reference}
-                tone="rose"
-                label="GeoLibre tree test · 1 ha"
-                onClick={() => setReference(!reference)}
-              />
-            )}
-            <NumericRangeField
-              className="text-xs"
-              label="Show crown candidates ≥"
-              unit="m"
-              min={5}
-              max={40}
-              step={1}
-              value={minTreeHeight}
-              onChange={setMinTreeHeight}
-            />
-          </div>
-        </SidebarSection>
-      )}
       <SidebarSection
         title="GeoLibre point cloud"
         actions={

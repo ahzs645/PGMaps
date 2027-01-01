@@ -504,7 +504,7 @@ function Explore({
       }
     >
       <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-2 py-1.5 sm:px-3">
-        <ExplorerBarSlot />
+        <ExplorerBarSlot plot={cloud.id} />
         <div className="lidar-plot order-1 flex min-w-0 flex-[1_1_170px] items-center gap-2 md:order-none lg:flex-none">
           <Trees className="hidden size-5 shrink-0 text-teal-700 dark:text-teal-300 sm:block" />
           <h1 className="sr-only">LiDAR explorer</h1>
