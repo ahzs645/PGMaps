@@ -1107,6 +1107,12 @@ stood between the viewer and the floor, and its room names showed through them. 
 that such a block touches. Real materials lower the blocks to the floor, so `dressFloor` carries those sides down with
 them (`feet`). Without that, one wall side in ten had holes.
 
+**Strips on a wall of the walk.** Four things made thin strips of another colour, and `addFloor` in `walk/indoorFloor.ts` has a rule
+for each. Two walls that the drawing has up to 2 cm apart meet in the middle (`welded`): a slit between them shows the back of
+the wall's other side. A step between two walls that are not drawn is not drawn either (`isLeftOver`). The end of a wall
+beside a window has on each half the colour of its own side (`wallEnds`). And an outside window also cuts a step of up to 10 cm
+that it goes past. A deeper step than 2 cm is the drawing's own, and the sun still shows it as a line.
+
 Three rules in the walk come from the same comparison. A wall ends under the steps of a lecture theatre and not between its seats. A
 wall goes up to the roof when the edge of a hall's floor lies on it. And `"paint": true` on a `face` in `indoor-halls.json` keeps a
 painted wall's colour up to the ceiling.

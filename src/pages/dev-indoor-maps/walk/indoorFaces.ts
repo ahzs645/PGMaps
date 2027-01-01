@@ -130,3 +130,41 @@ export function outline(shapes: readonly (readonly Spot[])[]) {
     })
   return [...edges.values()].filter((edge) => edge !== undefined)
 }
+
+export type Edge = readonly [Spot, Spot]
+/** The wall before and the wall after each one, round the top that they are the sides of. */
+export function neighbours(edges: readonly Edge[]) {
+  const key = ([x, , z]: Spot) => Math.round(x * 1000) + ' ' + Math.round(z * 1000)
+  const [starts, stops] = [0, 1].map((n) => new Map(edges.map((edge) => [key(edge[n]), edge])))
+  return ([a, b]: Edge) => [stops.get(key(a)), starts.get(key(b))] as const
+}
+
+/** A step in a wall that is only two drawings that do not quite meet, metres. */
+export const SLIP = 0.02
+/**
+ * Walls without the steps of a centimetre or so: the walls on both sides of one meet in its middle. Left out, a step is a
+ * slit that shows the back of the wall's other side, and drawn it is a line in another light.
+ */
+export function welded(edges: readonly Edge[]) {
+  const key = ([x, , z]: Spot) => Math.round(x * 1000) + ' ' + Math.round(z * 1000)
+  const moved = new Map<string, readonly [number, number]>()
+  const slips = new Set<Edge>()
+  const nextTo = neighbours(edges)
+  for (const edge of edges) {
+    const [a, b] = edge
+    const [before, after] = nextTo(edge)
+    // Of a round post with short sides, every second one stays.
+    if (Math.hypot(b[0] - a[0], b[2] - a[2]) >= SLIP || moved.has(key(a)) || moved.has(key(b))) continue
+    // An end on the face of another wall stays on it.
+    if (!before && !after) continue
+    const at = !before ? 0 : !after ? 1 : 0.5
+    const meet = [a[0] + at * (b[0] - a[0]), a[2] + at * (b[2] - a[2])] as const
+    moved.set(key(a), meet).set(key(b), meet)
+    slips.add(edge)
+  }
+  const at = (spot: Spot): Spot => {
+    const to = moved.get(key(spot))
+    return to ? [to[0], spot[1], to[1]] : spot
+  }
+  return edges.flatMap((edge): Edge[] => (slips.has(edge) ? [] : [[at(edge[0]), at(edge[1])]]))
+}
