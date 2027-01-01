@@ -1,7 +1,10 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { DEFAULT_LOCALE } from '@/lib/format'
+import { StyledSelect } from '@/components/ui/form-field'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadText } from '@/lib/download'
 import { errorText, portalRead, portalLayerAttributes, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
 import { csvExport } from './data/monitoring'
@@ -133,7 +136,7 @@ export function PortalLiveMonitoring({
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       <label className="block">
         Monitoring source
-        <NativeSelect
+        <StyledSelect
           aria-label="Monitoring source mode"
           className="mt-1 w-full rounded border bg-background p-2"
           value={mode}
@@ -153,7 +156,7 @@ export function PortalLiveMonitoring({
           <option value="submission">Submission form node</option>
           <option value="layer">Portal layer Attributes</option>
           <option value="schema">Portal schema Attributes</option>
-        </NativeSelect>
+        </StyledSelect>
       </label>
       <Button
         size="sm"
@@ -245,7 +248,7 @@ export function PortalLiveMonitoring({
           {relations.length > 0 && (
             <label className="block">
               Station / schema
-              <NativeSelect
+              <StyledSelect
                 aria-label="Monitoring station schema"
                 className="mt-1 w-full rounded border bg-background p-2"
                 value={selected}
@@ -263,7 +266,7 @@ export function PortalLiveMonitoring({
                     {row.layerName} · {row.schemaName} · record {row.recId}
                   </option>
                 ))}
-              </NativeSelect>
+              </StyledSelect>
             </label>
           )}
         </>
@@ -349,7 +352,7 @@ export function PortalLiveMonitoring({
           {attributeRecordIds.length > 0 && (
             <label className="block">
               Enabled source record
-              <NativeSelect
+              <StyledSelect
                 aria-label="Enabled monitoring attribute record"
                 className="mt-1 w-full rounded border bg-background p-2"
                 value={attributeRecordIds.includes(recordId) ? recordId : ''}
@@ -365,7 +368,7 @@ export function PortalLiveMonitoring({
                     Record {id}
                   </option>
                 ))}
-              </NativeSelect>
+              </StyledSelect>
             </label>
           )}
         </div>
@@ -418,7 +421,7 @@ export function PortalLiveMonitoring({
           <p className="text-sm">
             {data.noData
               ? 'No accessible observations.'
-              : `Rows ${data.data.length ? page * 500 + 1 : 0}–${page * 500 + data.data.length} of ${data.recordCount.toLocaleString()} · page ${page + 1} of ${Math.max(1, Math.ceil(data.recordCount / 500))}`}
+              : `Rows ${data.data.length ? page * 500 + 1 : 0}–${page * 500 + data.data.length} of ${data.recordCount.toLocaleString(DEFAULT_LOCALE)} · page ${page + 1} of ${Math.max(1, Math.ceil(data.recordCount / 500))}`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" disabled={busy || page === 0} onClick={() => load(page - 1)}>
@@ -471,14 +474,12 @@ export function PortalLiveMonitoring({
               Chart and report this page
             </Button>
           </div>
-          <div className="max-h-80 overflow-auto">
-            <table className="w-full text-xs">
+          <TableFrame maxHeight="max-h-80" bordered={false} label="Live observations">
+            <EngineeringTable variant="text">
               <thead>
                 <tr>
                   {data.fields.map((field) => (
-                    <th key={field} className="border p-2 text-left">
-                      {field}
-                    </th>
+                    <ColumnHeader key={field} label={field} />
                   ))}
                 </tr>
               </thead>
@@ -486,15 +487,13 @@ export function PortalLiveMonitoring({
                 {data.data.map((row, index) => (
                   <tr key={index}>
                     {data.fields.map((field) => (
-                      <td key={field} className="border p-2">
-                        {row[field] === null || row[field] === undefined ? '—' : String(row[field])}
-                      </td>
+                      <td key={field}>{row[field] === null || row[field] === undefined ? '—' : String(row[field])}</td>
                     ))}
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </EngineeringTable>
+          </TableFrame>
         </>
       )}
     </section>

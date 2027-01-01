@@ -1,0 +1,39 @@
+{
+  "id": "power-canvec-sites",
+  "label": "CanVec station footprints",
+  "theme": "access",
+  "detail": "Historical 1:50,000 federal mapping of station footprints.",
+  "page": "https://open.canada.ca/data/en/dataset/92dbea79-f644-4a62-b25e-8eb993ca0264",
+  "credit": "Contains information from Natural Resources Canada, CanVec 50K licensed under the Open Government Licence – Canada.",
+  "licence": "Open Government Licence – Canada",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "Natural Resources Canada, CanVec 50K"],
+  "opacity": 0.46,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.76474, 53.90458],
+    "zoom": 12
+  },
+  "caution": "Older reference mapping. Check dates before comparing with current layers.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/canvec-sites.geojson.gz",
+    "geometry": "polygon",
+    "color": "#245f78",
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "FEATURE_ID",
+        "label": "Feature"
+      },
+      {
+        "field": "DATEMIN",
+        "label": "Earliest year"
+      },
+      {
+        "field": "DATEMAX",
+        "label": "Latest year"
+      }
+    ]
+  }
+}

@@ -1,10 +1,27 @@
-import { useEffect, useState } from 'react'
+/**
+ * The BC EnviroScreen release's web binding (`docs/state-atoms.md`, **Portable atoms and their
+ * bindings**): the browser's reader of the release files, given through `ToolState`, and the hook
+ * the score builder reads the release with. The read itself is `bcEnviroScreenReadAtom`
+ * (`state/reads.ts`).
+ */
+import { useAtomValue } from '@effect/atom-react'
+import * as Cause from 'effect/Cause'
+import { AsyncResult, Atom } from 'effect/reactivity'
 import {
   validateBcEnviroScreenRelease,
   type BcEnviroScreenLhaRow,
   type BcEnviroScreenManifest,
   type BcEnviroScreenReleaseDocument,
 } from '../lib/bcEnviroScreenRelease'
+import { withBase } from '@/lib/dataUrl'
+import {
+  bcEnviroScreenReadAtom,
+  bcEnviroScreenReaderAtom,
+  keptBcEnviroScreenReleaseAtom,
+  type BcEnviroScreenReadFailure,
+  type BcEnviroScreenReader,
+  type BcEnviroScreenRelease,
+} from '../state/reads'
 
 const DEFAULT_BASE_URL = 'https://data.map.ahmad.sh/environmental-burden/bc-enviro-screen'
 const BASE_URL = (import.meta.env.VITE_BC_ENVIRO_SCREEN_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '')
@@ -17,22 +34,16 @@ interface LatestPointer {
   files: Record<string, string>
 }
 
-interface ValidRelease {
-  releaseId: string
-  manifest: BcEnviroScreenManifest
-  rowsByLhaCode: Map<string, BcEnviroScreenLhaRow>
-}
-
 interface ReleaseBoundDocument {
   schemaVersion: number
   releaseId: string
 }
 
-let lastValidRelease: ValidRelease | null = null
+let lastValidRelease: BcEnviroScreenRelease | null = null
 const EMPTY_ROWS = new Map<string, BcEnviroScreenLhaRow>()
 
 async function fetchJson<T>(url: string, cache: RequestCache, signal: AbortSignal): Promise<T> {
-  const response = await fetch(url, { cache, signal })
+  const response = await fetch(withBase(url), { cache, signal })
   if (!response.ok) throw new Error(`BC EnviroScreen request failed (${response.status}): ${url}`)
   return response.json() as Promise<T>
 }
@@ -41,8 +52,8 @@ async function loadReleaseFromBase(
   baseUrl: string,
   signal: AbortSignal,
   usePointerUrls: boolean,
-): Promise<ValidRelease> {
-  const latestResponse = await fetch(`${baseUrl}/latest.json`, { cache: 'no-cache', signal })
+): Promise<BcEnviroScreenRelease> {
+  const latestResponse = await fetch(withBase(`${baseUrl}/latest.json`), { cache: 'no-cache', signal })
   if (!latestResponse.ok) throw new Error(`BC EnviroScreen latest pointer failed (${latestResponse.status}).`)
   const latest = (await latestResponse.json()) as LatestPointer
   if (latest.schemaVersion !== 1 || !latest.releaseId || !latest.manifestUrl) {
@@ -76,7 +87,7 @@ async function loadReleaseFromBase(
   }
 }
 
-async function loadRelease(signal: AbortSignal): Promise<ValidRelease> {
+async function loadRelease(signal: AbortSignal): Promise<BcEnviroScreenRelease> {
   try {
     return await loadReleaseFromBase(BASE_URL, signal, true)
   } catch (remoteError) {
@@ -91,36 +102,46 @@ async function loadRelease(signal: AbortSignal): Promise<ValidRelease> {
   }
 }
 
-export function useBcEnviroScreenData(enabled: boolean) {
-  const [release, setRelease] = useState<ValidRelease | null>(() => (enabled ? lastValidRelease : null))
-  const [error, setError] = useState<string | null>(null)
+const browserReader: BcEnviroScreenReader = {
+  read: async (signal) => {
+    const release = await loadRelease(signal)
+    lastValidRelease = release
+    return release
+  },
+}
 
-  useEffect(() => {
-    if (!enabled) return
-    const controller = new AbortController()
-    Promise.resolve().then(() => {
-      if (!controller.signal.aborted) setError(null)
-    })
-    loadRelease(controller.signal)
-      .then((next) => {
-        lastValidRelease = next
-        setRelease(next)
-        setError(null)
-      })
-      .catch((reason: unknown) => {
-        if (controller.signal.aborted) return
-        setRelease(lastValidRelease)
-        setError(reason instanceof Error ? reason.message : 'Unable to load BC EnviroScreen release.')
-      })
-    return () => controller.abort()
-  }, [enabled])
+/** The browser's release reader and the last release this visit read, as `ToolState`'s initial values. */
+export function bcEnviroScreenBindings() {
+  return [
+    [bcEnviroScreenReaderAtom, browserReader],
+    [keptBcEnviroScreenReleaseAtom, lastValidRelease],
+  ] as const
+}
+
+const notAskedAtom: Atom.Atom<AsyncResult.AsyncResult<BcEnviroScreenRelease, BcEnviroScreenReadFailure>> = Atom.make(
+  AsyncResult.initial<BcEnviroScreenRelease, BcEnviroScreenReadFailure>(),
+).pipe(Atom.withLabel('scorebuilder:bc-enviro-screen-not-asked'))
+
+const failureMessage = (cause: Cause.Cause<unknown>): string => {
+  const error = Cause.squash(cause)
+  return error instanceof Error ? error.message : 'Unable to load BC EnviroScreen release.'
+}
+
+/**
+ * The release while `enabled`: the last valid one (kept through a failed read, which reports its
+ * error beside it), whether it is still being read, and why it could not be. Off, nothing is read.
+ */
+export function useBcEnviroScreenData(enabled: boolean) {
+  const result = useAtomValue(enabled ? bcEnviroScreenReadAtom : notAskedAtom)
+  const release = useAtomValue(keptBcEnviroScreenReleaseAtom)
+  const error = enabled && AsyncResult.isFailure(result) && !result.waiting ? failureMessage(result.cause) : null
 
   return {
     releaseId: enabled ? (release?.releaseId ?? null) : null,
     manifest: enabled ? (release?.manifest ?? null) : null,
     rowsByLhaCode: enabled ? (release?.rowsByLhaCode ?? EMPTY_ROWS) : EMPTY_ROWS,
     loading: enabled && !release && !error,
-    error: enabled ? error : null,
+    error,
     usingCachedRelease: Boolean(enabled && error && release),
   }
 }

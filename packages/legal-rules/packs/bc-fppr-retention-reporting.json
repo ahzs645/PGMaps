@@ -1,0 +1,236 @@
+{
+  "format": "pgmaps-legal-pack/v1",
+  "id": "bc.fppr-reporting",
+  "version": "1.0.0",
+  "title": "BC Wildlife Tree Retention Reporting",
+  "description": "The annual reporting of wildlife tree retention area locations and approximate sizes under the Forest Planning and Practices Regulation. Review the actual report and its receipt alongside any reserve maps.",
+  "coverage": {
+    "from": "2026-01-01",
+    "through": "2026-11-27"
+  },
+  "facts": [
+    {
+      "id": "reporter",
+      "label": "Whose annual reporting duty is being reviewed for this area under FPPR §86?",
+      "type": "choice",
+      "choices": [
+        "An agreement holder",
+        "A timber sales manager",
+        "Both",
+        "Neither"
+      ]
+    },
+    {
+      "id": "holder-period",
+      "label": "Was harvesting completed in the April–March reporting period on an area subject to FRPA §29 or FPPR §44(4)?",
+      "type": "boolean"
+    },
+    {
+      "id": "manager-period",
+      "label": "Was the area harvested in the April–March reporting period under a timber sale licence or forestry licence to cut entered into with the timber sales manager being reviewed?",
+      "type": "boolean"
+    },
+    {
+      "id": "report-due",
+      "label": "Has June 1 following the April–March reporting period arrived by the legal assessment date?",
+      "type": "boolean"
+    },
+    {
+      "id": "holder-reserves-reported",
+      "label": "Did the agreement holder report the approximate location and size of every associated wildlife tree retention area to the minister before June 1, in the accepted form and manner?",
+      "type": "boolean"
+    },
+    {
+      "id": "manager-reserves-reported",
+      "label": "Did the timber sales manager report the approximate location and size of every associated wildlife tree retention area to the minister before June 1, in the accepted form and manner?",
+      "type": "boolean"
+    },
+    {
+      "id": "reporting-cutblock-ha",
+      "label": "What is the area of this cutblock for the §86.1(3) reporting exception?",
+      "type": "number",
+      "min": 0,
+      "unit": "ha"
+    },
+    {
+      "id": "small-cutblock-adjacency",
+      "label": "Is it immediately adjacent to another cutblock under 1 ha and do those two cutblocks together exceed 1 ha?",
+      "type": "boolean"
+    },
+    {
+      "id": "holder-excluded",
+      "label": "Is the holder under a BC Timber Sales forestry licence to cut, a timber sale licence restricted to one or more BC timber sales enterprise categories, or a road permit associated with that restricted licence as specified in FPPR §86.2?",
+      "type": "boolean"
+    }
+  ],
+  "parameters": [],
+  "sources": [
+    {
+      "id": "instrument",
+      "title": "BC Forest Planning and Practices Regulation",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/14_2004",
+      "asOf": "2026-11-27"
+    }
+  ],
+  "rules": [
+    {
+      "id": "holder-reserve-report",
+      "title": "Agreement holder’s annual wildlife tree retention area report",
+      "source": "instrument",
+      "provision": "86(1), (3)(a)(iv), (6)",
+      "scope": [
+        [
+          {
+            "fact": "reporter",
+            "op": "in",
+            "value": [
+              "An agreement holder",
+              "Both"
+            ]
+          },
+          {
+            "fact": "holder-period",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "report-due",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "holder-reserves-reported",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      ],
+      "exceptions": [
+        {
+          "id": "small-cutblock",
+          "label": "A cutblock under 1 ha with no immediately adjacent cutblock under 1 ha that makes the combined area exceed 1 ha (§86.1(3))",
+          "source": "instrument",
+          "provision": "86.1(3)",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "reporting-cutblock-ha",
+                "op": "lt",
+                "value": 1
+              },
+              {
+                "fact": "small-cutblock-adjacency",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          ],
+          "evidence": [
+            "Cutblock area and the areas and boundaries of any immediately adjacent cutblocks"
+          ]
+        },
+        {
+          "id": "excluded-holder",
+          "label": "Forestry licence to cut, restricted timber sale licence or associated road permit specified in §86.2",
+          "source": "instrument",
+          "provision": "86.2",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "holder-excluded",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "evidence": [
+            "The licence or permit and its eligibility and issuing authority"
+          ]
+        }
+      ],
+      "finding": "The review records missing or late wildlife tree retention area information under FPPR §86.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Check the applicable reporting period, the filed report and its receipt, the location and approximate size of the associated reserves, and the conditions of any claimed exception."
+        }
+      ]
+    },
+    {
+      "id": "manager-reserve-report",
+      "title": "Timber sales manager’s annual wildlife tree retention area report",
+      "source": "instrument",
+      "provision": "86(1), (3)(a)(iv), (5)(a), (6)",
+      "scope": [
+        [
+          {
+            "fact": "reporter",
+            "op": "in",
+            "value": [
+              "A timber sales manager",
+              "Both"
+            ]
+          },
+          {
+            "fact": "manager-period",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "fact": "report-due",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      ],
+      "when": [
+        [
+          {
+            "fact": "manager-reserves-reported",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      ],
+      "exceptions": [
+        {
+          "id": "small-cutblock",
+          "label": "A cutblock under 1 ha with no immediately adjacent cutblock under 1 ha that makes the combined area exceed 1 ha (§86.1(3))",
+          "source": "instrument",
+          "provision": "86.1(3)",
+          "kind": "by-law",
+          "when": [
+            [
+              {
+                "fact": "reporting-cutblock-ha",
+                "op": "lt",
+                "value": 1
+              },
+              {
+                "fact": "small-cutblock-adjacency",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          ],
+          "evidence": [
+            "Cutblock area and the areas and boundaries of any immediately adjacent cutblocks"
+          ]
+        }
+      ],
+      "finding": "The review records missing or late wildlife tree retention area information under FPPR §86.",
+      "actions": [
+        {
+          "kind": "review",
+          "description": "Check the applicable reporting period, the filed report and its receipt, the location and approximate size of the associated reserves, and the conditions of any claimed exception."
+        }
+      ]
+    }
+  ]
+}

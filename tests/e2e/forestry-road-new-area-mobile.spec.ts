@@ -1,9 +1,13 @@
+import { openWorkbench, selectWorkbench } from './road-workbench'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { loadRaster, terrainBounds, terrainFromMetadata } from '../../src/pages/dev-forestry-roads/terrain'
 import { analyzeRoad, distance } from '../../src/pages/dev-forestry-roads/engine'
 import type { Coordinate, RoadProject } from '../../src/pages/dev-forestry-roads/types'
-import { expandRoadSection } from './road-sidebar'
+import { expandRoadSection, openRoadPanel } from './road-sidebar'
+import { choose } from './styled-select'
+import { dismissExampleNoticeWhenShown, savedActiveRoadId } from './road-files'
+import { expectTerrainSurface } from './road-terrain-renderer'
 
 const demPath = process.env.PGMAPS_ROAD_NEW_AREA_DEM
 test.skip(!demPath, 'Supply a real GeoTIFF for the opt-in new-area mobile journey.')
@@ -50,7 +54,8 @@ async function inspectMap(page: Page, coordinates: Coordinate[] = []) {
 }
 
 async function controls(page: Page, tab: string) {
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  // A first visit or a reload may still be loading or restoring a 1 m terrain; Save waits for it.
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled({ timeout: 90000 })
   await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-focus-mode', 'true')
   const show = page.getByRole('button', { name: 'Show road controls', exact: true })
   if (await show.isVisible()) await show.tap()
@@ -185,7 +190,8 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
     )
     if (fixture.sha256) expect(imported.metadata.sha256).toBe(fixture.sha256)
     const bounds = terrainBounds(imported.metadata)!
-    await page.goto('/dev/forestry/road-design')
+    await dismissExampleNoticeWhenShown(page)
+    await openWorkbench(page, '/dev/forestry/road-design')
     await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
     const startupError = page.getByTestId('workspace-toast-error')
     if (await startupError.isVisible()) {
@@ -198,11 +204,12 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
       await startupError.getByRole('button', { name: 'Dismiss error notification', exact: true }).tap()
     }
     await controls(page, 'Terrain')
+    await openRoadPanel(page, 'Import options')
     await page
       .getByLabel('Imported DEM vertical datum (metres)', { exact: true })
       .fill(imported.metadata.verticalReference)
     const chooser = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Import GeoTIFF, LAS or LAZ', exact: true }).tap()
+    await page.getByRole('button', { name: 'Import GeoTIFF, LAS, LAZ or RoadEng', exact: true }).tap()
     await (await chooser).setFiles(demPath!)
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
     await expect(page.getByRole('complementary', { name: 'Road design controls', exact: true })).toContainText(filename)
@@ -280,7 +287,7 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
       expect(p.y).toBeGreaterThan(state.rect.y + 65)
       expect(p.y).toBeLessThan(state.rect.bottom - 45)
       await page.touchscreen.tap(p.x, p.y)
-      await expect(page.getByTestId('pegging-feedback')).toContainText(`${index + 1} points`)
+      await expect(page.getByTestId('pegging-readout')).toContainText(`Points:${index + 1}`)
     }
     await page.getByRole('button', { name: 'Finish road', exact: true }).tap()
     await controls(page, 'Design')
@@ -297,6 +304,7 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
 
     await page.getByRole('button', { name: 'Duplicate active alignment', exact: true }).tap()
     const duplicate = await save(page)
+    await openRoadPanel(page, 'Horizontal points')
     await page.getByRole('button', { name: 'Select start', exact: true }).tap()
     await dragControl(page, 1, 20, 20)
     const movedStart = await save(page)
@@ -310,7 +318,11 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
     await dragControl(page, 3, -20, 15)
     const movedEnd = await save(page)
     expect(active(movedEnd).points[2].coordinate).not.toEqual(active(movedStart).points[2].coordinate)
-    await page.getByRole('button', { name: 'Add control between points 1 and 2', exact: true }).tap()
+    const handle = await page
+      .getByRole('button', { name: 'Add control between points 1 and 2', exact: true })
+      .boundingBox()
+    const from = { x: handle!.x + handle!.width / 2, y: handle!.y + handle!.height / 2 }
+    await touchDrag(page, from, { x: from.x + 20, y: from.y - 25 })
     const inserted = await save(page)
     expect(active(inserted).points).toHaveLength(4)
     await dragControl(page, 2, 0, -25)
@@ -326,7 +338,7 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
     })
 
     await controls(page, 'Design')
-    await page.getByLabel('Active road', { exact: true }).selectOption(originalRoad.id)
+    await choose(page.getByLabel('Active road', { exact: true }), originalRoad.id)
     const beforeOptimization = await save(page)
     const review = page.getByTestId('road-optimization-review')
     for (const [objective, halfWidth] of [
@@ -334,7 +346,7 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
       ['shortest', 25],
     ] as const) {
       await expandRoadSection(page, 'road-route-tools')
-      await page.getByLabel('Corridor optimization objective', { exact: true }).selectOption(objective)
+      await choose(page.getByLabel('Corridor optimization objective', { exact: true }), objective)
       await page.getByLabel('Corridor half-width metres', { exact: true }).fill(String(halfWidth))
       await page.getByRole('button', { name: 'Optimize sketched corridor', exact: true }).tap()
       const failure = page.getByTestId('workspace-toast-error')
@@ -354,6 +366,7 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
     await review.getByRole('button', { name: 'Use candidate as new road', exact: true }).tap()
     const horizontal = await save(page, info.outputPath('04-horizontal.road.json'))
     expect(horizontal.alignments.find((a) => a.id === originalRoad.id)).toEqual(originalRoad)
+    await openRoadPanel(page, 'Optimize vertical profile')
     await page.getByRole('button', { name: 'Optimize profile (K 4)', exact: true }).tap()
     await expect(page.getByLabel('Road name', { exact: true })).toHaveValue(/optimized profile$/, { timeout: 60000 })
     const optimized = await save(page, info.outputPath('05-optimized.road.json'))
@@ -385,9 +398,8 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
     await page.screenshot({ path: info.outputPath('05-mobile-profile.png') })
     await tabs.getByRole('tab', { name: 'Detail', exact: true }).tap()
     await expect(page.getByTestId('road-section-chart')).toHaveAttribute('data-station', '60')
-    await page.getByRole('combobox', { name: 'Road detail view', exact: true }).tap()
-    await page.getByRole('option', { name: '3D', exact: true }).tap()
-    await expect(page.getByTestId('road-ground-canvas')).toHaveAttribute('data-face-count', /^[1-9][0-9]*$/)
+    await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: '3D' })
+    await expectTerrainSurface(page.getByTestId('road-terrain-preview'))
     await fits(page)
     await page.screenshot({ path: info.outputPath('06-mobile-terrain.png') })
     for (const viewport of [
@@ -399,33 +411,21 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
       await page.screenshot({ path: info.outputPath(`06-terrain-${viewport.width}x${viewport.height}.png`) })
     }
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Show road summary', exact: true }).tap()
     await page.getByRole('button', { name: 'Show how the covered estimate is calculated', exact: true }).tap()
     await expect(page.getByRole('dialog').filter({ hasText: 'Covered estimate' })).toBeVisible()
     await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).tap()
     await tabs.getByRole('tab', { name: 'Plan', exact: true }).tap()
     await page.screenshot({ path: info.outputPath('07-mobile-complete.png') })
 
-    await expect
-      .poll(() =>
-        page.evaluate(
-          async () =>
-            new Promise<string | undefined>((resolve, reject) => {
-              const r = indexedDB.open('pgmaps-forestry-roads-v1', 1)
-              r.onerror = () => reject(r.error)
-              r.onsuccess = () => {
-                const db = r.result
-                const tx = db.transaction('projects', 'readonly')
-                const get = tx.objectStore('projects').get('current')
-                get.onsuccess = () => resolve(get.result?.activeAlignmentId)
-                tx.oncomplete = () => db.close()
-              }
-            }),
-        ),
-      )
-      .toBe(optimized.activeAlignmentId)
+    await expect.poll(() => savedActiveRoadId(page)).toBe(optimized.activeAlignmentId)
     await page.reload()
+    await selectWorkbench(page)
     await controls(page, 'Design')
-    await expect(page.getByLabel('Active road', { exact: true })).toHaveValue(optimized.activeAlignmentId)
+    await expect(page.getByLabel('Active road', { exact: true })).toHaveAttribute(
+      'data-value',
+      optimized.activeAlignmentId,
+    )
     expect(await save(page)).toEqual(optimized)
 
     const fresh = await browser.newContext({
@@ -442,13 +442,16 @@ test('new-area real DEM mobile journey uses visible terrain, road editing, optim
           ? r.fulfill({ json: { version: 8, sources: {}, layers: [] } })
           : r.abort(),
       )
-      await reopened.goto(new URL('/dev/forestry/road-design?example=training', page.url()).href)
+      await openWorkbench(reopened, new URL('/dev/forestry/road-design?example=training', page.url()).href)
       await expect(reopened.getByRole('button', { name: 'Open', exact: true })).toBeEnabled()
       const choose = reopened.waitForEvent('filechooser')
       await reopened.getByRole('button', { name: 'Open', exact: true }).tap()
       await (await choose).setFiles(info.outputPath('05-optimized.road.json'))
       await controls(reopened, 'Design')
-      await expect(reopened.getByLabel('Active road', { exact: true })).toHaveValue(optimized.activeAlignmentId)
+      await expect(reopened.getByLabel('Active road', { exact: true })).toHaveAttribute(
+        'data-value',
+        optimized.activeAlignmentId,
+      )
       expect(await save(reopened)).toEqual(optimized)
       await fits(reopened)
     } finally {

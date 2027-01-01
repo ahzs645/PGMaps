@@ -57,19 +57,7 @@ function FormDefinition({ id }: { id: string }) {
       {parsed?.form && (
         <>
           <h4 className="font-medium">{parsed.form.title}</h4>
-          <AdminDataTable
-            title="Form content fields"
-            rows={parsed.form.fields.map((field) => ({
-              ...field,
-              required: reviewObject(field.source) ? field.source.required : undefined,
-            }))}
-            columns={[
-              { key: 'id', label: 'Field ID' },
-              { key: 'label', label: 'Label' },
-              { key: 'type', label: 'Type' },
-              { key: 'required', label: 'Required', boolean: true },
-            ]}
-          />
+          <FormFieldTable fields={parsed.form.fields} />
           <h4 className="font-medium">Other form elements</h4>
           {parsed.form.staticNodes.length ? (
             <ul className="list-inside list-disc text-sm">
@@ -249,5 +237,34 @@ export function PortalAdminSchemas({ isAdmin }: { isAdmin: boolean }) {
         />
       )}
     </div>
+  )
+}
+
+/**
+ * A form's content fields. The portal's getForm nodes carry no required flag (none of the 2026 forms set one), so
+ * the Required column shows only for a form whose fields say.
+ */
+function FormFieldTable({
+  fields,
+}: {
+  fields: readonly { id: string; label: string; type: string; source: unknown }[]
+}) {
+  const rows = fields.map((field) => {
+    const required = reviewObject(field.source) ? field.source.required : undefined
+    return { ...field, required: typeof required === 'boolean' ? required : undefined }
+  })
+  return (
+    <AdminDataTable
+      title="Form content fields"
+      rows={rows}
+      columns={[
+        { key: 'id', label: 'Field ID' },
+        { key: 'label', label: 'Label' },
+        { key: 'type', label: 'Type' },
+        ...(rows.some((row) => row.required !== undefined)
+          ? [{ key: 'required', label: 'Required', boolean: true }]
+          : []),
+      ]}
+    />
   )
 }

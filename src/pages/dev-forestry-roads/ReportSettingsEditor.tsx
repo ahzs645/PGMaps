@@ -1,18 +1,39 @@
 import { useState } from 'react'
+import { ChartsLayoutFields, PlotSheetLayoutFields, SectionGridFields } from './PlotSheetLayoutFields'
+import type { PlotBookFit } from './plotSheetLayout'
+import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { AppSelect } from '@/components/ui/select'
-import { Field, NumberField, OptionalNumberField, roadFieldClass } from './Controls'
+import { DocumentContents } from '@/components/ui/document-contents'
+import { Field, NumberField, OptionalNumberField, roadFieldClass, RoadSelect } from './Controls'
 import {
+  CHART_GRADE_RANGES,
+  CHART_INTERVALS,
+  CHART_INTERVAL_LINES,
+  CHART_INTERVAL_STYLES,
+  INTERVAL_LINES_LABELS,
+  INTERVAL_STYLE_LABELS,
+  CHART_PANELS,
+  CHART_STATION_TICKS,
+  chartsOptions,
   createReportChapter,
   createRoadReportSettings,
   formatDrawingLabel,
   MAX_REPORT_CHAPTERS,
   parseRoadReportSettings,
+  PLAN_SHEET_FRAMING_LIMITS,
   REPORT_CHAPTER_KINDS,
   REPORT_COLUMNS,
+  REPORT_PAPER_IDS,
+  REPORT_PAPERS,
   validateLabelTemplate,
+  type ChartIntervalLines,
+  type ChartIntervalStyle,
+  type ChartPanel,
+  type ChartsOptions,
+  type PlanSheetFraming,
   type ReportChapter,
   type ReportChapterKind,
+  type ReportPaper,
   type RoadReportSettings,
 } from './reportSettings'
 
@@ -23,6 +44,9 @@ const KIND_LABELS: Record<ReportChapterKind, string> = {
   curves: 'Horizontal curves',
   structures: 'Culvert inventory',
   materials: 'Material quantities',
+  charts: 'Profile, grade & mass haul',
+  stakes: 'Slope-stake book',
+  clearing: 'Clearing schedule',
 }
 const COLUMN_LABELS = {
   station: 'Station',
@@ -36,20 +60,41 @@ const COLUMN_LABELS = {
   mass: 'Mass balance',
   flags: 'Review flags',
 }
-const SUBVIEW_LABELS = { plan: 'Plan', profile: 'Profile', mass: 'Mass haul', contours: 'Contours', legend: 'Legend' }
+const SUBVIEW_LABELS: Record<keyof RoadReportSettings['subviews'], string> = {
+  plan: 'Plan',
+  profile: 'Profile',
+  mass: 'Mass haul',
+  contours: 'Contours',
+  legend: 'Legend',
+  bands: 'Value bands',
+  profileLabels: 'Curve labels',
+}
 
 export function ReportSettingsEditor({
   value,
   onChange,
+  initialChapter,
+  planDisplays = [],
+  fits,
 }: {
   value?: RoadReportSettings
   onChange: (settings: RoadReportSettings) => void
+  /**
+   * What the last preview's sheets left out, chapter by chapter (`plotBook`): a view cut at its frame, sections cut
+   * at their cell. Absent until a preview has been drawn.
+   */
+  fits?: readonly PlotBookFit[] | null
+  /** The project's plan display configurations (`planDisplay.ts`), for a plan & profile chapter. */
+  planDisplays?: readonly { id: string; name: string }[]
+  /** The chapter to open and bring into view, e.g. the one whose sheet was clicked in the preview. */
+  initialChapter?: string
 }) {
   const settings = value ?? createRoadReportSettings()
-  const [selected, setSelected] = useState(settings.chapters[0].id)
-  const [kind, setKind] = useState<ReportChapterKind>('schedule')
+  // The chapter open for editing; null when every chapter is folded.
+  const [selected, setSelected] = useState<string | null>(
+    initialChapter && settings.chapters.some((c) => c.id === initialChapter) ? initialChapter : settings.chapters[0].id,
+  )
   const [error, setError] = useState<string | null>(null)
-  const chapter = settings.chapters.find((c) => c.id === selected) ?? settings.chapters[0]
   const update = (next: RoadReportSettings) => {
     try {
       onChange(parseRoadReportSettings(next))
@@ -58,88 +103,188 @@ export function ReportSettingsEditor({
       setError(e instanceof Error ? e.message : 'Check report settings.')
     }
   }
-  const patch = (changes: Partial<ReportChapter>) =>
-    update({ ...settings, chapters: settings.chapters.map((c) => (c.id === chapter.id ? { ...c, ...changes } : c)) })
-  const move = (direction: number) => {
-    const index = settings.chapters.findIndex((c) => c.id === chapter.id)
-    const next = index + direction
-    if (next < 0 || next >= settings.chapters.length) return
-    const chapters = [...settings.chapters]
-    ;[chapters[index], chapters[next]] = [chapters[next], chapters[index]]
-    update({ ...settings, chapters })
-  }
-  const add = () => {
+  const patch = (id: string, changes: Partial<ReportChapter>) =>
+    update({ ...settings, chapters: settings.chapters.map((c) => (c.id === id ? { ...c, ...changes } : c)) })
+  const add = (kind: ReportChapterKind) => {
     const next = createReportChapter(kind, crypto.randomUUID())
     update({ ...settings, chapters: [...settings.chapters, next] })
     setSelected(next.id)
   }
+  const open = settings.chapters.find((chapter) => chapter.id === selected)
+  const heading = 'text-3xs font-semibold uppercase tracking-wide text-muted-foreground'
   return (
-    <div className="space-y-4 text-xs" data-testid="road-report-settings">
+    <div className="space-y-5 text-xs" data-testid="road-report-settings">
       <p className="text-muted-foreground">
-        Drawing settings travel with this project. Report intervals select calculated stations and never change the road
-        analysis.
+        Saved with the project. Station intervals pick calculated stations; they never change the road analysis.
       </p>
-      <Field label="Paper size">
-        <AppSelect
-          value={settings.paper}
-          onValueChange={(paper) => update({ ...settings, paper: paper as 'A3' | 'A4' })}
-          options={[
-            { value: 'A3', label: 'A3 landscape' },
-            { value: 'A4', label: 'A4 landscape' },
-          ]}
-          triggerAriaLabel="Report paper size"
-        />
-      </Field>
-      <Field label="Chapter to edit">
-        <AppSelect
-          value={chapter.id}
-          onValueChange={setSelected}
-          options={settings.chapters.map((c, i) => ({ value: c.id, label: `${i + 1}. ${c.title}` }))}
-          triggerAriaLabel="Report chapter to edit"
-        />
-      </Field>
-      <div className="rounded border p-3 space-y-3">
-        <Field label="Chapter title">
-          <input
-            className={roadFieldClass}
-            value={chapter.title}
-            maxLength={100}
-            onChange={(e) => patch({ title: e.target.value })}
+      <section className="space-y-2">
+        <h4 className={heading}>Sheets</h4>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Field label="Paper size">
+            <RoadSelect
+              value={settings.paper}
+              onValueChange={(paper) => update({ ...settings, paper: paper as ReportPaper })}
+              options={REPORT_PAPER_IDS.map((paper) => ({ value: paper, label: REPORT_PAPERS[paper].label }))}
+              ariaLabel="Report paper size"
+            />
+          </Field>
+          <Field label="Curve table">
+            <RoadSelect
+              value={settings.curveTablePosition}
+              onValueChange={(position) =>
+                update({ ...settings, curveTablePosition: position as RoadReportSettings['curveTablePosition'] })
+              }
+              options={[
+                { value: 'none', label: 'Only as a chapter, if listed' },
+                { value: 'chapter', label: 'Add a curve-table chapter' },
+                { value: 'plan-sheet', label: 'Inset at top right of each plan' },
+              ]}
+              ariaLabel="Curve table placement"
+            />
+          </Field>
+        </div>
+      </section>
+      {/* The chapter list is the shared contents list; the chosen chapter's own settings sit under it. */}
+      <DocumentContents
+        title="Chapters"
+        subject="the plot book"
+        parts={settings.chapters.map((chapter) => ({
+          key: chapter.id,
+          label: chapter.title,
+          state: 'on',
+          ...(chapter.title !== KIND_LABELS[chapter.kind] ? { detail: KIND_LABELS[chapter.kind] } : {}),
+          removable: settings.chapters.length > 1,
+        }))}
+        onMove={(_key, _to, order) =>
+          update({
+            ...settings,
+            chapters: order.flatMap((id) => settings.chapters.filter((chapter) => chapter.id === id)),
+          })
+        }
+        onRemove={(id) => {
+          update({ ...settings, chapters: settings.chapters.filter((chapter) => chapter.id !== id) })
+          if (selected === id) setSelected(null)
+        }}
+        add={{
+          label: 'Add chapter',
+          options:
+            settings.chapters.length >= MAX_REPORT_CHAPTERS
+              ? []
+              : REPORT_CHAPTER_KINDS.map((value) => ({ id: value, label: KIND_LABELS[value] })),
+          onAdd: (kind) => add(kind as ReportChapterKind),
+        }}
+        selected={selected}
+        onSelect={setSelected}
+        focusKey={initialChapter}
+        summary={`${settings.chapters.length} of at most ${MAX_REPORT_CHAPTERS} chapters, printed in this order. Choose one to set it up.`}
+        beside={
+          open && (
+            <section className="grid gap-1.5" aria-label={`${open.title} settings`}>
+              <h5 className={heading}>{open.title}</h5>
+              <ChapterFields
+                chapter={open}
+                settings={settings}
+                planDisplays={planDisplays}
+                fit={fits?.find((fit) => fit.chapter === open.id) ?? null}
+                onPatch={(changes) => patch(open.id, changes)}
+                onSubviews={(subviews) => update({ ...settings, subviews })}
+              />
+            </section>
+          )
+        }
+      />
+      <section className="space-y-2">
+        <h4 className={heading}>Labels</h4>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <DrawingLabelField
+            label="Station label expression"
+            value={settings.stationLabel}
+            onChange={(stationLabel) => update({ ...settings, stationLabel })}
           />
-        </Field>
-        <p className="text-muted-foreground">{KIND_LABELS[chapter.kind]}</p>
-        <div className="grid grid-cols-2 gap-2">
-          <OptionalNumberField
-            label="From station (m)"
-            value={chapter.startM}
-            min={0}
-            max={100000}
-            placeholder="road start"
-            onChange={(startM) => patch({ startM })}
+          <DrawingLabelField
+            label="Grade label expression"
+            value={settings.gradeLabel}
+            onChange={(gradeLabel) => update({ ...settings, gradeLabel })}
           />
-          <OptionalNumberField
-            label="To station (m)"
-            value={chapter.endM}
-            min={0}
-            max={100000}
-            placeholder="road end"
-            onChange={(endM) => patch({ endM })}
+          <NumberField
+            label="Label X offset (drawing px)"
+            value={settings.labelOffsetX}
+            min={-100}
+            max={100}
+            step={1}
+            onChange={(labelOffsetX) => update({ ...settings, labelOffsetX })}
+          />
+          <NumberField
+            label="Label Y offset (drawing px)"
+            value={settings.labelOffsetY}
+            min={-100}
+            max={100}
+            step={1}
+            onChange={(labelOffsetY) => update({ ...settings, labelOffsetY })}
           />
         </div>
-        {chapter.kind === 'materials' && (
-          <p className="text-muted-foreground">
-            Material totals use the selected range and supported section intervals, including site preparation.
-          </p>
-        )}
+      </section>
+      {error && (
+        <p role="alert" className="text-warning">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** The chosen chapter's own settings, under the chapter list. */
+function ChapterFields({
+  chapter,
+  settings,
+  planDisplays,
+  fit,
+  onPatch,
+  onSubviews,
+}: {
+  chapter: ReportChapter
+  settings: RoadReportSettings
+  planDisplays: readonly { id: string; name: string }[]
+  fit: PlotBookFit | null
+  onPatch: (changes: Partial<ReportChapter>) => void
+  onSubviews: (subviews: RoadReportSettings['subviews']) => void
+}) {
+  return (
+    <div className="space-y-3 rounded-md border bg-muted/30 p-3">
+      <Field label="Chapter title">
+        <input
+          className={roadFieldClass}
+          value={chapter.title}
+          maxLength={100}
+          onChange={(e) => onPatch({ title: e.target.value })}
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <OptionalNumberField
+          label="From station (m)"
+          value={chapter.startM}
+          min={0}
+          max={100000}
+          placeholder="road start"
+          onChange={(startM) => onPatch({ startM })}
+        />
+        <OptionalNumberField
+          label="To station (m)"
+          value={chapter.endM}
+          min={0}
+          max={100000}
+          placeholder="road end"
+          onChange={(endM) => onPatch({ endM })}
+        />
         {chapter.kind === 'plan-profile' && (
-          <div className="grid grid-cols-2 gap-2">
+          <>
             <NumberField
               label="Maximum metres per sheet"
               value={chapter.sheetLengthM}
               min={10}
               max={10000}
               step={10}
-              onChange={(sheetLengthM) => patch({ sheetLengthM })}
+              onChange={(sheetLengthM) => onPatch({ sheetLengthM })}
             />
             <NumberField
               label="Profile vertical exaggeration"
@@ -147,11 +292,11 @@ export function ReportSettingsEditor({
               min={0.1}
               max={20}
               step={0.5}
-              onChange={(verticalExaggeration) => patch({ verticalExaggeration })}
+              onChange={(verticalExaggeration) => onPatch({ verticalExaggeration })}
             />
-          </div>
+          </>
         )}
-        {['plan-profile', 'sections'].includes(chapter.kind) && (
+        {(chapter.kind === 'plan-profile' || chapter.kind === 'sections') && (
           <OptionalNumberField
             label="Horizontal scale 1:N"
             value={chapter.horizontalScale}
@@ -160,146 +305,212 @@ export function ReportSettingsEditor({
             step={50}
             placeholder="fit window"
             hint="A fixed print scale may clip the selected terrain extent. The plan/profile sheet length is reduced to fit the printed horizontal scale."
-            onChange={(horizontalScale) => patch({ horizontalScale })}
+            onChange={(horizontalScale) => onPatch({ horizontalScale })}
           />
         )}
-        {['sections', 'schedule'].includes(chapter.kind) && (
+        {(chapter.kind === 'sections' ||
+          chapter.kind === 'schedule' ||
+          chapter.kind === 'stakes' ||
+          chapter.kind === 'clearing') && (
           <NumberField
             label="Report station interval (m)"
             value={chapter.sectionIntervalM}
             min={2}
             max={1000}
             step={5}
-            onChange={(sectionIntervalM) => patch({ sectionIntervalM })}
+            onChange={(sectionIntervalM) => onPatch({ sectionIntervalM })}
           />
         )}
-        {chapter.kind === 'schedule' && (
-          <fieldset className="grid grid-cols-2 gap-2">
-            <legend className="mb-2 font-medium">Schedule columns</legend>
-            {REPORT_COLUMNS.map((column) => (
-              <label key={column} className="flex min-h-9 items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={chapter.columns.includes(column)}
-                  disabled={chapter.columns.length === 1 && chapter.columns.includes(column)}
-                  onChange={(e) =>
-                    patch({
-                      columns: e.target.checked
-                        ? [...chapter.columns, column]
-                        : chapter.columns.filter((c) => c !== column),
-                    })
-                  }
-                />
-                {COLUMN_LABELS[column]}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => move(-1)}
-            disabled={settings.chapters[0].id === chapter.id}
-          >
-            Move chapter up
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => move(1)}
-            disabled={settings.chapters[settings.chapters.length - 1].id === chapter.id}
-          >
-            Move chapter down
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={settings.chapters.length === 1}
-            onClick={() => update({ ...settings, chapters: settings.chapters.filter((c) => c.id !== chapter.id) })}
-          >
-            Remove chapter
-          </Button>
-        </div>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-end">
-        <Field label="New chapter type">
-          <AppSelect
-            value={kind}
-            onValueChange={(next) => setKind(next as ReportChapterKind)}
-            options={REPORT_CHAPTER_KINDS.map((value) => ({ value, label: KIND_LABELS[value] }))}
-            triggerAriaLabel="New report chapter type"
-          />
-        </Field>
-        <Button size="sm" variant="outline" onClick={add} disabled={settings.chapters.length >= MAX_REPORT_CHAPTERS}>
-          Add chapter
-        </Button>
-      </div>
-      <fieldset className="grid grid-cols-2 gap-2">
-        <legend className="mb-2 font-medium">Plan/profile subviews</legend>
-        {(Object.keys(settings.subviews) as (keyof RoadReportSettings['subviews'])[]).map((key) => (
-          <label key={key} className="flex min-h-9 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={settings.subviews[key]}
-              onChange={(e) => update({ ...settings, subviews: { ...settings.subviews, [key]: e.target.checked } })}
-            />
-            {SUBVIEW_LABELS[key]}
-          </label>
-        ))}
-      </fieldset>
-      <Field label="Curve table placement">
-        <AppSelect
-          value={settings.curveTablePosition}
-          onValueChange={(position) =>
-            update({ ...settings, curveTablePosition: position as RoadReportSettings['curveTablePosition'] })
-          }
-          options={[
-            { value: 'none', label: 'Use chapter list only' },
-            { value: 'chapter', label: 'Add a curve-table chapter' },
-            { value: 'plan-sheet', label: 'Inset at top right of each plan' },
-          ]}
-          triggerAriaLabel="Curve table placement"
+      {chapter.kind === 'charts' && <ChartsFields chapter={chapter} onPatch={onPatch} />}
+      {chapter.kind === 'charts' && (
+        <ChartsLayoutFields
+          chapter={chapter}
+          settings={settings}
+          fit={fit?.kind === 'charts' ? fit : null}
+          onPatch={onPatch}
         />
-      </Field>
-      <DrawingLabelField
-        label="Station label expression"
-        value={settings.stationLabel}
-        onChange={(stationLabel) => update({ ...settings, stationLabel })}
-      />
-      <DrawingLabelField
-        label="Grade label expression"
-        value={settings.gradeLabel}
-        onChange={(gradeLabel) => update({ ...settings, gradeLabel })}
-      />
-      <p className="text-muted-foreground">
-        Fields: {'{station}, {grade}, {ground}, {design}, {radius}, {road}, {project}'}. Use {'{grade:.1}'} for one
-        decimal. Text is escaped in the drawing.
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <NumberField
-          label="Label X offset (drawing px)"
-          value={settings.labelOffsetX}
-          min={-100}
-          max={100}
-          step={1}
-          onChange={(labelOffsetX) => update({ ...settings, labelOffsetX })}
-        />
-        <NumberField
-          label="Label Y offset (drawing px)"
-          value={settings.labelOffsetY}
-          min={-100}
-          max={100}
-          step={1}
-          onChange={(labelOffsetY) => update({ ...settings, labelOffsetY })}
-        />
-      </div>
-      {error && (
-        <p role="alert" className="text-amber-700 dark:text-amber-400">
-          {error}
+      )}
+      {chapter.kind === 'materials' && (
+        <p className="text-muted-foreground">
+          Material totals use the selected range and supported section intervals, including site preparation.
         </p>
       )}
+      {chapter.kind === 'plan-profile' && (
+        <CheckboxGrid
+          legend="Show on plan & profile sheets"
+          note="Shared by every plan & profile chapter."
+          items={(Object.keys(SUBVIEW_LABELS) as (keyof RoadReportSettings['subviews'])[]).map((key) => ({
+            key,
+            label: SUBVIEW_LABELS[key],
+            checked: settings.subviews[key] ?? false,
+            onChange: (checked: boolean) => onSubviews({ ...settings.subviews, [key]: checked }),
+          }))}
+        />
+      )}
+      {chapter.kind === 'plan-profile' && (
+        <Field
+          label="Plan drawn in"
+          hint="A plan display configuration (View → Plan display) draws the plan's road components, shading and legend as it does on the map. The sheet's own linework is the default."
+        >
+          <RoadSelect
+            ariaLabel="Plan display configuration for this chapter"
+            value={chapter.planDisplayId ?? ''}
+            onValueChange={(id) => onPatch({ planDisplayId: id || undefined })}
+            options={[
+              { value: '', label: 'The sheet’s own linework' },
+              { value: 'pgmaps-default', label: 'PGMaps default plan look' },
+              ...planDisplays.map((c) => ({ value: c.id, label: c.name })),
+              ...(chapter.planDisplayId &&
+              chapter.planDisplayId !== 'pgmaps-default' &&
+              !planDisplays.some((c) => c.id === chapter.planDisplayId)
+                ? [{ value: chapter.planDisplayId, label: 'A configuration no longer in the project (default look)' }]
+                : []),
+            ]}
+          />
+        </Field>
+      )}
+      {chapter.kind === 'plan-profile' && <PlanSheetFramingFields chapter={chapter} onPatch={onPatch} />}
+      {chapter.kind === 'plan-profile' && (
+        <PlotSheetLayoutFields
+          chapter={chapter}
+          settings={settings}
+          fit={fit?.kind === 'plan-profile' ? fit : null}
+          onPatch={onPatch}
+        />
+      )}
+      {chapter.kind === 'sections' && (
+        <SectionGridFields chapter={chapter} fit={fit?.kind === 'sections' ? fit : null} onPatch={onPatch} />
+      )}
+      {chapter.kind === 'schedule' && (
+        <CheckboxGrid
+          legend="Schedule columns"
+          items={REPORT_COLUMNS.map((column) => ({
+            key: column,
+            label: COLUMN_LABELS[column],
+            checked: chapter.columns.includes(column),
+            disabled: chapter.columns.length === 1 && chapter.columns.includes(column),
+            onChange: (checked: boolean) =>
+              onPatch({
+                columns: checked ? [...chapter.columns, column] : chapter.columns.filter((c) => c !== column),
+              }),
+          }))}
+        />
+      )}
     </div>
+  )
+}
+
+/**
+ * Framing set by hand for single plan sheets, for a switchback the automatic framing clips. Each
+ * applies to the sheet whose stations hold the one entered; an empty list keeps every sheet's
+ * automatic framing.
+ */
+function PlanSheetFramingFields({
+  chapter,
+  onPatch,
+}: {
+  chapter: ReportChapter
+  onPatch: (changes: Partial<ReportChapter>) => void
+}) {
+  const framings = chapter.planSheets ?? []
+  const { entries, moveM, turnDeg } = PLAN_SHEET_FRAMING_LIMITS
+  const write = (next: PlanSheetFraming[]) => onPatch({ planSheets: next.length ? next : undefined })
+  const set = (index: number, changes: Partial<PlanSheetFraming>) =>
+    write(framings.map((f, i) => (i === index ? { ...f, ...changes } : f)))
+  return (
+    <fieldset className="space-y-2" data-testid="plan-sheet-framing">
+      <legend className="mb-1 font-medium text-foreground">Plan sheet framing</legend>
+      <p className="text-muted-foreground">
+        Move or turn one sheet&rsquo;s plan where the automatic framing clips the road. The profile is not moved.
+      </p>
+      {framings.map((framing, index) => (
+        <div key={index} className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-end gap-2">
+          <NumberField
+            label="Sheet at station (m)"
+            value={framing.atM}
+            min={0}
+            max={100000}
+            step={10}
+            hint="Applies to the plan sheet whose stations include this one."
+            onChange={(atM) => set(index, { atM })}
+          />
+          <NumberField
+            label="Move right (m)"
+            value={framing.rightM ?? 0}
+            min={-moveM}
+            max={moveM}
+            step={5}
+            onChange={(rightM) => set(index, { rightM: rightM || undefined })}
+          />
+          <NumberField
+            label="Move up (m)"
+            value={framing.upM ?? 0}
+            min={-moveM}
+            max={moveM}
+            step={5}
+            onChange={(upM) => set(index, { upM: upM || undefined })}
+          />
+          <NumberField
+            label="Turn left (°)"
+            value={framing.turnDeg ?? 0}
+            min={-turnDeg}
+            max={turnDeg}
+            step={5}
+            onChange={(turn) => set(index, { turnDeg: turn || undefined })}
+          />
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label={`Remove the framing at ${framing.atM} m`}
+            title="Remove framing"
+            className="mb-1.5"
+            onClick={() => write(framings.filter((_, i) => i !== index))}
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        </div>
+      ))}
+      <Button
+        size="field"
+        variant="outline"
+        disabled={framings.length >= entries}
+        onClick={() => write([...framings, { atM: chapter.startM ?? 0 }])}
+      >
+        <Plus className="size-3.5" />
+        Frame a sheet by hand
+      </Button>
+    </fieldset>
+  )
+}
+
+function CheckboxGrid({
+  legend,
+  note,
+  items,
+}: {
+  legend: string
+  note?: string
+  items: { key: string; label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }[]
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-1 font-medium text-foreground">{legend}</legend>
+      {note && <p className="mb-1 text-muted-foreground">{note}</p>}
+      <div className="grid grid-cols-2 gap-x-3 sm:grid-cols-3">
+        {items.map((item) => (
+          <label key={item.key} className="flex min-h-8 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={item.checked}
+              disabled={item.disabled}
+              onChange={(e) => item.onChange(e.target.checked)}
+            />
+            {item.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -331,7 +542,15 @@ function DrawingLabelField({
   }
   return (
     <div>
-      <Field label={label}>
+      <Field
+        label={label}
+        hint={
+          <>
+            Fields: {'{station}, {grade}, {ground}, {design}, {radius}, {road}, {project}'}. Use {'{grade:.1}'} for one
+            decimal. Text is escaped in the drawing.
+          </>
+        }
+      >
         <input
           className={roadFieldClass}
           value={text}
@@ -347,9 +566,118 @@ function DrawingLabelField({
           }}
         />
       </Field>
-      <p className={`mt-1 ${error ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}>
-        {error ?? `Preview: ${preview}`}
-      </p>
+      <p className={`mt-1 ${error ? 'text-warning' : 'text-muted-foreground'}`}>{error ?? `Preview: ${preview}`}</p>
+    </div>
+  )
+}
+
+const CHART_PANEL_LABELS: Record<ChartPanel, string> = {
+  profile: 'Profile',
+  grade: 'Grade',
+  mass: 'Mass haul',
+}
+
+/** The charts chapter's sheet length, station axis, grade axis, panels, legend and statistics. */
+function ChartsFields({
+  chapter,
+  onPatch,
+}: {
+  chapter: ReportChapter
+  onPatch: (changes: Partial<ReportChapter>) => void
+}) {
+  const options = chartsOptions(chapter)
+  const set = (changes: Partial<ChartsOptions>) => onPatch({ charts: { ...options, ...changes } })
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          label="Maximum metres per sheet"
+          value={chapter.sheetLengthM}
+          min={10}
+          max={10000}
+          step={100}
+          onChange={(sheetLengthM) => onPatch({ sheetLengthM })}
+        />
+        <Field label="Station axis every">
+          <RoadSelect
+            value={options.stationTickM === null ? 'auto' : String(options.stationTickM)}
+            onValueChange={(value) => set({ stationTickM: value === 'auto' ? null : Number(value) })}
+            options={[
+              { value: 'auto', label: 'Automatic' },
+              ...CHART_STATION_TICKS.map((tick) => ({ value: String(tick), label: `${tick} m` })),
+            ]}
+            ariaLabel="Station axis spacing"
+          />
+        </Field>
+        <Field label="Grade axis">
+          <RoadSelect
+            value={options.gradeRangePercent === null ? 'fit' : String(options.gradeRangePercent)}
+            onValueChange={(value) => set({ gradeRangePercent: value === 'fit' ? null : Number(value) })}
+            options={[
+              { value: 'fit', label: 'Fit the steepest grade' },
+              ...CHART_GRADE_RANGES.map((range) => ({ value: String(range), label: `±${range}%` })),
+            ]}
+            ariaLabel="Grade axis range"
+          />
+        </Field>
+        <Field label="Statistics every">
+          <RoadSelect
+            value={options.intervalM ? String(options.intervalM) : 'off'}
+            onValueChange={(value) => set({ intervalM: value === 'off' ? null : Number(value) })}
+            options={[
+              { value: 'off', label: 'Off' },
+              ...CHART_INTERVALS.map((interval) => ({ value: String(interval), label: `${interval} m` })),
+            ]}
+            ariaLabel="Statistics interval"
+          />
+        </Field>
+        <Field label="Statistics shown as">
+          <RoadSelect
+            value={options.intervalStyle ?? 'band'}
+            disabled={!options.intervalM}
+            onValueChange={(value) => set({ intervalStyle: value as ChartIntervalStyle })}
+            options={CHART_INTERVAL_STYLES.map((style) => ({ value: style, label: INTERVAL_STYLE_LABELS[style] }))}
+            ariaLabel="Statistics style"
+          />
+        </Field>
+        <Field label="Statistics for">
+          <RoadSelect
+            value={options.intervalLines ?? 'design'}
+            disabled={!options.intervalM || (options.intervalStyle ?? 'band') === 'band'}
+            onValueChange={(value) => set({ intervalLines: value as ChartIntervalLines })}
+            options={CHART_INTERVAL_LINES.map((lines) => ({ value: lines, label: INTERVAL_LINES_LABELS[lines] }))}
+            ariaLabel="Statistics lines"
+          />
+        </Field>
+      </div>
+      <CheckboxGrid
+        legend="Show on the charts sheet"
+        note="A fixed grade axis draws steeper grades at its edge and says so in the panel title. Statistics every N m prints a band under the charts: each interval's average and steepest grade, rise, ground grade, cut and fill."
+        items={[
+          ...CHART_PANELS.map((panel) => ({
+            key: panel,
+            label: CHART_PANEL_LABELS[panel],
+            checked: options.panels.includes(panel),
+            disabled: options.panels.length === 1 && options.panels.includes(panel),
+            onChange: (checked: boolean) =>
+              set({
+                panels: CHART_PANELS.filter((p) => (p === panel ? checked : options.panels.includes(p))),
+              }),
+          })),
+          {
+            key: 'legend',
+            label: 'Legend',
+            checked: options.legend,
+            onChange: (legend: boolean) => set({ legend }),
+          },
+          {
+            key: 'stats',
+            label: 'Statistics (length, grades, earthwork)',
+            checked: options.stats,
+            onChange: (stats: boolean) => set({ stats }),
+          },
+        ]}
+      />
     </div>
   )
 }

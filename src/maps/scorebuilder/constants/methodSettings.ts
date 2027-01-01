@@ -1,5 +1,6 @@
 import type { ScoreMetricKey, ScoreMethodSettings } from '../types'
 import { BC_ENVIRO_SCREEN_DEFAULT_FORMULA } from '../lib/bcEnviroScreenFormula'
+import type { ClimateHealthCategory, ClimateHealthRegion } from './climateHealthMetrics'
 
 export const PERCENTILE_METHOD: Partial<ScoreMethodSettings> = { normalization: 'percentile', aggregation: 'additive' }
 export const WINSORIZED_METHOD: Partial<ScoreMethodSettings> = {
@@ -30,6 +31,26 @@ export const BC_ENVIRO_SCREEN_METHOD: Partial<ScoreMethodSettings> = {
     expression: BC_ENVIRO_SCREEN_DEFAULT_FORMULA,
   },
 }
+/** Before any climate-health recipe is chosen: the report's study area, its categories weighted alike. */
+export const CLIMATE_HEALTH_DEFAULT_SETTINGS: ScoreMethodSettings['climateHealth'] = {
+  region: 'vchFh',
+  categoryWeights: { exposure: 1, sensitivity: 1, adaptiveCapacity: 1 },
+}
+
+/**
+ * The report's method: indicators as z-scores within the region, each category's score their
+ * weighted mean, standardized again, and the index the categories' weighted sum.
+ */
+export const CLIMATE_HEALTH_METHOD = (
+  region: ClimateHealthRegion,
+  categoryWeights: Record<ClimateHealthCategory, number>,
+): Partial<ScoreMethodSettings> => ({
+  normalization: 'zScore',
+  aggregation: 'climateHealthCategories',
+  missingData: 'neutral',
+  climateHealth: { region, categoryWeights },
+})
+
 export const ACCESS_THRESHOLD_METHOD: Partial<ScoreMethodSettings> = {
   normalization: 'percentile',
   aggregation: 'accessThreshold',

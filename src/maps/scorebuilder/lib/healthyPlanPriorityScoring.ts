@@ -7,6 +7,7 @@ import type {
   ScoreMetricWeightMap,
   ScoreMethodSettings,
 } from '../types'
+import { healthyPlanPair } from './healthyPlanPair'
 import { metricHasCoverage } from './metrics'
 import { clampScore, normalizeWithMethod, type MetricValueListMap, type RegionMetricRow } from './scoring'
 
@@ -20,40 +21,6 @@ function decileRank(value: number, sortedValues: readonly number[]): number | nu
 
 function metricBenefitValue(metric: (typeof SCORE_METRICS)[number], value: number): number {
   return metric.direction === 'higherIsWorse' ? -value : value
-}
-
-function isDemographicCandidate(metric: (typeof SCORE_METRICS)[number]): boolean {
-  return metric.component === 'sensitivity' || metric.category === 'demographics' || metric.category === 'deprivation'
-}
-
-function isEnvironmentCandidate(metric: (typeof SCORE_METRICS)[number]): boolean {
-  return (
-    metric.component === 'environmentalBurden' ||
-    metric.component === 'serviceAccess' ||
-    metric.component === 'adaptiveCapacity' ||
-    metric.category === 'airQuality' ||
-    metric.category === 'parksRec' ||
-    metric.category === 'heatShade' ||
-    metric.category === 'transit' ||
-    metric.category === 'walkability'
-  )
-}
-
-function choosePair(weights: ScoreMetricWeightMap): {
-  demographicMetric: (typeof SCORE_METRICS)[number] | null
-  environmentMetric: (typeof SCORE_METRICS)[number] | null
-} {
-  const activeMetrics = SCORE_METRICS.filter((metric) => weights[metric.key] !== 0)
-  const byWeight = (left: (typeof SCORE_METRICS)[number], right: (typeof SCORE_METRICS)[number]) =>
-    Math.abs(weights[right.key]) - Math.abs(weights[left.key])
-  const demographicMetric = activeMetrics.filter(isDemographicCandidate).sort(byWeight)[0] ?? null
-  const environmentMetric =
-    activeMetrics
-      .filter(isEnvironmentCandidate)
-      .filter((metric) => metric.key !== demographicMetric?.key)
-      .sort(byWeight)[0] ?? null
-
-  return { demographicMetric, environmentMetric }
 }
 
 function getComparisonUniverseLabel(
@@ -96,11 +63,10 @@ export function scoreRegionRowsWithHealthyPlanPriority({
   demographicMetricKey?: ScoreMetricKey | null
   environmentMetricKey?: ScoreMetricKey | null
 }): ScoredBoundaryRegion[] {
-  const inferredPair = choosePair(weights)
-  const demographicMetric =
-    SCORE_METRICS.find((metric) => metric.key === demographicMetricKey) ?? inferredPair.demographicMetric
-  const environmentMetric =
-    SCORE_METRICS.find((metric) => metric.key === environmentMetricKey) ?? inferredPair.environmentMetric
+  const { demographicMetric, environmentMetric } = healthyPlanPair(weights, {
+    demographicMetric: demographicMetricKey,
+    environmentMetric: environmentMetricKey,
+  })
   if (!demographicMetric || !environmentMetric) {
     return rows.map((row, index) => ({
       ...row,
@@ -160,8 +126,11 @@ export function scoreRegionRowsWithHealthyPlanPriority({
         settings.normalization,
       )
     })
-    contributions[demographicMetric.key] = demographicRank === null ? 0 : demographicRank / 10
-    contributions[environmentMetric.key] = environmentRank === null ? 0 : (10 - environmentRank) / 10
+    // The score is the gap between the two deciles, so each side adds its own distance from the middle.
+    if (priorityScore !== null) {
+      contributions[demographicMetric.key] = (demographicRank! - 5.5) / 9
+      contributions[environmentMetric.key] = (5.5 - environmentRank!) / 9
+    }
 
     const hasDemographicCoverage = metricHasCoverage(demographicMetric.key, row.counts)
     const hasEnvironmentCoverage = metricHasCoverage(environmentMetric.key, row.counts)

@@ -1,10 +1,13 @@
+import { CartesianChart } from '@/components/CartesianChart'
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Download, Play, RotateCcw, Square, Upload } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { FormField, NumberField, SelectField } from '@/components/ui/form-field'
 import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -21,7 +24,7 @@ import {
   type SimulationResult,
   type Soil,
 } from '@/features/forest-drought/model'
-import { useDroughtSimulation } from './useDroughtSimulation'
+import { useDroughtSimulation } from './state/web'
 
 function annualChartData(result: SimulationResult, soilId: number) {
   return result.baseline.annual.map((year) => ({
@@ -166,7 +169,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <section
-          className="min-w-0 space-y-5 self-start rounded-xl border bg-background p-4 sm:p-5"
+          className="min-w-0 space-y-5 self-start rounded-lg border bg-background p-4 sm:p-5"
           aria-labelledby="drought-climate-title"
         >
           <div>
@@ -290,7 +293,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
         </section>
 
         <div className="min-w-0 space-y-5">
-          <section className="rounded-xl border bg-background p-4 sm:p-5" aria-labelledby="drought-model-title">
+          <section className="rounded-lg border bg-background p-4 sm:p-5" aria-labelledby="drought-model-title">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 id="drought-model-title" className="text-base font-semibold">
                 How this run is calculated
@@ -348,7 +351,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
 
           {state.status === 'complete' && result && (
             <>
-              <section className="rounded-xl border bg-background p-4 sm:p-5" aria-labelledby="drought-run-title">
+              <section className="rounded-lg border bg-background p-4 sm:p-5" aria-labelledby="drought-run-title">
                 <h2 id="drought-run-title" className="mb-4 text-lg font-semibold">
                   Calculation complete
                 </h2>
@@ -398,7 +401,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
         label="Soil parameters"
         summary="Inspect or customize the five linked regimes"
         collapseOn="always"
-        className="overflow-hidden rounded-xl border bg-background"
+        className="overflow-hidden rounded-lg border bg-background"
       >
         <div className="space-y-4 border-t p-4 sm:p-5">
           <p className="text-xs leading-5 text-muted-foreground">
@@ -406,7 +409,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
             the runoff storage threshold (mm), and the infiltration/runoff parameter is in mm/day. Negative values for
             the receiving soils retain the original model’s lateral-water behavior.
           </p>
-          <div className="overflow-x-auto" role="region" tabIndex={0} aria-label="Custom soil parameter table">
+          <TableFrame bordered={false} label="Custom soil parameter table">
             <EngineeringTable className="min-w-[34rem] text-xs [&_td]:py-2">
               <thead>
                 <tr>
@@ -465,7 +468,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
                 ))}
               </tbody>
             </EngineeringTable>
-          </div>
+          </TableFrame>
           <Button
             variant="outline"
             size="sm"
@@ -479,7 +482,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
       {result && (
         <>
           <section
-            className="overflow-hidden rounded-xl border bg-background"
+            className="overflow-hidden rounded-lg border bg-background"
             aria-labelledby="custom-soil-results-title"
           >
             <div className="p-4 sm:p-5">
@@ -491,7 +494,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
                 distinct statistic; neither value is a published forDRAT species risk.
               </p>
             </div>
-            <div className="overflow-x-auto" role="region" tabIndex={0} aria-label="Custom soil water results table">
+            <TableFrame bordered={false} label="Custom soil water results table">
               <EngineeringTable className="text-xs [&_td]:py-3">
                 <thead>
                   <tr>
@@ -518,10 +521,10 @@ export function CustomCalculator({ active }: { active: boolean }) {
                   )}
                 </tbody>
               </EngineeringTable>
-            </div>
+            </TableFrame>
           </section>
           <section
-            className="min-w-0 space-y-4 rounded-xl border bg-background p-4 sm:p-5"
+            className="min-w-0 space-y-4 rounded-lg border bg-background p-4 sm:p-5"
             aria-labelledby="custom-annual-title"
           >
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -547,46 +550,50 @@ export function CustomCalculator({ active }: { active: boolean }) {
               </SelectField>
             </div>
             {active && (
-              <div
-                className="h-64 w-full min-w-0"
-                role="img"
-                aria-label="Annual mean AET/PET by scenario; exact values are available in the run record JSON."
-              >
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <LineChart data={chart} margin={{ top: 8, right: 20, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.12} />
-                    <XAxis dataKey="year" tick={{ fill: 'currentColor', fontSize: 11 }} />
-                    <YAxis domain={[0, chartMaximum]} tick={{ fill: 'currentColor', fontSize: 11 }} />
-                    <Tooltip
-                      formatter={(value) => Number(value).toFixed(6)}
-                      contentStyle={{
-                        background: 'hsl(var(--background))',
-                        color: 'hsl(var(--foreground))',
-                        borderRadius: 8,
-                      }}
+              <>
+                <FigureMenu
+                  build={() =>
+                    plots.lines('Annual mean AET/PET', 'Year', 'AET/PET', [
+                      { name: 'Baseline', points: chart.map((s) => [s.year, s.baseline]) },
+                      ...(chart.some((s) => s.adjusted != null)
+                        ? [{ name: 'Adjusted', points: chart.map((s) => [s.year, s.adjusted] as const) }]
+                        : []),
+                    ])
+                  }
+                >
+                  <div className="h-64 w-full min-w-0">
+                    <CartesianChart
+                      label="Annual mean AET/PET by scenario; exact values are available in the run record JSON."
+                      labels={chart.map((p) => String(p.year))}
+                      domain={[0, chartMaximum]}
+                      legend
+                      formatValue={(v) => v.toFixed(6)}
+                      series={[
+                        {
+                          id: 'baseline',
+                          kind: 'line',
+                          label: 'Input climate',
+                          color: '#047857',
+                          dotRadius: 4,
+                          values: chart.map((p) => p.baseline),
+                        },
+                        ...(result.scenarios.length
+                          ? [
+                              {
+                                id: 'adjusted',
+                                kind: 'line' as const,
+                                label: 'User adjustment',
+                                color: '#7c3aed',
+                                dotRadius: 4,
+                                values: chart.map((p) => p.adjusted),
+                              },
+                            ]
+                          : []),
+                      ]}
                     />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Line
-                      dataKey="baseline"
-                      name="Input climate"
-                      stroke="#047857"
-                      strokeWidth={2}
-                      dot={{ r: 4 }}
-                      isAnimationActive={false}
-                    />
-                    {result.scenarios.length > 0 && (
-                      <Line
-                        dataKey="adjusted"
-                        name="User adjustment"
-                        stroke="#7c3aed"
-                        strokeWidth={2}
-                        dot={{ r: 4 }}
-                        isAnimationActive={false}
-                      />
-                    )}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+                  </div>
+                </FigureMenu>
+              </>
             )}
             <div className="flex flex-wrap items-end gap-3 border-t pt-4">
               <SelectField

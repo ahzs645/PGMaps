@@ -10,13 +10,15 @@ import { editVertex, geometryHandles } from './geometryEditing'
 
 export type Coordinate = [number, number]
 export type Tool = 'inspect' | 'point' | 'line' | 'polygon' | 'measure' | 'viewshed'
-export type Panel = 'layers' | 'search' | 'draw' | 'terrain' | 'raster' | 'workspace'
+export type Panel = 'earth' | 'layers' | 'search' | 'draw' | 'terrain' | 'raster' | 'workspace'
 export interface MissionLayer extends DataLayer {
   data: FeatureCollection
   timeProperty: string
   editable: boolean
   hiddenFeatures?: string[]
 }
+export const MAX_TILE_OVERLAYS = 20
+
 export interface TileOverlay {
   id: string
   name: string
@@ -24,6 +26,8 @@ export interface TileOverlay {
   visible: boolean
   opacity: number
   attribution: string
+  /** The deepest zoom the service has tiles for; the map stretches beyond. Absent: the map's own limit. */
+  maxZoom?: number
   /** A COG and TiTiler base used for raw-value queries, not inferred tile colors. */
   cog?: { url: string; service: string; band: number }
 }
@@ -41,6 +45,7 @@ export interface Bookmark {
   tiles?: Array<Pick<TileOverlay, 'id' | 'visible' | 'opacity'>>
   time?: Mission['time']
   view?: Mission['view']
+  hillshade?: boolean
   terrain?: boolean
 }
 export interface Mission {
@@ -53,6 +58,7 @@ export interface Mission {
   bookmarks: Bookmark[]
   camera: Camera
   view: 'map' | 'split' | 'globe'
+  hillshade?: boolean
   terrain: boolean
   time: { enabled: boolean; start: string; end: string }
 }

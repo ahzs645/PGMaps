@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BC tree identity · PGMaps field study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#123e38;background:#f5f5ee;font:15px/1.5 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:24px}header,.row,nav,.keys{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header{border-bottom:1px solid #bfccbd;padding-bottom:12px}nav,.keys{justify-content:flex-start}a{color:#126958}h1,h2{font:500 clamp(28px,4vw,44px)/1.1 Georgia,serif;margin:21px 0 10px}h2{font-size:31px}p{max-width:850px;margin:10px 0 18px}small,footer{font-size:13px;color:#49665e}label,.overline{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}select{padding:8px;border:1px solid #9fb0a6;border-radius:5px;font:15px system-ui;color:#163d37;background:white;max-width:100%}input{accent-color:#007466}.layout{display:grid;grid-template-columns:minmax(0,1.56fr) minmax(310px,1fr);gap:20px;margin:14px 0}.map{position:relative;aspect-ratio:1;background:#1f3836;border-radius:8px;overflow:hidden}canvas{width:100%;height:auto;cursor:crosshair;display:block}aside{background:#fff;border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:14px}.summary{background:#143e39;border-radius:7px;color:#e0eee8;display:grid;grid-template-columns:1fr 1fr;padding:12px;gap:12px}.summary span{font-size:12px}.summary b{display:block;font-size:22px;color:white}.small{font-size:13px}.legend{display:flex;gap:18px;flex-wrap:wrap;padding:8px 0}.mark{font-size:18px;font-weight:bold;vertical-align:middle}.legend b{margin-right:3px}#details{padding:10px 12px;background:#ecf3ee;border-left:3px solid teal;font-size:14px;min-height:80px}#details div{margin:4px 0}hr{border:0;border-top:1px solid #c9d2ca;margin:24px 0 20px}table{font-size:14px;border-collapse:collapse;width:100%;background:#fff}th{text-align:left;background:#17443e;color:white}th,td{padding:10px}td:not(:first-child),th:not(:first-child){text-align:right}tr+tr{border-top:1px solid #dee5dd}.results{display:grid;grid-template-columns:1fr 1fr;gap:22px}footer{margin-bottom:24px}#notice{color:#984328}select:disabled{opacity:.6}
+@media(max-width:810px){main{padding:14px}.layout,.results{grid-template-columns:1fr}aside{padding:13px}select,body{font-size:14px}.legend{gap:6px}.map{max-width:100%}td,th{padding:8px 5px;font-size:13px}}
+</style>
+<main>
+<header><b>PGMaps &nbsp; / &nbsp; BC field review</b><nav><a href="#map">Identity</a><a href="#results">Species scores</a><a href="#sources">Sources</a></nav></header>
+<h1>Which crown belongs to this tree?</h1>
+<p>Compare handheld GPS field positions with the centres of manually separated LiDAR crowns. The field crew and the LiDAR team assigned different IDs. Each dashed line is a possible connection that needs independent confirmation.</p>
+<div id="map" class="row">
+<nav><label for="site">Site</label><select id="site"></select><label for="layer">Image</label><select id="layer"><option value="RGB">Natural colour</option><option value="NIR">False colour · NIR</option><option value="NDVI">Vegetation · NDVI</option><option value="LWIR">Thermal</option></select></nav>
+<div class="keys"><label><input id="showTrees" type="checkbox" checked>Field GPS</label><label><input id="showCrowns" type="checkbox" checked>Crowns</label><label><input id="lines" type="checkbox" checked>Proposed links</label></div>
+</div>
+<div class="layout">
+<div>
+<div class="map"><canvas id="view" width="1000" height="1000" aria-label="Plan of field records and candidate crowns"></canvas></div>
+<div id="caption" class="small"></div>
+<div class="legend small"><span><b class="mark" style="color:#ae6e0c">●</b>Field stem or shrub</span><span><b class="mark" style="color:#057a89">○</b>Manual crown</span><span><b class="mark">┄</b>Unverified pair</span></div>
+<small id="notice"></small>
+</div>
+<aside>
+<div class="row"><span class="overline" id="day"></span><small id="width"></small></div>
+<nav><select aria-label="Crown position" id="position"><option value="median">Crown median</option><option value="apex">Treetop</option></select>
+<select aria-label="Search radius" id="radius"><option value="1">1 m</option><option value="2" selected>2 m</option><option value="3">3 m</option><option value="5">5 m</option></select></nav>
+<div class="summary"><span>Eligible field trees<b id="eligible"></b></span><span>Eligible crowns<b id="ncrowns"></b></span><span>Proposed pairs<b id="paired"></b></span><span>Rotated mean<b id="chance"></b></span></div>
+<label for="pick">Inspect a field record</label><select id="pick"></select>
+<div id="details"></div>
+<small>Choose a field marker on the image or use the menu. The field survey extends beyond the 20 m crown plot. Only trees at least 5 m high enter the matching test. A height difference of up to 3 m or 25% of field height, whichever is larger, is allowed.</small>
+<small>Rotating the field points through 23 angles tests how many matches survive when true positions are disrupted. It cannot assign a probability to any one match.</small>
+</aside>
+</div>
+<hr>
+<section id="results"><div class="overline">Experiments &nbsp; / &nbsp; Held-out sites</div><h2>Species identification</h2>
+<div id="nestedBox" hidden><h3>How well do settings transfer to a new site?</h3>
+<p class="small">For each new site, we chose the sampling radius and image features on the other sites alone. The prior always predicts the most common training species. RGB uses visible light. MS can also use red edge, near infrared and thermal signals. Select a field marker above to inspect its predictions. The fixed settings below are separate experiments.</p>
+<div id="nested"></div></div>
+<div class="results">
+<div id="droneBox"><h3>Drone imagery at GPS positions</h3><label for="sample">Sampling radius</label> <select id="sample"><option>0.5</option><option>1</option><option selected>2</option></select> m
+<p class="small">Each site is held out in turn. MS adds red edge, near infrared and vegetation indices to RGB. Thermal adds longwave infrared. Rank uses image percentiles. Ratio uses band shares and relative contrast. Treat the highest score across settings as exploratory.</p><div id="drone"></div></div>
+<div id="satBox"><h3>BC plot inventory and Sentinel‑2</h3><select id="split" aria-label="Validation design"><option value="strict">Hold out whole scenes and areas</option><option value="sat">Hold out geographic groups</option></select>
+<p class="small">A separate experiment uses tentative crown links on permanent plots. LiDAR includes ecological zone. VRI uses regional inventory species shares. MS includes infrared and red-edge bands at stand scale.</p><div id="sat"></div></div>
+</div>
+<p class="small">Accuracy is the fraction of correct species predictions. Macro F1 gives equal weight to each observed species. These samples are small, and the two experiments have different reference populations. Avoid interpreting either score as the probability that a particular tree has been identified correctly.</p></section>
+<hr><footer id="sources">Adapted from <a href="https://doi.org/10.1594/PANGAEA.982332">Haupt et al. field measurements</a>, <a href="https://doi.org/10.1594/PANGAEA.980505">Kruse et al. BorFIT</a> and <a href="https://doi.org/10.1594/PANGAEA.995738">Kruse et al. Altum imagery</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The images use local contrast stretches, resampling and analysis overlays. Other results use modified Copernicus Sentinel‑2 observations and information from the Province of British Columbia. <a href="https://github.com/ahzs645/PGMaps/tree/main/scripts/lidar/hybrid">Reproduction guide</a></footer>
+</main>
+<script>
+const data=__REVIEW_DATA__
+const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d')
+const selected=()=>data.sites[$('site').selectedIndex]
+const marks=c=>$('position').value==='median'?c.xy:c.apex
+const point=a=>a.map(v=>1000*v)
+let image=null,serial=0
+for(const s of data.sites)$('site').add(new Option(s.key,s.key))
+function choose(){
+ const s=selected();$('pick').replaceChildren()
+ for(const t of s.trees)$('pick').add(new Option(t.id.split('-').at(-1)+'  ·  '+t.species,t.id))
+ $('pick').value=s.links.find(j=>j.method==='median'&&j.radius===2)?.stem||s.trees[0].id
+ $('day').textContent=s.key+'  /  '+s.date;$('width').textContent=s.metres.toFixed(1)+' m across'
+ load()
+}
+function load(){
+ const s=selected(),k=$('layer').value,v=++serial
+ image=null
+ $('layer').disabled=!s.layers[k]
+ $('caption').textContent=s.layers[k]?({RGB:'Visible bands · local display stretch',NIR:'Near infrared, red and green · vegetation appears red',NDVI:'NDVI · brown near zero, green near one',LWIR:'Relative thermal signal · dark purple to pale yellow'}[k]):'Coordinate view · the drone file was unavailable at the time of this run.'
+ if(s.layers[k]){const pic=new Image();pic.onload=()=>{if(v===serial){image=pic;draw()}};pic.src=s.layers[k]}
+ draw()
+}
+function segment(a,b,col,dash=[]){
+ ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.setLineDash(dash);ctx.strokeStyle=col;ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([])
+}
+function ring(a,r,col,w,fill){
+ ctx.beginPath();ctx.arc(...a,r,0,2*Math.PI);ctx.lineWidth=w;ctx.strokeStyle=col
+ if(fill){ctx.fillStyle=fill;ctx.fill()}ctx.stroke()
+}
+function draw(){
+ const s=selected(),t=s.trees[$('pick').selectedIndex],f=d=>d.method===$('position').value&&d.radius===+$('radius').value
+ const st=s.stats.find(f),links=s.links.filter(f),match=links.find(v=>v.stem===t.id),c=s.crowns.find(v=>v.id===match?.crown)
+ $('eligible').textContent=st?.field??'—';$('ncrowns').textContent=s.crowns.length||'—';$('paired').textContent=st?.paired??'—';$('chance').textContent=st?st.rotation_mean.toFixed(1):'—'
+ $('notice').textContent=st?'':'No BorFIT plot 00 at this site. Plot 10 is spatially separate.'
+ ctx.fillStyle='#203a3b';ctx.fillRect(0,0,1000,1000);if(image)ctx.drawImage(image,0,0,1000,1000)
+ if($('lines').checked)for(const m of links){
+ let field=point(s.trees.find(v=>v.id===m.stem).xy),crown=point(marks(s.crowns.find(v=>v.id===m.crown)))
+ segment(field,crown,'#163331');segment(field,crown,m===match?'#ffb349':'white',[7,5])
+ }
+ if($('showCrowns').checked)for(const v of s.crowns){
+ const p=point(marks(v));ring(p,v===c?13:6,'#002d32',6);ring(p,v===c?13:6,'#76f1f7',3)
+ }
+ if($('showTrees').checked)for(const v of s.trees){
+ const p=point(v.xy);ring(p,v===t?11:8,'#233333',3,'#ffc348');if(v===t)ring(p,19,'white',3)
+ }
+ const bar=5000/s.metres
+ ctx.fillStyle='#092725dd';ctx.fillRect(23,915,bar+40,65);ctx.fillStyle='white';ctx.font='23px sans-serif';ctx.fillText('5 m',42,944);ctx.fillRect(42,958,bar,4)
+ const details=$('details');details.replaceChildren()
+ const line=v=>{let d=document.createElement('div');d.textContent=v;details.append(d)}
+ line(t.id+' · '+t.species);line('Height '+t.h.toFixed(1)+' m · DBH '+(t.d===null?'unrecorded':t.d.toFixed(1)+' cm'))
+ if(c){line('Candidate #'+c.id+' · '+c.h.toFixed(1)+' m high');line(match.distance.toFixed(2)+' m apart · unverified')}
+ else line(!st?'No overlapping crown plot':t.h<5?'Below the 5 m test threshold':'No assignment at these settings')
+ if(t.predictions.length){
+  line('Species at the field GPS point')
+  for(const pred of t.predictions)line(pred.family+' · '+pred.radius+' m · '+pred.predicted+(pred.predicted===t.species?' ✓':''))
+  if(!t.predictions[0].seen)line('Field species absent from training')
+ }
+}
+canvas.onclick=ev=>{
+ const rect=canvas.getBoundingClientRect()
+ let nearest=.04
+ selected().trees.forEach((t,i)=>{const d=Math.hypot(t.xy[0]-(ev.clientX-rect.left)/rect.width,t.xy[1]-(ev.clientY-rect.top)/rect.height);if(d<nearest){nearest=d;$('pick').selectedIndex=i}})
+ draw()
+}
+function table(id,rows){
+ if(!rows){$(id+'Box').hidden=true;return}
+ let t=document.createElement('table')
+ for(const [i,row]of [['Model','Correct','Accuracy','Macro F1'],...rows.map(v=>[v.model.replaceAll('_',' '),v.correct+' / '+v.n,(100*v.accuracy).toFixed(1)+'%',v.macro_f1.toFixed(3)])].entries()){
+ const r=t.insertRow()
+ for(const text of row){let cell=document.createElement(i?'td':'th');cell.textContent=text;r.append(cell)}
+ }
+ $(id).replaceChildren(t)
+}
+for(const k of ['pick','position','radius','showTrees','showCrowns','lines'])$(k).onchange=draw
+$('sample').onchange=()=>table('drone',data.drone?.filter(d=>d.radius===+$('sample').value))
+$('split').onchange=()=>table('sat',data[$('split').value])
+$('site').onchange=choose;$('layer').onchange=load
+if(data.nested){$('nestedBox').hidden=false;table('nested',data.nested)}
+$('sample').onchange();$('split').onchange();choose()
+</script></html>

@@ -1,0 +1,34 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Test footprint - Bivouac Unit 1",
+    "description": "Synthetic rectangle for block planning practice only. No proposed or authorised operations."
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -125.575,
+          55.07
+        ],
+        [
+          -125.574,
+          55.07
+        ],
+        [
+          -125.574,
+          55.071
+        ],
+        [
+          -125.575,
+          55.071
+        ],
+        [
+          -125.575,
+          55.07
+        ]
+      ]
+    ]
+  }
+}

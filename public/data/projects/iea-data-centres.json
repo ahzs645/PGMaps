@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "slug": "iea-data-centres",
+  "title": "IEA Data Centre Map",
+  "kind": "research-pack",
+  "theme": "cyan",
+  "owner": "PGMaps",
+  "updated": "10 Dec 2026",
+  "region": "Global",
+  "status": "Local snapshot",
+  "summary": "Explore operating and planned data centre hubs alongside high-voltage power lines, terrestrial fibre and submarine cables.",
+  "sourceNote": "Hub data adapted from the IEA Energy and AI Observatory, based on Omdia and Data Centre Map. PGMaps draws infrastructure from ITU, TeleGeography and OpenStreetMap. Network coverage and dates differ from the Observatory.",
+  "details": [
+    "The IEA groups nearby facilities into hubs. Locations are approximate, capacity-weighted centres. A market can have separate operating and planned records. Exact capacity below 500 MW is unavailable.",
+    "ITU draws straight links between operational backbone endpoints. The submarine paths are in-service cables in the TeleGeography archive. The live power layer shows OpenStreetMap lines rated at least 110 kV through OpenInfraMap. Proximity does not establish a connection to a hub.",
+    "For internal use. Review source terms before sharing or redistributing any data."
+  ],
+  "links": [
+    {
+      "label": "IEA Energy and AI Observatory",
+      "href": "https://www.iea.org/data-and-statistics/data-tools/energy-and-ai-observatory?tab=Data+centre+map"
+    },
+    { "label": "IEA terms", "href": "https://www.iea.org/terms" },
+    {
+      "label": "ITU Broadband Maps",
+      "href": "https://bbmaps.itu.int/geonetwork/srv/eng/catalog.search#/metadata/f9af598b-da16-4a7a-a757-6cffc02e9565"
+    },
+    { "label": "TeleGeography via CABLE · CC BY-NC-SA 3.0", "href": "https://github.com/hasan-soliman/CABLE" },
+    { "label": "OpenInfraMap", "href": "https://openinframap.org/about" },
+    { "label": "© OpenStreetMap contributors · ODbL", "href": "https://www.openstreetmap.org/copyright" }
+  ],
+  "catalogMetrics": [
+    { "label": "Hub records", "value": "413" },
+    { "label": "Markets", "value": "62" },
+    { "label": "Networks", "value": "3" }
+  ],
+  "layers": [
+    { "id": "hubs", "label": "Data centre hubs", "type": "point", "checked": true },
+    { "id": "grid", "label": "High-voltage power lines", "type": "line", "checked": true },
+    { "id": "terrestrial", "label": "Terrestrial fibre", "type": "line", "checked": true },
+    { "id": "submarine", "label": "Submarine fibre", "type": "line", "checked": true }
+  ],
+  "legend": [
+    { "label": "Operating > 500 MW", "color": "#00998d" },
+    { "label": "Operating < 500 MW", "color": "#3166c9" },
+    { "label": "Planned > 500 MW", "color": "#9540c3" },
+    { "label": "High-voltage power lines", "color": "#d7971f" },
+    { "label": "Terrestrial fibre", "color": "#bd4b67" },
+    { "label": "Submarine fibre", "color": "#1973c6" }
+  ],
+  "scenes": [
+    {
+      "label": "Networks",
+      "title": "Hubs and infrastructure",
+      "text": "Filter hubs by market or status. Switch the three networks on and off to compare coverage.",
+      "focus": "Global",
+      "visibleLayerIds": ["grid", "terrestrial", "submarine", "hubs"]
+    }
+  ],
+  "files": [
+    { "label": "hubs.json.gz", "detail": "IEA hub records with coordinates, market, category and reported megawatts." },
+    { "label": "terrestrial.geojson.gz", "detail": "ITU operational fibre links with published geometry." },
+    {
+      "label": "submarine.geojson.gz",
+      "detail": "TeleGeography cable paths matched to in-service systems in the IEA-cited CABLE archive."
+    }
+  ],
+  "workspace": {
+    "type": "map-explorer",
+    "schema": "map-explorer-v1",
+    "data": {
+      "adapter": "iea-hubs-v1",
+      "baseUrl": "/data/projects/iea-data-centres/",
+      "files": { "records": "hubs.json.gz" },
+      "categories": [
+        { "id": "greater", "label": "Operating > 500 MW", "color": "#00998d" },
+        { "id": "less", "label": "Operating < 500 MW", "color": "#3166c9" },
+        { "id": "greater2026", "label": "Planned > 500 MW", "color": "#9540c3" }
+      ],
+      "aggregateLocationIds": []
+    },
+    "map": { "center": [9, 24], "zoom": 1.1, "minZoom": 0, "maxZoom": 14 },
+    "labels": {
+      "recordSingular": "hub record",
+      "recordPlural": "hub records",
+      "locationSingular": "hub",
+      "locationPlural": "hubs",
+      "yearPlural": "years",
+      "loading": "Loading IEA data centre hubs…",
+      "unavailable": "IEA data unavailable. Run npm run projects:iea in PGMaps to refresh the local snapshot."
+    },
+    "features": [
+      {
+        "type": "summary-stats",
+        "items": [
+          { "metric": "records", "label": "Hub records", "icon": "map-pin" },
+          { "metric": "groups", "label": "Markets", "icon": "globe" }
+        ]
+      },
+      { "type": "search", "placeholder": "Search hubs or markets…", "fields": ["title", "tags"] },
+      { "type": "category-filter", "title": "Hub status" },
+      {
+        "type": "line-overlays",
+        "title": "Infrastructure",
+        "layers": [
+          {
+            "id": "grid",
+            "format": "vector",
+            "tiles": "https://openinframap.org/tiles/{z}/{x}/{y}.pbf",
+            "sourceLayer": "power_line",
+            "minimum": { "field": "voltage", "value": 110 },
+            "label": "High-voltage power lines",
+            "color": "#d7971f",
+            "credit": "≥ 110 kV · OpenInfraMap © OSM contributors",
+            "visible": true
+          },
+          {
+            "id": "terrestrial",
+            "format": "geojson",
+            "data": "/data/projects/iea-data-centres/terrestrial.geojson.gz",
+            "label": "Terrestrial fibre",
+            "color": "#bd4b67",
+            "credit": "Schematic links · ITU Broadband Maps",
+            "visible": true
+          },
+          {
+            "id": "submarine",
+            "format": "geojson",
+            "data": "/data/projects/iea-data-centres/submarine.geojson.gz",
+            "label": "Submarine fibre",
+            "color": "#1973c6",
+            "credit": "TeleGeography · CC BY-NC-SA 3.0",
+            "visible": true
+          }
+        ]
+      },
+      { "type": "point-table", "title": "Hub capacity", "groupLabel": "Market", "limit": 15 },
+      {
+        "type": "map-legend",
+        "title": "Data centre hubs",
+        "description": "Larger circles indicate more capacity. A dash means the IEA reports no exact MW."
+      },
+      { "type": "location-popup", "maxCategories": 3 }
+    ]
+  }
+}

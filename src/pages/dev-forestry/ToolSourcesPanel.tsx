@@ -1,23 +1,43 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { useRef, useState } from 'react'
-import { Layers } from 'lucide-react'
+import { FileUp } from 'lucide-react'
+import { ToolSubsection } from '@/components/ui/tool-section'
 import { Button } from '@/components/ui/button'
-import { CollapsibleSection, InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { FileButton } from '@/components/ui/file-button'
+import { InlineAlert } from '@/components/ui/map-panels'
+import { MapToolPanel } from '@/components/ui/map-tool-panel'
 import { createId, type ForestryScene } from './scene'
-import { MASK_LABELS } from './assessmentMasks'
+import { MASK_LABELS, MAX_ASSESSMENT_MASKS } from './assessmentMasks'
 import { readShapeFile } from './shapeImport'
 import { importLocalRaster } from './toolImports'
-import { TOOL_INPUT, ToolField } from './ToolFieldPanel'
 import type { AssessmentMaskKind, LocalRaster } from './types'
 
+export const TOOL_SOURCES_TITLE = 'Masks and local surfaces'
+
+/** What the scene holds, for the card's hint and its map button's hover bubble. */
+export function toolSourcesSummary(scene: Pick<ForestryScene, 'masks' | 'localRasters'>): string {
+  const masks = scene.masks?.length ?? 0,
+    surfaces = scene.localRasters?.length ?? 0
+  return masks + surfaces
+    ? `${masks} ${masks === 1 ? 'mask' : 'masks'} · ${surfaces} ${surfaces === 1 ? 'surface' : 'surfaces'}`
+    : 'None · AWS terrain'
+}
+
+/**
+ * Assessment masks and local terrain or canopy surfaces, as a card the plan map opens from its control stack
+ * (`MapToolToggle`) and floats beside it on the right. It stays open while the plan is clicked, so a polygon selected
+ * there can be copied in with *Use selected polygon as mask*.
+ */
 export function ToolSourcesPanel({
   scene,
   onChange,
   selectedTargetId,
+  onClose,
 }: {
   scene: ForestryScene
   onChange: (scene: ForestryScene) => void
   selectedTargetId: string | null
+  onClose: () => void
 }) {
   const [kind, setKind] = useState<AssessmentMaskKind>('natural'),
     [rasterKind, setRasterKind] = useState<LocalRaster['kind']>('terrain'),
@@ -25,9 +45,7 @@ export function ToolSourcesPanel({
     [reference, setReference] = useState(''),
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false)
-  const masksInput = useRef<HTMLInputElement>(null),
-    rasterInput = useRef<HTMLInputElement>(null),
-    selected = scene.targets.find((t) => t.id === selectedTargetId)
+  const selected = scene.targets.find((t) => t.id === selectedTargetId)
   const sceneRef = useRef(scene)
   sceneRef.current = scene
   const importMasks = async (file: File) => {
@@ -37,7 +55,8 @@ export function ToolSourcesPanel({
       const parsed = await readShapeFile(file)
       const scene = sceneRef.current
       if (!parsed.polygons.length) throw new Error('The file contains no polygons.')
-      if ((scene.masks?.length ?? 0) + parsed.polygons.length > 100) throw new Error('Use at most 100 masks.')
+      if ((scene.masks?.length ?? 0) + parsed.polygons.length > MAX_ASSESSMENT_MASKS)
+        throw new Error(`Use at most ${MAX_ASSESSMENT_MASKS} masks.`)
       onChange({
         ...scene,
         masks: [
@@ -75,47 +94,58 @@ export function ToolSourcesPanel({
     }
   }
   return (
-    <SidebarSection title="Assessment masks and local surfaces" icon={Layers} headingLevel={3}>
-      <CollapsibleSection toggleProps={{ 'data-forestry-disclosure': '' }} label="Classify assessment areas">
-        <div className="space-y-2 py-3 text-xs">
-          <p>
-            Natural non-green ground leaves the denominator. Private land and permanent non-forestry disturbance remain
-            in the assessable land base but contribute no forestry alteration. Retained patches remain green and are
-            removed from the proposal geometrically.
-          </p>
-          <ToolField label="Assessment mask classification">
-            <NativeSelect
-              className={TOOL_INPUT}
-              value={kind}
-              onChange={(e) => setKind(e.target.value as AssessmentMaskKind)}
-            >
+    <MapToolPanel
+      title={TOOL_SOURCES_TITLE}
+      icon={FileUp}
+      aria-label={TOOL_SOURCES_TITLE}
+      data-testid="tool-sources-card"
+      help="Classify parts of the landform (natural non-green ground, private land, retained patches) and bring in a local terrain or canopy-height GeoTIFF in place of the AWS terrain."
+      helpLabel="About masks and local surfaces"
+      closeLabel="Close masks and local surfaces"
+      closeKeys=""
+      onClose={onClose}
+      hint={toolSourcesSummary(scene)}
+    >
+      <ToolSubsection
+        title="Classify assessment areas"
+        help={
+          <>
+            <span className="block">
+              Natural non-green ground leaves the denominator. Private land and permanent non-forestry disturbance
+              remain in the assessable land base but contribute no forestry alteration. Retained patches remain green
+              and are removed from the proposal geometrically.
+            </span>
+            <span className="mt-1.5 block">
+              Draw a polygon using the existing map controls, select it, then copy its outline here. Review every
+              classification; a boundary lookup does not establish land ownership or field condition. Natural-ground
+              exclusion takes precedence where masks overlap.
+            </span>
+          </>
+        }
+      >
+        <div className="space-y-2 text-xs">
+          <FormField label="Assessment mask classification">
+            <StyledSelect value={kind} onChange={(e) => setKind(e.target.value as AssessmentMaskKind)}>
               {Object.entries(MASK_LABELS).map(([id, label]) => (
                 <option key={id} value={id}>
                   {label}
                 </option>
               ))}
-            </NativeSelect>
-          </ToolField>
-          <input
-            className="hidden"
-            ref={masksInput}
-            type="file"
-            accept=".json,.geojson,.zip"
-            aria-label="Import assessment masks"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) void importMasks(file)
-            }}
-          />
+            </StyledSelect>
+          </FormField>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => masksInput.current?.click()}>
+            <FileButton
+              label="Import assessment masks"
+              accept=".json,.geojson,.zip"
+              disabled={busy}
+              onFiles={([file]) => void importMasks(file)}
+            >
               Import mask polygons
-            </Button>
+            </FileButton>
             <Button
               size="sm"
               variant="outline"
-              disabled={!selected || busy || (scene.masks?.length ?? 0) >= 100}
+              disabled={!selected || busy || (scene.masks?.length ?? 0) >= MAX_ASSESSMENT_MASKS}
               onClick={() => {
                 if (selected)
                   onChange({
@@ -136,17 +166,11 @@ export function ToolSourcesPanel({
               Use selected polygon as mask
             </Button>
           </div>
-          <p className="text-muted-foreground">
-            Draw a polygon using the existing map controls, select it, then copy its outline here. Review every
-            classification; a boundary lookup does not establish land ownership or field condition. Natural-ground
-            exclusion takes precedence where masks overlap.
-          </p>
           {(scene.masks ?? []).map((m) => (
             <div key={m.id} className="space-y-1 border-b py-2">
               <p className="font-medium">{m.name}</p>
-              <NativeSelect
+              <StyledSelect
                 aria-label={`Classification of ${m.name}`}
-                className={TOOL_INPUT}
                 value={m.kind}
                 onChange={(e) =>
                   onChange({
@@ -162,18 +186,19 @@ export function ToolSourcesPanel({
                     {label}
                   </option>
                 ))}
-              </NativeSelect>
-              <input
-                aria-label={`Source for ${m.name}`}
-                className={TOOL_INPUT}
-                value={m.source}
-                onChange={(e) =>
-                  onChange({
-                    ...scene,
-                    masks: scene.masks?.map((x) => (x.id === m.id ? { ...x, source: e.target.value } : x)),
-                  })
-                }
-              />
+              </StyledSelect>
+              <FormField label={`Source for ${m.name}`} hideLabel>
+                <input
+                  className={FORM_INPUT_CLASS}
+                  value={m.source}
+                  onChange={(e) =>
+                    onChange({
+                      ...scene,
+                      masks: scene.masks?.map((x) => (x.id === m.id ? { ...x, source: e.target.value } : x)),
+                    })
+                  }
+                />
+              </FormField>
               <Button
                 size="sm"
                 variant="ghost"
@@ -184,49 +209,37 @@ export function ToolSourcesPanel({
             </div>
           ))}
         </div>
-      </CollapsibleSection>
-      <CollapsibleSection toggleProps={{ 'data-forestry-disclosure': '' }} label="Import terrain or canopy GeoTIFF">
-        <div className="space-y-2 py-3 text-xs">
-          <p>
-            Use a cropped, single-band, metre-valued GeoTIFF. Native cells and no-data are preserved. Supported
-            coordinates: WGS84, Web Mercator, BC Albers and NAD83/WGS84 UTM zones 7–11.
-          </p>
-          <ToolField label="Local surface type">
-            <NativeSelect
-              className={TOOL_INPUT}
-              value={rasterKind}
-              onChange={(e) => setRasterKind(e.target.value as LocalRaster['kind'])}
-            >
+      </ToolSubsection>
+      <ToolSubsection
+        title="Import terrain or canopy GeoTIFF"
+        help="Use a cropped, single-band, metre-valued GeoTIFF. Native cells and no-data are preserved. Supported coordinates: WGS84, Web Mercator, BC Albers and NAD83, NAD83(CSRS) or WGS84 UTM zones."
+      >
+        <div className="space-y-2 text-xs">
+          <FormField label="Local surface type">
+            <StyledSelect value={rasterKind} onChange={(e) => setRasterKind(e.target.value as LocalRaster['kind'])}>
               <option value="terrain">Bare-earth terrain elevation</option>
               <option value="canopy">Canopy height above ground</option>
-            </NativeSelect>
-          </ToolField>
-          <ToolField label="Surface acquisition date">
-            <input type="date" className={TOOL_INPUT} value={date} onChange={(e) => setDate(e.target.value)} />
-          </ToolField>
-          <ToolField label="Vertical reference and units">
+            </StyledSelect>
+          </FormField>
+          <FormField label="Surface acquisition date">
+            <input type="date" className={FORM_INPUT_CLASS} value={date} onChange={(e) => setDate(e.target.value)} />
+          </FormField>
+          <FormField label="Vertical reference and units">
             <input
-              className={TOOL_INPUT}
+              className={FORM_INPUT_CLASS}
               placeholder={rasterKind === 'terrain' ? 'e.g. CGVD2013, metres' : 'Metres above local ground'}
               value={reference}
               onChange={(e) => setReference(e.target.value)}
             />
-          </ToolField>
-          <input
-            className="hidden"
-            ref={rasterInput}
-            type="file"
+          </FormField>
+          <FileButton
+            label="Import local raster"
             accept=".tif,.tiff"
-            aria-label="Import local raster"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) void importRaster(file)
-            }}
-          />
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => rasterInput.current?.click()}>
+            disabled={busy}
+            onFiles={([file]) => void importRaster(file)}
+          >
             {busy ? 'Reading source…' : 'Import local surface'}
-          </Button>
+          </FileButton>
           {(scene.localRasters ?? []).map((r) => (
             <div key={r.id} className="space-y-1 border-b py-2">
               <p className="font-medium">
@@ -253,8 +266,8 @@ export function ToolSourcesPanel({
             </InlineAlert>
           )}
         </div>
-      </CollapsibleSection>
+      </ToolSubsection>
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
-    </SidebarSection>
+    </MapToolPanel>
   )
 }

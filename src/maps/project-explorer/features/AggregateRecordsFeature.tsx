@@ -1,3 +1,4 @@
+import { RESEARCH_PAGE_SIZE } from '../adapters/researchMap'
 import { usePagination } from '@/hooks/usePagination'
 import { PaginationControls } from '@/components/ui/pagination-controls'
 import { useRef } from 'react'
@@ -7,9 +8,10 @@ import { RecordDialog } from '@/components/ui/record-dialog'
 
 import type { ResearchRecord } from '../adapters/researchRecordsTypes'
 import type { ExplorerFeature } from './featureTypes'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 function applyCountTemplate(template: string, count: number) {
-  return template.split('{count}').join(count.toLocaleString())
+  return template.split('{count}').join(count.toLocaleString(DEFAULT_LOCALE))
 }
 
 export function AggregateRecordsFeature({
@@ -53,7 +55,11 @@ export function AggregateRecordsDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
-  const pagination = usePagination(submissions, 20, `${open}:${submissions.map((record) => record.id).join(',')}`)
+  const pagination = usePagination(
+    submissions,
+    RESEARCH_PAGE_SIZE,
+    `${open}:${submissions.map((record) => record.id).join(',')}`,
+  )
   // The shell owns the scroll port (the whole sheet on phones, the body from
   // sm up), so reset every ancestor up to the dialog when the page changes.
   const scrollListToTop = () => {

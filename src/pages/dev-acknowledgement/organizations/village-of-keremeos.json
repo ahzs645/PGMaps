@@ -1,0 +1,21 @@
+{
+  "id": "village-of-keremeos",
+  "name": "Village of Keremeos",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://keremeos.civicweb.net/document/15066",
+  "sourceDate": "2026-04",
+  "retrieved": "2026-12-23",
+  "note": "From the Village's Accessibility and Inclusion Plan, completed April 2026 by its Inclusion Committee; recent council agendas print no acknowledgment.",
+  "statement": "We would like to acknowledge that the Village of Keremeos is located on the unceded and ancestral territory of the syilx Okanagan Nation and that they are the original caretakers of this land.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["syilx Okanagan Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.20476,
+      "longitude": -119.82984,
+      "acknowledges": ["syilx Okanagan Nation"]
+    }
+  ]
+}

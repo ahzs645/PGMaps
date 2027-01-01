@@ -1,0 +1,21 @@
+{
+  "id": "district-of-oak-bay",
+  "name": "District of Oak Bay",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.oakbay.ca/",
+  "retrieved": "2026-12-23",
+  "note": "Statement on the District's homepage.",
+  "statement": "We acknowledge that the land on which we live and work is the traditional territory of the Coast and Straits Salish Peoples. Specifically we recognize the lək̓ʷəŋən people, known today as the Songhees and Esquimalt Nations, and that their historic connections to these lands continue to this day.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Coast and Straits Salish Peoples", "lək̓ʷəŋən people", "Songhees", "Esquimalt"],
+  "territoryOf": ["Songhees", "Esquimalt"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 48.42595,
+      "longitude": -123.31686,
+      "acknowledges": ["Coast and Straits Salish Peoples", "lək̓ʷəŋən people", "Songhees", "Esquimalt"]
+    }
+  ]
+}

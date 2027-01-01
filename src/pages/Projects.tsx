@@ -1,5 +1,6 @@
 import { ProjectFolderCard, ProjectFolderRow } from '@/components/projects/ProjectFolderEntries'
 import {
+  FEATURED_PROJECT_ORDER,
   collectionMembers,
   projectCatalogDestination,
   getCollectionForProject,
@@ -33,6 +34,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import {
   buildProjectLabUrl,
   downloadProjectPackage,
@@ -46,6 +49,7 @@ import {
   type ProjectTheme,
 } from '@/lib/projectPackages'
 import { useProjectCatalogWebMCP } from '@/lib/projectWebMCP'
+import { packageLinkHref } from '@/lib/dataUrl'
 import { cn } from '@/lib/utils'
 
 const ProjectWorkspace = lazy(() => import('@/maps/project-workspace/ProjectWorkspace'))
@@ -53,12 +57,13 @@ type CatalogFilter = 'all' | ProjectKind
 /** Folders and projects share one paginated list; folders are pinned first. */
 type CatalogEntry = { type: 'folder'; summary: ProjectCollectionSummary } | { type: 'project'; project: ProjectPackage }
 
+// A package's theme is its own identity: `fixed-palette` keeps it under an Appearance theme.
 const THEME_ACCENT: Record<ProjectTheme, string> = {
-  cyan: 'border-cyan-500 bg-cyan-50 text-cyan-800 dark:border-cyan-700 dark:bg-cyan-950/35 dark:text-cyan-100',
+  cyan: 'fixed-palette border-cyan-500 bg-cyan-50 text-cyan-800 dark:border-cyan-700 dark:bg-cyan-950/35 dark:text-cyan-100',
   amber: 'border-amber-500 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/35 dark:text-amber-100',
   emerald:
     'border-emerald-500 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-100',
-  blue: 'border-blue-500 bg-blue-50 text-blue-900 dark:border-blue-700 dark:bg-blue-950/35 dark:text-blue-100',
+  blue: 'fixed-palette border-blue-500 bg-blue-50 text-blue-900 dark:border-blue-700 dark:bg-blue-950/35 dark:text-blue-100',
   slate: 'border-slate-400 bg-slate-50 text-slate-800 dark:border-slate-600 dark:bg-slate-950/35 dark:text-slate-100',
 }
 
@@ -69,30 +74,6 @@ const FILTER_OPTIONS: Array<{ value: CatalogFilter; label: string }> = [
   { value: 'index-preset', label: 'Index presets' },
   { value: 'research-pack', label: 'Research packs' },
 ]
-
-const FEATURED_PROJECT_SLUGS = [
-  'canada-administrative-divisions',
-  'echoscreen-climate-health',
-  'score-preset-pedestrian-network-study-mi',
-  'where-is-north-bc',
-  'nechako-watershed-research-portal',
-  'roadless-areas-bc-ecoregions',
-  'bc-big-tree-registry',
-  'inaturalist-species-at-risk-bc',
-  'inaturalist-species-at-risk-live-bc',
-  'air-quality-bylaws-bc',
-  'fine-particulate-matter-bc',
-  'ground-level-ozone-bc',
-  'nitrogen-dioxide-bc',
-  'sulphur-dioxide-bc',
-  'lidarbc-data-availability',
-  'bc-population-distribution',
-  'grizzly-bear-conservation-bc',
-  'invasive-species-bc',
-  'municipal-solid-waste-bc',
-] as const
-
-const FEATURED_PROJECT_ORDER = new Map<string, number>(FEATURED_PROJECT_SLUGS.map((slug, index) => [slug, index]))
 
 function accentClass(project: ProjectPackage): string {
   return THEME_ACCENT[project.theme]
@@ -246,7 +227,7 @@ function ProjectDetailSections({ project, onRemove }: { project: ProjectPackage;
                 {project.links.map((link) => (
                   <a
                     key={link.href}
-                    href={link.href}
+                    href={packageLinkHref(link.href)}
                     target={link.href.startsWith('http') ? '_blank' : undefined}
                     rel={link.href.startsWith('http') ? 'noreferrer' : undefined}
                     className="flex items-center justify-between gap-3 rounded-md border bg-muted/20 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/50"
@@ -373,7 +354,11 @@ function ProjectCatalogMobileCard({
   const labUrl = buildProjectLabUrl(project)
 
   return (
-    <article data-entry="project" className="overflow-hidden rounded-lg border bg-background shadow-sm">
+    <article
+      data-entry="project"
+      data-project-slug={project.slug}
+      className="overflow-hidden rounded-lg border bg-card shadow-sm"
+    >
       <div className="p-3">
         <div className="flex items-start gap-3">
           <span
@@ -399,15 +384,17 @@ function ProjectCatalogMobileCard({
             Enter Project
             <ArrowRight className="h-4 w-4" />
           </Button>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onToggleExpand}
             aria-expanded={expanded}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md border bg-muted/20 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50"
+            className="min-h-11"
           >
             {expanded ? 'Hide details' : 'Details'}
             <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', expanded && 'rotate-180')} />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -440,7 +427,7 @@ function ProjectCatalogPreview({
   onRemove: (slug: string) => void
 }) {
   return (
-    <aside className="hidden min-h-0 flex-col overflow-hidden rounded-lg border bg-background shadow-sm xl:flex">
+    <aside className="hidden min-h-0 flex-col overflow-hidden rounded-lg border bg-card shadow-sm xl:flex">
       <div className="border-b p-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -470,6 +457,8 @@ function ProjectCatalogPreview({
   )
 }
 
+const PROJECTS_PER_PAGE = 12
+
 function ProjectCatalogPage({
   projects,
   collection,
@@ -491,6 +480,8 @@ function ProjectCatalogPage({
   onRemoveProject,
   onToggleMoreProjects,
   importError,
+  revealSlug,
+  onRevealed,
 }: {
   projects: ProjectPackage[]
   collection?: ProjectCollection
@@ -512,6 +503,9 @@ function ProjectCatalogPage({
   onRemoveProject: (slug: string) => void
   onToggleMoreProjects: () => void
   importError: string | null
+  /** The project just left: open the catalog on its page and bring its row into view. */
+  revealSlug: string | null
+  onRevealed: () => void
 }) {
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null)
   const desktop = useMediaQuery('(min-width: 1280px)')
@@ -524,13 +518,31 @@ function ProjectCatalogPage({
     ],
     [collections, projects],
   )
-  const pagination = usePagination(entries, 12, JSON.stringify([query, filter, showingMoreProjects, collection?.slug]))
+  const pagination = usePagination(
+    entries,
+    PROJECTS_PER_PAGE,
+    JSON.stringify([query, filter, showingMoreProjects, collection?.slug]),
+  )
   const changePage = (page: number) => {
     pagination.setPage(page)
     setExpandedSlug(null)
     resultsRef.current?.scrollTo({ top: 0 })
     headerRef.current?.scrollIntoView({ block: 'start' })
   }
+  const revealIndex = revealSlug
+    ? entries.findIndex((entry) => entry.type === 'project' && entry.project.slug === revealSlug)
+    : -1
+  const revealPage = revealIndex >= 0 ? Math.floor(revealIndex / PROJECTS_PER_PAGE) : -1
+  const { setPage } = pagination
+  useEffect(() => {
+    if (revealPage < 0 || !revealSlug) return
+    if (pagination.page !== revealPage) {
+      setPage(revealPage)
+      return
+    }
+    document.querySelector(`[data-project-slug="${CSS.escape(revealSlug)}"]`)?.scrollIntoView({ block: 'center' })
+    onRevealed()
+  }, [onRevealed, pagination.page, revealPage, revealSlug, setPage])
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const canToggleMoreProjects = additionalProjectCount > 0 && !query.trim() && filter === 'all'
 
@@ -551,10 +563,10 @@ function ProjectCatalogPage({
     // the sticky header owns the clearance beneath it instead of the wrapper.
     <div className="bg-muted/30 text-foreground md:p-5 xl:h-[calc(100vh-4rem)] xl:min-h-0">
       <div className="mx-auto max-w-[98rem] gap-4 xl:grid xl:h-full xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
-        <section className="flex min-h-0 min-w-0 flex-col bg-background md:rounded-lg md:border md:shadow-sm">
+        <section className="flex min-h-0 min-w-0 flex-col bg-card md:rounded-lg md:border md:shadow-sm">
           <header
             ref={headerRef}
-            className="sticky top-0 z-20 shrink-0 border-b bg-background p-3 pt-[calc(env(safe-area-inset-top)+4rem)] sm:p-4 sm:pt-[calc(env(safe-area-inset-top)+4rem)] md:rounded-t-lg md:pt-4 xl:static"
+            className="sticky top-0 z-20 shrink-0 border-b bg-background pgmaps-toolbar-inset pb-3 pt-[var(--pgmaps-toolbar-top)] md:rounded-t-lg md:p-4 xl:static"
           >
             {(collection || unknownCollection) && (
               <nav aria-label="Project breadcrumb" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
@@ -614,8 +626,8 @@ function ProjectCatalogPage({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="h-11 w-11 px-0 sm:h-9"
+                  size="icon-sm"
+                  className="max-sm:min-h-11 max-sm:min-w-11"
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Import project package"
                   title="Import project package"
@@ -643,17 +655,20 @@ function ProjectCatalogPage({
           </header>
 
           {desktop ? (
-            <div ref={resultsRef} className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full table-fixed border-separate border-spacing-0 text-left">
-                <thead className="sticky top-0 z-10 bg-background text-xs uppercase tracking-wide text-muted-foreground shadow-[0_1px_0_0_hsl(var(--border))]">
+            <TableFrame ref={resultsRef} fill bordered={false} label="Project list">
+              <EngineeringTable
+                variant="text"
+                className="table-fixed [&_td:first-child]:px-4 [&_td:last-child]:px-4 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr[aria-selected=true]]:bg-primary/5 [&_tbody_tr[aria-selected=true]]:font-normal"
+              >
+                <thead className="uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th className="w-[48%] px-4 py-3 font-semibold">Project</th>
-                    <th className="w-[20%] px-3 py-3 font-semibold">Type</th>
-                    <th className="w-[18%] px-3 py-3 font-semibold">Resources</th>
-                    <th className="w-[14%] px-4 py-3 text-right font-semibold">Open</th>
+                    <ColumnHeader label="Project" className="w-[48%] px-4 py-3 font-semibold" />
+                    <ColumnHeader label="Type" className="w-[20%] px-3 py-3 font-semibold" />
+                    <ColumnHeader label="Resources" className="w-[18%] px-3 py-3 font-semibold" />
+                    <ColumnHeader label="Open" className="w-[14%] px-4 py-3 text-right font-semibold" />
                   </tr>
                 </thead>
-                <tbody className="divide-y">
+                <tbody>
                   {pagination.items.map((entry) => {
                     if (entry.type === 'folder') {
                       return (
@@ -666,9 +681,11 @@ function ProjectCatalogPage({
                       <tr
                         key={project.slug}
                         data-entry="project"
-                        className={cn('align-top transition-colors', active ? 'bg-primary/5' : 'hover:bg-muted/30')}
+                        data-project-slug={project.slug}
+                        aria-selected={active}
+                        className="align-top transition-colors"
                       >
-                        <td className="px-4 py-3">
+                        <td>
                           <button
                             type="button"
                             onClick={() => onSelectProject(project.slug)}
@@ -693,7 +710,7 @@ function ProjectCatalogPage({
                             </span>
                           </button>
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <div>
                             <span
                               className={cn(
@@ -705,24 +722,37 @@ function ProjectCatalogPage({
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-3 text-xs leading-5 text-muted-foreground">
-                          <div>
-                            <span className="font-medium text-foreground">
-                              {project.catalogCounts?.layers ?? project.layers.length}
-                            </span>{' '}
-                            layers
-                          </div>
-                          <div>
-                            <span className="font-medium text-foreground">
-                              {project.catalogCounts?.scenes ?? project.scenes.length}
-                            </span>{' '}
-                            scenes
-                          </div>
-                          <div>
-                            <span className="font-medium text-foreground">{project.lab ? 'Lab' : 'Story'}</span> recipe
-                          </div>
+                        <td className="text-xs leading-5 text-muted-foreground">
+                          {project.kind === 'research-pack' &&
+                          !(project.catalogCounts?.scenes ?? project.scenes.length) &&
+                          project.catalogMetrics.length ? (
+                            project.catalogMetrics.slice(0, 3).map((metric) => (
+                              <div key={metric.label}>
+                                <span className="font-medium text-foreground">{metric.value}</span> {metric.label}
+                              </div>
+                            ))
+                          ) : (
+                            <>
+                              <div>
+                                <span className="font-medium text-foreground">
+                                  {project.catalogCounts?.layers ?? project.layers.length}
+                                </span>{' '}
+                                layers
+                              </div>
+                              <div>
+                                <span className="font-medium text-foreground">
+                                  {project.catalogCounts?.scenes ?? project.scenes.length}
+                                </span>{' '}
+                                scenes
+                              </div>
+                              <div>
+                                <span className="font-medium text-foreground">{project.lab ? 'Lab' : 'Story'}</span>{' '}
+                                recipe
+                              </div>
+                            </>
+                          )}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="text-right">
                           <Button
                             type="button"
                             variant={active ? 'default' : 'outline'}
@@ -737,12 +767,12 @@ function ProjectCatalogPage({
                     )
                   })}
                 </tbody>
-              </table>
+              </EngineeringTable>
 
               {entries.length === 0 && (
                 <div className="p-8 text-center text-sm text-muted-foreground">{emptyMessage}</div>
               )}
-            </div>
+            </TableFrame>
           ) : (
             <div ref={resultsRef}>
               <div className="grid gap-3 p-3 md:grid-cols-2">
@@ -780,7 +810,8 @@ function ProjectCatalogPage({
                 {canToggleMoreProjects && (
                   <Button
                     variant="outline"
-                    className="h-11 flex-1 sm:h-9 sm:flex-none"
+                    size="sm"
+                    className="flex-1 max-sm:min-h-11 sm:flex-none"
                     aria-pressed={showingMoreProjects}
                     onClick={onToggleMoreProjects}
                   >
@@ -792,7 +823,8 @@ function ProjectCatalogPage({
                   <nav aria-label="Project pages" className="flex items-center gap-2">
                     <Button
                       variant="outline"
-                      className="h-11 sm:h-9"
+                      size="sm"
+                      className="max-sm:min-h-11"
                       disabled={pagination.page === 0}
                       onClick={() => changePage(pagination.page - 1)}
                     >
@@ -800,7 +832,8 @@ function ProjectCatalogPage({
                     </Button>
                     <Button
                       variant="outline"
-                      className="h-11 sm:h-9"
+                      size="sm"
+                      className="max-sm:min-h-11"
                       disabled={pagination.page + 1 >= pagination.pageCount}
                       onClick={() => changePage(pagination.page + 1)}
                     >
@@ -821,7 +854,7 @@ function ProjectCatalogPage({
               onRemove={onRemoveProject}
             />
           ) : (
-            <aside className="hidden min-h-0 items-center justify-center rounded-lg border bg-background p-6 text-center text-sm text-muted-foreground shadow-sm xl:flex">
+            <aside className="hidden min-h-0 items-center justify-center rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground shadow-sm xl:flex">
               Select a project to preview its details.
             </aside>
           ))}
@@ -874,7 +907,10 @@ export default function Projects() {
       if (filter !== 'all' && project.kind !== filter) return false
       if (!normalizedQuery) return true
       const folder = getCollectionForProject(project.slug)
-      return `${project.slug} ${project.title} ${project.summary} ${project.lab?.presetKey ?? ''} ${folder?.title ?? ''}`
+      const translated = Object.values(project.translations ?? {})
+        .flatMap((fields) => Object.values(fields))
+        .join(' ')
+      return `${translated} ${project.slug} ${project.title} ${project.summary} ${project.lab?.presetKey ?? ''} ${folder?.title ?? ''}`
         .toLowerCase()
         .includes(normalizedQuery)
     })
@@ -912,7 +948,23 @@ export default function Projects() {
     navigate(`/projects/${encodeURIComponent(slug)}`)
   }
 
+  // Back from a project lands on the catalog page that lists it, selected, even
+  // when the project was opened from a link: widen the list until it is in it.
+  const [revealSlug, setRevealSlug] = useState<string | null>(null)
+  const clearReveal = useCallback(() => setRevealSlug(null), [])
+
   function backToCatalog() {
+    if (projectSlug) {
+      if (!matchingProjects.some((project) => project.slug === projectSlug)) {
+        setQuery('')
+        setFilter('all')
+      }
+      if (!getCollectionForProject(projectSlug) && !FEATURED_PROJECT_ORDER.has(projectSlug)) {
+        setShowingMoreProjects(true)
+      }
+      setPreviewProjectSlug(projectSlug)
+      setRevealSlug(projectSlug)
+    }
     navigate(projectCatalogDestination(projectSlug).href)
   }
 
@@ -993,6 +1045,8 @@ export default function Projects() {
       onRemoveProject={handleRemoveProject}
       onToggleMoreProjects={() => setShowingMoreProjects((current) => !current)}
       importError={importError}
+      revealSlug={revealSlug}
+      onRevealed={clearReveal}
     />
   )
 }

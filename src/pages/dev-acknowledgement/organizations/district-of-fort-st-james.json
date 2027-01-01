@@ -1,0 +1,20 @@
+{
+  "id": "district-of-fort-st-james",
+  "name": "District of Fort St. James",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.fortstjames.ca/community/visit-fort-st-james/local-first-nations",
+  "retrieved": "2026-12-23",
+  "note": "Website footer; the page body has the same sentence with minor punctuation differences.",
+  "statement": "We gratefully acknowledge that the District of Fort St. James is on the unceded traditional territory of the Nak’azdli Whut’en where we live, work, and play.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nak’azdli Whut’en"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 54.44446,
+      "longitude": -124.26001,
+      "acknowledges": ["Nak’azdli Whut’en"]
+    }
+  ]
+}

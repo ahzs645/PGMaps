@@ -1,0 +1,217 @@
+.geo-toolkit .assembly-shell {
+  color: hsl(var(--foreground));
+}
+.geo-toolkit .assembly-shell .assembly-body {
+  padding: 0;
+}
+.assembly {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 304px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: hsl(var(--card));
+}
+.assembly button {
+  cursor: pointer;
+}
+.assembly button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.assembly-stage {
+  position: relative;
+  min-width: 0;
+  min-height: min(63vh, 560px);
+  background: radial-gradient(
+    ellipse at 48% 45%,
+    hsl(var(--secondary)) 0%,
+    hsl(var(--secondary)) 48%,
+    hsl(var(--card)) 98%
+  );
+  border-right: 1px solid hsl(var(--foreground) / 9%);
+}
+.assembly-stage canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.assembly-stage canvas:active {
+  cursor: grabbing;
+}
+.assembly-toolbar,
+.assembly-section,
+.assembly-play,
+.assembly-part,
+.assembly-part button,
+.assembly-export,
+.assembly-reset,
+.assembly-play button {
+  display: flex;
+  align-items: center;
+}
+.assembly-toolbar,
+.assembly-section,
+.assembly-part {
+  justify-content: space-between;
+}
+.assembly-toolbar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  pointer-events: none;
+}
+.assembly-toolbar > * {
+  pointer-events: auto;
+}
+.assembly .assembly-reset {
+  width: 34px;
+  height: 34px;
+  border: 1px solid hsl(var(--foreground) / 14%);
+  border-radius: 8px;
+  justify-content: center;
+  background: hsl(var(--background) / 74%);
+}
+.assembly-hint,
+.assembly-error {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background) / 85%);
+  font-size: 12px;
+  padding: 6px 12px;
+  border: 1px solid hsl(var(--foreground) / 8%);
+  border-radius: 18px;
+  white-space: nowrap;
+}
+.assembly-error {
+  bottom: 40%;
+  white-space: normal;
+  width: 80%;
+}
+.assembly-panel {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.assembly-measures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.assembly-measures span,
+.assembly-note,
+.assembly-section span {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+.assembly-measures strong {
+  margin-top: 3px;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  display: block;
+  font-weight: 500;
+}
+.assembly-steps {
+  padding: 14px 0;
+  border-block: 1px solid hsl(var(--foreground) / 12%);
+}
+.assembly-section strong {
+  font-weight: 600;
+}
+.assembly-play {
+  margin-top: 10px;
+  gap: 14px;
+}
+.assembly-play button {
+  justify-content: center;
+  background: hsl(var(--warning));
+  color: hsl(var(--background));
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.assembly .assembly-play input {
+  accent-color: hsl(var(--warning));
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.assembly-section button {
+  font-size: 12px;
+  color: hsl(var(--warning));
+}
+.assembly-part {
+  gap: 4px;
+}
+.assembly .assembly-part button {
+  padding: 7px;
+  height: 36px;
+  border-radius: 6px;
+  gap: 10px;
+}
+.assembly .assembly-part button:hover:not(:disabled),
+.assembly-reset:hover {
+  background: hsl(var(--foreground) / 6%);
+}
+.assembly .assembly-part button[aria-pressed='true'] {
+  color: hsl(var(--warning));
+  background: hsl(var(--warning) / 11%);
+}
+.assembly-part button:first-child {
+  flex: 1;
+}
+.assembly-part i {
+  height: 9px;
+  width: 9px;
+  border-radius: 3px;
+}
+.assembly-part span {
+  margin-left: auto;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+.assembly-note {
+  line-height: 1.55;
+  margin-top: auto;
+}
+.assembly .assembly-export {
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  padding: 11px;
+  border-radius: 8px;
+}
+.assembly .assembly-export:hover {
+  background: hsl(var(--warning));
+}
+@media (max-width: 740px) {
+  .assembly {
+    grid-template-columns: 1fr;
+  }
+  .assembly-stage {
+    min-height: clamp(310px, 44dvh, 470px);
+    border-right: 0;
+  }
+  .assembly-hint {
+    bottom: 8px;
+    font-size: 11px;
+  }
+  .assembly-panel {
+    padding: 16px;
+  }
+  .assembly-toolbar {
+    top: 9px;
+    left: 10px;
+    right: 10px;
+  }
+}

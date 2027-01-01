@@ -1,4 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl'
+import { FEATURE_PAGE_SIZE } from './featurePageReader'
+import { historicalPlan, type PraguePlan } from './praguePlans'
 
 export type ArcgisRecord = Record<string, unknown>
 export const record = (value: unknown): ArcgisRecord =>
@@ -83,6 +85,19 @@ export function rendererColor(value: unknown): string | ExpressionSpecification 
   }
   throw new Error(`Unsupported original renderer: ${renderer.type}`)
 }
+
+/** Keep the source's class labels and the exact colours used for polygon paint. */
+function rendererLegend(renderer: ArcgisRecord, title: string) {
+  if (renderer.type === 'simple') return [{ label: title, color: color(renderer.symbol) }]
+  const classes = rows(renderer.type === 'uniqueValue' ? renderer.uniqueValueInfos : renderer.classBreakInfos)
+  const entries = classes.map((info) => ({
+    label: String(info.label || (info.value ?? '≤ ' + info.classMaxValue)),
+    color: color(info.symbol),
+  }))
+  if (renderer.defaultSymbol && renderer.defaultLabel)
+    entries.push({ label: String(renderer.defaultLabel), color: color(renderer.defaultSymbol) })
+  return entries
+}
 export function exportTileUrl(layer: ArcgisRecord): string {
   const image = String(layer.url).includes('/ImageServer')
   const params = new URLSearchParams({
@@ -107,6 +122,7 @@ export interface FeatureLayerPlan {
   where: string
   fields: string[]
   title: string
+  legend?: { label: string; color: string }[]
 }
 export interface NativeWebMap {
   style: StyleSpecification
@@ -114,6 +130,7 @@ export interface NativeWebMap {
   layers: ArcgisRecord[]
   initial: ArcgisRecord
   warnings: string[]
+  plans?: PraguePlan[]
 }
 export type FetchJson = (url: string) => Promise<ArcgisRecord>
 export const sourceLayerId = (id: unknown) => `editorial-source-${id}`
@@ -124,12 +141,13 @@ export async function normalizeWebMap(
   basemap?: StyleSpecification,
 ): Promise<NativeWebMap> {
   const style: StyleSpecification = basemap
-    ? structuredClone(basemap)
+    ? { ...basemap, sources: { ...basemap.sources }, layers: [...basemap.layers] }
     : {
         version: 8,
         sources: {},
         layers: [{ id: 'editorial-background', type: 'background', paint: { 'background-color': '#1d2224' } }],
       }
+  const plans: PraguePlan[] = []
   const features: FeatureLayerPlan[] = [],
     warnings: string[] = []
   // Keep labels above thematic data, while retaining stable shared source IDs.
@@ -170,12 +188,12 @@ export async function normalizeWebMap(
           }
         }
         for (const raw of rows(original.layers)) {
-          const item = structuredClone(raw)
+          const item = { ...raw }
           item.id = `${id}-${item.id}`
           if (typeof item.source === 'string') item.source = `${id}-${item.source}`
-          const layout = record(item.layout)
+          const layout = { ...record(item.layout) }
           if (typeof layout['icon-image'] === 'string') layout['icon-image'] = `${id}:${layout['icon-image']}`
-          const paint = record(item.paint)
+          const paint = { ...record(item.paint) }
           for (const property of ['fill-pattern', 'line-pattern'])
             if (typeof paint[property] === 'string') paint[property] = `${id}:${paint[property]}`
           item.paint = paint
@@ -187,7 +205,16 @@ export async function normalizeWebMap(
         continue
       }
       if (typeof layer.url !== 'string') throw new Error('Missing original service URL')
-      const metadata = await fetchJson(`${layer.url}?f=json`)
+      let metadata: ArcgisRecord
+      try {
+        metadata = await fetchJson(`${layer.url}?f=json`)
+        if (metadata.error) throw Error('Original source unavailable')
+      } catch (error) {
+        const plan = await historicalPlan(layer, id, fetchJson, scaleToZoom)
+        if (!plan) throw error
+        plans.push(plan)
+        continue
+      }
       const minzoom = Number(layer.minScale) > 0 ? scaleToZoom(Number(layer.minScale)) : 0
       const maxzoom = Number(layer.maxScale) > 0 ? scaleToZoom(Number(layer.maxScale)) : 24
       if (layer.layerType === 'ArcGISFeatureLayer') {
@@ -196,6 +223,7 @@ export async function normalizeWebMap(
         const definition = record(layer.layerDefinition)
         const renderer = record(record(definition.drawingInfo).renderer ?? record(metadata.drawingInfo).renderer)
         const paint = rendererColor(renderer)
+        const title = String(layer.title ?? 'Original features')
         features.push({
           id,
           url: layer.url,
@@ -204,7 +232,8 @@ export async function normalizeWebMap(
             String(metadata.objectIdField || 'OBJECTID'),
             String(renderer.field1 ?? renderer.field ?? ''),
           ].filter(Boolean),
-          title: String(layer.title ?? 'Original features'),
+          title,
+          legend: rendererLegend(renderer, title),
         })
         style.sources[id] = {
           type: 'geojson',
@@ -268,7 +297,7 @@ export async function normalizeWebMap(
     }
   }
   style.layers.push(...labels)
-  return { style, features, layers: authored, initial: record(document.initialState), warnings }
+  return { style, features, layers: authored, initial: record(document.initialState), warnings, plans }
 }
 
 export function featureQueryUrl(
@@ -290,7 +319,7 @@ export function featureQueryUrl(
     geometryPrecision: '6',
     maxAllowableOffset: String(resolution),
     resultOffset: String(offset),
-    resultRecordCount: '2000',
+    resultRecordCount: String(FEATURE_PAGE_SIZE),
     orderByFields: plan.fields[0],
   })
   return `${plan.url}/query?${query}`

@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "slug": "vital-connections-rail",
+  "title": "Rail lines · Lower Mainland pilot",
+  "kind": "map-story",
+  "theme": "cyan",
+  "owner": "PGMaps independent preview",
+  "updated": "December 4, 2026",
+  "region": "Lower Mainland, B.C.",
+  "status": "Public-data preview",
+  "summary": "Explore provincial rail-track linework in the Lower Mainland.",
+  "sourceNote": "A clipped public GeoBC railway-track export. The report’s exact active-track filter and vintage have not been recovered. Geometry is not an operating-status or carriage claim.",
+  "details": [
+    "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+  ],
+  "links": [
+    {
+      "label": "PICS report · PDF page 38",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=38"
+    },
+    {
+      "label": "B.C. Railway Track Line",
+      "href": "https://catalogue.data.gov.bc.ca/dataset/4ff93cda-9f58-4055-a372-98c22d04a9f8"
+    },
+    {
+      "label": "B.C. Ports and Terminals",
+      "href": "https://open.canada.ca/data/en/dataset/5f3c273a-7a0d-4b5f-8059-b34cc3f116c7"
+    },
+    {
+      "label": "Open Government Licence – Canada",
+      "href": "https://open.canada.ca/en/open-government-licence-canada"
+    },
+    {
+      "label": "Open Government Licence – British Columbia (provincial open data)",
+      "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+    },
+    {
+      "label": "Railway Track Line dataset and licence",
+      "href": "https://catalogue.data.gov.bc.ca/dataset/4ff93cda-9f58-4055-a372-98c22d04a9f8"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Rail segments",
+      "value": "3943"
+    },
+    {
+      "label": "Port and terminal points",
+      "value": "43"
+    }
+  ],
+  "layers": [
+    {
+      "id": "rail",
+      "label": "Public railway track",
+      "type": "line",
+      "checked": true
+    },
+    {
+      "id": "ports",
+      "label": "Public ports and terminals",
+      "type": "point",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "Public railway track",
+      "color": "#4a57a8"
+    },
+    {
+      "label": "Public ports and terminals",
+      "color": "#b45722"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Lower Mainland rail and ports",
+      "kicker": "01 · Report reconstruction",
+      "title": "Lower Mainland rail and ports",
+      "text": "Public port points are context. Nearness does not prove that a port is served by a given track.",
+      "focus": "Lower Mainland, B.C.",
+      "visibleLayerIds": [
+        "rail",
+        "ports"
+      ],
+      "camera": {
+        "center": [
+          -122.94,
+          49.19
+        ],
+        "zoom": 9.7
+      }
+    }
+  ],
+  "files": [
+    {
+      "label": "Public railway track",
+      "detail": "GeoBC railway tracks"
+    },
+    {
+      "label": "Public ports and terminals",
+      "detail": "GeoBC Sites Registry"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "map": {
+      "center": [
+        -122.94,
+        49.19
+      ],
+      "zoom": 9.7,
+      "minZoom": 3,
+      "maxZoom": 14,
+      "basemap": "light"
+    },
+    "accent": "#087789",
+    "options": {
+      "layout": "slides",
+      "chapterNavigation": true,
+      "mapControls": "auto"
+    },
+    "layers": [
+      {
+        "id": "rail",
+        "data": "/data/projects/vital-connections-rail.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#4a57a8",
+        "fillOpacity": 0,
+        "lineColor": "#4a57a8",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "GeoBC railway tracks"
+      },
+      {
+        "id": "ports",
+        "data": "/data/projects/vital-connections-ports.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#b45722",
+        "fillOpacity": 0.9,
+        "lineColor": "#b45722",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "GeoBC Sites Registry",
+        "geometry": "point",
+        "circleRadius": 6
+      }
+    ],
+    "places": []
+  }
+}

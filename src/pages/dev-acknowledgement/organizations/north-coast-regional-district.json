@@ -1,0 +1,21 @@
+{
+  "id": "north-coast-regional-district",
+  "name": "North Coast Regional District",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.ncrdbc.com/sites/default/files/docs/attachment_a_-_2024.05.24_north_coast_regional_district_accessibility_plan.pdf",
+  "sourceDate": "2024-05-24",
+  "retrieved": "2026-12-22",
+  "note": "From the Accessibility Plan (May 24, 2024), page 3.",
+  "statement": "The North Coast Regional District (NCRD) acknowledges the traditional territory of the Haida and Tsimshian on which the NCRD is situated.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Haida", "Tsimshian"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 54.31101,
+      "longitude": -130.33117,
+      "acknowledges": []
+    }
+  ]
+}

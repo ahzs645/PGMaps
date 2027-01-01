@@ -1,17 +1,18 @@
-import { filterResearchRecords, summarizeResearchDecades } from './filterResearchRecords'
+import { selectResearch, activeResearchDecade, toggleResearchId } from './researchMap'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { normalizeHubs, matchHubMarket } from './ieaHubs'
 import { fetchJson } from '@/lib/fetchJson'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectPackages'
 
 import type {
-  ExplorerLocationFeatureProperties,
   ResearchRecord,
   ResearchRecordsLocation,
   ResearchRecordsOverview,
   ResearchRecordsTimelineBucket,
 } from './researchRecordsTypes'
 import { researchLocationDisplayName } from './researchLocationNames'
+import { loadGeoJsonPoints } from './geoJsonPoints'
 
 export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef, timelineMode = false) {
   const [overview, setOverview] = useState<ResearchRecordsOverview | null>(null)
@@ -24,16 +25,12 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
 
   const [selectedDecade, setSelectedDecade] = useState<number | null>(null)
   const [timelineDecade, setTimelineDecade] = useState<number | null>(null)
-  const effectiveDecade = timelineMode ? (timelineDecade ?? decades.at(-1)?.decade ?? null) : selectedDecade
+  const effectiveDecade = activeResearchDecade(decades, timelineMode, selectedDecade, timelineDecade)
   const [selectedTypes, setSelectedTypes] = useState<Set<string>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null)
   const [locationFilterId, setLocationFilterId] = useState<string | null>(null)
   const [excludedLocationIds, setExcludedLocationIds] = useState<Set<string>>(new Set())
-  const resourceTypeColors = useMemo(
-    () => Object.fromEntries(config.data.categories.map((type) => [type.id, type.color])),
-    [config.data.categories],
-  )
   const resourceTypeLabels = useMemo(
     () => Object.fromEntries(config.data.categories.map((type) => [type.id, type.label])),
     [config.data.categories],
@@ -49,21 +46,34 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
 
   useEffect(() => {
     const controller = new AbortController()
-    const base = config.data.baseUrl
+    const source = config.data
+    const signal = controller.signal
+    const load =
+      source.adapter === 'geojson-points-v1'
+        ? loadGeoJsonPoints(source, signal)
+        : source.adapter === 'iea-hubs-v1'
+          ? fetchJson<unknown>(source.baseUrl + source.files.records, signal).then((input) =>
+              normalizeHubs(
+                input,
+                source.categories.map((c) => c.id),
+              ),
+            )
+          : Promise.all([
+              fetchJson<ResearchRecordsOverview>(`${source.baseUrl}${source.files.overview}`, signal),
+              fetchJson<ResearchRecord[]>(`${source.baseUrl}${source.files.records}`, signal),
+              fetchJson<ResearchRecordsLocation[]>(`${source.baseUrl}${source.files.locations}`, signal),
+              fetchJson<ResearchRecordsTimelineBucket[]>(`${source.baseUrl}${source.files.timeline}`, signal),
+            ])
 
-    Promise.all([
-      fetchJson<ResearchRecordsOverview>(`${base}${config.data.files.overview}`, controller.signal),
-      fetchJson<ResearchRecord[]>(`${base}${config.data.files.records}`, controller.signal),
-      fetchJson<ResearchRecordsLocation[]>(`${base}${config.data.files.locations}`, controller.signal),
-      fetchJson<ResearchRecordsTimelineBucket[]>(`${base}${config.data.files.timeline}`, controller.signal),
-    ])
+    load
       .then(([nextOverview, nextSubmissions, nextLocations, nextDecades]) => {
+        if (signal.aborted) return
         setOverview(nextOverview)
         setSubmissions(nextSubmissions)
         setLocations(
           nextLocations.map((location) => ({
             ...location,
-            name: researchLocationDisplayName(location),
+            name: source.adapter === 'research-records-v1' ? researchLocationDisplayName(location) : location.name,
           })),
         )
         setDecades(nextDecades)
@@ -76,156 +86,50 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
       })
 
     return () => controller.abort()
-  }, [config.data.baseUrl, config.data.files, reloadKey])
+  }, [config.data, reloadKey])
 
-  const matchingSubmissions = useMemo(
+  const {
+    filteredDecades,
+    filteredSubmissions,
+    filteredLocations,
+    locationGeoJSON,
+    regionalOnlySubmissions,
+    resourceTypeColors,
+    filteredStats,
+    allResourceTypes,
+    availableLocations,
+  } = useMemo(
     () =>
-      filterResearchRecords(
-        submissions,
+      selectResearch({
+        submissions:
+          config.data.adapter === 'iea-hubs-v1' && searchFields.includes('tags')
+            ? matchHubMarket(submissions, searchQuery)
+            : submissions,
+        locations,
+        regionalLocationIds,
+        categories: config.data.categories,
+        decades,
+        searchFields,
         searchQuery,
         selectedTypes,
-        searchFields,
-        null,
+        effectiveDecade,
         locationFilterId,
         excludedLocationIds,
-      ),
-    [submissions, searchQuery, selectedTypes, searchFields, locationFilterId, excludedLocationIds],
-  )
-  const filteredDecades = useMemo(
-    () => summarizeResearchDecades(matchingSubmissions, decades),
-    [matchingSubmissions, decades],
-  )
-  const filteredSubmissions = useMemo(
-    () => matchingSubmissions.filter((record) => effectiveDecade === null || record.decade === effectiveDecade),
-    [matchingSubmissions, effectiveDecade],
-  )
-
-  const regionalOnlySubmissions = useMemo(
-    () =>
-      filteredSubmissions.filter(
-        (submission) =>
-          submission.locationIds.length > 0 &&
-          submission.locationIds.every((locationId) => regionalLocationIds.has(locationId)),
-      ),
-    [filteredSubmissions, regionalLocationIds],
-  )
-
-  const locationStatsMap = useMemo(() => {
-    const stats = new Map<string, { count: number; resourceTypes: Record<string, number> }>()
-    for (const submission of filteredSubmissions) {
-      for (const locationId of submission.locationIds) {
-        const current = stats.get(locationId) ?? { count: 0, resourceTypes: {} }
-        current.count += 1
-        current.resourceTypes[submission.resourceTypeMain] =
-          (current.resourceTypes[submission.resourceTypeMain] ?? 0) + 1
-        stats.set(locationId, current)
-      }
-    }
-    return stats
-  }, [filteredSubmissions])
-
-  const filteredLocations = useMemo(
-    () =>
-      locations
-        .filter((location) => !regionalLocationIds.has(location.id))
-        .map((location) => ({
-          ...location,
-          filteredCount: locationStatsMap.get(location.id)?.count ?? 0,
-          filteredResourceTypes: locationStatsMap.get(location.id)?.resourceTypes ?? {},
-        }))
-        .filter((location) => location.filteredCount > 0)
-        .sort((a, b) => b.filteredCount - a.filteredCount),
-    [locationStatsMap, locations, regionalLocationIds],
-  )
-
-  const locationGeoJSON = useMemo((): GeoJSON.FeatureCollection<GeoJSON.Point, ExplorerLocationFeatureProperties> => {
-    const maxCount = Math.max(1, ...filteredLocations.map((location) => location.filteredCount))
-    return {
-      type: 'FeatureCollection',
-      features: filteredLocations
-        .filter((location) => location.coordinates)
-        .map((location) => {
-          const dominantType =
-            Object.entries(location.filteredResourceTypes).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'other'
-          return {
-            type: 'Feature',
-            geometry: {
-              type: 'Point',
-              coordinates: [location.coordinates!.lon, location.coordinates!.lat],
-            },
-            properties: {
-              id: location.id,
-              name: location.name,
-              count: location.filteredCount,
-              color: resourceTypeColors[dominantType] ?? resourceTypeColors.other ?? '#94a3b8',
-              radius: 6 + Math.sqrt(location.filteredCount / maxCount) * 20,
-              dominantType,
-              bandCounts: config.data.categories.map((category) => location.filteredResourceTypes[category.id] ?? 0),
-            },
-          }
-        }),
-    }
-  }, [config.data.categories, filteredLocations, resourceTypeColors])
-
-  const filteredStats = useMemo(() => {
-    const typeBreakdown = new Map<string, number>()
-    for (const submission of filteredSubmissions) {
-      typeBreakdown.set(submission.resourceTypeMain, (typeBreakdown.get(submission.resourceTypeMain) ?? 0) + 1)
-    }
-    return {
-      totalPublications: filteredSubmissions.length,
-      activeLocations: filteredLocations.length,
-      typeBreakdown: [...typeBreakdown.entries()].sort((a, b) => b[1] - a[1]),
-    }
-  }, [filteredLocations.length, filteredSubmissions])
-
-  const allResourceTypes = useMemo(() => {
-    const types = new Map<string, number>()
-    for (const record of filterResearchRecords(
+      }),
+    [
       submissions,
-      searchQuery,
-      new Set(),
+      locations,
+      regionalLocationIds,
+      config.data,
+      decades,
       searchFields,
+      searchQuery,
+      selectedTypes,
       effectiveDecade,
       locationFilterId,
       excludedLocationIds,
-    )) {
-      types.set(record.resourceTypeMain, (types.get(record.resourceTypeMain) ?? 0) + 1)
-    }
-    return [...types.entries()].sort((a, b) => b[1] - a[1])
-  }, [searchFields, searchQuery, effectiveDecade, submissions, locationFilterId, excludedLocationIds])
-
-  // Keep the location facet available while filtering or excluding locations.
-  const availableLocations = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const record of filterResearchRecords(
-      submissions,
-      searchQuery,
-      selectedTypes,
-      searchFields,
-      effectiveDecade,
-    )) {
-      for (const id of record.locationIds) counts.set(id, (counts.get(id) ?? 0) + 1)
-    }
-    return locations
-      .filter(
-        (location) =>
-          !regionalLocationIds.has(location.id) &&
-          (counts.has(location.id) || excludedLocationIds.has(location.id) || location.id === locationFilterId),
-      )
-      .map((location) => ({ ...location, filteredCount: counts.get(location.id) ?? 0 }))
-      .sort((a, b) => b.filteredCount - a.filteredCount)
-  }, [
-    submissions,
-    searchQuery,
-    selectedTypes,
-    searchFields,
-    effectiveDecade,
-    locations,
-    regionalLocationIds,
-    excludedLocationIds,
-    locationFilterId,
-  ])
+    ],
+  )
 
   const focusLocation = useCallback((id: string) => {
     setLocationFilterId((current) => (current === id ? null : id))
@@ -234,12 +138,7 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
   }, [])
 
   const toggleExcludedLocation = useCallback((id: string) => {
-    setExcludedLocationIds((current) => {
-      const next = new Set(current)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    setExcludedLocationIds((current) => toggleResearchId(current, id))
     setLocationFilterId((current) => (current === id ? null : current))
     setSelectedLocationId((current) => (current === id ? null : current))
   }, [])
@@ -249,14 +148,25 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
     [filteredLocations, selectedLocationId],
   )
 
-  const toggleResourceType = useCallback((type: string) => {
-    setSelectedTypes((current) => {
-      const next = new Set(current)
-      if (next.has(type)) next.delete(type)
-      else next.add(type)
-      return next
-    })
-  }, [])
+  // Retain all visible measurements at an exactly coincident marker.
+  const selectedMeasurements = selectedLocation?.measurement
+    ? filteredLocations.flatMap((location) =>
+        location.measurement &&
+        location.name === selectedLocation.name &&
+        location.coordinates?.lat === selectedLocation.coordinates?.lat &&
+        location.coordinates?.lon === selectedLocation.coordinates?.lon
+          ? [location.measurement]
+          : [],
+      )
+    : undefined
+
+  const toggleResourceType = useCallback(
+    (type: string) => {
+      if (config.data.adapter === 'iea-hubs-v1') setSelectedLocationId(null)
+      setSelectedTypes((current) => toggleResearchId(current, type))
+    },
+    [config.data.adapter],
+  )
 
   const clearFilters = useCallback(() => {
     setSelectedDecade(null)
@@ -297,10 +207,14 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
     setSelectedTypes,
     toggleResourceType,
     searchQuery,
-    setSearchQuery,
+    setSearchQuery: (query: string) => {
+      if (config.data.adapter === 'iea-hubs-v1') setSelectedLocationId(null)
+      setSearchQuery(query)
+    },
     selectedLocationId,
     setSelectedLocationId,
     selectedLocation,
+    selectedMeasurements,
     clearFilters,
     resourceTypeColors,
     resourceTypeLabels,

@@ -1,0 +1,15 @@
+{
+  "id": "meta-chm-v1",
+  "label": "Meta CHM v1",
+  "theme": "canopy-height",
+  "detail": "About 1 m, modelled from Maxar imagery (2024); replaced by CHM v2",
+  "page": "https://registry.opendata.aws/dataforgood-fb-forests/",
+  "credit": "Canopy height © Meta Data for Good (CHM v1, CC BY 4.0)",
+  "licence": "CC BY 4.0",
+  "checked": "2026-12-02",
+  "unavailable": "Amazon's bucket answers byte ranges but sends no CORS headers, so a web page may not read it.",
+  "instead": "Download the zoom-9 quadkey tiles from s3://dataforgood-fb-data/forests/v1/alsgedi_global_v6_float/chm/ (no sign-in) and load one as your canopy height model.",
+  "access": {
+    "kind": "none"
+  }
+}

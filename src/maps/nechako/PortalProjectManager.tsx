@@ -1,4 +1,4 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { PortalProjectWrites } from './PortalProjectWrites'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -8,11 +8,11 @@ import {
   errorText,
   portalRead,
   portalWrite,
-  getPortalConnectionStatus,
   getPortalConnectionMode,
   PORTAL_CONNECTION_EVENT,
 } from '@/lib/nechakoPortal'
 import { importWorkspace, type Workspace } from './data/workspace'
+import { usePortalStatus } from './state/web'
 import {
   checkedNativeProjects,
   checkedProjectLibrary,
@@ -53,7 +53,11 @@ export function PortalProjectManager({
   const [remoteId, setRemoteId] = useState('')
   const [historyId, setHistoryId] = useState<string>()
   const [sharing, setSharing] = useState<unknown>()
-  const [connectedWrites, setConnectedWrites] = useState(false)
+  // Writes follow the route's one status read: nothing until it answers after this panel mounted,
+  // and dropped at once when the connection changes.
+  const { status } = usePortalStatus()
+  const connectedWrites =
+    getPortalConnectionMode() === 'gateway' && status?.loggedIn === true && status.canWrite === true
   const connectionGeneration = useRef(0)
   const guardedRead: ProjectRead = async (path, params, signal) => {
     const generation = connectionGeneration.current
@@ -63,30 +67,15 @@ export function PortalProjectManager({
     return value
   }
   useEffect(() => {
-    let alive = true
     const refresh = () => {
-      const generation = ++connectionGeneration.current
-      setConnectedWrites(false)
+      ++connectionGeneration.current
       setRemote(undefined)
       setRemoteId('')
       setHistoryId(undefined)
       setSharing(undefined)
-      if (getPortalConnectionMode() === 'gateway')
-        void getPortalConnectionStatus()
-          .then((status) => {
-            if (alive && generation === connectionGeneration.current)
-              setConnectedWrites(status.loggedIn && status.canWrite === true)
-          })
-          .catch(() => {
-            if (alive) setConnectedWrites(false)
-          })
     }
-    refresh()
     window.addEventListener(PORTAL_CONNECTION_EVENT, refresh)
-    return () => {
-      alive = false
-      window.removeEventListener(PORTAL_CONNECTION_EVENT, refresh)
-    }
+    return () => window.removeEventListener(PORTAL_CONNECTION_EVENT, refresh)
   }, [])
   const writesEnabled = canWrite ?? connectedWrites
   const commit = (next: LocalProjectLibrary) => {
@@ -119,7 +108,7 @@ export function PortalProjectManager({
       {notice && <InlineAlert>{notice}</InlineAlert>}
       <label className="block text-sm">
         Browser project
-        <NativeSelect
+        <StyledSelect
           className="mt-1 w-full rounded border bg-background p-2"
           value={id}
           onChange={(event) => {
@@ -134,7 +123,7 @@ export function PortalProjectManager({
               {project.id === library.defaultId ? ' · default' : ''}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </label>
       <label className="block text-sm">
         Project name
@@ -243,7 +232,7 @@ export function PortalProjectManager({
           <>
             <label className="mt-2 block">
               Portal project
-              <NativeSelect
+              <StyledSelect
                 className="mt-1 w-full rounded border bg-background p-2"
                 value={remoteId}
                 onChange={(event) => {
@@ -258,7 +247,7 @@ export function PortalProjectManager({
                     {project.name}
                   </option>
                 ))}
-              </NativeSelect>
+              </StyledSelect>
             </label>
             <p className="text-xs">
               {remote.projects.length} accessible projects ·{' '}

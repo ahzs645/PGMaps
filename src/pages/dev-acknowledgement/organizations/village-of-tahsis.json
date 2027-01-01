@@ -1,0 +1,20 @@
+{
+  "id": "village-of-tahsis",
+  "name": "Village of Tahsis",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://villageoftahsis.com/",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgement in the website footer.",
+  "statement": "The Village of Tahsis gratefully acknowledges that we live, work and play on the traditional, ancestral, and unceded territory of the Mowachaht/Muchalaht First Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Mowachaht/Muchalaht First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.91473,
+      "longitude": -126.66324,
+      "acknowledges": ["Mowachaht/Muchalaht First Nation"]
+    }
+  ]
+}

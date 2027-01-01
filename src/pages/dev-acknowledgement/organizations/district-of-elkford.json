@@ -1,0 +1,23 @@
+{
+  "id": "district-of-elkford",
+  "name": "District of Elkford",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://elkford.civicweb.net/document/86890",
+  "sourceDate": "2023",
+  "retrieved": "2026-12-23",
+  "note": "“Our Community” section of the District's 2023-2026 Strategic Plan; the joint Elk Valley Accessibility Plan (March 2025, with Fernie and Sparwood) has a longer acknowledgment of the same First Nation.",
+  "statement": "The District of Elkford, located on the traditional territory of the Yaq̓it ʔa·knuqⱡiʾit First Nation, is a strikingly beautiful mountain community of 2700 residents that is situated north of Sparwood at the end of Hwy 43.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From the strategic plan, not a formal acknowledgment. A joint accessibility plan with Fernie and Sparwood has longer wording.",
+  "acknowledges": ["Yaq̓it ʔa·knuqⱡiʾit First Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.02361,
+      "longitude": -114.9232,
+      "acknowledges": ["Yaq̓it ʔa·knuqⱡiʾit First Nation"]
+    }
+  ]
+}

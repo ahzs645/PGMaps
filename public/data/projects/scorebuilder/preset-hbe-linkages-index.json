@@ -110,7 +110,7 @@
     },
     {
       "label": "Index recipe",
-      "detail": "14 active metrics; modulePercentileRankedSum aggregation"
+      "detail": "14 active metrics; additive aggregation"
     },
     {
       "label": "Data sources",
@@ -138,7 +138,7 @@
       "cimdComposite": -8
     },
     "normalization": "percentile",
-    "aggregation": "modulePercentileRankedSum",
+    "aggregation": "additive",
     "mapSurface": "boundary"
   }
 }

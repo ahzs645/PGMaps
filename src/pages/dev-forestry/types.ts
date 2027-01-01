@@ -1,9 +1,28 @@
 /** Shared, serializable scenario and worker shapes. Optional additions migrate v1 scenes. */
-import { DEFAULT_DEM_ZOOM } from './terrain'
-import type { ReverseViewshedResult } from './reverseViewshed'
+import { DEFAULT_DEM_ZOOM } from '@/lib/forestry/terrain/terrain'
+import type { LocalRaster } from '@/lib/forestry/terrain/localRaster'
 import type { VacRating, VisualQualityClassId } from './vqo'
 export type ViewpointMode = 'spot' | 'corridor'
-export type Viewpoint = { id: string; name: string; mode: ViewpointMode; coordinates: Array<[number, number]> }
+/**
+ * A reviewer's surveyed eye elevation for a stood-at viewpoint (a spot, or a pullout of at most
+ * twice `PULLOUT_METERS`): absolute metres above sea level, kept with the point it was entered for
+ * so it lapses when the viewpoint moves (`viewpointStand.ts`).
+ */
+export type SurveyedEye = { elevationMeters: number; lng: number; lat: number }
+/**
+ * A view of interest's own eye height above the terrain model's ground (a truck cab, a lookout's deck), kept on the
+ * stand made for it with the point it was set for, so it lapses as a `SurveyedEye` does when the viewpoint moves
+ * (`standEyeHeight`, `viewpointStand.ts`). A run input at that stand, in place of the scene's eye height.
+ */
+export type StandEyeHeight = { heightMeters: number; lng: number; lat: number }
+export type Viewpoint = {
+  id: string
+  name: string
+  mode: ViewpointMode
+  coordinates: Array<[number, number]>
+  surveyedEye?: SurveyedEye
+  standEyeHeight?: StandEyeHeight
+}
 export type TargetRole = 'block' | 'landscape' | 'harvested'
 /**
  * How a proposed block is cut. Dispersed retention keeps its geometry and earns
@@ -22,6 +41,11 @@ export type TargetPolygon = {
   siteDisturbance?: boolean
   /** Optional observed/modelled recovery estimate. Null retains the explicitly labelled age assumption. */
   recoveryPercent?: number | null
+  /**
+   * Existing openings only: a dated, signed field check of green-up. When complete it overrides
+   * the modelled share (`greenUp.ts`); the modelled share is kept and shown beside it.
+   */
+  fieldGreenUp?: import('./greenUp').FieldGreenUp | null
   /** Proposed blocks only; absent means clearcut. */
   harvestSystem?: HarvestSystem
   /** Dispersed retention: share of the stand left standing, percent. */
@@ -29,35 +53,36 @@ export type TargetPolygon = {
   /** Partial cut: share of volume removed, percent, and the mean height of the trees left. */
   volumeRemovedPercent?: number | null
   residualHeightMeters?: number | null
+  /**
+   * Retention and partial cuts only: which trees the block takes and leaves, tree by tree
+   * (`stand/prescription.ts`). Display only — it decides the drawn stand and the prescription's own
+   * figures, never the run; kept out of the fingerprint like the Table 5/6 figures.
+   */
+  prescription?: import('./stand/prescription').StandPrescription | null
   /** Optional planned date; used by the explicit scheduling runner, not ordinary VIA runs. */
   plannedHarvestYear?: number | null
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
   source: string
   inventoryUnitId?: string | null
+  /** Block, licence, permit and opening from the imported attributes; display only. */
+  planning?: import('./shapeImport').BlockPlanningIds
+  /**
+   * The colour the block is drawn in on the map and in the road view (`#rrggbb`).
+   * Display only: kept out of the run's fingerprint, so recolouring never stales a run.
+   */
+  displayColor?: string | null
 }
 export type AssessmentMaskKind = 'natural' | 'private' | 'permanent' | 'retained'
 export type AssessmentMask = {
   id: string
   name: string
   kind: AssessmentMaskKind
+  landformId?: string
+  mappedRock?: boolean
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
   source: string
 }
-/** A cropped, native-resolution, north-up raster. Null cells remain unknown. Heights are metres. */
-export type LocalRaster = {
-  id: string
-  name: string
-  kind: 'terrain' | 'canopy'
-  epsg: number
-  origin: [number, number]
-  pixelSize: [number, number]
-  width: number
-  height: number
-  values: Array<number | null>
-  acquired: string
-  verticalReference: string
-  sha256: string
-}
+export type { LocalRaster }
 export type Availability = 'complete' | 'partial' | 'unavailable' | 'not-requested' | 'scenario-only'
 export type InventoryEvidence = {
   status: Availability
@@ -78,6 +103,29 @@ export type AnalysisSettings = {
   /** Explicit scenario assumptions, NEVER silently enabled by migration or by a failed query. */
   greenAreaConfirmed?: boolean
   existingDisturbanceConfirmed?: boolean
+  /**
+   * What the perspective figure's denominator leaves out of the landform. `non-vegetated-out`
+   * (absent reads as this): VRI non-vegetated ground (BCLCS level 1 `N`: rock, water, ice), as a
+   * VIA's "net of rock" does. `non-treed-out`: every non-treed polygon, the 1998 procedure's "green
+   * (forested)" portion, which the planimetric figure always uses. See the doc's evidence.
+   */
+  perspectiveDenominator?: 'non-vegetated-out' | 'non-treed-out'
+  /**
+   * Private-land masks leave both denominators (a VIA's landform − private land) while keeping
+   * their timber for screening. Off by default: until on, private land stays in the denominator
+   * and only carries no alteration.
+   */
+  privateLandOutOfDenominator?: boolean
+  /** With screening on, timber this close to each station is cleared, metres (VRI stands cover roads and shores). */
+  screeningEyeClearingMeters?: number
+  /**
+   * Where a viewpoint stood at (a spot, or a pullout of at most `STOOD_AT_MAX_LENGTH_METERS`) puts
+   * the run's stations: `eye`, one station where the eye stands (`standingPoint`), calculation 2;
+   * `pullout` (absent reads as this, so every run saved before it replays exactly), the pullout's
+   * own stations, its two ends 15 m either side of the eye, calculation 1. A road is unaffected.
+   * See `stationCalculation` and the doc's **Where a view's stations stand**.
+   */
+  stationsAt?: 'eye' | 'pullout'
 }
 export const DEFAULT_ANALYSIS_SETTINGS: AnalysisSettings = {
   demZoom: DEFAULT_DEM_ZOOM,
@@ -91,9 +139,20 @@ export const DEFAULT_ANALYSIS_SETTINGS: AnalysisSettings = {
   minCrownClosurePercent: 30,
   greenAreaConfirmed: false,
   existingDisturbanceConfirmed: false,
+  perspectiveDenominator: 'non-vegetated-out',
+  privateLandOutOfDenominator: false,
+  screeningEyeClearingMeters: 50,
+  stationsAt: 'eye',
 }
 export type AnalysisInput = {
-  viewpoint: Pick<Viewpoint, 'mode' | 'coordinates'>
+  /**
+   * `eyeElevationMeters`: a surveyed eye elevation that applies (`surveyedEyeElevation`), absolute
+   * metres. Every station's eye stands there in place of the terrain model's ground + eye height.
+   * `eyeHeightMeters`: a stand's own eye height above the terrain model's ground that applies
+   * (`standEyeHeight`), in place of `settings.observerHeightMeters` for every station of this
+   * viewpoint. A surveyed elevation wins over it: `buildSceneInput` never sends both.
+   */
+  viewpoint: Pick<Viewpoint, 'mode' | 'coordinates'> & { eyeElevationMeters?: number; eyeHeightMeters?: number }
   targets: Array<
     Pick<
       TargetPolygon,
@@ -106,7 +165,7 @@ export type AnalysisInput = {
       | 'siteDisturbance'
       | 'recoveryPercent'
       | 'harvestSystem'
-    >
+    > & { fieldGreenUp?: import('./greenUp').FieldGreenUpInput }
   >
   settings: AnalysisSettings
   assessmentYear: number
@@ -130,6 +189,16 @@ export type TargetVisibility = {
   elevations: Float64Array
   /** 0 = occluded/out-of-range, 1 = visible, 2 = unknown. A known visible station wins in the union. */
   anyVisible: Uint8Array
+  /**
+   * 1 where the bare ground is clear from at least one station: visible, or
+   * hidden only by the timber screening the sightline. A sample hidden with
+   * this set is screened, not behind a ridge. Absent on runs saved before it.
+   */
+  anyBareEarthVisible?: Uint8Array
+  /**
+   * Per station, per sample: 1 visible, 2 unknown (missing terrain), 3 hidden only by standing timber, else hidden.
+   * Runs saved before code 3 carry 0 there.
+   */
   visibleByStation: Uint8Array
   visibleDistances: Float64Array
   sampleCount: number
@@ -164,10 +233,42 @@ export type AlterationBreakdown = {
   proposedPercent: number
   cumulativePercent: number
 }
+/**
+ * One reason a run's numerical figures are withheld, in the order the run found them. `editor` names the part of the
+ * page that supplies what is missing (`ExportEditor`'s ids); `action` a control there that does it.
+ */
+export type RunGap = {
+  id: RunGapId
+  text: string
+  editor?: 'run' | 'landform' | 'cutblocks' | 'viewpoint'
+  action?: 'lookup-inventory'
+}
+export type RunGapId =
+  | 'not-run'
+  | 'stale'
+  | 'provisional'
+  | 'no-landform'
+  | 'green-area'
+  | 'existing-disturbance'
+  | 'unknown-sightlines'
+  | 'under-resolved'
+  | 'screening-incomplete'
+  | 'masks-under-sampled'
+  | 'target-offset'
+  | 'no-green-area'
+  | 'no-station-denominator'
+  | 'screening-collapsed'
 export type AnalysisQuality = {
   terrain: Availability
   vegetation: Availability
+  /**
+   * What the harvest inventory read covers: `complete` only when DataBC's openings were read whole over the
+   * landform's box. A reviewer's assumption never changes it; that is `existingAssumed`. Runs saved before the two
+   * were kept apart carry `scenario-only` here for a ticked assumption.
+   */
   existingInventory: Availability
+  /** The reviewer ticked that the included features are the existing disturbance. Absent on runs saved before it. */
+  existingAssumed?: boolean
   greenBasis: 'inventory-and-openings' | 'confirmed-landform' | 'unverified-whole-landform'
   unknownSightlines: number
   unknownStationCount: number
@@ -175,13 +276,30 @@ export type AnalysisQuality = {
   largestGroundCellPercent: number | null
   numericalReady: boolean
   warnings: string[]
+  /** Why the figures are withheld, one entry a reason (`runFigures.ts` reads them). Absent on runs saved before it. */
+  gaps?: RunGap[]
 }
 export type AnalysisResult = {
   sightlineProfile?: import('./sightlineProfile').SightlineProfile
   sourceNotes?: string[]
   landformDesign?: import('./landformDesign').LandformDesignReview | null
+  /**
+   * The settings the run used. `observerHeightMeters` is the eye height every station stood at: the stand's own
+   * (`AnalysisInput.viewpoint.eyeHeightMeters`) where it had one, so everything that prints or stands at the run's eye
+   * height reads the eye the run used; `inputSnapshot` keeps the scene's setting.
+   */
   settings: AnalysisSettings
-  stations: Array<{ lng: number; lat: number; groundElevationMeters: number; distanceAlongMeters: number }>
+  /**
+   * `groundElevationMeters` is the ground the eye stands on. With a surveyed eye elevation it is that
+   * elevation less the eye height, and `terrainGroundElevationMeters` keeps the terrain model's reading.
+   */
+  stations: Array<{
+    lng: number
+    lat: number
+    groundElevationMeters: number
+    distanceAlongMeters: number
+    terrainGroundElevationMeters?: number
+  }>
   corridorLengthMeters: number
   assessmentStationIndex: number
   targets: TargetVisibility[]
@@ -204,13 +322,32 @@ export type AnalysisResult = {
   largestVisibleAreaStationIndex?: number
   quality?: AnalysisQuality
   actualSightlineCount?: number
+  /**
+   * VRI non-vegetated land (rock, rubble, exposed soil) around the landform, from the run's own
+   * vegetation read: the rock a VIA figure draws. Display only; no figure reads it.
+   */
+  nonVegetatedGround?: Array<GeoJSON.Polygon | GeoJSON.MultiPolygon>
   renderStands?: Array<{
     geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
     heightMeters: number
     crownClosurePercent: number | null
     speciesCode?: string | null
     stemsPerHa?: number | null
+    speciesComposition?: Array<{ code: string; percent: number; heightMeters: number | null }>
   }>
+  /**
+   * Non-treed inventory ground in the view (water, rock, shrub, herb), for
+   * drawing only: the road view grows no timber on it. Not used by any figure.
+   */
+  renderCover?: Array<{
+    geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
+    cover: import('./forest').GroundCover
+  }>
+  /**
+   * The run's VRI read as a scene package's ground cover source (`terrain.cover`, `coverOnGrid`): its open-ground
+   * polygons, and its box when the read was whole. Display only; no figure reads it.
+   */
+  sceneCover?: import('./sceneCover').SceneCoverSource
 }
 export type AnalysisProgress = { phase: 'terrain' | 'sightlines'; completed: number; total: number }
 export type ReverseInput = {
@@ -218,16 +355,3 @@ export type ReverseInput = {
   roads: Array<{ id: string; name: string; roadClass: string | null; coordinates: Array<[number, number]> }>
   settings: AnalysisSettings
 }
-export type AnalysisWorkerRequest =
-  | {
-      type: 'analyze'
-      requestId: number
-      input: AnalysisInput
-      inspection?: { targetId: string; sampleIndex: number; stationIndex: number }
-    }
-  | { type: 'reverse'; requestId: number; input: ReverseInput }
-export type AnalysisWorkerResponse =
-  | { type: 'progress'; requestId: number; progress: AnalysisProgress }
-  | { type: 'result'; requestId: number; result: AnalysisResult }
-  | { type: 'reverse-result'; requestId: number; result: ReverseViewshedResult }
-  | { type: 'error'; requestId: number; message: string }

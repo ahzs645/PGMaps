@@ -1,4 +1,4 @@
-import { base64 } from './base64'
+import { toBase64 as base64 } from '@/lib/bytes'
 import { geoPath, geoTransform, rgb } from 'd3'
 import { encode } from 'fast-png'
 import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'

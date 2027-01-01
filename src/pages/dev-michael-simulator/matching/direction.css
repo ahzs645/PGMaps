@@ -1,0 +1,6 @@
+.mf-look {
+  width: 7.75rem;
+  height: 7.75rem;
+  mask-image: radial-gradient(closest-side, #000, #0007 54%, transparent);
+  pointer-events: none;
+}

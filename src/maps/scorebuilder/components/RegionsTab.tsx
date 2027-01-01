@@ -1,23 +1,29 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { histogram } from '@/lib/histogram'
+import { histogramFigure } from '@/lib/analysisFigures'
 import { IndexLabResultCard } from '@pgmaps/geo-toolkit/index-lab/react'
 import { useMemo, useState } from 'react'
-import { Download, Image as ImageIcon } from 'lucide-react'
+import { ArrowUpRight, Download, Image as ImageIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { CollapsibleSection, InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { EmptyHint, ListState } from '@/components/ui/result-list'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SCORE_METRICS } from '../constants'
-import type { ScoredBoundaryRegion, ScoreMetricKey, ScoreMetricWeightMap } from '../types'
+import type { ScoredBoundaryRegion, ScoreMetricDefinition, ScoreMetricWeightMap } from '../types'
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
-import { formatMetricValue, formatScore, getMetricLabel } from '../lib/metrics'
-import { formatDriverDelta, getScoreDrivers, type ScoreDriver } from '../lib/scoreDrivers'
+import { formatMetricValue, formatScore } from '../lib/metrics'
+import { driverSummary, type ScoreDriver } from '../lib/scoreDrivers'
 import type { PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
 import { MAX_VISIBLE_REGION_ROWS } from './scoreBuilderPanelUtils'
 import { BaselineComparisonCard } from './BaselineComparisonCard'
 import { RadarChart } from './RadarChart'
 
-interface RegionsTabProps {
+export interface RegionsTabProps {
   className?: string
   loading: boolean
   dataErrors?: string[]
@@ -27,6 +33,7 @@ interface RegionsTabProps {
   selectedRegionDrivers: ScoreDriver[]
   comparisonRegions: ScoredBoundaryRegion[]
   comparisonSet: Set<string>
+  metrics?: ScoreMetricDefinition[]
   weights: ScoreMetricWeightMap
   scoreSpread: { min: number; max: number; average: number }
   populationEquitySummary?: PopulationWeightedEquitySummary | null
@@ -38,11 +45,15 @@ interface RegionsTabProps {
   onToggleComparison: (regionId: string) => void
   onClearComparison: () => void
   onExport: (format: ScoreBuilderExportFormat) => void
+  /** Pages that can use the index: see `useAreaScoreUses`. */
+  uses?: { id: string; label: string; onSelect: () => void }[]
   baseline: BaselineSnapshot | null
   baselineComparison: BaselineComparisonResult | null
   onPinBaseline: () => void
   onClearBaseline: () => void
 }
+
+const COMPARED_METRIC_LIMIT = 6
 
 export function RegionsTab({
   className,
@@ -54,6 +65,7 @@ export function RegionsTab({
   selectedRegionDrivers,
   comparisonRegions,
   comparisonSet,
+  metrics = SCORE_METRICS,
   weights,
   scoreSpread,
   populationEquitySummary = null,
@@ -65,6 +77,7 @@ export function RegionsTab({
   onToggleComparison,
   onClearComparison,
   onExport,
+  uses = [],
   baseline,
   baselineComparison,
   onPinBaseline,
@@ -76,21 +89,22 @@ export function RegionsTab({
   const visibleRows = useMemo(() => filteredRegions.slice(0, visibleCount), [filteredRegions, visibleCount])
   const remainingRows = Math.max(0, filteredRegions.length - visibleRows.length)
   const [equityOpen, setEquityOpen] = useState(false)
+  const weightedMetrics = metrics.filter((m) => !!weights[m.key])
 
   // Region cards summarize the heaviest active metric; a fixed metric would
   // read as 0 whenever its data source is switched off.
-  const topWeightedMetric = useMemo<ScoreMetricKey | null>(() => {
-    let top: ScoreMetricKey | null = null
+  const topWeightedMetric = useMemo<ScoreMetricDefinition | null>(() => {
+    let top: ScoreMetricDefinition | null = null
     let topWeight = 0
-    for (const metric of SCORE_METRICS) {
+    for (const metric of metrics) {
       const weight = Math.abs(weights[metric.key] ?? 0)
       if (weight > topWeight) {
-        top = metric.key
+        top = metric
         topWeight = weight
       }
     }
     return top
-  }, [weights])
+  }, [metrics, weights])
 
   return (
     <div className={cn('space-y-3', className)} data-score-builder-section="regions">
@@ -141,17 +155,34 @@ export function RegionsTab({
             </button>
           </div>
         </div>
+        {uses.map(({ id, label, onSelect }) => (
+          <Button key={id} variant="outline" size="sm" className="w-full" onClick={onSelect}>
+            {label}
+            <ArrowUpRight className="size-4" />
+          </Button>
+        ))}
         <div className="flex items-center justify-between" data-score-builder-region-stats="true">
           <span>
             {filteredRegions.length} of {regions.length} regions
           </span>
           {filteredRegions.length > visibleRows.length && <span>Showing {visibleRows.length}</span>}
         </div>
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span>
             Score range {formatScore(scoreSpread.min)} - {formatScore(scoreSpread.max)}
           </span>
           <span>Avg {formatScore(scoreSpread.average)}</span>
+          {filteredRegions.length > 0 && (
+            <AnalysisFigureButton
+              label="Score histogram"
+              build={() => {
+                const h = histogram(filteredRegions.map((region) => region.score))
+                return histogramFigure(h, 'PGMaps-derived scores · filtered regions', 'regions', [
+                  { value: h.mean, label: 'Mean score' },
+                ])
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -214,35 +245,36 @@ export function RegionsTab({
           </div>
           {comparisonRegions.length >= 2 && (
             <>
-              <RadarChart regions={comparisonRegions} weights={weights} className="mt-2" />
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full text-xs">
+              <RadarChart regions={comparisonRegions} weights={weights} metrics={metrics} className="mt-2" />
+              <TableFrame bordered={false} className="mt-2">
+                <EngineeringTable>
                   <thead>
                     <tr className="text-amber-700 dark:text-amber-300">
-                      <th className="pr-2 text-left font-medium">Metric</th>
+                      <ColumnHeader label="Metric" className="text-left" />
                       {comparisonRegions.map((r) => (
-                        <th key={r.region.id} className="px-1 text-right font-medium">
-                          {r.region.name.slice(0, 12)}
-                        </th>
+                        <ColumnHeader key={r.region.id} label={r.region.name.slice(0, 12)} />
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {SCORE_METRICS.filter((m) => weights[m.key] !== 0)
-                      .slice(0, 6)
-                      .map((m) => (
-                        <tr key={m.key} className="text-amber-800 dark:text-amber-200">
-                          <td className="pr-2 text-left">{m.shortLabel}</td>
-                          {comparisonRegions.map((r) => (
-                            <td key={r.region.id} className="px-1 text-right font-mono">
-                              {formatMetricValue(m.key, r.metrics[m.key], true)}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
+                    {weightedMetrics.slice(0, COMPARED_METRIC_LIMIT).map((m) => (
+                      <tr key={m.key} className="text-amber-800 dark:text-amber-200">
+                        <td className="text-left">{m.shortLabel}</td>
+                        {comparisonRegions.map((r) => (
+                          <td key={r.region.id} className="font-mono">
+                            {formatMetricValue(m, r.metrics[m.key], true)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
                   </tbody>
-                </table>
-              </div>
+                </EngineeringTable>
+              </TableFrame>
+              {weightedMetrics.length > COMPARED_METRIC_LIMIT && (
+                <p className="mt-1 text-2xs text-amber-800 dark:text-amber-200">
+                  Showing the first {COMPARED_METRIC_LIMIT} of {weightedMetrics.length} weighted metrics.
+                </p>
+              )}
             </>
           )}
         </InlineAlert>
@@ -270,11 +302,7 @@ export function RegionsTab({
           </div>
           {selectedRegionDrivers.length > 0 && (
             <div className="mt-2 text-xs text-cyan-800 dark:text-cyan-200">
-              Top drivers:{' '}
-              {selectedRegionDrivers
-                .map((driver) => `${driver.intentLabel} ${formatDriverDelta(driver.scoreDelta)}`)
-                .join(', ')}{' '}
-              pts
+              Top drivers: {driverSummary(selectedRegionDrivers)}
             </div>
           )}
           <div className="mt-2 flex items-center gap-2">
@@ -314,7 +342,7 @@ export function RegionsTab({
             const selected = selectedRegion?.region.id === entry.region.id
             const pinned = comparisonSet.has(entry.region.id)
             // Drivers and confidence intervals render only for the selected row to keep the list scannable.
-            const topDrivers = selected ? getScoreDrivers(entry, weights, 2) : []
+            const topDrivers = selected ? selectedRegionDrivers : []
             return (
               <IndexLabResultCard
                 key={entry.region.id}
@@ -336,8 +364,8 @@ export function RegionsTab({
                       {topWeightedMetric && (
                         <>
                           {' | '}
-                          {getMetricLabel(topWeightedMetric)}{' '}
-                          {formatMetricValue(topWeightedMetric, entry.metrics[topWeightedMetric] ?? 0, true)}
+                          {topWeightedMetric.label}{' '}
+                          {formatMetricValue(topWeightedMetric, entry.metrics[topWeightedMetric.key] ?? 0, true)}
                         </>
                       )}
                     </span>
@@ -349,11 +377,7 @@ export function RegionsTab({
                     <>
                       {topDrivers.length > 0 && (
                         <div className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-                          Top:{' '}
-                          {topDrivers
-                            .map((driver) => `${driver.intentLabel} ${formatDriverDelta(driver.scoreDelta)}`)
-                            .join(', ')}{' '}
-                          pts
+                          Top: {driverSummary(topDrivers)}
                         </div>
                       )}
                       <div className="mt-1 text-xs text-muted-foreground">

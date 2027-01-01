@@ -3,12 +3,13 @@
   "name": "Regional District of Fraser-Fort George",
   "sector": "regional-district",
   "framing": "single_specific",
-  "sourceUrl": "https://www.rdffg.bc.ca/",
+  "sourceUrl": "https://www.rdffg.ca/",
+  "retrieved": "2026-12-22",
   "note": "Lheidli T’enneh, McLeod Lake Indian Band, Simpcw First Nation, and West Moberly First Nations.",
-  "statement": "the Regional District of Fraser-Fort George is on the traditional Indigenous territories of the Lheidli T'enneh First Nation",
-  "statementKind": "exact_excerpt",
+  "statement": "With gratitude and respect, we acknowledge the Regional District of Fraser-Fort George is on the traditional Indigenous territories of the Lheidli T'enneh First Nation, McLeod Lake Indian Band, Simpcw First Nation and West Moberly First Nations.",
+  "statementKind": "exact_statement",
   "acknowledges": [
-    "Lheidli T’enneh First Nation",
+    "Lheidli T'enneh First Nation",
     "McLeod Lake Indian Band",
     "Simpcw First Nation",
     "West Moberly First Nations"
@@ -16,10 +17,10 @@
   "campuses": [
     {
       "name": "Prince George",
-      "latitude": 53.9169,
-      "longitude": -122.7494,
+      "latitude": 53.9175,
+      "longitude": -122.7419,
       "acknowledges": [
-        "Lheidli T’enneh First Nation",
+        "Lheidli T'enneh First Nation",
         "McLeod Lake Indian Band",
         "Simpcw First Nation",
         "West Moberly First Nations"

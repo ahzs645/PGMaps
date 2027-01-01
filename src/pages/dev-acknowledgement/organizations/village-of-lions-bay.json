@@ -1,0 +1,21 @@
+{
+  "id": "village-of-lions-bay",
+  "name": "Village of Lions Bay",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.lionsbay.ca/sites/2/files/2025-12/251209%20Agenda%20Package%20Regular%20Meeitng%20of%20Council.pdf",
+  "sourceDate": "2025-12",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of December 9, 2025, the newest found.",
+  "statement": "We are privileged to be meeting and doing work on behalf of the residents of Lions Bay on the traditional unceded territory of the Squamish and Musqueam Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Squamish", "Musqueam Nations"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.45014,
+      "longitude": -123.23926,
+      "acknowledges": ["Squamish", "Musqueam Nations"]
+    }
+  ]
+}

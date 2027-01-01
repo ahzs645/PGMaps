@@ -1,4 +1,4 @@
-import { base64 } from './base64'
+import { toBase64 as base64 } from '@/lib/bytes'
 import type { PlateMedia } from './research/plate'
 
 export interface PlateUploads {

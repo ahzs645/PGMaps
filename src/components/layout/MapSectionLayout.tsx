@@ -2,13 +2,22 @@ import {
   MapSectionLayout as ToolkitMapSectionLayout,
   type MapSectionLayoutProps,
 } from '@pgmaps/geo-toolkit/workspace/MapSectionLayout'
-import { useTheme } from 'next-themes'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
+import type { MapTableController } from '@/components/map/useMapTable'
 export * from '@pgmaps/geo-toolkit/workspace/MapSectionLayout'
 /** PG Maps keeps its existing Navbar/table event bridge at the application boundary. */
 const onDialogOpenChange = (hidden: boolean) =>
   window.dispatchEvent(new CustomEvent('pgmaps:mobile-toolbar-visibility', { detail: { hidden } }))
-export function MapSectionLayout(props: MapSectionLayoutProps) {
+export function MapSectionLayout({
+  table,
+  children,
+  ...props
+}: MapSectionLayoutProps & {
+  /** From `useMapTable`: docks the table pane and puts the Table button in its standard place. */
+  table?: MapTableController
+}) {
   const { resolvedTheme } = useTheme()
   return (
     <WorkspaceProvider
@@ -21,7 +30,10 @@ export function MapSectionLayout(props: MapSectionLayoutProps) {
         typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('[data-map-mobile-toolbar="true"]')
       }
     >
-      <ToolkitMapSectionLayout {...props} />
+      <ToolkitMapSectionLayout {...props} {...table?.layout}>
+        {children}
+        {table && !table.inlineButton && <MapTableToolbar table={table.action} />}
+      </ToolkitMapSectionLayout>
     </WorkspaceProvider>
   )
 }

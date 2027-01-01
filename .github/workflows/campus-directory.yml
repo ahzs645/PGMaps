@@ -1,0 +1,57 @@
+name: Refresh campus directory
+
+on:
+  # Runs only when started by hand (Actions -> Run workflow). It reads UNBC's public
+  # pages and opens a pull request. See docs/indoor-maps.md, "Offices and people".
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Read every profile again, not only the changed ones
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: campus-directory
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Read UNBC's pages
+        env:
+          ALL: ${{ inputs.all && '--all' || '' }}
+        run: |
+          set -o pipefail
+          node scripts/indoor-maps/directory/refresh.mjs $ALL | tee "$RUNNER_TEMP/report.txt"
+      - run: node --test scripts/indoor-maps/directory/directory.test.mjs
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=src/pages/dev-indoor-maps/campus-directory.json
+          # The date alone is not a change.
+          if [ -z "$(git diff -U0 -- "$file" | grep '^[-+]{' | grep -v '"retrieved"')" ]; then
+            echo "Nothing has changed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          { echo 'Check the report against the pages before merging.'; echo '```'; head -c 50000 "$RUNNER_TEMP/report.txt"; echo '```'; } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          branch=campus-directory-$(date -u +%Y-%m-%d)-$GITHUB_RUN_ID
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -m 'Refresh the UNBC campus directory' -- "$file"
+          git push origin "$branch"
+          gh pr create --title 'Refresh the UNBC campus directory' --body-file "$RUNNER_TEMP/body.md"

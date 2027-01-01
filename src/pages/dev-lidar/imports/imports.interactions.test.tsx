@@ -2,8 +2,23 @@ import type { ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ImportWorkspace } from './ImportWorkspace'
-import { getImportSession, resetImportSession } from './session'
+import { RegistryContext } from '@effect/atom-react'
+import { testRegistry } from '@/lib/state/testing'
+import { importSessionAtom } from './session'
 import { downloadText } from '@/lib/download'
+// Radix's menu needs a DOM; the double is a plain <select> with the same props.
+vi.mock('@/components/ui/styled-select', async (actual) => ({
+  ...(await actual<typeof import('@/components/ui/styled-select')>()),
+  StyledSelect: (await import('@/components/ui/styledSelectTestDouble')).StyledSelectTestDouble,
+}))
+vi.mock('@/components/layout/MapSectionLayout', () => import('@/pages/dev-lidar/testing/mapSectionLayoutStub'))
+vi.mock('@/components/interfaces/RibbonTaskPane', async (importOriginal) =>
+  (await import('@/pages/dev-lidar/testing/ribbonPaneColumnsStub')).ribbonPaneColumnsStub(importOriginal),
+)
+// The InfoTip popover needs a browser window.
+vi.mock('@/components/ui/info-tip', () => ({
+  InfoTip: ({ children, label }: { children: ReactNode; label: string }) => <span aria-label={label}>{children}</span>,
+}))
 vi.mock('@/lib/download', () => ({ downloadText: vi.fn() }))
 vi.mock('./ImportMap', () => ({ ImportMap: (p: unknown) => <div data-import-map={p} /> }))
 vi.mock('@/components/ui/virtual-result-list', () => ({
@@ -16,6 +31,9 @@ vi.mock('@/components/ui/virtual-result-list', () => ({
   ),
 }))
 let renderer: ReactTestRenderer
+// The workspace's registry: the session lasts while it does, as the module-level store did within a test.
+let registry = testRegistry()
+const getImportSession = () => registry.get(importSessionAtom)
 const features = {
   type: 'FeatureCollection',
   features: [0, 1].map((candidate_id) => ({
@@ -36,7 +54,11 @@ const button = (label: string) =>
     .find((n) => n.children.join('') === label)!
 async function mount() {
   await act(async () => {
-    renderer = create(<ImportWorkspace basemap="none" cloudBase="https://example.org/data/lidar/" />)
+    renderer = create(
+      <RegistryContext.Provider value={registry}>
+        <ImportWorkspace basemap="none" cloudBase="https://example.org/data/lidar/" />
+      </RegistryContext.Provider>,
+    )
   })
 }
 async function importFiles(files: File[], label = 'Import LiDAR or processed layers') {
@@ -49,7 +71,8 @@ async function importFiles(files: File[], label = 'Import LiDAR or processed lay
 }
 afterEach(async () => {
   if (renderer) await act(async () => renderer.unmount())
-  resetImportSession()
+  registry.dispose()
+  registry = testRegistry()
   vi.clearAllMocks()
 })
 
@@ -76,7 +99,7 @@ describe('import workspace interface', () => {
     )
     await act(async () =>
       root()
-        .findByProps({ 'aria-label': 'Opacity sat.geojson' })
+        .findAll((n) => typeof n.type === 'string' && n.props['aria-label'] === 'Opacity sat.geojson')[0]
         .props.onChange({ target: { value: '.35' } }),
     )
     expect(mapProps().session.layers[0]).toMatchObject({ visible: false, opacity: 0.35 })
@@ -135,6 +158,33 @@ describe('import workspace interface', () => {
     const status = () => root().findByProps({ role: 'status' }).children.join('')
     expect(status()).toMatch(/^URL streaming accepts/)
     expect(status()).not.toContain('Error:')
+  })
+  it('fills in the stream address from a LiDAR catalogue link', async () => {
+    vi.stubGlobal('location', { search: '?copc=https%3A%2F%2Fexample.org%2Fa.copc.laz' })
+    try {
+      await mount()
+      expect(root().findByProps({ 'aria-label': 'Streaming COPC or EPT URL' }).props.value).toBe(
+        'https://example.org/a.copc.laz',
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+  it('keeps direct survey metadata on its own connection when a source changes', async () => {
+    await mount()
+    await act(() =>
+      root()
+        .findByProps({ 'aria-label': 'Streaming COPC or EPT URL' })
+        .props.onChange({ target: { value: 'https://example.org/trees.copc.laz' } }),
+    )
+    const survey = { scope: 'stream', evidence: { format: 'copc', points: 12345 } }
+    await act(() => button('Connect stream').props.onClick())
+    const first = getImportSession().point!.id
+    await act(() => mapProps().onPointSurvey(first, survey))
+    expect(getImportSession().point).toMatchObject({ id: first, survey })
+    await act(() => button('BC sample EPT').props.onClick())
+    await act(() => mapProps().onPointSurvey(first, survey))
+    expect(getImportSession().point?.survey).toEqual({ scope: 'stream', evidence: { format: 'ept' } })
   })
   it('offers every shared CRS in the picker', async () => {
     await mount()

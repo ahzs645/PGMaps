@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PGMaps · WebGPU canopy benchmark</title>
+<style>
+body{background:#eef4ef;color:#143732;font:16px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:760px;margin:5vh auto;background:white;padding:clamp(18px,4vw,44px);border-radius:18px}
+h1{letter-spacing:-.04em;line-height:1.12}b{color:#116c56}button{font:inherit;cursor:pointer;background:#0c5847;color:white;padding:10px 20px;border:0;border-radius:10px}
+button:disabled{opacity:.6}pre{background:#f1f5f3;padding:16px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<main>
+<b>PGMaps · BC 093G086444</b>
+<h1>Canopy cover in your browser</h1>
+<p>This offline test compares JavaScript and WebGPU on the same 1,648 × 1,396 grid. Each cell records eligibility and whether height exceeds 2 m. Both paths measure cover over a 21 × 21 window with at least 80% support.</p>
+<button id="start">Run benchmark</button>
+<button id="save" disabled>Save results as JSON</button>
+<p id="message" role="status">The calculation stays on this device. No points or results are uploaded.</p>
+<pre id="report">Ready</pre>
+<p>For a hardware measurement, use a WebGPU-enabled browser with hardware acceleration over HTTPS or localhost. A hidden adapter name leaves hardware status unverified.</p>
+<p>Times are medians of nine warm runs. WebGPU includes input upload and output readback. The test excludes LAZ decoding, mask preparation, shader compilation and rendering. A software adapter runs on the CPU.</p>
+</main>
+<script>
+const width = 1648, height = 1396, size = width * height
+const shader = `
+@group(0) @binding(0) var<storage,read> cell: array<u32>;
+@group(0) @binding(1) var<storage,read_write> tmp: array<u32>;
+@group(0) @binding(2) var<storage,read_write> result: array<f32>;
+
+// A pair of 16-bit counters. Even a full window contributes at most 441.
+@compute @workgroup_size(16,16)
+fn horizontal(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x >= ${width} || id.y >= ${height}) {return;}
+  var sum = 0u;
+  for (var x = max(0, i32(id.x)-10); x <= min(${width-1}, i32(id.x)+10); x++) {
+    sum += cell[id.y * ${width}u + u32(x)];
+  }
+  tmp[id.y * ${width}u + id.x] = sum;
+}
+@compute @workgroup_size(16,16)
+fn vertical(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x >= ${width} || id.y >= ${height}) {return;}
+  var sum = 0u;
+  for (var y = max(0, i32(id.y)-10); y <= min(${height-1}, i32(id.y)+10); y++) {
+    sum += tmp[u32(y) * ${width}u + id.x];
+  }
+  let i = id.y * ${width}u + id.x;
+  let n = sum & 65535u;
+  result[i] = select(-1.0, 100.0*f32(sum >> 16u)/f32(max(1u,n)), cell[i] != 0u && n >= 353u);
+}`
+
+function cpuCover(input, tmp, out) {
+  for (let y=0; y<height; y++) {
+    const row=y*width
+    let sum=0
+    for (let x=-10; x<width; x++) {
+      if(x+10<width) sum+=input[row+x+10]
+      if(x<0) continue
+      if(x>=11) sum-=input[row+x-11]
+      tmp[row+x]=sum
+    }
+  }
+  for(let x=0; x<width; x++){
+    let sum=0
+    for(let y=-10; y<height; y++){
+      const i=y*width+x
+      if(y+10<height) sum+=tmp[i+10*width]
+      if(y<0) continue
+      if(y>=11) sum-=tmp[i-11*width]
+      const n=sum & 65535
+      out[i]=input[i] && n>=353 ? 100*(sum>>>16)/n : -1
+    }
+  }
+}
+
+async function gpuCover(device, input, expected) {
+  const n=input.byteLength
+  const buffer=usage=>device.createBuffer({size:n, usage})
+  const src=buffer(GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
+  const scratch=buffer(GPUBufferUsage.STORAGE)
+  const dst=buffer(GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC)
+  const download=buffer(GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST)
+  const module=device.createShaderModule({code:shader})
+  const stages=[]
+  for (const entryPoint of ['horizontal','vertical']) {
+    const pipeline=await device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint}})
+    const entries=[src,scratch,dst].slice(0,entryPoint==='horizontal'?2:3)
+      .map((buffer,binding)=>({binding,resource:{buffer}}))
+    stages.push([pipeline,device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})])
+  }
+  const out=new Float32Array(size)
+  const ms=await measure(async()=>{
+    device.queue.writeBuffer(src,0,input)
+    const commands=device.createCommandEncoder()
+    for (const [pipeline,group] of stages) {
+      const pass=commands.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0,group)
+      pass.dispatchWorkgroups(Math.ceil(width/16),Math.ceil(height/16))
+      pass.end()
+    }
+    commands.copyBufferToBuffer(dst,0,download,0,n)
+    device.queue.submit([commands.finish()])
+    await download.mapAsync(GPUMapMode.READ)
+    out.set(new Float32Array(download.getMappedRange()))
+    download.unmap()
+  })
+  let max=0, missing=0
+  for (let i=0;i<size;i++){
+    if(!Number.isFinite(out[i])) throw Error("Non-finite output")
+    if((out[i]<0)!==(expected[i]<0)) missing++
+    max=Math.max(max,Math.abs(out[i]-expected[i]))
+  }
+  if(missing || max>0.00001) throw Error('Canopy cover differs from the CPU reference')
+  return {webgpu_ms:ms, missing_mismatches:missing, maximum_error_pp:max}
+}
+
+async function measure(fn) {
+  const times=[]
+  for (let i=0;i<11;i++){
+    const start=performance.now()
+    await fn()
+    if (i>=2) times.push(performance.now()-start)
+  }
+  return +times.sort((a,b)=>a-b)[4].toFixed(3)
+}
+
+async function benchmark(){
+  const bytes=Uint8Array.from(atob('__GZIP_CELLS__'),c=>c.charCodeAt(0))
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const codes=new Uint8Array(await new Response(stream).arrayBuffer())
+  if(codes.length!==size) throw Error('Unexpected raster dimensions')
+  const input=Uint32Array.from(codes,v=>v===2?65537:v)
+  const reference=new Float32Array(size), tmp=new Uint32Array(size)
+  const js_ms=await measure(()=>cpuCover(input,tmp,reference))
+  const valid=reference.reduce((n,v)=>n+(v>=0),0)
+  if(valid!==2174482) throw Error('Unexpected valid cell count')
+  const digest=await crypto.subtle.digest('SHA-256',reference)
+  const result={js_ms,valid,reference_sha256:Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')}
+  // Float32 percentages in row order, with excluded cells encoded as -1.
+  if(result.reference_sha256!=='76e05b72d2c48ae9d4de6aac55029e37fbf8c9fed850cd8e4bbf44303b6dda56') {
+    throw Error('JavaScript values differ from the verified tile')
+  }
+  const adapter=await navigator.gpu?.requestAdapter()
+  if(!adapter) return {...result,adapter:'Unavailable'}
+  const info=adapter.info ?? {}
+  result.adapter=[info.vendor,info.architecture,info.device,info.description].filter(Boolean).join(' ') || 'Unknown'
+  result.fallback=info.isFallbackAdapter ?? adapter.isFallbackAdapter ?? null
+  const device=await adapter.requestDevice()
+  try {return {...result,...await gpuCover(device,input,reference)}} finally {device.destroy()}
+}
+
+const start=document.querySelector('#start')
+const save=document.querySelector('#save')
+save.onclick=()=>{
+  const a=document.createElement('a')
+  const data=document.querySelector('#report').textContent
+  a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+  a.download='PGMaps-WebGPU-093G086444.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+start.onclick=async()=>{
+  start.disabled=true
+  save.disabled=true
+  const message=document.querySelector('#message')
+  message.textContent='Testing the grid…'
+  try {
+    if(!isSecureContext) throw Error('Open this document over HTTPS or localhost.')
+    const stats=await benchmark()
+    stats.adapter_type=stats.webgpu_ms==null?'unavailable':
+      stats.fallback || /swiftshader|llvmpipe|lavapipe|software|warp|basic render|cpu/i.test(stats.adapter)?'software':
+      stats.fallback===false && /nvidia|amd|radeon|apple|intel|qualcomm|adreno|mali|arm\b/i.test(stats.adapter)?'hardware':'unverified'
+    document.querySelector('#report').textContent=JSON.stringify(stats,null,2)
+    save.disabled=false
+    const summary=stats.webgpu_ms==null?'No WebGPU adapter available.':
+      stats.adapter_type==='software'?'Software WebGPU verified. This is a CPU result.':
+      stats.adapter_type==='unverified'?'WebGPU agrees with JavaScript. Hardware status is unknown.':
+      'WebGPU agrees with JavaScript. Check the adapter shown below.'
+    message.textContent='JavaScript took '+stats.js_ms+' ms. '+
+      (stats.webgpu_ms==null?'':'WebGPU took '+stats.webgpu_ms+' ms. ')+summary
+  } catch(e){
+    document.querySelector('#report').textContent=String(e)
+    message.textContent='Benchmark did not finish.'
+  } finally {start.disabled=false}
+}
+</script>
+</html>

@@ -1,6 +1,7 @@
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { MOTION_DURATION, useMotionPresence } from '@pgmaps/geo-toolkit/ui/motion'
+import { inertProps } from '@/lib/inertProps'
 import { cn } from '@/lib/utils'
 
 export type LayerSwatchShape = 'fill' | 'line' | 'point'
@@ -148,7 +149,7 @@ export function LayerListItem({
           className="geo-motion-disclosure"
           data-motion-state={visible && legendMotion.visible ? 'open' : 'closed'}
           aria-hidden={!visible || undefined}
-          {...(!visible ? { inert: '' } : {})}
+          {...inertProps(!visible)}
         >
           <div className="min-h-0 overflow-hidden">
             <div className="pb-2 pl-9 pr-2">{children}</div>

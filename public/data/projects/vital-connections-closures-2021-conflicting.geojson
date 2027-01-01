@@ -1,0 +1,25 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "DBC-35100",
+        "label": "Highway 7 \u00b7 Kent / Agassiz to Hope",
+        "status": "Conflicting",
+        "notes": "PECC says one lane each direction, Ministry says essential travel, pre-snapshot archive says closed. Not classified as a confirmed full closure. At 15:55 PST the Ministry reported essential-only access toward Hope with alternating single-lane traffic. That does not resolve the 15:00 conflict.",
+        "record_local_time": "2021-11-18T11:14:13-08:00",
+        "snapshot_local_time": "2021-11-18T15:00:00-08:00",
+        "government_pages": "59; 100",
+        "geometry_role": "DriveBC event reference point, not a closure extent"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.614573,
+          49.350901
+        ]
+      }
+    }
+  ]
+}

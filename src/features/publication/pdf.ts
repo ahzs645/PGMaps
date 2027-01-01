@@ -1,4 +1,4 @@
-import { base64 } from './base64'
+import { toBase64 as base64 } from '@/lib/bytes'
 import { jsPDF } from 'jspdf'
 import { svg2pdf } from 'svg2pdf.js'
 import regular from 'dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url'

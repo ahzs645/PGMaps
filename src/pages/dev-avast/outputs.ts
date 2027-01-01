@@ -6,16 +6,9 @@
 import { slopeClassLabel } from './slope'
 import { reportRows } from './report'
 import type { OutputLayer } from './gdal'
-import type { AvastSettings, Candidate, CommonPiece, MultiPolygonCoords, Piece, RunSummary, SlopeClass } from './types'
+import type { AvastSettings, Candidate, MultiPolygonCoords, RunPieces, RunSummary } from './types'
 
-export type RunPieces = {
-  avastPieces: Piece[]
-  avastSlopePieces: Piece[]
-  lidarPieces: Piece[]
-  lidarSlopePieces: Piece[]
-  commonPieces: CommonPiece[]
-  slopeClasses: Map<string, Record<SlopeClass, MultiPolygonCoords>>
-}
+export type { RunPieces } from './types'
 
 /** A File Geodatabase name: letters, digits and underscores, starting with a letter. */
 export function datasetName(value: string): string {

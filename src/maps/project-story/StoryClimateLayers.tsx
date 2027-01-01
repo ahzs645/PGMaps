@@ -7,6 +7,7 @@ import { dispatchMobileMapFeatureClick } from '@/components/ui/map-context'
 import type { MapMouseEvent } from 'maplibre-gl'
 import type { ResolvedLayer } from './storyScene'
 import type { ProjectStoryLayerDef } from '@/lib/projectPackages'
+import { climateReading } from './adapters/climateBands'
 import { climateColor } from './adapters/climateStyle'
 import type {
   Cells,
@@ -21,6 +22,7 @@ import {
 } from './adapters/climateStore'
 import type { Map as MapInstance } from 'maplibre-gl'
 import { ClimatePreparation } from './adapters/climatePreparation'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 export type ClimateStatus = {
   status: 'loading' | 'ready' | 'error' | 'zoom' | 'empty'
@@ -38,12 +40,19 @@ type Selection = { layerId: string; id: string; title: string; layerLabel: strin
 const ANCHOR = 'story-climate-anchor'
 
 function cellSelection(p: CellProperties, resolved: ResolvedLayer, scenario: string): Selection {
+  const { title, period, method, cell, stored } = climateReading(p, scenario)
   return {
     layerId: resolved.layer.id,
     id: p.cellId,
-    title: `${new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 }).format(p.value)} ${p.units}`,
+    title,
     layerLabel: resolved.label,
-    detail: `${p.horizon} · ${p.percentile?.toUpperCase() ?? 'Archive (no percentile)'} · ${p.season}\n${p.measure === 'absolute' ? 'Absolute climatology' : `Source delta from ${p.baseline}`} · ${scenario}\nCell: ${p.cellId}\nStored value: ${p.value} ${p.units}\nNative grid value, not a population-weighted regional average or a building-level forecast. Border cells retain their full footprints.`,
+    detail: [
+      period,
+      method,
+      cell,
+      stored,
+      'This reading covers a single grid cell. Regional population averages and building forecasts require different data. Border cells retain their full footprints.',
+    ].join('\n'),
   }
 }
 
@@ -184,7 +193,7 @@ export default function StoryClimateLayers({
             cells,
             preloaded: Boolean(warmed),
             message: cells
-              ? `${cells.toLocaleString()} native climate cells loaded. Click a cell for its value.`
+              ? `${cells.toLocaleString(DEFAULT_LOCALE)} native climate cells loaded. Click a cell for its value.`
               : 'No source values in this view. Pan back into BC; missing cells are not zero.',
           })
           ready = true

@@ -1,0 +1,55 @@
+{
+  "audit_date": "2026-12-09",
+  "parcelmap_source": "https://maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_cadastre/MapServer/0/query",
+  "sample_approach": "Assessment area within 2 m\u00b2 of a cutoff, plus three verified examples",
+  "selected_assessment_records": 65,
+  "parcelmap_attribute_rows": 65,
+  "parcelmap_attribute_sha256": "6cb745e38eccd0ca1c69a3ce7389eed39fff2a6489eab4c57be90a2f78cbb6a5",
+  "assessment_records": 30634,
+  "assessment_geojson_sha256": "40c19112317051cc5cf526245495958b96d9cd153a2282b191cf0ca2a32fe99f",
+  "comparison_counts": {
+    "near_280_m2": 15,
+    "near_281_m2": 15,
+    "near_4050_m2": 8,
+    "any_cutoff_differs": 1,
+    "compared": 65
+  },
+  "examples": {
+    "any_cutoff_differs": [
+      {
+        "assessment_id": "A0000MQV0K",
+        "address": "225 QUEBEC ST PRINCE GEORGE",
+        "pid": "009483390",
+        "assessment_m2": 280.35633,
+        "parcelmap_m2": 283.4899,
+        "plan_number": "PGP1268"
+      }
+    ],
+    "verified_examples": [
+      {
+        "assessment_id": "A0000MQV0F",
+        "address": "1288 3RD AVE PRINCE GEORGE",
+        "pid": "009523243",
+        "assessment_m2": 778.44065,
+        "parcelmap_m2": 311.5574,
+        "plan_number": "PGP1268"
+      },
+      {
+        "assessment_id": "A0000MQVHB",
+        "address": "2141 15TH AVE PRINCE GEORGE",
+        "pid": "013451600",
+        "assessment_m2": 595.39994,
+        "parcelmap_m2": 595.3987,
+        "plan_number": "PGP7458"
+      },
+      {
+        "assessment_id": "D0000GLEQ0",
+        "address": "1011 VICTORIA ST PRINCE GEORGE",
+        "pid": "028891830",
+        "assessment_m2": 3973.67226,
+        "parcelmap_m2": 3973.6538,
+        "plan_number": "EPP14218"
+      }
+    ]
+  }
+}

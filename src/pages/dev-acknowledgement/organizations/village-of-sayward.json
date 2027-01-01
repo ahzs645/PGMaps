@@ -1,0 +1,21 @@
+{
+  "id": "village-of-sayward",
+  "name": "Village of Sayward",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.sayward.ca/sites/1/files/2026-12/Agenda%20Package%20Regular%20Council%20Meeting%20December%208%2C%202026.pdf",
+  "sourceDate": "2026-12-08",
+  "retrieved": "2026-12-22",
+  "note": "Printed at the head of the regular council agenda for December 8, 2026.",
+  "statement": "The Village of Sayward respectfully acknowledges that the land we gather on is on the unceded territory of the K’ómoks First Nation, the traditional keepers of this land.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["K’ómoks First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.37811,
+      "longitude": -125.9592,
+      "acknowledges": ["K’ómoks First Nation"]
+    }
+  ]
+}

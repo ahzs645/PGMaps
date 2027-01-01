@@ -1,3 +1,14 @@
+import { LegendList } from '@/components/ui/legend-list'
+import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
+import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
+import {
+  changeProjectLayer,
+  checkedProjectLayers,
+  initialPortalOpacity,
+  portalOpacity,
+  portalStack,
+} from '@/lib/mapApps/projectPortal'
 import NativeEditorialStory from '@/maps/project-story/editorial/NativeEditorialStory'
 import {
   BookOpen,
@@ -8,6 +19,7 @@ import {
   FileText,
   FolderKanban,
   FolderOpen,
+  Footprints,
   Layers,
   Map as MapIcon,
   PanelRight,
@@ -15,7 +27,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { lazy, useCallback, useEffect, useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import {
   DESKTOP_SIDEBAR_MAX_WIDTH,
@@ -33,6 +45,7 @@ import { LegendItem, MapGradientLegendItem, MapLegendPanel } from '@/components/
 import { Slider } from '@/components/ui/slider'
 import { StatGroup } from '@/components/ui/stat-group'
 import { TabBar, type TabOption } from '@/components/ui/tab-bar'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { fetchJson } from '@/lib/fetchJson'
 import {
@@ -46,8 +59,12 @@ import {
 } from '@/lib/projectPackages'
 import { useLoadedProjectWebMCP } from '@/lib/projectWebMCP'
 import { cn } from '@/lib/utils'
+const ProjectLinkedMaps = lazy(() => import('@/maps/project-linked/ProjectLinkedMaps'))
 const ProjectMapExplorer = lazy(() =>
   import('@/maps/project-explorer/ProjectMapExplorer').then((m) => ({ default: m.ProjectMapExplorer })),
+)
+const ProjectAreaExplorer = lazy(() =>
+  import('@/maps/project-areas/ProjectAreaExplorer').then((m) => ({ default: m.ProjectAreaExplorer })),
 )
 const EditorialStory = lazy(() => import('@/maps/project-story/editorial/EditorialStory'))
 const ProjectStoryMap = lazy(() =>
@@ -57,7 +74,7 @@ const ProjectScoreMapPreview = lazy(() =>
   import('@/maps/scorebuilder/ProjectScoreMapPreview').then((m) => ({ default: m.ProjectScoreMapPreview })),
 )
 
-import { KIND_LABELS, iconClass } from './projectPresentation'
+import { KIND_LABELS, iconClass, scenesAddToLayers } from './projectPresentation'
 import {
   ProjectPortalVectorAnchor,
   ProjectPortalVectorStack,
@@ -65,31 +82,49 @@ import {
   ProjectPortalVectorLegend,
   type ProjectVectorPick,
 } from './ProjectPortalVectorLayer'
-type ControllerTab = 'layers' | 'project'
+import { withBase } from '@/lib/dataUrl'
+const ProjectGlobe = lazy(() => import('./ProjectGlobe'))
+const ClimateVulnerability = lazy(() => import('./ClimateVulnerability'))
+const EmergencyWaitTimes = lazy(() => import('./wait-times/EmergencyWaitTimes'))
+const SurgerySpecialists = lazy(() => import('./wait-times/SurgerySpecialists'))
+const BcPower = lazy(() => import('./bc-power/BcPower'))
+const FalloutSites = lazy(() => import('./FalloutSites'))
+const MspFacilityPayments = lazy(() => import('./MspFacilityPayments'))
+
+type ControllerTab = 'layers' | 'project' | 'factors'
 const CONTROLLER_TABS: readonly TabOption<ControllerTab>[] = [
   { value: 'layers', label: 'Layers' },
   { value: 'project', label: 'Project' },
 ]
+const CONTROLLER_TABS_WITH_FACTORS: readonly TabOption<ControllerTab>[] = [
+  ...CONTROLLER_TABS,
+  { value: 'factors', label: 'Factors' },
+]
 
-const HEALTH_AUTHORITY_BOUNDARIES_URL = '/data/boundaries/BCMoH/simplified/health_authorities.json'
-const NORTHERN_HEALTH_FILTER = ['==', ['get', 'HLTH_AUTHORITY_NAME'], 'Northern']
-
-function buildPortalWmsTileUrl(portal: ProjectPortalMapDef, layerName: string, mapPath?: string) {
-  return [
-    `${portal.endpoint}?MAP=${encodeURIComponent(mapPath ?? portal.defaultMapPath)}`,
-    'SERVICE=WMS',
-    'VERSION=1.1.1',
-    'REQUEST=GetMap',
-    `LAYERS=${encodeURIComponent(layerName)}`,
-    'STYLES=',
-    'FORMAT=image/png',
-    'TRANSPARENT=TRUE',
-    'SRS=EPSG:3857',
-    'WIDTH=256',
-    'HEIGHT=256',
-    'BBOX={bbox-epsg-3857}',
-  ].join('&')
+/** The walkability factor controls a score package's map offers, as the preview reports them. */
+interface ProjectFactors {
+  available: boolean
+  model: string
 }
+
+/** Heading over the factor controls, which the map preview portals in below it. */
+function FactorsSection({ model, hostRef }: { model: string; hostRef: (element: HTMLDivElement | null) => void }) {
+  return (
+    <div>
+      <div className="mb-3 flex items-center gap-2">
+        <Footprints className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-foreground">Walkability MI factors</div>
+          <div className="truncate text-xs text-muted-foreground">{model}</div>
+        </div>
+      </div>
+      <div ref={hostRef} />
+    </div>
+  )
+}
+
+const HEALTH_AUTHORITY_BOUNDARIES_URL = withBase('/data/boundaries/BCMoH/simplified/health_authorities.json')
+const NORTHERN_HEALTH_FILTER = ['==', ['get', 'HLTH_AUTHORITY_NAME'], 'Northern']
 
 function buildPortalWmsLegendUrl(portal: ProjectPortalMapDef, layerName: string, mapPath?: string) {
   const params = new URLSearchParams({
@@ -102,10 +137,6 @@ function buildPortalWmsLegendUrl(portal: ProjectPortalMapDef, layerName: string,
     STYLE: 'default',
   })
   return `${portal.endpoint}?${params.toString()}`
-}
-
-function defaultVisibleLayerIds(project: ProjectPackage) {
-  return new Set(project.layers.filter((layer) => layer.checked).map((layer) => layer.id))
 }
 
 function ProjectPortalPointLayer({ layer }: { layer: ProjectPortalContextLayerDef }) {
@@ -163,9 +194,8 @@ function ProjectPortalMapPreview({
   rasterOpacity: number
   className?: string
 }) {
-  const activeRasterLayers = portal.rasterLayers.filter((layer) => visibleLayerIds.has(layer.id))
-  const activeContextLayers = portal.contextLayers.filter((layer) => visibleLayerIds.has(layer.id))
-  const activeRasterLayer = activeRasterLayers[activeRasterLayers.length - 1] ?? null
+  const { rasters: activeRasterLayers, context: activeContextLayers, top } = portalStack(portal, visibleLayerIds)
+  const activeRasterLayer = top ?? null
   const showLocalBoundary = Boolean(portal.localBoundaryLayerId) && visibleLayerIds.has(portal.localBoundaryLayerId!)
   const [vectorAttempt, setVectorAttempt] = useState(0)
   const vectorAnchor = `portal-climate-${useId().replace(/:/g, '')}`
@@ -223,7 +253,7 @@ function ProjectPortalMapPreview({
           ) : layer.data ? (
             <MapFillLayer
               key={`${layer.id}-${layer.layerName}`}
-              data={layer.data}
+              data={typeof layer.data === 'string' ? withBase(layer.data) : layer.data}
               idProperty={layer.idProperty}
               filter={
                 layer.featureProperty && layer.featureValue !== undefined
@@ -321,7 +351,7 @@ function ProjectPortalMapLegend({
     ? (project.layers.find((layer) => layer.id === activeRasterLayer.id)?.label ?? activeRasterLayer.layerName)
     : null
   const showLocalBoundary = Boolean(portal.localBoundaryLayerId) && visibleLayerIds.has(portal.localBoundaryLayerId!)
-  const activeContextLayers = portal.contextLayers.filter((layer) => visibleLayerIds.has(layer.id))
+  const { context: activeContextLayers } = portalStack(portal, visibleLayerIds)
 
   return (
     <MapLegendPanel
@@ -366,7 +396,7 @@ function ProjectPortalMapLegend({
           </div>
         )}
 
-        <div className="space-y-1 border-t pt-2 text-xs">
+        <LegendList className="border-t pt-2 text-xs">
           {showLocalBoundary && (
             <LegendItem color="#0f172a" label="Northern Health" value="local BCMoH" swatchShape="line" />
           )}
@@ -382,7 +412,7 @@ function ProjectPortalMapLegend({
           {!showLocalBoundary && activeContextLayers.length === 0 && (
             <div className="text-xs leading-snug text-muted-foreground">Toggle layers to update the map stack.</div>
           )}
-        </div>
+        </LegendList>
       </div>
     </MapLegendPanel>
   )
@@ -392,11 +422,15 @@ function ProjectWorkspaceMap({
   project,
   visibleLayerIds,
   rasterOpacity,
+  factorsHost,
+  onFactorsChange,
   className,
 }: {
   project: ProjectPackage
   visibleLayerIds: Set<string>
   rasterOpacity: number
+  factorsHost: HTMLElement | null
+  onFactorsChange: (factors: ProjectFactors) => void
   className?: string
 }) {
   if (project.portalMap) {
@@ -419,6 +453,8 @@ function ProjectWorkspaceMap({
         project={project}
         showScoreSurface={showScoreSurface}
         showPoints={showPoints}
+        factorsHost={factorsHost}
+        onFactorsChange={onFactorsChange}
         className={className}
       />
     )
@@ -509,9 +545,7 @@ function LayerStackControls({
           </div>
           <Slider
             value={[rasterOpacity]}
-            min={20}
-            max={100}
-            step={5}
+            {...portalOpacity}
             onValueChange={(value) => onRasterOpacityChange(value[0] ?? rasterOpacity)}
             aria-label="Raster opacity"
           />
@@ -529,6 +563,9 @@ function ProjectController({
   onLayerToggle,
   rasterOpacity,
   onRasterOpacityChange,
+  factors,
+  factorsHostRef,
+  styleHostRef,
   className,
 }: {
   project: ProjectPackage
@@ -538,6 +575,9 @@ function ProjectController({
   onLayerToggle: (layerId: string) => void
   rasterOpacity: number
   onRasterOpacityChange: (value: number) => void
+  factors: ProjectFactors
+  factorsHostRef: (element: HTMLDivElement | null) => void
+  styleHostRef?: (element: HTMLDivElement | null) => void
   className?: string
 }) {
   const recipeBars = projectRecipeBars(project)
@@ -549,7 +589,7 @@ function ProjectController({
           label="Project controls"
           idPrefix="project-controller"
           value={activeTab}
-          options={CONTROLLER_TABS}
+          options={factors.available ? CONTROLLER_TABS_WITH_FACTORS : CONTROLLER_TABS}
           onChange={onTabChange}
           className="[&>[role=tab]]:flex-1 [&>[role=tab]]:justify-center"
         />
@@ -570,15 +610,31 @@ function ProjectController({
               rasterOpacity={rasterOpacity}
               onRasterOpacityChange={onRasterOpacityChange}
             />
+            {styleHostRef && <div ref={styleHostRef} />}
           </div>
         )}
+
+        {activeTab === 'factors' && <FactorsSection model={factors.model} hostRef={factorsHostRef} />}
 
         {activeTab === 'project' && (
           <div className="space-y-4">
             {recipeBars.length > 0 && (
               <div>
                 <div className="mb-2 text-sm font-semibold text-foreground">Recipe</div>
-                <div className="space-y-2">
+                <FigureMenu
+                  className="space-y-2"
+                  build={() =>
+                    plots.bars(
+                      'Recipe',
+                      'Weight',
+                      recipeBars.map((item) => item.label),
+                      [{ name: 'Weight', values: recipeBars.map((item) => item.value) }],
+                      false,
+                      undefined,
+                      true,
+                    )
+                  }
+                >
                   {recipeBars.map((item) => (
                     <div key={item.label} className="rounded-md border bg-background p-2.5">
                       <div className="mb-1.5 flex items-center justify-between gap-3">
@@ -596,7 +652,7 @@ function ProjectController({
                       </div>
                     </div>
                   ))}
-                </div>
+                </FigureMenu>
               </div>
             )}
 
@@ -628,13 +684,27 @@ function clampPanelWidth(width: number, fallback: number) {
 
 function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; onBack: () => void }) {
   const isMobile = useIsMobile()
-  const [activeTab, setActiveTab] = useState<ControllerTab>('project')
+  const [selectedTab, setActiveTab] = useState<ControllerTab>(project.globeMap ? 'layers' : 'project')
+  const [routesHost, setRoutesHost] = useState<HTMLDivElement | null>(null)
+  const [styleHost, setStyleHost] = useState<HTMLDivElement | null>(null)
   const [activeSceneIndex, setActiveSceneIndex] = useState(0)
-  const [rasterOpacity, setRasterOpacity] = useState(() =>
-    project.portalMap?.rasterLayers.some((layer) => layer.vectorManifest) ? 100 : 82,
+  // The factor controls live in the map preview (lazy, with the score pipeline)
+  // and are portalled into whichever host the layout shows.
+  const [factors, setFactors] = useState<ProjectFactors>({ available: false, model: '' })
+  const [desktopFactorsHost, setDesktopFactorsHost] = useState<HTMLDivElement | null>(null)
+  const [mobileFactorsHost, setMobileFactorsHost] = useState<HTMLDivElement | null>(null)
+  const onFactorsChange = useCallback(
+    (next: ProjectFactors) =>
+      setFactors((current) => (current.available === next.available && current.model === next.model ? current : next)),
+    [],
   )
-  const [visibleLayerIds, setVisibleLayerIds] = useState<Set<string>>(() => defaultVisibleLayerIds(project))
-  const [showRightSidebar, setShowRightSidebar] = useState(true)
+  const activeTab: ControllerTab = selectedTab === 'factors' && !factors.available ? 'project' : selectedTab
+  const showScenes = scenesAddToLayers(project)
+  const [rasterOpacity, setRasterOpacity] = useState(() => initialPortalOpacity(project.portalMap))
+  const [visibleLayerIds, setVisibleLayerIds] = useState(() => checkedProjectLayers(project.layers))
+  const wide = useMediaQuery('(min-width: 1100px)')
+  const [rightOpen, setShowRightSidebar] = useState<boolean>()
+  const showRightSidebar = rightOpen ?? (!project.globeMap || wide)
   const [sidebarWidth, setSidebarWidth] = useState(() => clampPanelWidth(320, 320))
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => clampPanelWidth(360, 360))
 
@@ -649,16 +719,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
   }
 
   function setLayerVisibility(layerId: string, action: 'show' | 'hide' | 'toggle') {
-    const layer = project.layers.find((item) => item.id === layerId)
-    if (!layer || layer.locked) return
-    setVisibleLayerIds((current) => {
-      const next = new Set(current)
-      if (action === 'show') next.add(layerId)
-      else if (action === 'hide') next.delete(layerId)
-      else if (next.has(layerId)) next.delete(layerId)
-      else next.add(layerId)
-      return next
-    })
+    setVisibleLayerIds((current) => changeProjectLayer(project.layers, current, layerId, action))
   }
 
   function toggleLayer(layerId: string) {
@@ -678,14 +739,15 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
   const leftSidebar = (
     <aside className="flex h-full min-h-0 flex-col border-r bg-background">
       <div className="border-b p-3">
-        <ProjectBackButton onBack={onBack} className="mb-3" />
-
-        <ProjectHeader
-          title={project.title}
-          subtitle={project.region}
-          icon={FolderKanban}
-          iconClassName={iconClass(project)}
-        />
+        <div className="flex items-start gap-1">
+          <ProjectBackButton onBack={onBack} iconOnly className="-ml-2 shrink-0" />
+          <ProjectHeader
+            title={project.title}
+            subtitle={project.region}
+            icon={FolderKanban}
+            iconClassName={iconClass(project)}
+          />
+        </div>
 
         <p className="mt-3 text-xs leading-5 text-muted-foreground">{project.summary}</p>
       </div>
@@ -709,31 +771,34 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
           ]}
         />
 
-        <div className="mb-4">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <BookOpen className="h-3.5 w-3.5" />
-            Story Scenes
+        {project.globeMap && <div ref={setRoutesHost} />}
+        {showScenes && (
+          <div className="mb-4">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <BookOpen className="h-3.5 w-3.5" />
+              Story Scenes
+            </div>
+            <div className="space-y-2">
+              {project.scenes.map((scene, index) => (
+                <button
+                  key={scene.label}
+                  type="button"
+                  onClick={() => applyScene(index)}
+                  className={cn(
+                    'w-full rounded-md border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-muted/50',
+                    index === activeSceneIndex && 'border-primary bg-primary/5',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-foreground">{scene.label}</span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <div className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{scene.text}</div>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="space-y-2">
-            {project.scenes.map((scene, index) => (
-              <button
-                key={scene.label}
-                type="button"
-                onClick={() => applyScene(index)}
-                className={cn(
-                  'w-full rounded-md border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-muted/50',
-                  index === activeSceneIndex && 'border-primary bg-primary/5',
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-foreground">{scene.label}</span>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{scene.text}</div>
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
 
       {labUrl && (
@@ -758,6 +823,9 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
       onLayerToggle={toggleLayer}
       rasterOpacity={rasterOpacity}
       onRasterOpacityChange={setRasterOpacity}
+      factors={factors}
+      factorsHostRef={setDesktopFactorsHost}
+      styleHostRef={project.globeMap && !isMobile ? setStyleHost : undefined}
       className="h-full rounded-none border-0 border-l shadow-none"
     />
   )
@@ -776,33 +844,41 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
       )}
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <BookOpen className="h-3.5 w-3.5" />
-            Story Scenes
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {project.scenes.map((scene, index) => (
-              <button
-                key={scene.label}
-                type="button"
-                onClick={() => applyScene(index)}
-                className={cn(
-                  'rounded-md border bg-background px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors',
-                  index === activeSceneIndex ? 'border-primary bg-primary/5' : 'hover:bg-muted/50',
-                )}
-              >
-                {scene.label}
-              </button>
-            ))}
-          </div>
-          {activeScene && (
-            <div className="mt-2 rounded-md border bg-muted/20 p-3">
-              <div className="text-sm font-semibold text-foreground">{activeScene.title}</div>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">{activeScene.text}</p>
+        {project.globeMap && (
+          <>
+            <ProjectBackButton onBack={onBack} />
+            <div ref={setRoutesHost} />
+          </>
+        )}
+        {showScenes && (
+          <div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <BookOpen className="h-3.5 w-3.5" />
+              Story Scenes
             </div>
-          )}
-        </div>
+            <div className="grid grid-cols-2 gap-2">
+              {project.scenes.map((scene, index) => (
+                <button
+                  key={scene.label}
+                  type="button"
+                  onClick={() => applyScene(index)}
+                  className={cn(
+                    'rounded-md border bg-background px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors',
+                    index === activeSceneIndex ? 'border-primary bg-primary/5' : 'hover:bg-muted/50',
+                  )}
+                >
+                  {scene.label}
+                </button>
+              ))}
+            </div>
+            {activeScene && (
+              <div className="mt-2 rounded-md border bg-muted/20 p-3">
+                <div className="text-sm font-semibold text-foreground">{activeScene.title}</div>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{activeScene.text}</p>
+              </div>
+            )}
+          </div>
+        )}
 
         <LayerStackControls
           project={project}
@@ -811,6 +887,9 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
           rasterOpacity={rasterOpacity}
           onRasterOpacityChange={setRasterOpacity}
         />
+
+        {project.globeMap && <div ref={setStyleHost} />}
+        {factors.available && <FactorsSection model={factors.model} hostRef={setMobileFactorsHost} />}
       </div>
     </div>
   )
@@ -827,23 +906,36 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
         mobilePeek={
           <div className="min-w-0 text-left">
             <div className="truncate text-xs font-semibold text-foreground">{project.title}</div>
-            <div className="truncate text-xs text-muted-foreground">{activeScene?.title ?? project.region}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {(showScenes && activeScene?.title) || project.region}
+            </div>
           </div>
         }
         showMobilePeek
         rightSidebar={rightSidebar}
         showDesktopRightSidebar={showRightSidebar}
-        onToggleDesktopRightSidebar={() => setShowRightSidebar((current) => !current)}
+        onToggleDesktopRightSidebar={() => setShowRightSidebar(!showRightSidebar)}
         desktopRightSidebarWidth={rightSidebarWidth}
         onDesktopRightSidebarWidthChange={setRightSidebarWidth}
       >
         <div className="relative h-full min-h-0">
-          <ProjectWorkspaceMap
-            project={project}
-            visibleLayerIds={visibleLayerIds}
-            rasterOpacity={rasterOpacity}
-            className="h-full min-h-0"
-          />
+          {project.globeMap ? (
+            <ProjectGlobe
+              config={project.globeMap}
+              visibleLayerIds={visibleLayerIds}
+              routesHost={routesHost}
+              styleHost={styleHost}
+            />
+          ) : (
+            <ProjectWorkspaceMap
+              project={project}
+              visibleLayerIds={visibleLayerIds}
+              rasterOpacity={rasterOpacity}
+              factorsHost={isMobile ? mobileFactorsHost : desktopFactorsHost}
+              onFactorsChange={onFactorsChange}
+              className="h-full min-h-0"
+            />
+          )}
         </div>
       </MapSectionLayout>
     </div>
@@ -853,6 +945,10 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
 function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPackage; onBack: () => void }) {
   const workspace = project.workspace
   if (!workspace) return null
+
+  if (workspace.type === 'linked-maps') {
+    return <ProjectLinkedMaps key={project.slug} project={project} config={workspace} onBack={onBack} />
+  }
 
   if (workspace.type === 'story-map') {
     return (
@@ -870,6 +966,14 @@ function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPacka
     )
   }
 
+  if (workspace.type === 'area-explorer') {
+    return (
+      <div className="h-[100dvh] bg-background md:h-[calc(100vh-3.5rem)]">
+        <ProjectAreaExplorer project={project} config={workspace} onBack={onBack} />
+      </div>
+    )
+  }
+
   return (
     <div className="h-[100dvh] bg-background md:h-[calc(100vh-3.5rem)]">
       <ProjectMapExplorer title={project.title} config={workspace} onBack={onBack} />
@@ -877,6 +981,19 @@ function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPacka
   )
 }
 
+function WaitTimes({ onBack }: { onBack: () => void }) {
+  const [params] = useSearchParams()
+  const View = params.get('view') === 'specialist' ? SurgerySpecialists : EmergencyWaitTimes
+  return <View onBack={onBack} />
+}
+
 export default function ProjectWorkspace(props: { project: ProjectPackage; onBack: () => void }) {
-  return props.project.workspace ? <ConfiguredProjectWorkspace {...props} /> : <LoadedProjectWorkspace {...props} />
+  const { project, onBack } = props
+  if (project.researchMap === 'climate-vulnerability')
+    return <ClimateVulnerability title={project.title} onBack={onBack} />
+  if (project.researchMap === 'wait-times') return <WaitTimes onBack={onBack} />
+  if (project.researchMap === 'bc-power') return <BcPower layers={project.layers} onBack={onBack} />
+  if (project.researchMap === 'fallout') return <FalloutSites title={project.title} onBack={onBack} />
+  if (project.researchMap === 'msp') return <MspFacilityPayments title={project.title} onBack={onBack} />
+  return project.workspace ? <ConfiguredProjectWorkspace {...props} /> : <LoadedProjectWorkspace {...props} />
 }

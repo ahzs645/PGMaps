@@ -1,20 +1,35 @@
-import { useCallback, useMemo, useState } from 'react'
-import { DEFAULT_LOCALE, formatCompactCurrency, formatCurrency } from '@/lib/format'
+import { assessmentAt, assessmentAverages, assessmentYears } from '@/lib/mapApps/assessmentHistory'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { DEFAULT_LOCALE, formatCompactCurrency } from '@/lib/format'
 import { useSearchParams } from 'react-router-dom'
 import { useUrlParamSync } from '@/hooks/useUrlState'
 import { useUrlSelection } from '@/hooks/useUrlSelection'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { KeyValueRows, MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
-import { Timeline } from '@/components/ui/timeline'
+import { MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
+import { MapRecordTimeline } from '@/components/map/MapRecordTimeline'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { timelineParams } from '@/lib/mapApps/mapTimelines'
 import { toggleArrayItem } from '@/hooks/useToggleArray'
 import { BcAssessmentMap } from './components/BcAssessmentMap'
-import { BcAssessmentSidebar, HistorySparkline } from './components/BcAssessmentSidebar'
+import { BcAssessmentSidebar, PropertyDetails } from './components/BcAssessmentSidebar'
+import { ParcelBylaws } from './bylaws/ParcelBylaws'
+import { TransitEligibilityPanel } from './bylaws/TransitEligibilityPanel'
+import { UNBC_REVIEW_ASSESSMENT_IDS } from './bylaws/transitEvidence'
+import { useParcelBylaws } from './bylaws/useParcelBylaws'
+import { ZoningAmendmentMap } from './bylaws/ZoningHistoryPanel'
+import { amendmentMap } from './bylaws/amendmentMap'
+import { zoningExhibitSource } from './bylaws/zoningExhibits'
+import { readComparisonSelection, type ComparisonSelection } from './bylaws/ParcelComparisonPanel'
+import { HOUSING_SOURCES, CITY_CADASTRE, OVERLAYS } from './bylaws/sources'
 import { useBcAssessmentData } from './hooks/useBcAssessmentData'
 import { useBoundaryData } from './hooks/useBoundaryData'
 import { useBoundaryAggregates } from './hooks/useBoundaryAggregates'
-import { ALL_CATEGORIES, ASSESSMENT_HISTORY_START_YEAR, VALUE_STOPS, YEAR_STOPS } from './constants'
+import { assessmentLegend } from '@/lib/mapApps/assessmentLegend'
+import { ALL_CATEGORIES, CATEGORY_LABELS } from './constants'
 import type {
   AssessmentBoundaryLevel,
   AssessmentBoundarySource,
@@ -23,9 +38,38 @@ import type {
   ColorMetric,
   BoundaryLevel,
 } from './types'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { bcAssessmentWorkers } from './state/web'
 
 const REGION_PARAM = ['region'] as const
 const getPropertyId = (property: Property) => property.id
+
+// A search reads these for all ~30,000 parcels, and toLocaleString rebuilds its
+// formatter on each call, so the table keeps one formatter and plain property reads.
+const PARCEL_CURRENCY = new Intl.NumberFormat(DEFAULT_LOCALE, {
+  style: 'currency',
+  currency: 'CAD',
+  maximumFractionDigits: 0,
+})
+const parcelCurrency = (value: number) => PARCEL_CURRENCY.format(value)
+const parcelRowId = (property: Property) => property.id || property.roll
+
+const PARCEL_COLUMNS = [
+  textColumn<Property>('address', 'Address', (property) => property.address, { width: 240 }),
+  textColumn<Property>('category', 'Category', (property) => CATEGORY_LABELS[property.category], { width: 130 }),
+  numberColumn<Property>('totalAssessed', 'Total assessed', (property) => property.totalAssessed, {
+    format: parcelCurrency,
+    width: 140,
+  }),
+  numberColumn<Property>('totalLand', 'Land', (property) => property.totalLand, { format: parcelCurrency }),
+  numberColumn<Property>('totalBuilding', 'Building', (property) => property.totalBuilding, {
+    format: parcelCurrency,
+  }),
+  numberColumn<Property>('yearBuilt', 'Year built', (property) => property.yearBuilt, { format: String, width: 100 }),
+  numberColumn<Property>('salePrice', 'Sale price', (property) => property.salePrice, { format: parcelCurrency }),
+  textColumn<Property>('saleDate', 'Sale date', (property) => property.saleDate, { width: 120 }),
+  textColumn<Property>('roll', 'Roll', (property) => property.roll, { width: 130 }),
+]
 
 type AssessmentLegendMode = 'rows' | 'horizontal' | 'gradient'
 
@@ -63,7 +107,7 @@ function isAssessmentBoundarySource(source: string | null): source is Assessment
   return !!source && source in DEFAULT_LEVEL_BY_SOURCE
 }
 
-export default function BcAssessmentSection() {
+function BcAssessmentPage() {
   const isMobileViewport = useIsMobile()
   const [searchParams] = useSearchParams()
   const { properties, loading, error } = useBcAssessmentData()
@@ -87,7 +131,27 @@ export default function BcAssessmentSection() {
     return isAssessmentBoundaryLevel(boundary) ? SOURCE_BY_LEVEL[boundary] : 'census'
   })
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(() => searchParams.get('region'))
-  const [showTimeline, setShowTimeline] = useState(false)
+  const [showTransitStops, setShowTransitStops] = useState(() => searchParams.get('sixUnitTransit') === '1')
+  const [showScheduleJ, setShowScheduleJ] = useState(() => searchParams.get('scheduleJ') === '1')
+  const [showAmendments, setShowAmendments] = useState(() => searchParams.get('amendments') === '1')
+  const [includeAmendmentAddresses, setIncludeAmendmentAddresses] = useState(
+    () => searchParams.get('amendmentAddresses') === '1',
+  )
+  const [amendmentYear, setAmendmentYear] = useState(() => {
+    const value = searchParams.get('amendmentYear')
+    return value && /^[0-9]{4}$/.test(value) ? value : 'all'
+  })
+  const unbcReviewParcels = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: showTransitStops
+        ? properties
+            .filter(({ id }) => UNBC_REVIEW_ASSESSMENT_IDS.has(id))
+            .map(({ id, geometry }) => ({ type: 'Feature', properties: { id }, geometry }))
+        : [],
+    }),
+    [properties, showTransitStops],
+  )
 
   const { boundaryData } = useBoundaryData(boundaryLevel)
 
@@ -102,12 +166,16 @@ export default function BcAssessmentSection() {
   const timelineYearOptions = useMemo(() => {
     const maxHistoryLength = properties.reduce((max, property) => Math.max(max, property.histValues?.length ?? 0), 0)
     if (maxHistoryLength === 0) return [new Date().getFullYear()]
-    return Array.from({ length: maxHistoryLength }, (_, index) => ASSESSMENT_HISTORY_START_YEAR + index)
+    return assessmentYears(maxHistoryLength)
   }, [properties])
-  const [timelineYearState, setTimelineYear] = useState(new Date().getFullYear())
-  const timelineYear = timelineYearOptions.includes(timelineYearState)
-    ? timelineYearState
-    : (timelineYearOptions[timelineYearOptions.length - 1] ?? timelineYearState)
+  const lastYear = timelineYearOptions[timelineYearOptions.length - 1]
+  const timeline = useMapTimeline(
+    'assessment',
+    properties.length ? { from: `${timelineYearOptions[0]}-01-01`, to: `${lastYear}-12-31` } : undefined,
+    searchParams,
+  )
+  const showTimeline = timeline.open
+  const timelineYear = timeline.view ? Number(timeline.view.date) : lastYear
 
   const filteredBaseProperties = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -120,10 +188,9 @@ export default function BcAssessmentSection() {
 
   const filteredProperties = useMemo(() => {
     if (!showTimeline) return filteredBaseProperties
-    const historyIndex = timelineYear - ASSESSMENT_HISTORY_START_YEAR
 
     return filteredBaseProperties.map((property) => {
-      const historicalValue = property.histValues?.[historyIndex]
+      const historicalValue = assessmentAt(property.histValues, timelineYear)
       if (typeof historicalValue !== 'number' || !Number.isFinite(historicalValue)) return property
 
       return {
@@ -145,48 +212,105 @@ export default function BcAssessmentSection() {
     return filteredProperties.find((property) => property.id === visibleSelectedProperty.id) ?? visibleSelectedProperty
   }, [filteredProperties, visibleSelectedProperty])
 
+  const amendmentParcels = useMemo(() => {
+    return amendmentMap(amendmentYear, includeAmendmentAddresses, filteredBaseProperties, (p) => p)
+  }, [amendmentYear, filteredBaseProperties, includeAmendmentAddresses])
+
+  const bylawReview = useParcelBylaws(visibleSelectedProperty)
+  const [shownBylawOverlay, setShownBylawOverlay] = useState<{ parcelId: string; overlayId: string } | null>(() => {
+    const parcelId = searchParams.get('property')
+    const overlayId = searchParams.get('parcelOverlay')
+    return parcelId && overlayId && /^[a-z0-9-]{1,80}$/i.test(overlayId) ? { parcelId, overlayId } : null
+  })
+  const [comparisonState, setComparisonState] = useState<{ parcelId: string | null; selection: ComparisonSelection }>(
+    () => ({ parcelId: searchParams.get('property'), selection: readComparisonSelection(searchParams) }),
+  )
+  const parcelComparison =
+    comparisonState.parcelId === visibleSelectedProperty?.id
+      ? comparisonState.selection
+      : { open: false, from: null, to: null }
+
+  const activeBylawOverlay = shownBylawOverlay?.parcelId === visibleSelectedProperty?.id ? shownBylawOverlay : null
+  const displayedOverlay = activeBylawOverlay?.overlayId
+  const review = bylawReview.result
+  const highlightedOverlap =
+    displayedOverlay === 'city-cadastre'
+      ? review?.cityFootprint
+      : displayedOverlay === 'schedule-k'
+        ? review?.scheduleK?.assessment.geometry
+        : displayedOverlay === 'schedule-k-city'
+          ? review?.scheduleK?.city?.geometry
+          : review?.overlays.find(({ id }) => id === displayedOverlay)?.geometry
+  const activeSource = displayedOverlay
+    ? (zoningExhibitSource(displayedOverlay) ?? OVERLAYS.find(({ id }) => id === displayedOverlay))
+    : undefined
+  const overlayLabel = highlightedOverlap
+    ? (activeSource?.label ?? (displayedOverlay === 'city-cadastre' ? 'City cadastre' : 'Schedule K'))
+    : undefined
+  const parcelBylaws = visibleSelectedProperty && (
+    <ParcelBylaws
+      key={visibleSelectedProperty.id}
+      pid={visibleSelectedProperty.pid}
+      address={visibleSelectedProperty.address}
+      geometry={visibleSelectedProperty.geometry}
+      comparison={parcelComparison}
+      onComparison={(selection) => setComparisonState({ parcelId: visibleSelectedProperty.id, selection })}
+      highlightedOverlap={highlightedOverlap}
+      overlayLabel={overlayLabel}
+      overlaySource={
+        activeSource?.bylaw ??
+        (displayedOverlay?.startsWith('schedule-k')
+          ? HOUSING_SOURCES.citySchedule
+          : displayedOverlay === 'city-cadastre'
+            ? { label: 'City cadastre layer', url: CITY_CADASTRE }
+            : undefined)
+      }
+      yearBuilt={visibleSelectedProperty.yearBuilt}
+      result={bylawReview.result}
+      error={bylawReview.error}
+      active={activeBylawOverlay?.overlayId ?? null}
+      onRetry={bylawReview.retry}
+      onShow={(overlayId) => {
+        setShownBylawOverlay(
+          activeBylawOverlay?.overlayId === overlayId ? null : { parcelId: visibleSelectedProperty.id, overlayId },
+        )
+      }}
+    />
+  )
+
   // A deep-linked property cannot resolve until its parcel records arrive.
   // Preserve the selection parameter while loading, as the parks section does.
   useUrlParamSync(
-    propertySelection.pending
+    propertySelection.pending || (loading && showTimeline)
       ? null
       : {
           q: searchQuery.trim(),
+          ...timelineParams('assessment', timeline.link),
           metric: colorMetric === 'totalAssessed' ? null : colorMetric,
           boundary: boundaryLevel === 'none' ? null : boundaryLevel,
           source: boundarySource === 'census' ? null : boundarySource,
           property: visibleSelectedProperty ? visibleSelectedProperty.id : null,
           region: selectedBoundaryId,
+          sixUnitTransit: showTransitStops ? '1' : null,
+          scheduleJ: showScheduleJ ? '1' : null,
+          amendments: showAmendments ? '1' : null,
+          amendmentYear: amendmentYear === 'all' ? null : amendmentYear,
+          amendmentAddresses: includeAmendmentAddresses ? '1' : null,
+          parcelOverlay: displayedOverlay ?? null,
+          parcelCompare: parcelComparison.open ? '1' : null,
+          parcelFrom: parcelComparison.from,
+          parcelTo: parcelComparison.to,
         },
   )
 
-  const timelineBucketValues = useMemo(() => {
-    const totals = new Map<string, { total: number; count: number }>()
-    for (const property of filteredBaseProperties) {
-      property.histValues?.forEach((value, index) => {
-        if (typeof value !== 'number' || !Number.isFinite(value)) return
-        const year = String(ASSESSMENT_HISTORY_START_YEAR + index)
-        const current = totals.get(year) ?? { total: 0, count: 0 }
-        current.total += value
-        current.count += 1
-        totals.set(year, current)
-      })
-    }
-
-    return new Map(
-      Array.from(totals.entries()).map(([year, summary]) => [
-        year,
-        summary.count === 0 ? 0 : Math.round(summary.total / summary.count),
-      ]),
-    )
-  }, [filteredBaseProperties])
-
-  const timelineDateRange = useMemo(
-    () => ({
-      start: new Date(timelineYearOptions[0] ?? timelineYear, 0, 1),
-      end: new Date(timelineYearOptions[timelineYearOptions.length - 1] ?? timelineYear, 0, 1),
-    }),
-    [timelineYear, timelineYearOptions],
+  const timelineBucketValues = useMemo(
+    () =>
+      new Map(
+        assessmentAverages(filteredBaseProperties, (p) => p.histValues).flatMap(({ year, average }) =>
+          average === null ? [] : [[String(year), average] as const],
+        ),
+      ),
+    [filteredBaseProperties],
   )
 
   const boundaryAggregates = useBoundaryAggregates(filteredProperties, boundaryLevel)
@@ -197,6 +321,8 @@ export default function BcAssessmentSection() {
   const handleClearSelection = useCallback(() => {
     propertySelection.clear()
     setSelectedBoundaryId(null)
+    setShownBylawOverlay(null)
+    setComparisonState({ parcelId: null, selection: { open: false, from: null, to: null } })
   }, [propertySelection])
 
   const handlePropertyClick = useCallback(
@@ -207,9 +333,40 @@ export default function BcAssessmentSection() {
       }
       propertySelection.select(property)
       setSelectedBoundaryId(null)
+      setShownBylawOverlay(null)
+      setComparisonState({ parcelId: null, selection: { open: false, from: null, to: null } })
     },
     [handleClearSelection, effectiveSelectedProperty, propertySelection],
   )
+
+  const tableSources = useMemo(
+    () => [
+      defineTableSource<Property>({
+        id: 'parcels',
+        label: 'Parcels',
+        color: '#2563eb',
+        shape: 'fill',
+        rows: filteredProperties,
+        columns: PARCEL_COLUMNS,
+        getRowId: parcelRowId,
+        getRowCenter: (property) => [property.longitude, property.latitude],
+        status: loading ? 'loading' : error ? 'error' : 'ready',
+        emptyMessage: error ?? 'No parcels match these filters.',
+        exportFileName: 'bc-assessment-parcels',
+      }),
+    ],
+    [error, filteredProperties, loading],
+  )
+  const table = useMapTable({
+    sources: tableSources,
+    selectedRowId: visibleSelectedProperty ? parcelRowId(visibleSelectedProperty) : null,
+    // handlePropertyClick toggles, and a table row or a link only ever means "show this one".
+    onSelectRow: (property: Property) => {
+      if (effectiveSelectedProperty?.id !== property.id) handlePropertyClick(property)
+    },
+    // BcAssessmentMap flies to the selected parcel, which also covers a click on the map.
+    flyOnSelect: false,
+  })
 
   const handleBoundaryClick = useCallback(
     (boundaryId: string) => {
@@ -229,32 +386,27 @@ export default function BcAssessmentSection() {
     setSelectedBoundaryId(null)
   }, [])
 
-  // Build legend
-  const legendItems = useMemo(() => {
-    const stops = colorMetric === 'yearBuilt' ? YEAR_STOPS : VALUE_STOPS
-    return stops.map(([value, color]) => ({
-      label: colorMetric === 'yearBuilt' ? String(value) : formatCompactCurrency(value),
-      color,
-    }))
-  }, [colorMetric])
-
+  const legend = assessmentLegend(colorMetric, boundaryLevel !== 'none')
+  const legendItems = legend.bands
+  const thresholds = legend.thresholds
   const continuousLegendLabels = useMemo(() => {
-    if (legendItems.length <= 4) return legendItems.map((item) => item.label)
+    if (thresholds.length <= 4) return thresholds
 
     const indexes = [
       0,
-      Math.round((legendItems.length - 1) / 3),
-      Math.round(((legendItems.length - 1) * 2) / 3),
-      legendItems.length - 1,
+      Math.round((thresholds.length - 1) / 3),
+      Math.round(((thresholds.length - 1) * 2) / 3),
+      thresholds.length - 1,
     ]
 
-    return Array.from(new Set(indexes)).map((index) => legendItems[index].label)
-  }, [legendItems])
+    return Array.from(new Set(indexes)).map((index) => thresholds[index])
+  }, [thresholds])
 
   return (
     <MapSectionLayout
+      table={table}
       mobilePeekTitle={<>BC Assessment | {filteredProperties.length.toLocaleString(DEFAULT_LOCALE)} parcels</>}
-      mobilePeekSubtitle={<>{visibleSelectedProperty?.address || selectedBoundaryId || colorMetric}</>}
+      mobilePeekSubtitle={<>{visibleSelectedProperty?.address || selectedBoundaryId || legend.title}</>}
       sidebar={
         <BcAssessmentSidebar
           className={MAP_SIDEBAR_CLASS}
@@ -262,6 +414,26 @@ export default function BcAssessmentSection() {
           filteredProperties={filteredProperties}
           selectedCategories={selectedCategories}
           selectedProperty={selectedDisplayProperty}
+          parcelBylaws={parcelBylaws}
+          transitEligibility={
+            <TransitEligibilityPanel
+              showStops={showTransitStops}
+              onToggleStops={() => setShowTransitStops((show) => !show)}
+              showScheduleJ={showScheduleJ}
+              onToggleScheduleJ={() => setShowScheduleJ((show) => !show)}
+            />
+          }
+          amendmentMap={
+            <ZoningAmendmentMap
+              year={amendmentYear}
+              onYear={setAmendmentYear}
+              shown={showAmendments}
+              onToggle={() => setShowAmendments((show) => !show)}
+              parcels={amendmentParcels.features.filter(({ properties }) => properties?.id).length}
+              includeAddressMatches={includeAmendmentAddresses}
+              onIncludeAddressMatches={setIncludeAmendmentAddresses}
+            />
+          }
           boundaryAggregates={boundaryAggregates}
           searchQuery={searchQuery}
           colorMetric={colorMetric}
@@ -283,8 +455,8 @@ export default function BcAssessmentSection() {
           }}
           onPropertyClick={handlePropertyClick}
           onClearSelection={handleClearSelection}
-          onToggleTimeline={() => setShowTimeline((current) => !current)}
-          onTimelineYearChange={setTimelineYear}
+          onToggleTimeline={timeline.toggle}
+          onTimelineYearChange={(year) => timeline.setDate(String(year))}
         />
       }
     >
@@ -293,6 +465,11 @@ export default function BcAssessmentSection() {
           properties={filteredProperties}
           colorMetric={colorMetric}
           selectedProperty={selectedDisplayProperty}
+          highlightedOverlap={highlightedOverlap}
+          showTransitStops={showTransitStops}
+          unbcReviewParcels={unbcReviewParcels}
+          showScheduleJ={showScheduleJ}
+          amendmentParcels={showAmendments ? amendmentParcels : null}
           selectedBoundaryId={selectedBoundaryId}
           boundaryLevel={boundaryLevel}
           boundaryData={boundaryData}
@@ -301,12 +478,13 @@ export default function BcAssessmentSection() {
           onPropertyClick={handlePropertyClick}
           onBoundaryClick={handleBoundaryClick}
           loading={loading}
+          table={table}
         />
 
         {/* Legend */}
         {legendItems.length > 0 && (
           <MapLegendPanel
-            title={`${boundaryLevel !== 'none' ? 'Avg ' : ''}${colorMetric === 'yearBuilt' ? 'Year Built' : 'Assessed Value'}`}
+            title={legend.title}
             collapsible
             defaultCollapsed="mobile"
             width={ASSESSMENT_LEGEND_MODE === 'rows' ? 'md' : 'lg'}
@@ -317,7 +495,7 @@ export default function BcAssessmentSection() {
               <MapSteppedLegend
                 bands={legendItems}
                 variant={ASSESSMENT_LEGEND_MODE === 'gradient' ? 'gradient' : 'strip'}
-                labels={ASSESSMENT_LEGEND_MODE === 'gradient' ? continuousLegendLabels : undefined}
+                labels={ASSESSMENT_LEGEND_MODE === 'gradient' ? continuousLegendLabels : legend.labels}
               />
             )}
           </MapLegendPanel>
@@ -326,23 +504,17 @@ export default function BcAssessmentSection() {
         {isMobileViewport && visibleSelectedProperty && (
           <MobileBcAssessmentFeatureCard
             property={selectedDisplayProperty ?? visibleSelectedProperty}
+            parcelBylaws={parcelBylaws}
             onClose={handleClearSelection}
           />
         )}
 
         {showTimeline && timelineYearOptions.length > 1 && (
-          <Timeline
-            startDate={timelineDateRange.start}
-            endDate={timelineDateRange.end}
-            currentDate={new Date(timelineYear, 0, 1)}
-            onDateChange={(date) => setTimelineYear(date.getFullYear())}
-            onClose={() => setShowTimeline(false)}
-            granularity="year"
-            bucketCounts={timelineBucketValues}
-            bucketValueFormatter={formatCompactCurrency}
-            bucketValueLabel="avg assessed"
-            percentChangeMode={{ enabled: true, label: 'YoY' }}
-            statsLabel={`${formatCompactCurrency(timelineBucketValues.get(String(timelineYear)) ?? 0)} avg assessed`}
+          <MapRecordTimeline
+            timeline={timeline}
+            counts={timelineBucketValues}
+            formatValue={formatCompactCurrency}
+            summary={`${formatCompactCurrency(timelineBucketValues.get(String(timelineYear)) ?? 0)} average assessed`}
           />
         )}
       </div>
@@ -350,19 +522,31 @@ export default function BcAssessmentSection() {
   )
 }
 
-function MobileBcAssessmentFeatureCard({ property, onClose }: { property: Property; onClose: () => void }) {
+function MobileBcAssessmentFeatureCard({
+  property,
+  parcelBylaws,
+  onClose,
+}: {
+  property: Property
+  parcelBylaws: ReactNode
+  onClose: () => void
+}) {
   return (
     <MobileFeatureCard cardKey={property.id} title={property.address} subtitle={property.description} onClose={onClose}>
-      <KeyValueRows
+      <PropertyDetails
+        property={property}
         className="mt-3 rounded-md border border-blue-300/60 bg-blue-50 p-3 text-blue-900 dark:border-blue-800/60 dark:bg-blue-950/25 dark:text-blue-100"
-        rows={[
-          { label: 'Total Assessed', value: formatCurrency(property.totalAssessed) },
-          { label: 'Land', value: formatCurrency(property.totalLand) },
-          { label: 'Building', value: formatCurrency(property.totalBuilding) },
-          property.yearBuilt ? { label: 'Year Built', value: String(property.yearBuilt) } : null,
-        ]}
       />
-      {property.histValues && property.histValues.length > 1 && <HistorySparkline values={property.histValues} />}
+      <div className="mt-3">{parcelBylaws}</div>
     </MobileFeatureCard>
+  )
+}
+
+/** BC Assessment, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function BcAssessmentSection() {
+  return (
+    <ToolState initialValues={bcAssessmentWorkers}>
+      <BcAssessmentPage />
+    </ToolState>
   )
 }

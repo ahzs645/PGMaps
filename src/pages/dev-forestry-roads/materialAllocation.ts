@@ -2,10 +2,16 @@
  * Bounded economic material flow. Variables retain bank units for excavated material and
  * compacted units for borrow. Conversion factors appear in demand equations, never in site
  * capacity equations. Binary site openings account for fixed costs exactly within solver limits.
+ *
+ * The road is one continuous haul route: parcels are the intervals with known earthwork, and any
+ * parcel can reach any other and every site in `e.sites`. Road length without a parcel (unknown
+ * ground) supplies and demands nothing and is crossed at full distance. Only an entered
+ * construction-direction range stops a movement.
  */
 import { solve, type Constraint, type Model } from 'yalps'
 import { acceptsFill, haulDirectionAllowed, materialDemandKey, type requiredFillAt } from './allocationPolicy'
 import type { AlignmentEngineering, HaulMovement } from './engineeringTypes'
+import { solveNetworkMaterialAllocation } from './networkMaterialAllocation'
 import { solveSparseMaterialAllocation } from './sparseMaterialAllocation'
 
 export const MAX_ALLOCATION_VARIABLES = 20000
@@ -13,14 +19,38 @@ export const MAX_ALLOCATION_CONSTRAINTS = 1200
 export const MAX_ALLOCATION_TABLEAU_CELLS = 3_000_000
 export const MAX_ALLOCATION_OPENINGS = 12
 export const MAX_ALLOCATION_BRANCHES = 2048
-export const MAX_ALLOCATION_TABLEAU_UPDATES = 500_000_000
+export const MAX_ALLOCATION_PIVOTS = 10_000
+/** Pivots allowed per tableau row before a solve is given up. */
+export const ALLOCATION_PIVOTS_PER_ROW = 4
+
+/**
+ * Simplex pivots allowed in each phase of one solve. These material-flow models finish in about
+ * one pivot per tableau row (1,110 pivots for 1,077 rows and 1,770 for 1,617, measured on roads
+ * of 93 and 140 intervals with three interchangeable materials), so the limit is a multiple of
+ * the rows. It must never shrink as the model grows: an earlier limit of 500 million tableau
+ * updates divided by the tableau size allowed 268 pivots where about 1,300 were needed, and a
+ * 930 m road with a quality-substitution rule was reported as a numerical cycle.
+ */
+export function allocationPivotLimit(tableauRows: number): number {
+  return Math.min(MAX_ALLOCATION_PIVOTS, Math.max(256, ALLOCATION_PIVOTS_PER_ROW * Math.ceil(tableauRows)))
+}
+
+/** Why a solve that is neither optimal nor infeasible stopped, in words a designer can act on. */
+export function unfinishedSolveReason(status: string, maxPivots: number): string {
+  return status === 'cycled'
+    ? `the solver reached its limit of ${maxPivots.toLocaleString('en-CA')} pivots, or its pivots began to repeat, before finding an optimum`
+    : status === 'timedout'
+      ? 'the search over site openings ran out of time'
+      : status === 'unbounded'
+        ? 'the model has no finite minimum cost'
+        : `the solver stopped with status "${status}"`
+}
 const EPS = 1e-7
 export interface AllocationParcel {
   id: string
   start: number
   end: number
   chainage: number
-  run: number
   cut: { materialId: string; bank: number; usable: number; unusable: number; factor: number }[]
   fill: number
   /** Additional layer demands; subgrade components replace part of `fill`. */
@@ -52,6 +82,8 @@ export interface EconomicAllocation {
   variables: number
   constraints: number
   reason?: string
+  /** `network`: solved as a minimum-cost flow (`networkMaterialAllocation.ts`); variables are its arcs, constraints its nodes. */
+  method?: 'network'
 }
 
 export function solveMaterialAllocation(
@@ -60,7 +92,10 @@ export function solveMaterialAllocation(
   unitHaulCost: (distanceM: number) => number,
   options: { deferExternal?: boolean } = {},
 ): EconomicAllocation {
+  // The network flow holds every rule and scales to long roads; a model it cannot hold (a capacity
+  // shared by flows of different swell factors, an internal-use plan) goes to the tableau solvers.
   return (
+    solveNetworkMaterialAllocation(e, parcels, unitHaulCost, options) ??
     solveSparseMaterialAllocation(e, parcels, unitHaulCost, options) ??
     solveDenseMaterialAllocation(e, parcels, unitHaulCost, options)
   )
@@ -131,14 +166,6 @@ export function solveDenseMaterialAllocation(
   const variables: Record<string, Record<string, number>> = {}
   const binaries: string[] = []
   const flows = new Map<string, Flow>()
-  const runs = new Map<number, { start: number; end: number }>()
-  for (const p of parcels) {
-    const r = runs.get(p.run)
-    if (r) {
-      r.start = Math.min(r.start, p.start)
-      r.end = Math.max(r.end, p.end)
-    } else runs.set(p.run, { start: p.start, end: p.end })
-  }
   const totalFill = demands.reduce((s, d) => s + d.volume, 0)
   const totalBank = supplies.reduce((s, d) => s + d.bank, 0)
   for (const d of demands) constraints[d.key] = { equal: d.volume }
@@ -160,11 +187,6 @@ export function solveDenseMaterialAllocation(
     throw Error(
       `Economic allocation supports at most ${MAX_ALLOCATION_OPENINGS} priced site openings; disable sites or split the road.`,
     )
-  const reachable = (chainage: number, parcel: AllocationParcel) => {
-    const run = runs.get(parcel.run)!
-    const station = Math.round(chainage * 1e6) / 1e6
-    return station >= run.start - EPS && station <= run.end + EPS
-  }
   const add = (flow: Flow, coefficients: Record<string, number>) => {
     const key = `flow:${flows.size}`
     if (flows.size + binaries.length >= MAX_ALLOCATION_VARIABLES)
@@ -181,7 +203,6 @@ export function solveDenseMaterialAllocation(
     if (supply.reusable)
       for (const demand of demands) {
         if (
-          supply.parcel.run !== demand.parcel.run ||
           !acceptsFill(supply.materialId, demand.requirement, e.materials) ||
           !haulDirectionAllowed(e.haul, supply.parcel.chainage, demand.parcel.chainage)
         )
@@ -210,7 +231,6 @@ export function solveDenseMaterialAllocation(
     for (const site of sites) {
       if (
         site.kind !== 'waste' ||
-        !reachable(site.chainage, supply.parcel) ||
         (site.materialId && site.materialId !== supply.materialId) ||
         !haulDirectionAllowed(e.haul, supply.parcel.chainage, site.chainage)
       )
@@ -272,7 +292,6 @@ export function solveDenseMaterialAllocation(
     for (const site of sites) {
       if (
         site.kind !== 'borrow' ||
-        !reachable(site.chainage, demand.parcel) ||
         !acceptsFill(site.materialId ?? null, demand.requirement, e.materials) ||
         !haulDirectionAllowed(e.haul, site.chainage, demand.parcel.chainage)
       )
@@ -378,7 +397,7 @@ export function solveDenseMaterialAllocation(
       'No compatible, reachable material source or disposal capacity satisfies the entered demand and construction rules.',
     )
   const model: Model = { direction: 'minimize', objective: 'cost', variables, constraints, binaries }
-  const maxPivots = Math.min(8192, Math.max(128, Math.floor(MAX_ALLOCATION_TABLEAU_UPDATES / Math.max(1, cells))))
+  const maxPivots = allocationPivotLimit(m * 2 + binaries.length + 1)
   const result = solve(model, {
     precision: 1e-8,
     tolerance: 0,
@@ -393,7 +412,7 @@ export function solveDenseMaterialAllocation(
     )
   if (result.status !== 'optimal' || !Number.isFinite(result.result))
     throw Error(
-      `Economic allocation did not finish an optimal solution (${result.status}; ${n} variables, ${m} constraints, ${maxPivots} pivots); reduce the model. No partial prescription was adopted.`,
+      `Economic allocation did not finish: ${unfinishedSolveReason(result.status, maxPivots)} (${n} variables, ${m} constraints). Increase station spacing, reduce materials or sites, or split the road. No partial prescription was adopted.`,
     )
   const values = new Map(result.variables)
   // Independently check every equality/capacity and binary after the solver's floating-point solve.

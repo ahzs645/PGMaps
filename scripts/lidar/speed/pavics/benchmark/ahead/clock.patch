@@ -1,0 +1,18 @@
+--- a/shared_workers.py
++++ b/shared_workers.py
+@@ -102,4 +102 @@
+-            if not LEAD_SECONDS or v.get('phase')!='tiles' or not v.get('made'):return False
+-            # Estimate remaining work across both stages. Reuse counts in made.
+-            total=v['total']
+-            done=(v['made']+max(v['made'],v.get('decoded',0)))/2
++            if not LEAD_SECONDS or v.get('phase')!='tiles':return False
+@@ -106,0 +104,9 @@
++            total, made, downloads=v['total'],v.get('made',0),v.get('downloads',0)
++            # Products wait for neighbours and often finish in bursts. Estimate the
++            # transfer tail separately, allowing half a wave for in-flight work.
++            # A full backlog means processing, not the network, determines the tail.
++            if downloads and downloads-made<WINDOW:
++                transfer_tail=elapsed*(total-downloads+TRANSFERS/2)/downloads
++                if transfer_tail<=LEAD_SECONDS:return True
++            if not made:return False
++            done=(made+max(made,v.get('decoded',0)))/2

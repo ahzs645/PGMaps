@@ -1,0 +1,35 @@
+import { expect, it, vi } from 'vitest'
+import { createCameraLink } from './cameraLink'
+
+it('passes every drag step to peers without sending jumps back to the map being dragged', () => {
+  const link = createCameraLink<number>()
+  const source = vi.fn()
+  const a = link.connect(source)
+  const follower = vi.fn((n: number) => b.move(n + 1))
+  const b = link.connect(follower)
+  const third = vi.fn()
+  link.connect(third)
+  a.move(1)
+  a.move(2)
+  expect(follower.mock.calls).toEqual([[1], [2]])
+  expect(third.mock.calls).toEqual([[1], [2]])
+  expect(source).not.toHaveBeenCalled()
+  b.move(3)
+  expect(source.mock.calls).toEqual([[3]])
+  expect(third).toHaveBeenLastCalledWith(3)
+})
+
+it('brings a late panel up to date and forgets the view after the last panel leaves', () => {
+  const link = createCameraLink<number>()
+  const a = link.connect(vi.fn())
+  a.move(14)
+  const follower = vi.fn()
+  const b = link.connect(follower)
+  a.disconnect()
+  a.move(15)
+  expect(follower.mock.calls).toEqual([[14]])
+  b.disconnect()
+  const fresh = vi.fn()
+  link.connect(fresh)
+  expect(fresh).not.toHaveBeenCalled()
+})

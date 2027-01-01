@@ -1,14 +1,18 @@
+import { Button } from '@/components/ui/button'
 import area from '@turf/area'
 import intersect from '@turf/intersect'
-import { ExternalLink, GitCompareArrows, Loader2, MapPinned } from 'lucide-react'
+import { GitCompareArrows, Loader2, MapPinned } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Map, MapControls } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { StatGroup } from '@/components/ui/stat-group'
-import { DevPageHeader } from '@/components/DevPageHeader'
+import { ExternalLink } from '@/components/ui/text-button'
+import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
+import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { DEFAULT_LOCALE, formatBytes } from '@/lib/format'
 import { escapeHtml } from '@/lib/escapeHtml'
+import { withBase } from '@/lib/dataUrl'
 
 type BoundaryCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, Record<string, unknown>> & {
   metadata?: {
@@ -80,33 +84,17 @@ const VIEWPORT_PRESETS: Array<{ label: string; viewport: Viewport }> = [
   },
 ]
 
-const ZONE_FILL_EXPRESSION = [
-  'match',
-  ['get', 'NAME'],
-  'North',
-  '#2563eb',
-  'Central',
-  '#8b5cf6',
-  'South East',
-  '#f59e0b',
-  'South West',
-  '#14b8a6',
-  '#64748b',
+/** The one definition of the zones: both map layers and the legend read it. */
+const ZONES = [
+  { name: 'North', fill: '#2563eb', line: '#1e3a8a' },
+  { name: 'Central', fill: '#8b5cf6', line: '#5b21b6' },
+  { name: 'South East', fill: '#f59e0b', line: '#92400e' },
+  { name: 'South West', fill: '#14b8a6', line: '#0f766e' },
 ]
 
-const ZONE_LINE_EXPRESSION = [
-  'match',
-  ['get', 'NAME'],
-  'North',
-  '#1e3a8a',
-  'Central',
-  '#5b21b6',
-  'South East',
-  '#92400e',
-  'South West',
-  '#0f766e',
-  '#334155',
-]
+const ZONE_FILL_EXPRESSION = ['match', ['get', 'NAME'], ...ZONES.flatMap((zone) => [zone.name, zone.fill]), '#64748b']
+
+const ZONE_LINE_EXPRESSION = ['match', ['get', 'NAME'], ...ZONES.flatMap((zone) => [zone.name, zone.line]), '#334155']
 
 function countVertices(geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon) {
   if (geometry.type === 'Polygon') {
@@ -127,7 +115,7 @@ async function gzipByteLength(buffer: ArrayBuffer) {
 
 async function fetchCollection(url: string, signal: AbortSignal) {
   const startedAt = performance.now()
-  const response = await fetch(url, { signal })
+  const response = await fetch(withBase(url), { signal })
   if (!response.ok) {
     throw new Error(`Failed to load ${url}: ${response.status}`)
   }
@@ -233,7 +221,7 @@ function BoundaryMap({
           <h2 className="text-sm font-semibold text-foreground">{title}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
         </div>
-        <div className="flex gap-2 text-[11px] text-muted-foreground">
+        <div className="flex gap-2 text-2xs text-muted-foreground">
           <span className="rounded-full bg-muted px-2 py-1">{formatPayloadBytes(stats.bytes)}</span>
           <span className="rounded-full bg-muted px-2 py-1">
             {stats.vertices.toLocaleString(DEFAULT_LOCALE)} vertices
@@ -267,7 +255,7 @@ function BoundaryMap({
             }
           />
         </Map>
-        <div className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-border/80 bg-background/90 px-2 py-1 text-[11px] text-muted-foreground shadow-sm backdrop-blur">
+        <div className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-border/80 bg-background/90 px-2 py-1 text-2xs text-muted-foreground shadow-sm backdrop-blur">
           Pan or zoom either map — both stay synchronized
         </div>
       </div>
@@ -325,10 +313,12 @@ function DevBcerBoundaries() {
 
   return (
     <div className="min-h-full overflow-auto bg-gradient-to-b from-muted/40 via-background to-background">
-      <div className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8">
-        <DevPageHeader
+      <div className="mx-auto max-w-[1600px] pgmaps-toolbar-inset pb-5 pt-[var(--pgmaps-toolbar-top)] md:pt-5">
+        <ToolPageHeader
+          back={<DevLibraryBackLink />}
           eyebrow="Boundary geometry comparison"
-          icon={GitCompareArrows}
+          eyebrowIcon={GitCompareArrows}
+          eyebrowClassName="text-muted-foreground"
           title="BCER admin zones: optimized vs raw"
           description={
             <>
@@ -336,25 +326,23 @@ function DevBcerBoundaries() {
               Their viewports and selected zones stay synchronized so you can inspect boundary detail.
             </>
           }
-          actions={
-            <>
+          aside={
+            <div className="flex flex-wrap gap-2">
               <Link
-                to="/dev/boundaries"
+                to="/misc?tab=boundaries"
                 className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground shadow-sm hover:bg-muted touch:h-10"
               >
                 <MapPinned className="size-4" />
                 Boundary explorer
               </Link>
-              <a
+              <ExternalLink
                 href={SOURCE_PAGE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground shadow-sm hover:bg-muted touch:h-10"
+                variant="button"
+                className="h-9 gap-2 rounded-md border-border py-0 text-sm shadow-sm hover:bg-muted touch:h-10"
               >
                 BCER source
-                <ExternalLink className="size-4" />
-              </a>
-            </>
+              </ExternalLink>
+            </div>
           }
         />
 
@@ -419,14 +407,16 @@ function DevBcerBoundaries() {
             <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
               <span className="mr-1 font-medium text-muted-foreground">Inspection presets</span>
               {VIEWPORT_PRESETS.map((preset) => (
-                <button
+                <Button
+                  size="field"
+                  touchSize="default"
+                  variant="outline"
                   key={preset.label}
                   type="button"
                   onClick={() => setViewport(preset.viewport)}
-                  className="rounded-md border border-border bg-background px-2.5 py-1.5 font-medium text-foreground shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:min-h-10"
                 >
                   {preset.label}
-                </button>
+                </Button>
               ))}
             </div>
 
@@ -454,27 +444,15 @@ function DevBcerBoundaries() {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
-              {['North', 'Central', 'South East', 'South West'].map((zone) => (
+              {ZONES.map(({ name, fill }) => (
                 <button
-                  key={zone}
+                  key={name}
                   type="button"
-                  onClick={() => setSelectedZone((current) => (current === zone ? null : zone))}
+                  onClick={() => setSelectedZone((current) => (current === name ? null : name))}
                   className="inline-flex items-center gap-2 rounded-md px-1 py-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:min-h-10 touch:px-2"
                 >
-                  <span
-                    className="size-2.5 rounded-sm"
-                    style={{
-                      backgroundColor:
-                        zone === 'North'
-                          ? '#2563eb'
-                          : zone === 'Central'
-                            ? '#8b5cf6'
-                            : zone === 'South East'
-                              ? '#f59e0b'
-                              : '#14b8a6',
-                    }}
-                  />
-                  <span className={selectedZone === zone ? 'font-semibold text-foreground' : undefined}>{zone}</span>
+                  <span className="size-2.5 rounded-sm" style={{ backgroundColor: fill }} />
+                  <span className={selectedZone === name ? 'font-semibold text-foreground' : undefined}>{name}</span>
                 </button>
               ))}
               {selectedZone && (

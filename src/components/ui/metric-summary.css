@@ -1,0 +1,318 @@
+.metric-summary-layout {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  gap: 8px;
+}
+.metric-summary-layout[data-placement='top'],
+.metric-summary-layout[data-small] {
+  flex-direction: column;
+}
+.metric-summary-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: var(--metric-summary-width, clamp(8.5rem, 12vw, 10rem));
+  max-height: 100%;
+  min-height: 0;
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+.metric-summary-layout[data-placement='left']:not([data-small]) > .metric-summary-panel {
+  max-width: min(360px, 40%);
+}
+.metric-summary-resize {
+  /* The separator replaces the layout's 8px gap rather than adding two more gaps. */
+  margin-inline: -8px;
+}
+.metric-summary-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 5px 3px 10px;
+}
+/* The settings button and a pane's own controls (`headingActions`), which keep their own styles. */
+.metric-summary-heading-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.metric-summary-heading h2 {
+  font-size: 12px;
+  font-weight: 650;
+}
+.metric-summary-heading > button,
+.metric-summary-heading-tools > button:first-child,
+.metric-summary-menu-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: calc(var(--radius) - 4px);
+  font-size: 12px;
+}
+.metric-summary-heading > button:hover,
+.metric-summary-heading-tools > button:first-child:hover,
+.metric-summary-menu-action:hover,
+.metric-summary-menu-action:focus {
+  background: hsl(var(--muted));
+}
+/* Opt-in controls under the heading; they wrap rather than widen a narrow panel. */
+.metric-summary-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: 0 5px 5px 10px;
+  font-size: 12px;
+}
+.metric-summary-menu-action {
+  width: 100%;
+  padding: 8px;
+  text-align: start;
+}
+.metric-summary {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: none;
+}
+.metric-summary dl > div {
+  border: 0;
+  border-top: 1px solid hsl(var(--border));
+  border-radius: 0;
+  background: transparent;
+  padding: 6px 10px;
+  align-items: flex-start;
+  text-align: start;
+}
+.metric-summary dl:last-child > div {
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+}
+.metric-summary-panel[data-headingless] .metric-summary dl:first-child > div,
+.metric-summary-layout[data-placement='top'] .metric-summary-panel[data-headingless] .metric-summary dl > div {
+  border-top: 0;
+}
+.metric-summary dt {
+  white-space: normal;
+  overflow: visible;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.metric-summary dd {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.metric-summary dl > div > div {
+  margin-top: 4px;
+}
+.metric-summary dl:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+.metric-summary-layout[data-placement='top'] .metric-summary-panel {
+  width: 100%;
+  max-height: 38%;
+}
+.metric-summary-layout[data-placement='top'] .metric-summary:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
+.metric-summary-layout[data-placement='top'] .metric-summary dl + dl {
+  border-inline-start: 1px solid hsl(var(--border));
+}
+.metric-summary-layout[data-small] .metric-summary-panel {
+  width: max-content;
+  max-width: 100%;
+  max-height: 100%;
+}
+.metric-summary-layout[data-small] .metric-summary-heading {
+  gap: 8px;
+  padding: 0 3px;
+}
+.metric-summary-layout[data-small] .metric-summary-heading button {
+  min-height: 28px;
+}
+.metric-summary-layout[data-small] .metric-summary:not([hidden]) {
+  position: absolute;
+  inset-block-start: 31px;
+  inset-inline-start: 0;
+  z-index: 45;
+  width: min(14rem, 100%);
+  max-height: calc(100% - 32px);
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) - 2px);
+  background: hsl(var(--card));
+  box-shadow: 0 6px 18px hsl(var(--lp-shadow-color, 0 0% 0%) / 0.12);
+}
+.metric-summary-layout[data-small][data-placement='top'] .metric-summary {
+  width: 100%;
+}
+/* A small screen's opt-in bar: other controls (a pane switcher) fill the row and the summary's
+   icon toggle sits at its end, opening the rows under the row's right edge. */
+.metric-summary-bar {
+  --metric-summary-bar-height: 2.25rem;
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  height: var(--metric-summary-bar-height);
+}
+.metric-summary-bar > :first-child:not(.metric-summary-panel) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.metric-summary-bar > .metric-summary-panel {
+  align-self: stretch;
+}
+.metric-summary-layout[data-small] .metric-summary-bar .metric-summary-heading {
+  height: 100%;
+  padding: 0 2px;
+}
+.metric-summary-layout[data-small] .metric-summary-bar .metric-summary-heading button {
+  min-height: 0;
+  height: 100%;
+  gap: 2px;
+  padding-inline: 8px;
+}
+.metric-summary-layout[data-small] .metric-summary-bar .metric-summary:not([hidden]) {
+  inset-block-start: calc(var(--metric-summary-bar-height) + 4px);
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  max-height: calc(100% - var(--metric-summary-bar-height) - 5px);
+}
+.metric-summary-settings-action {
+  border-top: 1px solid hsl(var(--border));
+  border-radius: 0;
+  color: hsl(var(--muted-foreground));
+}
+.metric-summary-form {
+  padding: 14px;
+  font-size: 13px;
+}
+.metric-summary-form fieldset {
+  margin-top: 18px;
+}
+.metric-summary-form legend {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.metric-summary-show,
+.metric-summary-level,
+.metric-summary-position {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.metric-summary-show {
+  font-weight: 600;
+}
+.metric-summary-position {
+  margin-top: 14px;
+  justify-content: space-between;
+}
+.metric-summary-level {
+  justify-content: space-between;
+  padding-block: 8px;
+  border-top: 1px solid hsl(var(--border));
+}
+.metric-summary-reset {
+  padding: 5px 7px;
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) - 4px);
+  background: hsl(var(--background));
+  font-size: 12px;
+}
+.metric-summary-reset:hover {
+  background: hsl(var(--muted));
+}
+.metric-summary-form > fieldset:first-child {
+  margin-top: 0;
+}
+/* In a tiled pane the summary fills its pane, and its rows flow into as many columns as fit. */
+.metric-summary-panel[data-variant='pane'] {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  align-self: stretch;
+}
+.metric-summary-panel[data-variant='pane'] .metric-summary:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  align-content: start;
+}
+.metric-summary-empty {
+  padding: 6px 10px 10px;
+  border-top: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.4;
+}
+/* A row's qualifier ("perspective scale", "whole road") sits on its own line under the label. */
+.metric-summary-qualifier {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.3;
+  opacity: 0.85;
+}
+/* Pane cards are plain cells of one height, ruled by hairlines, with labels that wrap rather than
+   truncate. Toolkit utilities are scoped under `.geo-toolkit`, so these selectors carry the extra
+   specificity to override the tile's `truncate`, border and radius. Detail clamps to three lines;
+   the row's tooltip has all of it. */
+.metric-summary-panel[data-variant='pane'] .metric-summary:not([hidden]) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  /* Rows take their content's height even when the pane is shorter than the cards, and scroll. */
+  grid-auto-rows: minmax(min-content, auto);
+  border-top: 1px solid hsl(var(--border));
+}
+.metric-summary-panel[data-variant='pane'] .metric-summary dl {
+  display: flex;
+  min-width: 0;
+  /* Tall enough for a label, a qualifier and a value, so cards without a qualifier match the rest. */
+  min-height: 4rem;
+  /* Hairlines to the right and below; the pane's edge clips those on its outer cards. */
+  box-shadow:
+    1px 0 0 hsl(var(--border)),
+    0 1px 0 hsl(var(--border));
+}
+.metric-summary-panel[data-variant='pane'] .metric-summary dl > div {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  gap: 1px;
+  padding: 7px 10px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.metric-summary-panel[data-variant='pane'] .metric-summary dt {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.metric-summary-panel[data-variant='pane'] .metric-summary dd {
+  white-space: normal;
+  overflow: visible;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.metric-summary-panel[data-variant='pane'] .metric-summary dl > div > div {
+  display: -webkit-box;
+  flex: none;
+  margin-top: 3px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}

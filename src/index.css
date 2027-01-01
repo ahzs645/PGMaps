@@ -6,7 +6,7 @@
    This also covers new SVG/canvas charts; ordinary tables and form fields stay copyable. */
 svg,
 canvas,
-.recharts-wrapper,
+[data-graphkit],
 [data-chart-container] {
   -webkit-user-select: none;
   user-select: none;
@@ -42,7 +42,8 @@ canvas,
 .map-loader-bloom circle {
   r: 0;
   fill: none;
-  stroke: rgb(56 189 248 / 0.82);
+  /* sky-400, or the host theme's tint (tailwind-theme.mjs, themeablePalette). */
+  stroke: rgb(var(--palette-tint-400, 56 189 248) / 0.82);
   stroke-width: 4;
   vector-effect: non-scaling-stroke;
   animation: map-loader-bloom-out 1700ms linear forwards;
@@ -55,65 +56,471 @@ canvas,
 }
 
 @layer base {
+  /* The site header's height, which floating panels (`anchored-popover.tsx`) open below: the header is drawn over
+     them. Zero on a phone, where the header is a floating button bar of no height (`Navbar.tsx`). */
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
+    --app-top-inset: 0px;
+    --pgmaps-toolbar-top: calc(env(safe-area-inset-top) + 4rem);
+    --pgmaps-toolbar-left: calc(env(safe-area-inset-left) + 0.75rem);
+    --pgmaps-toolbar-right: calc(env(safe-area-inset-right) + 0.75rem);
+  }
+  @media (min-width: 768px) {
+    :root {
+      --app-top-inset: 56px;
+      --pgmaps-toolbar-left: calc(env(safe-area-inset-left) + 1rem);
+      --pgmaps-toolbar-right: calc(env(safe-area-inset-right) + 1rem);
+    }
+  }
+
+  /* PG Maps' design tokens: change a value here and it reaches every page.
+     Each rule also names the toolkit's workspace (`.geo-toolkit`) with the toolkit
+     stylesheet's own selectors, and this file loads after it (main.tsx), so these
+     values win inside map workspaces too. Token names: tailwind-theme.mjs in the
+     toolkit; docs/shared-ui.md, Design tokens. */
+  [data-workspace-theme],
+  :root,
+  .geo-toolkit {
+    --interface-background: var(--interface-light-background);
+    --interface-foreground: var(--interface-light-foreground);
+    --interface-card: var(--interface-light-card);
+    --interface-card-foreground: var(--interface-light-card-foreground);
+    --interface-popover: var(--interface-light-popover);
+    --interface-popover-foreground: var(--interface-light-popover-foreground);
+    --interface-primary: var(--interface-light-primary);
+    --interface-primary-foreground: var(--interface-light-primary-foreground);
+    --interface-secondary: var(--interface-light-secondary);
+    --interface-secondary-foreground: var(--interface-light-secondary-foreground);
+    --interface-muted: var(--interface-light-muted);
+    --interface-muted-foreground: var(--interface-light-muted-foreground);
+    --interface-accent: var(--interface-light-accent);
+    --interface-accent-foreground: var(--interface-light-accent-foreground);
+    --interface-border: var(--interface-light-border);
+    --interface-input: var(--interface-light-input);
+    --interface-ring: var(--interface-light-ring);
+    --background: var(--interface-background, 0 0% 100%);
+    --foreground: var(--interface-foreground, 0 0% 3.9%);
+    --card: var(--interface-card, 0 0% 100%);
+    --card-foreground: var(--interface-card-foreground, 0 0% 3.9%);
+    /* Raised surfaces (menus, tooltips, dialogs) follow a theme's card colour unless it sets its own. */
+    --popover: var(--interface-popover, var(--interface-card, 0 0% 100%));
+    --popover-foreground: var(--interface-popover-foreground, var(--interface-card-foreground, 0 0% 3.9%));
+    /* Two more steps for what sits on a raised surface (the dialog rule below binds them): a box's
+       fill, then the track or hover tone on it. A faint well on the light surface. */
+    --raised: var(--interface-light-raised, 0 0% 98%);
+    --raised-muted: var(--interface-light-raised-muted, 0 0% 96.1%);
+    --primary: var(--interface-primary, 0 0% 9%);
+    --primary-foreground: var(--interface-primary-foreground, 0 0% 98%);
+    --secondary: var(--interface-secondary, 0 0% 96.1%);
+    --secondary-foreground: var(--interface-secondary-foreground, 0 0% 9%);
+    --muted: var(--interface-muted, 0 0% 96.1%);
+    --muted-foreground: var(--interface-muted-foreground, 0 0% 45.1%);
+    /* Hint text on a grey track (tabs, a segmented control): 45.1% reads 4.35:1 on secondary, under WCAG's
+       4.5:1 for small text; 40% reads 5.3:1. A theme's own muted text still wins. */
+    --muted-foreground-on-track: var(--interface-muted-foreground, 0 0% 40%);
+    --accent: var(--interface-accent, 0 0% 96.1%);
+    --accent-foreground: var(--interface-accent-foreground, 0 0% 9%);
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
+    --border: var(--interface-border, 0 0% 89.8%);
+    --input: var(--interface-input, 0 0% 89.8%);
+    --ring: var(--interface-ring, 0 0% 3.9%);
+    /* The toolkit's UI-state roles: a selected result row (fill, its opacity, edge, focus ring),
+       text links and the band round a map. Sky and slate unless a theme derives its own
+       (interfaceTheme.ts). */
+    --interface-selected: var(--interface-light-selected);
+    --interface-selected-alpha: var(--interface-light-selected-alpha);
+    --interface-selected-border: var(--interface-light-selected-border);
+    --interface-selected-focus: var(--interface-light-selected-focus);
+    --interface-link: var(--interface-light-link);
+    --interface-link-hover: var(--interface-light-link-hover);
+    --interface-map-surround: var(--interface-light-map-surround);
+    /* The ramps behind the fixed palette classes (text-sky-700, dark:hover:bg-slate-800/60):
+       unset without a theme, so each class keeps Tailwind's colour. interfaceTheme.ts derives
+       them; tailwind-theme.mjs in the toolkit lists the families. */
+    --palette-tint-50: var(--interface-light-tint-50);
+    --palette-tint-100: var(--interface-light-tint-100);
+    --palette-tint-200: var(--interface-light-tint-200);
+    --palette-tint-300: var(--interface-light-tint-300);
+    --palette-tint-400: var(--interface-light-tint-400);
+    --palette-tint-500: var(--interface-light-tint-500);
+    --palette-tint-600: var(--interface-light-tint-600);
+    --palette-tint-700: var(--interface-light-tint-700);
+    --palette-tint-800: var(--interface-light-tint-800);
+    --palette-tint-900: var(--interface-light-tint-900);
+    --palette-tint-950: var(--interface-light-tint-950);
+    --palette-neutral-50: var(--interface-light-neutral-50);
+    --palette-neutral-100: var(--interface-light-neutral-100);
+    --palette-neutral-200: var(--interface-light-neutral-200);
+    --palette-neutral-300: var(--interface-light-neutral-300);
+    --palette-neutral-400: var(--interface-light-neutral-400);
+    --palette-neutral-500: var(--interface-light-neutral-500);
+    --palette-neutral-600: var(--interface-light-neutral-600);
+    --palette-neutral-700: var(--interface-light-neutral-700);
+    --palette-neutral-800: var(--interface-light-neutral-800);
+    --palette-neutral-900: var(--interface-light-neutral-900);
+    --palette-neutral-950: var(--interface-light-neutral-950);
+    --selected: var(--interface-selected, 204 100% 97.1%);
+    --selected-alpha: var(--interface-selected-alpha, 1);
+    --selected-border: var(--interface-selected-border, 199.4 95.5% 73.9%);
+    --selected-focus: var(--interface-selected-focus, 198.6 88.7% 48.4%);
+    --link: var(--interface-link, 200.4 98% 39.4%);
+    --link-hover: var(--interface-link-hover, 201.3 96.3% 32.2%);
+    --map-surround: var(--interface-map-surround, 210 40% 96.1%);
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
+    /* Status colours: text on the page, then a tinted box's text, fill and edge. */
+    --warning: 26 90.5% 37.1%;
+    --warning-foreground: 21.7 77.8% 26.5%;
+    --warning-surface: 48 100% 96.1%;
+    --warning-border: 45.9 96.7% 64.5%;
+    --danger: 0 73.7% 41.8%;
+    --danger-foreground: 0 62.8% 30.6%;
+    --danger-surface: 0 85.7% 97.3%;
+    --danger-border: 0 93.5% 81.8%;
+    --success: 142.4 71.8% 29.2%;
+    --success-foreground: 143.8 61.2% 20.2%;
+    --success-surface: 138.5 76.5% 96.7%;
+    --success-border: 141.7 76.6% 73.1%;
+    --info: 201.3 96.3% 32.2%;
+    --info-foreground: 202 80.3% 23.9%;
+    --info-surface: 204 100% 97.1%;
+    --info-border: 199.4 95.5% 73.9%;
+    /* Every corner: rounded-sm/rounded = this − 4px, md − 2px, lg, xl + 4px, 2xl + 8px. */
+    --interface-default-radius: 0.5rem;
+    --radius: var(--interface-radius, var(--interface-default-radius));
   }
 
-  .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
+  .dark [data-workspace-theme],
+  .dark,
+  .geo-toolkit.dark,
+  .geo-toolkit[data-theme='dark'],
+  .dark .geo-toolkit:not([data-theme='light']) {
+    --interface-background: var(--interface-dark-background);
+    --interface-foreground: var(--interface-dark-foreground);
+    --interface-card: var(--interface-dark-card);
+    --interface-card-foreground: var(--interface-dark-card-foreground);
+    --interface-popover: var(--interface-dark-popover);
+    --interface-popover-foreground: var(--interface-dark-popover-foreground);
+    --interface-primary: var(--interface-dark-primary);
+    --interface-primary-foreground: var(--interface-dark-primary-foreground);
+    --interface-secondary: var(--interface-dark-secondary);
+    --interface-secondary-foreground: var(--interface-dark-secondary-foreground);
+    --interface-muted: var(--interface-dark-muted);
+    --interface-muted-foreground: var(--interface-dark-muted-foreground);
+    --interface-accent: var(--interface-dark-accent);
+    --interface-accent-foreground: var(--interface-dark-accent-foreground);
+    --interface-border: var(--interface-dark-border);
+    --interface-input: var(--interface-dark-input);
+    --interface-ring: var(--interface-dark-ring);
+    --background: var(--interface-background, 0 0% 3.9%);
+    --foreground: var(--interface-foreground, 0 0% 98%);
+    /* A card (a box in a sidebar, a tile, a list of rows) is one step above the page it sits on. */
+    --card: var(--interface-card, 0 0% 9%);
+    --card-foreground: var(--interface-card-foreground, 0 0% 98%);
+    /* One step above the page, as shadcn's dark theme has it, so a menu or dialog reads as raised. */
+    --popover: var(--interface-popover, var(--interface-card, 0 0% 9%));
+    --popover-foreground: var(--interface-popover-foreground, var(--interface-card-foreground, 0 0% 98%));
+    /* Dark surfaces climb: page 3.9%, dialog 9%, a box in it 13%, a track or hover on that 17%. */
+    --raised: var(--interface-dark-raised, 0 0% 13%);
+    --raised-muted: var(--interface-dark-raised-muted, 0 0% 17%);
+    --primary: var(--interface-primary, 0 0% 98%);
+    --primary-foreground: var(--interface-primary-foreground, 0 0% 9%);
+    --secondary: var(--interface-secondary, 0 0% 14.9%);
+    --secondary-foreground: var(--interface-secondary-foreground, 0 0% 98%);
+    --muted: var(--interface-muted, 0 0% 14.9%);
+    --muted-foreground: var(--interface-muted-foreground, 0 0% 63.9%);
+    --muted-foreground-on-track: var(--interface-muted-foreground, 0 0% 63.9%);
+    --accent: var(--interface-accent, 0 0% 14.9%);
+    --accent-foreground: var(--interface-accent-foreground, 0 0% 98%);
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
+    /* shadcn's dark edges are white at 10% (border) and 15% (field): these are those two over the
+       raised surface, as solid colours because the tokens carry no alpha. At 14.9% a box outline
+       inside a dialog was 1.1:1 against its own background. */
+    --border: var(--interface-border, 0 0% 18%);
+    --input: var(--interface-input, 0 0% 22.7%);
+    --ring: var(--interface-ring, 0 0% 83.1%);
+    /* The selected fill is sky-950 at 30% here, a tint over whatever surface the row is on; a
+       theme's fill is solid. */
+    --interface-selected: var(--interface-dark-selected);
+    --interface-selected-alpha: var(--interface-dark-selected-alpha);
+    --interface-selected-border: var(--interface-dark-selected-border);
+    --interface-selected-focus: var(--interface-dark-selected-focus);
+    --interface-link: var(--interface-dark-link);
+    --interface-link-hover: var(--interface-dark-link-hover);
+    --interface-map-surround: var(--interface-dark-map-surround);
+    --palette-tint-50: var(--interface-dark-tint-50);
+    --palette-tint-100: var(--interface-dark-tint-100);
+    --palette-tint-200: var(--interface-dark-tint-200);
+    --palette-tint-300: var(--interface-dark-tint-300);
+    --palette-tint-400: var(--interface-dark-tint-400);
+    --palette-tint-500: var(--interface-dark-tint-500);
+    --palette-tint-600: var(--interface-dark-tint-600);
+    --palette-tint-700: var(--interface-dark-tint-700);
+    --palette-tint-800: var(--interface-dark-tint-800);
+    --palette-tint-900: var(--interface-dark-tint-900);
+    --palette-tint-950: var(--interface-dark-tint-950);
+    --palette-neutral-50: var(--interface-dark-neutral-50);
+    --palette-neutral-100: var(--interface-dark-neutral-100);
+    --palette-neutral-200: var(--interface-dark-neutral-200);
+    --palette-neutral-300: var(--interface-dark-neutral-300);
+    --palette-neutral-400: var(--interface-dark-neutral-400);
+    --palette-neutral-500: var(--interface-dark-neutral-500);
+    --palette-neutral-600: var(--interface-dark-neutral-600);
+    --palette-neutral-700: var(--interface-dark-neutral-700);
+    --palette-neutral-800: var(--interface-dark-neutral-800);
+    --palette-neutral-900: var(--interface-dark-neutral-900);
+    --palette-neutral-950: var(--interface-dark-neutral-950);
+    --selected: var(--interface-selected, 204 80.2% 15.9%);
+    --selected-alpha: var(--interface-selected-alpha, 0.3);
+    --selected-border: var(--interface-selected-border, 201 90% 27.5%);
+    --selected-focus: var(--interface-selected-focus, 198.6 88.7% 48.4%);
+    --link: var(--interface-link, 198.4 93.2% 59.6%);
+    --link-hover: var(--interface-link-hover, 199.4 95.5% 73.9%);
+    --map-surround: var(--interface-map-surround, 228.6 84% 4.9%);
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
+    --warning: 43.3 96.4% 56.3%;
+    --warning-foreground: 48 96.5% 88.8%;
+    --warning-surface: 20.9 59% 7.6%;
+    --warning-border: 21.9 70.8% 17.5%;
+    --danger: 0 90.6% 70.8%;
+    --danger-foreground: 0 96.3% 89.4%;
+    --danger-surface: 0 54.5% 8.6%;
+    --danger-border: 0 58.4% 19.8%;
+    --success: 141.9 69.2% 58%;
+    --success-foreground: 140.6 84.2% 92.5%;
+    --success-surface: 144 48.4% 6.1%;
+    --success-border: 143.7 54.3% 13.7%;
+    --info: 198.4 93.2% 59.6%;
+    --info-foreground: 204 93.8% 93.7%;
+    --info-surface: 204 52.6% 7.5%;
+    --info-border: 201.3 82.6% 18%;
   }
+}
+
+/* A dialog is a raised surface, in either theme and on every page: inside it "background" means
+   the popover colour, so its header, body, fields and tables all sit on the same raised tone and
+   the page colour stays behind the overlay. A box inside it (`bg-card`, which `insetBox` applies in
+   a dialog) is one step further, and tracks, tabs and hovers one more, so each layer reads apart
+   from the one under it; a theme's own muted, secondary or highlight colour still wins. A nested
+   workspace (a preview, a map) names its own tokens again and keeps the page colour.
+   `.raised-surface` gives a docked panel (the road designer's sidebar) the same layers, so it
+   reads apart from the page it sits on. docs/shared-ui.md, Design tokens. */
+.geo-motion-dialog-content,
+.raised-surface {
+  --background: var(--popover);
+  --foreground: var(--popover-foreground);
+  --card: var(--raised);
+  --card-foreground: var(--popover-foreground);
+  --muted: var(--interface-muted, var(--raised-muted));
+  --secondary: var(--interface-secondary, var(--raised-muted));
+  --accent: var(--interface-accent, var(--raised-muted));
+}
+
+/* Unselected tabs and segments are muted text on a grey track (`bg-secondary`, `bg-muted`): there the muted grey
+   is one step darker, so 11–12 px labels keep 4.5:1 (`--muted-foreground-on-track`). docs/shared-ui.md, Design
+   tokens. */
+:is([class~='bg-secondary'], [class~='bg-muted']) {
+  --muted-foreground: var(--muted-foreground-on-track);
+}
+
+/* An Appearance theme can give the page a colour of its own (Coast's #f2f7fb) while cards stay
+   white. Fields, outline buttons and selects paint `bg-background`, so on a card they showed the
+   page colour as a tinted patch. While a theme is applied (`data-interface-theme` on <html> and
+   on the Appearance preview, interfaceTheme.ts), "background" inside a card or popover means that
+   surface, as it does in a dialog. The built-in theme is untouched: there the attribute is absent.
+   `data-selected-card` marks a selected card that is tinted with fixed sky classes for the
+   built-in theme; under a theme it takes the theme's highlight and primary instead, and its
+   fields stay on the card colour. docs/shared-ui.md, Design tokens. */
+[data-interface-theme] :is([class~='bg-card'], [class^='bg-card/'], [class*=' bg-card/']) {
+  --background: var(--card);
+  --foreground: var(--card-foreground);
+}
+[data-interface-theme] :is([class~='bg-popover'], [class^='bg-popover/'], [class*=' bg-popover/']) {
+  --background: var(--popover);
+  --foreground: var(--popover-foreground);
+}
+/* Map sidebars can be much narrower than the window. Let their headings, row labels
+   and summaries use their full height, keeping the action or count alongside them. */
+[data-map-sidebar-wrapper] :is(h1, h2, h3, dt, p, label, [role='group'], section),
+[data-map-legend-panel] {
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] :is(h1, h2, h3, dt, span.block, span.flex-1).truncate,
+[data-map-legend-panel] .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] [role='tablist'].overflow-visible {
+  flex-wrap: wrap;
+}
+[data-map-sidebar-wrapper] [role='tablist'].overflow-visible > [role='tab'] {
+  padding-inline: 0.375rem;
+  min-width: min-content;
+}
+[data-map-sidebar-wrapper] [data-score-builder-metric] .line-clamp-2,
+[data-map-sidebar-wrapper] [data-index-lab-result] .line-clamp-1 {
+  display: block;
+}
+[data-map-sidebar-wrapper] button[data-select-trigger] > span {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] [data-select-trigger] {
+  min-height: max-content;
+}
+
+/* With the sheet fully open only the site header remains above it. Otherwise the
+   sheet offset lifts the legend and scale into the menu and search buttons. */
+@media (max-width: 767px) {
+  .geo-map-layout-left:not(.hidden):has([data-map-mobile-sheet-handle][aria-valuenow='2'])
+    ~ [data-map-content]
+    :is([data-map-legend-panel], [data-map-scale]) {
+    visibility: hidden;
+  }
+}
+
+/* A map's side panel (and the tab that folds it) is a card under a theme too. Its shell and
+   sections paint `bg-background`, which is right for the built-in theme, where page and card
+   are both white; under a theme with a page colour of its own the whole panel took that tint
+   and no white was left in a map view (measured: 73-92% of the panel in the page colour, 0%
+   card). The page colour stays on the navigation, index pages and the band round the map.
+   The same holds for the other chrome on a map, which paints `bg-background` and read as
+   tinted bands beside the white sidebar and MapLibre's controls: a right-hand sidebar, the
+   legend, the timeline, the phone's sheets (a feature's details, the table), and anything
+   marked `data-map-chrome` (the table pane and its toggle, the status bar, the scale bar,
+   the loading pill, `MapOverlay` and a page's own floating toolbars), and everything the map draws
+   over itself (`.geo-map-chrome`: its zoom and basemap controls and a page's buttons on the map,
+   such as the road plan's fit buttons, which read page-tinted beside its white tool bar). */
+[data-interface-theme]
+  :is(
+    .geo-map-chrome,
+    [data-map-sidebar-wrapper],
+    [data-map-right-sidebar],
+    .geo-map-layout-toggle,
+    [data-map-legend-panel],
+    [data-map-timeline],
+    [data-map-feature-card-panel],
+    [data-map-chrome]
+  ) {
+  --background: var(--card);
+  --foreground: var(--card-foreground);
+}
+/* Repeated so it outranks the card's `dark:` sky classes, which the build also scopes under
+   `.geo-toolkit` (three classes' weight). */
+[data-interface-theme] [data-selected-card][data-selected-card][data-selected-card] {
+  --background: var(--card);
+  border-color: hsl(var(--primary) / 0.45);
+  background-color: hsl(var(--accent));
+}
+
+/* A theme recolours the blue palette families (sky, blue, cyan, teal, indigo; above). Where one
+   of them is a category colour (a violation type's badge, a transit stop's kind, a metric
+   group's dot) the element or an ancestor takes the `fixed-palette` class, and those classes
+   keep Tailwind's colours inside it. The greys still follow the theme there. */
+.fixed-palette {
+  --palette-tint-50: initial;
+  --palette-tint-100: initial;
+  --palette-tint-200: initial;
+  --palette-tint-300: initial;
+  --palette-tint-400: initial;
+  --palette-tint-500: initial;
+  --palette-tint-600: initial;
+  --palette-tint-700: initial;
+  --palette-tint-800: initial;
+  --palette-tint-900: initial;
+  --palette-tint-950: initial;
+}
+
+/* A page whose own accent is green, amber or emerald (Parks, Census, the LiDAR and forestry tool
+   pages) puts `theme-tint-green`, `theme-tint-amber` or `theme-tint-emerald` on its panel or
+   accent. Under a theme that family then draws from the tint ramp inside it, like the blue
+   families do everywhere; outside it, and without a theme, the family stays the status and
+   category colour it is. tailwind-theme.mjs, `pageAccentPalette`. */
+[data-interface-theme] .theme-tint-green {
+  --palette-green-50: var(--palette-tint-50);
+  --palette-green-100: var(--palette-tint-100);
+  --palette-green-200: var(--palette-tint-200);
+  --palette-green-300: var(--palette-tint-300);
+  --palette-green-400: var(--palette-tint-400);
+  --palette-green-500: var(--palette-tint-500);
+  --palette-green-600: var(--palette-tint-600);
+  --palette-green-700: var(--palette-tint-700);
+  --palette-green-800: var(--palette-tint-800);
+  --palette-green-900: var(--palette-tint-900);
+  --palette-green-950: var(--palette-tint-950);
+}
+[data-interface-theme] .theme-tint-amber {
+  --palette-amber-50: var(--palette-tint-50);
+  --palette-amber-100: var(--palette-tint-100);
+  --palette-amber-200: var(--palette-tint-200);
+  --palette-amber-300: var(--palette-tint-300);
+  --palette-amber-400: var(--palette-tint-400);
+  --palette-amber-500: var(--palette-tint-500);
+  --palette-amber-600: var(--palette-tint-600);
+  --palette-amber-700: var(--palette-tint-700);
+  --palette-amber-800: var(--palette-tint-800);
+  --palette-amber-900: var(--palette-tint-900);
+  --palette-amber-950: var(--palette-tint-950);
+}
+[data-interface-theme] .theme-tint-emerald {
+  --palette-emerald-50: var(--palette-tint-50);
+  --palette-emerald-100: var(--palette-tint-100);
+  --palette-emerald-200: var(--palette-tint-200);
+  --palette-emerald-300: var(--palette-tint-300);
+  --palette-emerald-400: var(--palette-tint-400);
+  --palette-emerald-500: var(--palette-tint-500);
+  --palette-emerald-600: var(--palette-tint-600);
+  --palette-emerald-700: var(--palette-tint-700);
+  --palette-emerald-800: var(--palette-tint-800);
+  --palette-emerald-900: var(--palette-tint-900);
+  --palette-emerald-950: var(--palette-tint-950);
+}
+
+/* Workspace branding supplies the primary colour when Appearance leaves it unset. */
+.brand-scope[data-brand-surface='workspace'][data-brand-id],
+.brand-scope[data-brand-surface='workspace'][data-brand-id] .geo-toolkit {
+  --primary: var(--interface-primary, var(--brand-ui-primary));
+  --primary-foreground: var(--interface-primary-foreground, var(--brand-ui-foreground));
+  --ring: var(--interface-ring, var(--brand-ui-primary));
 }
 
 @layer base {
   * {
     @apply border-border;
+  }
+  /* A native fold never shows the browser's triangle. It ends its row with the application's own thin chevron, unless
+     it draws an icon itself (`list-none`, the assistant's steps, MapLibre's attribution). */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:not(.list-none, .ask-steps, .maplibregl-ctrl-attrib-button)::after {
+    content: '';
+    display: inline-block;
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-left: 0.375rem;
+    vertical-align: -0.125rem;
+    background: currentColor;
+    opacity: 0.6;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: rotate 200ms;
+  }
+  details[open] > summary:not(.list-none, .ask-steps, .maplibregl-ctrl-attrib-button)::after {
+    rotate: 180deg;
   }
   html,
   body {
@@ -132,6 +539,19 @@ canvas,
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+}
+
+/* Keep the phone header and the map actions below it on the same safe-area edges. */
+@layer components {
+  .pgmaps-toolbar-inset {
+    padding-left: var(--pgmaps-toolbar-left);
+    padding-right: var(--pgmaps-toolbar-right);
+  }
+  @media (max-width: 767px) {
+    .container.pgmaps-toolbar-inset {
+      max-width: none;
+    }
+  }
 }
 
 /* Mobile touch optimizations */
@@ -162,6 +582,223 @@ a,
   }
 }
 
+/* MapControls, including its overflow rows and grouped toolkit buttons.
+   Custom map toolbars use the same class on the row of icon actions.
+   Exclude the settings panel nested inside a Layers control. */
+.map-pane-controls {
+  --pane-button: 2rem;
+  --pane-target: var(--pane-button);
+}
+.map-pane-controls--comparison {
+  --pane-button: 1.75rem;
+}
+/* Linked project panels render their expand control as a React Native Web Pressable. */
+.map-pane-controls :is(button, [role='button']):not([data-map-layers-control] [role='group'] *) {
+  /* The shared touch utility sets both dimensions with !important. */
+  width: var(--pane-button) !important;
+  height: var(--pane-button) !important;
+}
+@media (pointer: coarse) {
+  .map-pane-controls {
+    --pane-button: 2.25rem;
+    --pane-target: 2.75rem;
+  }
+  .map-pane-controls--comparison {
+    --pane-button: 2rem;
+  }
+  /* Leave space for the hit areas in both columns of an overflow stack. */
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-overflow], .map-pane-controls [data-map-control-item]) {
+    gap: calc(var(--pane-target) - var(--pane-button));
+  }
+  /* Keep the overflow rows and positioners intact. Only unpack the small
+     groups around buttons (including the zoom pair and tooltip triggers). */
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-item], .map-pane-controls [data-map-layers-control])
+    > .overflow-hidden {
+    gap: calc(var(--pane-target) - var(--pane-button));
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-item], .map-pane-controls [data-map-layers-control])
+    > .overflow-hidden
+    > button,
+  .map-pane-controls .overflow-hidden > .contents > button {
+    @apply rounded-md border border-border shadow-sm;
+    &:not([aria-pressed='true'], [aria-expanded='true'], .bg-accent) {
+      background-color: hsl(var(--background));
+    }
+    &:hover {
+      background-color: hsl(var(--accent));
+    }
+  }
+  .map-pane-controls button:not(:where([data-map-layers-control] [role='group'] *)) {
+    position: relative;
+  }
+  .map-pane-controls :is(button, [role='button']):not(:where([data-map-layers-control] [role='group'] *))::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--pane-target);
+    height: var(--pane-target);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* MapLibre's attribution in the page's card colours, so it follows dark mode and a theme. MapLibre
+   draws a white box and a black ⓘ image; the icon is redrawn as a mask in currentColor. */
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background-color: hsl(var(--card) / 0.7);
+  color: hsl(var(--card-foreground));
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib a {
+  color: hsl(var(--card-foreground) / 0.75);
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib a:hover {
+  color: inherit;
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  background-color: hsl(var(--card) / 0.5);
+  background-image: none;
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
+  background-color: hsl(var(--foreground) / 0.08);
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill-rule='evenodd'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill-rule='evenodd'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+/* Forced colours: MapLibre draws its own high-contrast ⓘ. */
+@media (forced-colors: active) {
+  .maplibregl-ctrl.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button::before {
+    display: none;
+  }
+}
+/* The two bottom corners sit 0.5rem from the edge like the zoom buttons, the scale and the legend,
+   and the compact attribution takes the corners and edge of `MAP_CHROME_SURFACE.control`. The
+   corridor viewers (`.cw`, `.tw`) place and draw their own credits. */
+.maplibregl-ctrl-bottom-left > .maplibregl-ctrl:not(.maplibregl-ctrl-attrib, :is(.cw, .tw) *) {
+  margin: 0 0 0.5rem 0.5rem;
+}
+.maplibregl-ctrl-bottom-right > .maplibregl-ctrl:not(.maplibregl-ctrl-attrib, :is(.cw, .tw) *) {
+  margin: 0 0.5rem 0.5rem 0;
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact:not(:is(.cw, .tw) *) {
+  margin: 0.5rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) - 2px);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact:not(:is(.cw, .tw) *) .maplibregl-ctrl-attrib-button {
+  border-radius: calc(var(--radius) - 3px);
+}
+/* Licences can include long URLs. Keep them readable in a resized map pane. */
+.lp-workspace .maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+  max-width: 26rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+/* Keep the compact button on the legend's row (map-credits-row.ts). Open the text
+   above it, without moving the button or taking space from the map's readout.
+   The corner stretches from the map's left edge to the start of the legend. */
+[data-map-credits-popover] .maplibregl-ctrl-bottom-right {
+  left: 0;
+  z-index: 31;
+}
+[data-map-credits-popover] .maplibregl-ctrl-bottom-right:has(> .maplibregl-compact-show) {
+  z-index: 41;
+}
+[data-map-credits-popover] .maplibregl-ctrl-attrib.maplibregl-compact {
+  /* MapLibre translates every control, which would position the popover inside the 32 px button. */
+  transform: none;
+  position: static;
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+[data-map-credits-popover] .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+[data-map-credits-popover] .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button::before {
+  inset: 0.1875rem;
+}
+[data-map-credits-popover] .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button:focus:not(:focus-visible) {
+  box-shadow: none;
+}
+[data-map-credits-popover] .maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+  --credit-width: min(26rem, 100cqw - 1rem);
+  position: absolute;
+  bottom: calc(100% + var(--credit-lift, 0px));
+  left: max(0.5rem, 100% - var(--credit-width) - 0.5rem);
+  width: var(--credit-width);
+  max-height: min(12rem, 100cqh - var(--map-timeline-height, 0px) - var(--credit-lift, 0px) - 3.5rem);
+  overflow-y: auto;
+  overscroll-behavior: none;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  @apply shadow-md;
+}
+
+/* In a smaller pane the popover reaches the scale. Leave room for the readout below it. */
+@container (max-width: 41rem) and (min-height: 10rem) {
+  [data-map-credits-popover][data-map-scale-pinned] .maplibregl-ctrl-attrib-inner {
+    --credit-lift: var(--map-bottom-left-controls-height, 0px);
+  }
+}
+/* A plan without a phone sheet pins the scale to the readout and stacks the legend instead. */
+[data-map-scale-pinned] .geo-map [data-map-scale] {
+  left: 0.5rem;
+  bottom: calc(var(--map-timeline-height, 0px) + var(--map-bottom-left-controls-height, 0px) + 0.5rem);
+}
+/* A stacked legend clears the scale and its readout, even when the readout reappears
+   after the credits move right. Reserve the same 32 px row and 8 px gap on both sides. */
+[data-map-scale-pinned]:not([data-map-credits-beside]):has([data-map-scale]) [data-map-legend-panel] {
+  --map-bottom-right-controls-height: calc(2.5rem + var(--map-bottom-left-controls-height, 0px));
+}
+/* A legend's title and chevron show the keyboard's place with a soft tint, not the browser's dark box. The clear
+   outline is what a high-contrast mode draws, where tints are dropped. */
+[data-map-legend-panel] button[aria-expanded]:focus-visible {
+  --legend-focus-tint: color-mix(in srgb, currentColor 14%, transparent);
+  outline: 2px solid transparent;
+  border-radius: 1px;
+  background-color: var(--legend-focus-tint);
+  box-shadow: 0 0 0 3px var(--legend-focus-tint);
+}
+/* The credits are on the legend's row (`map-credits-row.ts`): they hold no height under it. The map writes
+   the height inline, so only `!important` gets past it. */
+[data-map-credits-beside] {
+  --map-bottom-right-controls-height: 0px !important;
+}
+/* A legend that reaches over the scale bar of a narrow map on a wide page: the scale goes above it, as on a phone. */
+[data-map-scale-lifted] [data-map-scale] {
+  bottom: calc(var(--map-timeline-height, 0px) + var(--map-legend-stack-height, 0px) + 0.5rem);
+}
+/* A page narrowed to a phone with its table open keeps the map's extension under the desktop's pane, whose height is
+   now 0: the credits clear the sheet like the legend, instead of going behind it. */
+[data-workspace-mobile='true'] .geo-map-under-pane > .maplibregl-control-container > .maplibregl-ctrl-bottom-right {
+  bottom: calc(
+    var(--map-mobile-sheet-visible-height, 0px) + var(--map-safe-bottom-offset, 0px) + var(--map-timeline-height, 0px)
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -171,49 +808,33 @@ a,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  /* A popover is measured while hidden. Even a 0.01 ms visibility transition
+     leaves its children hidden when keyboard focus moves to the first item. */
+  .geo-motion-popover * {
+    transition-property: none !important;
+  }
 }
 
-/* Themed map popup arrow tip (used by MapPopup) */
-.mapcn-popup .maplibregl-popup-content,
-.mapcn-tooltip .maplibregl-popup-content {
-  background: transparent !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-}
+/* MapPopup's arrow (.mapcn-popup / .mapcn-tooltip) is styled by @pgmaps/geo-toolkit/styles.css. */
 
-.mapcn-popup .maplibregl-popup-tip {
-  display: block !important;
+/* A handle is being dragged round on this map (`MapTurnHandle`): the layers' hover cards stand aside,
+   and the cursor stays the hand's although the pointer has left the handle. */
+.map-handle-dragging .mapcn-tooltip {
+  display: none;
 }
-
-.mapcn-tooltip .maplibregl-popup-tip {
-  display: none !important;
+.map-handle-dragging .maplibregl-canvas {
+  cursor: grabbing !important;
 }
-
-.mapcn-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
-.mapcn-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
-.mapcn-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: hsl(var(--popover)) !important;
-}
-
-.mapcn-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
-.mapcn-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
-.mapcn-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: hsl(var(--popover)) !important;
-}
-
-.mapcn-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: hsl(var(--popover)) !important;
-}
-
-.mapcn-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: hsl(var(--popover)) !important;
+.placing-field-vertex .maplibregl-marker,
+.placing-field-vertex .maplibregl-marker * {
+  pointer-events: none !important;
 }
 
 /* Hover popup styling - more subtle and lightweight */
 .hover-popup .maplibregl-popup-content {
   padding: 0;
-  border-radius: 6px;
+  border-radius: calc(var(--radius) - 2px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   pointer-events: none;
 }
@@ -226,6 +847,104 @@ a,
   font-family: Arial, Helvetica, sans-serif;
   color: hsl(var(--foreground));
   background: hsl(var(--background));
+}
+
+/* The application's one scrollbar (`src/lib/overlayScrollbars/install.ts`, docs/shared-ui.md, **Scrollbars**).
+   Once it is installed every native scrollbar is hidden, so no scroller reserves a strip and content keeps one width
+   whether or not it scrolls; a thumb is drawn over the edge of the scroller in use. Colours are the theme's
+   foreground at low strength, so every theme and both modes carry it. Change the look here, once. */
+@property --overlay-scrollbar {
+  syntax: '*';
+  inherits: false;
+}
+html[data-overlay-scrollbars],
+html[data-overlay-scrollbars] *:not([data-native-scrollbar], [data-native-scrollbar] *) {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+html[data-overlay-scrollbars]::-webkit-scrollbar,
+html[data-overlay-scrollbars] *:not([data-native-scrollbar], [data-native-scrollbar] *)::-webkit-scrollbar {
+  display: none !important;
+}
+/* Scrollers that show no bar on purpose (a tab strip, a ribbon band, a popup): no overlay thumb either. A new one
+   sets `--overlay-scrollbar: none` itself, or carries Tailwind's `[scrollbar-width:none]`, which this reads. */
+.aqmap-popup-scroll,
+.lp-strip-frame .lp-grouped-tools,
+.editorial-chapters,
+[class*='[scrollbar-width:none]'],
+[data-overlay-scrollbar='off'] {
+  --overlay-scrollbar: none;
+}
+.overlay-scrollbar {
+  position: fixed;
+  z-index: 2147483000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+.overlay-scrollbar[data-active] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.overlay-scrollbar[data-passive] {
+  pointer-events: none;
+}
+/* The Layers panel closes when the pointer leaves it, and the bar is not inside it. */
+[data-map-layers-control] * {
+  --overlay-scrollbar: passive;
+}
+.overlay-scrollbar-thumb {
+  position: absolute;
+  border-radius: 9999px;
+  background: hsl(var(--foreground) / 0.32);
+  transition: background-color 120ms ease-out;
+  touch-action: none;
+}
+.overlay-scrollbar[data-axis='y'] .overlay-scrollbar-thumb {
+  top: 0;
+  right: 2px;
+  width: 6px;
+}
+.overlay-scrollbar[data-axis='x'] .overlay-scrollbar-thumb {
+  left: 0;
+  bottom: 2px;
+  height: 6px;
+}
+.overlay-scrollbar:hover .overlay-scrollbar-thumb,
+.overlay-scrollbar-thumb[data-dragging] {
+  background: hsl(var(--foreground) / 0.5);
+}
+.overlay-scrollbar[data-axis='y']:hover .overlay-scrollbar-thumb,
+.overlay-scrollbar[data-axis='y'] .overlay-scrollbar-thumb[data-dragging] {
+  width: 8px;
+}
+.overlay-scrollbar[data-axis='x']:hover .overlay-scrollbar-thumb,
+.overlay-scrollbar[data-axis='x'] .overlay-scrollbar-thumb[data-dragging] {
+  height: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay-scrollbar,
+  .overlay-scrollbar-thumb {
+    transition: none;
+  }
+}
+@media print {
+  .overlay-scrollbar {
+    display: none;
+  }
+}
+
+/* A print sheet (print-sheet.tsx) stands in for the page while the browser prints. */
+@media print {
+  html:has(> body > [data-print-sheet]),
+  body:has(> [data-print-sheet]) {
+    height: auto;
+    overflow: visible;
+    background: none;
+  }
+  body:has(> [data-print-sheet]) > :not([data-print-sheet]) {
+    display: none !important;
+  }
 }
 
 .aqmap-popup-scroll {
@@ -248,6 +967,21 @@ a,
 .aqmap-plot :focus,
 .aqmap-plot :focus-visible {
   outline: none;
+  box-shadow: none;
+}
+
+/* No graph draws a focus outline: a click on one left a blue box round it. The keyboard still works, and
+   the cursor and its readout show where it is. Graph Kit draws none of its own, so this covers every
+   chart built on it; a hand-drawn one takes `outline-none`. Buttons over a chart keep their ring. */
+[data-graphkit]:focus,
+[data-graphkit] :is(svg, g, canvas, [role='group'], [role='slider'], [role='img']):focus,
+:focus:has(> [data-graphkit]):not(button, a) {
+  outline: none;
+}
+
+/* The same for a map timeline's track: its playhead and the date beside it show where the keyboard is.
+   `:root` puts it over the control's own ring. */
+:root [data-map-timeline] [role='slider']:focus {
   box-shadow: none;
 }
 

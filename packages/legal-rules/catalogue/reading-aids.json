@@ -1,0 +1,38 @@
+{
+  "format": "pgmaps-reading-aids/v1",
+  "about": "Reading aids: an order, policy or letter read beside a rule of a shipped release, kept out of the release so the release and its dated windows never change for one. Keyed by instrument, rule and (for evidence) exception, so every release that keeps those ids reads the same aid. A context aid is policy or a letter shown beside the finding, never its basis. An evidence aid is a row added to what a reviewer may record for an exception the release already lists; it never adds an exception, a question or a fact, and the evaluator never reads it. Each aid holds from a date (`from`, never before its source was made) and quotes its source word for word from the source's transcription (`catalogue/orders/`). An aid with `ground` offers the ground catalogue's mapped instrument as evidence for its row, on the reviewer's click only. Checked by `readingAids.test.ts`; read by `src/lib/legal/readingAids.ts`.",
+  "aids": [
+    {
+      "id": "pgtsa-order-fsp-strategy",
+      "kind": "evidence",
+      "on": { "instrument": "bc.fppr", "rule": "limit-60", "exception": "fsp-result" },
+      "from": "2004-10-20",
+      "source": "bc.pgtsa.2004",
+      "provision": "E",
+      "quote": "all forest stewardship plans submitted after the effective date must be consistent with this Order.",
+      "label": "Where the Prince George TSA biodiversity order applies: the strategy’s consistency with the order’s young forest patch size objective (Objective C, Table 7), which every forest stewardship plan submitted after the order’s effective date of 20 October 2004 must meet (section E)",
+      "note": "Its section E says forest stewardship plans submitted after its effective date must be consistent with it, young forest patch sizes (Objective C) included.",
+      "ground": ["pg-biodiversity"]
+    },
+    {
+      "id": "pgtsa-policy-patches",
+      "kind": "context",
+      "on": { "instrument": "bc.fppr", "rule": "limit-60" },
+      "from": "2005-12-31",
+      "source": "bc.pgtsa.policy.2005",
+      "provision": "Policy 4 ¶3-4",
+      "quote": "However, it is desirable to manage harvest patches to more closely emulate the patterns that occurred on the landscape when",
+      "note": "In the Prince George TSA, the policy published with the 2004 biodiversity order says it is desirable to manage harvest patches to more closely emulate the patterns that occurred on the landscape naturally, and sets out its patch objective expectations for the decision maker. It is policy, binds nobody, and decides nothing here: the plan’s approved strategy and the order decide."
+    },
+    {
+      "id": "pgtsa-policy-large-openings",
+      "kind": "context",
+      "on": { "instrument": "bc.fppr", "rule": "limit-60" },
+      "from": "2005-12-31",
+      "source": "bc.pgtsa.policy.2005",
+      "provision": "Policy 4 ¶2",
+      "quote": "Increased retention and larger areas of retention (> 10ha) are required in larger openings (> 500 ha).",
+      "note": "The same policy expects increased retention, in larger areas of retention (over 10 ha), in openings over 500 ha."
+    }
+  ]
+}

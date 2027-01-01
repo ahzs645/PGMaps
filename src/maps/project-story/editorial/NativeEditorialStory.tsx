@@ -1,8 +1,9 @@
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { useEffect, useState, useMemo, useRef } from 'react'
-import type MapLibre from 'maplibre-gl'
+import type * as MapLibre from 'maplibre-gl'
 import type { ProjectPackage } from '@/lib/projectPackages'
+import { withBase } from '@/lib/dataUrl'
 import { useStorySources } from '../useStorySources'
 import { MapSwipe } from '@/components/ui/map-swipe'
 import { EditorialShell } from './EditorialShell'
@@ -96,7 +97,7 @@ export default function NativeEditorialStory({
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
-    fetch(documentUrl, { signal: controller.signal })
+    fetch(withBase(documentUrl), { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`Story returned HTTP ${response.status}`)
         return response.json()

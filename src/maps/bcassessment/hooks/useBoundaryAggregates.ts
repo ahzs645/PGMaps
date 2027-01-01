@@ -1,3 +1,4 @@
+import { assessmentAverages } from '@/lib/mapApps/assessmentHistory'
 import { useMemo } from 'react'
 import { getStudyAreaLevelLabel } from '@/lib/studyArea'
 import type { Property, PropertyCategory, BoundaryLevel, BoundaryAggregate } from '../types'
@@ -38,10 +39,6 @@ export function useBoundaryAggregates(
       let yrCount = 0
       const catCounts: Partial<Record<PropertyCategory, number>> = {}
 
-      // For averaging history: accumulate per-year totals
-      const histSums: number[] = []
-      let histCount = 0
-
       for (const p of props) {
         totalVal += p.totalAssessed
         totalLand += p.totalLand
@@ -51,16 +48,10 @@ export function useBoundaryAggregates(
           yrCount++
         }
         catCounts[p.category] = (catCounts[p.category] || 0) + 1
-
-        if (p.histValues && p.histValues.length > 0) {
-          histCount++
-          for (let i = 0; i < p.histValues.length; i++) {
-            histSums[i] = (histSums[i] || 0) + p.histValues[i]
-          }
-        }
       }
-
-      const avgHistory = histCount > 0 ? histSums.map((s) => Math.round(s / histCount)) : null
+      const averages = assessmentAverages(props, (p) => p.histValues)
+      const avgHistory =
+        averages.length && averages.every((r) => r.average !== null) ? averages.flatMap((r) => r.average ?? []) : null
 
       result.set(bid, {
         boundaryId: bid,

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import JSZip from 'jszip'
+import { choose } from './styled-select'
 import { captureRuntimeErrors, executeTool, installWebMCPTestHost, toolNames } from './webmcp-helpers'
 
 test.use({ serviceWorkers: 'block' })
@@ -38,8 +39,7 @@ for (const width of [1440, 390]) {
       await expect(sheet).toHaveAttribute('aria-valuenow', '0')
       await sheet.press('End')
     }
-    await page.getByRole('combobox', { name: 'Filter by decade' }).click()
-    await page.getByRole('option', { name: /^2010s/ }).click()
+    await choose(page.getByRole('combobox', { name: 'Filter by decade' }), { label: /^2010s/ })
     await expect.poll(layers).toMatchObject({ layers: [{ filteredCount: 30 }] })
     await open.click()
     const dialog = page.getByRole('dialog', { name: 'Publication map', exact: true })

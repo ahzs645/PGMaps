@@ -1,9 +1,23 @@
 import type { CastorReportProgress } from '@/features/forestry-castor/outputs'
 import type { CastorProject, CastorResult } from '@/features/forestry-castor/types'
-import { castorChunks, yieldToPage } from './chunks'
+import { castorChunks } from './chunks'
 import type { CastorReportRequest, CastorReportResponse } from './protocol'
+import type { ExportBrand, UploadedLogo } from '@/branding/model'
+import type { RasterFormatId } from '@/lib/geotiff/tiffFormats'
 
 const PROGRESS_INTERVAL_MS = 200
+
+/** Lets the page paint and handle input between chunks; unlike setTimeout it is not clamped to 4 ms. */
+function yieldToPage(): Promise<void> {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel()
+    channel.port1.onmessage = () => {
+      channel.port1.close()
+      resolve()
+    }
+    channel.port2.postMessage(null)
+  })
+}
 const cancelled = () => new DOMException('The report export was cancelled.', 'AbortError')
 
 /**
@@ -16,6 +30,7 @@ export async function sendCastorReportRequest(
   result: CastorResult,
   post: (request: CastorReportRequest, transfer: Transferable[]) => void,
   stopped: () => boolean = () => false,
+  build: { brand?: ExportBrand; logo?: UploadedLogo | null; rasterFormat?: RasterFormatId } = {},
 ): Promise<boolean> {
   for (const [target, value] of [
     ['project', project],
@@ -27,7 +42,7 @@ export async function sendCastorReportRequest(
       await yieldToPage()
     }
   if (stopped()) return false
-  post({ type: 'build' }, [])
+  post({ type: 'build', ...build }, [])
   return true
 }
 
@@ -39,7 +54,14 @@ export async function sendCastorReportRequest(
 export function buildCastorReportInWorker(
   project: CastorProject,
   result: CastorResult,
-  options: { onProgress?: (progress: CastorReportProgress) => void; signal?: AbortSignal } = {},
+  options: {
+    onProgress?: (progress: CastorReportProgress) => void
+    signal?: AbortSignal
+    /** The export brand `report.html` is dressed in. */
+    brand?: { brand?: ExportBrand; logo?: UploadedLogo | null }
+    /** The GeoTIFF format of the bundle's rasters. */
+    rasterFormat?: RasterFormatId
+  } = {},
 ): Promise<Blob> {
   const { signal, onProgress } = options
   return new Promise<Blob>((resolve, reject) => {
@@ -91,6 +113,7 @@ export function buildCastorReportInWorker(
       result,
       (request, transfer) => worker.postMessage(request, transfer),
       () => settled,
+      { ...options.brand, rasterFormat: options.rasterFormat },
     )
       .then(() => undefined)
       .catch((cause: unknown) => {

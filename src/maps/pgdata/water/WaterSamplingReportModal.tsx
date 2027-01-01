@@ -1,10 +1,13 @@
+import { waterSampleDetails } from './records'
 import { Badge } from '@/components/ui/badge'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { RecordDialog } from '@/components/ui/record-dialog'
+import { RecordDialog, RecordEntry } from '@/components/ui/record-dialog'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { formatDate } from '../shared'
-import { firstDate, firstString, formatUnknown, getNoticeDetailsUrl, parseSampleLocation } from './utils'
+import { firstDate, firstString, getNoticeDetailsUrl, noticeSourceNames } from './utils'
 import { EmptyWaterDetail, WaterNoticeCard } from './WaterDetails'
 import type { WaterSampleRow } from './types'
 import type { WaterState } from './useWaterData'
@@ -20,12 +23,8 @@ export function WaterSamplingReportModal({ water, onClose }: { water: WaterState
     (sum, notice) => sum + Math.max(1, notice.sourceCount),
     0,
   )
-  const healthSpaceNoticeCount = water.selectedFacilityNotices.filter(
-    (notice) => notice.primarySource === 'HealthSpace',
-  ).length
-  const waterTodayNoticeCount = water.selectedFacilityNotices.filter(
-    (notice) => notice.primarySource === 'WaterToday',
-  ).length
+  const listedBy = (name: string) =>
+    water.selectedFacilityNotices.filter((notice) => noticeSourceNames(notice.source).includes(name)).length
   const earliestNoticeDate = water.selectedFacilityNotices.reduce<Date | null>((earliest, notice) => {
     if (!notice.date) return earliest
     return !earliest || notice.date < earliest ? notice.date : earliest
@@ -41,8 +40,9 @@ export function WaterSamplingReportModal({ water, onClose }: { water: WaterState
       ? [
           { label: 'Active notices', value: formatNumber(water.selectedFacilityNotices.length) },
           { label: 'Source records', value: formatNumber(sourceRecordCount) },
-          { label: 'HealthSpace', value: formatNumber(healthSpaceNoticeCount) },
-          { label: 'WaterToday', value: formatNumber(waterTodayNoticeCount) },
+          { label: 'HealthSpace', value: formatNumber(listedBy('HealthSpace')) },
+          { label: 'WaterToday', value: formatNumber(listedBy('WaterToday')) },
+          { label: 'Interior Health', value: formatNumber(listedBy('Interior Health')) },
           { label: 'Earliest', value: formatDate(earliestNoticeDate?.toISOString()), compact: true },
         ]
       : water.layerMode === 'samples'
@@ -75,7 +75,7 @@ export function WaterSamplingReportModal({ water, onClose }: { water: WaterState
       closeLabel="Close sampling report"
       source={
         facility.primarySource ||
-        (facility.noticeOnly ? 'WaterToday / HealthSpace combined notices' : 'Northern Health Authority HealthSpace')
+        (facility.noticeOnly ? 'Combined drinking water notices' : 'Northern Health Authority HealthSpace')
       }
       sourceHref={detailsUrl || undefined}
       onClose={onClose}
@@ -174,35 +174,25 @@ function FacilityHistorySection({ water }: { water: WaterState }) {
   return (
     <section>
       <SectionHeading title="Facility history" count={water.selectedFacilityInspections.length} />
-      <div className="space-y-3">
+      <div className="space-y-2">
         {water.selectedFacilityInspections.length === 0 ? (
           <EmptyWaterDetail label="No inspection history included in the copied facility record." />
         ) : (
           water.selectedFacilityInspections.map((inspection, index) => (
-            <div
+            <RecordEntry
               key={`${facility.id}-modal-inspection-${index}`}
-              className="rounded-lg border border-border bg-background p-3 text-sm"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="font-medium text-foreground">
-                  {firstString(
-                    inspection,
-                    ['document_type', 'type', 'inspectionType', 'description'],
-                    `History ${index + 1}`,
-                  )}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {formatDate(firstDate(inspection, ['date', 'inspectionDate', 'inspection_date'])?.toISOString())}
-                </div>
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {firstString(
-                  inspection,
-                  ['hazard_rating', 'result', 'status', 'summary', 'comments'],
-                  'No summary listed',
-                )}
-              </div>
-            </div>
+              title={firstString(
+                inspection,
+                ['document_type', 'type', 'inspectionType', 'description'],
+                `History ${index + 1}`,
+              )}
+              aside={formatDate(firstDate(inspection, ['date', 'inspectionDate', 'inspection_date'])?.toISOString())}
+              meta={firstString(
+                inspection,
+                ['hazard_rating', 'result', 'status', 'summary', 'comments'],
+                'No summary listed',
+              )}
+            />
           ))
         )}
       </div>
@@ -210,65 +200,46 @@ function FacilityHistorySection({ water }: { water: WaterState }) {
   )
 }
 
+const SAMPLE_COLUMNS = ['Date', 'Type', 'Parameter', 'Result', 'Location / results']
+
 function WaterSamplingGrid({ samples }: { samples: WaterSampleRow[] }) {
   if (samples.length === 0) {
     return <EmptyWaterDetail label="No sample rows for this facility." />
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-background shadow-sm">
-      <div className="max-h-[58vh] overflow-auto">
-        <table className="min-w-full border-separate border-spacing-0 text-left text-xs">
-          <thead className="sticky top-0 z-10 bg-muted/90 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
-            <tr>
-              <th className="border-b border-border px-3 py-2 font-semibold">Date</th>
-              <th className="border-b border-border px-3 py-2 font-semibold">Type</th>
-              <th className="border-b border-border px-3 py-2 font-semibold">Parameter</th>
-              <th className="border-b border-border px-3 py-2 font-semibold">Result</th>
-              <th className="border-b border-border px-3 py-2 font-semibold">Location / results</th>
-            </tr>
-          </thead>
-          <tbody>
-            {samples.map((sample, index) => (
-              <WaterSamplingGridRow key={`${sample.id}-${index}`} sample={sample} />
+    <TableFrame maxHeight="max-h-[58vh]" className="bg-background shadow-sm" label="Sample rows">
+      <EngineeringTable variant="text" className="w-auto min-w-full [&_td]:px-3 [&_td]:py-2">
+        <thead className="uppercase tracking-wide text-muted-foreground">
+          <tr>
+            {SAMPLE_COLUMNS.map((label) => (
+              <ColumnHeader key={label} label={label} className="px-3 py-2 font-semibold" />
             ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+          </tr>
+        </thead>
+        <tbody>
+          {samples.map((sample, index) => (
+            <WaterSamplingGridRow key={`${sample.id}-${index}`} sample={sample} />
+          ))}
+        </tbody>
+      </EngineeringTable>
+    </TableFrame>
   )
 }
 
 function WaterSamplingGridRow({ sample }: { sample: WaterSampleRow }) {
-  const isBacteriological = sample.kind === 'bacteriological'
-  const result = sample.result || formatUnknown(sample.source.value)
-  const parsedLocation = isBacteriological ? parseSampleLocation(sample.source.location) : null
-  const details = isBacteriological
-    ? [
-        parsedLocation
-          ? ['Sample point', parsedLocation.samplePoint]
-          : ['Location', formatUnknown(sample.source.location)],
-        parsedLocation?.context ? ['Location context', parsedLocation.context] : null,
-        ['Total coliform', formatUnknown(sample.source.total_coliform)],
-        ['E. coli', formatUnknown(sample.source.e_coli)],
-      ].filter((entry): entry is [string, string] => Boolean(entry && entry[1] && entry[1] !== 'None listed'))
-    : []
-
+  const { result, details } = waterSampleDetails(sample)
   return (
-    <tr className="align-top odd:bg-muted/20">
-      <td className="border-b border-border/70 px-3 py-2 whitespace-nowrap text-muted-foreground">
-        {formatDate(sample.date?.toISOString())}
-      </td>
-      <td className="border-b border-border/70 px-3 py-2">
+    <tr className="align-top">
+      <td className="whitespace-nowrap text-muted-foreground">{formatDate(sample.date?.toISOString())}</td>
+      <td>
         <Badge tone={sample.kind === 'chemical' ? 'cyan' : 'info'} size="sm" pill className="capitalize">
           {sample.kind}
         </Badge>
       </td>
-      <td className="border-b border-border/70 px-3 py-2 font-medium text-foreground">
-        {sample.parameter || 'Unknown parameter'}
-      </td>
-      <td className="border-b border-border/70 px-3 py-2 font-mono text-foreground">{result}</td>
-      <td className="border-b border-border/70 px-3 py-2 text-muted-foreground">
+      <td className="font-medium text-foreground">{sample.parameter || 'Unknown parameter'}</td>
+      <td className="font-mono text-foreground">{result}</td>
+      <td className="text-muted-foreground">
         {details.length === 0 ? (
           <span className="text-muted-foreground/70">-</span>
         ) : (

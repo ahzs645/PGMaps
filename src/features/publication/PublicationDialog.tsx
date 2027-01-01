@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Upload, ZoomIn, ZoomOut } from 'lucide-react'
+import { Download, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { PicturePreview } from '@/components/ui/picture-preview'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { acceptsContext } from './designs'
 import { FORMATS, type ExportFormat } from './download'
@@ -12,31 +13,28 @@ import { PublicationSettings } from './PublicationSettings'
 import { useFigure } from './useFigure'
 import type { Draft } from './usePublicationMaps'
 
-function PreviewImage({ svg }: { svg: string }) {
-  const [zoom, setZoom] = useState(false)
-  const ref = useRef<HTMLImageElement>(null)
+function PreviewImage({ svg, resetKey }: { svg?: string; resetKey: string }) {
+  const [image, setImage] = useState<{ svg: string; url: string; blob: Blob }>()
   useEffect(() => {
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-    if (ref.current) ref.current.src = url
+    if (!svg) return
+    // Allocate large, raster-backed SVGs only after commit and release each replaced URL.
+    const blob = new Blob([svg], { type: 'image/svg+xml' })
+    const url = URL.createObjectURL(blob)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setImage({ svg, url, blob })
     return () => URL.revokeObjectURL(url)
   }, [svg])
-  return (
-    <>
-      <div className="overflow-auto rounded-md border bg-muted p-2 md:p-4">
-        <div className={zoom ? 'max-h-[55dvh] min-w-[1050px]' : ''}>
-          <img
-            ref={ref}
-            alt="Publication map preview"
-            className={zoom ? 'w-full' : 'mx-auto max-h-[40dvh] max-w-full bg-white shadow-sm md:max-h-[50dvh]'}
-          />
-        </div>
-      </div>
-      <Button variant="outline" size="sm" onClick={() => setZoom(!zoom)}>
-        {zoom ? <ZoomOut /> : <ZoomIn />}
-        {zoom ? 'Fit preview' : 'Enlarge preview'}
-      </Button>
-    </>
-  )
+  // Keep the viewer's zoom through a redraw, but never show the previous result while waiting.
+  return image ? (
+    <PicturePreview
+      title="Publication map"
+      src={image.url}
+      open={image.blob}
+      resetKey={resetKey}
+      className={image.svg === svg ? 'h-[42dvh] md:h-[55dvh]' : 'hidden'}
+      stageClassName="bg-muted"
+    />
+  ) : null
 }
 
 /** Load only the PGMaps settings. Native QGIS templates may contain expressions and external assets. */
@@ -193,6 +191,7 @@ export default function PublicationDialog({ sources, draft, setDraft, onClose }:
               Native QGIS layout edits stay in QGIS.
             </InlineAlert>
           )}
+          {!error && <PreviewImage svg={figure?.svg} resetKey={`${layerId}:${o.design}:${o.page}`} />}
           {error ? (
             !mobile && (
               <InlineAlert tone="error" title="Check map settings">
@@ -201,7 +200,6 @@ export default function PublicationDialog({ sources, draft, setDraft, onClose }:
             )
           ) : figure ? (
             <>
-              <PreviewImage svg={figure.svg} />
               <p role="status" className="text-xs leading-5 text-muted-foreground">
                 {figure.analysis.count.toLocaleString()} features · EPSG:{figure.analysis.epsg} ·{' '}
                 {+paper.width.toFixed(2)} × {+paper.height.toFixed(2)} mm

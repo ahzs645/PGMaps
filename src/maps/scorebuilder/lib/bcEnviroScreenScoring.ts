@@ -13,7 +13,9 @@ import type {
   ScoreMetricWeightMap,
   ScoreMethodSettings,
 } from '../types'
+import { buildEquationModel } from './equationModel'
 import type { RegionMetricRow } from './scoring'
+import { pointContributions } from './termContributions'
 import {
   BC_ENVIRO_SCREEN_DEFAULT_FORMULA,
   compileBcEnviroScreenFormula,
@@ -76,7 +78,7 @@ export function scoreRegionRowsWithBcEnviroScreen({
   const ranks = new Map(
     BC_ENVIRO_SCREEN_METRICS.map((metric) => [metric.key, oneBasedPercentileRanks(rows, metric.key)]),
   )
-  const totalIndicatorWeight = activeMetrics.reduce((sum, metric) => sum + (weights[metric.key] ?? 0), 0)
+  const model = buildEquationModel({ metrics: BC_ENVIRO_SCREEN_METRICS, weights, settings })
   const indicatorKeys = BC_ENVIRO_SCREEN_METRICS.map((metric) => bcEnviroScreenIndicatorKey(metric.key)).filter(
     (key): key is string => Boolean(key),
   )
@@ -94,7 +96,6 @@ export function scoreRegionRowsWithBcEnviroScreen({
 
   const drafts = rows.map((row) => {
     const normalizedMetrics = createMetricValueMap(0)
-    const contributions = createMetricValueMap(0)
     const missingIndicators: ScoreMetricKey[] = []
     const warnings = new Set<string>()
     activeMetrics.forEach((metric) => {
@@ -102,8 +103,6 @@ export function scoreRegionRowsWithBcEnviroScreen({
       if (percentile == null) missingIndicators.push(metric.key)
       else {
         normalizedMetrics[metric.key] = percentile
-        contributions[metric.key] =
-          totalIndicatorWeight > 0 ? ((weights[metric.key] ?? 0) / totalIndicatorWeight) * percentile : 0
       }
       const status = row.bcEnviroScreenSourceStatuses?.[metric.key]
       if (status && status !== 'independent-match') warnings.add(`${metric.shortLabel}: ${status}`)
@@ -134,7 +133,6 @@ export function scoreRegionRowsWithBcEnviroScreen({
     return {
       row,
       normalizedMetrics,
-      contributions,
       components,
       populationUnscaled,
       landscapeUnscaled,
@@ -172,7 +170,10 @@ export function scoreRegionRowsWithBcEnviroScreen({
     return {
       ...draft.row,
       normalizedMetrics: draft.normalizedMetrics as ScoreMetricValueMap,
-      contributions: draft.contributions as ScoreMetricValueMap,
+      contributions: {
+        ...createMetricValueMap(0),
+        ...pointContributions(model, (key) => ranks.get(key)?.get(draft.row.region.id), score / 100),
+      } as ScoreMetricValueMap,
       score,
       scoreColor: getScorePaletteOutputColor(score, paletteProfile, settings.visualOutput),
       rank: 0,

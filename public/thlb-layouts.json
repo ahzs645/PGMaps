@@ -1,0 +1,96 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "Inputs and assumptions in a tabbed ribbon, as in road design; each step's settings open beside the map and the results.",
+    "icon": "ribbon",
+    "preset": "map-results",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": ["run"],
+      "label": "THLB impact ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Inputs",
+      "groups": [
+        {
+          "label": "Inputs",
+          "editor": "inputs",
+          "editorTitle": "Step 1 · Inputs",
+          "sections": [
+            {
+              "label": "Analysis",
+              "primary": "run",
+              "items": ["run", "cancelRun"]
+            },
+            {
+              "label": "Example",
+              "items": ["example"]
+            }
+          ]
+        },
+        {
+          "label": "Assumptions",
+          "editor": "settings",
+          "editorTitle": "Step 2 · Assumptions",
+          "sections": [
+            {
+              "label": "Analysis",
+              "primary": "run",
+              "items": ["run", "cancelRun"]
+            },
+            {
+              "label": "Impact measure",
+              "items": ["measure"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Open now",
+              "items": ["projectInfo"]
+            },
+            {
+              "label": "Layout",
+              "items": ["presets"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "Add areas and THLB data, set the assumptions and run, step by step in the sidebar beside the map and the results.",
+    "icon": "panels",
+    "preset": "map-results",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "headerTools": ["controls", "presets", "run", "interfaceSwitch", "fullscreen"]
+  }
+]

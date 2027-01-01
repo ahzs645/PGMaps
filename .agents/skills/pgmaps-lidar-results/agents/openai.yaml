@@ -1,0 +1,4 @@
+interface:
+  display_name: "PGMaps LiDAR Results"
+  short_description: "Compile offline maps and verify analysis outputs"
+  default_prompt: "Use $pgmaps-lidar-results to compile and verify the available LiDAR maps from saved results."

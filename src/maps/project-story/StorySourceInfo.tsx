@@ -1,19 +1,23 @@
+import { useStoryLanguage } from '@pgmaps/geo-toolkit/stories/StoryLanguageProvider'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Info } from 'lucide-react'
+import { ToolbarInfoButton } from '@/components/ui/toolbar-info-button'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
+import { packageLinkHref } from '@/lib/dataUrl'
 import { downloadProjectPackage, type ProjectPackage } from '@/lib/projectPackages'
 import type { storyPublicationSources } from './storyPublication'
 
 interface Props {
   project: ProjectPackage
+  source: ProjectPackage
   publication: ReturnType<typeof storyPublicationSources>
 }
 
 /** Use the same slot beside search as other maps' dataset information. */
-export function StorySourceInfo({ project, publication }: Props) {
+export function StorySourceInfo({ project, source, publication }: Props) {
+  const fr = useStoryLanguage().locale.startsWith('fr')
   const [open, setOpen] = useState(false)
   const { open: openPublication, dialog } = usePublicationMaps(publication.sources)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
@@ -37,17 +41,13 @@ export function StorySourceInfo({ project, publication }: Props) {
       open={open}
       onOpenChange={setOpen}
       size="md"
-      title="Sources and interpretation"
+      title={fr ? 'Sources et interprétation' : 'Sources and interpretation'}
       subtitle={project.title}
       trigger={
-        <button
-          type="button"
-          aria-label="Sources and downloads"
-          title="Sources and downloads"
-          className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-md border border-white/70 bg-white/90 text-sm font-medium text-zinc-950 shadow-lg backdrop-blur transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:border-zinc-700/70 dark:bg-zinc-950/90 dark:text-zinc-50 dark:shadow-black/50 dark:hover:bg-zinc-900 md:h-10 md:w-10 md:border-transparent md:bg-transparent md:text-muted-foreground md:shadow-none md:backdrop-blur-none md:hover:bg-accent md:hover:text-accent-foreground"
-        >
-          <Info className="h-5 w-5" aria-hidden="true" />
-        </button>
+        <ToolbarInfoButton
+          aria-label={fr ? 'Sources et téléchargements' : 'Sources and downloads'}
+          title={fr ? 'Sources et téléchargements' : 'Sources and downloads'}
+        />
       }
       contentProps={{
         onKeyDown: (event) => {
@@ -61,8 +61,8 @@ export function StorySourceInfo({ project, publication }: Props) {
       }}
       footer={
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={() => downloadProjectPackage(project)}>
-            Download story JSON
+          <Button variant="outline" onClick={() => downloadProjectPackage(source)}>
+            {fr ? 'Télécharger le récit (JSON)' : 'Download story JSON'}
           </Button>
           {publication.sources.length > 0 && (
             <Button
@@ -71,7 +71,7 @@ export function StorySourceInfo({ project, publication }: Props) {
                 openPublication()
               }}
             >
-              Publication map
+              {fr ? 'Carte pour publication' : 'Publication map'}
             </Button>
           )}
         </div>
@@ -82,8 +82,9 @@ export function StorySourceInfo({ project, publication }: Props) {
           <div className="space-y-1 text-sm">
             {publication.sources.length > 0 && (
               <p>
-                Print visible GeoJSON layers at their full extent or open them in QGIS. Story filters apply. The basemap
-                and tile layers are excluded.
+                {fr
+                  ? 'Imprimez les couches GeoJSON visibles dans toute leur étendue ou ouvrez-les dans QGIS. Les filtres du récit s’appliquent. Le fond de carte et les couches de tuiles sont exclus.'
+                  : 'Print visible GeoJSON layers at their full extent or open them in QGIS. Story filters apply. The basemap and tile layers are excluded.'}
               </p>
             )}
             {publication.issues.map((issue, i) => (
@@ -104,7 +105,7 @@ export function StorySourceInfo({ project, publication }: Props) {
             ?.filter((link) => /^(https?:\/\/|\/(?!\/))/.test(link.href))
             .map((link) => (
               <li key={link.href}>
-                <a className="text-primary underline underline-offset-4" href={link.href}>
+                <a className="text-primary underline underline-offset-4" href={packageLinkHref(link.href)}>
                   {link.label}
                 </a>
               </li>

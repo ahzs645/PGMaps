@@ -1,0 +1,20 @@
+{
+  "id": "district-of-port-hardy",
+  "name": "District of Port Hardy",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://porthardy.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Homepage text; it closes with the word “Gilakas’la”.",
+  "statement": "Port Hardy is located on the traditional territory of the Kwakiutl First Nation. We honour the Kwakiutl people’s enduring relationship with the lands and waters of their territory and recognize their past, present and future generations.",
+  "statementKind": "exact_excerpt",
+  "acknowledges": ["Kwakiutl First Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.72457,
+      "longitude": -127.49764,
+      "acknowledges": ["Kwakiutl First Nation"]
+    }
+  ]
+}

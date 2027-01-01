@@ -33,10 +33,10 @@ describe('project collections', () => {
     const expected = packages.filter(
       (p) =>
         p.slug.startsWith('bc-climate-') ||
-        ['northern-health-climate-resilience', 'echoscreen-climate-health'].includes(p.slug),
+        ['northern-health-climate-resilience', 'echoscreen-climate-health', 'climate-vulnerability'].includes(p.slug),
     )
     expect([...climate.projectSlugs].sort()).toEqual(expected.map((p) => p.slug).sort())
-    expect(climate.projectSlugs).toHaveLength(20)
+    expect(climate.projectSlugs).toHaveLength(21)
     expect(climate.projectSlugs[0]).toBe('northern-health-climate-resilience')
   })
 
@@ -51,7 +51,7 @@ describe('project collections', () => {
 
   it('counts only loaded and matching packages, hides empty folders', () => {
     const match = packages.filter((p) => p.slug === 'bc-climate-wettest-day')
-    expect(summarizeCollections(packages, match)).toMatchObject([{ count: 1, total: 20 }])
+    expect(summarizeCollections(packages, match)).toMatchObject([{ count: 1, total: 21 }])
     expect(summarizeCollections([], [])).toEqual([])
     expect(summarizeCollections(packages, [])).toEqual([])
     expect(collectionMembers(getProjectCollection('bc-climate-health')!, match)).toEqual(match)

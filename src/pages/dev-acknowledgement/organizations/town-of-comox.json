@@ -4,20 +4,17 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.comox.ca/",
+  "retrieved": "2026-12-22",
   "note": "K’ómoks First Nation.",
-  "statement": "The Town of Comox respectfully acknowledges that we gather and work on the unceded traditional territory of the K’ómoks First Nation",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "K’ómoks"
-  ],
+  "statement": "The Town of Comox respectfully acknowledges that we gather and work on the unceded traditional territory of the K’ómoks First Nation, the traditional keepers of this land.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["K’ómoks First Nation"],
   "campuses": [
     {
       "name": "Town Hall",
-      "latitude": 49.6733,
-      "longitude": -124.9279,
-      "acknowledges": [
-        "K’ómoks"
-      ]
+      "latitude": 49.6727,
+      "longitude": -124.9277,
+      "acknowledges": ["K’ómoks First Nation"]
     }
   ]
 }

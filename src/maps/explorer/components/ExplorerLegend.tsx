@@ -56,7 +56,7 @@ export function ExplorerLegend({
         }
         className={
           allowDetailToggle
-            ? '-m-2 rounded-md p-2 cursor-pointer touch-manipulation hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            ? '-m-1 rounded-md p-1 cursor-pointer touch-manipulation hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
             : undefined
         }
       >

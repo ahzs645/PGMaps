@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "slug": "vital-connections-flood",
+  "title": "November 2021 flood · mapped extent and infrastructure",
+  "kind": "map-story",
+  "theme": "cyan",
+  "owner": "PGMaps independent preview",
+  "updated": "December 4, 2026",
+  "region": "Merritt, Princeton and Sumas Prairie",
+  "status": "Public-data preview",
+  "summary": "Compare historical flood-footprint estimates with separately sourced infrastructure context.",
+  "sourceNote": "The flood service is a public assessment layer, not the exact PICS flood geometry. The Merritt road layer comes from the 2018 federal package; the permit snapshot is separately dated. Neither represents the full event-date network. No closure or outage is inferred from overlap.",
+  "details": [
+    "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+  ],
+  "links": [
+    {
+      "label": "PICS report · PDF page 25",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=25"
+    },
+    {
+      "label": "PICS report · PDF page 26",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=26"
+    },
+    {
+      "label": "B.C. source flood layer",
+      "href": "https://services1.arcgis.com/xeMpV7tU1t4KD3Ei/ArcGIS/rest/services/CSM_2021_Flood_Extent_Boundary/FeatureServer/0"
+    },
+    {
+      "label": "BCER pipeline permits",
+      "href": "https://open.canada.ca/data/en/dataset/ecf567ea-4901-4f51-a5b0-35959ca96c47"
+    },
+    {
+      "label": "Statistics Canada · National Road Network",
+      "href": "https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f"
+    },
+    {
+      "label": "Open Government Licence – Canada",
+      "href": "https://open.canada.ca/en/open-government-licence-canada"
+    },
+    {
+      "label": "Open Government Licence – British Columbia (provincial open data)",
+      "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Published assessment areas",
+      "value": "3"
+    }
+  ],
+  "layers": [
+    {
+      "id": "flood",
+      "label": "2021 flood-extent estimates",
+      "type": "boundary",
+      "checked": true
+    },
+    {
+      "id": "roads",
+      "label": "2018 federal road lines",
+      "type": "line",
+      "checked": true
+    },
+    {
+      "id": "pipeline",
+      "label": "Public pipeline permit centrelines",
+      "type": "line",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "2021 flood-extent estimates",
+      "color": "#157eb3"
+    },
+    {
+      "label": "2018 federal road lines",
+      "color": "#1b8269"
+    },
+    {
+      "label": "Public pipeline permit centrelines",
+      "color": "#b35716"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Merritt and the Coldwater River",
+      "kicker": "01 · Report reconstruction",
+      "title": "Merritt and the Coldwater River",
+      "text": "Compare the historical flood estimate, an earlier road snapshot, and separately mapped permit centrelines. Overlap does not prove an outage.",
+      "focus": "Merritt, Princeton and Sumas Prairie",
+      "visibleLayerIds": [
+        "flood",
+        "roads",
+        "pipeline"
+      ],
+      "camera": {
+        "center": [
+          -120.793,
+          50.108
+        ],
+        "zoom": 11
+      }
+    },
+    {
+      "label": "Princeton",
+      "kicker": "02 · Report reconstruction",
+      "title": "Princeton",
+      "text": "This scene shows the historical flood estimate only; supporting infrastructure has not been assembled here.",
+      "focus": "Merritt, Princeton and Sumas Prairie",
+      "visibleLayerIds": [
+        "flood"
+      ],
+      "camera": {
+        "center": [
+          -120.51,
+          49.46
+        ],
+        "zoom": 11
+      }
+    },
+    {
+      "label": "Sumas Prairie",
+      "kicker": "03 · Report reconstruction",
+      "title": "Sumas Prairie",
+      "text": "This boundary is an estimate compiled from multiple lines of evidence, not a flood-depth model.",
+      "focus": "Merritt, Princeton and Sumas Prairie",
+      "visibleLayerIds": [
+        "flood"
+      ],
+      "camera": {
+        "center": [
+          -122.176,
+          49.069
+        ],
+        "zoom": 11
+      }
+    }
+  ],
+  "files": [
+    {
+      "label": "2021 flood-extent estimates",
+      "detail": "B.C. flood contamination assessment; source-hosted SNC Lavalin layer"
+    },
+    {
+      "label": "2018 federal road lines",
+      "detail": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+    },
+    {
+      "label": "Public pipeline permit centrelines",
+      "detail": "BC Energy Regulator / B.C. Geographic Warehouse"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "map": {
+      "center": [
+        -120.793,
+        50.108
+      ],
+      "zoom": 11,
+      "minZoom": 3,
+      "maxZoom": 14,
+      "basemap": "light"
+    },
+    "accent": "#087789",
+    "options": {
+      "layout": "slides",
+      "chapterNavigation": true,
+      "mapControls": "auto"
+    },
+    "layers": [
+      {
+        "id": "flood",
+        "data": "https://services1.arcgis.com/xeMpV7tU1t4KD3Ei/ArcGIS/rest/services/CSM_2021_Flood_Extent_Boundary/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID%2CName&outSR=4326&f=geojson",
+        "idProperty": "OBJECTID",
+        "labelProperty": "Name",
+        "fillColor": "#157eb3",
+        "fillOpacity": 0.35,
+        "lineColor": "#157eb3",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "B.C. flood contamination assessment; source-hosted SNC Lavalin layer"
+      },
+      {
+        "id": "roads",
+        "data": "/data/projects/vital-connections-roads.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#1b8269",
+        "fillOpacity": 0,
+        "lineColor": "#1b8269",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+      },
+      {
+        "id": "pipeline",
+        "data": "/data/projects/vital-connections-pipeline.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#b35716",
+        "fillOpacity": 0,
+        "lineColor": "#b35716",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "BC Energy Regulator / B.C. Geographic Warehouse"
+      }
+    ],
+    "places": []
+  }
+}

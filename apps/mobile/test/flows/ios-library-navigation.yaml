@@ -1,0 +1,68 @@
+# Use a development simulator with a favourite and at least one download. Leaves both intact.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- tapOn:
+    id: map-tab-saved
+- assertVisible: Favourites
+- waitForAnimationToEnd
+- takeScreenshot: saved
+- tapOn:
+    id: favourite-0
+- assertVisible:
+    id: open-favourite
+- assertVisible: Share web link
+- waitForAnimationToEnd
+- takeScreenshot: favourite
+- tapOn:
+    id: BackButton
+- assertVisible: Favourites
+- tapOn:
+    id: manage-downloads
+- assertVisible: Storage on this device
+- waitForAnimationToEnd
+- takeScreenshot: manager
+- scrollUntilVisible:
+    element:
+      id: download-0
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    id: download-0
+- assertVisible:
+    id: live-download
+- waitForAnimationToEnd
+- takeScreenshot: detail
+- swipe:
+    start: 1%,38%
+    end: 17%,38%
+    duration: 850
+- waitForAnimationToEnd
+- assertVisible:
+    id: live-download
+- takeScreenshot: cancelled
+- swipe:
+    start: 1%,38%
+    end: 87%,38%
+    duration: 850
+- waitForAnimationToEnd
+- assertVisible: Storage on this device
+- takeScreenshot: backToDownloads
+- swipe:
+    start: 1%,38%
+    end: 87%,38%
+    duration: 850
+- waitForAnimationToEnd
+- assertVisible: Favourites
+- tapOn:
+    id: map-tab-maps
+- assertVisible: Search maps
+- tapOn: Map options
+- tapOn: Manage downloads
+- assertVisible: Storage on this device
+- tapOn:
+    id: BackButton
+- assertVisible: Search maps
+- tapOn:
+    id: map-tab-explore
+- assertVisible: Search this map

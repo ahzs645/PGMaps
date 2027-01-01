@@ -1,4 +1,4 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
@@ -6,7 +6,13 @@ import { Badge } from '@/components/ui/badge'
 import { NECHAKO_PORTAL } from '@/lib/nechakoPortal'
 import type { InventoryPanel } from './data/portalInventory'
 import type { PortalAdministrationView } from './PortalAdministration'
-import { PORTAL_CAPABILITIES, PORTAL_SUPPORT_LABELS, type PortalCapabilitySupport } from './data/portalCapabilities'
+import {
+  PORTAL_CAPABILITIES,
+  PORTAL_MAP_PANE_LABELS,
+  PORTAL_SUPPORT_LABELS,
+  type PortalCapabilitySupport,
+  type PortalMapPane,
+} from './data/portalCapabilities'
 
 export function PortalOptions({
   onOpen,
@@ -14,7 +20,7 @@ export function PortalOptions({
   onAdministration,
 }: {
   onOpen: (panel: InventoryPanel) => void
-  onMapPane?: (pane: 'tools' | 'layers') => void
+  onMapPane?: (pane: PortalMapPane) => void
   onAdministration?: (view: PortalAdministrationView) => void
 }) {
   const [query, setQuery] = useState('')
@@ -49,7 +55,7 @@ export function PortalOptions({
           placeholder="Search tools, source menus or workflows"
           className="min-w-0 flex-1"
         />
-        <NativeSelect
+        <StyledSelect
           aria-label="Option category"
           value={group}
           onChange={(event) => setGroup(event.target.value)}
@@ -58,8 +64,8 @@ export function PortalOptions({
           {groups.map((value) => (
             <option key={value}>{value}</option>
           ))}
-        </NativeSelect>
-        <NativeSelect
+        </StyledSelect>
+        <StyledSelect
           aria-label="Option availability"
           value={support}
           onChange={(event) => setSupport(event.target.value as typeof support)}
@@ -71,7 +77,7 @@ export function PortalOptions({
               {label}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </div>
       <p className="text-sm" aria-live="polite">
         {options.length} of {PORTAL_CAPABILITIES.length} options
@@ -112,7 +118,7 @@ export function PortalOptions({
             {item.mapPane &&
               (onMapPane ? (
                 <Button variant="outline" onClick={() => onMapPane(item.mapPane!)}>
-                  Open {item.mapPane === 'tools' ? 'Map Tools' : 'map layers'}
+                  Open {PORTAL_MAP_PANE_LABELS[item.mapPane]}
                 </Button>
               ) : (
                 <Button asChild variant="outline">

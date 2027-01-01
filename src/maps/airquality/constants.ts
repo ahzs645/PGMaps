@@ -27,3 +27,37 @@ export const BOUNDARY_COUNT_COLOR_RAMP = ['#e0f2fe', '#7dd3fc', '#0ea5e9', '#036
 export function getBoundaryColorRamp(metric: string): readonly [string, string, string, string] {
   return metric === 'correctedPm25' || metric === 'rawPm25' ? BOUNDARY_PM25_COLOR_RAMP : BOUNDARY_COUNT_COLOR_RAMP
 }
+
+/** Native and web both normalize total sensors to the busiest visible region. */
+export function boundaryFill(
+  metric: string,
+  max: number,
+): [
+  'interpolate',
+  ['linear'],
+  ['to-number', ['get', string], number],
+  number,
+  string,
+  number,
+  string,
+  number,
+  string,
+  number,
+  string,
+] {
+  const top = max > 0 ? max : 1
+  const colors = getBoundaryColorRamp(metric)
+  return [
+    'interpolate',
+    ['linear'],
+    ['to-number', ['get', 'colorValue'], 0],
+    0,
+    colors[0],
+    top * 0.25,
+    colors[1],
+    top * 0.6,
+    colors[2],
+    top,
+    colors[3],
+  ]
+}

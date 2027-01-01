@@ -5,7 +5,11 @@ import pointOnFeature from '@turf/point-on-feature'
 import type { Feature, FeatureCollection, Geometry, Point, Polygon } from 'geojson'
 import type { CastorPixel, CastorProject, CastorResult, CastorSnapshot } from './types'
 import { encodeCastorGeoTiff } from './geotiff'
+import { formatFor, recommendedFormat, type RasterFormatId } from '@/lib/geotiff/tiffFormats'
+import { loadTiffCodecs } from '@/lib/geotiffCodecs'
 import { serializeCastorSession } from './persistence'
+import { escapeHtml } from '@/lib/escapeHtml'
+import { csvPlain } from '@/lib/csv'
 
 export type CastorReport =
   | 'harvest'
@@ -68,20 +72,13 @@ const emptyColumns: Record<CastorReport, string[]> = {
     'probabilityTarget',
   ],
 }
-/** Text cells are escaped for both CSV syntax and spreadsheet formula interpretation. */
-export function castorCsvCell(value: unknown): string {
-  if (value === undefined || value === null) return ''
-  const raw = typeof value === 'object' ? JSON.stringify(value) : String(value)
-  const safe = typeof value === 'string' && /^[=+@\-\t\r]/.test(raw) ? `'${raw}` : raw
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
-}
 export function castorReportCsv(result: CastorResult, report: CastorReport): string {
   const rows = result[reportKeys[report]] as unknown as Array<Record<string, unknown>>
   const columns = rows.length ? [...new Set(rows.flatMap((row) => Object.keys(row)))] : emptyColumns[report]
   return (
     [
-      columns.map(castorCsvCell).join(','),
-      ...rows.map((row) => columns.map((column) => castorCsvCell(row[column])).join(',')),
+      columns.map(csvPlain).join(','),
+      ...rows.map((row) => columns.map((column) => csvPlain(row[column])).join(',')),
     ].join('\r\n') + '\r\n'
   )
 }
@@ -123,7 +120,6 @@ export function castorToLonLat(project: CastorProject): ((coordinate: [number, n
   if (!crs) return null
   // Supported BC/UTM codes use the shared definitions; anything else is passed to proj4 as written.
   const definition = projectedCrsDefinition(epsgCode(crs) ?? 0) ?? crs
-  let converter: proj4.Converter
   try {
     const projection = new proj4.Proj(definition) as unknown as { units?: string; to_meter?: number; projName?: string }
     if (
@@ -133,18 +129,18 @@ export function castorToLonLat(project: CastorProject): ((coordinate: [number, n
       (projection.to_meter !== undefined && Math.abs(projection.to_meter - 1) > 1e-12)
     )
       throw new Error('Inventory x/y and grid cell sizes require a projected CRS in metres.')
-    converter = proj4(definition, 'EPSG:4326')
+    const converter = proj4(definition, 'EPSG:4326')
+    return (coordinate: [number, number]) => {
+      const result = converter.forward(coordinate) as [number, number]
+      if (!result.every(Number.isFinite) || Math.abs(result[0]) > 180 || Math.abs(result[1]) > 90)
+        throw new Error('Projected inventory coordinates cannot be converted to valid longitude/latitude.')
+      return result
+    }
   } catch (cause) {
     if (cause instanceof Error && cause.message.includes('projected CRS in metres')) throw cause
     throw new Error(
       `The browser has no coordinate definition for ${crs}. Supply a supported projected CRS or WGS84 GeoJSON geometry.`,
     )
-  }
-  return (coordinate) => {
-    const result = converter.forward(coordinate) as [number, number]
-    if (!result.every(Number.isFinite) || Math.abs(result[0]) > 180 || Math.abs(result[1]) > 90)
-      throw new Error('Projected inventory coordinates cannot be converted to valid longitude/latitude.')
-    return result
   }
 }
 function pixelGeometry(
@@ -245,6 +241,8 @@ export async function castorGeoTiff(
   result: CastorResult,
   period: number,
   metric: CastorMetric,
+  /** The GeoTIFF format chosen (`tiffFormats.ts`, measured values); the recommended one when left out. */
+  rasterFormat: RasterFormatId = recommendedFormat('values'),
 ): Promise<Blob> {
   if (!project.grid) throw new Error('GeoTIFF export requires a regular grid with an explicit CRS and cell placement.')
   castorToLonLat(project)
@@ -255,6 +253,7 @@ export async function castorGeoTiff(
       throw new Error(`Pixel ${pixel.id} has no grid index; it cannot be placed in a raster.`)
     gridValues[pixel.gridIndex] = values[index]
   })
+  const format = formatFor('values', rasterFormat)
   const buffer = encodeCastorGeoTiff(
     project.grid,
     gridValues,
@@ -266,16 +265,12 @@ export async function castorGeoTiff(
       units: CASTOR_METRICS[metric].units,
       noData: -9999,
     }),
+    format,
+    await loadTiffCodecs(format),
   )
-  return new Blob([buffer], { type: 'image/tiff' })
+  return new Blob([buffer as BlobPart], { type: 'image/tiff' })
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>"']/g,
-    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
-  )
-}
 export function castorHtmlReport(project: CastorProject, result: CastorResult): string {
   const summary = Object.entries(result.summary)
     .map(
@@ -313,8 +308,16 @@ export async function castorReportBundle(
   project: CastorProject,
   result: CastorResult,
   onProgress?: (progress: CastorReportProgress) => void,
+  options: CastorReportOptions = {},
 ): Promise<Blob> {
-  return new Blob([await castorReportBundleBytes(project, result, onProgress)], { type: 'application/zip' })
+  return new Blob([await castorReportBundleBytes(project, result, onProgress, options)], { type: 'application/zip' })
+}
+
+export interface CastorReportOptions {
+  /** Dresses `report.html` before it is archived (the export brand: `brandedHtml`). */
+  decorateHtml?: (html: string) => string
+  /** The format of the GeoTIFFs in `rasters/`; the recommended one when left out. */
+  rasterFormat?: RasterFormatId
 }
 
 /** The archive bytes; a worker transfers this buffer instead of copying a Blob's contents. */
@@ -322,6 +325,7 @@ export async function castorReportBundleBytes(
   project: CastorProject,
   result: CastorResult,
   onProgress?: (progress: CastorReportProgress) => void,
+  options: CastorReportOptions = {},
 ): Promise<ArrayBuffer> {
   const metrics = Object.keys(CASTOR_METRICS) as CastorMetric[]
   const steps = 5 + metrics.length
@@ -335,7 +339,7 @@ export async function castorReportBundleBytes(
   prepared('Writing full result…')
   zip.file('result.json', JSON.stringify(result))
   prepared('Writing HTML report…')
-  zip.file('report.html', castorHtmlReport(project, result))
+  zip.file('report.html', (options.decorateHtml ?? ((html: string) => html))(castorHtmlReport(project, result)))
   prepared('Writing CSV reports…')
   for (const key of Object.keys(reportKeys) as CastorReport[])
     zip.file(`reports/${key}.csv`, castorReportCsv(result, key))
@@ -353,7 +357,7 @@ export async function castorReportBundleBytes(
     if (project.grid)
       zip.file(
         `rasters/final-${metric}.tif`,
-        await (await castorGeoTiff(project, result, last.period, metric)).arrayBuffer(),
+        await (await castorGeoTiff(project, result, last.period, metric, options.rasterFormat)).arrayBuffer(),
       )
   }
   if (!project.grid)

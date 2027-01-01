@@ -1,0 +1,408 @@
+{
+  "checked": "2026-12-20",
+  "source": "https://images.a11s.one/search (trimmed: geometry reduced to the bbox, UTM outline, LAS schema and checksums removed)",
+  "elevation": [
+    {
+      "id": "093-093g-2024-dem-bc_093g097_4_1_1_xli1m_utm10_20240713_20240713",
+      "bbox": [-122.7, 53.95, -122.675, 53.9625],
+      "type": "Feature",
+      "assets": {
+        "dem": {
+          "href": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/dem/bc_093g097_4_1_1_xli1m_utm10_20240713_20240713.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": ["data"],
+          "file:size": 4625028,
+          "raster:bands": [
+            {
+              "statistics": {
+                "valid_percent": 89.33
+              }
+            }
+          ]
+        },
+        "dsm": {
+          "href": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/dsm/bc_093g097_4_1_1_xli1m_utm10_20240713_20240713_dsm.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": ["data"],
+          "title": "Digital surface model"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.7, 53.95],
+            [-122.675, 53.95],
+            [-122.675, 53.9625],
+            [-122.7, 53.9625],
+            [-122.7, 53.95]
+          ]
+        ]
+      },
+      "collection": "stac-elevation-bc",
+      "properties": {
+        "datetime": "2024-07-13T00:00:00Z",
+        "proj:epsg": 6653,
+        "proj:transform": [1.0, 0.0, 519668.0, 0.0, -1.0, 5979413.0, 0.0, 0.0, 1.0],
+        "lidarbc:delivery": "093/093g/2024"
+      }
+    },
+    {
+      "id": "093-093g-2024-dem-bc_093g097_3_2_2_xli1m_utm10_20240713_20240713",
+      "bbox": [-122.725, 53.95, -122.7, 53.9625],
+      "type": "Feature",
+      "assets": {
+        "dem": {
+          "href": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/dem/bc_093g097_3_2_2_xli1m_utm10_20240713_20240713.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": ["data"],
+          "file:size": 5850015,
+          "raster:bands": [
+            {
+              "statistics": {
+                "valid_percent": 89.49
+              }
+            }
+          ]
+        },
+        "dsm": {
+          "href": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/dsm/bc_093g097_3_2_2_xli1m_utm10_20240713_20240713_dsm.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": ["data"],
+          "title": "Digital surface model"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.725, 53.95],
+            [-122.7, 53.95],
+            [-122.7, 53.9625],
+            [-122.725, 53.9625],
+            [-122.725, 53.95]
+          ]
+        ]
+      },
+      "collection": "stac-elevation-bc",
+      "properties": {
+        "datetime": "2024-07-13T00:00:00Z",
+        "proj:epsg": 6653,
+        "proj:transform": [1.0, 0.0, 518028.0, 0.0, -1.0, 5979406.0, 0.0, 0.0, 1.0],
+        "lidarbc:delivery": "093/093g/2024"
+      }
+    },
+    {
+      "id": "093-093g-2019-dem-bc_093g097_xli1m_utm10_2019",
+      "bbox": [-122.8012639, 53.8990476, -122.5982771, 54.0009628],
+      "type": "Feature",
+      "assets": {
+        "dem": {
+          "href": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2019/dem/bc_093g097_xli1m_utm10_2019.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": ["data"],
+          "file:size": 599172959,
+          "raster:bands": [
+            {
+              "statistics": {
+                "valid_percent": 100.0
+              }
+            }
+          ]
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.8012639, 53.8990476],
+            [-122.5982771, 53.8990476],
+            [-122.5982771, 54.0009628],
+            [-122.8012639, 54.0009628],
+            [-122.8012639, 53.8990476]
+          ]
+        ]
+      },
+      "collection": "stac-elevation-bc",
+      "properties": {
+        "datetime": "2019-01-01T00:00:00Z",
+        "proj:epsg": 3157,
+        "proj:transform": [1.0, 0.0, 513059.5, 0.0, -1.0, 5983646.5, 0.0, 0.0, 1.0],
+        "lidarbc:delivery": "093/093g/2019"
+      }
+    },
+    {
+      "id": "albers10k2m-_completed_dem-dem_121_100",
+      "bbox": [-122.7977326, 53.8671743, -122.6382312, 53.9608326],
+      "type": "Feature",
+      "assets": {
+        "dem": {
+          "href": "https://nrs.objectstore.gov.bc.ca/gdwuts/albers10k2m/_completed_dem/dem_121_100.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": ["data"],
+          "file:size": 100001000,
+          "raster:bands": [
+            {
+              "statistics": {
+                "valid_percent": 100.0
+              }
+            }
+          ]
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.7977326, 53.8671743],
+            [-122.6382312, 53.8671743],
+            [-122.6382312, 53.9608326],
+            [-122.7977326, 53.9608326],
+            [-122.7977326, 53.8671743]
+          ]
+        ]
+      },
+      "collection": "stac-elevation-bc",
+      "properties": {
+        "datetime": "2000-01-01T00:00:00Z",
+        "proj:epsg": 3005,
+        "proj:transform": [2.0, 0.0, 1210000.0, 0.0, -2.0, 1000000.0, 0.0, 0.0, 1.0],
+        "lidarbc:datetime_unknown": true
+      }
+    }
+  ],
+  "pointcloud": [
+    {
+      "id": "093-093g-2024-pointcloud-bc_093g097_3_2_2_xyes_8_utm10_20240713_20240713",
+      "bbox": [-122.72509889, 53.94994619, -122.69992785, 53.96256784],
+      "type": "Feature",
+      "assets": {
+        "laz": {
+          "href": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/pointcloud/bc_093g097_3_2_2_xyes_8_utm10_20240713_20240713.laz",
+          "type": "application/vnd.laszip",
+          "roles": ["data"],
+          "title": "Point cloud (LAZ)",
+          "file:size": 405946710
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.72509889, 53.94994619],
+            [-122.69992785, 53.94994619],
+            [-122.69992785, 53.96256784],
+            [-122.72509889, 53.96256784],
+            [-122.72509889, 53.94994619]
+          ]
+        ]
+      },
+      "collection": "stac-pointcloud-bc",
+      "properties": {
+        "pc:type": "lidar",
+        "datetime": "2024-07-13T00:00:00Z",
+        "pc:count": 63742620,
+        "proj:code": "EPSG:3157",
+        "las:version": "1.4",
+        "pc:encoding": "LASzip",
+        "lidarbc:product": "pointcloud",
+        "las:point_format": 6,
+        "lidarbc:delivery": "093/093g/2024",
+        "lidarbc:filename_date": "20240713",
+        "lidarbc:datetime_source": "filename"
+      }
+    },
+    {
+      "id": "093-093g-2019-pointcloud-bc_093g097_3_2_2_xyes_8_utm10_2019",
+      "bbox": [-122.72509935, 53.94994601, -122.69992724, 53.96256757],
+      "type": "Feature",
+      "assets": {
+        "laz": {
+          "href": "https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2019/pointcloud/bc_093g097_3_2_2_xyes_8_utm10_2019.laz",
+          "type": "application/vnd.laszip",
+          "roles": ["data"],
+          "title": "Point cloud (LAZ)",
+          "file:size": 177377682
+        },
+        "copc": {
+          "href": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Riverine_Floodplain_UTM10_2019/bc_093g097_3_2_2_xyes_8_utm10_2019.copc.laz",
+          "type": "application/vnd.laszip+copc",
+          "roles": ["data"],
+          "title": "Point cloud (COPC), NRCan CanElevation",
+          "file:size": 251174434,
+          "las:version": "1.4",
+          "las:point_format": 6
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.72509935, 53.94994601],
+            [-122.69992724, 53.94994601],
+            [-122.69992724, 53.96256757],
+            [-122.72509935, 53.96256757],
+            [-122.72509935, 53.94994601]
+          ]
+        ]
+      },
+      "collection": "stac-pointcloud-bc",
+      "properties": {
+        "pc:type": "lidar",
+        "pc:count": 31859758,
+        "proj:code": "EPSG:3157",
+        "las:version": "1.4",
+        "pc:encoding": "LASzip",
+        "end_datetime": "2019-12-31T23:59:59Z",
+        "start_datetime": "2019-01-01T00:00:00Z",
+        "lidarbc:product": "pointcloud",
+        "las:point_format": 6,
+        "lidarbc:delivery": "093/093g/2019",
+        "lidarbc:filename_date": "2019",
+        "lidarbc:datetime_source": "filename"
+      }
+    }
+  ],
+  "uav": [
+    {
+      "id": "fraser-nechacko-2024-chilako_mud1-odm_orthophoto-odm_orthophoto",
+      "bbox": [-122.97266283204827, 53.83032398258367, -122.96668250102339, 53.83416255132545],
+      "type": "Feature",
+      "assets": {
+        "image": {
+          "href": "https://imagery-uav-bc.s3.amazonaws.com/fraser/nechacko/2024/chilako_mud1/odm_orthophoto/odm_orthophoto.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "roles": ["data"]
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.97266283204827, 53.83032398258367],
+            [-122.96668250102339, 53.83032398258367],
+            [-122.96668250102339, 53.83416255132545],
+            [-122.97266283204827, 53.83416255132545],
+            [-122.97266283204827, 53.83032398258367]
+          ]
+        ]
+      },
+      "collection": "stac-imagery-uav-bc",
+      "properties": {
+        "title": "Chilako River \u2014 2024 orthophoto",
+        "datetime": "2024-10-05T12:54:21Z",
+        "proj:epsg": 32610,
+        "proj:transform": [
+          0.04999999924651411, 0.0, 501799.2178589646, 0.0, -0.049994256548755396, 5965071.110522418, 0.0, 0.0, 1.0
+        ],
+        "alignment:model": "quadratic",
+        "newgraph:region": "fraser",
+        "uav:stream_name": "Chilako River",
+        "alignment:centre": [501997.11, 5964836.0],
+        "alignment:points": 200000,
+        "alignment:applied": false,
+        "alignment:surface": [8.9029, 0.4746, -0.0688, 0.0388, 0.0905, 0.0895],
+        "alignment:misfit_m": 0.403,
+        "alignment:offset_m": 8.903,
+        "alignment:reference": "093/093g/2024",
+        "alignment:shift_x_m": 1.75,
+        "alignment:shift_y_m": 1.0,
+        "fwa:watershed_group_code": "LCHL",
+        "fwa:watershed_group_name": "Lower Chilako River",
+        "alignment:tilt_m_per_100m": 0.48
+      }
+    },
+    {
+      "id": "fraser-nechacko-2024-chilako_mud1-odm_dem-dtm",
+      "bbox": [-122.97266203964365, 53.830324256333824, -122.96668322866783, 53.83416191727771],
+      "type": "Feature",
+      "assets": {
+        "image": {
+          "href": "https://imagery-uav-bc.s3.amazonaws.com/fraser/nechacko/2024/chilako_mud1/odm_dem/dtm.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "roles": ["data"]
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.97266203964365, 53.830324256333824],
+            [-122.96668322866783, 53.830324256333824],
+            [-122.96668322866783, 53.83416191727771],
+            [-122.97266203964365, 53.83416191727771],
+            [-122.97266203964365, 53.830324256333824]
+          ]
+        ]
+      },
+      "collection": "stac-imagery-uav-bc",
+      "properties": {
+        "title": "Chilako River \u2014 2024 DTM",
+        "datetime": "2024-10-05T12:54:21Z",
+        "proj:epsg": 32610,
+        "proj:transform": [0.09999999999999704, 0.0, 501799.27, 0.0, -0.09999999999995636, 5965071.04, 0.0, 0.0, 1.0],
+        "alignment:model": "quadratic",
+        "newgraph:region": "fraser",
+        "uav:stream_name": "Chilako River",
+        "alignment:centre": [501997.11, 5964836.0],
+        "alignment:points": 200000,
+        "alignment:applied": false,
+        "alignment:surface": [8.9029, 0.4746, -0.0688, 0.0388, 0.0905, 0.0895],
+        "alignment:misfit_m": 0.403,
+        "alignment:offset_m": 8.903,
+        "alignment:reference": "093/093g/2024",
+        "alignment:shift_x_m": 1.75,
+        "alignment:shift_y_m": 1.0,
+        "fwa:watershed_group_code": "LCHL",
+        "fwa:watershed_group_name": "Lower Chilako River",
+        "alignment:tilt_m_per_100m": 0.48
+      }
+    },
+    {
+      "id": "fraser-nechacko-2024-chilako_mud1-odm_dem-dsm",
+      "bbox": [-122.97266203964365, 53.830324256333824, -122.96668322866783, 53.83416191727771],
+      "type": "Feature",
+      "assets": {
+        "image": {
+          "href": "https://imagery-uav-bc.s3.amazonaws.com/fraser/nechacko/2024/chilako_mud1/odm_dem/dsm.tif",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+          "roles": ["data"]
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.97266203964365, 53.830324256333824],
+            [-122.96668322866783, 53.830324256333824],
+            [-122.96668322866783, 53.83416191727771],
+            [-122.97266203964365, 53.83416191727771],
+            [-122.97266203964365, 53.830324256333824]
+          ]
+        ]
+      },
+      "collection": "stac-imagery-uav-bc",
+      "properties": {
+        "title": "Chilako River \u2014 2024 DSM",
+        "datetime": "2024-10-05T12:54:21Z",
+        "proj:epsg": 32610,
+        "proj:transform": [0.09999999999999704, 0.0, 501799.27, 0.0, -0.09999999999995636, 5965071.04, 0.0, 0.0, 1.0],
+        "alignment:model": "quadratic",
+        "newgraph:region": "fraser",
+        "uav:stream_name": "Chilako River",
+        "alignment:centre": [501997.11, 5964836.0],
+        "alignment:points": 200000,
+        "alignment:applied": false,
+        "alignment:surface": [8.9029, 0.4746, -0.0688, 0.0388, 0.0905, 0.0895],
+        "alignment:misfit_m": 0.403,
+        "alignment:offset_m": 8.903,
+        "alignment:reference": "093/093g/2024",
+        "alignment:shift_x_m": 1.75,
+        "alignment:shift_y_m": 1.0,
+        "fwa:watershed_group_code": "LCHL",
+        "fwa:watershed_group_name": "Lower Chilako River",
+        "alignment:tilt_m_per_100m": 0.48
+      }
+    }
+  ]
+}

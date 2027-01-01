@@ -4,9 +4,19 @@ import { SectionTabsBar } from '@/components/layout/SectionTabsBar'
 import ParksSection from '@/maps/parks/ParksSection'
 import CrimeDataSection from './CrimeDataSection'
 import TransitDataSection from './TransitDataSection'
+import { PgDataState } from './state/web'
 import { PG_DATA_TABS, parsePgDataTab, type PGDataTab } from './pgDataTabs'
 
+/** `/pgdata`: its tabs' reads are atoms of one registry for the visit (`state/`). */
 export default function PGDataSection() {
+  return (
+    <PgDataState>
+      <PGDataTabs />
+    </PgDataState>
+  )
+}
+
+function PGDataTabs() {
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = parsePgDataTab(searchParams.get('tab'))
 

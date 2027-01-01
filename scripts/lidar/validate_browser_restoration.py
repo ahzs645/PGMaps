@@ -58,13 +58,19 @@ class Raster:
 def load_rasters(folder, manifest):
     rasters = {}
     product_ids = PRODUCT_IDS + (PEM_PRODUCT_IDS if manifest.get("structuralMethod") else ())
+    # Older v1 exports predate the confidence raster.
+    if "confidence" in manifest["products"]:
+        product_ids += ("confidence",)
     for name in product_ids:
         metadata = manifest["products"][name]
         # GDAL otherwise strips a GeoTIFF 1.0 vertical component from its CRS report.
         with rasterio.Env(GTIFF_REPORT_COMPD_CS="YES"), rasterio.open(folder / f"{name}.tif") as image:
-            if image.count != 1 or image.dtypes != ("float32",):
+            if name == "confidence":
+                if image.count != 1 or image.dtypes != ("uint8",) or image.nodata != 0:
+                    raise ValueError("confidence: expected a byte band with zero NoData")
+            elif image.count != 1 or image.dtypes != ("float32",):
                 raise ValueError(f"{name}: expected a single float32 band")
-            if image.nodata is None or not np.isnan(image.nodata):
+            elif image.nodata is None or not np.isnan(image.nodata):
                 raise ValueError(f"{name}: expected explicit NaN NoData")
             transform = image.transform
             if transform.a <= 0 or transform.e >= 0 or transform.b or transform.d:
@@ -267,12 +273,26 @@ def validate(source, folder, chunk_size, tolerance):
                 np.add.at(pem_squares, si[above_cutoff], heights[above_cutoff]**2)
     reconstructed_ground, filled = fill_ground(ground_sum, ground_count, terrain)
     counts["filled"] = filled
+    expected = {}
+    if "confidence" in rasters:
+        raster = rasters["confidence"]
+        if (raster.width, raster.height, raster.west, raster.north, raster.cell) != (
+            terrain.width, terrain.height, terrain.west, terrain.north, terrain.cell,
+        ):
+            raise ValueError("Confidence and terrain use different grids")
+        counts["observed"] = int(np.count_nonzero(ground_count))
+        expected["confidence"] = np.where(
+            ground_count > 0, 1, np.where(np.isfinite(reconstructed_ground), 2, 3)
+        ).astype(np.uint8)
+        totals = np.bincount(expected["confidence"], minlength=4)
+        recorded = manifest["products"]["confidence"]["classes"]
+        if [(c["value"], c["cells"]) for c in recorded] != [(i, totals[i]) for i in range(1, 4)]:
+            raise ValueError("Confidence class totals disagree with ground counts")
     count_checks = {
         key: {"expected": value, "actual": manifest["counts"].get(key),
               "passed": value == manifest["counts"].get(key)}
         for key, value in counts.items()
     }
-    expected = {}
     complete = (raw > 0) & (normalized == raw)
     observed = raw > 0
     for name, numerator in (
@@ -323,7 +343,7 @@ def validate(source, folder, chunk_size, tolerance):
         expected["pemCover"] = values
         expected["pemCv"] = std_values/mean_values
     product_checks = {
-        name: compare(rasters[name].values, values, tolerance)
+        name: compare(rasters[name].values, values, 0 if name == "confidence" else tolerance)
         for name, values in expected.items()
     }
     with source.open("rb") as stream:

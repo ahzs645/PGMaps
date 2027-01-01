@@ -1,8 +1,13 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
 import { lazy, Suspense, useState } from 'react'
 import { TabBar, type TabOption } from '@/components/ui/tab-bar'
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { ExternalLink } from '@/components/ui/text-button'
+import { ToolPageHeader } from '@/components/ui/tool-page-header'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { NECHAKO_PORTAL } from '@/lib/nechakoPortal'
 import { PortalLayers } from '@/maps/nechako/PortalLayers'
 import { PortalFormats } from '@/maps/nechako/PortalChecks'
@@ -30,6 +35,7 @@ import { PortalProjectManager } from '@/maps/nechako/PortalProjectManager'
 import { PortalFormReports } from '@/maps/nechako/PortalFormReports'
 import { portalWrite } from '@/lib/nechakoPortal'
 import { usePortalWorkspace } from '@/maps/nechako/data/usePortalWorkspace'
+import { NechakoState } from '@/maps/nechako/state/web'
 import type { InventoryPanel } from '@/maps/nechako/data/portalInventory'
 import type { ProjectPackage } from '@/lib/projectPackages'
 
@@ -88,78 +94,80 @@ function Comparison() {
         contract and fixture verification; protected live behavior still needs a working account.
       </p>
       <InlineAlert title="What loads today">
-        Captured public submissions and research, nine public map definitions, a learning adaptation, local GIS tools
-        and live map services are available. The hosted portal connection supports permitted source reads and downloads;
-        the updated service adds verified administrator reads. Form, schema, submission, system and schedule inspectors
-        and map-image composition extend the native interface. Browser-local layers, styles, GIS/GPAP imports,
-        monitoring extracts and project packages persist through Local workbench. Source mutations remain restricted to
-        existing reviewed development adapters or the original portal.
+        Captured public submissions and research, ten public map definitions, a learning adaptation, local GIS tools and
+        live map services are available. The hosted portal connection supports permitted source reads and downloads; the
+        updated service adds verified administrator reads. Form, schema, submission, system and schedule inspectors and
+        map-image composition extend the native interface. Browser-local layers, styles, GIS/GPAP imports, monitoring
+        extracts and project packages persist through Local workbench. Source mutations remain restricted to existing
+        reviewed development adapters or the original portal.
       </InlineAlert>
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[1000px] text-left text-sm">
+      <TableFrame>
+        <EngineeringTable
+          variant="text"
+          rowHeaders
+          className="min-w-[1000px] text-sm [&_td]:p-3 [&_tbody_th]:p-3 [&_tbody_th]:font-medium"
+        >
           <caption className="sr-only">Full feature comparison</caption>
-          <thead className="bg-muted">
+          <thead>
             <tr>
               {['Capability', 'Portal evidence', 'Existing PGMaps', 'This dev view', 'Remaining work'].map((label) => (
-                <th key={label} scope="col" className="p-3">
-                  {label}
-                </th>
+                <ColumnHeader key={label} label={label} className="p-3" />
               ))}
             </tr>
           </thead>
           <tbody>
             {FEATURE_COMPARISON.map((row) => (
-              <tr key={row.feature} className="border-t align-top">
-                <th scope="row" className="p-3 font-medium">
-                  {row.feature}
-                </th>
-                <td className="p-3">{row.portal}</td>
-                <td className="p-3">{row.pgmaps}</td>
-                <td className="p-3">{row.devView}</td>
-                <td className="p-3">{row.next}</td>
+              <tr key={row.feature} className="align-top">
+                <th scope="row">{row.feature}</th>
+                <td>{row.portal}</td>
+                <td>{row.pgmaps}</td>
+                <td>{row.devView}</td>
+                <td>{row.next}</td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </EngineeringTable>
+      </TableFrame>
       <h3 className="text-lg font-semibold">Data types and conversion</h3>
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[850px] text-left text-sm">
+      <TableFrame>
+        <EngineeringTable
+          variant="text"
+          rowHeaders
+          className="min-w-[850px] text-sm [&_td]:p-3 [&_tbody_th]:p-3 [&_tbody_th]:font-medium"
+        >
           <caption className="sr-only">Data format comparison</caption>
-          <thead className="bg-muted">
+          <thead>
             <tr>
               {['Format / source', 'Portal evidence', 'Existing PGMaps', 'Handling still needed'].map((label) => (
-                <th key={label} scope="col" className="p-3">
-                  {label}
-                </th>
+                <ColumnHeader key={label} label={label} className="p-3" />
               ))}
             </tr>
           </thead>
           <tbody>
             {FORMAT_COMPARISON.map((row) => (
-              <tr key={row.format} className="border-t align-top">
-                <th scope="row" className="p-3 font-medium">
-                  {row.format}
-                </th>
-                <td className="p-3">{row.evidence}</td>
-                <td className="p-3">{row.pgmaps}</td>
-                <td className="p-3">{row.next}</td>
+              <tr key={row.format} className="align-top">
+                <th scope="row">{row.format}</th>
+                <td>{row.evidence}</td>
+                <td>{row.pgmaps}</td>
+                <td>{row.next}</td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </EngineeringTable>
+      </TableFrame>
       <h3 className="text-lg font-semibold">CORS and maintenance</h3>
       <ul className="list-disc space-y-2 pl-5 text-sm">
         <li>
           All 32 WMS capabilities URLs were readable from the deployed PGMaps origin. Representative map images and
-          identify responses also passed.
+          identify responses also passed. The eDNA service added on December 21, 2026 answered its capabilities request,
+          its two summed layers drew, and identify answered on the overview layer; its other layers were not each
+          checked.
         </li>
         <li>
-          A later browser check requested PNG maps for all 135 advertised named layers: 132 passed at their reported
-          extents. Canvec contours timed out at their reported extent but returned a PNG at watershed scale. Two
-          EchoScreen layers, “Cancer rank - Sensitive Population” and “COPD rank - Sensitive Population”, repeatedly
-          returned LayerNotDefined. These are source rendering failures, not CORS failures.
+          A later browser check requested PNG maps for all 135 named layers the 32 services advertised: 132 passed at
+          their reported extents. Canvec contours timed out at their reported extent but returned a PNG at watershed
+          scale. Two EchoScreen layers, “Cancer rank - Sensitive Population” and “COPD rank - Sensitive Population”,
+          repeatedly returned LayerNotDefined. These are source rendering failures, not CORS failures.
         </li>
         <li>
           Anonymous GET and form POST work for the tested public PHP reads. Credentialed requests, JSON POST and
@@ -183,7 +191,16 @@ function Comparison() {
   )
 }
 
+/** The route's lazy entry: one Nechako registry for this visit (`state/web.tsx`). */
 export default function DevNechako() {
+  return (
+    <NechakoState>
+      <DevNechakoPage />
+    </NechakoState>
+  )
+}
+
+function DevNechakoPage() {
   const [monitoringContext, setMonitoringContext] = useState<{
     submissionId: string
     formId: string
@@ -244,27 +261,27 @@ export default function DevNechako() {
     showView('layers')
   }
   return (
-    <div className="container mx-auto space-y-6 px-4 pb-10 pt-24 sm:px-6 md:pt-10">
-      <div className="space-y-3">
-        <Link to="/dev" className="text-sm text-primary underline">
-          Dev library
-        </Link>
-        <h1 className="text-3xl font-bold tracking-tight">Nechako portal workbench</h1>
-        <Link to="/dev/nechako/portal" className="inline-block text-sm text-primary underline">
-          Open portal interface
-        </Link>
-        <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-          Explore public portal content from PGMaps and compare what each site supports.
-        </p>
-        <a
-          href={NECHAKO_PORTAL}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block text-sm text-primary underline"
-        >
-          Open Stewardship Portal
-        </a>
-      </div>
+    <div className="container mx-auto space-y-6 pgmaps-toolbar-inset pb-10 pt-[var(--pgmaps-toolbar-top)] md:pt-10">
+      <ToolPageHeader
+        className="mb-0"
+        back={<DevLibraryBackLink />}
+        title="Nechako portal workbench"
+        description="Explore public portal content from PGMaps and compare what each site supports."
+        aside={
+          <div className="flex flex-col gap-1 sm:items-end">
+            <Link to="/dev/nechako/portal" className="text-sm text-primary underline">
+              Open portal interface
+            </Link>
+            <ExternalLink
+              href={NECHAKO_PORTAL}
+              hideIcon
+              className="text-sm font-normal text-primary underline dark:text-primary"
+            >
+              Open Stewardship Portal
+            </ExternalLink>
+          </div>
+        }
+      />
       <TabBar
         label="Nechako portal views"
         idPrefix="nechako"
@@ -288,7 +305,7 @@ export default function DevNechako() {
         <div className="mb-4">
           <label className="text-sm font-medium">
             Map catalogue source
-            <NativeSelect
+            <StyledSelect
               aria-label="Map catalogue source"
               value={catalogueSource}
               className="ml-2 max-w-full rounded-md border bg-background p-2 text-base"
@@ -302,7 +319,7 @@ export default function DevNechako() {
             >
               <option value="snapshot">Repository snapshot</option>
               <option value="live">Live portal catalogue</option>
-            </NativeSelect>
+            </StyledSelect>
           </label>
         </div>
         <PortalLayers

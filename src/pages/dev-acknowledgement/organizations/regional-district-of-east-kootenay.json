@@ -1,0 +1,21 @@
+{
+  "id": "regional-district-of-east-kootenay",
+  "name": "Regional District of East Kootenay",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.rdek.bc.ca/images/uploads/23.06.26_Strategic_Plan_ADOPTED.pdf",
+  "sourceDate": "2023-06-26",
+  "retrieved": "2026-12-22",
+  "note": "From the Strategic Plan (file dated June 26, 2023), page 5.",
+  "statement": "The RDEK’s regional boundaries are within the traditional homelands of four First Nations. Three are Ktunaxa (ʔakisq̓nuk, Yaq̓it ʔa·knuqⱡiʾit, and ʔaq̓am) and one is Secwepemc (Shuswap). RDEK staff and board members work, live, and learn on these unceded traditional and ancestral lands.",
+  "statementKind": "exact_excerpt",
+  "acknowledges": ["Ktunaxa", "ʔakisq̓nuk", "Yaq̓it ʔa·knuqⱡiʾit", "ʔaq̓am", "Secwepemc (Shuswap)"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 49.5107,
+      "longitude": -115.74931,
+      "acknowledges": []
+    }
+  ]
+}

@@ -1,8 +1,11 @@
 /** Markdown companion to the exact-template FS1252 PDF, based only on the saved run. */
+import { DIAGNOSTIC_LABEL, runFigures, withheldText } from './runFigures'
 import type { AnalysisResult, TargetPolygon } from './types'
 import type { VisualQualityThresholds } from './vqo'
 import { resolveThreshold } from './integrity'
 import { formClass } from './pdf/fs1252'
+import { greenUpBasisLine, runGreenUpBasis } from './greenUp'
+import { runExistingBasis } from './existingBasis'
 export type ReportInventoryUnit = { polygonNumber: string; vsc: string | null; scenicArea: boolean }
 export type ReportInput = {
   result: AnalysisResult
@@ -12,6 +15,8 @@ export type ReportInput = {
   generatedAt: Date
   inventorySource?: string | null
   inventoryUnit?: ReportInventoryUnit | null
+  /** The evaluator from the FS1252 office information ("J. Smith, RPF #4521"); blank prints a line to complete. */
+  evaluator?: string | null
 }
 const escape = (s: unknown) =>
   String(s ?? '')
@@ -26,9 +31,12 @@ export function buildReport({
   generatedAt,
   inventorySource,
   inventoryUnit,
+  evaluator,
 }: ReportInput): string {
   const landform = targets.find((t) => t.id === result.activeLandformId),
-    quality = result.quality
+    quality = result.quality,
+    // One readiness rule for every figure printed here (`runFigures`).
+    figures = runFigures(result)
   const lines = [
     `# Visual Quality Effectiveness Evaluation — simulation draft`,
     '',
@@ -43,7 +51,7 @@ export function buildReport({
     '## Evidence and model status',
     '',
     `Numerical form fields: ${quality?.numericalReady ? 'available as modelled scenario estimates' : 'WITHHELD pending missing evidence / resolution checks'}.`,
-    `Green denominator: ${quality?.greenBasis ?? 'unverified'}. Existing disturbance: ${quality?.existingInventory ?? 'unverified'}.`,
+    `Green denominator: ${quality?.greenBasis ?? 'unverified'}. Existing disturbance: ${runExistingBasis(result)?.label ?? 'unverified'}.`,
     `Terrain: ${quality?.terrain ?? 'unverified'}; vegetation inventory: ${quality?.vegetation ?? 'unverified'}.`,
     `DEM sampling interval: ${n(result.demResolutionMeters, 1)} m; this is not the native accuracy of the source.`,
     `Largest landform grid cell: ${n(quality?.largestGroundCellPercent)}% of green map area, a resolution diagnostic rather than an error bound.`,
@@ -59,11 +67,12 @@ export function buildReport({
     '## 2.2.1 Viewpoints and 2.3.2 Initial numerical VQC',
     '',
     'Percentages are estimated apparent alteration in perspective, NOT planimetric percentages. a is used for the proposal in this simulation draft; the historical form labels it recent openings.',
+    `c existing: ${greenUpBasisLine(runGreenUpBasis(result))}.`,
     '| Station | Longitude | Latitude | Ground elevation (m) | a proposed % | b outside disturbance % | c existing % | X total % | Initial numerical VQC |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ]
   result.stations.forEach((s, i) => {
-    const a = quality?.numericalReady ? result.perspectiveByStation[i] : null
+    const a = figures.atStation(i)
     lines.push(
       `| ${i + 1} | ${n(s.lng, 6)} | ${n(s.lat, 6)} | ${n(s.groundElevationMeters, 1)} | ${a ? n(a.proposedPercent) : 'Withheld'} | ${a ? n(a.disturbancePercent) : 'Withheld'} | ${a ? n(a.existingPercent) : 'Withheld'} | ${a ? n(a.cumulativePercent) : 'Withheld'} | ${a ? formClass(a.cumulativePercent) : 'Undetermined'} |`,
     )
@@ -77,18 +86,19 @@ export function buildReport({
     '2.2.4 Five design observations: force lines ______; natural character ______; edge treatments ______; distance ______; position ______.',
     '2.3.3 Roads/sidecast within openings d ______; retention e ______; design total f ______; Y=d+e+f ______; adjusted X*(1+0.14*Y) ______.',
     '2.3.4 Partial cutting: actual volume removed ______; actual mean residual-tree height ______; clearcut equivalent ______. PERCENT_CLEARCUT is not volume removed, and green-up height is not residual-tree height. Neither is substituted.',
-    '2.3.6 Final EE rating: ______. 2.3.7 Override and rationale: ______. Evaluator: ______. Signature: ______.',
+    `2.3.6 Final EE rating: ______. 2.3.7 Override and rationale: ______. Evaluator: ${evaluator?.trim() ? escape(evaluator.trim()) : '______'}. Signature: ______.`,
     '',
     '## Planimetric timber-supply context — not FS1252 numerical fields',
     '',
   )
-  if (landform && result.planimetricAlteration) {
+  const planimetric = figures.planimetric ?? figures.diagnostic.planimetric
+  if (landform && planimetric) {
     const allowance = resolveThreshold(landform.objectiveId, 'planimetric', thresholds, landform.vac)
     lines.push(
-      `Scenario map-area alteration: ${n(result.planimetricAlteration.cumulativePercent)}%. Planning allowance: ${allowance.value}%. ${allowance.note}`,
-      quality?.numericalReady
+      `${figures.state === 'ready' ? 'Scenario map-area alteration' : `${DIAGNOSTIC_LABEL}: map-area alteration`}: ${n(planimetric.cumulativePercent)}%. Planning allowance: ${allowance.value}%. ${allowance.note}`,
+      figures.state === 'ready'
         ? 'These are planning comparisons only, not a final compliance verdict.'
-        : 'The map-area figure is provisional; no within-range verdict is assigned.',
+        : `The map-area figure is provisional; no within-range verdict is assigned. ${withheldText(figures)}`,
     )
   } else lines.push('No active-landform planimetric result.')
   if (result.landformDesign) {

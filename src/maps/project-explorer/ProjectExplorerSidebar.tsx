@@ -12,6 +12,8 @@ import { RankedListFeature } from './features/RankedListFeature'
 import { SearchFeature } from './features/SearchFeature'
 import { SummaryStatsFeature } from './features/SummaryStatsFeature'
 import { TimelineFeature } from './features/TimelineFeature'
+import { LineOverlaysFeature, type LineOverlayState } from './features/LineOverlaysFeature'
+import { PointTableFeature } from './features/PointTableFeature'
 import { AggregateBoundaryFeature, type AggregateBoundaryState } from './features/AggregateBoundaryFeature'
 
 export function ProjectExplorerSidebar({
@@ -22,6 +24,7 @@ export function ProjectExplorerSidebar({
   config,
   data,
   boundary,
+  lines,
   timelineMode,
   onToggleTimeline,
 }: {
@@ -32,6 +35,7 @@ export function ProjectExplorerSidebar({
   config: ProjectMapExplorerWorkspaceDef
   data: ResearchRecordsAdapterData
   boundary: AggregateBoundaryState
+  lines: LineOverlayState
   timelineMode: boolean
   onToggleTimeline: () => void
 }) {
@@ -69,18 +73,20 @@ export function ProjectExplorerSidebar({
         <div className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground" title={title}>
           {title}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="size-8 shrink-0 touch:size-10"
-          aria-label="Publication map"
-          title={onPublication ? 'Publication map' : 'No mapped places match these filters'}
-          disabled={!onPublication}
-          onClick={onPublication}
-        >
-          <FileOutput aria-hidden="true" />
-        </Button>
+        {config.data.adapter === 'research-records-v1' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-field"
+            touchSize="default"
+            aria-label="Publication map"
+            title={onPublication ? 'Publication map' : 'No mapped places match these filters'}
+            disabled={!onPublication}
+            onClick={onPublication}
+          >
+            <FileOutput aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
       {summaryFeature?.type === 'summary-stats' ? (
@@ -93,7 +99,7 @@ export function ProjectExplorerSidebar({
         />
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]" data-explorer-sidebar-scroll>
+      <div className="min-h-0 flex-1 overflow-y-auto" data-explorer-sidebar-scroll>
         {config.features.map((feature, index) => {
           const key = `${feature.type}-${index}`
           switch (feature.type) {
@@ -125,6 +131,10 @@ export function ProjectExplorerSidebar({
                   onToggle={toggleResourceType}
                 />
               )
+            case 'line-overlays':
+              return <LineOverlaysFeature key={key} title={feature.title} state={lines} />
+            case 'point-table':
+              return <PointTableFeature key={key} feature={feature} data={data} />
             case 'aggregate-boundary':
               return (
                 <AggregateBoundaryFeature

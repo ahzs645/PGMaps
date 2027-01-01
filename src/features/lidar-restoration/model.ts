@@ -1,6 +1,9 @@
 /** SCRIP-inspired restoration metrics. Pure, bounded grids; every accepted return is counted. */
 import type { PemStructureRasters } from './pemStructure'
+import { DEFAULT_LOCALE } from '@/lib/format'
 export const MAX_GRID_CELLS = 4_194_304
+// Two float bands and one byte per cell for confidence, streaming one chunk of points at a time.
+export const MAX_TERRAIN_CELLS = 12_000_000
 export const MAX_INPUT_BYTES = 768 * 1024 * 1024
 export const MAX_SOURCE_POINTS = 150_000_000
 export const SCRIP_SOURCE =
@@ -17,12 +20,29 @@ export interface Grid {
 export interface Raster extends Grid {
   values: Float32Array
 }
+export interface ConfidenceRaster extends Grid {
+  values: Uint8Array
+}
+type TerrainRasters = Record<'terrain' | 'slope', Raster> & { confidence: ConfidenceRaster }
+interface GroundCounts {
+  read: number
+  accepted: number
+  excluded: number
+  /** Individual class 2 returns, including repeated hits on the same cell. */
+  ground: number
+  /** Distinct cells containing a class 2 return before interpolation. */
+  observed: number
+  filled: number
+}
 export interface RestorationOptions {
+  terrainOnly?: false
   terrainCellM: number
   densityCellM: number
   meanCellM: number
   structureCellM: number
 }
+export type TerrainOptions = { terrainOnly: true; terrainCellM: number }
+export type AnalysisOptions = RestorationOptions | TerrainOptions
 export const DEFAULT_OPTIONS: RestorationOptions = {
   terrainCellM: 1,
   densityCellM: 2,
@@ -82,16 +102,27 @@ export const PRODUCTS = {
   },
 } as const
 export type Product = keyof typeof PRODUCTS
-export interface RestorationResult {
+interface RunDetails {
   epsg: number
   verticalEpsg: number | null
-  options: RestorationOptions
   sources: Array<{ name: string; bytes: number; points: number }>
-  rasters: Record<Product, Raster> & PemStructureRasters
-  counts: { read: number; accepted: number; excluded: number; normalized: number; ground: number; filled: number }
+  timingsMs: { ground: number; terrain: number; metrics?: number; total: number }
 }
+export interface RestorationResult extends RunDetails {
+  mode: 'restoration'
+  options: RestorationOptions
+  rasters: Record<Product, Raster> & TerrainRasters & PemStructureRasters
+  counts: GroundCounts & { normalized: number }
+}
+export interface TerrainResult extends RunDetails {
+  mode: 'terrain'
+  options: TerrainOptions
+  rasters: TerrainRasters
+  counts: GroundCounts
+}
+export type AnalysisResult = RestorationResult | TerrainResult
 
-export function makeGrid(bounds: [number, number, number, number], cellM: number): Grid {
+export function makeGrid(bounds: [number, number, number, number], cellM: number, limit = MAX_GRID_CELLS): Grid {
   if (!Number.isFinite(cellM) || cellM < 0.5 || cellM > 100) throw Error('Cell sizes must be between 0.5 and 100 m.')
   const [x0, y0, x1, y1] = bounds
   if (!bounds.every(Number.isFinite) || x1 <= x0 || y1 <= y0) throw Error('The cloud needs a finite horizontal extent.')
@@ -104,8 +135,10 @@ export function makeGrid(bounds: [number, number, number, number], cellM: number
   // has a cell. A minimum Y exactly on a grid line belongs to the row below the line's upper cell.
   const width = Math.floor((x1 - west) / cellM) + 1
   const height = Math.floor((north - y0) / cellM) + 1
-  if (width * height > MAX_GRID_CELLS)
-    throw Error(`Grid exceeds ${MAX_GRID_CELLS.toLocaleString()} cells. Increase cell size or crop the source in GIS.`)
+  if (width * height > limit)
+    throw Error(
+      `Grid exceeds ${limit.toLocaleString(DEFAULT_LOCALE)} cells. Increase cell size or crop the source in GIS.`,
+    )
   return { west, north, cellM, width, height }
 }
 export function indexAt(g: Grid, x: number, y: number): number {
@@ -127,11 +160,15 @@ export function accepted(p: ReturnPoint) {
 export function groundAccumulator(grid: Grid) {
   const sum = new Float64Array(grid.width * grid.height),
     count = new Uint32Array(sum.length)
+  let observed = 0,
+    ground = 0
   return {
     add(p: ReturnPoint) {
       if (!accepted(p) || p.classification !== 2) return
       const i = indexAt(grid, p.x, p.y)
       if (i >= 0) {
+        if (!count[i]) observed++
+        ground++
         sum[i] += p.z
         count[i]++
       }
@@ -139,8 +176,14 @@ export function groundAccumulator(grid: Grid) {
     finish() {
       if (!count.some((n) => n > 0))
         throw Error('No class 2 ground returns. Classify the cloud in GIS before importing it.')
-      let values = Float32Array.from(count, (n, i) => (n ? sum[i] / n : NaN)),
-        filled = 0
+      // Classify the entire requested rectangle, including empty margins. Preserve the
+      // original observations before filling, even where a ground elevation is zero.
+      const classes = new Uint8Array(count.length)
+      let values = Float32Array.from(count, (n, i) => {
+        classes[i] = n ? 1 : 3
+        return n ? sum[i] / n : NaN
+      })
+      let filled = 0
       // Simultaneous passes: a large hole never fills in one traversal.
       for (let pass = 0; pass < 3; pass++) {
         const next = values.slice()
@@ -161,12 +204,13 @@ export function groundAccumulator(grid: Grid) {
               }
             if (n >= 3) {
               next[i] = total / n
+              classes[i] = 2
               filled++
             }
           }
         values = next
       }
-      return { terrain: { ...grid, values }, filled }
+      return { terrain: { ...grid, values }, confidence: { ...grid, values: classes }, filled, ground, observed }
     },
   }
 }

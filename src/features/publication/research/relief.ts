@@ -1,6 +1,6 @@
-import { base64 } from '../base64'
-import { fromArrayBuffer } from 'geotiff'
 import { encode } from 'fast-png'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
+import { toBase64 as base64 } from '@/lib/bytes'
 import type { Bounds } from '../projection'
 
 export interface Relief {
@@ -12,6 +12,7 @@ export interface Relief {
 }
 export async function readRelief(buffer: ArrayBuffer, name: string): Promise<Relief> {
   if (buffer.byteLength > 64 * 1024 * 1024) throw Error('Use a hillshade GeoTIFF no larger than 64 MB.')
+  const { fromArrayBuffer } = await openGeoTiffModule()
   const tiff = await fromArrayBuffer(buffer)
   const image = await tiff.getImage()
   const keys = image.getGeoKeys()

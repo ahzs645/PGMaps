@@ -1,0 +1,19 @@
+[
+  { "name": "Brunswick Canyon", "west": -119.75, "north": 39.2, "size": 672, "density": 3600 },
+  { "name": "Pine Nut Mountains", "west": -119.635, "north": 39.045, "size": 864, "rows": 1200, "density": 3600 },
+  { "name": "East Walker Road", "west": -119.095, "north": 38.72, "size": 540, "density": 3600 },
+  { "name": "East Walker River", "west": -119.06, "north": 38.57, "size": 720, "density": 3600 },
+  { "name": "Garfield Flat", "west": -118.52, "north": 38.55, "size": 684, "density": 3600 },
+  { "name": "Mina", "west": -118.16, "north": 38.5, "size": 576, "density": 3600 },
+  { "name": "Sarcobatus Flat", "west": -117.2, "north": 37.31, "size": 702, "density": 3600 },
+  { "name": "Bonnie Claire Road", "west": -116.995, "north": 37.195, "size": 576, "density": 3600 },
+  { "name": "Sarcobatus eastern ridge", "west": -117.005, "north": 37.395, "size": 828, "rows": 504, "density": 3600 },
+  { "name": "Beatty", "west": -116.935, "north": 37.01, "size": 864, "rows": 864, "density": 3600 },
+  { "name": "Beatty eastern ridge", "west": -116.695, "north": 36.875, "size": 432, "rows": 576, "density": 3600 },
+  { "name": "Crystal", "west": -116.27, "north": 36.54, "size": 720, "density": 3600 },
+  { "name": "Crystal northern ridge", "west": -116.255, "north": 36.755, "size": 918, "rows": 612, "density": 3600 },
+  { "name": "Cathedral Canyon", "west": -115.87, "north": 36.11, "size": 720, "density": 3600 },
+  { "name": "Potosi northern ridge", "west": -115.65, "north": 36.15, "size": 756, "rows": 540, "density": 3600 },
+  { "name": "Potosi southern ridge", "west": -115.645, "north": 35.946, "size": 738, "rows": 504, "density": 3600 },
+  { "name": "Potosi Pass", "west": -115.5575, "north": 36, "size": 944, "rows": 583, "density": 10800 }
+]

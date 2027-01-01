@@ -1,0 +1,162 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "The photo, the map and the table under a tabbed ribbon, with the form beside them.",
+    "icon": "ribbon",
+    "preview": "photo-desk-ribbon.webp",
+    "preset": "all",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": ["previous", "next", "save"],
+      "label": "Photo workplace ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Place",
+      "groups": [
+        {
+          "label": "Place",
+          "editor": "place",
+          "editorTitle": "Where it was taken",
+          "sections": [
+            {
+              "label": "Photos",
+              "items": ["list", "add", "addFolder", "immich"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Place",
+              "primary": "save",
+              "items": ["save", "cannot"]
+            },
+            {
+              "label": "Map",
+              "items": ["edit", "others", "numbers"]
+            },
+            {
+              "label": "Find it",
+              "items": ["find", "findAll"]
+            },
+            {
+              "label": "Compare",
+              "items": ["beside", "match", "snap"]
+            }
+          ]
+        },
+        {
+          "label": "Compare",
+          "editor": "compare",
+          "editorTitle": "Photos like it",
+          "sections": [
+            {
+              "label": "Go through",
+              "items": ["previous", "next", "save"]
+            },
+            {
+              "label": "Find it",
+              "items": ["find", "findAll"]
+            },
+            {
+              "label": "With the model",
+              "items": ["beside", "match", "snap"]
+            },
+            {
+              "label": "With other photos",
+              "items": ["points", "compass", "space", "walk", "matrix"]
+            }
+          ]
+        },
+        {
+          "label": "About it",
+          "editor": "about",
+          "editorTitle": "What is known of it",
+          "sections": [
+            {
+              "label": "Photos",
+              "items": ["list"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Compare",
+              "items": ["beside", "match", "snap"]
+            }
+          ]
+        },
+        {
+          "label": "Comments",
+          "editor": "fix",
+          "editorTitle": "Comments on this photo",
+          "sections": [
+            {
+              "label": "Photos",
+              "items": ["list"]
+            },
+            {
+              "label": "Go through",
+              "items": ["previous", "next"]
+            },
+            {
+              "label": "Compare",
+              "items": ["beside", "match", "snap"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Open now",
+              "items": ["projectInfo"]
+            },
+            {
+              "label": "Map",
+              "items": ["edit", "others", "numbers"]
+            },
+            {
+              "label": "Layout",
+              "items": ["presets"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen", "keys"]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "The form as steps in the sidebar, beside the photo, the map and the table.",
+    "icon": "panels",
+    "preview": "photo-desk-guided.webp",
+    "preset": "all",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    }
+  }
+]

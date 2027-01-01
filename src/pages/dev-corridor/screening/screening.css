@@ -1,0 +1,369 @@
+.geo-toolkit .bc-screen {
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.bc-screen :is(h1, h2, p, dl, dd, dt) {
+  margin: 0;
+}
+.bc-screen :is(button:not(:disabled), input[type='range'], a) {
+  cursor: pointer;
+}
+.bc-screen :is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid hsl(var(--link));
+  outline-offset: -1px;
+}
+.bc-soft {
+  color: hsl(var(--muted-foreground));
+}
+.bc-loading {
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+}
+.bc-loading a {
+  text-decoration: underline;
+}
+.bc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  white-space: nowrap;
+}
+.bc-link:hover {
+  color: hsl(var(--link));
+}
+.bc-scene .cv-heading p strong {
+  color: hsl(var(--link));
+  font-weight: 600;
+}
+.bc-scene .cv-heading button {
+  pointer-events: auto;
+  text-shadow: none;
+  margin-top: 8px;
+}
+.bc-grid {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.bc-grid canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+.bc-grid canvas:active {
+  cursor: grabbing;
+}
+.bc-grid canvas[hidden] {
+  display: none;
+}
+.bc-grid .bc-pin {
+  position: absolute;
+  left: -100%;
+  top: -100%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 1;
+}
+.bc-pin i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: hsl(var(--foreground));
+  box-shadow:
+    0 0 0 2px var(--cv-shade),
+    0 0 0 3px hsl(var(--link)),
+    0 0 14px hsl(var(--link));
+}
+.bc-pin i::after {
+  content: '';
+  height: var(--fall, 0);
+  width: 1px;
+  background: linear-gradient(hsl(var(--foreground)), hsl(var(--foreground) / 44%));
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+}
+.bc-pin .cv-tag {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  line-height: 1.2;
+  max-width: none;
+  padding: 0.25rem 0.4rem;
+  font-size: 11px;
+}
+.bc-north {
+  position: absolute;
+  left: 14px;
+  bottom: 48px;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+  line-height: 1.2;
+}
+.bc-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem 1.25rem;
+  flex-wrap: wrap;
+  border-top: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  padding: 8px 12px;
+}
+.bc-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bc-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 0.125rem;
+}
+.bc-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.bc-steps button {
+  min-height: 44px;
+  color: hsl(var(--muted-foreground));
+  border-top: 2px solid hsl(var(--border));
+}
+.bc-steps button > span {
+  display: none;
+}
+.bc-steps button strong {
+  font-weight: 540;
+  font-size: 12px;
+}
+.bc-steps button small {
+  font-size: 11px;
+}
+.bc-steps button[aria-current] {
+  border-top-color: hsl(var(--link));
+  background: hsl(var(--link) / 7%);
+  color: hsl(var(--foreground));
+}
+.bc-story {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-top: 1px solid hsl(var(--border));
+  padding: 0 14px 0 8px;
+}
+.bc-story button {
+  flex-shrink: 0;
+}
+.bc-captions {
+  flex: 1;
+  min-width: 0;
+  height: 86px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+}
+.bc-captions article {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  gap: 0.25rem;
+  padding-right: 0.9rem;
+}
+.bc-captions h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.bc-captions h2 span {
+  font-size: 11px;
+  font-weight: 400;
+  margin-right: 0.5rem;
+  white-space: nowrap;
+}
+.bc-captions p {
+  font-size: 12.5px;
+  color: hsl(var(--muted-foreground));
+  max-width: 85ch;
+}
+.bc-breakdown h2,
+.bc-filters h2 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.bc-strip {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  margin-top: 8px;
+  background: hsl(var(--border));
+}
+.bc-strip i {
+  display: block;
+  flex-shrink: 1;
+}
+.bc-breakdown dl {
+  display: flex;
+  gap: 0.35rem;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.bc-breakdown :is(dt, dd) {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bc-breakdown dt {
+  color: hsl(var(--muted-foreground));
+}
+.bc-filters,
+.bc-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding-top: 14px;
+  border-top: 1px solid hsl(var(--border));
+}
+.bc-filters .bc-wind {
+  --tone: hsl(var(--warning));
+}
+.bc-filters .bc-solar {
+  --tone: hsl(var(--cv-pink));
+}
+.bc-filters .bc-reach {
+  --tone: hsl(var(--link));
+}
+.bc-filters .bc-slope {
+  --tone: hsl(var(--cv-violet));
+}
+.bc-range label,
+.bc-range label + span {
+  font-size: 12px;
+}
+.bc-range label + span {
+  color: var(--tone);
+  white-space: nowrap;
+}
+.bc-range input {
+  accent-color: var(--tone);
+  display: block;
+}
+.bc-range:has(input:disabled) {
+  opacity: 0.55;
+}
+.bc-chart {
+  gap: 0.5rem;
+}
+.bc-cell {
+  padding: 12px;
+  border-radius: var(--radius);
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  font-size: 12px;
+}
+.bc-cell header,
+.bc-cell dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bc-cell h2 {
+  font-size: 15px;
+  font-weight: 560;
+}
+.bc-cell p,
+.bc-cell dt {
+  color: hsl(var(--muted-foreground));
+}
+.bc-cell dl {
+  border-block: 1px solid hsl(var(--border));
+  padding-block: 7px;
+  margin: 10px 0;
+  line-height: 2;
+}
+.bc-cell dd {
+  white-space: nowrap;
+}
+.bc-cell dd span {
+  display: inline-block;
+  margin-left: 0.5rem;
+  width: 0.6rem;
+}
+.bc-cell .yes {
+  color: hsl(var(--link));
+}
+.bc-cell .no {
+  color: hsl(var(--danger));
+}
+@media (max-height: 610px) and (min-width: 761px) {
+  .bc-steps button small {
+    display: none;
+  }
+  .bc-steps button {
+    min-height: 34px;
+  }
+  .bc-captions {
+    height: 74px;
+  }
+}
+@media (max-width: 760px) {
+  .geo-toolkit .bc-screen {
+    display: block;
+    overflow: auto;
+  }
+  /* Clear of the heading. */
+  .bc-grid {
+    top: 84px;
+  }
+  .bc-steps button strong {
+    font-size: 10px;
+  }
+  .bc-steps button small {
+    font-size: 10px;
+  }
+  .bc-captions {
+    height: 140px;
+  }
+  .bc-captions h2 span {
+    display: none;
+  }
+  .bc-story {
+    gap: 0.2rem;
+    padding-inline: 3px;
+  }
+  .bc-story button span {
+    display: none;
+  }
+  .bc-filters {
+    gap: 20px;
+    scroll-margin-top: 8px;
+  }
+}
+@media (max-width: 440px) {
+  .bc-screen .cv-bar .bc-link {
+    display: none;
+  }
+}

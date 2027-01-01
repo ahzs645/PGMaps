@@ -1,0 +1,11 @@
+{
+  "source": "NUSC booking form, May 2025",
+  "book": "https://www.nugss.ca/room-bookings",
+  "rooms": {
+    "06-250": "150 at tables, 165 in rows, 300 standing",
+    "06-254": "90 seats",
+    "06-346": "Up to 12 seats",
+    "06-390": "Up to 18 seats",
+    "06-397": "Up to 10 seats"
+  }
+}

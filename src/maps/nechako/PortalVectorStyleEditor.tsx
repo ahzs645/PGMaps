@@ -1,6 +1,7 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { ColorField } from '@/components/ui/color-field'
 import { InlineAlert, LegendItem, MapGradientLegendItem } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
 import { errorText } from '@/lib/nechakoPortal'
@@ -37,18 +38,23 @@ function SymbolFields({
 }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      {(['fillColor', 'strokeColor'] as const).map((key) => (
-        <label key={key} className="text-xs">
-          {key === 'fillColor' ? 'Fill color' : 'Stroke color'}
-          <input
-            aria-label={label + ' ' + key}
-            type="color"
-            className="mt-1 block h-9 w-full"
-            value={symbol[key]}
-            onChange={(event) => onChange({ ...symbol, [key]: event.target.value })}
-          />
-        </label>
-      ))}
+      {(['fillColor', 'strokeColor'] as const).map((key) => {
+        const opacityKey = key === 'fillColor' ? 'fillOpacity' : 'strokeOpacity'
+        return (
+          <div key={key} className="grid gap-1 text-xs">
+            {key === 'fillColor' ? 'Fill color' : 'Stroke color'}
+            {/* The picker's opacity rail and the number field below edit the same value. */}
+            <ColorField
+              label={label + ' ' + key}
+              value={symbol[key]}
+              resettable={false}
+              onChange={(color) => color && onChange({ ...symbol, [key]: color })}
+              opacity={Number.isFinite(symbol[opacityKey]) ? symbol[opacityKey] : 1}
+              onOpacityChange={(opacity) => onChange({ ...symbol, [opacityKey]: opacity })}
+            />
+          </div>
+        )
+      })}
       {(
         [
           ['fillOpacity', 'Polygon fill opacity', 1],
@@ -263,7 +269,7 @@ export function PortalVectorStyleEditor({
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="text-xs">
           Field
-          <NativeSelect
+          <StyledSelect
             aria-label={'Rule ' + (index + 1) + ' field for ' + vector.name}
             className={inputClass}
             value={current.property}
@@ -274,11 +280,11 @@ export function PortalVectorStyleEditor({
             {fields.map((field) => (
               <option key={field}>{field}</option>
             ))}
-          </NativeSelect>
+          </StyledSelect>
         </label>
         <label className="text-xs">
           Comparison
-          <NativeSelect
+          <StyledSelect
             aria-label={'Rule ' + (index + 1) + ' operator for ' + vector.name}
             className={inputClass}
             value={current.operator}
@@ -301,11 +307,11 @@ export function PortalVectorStyleEditor({
                 {label}
               </option>
             ))}
-          </NativeSelect>
+          </StyledSelect>
         </label>
         <label className="text-xs">
           Value type
-          <NativeSelect
+          <StyledSelect
             aria-label={'Rule ' + (index + 1) + ' type for ' + vector.name}
             className={inputClass}
             value={type}
@@ -323,13 +329,13 @@ export function PortalVectorStyleEditor({
                 <option value="null">Missing / null</option>
               </>
             )}
-          </NativeSelect>
+          </StyledSelect>
         </label>
         {type !== 'null' && (
           <label className="text-xs">
             Value
             {type === 'boolean' ? (
-              <NativeSelect
+              <StyledSelect
                 aria-label={'Rule ' + (index + 1) + ' value for ' + vector.name}
                 className={inputClass}
                 value={String(current.value)}
@@ -337,7 +343,7 @@ export function PortalVectorStyleEditor({
               >
                 <option value="false">false</option>
                 <option value="true">true</option>
-              </NativeSelect>
+              </StyledSelect>
             ) : (
               <input
                 aria-label={'Rule ' + (index + 1) + ' value for ' + vector.name}
@@ -380,7 +386,7 @@ export function PortalVectorStyleEditor({
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs">
           Style mode
-          <NativeSelect
+          <StyledSelect
             aria-label={'Style mode for ' + vector.name}
             className={inputClass}
             value={draft.mode}
@@ -389,11 +395,11 @@ export function PortalVectorStyleEditor({
             <option value="single">Single symbol</option>
             <option value="rules">Ordered comparison rules</option>
             <option value="gradient">Numeric color gradient</option>
-          </NativeSelect>
+          </StyledSelect>
         </label>
         <label className="text-xs">
           Geometry
-          <NativeSelect
+          <StyledSelect
             aria-label={'Style geometry for ' + vector.name}
             className={inputClass}
             value={draft.geometry}
@@ -403,7 +409,7 @@ export function PortalVectorStyleEditor({
             <option value="point">Points only</option>
             <option value="line">Lines only</option>
             <option value="polygon">Polygons only</option>
-          </NativeSelect>
+          </StyledSelect>
         </label>
       </div>
       {draft.geometry !== 'any' && (
@@ -424,7 +430,7 @@ export function PortalVectorStyleEditor({
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-xs">
               Create typed categories from field
-              <NativeSelect
+              <StyledSelect
                 aria-label={'Rule categories field for ' + vector.name}
                 className={inputClass}
                 value={categoryField}
@@ -434,7 +440,7 @@ export function PortalVectorStyleEditor({
                 {fields.map((field) => (
                   <option key={field}>{field}</option>
                 ))}
-              </NativeSelect>
+              </StyledSelect>
             </label>
             <Button
               size="sm"
@@ -558,7 +564,7 @@ export function PortalVectorStyleEditor({
         <>
           <label className="block text-xs">
             Numeric field
-            <NativeSelect
+            <StyledSelect
               aria-label={'Gradient field for ' + vector.name}
               className={inputClass}
               value={draft.property}
@@ -569,11 +575,11 @@ export function PortalVectorStyleEditor({
               {fields.map((field) => (
                 <option key={field}>{field}</option>
               ))}
-            </NativeSelect>
+            </StyledSelect>
           </label>
           <label className="block text-xs">
             Color channel
-            <NativeSelect
+            <StyledSelect
               aria-label={'Gradient channel for ' + vector.name}
               className={inputClass}
               value={draft.channel}
@@ -582,7 +588,7 @@ export function PortalVectorStyleEditor({
               <option value="both">Fill and stroke</option>
               <option value="fill">Fill only</option>
               <option value="stroke">Stroke only</option>
-            </NativeSelect>
+            </StyledSelect>
           </label>
           <Button
             size="sm"
@@ -622,15 +628,15 @@ export function PortalVectorStyleEditor({
                   }
                 />
               </label>
-              <input
-                type="color"
-                className="h-10 w-12"
-                aria-label={'Gradient stop ' + (index + 1) + ' color for ' + vector.name}
+              <ColorField
+                label={'Gradient stop ' + (index + 1) + ' color for ' + vector.name}
                 value={stop.color}
-                onChange={(event) =>
+                resettable={false}
+                onChange={(color) =>
+                  color &&
                   update({
                     ...draft,
-                    stops: draft.stops.map((item, i) => (i === index ? { ...item, color: event.target.value } : item)),
+                    stops: draft.stops.map((item, i) => (i === index ? { ...item, color } : item)),
                   })
                 }
               />
@@ -747,7 +753,7 @@ export function PortalVectorStyleEditor({
       </div>
       <label className="block text-xs">
         SLD export geometry
-        <NativeSelect
+        <StyledSelect
           aria-label={'SLD export geometry for ' + vector.name}
           className={inputClass}
           value={exportGeometry}
@@ -756,7 +762,7 @@ export function PortalVectorStyleEditor({
           <option value="point">Point</option>
           <option value="line">Line</option>
           <option value="polygon">Polygon</option>
-        </NativeSelect>
+        </StyledSelect>
       </label>
       <Button
         size="sm"

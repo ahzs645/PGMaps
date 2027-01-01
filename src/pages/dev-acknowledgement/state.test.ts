@@ -30,6 +30,7 @@ function candidate(
 
 const enabledSources: Record<SourceKey, boolean> = {
   verified: true,
+  published: true,
   nativeLand: true,
   cad: true,
   treaty: true,

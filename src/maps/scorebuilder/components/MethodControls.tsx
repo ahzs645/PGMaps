@@ -13,8 +13,10 @@ import type {
   ScoreMetricWeightMap,
   ScoreMethodSettings,
 } from '../types'
+import { indexModuleOf } from '../lib/equationModel'
 import { isHealthyPlanDemographicMetric, isHealthyPlanEnvironmentMetric } from './scoreBuilderPanelUtils'
 import { BcEnviroScreenEquationEditor } from './BcEnviroScreenEquationEditor'
+import { ClimateHealthCategoryEditor } from './ClimateHealthCategoryEditor'
 
 interface MethodControlsProps {
   className?: string
@@ -77,6 +79,7 @@ export function MethodControls({
             { value: 'bcEnviroScreenProduct', label: 'BC EnviroScreen percentile product' },
             { value: 'healthyPlanPairwisePriority', label: 'HealthyPlan-style pairwise priority' },
             { value: 'accessThreshold', label: 'Access threshold score' },
+            { value: 'climateHealthCategories', label: 'Climate-health category-weighted index' },
           ]}
           triggerClassName="h-8 rounded text-xs focus:ring-1 focus:ring-cyan-500"
         />
@@ -84,6 +87,15 @@ export function MethodControls({
 
       {methodSettings.aggregation === 'bcEnviroScreenProduct' && (
         <BcEnviroScreenEquationEditor
+          weights={weights}
+          metrics={metrics}
+          methodSettings={methodSettings}
+          onMethodSettingsChange={onMethodSettingsChange}
+        />
+      )}
+
+      {methodSettings.aggregation === 'climateHealthCategories' && (
+        <ClimateHealthCategoryEditor
           weights={weights}
           metrics={metrics}
           methodSettings={methodSettings}
@@ -201,7 +213,7 @@ export function MethodControls({
               <label key={metric.key} className="grid gap-1">
                 <span className="text-xs font-medium text-cyan-950 dark:text-cyan-100">{metric.shortLabel}</span>
                 <AppSelect
-                  value={methodSettings.metricModuleOverrides[metric.key] || metric.indexModule || 'localContext'}
+                  value={indexModuleOf(metric, methodSettings)}
                   onValueChange={(value) =>
                     updateMethodSettings('metricModuleOverrides', {
                       ...methodSettings.metricModuleOverrides,

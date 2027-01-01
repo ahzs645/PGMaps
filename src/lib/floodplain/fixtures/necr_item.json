@@ -1,0 +1,172 @@
+{
+  "id": "necr_all_ff04",
+  "bbox": [-124.8532905038, 53.6242253997, -123.419779566, 54.238040685],
+  "type": "Feature",
+  "links": [
+    {
+      "rel": "collection",
+      "type": "application/json",
+      "href": "https://images.a11s.one/collections/stac-floodplains-bc"
+    }
+  ],
+  "assets": {
+    "floodplain": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/floodplain.gpkg",
+      "type": "application/geopackage+sqlite3",
+      "roles": ["data"],
+      "title": "Floodplain delineations ff02/ff04/ff06 (GeoPackage)",
+      "file:size": 19611648
+    },
+    "classified_2017": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/classified_2017.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["data"],
+      "title": "Classified land cover 2017",
+      "file:size": 1626563
+    },
+    "classified_2018": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/classified_2018.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["data"],
+      "title": "Classified land cover 2018",
+      "file:size": 1599532
+    },
+    "classified_2019": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/classified_2019.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["data"],
+      "title": "Classified land cover 2019",
+      "file:size": 1602813
+    },
+    "classified_2020": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/classified_2020.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["data"],
+      "title": "Classified land cover 2020",
+      "file:size": 1611484
+    },
+    "classified_2021": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/classified_2021.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["data"],
+      "title": "Classified land cover 2021",
+      "file:size": 1607421
+    },
+    "classified_2022": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/classified_2022.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["data"],
+      "title": "Classified land cover 2022",
+      "file:size": 1599130
+    },
+    "classified_2023": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/classified_2023.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["data"],
+      "title": "Classified land cover 2023",
+      "file:size": 1608664
+    },
+    "style_classified": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/classified.qml",
+      "type": "application/xml",
+      "roles": ["style"],
+      "title": "QGIS layer style: classified land cover",
+      "file:size": 18921
+    },
+    "style_floodplain": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/floodplain.qml",
+      "type": "application/xml",
+      "roles": ["style"],
+      "title": "QGIS layer style: floodplain delineations",
+      "file:size": 2460
+    },
+    "style_transition": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/transition.qml",
+      "type": "application/xml",
+      "roles": ["style"],
+      "title": "QGIS layer style: land-cover transitions",
+      "file:size": 173179
+    },
+    "transition_vector": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/transition_vector.gpkg",
+      "type": "application/geopackage+sqlite3",
+      "roles": ["data"],
+      "title": "Land-cover transition patches (GeoPackage)",
+      "file:size": 9101312
+    },
+    "floodplain_landcover": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/floodplain_landcover.gpkg",
+      "type": "application/geopackage+sqlite3",
+      "roles": ["data"],
+      "title": "Floodplain land cover + transition (GeoPackage)",
+      "file:size": 98258944
+    },
+    "transition_2017_2023": {
+      "href": "https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/necr_all_ff04/transition_2017_2023.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["data"],
+      "title": "Land-cover transition 2017-2023",
+      "file:size": 2680444
+    }
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [-124.8532905038, 53.6242253997],
+        [-123.419779566, 53.6242253997],
+        [-123.419779566, 54.238040685],
+        [-124.8532905038, 54.238040685],
+        [-124.8532905038, 53.6242253997]
+      ]
+    ]
+  },
+  "collection": "stac-floodplains-bc",
+  "properties": {
+    "wsg": "NECR",
+    "title": "NECR all_ff04 floodplain land-cover change 2017-2023",
+    "net_ha": -2264.5,
+    "region": "fraser",
+    "species": "all",
+    "datetime": "2023-12-31T00:00:00Z",
+    "scenario": "all_ff04",
+    "proj:bbox": [378182.4056597869, 5942681.700910401, 472412.4056597869, 6011001.700910401],
+    "proj:epsg": 32610,
+    "proj:shape": [6832, 9423],
+    "end_datetime": "2023-12-31T00:00:00+00:00",
+    "flood_factor": 4,
+    "link:run_uid": "20260901_234743-6628379d",
+    "gross_gain_ha": 2199.3,
+    "gross_loss_ha": 4463.8,
+    "landcover:key": "sha256:6130a1c6e662eed493fde5c432ed308019392005e37a8fbab9781f917198e7a8",
+    "proj:transform": [10.0, 0.0, 378182.4056597869, 0.0, -10.0, 6011001.700910401],
+    "start_datetime": "2017-01-01T00:00:00+00:00",
+    "landcover:source": "io-lulc",
+    "net_footprint_ha": -2368.6,
+    "landcover:stac_url": "https://planetarycomputer.microsoft.com/api/stac/v1",
+    "link:config_sha256": "sha256:19e3a0568842da0e65708356d1c4ab5cd6e9598c0cf2e2fa904881142cfc64da",
+    "floodplain_ff02_km2": 690.22,
+    "floodplain_ff04_km2": 749.44,
+    "floodplain_ff06_km2": 802.43,
+    "landcover:item_hash": "sha256:0bb23ae3c7dba3dc561a3ccbc4549bb101c71ce0c7fec1dce5dba9f153a1aff3",
+    "processing:datetime": "2026-10-15T02:01:03Z",
+    "processing:software": {
+      "link": "0.50.0+689146867a5f00f94ec2e8085ddae36996e64379",
+      "drift": "0.20.0",
+      "flooded": "0.7.0"
+    },
+    "landcover:collection": "io-lulc-annual-v02",
+    "gross_gain_footprint_ha": 2229.8,
+    "gross_loss_footprint_ha": 4598.4,
+    "floodplain_ff02_footprint_km2": 699.68,
+    "floodplain_ff04_footprint_km2": 759.59,
+    "floodplain_ff06_footprint_km2": 813.37
+  },
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://stac-extensions.github.io/projection/v1.1.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/classification/v2.0.0/schema.json",
+    "https://stac-extensions.github.io/processing/v1.2.0/schema.json"
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.cef.old-growth-protocol.2017",
+  "reviewedOn": "2026-11-28",
+  "method": "Each provision read in full by a machine-assisted reviewer against the packs and the ground catalogue as of this date; not a legal review.",
+  "sections": [
+    {
+      "n": "Title",
+      "relevance": "admin",
+      "bearsOn": "A Cumulative Effects Framework protocol with interim approval; policy, binding nobody.",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "administration"
+      ]
+    },
+    {
+      "n": "2.1",
+      "relevance": "admin",
+      "bearsOn": "Says later land use orders have superseded the provincial non-spatial order in much of the province.",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "objectives"
+      ]
+    },
+    {
+      "n": "2.2",
+      "relevance": "landscape",
+      "bearsOn": "Describes legal OGMAs (set by order, binding through FSPs) and non-legal OGMAs (draft or not to be made legal, binding once in an FSP).",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "plans"
+      ]
+    },
+    {
+      "n": "5.3",
+      "relevance": "landscape",
+      "bearsOn": "The assessment compares incursions with a look-up table of each order’s incursion limits.",
+      "review": "n/a",
+      "gapPriority": "low",
+      "gapNote": "Read beside ogma-other-order as context. The table was not found published; the Robson Valley orders’ limits are transcribed from the orders themselves.",
+      "topics": [
+        "old-growth",
+        "objectives"
+      ]
+    },
+    {
+      "n": "5.4",
+      "relevance": "landscape",
+      "bearsOn": "Defines an incursion: a permitted alteration such as a cutblock or road, counted as built.",
+      "review": "n/a",
+      "gapNote": "Read beside the OGMA removal and ceiling findings as context only; never a rule’s basis.",
+      "topics": [
+        "old-growth",
+        "roads"
+      ]
+    },
+    {
+      "n": "5.4 developments",
+      "relevance": "landscape",
+      "bearsOn": "Counts as incursions what permanently alters the forested land base or turns it to forest under 20 years old.",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "stand-retention"
+      ]
+    },
+    {
+      "n": "5.5",
+      "relevance": "landscape",
+      "bearsOn": "Where an order sets no limit because replacement is always required, the assessment treats any incursion as over it.",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "exemptions-and-variances"
+      ]
+    },
+    {
+      "n": "Table A2",
+      "relevance": "admin",
+      "bearsOn": "The fields of the look-up table of incursion limits.",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "administration"
+      ]
+    }
+  ]
+}

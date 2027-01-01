@@ -1,1 +1,17 @@
 @import '@pgmaps/geo-toolkit/stories/sidecar-story.css';
+
+/* Changing languages or crossing the mobile breakpoint reflows all earlier
+   chapters. The reader aligns the active card using its stable scene ID. */
+.sidecar-narrative {
+  overflow-anchor: none;
+}
+
+/* The translucent cover should reveal the map alone. Preserve the chapter
+   measurements so the reader can jump directly from the cover to a tab. */
+.sidecar-story[data-cover='true'] .sidecar-narrative {
+  visibility: hidden;
+}
+
+.sidecar-cover {
+  align-items: safe flex-end;
+}

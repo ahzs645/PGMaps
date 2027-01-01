@@ -1,9 +1,18 @@
+import { explorerPaint } from '@/lib/mapApps/explorer'
+import type { StyleSpecification } from 'maplibre-gl'
+import { useProjectStyles } from './projectMapStyles'
+import { FieldNotesLayer } from './FieldNotesLayer'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Map as PgMap, MapClusterLayer, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
+import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
+import { Map as PgMap, MapMarker, MapScaleBar, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from '@/components/ui/map-styles'
-import { cn } from '@/lib/utils'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
+import { MapPinPlus, SquareDashed, Eraser } from 'lucide-react'
+import { EXPLORER_DATASETS } from '../constants'
 import type {
+  ExplorerFeatureProperties,
   ExplorerItem,
   ExplorerLineCollection,
   ExplorerPointCollection,
@@ -11,7 +20,17 @@ import type {
   SpatialFilter,
 } from '../types'
 
+const datasetColor = new Map(EXPLORER_DATASETS.map(({ id, color }) => [id, color]))
+const datasetColors = [...datasetColor.values()]
+const describeItem = ({ properties }: { properties: ExplorerFeatureProperties }) => ({
+  id: properties.itemId,
+  color: datasetColor.get(properties.datasetId) ?? '',
+  title: properties.name,
+  subtitle: properties.subtitle,
+})
+
 interface ExplorerMapProps {
+  field: boolean
   pointCollections: ExplorerPointCollection[]
   lineCollections: ExplorerLineCollection[]
   polygonCollections: ExplorerPolygonCollection[]
@@ -22,11 +41,20 @@ interface ExplorerMapProps {
   onMapRightClick?: (lng: number, lat: number) => void
   heatmapLayer?: React.ReactNode
   loading?: boolean
+  table: MapTableController
 }
 
 const ZOOM = PG_DEFAULT_ZOOM
+// MapSketch waits for a loaded style even when the only features are in a local file.
+const blank = (color: string): StyleSpecification => ({
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': color } }],
+})
+const offlineStyles = { light: blank('#e7eeeb'), dark: blank('#202a32') }
 
 export function ExplorerMap({
+  field,
   pointCollections,
   lineCollections,
   polygonCollections,
@@ -37,8 +65,11 @@ export function ExplorerMap({
   onMapRightClick,
   heatmapLayer,
   loading = false,
+  table,
 }: ExplorerMapProps) {
+  const projectStyles = useProjectStyles(field)
   const mapRef = useRef<MapRef>(null)
+  const [noBasemap, setNoBasemap] = useState(false)
   const [drawMode, setDrawMode] = useState(false)
   const [reportMode, setReportMode] = useState(false)
   const [drawStart, setDrawStart] = useState<{ x: number; y: number } | null>(null)
@@ -47,15 +78,12 @@ export function ExplorerMap({
 
   const selectedItemId = selectedItem?.id || null
 
-  // With many datasets stacked the default full-opacity styling turns the map
-  // into solid blobs, so density scales the circles and fills down.
-  const visiblePointCount = pointCollections.filter((collection) => collection.visible).length
+  // With several area datasets stacked the full-opacity fills turn the map into solid blobs.
   const visiblePolygonCount = polygonCollections.filter((collection) => collection.visible).length
-  const densePoints = visiblePointCount > 2
   const densePolygons = visiblePolygonCount > 1
-  const clusterSizes = useMemo<[number, number, number]>(
-    () => (densePoints ? [13, 19, 26] : [20, 30, 40]),
-    [densePoints],
+  const points = useMemo(
+    () => pointCollections.flatMap((collection) => (collection.visible ? collection.data.features : [])),
+    [pointCollections],
   )
   const selectedPointCoordinates = useMemo<[number, number] | null>(() => {
     if (!selectedItem || selectedItem.geometry.type !== 'Point') return null
@@ -159,7 +187,18 @@ export function ExplorerMap({
 
   return (
     <div className="h-full w-full relative">
-      <PgMap ref={mapRef} center={PG_CENTER} zoom={ZOOM} loading={loading}>
+      <PgMap
+        ref={mapRef}
+        styles={projectStyles}
+        fallbackStyles={offlineStyles}
+        onStyleFallback={() => setNoBasemap(true)}
+        center={PG_CENTER}
+        zoom={ZOOM}
+        loading={loading}
+        deferResize={table.deferResize}
+      >
+        {field ? <FieldNotesLayer /> : <MapTableBridge table={table} />}
+        <MapScaleBar position="bottom-left" />
         {heatmapLayer}
 
         {polygonCollections.map((collection) => (
@@ -167,7 +206,7 @@ export function ExplorerMap({
             key={collection.datasetId}
             data={collection.data}
             fillColor={collection.color}
-            fillOpacity={densePolygons ? 0.14 : 0.28}
+            fillOpacity={densePolygons ? 0.14 : explorerPaint.fillOpacity}
             lineColor={collection.color}
             lineWidth={densePolygons ? 0.8 : 1.1}
             lineOpacity={densePolygons ? 0.55 : 0.8}
@@ -183,8 +222,8 @@ export function ExplorerMap({
             key={collection.datasetId}
             data={collection.data}
             color={collection.color}
-            width={2.2}
-            opacity={0.75}
+            width={explorerPaint.lineWidth}
+            opacity={explorerPaint.lineOpacity}
             idProperty="itemId"
             selectedId={selectedItemId}
             visible={collection.visible}
@@ -192,25 +231,14 @@ export function ExplorerMap({
           />
         ))}
 
-        {pointCollections
-          .filter((collection) => collection.visible)
-          .map((collection) => (
-            <MapClusterLayer
-              key={collection.datasetId}
-              data={collection.data}
-              clusterRadius={42}
-              clusterThresholds={[50, 180]}
-              clusterColors={[collection.color, collection.color, collection.color]}
-              clusterSizes={clusterSizes}
-              circleOpacity={densePoints ? 0.78 : 1}
-              circleStrokeWidth={1.5}
-              pointColor={collection.color}
-              onPointClick={(feature) => {
-                const itemId = feature.properties?.itemId
-                if (typeof itemId === 'string' && itemId) onItemSelect(itemId)
-              }}
-            />
-          ))}
+        {points.length > 0 && (
+          <CategoryClusterLayer
+            data={points}
+            colors={datasetColors}
+            describe={describeItem}
+            onPointClick={onItemSelect}
+          />
+        )}
 
         {selectedPointCoordinates && (
           <MapMarker longitude={selectedPointCoordinates[0]} latitude={selectedPointCoordinates[1]}>
@@ -221,8 +249,16 @@ export function ExplorerMap({
         )}
       </PgMap>
 
+      {field && !projectStyles && noBasemap && (
+        <div
+          role="status"
+          className="pointer-events-none absolute left-4 top-4 max-w-xs rounded-md bg-background px-3 py-2 text-sm text-foreground shadow"
+        >
+          Basemap unavailable. Field notes are still editable.
+        </div>
+      )}
       {/* Draw overlay for spatial filtering */}
-      {(drawMode || reportMode) && (
+      {!field && (drawMode || reportMode) && (
         <div
           ref={overlayRef}
           className="absolute inset-0 z-20 cursor-crosshair"
@@ -247,56 +283,51 @@ export function ExplorerMap({
       )}
 
       {/* Spatial filter controls */}
-      <div className="absolute left-2 top-[calc(env(safe-area-inset-top)+3.75rem)] z-10 flex max-w-[calc(100%-4.5rem)] flex-wrap gap-1.5 sm:left-4 sm:max-w-[calc(100%-5rem)] sm:gap-2 md:top-4 md:max-w-none">
-        <button
-          type="button"
-          aria-pressed={drawMode}
-          onClick={() => {
-            if (drawMode) {
-              setDrawMode(false)
-              setDrawStart(null)
-              setDrawCurrent(null)
-            } else {
-              setDrawMode(true)
-            }
-          }}
-          className={cn(
-            'rounded-lg border px-2.5 py-2 text-xs font-medium shadow-lg backdrop-blur transition-colors touch:min-h-10 sm:px-3',
-            drawMode
-              ? 'border-cyan-500 bg-cyan-500 text-white'
-              : 'border-border bg-background/95 text-foreground hover:bg-accent',
-          )}
-        >
-          {drawMode ? 'Drawing...' : 'Draw Area'}
-        </button>
-        <button
-          type="button"
-          aria-pressed={reportMode}
-          onClick={() => {
-            setReportMode((current) => !current)
-            setDrawMode(false)
-            setDrawStart(null)
-            setDrawCurrent(null)
-          }}
-          className={cn(
-            'rounded-lg border px-2.5 py-2 text-xs font-medium shadow-lg backdrop-blur transition-colors touch:min-h-10 sm:px-3',
-            reportMode
-              ? 'border-emerald-500 bg-emerald-500 text-white'
-              : 'border-border bg-background/95 text-foreground hover:bg-accent',
-          )}
-        >
-          {reportMode ? 'Tap map...' : 'Report Point'}
-        </button>
-        {spatialFilter && (
-          <button
-            type="button"
-            onClick={() => onSpatialFilterChange(null)}
-            className="rounded-lg border border-border bg-background/95 px-2.5 py-2 text-xs font-medium text-muted-foreground shadow-lg backdrop-blur hover:text-foreground touch:min-h-10 sm:px-3"
-          >
-            Clear Filter
-          </button>
-        )}
-      </div>
+      {!field && (
+        <MapTableToolbar
+          table={table.action}
+          actions={[
+            {
+              id: 'draw',
+              label: drawMode ? 'Drawing...' : 'Draw Area',
+              icon: SquareDashed,
+              iconOrder: 3,
+              menuOrder: drawMode ? undefined : 6,
+              variant: drawMode ? 'default' : 'outline',
+              pressed: drawMode,
+              onSelect: () => {
+                if (drawMode) {
+                  setDrawMode(false)
+                  setDrawStart(null)
+                  setDrawCurrent(null)
+                } else setDrawMode(true)
+              },
+            },
+            {
+              id: 'report',
+              label: reportMode ? 'Tap map...' : 'Report Point',
+              icon: MapPinPlus,
+              iconOrder: 2,
+              menuOrder: reportMode ? undefined : 5,
+              variant: reportMode ? 'default' : 'outline',
+              pressed: reportMode,
+              onSelect: () => {
+                setReportMode((current) => !current)
+                setDrawMode(false)
+                setDrawStart(null)
+                setDrawCurrent(null)
+              },
+            },
+            !!spatialFilter && {
+              id: 'clear',
+              label: 'Clear Filter',
+              icon: Eraser,
+              menuOrder: 1,
+              onSelect: () => onSpatialFilterChange(null),
+            },
+          ]}
+        />
+      )}
     </div>
   )
 }

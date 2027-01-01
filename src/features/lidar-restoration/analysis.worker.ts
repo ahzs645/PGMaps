@@ -1,17 +1,18 @@
 /// <reference lib="webworker" />
-import { createLazPerf, type LazPerf } from 'laz-perf'
+import { createLazPerf } from 'laz-perf'
+import batchUrl from '@/lib/lidar/laz_batch.wasm?url'
+import { pointDecoderFactory } from '@/lib/lidar/lazBatch'
 import wasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
 import { runRestoration } from './run'
-import type { RestorationOptions } from './model'
+import type { AnalysisOptions } from './model'
 
 const scope = globalThis as unknown as DedicatedWorkerGlobalScope
-scope.onmessage = async ({ data }: MessageEvent<{ files: File[]; options: RestorationOptions }>) => {
-  let laz: Promise<LazPerf> | undefined
+scope.onmessage = async ({ data }: MessageEvent<{ files: File[]; options: AnalysisOptions }>) => {
   try {
     const result = await runRestoration(
       data.files,
       data.options,
-      () => (laz ??= createLazPerf({ locateFile: () => wasmUrl })),
+      pointDecoderFactory(() => createLazPerf({ locateFile: () => wasmUrl }), batchUrl),
       (progress) => scope.postMessage({ type: 'progress', progress }),
     )
     scope.postMessage(

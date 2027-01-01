@@ -1,7 +1,8 @@
+import { clusterRadius } from '@/lib/mapApps/clusters'
 import { useMemo } from 'react'
 
 import { Map, MapControls, MapPopup, MapScaleBar } from '@/components/ui/map'
-import { MapPieClusterLayer } from '@/components/ui/map-layers'
+import { MapCircleLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
 import { Timeline } from '@/components/ui/timeline'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectPackages'
 
@@ -9,11 +10,14 @@ import type { ResearchRecordsAdapterData } from './adapters/useResearchRecordsAd
 import { LocationPopupFeature, LocationCameraFocus } from './features/LocationPopupFeature'
 import { AggregateBoundaryMapFeature, type AggregateBoundaryState } from './features/AggregateBoundaryFeature'
 import { MapLegendFeature } from './features/MapLegendFeature'
+import { DEFAULT_LOCALE } from '@/lib/format'
+import { LineOverlaysMapFeature, type LineOverlayState } from './features/LineOverlaysFeature'
 
 export function ProjectExplorerMap({
   config,
   data,
   boundary,
+  lines,
   timelineMode,
   pauseTimeline,
   onExitTimeline,
@@ -21,6 +25,7 @@ export function ProjectExplorerMap({
   config: ProjectMapExplorerWorkspaceDef
   data: ResearchRecordsAdapterData
   boundary: AggregateBoundaryState
+  lines: LineOverlayState
   timelineMode: boolean
   pauseTimeline: boolean
   onExitTimeline: () => void
@@ -71,17 +76,36 @@ export function ProjectExplorerMap({
           count={data.regionalOnlySubmissions.length}
         />
       )}
-      <MapPieClusterLayer
-        data={activeGeoJSON}
-        bandColors={pieBandColors}
-        clusterRadius={52}
-        preAggregated
-        pointLabelProperty="name"
-        expandOverlappingPoints
-        onPointClick={(properties) => data.focusLocation(String(properties.id))}
-      />
+      <LineOverlaysMapFeature state={lines} />
+      {config.data.adapter === 'iea-hubs-v1' ? (
+        <MapCircleLayer
+          sourceKey="explorer-points"
+          layerOrder={lines.layers.length}
+          data={activeGeoJSON}
+          color={['get', 'color']}
+          radius={['get', 'radius']}
+          opacity={0.85}
+          strokeWidth={1}
+          selectedId={data.selectedLocationId}
+          onFeatureClick={(id) => setSelectedLocationId(id)}
+        />
+      ) : (
+        <MapPieClusterLayer
+          data={activeGeoJSON}
+          bandColors={pieBandColors}
+          clusterRadius={clusterRadius}
+          preAggregated
+          pointLabelProperty="name"
+          expandOverlappingPoints
+          onPointClick={(properties) => {
+            const id = String(properties.id)
+            if (config.data.adapter === 'geojson-points-v1') setSelectedLocationId(id)
+            else data.focusLocation(id)
+          }}
+        />
+      )}
       {legendFeature?.type === 'map-legend' ? (
-        <MapLegendFeature config={config} feature={legendFeature} counts={legendCounts} elevated={timelineMode} />
+        <MapLegendFeature config={config} feature={legendFeature} counts={legendCounts} lines={lines} />
       ) : null}
       {!timelineMode && popupFeature?.type === 'location-popup' && selectedLocation?.coordinates ? (
         <MapPopup
@@ -94,11 +118,13 @@ export function ProjectExplorerMap({
           <LocationPopupFeature
             feature={popupFeature}
             name={selectedLocation.name}
+            measurements={data.selectedMeasurements}
             count={selectedLocation.filteredCount}
             resourceTypes={selectedLocation.filteredResourceTypes}
             resourceTypeColors={data.resourceTypeColors}
             resourceTypeLabels={data.resourceTypeLabels}
             recordPlural={config.labels.recordPlural}
+            source={selectedLocation.source}
           />
         </MapPopup>
       ) : null}
@@ -113,8 +139,8 @@ export function ProjectExplorerMap({
           <div>
             <h3 className="text-sm font-semibold">{selectedTimelineFeature.properties.name}</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {selectedTimelineFeature.properties.count.toLocaleString()} {config.labels.recordPlural} in the{' '}
-              {currentDecade}s
+              {selectedTimelineFeature.properties.count.toLocaleString(DEFAULT_LOCALE)} {config.labels.recordPlural} in
+              the {currentDecade}s
             </p>
           </div>
         </MapPopup>
@@ -132,7 +158,7 @@ export function ProjectExplorerMap({
           onClose={onExitTimeline}
           bucketCounts={bucketCounts}
           bucketValueLabel={config.labels.recordPlural}
-          statsLabel={`${decadeSummary?.total.toLocaleString() ?? 0} ${config.labels.recordPlural}`}
+          statsLabel={`${decadeSummary?.total.toLocaleString(DEFAULT_LOCALE) ?? 0} ${config.labels.recordPlural}`}
           granularity={timelineFeature.granularity}
         />
       ) : null}

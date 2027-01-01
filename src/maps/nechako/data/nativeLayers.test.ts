@@ -1,13 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { nativeMapfileUrl, nativeWmsResource, refreshSharedLayer, workspaceRenderOrder } from './nativeLayers'
+import {
+  nativeMapfileUrl,
+  nativeWmsResource,
+  refreshSharedLayer,
+  sameMapService,
+  workspaceRenderOrder,
+} from './nativeLayers'
+import { nativeBasemap } from './workspace'
 import { nativeProjectSave } from './projectManager'
 import { EMPTY_WORKSPACE, importWorkspace } from './workspace'
 
 describe('verified native MapServer references', () => {
   it('recovers all nineteen native-src WMS references from actual anonymous payloads and retains HTTPS SLDs', () => {
     let recovered = 0
-    for (const id of [4, 6, 9, 10, 12, 14, 15, 21, 27]) {
+    for (const id of [4, 6, 9, 10, 12, 14, 15, 21, 27, 30]) {
       const source = JSON.parse(
         readFileSync(`public/data/nechako-showcase/public-projects/project-${id}.json`, 'utf8'),
       ).attributes
@@ -27,17 +34,17 @@ describe('verified native MapServer references', () => {
     }
     expect(recovered).toBe(19)
   })
-  it('counts 130 usable WMS references out of131 supplied and writes reviewed refreshed native mapfile/SLD references correctly', () => {
+  it('counts 143 usable WMS references out of 144 supplied (13 of them the eDNA map) and writes reviewed refreshed native mapfile/SLD references correctly', () => {
     let supplied = 0,
       usable = 0
-    for (const id of [4, 6, 9, 10, 12, 14, 15, 21, 27]) {
+    for (const id of [4, 6, 9, 10, 12, 14, 15, 21, 27, 30]) {
       const source = JSON.parse(
         readFileSync(`public/data/nechako-showcase/public-projects/project-${id}.json`, 'utf8'),
       ).attributes
       supplied += source.layers.filter((layer: { sourceType: string }) => layer.sourceType === 'WMS').length
       usable += importWorkspace(source).layers.length
     }
-    expect({ supplied, usable }).toEqual({ supplied: 131, usable: 130 })
+    expect({ supplied, usable }).toEqual({ supplied: 144, usable: 143 })
     const source = JSON.parse(readFileSync('public/data/nechako-showcase/public-projects/project-10.json', 'utf8'))
     const workspace = importWorkspace(source)
     const native = workspace.layers.find((item) => item.id === 'native-4')!
@@ -138,5 +145,35 @@ describe('cross-type native source order', () => {
     ])
     expect(workspaceRenderOrder(EMPTY_WORKSPACE)).toEqual([])
     expect(() => importWorkspace({ ...workspace, sourceOrder: ['x', 'x'] })).toThrow('source layer order')
+  })
+})
+
+describe('the default eDNA project against the bundled catalogue', () => {
+  const project = JSON.parse(readFileSync('public/data/nechako-showcase/public-projects/project-30.json', 'utf8'))
+  const services: { source: { name: string; resource: string } }[] = JSON.parse(
+    readFileSync('public/data/nechako-showcase/services.json', 'utf8'),
+  )
+
+  it('finds the eDNA service for the layers the project draws, but not for its misspelled seasonal project', () => {
+    const workspace = importWorkspace(project)
+    const edna = services.find((service) => service.source.name === 'eDNA Presense')!
+    const matched = workspace.layers.filter((layer) => sameMapService(layer.source.resource, edna.source.resource))
+    expect(matched.map((layer) => layer.layer.name)).toContain('All_Species_Summed - Overview')
+    // The portal saved its seasonal layers against eDNA_Yearly_Seasonally_Seasonally.qgz, which does not exist.
+    expect(matched.map((layer) => layer.layer.name)).not.toContain('June -July')
+    expect(sameMapService('https://a.ca/wms?MAP=/x.qgz', 'https://a.ca/wms/?map=/x.qgz&SERVICE=WMS')).toBe(true)
+    expect(sameMapService('https://a.ca/wms?MAP=/x.qgz', 'https://a.ca/wms?MAP=/y.qgz')).toBe(false)
+    expect(sameMapService('https://a.ca/wms?MAP=/x.qgz', 'not a url')).toBe(false)
+  })
+
+  it('opens on satellite imagery, the nearest PGMaps has to the Google imagery it checks', () => {
+    const workspace = importWorkspace(project)
+    expect(workspace.basemap).toBe('satellite')
+    expect(workspace.warnings.some((warning) => warning.startsWith('Google Imagery: the project'))).toBe(true)
+    expect(
+      nativeBasemap([{ isBase: true, checked: true, name: 'ESRI Topo', urls: ['https://server.arcgisonline.com/x'] }]),
+    ).toEqual({ choice: 'topo', name: 'ESRI Topo', substitute: false })
+    expect(nativeBasemap([{ isBase: true, checked: true, name: 'OpenStreetMap' }])?.choice).toBe('map')
+    expect(nativeBasemap([{ isBase: true, checked: false, name: 'OpenStreetMap' }])).toBeNull()
   })
 })

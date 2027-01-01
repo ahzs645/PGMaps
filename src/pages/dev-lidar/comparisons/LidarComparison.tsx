@@ -1,6 +1,11 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
+import { DEFAULT_LOCALE } from '@/lib/format'
+import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
+import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useCallback, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { PanelDialog } from '@/components/ui/dialog-shell'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { downloadText } from '@/lib/download'
 import { benchmarkPreview } from '../TreeBenchmarks'
@@ -61,7 +66,7 @@ export function LidarComparison({
       <div className="flex shrink-0 flex-wrap items-end gap-2 border-b p-2 text-xs">
         <label>
           Source plot
-          <NativeSelect
+          <StyledSelect
             aria-label="Comparison LiDAR plot"
             className="ml-1 max-w-[170px] rounded border bg-background p-1.5"
             value={plot.id}
@@ -70,7 +75,7 @@ export function LidarComparison({
             {data.benchmark.plots.map((p) => (
               <option key={p.id}>{p.id}</option>
             ))}
-          </NativeSelect>
+          </StyledSelect>
         </label>
         {[
           [a, setAId, 'A'],
@@ -78,7 +83,7 @@ export function LidarComparison({
         ].map(([method, set, label]) => (
           <label key={String(label)}>
             {String(label)}
-            <NativeSelect
+            <StyledSelect
               aria-label={`LiDAR model ${label}`}
               className="ml-1 max-w-[190px] rounded border bg-background p-1.5"
               value={(method as typeof a).id}
@@ -89,7 +94,7 @@ export function LidarComparison({
                   {m.name}
                 </option>
               ))}
-            </NativeSelect>
+            </StyledSelect>
           </label>
         ))}
         <SegmentedControl
@@ -107,10 +112,7 @@ export function LidarComparison({
             { value: 'profile', label: 'Side profiles' },
           ]}
         />
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={linked} onChange={(e) => setLinked(e.target.checked)} />
-          Link cameras
-        </label>
+        <CheckboxField label="Link cameras" checked={linked} onCheckedChange={setLinked} className="self-center" />
         <Button
           variant="outline"
           size="sm"
@@ -121,19 +123,21 @@ export function LidarComparison({
         >
           Fit plot
         </Button>
+        <ComparisonDetailsDialog data={data} plot={plot} a={a} b={b} agreement={agreement} />
         {view === 'profile' && (
-          <label>
-            Rotation {angle}°
-            <input
-              aria-label="Comparison profile rotation"
-              type="range"
-              min={0}
-              max={180}
-              step={5}
-              value={angle}
-              onChange={(e) => setAngle(+e.target.value)}
-            />
-          </label>
+          <NumericRangeField
+            label="Rotation"
+            aria-label="Comparison profile rotation"
+            layout="inline"
+            valueSeparator=" "
+            display={`${angle}°`}
+            className="w-32 space-y-1"
+            min={0}
+            max={180}
+            step={5}
+            value={angle}
+            onChange={setAngle}
+          />
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
@@ -151,7 +155,7 @@ export function LidarComparison({
                 title={m.name}
                 metrics={[
                   { label: 'Core instances', value: String(m.instances_core) },
-                  { label: 'Unassigned core returns', value: m.unassigned_points.toLocaleString() },
+                  { label: 'Unassigned core returns', value: m.unassigned_points.toLocaleString(DEFAULT_LOCALE) },
                   {
                     label: 'Run / peak RSS',
                     value: `${m.runtime_seconds?.toFixed(2) ?? '—'} s / ${m.peak_rss_mb?.toFixed(0) ?? '—'} MB`,
@@ -187,85 +191,129 @@ export function LidarComparison({
           })}
         </div>
       </div>
-      <div className="max-h-[24dvh] shrink-0 overflow-y-auto overscroll-contain border-t p-3 text-xs">
-        <p>
-          <strong>{plot.accepted_returns.toLocaleString()} full input returns processed.</strong> Views display the same
-          deterministic {plot.sample.sampled.toLocaleString()}-point sample. Grey means unassigned; colours are each
-          method’s own IDs.
-        </p>
-        <p className="mt-1 text-muted-foreground">
-          Adjusted Rand agreement: {agreement?.adjusted_rand_index?.toFixed(3) ?? 'unavailable'} ·{' '}
-          {agreement?.common_assigned_points.toLocaleString() ?? '—'} common assigned core returns. Agreement and
-          assigned coverage are not accuracy. Watershed timing is membership lookup; treeX includes its own terrain
-          processing.
-        </p>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1.5 text-xs text-muted-foreground">
+        <span>
+          {plot.accepted_returns.toLocaleString(DEFAULT_LOCALE)} returns processed ·{' '}
+          {plot.sample.sampled.toLocaleString(DEFAULT_LOCALE)}-point sample shown · grey is unassigned
+        </span>
+        <span>Adjusted Rand {agreement?.adjusted_rand_index?.toFixed(3) ?? 'unavailable'}</span>
         {picked && (
-          <p className="mt-1">
-            Picked original return: {picked.node}:{picked.index} · {picked.height.toFixed(2)} m above terrain
-          </p>
+          <span className="text-foreground">
+            Picked return {picked.node}:{picked.index} · {picked.height.toFixed(2)} m above terrain
+          </span>
         )}
-        <details className="mt-2">
-          <summary className="cursor-pointer font-medium">All methods, versions and processing parameters</summary>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full text-left text-xs">
+      </div>
+    </div>
+  )
+}
+
+type Plot = ComparisonData['benchmark']['plots'][number]
+type Method = Plot['methods'][number]
+
+function ComparisonDetailsDialog({
+  data,
+  plot,
+  a,
+  b,
+  agreement,
+}: {
+  data: ComparisonData
+  plot: Plot
+  a: Method
+  b: Method
+  agreement: Plot['pairwise_agreement'][number] | undefined
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <PanelDialog
+      open={open}
+      onOpenChange={setOpen}
+      size="lg"
+      title="Methods, review and export"
+      subtitle={`Plot ${plot.id} · A: ${a.name} · B: ${b.name}`}
+      trigger={
+        <Button variant="outline" size="sm">
+          Methods & review
+        </Button>
+      }
+    >
+      <div className="space-y-4 text-xs">
+        <div className="space-y-1">
+          <p>
+            <strong>{plot.accepted_returns.toLocaleString(DEFAULT_LOCALE)} full input returns processed.</strong> Views
+            display the same deterministic {plot.sample.sampled.toLocaleString(DEFAULT_LOCALE)}-point sample. Grey means
+            unassigned; colours are each method’s own IDs.
+          </p>
+          <p className="text-muted-foreground">
+            Adjusted Rand agreement: {agreement?.adjusted_rand_index?.toFixed(3) ?? 'unavailable'} ·{' '}
+            {agreement?.common_assigned_points.toLocaleString(DEFAULT_LOCALE) ?? '—'} common assigned core returns.
+            Agreement and assigned coverage are not accuracy. Watershed timing is membership lookup; treeX includes its
+            own terrain processing.
+          </p>
+        </div>
+        <section className="space-y-2">
+          <h3 className="font-medium">Review A against B</h3>
+          <ComparisonPreference
+            scope={`${data.benchmark.source_sha256}/lidar/${plot.id}/${data.benchmark.segmentation_sha256}`}
+            left={a}
+            right={b}
+            onExport={(review) =>
+              downloadText(
+                JSON.stringify(
+                  {
+                    scope: 'Same BC LiDAR plot; no reviewed instance truth',
+                    source_sha256: data.benchmark.source_sha256,
+                    plot,
+                    comparison: { a: a.id, b: b.id, agreement },
+                    review,
+                  },
+                  null,
+                  2,
+                ),
+                'lidar-model-comparison.json',
+                'application/json',
+              )
+            }
+          />
+        </section>
+        <section className="space-y-2">
+          <h3 className="font-medium">All methods and versions</h3>
+          <TableFrame bordered={false}>
+            <EngineeringTable>
               <thead>
                 <tr>
-                  <th className="p-1">Method</th>
-                  <th className="p-1">Core instances</th>
-                  <th className="p-1">Unassigned returns</th>
-                  <th className="p-1">Run time</th>
+                  <ColumnHeader label="Method" className="text-left" />
+                  <ColumnHeader label="Core instances" />
+                  <ColumnHeader label="Unassigned returns" />
+                  <ColumnHeader label="Run time" />
                 </tr>
               </thead>
               <tbody>
                 {plot.methods.map((m) => (
                   <tr key={m.id}>
-                    <td className="p-1">
+                    <td className="text-left">
                       {m.name} · {m.version}
                     </td>
-                    <td className="p-1">{m.instances_core}</td>
-                    <td className="p-1">{m.unassigned_points.toLocaleString()}</td>
-                    <td className="p-1">{m.runtime_seconds?.toFixed(2) ?? '—'} s</td>
+                    <td>{m.instances_core}</td>
+                    <td>{m.unassigned_points.toLocaleString(DEFAULT_LOCALE)}</td>
+                    <td>{m.runtime_seconds?.toFixed(2) ?? '—'} s</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
-          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[10px]">
-            {JSON.stringify(
-              plot.methods.map(({ id, status, parameters, reason }) => ({ id, status, parameters, reason })),
-              null,
-              2,
-            )}
-          </pre>
-        </details>
-        <details className="mt-2">
-          <summary className="cursor-pointer font-medium">Choose a result, add notes and export</summary>
-          <div className="mt-2">
-            <ComparisonPreference
-              scope={`${data.benchmark.source_sha256}/lidar/${plot.id}/${data.benchmark.segmentation_sha256}`}
-              left={a}
-              right={b}
-              onExport={(review) =>
-                downloadText(
-                  JSON.stringify(
-                    {
-                      scope: 'Same BC LiDAR plot; no reviewed instance truth',
-                      source_sha256: data.benchmark.source_sha256,
-                      plot,
-                      comparison: { a: a.id, b: b.id, agreement },
-                      review,
-                    },
-                    null,
-                    2,
-                  ),
-                  'lidar-model-comparison.json',
-                  'application/json',
-                )
-              }
-            />
-          </div>
-        </details>
+            </EngineeringTable>
+          </TableFrame>
+          <details>
+            <summary className="cursor-pointer font-medium">Processing parameters</summary>
+            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-3xs">
+              {JSON.stringify(
+                plot.methods.map(({ id, status, parameters, reason }) => ({ id, status, parameters, reason })),
+                null,
+                2,
+              )}
+            </pre>
+          </details>
+        </section>
       </div>
-    </div>
+    </PanelDialog>
   )
 }

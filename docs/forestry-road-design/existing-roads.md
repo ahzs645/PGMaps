@@ -2,10 +2,17 @@
 
 The **Existing roads & reuse** panel loads Forest Tenure Road Section Lines from
 the [BC Data Catalogue](https://catalogue.data.gov.bc.ca/dataset/243c94a1-f275-41dc-bc37-91d8a2b26e10),
-or imports WGS84 GeoJSON linework supplied by a user. The catalogue query covers
+or imports linework supplied by a user as GeoJSON, a zipped shapefile, KML or KMZ
+([how files are read](exports-and-project-files.md#bringing-spatial-files-in)). The catalogue query covers
 the current map extent when supplied by the workspace, otherwise the road
-alignments plus about 1 km on each side. It retrieves complete section geometry,
+alignments plus about 1 km on each side. When that finds nothing, **Search wider** looks about 10 km out, capped
+at the service's 0.3° query limit, so an empty result says how far it looked. It retrieves complete section geometry,
 which can extend beyond the query box. It does not claim every road is represented.
+
+**Plan block access** starts from roads with an active permit. **Include roads whose permit has ended** adds the
+retired ones, each named "(permit ended)". An old road may be grown over, blocked or pulled out, so check it on the
+ground. Roads still only applied for are never loaded this way. A comparison shows its elapsed time after 10 seconds;
+three starts with four goals can take several minutes.
 
 ## Facts and assumptions
 
@@ -57,8 +64,13 @@ classified separately. A name containing "FSR" or a numeric file identifier is
 never used as proof of FSR identity. The official [Forest Tenure service](https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/196)
 publishes the file-type fields, while the [FTA map's road legend](https://delivery.maps.gov.bc.ca/arcgis/rest/services/fta/15000/MapServer/2)
 also distinguishes Forest Service Road from Road Permit and SUP Road categories.
+The service's address, the file type codes and the class read from them
+(`tenureRoadClass`) are shared code, `src/lib/forestry/bcForestRoads.ts`, read
+by the outdoors planner's forest road layer too. The live response is read
+through the shared `readBoundedText` (`src/lib/boundedText.ts`), which the
+designer's harvest, stream, pit and access-source reads also use.
 
-**Find a route** can load nearby FSRs automatically and compare connections from
+**Search tools** can load nearby FSRs automatically and compare connections from
 the active road's start or end point. `loadNearestBcFsrs` queries active FSR sections
 within 2 km, then 5 km, then 10 km. Automatic connection stops at the first radius
 with a mapped candidate; **Find nearby FSRs** expands until at least three choices
@@ -80,13 +92,11 @@ search can return no connection if terrain coverage or hard constraints block it
 this does not establish that no access exists elsewhere in BC. A first-radius
 candidate can also be infeasible even though a more distant candidate exists.
 
-**FSR to connect to** lists up to ten nearest loaded sections by name and
-straight-line distance from the chosen road endpoint. Choosing a named section
-highlights that road and its proposed junction in blue. **Locate selected FSR**
-fits the plan to it and closes the phone controls so the map is visible.
-**Connect to selected FSR** searches only that destination; a failure never
-substitutes a different road. Closed, retired or removed targets are unavailable.
-Automatic nearest-feasible and lowest-screening-cost selection remain available.
+In **Access from FSR** with **Start from → A road I pick**, **FSR to connect to** lists up to ten
+nearest loaded sections by name and straight-line distance from the end. Choosing one, or clicking
+an active road on the plan, highlights that road and labels its proposed junction. The review then
+searches only that start; a failure never substitutes a different road, and a road closed or retired
+after it was chosen blocks the run. **Nearest FSRs** instead tries the 1–4 nearest sections.
 
 Generated alignments retain an optional `fsrConnection` record in project JSON:
 the destination section/name/junction, origin, choice mode, source scope, and
@@ -94,7 +104,7 @@ straight-line distance, generated length and search cost at creation. The Design
 panel shows this historical record on reopening. Editing either endpoint produces
 a junction-review notice; the saved record does not certify later edits.
 
-An optional **Use regional terrain across connection (screening)** choice loads
+An optional **Search on regional terrain (screening)** choice in **Access from FSR** loads
 coarse terrain spanning the current alignments and candidate junctions. A successful
 result opens a separate regional project and retains the original terrain project
 in the library. This makes a connector outside a small LiDAR tile reviewable without
@@ -118,9 +128,10 @@ the network-class field; that identification is distinct from a live BC record.
 | FSR-only area queries at most 0.5°; nearest radius at most 10 km with 3 expanding requests      | `MAX_FSR_QUERY_SPAN`, `existingRoads.ts`; `FSR_SEARCH_RADII_M`, `fsrNetwork.ts` |
 | Up to 10 listed FSR choices; automatic routes compare at most 3, a named choice runs one search | `MAX_FSR_CHOICES`, `MAX_FSR_CONNECTION_CANDIDATES`, `fsrConnections.ts`         |
 | At most 500 road/context features; at most 50,000 context vertices per project                  | `MAX_EXISTING_ROADS`, `existingRoads.ts`; `MAX_CONTEXT_VERTICES`, `project.ts`  |
-| At most 10 MB live response or user road import                                                 | `MAX_ROAD_RESPONSE_BYTES`, `existingRoads.ts` and `ExistingRoadsPanel.tsx`      |
+| At most 10 MB in a live response                                                                | `MAX_ROAD_RESPONSE_BYTES`, `existingRoads.ts`                                   |
+| A user road file: at most 120,000,000 bytes, 500 features and 50,000 vertices                   | `MAX_SPATIAL_FILE_BYTES` and the limits beside it, `spatialImport.ts`           |
 | Truncation is an error; no partial network is accepted                                          | `parseBcExistingRoads`, `existingRoads.ts`                                      |
 
 Zoom in or split linework when a budget is exceeded. Existing project context is
 validated together with new roads before replacing state. Reloading the same BC
-record retains the user's review evidence. GeoJSON imports receive new project IDs.
+record retains the user's review evidence. Imported road files receive new project IDs.

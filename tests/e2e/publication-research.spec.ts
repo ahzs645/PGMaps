@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { encode } from 'fast-png'
 import { writeArrayBuffer } from 'geotiff'
 import JSZip from 'jszip'
+import { choose, expectSelected, optionEntries, selectedLabel } from './styled-select'
 import { captureRuntimeErrors, executeTool, installWebMCPTestHost, toolNames } from './webmcp-helpers'
 
 test.use({ serviceWorkers: 'block' })
@@ -38,7 +39,7 @@ async function start(page: Page) {
 }
 
 async function preview(page: Page, design: string) {
-  await expect(select(page, 'Figure style')).toHaveValue(design)
+  await expectSelected(select(page, 'Figure style'), design)
   await expect(download(page)).toBeEnabled()
   const image = dialog(page).getByRole('img', { name: 'Publication map preview' })
   await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
@@ -48,7 +49,7 @@ async function preview(page: Page, design: string) {
 }
 
 async function save(page: Page, format: string, design?: string) {
-  await select(page, 'Export format').selectOption(format)
+  await choose(select(page, 'Export format'), format)
   const [file] = await Promise.all([page.waitForEvent('download'), download(page).click()])
   expect(file.suggestedFilename()).toMatch(new RegExp(`\\.${format}$`))
   if (design) expect(file.suggestedFilename().endsWith(`-${design}.${format}`)).toBe(true)
@@ -82,16 +83,16 @@ test('paired plots use selected columns, preserve vector output and accompany a 
     title: 'Heat & shade',
     credit: 'Synthetic observations',
   })
-  await expect(select(page, 'Response')).toHaveValue('temperature')
+  await expectSelected(select(page, 'Response'), 'temperature')
   expect(await preview(page, 'regression')).toMatchObject({
     study: { statistics: { fits: [{ n: 7 }, { n: 7 }] } },
   })
   const predictor = select(page, 'First predictor (log scale)')
-  await predictor.selectOption('canopy')
+  await choose(predictor, 'canopy')
   await expect(dialog(page)).toContainText('Choose distinct numeric columns')
   await expect(download(page)).toBeDisabled()
-  await select(page, 'Second predictor (linear scale)').selectOption('distance')
-  await select(page, 'Colour groups').selectOption('group')
+  await choose(select(page, 'Second predictor (linear scale)'), 'distance')
+  await choose(select(page, 'Colour groups'), 'group')
   const report = await preview(page, 'regression')
   expect(report).toMatchObject({
     study: {
@@ -166,8 +167,8 @@ test('a polygon inset preserves custom classes, area shares and a local GeoTIFF 
   const errors = await start(page)
   await openPolygons(page)
   const style = select(page, 'Figure style')
-  await style.selectOption('susceptibility')
-  await select(page, 'Class labels').selectOption('severity')
+  await choose(style, 'susceptibility')
+  await choose(select(page, 'Class labels'), 'severity')
   const breaks = dialog(page).getByLabel('Custom breaks', { exact: true })
   await breaks.fill('2, 3, 3')
   await expect(dialog(page)).toContainText('strictly increasing')
@@ -211,8 +212,8 @@ test('a polygon inset preserves custom classes, area shares and a local GeoTIFF 
   expect(svg).toContain('data:image/png;base64,')
   expect(svg).toContain('40.00%')
   for (const name of ['publication.json', 'figure.qpt']) {
-    await style.selectOption('map')
-    await expect(select(page, 'Map type')).toHaveValue('layer')
+    await choose(style, 'map')
+    await expectSelected(select(page, 'Map type'), 'layer')
     await select(page, 'PNG and raster PDF resolution').press('Tab')
     const load = dialog(page).getByRole('button', { name: 'Load template' })
     await expect(load).toBeFocused()
@@ -224,7 +225,7 @@ test('a polygon inset preserves custom classes, area shares and a local GeoTIFF 
     })
     await preview(page, 'susceptibility')
     await expect(breaks).toHaveValue('2, 3, 4')
-    await expect(select(page, 'Class labels')).toHaveValue('severity')
+    await expectSelected(select(page, 'Class labels'), 'severity')
     await expect(dialog(page).getByLabel('Legend title')).toHaveValue('Susceptibility')
     await expect(dialog(page).getByRole('button', { name: 'Remove hillshade' })).toHaveCount(0)
   }
@@ -235,29 +236,28 @@ test('station names come from the point context and reset when changing source',
   const errors = await start(page)
   await openPolygons(page)
   const style = select(page, 'Figure style')
-  await style.selectOption('corridor')
+  await choose(style, 'corridor')
   await expect(dialog(page)).toContainText('Select a point context')
   await expect(download(page)).toBeDisabled()
   const stations = await executeTool<{ layerId: string }>(page, 'add_observations_csv', {
     name: 'Stations',
     csv: 'latitude,longitude,station\n53.915,-122.766,West\n53.923,-122.735,East',
   })
-  await select(page, 'Context layer').selectOption(stations.layerId)
-  await select(page, 'Context labels').selectOption('station')
+  await choose(select(page, 'Context layer'), stations.layerId)
+  await choose(select(page, 'Context labels'), 'station')
   expect(await preview(page, 'corridor')).toMatchObject({
     study: { statistics: { stationCount: 2, labelsPlaced: 2, labelsOmitted: 0 } },
   })
   const svg = (await save(page, 'svg')).toString()
   expect(svg).toContain('>West<')
   expect(svg).toContain('>East<')
-  await select(page, 'Source layer').selectOption(stations.layerId)
+  await choose(select(page, 'Source layer'), stations.layerId)
   await preview(page, 'map')
-  await expect(select(page, 'Context layer')).toHaveValue('')
+  await expectSelected(select(page, 'Context layer'), '')
   await expect(select(page, 'Context labels')).toHaveCount(0)
-  await expect(style.locator('option[value="coordinates"]')).toHaveCount(1)
-  await expect(
-    style.locator('option[value="corridor"], option[value="ranks"], option[value="regression"]'),
-  ).toHaveCount(0)
+  const choices = (await optionEntries(style)).map((entry) => entry.value)
+  expect(choices).toContain('coordinates')
+  for (const unsupported of ['corridor', 'ranks', 'regression']) expect(choices).not.toContain(unsupported)
   expect(errors).toEqual([])
 })
 
@@ -282,11 +282,11 @@ test('seasonal profiles sort periods and count missing values independently', as
     .toContain(layerId)
   await executeTool(page, 'prepare_publication_map', { layerId, design: 'seasonal', units: '°C' })
   const period = select(page, 'Period or week')
-  await expect(period).toHaveValue('week')
-  await period.selectOption('air')
+  await expectSelected(period, 'week')
+  await choose(period, 'air')
   await expect(dialog(page)).toContainText('separate period column')
   await expect(download(page)).toBeDisabled()
-  await period.selectOption('week')
+  await choose(period, 'week')
   const expected = {
     study: {
       statistics: {
@@ -311,11 +311,11 @@ test('seasonal profiles sort periods and count missing values independently', as
     name: 'Numbered weeks',
     csv: csv.replace(/Week /g, ''),
   })
-  await select(page, 'Source layer').selectOption(numeric.layerId)
-  await select(page, 'Map type').selectOption('graduated')
-  await select(page, 'Measurement').selectOption('week')
-  await select(page, 'Figure style').selectOption('seasonal')
-  await expect(period).toHaveValue('week')
+  await choose(select(page, 'Source layer'), numeric.layerId)
+  await choose(select(page, 'Map type'), 'graduated')
+  await choose(select(page, 'Measurement'), 'week')
+  await choose(select(page, 'Figure style'), 'seasonal')
+  await expectSelected(period, 'week')
   expect(await preview(page, 'seasonal')).toMatchObject(expected)
   expect(errors).toEqual([])
 })
@@ -323,7 +323,7 @@ test('seasonal profiles sort periods and count missing values independently', as
 test('uploaded details and a credited field photo travel with the artwork only', async ({ page }) => {
   const errors = await start(page)
   await openPolygons(page)
-  await select(page, 'Figure style').selectOption('plate')
+  await choose(select(page, 'Figure style'), 'plate')
   await dialog(page).getByText('Detail images and field photos').click()
   const buffer = Buffer.from(encode({ width: 16, height: 12, channels: 3, data: new Uint8Array(16 * 12 * 3).fill(85) }))
   const local = { name: 'site.png', mimeType: 'image/png', buffer }
@@ -378,7 +378,7 @@ test.describe('paper figures on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Your uploads' }).first()).toBeVisible()
     await page.getByRole('button', { name: 'Publication map', exact: true }).tap()
     const format = select(page, 'Export format')
-    await expect(format.locator('option:checked')).toHaveText('QGIS (.qgz)')
+    await expect.poll(() => selectedLabel(format)).toBe('QGIS (.qgz)')
     const style = select(page, 'Figure style')
     for (const [design, method] of [
       ['coordinates', 'layer'],
@@ -386,12 +386,12 @@ test.describe('paper figures on a phone', () => {
       ['density', 'kde'],
       ['clusters', 'gi-star'],
     ]) {
-      await style.selectOption(design)
+      await choose(style, design)
       expect(await preview(page, design)).toMatchObject({ method, count: 8 })
       expect(await dialog(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
     }
-    await style.selectOption('ranks')
-    await select(page, 'Second measure').selectOption('canopy')
+    await choose(style, 'ranks')
+    await choose(select(page, 'Second measure'), 'canopy')
     expect(await preview(page, 'ranks')).toMatchObject({
       study: {
         statistics: {
@@ -404,18 +404,18 @@ test.describe('paper figures on a phone', () => {
     })
     const second = select(page, 'Second measure')
     await second.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-    await second.selectOption('temperature')
+    await choose(second, 'temperature')
     const alert = dialog(page).getByRole('alert')
     await expect(alert).toContainText('Choose distinct numeric columns')
     await expect(alert).toBeInViewport({ ratio: 1 })
     await expect(download(page)).toBeDisabled()
-    await second.selectOption('canopy')
+    await choose(second, 'canopy')
     await preview(page, 'ranks')
     await expect(alert).toHaveCount(0)
     await expect(download(page)).toBeInViewport()
-    await style.selectOption('map')
+    await choose(style, 'map')
     await preview(page, 'map')
-    await expect(select(page, 'Map type')).toHaveValue('layer')
+    await expectSelected(select(page, 'Map type'), 'layer')
     await expect(select(page, 'Second measure')).toHaveCount(0)
     expect(errors).toEqual([])
   })

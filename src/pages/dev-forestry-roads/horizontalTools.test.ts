@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { analyzeRoad, offsetCoordinate } from './engine'
-import { fitHorizontalRadii } from './horizontalTools'
+import { fitHorizontalRadii, profileKeptNotice, straightPointIds } from './horizontalTools'
 import { DEFAULT_ROAD_SETTINGS, DEFAULT_TEMPLATE } from './terrain'
 import type { Alignment, Coordinate, RoadPoint } from './types'
 
@@ -37,6 +37,25 @@ describe('bulk horizontal curves', () => {
     expect(warnings.some((w) => w.includes('does not fit') || w.includes('overlaps'))).toBe(false)
   })
 
+  it('gives the radius asked for where the tangents hold it, at any deflection', () => {
+    // 300 m legs: none is short of room. The fit used to come back 0.1 m under on about a quarter of
+    // these, so a curve set to the minimum radius was flagged as below it.
+    const middle = offsetCoordinate(origin, 90, 300)
+    for (const radius of [15, 20, 25, 30, 35, 40, 50, 60])
+      for (let deflection = 10; deflection <= 150; deflection += 5) {
+        const line: RoadPoint[] = [origin, middle, offsetCoordinate(middle, 90 - deflection, 300)].map(
+          (coordinate, i) => ({ id: `q${i}`, coordinate, radiusM: 0 }),
+        )
+        const { points: fitted, report } = fitHorizontalRadii(
+          line,
+          { kind: 'radius', radiusM: radius },
+          { minRadiusM: radius },
+        )
+        expect(fitted[1].radiusM, `${radius} m at ${deflection}°`).toBe(radius)
+        expect(report[0]).toMatchObject({ limitedBy: 'requested', belowMinimum: false })
+      }
+  })
+
   it('fits the largest radius within a tolerance of the pegged corner', () => {
     // A 90° corner with E = 2 m: R = 2 / (sec 45° − 1) ≈ 4.83 m.
     const { points: fitted, report } = fitHorizontalRadii(
@@ -55,5 +74,43 @@ describe('bulk horizontal curves', () => {
     const { points: fitted } = fitHorizontalRadii(set, { kind: 'radius', radiusM: 35 }, { onlySharp: true })
     expect(fitted[1].radiusM).toBe(80)
     expect(fitted[2].radiusM).toBeGreaterThan(0)
+  })
+})
+
+describe('straightPointIds', () => {
+  const point = (id: string, lng: number, lat: number) => ({
+    id,
+    coordinate: [lng, lat] as [number, number],
+    radiusM: 0,
+  })
+
+  it('finds middle points on a straight run and keeps the ends and real turns', () => {
+    const points = [
+      point('a', 0, 0),
+      point('b', 0, 0.001),
+      point('c', 0, 0.002),
+      point('d', 0.001, 0.003),
+      point('e', 0.002, 0.004),
+    ]
+    expect(straightPointIds(points)).toEqual(['b', 'd'])
+  })
+
+  it('does not let a slow curve of small turns disappear', () => {
+    const points = Array.from({ length: 40 }, (_, i) => {
+      const angle = (i * Math.PI) / 80
+      return point(`p${i}`, Math.sin(angle) * 0.01, Math.cos(angle) * 0.01)
+    })
+    const kept = points.length - straightPointIds(points).length
+    expect(kept).toBeGreaterThan(5)
+  })
+})
+
+describe('a plan edit on a road with a designed profile', () => {
+  it('says the PVIs kept their stations, and nothing when the road follows the ground', () => {
+    expect(profileKeptNotice(0)).toBeNull()
+    expect(profileKeptNotice(6)).toBe(
+      "Point moved. The profile's 6 PVIs keep their stations, so the grade line now runs over different ground: check the profile and the cut and fill.",
+    )
+    expect(profileKeptNotice(1, 'Point 3 removed')).toMatch(/^Point 3 removed\. The profile's 1 PVI keeps its station,/)
   })
 })

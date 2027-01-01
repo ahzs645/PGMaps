@@ -24,12 +24,12 @@ test('WebMCP tools follow the page and update the visible map workspace', async 
     })
     .toMatchObject({
       slug: 'echoscreen-climate-health',
-      title: 'EchoScreen Cumulative Impacts Study',
+      title: 'Climate and Health',
     })
 
   await executeTool(page, 'open_map_project', { slug: 'echoscreen-climate-health' })
   await expect(page).toHaveURL(/\/projects\/echoscreen-climate-health$/)
-  await expect(page.getByRole('heading', { name: 'EchoScreen Cumulative Impacts Study' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Climate and Health' })).toBeVisible()
 
   await expect
     .poll(() => toolNames(page))
@@ -209,7 +209,7 @@ fixtureTest('site discovery opens food safety and its tools filter and select th
           violations: [
             {
               code: '203',
-              description: 'Potentially hazardous food was not held at a safe temperature.',
+              description: 'Critical',
               observation: 'Observed during inspection.',
             },
           ],

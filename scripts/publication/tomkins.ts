@@ -2,6 +2,8 @@
  * The published plot coordinates and labels are adapted under CC BY 4.0.
  * https://doi.org/10.1038/s41467-026-75731-0
  */
+import { escapeXml } from '../../src/lib/escapeXml'
+
 export const TOMKINS_TITLE = 'Weekly daytime and nighttime temperature change near urban canals'
 export const TOMKINS_CAPTION = [
   'Weekly changes in modelled air temperature (ΔPT) near canals in Great Britain and Ireland in 2022, relative to an equivalent asphalt surface.',
@@ -49,7 +51,6 @@ const designs = {
 }
 
 const n = (value: number) => +value.toFixed(4)
-const escapeXml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const x = (days: number) => 155.143 + (199.969 * (days + 14.0839784)) / 384.9996482
 const histogramX = (fraction: number) => 380.314 + 99.984 * fraction
 const year = Date.UTC(2022, 0, 1)

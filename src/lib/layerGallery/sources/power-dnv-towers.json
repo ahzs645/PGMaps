@@ -1,0 +1,34 @@
+{
+  "id": "power-dnv-towers",
+  "label": "North Vancouver transmission towers",
+  "theme": "access",
+  "detail": "District tower inventory digitized from imagery.",
+  "page": "https://www.geoweb.dnv.org/data/",
+  "credit": "Contains information from District of North Vancouver licensed under the Open Government Licence – North Vancouver.",
+  "licence": "Open Government Licence – North Vancouver",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "District of North Vancouver"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "North Vancouver",
+    "at": [-122.89003, 49.49495],
+    "zoom": 12
+  },
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/dnv-towers.geojson.gz",
+    "geometry": "point",
+    "color": "#93397d",
+    "minZoom": 10,
+    "identify": [
+      {
+        "field": "GLOBALID",
+        "label": "Tower ID"
+      },
+      {
+        "field": "MET_GATHER",
+        "label": "Source date"
+      }
+    ]
+  }
+}

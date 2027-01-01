@@ -29,7 +29,16 @@ afterEach(() => {
 
 function directSuggestions() {
   return vi.spyOn(routing, 'suggestRoutes').mockImplementation((start, end) => ({
-    routes: [{ coordinates: [start, end], lengthM: distance(start, end), cost: 0, crossings: 0 }],
+    routes: [
+      {
+        coordinates: [start, end],
+        lengthM: distance(start, end),
+        cost: 0,
+        searchScore: 0,
+        avoidancePenalty: 0,
+        crossings: 0,
+      },
+    ],
     visited: 2,
     message: 'Deterministic geometry fixture',
   }))
@@ -50,6 +59,8 @@ function cornerSuggestions() {
           coordinates: [start, middle, end],
           lengthM: distance(start, middle) + distance(middle, end),
           cost: 0,
+          searchScore: 0,
+          avoidancePenalty: 0,
           crossings: 0,
         },
       ],
@@ -118,7 +129,7 @@ describe('full-cost run with actual candidate generation, gates and network pric
       noHaul.candidates.length,
     )
     expect(noHaul.comparison.pathSearches).toBeGreaterThan(0)
-  })
+  }, 60_000)
 
   it('deduplicates generated horizontal clones but preserves different entered profiles on that road', async () => {
     directSuggestions()

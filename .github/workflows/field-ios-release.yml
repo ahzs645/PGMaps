@@ -1,0 +1,46 @@
+name: Field iOS unsigned check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: field-ios-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            apps/mobile/package-lock.json
+            package-lock.json
+      - name: Get shared sources and project fixtures including BCDataMapper's health data
+        run: |
+          git submodule update --init --recursive --depth 1 packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague vendor/graph-kit vendor/hart-ski-hill
+          git submodule update --init --recursive --depth 1 vendor/canadadatamapper vendor/document-kit vendor/json-url vendor/legalkit
+      - name: Install and type-check Field on its own
+        run: |
+          npm --prefix apps/mobile ci
+          npm --prefix apps/mobile run typecheck
+      # Project parity tests also load the website's readers and the pinned BCDataMapper files.
+      - name: Prepare web readers and project data
+        run: |
+          npm ci --ignore-scripts
+          npm run ci:prepare
+          node scripts/sync-bcdatamapper-data.mjs
+      - name: Check field and project workflows
+        run: npm --prefix apps/mobile test
+      - name: Compile and inspect the unsigned iOS Release app
+        working-directory: apps/mobile
+        run: node scripts/check-testflight.mjs --native

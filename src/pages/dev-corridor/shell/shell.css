@@ -1,0 +1,255 @@
+/* What the Corridor views share. Everything else is the site's own tokens (`src/index.css`): these are the two hues it
+   has no token for, both only for telling data apart. */
+:root {
+  --cv-violet: 262 52% 47%;
+  --cv-pink: 334 68% 41%;
+  --cv-shade: rgb(15 23 42 / 16%);
+}
+.dark {
+  --cv-violet: 261 90% 82%;
+  --cv-pink: 340 100% 76%;
+  --cv-shade: rgb(0 0 0 / 50%);
+}
+/* Words straight on satellite imagery, and the shade behind them: the photo is as dark on a light page. */
+.cw-heading,
+.cw .cw-place,
+.cw .maplibregl-canvas-container::before,
+.tw main:has(.tw-title)::before,
+.tw-title > :is(span, h1, p),
+.tw-name,
+.tw-target,
+.tw-reticle,
+.tw-siteview > code {
+  --foreground: 0 0% 98%;
+  --background: 215 32% 7%;
+  color: hsl(var(--foreground));
+}
+.cv-bar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+}
+/* The actions sit at the far end, before the light and dark button. */
+.cv-bar > :nth-last-child(2) {
+  margin-left: auto;
+}
+.cv-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.85rem 0.3rem 0.25rem;
+  border-right: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.cv-back:hover {
+  color: hsl(var(--foreground));
+}
+.cv-theme {
+  color: hsl(var(--muted-foreground));
+}
+.cv-theme:hover {
+  color: hsl(var(--foreground));
+}
+.cv-bar h1 {
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.cv-view {
+  color: hsl(var(--foreground));
+  height: 2rem;
+  font-size: 0.75rem;
+}
+.cv-bar > :has(> .cv-view) {
+  flex: none;
+  width: 11.5rem;
+}
+@media (max-width: 760px) {
+  .cv-bar {
+    gap: 0.25rem;
+    padding-inline: 0.6rem;
+  }
+  .cv-back {
+    min-height: 2.5rem;
+    padding-inline: 0.2rem 0.5rem;
+  }
+  .cv-bar > :has(> .cv-view) {
+    flex: 0 1 9.5rem;
+    width: auto;
+    min-width: 0;
+  }
+}
+/* A view of a map or picture: the picture with its heading, map buttons and note over it and its story or timeline under
+   it, and one column of controls and readings on the right. On a phone the column follows the picture. */
+.cv-body {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(315px, 25vw, 370px);
+  min-height: 0;
+}
+.cv-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.cv-scene {
+  flex: 1 1 0;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 0;
+}
+.cv-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, hsl(var(--background) / 73%), transparent 25%),
+    radial-gradient(ellipse at center, transparent 55%, hsl(var(--background) / 41%));
+}
+.cv-heading {
+  position: absolute;
+  z-index: 1;
+  left: 23px;
+  top: 20px;
+  max-width: calc(100% - 5.5rem);
+  pointer-events: none;
+  text-shadow: 0 1px 5px hsl(var(--background));
+}
+.cv-heading > span {
+  color: hsl(var(--link));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 560;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+.cv-heading h1 {
+  font-size: clamp(24px, 2.4vw, 40px);
+  font-weight: 380;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  margin: 4px 0 7px;
+}
+.cv-heading p {
+  font-size: 13px;
+  letter-spacing: 0.005em;
+}
+.cv-heading small {
+  display: block;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+.cv-note {
+  position: absolute;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  text-align: center;
+  max-width: 85%;
+  pointer-events: none;
+}
+.cv-note button {
+  pointer-events: auto;
+}
+.cv-note > *,
+.cv-tag {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--background) / 0.9);
+  font-size: 12px;
+}
+.cv-side {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-left: 1px solid hsl(var(--border));
+}
+.cv-scroll {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 16px;
+}
+.cv-scroll > * {
+  flex-shrink: 0;
+}
+@media (max-height: 610px) and (min-width: 761px) {
+  .cv-heading {
+    left: 14px;
+    top: 12px;
+  }
+  .cv-heading h1 {
+    font-size: 21px;
+  }
+  .cv-heading small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .cv-body {
+    display: block;
+  }
+  .cv-scene {
+    flex: none;
+    height: 52svh;
+    min-height: 345px;
+  }
+  .cv-heading {
+    top: 12px;
+    left: 12px;
+    max-width: calc(100% - 66px);
+  }
+  .cv-heading > span {
+    font-size: 9px;
+  }
+  .cv-heading h1 {
+    font-size: 23px;
+  }
+  .cv-heading p {
+    font-size: 12px;
+  }
+  .cv-note {
+    max-width: calc(100% - 95px);
+    bottom: 36px;
+  }
+  .cv-note > * {
+    font-size: 11px;
+  }
+  .cv-side {
+    border-left: 0;
+    border-top: 1px solid hsl(var(--border));
+  }
+  .cv-scroll {
+    height: auto;
+    padding: 12px 13px 36px;
+    overflow: visible;
+    gap: 12px;
+  }
+}

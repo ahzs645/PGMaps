@@ -1,0 +1,36 @@
+/* GeoToolkit's definition list keeps its own colours, column count, toggles and type styles.
+   Each visual row shares the tracks for icon, label, value and note. A missing note takes
+   no space if the entire row omits it. Match both app and workspace styles so the
+   toolkit's scoped flex utilities don't win inside a map. */
+.pg-stat-tiles > div,
+.pg-stat-tile,
+.geo-toolkit .pg-stat-tiles > div,
+.geo-toolkit div.pg-stat-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+:is(.pg-stat-tiles > div, .pg-stat-tile) > dt {
+  grid-row: 2;
+  align-self: end;
+  font-weight: 500;
+  margin-bottom: 0.125rem;
+}
+
+:is(.pg-stat-tiles > div, .pg-stat-tile) > dd:first-of-type {
+  grid-row: 3;
+  text-wrap-style: balance;
+}
+
+:is(.pg-stat-tiles > div, .pg-stat-tile) > dd ~ dd {
+  grid-row: 4;
+}
+
+:is(.pg-stat-tiles > div, .pg-stat-tile) > dd[aria-hidden='true'] {
+  grid-row: 1;
+}

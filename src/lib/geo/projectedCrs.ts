@@ -10,6 +10,22 @@ export const CSRS_TOWGS84 = '+towgs84=-0.991,1.9072,0.5129,0.0257899075194932,0.
 export const BC_ALBERS =
   '+proj=aea +lat_1=50 +lat_2=58.5 +lat_0=45 +lon_0=-126 +x_0=1000000 +y_0=0 +datum=NAD83 +units=m +no_defs'
 
+/**
+ * EPSG:3153 NAD83(CSRS) / BC Albers: BC Albers on the CSRS datum, as the province's LiDAR and its
+ * FAIB forest products are delivered. Same projection as 3005; the datums differ by under a metre.
+ */
+export const BC_ALBERS_CSRS = `+proj=aea +lat_1=50 +lat_2=58.5 +lat_0=45 +lon_0=-126 +x_0=1000000 +y_0=0 +ellps=GRS80 ${CSRS_TOWGS84} +units=m +no_defs`
+
+/**
+ * A flat plane for designs whose coordinate system is unknown: a transverse Mercator on the road
+ * engine's sphere (radius 6,371,008.8 m) through 0°, 0° with scale 1, so lengths on it agree with the
+ * engine's to about a millionth within 15 km of the centre. Its code is in EPSG's range reserved for
+ * user definitions (32768–60000), never a real system, and only terrain and road placement accept it.
+ */
+export const LOCAL_PLANE_EPSG = 59999
+export const LOCAL_PLANE_DEFINITION =
+  '+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +R=6371008.8 +units=m +approx +no_defs'
+
 /** NAD83(CSRS) / UTM zone N codes are not contiguous: 2955–2957 are 11–13N, 3154–3157 are 7–10N, 3158–3160 are 14–16N. */
 export function csrsUtmZone(epsg: number): number | null {
   if (epsg >= 2955 && epsg <= 2957) return epsg - 2944
@@ -22,6 +38,7 @@ export function csrsUtmZone(epsg: number): number | null {
 export function projectedCrsDefinition(epsg: number): string | null {
   if (!Number.isInteger(epsg)) return null
   if (epsg === 3005) return BC_ALBERS
+  if (epsg === 3153) return BC_ALBERS_CSRS
   const csrs = csrsUtmZone(epsg)
   if (csrs !== null) return `+proj=utm +zone=${csrs} +ellps=GRS80 ${CSRS_TOWGS84} +units=m +no_defs`
   if (epsg >= 26901 && epsg <= 26923) return `+proj=utm +zone=${epsg - 26900} +datum=NAD83 +units=m +no_defs`
@@ -63,6 +80,7 @@ export const CRS_OPTION_GROUPS: CrsOptionGroup[] = [
     label: 'British Columbia',
     options: [
       option(3005, 'BC Albers'),
+      option(3153, 'NAD83(CSRS) BC Albers'),
       ...[...range(3154, 3157), ...range(2955, 2957), ...range(3158, 3160)].map((epsg) =>
         option(epsg, `NAD83(CSRS) UTM ${csrsUtmZone(epsg)}N`),
       ),

@@ -2,6 +2,7 @@
 import { alignmentLength, distance, horizontalGeometry, positionAt } from './engine'
 import { fitHorizontalRadii } from './horizontalTools'
 import { nearestExistingRoadPoint } from './fsrNetwork'
+import { resolvedGroundWindow } from './groundTrend'
 import { DEFAULT_ROUTE_OPTIONS, suggestRoutes } from './routing'
 import { createEngineeringDesign } from './engineeringTypes'
 import { checkConnector, CONNECTOR_ENDPOINT_TOLERANCE_M, type ConnectorCheckResult } from './connectorChecks'
@@ -273,8 +274,10 @@ export async function runFullCostComparison(
       checks.status = checks.failures.length ? 'fail' : 'unknown'
     }
     const analysis = analyzeFullCostConnector(alignment, source, project.settings, project.context, {
+      watershed: { resolutionM: project.terrain.resolutionM, settings: project.drainage?.settings },
       referenceSurfaces,
       verticalReference: project.terrain.verticalReference,
+      sharedCrossingCosts: project.sharedCrossingCosts,
     })
     candidates.push({
       alignment,
@@ -356,12 +359,21 @@ export async function runFullCostComparison(
     await yieldControl()
     try {
       // A proximity discount is never counted as connected reuse in the complete cost model.
-      const routes = suggestRoutes(origin, end, source, project.settings, project.context, {
-        ...DEFAULT_ROUTE_OPTIONS,
-        ...project.routeSearch,
-        alternatives: 2,
-        reuseExistingRoads: false,
-      })
+      const routes = suggestRoutes(
+        origin,
+        end,
+        source,
+        project.settings,
+        project.context,
+        {
+          ...DEFAULT_ROUTE_OPTIONS,
+          ...project.routeSearch,
+          alternatives: 2,
+          reuseExistingRoads: false,
+          groundWindowM: resolvedGroundWindow(project.routeSearch, project.terrain.resolutionM),
+        },
+        { resolutionM: project.terrain.resolutionM, settings: project.drainage?.settings },
+      )
       for (const route of routes.routes) {
         if (candidates.length >= MAX_FULL_COST_CANDIDATES) break
         let id: string

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import JSZip from 'jszip'
 import { openMission, panel, readMission } from './mmgis-helpers'
+import { choose, optionLabels } from './styled-select'
 import { executeTool, installWebMCPTestHost, toolNames } from './webmcp-helpers'
 
 test.use({ serviceWorkers: 'block' })
@@ -44,8 +45,7 @@ test('a city legend filter carries through to the editable QGIS layers', async (
   await page.getByRole('menuitem', { name: 'Publication map' }).click()
   await checkPreview(page)
   await expect(dialog(page)).toContainText('38 features')
-  await expect(control(page, 'Map type')).toContainText('Choropleth')
-  await control(page, 'Map type').selectOption('graduated')
+  await choose(control(page, 'Map type'), { label: 'Choropleth' })
   const [file] = await Promise.all([page.waitForEvent('download'), download(page).click()])
   expect(file.suggestedFilename()).toMatch(/graduated\.qgz$/)
   const zip = await JSZip.loadAsync(await bytes(file))
@@ -123,8 +123,9 @@ test('an agent can prepare, check and export a local CSV and reuse its settings'
   const title = dialog(page).getByLabel('Figure title')
   for (const name of ['figure.qpt', 'publication.json']) {
     await title.fill('')
-    await expect(download(page)).toBeDisabled()
-    await expect(dialog(page)).toContainText('Add a title')
+    await expect(title).toHaveAttribute('data-follows-name', 'true')
+    await expect(title).toHaveAttribute('placeholder', /River stations/)
+    await checkPreview(page)
     await dialog(page)
       .getByLabel('Load PGMaps template')
       .setInputFiles({
@@ -185,9 +186,9 @@ test('mission time and search filters are applied before publication', async ({ 
   await expect.poll(async () => (await readMission(page)).visibleFeatures).toBe(1)
   await panel(page, 'Mission')
   await publication(page).click()
-  await control(page, 'Source layer').selectOption({ label: 'Field stations (1)' })
+  await choose(control(page, 'Source layer'), { label: 'Field stations (1)' })
   await checkPreview(page)
-  await control(page, 'Export format').selectOption('data')
+  await choose(control(page, 'Export format'), 'data')
   const [file] = await Promise.all([page.waitForEvent('download'), download(page).click()])
   const data = JSON.parse((await bytes(file)).toString())
   expect(data.features).toHaveLength(1)
@@ -210,10 +211,11 @@ test('Explorer offers source measures for the filtered transit stops', async ({ 
   await page.getByLabel('Search explorer items').fill('UNBC')
   await expect.poll(async () => (await list()).layers[0]?.filteredCount).toBeLessThan(initial.filteredCount)
   await publication(page).click()
-  await control(page, 'Map type').selectOption('kde')
+  await choose(control(page, 'Map type'), 'kde')
   await checkPreview(page)
-  await expect(control(page, 'Weight')).toContainText('Weekday trips')
-  await expect(control(page, 'Weight')).not.toContainText('Relevance')
+  const weights = await optionLabels(control(page, 'Weight'))
+  expect(weights).toContain('Weekday trips')
+  expect(weights).not.toContain('Relevance')
   expect(errors).toEqual([])
 })
 
@@ -227,9 +229,9 @@ test('mobile CSV import, zoom and SVG download fit the dialog', async ({ page })
   await publication(page).click()
   await checkPreview(page)
   await expect(dialog(page)).toContainText('90 features')
-  await dialog(page).getByRole('button', { name: 'Enlarge preview' }).click()
+  await dialog(page).getByRole('button', { name: 'Zoom in', exact: true }).click()
   expect(await dialog(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
-  await control(page, 'Export format').selectOption('svg')
+  await choose(control(page, 'Export format'), 'svg')
   const [file] = await Promise.all([page.waitForEvent('download'), download(page).click()])
   expect((await bytes(file)).toString()).toContain('width="170mm"')
   expect(errors).toEqual([])

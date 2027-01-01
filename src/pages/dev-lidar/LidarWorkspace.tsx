@@ -1,27 +1,71 @@
+import { MapTableBridge, useMapTable } from '@/components/map/useMapTable'
+import { useAtom } from '@effect/atom-react'
+import { settledSuccess } from '@/lib/state/results'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { roofTilesAtom, roofTilesVisibleAtom } from './state/web/roofs'
+import { useLidarTerrain3dOn } from './lidarFrame'
 import { Button } from '@/components/ui/button'
-import { FullscreenPanel } from '@/components/ui/fullscreen-panel'
-import { Layers3 } from 'lucide-react'
+import { InlineAlert } from '@/components/ui/map-panels'
+import { ResizableSplit } from '@/components/ui/resizable-split'
 import { NativeLidarMap } from './NativeLidarMap'
 import { NativeTransect } from './NativeTransect'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { useWebMCPTools } from '@/lib/webmcp'
+import { publishedSurvey, surveyTools } from './survey'
+import { useTransectProfile } from './state/web'
 import { TreeBenchmarks } from './TreeBenchmarks'
 import { pointKey } from './treeInspection'
 import { TreeInspector } from './TreeInspector'
 
-import { LidarHeader } from './LidarHeader'
 import { LidarLegend } from './LidarLegend'
 import { LidarMapToolbar } from './LidarMapToolbar'
-import { LidarSidebar } from './LidarSidebar'
+import { LidarSidebar, LidarSidebarTabs } from './LidarSidebar'
 import { LidarToolLibrary } from './LidarToolLibrary'
+import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
+import { LidarFrameProvider, LidarToolLayout, type LidarFrame } from './LidarToolLayout'
+import { lidarTableSources } from './lidarTable'
 import { useLidarWorkspace } from './useLidarWorkspace'
 import { ModelComparisonWorkspace } from './comparisons/ModelComparisonWorkspace'
 import { InventoryWorkspace } from './inventory/InventoryWorkspace'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react'
+import type { LidarControl } from 'maplibre-gl-lidar'
 import { VolumeWorkspace } from './volume/VolumeWorkspace'
 
+const CoverageWorkspace = lazy(() =>
+  import('./lidarbc/CoverageWorkspace').then((m) => ({ default: m.CoverageWorkspace })),
+)
+const ChmMapsWorkspace = lazy(() => import('./chmMaps/ChmMapsWorkspace').then((m) => ({ default: m.ChmMapsWorkspace })))
+const ForsiteWorkspace = lazy(() => import('./inventory/property/ForsiteWorkspace'))
+const CatalogueWorkspace = lazy(() =>
+  import('./stacCatalogue/CatalogueWorkspace').then((m) => ({ default: m.CatalogueWorkspace })),
+)
+const OcclusionWorkspace = lazy(() => import('./occlusion/OcclusionWorkspace'))
+const TileChmWorkspace = lazy(() => import('./tileChm/TileChmWorkspace').then((m) => ({ default: m.TileChmWorkspace })))
+const TerrainWorkspace = lazy(() => import('./terrain/TerrainWorkspace'))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
+const RoofTilesLayer = lazy(() => import('./buildings/RoofTilesLayer').then((m) => ({ default: m.RoofTilesLayer })))
 
+/** The transect the map draws, read here alone so the workspace does not re-render for each profile. */
+function TransectPane(props: Omit<Parameters<typeof NativeTransect>[0], 'profile'>) {
+  return <NativeTransect profile={useTransectProfile()} {...props} />
+}
+
+/**
+ * The LiDAR workspace, in its own atom registry (`docs/state-atoms.md`, **Registries**): its state
+ * starts afresh on each visit to `/dev/lidar` and goes, reads stopped, when the route is left.
+ */
 export function LidarWorkspace(props: { analysisBase: string; cloudBase: string }) {
+  return (
+    <ToolState>
+      <LidarWorkspacePage {...props} />
+    </ToolState>
+  )
+}
+
+function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) {
   const controller = useLidarWorkspace(props)
+  // The map's point-cloud control, for the toolbar's point cloud panel.
+  const [pointControl, setPointControl] = useState<LidarControl | null>(null)
   const {
     tool,
     summary,
@@ -38,10 +82,17 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     sceneGround,
     setSceneGround,
     color,
-    toolsOpen,
-    setToolsOpen,
+    pointRamp,
     basemap,
+    openTool,
+    panelOpen,
+    setPanelOpen,
+    sheetCollapse,
+    sidebar,
     labels,
+    setLabels,
+    hillshade,
+    setHillshade,
     surfaceVisible,
     surfaceOpacity,
     analysisOptions,
@@ -50,11 +101,9 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     setPickedReturn,
     transectControl,
     setTransectControl,
-    transectProfile,
     setTransectProfile,
     benchmarkPreview,
     setBenchmarkPreview,
-    inspectorWidth,
     treeView,
     focusBenchmark,
     workflowProducts,
@@ -73,151 +122,348 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     analysisBase,
     cloudBase,
     navigation,
-    isLibrary,
   } = controller
-  if (tool?.id === 'data')
+  // The map draws no crowns during a benchmark preview, so the table offers none either.
+  const mappedRows = useMemo(
+    () => (analysisOptions.mode === 'trees' && benchmarkPreview ? [] : workflowRows),
+    [analysisOptions.mode, benchmarkPreview, workflowRows],
+  )
+  const models = workflowProducts.data?.models.records
+  const tableSources = useMemo(
+    () => lidarTableSources(analysisOptions.mode, mappedRows, models ?? []),
+    [analysisOptions.mode, mappedRows, models],
+  )
+  const toolId = tool?.id
+  const terrainRaised = useLidarTerrain3dOn()
+  const [tilesVisible, setTilesVisible] = useAtom(roofTilesVisibleAtom)
+  // The preview belongs to the map. The Analyze panel unmounts on every sidebar tab change.
+  const [tileResult] = useOwnedRun(roofTilesAtom)
+  const roofTiles = analysisOptions.mode === 'models' ? settledSuccess(tileResult) : undefined
+  const showingTiles = tilesVisible && !terrainRaised && roofTiles
+  // Import & data provides only the user's current selection, after consent.
+  useWebMCPTools(
+    summary && (!toolId || tool?.modes.length || toolId === 'transects') ? surveyTools(publishedSurvey(summary)) : [],
+  )
+  const mapOverlays = useMemo(
+    () => [
+      ...(roofTiles
+        ? [
+            {
+              id: 'lidar-roof-tiles',
+              label: 'Roof candidates · 3D Tiles',
+              checked: tilesVisible && !terrainRaised,
+              disabled: terrainRaised,
+              onCheckedChange: setTilesVisible,
+              description: terrainRaised
+                ? 'Switch to a flat basemap to view these tiles.'
+                : 'Modelled ground at zero for every patch.',
+            },
+          ]
+        : []),
+      {
+        id: 'labels',
+        label: 'Basemap labels',
+        checked: labels,
+        onCheckedChange: setLabels,
+        disabled: basemap === 'none',
+      },
+      {
+        id: 'hillshade',
+        label: 'Regional hillshade',
+        description: 'Relief from the regional DEM',
+        checked: hillshade,
+        onCheckedChange: setHillshade,
+      },
+    ],
+    [basemap, labels, setLabels, hillshade, setHillshade, roofTiles, terrainRaised, tilesVisible, setTilesVisible],
+  )
+  // Reference layers from the layer gallery, shared by every LiDAR map and kept in this browser.
+  const gallery = useLayerGallery('lidar')
+  const frame = useMemo<LidarFrame | null>(
+    () => (toolId ? { toolId, openTool, gallery } : null),
+    [toolId, openTool, gallery],
+  )
+  const table = useMapTable({
+    sources: tableSources,
+    selectedRowId:
+      analysisOptions.mode === 'models' ? analysisOptions.selectedId : (selectedWorkflow?.properties.id ?? null),
+    onSelectRow: (row, source) => selectWorkflow(source.getRowId(row)),
+    // The camera URL is written outside the router, and `selectWorkflow` moves the camera.
+    url: false,
+    flyOnSelect: false,
+    inlineButton: true,
+    buttonSize: 'field',
+    buttonTouchSize: 'sm',
+  })
+  if (!tool || !frame)
     return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-lidar-workspace>
-        <LidarHeader controller={controller} />
-        <Suspense
-          fallback={
-            <p role="status" className="p-4 text-sm">
-              Opening import workspace…
-            </p>
-          }
-        >
-          <ImportWorkspace basemap={basemap} cloudBase={cloudBase} />
-        </Suspense>
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
+        <LidarToolLibrary valid={navigation.valid} />
       </div>
     )
-  if (tool?.id === 'inventory')
-    return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-lidar-workspace>
-        <LidarHeader controller={controller} />
-        <InventoryWorkspace basemap={basemap} sourceSha={summary?.source_sha256} />
-      </div>
+  const inspectorPane = tool.id === 'transects' || (tool.id === 'trees' && analysisOptions.mode === 'trees')
+  const mapPane = summary && (
+    <div
+      className="relative h-full min-h-0 flex-1 overflow-hidden"
+      // Stacked over an inspector on a phone, the map pane no longer reaches the bottom sheet, so
+      // its legend, scale and status must not lift themselves clear of it.
+      style={
+        inspectorPane
+          ? ({ '--map-mobile-sheet-visible-height': '0px', '--map-safe-bottom-offset': '0px' } as CSSProperties)
+          : undefined
+      }
+    >
+      <NativeLidarMap
+        treeCrop={
+          analysisOptions.mode === 'trees' && !transectControl.active && !cloud && analysisOptions.treeShowPoints
+            ? (benchmarkPreview?.crop ?? visibleTreeCrop)
+            : null
+        }
+        inspectionView={tool?.id === 'transects' ? 'top' : analysisOptions.mode === 'trees' ? treeView : undefined}
+        pointStatus={
+          benchmarkPreview ? 'Deterministic benchmark display sample · method A · grey points unassigned' : undefined
+        }
+        pointAppearance={{
+          picked: pickedReturn ? pointKey(pickedReturn) : null,
+          assignments: benchmarkPreview?.assignments ?? inspection.state.assignments,
+          colour: benchmarkPreview ? 'segment' : inspection.state.settings.colour,
+          pointSize: inspection.state.settings.pointSize,
+        }}
+        inspectionOverlay={
+          analysisOptions.mode === 'trees' && !transectControl.active
+            ? (benchmarkPreview?.features ?? cutOverlay)
+            : null
+        }
+        pickedReturn={analysisOptions.mode === 'trees' ? pickedReturn : null}
+        transectControl={tool?.id === 'transects' ? transectControl : undefined}
+        onTransectProfile={setTransectProfile}
+        heatmaps={workflowProducts.data?.heatmaps ?? null}
+        workflowOptions={analysisOptions}
+        workflowFeatures={mappedRows}
+        selectedWorkflowId={selectedWorkflow?.properties.id ?? null}
+        onWorkflowSelect={selectWorkflow}
+        buildingModel={analysisOptions.mode === 'models' && meshVisible && !showingTiles ? model : null}
+        modelActive={analysisOptions.mode === 'models'}
+        summary={summary}
+        analysisBase={analysisBase}
+        cloudUrl={new URL('ept.json', cloudBase).href}
+        regional={controller.regional}
+        showTops={controller.showTops}
+        raster={raster}
+        trees={trees}
+        buildings={buildings}
+        reference={reference}
+        cloud={cloud}
+        minTreeHeight={minTreeHeight}
+        focus={focus}
+        color={color}
+        pointRamp={pointRamp}
+        onPointControl={setPointControl}
+        basemap={basemap}
+        mapOverlays={mapOverlays}
+        surfaceVisible={surfaceVisible}
+        surfaceOpacity={surfaceOpacity}
+        labels={labels}
+        hillshade={hillshade}
+        sceneGround={sceneGround}
+      >
+        <MapTableBridge table={table} />
+        {showingTiles && (
+          <Suspense fallback={null}>
+            <RoofTilesLayer product={showingTiles} />
+          </Suspense>
+        )}
+      </NativeLidarMap>
+      <LidarMapToolbar controller={controller} pointControl={pointControl}>
+        {table.button}
+      </LidarMapToolbar>
+      <LidarLegend controller={controller} className={inspectorPane ? 'max-lg:hidden' : undefined} />
+    </div>
+  )
+  let workspace
+  if (tool.id === 'data')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening import workspace…
+          </InlineAlert>
+        }
+      >
+        <ImportWorkspace basemap={basemap} cloudBase={cloudBase} />
+      </Suspense>
     )
-  if (tool?.id === 'volume')
-    return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-lidar-workspace>
-        <LidarHeader controller={controller} />
-        <VolumeWorkspace summary={summary} error={error} basemap={basemap} />
-      </div>
+  else if (tool.id === 'coverage')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening BC coverage…
+          </InlineAlert>
+        }
+      >
+        <CoverageWorkspace basemap={basemap} />
+      </Suspense>
     )
-  if (tool?.id === 'compare')
-    return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-lidar-workspace>
-        <LidarHeader controller={controller} />
-        <ModelComparisonWorkspace summary={summary} error={error} basemap={basemap} onRetry={retrySummary} />
-      </div>
+  else if (tool.id === 'catalogue')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening the LiDAR catalogue…
+          </InlineAlert>
+        }
+      >
+        <CatalogueWorkspace basemap={basemap} />
+      </Suspense>
     )
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-lidar-workspace>
-      <LidarHeader controller={controller} />
-      {isLibrary && <LidarToolLibrary valid={navigation.valid} />}
-      {isLibrary ? null : !summary ? (
-        !isLibrary && (
-          <div
-            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-6 text-center"
-            role="status"
-          >
-            <Layers3 className="size-8 text-muted-foreground" />
-            <p className="text-sm">{error || 'Loading the completed LiDAR analysis…'}</p>
-            {error && <Button onClick={retrySummary}>Retry</Button>}
-          </div>
-        )
-      ) : (
-        <div
-          className={isLibrary ? 'hidden' : 'flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row'}
-          aria-hidden={isLibrary}
-        >
-          <LidarSidebar controller={controller} />
-          <FullscreenPanel
-            title={
-              analysisOptions.mode === 'trees'
-                ? 'Linked tree workspace'
-                : analysisOptions.mode === 'models'
-                  ? 'Experimental 3D model'
-                  : cloud
-                    ? '3D LiDAR'
-                    : 'Processed map'
-            }
-            compact
-            dialogOptions={{ onOpenEffect: () => undefined }}
-            className="order-1 flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 p-0 md:order-2 [&>div:first-child]:mb-0 [&>div:first-child]:shrink-0 [&>div:first-child]:border-b [&>div:first-child]:px-2 [&>div:first-child]:py-1 max-sm:[&>div:first-child>h2]:sr-only [&[data-fullscreen]]:overflow-hidden [&[data-fullscreen]]:p-0"
-            actions={
+  else if (tool.id === 'maps')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening canopy against the maps…
+          </InlineAlert>
+        }
+      >
+        <ChmMapsWorkspace summary={summary} error={error} analysisBase={props.analysisBase} onRetry={retrySummary} />
+      </Suspense>
+    )
+  else if (tool.id === 'occlusion')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening canopy occlusion…
+          </InlineAlert>
+        }
+      >
+        <OcclusionWorkspace />
+      </Suspense>
+    )
+  else if (tool.id === 'tiles')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening canopy from your tiles…
+          </InlineAlert>
+        }
+      >
+        <TileChmWorkspace basemap={basemap} />
+      </Suspense>
+    )
+  else if (tool.id === 'terrain')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening terrain and watersheds…
+          </InlineAlert>
+        }
+      >
+        <TerrainWorkspace basemap={basemap} />
+      </Suspense>
+    )
+  else if (tool.id === 'forsite')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening workshop…
+          </InlineAlert>
+        }
+      >
+        <ForsiteWorkspace basemap={basemap} />
+      </Suspense>
+    )
+  else if (tool.id === 'inventory')
+    workspace = <InventoryWorkspace basemap={basemap} sourceSha={summary?.source_sha256} />
+  else if (tool.id === 'volume') workspace = <VolumeWorkspace summary={summary} error={error} basemap={basemap} />
+  else if (tool.id === 'compare')
+    workspace = <ModelComparisonWorkspace summary={summary} error={error} basemap={basemap} onRetry={retrySummary} />
+  else if (!summary)
+    workspace = (
+      <LidarToolLayout
+        toolId={tool.id}
+        sidebar={
+          <div className="space-y-3 p-4">
+            {error ? (
               <>
-                <LidarMapToolbar controller={controller} />
+                <InlineAlert tone="error" title="Could not load the LiDAR analysis">
+                  {error}
+                </InlineAlert>
+                <Button size="sm" variant="outline" onClick={retrySummary}>
+                  Retry
+                </Button>
               </>
-            }
-          >
-            {() => (
-              <>
-                <div
-                  className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row"
-                  style={{ '--tree-pane': `${inspectorWidth}%` } as React.CSSProperties}
-                >
-                  <div className="relative min-h-[25dvh] flex-1 overflow-hidden lg:min-w-[200px]">
-                    <NativeLidarMap
-                      treeCrop={
-                        analysisOptions.mode === 'trees' &&
-                        !transectControl.active &&
-                        !cloud &&
-                        analysisOptions.treeShowPoints
-                          ? (benchmarkPreview?.crop ?? visibleTreeCrop)
-                          : null
-                      }
-                      inspectionView={
-                        tool?.id === 'transects' ? 'top' : analysisOptions.mode === 'trees' ? treeView : undefined
-                      }
-                      pointStatus={
-                        benchmarkPreview
-                          ? 'Deterministic benchmark display sample · method A · grey points unassigned'
-                          : undefined
-                      }
-                      pointAppearance={{
-                        picked: pickedReturn ? pointKey(pickedReturn) : null,
-                        assignments: benchmarkPreview?.assignments ?? inspection.state.assignments,
-                        colour: benchmarkPreview ? 'segment' : inspection.state.settings.colour,
-                        pointSize: inspection.state.settings.pointSize,
-                      }}
-                      inspectionOverlay={
-                        analysisOptions.mode === 'trees' && !transectControl.active
-                          ? (benchmarkPreview?.features ?? cutOverlay)
-                          : null
-                      }
-                      pickedReturn={analysisOptions.mode === 'trees' ? pickedReturn : null}
-                      transectControl={tool?.id === 'transects' ? transectControl : undefined}
-                      onTransectProfile={setTransectProfile}
-                      heatmaps={workflowProducts.data?.heatmaps ?? null}
-                      workflowOptions={analysisOptions}
-                      workflowFeatures={analysisOptions.mode === 'trees' && benchmarkPreview ? [] : workflowRows}
-                      selectedWorkflowId={selectedWorkflow?.properties.id ?? null}
-                      onWorkflowSelect={selectWorkflow}
-                      buildingModel={analysisOptions.mode === 'models' && meshVisible ? model : null}
-                      modelActive={analysisOptions.mode === 'models'}
-                      summary={summary}
-                      analysisBase={analysisBase}
-                      cloudUrl={new URL('ept.json', cloudBase).href}
-                      raster={raster}
-                      trees={trees}
-                      buildings={buildings}
-                      reference={reference}
-                      cloud={cloud}
-                      minTreeHeight={minTreeHeight}
-                      focus={focus}
-                      color={color}
-                      toolsOpen={toolsOpen}
-                      onToolsOpenChange={setToolsOpen}
-                      basemap={basemap}
-                      surfaceVisible={surfaceVisible}
-                      surfaceOpacity={surfaceOpacity}
-                      labels={labels}
-                      sceneGround={sceneGround}
-                    />
-                  </div>
-                  {tool?.id === 'trees' && analysisOptions.mode === 'trees' && (
-                    <div className="h-[52%] min-h-0 shrink-0 lg:h-full lg:w-[var(--tree-pane)]">
+            ) : (
+              <InlineAlert loading>Loading the completed LiDAR analysis…</InlineAlert>
+            )}
+          </div>
+        }
+      >
+        <div className="flex flex-1 items-center justify-center bg-muted/30 p-6" />
+      </LidarToolLayout>
+    )
+  else
+    workspace = (
+      <LidarToolLayout
+        toolId={tool.id}
+        label={
+          analysisOptions.mode === 'trees'
+            ? 'Linked tree workspace'
+            : analysisOptions.mode === 'models'
+              ? 'Experimental 3D model'
+              : cloud
+                ? '3D LiDAR'
+                : 'Processed map'
+        }
+        metadata={<LidarSidebarTabs controller={controller} />}
+        sidebar={<LidarSidebar controller={controller} />}
+        sidebarRef={sidebar}
+        sidebarOpen={panelOpen}
+        onSidebarOpenChange={setPanelOpen}
+        collapseSheetKey={sheetCollapse}
+        table={table}
+        reserveMobileSheet={tool.id === 'trees' || tool.id === 'transects'}
+      >
+        {inspectorPane ? (
+          <ResizableSplit
+            direction="row"
+            splitQuery="(min-width: 1024px)"
+            storageKey="lidar:inspector"
+            className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden"
+            panes={[
+              {
+                id: 'lidar-map',
+                label: 'map',
+                size: 56,
+                min: 240,
+                stackedHeight: 340,
+                content: mapPane,
+              },
+              {
+                id: 'lidar-inspector',
+                label: tool.id === 'transects' ? 'transect' : 'tree inspector',
+                size: 44,
+                min: 300,
+                stackedHeight: 480,
+                content:
+                  tool.id === 'transects' ? (
+                    <div
+                      className="h-full min-h-0 overflow-y-auto overscroll-contain border-l bg-background"
+                      aria-label="Transect workspace"
+                    >
+                      <TransectPane
+                        data={treeProduct.data}
+                        base={analysisBase}
+                        control={transectControl}
+                        onControl={setTransectControl}
+                      />
+                    </div>
+                  ) : (
+                    <div className="h-full min-h-0">
                       <TreeInspector
                         showTransect={false}
                         isMobile={isMobile}
@@ -241,8 +487,7 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
                           if (active) setSceneGround(null)
                         }}
                         transect={
-                          <NativeTransect
-                            profile={transectProfile}
+                          <TransectPane
                             data={treeProduct.data}
                             base={analysisBase}
                             control={transectControl}
@@ -260,28 +505,14 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
                         }
                       />
                     </div>
-                  )}
-                  {tool?.id === 'transects' && (
-                    <div
-                      className="h-[52%] min-h-0 shrink-0 overflow-y-auto overscroll-contain border-l bg-background lg:h-full lg:w-[var(--tree-pane)]"
-                      aria-label="Transect workspace"
-                    >
-                      <NativeTransect
-                        profile={transectProfile}
-                        data={treeProduct.data}
-                        base={analysisBase}
-                        control={transectControl}
-                        onControl={setTransectControl}
-                      />
-                    </div>
-                  )}
-                </div>
-                <LidarLegend controller={controller} />
-              </>
-            )}
-          </FullscreenPanel>
-        </div>
-      )}
-    </div>
-  )
+                  ),
+              },
+            ]}
+          />
+        ) : (
+          mapPane
+        )}
+      </LidarToolLayout>
+    )
+  return <LidarFrameProvider value={frame}>{workspace}</LidarFrameProvider>
 }

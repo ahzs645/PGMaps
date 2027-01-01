@@ -1,12 +1,15 @@
 /**
  * DataBC field parsing and live harvest/forest-cover queries. Visual sensitivity
- * units now come from visualInventorySnapshot.ts in the page workflow; the
- * live sensitivity query remains available for source checks and its tests.
- * A sensitivity unit is a candidate boundary, not an automatically verified
- * viewpoint-specific assessment landform. Province-wide snapshots are owned
- * by vendor/bcdatamapper (see AGENTS.md).
+ * units are read live from the WFS (`buildInventoryWfsUrl`, read by
+ * visualInventoryQuery.ts); the ArcGIS query below stops at 10,000 of the
+ * 60,499 polygons and remains only for source checks and its tests. A
+ * sensitivity unit is a candidate boundary, not an automatically verified
+ * viewpoint-specific assessment landform.
  */
 
+import { BC_HARVEST_SERVICE } from '@/lib/forestry/bcHarvest'
+import { inventoryFetch } from '@/lib/offline/inventoryCopies'
+import { copyReadAt } from '@/lib/offline/keptReads'
 import type { CanopyStand } from './canopy'
 import type { PolygonGeometry } from './visibility'
 import type { VacRating, VisualQualityClassId } from './vqo'
@@ -20,7 +23,10 @@ export const BC_VISUAL_LAYERS = {
   sensitivityUnits: 6,
   establishedVqo: 14,
   scenicAreas: 28,
-  /** Harvested Areas of BC (Consolidated Cutblocks) — existing disturbance. */
+  /**
+   * Harvested Areas of BC (Consolidated Cutblocks) in this service: a stale partial copy, kept only for
+   * reference. Cutblocks are read from the current service's layer 543 (`BC_HARVEST_SERVICE`).
+   */
   harvestedAreas: 4,
   /**
    * RESULTS forest cover — carries a real species height and crown closure for
@@ -92,6 +98,18 @@ export type BcSensitivityUnit = {
   vac: VacRating | null
   /** Visual sensitivity class: 1–5, or a code such as `W` or `NVS`. */
   vsc: string | null
+  /**
+   * Existing visual condition as the inventory codes it (`REC_EVC_FINAL_VALUE_CODE`: P, R, PR, M,
+   * MM). Read from the WFS only; absent on units from other reads.
+   */
+  evc?: string | null
+  /** The inventory's own visual sensitivity unit number (`VSU_NUMBER`), where it has one. */
+  vsuNumber?: string | null
+  /**
+   * The date the inventory last updated the record (`UPDATE_DATE`, YYYY-MM-DD): the layer's only date, so the report
+   * prints it as the record's update date. Read from the WFS only; absent on units from other reads.
+   */
+  updated?: string | null
   scenicArea: boolean
   rationale: string | null
   geometry: PolygonGeometry
@@ -159,6 +177,76 @@ export function clampQueryBounds(bounds: Bounds, maxSpan = MAX_QUERY_SPAN_DEGREE
   return [centreLng - halfLng, centreLat - halfLat, centreLng + halfLng, centreLat + halfLat]
 }
 
+/**
+ * The box *Look up this view* reads: the map view together with the active landform's bounds, so the existing
+ * openings read cover the landform the run measures even when part of it is off screen (a read that stops short of
+ * it leaves the run's existing disturbance `partial`). Capped at `maxSpan` a side like `clampQueryBounds`; when the
+ * union is wider, the cap-sized window keeps the whole landform and sits as near the view's centre as that allows.
+ * A landform wider than the cap is read round its own centre.
+ */
+export function lookupQueryBounds(view: Bounds, landform: Bounds | null, maxSpan = MAX_QUERY_SPAN_DEGREES): Bounds {
+  if (!landform) return clampQueryBounds(view, maxSpan)
+  const axis = (viewLo: number, viewHi: number, landLo: number, landHi: number): [number, number] => {
+    const lo = Math.min(viewLo, landLo),
+      hi = Math.max(viewHi, landHi)
+    if (hi - lo <= maxSpan) return [lo, hi]
+    if (landHi - landLo > maxSpan) {
+      const centre = (landLo + landHi) / 2
+      return [centre - maxSpan / 2, centre + maxSpan / 2]
+    }
+    // The cap-sized window nearest the view's centre that still holds the whole landform.
+    const start = Math.min(landLo, Math.max(landHi - maxSpan, (viewLo + viewHi) / 2 - maxSpan / 2))
+    return [start, start + maxSpan]
+  }
+  const [west, east] = axis(view[0], view[2], landform[0], landform[2])
+  const [south, north] = axis(view[1], view[3], landform[1], landform[3])
+  return [west, south, east, north]
+}
+
+/**
+ * DataBC's WFS layer of the same inventory. The ArcGIS layer above stops at
+ * 10,000 of its 60,499 polygons (its count reports exactly 10,000, and Purden
+ * Lake returns none), and the bcdatamapper snapshot was built from it, so the
+ * WFS is the one complete source.
+ */
+export const VLI_WFS_LAYER = 'WHSE_FOREST_VEGETATION.REC_VISUAL_LANDSCAPE_INVENTORY'
+export const VLI_WFS = 'https://openmaps.gov.bc.ca/geo/pub/wfs'
+/** Rows asked for at once; a page at the cap is reported as truncated. */
+export const VLI_WFS_MAX_FEATURES = 3000
+
+/**
+ * The WFS request for the units in a bbox, at full resolution. The box goes in
+ * `CQL_FILTER` (longitude first), never `bbox` (latitude first under WFS 2.0),
+ * and `propertyName` stays narrow: the layer has over 60 attributes.
+ */
+export function buildInventoryWfsUrl(bounds: Bounds): string {
+  const [west, south, east, north] = clampQueryBounds(bounds)
+  const parameters = new URLSearchParams({
+    service: 'WFS',
+    version: '2.0.0',
+    request: 'GetFeature',
+    typeName: VLI_WFS_LAYER,
+    outputFormat: 'application/json',
+    srsName: 'EPSG:4326',
+    count: String(VLI_WFS_MAX_FEATURES),
+    propertyName: [
+      'OBJECTID',
+      'VLI_POLYGON_NO',
+      'REC_EVQO_CODE',
+      'REC_RVQC_CODE',
+      'REC_VAC_FINAL_VALUE_CODE',
+      'REC_VSC_FINAL_VALUE_CODE',
+      'REC_EVC_FINAL_VALUE_CODE',
+      'VSU_NUMBER',
+      'UPDATE_DATE',
+      'RATIONALE',
+      'GEOMETRY',
+    ].join(','),
+    CQL_FILTER: `BBOX(GEOMETRY,${west},${south},${east},${north},'EPSG:4326')`,
+  })
+  return `${VLI_WFS}?${parameters.toString()}`
+}
+
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
 }
@@ -190,6 +278,14 @@ export function parseSensitivityUnits(payload: unknown): BcSensitivityUnit[] {
         recommendedId: visualQualityClassForCode(properties.REC_RVQC_CODE),
         vac: vacRatingForCode(properties.REC_VAC_FINAL_VALUE_CODE),
         vsc: text(properties.REC_VSC_FINAL_VALUE_CODE),
+        evc: text(properties.REC_EVC_FINAL_VALUE_CODE),
+        // 0 is the layer's "no VSU" (the unit is then known by its VLI polygon number), never unit 0.
+        vsuNumber:
+          properties.VSU_NUMBER == null || Number(properties.VSU_NUMBER) === 0
+            ? null
+            : text(String(properties.VSU_NUMBER)),
+        // GeoServer writes an xsd:date as "2010-08-01Z": keep the day.
+        updated: text(properties.UPDATE_DATE)?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null,
         scenicArea: text(properties.SCENIC_AREA_IND)?.toUpperCase() === 'Y',
         rationale: text(properties.RATIONALE),
         geometry,
@@ -202,6 +298,14 @@ export type InventoryQueryResult = {
   units: BcSensitivityUnit[]
   /** True when the service hit its record cap, so the area holds more. */
   truncated: boolean
+  /** Set when the service could not be reached and this is a kept copy: when that copy was read. */
+  copyReadAt?: string
+}
+
+/** `copyReadAt` for a result, only when its response was a kept copy. */
+function copyStamp(response: Response): { copyReadAt?: string } {
+  const at = copyReadAt(response)
+  return at ? { copyReadAt: at } : {}
 }
 
 /**
@@ -217,7 +321,7 @@ export async function fetchSensitivityUnits(
   options: InventoryQueryOptions & { signal?: AbortSignal } = {},
 ): Promise<InventoryQueryResult> {
   const url = buildInventoryQueryUrl(BC_VISUAL_LAYERS.sensitivityUnits, bounds, options)
-  const response = await fetch(url, { signal: options.signal })
+  const response = await inventoryFetch(url, { signal: options.signal })
   if (!response.ok) {
     throw new Error(`BC inventory service returned ${response.status} ${response.statusText}`)
   }
@@ -229,7 +333,7 @@ export async function fetchSensitivityUnits(
 
   const units = parseSensitivityUnits(payload)
   const maxRecords = options.maxRecords ?? MAX_RECORDS
-  return { units, truncated: units.length >= maxRecords }
+  return { units, truncated: units.length >= maxRecords, ...copyStamp(response) }
 }
 
 /** Counts worth showing after a lookup, since so much of the inventory is unrated. */
@@ -289,7 +393,10 @@ const HARVEST_FIELDS = [
   'DATA_SOURCE',
 ].join(',')
 
-/** ArcGIS query URL for consolidated cutblocks over a bbox. */
+/**
+ * ArcGIS query URL for consolidated cutblocks over a bbox, on the current BCGW service (`BC_HARVEST_SERVICE`,
+ * layer 543). The `whse` copy's layer 4 returned no cutblocks where the current one returns dozens.
+ */
 export function buildHarvestQueryUrl(
   bounds: Bounds,
   { simplifyDegrees = DEFAULT_SIMPLIFY_DEGREES, maxRecords = MAX_RECORDS }: InventoryQueryOptions = {},
@@ -306,7 +413,7 @@ export function buildHarvestQueryUrl(
     f: 'geojson',
   })
   if (simplifyDegrees > 0) parameters.set('maxAllowableOffset', String(simplifyDegrees))
-  return `${BC_VISUAL_SERVICE}/${BC_VISUAL_LAYERS.harvestedAreas}/query?${parameters.toString()}`
+  return `${BC_HARVEST_SERVICE}/query?${parameters.toString()}`
 }
 
 function finiteNumber(value: unknown): number | null {
@@ -345,6 +452,8 @@ export function parseHarvestedAreas(payload: unknown): BcHarvestedArea[] {
 export type HarvestQueryResult = {
   areas: BcHarvestedArea[]
   truncated: boolean
+  /** Set when the service could not be reached and this is a kept copy: when that copy was read. */
+  copyReadAt?: string
 }
 
 /**
@@ -356,7 +465,7 @@ export async function fetchHarvestedAreas(
   bounds: Bounds,
   options: InventoryQueryOptions & { signal?: AbortSignal } = {},
 ): Promise<HarvestQueryResult> {
-  const response = await fetch(buildHarvestQueryUrl(bounds, options), { signal: options.signal })
+  const response = await inventoryFetch(buildHarvestQueryUrl(bounds, options), { signal: options.signal })
   if (!response.ok) {
     throw new Error(`BC harvest service returned ${response.status} ${response.statusText}`)
   }
@@ -367,7 +476,7 @@ export async function fetchHarvestedAreas(
 
   const areas = parseHarvestedAreas(payload)
   const maxRecords = options.maxRecords ?? MAX_RECORDS
-  return { areas, truncated: areas.length >= maxRecords }
+  return { areas, truncated: areas.length >= maxRecords, ...copyStamp(response) }
 }
 
 /** ArcGIS query URL for the stand heights that screen a sightline. */
@@ -432,7 +541,7 @@ export async function fetchCanopyStands(
   bounds: Bounds,
   options: InventoryQueryOptions & { signal?: AbortSignal } = {},
 ): Promise<{ stands: CanopyStand[]; truncated: boolean }> {
-  const response = await fetch(buildCanopyQueryUrl(bounds, options), { signal: options.signal })
+  const response = await inventoryFetch(buildCanopyQueryUrl(bounds, options), { signal: options.signal })
   if (!response.ok) {
     throw new Error(`BC vegetation inventory returned ${response.status} ${response.statusText}`)
   }
@@ -443,5 +552,5 @@ export async function fetchCanopyStands(
 
   const stands = parseCanopyStands(payload)
   const maxRecords = options.maxRecords ?? MAX_RECORDS
-  return { stands, truncated: stands.length >= maxRecords }
+  return { stands, truncated: stands.length >= maxRecords, ...copyStamp(response) }
 }

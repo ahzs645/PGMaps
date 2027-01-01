@@ -1,0 +1,23 @@
+{
+  "id": "town-of-osoyoos",
+  "name": "Town of Osoyoos",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.osoyoos.ca/sites/osoyoos.ca/files/2024-12/OCPRedLined20240409.pdf",
+  "sourceDate": "2024-04",
+  "retrieved": "2026-12-23",
+  "note": "Redlined Official Community Plan dated April 9, 2024; the 2023 accessibility plan names the Syilx Okanagan Nation only.",
+  "statement": "The Town of Osoyoos recognizes, acknowledges, and respects that this Official Community Plan (OCP) area is located within the traditional territory of Osoyoos Indian Band and the Syilx/Okanagan People.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "draft",
+  "statementCaveat": "From a marked-up copy of the community plan. The 2023 accessibility plan names the Syilx Okanagan Nation only.",
+  "acknowledges": ["Osoyoos Indian Band", "Syilx/Okanagan People"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 49.03243,
+      "longitude": -119.46841,
+      "acknowledges": ["Osoyoos Indian Band", "Syilx/Okanagan People"]
+    }
+  ]
+}

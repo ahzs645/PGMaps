@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { MAX_TOOL_JOBS, type ToolJob, type ToolRun } from './assessmentTools'
 import { buildSceneInput } from './sceneInput'
 import { summarizeRun } from './assessmentTools'
-import type { AnalysisResult, AnalysisWorkerResponse } from './types'
+import type { AnalysisResult } from './types'
+import type { AnalysisWorkerResponse } from './analysisWorkerMessages'
 
 /** One bounded sequential worker batch. Cancellation terminates CPU work and discards late replies. */
 export function useToolRunner(sceneKey: string | null) {

@@ -1,3 +1,4 @@
+import { DocumentTitleField } from '@/components/ui/document-title-field'
 import { PlateFields } from './PlateFields'
 import { ChartBar, MapPin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -32,6 +33,7 @@ interface Props {
 
 export function PublicationSettings({ source, sources, draft, setDraft, update, autoDistance, onStyleChange }: Props) {
   const { layerId, contextId, options: o } = draft
+  const layerTitle = source.name.slice(0, 100)
   const standard = o.design === 'map'
   const graph = o.design === 'ranks' || o.design === 'regression' || o.design === 'seasonal'
   const context = sources.find((s) => s.id === contextId)
@@ -326,14 +328,13 @@ export function PublicationSettings({ source, sources, draft, setDraft, update, 
         </SelectField>
       )}
       <div className="space-y-3 border-t pt-3">
-        <FormField label="Figure title">
-          <input
-            className={FORM_INPUT_CLASS}
-            maxLength={100}
-            value={o.title.replace(/\n/g, ' ')}
-            onChange={(e) => update({ title: e.target.value })}
-          />
-        </FormField>
+        <DocumentTitleField
+          label="Figure title"
+          follows={layerTitle}
+          followsLabel="the layer name"
+          value={o.title === layerTitle ? undefined : o.title}
+          onChange={(title) => update({ title: title?.slice(0, 100) ?? layerTitle })}
+        />
         <FormField label="Source and date">
           <input
             className={FORM_INPUT_CLASS}

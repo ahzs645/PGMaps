@@ -1,18 +1,14 @@
+import { heatLayers } from '@/lib/mapApps/heatLegend'
 import { MONTH_NAMES, MONTH_SHORT_NAMES } from '@/lib/format'
 import {
   BOUNDARY_SOURCE_OPTIONS as ALL_BOUNDARY_SOURCE_OPTIONS,
   createStudyAreaLevelOptions,
   getStudyAreaLevelLabel,
-  type StudyAreaLevelOption,
-  type StudyAreaSourceOption,
-} from '@/lib/studyArea'
+} from '@/lib/studyArea/options'
+import type { StudyAreaLevelOption, StudyAreaSourceOption } from '@/lib/studyArea/types'
 import type { BoundaryLevelConfig, CanueBoundaryLevel, CanueBoundarySource, MiscLayerId } from './types'
 
-export const MISC_LAYERS: Array<{ id: MiscLayerId; label: string; color: string }> = [
-  { id: 'trees', label: 'Tree canopy proxy', color: '#16a34a' },
-  { id: 'forests', label: 'Forests', color: '#15803d' },
-  { id: 'facilities', label: 'Cooling access proxy', color: '#0ea5e9' },
-]
+export const MISC_LAYERS: Array<{ id: MiscLayerId; label: string; color: string }> = [...heatLayers]
 
 export const CANUE_SUPPORTED_SOURCES = new Set<string>([
   'bcHealth',
@@ -661,10 +657,3 @@ export const CANUE_V2_DATASET_LABELS: Record<string, string> = {
 }
 
 export const CANUE_V2_PREFERRED_MEASURE_KEYS = ['aqfpm_01__pm25', 'aqsmk_01__aqsmk_01', 'pm25dale_a__pm25dal_01']
-
-export const CANUE_TIMELINE_WINDOW_OPTIONS = [
-  { value: 1, label: '1' },
-  { value: 3, label: '3' },
-  { value: 5, label: '5' },
-  { value: -1, label: 'Cumul.' },
-]

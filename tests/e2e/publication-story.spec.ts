@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import JSZip from 'jszip'
+import { storyDataPath } from '../../src/maps/project-story/testing/readStoryData'
 import { executeTool, installWebMCPTestHost, toolNames } from './webmcp-helpers'
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } })
@@ -41,9 +42,12 @@ const preview = (page: Page) =>
 test('exports only the four Cariboo areas visible in the selected scene, without refetching the census', async ({
   page,
 }) => {
+  const census = '/data/census/canada-csd/provinces/59.geojson.gz'
   let censusLoads = 0
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/data/census/canada-csd/provinces/59.geojson.gz') censusLoads++
+  // Production resolves census URLs against the separate BC DataMapper host.
+  await page.route(`**${census}`, (route) => {
+    censusLoads++
+    return route.fulfill({ path: storyDataPath(census), headers: { 'Access-Control-Allow-Origin': '*' } })
   })
   const errors = await openStory(page, 'where-is-north-bc')
   await executeTool(page, 'go_to_map_scene', { scene: 'Cariboo' })

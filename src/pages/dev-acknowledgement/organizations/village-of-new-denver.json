@@ -1,0 +1,24 @@
+{
+  "id": "village-of-new-denver",
+  "name": "Village of New Denver",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://newdenver.ca/wp-content/uploads/2025/02/Full-Final-Draft-VoND-Accessibility-Plan.pdf",
+  "sourceDate": "2025-02",
+  "retrieved": "2026-12-23",
+  "note": "Accessibility Plan (PDF posted February 2025).",
+  "statement": "The Village of New Denver, home of the Nikkei Internment Memorial Centre, would like to acknowledge that the land on which we gather is the traditional, ancestral, and unceded territory of the Sinixt and by ancestral ties the Ktunaxa, Syilx, and Secwepemc people and is home to Métis and many diverse Aboriginal persons whose historical relationship with the land continues today. We honour their connection to the land, mountains, and rivers and respect the importance of the environment to our strength as a community.",
+  "statementKind": "exact_statement",
+  "statementBasis": "draft",
+  "statementCaveat": "From an accessibility plan posted as a final draft.",
+  "acknowledges": ["Sinixt", "Ktunaxa", "Syilx", "Secwepemc people", "Métis"],
+  "territoryOf": ["Sinixt"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.99036,
+      "longitude": -117.37732,
+      "acknowledges": ["Sinixt", "Ktunaxa", "Syilx", "Secwepemc people", "Métis"]
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import type {
   CityBoundaryLevel,
   RegionalDistrictBoundaryLevel,
   WatershedBoundaryLevel,
-} from '@/lib/studyArea'
+} from '@/lib/studyArea/types'
 
 // BC Assessment property data is only spatially joined against the boundary
 // systems that existed before the BC GIS overlays were added. The newer

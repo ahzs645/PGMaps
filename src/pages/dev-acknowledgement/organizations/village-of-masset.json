@@ -1,0 +1,22 @@
+{
+  "id": "village-of-masset",
+  "name": "Village of Masset",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "http://massetbc.com/images/uploads/pdfs/March_23%2C_2026_Agenda_Package.pdf",
+  "sourceDate": "2026-03",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of March 23, 2026, a scan read by eye; same wording as the December 13, 2021 agenda.",
+  "statement": "The Village of Masset acknowledges the un-ceded traditional territory of the Haida Nation on which this meeting is held.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "Read by eye from a scanned agenda.",
+  "acknowledges": ["Haida Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 54.0124,
+      "longitude": -132.14519,
+      "acknowledges": ["Haida Nation"]
+    }
+  ]
+}

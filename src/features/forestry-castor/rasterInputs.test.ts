@@ -5,7 +5,7 @@ import { importCastorRaster } from './rasterInputs'
 import type { CastorGrid } from './types'
 
 function raster(grid: CastorGrid, values: Array<number | null>) {
-  return new File([encodeCastorGeoTiff(grid, values, 'test')], 'local-input.tif', { type: 'image/tiff' })
+  return new File([encodeCastorGeoTiff(grid, values, 'test') as BlobPart], 'local-input.tif', { type: 'image/tiff' })
 }
 
 describe('aligned local raster input', () => {

@@ -1,7 +1,9 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadText } from '@/lib/download'
 import { errorText, portalLayerAttributes, portalRead, PORTAL_CONNECTION_EVENT } from '@/lib/nechakoPortal'
 import { nativeId } from './data/monitoringRelations'
@@ -46,7 +48,7 @@ export function PortalLayerRecords({
     [page, setPage] = useState(0),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   useEffect(() => {
     const clear = () => {
       request.current?.abort()
@@ -98,7 +100,7 @@ export function PortalLayerRecords({
       ) : (
         <label className="block">
           Submission spatial layer
-          <NativeSelect
+          <StyledSelect
             aria-label="Submission attribute layer"
             className="mt-1 w-full rounded border bg-background p-2"
             value={selected}
@@ -117,7 +119,7 @@ export function PortalLayerRecords({
                 {layer.name} · layer {layer.id}
               </option>
             ))}
-          </NativeSelect>
+          </StyledSelect>
         </label>
       )}
       <Button
@@ -144,16 +146,14 @@ export function PortalLayerRecords({
       {data && (
         <>
           <p className="text-sm">{data.rows.length} returned source records · columns retain their native labels</p>
-          <div className="max-h-80 overflow-auto">
-            <table className="w-full text-xs">
+          <TableFrame maxHeight="max-h-80" bordered={false} label="Source layer attributes">
+            <EngineeringTable variant="text">
               <thead>
                 <tr>
                   {data.attributes.map((field) => (
-                    <th key={field} className="border p-2 text-left">
-                      {field}
-                    </th>
+                    <ColumnHeader key={field} label={field} />
                   ))}
-                  {onMonitoring && idColumn >= 0 && statusColumn >= 0 && <th className="border p-2">Monitoring</th>}
+                  {onMonitoring && idColumn >= 0 && statusColumn >= 0 && <ColumnHeader label="Monitoring" />}
                 </tr>
               </thead>
               <tbody>
@@ -169,14 +169,14 @@ export function PortalLayerRecords({
                   return (
                     <tr key={page * 50 + index}>
                       {row.map((value, column) => (
-                        <td key={column} className="border p-2">
+                        <td key={column}>
                           <span title={cell(value)} className="block max-w-80 truncate">
                             {cell(value)}
                           </span>
                         </td>
                       ))}
                       {onMonitoring && idColumn >= 0 && statusColumn >= 0 && (
-                        <td className="border p-2">
+                        <td>
                           {recId ? (
                             <Button
                               size="sm"
@@ -206,8 +206,8 @@ export function PortalLayerRecords({
                   )
                 })}
               </tbody>
-            </table>
-          </div>
+            </EngineeringTable>
+          </TableFrame>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
               Previous attribute page

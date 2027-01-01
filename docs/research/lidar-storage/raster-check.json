@@ -1,0 +1,218 @@
+[
+  {
+    "path": "093B096443/bem_chm.tif",
+    "kind": "terrain",
+    "old": 11322399,
+    "new": 9019745
+  },
+  {
+    "path": "093B096443/cover.tif",
+    "kind": "unchanged",
+    "old": 8566881,
+    "new": 8566881
+  },
+  {
+    "path": "093B096443/csm.tif",
+    "kind": "unchanged",
+    "old": 1086188,
+    "new": 1086188
+  },
+  {
+    "path": "093B096443/cutoff_check.tif",
+    "kind": "unchanged",
+    "old": 77981,
+    "new": 77981
+  },
+  {
+    "path": "093B096443/faib-watershed.tif",
+    "kind": "crown",
+    "old": 1338525,
+    "new": 905489
+  },
+  {
+    "path": "093B096443/pg-mean.tif",
+    "kind": "crown",
+    "old": 1336396,
+    "new": 903728
+  },
+  {
+    "path": "093B096443/pg-raw.tif",
+    "kind": "crown",
+    "old": 1774221,
+    "new": 1217079
+  },
+  {
+    "path": "093B096443/pg-wide.tif",
+    "kind": "crown",
+    "old": 1202942,
+    "new": 803446
+  },
+  {
+    "path": "093B096443/terrain_review.tif",
+    "kind": "unchanged",
+    "old": 6620045,
+    "new": 6620045
+  },
+  {
+    "path": "093B096444/bem_chm.tif",
+    "kind": "terrain",
+    "old": 11311001,
+    "new": 9163347
+  },
+  {
+    "path": "093B096444/cover.tif",
+    "kind": "unchanged",
+    "old": 9084141,
+    "new": 9084141
+  },
+  {
+    "path": "093B096444/csm.tif",
+    "kind": "unchanged",
+    "old": 1100328,
+    "new": 1100328
+  },
+  {
+    "path": "093B096444/cutoff_check.tif",
+    "kind": "unchanged",
+    "old": 78305,
+    "new": 78305
+  },
+  {
+    "path": "093B096444/faib-watershed.tif",
+    "kind": "crown",
+    "old": 1246691,
+    "new": 845429
+  },
+  {
+    "path": "093B096444/pg-mean.tif",
+    "kind": "crown",
+    "old": 1238918,
+    "new": 839594
+  },
+  {
+    "path": "093B096444/pg-raw.tif",
+    "kind": "crown",
+    "old": 1614959,
+    "new": 1098989
+  },
+  {
+    "path": "093B096444/pg-wide.tif",
+    "kind": "crown",
+    "old": 1128006,
+    "new": 759798
+  },
+  {
+    "path": "093B096444/terrain_review.tif",
+    "kind": "unchanged",
+    "old": 6791067,
+    "new": 6791067
+  },
+  {
+    "path": "093G086442/bem_chm.tif",
+    "kind": "terrain",
+    "old": 10483043,
+    "new": 8296943
+  },
+  {
+    "path": "093G086442/cover.tif",
+    "kind": "unchanged",
+    "old": 7388471,
+    "new": 7388471
+  },
+  {
+    "path": "093G086442/csm.tif",
+    "kind": "unchanged",
+    "old": 1070076,
+    "new": 1070076
+  },
+  {
+    "path": "093G086442/cutoff_check.tif",
+    "kind": "unchanged",
+    "old": 78243,
+    "new": 78243
+  },
+  {
+    "path": "093G086442/faib-watershed.tif",
+    "kind": "crown",
+    "old": 1020373,
+    "new": 648645
+  },
+  {
+    "path": "093G086442/pg-mean.tif",
+    "kind": "crown",
+    "old": 1019546,
+    "new": 647738
+  },
+  {
+    "path": "093G086442/pg-raw.tif",
+    "kind": "crown",
+    "old": 1382505,
+    "new": 891603
+  },
+  {
+    "path": "093G086442/pg-wide.tif",
+    "kind": "crown",
+    "old": 922116,
+    "new": 577350
+  },
+  {
+    "path": "093G086442/terrain_review.tif",
+    "kind": "unchanged",
+    "old": 5866085,
+    "new": 5866085
+  },
+  {
+    "path": "093G086444/bem_chm.tif",
+    "kind": "terrain",
+    "old": 10509157,
+    "new": 8437013
+  },
+  {
+    "path": "093G086444/cover.tif",
+    "kind": "unchanged",
+    "old": 8022699,
+    "new": 8022699
+  },
+  {
+    "path": "093G086444/csm.tif",
+    "kind": "unchanged",
+    "old": 1085136,
+    "new": 1085136
+  },
+  {
+    "path": "093G086444/cutoff_check.tif",
+    "kind": "unchanged",
+    "old": 79881,
+    "new": 79881
+  },
+  {
+    "path": "093G086444/faib-watershed.tif",
+    "kind": "crown",
+    "old": 931925,
+    "new": 580033
+  },
+  {
+    "path": "093G086444/pg-mean.tif",
+    "kind": "crown",
+    "old": 927178,
+    "new": 575956
+  },
+  {
+    "path": "093G086444/pg-raw.tif",
+    "kind": "crown",
+    "old": 1253449,
+    "new": 801183
+  },
+  {
+    "path": "093G086444/pg-wide.tif",
+    "kind": "crown",
+    "old": 842556,
+    "new": 516230
+  },
+  {
+    "path": "093G086444/terrain_review.tif",
+    "kind": "unchanged",
+    "old": 6302257,
+    "new": 6302257
+  }
+]

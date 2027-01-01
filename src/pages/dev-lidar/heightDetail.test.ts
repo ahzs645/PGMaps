@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { describe, it, expect, vi } from 'vitest'
 import { applyHeightDetail, maskEligible, detailColour, type HeightDetail } from './heightDetail'
-import { sourceCell, sourceValue, readSourceGrid } from './sourceGrids'
+import { sourceCell, sourceValue, readSourceGrid } from '@/lib/lidar/sourceGrids'
 const detail = JSON.parse(
   readFileSync(new URL('./height-detail.generated.json', import.meta.url), 'utf8'),
 ) as HeightDetail
@@ -18,7 +18,7 @@ describe('native canopy height resolution', () => {
     expect(detailColour(0)).toEqual([44, 30, 133])
     expect(detailColour(40)).toEqual(detailColour(80))
   })
-  it('keeps the overview until detail is ready and restores it when native detail is disabled', () => {
+  it('keeps the overview until detail is drawn and restores it when native detail is disabled', () => {
     const layout: Record<string, unknown> = {},
       zooms: Record<string, number[]> = {},
       paint: Record<string, unknown> = {}
@@ -30,7 +30,9 @@ describe('native canopy height resolution', () => {
     }
     applyHeightDetail(map as never, true, 0.4, false)
     expect(zooms['canopy-heatmap-height']).toEqual([0, 24])
-    expect(layout['canopy-height-native-detail']).toBe('none')
+    // Drawn, unseen, so MapLibre loads its image: a hidden layer's source never loads.
+    expect(layout['canopy-height-native-detail']).toBe('visible')
+    expect(paint['canopy-height-native-detail']).toBe(0)
     applyHeightDetail(map as never, true, 0.4, true)
     expect(zooms['canopy-heatmap-height']).toEqual([0, 16])
     expect(layout['canopy-height-native-detail']).toBe('visible')

@@ -8,7 +8,7 @@ type Dpi = 300 | 600
 declare const PGMapsPrint: {
   vectorPdf: typeof import('../../src/features/publication/pdf').vectorPdf
   rasterizeChart: typeof import('@pgmaps/geo-toolkit/visualizations/react').rasterizeChart
-  base64: typeof import('../../src/features/publication/base64').base64
+  base64: typeof import('../../src/lib/bytes').toBase64
 }
 
 // A library build inlines the two font assets, including ?url imports. No
@@ -32,7 +32,7 @@ async function browserLibrary() {
           if (id === entry)
             return `
             export { vectorPdf } from '@/features/publication/pdf'
-            export { base64 } from '@/features/publication/base64'
+            export { toBase64 as base64 } from '@/lib/bytes'
             export { rasterizeChart } from '@pgmaps/geo-toolkit/visualizations/react'
           `
         },

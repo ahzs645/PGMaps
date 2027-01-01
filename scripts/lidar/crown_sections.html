@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="en-CA">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PGMaps | LiDAR crown cross-sections</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f0f4f1;
+      color: #153631;
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+      --muted: #45625f;
+      --teal: #006457;
+      --edge: #cddbd7;
+      --night: #102630;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1,
+    h2 {
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+    }
+    h1 {
+      font-size: clamp(23px, 3vw, 38px);
+    }
+    h2 {
+      font-size: 27px;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    header {
+      background: #103b34;
+      color: #fff;
+    }
+    header div,
+    main {
+      max-width: 1270px;
+      margin: auto;
+      padding: 19px 24px;
+    }
+    header div,
+    .flex {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header a {
+      color: #cef3e9;
+    }
+    a {
+      color: var(--teal);
+    }
+    .kicker {
+      font-size: 12px;
+      letter-spacing: 0.13em;
+      font-weight: 740;
+      text-transform: uppercase;
+    }
+    button,
+    select {
+      font: inherit;
+      max-width: 100%;
+      padding: 7px 11px;
+      color: #163e37;
+      border: 1px solid #aac3bb;
+      border-radius: 6px;
+      background: white;
+      cursor: pointer;
+    }
+    button:hover,
+    button:focus {
+      background: #e3f3ee;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    button.primary {
+      background: #066658;
+      color: white;
+      border-color: #066658;
+    }
+    button.primary:hover {
+      background: #074b40;
+    }
+    label {
+      font-weight: 600;
+      font-size: 13px;
+    }
+    select {
+      font-weight: 500;
+    }
+    input {
+      accent-color: #0b7465;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 0;
+    }
+    #plan {
+      cursor: crosshair;
+      touch-action: manipulation;
+      max-width: 385px;
+      justify-self: center;
+    }
+    #controls {
+      margin-bottom: 16px;
+      justify-content: flex-start;
+    }
+    #controls label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #board,
+    .paper {
+      background: white;
+      border: 1px solid var(--edge);
+      padding: 22px;
+      border-radius: 12px;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: minmax(220px, 29%) minmax(0, 1fr);
+      gap: 24px;
+      align-items: center;
+    }
+    #meta,
+    #methodsNote,
+    .muted,
+    figcaption {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    #meta {
+      margin: 4px 0 12px;
+    }
+    #take {
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    #measure {
+      margin: 12px 0 10px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #e8f3ee;
+      border-radius: 6px;
+      padding: 9px 14px;
+      gap: 10px;
+    }
+    #measure b {
+      display: block;
+      font-size: 22px;
+      line-height: 1.2;
+      color: #075e51;
+    }
+    #measure span {
+      font-size: 12px;
+    }
+    #geometry {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    #adjust {
+      margin-top: 13px;
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #adjust label {
+      flex: 1 1 120px;
+    }
+    #adjust input {
+      width: 100%;
+      display: block;
+      margin: 7px 0;
+    }
+    #adjust output {
+      float: right;
+      color: var(--teal);
+    }
+    #panels {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 17px;
+    }
+    figure {
+      margin: 0;
+      min-width: 0;
+    }
+    figure select {
+      width: 100%;
+      font-size: 14px;
+      font-weight: 650;
+      margin-bottom: 6px;
+    }
+    figcaption {
+      margin-top: 4px;
+      line-height: 1.35;
+      font-size: 12px;
+    }
+    #key {
+      margin-top: 13px;
+      padding-top: 10px;
+      border-top: 1px solid var(--edge);
+      font-size: 13px;
+    }
+    #guide {
+      margin-top: 24px;
+    }
+    .paper {
+      margin: 16px 0;
+    }
+    .paper h2 {
+      margin: 12px 0 16px;
+    }
+    .paper h3 {
+      margin-top: 16px;
+      color: var(--teal);
+    }
+    .paper p {
+      margin: 9px 0;
+      max-width: 100ch;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      padding: 9px;
+      text-align: right;
+      border-bottom: 1px solid var(--edge);
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    th {
+      background: #e6f1ed;
+      color: #045546;
+    }
+    tbody tr:nth-child(even) {
+      background: #f6f9f7;
+    }
+    .callout {
+      border-left: 4px solid #15816f;
+      background: #eff8f4;
+      padding: 10px 15px;
+    }
+    footer {
+      font-size: 12px;
+      margin: 20px 0;
+      color: var(--muted);
+    }
+    .scroll {
+      overflow: auto;
+    }
+    #atlas,
+    .printOnly {
+      display: none;
+    }
+    @media (max-width: 800px) {
+      main,
+      header div {
+        padding: 12px;
+      }
+      #board,
+      .paper {
+        padding: 13px;
+      }
+      .summary,
+      #panels {
+        grid-template-columns: 1fr;
+        gap: 15px;
+      }
+      #plan {
+        max-width: 320px;
+      }
+      #adjust {
+        gap: 10px;
+      }
+      #measure {
+        padding: 10px;
+        gap: 8px;
+      }
+      #measure b {
+        font-size: 18px;
+      }
+      #controls {
+        gap: 8px;
+      }
+      #controls label {
+        display: grid;
+        flex: 1 1 128px;
+      }
+      #controls select {
+        width: 100%;
+      }
+      .paper {
+        font-size: 14px;
+      }
+      h2 {
+        font-size: 22px;
+      }
+      table {
+        font-size: 12px;
+      }
+    }
+    @page {
+      size: 12in 9.5in;
+      margin: 0;
+    }
+    @media print {
+      * {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      body {
+        background: white;
+      }
+      header,
+      main,
+      .screen {
+        display: none !important;
+      }
+      #atlas,
+      .printOnly {
+        display: block;
+      }
+      .sheet {
+        width: 1152px;
+        height: 910px;
+        padding: 28px 40px 38px;
+        break-after: page;
+        position: relative;
+        border-top: 7px solid #006457;
+      }
+      .sheet:last-child {
+        break-after: auto;
+      }
+      .sheet footer {
+        position: absolute;
+        bottom: 16px;
+        left: 40px;
+        right: 40px;
+        margin: 0;
+        border-top: 1px solid #bad0c9;
+        padding-top: 7px;
+      }
+      .sheet .paper {
+        margin: 0;
+        padding: 12px 0;
+        border: 0;
+        font-size: 15px;
+        line-height: 1.33;
+      }
+      .sheet .paper td,
+      .sheet .paper th {
+        padding: 6px 9px;
+      }
+      .sheet .paper h2 {
+        font-size: 32px;
+      }
+      .sheet .paper h3 {
+        font-size: 18px;
+        margin-top: 12px;
+      }
+      .sheet .paper p {
+        max-width: none;
+      }
+      .sheet .summary {
+        grid-template-columns: 306px 1fr;
+      }
+      .sheet #panels {
+        margin-top: 14px;
+      }
+      .sheet #take {
+        font-size: 16px;
+      }
+      .sheet #meta {
+        margin-bottom: 12px;
+      }
+      .sheet .kicker {
+        color: #056454;
+      }
+      .sheet .summary img,
+      .sheet figure img {
+        width: 100%;
+        display: block;
+      }
+      .sheet figure h3 {
+        font-size: 15px;
+        margin-bottom: 5px;
+      }
+      .sheet h1 {
+        font-size: 31px;
+      }
+      .sheet .heading {
+        margin-bottom: 12px;
+      }
+      .sheet #key {
+        font-size: 13px;
+      }
+      .sheet #geometry {
+        font-size: 14px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <strong class="kicker">PGMaps &nbsp; / &nbsp; LiDAR crown review</strong
+      ><a href="#guide">Methods, benchmarks &amp; findings ↓</a>
+    </div>
+  </header>
+  <main>
+    <div class="flex" id="controls">
+      <label
+        >Block
+        <select id="block"></select
+      ></label>
+      <label
+        >Original crown
+        <select id="tree"></select
+      ></label>
+      <label><input type="checkbox" id="close" checked /> Focus cut</label>
+      <button id="reset">Reset cut</button>
+      <button id="export" class="primary">Section CSV</button>
+      <button id="print">Print this section</button>
+    </div>
+    <div id="board">
+      <div class="summary">
+        <canvas
+          id="plan"
+          width="720"
+          height="720"
+          aria-label="North-up plan showing the selected crown and the strip from A to B"
+        ></canvas>
+        <div>
+          <div class="kicker" id="eyebrow"></div>
+          <h1 id="title">Loading measured returns…</h1>
+          <div id="meta"></div>
+          <p id="take"></p>
+          <div id="measure" aria-live="polite"></div>
+          <div id="geometry"></div>
+          <div id="adjust" class="screen">
+            <label
+              >Angle <output id="av"></output><input id="angle" type="range" min="-90" max="90" step="0.1"
+            /></label>
+            <label
+              >Strip width <output id="wv"></output><input id="width" type="range" min="0.25" max="10" step="0.25"
+            /></label>
+            <label
+              >Offset <output id="ov"></output><input id="offset" type="range" min="-30" max="30" step="0.25" value="0"
+            /></label>
+          </div>
+          <p id="methodsNote" class="screen">
+            Click the plan to move the cut. Clear Focus cut for a block-wide strip. Angles start at east and increase
+            towards north. Positive offset moves left from A towards B. Change any of the three models below.
+          </p>
+        </div>
+      </div>
+      <div id="panels"></div>
+      <p id="key"></p>
+    </div>
+    <section id="guide">
+      <article class="paper">
+        <div class="kicker">01 &nbsp; / &nbsp; Model choice</div>
+        <h2>Choosing a tree inventory method</h2>
+        <p class="callout">
+          <b>Keep the original regional inventory and inspect likely merges with conservative splits.</b> Raw peaks
+          separated the most marked neighbours. They also produced 516 additional candidates. Those extra peaks need
+          independent checks before adding them to a tree count.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Regional method</th>
+                <th>Tops</th>
+                <th>Resolved / 129</th>
+                <th>Splits</th>
+                <th>Merges</th>
+                <th>Mean IoU</th>
+                <th>Position F1</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>FAIB-style + PGMaps</td>
+                <td>422</td>
+                <td>105</td>
+                <td>7</td>
+                <td>18</td>
+                <td>0.7764</td>
+                <td>99.84%</td>
+              </tr>
+              <tr>
+                <td>Conservative</td>
+                <td>466</td>
+                <td>106</td>
+                <td>7</td>
+                <td>16</td>
+                <td>0.7882</td>
+                <td>95.30%</td>
+              </tr>
+              <tr>
+                <td>Balanced</td>
+                <td>545</td>
+                <td>106</td>
+                <td>13</td>
+                <td>13</td>
+                <td>0.7963</td>
+                <td>87.60%</td>
+              </tr>
+              <tr>
+                <td>Raw peaks</td>
+                <td>938</td>
+                <td><b>119</b></td>
+                <td>18</td>
+                <td>4</td>
+                <td>0.8738</td>
+                <td>64.25%</td>
+              </tr>
+              <tr>
+                <td>Smoothed peaks</td>
+                <td>423</td>
+                <td>105</td>
+                <td>7</td>
+                <td>18</td>
+                <td>0.7763</td>
+                <td>99.81%</td>
+              </tr>
+              <tr>
+                <td>Wide peaks</td>
+                <td>286</td>
+                <td>98</td>
+                <td>3</td>
+                <td>24</td>
+                <td>0.7130</td>
+                <td>84.38%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>What did the points show?</h3>
+        <p>
+          Two randomly selected 50 m blocks on each of four other sheets tested rules developed on six cores. Each
+          eligible block had at least 95% valid cells and 55% at least 5 m high. Of 130 interiors marked on unlabeled
+          views, 129 contained ten or more returns. All six methods used the same 62,054 marked rows and required a top
+          ≥5 m within the block.
+        </p>
+        <p>
+          One-to-one assignment maximized intersection over union (IoU) of marked returns. IoU ≥0.50 resolved an
+          interior. A split means two or more labels each covered ≥20% of an interior. A merge means one label covered
+          ≥20% of multiple interiors. These flags can overlap. Extra groups outside the marked regions incur no penalty.
+        </p>
+        <p>
+          Two blocks, 093B096442-0 and 093B096443-1, contributed 12 of the 14 net extra interiors resolved by raw peaks.
+          Conservative gained one interior and avoided two marked merges overall. Balanced gained the same one interior
+          and had six more marked splits than conservative.
+        </p>
+        <p>
+          <b>Position F1</b> uses a separate comparison against 141,070 provincial tops on three sheets. It equals twice
+          the one-to-one matches within 2 m divided by both counts combined. FAIB supplies a reference for positions.
+          PGMaps assigns the crown boundaries. Neither this comparison nor the marked patches establishes stem accuracy.
+        </p>
+      </article>
+      <article class="paper">
+        <div class="kicker">02 &nbsp; / &nbsp; Processing</div>
+        <h2>Where CPU and GPU time went</h2>
+        <p>
+          Each row measures one workload. The stages overlap, so their speedups cannot be combined. Tests used an AMD
+          EPYC host with four CPU equivalents for local processing and an NVIDIA Tesla T4 on Hugging Face for device
+          comparisons.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Workload</th>
+                <th>Reference</th>
+                <th>Trial</th>
+                <th>Decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>84.6 M returns, native CPU</td>
+                <td>54.63 s</td>
+                <td>31.75 s</td>
+                <td>Keep optimized CPU</td>
+              </tr>
+              <tr>
+                <td>Four LAZ sheets, second pass</td>
+                <td>37.10 s</td>
+                <td>32.13 s</td>
+                <td>Use existing tiles</td>
+              </tr>
+              <tr>
+                <td>3,924 point assignments</td>
+                <td>2.342 s</td>
+                <td>0.955 s</td>
+                <td>Index by latitude and label</td>
+              </tr>
+              <tr>
+                <td>Two-sheet canopy cover</td>
+                <td>254.07 ms</td>
+                <td>15.27 ms</td>
+                <td>Reuse an available T4</td>
+              </tr>
+              <tr>
+                <td>SegmentAnyTree, 72 windows</td>
+                <td>133.65 s</td>
+                <td>111.81 s</td>
+                <td>Fastest neural trial</td>
+              </tr>
+              <tr>
+                <td>ForAINet, same 72 windows</td>
+                <td>160.92 s</td>
+                <td>137.98 s</td>
+                <td>Compare its point labels</td>
+              </tr>
+              <tr>
+                <td>Packed species prediction</td>
+                <td>17.82 ms</td>
+                <td>1.81 ms</td>
+                <td>GPU for repeated use</td>
+              </tr>
+              <tr>
+                <td>XGBoost training, 21 folds</td>
+                <td>2.31 s</td>
+                <td>2.84 s</td>
+                <td>Keep training on CPU</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Fast terrain and crowns</h3>
+        <p>
+          Nine native output hashes matched after optimization. The four-sheet test compared one four-thread decoder
+          with four single-thread workers on surface maxima. Indexed point assignment saved 59% across 607,489 rows in
+          seven cores with identical selections. The five timed trials included index construction and excluded file
+          decoding and assessment.
+        </p>
+        <p>
+          For full-sheet segmentation on preloaded 093G086444 grids, raw peaks took 707 ms, smoothed peaks 718 ms and
+          FAIB-style peaks with watershed 745 ms. Timing ranges overlap. Smoothed peaks were the closest independent
+          alternative to the provincial locations. The separate conservative and balanced refinements added 801 and
+          1,613 ms.
+        </p>
+        <h3>What the GPU results cover</h3>
+        <p>
+          Cover includes transfers and excludes startup. The two networks used the same 103,663 rows on one core. CPU
+          and GPU agreed on the jointly assigned groupings within each network. Full-tile timing still needs all 969
+          cores and a successful merge. Browser WebGPU ran through software. Species targets came from the vegetation
+          inventory. Field performance is unknown.
+        </p>
+      </article>
+      <article class="paper">
+        <div class="kicker">03 &nbsp; / &nbsp; Provincial comparison</div>
+        <h2>From laser returns to forestry products</h2>
+        <p>
+          PGMaps keeps the native analysis on the source grid. The experimental regional workflow uses 18 verified
+          LiDARBC inputs for five sheets. It projects XY to NAD83(CSRS) BC Albers, EPSG 3153, and retains the CGVD2013
+          elevation reference.
+        </p>
+        <h3>1 m ground and canopy</h3>
+        <p>
+          Use 1 km processing cores, 200 m panels and 20 m terrain context. Average coincident class 2 ground heights
+          and interpolate a triangular surface. Subtract local ground at each eligible class 1, 3, 4 or 5 return before
+          taking the cell maximum. Ground-only cells with valid terrain have zero canopy height. Empty cells remain
+          missing. The native map and regional processing use different terrain models.
+        </p>
+        <h3>Treetops and crown boundaries</h3>
+        <p>
+          The provincial-style method uses strict peaks in a 3 × 3 mean, original height ≥4 m, a steep-slope exclusion
+          with a 4 m buffer and a 20 m exclusion near mapped transmission lines. PGMaps grows watershed regions around
+          the peaks. The 20 m products have 60 bands for height, cover, gaps, treetops and vertical structure.
+        </p>
+        <p>
+          Only sheet-owned crowns of at least 35 m² can split. A secondary peak must reach 8 m, have local support and
+          leave each part at least 6 m². Conservative requires 3.5 m spacing and a 0.4 m local dip. Balanced allows 3 m
+          and omits the dip check. The original peak remains. Recombining the parts reproduced every original grid cell.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Five sheets per method</th>
+                <th>Owned tops</th>
+                <th>Supported</th>
+                <th>Review</th>
+                <th>Insufficient</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Original</td>
+                <td>208,858</td>
+                <td>157,774</td>
+                <td>42,886</td>
+                <td>8,198</td>
+              </tr>
+              <tr>
+                <td>Conservative</td>
+                <td>228,317</td>
+                <td>176,618</td>
+                <td>43,493</td>
+                <td>8,206</td>
+              </tr>
+              <tr>
+                <td>Balanced</td>
+                <td>276,194</td>
+                <td>223,847</td>
+                <td>44,127</td>
+                <td>8,220</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The totals are alternatives. A supported cloud passes structural checks. It may contain more than one tree or
+          only part of one.
+        </p>
+        <p class="callout">
+          <b>Validation remains open.</b> Across three sheets 2,767 of 7,001,832 shared canopy cells differed by more
+          than 0.5 m. On the main sheet 7.565% of cells had fewer than eight screened last returns/m², above a 5% review
+          criterion. Class 12 denotes high scan angles here. Confirm sidelap, flightlines, voids, gap definitions and
+          independent field plots before claiming compliance.
+        </p>
+      </article>
+      <article class="paper">
+        <div class="kicker">04 &nbsp; / &nbsp; Reading the sections</div>
+        <h2>Follow one strip through all three panels</h2>
+        <p>
+          Each plan looks north-up on a 50 × 50 m block. The light band is the measured strip. The horizontal axis
+          follows the centreline from A to B. The vertical axis is height above the local terrain. A point enters the
+          chart only if it lies between the endpoints and within half the chosen width on either side. The axes share
+          one metre scale within each comparison. The charts show the recorded points with no interpolation.
+        </p>
+        <p>
+          All panels show the same returns at least 2 m above terrain. Blank space below 2 m reflects the filter.
+          Airborne LiDAR may miss stems and understory. A coloured column can contain overhanging branches.
+          SegmentAnyTree, ForAINet and FORA use saved per-point labels. The regional watersheds assign by footprint.
+          Colours identify groups within a panel and can repeat. A different colour does not prove a second stem. Native
+          raw IDs in the crown notes refer to the saved PGMaps viewer. Regional raw panels use the BC Albers grid and
+          different IDs.
+        </p>
+        <h3>Where to look first</h3>
+        <p>
+          <b>#52</b> tests a likely merge. Conservative separates the two marked interiors. <b>#39</b> shows how
+          balanced can divide one marked patch. <b>#23</b> shows clipping at the north edge. <b>#47 and #46</b> show
+          isolated class 7 returns that distort maximum height. Compare their raw heights against screened values. The
+          notes refer to full crowns, while chart counts are restricted to the displayed strip.
+        </p>
+        <p>
+          The six development blocks have thirteen method layers. The eight held-out blocks have six regional methods.
+          The development blocks use EPSG 3157 and native point heights. The other eight use EPSG 3153 and the regional
+          terrain. The original method in the atlas always uses the regional label grid. The interactive file lets you
+          change the cut, select any model and save the rows in the strip.
+        </p>
+        <h3>From a cross-section to a review</h3>
+        <p>
+          The original 37 crowns in 7-25 contain 83,728 returns. Review suggested keeping 10 tops, checking nine with a
+          buffer, correcting two heights, inspecting 14 groupings and withholding two sparse candidates. Marked patches
+          show only the upper interiors. Inspect a perpendicular cut and surrounding crowns before deciding. Use a full
+          sheet for clipped groups.
+        </p>
+        <p>
+          Of 370 comparisons with saved viewer footprints, six omitted returns assigned to tops beyond the core. Six
+          others reflect a local versus regional boundary difference in 1-19. The regional comparison remains consistent
+          across all methods. Saved review decisions stay separate.
+        </p>
+        <p class="muted">
+          Sources include LiDARBC sheet 093G086444 and adjacent data, provincial forest products on 093B096442–444, the
+          provincial LiDAR forest information product specifications v4.0, and PGMaps benchmark records from 11–12
+          December 2026. Produced under the Open Government Licence – British Columbia.
+        </p>
+      </article>
+    </section>
+    <footer>
+      PGMaps • LiDARBC / Province of British Columbia • Open Government Licence – British Columbia • Experimental
+      review, December 2026.
+    </footer>
+  </main>
+  <div id="atlas"></div>
+  <script>
+    const dataset = __CROWN_DATA__
+    const { blocks, names } = dataset
+    const $ = (id) => document.getElementById(id)
+    const base = 'faib-watershed',
+      conservative = 'pg-conservative',
+      balanced = 'pg-balanced',
+      raw = 'pg-raw'
+    const titles = {
+      ...names,
+      [base]: 'Original · FAIB-style peaks',
+      [conservative]: 'Conservative splits',
+      [balanced]: 'Balanced splits',
+      [raw]: 'Raw peaks · regional',
+    }
+    const palette = ['#3ce3ce', '#ffb95e', '#cd9dfb', '#78b7ff', '#f6e77b', '#a6df68', '#ff88d9', '#95eaee', '#d0b488']
+    const num = (x) => x.toLocaleString('en-CA')
+    const block = $('block'),
+      tree = $('tree'),
+      angles = $('angle'),
+      width = $('width'),
+      offset = $('offset')
+    let key,
+      info,
+      cloud,
+      origin,
+      focus,
+      choice,
+      version = 0,
+      planLayer,
+      last
+    const selectors = []
+    for (let j = 0; j < 3; j++) {
+      const figure = document.createElement('figure')
+      figure.innerHTML =
+        '<select aria-label="Method ' +
+        (j + 1) +
+        '"></select><canvas width="800" height="742"></canvas><figcaption></figcaption>'
+      $('panels').append(figure)
+      selectors.push(figure.firstElementChild)
+      selectors[j].onchange = render
+    }
+    const addOptions = (el, arr) => el.replaceChildren(...arr.map(([v, t]) => new Option(t, v)))
+    const held = Object.keys(blocks).filter((k) => blocks[k].epsg === 3153)
+    addOptions(block, [
+      ['7-25', '7-25 · reviewed'],
+      ...held.map((k) => [k, k]),
+      ...Object.keys(blocks)
+        .filter((k) => k !== '7-25' && !held.includes(k))
+        .map((k) => [k, k + ' · development']),
+    ])
+    function error(e) {
+      $('title').textContent = 'Could not open the section'
+      $('take').textContent = String(e)
+      console.error(e)
+    }
+    async function load(k, which = '') {
+      const v = ++version
+      $('board').style.opacity = 0.4
+      $('export').disabled = $('print').disabled = tree.disabled = true
+      const b = blocks[k],
+        data = Uint8Array.from(atob(b.data), (c) => c.charCodeAt(0))
+      const flat = new Int32Array(
+        await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
+      )
+      if (v !== version) return
+      const arrays = ['east', 'north', 'height', 'row', 'interior', ...b.methods]
+      if (flat.length !== arrays.length * b.n) throw Error('Unexpected point array length')
+      cloud = Object.fromEntries(arrays.map((item, j) => [item, flat.subarray(j * b.n, (j + 1) * b.n)]))
+      key = k
+      info = b
+      block.value = k
+      const sorted = Array.from({ length: b.n }, (_, i) => i).sort((a, b) => cloud.height[a] - cloud.height[b])
+      planLayer = document.createElement('canvas')
+      planLayer.width = planLayer.height = 720
+      const ctx = planLayer.getContext('2d')
+      ctx.fillStyle = '#0d2330'
+      ctx.fillRect(0, 0, 720, 720)
+      const tone = Array.from({ length: 101 }, (_, j) => 'hsl(' + (205 - j * 0.51) + ' 39% ' + (20 + 0.41 * j) + '%)')
+      const high = cloud.height[sorted[Math.floor(sorted.length * 0.99)]]
+      for (const i of sorted) {
+        ctx.fillStyle = tone[Math.min(100, Math.round((100 * cloud.height[i]) / high))]
+        ctx.fillRect(px(cloud.east[i] / 100) - 1.7, py(cloud.north[i] / 100) - 1.7, 3.4, 3.4)
+      }
+      addOptions(tree, [
+        ['', 'Whole block'],
+        ...Object.keys(info.crowns).map((t) => [
+          t,
+          '#' + t + (info.crowns[t].action ? ' · ' + info.crowns[t].action : ''),
+        ]),
+      ])
+      tree.value = which
+      for (const sel of selectors)
+        addOptions(
+          sel,
+          b.methods.map((m) => [m, titles[m]]),
+        )
+      $('board').style.opacity = 1
+      $('print').disabled = tree.disabled = false
+      selectCrown()
+    }
+    function selectCrown() {
+      $('close').disabled = !tree.value
+      choice = tree.value
+      focus = info.crowns[choice]
+      const defaults = [base, conservative, focus ? balanced : raw]
+      selectors.forEach((s, j) => (s.value = defaults[j]))
+      reset()
+    }
+    function reset() {
+      const l = focus?.line || { x: 25, y: 25, angle: 0, width: 2 }
+      origin = [l.x, l.y]
+      angles.value = l.angle
+      width.value = l.width
+      offset.value = 0
+      render()
+    }
+    function geometry() {
+      const a = (+angles.value * Math.PI) / 180,
+        cos = Math.cos(a),
+        sin = Math.sin(a)
+      const d = +offset.value
+      const x = origin[0] - sin * d,
+        y = origin[1] + cos * d
+      let low = -Infinity,
+        high = Infinity
+      for (const [z, t] of [
+        [x, cos],
+        [y, sin],
+      ]) {
+        if (Math.abs(t) < 1e-10) {
+          if (z < 0 || z > 50) return null
+          continue
+        }
+        const from = -z / t,
+          to = (50 - z) / t
+        low = Math.max(low, Math.min(from, to))
+        high = Math.min(high, Math.max(from, to))
+      }
+      // Shorten the line beyond the projected crown while retaining every in-strip member.
+      if (focus && $('close').checked) {
+        let left = Infinity,
+          right = -Infinity
+        for (let i = 0; i < info.n; i++)
+          if (cloud[base][i] === focus.sheet) {
+            const station = (cloud.east[i] / 100 - x) * cos + (cloud.north[i] / 100 - y) * sin
+            left = Math.min(left, station)
+            right = Math.max(right, station)
+          }
+        const mid = (left + right) / 2,
+          half = Math.max(11, (right - left) / 2 + 4)
+        low = Math.max(low, mid - half)
+        high = Math.min(high, mid + half)
+      }
+      if (high - low < 0.01) return null
+      const A = [x + low * cos, y + low * sin],
+        B = [x + high * cos, y + high * sin]
+      return { A, B, length: high - low, cos, sin, width: +width.value }
+    }
+    function project(g) {
+      const group = [],
+        context = []
+      let maxH = 5
+      if (g)
+        for (let i = 0; i < info.n; i++) {
+          const x = cloud.east[i] / 100 - g.A[0],
+            y = cloud.north[i] / 100 - g.A[1]
+          const s = x * g.cos + y * g.sin,
+            t = -x * g.sin + y * g.cos
+          if (s < -1e-8 || s > g.length + 1e-8 || Math.abs(t) > g.width / 2 + 1e-8) continue
+          const h = cloud.height[i] / 100
+          maxH = Math.max(maxH, h)
+          const target = !focus || cloud[base][i] === focus.sheet
+          ;(target ? group : context).push({ i, s, t, h, target })
+        }
+      return { g, group, context, top: Math.ceil(maxH / 5) * 5 }
+    }
+    const px = (x) => 50 + x * 12.4,
+      py = (y) => 670 - y * 12.4
+    function plan(g) {
+      const c = $('plan').getContext('2d')
+      c.drawImage(planLayer, 0, 0)
+      c.font = '22px system-ui'
+      c.fillStyle = '#d3e6e5'
+      c.textAlign = 'center'
+      for (let m = 0; m <= 50; m += 10) {
+        c.fillText(m, px(m), 697)
+        c.fillText(m, 24, py(m) + 7)
+      }
+      c.fillText('E (m)', 633, 28)
+      c.fillText('N ↑', 70, 28)
+      c.strokeStyle = '#658080'
+      c.lineWidth = 1
+      c.strokeRect(50, 50, 620, 620)
+      if (focus) {
+        c.fillStyle = '#60ffda'
+        for (let i = 0; i < info.n; i++)
+          if (cloud[base][i] === focus.sheet)
+            c.fillRect(px(cloud.east[i] / 100) - 2, py(cloud.north[i] / 100) - 2, 4, 4)
+      }
+      c.save()
+      c.beginPath()
+      c.rect(50, 50, 620, 620)
+      c.clip()
+      c.lineWidth = 2
+      c.strokeStyle = '#faffffe0'
+      for (const [x, y, r] of info.marks) {
+        c.beginPath()
+        c.arc(px(x), py(y), r * 12.4, 0, 2 * Math.PI)
+        c.stroke()
+      }
+      if (g) {
+        c.beginPath()
+        for (const [p, t] of [
+          [g.A, -1],
+          [g.B, -1],
+          [g.B, 1],
+          [g.A, 1],
+        ]) {
+          c.lineTo(px(p[0] - (t * g.sin * g.width) / 2), py(p[1] + (t * g.cos * g.width) / 2))
+        }
+        c.closePath()
+        c.fillStyle = '#ffc35b5e'
+        c.fill()
+        c.lineWidth = 3
+        c.strokeStyle = '#ffcf76'
+        c.stroke()
+        c.setLineDash([10, 7])
+        c.beginPath()
+        c.moveTo(px(g.A[0]), py(g.A[1]))
+        c.lineTo(px(g.B[0]), py(g.B[1]))
+        c.strokeStyle = '#fff'
+        c.stroke()
+      }
+      c.restore()
+      if (g)
+        for (const [p, label] of [
+          [g.A, 'A'],
+          [g.B, 'B'],
+        ]) {
+          const x = px(p[0]),
+            y = py(p[1])
+          c.fillStyle = '#ffd68e'
+          c.beginPath()
+          c.arc(x, y, 20, 0, Math.PI * 2)
+          c.fill()
+          c.fillStyle = '#0b3541'
+          c.font = 'bold 25px system-ui'
+          c.fillText(label, x, y + 9)
+        }
+    }
+    function profile(select, section) {
+      const { g, group, context, top } = section
+      const name = select.value,
+        labels = cloud[name]
+      const canvas = select.nextElementSibling,
+        caption = canvas.nextElementSibling
+      canvas.setAttribute(
+        'aria-label',
+        titles[name] + ' cross-section of ' + (focus ? 'crown ' + choice : 'block ' + key),
+      )
+      const c = canvas.getContext('2d')
+      c.fillStyle = '#102630'
+      c.fillRect(0, 0, 800, 742)
+      c.fillStyle = '#dae7e7'
+      c.font = '24px system-ui'
+      c.textAlign = 'center'
+      if (!g) {
+        c.fillText('Move the cut inside the block', 400, 371)
+        caption.textContent = 'No section'
+        return
+      }
+      const scale = Math.min(678 / g.length, 575 / top)
+      const x0 = 422 - (g.length * scale) / 2,
+        z0 = 353 + (top * scale) / 2
+      const x = (s) => x0 + s * scale,
+        y = (h) => z0 - h * scale
+      c.fillStyle = '#36464b'
+      c.fillRect(x0, y(2), g.length * scale, 2 * scale)
+      const step = g.length > 38 ? 10 : g.length > 15 ? 5 : 2
+      c.fillStyle = '#dbe7eb'
+      c.strokeStyle = '#34505a'
+      c.lineWidth = 1.4
+      c.textAlign = 'right'
+      for (let h = 0; h <= top; h += 5) {
+        c.fillText(h, x0 - 13, y(h) + 7)
+        c.beginPath()
+        c.moveTo(x0, y(h))
+        c.lineTo(x(g.length), y(h))
+        c.stroke()
+      }
+      c.textAlign = 'center'
+      for (let s = 0; s < g.length - 0.01; s += step) {
+        c.fillText(s, x(s), z0 + 32)
+        c.beginPath()
+        c.moveTo(x(s), y(0))
+        c.lineTo(x(s), y(top))
+        c.stroke()
+      }
+      c.strokeRect(x0, y(top), g.length * scale, top * scale)
+      c.fillText('Height above terrain (m)', 400, 38)
+      c.fillText('A    •    Distance along strip (m)    →    B', 400, 718)
+      c.fillStyle = '#84999f'
+      for (const p of context) c.fillRect(x(p.s) - 1.9, y(p.h) - 1.9, 3.8, 3.8)
+      const sizes = new Map()
+      for (const p of group) {
+        const id = labels[p.i]
+        sizes.set(id, (sizes.get(id) || 0) + 1)
+      }
+      const ids = [...sizes.keys()].filter((id) => id >= 0).sort((a, b) => sizes.get(b) - sizes.get(a) || a - b)
+      if (focus && [base, conservative, balanced].includes(name) && ids.includes(focus.sheet)) {
+        ids.splice(ids.indexOf(focus.sheet), 1)
+        ids.unshift(focus.sheet)
+      }
+      const colors = new Map(ids.map((id, k) => [id, palette[k % palette.length]]))
+      colors.set(-1, '#ff8495')
+      const size = focus ? 5 : 4
+      for (const p of group) {
+        c.fillStyle = colors.get(labels[p.i])
+        c.fillRect(x(p.s) - size / 2, y(p.h) - size / 2, size, size)
+      }
+      caption.replaceChildren()
+      const first = document.createElement('strong')
+      first.textContent =
+        ids.length +
+        ' group' +
+        (ids.length === 1 ? '' : 's') +
+        ' · ' +
+        num(group.length - (sizes.get(-1) || 0)) +
+        ' assigned · ' +
+        num(sizes.get(-1) || 0) +
+        ' unassigned'
+      caption.append(first, document.createElement('br'))
+      for (const id of ids.slice(0, 3)) {
+        const dot = document.createElement('span')
+        dot.style.cssText =
+          'display:inline-block;width:10px;height:10px;border:1px solid #5b716e;border-radius:50%;background:' +
+          colors.get(id)
+        const label = focus && [base, conservative, balanced].includes(name) && id === focus.sheet ? choice : id
+        caption.append(dot, ' #' + label + ' (' + num(sizes.get(id)) + ')  ')
+      }
+      if (ids.length > 3) caption.append(' +' + (ids.length - 3) + ' more')
+      if (!group.length) caption.append('No selected returns in this strip.')
+    }
+    const special = {
+      52: 'Conservative separates all 188 marked returns from interior 5 and 430 from interior 6 within this footprint. Its two groups contain 3,370 and 560 returns. The larger still spans 14.08 m in the upper canopy.',
+      39: 'Balanced divides one marked interior into 227 and 309 returns. Conservative keeps all 536 together. Compare the boundary through the upper canopy before accepting extra tops.',
+      23: 'This footprint reaches the northern edge. Two proposed balanced tops outside the core account for 472 and 421 returns. Those 893 returns remain in the sheet inventory.',
+    }
+    function render() {
+      const g = geometry()
+      last = project(g)
+      plan(g)
+      for (const sel of selectors) profile(sel, last)
+      const n = last.group.length,
+        total = n + last.context.length
+      const score = (m) => info.scores[m].resolved + '/' + info.scores[m].marked
+      const tag = held.includes(key) ? 'Held-out' : 'Development'
+      $('eyebrow').textContent = tag + '  /  ' + info.sheet + '  /  ' + key
+      $('title').textContent = focus
+        ? 'Crown #' + choice + (focus.action ? ' · ' + focus.action : '')
+        : 'Forest block ' + key
+      $('meta').textContent =
+        '50 × 50 m · Southwest corner ' +
+        info.origin[0] +
+        ' E, ' +
+        info.origin[1] +
+        ' N · EPSG ' +
+        info.epsg +
+        (focus ? ' · Regional ID ' + focus.sheet : '')
+      const note =
+        (key === '7-25' && special[choice]) ||
+        focus?.note?.replaceAll('Raw peak', 'Native raw peak') ||
+        'The cut follows the upper canopy’s longer horizontal axis through the saved top. Inspect the full footprint before accepting another tree.'
+      $('take').textContent = focus
+        ? 'Full crown • ' +
+          note +
+          (focus.viewer_count && focus.viewer_count !== focus.count
+            ? ' The viewer’s smaller watershed window includes ' +
+              (focus.viewer_count - focus.count) +
+              ' additional returns.'
+            : '')
+        : 'Whole-block marks resolved • Original ' +
+          score(base) +
+          ', conservative ' +
+          score(conservative) +
+          ', balanced ' +
+          score(balanced) +
+          ', raw ' +
+          score(raw) +
+          '. These scores use all marked interiors, including those away from this cut.'
+      $('measure').innerHTML = [
+        [num(focus ? focus.count : info.n), focus ? 'Full crown returns' : 'Block returns ≥2 m'],
+        [num(n), focus ? 'Crown returns in strip' : 'Returns in strip'],
+        [g ? g.length.toFixed(2) + ' m' : '—', 'Length A to B'],
+      ]
+        .map(([v, t]) => '<span><b>' + v + '</b>' + t + '</span>')
+        .join('')
+      const coord = (p) => '(' + p.map((v) => v.toFixed(2)).join(', ') + ')'
+      $('geometry').textContent = g
+        ? 'A ' +
+          coord(g.A) +
+          ' → B ' +
+          coord(g.B) +
+          ' m from SW  ·  ' +
+          g.width +
+          ' m wide  ·  ' +
+          angles.value +
+          '° from east'
+        : 'The centreline misses the block. Reset the cut or move it towards the centre.'
+      $('av').value = angles.value + '°'
+      $('wv').value = width.value + ' m'
+      $('ov').value = offset.value + ' m'
+      $('export').disabled = !total
+      $('key').textContent =
+        (focus
+          ? 'Teal in plan marks the original crown. Grey profile points show ' +
+            num(last.context.length) +
+            ' neighbouring returns. '
+          : '') +
+        'White rings locate marked interiors in plan. Pink points lack an eligible label. Colours identify groups within each panel and can repeat. All plots omit returns below 2 m.'
+    }
+    function save() {
+      const { g, group, context } = last
+      if (!g) return
+      const header = [
+        'block',
+        'epsg',
+        'a_e',
+        'a_n',
+        'b_e',
+        'b_n',
+        'width_m',
+        'plot_row',
+        'east',
+        'north',
+        'along_m',
+        'across_m',
+        'height_m',
+        'in_focus',
+        'interior',
+        ...info.methods,
+      ]
+      const xy = (p) => p.map((v, j) => (v + info.origin[j]).toFixed(6))
+      const prefix = [key, info.epsg, ...xy(g.A), ...xy(g.B), g.width]
+      const lines = [header.join(',')]
+      for (const { i, s, t, h, target } of [...group, ...context]) {
+        lines.push(
+          [
+            ...prefix,
+            cloud.row[i],
+            ...xy([cloud.east[i] / 100, cloud.north[i] / 100]),
+            s.toFixed(6),
+            t.toFixed(6),
+            h,
+            Number(target),
+            cloud.interior[i] + 1,
+            ...info.methods.map((m) => cloud[m][i]),
+          ].join(','),
+        )
+      }
+      const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'PGMaps-section-' + key + '-' + (choice || 'block') + '.csv'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+    }
+    function page(content, tag) {
+      const el = document.createElement('div')
+      el.className = 'sheet'
+      const top = document.createElement('div')
+      top.className = 'heading flex kicker'
+      top.append('PGMaps    /    LiDAR cross-sections', document.createElement('span'))
+      top.lastChild.textContent = tag
+      const foot = document.createElement('footer')
+      foot.className = 'flex'
+      foot.append(
+        'LiDARBC   /   Open Government Licence – British Columbia   •   Experimental canopy candidates',
+        document.createElement('span'),
+      )
+      foot.lastChild.textContent = 'Page ' + ($('atlas').children.length + 1)
+      el.append(top, content, foot)
+      $('atlas').append(el)
+    }
+    function capture() {
+      const copy = $('board').cloneNode(true)
+      copy.removeAttribute('id')
+      const canvas = $('board').querySelectorAll('canvas')
+      copy.querySelectorAll('canvas').forEach((c, j) => {
+        const img = document.createElement('img')
+        img.src = canvas[j].toDataURL('image/png')
+        img.alt = canvas[j].getAttribute('aria-label')
+        c.replaceWith(img)
+      })
+      copy.querySelectorAll('select').forEach((s, i) => {
+        const title = document.createElement('h3')
+        title.textContent = titles[selectors[i].value]
+        s.replaceWith(title)
+      })
+      page(copy, focus ? 'Individual crown   /   ' + key : 'Block transect   /   ' + key)
+    }
+    async function buildAtlas() {
+      $('atlas').replaceChildren()
+      for (const article of document.querySelectorAll('#guide .paper'))
+        page(article.cloneNode(true), 'Study notes   /   December 2026')
+      await load('7-25', '52')
+      const first = ['52', '39', '23', '47', '46']
+      for (const id of first) {
+        tree.value = id
+        selectCrown()
+        capture()
+      }
+      tree.value = '52'
+      selectCrown()
+      selectors[1].value = 'sat'
+      selectors[2].value = 'forainet'
+      render()
+      capture()
+      for (const k of held) {
+        await load(k)
+        capture()
+      }
+      await load('7-25')
+      for (const id of Object.keys(info.crowns)) {
+        if (first.includes(id)) continue
+        tree.value = id
+        selectCrown()
+        if (!last.group.length) throw Error('Empty section for #' + id)
+        const differs = info.methods.slice(1, 3).some((m) => last.group.some((p) => cloud[m][p.i] !== focus.sheet))
+        if (!differs) {
+          selectors[1].value = raw
+          selectors[2].value = 'sat'
+          render()
+        }
+        capture()
+      }
+      await Promise.all([...document.querySelectorAll('#atlas img')].map((i) => i.decode()))
+    }
+    block.onchange = () => load(block.value, block.value === '7-25' ? '52' : '').catch(error)
+    tree.onchange = selectCrown
+    $('close').onchange = render
+    $('reset').onclick = reset
+    $('export').onclick = save
+    $('print').onclick = async () => {
+      $('atlas').replaceChildren()
+      capture()
+      await Promise.all([...document.querySelectorAll('#atlas img')].map((i) => i.decode()))
+      window.print()
+    }
+    window.addEventListener('beforeprint', () => {
+      if (!$('atlas').children.length && last) capture()
+    })
+    window.addEventListener('afterprint', () => $('atlas').replaceChildren())
+    $('plan').onclick = (e) => {
+      const r = e.target.getBoundingClientRect()
+      const local = (f) => Math.max(0, Math.min(50, (720 * f - 50) / 12.4))
+      origin = [local((e.clientX - r.left) / r.width), local((r.bottom - e.clientY) / r.height)]
+      offset.value = 0
+      render()
+    }
+    for (const el of [width, angles, offset]) el.oninput = render
+    load('7-25', '52').catch(error)
+  </script>
+</html>

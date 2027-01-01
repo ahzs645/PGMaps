@@ -141,7 +141,8 @@ export function WorkspacePanel({
         </div>
         <p className="mm-help">
           Layer exports use the open table’s layer, selected feature’s layer, or first visible layer, including active
-          filters. PNG captures the map canvas; HTML markers and panels are excluded.
+          filters. Publication maps use mission vector layers. Earth documents and raster overlays stay out of the
+          project. PNG captures the map canvas without HTML markers or panels.
         </p>
       </SidebarSection>
       <SidebarSection title="Share workspace">

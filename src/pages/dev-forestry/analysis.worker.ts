@@ -2,18 +2,19 @@
  * Runs a visibility analysis off the main thread: fetch the DEM tiles the run
  * needs, then walk every sightline. A corridor of a few hundred stations
  * against a few thousand samples is seconds of arithmetic, which would
- * otherwise freeze the map mid-drag.
+ * otherwise freeze the map mid-drag. The run itself is `runAnalysisJob`
+ * (`analysisJob.ts`), shared with the command-line runner; this worker binds
+ * it to the browser's tile cache and inventory reads.
  */
 
-import { analysisBounds, buildStations, computeAnalysis } from './analysis'
-import { fetchVegetationStands, forestedGeometries, clampVegetationBounds } from './bcVegetationInventory'
-import type { CanopyStand } from './canopy'
-import { loadElevationGrid } from './demLoader'
-import { localRasterResolution, rasterSampler } from './localRaster'
+import { loadRetainedTerrain, retainRun, replayRun } from './analysisReplay'
+import { runAnalysisJob } from './analysisJob'
+import { fetchVegetationStands } from './bcVegetationInventory'
+import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
 import { DEFAULT_REVERSE_SETTINGS, computeReverseViewshed } from './reverseViewshed'
-import { MAX_DEM_TILES, demResolutionMeters, demTileRange } from './terrain'
-import { polygonBounds, type PolygonGeometry } from './visibility'
-import type { AnalysisWorkerRequest, AnalysisWorkerResponse } from './types'
+import { MAX_DEM_TILES, demResolutionMeters, demTileRange } from '@/lib/forestry/terrain/terrain'
+import { polygonBounds } from './visibility'
+import type { AnalysisWorkerRequest, AnalysisWorkerResponse } from './analysisWorkerMessages'
 
 const workerScope = globalThis as unknown as {
   onmessage: ((event: MessageEvent<AnalysisWorkerRequest>) => void) | null
@@ -27,133 +28,35 @@ const post = (message: AnalysisWorkerResponse, transfer?: Transferable[]) => {
 
 const vegetationCache = new Map<string, Awaited<ReturnType<typeof fetchVegetationStands>>>()
 
+/** The vegetation read, kept for the last few run areas: settings change far more often than the area. */
+function readVegetation(bounds: [number, number, number, number], signal: AbortSignal) {
+  const key = JSON.stringify(bounds)
+  if (vegetationCache.has(key)) return Promise.resolve(vegetationCache.get(key)!)
+  return fetchVegetationStands(bounds, { signal }).then((response) => {
+    if (vegetationCache.size >= 3) vegetationCache.delete(vegetationCache.keys().next().value!)
+    vegetationCache.set(key, response)
+    return response
+  })
+}
+
 async function runAnalysis(request: Extract<AnalysisWorkerRequest, { type: 'analyze' }>) {
   const { requestId, input } = request
-  const stations = buildStations(input)
-  if (stations.length === 0) throw new Error('Place a viewpoint on the road first')
-  if (input.targets.length === 0) throw new Error('Add at least one polygon to assess')
-
-  const bounds = analysisBounds(input, stations)
-  if (!bounds) throw new Error('Nothing in range of the viewpoint')
-
-  // Pad by a tile so terrain normals and grazing sightlines at the edge of the
-  // area still have ground under them.
-  const range = demTileRange(bounds, input.settings.demZoom, 600)
-  const localTerrain = input.localRasters?.find((r) => r.kind === 'terrain')
-  if (!localTerrain && range.tileCount > MAX_DEM_TILES) {
-    throw new Error(
-      `This area needs ${range.tileCount} terrain tiles at zoom ${input.settings.demZoom}. ` +
-        'Lower the terrain detail or shorten the view distance.',
-    )
-  }
-
-  post({
-    type: 'progress',
-    requestId,
-    progress: { phase: 'terrain', completed: 0, total: range.tileCount },
-  })
-
-  const { grid, missingTileCount } = localTerrain
-    ? { grid: rasterSampler(localTerrain), missingTileCount: 0 }
-    : await loadElevationGrid({
-        range,
-        onProgress: (completed, total) => {
-          post({ type: 'progress', requestId, progress: { phase: 'terrain', completed, total } })
-        },
-      })
-
-  // Terrain the mosaic is missing never blocks a sightline, so a run built on
-  // mostly-absent tiles would report everything as visible. A stray hole is
-  // worth a warning; this much of one is worth refusing to answer.
-  if (missingTileCount > range.tileCount / 3) {
-    throw new Error(
-      `Only ${range.tileCount - missingTileCount} of ${range.tileCount} terrain tiles loaded. ` +
-        'Check the connection and run again.',
-    )
-  }
-
-  // One vegetation query answers two questions: which ground is treed, which
-  // is what the planimetric figure divides by, and how tall that timber is,
-  // which is what screens a view. Both are optional context — a failed query
-  // costs accuracy, not the whole run — so each degrades on its own.
-  let canopyStands: CanopyStand[] = []
-  let forestedGround: PolygonGeometry[] = []
-  let vegetation: import('./types').InventoryEvidence = { status: 'not-requested' }
-  const wantsGreenArea = input.targets.some((target) => target.role === 'landscape')
-  if (input.settings.screeningEnabled || wantsGreenArea) {
-    const queryBounds = clampVegetationBounds(bounds)
-    const abort = new AbortController()
-    const timeout = setTimeout(() => abort.abort(), 30000)
-    try {
-      const cacheKey = JSON.stringify(bounds)
-      let response = vegetationCache.get(cacheKey)
-      if (!response) {
-        response = await fetchVegetationStands(bounds, { signal: abort.signal })
-        if (vegetationCache.size >= 3) vegetationCache.delete(vegetationCache.keys().next().value!)
-        vegetationCache.set(cacheKey, response)
-      }
-      const { stands } = response
-      const limited = response.truncated || queryBounds.some((coordinate, i) => Math.abs(coordinate - bounds[i]) > 1e-8)
-      const missingHeights =
-        input.settings.screeningEnabled &&
-        stands.some((stand) => stand.treed && (stand.heightMeters === null || stand.heightMeters <= 0))
-      vegetation = {
-        status: !stands.length ? 'unavailable' : limited || missingHeights ? 'partial' : 'complete',
-        bounds: queryBounds,
-        retrievedAt: new Date().toISOString(),
-        source: 'BC VRI rank-1 WFS',
-      }
-      if (wantsGreenArea) forestedGround = forestedGeometries(stands)
-      // Keep the same stand records for rendering even when numerical screening is off.
-      canopyStands = stands.flatMap((stand) =>
-        stand.treed && stand.heightMeters !== null && stand.heightMeters > 0
-          ? [
-              {
-                heightMeters: stand.heightMeters,
-                crownClosurePercent: stand.crownClosurePercent,
-                speciesCode: stand.speciesCode,
-                stemsPerHa: stand.stemsPerHa ?? null,
-                geometry: stand.geometry,
-              },
-            ]
-          : [],
-      )
-    } catch {
-      vegetation = {
-        status: 'unavailable',
-        bounds: queryBounds,
-        retrievedAt: new Date().toISOString(),
-        source: 'BC VRI rank-1 WFS',
-      }
-    } finally {
-      clearTimeout(timeout)
-    }
-  }
-
-  const result = computeAnalysis(
-    grid,
+  const retainedTiles = new Map<string, Uint8Array>()
+  const { result, inputs } = await runAnalysisJob(
     input,
     {
-      tileCount: localTerrain ? 0 : range.tileCount,
-      missingTileCount,
-      resolutionMeters: localTerrain
-        ? localRasterResolution(localTerrain, stations[0].lat)
-        : demResolutionMeters(stations[0].lat, input.settings.demZoom),
+      loadTerrain: (range, onProgress) =>
+        request.retainFor
+          ? loadRetainedTerrain(range, retainedTiles, onProgress, loadElevationGrid)
+          : loadElevationGrid({ range, onProgress }),
+      readVegetation,
+      onProgress: (progress) => post({ type: 'progress', requestId, progress }),
     },
-    (progress) => post({ type: 'progress', requestId, progress }),
-    canopyStands,
-    forestedGround,
-    { vegetation, inspection: request.inspection },
+    request.inspection,
   )
-  result.sourceNotes =
-    input.localRasters?.map(
-      (r) =>
-        `${r.kind}: ${r.name}; EPSG:${r.epsg}; acquired ${r.acquired || 'not recorded'}; vertical reference ${r.verticalReference}; SHA-256 ${r.sha256}`,
-    ) ?? []
-  if (localTerrain)
-    result.quality?.warnings.push(
-      'Numerical terrain uses the imported raster. The map and road preview still show AWS terrain; compare against field photographs.',
-    )
+  const archive = request.retainFor
+    ? await retainRun({ input, ...inputs }, retainedTiles, result, request.retainFor)
+    : undefined
 
   // Sample buffers are the bulk of the payload; handing over their memory
   // avoids a structured clone of every grid point.
@@ -161,11 +64,12 @@ async function runAnalysis(request: Extract<AnalysisWorkerRequest, { type: 'anal
     target.positions.buffer,
     target.elevations.buffer,
     target.anyVisible.buffer,
+    ...(target.anyBareEarthVisible ? [target.anyBareEarthVisible.buffer] : []),
     target.visibleByStation.buffer,
     target.visibleDistances.buffer,
   ]) as Transferable[]
 
-  post({ type: 'result', requestId, result }, transfer)
+  post({ type: 'result', requestId, result, archive }, transfer)
 }
 
 /**
@@ -230,6 +134,12 @@ async function runReverse(request: Extract<AnalysisWorkerRequest, { type: 'rever
 
 workerScope.onmessage = (event: MessageEvent<AnalysisWorkerRequest>) => {
   const request = event.data
+  if (request?.type === 'replay') {
+    void replayRun(request.archive)
+      .then((replay) => post({ type: 'result', requestId: request.requestId, ...replay }))
+      .catch((e) => post({ type: 'error', requestId: request.requestId, message: String(e) }))
+    return
+  }
   if (request?.type === 'reverse') {
     runReverse(request).catch((error: unknown) => {
       post({

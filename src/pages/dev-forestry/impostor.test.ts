@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { TREE_SPECIES_IDS, VARIANTS_PER_SPECIES, type TreeSpeciesId } from './forest'
+import {
+  TREE_DRAWING_IDS,
+  TREE_SPECIES_IDS,
+  VARIANTS_PER_SPECIES,
+  type TreeDrawingId,
+  type TreeSpeciesId,
+} from './forest'
 import {
   BILLBOARD_ASPECT,
   CLUMP_TREES,
+  ATLAS_MAX_SIDE,
   TREE_SPECIES_DRAWING,
   atlasCell,
+  atlasLayout,
   impostorClumpShapes,
   impostorShapes,
 } from './impostor'
@@ -105,21 +113,54 @@ describe('impostorShapes', () => {
 })
 
 describe('atlasCell', () => {
-  const atlas = {
-    columns: VARIANTS_PER_SPECIES,
-    rows: TREE_SPECIES_IDS.length,
-    speciesRow: { pine: 0, spruce: 1, fir: 2, aspen: 3, birch: 4 } as Record<TreeSpeciesId, number>,
-  }
+  const speciesRow = Object.fromEntries(TREE_DRAWING_IDS.map((drawing, row) => [drawing, row])) as Record<
+    TreeDrawingId,
+    number
+  >
+  const rows = TREE_DRAWING_IDS.length
+  const atlas = { columns: VARIANTS_PER_SPECIES, rows, speciesRow }
 
-  it('puts each species on its own row and each variant in its own column', () => {
+  it('puts each drawing on its own row and each variant in its own column', () => {
+    // The first six species keep the rows they always had; the later drawings follow them.
     expect(atlasCell(atlas, 'pine', 0)).toEqual([0, 0])
-    expect(atlasCell(atlas, 'aspen', 0)).toEqual([0, 0.6])
-    expect(atlasCell(atlas, 'spruce', 2)).toEqual([0.5, 0.2])
+    expect(atlasCell(atlas, 'aspen', 0)).toEqual([0, 4 / rows])
+    expect(atlasCell(atlas, 'spruce', 2)).toEqual([0.5, 1 / rows])
+    expect(atlasCell(atlas, 'hemlock', 0)).toEqual([0, 6 / rows])
+    expect(atlasCell(atlas, 'shrub', 0)).toEqual([0, (rows - 1) / rows])
   })
 
   it('wraps a variant outside the atlas rather than reading past it', () => {
     expect(atlasCell(atlas, 'fir', VARIANTS_PER_SPECIES)).toEqual(atlasCell(atlas, 'fir', 0))
     expect(atlasCell(atlas, 'fir', -1)).toEqual(atlasCell(atlas, 'fir', VARIANTS_PER_SPECIES - 1))
+  })
+
+  it("gives a baked tree's first view, each tree taking its views' columns", () => {
+    // Two trees of eight views each: sixteen columns, the second tree starting at the ninth.
+    const baked = { columns: 16, rows, speciesRow, azimuths: 8 }
+    expect(atlasCell(baked, 'pine', 0)).toEqual([0, 0])
+    expect(atlasCell(baked, 'pine', 1)).toEqual([0.5, 0])
+    // A stem's variant runs past the baked trees: it wraps onto them.
+    expect(atlasCell(baked, 'pine', 2)).toEqual([0, 0])
+    expect(atlasCell(baked, 'pine', 3)).toEqual([0.5, 0])
+  })
+
+  it('starts a block to the right once a column of cells would pass the largest texture', () => {
+    // At 256 px a block holds sixteen rows; every drawing gets its own cell at full height.
+    const layout = atlasLayout(256)
+    expect(layout.rows * 256).toBeLessThanOrEqual(ATLAS_MAX_SIDE)
+    expect(layout.blocks).toBe(Math.ceil(TREE_DRAWING_IDS.length / 16))
+    const blocked = { columns: VARIANTS_PER_SPECIES * layout.blocks, ...layout }
+    const cells = new Set(TREE_DRAWING_IDS.map((drawing) => atlasCell(blocked, drawing, 0).join()))
+    expect(cells.size).toBe(TREE_DRAWING_IDS.length)
+    // The first drawings stay in the first block's first rows.
+    expect(atlasCell(blocked, 'pine', 0)).toEqual([0, 0])
+    expect(atlasCell(blocked, 'spruce', 2)).toEqual([2 / blocked.columns, 1 / layout.rows])
+    // A drawing in the second block starts its variants there, and wraps within them.
+    const last = TREE_DRAWING_IDS[TREE_DRAWING_IDS.length - 1]
+    expect(atlasCell(blocked, last, 0)[0]).toBeCloseTo(0.5)
+    expect(atlasCell(blocked, last, VARIANTS_PER_SPECIES)).toEqual(atlasCell(blocked, last, 0))
+    // One block holds all the drawings where they fit.
+    expect(atlasLayout(128).blocks).toBe(1)
   })
 })
 
@@ -137,5 +178,14 @@ describe('impostorClumpShapes', () => {
         impostorClumpShapes(species, 1).filter((shape) => shape.color === TREE_SPECIES_DRAWING[species].bark),
       ).toHaveLength(CLUMP_TREES)
     }
+  })
+})
+
+describe('an atlas made for some drawings only', () => {
+  it('gives each its row, the bare snag among them, and one cell size', () => {
+    const { blocks, rows, speciesRow } = atlasLayout(384, ['pine', 'spruce', 'snag'])
+    expect({ blocks, rows }).toEqual({ blocks: 1, rows: 3 })
+    expect(speciesRow).toEqual({ pine: 0, spruce: 1, snag: 2 })
+    expect(atlasCell({ columns: 4, rows, speciesRow }, 'snag', 1)).toEqual([1 / 4, 2 / 3])
   })
 })

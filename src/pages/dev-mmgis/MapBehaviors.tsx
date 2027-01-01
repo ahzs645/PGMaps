@@ -1,8 +1,17 @@
 import { useEffect, useRef } from 'react'
 import type * as MapLibreGL from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
-import { TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '../dev-forestry/terrain'
+import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
+import { TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
 import type { Camera, Coordinate, Tool } from './model'
+
+const TERRAIN_DEM: MapTerrainProps['dem'] = {
+  tiles: [TERRARIUM_TILE_URL],
+  encoding: 'terrarium',
+  tileSize: 256,
+  maxZoom: 14,
+  attribution: TERRAIN_ATTRIBUTION,
+}
 
 export function WorkbenchMapEvents({
   onReady,
@@ -13,6 +22,7 @@ export function WorkbenchMapEvents({
   tool,
   onFinish,
   terrain,
+  hillshade,
 }: {
   onReady?: (m: MapLibreGL.Map | null) => void
   onCamera?: (c: Camera) => void
@@ -21,6 +31,7 @@ export function WorkbenchMapEvents({
   onInspect?: (ids: string[]) => void
   tool: Tool
   onFinish?: () => void
+  hillshade?: boolean
   terrain: boolean
 }) {
   const { map, isLoaded } = useMap()
@@ -91,29 +102,12 @@ export function WorkbenchMapEvents({
       map.getCanvas().style.cursor = ''
     }
   }, [map, tool])
-  useEffect(() => {
-    if (!map || !isLoaded) return
-    const id = 'mmgis-terrain'
-    if (terrain) {
-      if (!map.getSource(id))
-        map.addSource(id, {
-          type: 'raster-dem',
-          tiles: [TERRARIUM_TILE_URL],
-          encoding: 'terrarium',
-          tileSize: 256,
-          maxzoom: 14,
-          attribution: TERRAIN_ATTRIBUTION,
-        })
-      map.setTerrain({ source: id, exaggeration: 1 })
-    } else if (map.getTerrain()?.source === id) map.setTerrain(null)
-    return () => {
-      // The parent map can already have dropped its style during route navigation.
-      if (!map.getStyle()) return
-      if (map.getTerrain()?.source === id) map.setTerrain(null)
-      if (map.getSource(id)) map.removeSource(id)
-    }
-  }, [terrain, map, isLoaded])
-  return null
+  return (
+    <>
+      {terrain && <MapTerrain id="mmgis" dem={TERRAIN_DEM} terrainOnly terrain />}
+      {hillshade && <MapTerrain id="mmgis-relief" dem={TERRAIN_DEM} reliefOnly />}
+    </>
+  )
 }
 /** Keep the alternate scene centered on the plan without copying its projection/pitch. */
 export function SyncScene({ source }: { source: MapLibreGL.Map | null }) {

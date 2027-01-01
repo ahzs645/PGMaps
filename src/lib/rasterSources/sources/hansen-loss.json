@@ -1,0 +1,61 @@
+{
+  "id": "hansen-loss",
+  "label": "Global Forest Change: loss year",
+  "theme": "forest-loss",
+  "detail": "30 m, the year tree cover was lost, 2001–2025, from Landsat (Hansen/UMD/Google/USGS/NASA v1.13); also on Global Forest Watch",
+  "page": "https://glad.earthengine.app/view/global-forest-change",
+  "credit": "Forest loss © Hansen/UMD/Google/USGS/NASA, Global Forest Change 2000–2025 v1.13 (CC BY 4.0)",
+  "licence": "CC BY 4.0",
+  "checked": "2026-12-02",
+  "access": {
+    "kind": "cog-tiles",
+    "template": "https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/Hansen_GFC-2025-v1.13_lossyear_{lat:2}{NS}_{lon:3}{EW}.tif",
+    "tileDeg": 10,
+    "corner": "nw"
+  },
+  "values": {
+    "unit": "year",
+    "type": "uint8",
+    "offset": 2000,
+    "nodata": [
+      0
+    ]
+  },
+  "style": {
+    "kind": "classes",
+    "classes": [
+      {
+        "min": 2000,
+        "max": 2005,
+        "color": "#ffffb2",
+        "label": "2001 - 2005"
+      },
+      {
+        "min": 2005,
+        "max": 2010,
+        "color": "#fecc5c",
+        "label": "2006 - 2010"
+      },
+      {
+        "min": 2010,
+        "max": 2015,
+        "color": "#fd8d3c",
+        "label": "2011 - 2015"
+      },
+      {
+        "min": 2015,
+        "max": 2020,
+        "color": "#f03b20",
+        "label": "2016 - 2020"
+      },
+      {
+        "min": 2020,
+        "max": 2025,
+        "color": "#bd0026",
+        "label": "2021 - 2025"
+      }
+    ]
+  },
+  "minZoom": 11,
+  "maxViewCells": 6000000
+}

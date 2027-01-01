@@ -1,0 +1,50 @@
+{
+  "id": "district-of-mackenzie",
+  "name": "District of Mackenzie",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://hdp-ca-prod-app-mack-letschat-files.s3.ca-central-1.amazonaws.com/5517/6359/4883/Bylaw.1528_-_Official_Community_Plan.pdf",
+  "sourceDate": "2025",
+  "retrieved": "2026-12-22",
+  "note": "Opening sentences of the Land Acknowledgement in Official Community Plan Bylaw No. 1528, 2025, from the copy on the District's engagement site; “Frist” is the plan's own typo.",
+  "statement": "The District of Mackenzie acknowledges and honours the traditional territories of the Tse’Khene People whose communities include the Kwadacha Nation, Tsay Keh Dene Nation, and the McLeod Lake Indian Band, as well as the Dunne-za, Nēhiyawēwin Cree, and Anishnaubemowin Saulteau Peoples whose communities include the West Moberly First Nation, Halfway River First Nation, Blueberry River First Nation, Doig River Frist Nation and Saulteau First Nation. The District of Mackenzie acknowledges and honours the importance of listening, understanding and engaging meaningfully and intentionally with local First Nations.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "draft",
+  "statementCaveat": "From a copy of the 2025 community plan without its adoption dates.",
+  "acknowledges": [
+    "Tse’Khene",
+    "Kwadacha Nation",
+    "Tsay Keh Dene Nation",
+    "McLeod Lake Indian Band",
+    "Dunne-za",
+    "Nēhiyawēwin Cree",
+    "Anishnaubemowin Saulteau",
+    "West Moberly First Nation",
+    "Halfway River First Nation",
+    "Blueberry River First Nation",
+    "Doig River",
+    "Saulteau First Nation"
+  ],
+  "territoryOf": ["Tse’Khene", "Dunne-za", "Nēhiyawēwin Cree", "Anishnaubemowin Saulteau"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 55.32418,
+      "longitude": -123.09311,
+      "acknowledges": [
+        "Tse’Khene",
+        "Kwadacha Nation",
+        "Tsay Keh Dene Nation",
+        "McLeod Lake Indian Band",
+        "Dunne-za",
+        "Nēhiyawēwin Cree",
+        "Anishnaubemowin Saulteau",
+        "West Moberly First Nation",
+        "Halfway River First Nation",
+        "Blueberry River First Nation",
+        "Doig River",
+        "Saulteau First Nation"
+      ]
+    }
+  ]
+}

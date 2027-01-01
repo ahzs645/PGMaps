@@ -1,0 +1,25 @@
+{
+  "id": "city-of-williams-lake",
+  "name": "City of Williams Lake",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.williamslake.ca/",
+  "retrieved": "2026-12-23",
+  "note": "Statement on the City's homepage.",
+  "statement": "The City of Williams Lake is proud to operate and to offer services on traditional Secwepemc territory, situated within the ancestral lands of the T’exelcemc of the Secwepemc Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["T’exelcemc", "Secwepemc Nation"],
+  "territoryOf": ["T’exelcemc"],
+  "territoryExcerpt": "situated within the ancestral lands of the T’exelcemc of the Secwepemc Nation",
+  "alsoTerritoryOf": [
+    { "names": ["Secwepemc Nation"], "excerpt": "traditional Secwepemc territory" }
+  ],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 52.12927,
+      "longitude": -122.13991,
+      "acknowledges": ["T’exelcemc", "Secwepemc Nation"]
+    }
+  ]
+}

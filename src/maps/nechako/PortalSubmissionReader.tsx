@@ -245,7 +245,7 @@ export function NativeSubmissionForm({
   const [values, setValues] = useState<Record<string, { value?: unknown; error?: string }>>({})
   const [error, setError] = useState(''),
     [loading, setLoading] = useState(false)
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController | undefined>(undefined)
   useEffect(() => () => request.current?.abort(), [submissionId])
   const load = async () => {
     request.current?.abort()

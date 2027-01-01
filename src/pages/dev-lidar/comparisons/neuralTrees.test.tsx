@@ -12,6 +12,10 @@ import {
 } from './neuralTrees'
 import type { NeuralSnapshot } from './neuralData'
 import type { TreeCrop } from '../treeIsolation'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 vi.mock('./ComparisonMap', () => ({
   ComparisonMap: (p: {
     label: string
@@ -81,7 +85,7 @@ describe('individual neural tree examples', () => {
     expect(map().props['data-crop'].id).toBe(examples.trees[2].id)
     await act(async () =>
       renderer!.root
-        .findByProps({ 'aria-label': 'Individual tree rotation' })
+        .findAll((n) => typeof n.type === 'string' && n.props['aria-label'] === 'Individual tree rotation')[0]
         .props.onChange({ target: { value: '90' } }),
     )
     expect(renderer!.root.find((n) => !!n.props['data-profile']).props['data-angle']).toBe(90)
@@ -91,7 +95,7 @@ describe('individual neural tree examples', () => {
     expect(Object.values(map().props['data-labels']).every((v) => String(v).startsWith('forainet-class-'))).toBe(true)
     await act(async () =>
       renderer!.root
-        .findByProps({ 'aria-label': 'Show neighbouring points' })
+        .findAll((n) => typeof n.type === 'string' && n.props['aria-label'] === 'Show neighbouring points')[0]
         .props.onChange({ target: { checked: true } }),
     )
     expect(Object.values(map().props['data-labels'])).toContain('0')

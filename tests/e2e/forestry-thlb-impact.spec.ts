@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openStep } from './step-tools'
+import { expectSelected } from './styled-select'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 import { decode } from 'fast-png'
@@ -11,9 +13,7 @@ async function open(page: Page) {
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await page.goto('/dev/forestry/thlb-impact')
-  if ((page.viewportSize()?.width ?? 1280) < 768) {
-    await page.locator('[data-map-mobile-sheet-handle]').press('End')
-  }
+  await openStep(page, 'thlb', 'Inputs')
   await expect(page.getByRole('button', { name: 'Run synthetic example' })).toBeVisible()
 }
 
@@ -27,7 +27,7 @@ async function bytes(download: import('@playwright/test').Download) {
 test('runs the synthetic example, exports its ledgers, and protects stale results', async ({ page }, testInfo) => {
   await open(page)
   await page.locator('[data-thlb-demo]').click()
-  await expect(page.getByRole('status')).toContainText('Analysis complete', { timeout: 60_000 })
+  await expect(page.getByRole('status').filter({ hasText: 'Analysis complete' })).toBeVisible({ timeout: 60_000 })
   const rows = page.locator('[data-thlb-results]')
   await expect(rows).toContainText('Example WHA A')
   await expect(rows).toContainText('2.50')
@@ -81,9 +81,8 @@ test('runs the synthetic example, exports its ledgers, and protects stale result
     ),
   ).toBe(true)
 
-  await page.locator('[data-thlb-tab="settings"]').click()
+  await openStep(page, 'thlb', 'Assumptions')
   await page.getByLabel('Mature age threshold (assumption)').fill('120')
-  await page.locator('[data-thlb-tab="results"]').click()
   await expect(page.getByText('Inputs or assumptions changed.', { exact: false })).toBeVisible()
   await expect(page.locator('[data-thlb-download="excel"]')).toBeDisabled()
   await page.locator('[data-thlb-run]').click()
@@ -129,16 +128,17 @@ test('imports real files through GDAL, gives official coverage precedence, and r
 }) => {
   await open(page)
   await page.locator('[data-thlb-files="areas"]').setInputFiles(file('areas.geojson', X, 200, { AREA_ID: 'WHA-1' }))
-  await expect(page.locator('[data-thlb-entry="areas"] select').nth(1)).toHaveValue('AREA_ID', { timeout: 60_000 })
+  await expectSelected(page.locator('[data-thlb-entry="areas"] [data-select-trigger]').nth(1), 'AREA_ID', {
+    timeout: 60_000,
+  })
   await page
     .locator('[data-thlb-files="official"]')
     .setInputFiles(file('official.geojson', X, 100, { thlb_fact: 0.75, tsr_report_year: 2024 }))
-  await expect(page.locator('[data-thlb-entry="official"] select').nth(1)).toHaveValue('thlb_fact')
+  await expectSelected(page.locator('[data-thlb-entry="official"] [data-select-trigger]').nth(1), 'thlb_fact')
   await page.locator('[data-thlb-files="proxy"]').setInputFiles(file('proxy.geojson', X, 200, { pthlb_fact: 0.5 }))
-  await expect(page.locator('[data-thlb-entry="proxy"] select').nth(1)).toHaveValue('pthlb_fact')
-  await page.locator('[data-thlb-tab="results"]').click()
+  await expectSelected(page.locator('[data-thlb-entry="proxy"] [data-select-trigger]').nth(1), 'pthlb_fact')
   await page.locator('[data-thlb-run]').click()
-  await expect(page.getByRole('status')).toContainText('Analysis complete', { timeout: 60_000 })
+  await expect(page.getByRole('status').filter({ hasText: 'Analysis complete' })).toBeVisible({ timeout: 60_000 })
   const row = page.locator('[data-thlb-results] tbody tr')
   await expect(row).toContainText('WHA-1')
   await expect(row.locator('td').nth(1)).toHaveText('0.75')
@@ -148,19 +148,18 @@ test('imports real files through GDAL, gives official coverage precedence, and r
   const [gdb] = await Promise.all([page.waitForEvent('download'), page.locator('[data-thlb-download="gdb"]').click()])
   expect(gdb.suggestedFilename()).toBe('THLB_Impact.gdb.zip')
   await page.locator('[data-thlb-run]').click()
-  await expect(page.getByRole('status')).toContainText('Analysis complete', { timeout: 60_000 })
+  await expect(page.getByRole('status').filter({ hasText: 'Analysis complete' })).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('[data-thlb-results] tbody tr td').nth(3)).toHaveText('1.25')
 
   // No nearby THLB is a valid result; even its empty piece layers must export.
-  await page.locator('[data-thlb-tab="inputs"]').click()
+  await openStep(page, 'thlb', 'Inputs')
   await page.getByRole('button', { name: 'Remove areas.geojson', exact: true }).click()
   await page
     .locator('[data-thlb-files="areas"]')
     .setInputFiles(file('uncovered.geojson', X + 5000, 200, { AREA_ID: 'Uncovered' }))
-  await expect(page.locator('[data-thlb-entry="areas"] select').nth(1)).toHaveValue('AREA_ID')
-  await page.locator('[data-thlb-tab="results"]').click()
+  await expectSelected(page.locator('[data-thlb-entry="areas"] [data-select-trigger]').nth(1), 'AREA_ID')
   await page.locator('[data-thlb-run]').click()
-  await expect(page.getByRole('status')).toContainText('Analysis complete')
+  await expect(page.getByRole('status').filter({ hasText: 'Analysis complete' })).toBeVisible()
   await expect(page.locator('[data-thlb-results] tbody tr td').nth(3)).toHaveText('0.00')
   await expect(page.locator('[data-thlb-results] tbody tr td').nth(4)).toHaveText('2.00')
   const [uncoveredGdb] = await Promise.all([
@@ -170,11 +169,11 @@ test('imports real files through GDAL, gives official coverage precedence, and r
   expect(uncoveredGdb.suggestedFilename()).toBe('THLB_Impact.gdb.zip')
 })
 
-test('keeps mobile results and exports reachable inside the sidebar', async ({ page }) => {
+test('keeps mobile results and exports reachable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)
   await page.locator('[data-thlb-demo]').click()
-  await expect(page.getByRole('status')).toContainText('Analysis complete')
+  await expect(page.getByRole('status').filter({ hasText: 'Analysis complete' })).toBeVisible()
   const exportButton = page.locator('[data-thlb-download="excel"]')
   await exportButton.scrollIntoViewIfNeeded()
   await expect(exportButton).toBeInViewport()

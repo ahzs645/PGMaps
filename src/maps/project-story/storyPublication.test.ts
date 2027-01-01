@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { normalizeProjectPackage, type ProjectSceneDef, type ProjectStoryLayerDef } from '@/lib/projectPackages'
 import { MAX_PRINT_FEATURES, MAX_PRINT_VERTICES, methodsFor } from '@/features/publication/model'
 import { storyPublicationSources } from './storyPublication'
 import { resolveLayer } from './storyScene'
 import { storySourceKey, type StorySourceState } from './storySources'
+import { readStoryData } from './testing/readStoryData'
 
 const points: ProjectStoryLayerDef = {
   id: 'sites',
@@ -47,6 +46,41 @@ function adapt(features: GeoJSON.Feature[], active: ProjectSceneDef = scene, lay
 }
 
 describe('story publication layers', () => {
+  it('uses the stroke or scene category for line layers and preserves multipart roads', () => {
+    const layer: ProjectStoryLayerDef = { ...points, geometry: 'line', lineColor: '#c65333', fillOpacity: 0 }
+    const line = [
+      [-123, 54],
+      [-122, 54],
+    ]
+    const features: GeoJSON.Feature[] = [
+      { ...site('1'), geometry: { type: 'LineString', coordinates: line } },
+      {
+        ...site('1'),
+        geometry: {
+          type: 'MultiLineString',
+          coordinates: [
+            line,
+            [
+              [-122, 54],
+              [-122, 55],
+            ],
+          ],
+        },
+      },
+    ]
+    const { sources, issues } = adapt(features, scene, layer)
+    expect(issues).toEqual([])
+    expect(sources[0]).toMatchObject({ geometry: 'line', features, style: { type: 'simple', color: '#c65333' } })
+    expect(sources[0].styleNote).not.toContain('polygon')
+    const category = { property: 'code', colors: { '1': '#112233' }, fallback: '#c65333' }
+    const active = { ...scene, layerOverrides: { sites: { category } } }
+    expect(adapt(features, active, layer).sources[0].style).toMatchObject({
+      type: 'categories',
+      categories: [{ value: '1', color: '#112233' }],
+    })
+    expect(adapt([site('1')], scene, layer).sources).toEqual([])
+  })
+
   it('uses authored outlines for filled polygons and keeps boundary-only layers readable', () => {
     const region: GeoJSON.Feature = {
       ...site('1'),
@@ -151,6 +185,23 @@ describe('story publication layers', () => {
     ).toHaveLength(0)
   })
 
+  it('excludes streamed observation tiles even when the package declares a GeoJSON point source', () => {
+    const resolved = resolveLayer(points, 'Sites', scene, '#006666')
+    const data = new Map<string, StorySourceState>([
+      [
+        storySourceKey(points),
+        {
+          status: 'tiles',
+          tiles: { pmtilesUrl: 'sites.pmtiles', sourceLayer: 'observations', count: 20, bytes: 1024 },
+        },
+      ],
+    ])
+    expect(storyPublicationSources([resolved], new Set([points.id]), scene, data, 'Example')).toEqual({
+      sources: [],
+      issues: [],
+    })
+  })
+
   it('limits the filtered selection before attribute discovery and rejects malformed or unsafe layers', () => {
     const many = [site('1'), ...Array<GeoJSON.Feature>(MAX_PRINT_FEATURES).fill(site('2'))]
     expect(adapt(many).sources[0].features).toHaveLength(1)
@@ -166,13 +217,12 @@ describe('story publication layers', () => {
   })
 
   it('preserves all 43 areas and the four authored bands of the indexed roadless story', () => {
-    const load = (file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../public', file), 'utf8'))
-    const project = normalizeProjectPackage(load('data/projects/roadless-areas-bc-ecoregions.json'))
+    const project = normalizeProjectPackage(readStoryData('/data/projects/roadless-areas-bc-ecoregions.json'))
     const story = project?.workspace
     if (story?.type !== 'story-map' || !project) throw Error('Expected an indexed story.')
     const layer = story.layers[0]
     const active = project.scenes[1]
-    const { sources, issues } = adapt(load(layer.data.slice(1)).features, active, layer)
+    const { sources, issues } = adapt(readStoryData(layer.data).features, active, layer)
     expect(issues).toEqual([])
     expect(sources[0].features).toHaveLength(43)
     expect(sources[0].style).toMatchObject({ type: 'categories', column: 'roadless_band', otherColor: null })

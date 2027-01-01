@@ -1,14 +1,16 @@
-import { BookOpen, Calendar, MapPin, X } from 'lucide-react'
+import { BookOpen, Calendar, Globe, MapPin, X } from 'lucide-react'
 
 import { StatGrid } from '@/components/ui/map-panels'
 import type { ProjectExplorerSummaryIcon } from '@/lib/projectPackages'
 
 import type { ResearchRecordsAdapterData } from '../adapters/useResearchRecordsAdapter'
 import type { ExplorerFeature } from './featureTypes'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 function summaryIcon(icon: ProjectExplorerSummaryIcon) {
   if (icon === 'map-pin') return <MapPin className="size-3" />
   if (icon === 'calendar') return <Calendar className="size-3" />
+  if (icon === 'globe') return <Globe className="size-3" />
   return <BookOpen className="size-3" />
 }
 
@@ -18,6 +20,7 @@ function summaryMetricValue(
   filteredStats: ResearchRecordsAdapterData['filteredStats'],
 ) {
   if (metric === 'records') return filteredStats.totalPublications
+  if (metric === 'groups') return filteredStats.activeGroups
   if (metric === 'locations') return filteredStats.activeLocations
   if (!overview?.yearRange) return '—'
   return `${overview.yearRange.min}–${overview.yearRange.max}`
@@ -42,7 +45,7 @@ export function SummaryStatsFeature({
         columns={feature.items.length === 2 ? 2 : 3}
         stats={feature.items.map((item) => {
           const value = summaryMetricValue(item.metric, overview, filteredStats)
-          const displayValue = typeof value === 'number' ? value.toLocaleString() : value
+          const displayValue = typeof value === 'number' ? value.toLocaleString(DEFAULT_LOCALE) : value
           return {
             label: item.label,
             value: displayValue,

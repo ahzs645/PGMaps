@@ -1,0 +1,9 @@
+{
+  "name": "@pgmaps/map-apps",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./catalogue": "./src/catalogue.ts",
+    "./links": "./src/links.ts"
+  }
+}

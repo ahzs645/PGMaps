@@ -1,8 +1,13 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { TimelinePlot } from '@pgmaps/geo-toolkit/visualizations/react'
+import { FigureMenu } from '@/components/FigureMenu'
+import { panelsFigure, axisLabels } from '@/lib/analysisFigures'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
+import { StyledSelect } from '@/components/ui/form-field'
 import { PortalLiveMonitoring, type PortalMonitoringProps } from './PortalLiveMonitoring'
 import { PortalCachedMonitoring } from './PortalCachedMonitoring'
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
@@ -56,60 +61,10 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
   const pages = Math.max(1, Math.ceil(filtered.length / 50)),
     current = Math.min(page, pages - 1)
   const canChart = filtered.length > 0 && filtered.length <= 10000 && (station !== '' || stations.length <= 1)
-  const plot = (kind: 'line' | 'bar') => {
-    const common = (
-      <>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis
-          dataKey="time"
-          type="number"
-          domain={['dataMin', 'dataMax']}
-          tickFormatter={(value: number) => new Date(value).toISOString().slice(0, 10)}
-        />
-        <YAxis yAxisId="left" label={{ value: mapping.primaryUnit, angle: -90, position: 'insideLeft' }} />
-        <YAxis
-          yAxisId="right"
-          orientation="right"
-          hide={!mapping.secondary}
-          label={{ value: mapping.secondaryUnit, angle: 90, position: 'insideRight' }}
-        />
-        <Tooltip labelFormatter={(value) => new Date(Number(value)).toISOString()} />
-      </>
-    )
-    return kind === 'line' ? (
-      <LineChart data={filtered}>
-        {common}
-        <Line
-          yAxisId="left"
-          dataKey="primary"
-          name={`${mapping.primary} (${mapping.primaryUnit || 'unit not supplied'})`}
-          stroke="#0f766e"
-          dot={false}
-          isAnimationActive={false}
-          connectNulls={false}
-        />
-        {mapping.secondary && (
-          <Line
-            yAxisId="right"
-            dataKey="secondary"
-            name={`${mapping.secondary} (${mapping.secondaryUnit || 'unit not supplied'})`}
-            stroke="#c2410c"
-            dot={false}
-            isAnimationActive={false}
-            connectNulls={false}
-          />
-        )}
-      </LineChart>
-    ) : (
-      <BarChart data={filtered}>
-        {common}
-        <Bar yAxisId="left" dataKey="primary" name={mapping.primary} fill="#0f766e" isAnimationActive={false} />
-        {mapping.secondary && (
-          <Bar yAxisId="right" dataKey="secondary" name={mapping.secondary} fill="#c2410c" isAnimationActive={false} />
-        )}
-      </BarChart>
-    )
-  }
+  const chartRows = useMemo(
+    () => filtered.map(({ time, primary, secondary }) => ({ x: time, primary, secondary })),
+    [filtered],
+  )
   return (
     <div className="space-y-5">
       <PortalLiveMonitoring
@@ -148,7 +103,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium">
           CSV delimiter
-          <NativeSelect
+          <StyledSelect
             aria-label="Monitoring delimiter"
             value={delimiter}
             onChange={(event) => setDelimiter(event.target.value)}
@@ -157,7 +112,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
             <option value=",">Comma</option>
             <option value=";">Semicolon</option>
             <option value="\t">Tab</option>
-          </NativeSelect>
+          </StyledSelect>
         </label>
         <label className="text-sm font-medium">
           Monitoring CSV
@@ -209,7 +164,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                     secondary: 'Secondary measurement',
                   }[key]
                 }
-                <NativeSelect
+                <StyledSelect
                   aria-label={
                     key === 'primary'
                       ? 'Primary measurement'
@@ -230,7 +185,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                   {table.headers.map((column) => (
                     <option key={column}>{column}</option>
                   ))}
-                </NativeSelect>
+                </StyledSelect>
               </label>
             ))}
             {(['primaryUnit', 'secondaryUnit'] as const).map((key) => (
@@ -265,7 +220,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
             </label>
             <label className="text-sm font-medium">
               Time zone / UTC offset column
-              <NativeSelect
+              <StyledSelect
                 aria-label="Time zone column"
                 className={inputClass}
                 value={mapping.timezoneColumn || ''}
@@ -275,12 +230,12 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                 {table.headers.map((key) => (
                   <option key={key}>{key}</option>
                 ))}
-              </NativeSelect>
+              </StyledSelect>
             </label>
           </div>
           <label className="block text-sm font-medium">
             Date format
-            <NativeSelect
+            <StyledSelect
               aria-label="Monitoring date format"
               className={inputClass}
               value={mapping.dateFormat ?? 'iso'}
@@ -293,7 +248,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
               <option value="dmy">DD/MM/YYYY · daily date</option>
               <option value="mdy">MM/DD/YYYY · daily date</option>
               <option value="ymd">YYYY-MM-DD · daily date</option>
-            </NativeSelect>
+            </StyledSelect>
           </label>
           <p className="text-xs text-muted-foreground">
             Choose the actual source format; dates are never guessed. Daily dates are placed at midnight in the selected
@@ -388,7 +343,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="text-sm">
                   Station
-                  <NativeSelect
+                  <StyledSelect
                     aria-label="Monitoring station"
                     value={station}
                     onChange={(event) => {
@@ -401,7 +356,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                     {stations.map((item) => (
                       <option key={item}>{item}</option>
                     ))}
-                  </NativeSelect>
+                  </StyledSelect>
                 </label>
                 <label className="text-sm">
                   From date (UTC)
@@ -431,7 +386,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                 </label>
                 <label className="text-sm">
                   Chart type
-                  <NativeSelect
+                  <StyledSelect
                     aria-label="Monitoring chart type"
                     value={chart}
                     onChange={(event) => setChart(event.target.value as 'line' | 'bar')}
@@ -439,31 +394,32 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                   >
                     <option value="line">Line</option>
                     <option value="bar">Bar</option>
-                  </NativeSelect>
+                  </StyledSelect>
                 </label>
               </div>
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full text-left text-sm">
-                  <caption className="p-2 text-left">
+              <TableFrame>
+                <EngineeringTable className="text-xs [&_td]:py-2">
+                  <caption className="whitespace-normal p-2 text-left text-sm">
                     Statistics for {filtered.length} filtered observations; each variable excludes missing values.
                   </caption>
                   <thead>
                     <tr>
-                      {['Variable', 'Unit', 'Count', 'Minimum', 'Maximum', 'Mean'].map((label) => (
-                        <th key={label} className="p-2">
-                          {label}
-                        </th>
-                      ))}
+                      <ColumnHeader label="Variable" className="text-left" />
+                      <ColumnHeader label="Unit" className="text-left" />
+                      <ColumnHeader label="Count" />
+                      <ColumnHeader label="Minimum" />
+                      <ColumnHeader label="Maximum" />
+                      <ColumnHeader label="Mean" />
                     </tr>
                   </thead>
                   <tbody>
                     {summary.map((item, index) =>
                       index === 0 || mapping.secondary ? (
-                        <tr key={index} className="border-t">
-                          <td className="p-2">{index === 0 ? mapping.primary : mapping.secondary}</td>
-                          <td className="p-2">{index === 0 ? mapping.primaryUnit : mapping.secondaryUnit}</td>
+                        <tr key={index}>
+                          <td className="text-left">{index === 0 ? mapping.primary : mapping.secondary}</td>
+                          <td className="text-left">{index === 0 ? mapping.primaryUnit : mapping.secondaryUnit}</td>
                           {[item.count, item.min, item.max, item.mean].map((value, i) => (
-                            <td key={i} className="p-2">
+                            <td key={i}>
                               {value === null ? '—' : Number.isInteger(value) ? value : value.toPrecision(6)}
                             </td>
                           ))}
@@ -471,14 +427,80 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                       ) : null,
                     )}
                   </tbody>
-                </table>
-              </div>
+                </EngineeringTable>
+              </TableFrame>
               {canChart ? (
-                <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    {plot(chart)}
-                  </ResponsiveContainer>
-                </div>
+                <>
+                  <FigureMenu
+                    build={() =>
+                      panelsFigure(
+                        'Monitoring · ' + (station || filtered[0].station),
+                        'UTC',
+                        (['primary', 'secondary'] as const).flatMap((key) => {
+                          const label = mapping[key]
+                          if (!label || !filtered.some((r) => r[key] != null)) return []
+                          const unit =
+                            (key === 'primary' ? mapping.primaryUnit : mapping.secondaryUnit) || 'Unit not supplied'
+                          return [
+                            {
+                              label,
+                              unit,
+                              series: [
+                                {
+                                  name: label,
+                                  marksOnly: chart === 'bar',
+                                  points: filtered
+                                    .map((r) => ({ x: r.time, y: r[key] ?? null }))
+                                    .sort((a, b) => a.x - b.x),
+                                },
+                              ],
+                            },
+                          ]
+                        }),
+                        {
+                          ticks: axisLabels(
+                            filtered.map((r) => r.time),
+                            (x) => new Date(x).toISOString().slice(0, 16),
+                          ),
+                        },
+                      )
+                    }
+                  >
+                    <ChartAxisTitles
+                      y={mapping.primaryUnit}
+                      right={mapping.secondary ? mapping.secondaryUnit : undefined}
+                    >
+                      <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
+                        <TimelinePlot
+                          label={'Monitoring observations in UTC'}
+                          height={320}
+                          rows={chartRows}
+                          xAxis={{ time: true, format: (value) => new Date(value).toISOString().slice(0, 10) }}
+                          formatTooltipX={(value) => new Date(value).toISOString()}
+                          series={[
+                            {
+                              id: 'primary',
+                              kind: chart,
+                              label: `${mapping.primary} (${mapping.primaryUnit || 'unit not supplied'})`,
+                              color: '#0f766e',
+                            },
+                            ...(mapping.secondary
+                              ? [
+                                  {
+                                    id: 'secondary',
+                                    axis: 'right' as const,
+                                    kind: chart,
+                                    label: `${mapping.secondary} (${mapping.secondaryUnit || 'unit not supplied'})`,
+                                    color: '#c2410c',
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
+                      </div>
+                    </ChartAxisTitles>
+                  </FigureMenu>
+                </>
               ) : (
                 <InlineAlert>
                   {filtered.length > 10000
@@ -532,36 +554,30 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                   Export filtered observations
                 </Button>
               </div>
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[600px] text-left text-sm">
+              <TableFrame label="Filtered observations">
+                <EngineeringTable className="min-w-[600px] text-xs [&_td]:py-2">
                   <thead>
                     <tr>
-                      {[
-                        'Timestamp (UTC)',
-                        'Station',
-                        mapping.primary,
-                        ...(mapping.secondary ? [mapping.secondary] : []),
-                        'Source row',
-                      ].map((label, i) => (
-                        <th key={i} className="p-2">
-                          {label}
-                        </th>
-                      ))}
+                      <ColumnHeader label="Timestamp (UTC)" className="text-left" />
+                      <ColumnHeader label="Station" className="text-left" />
+                      <ColumnHeader label={mapping.primary} />
+                      {mapping.secondary && <ColumnHeader label={mapping.secondary} />}
+                      <ColumnHeader label="Source row" />
                     </tr>
                   </thead>
                   <tbody>
                     {filtered.slice(current * 50, (current + 1) * 50).map((item) => (
-                      <tr key={item.row} className="border-t">
-                        <td className="p-2">{item.timestamp}</td>
-                        <td className="p-2">{item.station}</td>
-                        <td className="p-2">{item.primary ?? '—'}</td>
-                        {mapping.secondary && <td className="p-2">{item.secondary ?? '—'}</td>}
-                        <td className="p-2">{item.row}</td>
+                      <tr key={item.row}>
+                        <td className="text-left">{item.timestamp}</td>
+                        <td className="text-left">{item.station}</td>
+                        <td>{item.primary ?? '—'}</td>
+                        {mapping.secondary && <td>{item.secondary ?? '—'}</td>}
+                        <td>{item.row}</td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </EngineeringTable>
+              </TableFrame>
             </>
           )}
         </>

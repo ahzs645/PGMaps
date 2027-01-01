@@ -88,6 +88,144 @@ describe('parseKmlText', () => {
     const polygon = collection.features[1].geometry as GeoJSON.Polygon
     expect(polygon.coordinates).toHaveLength(2)
   })
+
+  it.each([
+    ['a byte order mark', (kml: string) => `\uFEFF${kml}`],
+    ['a blank line before the declaration', (kml: string) => `\n${kml}`],
+    [
+      'an undeclared gx: element',
+      (kml: string) => kml.replace('<Point>', '<gx:balloonVisibility>1</gx:balloonVisibility><Point>'),
+    ],
+    ['an undeclared xsi: attribute', (kml: string) => kml.replace('<kml ', '<kml xsi:schemaLocation="a b" ')],
+    ['an HTML entity', (kml: string) => kml.replace('Camp', 'Camp&nbsp;')],
+    ['the KML 2.3 namespace', (kml: string) => kml.replace('kml/2.2', 'kml/2.3')],
+    ['a comma after the coordinates', (kml: string) => kml.replace('53.9', '53.9,')],
+  ])('opens a file with %s, as Google Earth does', (_what, change) => {
+    const kml =
+      '<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><name>Camp</name><Point><coordinates>-122.7,53.9</coordinates></Point></Placemark></kml>'
+    const { collection, skipped } = parseKmlText(change(kml))
+    expect(skipped).toBe(0)
+    expect(collection.features[0].properties?.name).toBe('Camp')
+    expect(collection.features[0].geometry).toEqual({ type: 'Point', coordinates: [-122.7, 53.9] })
+  })
+
+  it('closes an open polygon ring, and counts a line with an unreadable vertex as skipped', () => {
+    const { collection, skipped } = parseKmlText(
+      '<kml><Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>0,0 0,1 1,1</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><LineString><coordinates>0,0 x,y 1,1</coordinates></LineString></Placemark></kml>',
+    )
+    expect(collection.features.map((feature) => feature.geometry)).toEqual([
+      {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0, 0],
+            [0, 1],
+            [1, 1],
+            [0, 0],
+          ],
+        ],
+      },
+    ])
+    expect(skipped).toBe(1)
+  })
+})
+
+describe('KMZ', () => {
+  it('reads the doc.kml inside the archive', async () => {
+    const { zipSync, strToU8 } = await import('fflate')
+    const { kmlFromKmz } = await import('./geoFileImport')
+    const kml = '<kml><Placemark><name>A</name><Point><coordinates>-122,54</coordinates></Point></Placemark></kml>'
+    const bytes = zipSync({ 'files/other.kml': strToU8('<kml/>'), 'doc.kml': strToU8(kml) })
+    expect(kmlFromKmz(bytes)).toBe(kml)
+    expect(() => kmlFromKmz(zipSync({ 'a.png': new Uint8Array(1) }))).toThrow('no KML')
+  })
+  it('keeps Earth metadata and typed measurements on a single multipart observation', async () => {
+    const { zipSync, strToU8 } = await import('fflate')
+    const { readGeoFile } = await import('./geoFileImport')
+    const kml = `<kml><Document><Folder><name>River</name>
+      <TimeSpan><begin>2021-01</begin><end>2021-12</end></TimeSpan>
+      <Placemark id="pair"><ExtendedData><SchemaData schemaUrl="#observations">
+        <SimpleData name="district">324</SimpleData><SimpleData name="temperature">12.25</SimpleData>
+      </SchemaData></ExtendedData><MultiGeometry>
+        <Point><coordinates>-122,53,42</coordinates></Point><Point><coordinates>-123,54,50</coordinates></Point>
+      </MultiGeometry></Placemark>
+      <Placemark><TimeStamp><when>2021-06-25</when></TimeStamp>
+        <ExtendedData><Data name="temperature"><value>NA</value></Data></ExtendedData>
+        <Point><coordinates>-122,53</coordinates></Point>
+      </Placemark>
+      <GroundOverlay/>
+    </Folder><Schema id="observations"><SimpleField type="string" name="district"/></Schema></Document></kml>`
+    const bytes = zipSync({ 'doc.kml': strToU8(kml) })
+    const { collection, skipped } = await readGeoFile(new File([bytes as BlobPart], 'observations.kmz'))
+    expect(skipped).toBe(1)
+    expect(collection.features).toMatchObject([
+      {
+        id: 'pair',
+        geometry: {
+          type: 'MultiPoint',
+          coordinates: [
+            [-122, 53, 42],
+            [-123, 54, 50],
+          ],
+        },
+        properties: { begin: '2021-01', end: '2021-12', folder: 'River', district: '324', temperature: 12.25 },
+      },
+      { properties: { timestamp: '2021-06-25', folder: 'River', temperature: null } },
+    ])
+  })
+})
+
+describe('a dropped folder', () => {
+  it('joins a loose shapefile’s parts, passes over ArcGIS’s extras and hands back other files', async () => {
+    const { writeShapefile } = await import('./gis/shapefile')
+    const { readGeoFiles } = await import('./geoFileImport')
+    const parts = writeShapefile({
+      name: 'WA009',
+      type: 'polygon',
+      fields: [{ name: 'BLOCK', type: 'C', length: 10 }],
+      features: [
+        {
+          parts: [
+            [
+              [-122.8, 53.9],
+              [-122.79, 53.9],
+              [-122.79, 53.91],
+              [-122.8, 53.91],
+              [-122.8, 53.9],
+            ],
+          ],
+          attributes: { BLOCK: 'WA009' },
+        },
+      ],
+    })
+    const asFile = (name: string, bytes: Uint8Array | string) => new File([bytes as BlobPart], name)
+    const byExtension = (ext: string) => Object.entries(parts).find(([name]) => name.toLowerCase().endsWith(ext))![1]
+    const folder = [
+      asFile('WA009.shp', byExtension('.shp')),
+      asFile('WA009.shx', byExtension('.shx')),
+      asFile('WA009.DBF', byExtension('.dbf')),
+      asFile('WA009.prj', byExtension('.prj')),
+      asFile('WA009.sbn', 'index'),
+      asFile('WA009.sbx', 'index'),
+      asFile('WA009.shp.xml', '<metadata/>'),
+      asFile('WA009.shp.LOBBCTSPN.1234.5678.sr.lock', ''),
+      asFile('bc_083d047_2_4_3_xyes_8_utm11_2019.laz', 'LASF'),
+      asFile('ORPHAN.dbf', byExtension('.dbf')),
+    ]
+    const read = await readGeoFiles(folder)
+    expect(read.collections).toHaveLength(1)
+    expect(read.collections[0].name).toBe('WA009')
+    expect(read.collections[0].collection.features[0].properties?.BLOCK).toBe('WA009')
+    expect(read.passedOver).toHaveLength(5)
+    expect(read.unread.map((f) => f.name)).toEqual(['bc_083d047_2_4_3_xyes_8_utm11_2019.laz'])
+    expect(read.failures).toEqual([expect.stringContaining('ORPHAN.dbf came without its .shp')])
+  })
+
+  it('refuses a .shp without its .prj', async () => {
+    const { readGeoFiles } = await import('./geoFileImport')
+    const read = await readGeoFiles([new File(['x'], 'A.shp'), new File(['x'], 'A.dbf')])
+    expect(read.failures).toEqual([expect.stringContaining('A.shp came without its .prj')])
+  })
 })
 
 describe('research import integrity', () => {
@@ -225,6 +363,8 @@ describe('research import integrity', () => {
     const pt = (coords: string) => '<Point><coordinates>' + coords + '</coordinates></Point>'
     const placemarks = [
       '<MultiGeometry>' + pt('20,45') + pt('21,46') + '</MultiGeometry>',
+      '<MultiGeometry>' + pt('20,45') + pt('21,') + '</MultiGeometry>',
+      pt('0x10,45'),
       pt('20,'),
       pt(',45'),
       pt('181,45'),
@@ -244,7 +384,7 @@ describe('research import integrity', () => {
         [21, 46],
       ],
     })
-    expect(skipped).toBe(7)
+    expect(skipped).toBe(9)
   })
   it('keeps empty KML fields separate and ignores markup inside descriptions', () => {
     const kml = `<kml><Placemark>

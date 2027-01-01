@@ -1,0 +1,74 @@
+# Run in the online development client with the default compact map key.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/explorer?lng=-122.764593&lat=53.909784&z=12"
+- extendedWaitUntil:
+    visible: "Map table"
+    timeout: 35000
+- tapOn: "Map table"
+- assertVisible: "Sort by Name"
+- waitForAnimationToEnd
+- takeScreenshot: layers
+- tapOn:
+    id: table-source
+- assertVisible: "Table layers"
+- waitForAnimationToEnd
+- takeScreenshot: options
+- tapOn:
+    id: search-layers
+- inputText: "park"
+- waitForAnimationToEnd
+- takeScreenshot: filtered
+- tapOn:
+    id: source-layer-Parks
+- tapOn: Done
+- waitForAnimationToEnd
+- takeScreenshot: chosen
+- assertVisible: "Sort by Name"
+- tapOn:
+    id: table-source
+- tapOn:
+    id: only-in-view
+- assertVisible:
+    id: only-in-view-checked
+- waitForAnimationToEnd
+- takeScreenshot: checked
+- tapOn: Done
+- assertVisible: "Sort by Name"
+- waitForAnimationToEnd
+- takeScreenshot: visible
+- tapOn:
+    id: table-row-0
+- assertVisible: "Table"
+- tapOn: Table
+- assertVisible: "Sort by Name"
+- tapOn: Close
+# A single-layer map can still switch to a category of the current legend.
+- openLink: "pgmaps-field-dev://map/food?lng=-122.76&lat=53.91&z=12"
+- extendedWaitUntil:
+    visible: "Map legend, Violations.*"
+    timeout: 30000
+- tapOn:
+    id: map-tab-maps
+- assertVisible: "Search maps"
+- tapOn: Table
+- assertVisible: "Sort by Name"
+- tapOn:
+    id: table-source
+- assertVisible: "Table layers"
+- tapOn:
+    id: search-layers
+- inputText: "6"
+- waitForAnimationToEnd
+- takeScreenshot: single
+- tapOn:
+    id: 'source-band-6[+] violations'
+- tapOn: Done
+- waitForAnimationToEnd
+- takeScreenshot: filteredfood
+- assertVisible: "Sort by Violations"
+- tapOn: "Table options"
+- assertVisible: "Share CSV"
+- tapOn: "Results"
+- tapOn: Close

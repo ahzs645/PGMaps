@@ -1,0 +1,50 @@
+{
+  "product": "NOAA GOES-16 ABI L2 Cloud Top Height (ABI-L2-ACHAF)",
+  "description": "October 2024 Hurricane Milton approaching Florida",
+  "method": "Nearest fixed-grid cell, good retrievals only (DQF = 0). Native resolution 10 km at nadir. No parallax correction.",
+  "encoding": "Gzip, little-endian float32 geopotential metres ASL, south row first. NaN denotes no valid retrieval.",
+  "frames": [
+    {
+      "time": "2024-10-09T19:10:00.000Z",
+      "startTime": "2024-10-09T19:10:20.6Z",
+      "endTime": "2024-10-09T19:19:51.4Z",
+      "source": "goes-east",
+      "sourceUrl": "https://noaa-goes16.s3.amazonaws.com/ABI-L2-ACHAF/2024/283/19/OR_ABI-L2-ACHAF-M6_G16_s20242831910206_e20242831919514_c20242831923103.nc",
+      "site": "GOES-16",
+      "width": 191,
+      "height": 179,
+      "bounds": [-94, 18, -75, 34],
+      "retrievedAt": "2026-12-29T19:54:19Z",
+      "sha256": "f1a1ca809a687dd7285824515b82628212926ee1b8afbeb3dd19e00ec0ec8deb",
+      "validSamples": 26434
+    },
+    {
+      "time": "2024-10-09T19:20:00.000Z",
+      "startTime": "2024-10-09T19:20:20.6Z",
+      "endTime": "2024-10-09T19:29:51.4Z",
+      "source": "goes-east",
+      "sourceUrl": "https://noaa-goes16.s3.amazonaws.com/ABI-L2-ACHAF/2024/283/19/OR_ABI-L2-ACHAF-M6_G16_s20242831920206_e20242831929514_c20242831933001.nc",
+      "site": "GOES-16",
+      "width": 191,
+      "height": 179,
+      "bounds": [-94, 18, -75, 34],
+      "retrievedAt": "2026-12-29T20:08:17Z",
+      "sha256": "5ab6599775b4139ae2bfe33e19d43d8ac8b8845c00fcbb054f03c5f2623a6f02",
+      "validSamples": 26446
+    },
+    {
+      "time": "2024-10-09T19:30:00.000Z",
+      "startTime": "2024-10-09T19:30:20.6Z",
+      "endTime": "2024-10-09T19:39:51.4Z",
+      "source": "goes-east",
+      "sourceUrl": "https://noaa-goes16.s3.amazonaws.com/ABI-L2-ACHAF/2024/283/19/OR_ABI-L2-ACHAF-M6_G16_s20242831930206_e20242831939514_c20242831943024.nc",
+      "site": "GOES-16",
+      "width": 191,
+      "height": 179,
+      "bounds": [-94, 18, -75, 34],
+      "retrievedAt": "2026-12-29T20:08:19Z",
+      "sha256": "d64572df6aae207fa20debfb36be95117858df55bb6c83d6fad36057d4eed79c",
+      "validSamples": 26470
+    }
+  ]
+}

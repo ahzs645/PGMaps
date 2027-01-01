@@ -1,0 +1,22 @@
+{
+  "id": "district-of-highlands",
+  "name": "District of Highlands",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://www.highlands.ca/sites/31/files/2026-07/2025%20Annual%20Report%20with%20Financial%20Statements%20FINAL.pdf",
+  "sourceDate": "2026-07",
+  "retrieved": "2026-12-22",
+  "note": "From the 2025 Annual Report (July 2026); the Mayor's message in it names the Tsartlip, Pauquachin, Tsawout, Tseycum, Songhees, Esquimalt and Malahat Nations.",
+  "statement": "The District of Highlands acknowledge that we are gathered in the traditional territories of the Lək̓ʷəŋən, SENĆOŦEN and Hul’q’umi’num speaking First Nations with whom we are committed to building stronger working relationships.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "Names peoples by language. The Mayor’s message in the same report names the Tsartlip, Pauquachin, Tsawout, Tseycum, Songhees, Esquimalt and Malahat Nations.",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 48.48161,
+      "longitude": -123.51307,
+      "acknowledges": []
+    }
+  ]
+}

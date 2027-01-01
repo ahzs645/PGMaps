@@ -1,0 +1,296 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.provincial.non-spatial-old-growth.2004",
+  "reviewedOn": "2026-11-28",
+  "method": "Each provision read in full by a machine-assisted reviewer against the packs and the ground catalogue as of this date; not a legal review.",
+  "sections": [
+    {
+      "n": "Preamble",
+      "relevance": "admin",
+      "bearsOn": "Not part of the order: its intent (the amount of old forest kept across the province), the Implementation Policy licensees should consider, and that it supplements FPPR s. 9 without replacing it.",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "objectives"
+      ]
+    },
+    {
+      "n": "Order I",
+      "relevance": "definitions",
+      "bearsOn": "Establishes the landscape units listed in Appendix 1, Table 1 under Code s. 4(1).",
+      "review": "n/a",
+      "topics": [
+        "landscape-biodiversity",
+        "objectives"
+      ]
+    },
+    {
+      "n": "Order II",
+      "relevance": "definitions",
+      "bearsOn": "Establishes Part A as the listed units’ objectives under Code s. 4(2).",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "objectives"
+      ]
+    },
+    {
+      "n": "Order III",
+      "relevance": "landscape",
+      "bearsOn": "Leaves out woodlot licences, community forest agreement areas under 600 ha and the Islands Trust area (except Gambier and Anvil Islands).",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "Listed as by-law exceptions on the rule; the land status pack’s licence area answer is not linked to them, so a woodlot block is claimed by hand.",
+      "topics": [
+        "old-growth",
+        "forest-tenures",
+        "exemptions-and-variances"
+      ]
+    },
+    {
+      "n": "A.1",
+      "relevance": "landscape",
+      "bearsOn": "Assigns each listed unit the biodiversity emphasis Table 1 prints.",
+      "review": "partial",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "The emphasis is the reviewer’s answer from the transcribed table (rules/bc/provincial/non-spatial-old-growth-order.json); the ground read does not read landscape units, so nothing offers it.",
+      "encodable": "spatial",
+      "topics": [
+        "landscape-biodiversity",
+        "old-growth"
+      ]
+    },
+    {
+      "n": "A.2",
+      "relevance": "landscape",
+      "bearsOn": "Requires licensees (FDP or FSP holders) to maintain old forest by biogeoclimatic variant in each unit above the Tables 1–4 percentage for its emphasis and natural disturbance type (Appendix 3).",
+      "review": "partial",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "medium",
+      "gapNote": "The rule asks whether the block takes old forest from a variant at or below the percentage; PGMaps does not calculate a landscape unit’s old forest under this order (its old forest module calculates the Prince George and Mackenzie orders only).",
+      "encodable": "calculable",
+      "topics": [
+        "old-growth",
+        "landscape-biodiversity",
+        "objectives"
+      ]
+    },
+    {
+      "n": "Table 1",
+      "relevance": "landscape",
+      "bearsOn": "Age of old and retention percentages for natural disturbance type 1.",
+      "review": "partial",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "Transcribed as data; read by the reviewer, not calculated.",
+      "encodable": "calculable",
+      "topics": [
+        "old-growth"
+      ]
+    },
+    {
+      "n": "Table 2",
+      "relevance": "landscape",
+      "bearsOn": "Age of old and retention percentages for natural disturbance type 2.",
+      "review": "partial",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "Transcribed as data; read by the reviewer, not calculated.",
+      "encodable": "calculable",
+      "topics": [
+        "old-growth"
+      ]
+    },
+    {
+      "n": "Table 3",
+      "relevance": "landscape",
+      "bearsOn": "Age of old and retention percentages for natural disturbance type 3, the SBS and SBPS of the Omineca among them.",
+      "review": "partial",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "Transcribed as data; read by the reviewer, not calculated.",
+      "encodable": "calculable",
+      "topics": [
+        "old-growth"
+      ]
+    },
+    {
+      "n": "Table 4",
+      "relevance": "landscape",
+      "bearsOn": "Age of old and retention percentages for natural disturbance type 4.",
+      "review": "partial",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "Transcribed as data; read by the reviewer, not calculated.",
+      "encodable": "calculable",
+      "topics": [
+        "old-growth"
+      ]
+    },
+    {
+      "n": "A.5",
+      "relevance": "landscape",
+      "bearsOn": "Lets a low emphasis unit’s percentage be reduced by up to two thirds to the extent needed for timber supply.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "A by-law exception; the reduced figure and its reason are the reviewer’s evidence.",
+      "topics": [
+        "old-growth",
+        "exemptions-and-variances"
+      ]
+    },
+    {
+      "n": "A.6",
+      "relevance": "landscape",
+      "bearsOn": "Lets younger, preferably mature, stands count in intermediate and high emphasis units where equal or better conservation benefits are shown.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "A by-law exception with the demonstration as evidence.",
+      "topics": [
+        "old-growth",
+        "exemptions-and-variances"
+      ]
+    },
+    {
+      "n": "A.7",
+      "relevance": "landscape",
+      "bearsOn": "Lets an approved recruitment strategy meet the objectives where old forest is short or after an epidemic or catastrophic event.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "A decision exception.",
+      "topics": [
+        "old-growth",
+        "exemptions-and-variances",
+        "salvage-and-forest-health"
+      ]
+    },
+    {
+      "n": "A.8",
+      "relevance": "landscape",
+      "bearsOn": "Lets the minister or delegate specify in writing that draft OGMAs meet the order’s intent.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "A decision exception; the Robson Valley’s 2005 letter for South Trench is such a writing and is not stored. Non-legal OGMAs are read by On this ground.",
+      "topics": [
+        "old-growth",
+        "exemptions-and-variances"
+      ]
+    },
+    {
+      "n": "A.9",
+      "relevance": "landscape",
+      "bearsOn": "Lets the minister or delegate specify plan sections that meet the order’s intent in three northeast pilot project areas.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "A decision exception; none of the three areas is in the Omineca.",
+      "topics": [
+        "old-growth",
+        "exemptions-and-variances"
+      ]
+    },
+    {
+      "n": "B",
+      "relevance": "landscape",
+      "bearsOn": "Effective 30 June 2004; FDPs, their major amendments and FSPs submitted after must be consistent; Category A cutblocks approved by then are unaffected; a later order with old forest objectives replaces it for its area, and it stays for the rest of a unit.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "The later order is the reviewer’s answer (nsog-later-order); Category A cutblocks are a by-law exception.",
+      "topics": [
+        "old-growth",
+        "plans",
+        "objectives"
+      ]
+    },
+    {
+      "n": "C",
+      "relevance": "landscape",
+      "bearsOn": "Does not apply to OGMAs or non-spatial old growth objectives a higher-level plan set before it.",
+      "review": "rule",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "A by-law exception.",
+      "topics": [
+        "old-growth",
+        "objectives"
+      ]
+    },
+    {
+      "n": "D",
+      "relevance": "admin",
+      "bearsOn": "The minister was to review the order by 31 March 2007.",
+      "review": "n/a",
+      "topics": [
+        "old-growth",
+        "administration"
+      ]
+    },
+    {
+      "n": "Appendix 1",
+      "relevance": "landscape",
+      "bearsOn": "Table 1 lists 852 landscape units with their identifiers and emphasis; the maps are for information only.",
+      "review": "partial",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "Transcribed whole as data with the districts DataBC’s current layer places each unit in; 110 identifiers are not in the layer today.",
+      "encodable": "spatial",
+      "topics": [
+        "landscape-biodiversity",
+        "old-growth"
+      ]
+    },
+    {
+      "n": "Appendix 3",
+      "relevance": "landscape",
+      "bearsOn": "Assigns each biogeoclimatic unit of BEC version 5 to a natural disturbance type.",
+      "review": "partial",
+      "coveredBy": [
+        "bc.omineca.old-growth@1.3.0:nsog-old-retention"
+      ],
+      "gapPriority": "low",
+      "gapNote": "Transcribed as data; BEC has changed since version 5, and the protocol’s cross-walk is policy, not part of the order.",
+      "encodable": "calculable",
+      "topics": [
+        "old-growth",
+        "landscape-biodiversity"
+      ]
+    }
+  ]
+}

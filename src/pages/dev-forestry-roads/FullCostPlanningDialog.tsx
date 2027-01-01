@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { ROAD_LIMIT_MESSAGE, roadLimitReached } from './roadLimits'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
+import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
 import { downloadText } from '@/lib/download'
@@ -11,16 +13,16 @@ import { createFullCostRecord } from './fullCostRecord'
 import { FullCostSetupEditor } from './FullCostSetupEditor'
 import { FullCostSourcesEditor } from './FullCostSourcesEditor'
 import { parseProject } from './project'
+import { withAddedAlignments } from './investigationWorkspace'
 import type { Alignment, RoadProject, TerrainSource } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
+import { insetBox } from '@/components/ui/inset-box'
+import { cn } from '@/lib/utils'
+import type { FullCostPreview } from './fullCostPreview'
 
 type Review = { run: FullCostRun; project: RoadProject; source: TerrainSource }
-export type FullCostPreview = {
-  alignment: Alignment
-  overlay: GeoJSON.FeatureCollection
-  totalCost: number | null
-  status: 'feasible' | 'infeasible' | 'unpriced'
-}
+export type { FullCostPreview } from './fullCostPreview'
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 const money = (value: number | null) =>
   value === null ? 'Unpriced' : `$${value.toLocaleString('en-CA', { maximumFractionDigits: 0 })}`
 
@@ -130,7 +132,7 @@ export function FullCostPlanningDialog({
   const adopt = (id: string) => {
     if (!review || stale || running || w.busy) return
     try {
-      if (w.project.alignments.length >= 20) throw Error('The project already has 20 road alternatives.')
+      if (roadLimitReached(w.project)) throw Error(ROAD_LIMIT_MESSAGE)
       const candidate = review.run.candidates.find((item) => item.alignment.id === id)!
       const result = review.run.comparison.candidates.find((item) => item.id === id)!
       if (result.status !== 'feasible' || result.totalCost === null || !candidate.checks.adoptable)
@@ -152,7 +154,7 @@ export function FullCostPlanningDialog({
         name: `${candidate.alignment.name} · complete access`.slice(0, 200),
         fullCostRecord: undefined,
       }
-      let next = parseProject({ ...w.project, alignments: [...w.project.alignments, copy], activeAlignmentId: copy.id })
+      let next = parseProject(withAddedAlignments(w.project, [copy]))
       const normalized = next.alignments.at(-1)!
       normalized.fullCostRecord = createFullCostRecord(normalized, next, result)
       next = parseProject(next)
@@ -287,7 +289,7 @@ export function FullCostPlanningDialog({
                   return (
                     <section
                       key={result.id}
-                      className="space-y-2 rounded-lg border p-3"
+                      className={cn(insetBox({ padding: 'lg' }), 'space-y-2')}
                       data-testid={`full-cost-candidate-${result.id}`}
                       data-status={result.status}
                       data-recommended={String(result.id === review.run.comparison.winnerId)}
@@ -297,7 +299,7 @@ export function FullCostPlanningDialog({
                         <strong>{result.status === 'infeasible' ? 'Not feasible' : money(result.totalCost)}</strong>
                       </div>
                       {result.id === review.run.comparison.winnerId && (
-                        <p className="text-xs font-semibold text-emerald-700">
+                        <p className="text-xs font-semibold text-success">
                           Lowest complete access cost among the checked candidates
                         </p>
                       )}
@@ -305,7 +307,7 @@ export function FullCostPlanningDialog({
                         {candidate.checks.metrics.lengthM.toFixed(0)} m new connector · final checks{' '}
                         {candidate.checks.status} · {result.status}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">{candidate.basis}</p>
+                      <p className="text-2xs text-muted-foreground">{candidate.basis}</p>
                       {result.blockers.length > 0 && (
                         <ul className="list-disc space-y-1 pl-4 text-xs text-destructive">
                           {result.blockers.map((message, index) => (
@@ -340,9 +342,16 @@ export function FullCostPlanningDialog({
                           <dd>{money(result.ledger.contingency)}</dd>
                         </dl>
                       )}
-                      <details className="text-xs">
-                        <summary>Final checks, sources and haul routes</summary>
-                        <p className="mt-2">
+                      <DisclosureRow
+                        title="Final checks, sources and haul routes"
+                        summary={[
+                          count(candidate.checks.metrics.checkedStations, 'station') + ' checked',
+                          count(candidate.checks.failures.length + candidate.checks.unknowns.length, 'issue'),
+                          count(result.allocations.length, 'source'),
+                        ].join(' · ')}
+                        contentClassName="text-xs"
+                      >
+                        <p>
                           {candidate.checks.metrics.checkedStations} checked stations · minimum radius{' '}
                           {candidate.checks.metrics.minFittedRadiusM ?? 'straight'} m · full prism width up to{' '}
                           {candidate.checks.metrics.maxFootprintWidthM.toFixed(1)} m.
@@ -365,7 +374,7 @@ export function FullCostPlanningDialog({
                             {message}
                           </p>
                         ))}
-                      </details>
+                      </DisclosureRow>
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
@@ -384,7 +393,7 @@ export function FullCostPlanningDialog({
                             running ||
                             result.status !== 'feasible' ||
                             !candidate.checks.adoptable ||
-                            w.project.alignments.length >= 20
+                            roadLimitReached(w.project)
                           }
                           onClick={() => adopt(result.id)}
                         >
@@ -395,12 +404,13 @@ export function FullCostPlanningDialog({
                   )
                 })}
                 {review.run.network.excludedRoads.length > 0 && (
-                  <details open className="rounded border p-3 text-xs">
-                    <summary>
-                      Roads unavailable for connected access ({review.run.network.excludedRoads.length})
-                    </summary>
+                  <DisclosureCard
+                    title={`Roads unavailable for connected access (${review.run.network.excludedRoads.length})`}
+                    summary={review.run.network.excludedRoads.map((road) => road.name).join(', ')}
+                    defaultOpen
+                  >
                     {review.run.network.excludedRoads.map((road) => (
-                      <div key={road.roadId} className="mt-2">
+                      <div key={road.roadId} className="space-y-1">
                         <p className="font-medium">{road.name}</p>
                         <p>{road.reasons.join(' ')}</p>
                         <Button variant="outline" size="sm" onClick={() => reviewRoads(road.roadId)}>
@@ -408,15 +418,18 @@ export function FullCostPlanningDialog({
                         </Button>
                       </div>
                     ))}
-                  </details>
+                  </DisclosureCard>
                 )}
                 {review.run.generationWarnings.length > 0 && (
-                  <details className="text-xs">
-                    <summary>Candidate generation limits</summary>
+                  <DisclosureRow
+                    title="Candidate generation limits"
+                    summary={`${count(review.run.generationWarnings.length, 'limit')} reached`}
+                    contentClassName="text-xs"
+                  >
                     {review.run.generationWarnings.map((warning, index) => (
                       <p key={index}>{warning}</p>
                     ))}
-                  </details>
+                  </DisclosureRow>
                 )}
               </>
             )}

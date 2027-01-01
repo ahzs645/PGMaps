@@ -84,7 +84,9 @@ export function fitHorizontalRadii(
   const report: RadiusFitReport[] = []
   const next = points.map((p, i) => {
     if (!touched[i]) return p
-    const radius = Math.floor(radiusFor(i, trims[i]) * 10) / 10
+    // The search for the radius stops a hair under it; without the nudge a 35 m request came back as
+    // 34.9 m on most deflections, below a 35 m minimum, and every such curve was flagged.
+    const radius = Math.floor(radiusFor(i, trims[i]) * 10 + 1e-6) / 10
     report.push({
       index: i,
       deflectionDegrees: theta[i] / RAD,
@@ -96,4 +98,37 @@ export function fitHorizontalRadii(
     return { ...p, radiusM: Math.max(0, radius) }
   })
   return { points: next, report }
+}
+
+/** Below this a point changes the road's direction by nothing a plan could show. */
+const STRAIGHT_DEFLECTION_DEGREES = 0.5
+
+/** Middle points that do not turn the road: leftovers of editing, safe to remove. */
+/**
+ * Said after a plan edit on a road with a designed profile. PVIs are stored by station, so moving,
+ * adding or removing a point leaves the grade line where it was and puts different ground under
+ * it. Null when the road follows the ground.
+ */
+export function profileKeptNotice(pviCount: number, edit = 'Point moved'): string | null {
+  return pviCount > 0
+    ? `${edit}. The profile's ${pviCount} PVI${pviCount === 1 ? ' keeps its station' : 's keep their stations'}, so the grade line now runs over different ground: check the profile and the cut and fill.`
+    : null
+}
+
+export function straightPointIds(points: readonly RoadPoint[]) {
+  const ids: string[] = []
+  // Each test uses the last point kept, so a run of near-straight points cannot add up to a real turn.
+  let previous = points[0]
+  for (let i = 1; i < points.length - 1; i++) {
+    const point = points[i],
+      next = points[i + 1]
+    const scale = Math.cos((point.coordinate[1] * Math.PI) / 180)
+    const bearing = (a: RoadPoint, b: RoadPoint) =>
+      Math.atan2((b.coordinate[0] - a.coordinate[0]) * scale, b.coordinate[1] - a.coordinate[1])
+    const turn = Math.abs(bearing(previous, point) - bearing(point, next)) % (2 * Math.PI)
+    const deflection = (Math.min(turn, 2 * Math.PI - turn) * 180) / Math.PI
+    if (deflection < STRAIGHT_DEFLECTION_DEGREES) ids.push(point.id)
+    else previous = point
+  }
+  return ids
 }

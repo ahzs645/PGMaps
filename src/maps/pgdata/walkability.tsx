@@ -1,5 +1,8 @@
+import type { WalkabilitySurfaceTuning } from '../scorebuilder/lib/walkabilitySurface'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Calculator, Footprints } from 'lucide-react'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import { defineTableSource } from '@/components/map/useMapTable'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import {
@@ -13,6 +16,7 @@ import {
 } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
 import { WalkabilityBuilderControls } from '@/features/walkability/WalkabilityBuilderControls'
+import { featureCenter, featuresBounds } from '@/lib/featureBounds'
 import { formatNumber } from '@/lib/format'
 import { formatDate, formatNullableNumber, useJsonManifest } from './shared'
 import { resolveWalkabilityMiBands, toWalkabilityMiLegendBands } from './walkabilityMiBands'
@@ -20,6 +24,8 @@ import {
   HEATMAP_DEFAULT_FACTOR_WEIGHTS,
   HEATMAP_REPORT_FIDELITY_OPTIONS,
   factorWeightKey,
+  WALKABILITY_SCORE_FIELDS,
+  WALKABILITY_SCORE_COLORS,
   normalizeHeatmapOptions,
   optionsForHeatmapVariant,
   variantKeyForHeatmapOptions,
@@ -178,13 +184,23 @@ const WALKABILITY_DEFAULT_HEATMAP_VARIANT = 'report_fidelity'
 
 type WalkabilityDisplayMode = 'heatmap' | 'community'
 
-const WALKABILITY_SCORE_FIELD_BY_VARIANT: Record<string, keyof WalkabilityProperties> = {
-  balanced: 'balancedScore',
-  infrastructure: 'infrastructureScore',
-  access: 'accessScore',
-  safetyAdjusted: 'safetyAdjustedScore',
-  supplementedLocal: 'supplementedLocalScore',
-}
+const WALKABILITY_SCORE_FIELD_BY_VARIANT: Record<string, keyof WalkabilityProperties> = WALKABILITY_SCORE_FIELDS
+
+/** Everything but the score, whose field follows the selected variant. */
+const WALKABILITY_COMMUNITY_COLUMNS = [
+  numberColumn<WalkabilityFeature>('areaSqKm', 'Area (km²)', (feature) => feature.properties.areaSqKm),
+  numberColumn<WalkabilityFeature>('sidewalkKm', 'Sidewalk km', (feature) => feature.properties.sidewalkKm),
+  numberColumn<WalkabilityFeature>('walkwayKm', 'Walkway km', (feature) => feature.properties.walkwayKm),
+  numberColumn<WalkabilityFeature>('intersections', 'Intersections', (feature) => feature.properties.intersectionCount),
+  numberColumn<WalkabilityFeature>('transitStops', 'Transit stops', (feature) => feature.properties.transitStopCount),
+  numberColumn<WalkabilityFeature>('parkAmenities', 'Park amenities', (feature) => feature.properties.parkAmenityCount),
+  numberColumn<WalkabilityFeature>(
+    'pedestrianCrashes',
+    'Pedestrian crashes',
+    (feature) => feature.properties.pedestrianCrashCount,
+  ),
+  numberColumn<WalkabilityFeature>('crossings', 'Crossings', (feature) => feature.properties.crossingCount),
+]
 
 const WalkabilityDeckHeatmapLayer = lazy(() =>
   import('./WalkabilityDeckHeatmapLayer').then((module) => ({ default: module.WalkabilityDeckHeatmapLayer })),
@@ -195,6 +211,7 @@ export function useWalkabilityData(
   initialVariantId: string,
   initialDisplayMode: string | null,
   initialHeatmapVariantId: string | null,
+  initialModel?: WalkabilitySurfaceTuning,
 ) {
   const [selectedVariantId, setSelectedVariantIdState] = useState<string>(
     initialVariantId || WALKABILITY_DEFAULT_VARIANT,
@@ -207,9 +224,11 @@ export function useWalkabilityData(
   )
   // null means "no user override yet"; the effective options derive from the
   // initial heat map variant once the grid manifest arrives.
-  const [heatmapOptionOverride, setHeatmapOptionOverride] = useState<HeatmapOptionState | null>(null)
+  const [heatmapOptionOverride, setHeatmapOptionOverride] = useState<HeatmapOptionState | null>(
+    initialModel?.options ?? null,
+  )
   const [heatmapFactorWeights, setHeatmapFactorWeights] = useState<HeatmapFactorWeightState>(() => ({
-    ...HEATMAP_DEFAULT_FACTOR_WEIGHTS,
+    ...(initialModel?.factorWeights ?? HEATMAP_DEFAULT_FACTOR_WEIGHTS),
   }))
   const [liveHeatmap, setLiveHeatmap] = useState<WalkabilityLiveHeatmapState>({
     status: 'idle',
@@ -334,11 +353,11 @@ export function useWalkabilityData(
         ['linear'],
         ['to-number', ['get', selectedScoreField]],
         low,
-        '#f97316',
+        WALKABILITY_SCORE_COLORS[0],
         mid,
-        '#facc15',
+        WALKABILITY_SCORE_COLORS[1],
         high,
-        '#22c55e',
+        WALKABILITY_SCORE_COLORS[2],
       ],
     ]
   }, [selectedScoreField, maxScore, minScore])
@@ -451,6 +470,46 @@ export function useWalkabilityData(
     return liveHeatmap
   }, [active, displayMode, gridHeatmap.data, heatmapOptionKey, liveHeatmap])
 
+  const scoreLabel = selectedVariant?.label ?? 'Score'
+  const tableSources = useMemo(
+    () =>
+      displayMode === 'community'
+        ? [
+            defineTableSource<WalkabilityFeature>({
+              id: 'walkability-communities',
+              label: 'Communities',
+              color: '#16a34a',
+              shape: 'fill',
+              rows: features,
+              columns: [
+                textColumn<WalkabilityFeature>(
+                  'community',
+                  'Community',
+                  (feature) => feature.properties.communityName,
+                  {
+                    width: 220,
+                  },
+                ),
+                numberColumn<WalkabilityFeature>('score', scoreLabel, (feature) =>
+                  Number(feature.properties[selectedScoreField]),
+                ),
+                ...WALKABILITY_COMMUNITY_COLUMNS,
+              ],
+              getRowId: (feature) => String(feature.properties.communityId),
+              getRowCenter: featureCenter,
+              getRowBounds: (feature) => featuresBounds([feature]),
+              flyZoom: 12,
+              status: data.error ? 'error' : data.data ? 'ready' : 'loading',
+            }),
+          ]
+        : [],
+    [data.data, data.error, displayMode, features, scoreLabel, selectedScoreField],
+  )
+  const selectTableRow = useCallback(
+    (feature: WalkabilityFeature) => setSelectedCommunityId(String(feature.properties.communityId)),
+    [],
+  )
+
   return {
     manifest,
     heatmapManifest,
@@ -480,6 +539,9 @@ export function useWalkabilityData(
     selectedCommunity,
     selectedCommunityId,
     setSelectedCommunityId,
+    tableSources,
+    selectedTableRowId: selectedCommunityId,
+    selectTableRow,
     minScore,
     maxScore,
     fillColor,
@@ -757,21 +819,21 @@ function WalkabilityHeatmapLayer({ walkability }: { walkability: WalkabilityStat
   )
 }
 
+/** The bands are the layer's own; a community map is keyed by the score it shows. */
+export function walkabilityLegendGroups(walkability: WalkabilityState) {
+  return walkability.displayMode === 'heatmap' ? [] : [walkability.selectedVariant?.label ?? 'Walkability score']
+}
+
 export function WalkabilityLegend({ walkability }: { walkability: WalkabilityState }) {
   if (walkability.displayMode === 'heatmap') {
     // Resolved from the grid the heatmap already loaded, so a regenerated grid
     // brings its own band colours and ranges with it.
     const bands = toWalkabilityMiLegendBands(resolveWalkabilityMiBands(walkability.gridHeatmap.data))
-    return (
-      <div className="w-full space-y-2 text-xs text-muted-foreground md:w-64">
-        <MapSteppedLegend bands={bands} />
-      </div>
-    )
+    return <MapSteppedLegend bands={bands} />
   }
 
   return (
-    <div className="w-56 space-y-2 text-xs text-muted-foreground">
-      <div className="font-medium text-foreground">{walkability.selectedVariant?.label ?? 'Walkability score'}</div>
+    <div className="space-y-2 text-xs text-muted-foreground">
       <MapGradientLegendItem
         colors={['#f97316', '#fde047', '#22c55e']}
         minLabel={formatNullableNumber(walkability.minScore)}

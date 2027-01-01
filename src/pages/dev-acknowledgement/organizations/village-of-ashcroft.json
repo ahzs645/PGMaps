@@ -1,0 +1,21 @@
+{
+  "id": "village-of-ashcroft",
+  "name": "Village of Ashcroft",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://ashcroftbc.ca/wp-content/uploads/2026/09/2026-09-08-Regular-Meeting-Agenda-Pkg.pdf",
+  "sourceDate": "2026-09",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of September 8, 2026.",
+  "statement": "Mayor and Council wish to acknowledge that the meeting today is held within the traditional territory of the Nlaka’pamux people.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nlaka’pamux people"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.7214,
+      "longitude": -121.28362,
+      "acknowledges": ["Nlaka’pamux people"]
+    }
+  ]
+}

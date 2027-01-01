@@ -4,6 +4,8 @@
     "useDefineForClassFields": true,
     "lib": [
       "ES2020",
+      "ES2022.Object",
+      "ES2023.Array",
       "DOM",
       "DOM.Iterable"
     ],
@@ -26,11 +28,24 @@
       ],
       "@pgmaps/geo-toolkit/*": [
         "./packages/geo-toolkit/src/*"
+      ],
+      "@pgmaps/poster-studio/*": [
+        "./packages/geo-toolkit/examples/toolkit-consumer/src/poster/*"
+      ],
+      "@firstform/spinnerwheel": [
+        "./vendor/spinnerwheel/packages/spinner-wheel/src/index.ts"
+      ],
+      "@hart-ski-hill": [
+        "./vendor/hart-ski-hill/src/index.ts"
+      ],
+      "@hart-ski-hill/ride": [
+        "./vendor/hart-ski-hill/src/game/rideView.ts"
       ]
     }
   },
   "include": [
-    "src"
+    "src",
+    "packages/geo-toolkit/src/map/layers/earcut.d.ts"
   ],
   "references": [
     {

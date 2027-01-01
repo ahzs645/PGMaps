@@ -1,8 +1,13 @@
 /** Browser adapters; no requests or uploads. Original assets stay on the user's device. */
 import { createId } from './scene'
-import { MAX_RASTER_CELLS, parseRasters, rasterProjection } from './localRaster'
+import { showablePhoto } from '@/lib/heic/heicDecodeClient'
+import { MAX_RASTER_CELLS, parseRasters, rasterProjection } from '@/lib/forestry/terrain/localRaster'
 import type { LocalRaster } from './types'
 import type { FieldRecord } from './assessmentTools'
+import { takenAtUtc as photoTakenAtFromTags } from './photoFlight'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
+import { sha256Hex } from '@/lib/sha256'
+import { toBase64 } from '@/lib/bytes'
 
 export async function importFieldImage(
   file: File,
@@ -17,20 +22,9 @@ export async function importFieldImage(
   } catch {
     /* Missing EXIF remains unknown; fields can be recorded by the reviewer. */
   }
-  const bitmap = await createImageBitmap(file),
-    factor = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height)),
-    canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * factor)
-  canvas.height = Math.round(bitmap.height * factor)
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    bitmap.close()
-    throw new Error('Image decoding is unavailable.')
-  }
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
+  // A HEIC photo is decoded here where the browser cannot show it; its tags came from the file itself, above.
+  const shown = await showablePhoto(file)
+  const { dataUrl, width, height } = await fieldImageFromBlob(shown.blob)
   const num = (key: string) =>
     typeof meta[key] === 'number' && Number.isFinite(meta[key]) ? (meta[key] as number) : null
   const date =
@@ -38,14 +32,16 @@ export async function importFieldImage(
       ? `${meta.DateTimeOriginal.getFullYear()}-${String(meta.DateTimeOriginal.getMonth() + 1).padStart(2, '0')}-${String(meta.DateTimeOriginal.getDate()).padStart(2, '0')}`
       : ''
   const focal35 = num('FocalLengthIn35mmFormat') ?? num('FocalLengthIn35mmFilm')
+  // The GPS fix's time, else the zoned or bare camera clock, as the own-photo window reads it.
+  const takenAtUtc = kind === 'photo' ? (photoTakenAtFromTags(meta)?.iso ?? null) : null
   return {
     id: createId('field'),
     name: file.name.slice(0, 200),
     viewId,
     kind,
-    image: canvas.toDataURL('image/jpeg', 0.82),
-    width: canvas.width,
-    height: canvas.height,
+    image: dataUrl,
+    width,
+    height,
     captured: date,
     notes: '',
     lng: num('longitude'),
@@ -62,16 +58,57 @@ export async function importFieldImage(
     roll: 0,
     hfov:
       focal35 && focal35 > 0
-        ? (2 *
-            Math.atan((Math.hypot(36, 24) * canvas.width) / Math.hypot(canvas.width, canvas.height) / (2 * focal35)) *
-            180) /
-          Math.PI
+        ? (2 * Math.atan((Math.hypot(36, 24) * width) / Math.hypot(width, height) / (2 * focal35)) * 180) / Math.PI
         : null,
     focalMm: num('FocalLength'),
     focal35Mm: focal35,
     originalName: file.name,
     alignmentChecked: false,
     annotations: [],
+    ...(takenAtUtc ? { takenAtUtc } : {}),
+  }
+}
+
+/** The longest side of a field record's image, pixels: the record shows the photo; its original keeps the detail. */
+const FIELD_IMAGE_MAX_PX = 1600
+/** The longest side of a photo's thumbnail in a strip: a strip of full-size photos decodes every one of them whole. */
+const FIELD_THUMB_MAX_PX = 320
+
+/** A canvas as a JPEG data URL, encoded off the page's thread (`toDataURL` holds it for the whole encode). */
+async function jpegDataUrl(canvas: HTMLCanvasElement, quality: number): Promise<string> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
+  if (!blob) throw new Error('This browser could not write the photo as JPEG.')
+  return `data:image/jpeg;base64,${toBase64(await blob.arrayBuffer())}`
+}
+
+/**
+ * A photo the browser can show (a JPEG or PNG, or a HEIC already decoded by `showablePhoto`) re-encoded as a field
+ * record's image: a JPEG at most `FIELD_IMAGE_MAX_PX` on its longer side, on white. `thumb` is the same picture at
+ * most `FIELD_THUMB_MAX_PX` on its longer side, for a strip of photos; both come from the one decode.
+ */
+export async function fieldImageFromBlob(
+  blob: Blob,
+): Promise<{ dataUrl: string; width: number; height: number; thumb: string }> {
+  const bitmap = await createImageBitmap(blob)
+  try {
+    const drawn = (maxPx: number) => {
+      const factor = Math.min(1, maxPx / Math.max(bitmap.width, bitmap.height)),
+        canvas = document.createElement('canvas')
+      canvas.width = Math.round(bitmap.width * factor)
+      canvas.height = Math.round(bitmap.height * factor)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Image decoding is unavailable.')
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      return canvas
+    }
+    const full = drawn(FIELD_IMAGE_MAX_PX)
+    const { width, height } = full
+    const [dataUrl, thumb] = await Promise.all([jpegDataUrl(full, 0.82), jpegDataUrl(drawn(FIELD_THUMB_MAX_PX), 0.8)])
+    return { dataUrl, width, height, thumb }
+  } finally {
+    bitmap.close()
   }
 }
 
@@ -85,7 +122,7 @@ export async function importLocalRaster(
     throw new Error('Record the terrain vertical datum, or confirm canopy heights are metres above ground.')
   if (file.size > 64_000_000) throw new Error('Crop the raster to the assessment area; the file limit is 64 MB.')
   const data = await file.arrayBuffer(),
-    { fromArrayBuffer } = await import('geotiff'),
+    { fromArrayBuffer } = await openGeoTiffModule(),
     tiff = await fromArrayBuffer(data),
     image = await tiff.getImage()
   const width = image.getWidth(),
@@ -108,8 +145,7 @@ export async function importLocalRaster(
   const rasters = await image.readRasters({ samples: [0], interleave: true }),
     noData = image.getGDALNoData()
   const values = Array.from(rasters as ArrayLike<number>, (v) => (!Number.isFinite(v) || v === noData ? null : v))
-  const digest = await crypto.subtle.digest('SHA-256', data),
-    sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+  const sha256 = await sha256Hex(data)
   const raster: LocalRaster = {
     id: createId('raster'),
     name: file.name.slice(0, 200),

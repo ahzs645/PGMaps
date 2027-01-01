@@ -183,6 +183,15 @@ export function readPointCloudHeader(data: Uint8Array | ArrayBuffer, { headerOnl
   return header
 }
 
+/** Use the same components for LAS headers, COPC manifests and the streaming renderer. */
+export function lasWktCrs(wkt: string) {
+  const text = wkt.replace(/\0+$/, '')
+  return {
+    epsg: wktEpsg(text, ['PROJCS', 'PROJCRS', 'PROJECTEDCRS']),
+    verticalEpsg: wktEpsg(text, ['VERT_CS', 'VERTCRS', 'VERTICALCRS']),
+  }
+}
+
 /** Horizontal and vertical EPSG codes from GeoKeyDirectory (34735) records, then OGC WKT (2112) records. */
 export function recordsCrs(records: Vlr[]): { epsg: number | null; verticalEpsg: number | null } {
   const crs: { epsg: number | null; verticalEpsg: number | null } = { epsg: null, verticalEpsg: null }
@@ -202,9 +211,10 @@ export function recordsCrs(records: Vlr[]): { epsg: number | null; verticalEpsg:
   }
   for (const v of records) {
     if (v.user !== 'LASF_Projection' || v.record !== 2112) continue
-    const wkt = decoder.decode(v.data).replace(/\0+$/, '')
-    crs.epsg ??= wktEpsg(wkt, ['PROJCS', 'PROJCRS', 'PROJECTEDCRS'])
-    crs.verticalEpsg ??= wktEpsg(wkt, ['VERT_CS', 'VERTCRS', 'VERTICALCRS'])
+    if (crs.epsg !== null && crs.verticalEpsg !== null) break
+    const parsed = lasWktCrs(decoder.decode(v.data))
+    crs.epsg ??= parsed.epsg
+    crs.verticalEpsg ??= parsed.verticalEpsg
   }
   return crs
 }

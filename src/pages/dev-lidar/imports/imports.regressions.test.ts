@@ -2,6 +2,8 @@ import proj4 from 'proj4'
 import { describe, expect, it, vi } from 'vitest'
 import { projectionDefinition } from '@/lib/geo/projectedCrs'
 import { rasterGeoTiff } from '@/features/lidar-restoration/outputs'
+import { formatFor } from '@/lib/geotiff/tiffFormats'
+import { writeGeoTiff } from '@/lib/geotiff/writeGeoTiff'
 import type { RestorationResult } from '@/features/lidar-restoration/model'
 import { restorationLas } from '../../../../tests/fixtures/restoration'
 import { checkSession, decode64, exportProject, fileLayer, restoreProject, unpack } from './files'
@@ -162,6 +164,58 @@ describe('LAS/LAZ header inspection', () => {
 })
 
 describe('project save and restore', () => {
+  it.each(['deflate-predictor', 'lerc-deflate'] as const)(
+    'preserves ground class codes through %s and project restore',
+    async (id) => {
+      // The display name alone must never cause a class layer to be treated as elevation.
+      const result = {
+        epsg: 3157,
+        verticalEpsg: 6647,
+        rasters: {
+          confidence: {
+            width: 2,
+            height: 2,
+            cellM: 1,
+            west: 512000,
+            north: 5971002,
+            values: Uint8Array.of(1, 2, 3, 0),
+          },
+        },
+      } as unknown as RestorationResult
+      const layer = await fileLayer(tif(rasterGeoTiff(result, 'confidence', formatFor('values', id)), 'ground.tif'))
+      expect(layer).toMatchObject({ lidarProduct: 'confidence', valid: 3, noData: 0 })
+      const text = exportProject({ layers: [layer], point: null, missingPoints: [] })
+      const back = await restoreProject(new File([text], 'ground.pgmaps.json'))
+      const raster = back.layers[0] as RasterLayer
+      expect(raster.lidarProduct).toBe('confidence')
+      expect([...raster.values]).toEqual([1, 2, 3, 0])
+    },
+  )
+  it('requires valid category codes and compatible metric ground before suggesting a terrain handoff', async () => {
+    const decode = (description: string, unit: string, cells: number, value = 5) =>
+      rasterData(
+        writeGeoTiff(
+          {
+            description,
+            unit,
+            width: cells,
+            height: cells,
+            cellX: 1,
+            cellY: 1,
+            west: 512000,
+            north: 5971002,
+            epsg: 3157,
+            values: new Float32Array(cells ** 2).fill(value),
+          },
+          { codec: 'deflate' },
+        ).buffer as ArrayBuffer,
+      )
+    expect((await decode('BEM', 'm', 5)).lidarProduct).toBe('terrain')
+    expect((await decode('BEM', 'ft', 5)).lidarProduct).toBeUndefined()
+    expect((await decode('BEM', 'm', 4)).lidarProduct).toBeUndefined()
+    expect((await decode('Terrain confidence. Ground classes', 'class', 5, 1.5)).lidarProduct).toBeUndefined()
+    expect((await decode('Terrain confidence. Ground classes', 'class', 5, 4)).lidarProduct).toBeUndefined()
+  })
   it('decodes large base64 payloads quickly and exactly', () => {
     const size = 45 * 1024 ** 2,
       source = new Uint8Array(size)

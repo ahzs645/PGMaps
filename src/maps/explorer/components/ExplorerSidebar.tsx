@@ -1,5 +1,9 @@
-import { useMemo, useRef } from 'react'
-import { Download, FileOutput } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import { Button } from '@/components/ui/button'
+import { Download, FileOutput, NotebookPen } from 'lucide-react'
+import type { PublicationSource } from '@/features/publication/model'
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
+import { ReportDates } from '@/components/map/ReportDates'
 import { AppSelect } from '@/components/ui/select'
 import {
   FilterChipGroup,
@@ -11,6 +15,7 @@ import {
   ToggleChip,
 } from '@/components/ui/map-panels'
 import { ListState, ResultRow } from '@/components/ui/result-list'
+import { SIDEBAR_SCROLL_SELECTOR } from '@/components/ui/sidebar-scroll-fallback'
 import { StatGroup } from '@/components/ui/stat-group'
 import { StickyListToolbar, useRevealBelowSticky } from '@/components/ui/sticky-list-toolbar'
 import { SelectAllActions, TextButton } from '@/components/ui/text-button'
@@ -30,6 +35,7 @@ import type {
 import { ExplorerItemDetails, formatRelevance, formatRelevanceBreakdown } from './ExplorerItemDetails'
 
 interface ExplorerSidebarProps {
+  openField: () => void
   className?: string
   loading: boolean
   errors: string[]
@@ -53,12 +59,13 @@ interface ExplorerSidebarProps {
   dateRange: { from: string; to: string }
   onDateRangeChange: (range: { from: string; to: string }) => void
   onExport: (format: 'csv' | 'geojson') => void
-  onPublication?: () => void
+  publicationSources: PublicationSource[]
   showHeatmap: boolean
   onToggleHeatmap: () => void
 }
 
 export function ExplorerSidebar({
+  openField,
   className,
   loading,
   errors,
@@ -82,13 +89,31 @@ export function ExplorerSidebar({
   dateRange,
   onDateRangeChange,
   onExport,
-  onPublication,
+  publicationSources,
   showHeatmap,
   onToggleHeatmap,
 }: ExplorerSidebarProps) {
+  // Switching to Field notes unmounts the dataset sidebar and its WebMCP tools together.
+  const publication = usePublicationMaps(publicationSources)
   const datasetSet = useMemo(() => new Set(activeDatasetIds), [activeDatasetIds])
   const toolbarRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const selectedCardRef = useRef<HTMLDivElement>(null)
+
+  // Opening search from the map can leave the field at the bottom edge of the sheet.
+  // Bring the whole toolbar and its results into the sidebar without scrolling the map.
+  function revealSearch() {
+    const toolbar = toolbarRef.current
+    if (document.activeElement !== searchRef.current) return
+    const pane = toolbar?.closest<HTMLElement>(SIDEBAR_SCROLL_SELECTOR)
+    if (!toolbar || !pane) return
+    const row = toolbar.getBoundingClientRect()
+    const viewport = pane.getBoundingClientRect()
+    if (row.bottom > viewport.bottom) pane.scrollTop += row.top - viewport.top
+  }
+
+  // Results can arrive after focus and move the field as the list mounts.
+  useLayoutEffect(revealSearch, [loading, items.length])
 
   const geometryCounts = useMemo(
     () => ({
@@ -103,8 +128,8 @@ export function ExplorerSidebar({
   // if the list was scrolled. Bring it in under the toolbar.
   useRevealBelowSticky(toolbarRef, selectedCardRef, selectedItem?.id)
 
-  const exportButtonClass =
-    'inline-flex items-center justify-center rounded border border-input text-muted-foreground transition-colors hover:text-foreground touch:min-h-10 touch:min-w-10'
+  // A dataset that failed beside others that loaded must not hide their rows.
+  const listError = !loading && items.length === 0 && errors.length > 0 ? errors.join(' ') : null
 
   return (
     <MapSidebarShell
@@ -118,6 +143,12 @@ export function ExplorerSidebar({
         </ToggleChip>
       }
     >
+      <div className="px-3 py-2">
+        <Button size="sm" variant="outline" className="w-full" onClick={openField}>
+          <NotebookPen />
+          Field notes
+        </Button>
+      </div>
       {/* Geometry filters */}
       <SidebarSection title="Geometry Types">
         <FilterChipGroup
@@ -145,14 +176,21 @@ export function ExplorerSidebar({
       {/* Datasets */}
       <SidebarSection
         title="Datasets"
+        subtitle={`${datasetSet.size} of ${datasetStats.length} active`}
         actions={<SelectAllActions onAll={onSelectAllDatasets} onNone={onClearDatasets} />}
       >
-        <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
+        {/* Fit five complete rows (3rem plus borders) and four gaps. */}
+        <div
+          role="group"
+          aria-label="Dataset filters"
+          className="max-h-[calc(16rem+10px)] snap-y space-y-1 overflow-y-auto pr-1"
+        >
           {datasetStats.map((stat) => {
             const active = datasetSet.has(stat.dataset.id)
             return (
               <ToggleRow
                 key={stat.dataset.id}
+                className="snap-start"
                 active={active}
                 tone="cyan"
                 onClick={() => onToggleDataset(stat.dataset.id)}
@@ -174,32 +212,8 @@ export function ExplorerSidebar({
         </div>
       </SidebarSection>
 
-      {/* Temporal, spatial, export */}
       <SidebarSection className="space-y-2">
-        {/* Temporal filter */}
-        <div className="flex items-center gap-2 text-xs">
-          <label className="text-muted-foreground whitespace-nowrap">Date range:</label>
-          <input
-            type="date"
-            value={dateRange.from}
-            onChange={(e) => onDateRangeChange({ ...dateRange, from: e.target.value })}
-            aria-label="From date"
-            className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-cyan-500 touch:h-10"
-          />
-          <span className="text-muted-foreground">to</span>
-          <input
-            type="date"
-            value={dateRange.to}
-            onChange={(e) => onDateRangeChange({ ...dateRange, to: e.target.value })}
-            aria-label="To date"
-            className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-cyan-500 touch:h-10"
-          />
-          {(dateRange.from || dateRange.to) && (
-            <TextButton tone="muted" onClick={() => onDateRangeChange({ from: '', to: '' })}>
-              Clear
-            </TextButton>
-          )}
-        </div>
+        <ReportDates dateRange={dateRange} onDateRangeChange={onDateRangeChange} />
 
         {/* Spatial filter indicator */}
         {spatialFilter && (
@@ -211,42 +225,7 @@ export function ExplorerSidebar({
           </div>
         )}
 
-        {/* Export + relevance info */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="line-clamp-2 min-w-0 text-xs text-muted-foreground" title={RELEVANCE_DESCRIPTION}>
-            {RELEVANCE_DESCRIPTION}
-          </div>
-          <div className="flex shrink-0 gap-1">
-            <button
-              type="button"
-              title="Publication map"
-              aria-label="Publication map"
-              className={cn(exportButtonClass, 'p-1.5 disabled:opacity-50')}
-              disabled={!onPublication}
-              onClick={onPublication}
-            >
-              <FileOutput className="size-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onExport('csv')}
-              title="Export CSV"
-              aria-label="Export CSV"
-              className={cn(exportButtonClass, 'p-1.5')}
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onExport('geojson')}
-              title="Export GeoJSON"
-              aria-label="Export GeoJSON"
-              className={cn(exportButtonClass, 'px-1.5 py-1 text-xs font-medium')}
-            >
-              .geo
-            </button>
-          </div>
-        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">{RELEVANCE_DESCRIPTION}</p>
       </SidebarSection>
 
       {/* Search and sort stay reachable while the list scrolls. */}
@@ -254,7 +233,9 @@ export function ExplorerSidebar({
         ref={toolbarRef}
         search={
           <SearchInput
+            ref={searchRef}
             value={searchQuery}
+            onFocus={revealSearch}
             onChange={(event) => onSearchQueryChange(event.target.value)}
             onClear={() => onSearchQueryChange('')}
             icon
@@ -262,6 +243,48 @@ export function ExplorerSidebar({
             aria-label="Search explorer items"
             className="focus:ring-cyan-500"
           />
+        }
+        controls={
+          <div className="flex flex-wrap gap-1">
+            <Button
+              type="button"
+              size="field"
+              touchSize="default"
+              variant="outline"
+              className="gap-1 px-1.5 [&_svg]:size-3.5"
+              title="Publication map"
+              aria-label="Publication map"
+              disabled={!publicationSources.length}
+              onClick={() =>
+                publication.open(
+                  selectedItem?.datasetId ??
+                    (showHeatmap ? publicationSources.find((s) => s.geometry === 'point')?.id : undefined),
+                )
+              }
+            >
+              <FileOutput />
+              Map
+            </Button>
+            {(['csv', 'geojson'] as const).map((format) => {
+              const label = format === 'csv' ? 'CSV' : 'GeoJSON'
+              return (
+                <Button
+                  key={format}
+                  type="button"
+                  size="field"
+                  touchSize="default"
+                  variant="outline"
+                  className="gap-1 px-1.5 [&_svg]:size-3.5"
+                  onClick={() => onExport(format)}
+                  aria-label={`Export ${label}`}
+                  title={`Export ${label}`}
+                >
+                  <Download />
+                  {label}
+                </Button>
+              )
+            })}
+          </div>
         }
         sort={
           <AppSelect
@@ -271,7 +294,7 @@ export function ExplorerSidebar({
               { value: 'relevance', label: 'Relevance' },
               { value: 'name', label: 'Name' },
             ]}
-            className="w-32"
+            className="w-28"
             triggerAriaLabel="Sort explorer items"
             triggerClassName="h-8 rounded text-xs focus:ring-2 focus:ring-cyan-500 touch:h-10"
           />
@@ -301,8 +324,8 @@ export function ExplorerSidebar({
         </div>
       )}
 
-      {errors.length > 0 && (
-        <InlineAlert tone="warning" className="m-3">
+      {errors.length > 0 && !listError && (
+        <InlineAlert tone="error" className="m-3">
           {errors.map((error, index) => (
             <div key={`${error}-${index}`}>{error}</div>
           ))}
@@ -313,6 +336,8 @@ export function ExplorerSidebar({
       <ListState
         loading={loading}
         loadingLabel="Loading explorer datasets..."
+        error={listError}
+        errorTitle="Could not load explorer datasets"
         empty={items.length === 0}
         emptyLabel="No items match these filters."
         onReset={searchQuery ? () => onSearchQueryChange('') : undefined}
@@ -338,6 +363,7 @@ export function ExplorerSidebar({
           )}
         </VirtualResultList>
       </ListState>
+      {publication.dialog}
     </MapSidebarShell>
   )
 }

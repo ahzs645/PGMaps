@@ -1,0 +1,62 @@
+[
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/non_psp/publish_province/faib_header.csv",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/np_faib_header.csv",
+    "bytes": 1809317,
+    "sha256": "b62239113af2f5ec3e55f9391b5a391273aa17e34ecd08eef802a0ab3f6bd3f8"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/non_psp/publish_province/faib_sample_byvisit.csv",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/np_faib_sample_byvisit.csv",
+    "bytes": 1721364,
+    "sha256": "474760d5c9e5525729fa76c6f9959cd628b808a8147ade0ba6077d5d62be20a0"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/non_psp/publish_province/faib_compiled_smries.csv",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/np_faib_compiled_smries.csv",
+    "bytes": 8731464,
+    "sha256": "09c34552c095454880b63ff5249bd2d72e5ba0fd809dff154ccb38e701fb5cb8"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/non_psp/publish_province/faib_plot_header.csv",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/np_faib_plot_header.csv",
+    "bytes": 2607191,
+    "sha256": "40746f0b8b6ffe75e0c98d4cca9911f6b243ef6bee9a31a5c4dfcd76481ff3f1"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/psp/faib_header.csv",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/psp_faib_header.csv",
+    "bytes": 1406012,
+    "sha256": "f029e21c149079036683ad65acf03b74975952d945926d1d3d607047079ea8b2"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/psp/faib_sample_byvisit.csv",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/psp_faib_sample_byvisit.csv",
+    "bytes": 3186768,
+    "sha256": "9b6db29182c4509d526ef16c06fb03f6cd9959ccf0125099af055e7e52fece60"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/psp/faib_compiled_smries.csv",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/psp_faib_compiled_smries.csv",
+    "bytes": 23756202,
+    "sha256": "e7b459599011ecf0701e857b7fa428c4b7cae2b28ceafa9b35a5e9c18925d497"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/psp/faib_plot_header.csv",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/psp_faib_plot_header.csv",
+    "bytes": 2815639,
+    "sha256": "dcb206e5c70acc449a2371b1799ee915474b72cb9b200659e4905826b45514ae"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/non_psp/non_PSP_data_dictionary_2026Apr20.xlsx",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/non_PSP_data_dictionary_2026Apr20.xlsx",
+    "bytes": 39116,
+    "sha256": "1028e232395554a8ac0f5a3498a6c360e061c3de44b2dda023c517137ab84016"
+  },
+  {
+    "url": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/psp/PSP_data_dictionary_2026Apr20.xlsx",
+    "path": "/workspace/scratch/1179f0739744/work/volume-validation/plots/PSP_data_dictionary_2026Apr20.xlsx",
+    "bytes": 33118,
+    "sha256": "beda1c2a523a6495de92aad97b1b1a8f548548599c15d87fe0df07d4696ee6a1"
+  }
+]

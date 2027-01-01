@@ -1,0 +1,21 @@
+{
+  "id": "village-of-daajing-giids",
+  "name": "Village of Daajing Giids",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://daajinggiids.civicweb.net/document/49124",
+  "sourceDate": "2026-12-14",
+  "retrieved": "2026-12-23",
+  "note": "Haida Territorial Acknowledgement, item 2 of the regular council agenda for December 14, 2026.",
+  "statement": "The Village of Daajing Giids acknowledges and respects the Haida Nation on whose unceded territory Council gathers and the Village Office stands and whose relationship with the land and water continues to this day.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Haida Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 53.25436,
+      "longitude": -132.10218,
+      "acknowledges": ["Haida Nation"]
+    }
+  ]
+}

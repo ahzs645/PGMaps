@@ -1,0 +1,39 @@
+{
+  "id": "squamish-lillooet-regional-district",
+  "name": "Squamish-Lillooet Regional District",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.slrd.bc.ca/about-us/indigenous-relations/slrd-territorial-acknowledgement-and-statement-reconciliation",
+  "retrieved": "2026-12-22",
+  "note": "Opening of the Territorial Acknowledgement and Statement of Reconciliation; the site footer has a shorter version. A stray space inside “Sḵwx̱wú7mesh” on the page was closed up.",
+  "statement": "The Squamish-Lillooet Regional District (SLRD) is found within the core traditional territories of the Líl̓wat Nation, Sḵwx̱wú7mesh Úxwumixw (Squamish Nation) and St’át’imc Nation which includes the communities of N’Quatqua, Samahquam, Sekw’el’was, Skatin, T’ít’q’et, Tsal’alh, Ts’kw’aylaxw, Xaxli’p, Xa’xtsa and Xwisten, all of which are independent and self-governing First Nations. Small parts of the SLRD also overlap with the traditional territories of the Stó:lō, Tsleil-Waututh, Nlaka’pamux, Tŝilhqot’in, and Secwépemc Nations.",
+  "statementKind": "exact_excerpt",
+  "acknowledges": [
+    "Líl̓wat Nation",
+    "Sḵwx̱wú7mesh Úxwumixw (Squamish Nation)",
+    "St’át’imc Nation",
+    "N’Quatqua",
+    "Samahquam",
+    "Sekw’el’was",
+    "Skatin",
+    "T’ít’q’et",
+    "Tsal’alh",
+    "Ts’kw’aylaxw",
+    "Xaxli’p",
+    "Xa’xtsa",
+    "Xwisten",
+    "Stó:lō",
+    "Tsleil-Waututh",
+    "Nlaka’pamux",
+    "Tŝilhqot’in",
+    "Secwépemc"
+  ],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 50.32147,
+      "longitude": -122.81124,
+      "acknowledges": []
+    }
+  ]
+}

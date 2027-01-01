@@ -14,6 +14,7 @@ import {
   press,
   readMission,
 } from './mmgis-helpers'
+import { choose } from './styled-select'
 
 test.use({
   actionTimeout: 15000,
@@ -270,8 +271,7 @@ for (const profile of [
       )
       await panel(page, 'Terrain')
       await press(page, button(page, 'Generate elevation profile'))
-      await expect(page.getByRole('img', { name: 'Elevation profile: 0.0 to 0.0 metres', exact: true })).toBeVisible()
-      const sample = page.getByRole('slider', { name: 'Profile sample', exact: true })
+      const sample = page.getByRole('slider', { name: 'Elevation profile: 0.0 to 0.0 metres', exact: true })
       await press(page, sample)
       await expect(page.getByText(/Profile cursor.*0.00 m/)).toBeVisible()
       const downloaded = page.waitForEvent('download', { timeout: 15000 })
@@ -309,7 +309,7 @@ for (const profile of [
       await page.route('https://mission-failure.invalid/**', (r) => r.fulfill({ status: 503, body: 'Unavailable' }))
       const errors = await openMission(page)
       await panel(page, 'Rasters')
-      await page.getByLabel('Source type').selectOption('cog')
+      await choose(page.getByLabel('Source type'), 'cog')
       await page.getByLabel('Layer name', { exact: true }).fill('Test COG')
       await page.getByLabel('COG URL', { exact: true }).fill('https://example.invalid/test.tif')
       await page.getByLabel('TiTiler service').fill('https://mission-raster.invalid')

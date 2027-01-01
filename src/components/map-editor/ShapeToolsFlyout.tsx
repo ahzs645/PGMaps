@@ -69,8 +69,8 @@ export function ShapeToolsFlyout({
   const selectedPanel = panels[selectedToolId] ?? panels[firstAvailablePanel]
 
   return (
-    <div className="relative flex flex-col gap-3">
-      <div className="flex flex-col gap-3">
+    <div className="flex flex-wrap items-start gap-3">
+      <div className="flex flex-col gap-3 max-md:flex-row max-md:flex-wrap">
         {SHAPE_TOOLS.map((tool) => (
           <MapSubToolButton
             key={tool.id}
@@ -85,7 +85,7 @@ export function ShapeToolsFlyout({
         ))}
       </div>
 
-      {selectedPanel ? <div className="absolute left-full top-0 ml-3">{selectedPanel}</div> : null}
+      {selectedPanel ? <div className="max-w-full">{selectedPanel}</div> : null}
     </div>
   )
 }

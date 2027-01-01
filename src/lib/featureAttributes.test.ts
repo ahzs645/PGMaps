@@ -32,6 +32,11 @@ describe('humanizeKey', () => {
     expect(humanizeKey('Shape__Area')).toBe('Area (source)')
     expect(humanizeKey('GIS_ID')).toBe('GIS ID')
   })
+
+  it('gives imported columns that share object property names text labels', () => {
+    expect(humanizeKey('constructor')).toBe('Constructor')
+    expect(humanizeKey('__proto__')).toBe('Proto')
+  })
 })
 
 describe('inferAttributes', () => {

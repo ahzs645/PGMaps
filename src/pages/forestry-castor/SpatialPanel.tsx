@@ -5,10 +5,12 @@ import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { Map, useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer } from '@/components/ui/map-layers'
+import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { RasterFormatField } from '@/components/ui/raster-format-field'
+import type { RasterFormatId } from '@/lib/geotiff/tiffFormats'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { downloadBlob, downloadText } from '@/lib/download'
-import { escapeHtml } from '@/lib/escapeHtml'
 import {
   castorGeoTiff,
   castorLandingsGeoJson,
@@ -101,7 +103,18 @@ function collectionBounds(collection: GeoJSON.FeatureCollection): [number, numbe
   return Number.isFinite(west) ? [west, south, east, north] : null
 }
 
-export function SpatialPanel({ project, result }: { project: CastorProject; result: CastorResult }) {
+export function SpatialPanel({
+  project,
+  result,
+  rasterFormat,
+  onRasterFormat,
+}: {
+  project: CastorProject
+  result: CastorResult
+  /** The GeoTIFF format, shared with the report bundle's rasters. */
+  rasterFormat: RasterFormatId
+  onRasterFormat: (id: RasterFormatId) => void
+}) {
   const [period, setPeriod] = useState(result.snapshots[result.snapshots.length - 1]?.period ?? 0)
   const [metric, setMetric] = useState<CastorMetric>('harvestYear')
   const [landingsVisible, setLandingsVisible] = useState(true)
@@ -246,7 +259,18 @@ export function SpatialPanel({ project, result }: { project: CastorProject; resu
             selectedId={selected}
             onFeatureClick={(id) => setSelected(Number(id))}
             hoverHtml={(properties) =>
-              `<strong>Pixel ${escapeHtml(properties.pixelId)}</strong><br>Block ${escapeHtml(properties.blockId)}<br>${escapeHtml(details.label)}: ${properties.value === null ? 'Not recorded' : escapeHtml(number(Number(properties.value), 2))} ${escapeHtml(details.unit)}`
+              mapTooltipHtml({
+                title: `Pixel ${String(properties.pixelId ?? '')}`,
+                lines: [`Block ${String(properties.blockId ?? '')}`],
+                rows: [
+                  [
+                    details.label,
+                    properties.value === null
+                      ? 'Not recorded'
+                      : `${number(Number(properties.value), 2)} ${details.unit}`.trim(),
+                  ],
+                ],
+              })
             }
           />
           <MapCircleLayer
@@ -267,7 +291,10 @@ export function SpatialPanel({ project, result }: { project: CastorProject; resu
             strokeWidth={1.5}
             visible={landingsVisible}
             hoverHtml={(properties) =>
-              `<strong>Candidate landing</strong><br>Block ${escapeHtml(properties.blockId)}<br>Year ${escapeHtml(properties.year)}`
+              mapTooltipHtml({
+                title: 'Candidate landing',
+                lines: [`Block ${String(properties.blockId ?? '')}`, `Year ${String(properties.year ?? '')}`],
+              })
             }
           />
           <MapEvidence bounds={bounds} fitNonce={fitNonce} onRendered={setRendered} />
@@ -298,6 +325,15 @@ export function SpatialPanel({ project, result }: { project: CastorProject; resu
             : `${number(Number(selectedFeature.properties?.value), 3)} ${details.unit}`}
         </div>
       )}
+      {project.grid && (
+        <RasterFormatField
+          className="mt-4 max-w-md"
+          kind="values"
+          label="GeoTIFF format (this download and the report bundle)"
+          value={rasterFormat}
+          onChange={onRasterFormat}
+        />
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
           variant="outline"
@@ -321,7 +357,7 @@ export function SpatialPanel({ project, result }: { project: CastorProject; resu
             setExportError('')
             try {
               downloadBlob(
-                await castorGeoTiff(project, result, selectedPeriod, metric),
+                await castorGeoTiff(project, result, selectedPeriod, metric, rasterFormat),
                 `castor-${metric}-period-${selectedPeriod}.tif`,
               )
             } catch (cause: unknown) {

@@ -1,3 +1,4 @@
+import { literal, quoteField } from '@/lib/styleExchange/qgis/expression'
 import { rgb } from 'd3'
 import type { LayerStyle } from '@/lib/layerStyle'
 import type { MapLayer, Raster, Vector } from './analysis'
@@ -29,11 +30,11 @@ export function symbol(type: 'fill' | 'line' | 'marker', options: Record<string,
 // User-supplied identifiers and values must stay inside QGIS literals.
 function expression(style: LayerStyle, index: number) {
   if (style.type === 'simple') return ''
-  const column = '"' + style.column.replace(/"/g, '""') + '"'
+  const column = quoteField(style.column)
   if (style.type === 'categories') {
     const key = style.categories[index]?.value
     if (key === undefined) return 'ELSE'
-    return `trim(to_string(${column})) = '${key.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`
+    return `trim(to_string(${column})) = ${literal(key.replace(/\\/g, '\\\\'))}`
   }
   if (index > style.breaks.length) return 'ELSE'
   const parts = [`${column} IS NOT NULL`]

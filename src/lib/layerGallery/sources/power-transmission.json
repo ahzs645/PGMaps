@@ -1,0 +1,36 @@
+{
+  "id": "power-transmission",
+  "label": "BC transmission circuits",
+  "theme": "access",
+  "detail": "Provincial transmission routes with a stable line ID and circuit names where supplied.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/bc-transmission-lines",
+  "credit": "Contains information from Province of British Columbia licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-30",
+  "keywords": ["BC power", "electricity", "BCDataMapper", "Province of British Columbia"],
+  "opacity": 0.94,
+  "preview": {
+    "place": "Prince George",
+    "at": [-122.76529, 53.9047],
+    "zoom": 12
+  },
+  "caution": "The province withholds voltage. Routes may overlap OSM lines.",
+  "access": {
+    "kind": "snapshot",
+    "path": "/data/bc-power/transmission.geojson.gz",
+    "geometry": "line",
+    "color": "#1e56aa",
+    "minZoom": 4,
+    "identify": [
+      {
+        "field": "TRANSMISSION_LINE_ID",
+        "label": "Line ID"
+      },
+      {
+        "field": "CIRCUIT_NAME",
+        "label": "Circuit"
+      }
+    ],
+    "live": "transmission"
+  }
+}

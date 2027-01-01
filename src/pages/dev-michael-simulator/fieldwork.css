@@ -1,0 +1,310 @@
+.michael .ms-choices button:disabled {
+  opacity: 1;
+  color: #b5bcb7;
+  background: #0b100f75;
+  border-color: transparent;
+}
+.ms-choices button:disabled small {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+/* Keep search findings above the task panel on short phone screens. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .ms-dash .ms-task + .ms-notice {
+    bottom: calc(47% + var(--ms-edge) + 0.32rem);
+  }
+}
+@media (max-width: 600px) and (max-height: 696px) and (orientation: portrait) {
+  .ms-dash .ms-task + .ms-notice {
+    bottom: calc(62% + var(--ms-edge) + 0.32rem);
+  }
+  .ms-dash .ms-task + .ms-notice > div {
+    padding: 0.34rem 0.6rem;
+    line-height: 1.2;
+  }
+}
+@supports (anchor-name: --ms-action) {
+  @media (max-width: 600px) and (orientation: portrait) {
+    .ms-task {
+      anchor-name: --ms-action;
+    }
+    .ms-dash .ms-task + .ms-notice {
+      bottom: calc(anchor(--ms-action top) + 0.42rem);
+    }
+  }
+}
+@media (max-height: 375px) and (orientation: landscape) {
+  .ms-dash .ms-task + .ms-notice {
+    top: auto;
+    bottom: 0.81rem;
+    left: 28%;
+    max-width: 51%;
+  }
+  .ms-task .ms-choices button kbd {
+    display: none;
+  }
+  .ms-task .ms-choices button:disabled small {
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+  .ms-dash .ms-task {
+    padding: 0.46rem 0.6rem;
+    bottom: 0.42rem;
+    max-height: calc(100% - 0.84rem);
+    width: 42%;
+  }
+  .ms-dash .ms-task .ms-card-caption {
+    display: none;
+  }
+  .ms-dash .ms-task h3 {
+    margin: 0 0 0.22rem;
+  }
+  .ms-dash .ms-task .ms-choices {
+    gap: 0.17rem;
+    margin-top: 0.32rem;
+  }
+}
+.ms-work {
+  margin-top: 0.82rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ms-stake-layout,
+.ms-shop,
+.ms-pull {
+  background: #0b100f75;
+  border-radius: var(--radius);
+  padding: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 0.8rem;
+}
+.ms-footprint {
+  position: relative;
+  flex: 1;
+  max-width: 10.5rem;
+  min-width: 7.5rem;
+}
+.ms-footprint > svg {
+  height: 6.62rem;
+  width: 100%;
+}
+.ms-footprint button {
+  position: absolute;
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--ms-light);
+  background: #323a3a;
+  border: 1px solid #ada58c62;
+}
+.ms-footprint button:nth-of-type(1) {
+  left: 0;
+  top: 0;
+}
+.ms-footprint button:nth-of-type(2) {
+  right: 0;
+  top: 0;
+}
+.ms-footprint button:nth-of-type(3) {
+  right: 0;
+  bottom: 0;
+}
+.ms-footprint button:nth-of-type(4) {
+  left: 0;
+  bottom: 0;
+}
+.michael .ms-footprint button[data-state='next'] {
+  color: #3c2305;
+  background: var(--ms-yellow);
+  box-shadow: 0 0 0 0.24rem #ffb44329;
+}
+.michael .ms-footprint button[data-state='fixed'] {
+  opacity: 1;
+  color: #182620;
+  background: var(--ms-mint);
+}
+.ms-wind,
+.ms-alignment {
+  display: grid;
+  gap: 0.44rem;
+  color: #c2c8c3;
+}
+.ms-wind span,
+.ms-pull > div {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+}
+.ms-wind svg,
+.ms-pull svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.ms-wind b,
+.ms-alignment b {
+  font: 700 1.42rem/1.08 var(--ms-title);
+  color: var(--ms-yellow);
+}
+.ms-alignment b {
+  font-size: 2.25rem;
+}
+.ms-alignment[data-ready='true'] b {
+  color: var(--ms-mint);
+}
+.ms-shop > svg {
+  height: 6.75rem;
+}
+.ms-shop {
+  justify-content: center;
+  gap: 1.19rem;
+}
+.ms-alignment {
+  min-width: 4.91rem;
+}
+.ms-operate {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  margin-top: 0.59rem;
+}
+.ms-operate > span {
+  padding-right: 0.52rem;
+  font-size: 0.96rem;
+}
+.ms-operate > span[data-heavy='true'] {
+  color: #ff9575;
+}
+.michael .ms-operate button,
+.michael .ms-load button {
+  min-width: 0;
+  flex: 1;
+  gap: 0.37rem;
+  padding-inline: 0.32rem;
+  font-size: 0.82rem;
+}
+.ms-operate button kbd,
+.ms-load button kbd {
+  min-height: 1rem;
+  min-width: 1.15rem;
+  font-size: 0.69rem;
+}
+.ms-operate button svg {
+  width: 0.81rem;
+  height: 0.81rem;
+}
+.ms-pull {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 0.79rem 0.78rem;
+}
+.ms-pull b {
+  margin-left: auto;
+  color: var(--ms-yellow);
+}
+.ms-tension,
+.ms-recovered {
+  height: 0.51rem;
+  border-radius: var(--radius);
+  background: #36433e;
+  position: relative;
+}
+.ms-tension {
+  background: linear-gradient(to right, #675945 48%, #83d2af 48% 90%, #f86e49 90%);
+}
+.ms-tension i {
+  position: absolute;
+  width: 0.28rem;
+  height: 1rem;
+  background: var(--ms-light);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0.2rem #000b;
+  border-radius: var(--radius);
+}
+.ms-recovered i {
+  height: 100%;
+  background: #ffeac1;
+  border-radius: inherit;
+}
+.ms-load {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.37rem;
+}
+.michael .ms-load button {
+  justify-content: flex-start;
+  font-size: 0.774rem;
+  gap: 0.29rem;
+}
+.ms-load button span {
+  margin-left: auto;
+  opacity: 0.85;
+  font-size: 0.69rem;
+}
+.michael .ms-load button[aria-pressed='true'] {
+  background: #315140;
+  border-color: #96dcc9;
+  color: var(--ms-mint);
+}
+@media (max-width: 1200px) and (min-width: 600px) {
+  .ms-load button kbd,
+  .ms-operate button svg {
+    display: none;
+  }
+}
+@media (max-width: 600px), (max-height: 575px) {
+  .ms-work {
+    margin-top: 0.49rem;
+  }
+  .ms-shop > svg {
+    height: 4.78rem;
+  }
+  .ms-footprint > svg {
+    height: 5.33rem;
+  }
+  .ms-shop,
+  .ms-pull,
+  .ms-stake-layout {
+    padding: 0.47rem;
+  }
+  .ms-operate {
+    margin-top: 0.43rem;
+  }
+  .ms-work button kbd {
+    display: none;
+  }
+  .ms-load {
+    gap: 0.27rem;
+  }
+}
+@media (max-height: 575px) and (orientation: landscape) {
+  .ms-alignment b {
+    font-size: 1.46rem;
+  }
+  .ms-work {
+    font-size: 0.72rem;
+  }
+  .ms-wind b {
+    font-size: 1.05rem;
+  }
+  .ms-operate button svg {
+    display: none;
+  }
+  .ms-work .ms-load button {
+    font-size: 0.71rem;
+  }
+  .ms-work .ms-load button span {
+    font-size: 0.56rem;
+  }
+  .ms-operate > span {
+    font-size: 0.75rem;
+  }
+  .ms-pull {
+    gap: 0.53rem;
+  }
+}

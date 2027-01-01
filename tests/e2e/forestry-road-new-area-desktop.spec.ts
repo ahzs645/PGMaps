@@ -1,9 +1,13 @@
+import { openWorkbench, selectWorkbench } from './road-workbench'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { analyzeRoad, distance } from '../../src/pages/dev-forestry-roads/engine'
 import { loadRaster, terrainFromMetadata } from '../../src/pages/dev-forestry-roads/terrain'
 import type { Coordinate, RoadProject } from '../../src/pages/dev-forestry-roads/types'
-import { expandRoadSection } from './road-sidebar'
+import { expandRoadSection, openRoadPanel } from './road-sidebar'
+import { choose } from './styled-select'
+import { chooseExport, replaceSavedProjectWhenAsked, savedActiveRoadId } from './road-files'
+import { expectTerrainSurface } from './road-terrain-renderer'
 
 // This journey deliberately uses only user-facing navigation and camera controls.
 const root = process.env.PGMAPS_ROAD_NEW_AREA_DIR
@@ -102,16 +106,18 @@ test('desktop user loads Kamloops DEM, locates its coverage and designs an edita
   const guide = metadata.guide as Coordinate[]
   const active = (project: RoadProject) => project.alignments.find((a) => a.id === project.activeAlignmentId)!
   await routes(page)
-  await page.goto('/dev/forestry/road-design')
+  await openWorkbench(page, '/dev/forestry/road-design')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  // Where the published LiDAR example is reachable, it loads its 1 m DTM before Save is offered.
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled({ timeout: 90000 })
   await page
     .getByRole('tablist', { name: 'Road workflow', exact: true })
     .getByRole('tab', { name: 'Terrain', exact: true })
     .click()
+  await openRoadPanel(page, 'Import options')
   await page.getByLabel('Imported DEM vertical datum (metres)', { exact: true }).fill(metadata.verticalReference)
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Import GeoTIFF, LAS or LAZ', exact: true }).click()
+  await page.getByRole('button', { name: 'Import GeoTIFF, LAS, LAZ or RoadEng', exact: true }).click()
   await (await chooser).setFiles(root + '/kamloops.tif')
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
   const importedProject = await save(page, info.outputPath('imported.road.json'))
@@ -164,11 +170,13 @@ test('desktop user loads Kamloops DEM, locates its coverage and designs an edita
   expect(sketched.settings.minRadius).toBe(25)
   await page.screenshot({ path: info.outputPath('desktop-sketched.png') })
 
+  await openRoadPanel(page, 'Horizontal points')
   await page.getByRole('button', { name: 'Select start', exact: true }).click()
   await drag(page, 1, 5, 0)
   await page.getByRole('button', { name: 'Select end', exact: true }).click()
   await drag(page, 3, -5, 0)
-  await page.getByRole('button', { name: 'Add control between points 1 and 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Add control between points 1 and 2', exact: true }).focus()
+  await page.keyboard.press('Enter')
   await drag(page, 2, 0, -6)
   const edited = await save(page, info.outputPath('edited.road.json'))
   expect(active(edited).points).toHaveLength(4)
@@ -196,7 +204,7 @@ test('desktop user loads Kamloops DEM, locates its coverage and designs an edita
     ['shortest', 100],
   ] as const) {
     await expandRoadSection(page, 'road-route-tools')
-    await page.getByLabel('Corridor optimization objective', { exact: true }).selectOption(objective)
+    await choose(page.getByLabel('Corridor optimization objective', { exact: true }), objective)
     await page.getByLabel('Corridor half-width metres', { exact: true }).fill(String(halfWidth))
     await page.getByRole('button', { name: 'Optimize sketched corridor', exact: true }).click()
     const failure = page.getByRole('alert').filter({ hasText: /budget|No verified candidate|Candidate failed/i })
@@ -216,6 +224,7 @@ test('desktop user loads Kamloops DEM, locates its coverage and designs an edita
   await review.getByRole('button', { name: 'Use candidate as new road', exact: true }).click()
   const horizontal = await save(page, info.outputPath('horizontal.road.json'))
   expect(horizontal.alignments.find((a) => a.id === original.id)).toEqual(original)
+  await openRoadPanel(page, 'Optimize vertical profile')
   await page.getByRole('button', { name: 'Optimize profile (K 4)', exact: true }).click()
   await expect(page.getByLabel('Road name', { exact: true })).toHaveValue(/optimized profile$/, { timeout: 60000 })
   const optimized = await save(page, info.outputPath('optimized.road.json'))
@@ -230,14 +239,13 @@ test('desktop user loads Kamloops DEM, locates its coverage and designs an edita
   await station.press('Tab')
   await expect(page.getByTestId('road-profile-chart')).toHaveAttribute('data-station', '50')
   await expect(page.getByTestId('road-section-chart')).toHaveAttribute('data-station', '50')
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: '3D', exact: true }).click()
-  await expect(page.getByTestId('road-ground-canvas')).toHaveAttribute('data-face-count', /^[1-9][0-9]*$/)
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: '3D' })
+  await expectTerrainSurface(page.getByTestId('road-terrain-preview'))
   await page.screenshot({ path: info.outputPath('desktop-optimized-3d.png') })
 
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const geoDownload = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export GeoJSON', exact: true }).click()
+  await (await chooseExport(page, 'GeoJSON')).click()
   const geoFile = await geoDownload
   await geoFile.saveAs(info.outputPath('roads.geojson'))
   const exported = JSON.parse(await readFile(info.outputPath('roads.geojson'), 'utf8')) as GeoJSON.FeatureCollection
@@ -248,7 +256,7 @@ test('desktop user loads Kamloops DEM, locates its coverage and designs an edita
   expect(exportedRoad.properties?.length_m).toBeCloseTo(analysis.length, 6)
   expect(exportedRoad.properties?.coverage_percent).toBeCloseTo(100, 5)
   const csvDownload = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Station CSV', exact: true }).click()
+  await (await chooseExport(page, 'Station CSV')).click()
   await (await csvDownload).saveAs(info.outputPath('stations.csv'))
   const csv = await readFile(info.outputPath('stations.csv'), 'utf8')
   expect(csv).toContain('station_m,longitude,latitude,ground_elevation_m,design_elevation_m')
@@ -258,26 +266,13 @@ test('desktop user loads Kamloops DEM, locates its coverage and designs an edita
     .getByRole('button', { name: 'Close', exact: true })
     .click()
 
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<string | undefined>((resolve, reject) => {
-            const request = indexedDB.open('pgmaps-forestry-roads-v1', 1)
-            request.onerror = () => reject(request.error)
-            request.onsuccess = () => {
-              const db = request.result
-              const tx = db.transaction('projects', 'readonly')
-              const read = tx.objectStore('projects').get('current')
-              read.onsuccess = () => resolve(read.result?.activeAlignmentId)
-              tx.oncomplete = () => db.close()
-            }
-          }),
-      ),
-    )
-    .toBe(optimized.activeAlignmentId)
+  await expect.poll(() => savedActiveRoadId(page)).toBe(optimized.activeAlignmentId)
   await page.reload()
-  await expect(page.getByLabel('Active road', { exact: true })).toHaveValue(optimized.activeAlignmentId)
+  await selectWorkbench(page)
+  await expect(page.getByLabel('Active road', { exact: true })).toHaveAttribute(
+    'data-value',
+    optimized.activeAlignmentId,
+  )
   expect(await save(page)).toEqual(optimized)
 
   const fresh = await context.browser()!.newContext({ viewport: { width: 1512, height: 982 }, serviceWorkers: 'block' })
@@ -285,12 +280,16 @@ test('desktop user loads Kamloops DEM, locates its coverage and designs an edita
     const reopened = await fresh.newPage()
     reopened.on('pageerror', (error) => errors.push(error.message))
     await routes(reopened)
-    await reopened.goto(new URL('/dev/forestry/road-design', page.url()).href)
-    await expect(reopened.getByRole('button', { name: 'Open', exact: true })).toBeEnabled()
+    await replaceSavedProjectWhenAsked(reopened)
+    await openWorkbench(reopened, new URL('/dev/forestry/road-design', page.url()).href)
+    await expect(reopened.getByRole('button', { name: 'Open', exact: true })).toBeEnabled({ timeout: 90000 })
     const choose = reopened.waitForEvent('filechooser')
     await reopened.getByRole('button', { name: 'Open', exact: true }).click()
     await (await choose).setFiles(info.outputPath('optimized.road.json'))
-    await expect(reopened.getByLabel('Active road', { exact: true })).toHaveValue(optimized.activeAlignmentId)
+    await expect(reopened.getByLabel('Active road', { exact: true })).toHaveAttribute(
+      'data-value',
+      optimized.activeAlignmentId,
+    )
     expect(await save(reopened)).toEqual(optimized)
     await expect(reopened.getByTestId('road-profile-chart')).toBeVisible()
     await expect(reopened.getByTestId('road-section-chart')).toBeVisible()

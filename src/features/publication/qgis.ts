@@ -26,7 +26,6 @@ export function dataFile(a: Analysis, layer: MapLayer) {
     { ...grid, crs: `EPSG:${a.epsg}` },
     values,
     JSON.stringify({ name: layer.name, caption: a.caption, options: a.options }),
-    'PGMaps publication',
     Number.NaN,
   )
 }

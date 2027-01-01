@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { readFileSync } from 'node:fs'
 import { act, create } from 'react-test-renderer'
 import { MemoryRouter } from 'react-router-dom'
@@ -5,6 +6,27 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ComparisonData } from './data'
 import { ModelComparisonWorkspace } from './ModelComparisonWorkspace'
 import { ComparisonPreference } from './ComparisonPreference'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
+vi.mock('@/components/layout/MapSectionLayout', () => import('@/pages/dev-lidar/testing/mapSectionLayoutStub'))
+vi.mock('@/components/interfaces/RibbonTaskPane', async (importOriginal) =>
+  (await import('@/pages/dev-lidar/testing/ribbonPaneColumnsStub')).ribbonPaneColumnsStub(importOriginal),
+)
+// The InfoTip popover needs a browser window.
+vi.mock('@/components/ui/info-tip', () => ({
+  InfoTip: ({ children, label }: { children: ReactNode; label: string }) => <span aria-label={label}>{children}</span>,
+}))
+// So does the Radix dialog behind the methods and review dialog; render its trigger and body inline.
+vi.mock('@/components/ui/dialog-shell', () => ({
+  PanelDialog: ({ trigger, children }: { trigger?: ReactNode; children?: ReactNode }) => (
+    <>
+      {trigger}
+      {children}
+    </>
+  ),
+}))
 const state = vi.hoisted(() => ({ data: null as ComparisonData | null }))
 vi.mock('./useComparisonData', () => ({ useComparisonData: () => ({ data: state.data, error: '', retry: vi.fn() }) }))
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
@@ -107,7 +129,9 @@ describe('comparison workspace interactions', () => {
       await act(async () => catalogueButton('DeepForest').props.onClick())
       expect(renderer!.root.findByProps({ 'aria-label': 'RGB comparison map A' }).props['data-feature-count']).toBe(55)
       await act(async () =>
-        renderer!.root.findByProps({ 'aria-label': 'RGB score threshold' }).props.onChange({ target: { value: '.5' } }),
+        renderer!.root
+          .findAll((n) => typeof n.type === 'string' && n.props['aria-label'] === 'RGB score threshold')[0]
+          .props.onChange({ target: { value: '.5' } }),
       )
       expect(renderer!.root.findByProps({ 'aria-label': 'RGB comparison map A' }).props['data-feature-count']).toBe(35)
       await act(async () =>

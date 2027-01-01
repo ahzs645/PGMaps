@@ -1,0 +1,18 @@
+{
+  "audit_date": "2026-12-13",
+  "parcelmap_source": "https://maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_cadastre/MapServer/0/query",
+  "sample_approach": "Assessment area within 2 m\u00b2 of a cutoff, plus three verified examples",
+  "selected_assessment_records": 73,
+  "parcelmap_attribute_rows": 73,
+  "parcelmap_attribute_sha256": "9c0bc2c490cbbf9e0b2a929c297a14f6b9fce18739b03d70013f2f04d26fc668",
+  "assessment_records": 30634,
+  "assessment_geojson_sha256": "40c19112317051cc5cf526245495958b96d9cd153a2282b191cf0ca2a32fe99f",
+  "comparison_counts": {
+    "near_280_m2": 15,
+    "near_281_m2": 15,
+    "near_4000_m2": 5,
+    "near_4050_m2": 8,
+    "any_cutoff_differs": 2,
+    "compared": 73
+  }
+}

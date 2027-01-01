@@ -2,6 +2,7 @@ import type { Map } from 'maplibre-gl'
 import type { WorkflowOptions } from './analysisWorkflows'
 import { LABEL_ANCHOR } from './basemaps'
 import { heightAtLocation } from './data'
+import { fromBase64 } from '@/lib/bytes'
 export type HeatmapMode = 'canopy-height' | 'canopy-density'
 export type HeatmapKey = 'height' | 'density2' | 'density5'
 export interface HeatmapRaster {
@@ -44,16 +45,20 @@ export function heatmapLegend(options: WorkflowOptions) {
   }
 }
 const samplesCache = new WeakMap<HeatmapRaster, Float32Array>()
-export function sampleHeatmap(data: CanopyHeatmaps, key: HeatmapKey, lng: number, lat: number) {
+/** A heatmap's own cells, `NaN` where there is too little to say. */
+export function heatmapSamples(data: CanopyHeatmaps, key: HeatmapKey) {
   const raster = data.rasters[key]
   let samples = samplesCache.get(raster)
   if (!samples) {
-    const bytes = Uint8Array.from(atob(raster.samples_base64), (c) => c.charCodeAt(0))
+    const bytes = fromBase64(raster.samples_base64)
     if (bytes.length !== data.grid.width * data.grid.height) throw Error('Invalid heatmap sample grid')
     samples = Float32Array.from(bytes, (value) => (value === 255 ? NaN : (value / 254) * raster.sample_maximum))
     samplesCache.set(raster, samples)
   }
-  return heightAtLocation(samples, { ...data.grid, file: '' }, lng, lat)
+  return samples
+}
+export function sampleHeatmap(data: CanopyHeatmaps, key: HeatmapKey, lng: number, lat: number) {
+  return heightAtLocation(heatmapSamples(data, key), { ...data.grid, file: '' }, lng, lat)
 }
 const KEYS: HeatmapKey[] = ['height', 'density2', 'density5']
 export function installCanopyHeatmaps(map: Map, data: CanopyHeatmaps) {

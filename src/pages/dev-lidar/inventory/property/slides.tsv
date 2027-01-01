@@ -1,0 +1,66 @@
+1	Western Canada LiDAR workshops	context	Workshop, author and scope	Forest point cloud in perspective	Contour background and Forsite branding
+2	Offices, clients and portfolio	context	Canadian office locator	Six-image portfolio strip	Client logo matrix
+3	Presentation outline	context	Four-part agenda
+4	Research credits	context	Inventory funding and acknowledgements
+5	Precision forestry comparison	context	McKinsey comparison, June 2018	Natural seed to cloned stock	Two or three fertilizer passes to soil-based rates	Sampling to remote measurement	Manual harvest to mechanized data capture	Direct observation to remote fire response
+6	Return on LiDAR investment	context	Private investment and the 10% caution	Risk management across disciplines	Inventory value and planning savings
+7	Core products from a point cloud	surfaces	Three-dimensional point cloud	Exploded surface stack	Bare-earth elevation model	Relief, slope classes and contours	Digital surface and canopy height models
+8	Reading terrain at two resolutions	contours	Historical 20 m contour panel	1 m contours on grey relief	Registered side-by-side comparison	Historical terrain source
+9	Legacy roads, trails and drainage	drainage	Roads, streams and area of interest	Red trail overlay and diversion review	Corridor length and variable widths	Productive area removed	Regrowth on old access
+10	Drainage and catchments	drainage	Route flow using neighbouring elevations	Flow accumulation and stream extraction	Exact 1 m network recipe	Network points with elevation and flow	Watershed for a common outlet	Network to labelled watershed panels
+11	Viewpoint assessment	canopy	Select a viewpoint and compare proposals	Photo beside a rendered perspective	Reproduce the original camera
+12	Canopy height at three scales	canopy	Maximum height in a 1 × 1 m cell	Landscape, stand and tree zooms	Height and stand density as visual cues
+13	Polygon crown cover	canopy	Continuous canopy surface	Orange crowns over blue ground	Area-weighted cover for any polygon	69% for this VRI polygon
+14	Wildlife habitat	winter	Wildlife section divider
+15	Redefining ungulate winter range	winter	Age, crown closure and leading species	Height and LiDAR closure as alternatives	Winter cover qualification
+16	Mature cover and stand examples	winter	VRI and LiDAR comparison on an orthophoto	Stand callouts with four paired metrics	Meaning of cc_50	Five-class 1 m height strip	Closure differences across the two stands
+17	Snow interception overlay	winter	LiDAR-only interception hatch	Matched imagery and CHM strips
+18	Additional habitat	winter	Additional hectares	More than 12,000 additional hectares
+19	Enhanced operational inventories	inventory	Inventory section divider
+20	Two paths to an inventory	inventory	20 × 20 m LiDAR metrics	Link fixed ground plots and fit models	Gross and merchantable volume per hectare	Mean height, diameter, basal area and piece size	Cell-level forest product mix	Biomass from stand metrics	Bottom-up crown candidates	Area and individual workflow diagrams
+21	Individual tree crown inventory	trees	ITC section divider
+22	Crown segmentation and site attributes	trees	Detect peaks and segment crowns	Height, crown size and base terrain	Dark crown outlines on a height raster
+23	Classifying a single tree	drone	Crown shape, size, density and intensity	Machine learning for tree species	Ground and stereo reference library	Four example feature traces	Five species profiles side by side
+24	Understory beneath aspen	drone	Aerial locator and class map	Detect spruce below an aspen canopy	Cross-section and oblique cloud	Species-classified LAS	Industrial-scale subcanopy performance
+25	Diameter prediction	diameter	DBH estimate and manual override	Species, height, crown area, volume and crowding	Exact diameter equation	DBH versus tree height, n = 614	Crown and height context beside the scatter
+26	Taper, bucking and products	bucking	Height and DBH to volume	Virtual bucking into custom logs	Original taper, lumber and sort rules	Taper curve with cut and top marks	Species by product volume	Milled timber and log ends
+27	Identify and summarize trees	bucking	Select a crown and find its unique ID	Highlighted crown in a boundary	Tree and site attributes	Sw in text versus sx in record	Summarize user-defined polygons	Cruise-like stand and stocking summaries
+28	Block volume and value analysis	products	Aerial context and tree volume symbols	Desktop layer tree and grid choice	Select or sketch an analysis polygon	Inventory, road, slope and settings tabs	Block product values	Economic assumptions	Forest Influence and Attribute Transfer	DLine, slope and road peg settings
+29	Individual Tree Analysis report	products	Settings, export and species composition header	Tree Summary, total trees and trees/ha	Log Summary, merchantable volume	Log Summary, total logs	Mean piece size	Logs per hectare and table reconciliation	Length and top diameter assignment
+30	Inventory limitations	search	Limitations divider
+31	What the sensor cannot measure	search	Hidden, down and leaning trees	Stratum-average net merchantable factors	Tree-specific pathology, damage and forks	Age from external sources	Field examples of inventory limitations
+32	Missed stems and split crowns	search	Small or tightly grouped co-height trees	Leaning trees and duplicate detections	Field photograph and vertical profile	Two stem-identification cartoons
+33	Combining the two inventory paths	search	Hybrid approach divider
+34	A hybrid inventory on hexagons	hexagons	Aerial scene beside SPH_MERCH	First hexagon attribute card	Second card with class counts and DBH	Grid and cohort definitions	Check linked fields for a sample hex
+35	A plot-trained inventory model	hexagons	Initialize crowns, species and diameter	Fixed-area plots in the target forest	Joint area and individual model for SPH	Joint model for volume	Fill missing smaller stems	Apply models across an operating area	Original training and validation procedure
+36	Crown layers and volume hexagons	hexagons	ITC segments on CHM	Species-themed segments	Per-tree and per-hectare volumes together	Synchronized three-panel inspection
+37	Final attributes for one hexagon	hexagons	Gross, DWB-adjusted net and volume per ha	Stems above 10 m and merchantable SPH	Net piece size	Species percentages and label	Mean DBH, QMD and basal area	Maximum and top height	Lorey’s height	Scrollable hex record and 2 m tree list	Buck a reconstructed list
+38	Limits of the hybrid product	hexagons	Stand ages absent	Ecosites absent
+39	Basal area and species comparison	structure	Conventional inventory inset	Basal area by hexagon	Leading species by hexagon	Individual-tree species	Four aligned comparison panes
+40	Stocking, piece size and net volume	yield	Inventory SPH inset	Six merchantable density classes	Six piece-size classes	Net merchantable volume map	Four-panel coordinated display
+41	Height distribution and species cohorts	cohorts	Selected hexagons	Stems/ha and mean DBH by 2 m class	Species mix in three height cohorts	Cohort boundaries and source series
+42	Operational to strategic planning	stands	Planning section divider
+43	Cluster contiguous cells into stands	stands	Build an adjacent hexagon graph	Weighted spatial clustering	Create final GIS stand polygons	Reproduce the original stand boundaries
+44	Stand outlines over aspen	composition	Percent aspen with final polygons	Aspen percentage scale
+45	Stand outlines over black spruce	composition	Percent black spruce with final polygons	Black spruce scale
+46	Stand outlines over white spruce	composition	Percent white spruce with final polygons	White spruce scale
+47	Stand outlines over pine	composition	Percent pine with final polygons	Pine group and thresholds
+48	Stand outlines over top height	density	Top height with final polygons	Top height selection
+49	Stand outlines over density	density	Stem density with final polygons	Density and display breaks
+50	Traditional and clustered polygons	stands	Traditional polygons on canopy height	GIS polygons from clustered hexagons	Same-scale comparison
+51	Implications for operational planning	stands	Operational planning transition
+52	Office planning and field time	profile	Workflow photo montage	Office-first road and block planning
+53	Plan, verify, revise and finalize	profile	Office preplanning	Field confirmation and adjustments	Revise in office and finalize in field
+54	Changing how wood is developed	profile	People, training and data flows	Cost, safety, time and stranded timber
+55	Accessible planning tools	profile	Tool demonstration divider
+56	Slope and road tools	profile	ArcGIS Add-In Manager	Slope and road analysis tools	Desktop map, layer panel and docked tool
+57	Stream and slope profiles	profile	Select or draw a line and sample the DEM	Feature, raster and run controls	Shaded elevation versus length	Deflection, riparian, road and settings tabs
+58	Interactive road pegging	profile	Peg a gradeline with distance and grade	Editable alignment over DEM and contours	Completed line summary at 20 m intervals	Questionable length and slope values
+59	Finished road grade profile	profile	Select a line and sample along it	Grade and length by segment	Filled profile with nine labelled spans	Ground break detection and grade signs	Slope length to horizontal distance
+60	Lessons learned	context	Lessons divider
+61	Visibility changes operations	context	Planning with better terrain knowledge
+62	Terrain and canopy first	context	Core product priority
+63	Value from detail	context	ROI depends on using detail
+64	Connecting inventories and plans	context	Feed operating inventory to strategic planning
+65	Operating process change	context	Process change beyond map delivery
+66	Closing view	context	Oblique height-coloured point cloud	Questions and contact block

@@ -26,7 +26,7 @@ test.describe('North / South census subdivision boundaries', () => {
     expect(simplifiedRequests).toHaveLength(1)
     expect(legacyProvinceRequests).toHaveLength(0)
 
-    await page.getByRole('button', { name: /^North \/ South CSDs/ }).click()
+    await page.getByRole('button', { name: 'North / South', exact: true }).click()
     await expect(page.getByText('Census boundaries · North / South CSDs · 5,161')).toBeVisible({
       timeout: 10_000,
     })
@@ -35,13 +35,20 @@ test.describe('North / South census subdivision boundaries', () => {
     await expect(page.getByText('North', { exact: true })).toBeVisible()
     await expect(page.getByText('South', { exact: true })).toBeVisible()
 
-    const search = page.getByPlaceholder('Filter selected layers')
+    await page.getByRole('button', { name: 'On the map', exact: true }).click()
+    const search = page.getByLabel('Filter boundaries on the map')
     await search.fill('5953023')
-    await page.getByRole('button', { name: /Prince George/ }).first().click()
+    await page
+      .getByRole('button', { name: /Prince George/ })
+      .first()
+      .click()
     await expect(page.locator('.maplibregl-popup').getByText('North', { exact: true })).toBeVisible()
 
     await search.fill('5915022')
-    await page.getByRole('button', { name: /Vancouver/ }).first().click()
+    await page
+      .getByRole('button', { name: /Vancouver/ })
+      .first()
+      .click()
     await expect(page.locator('.maplibregl-popup').getByText('South', { exact: true })).toBeVisible()
   })
 })

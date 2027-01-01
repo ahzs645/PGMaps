@@ -1,3 +1,4 @@
+import { crc32 } from '@/lib/bytes'
 import { downloadBlob } from '@/lib/download'
 import type { Figure } from './figure'
 import { figureTemplate } from './model'
@@ -33,12 +34,7 @@ export function pngWithDpi(png: Uint8Array, dpi: number) {
   header.setUint32(8, Math.round(dpi / 0.0254))
   header.setUint32(12, Math.round(dpi / 0.0254))
   chunk[16] = 1
-  let crc = -1
-  for (const byte of chunk.subarray(4, 17)) {
-    crc ^= byte
-    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0)
-  }
-  header.setUint32(17, ~crc)
+  header.setUint32(17, crc32(chunk.subarray(4, 17)))
   const out = new Uint8Array(png.length + chunk.length - (after - start))
   out.set(png.subarray(0, start))
   out.set(chunk, start)

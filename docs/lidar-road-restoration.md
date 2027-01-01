@@ -7,9 +7,11 @@ LiDAR library and Road design terrain tab link to it.
 Choose classified LAS/LAZ files from local storage, select grid sizes, and run.
 Files are read inside a disposable browser worker; neither raw files nor decoded
 points are sent to a processing service. The basemap still requests public map
-tiles. Cancel terminates the worker and releases its WASM heap. A completed run
-returns only typed raster arrays and metadata to the page. Changing inputs or
-grid sizes clears results to prevent exporting stale calculations.
+tiles: the map is the shared one every map page uses (theme-following basemap,
+the Map / Satellite choice, the shared legend panel), never a page-local style.
+Cancel terminates the worker and releases its WASM heap. A completed run returns
+only typed raster arrays and metadata to the page. Changing inputs or grid sizes
+clears results to prevent exporting stale calculations.
 
 ## Products and methods
 
@@ -25,6 +27,7 @@ withheld returns before both terrain and density calculations.
 | Product                  | Default cell | Definition                                                                         |
 | ------------------------ | ------------ | ---------------------------------------------------------------------------------- |
 | Ground elevation         | 1 m          | Ground-cell mean with limited gap filling                                          |
+| Terrain confidence       | 1 m          | Ground support per cell, including gaps and empty margins                           |
 | Slope (%)                | 1 m          | Horn 3 × 3 derivative magnitude × 100; complete support required                   |
 | Mean first-return height | 10 m         | Arithmetic mean normalized height of first returns, including low/negative returns |
 | Vegetation density       | 2 m          | Returns strictly above 0.5 m / full cell area                                      |
@@ -58,17 +61,28 @@ parity. Percentile CHMs, skewness and kurtosis are not implemented.
 
 ## GIS interoperability and reuse
 
-All 17 products export as uncompressed float32 GeoTIFFs with their exact
-projected grid, metre pixel spacing and explicit NaN NoData. Absolute terrain
-also retains a declared vertical EPSG; relative heights and dimensionless
-products do not acquire an absolute vertical datum. A ZIP includes every raster
-plus a versioned manifest containing source names/sizes/counts, CRS, grid
-settings, counts, per-product statistics and method/filter definitions.
+Choose **Map ground classes** to see which grid cells contain a measured
+ground return (1), use interpolated ground (2), or have no elevation (3).
+These counts include the entire rectangular grid, even where there are no
+returns. A measured cell with several returns counts once. An elevation of
+zero is valid. Use [Import & data](https://pgmaps.ahmadjalil.com/dev/lidar/data/) to inspect a saved
+`confidence.tif`. Click the map to read the original cell behind the preview.
 
-The GeoTIFF writer deliberately preserves floating-point samples. The installed
-geotiff.js 2.x reader is used for verification; its byte-only writer would lose
-fractional heights and NaN, so these exports use a small single-strip TIFF
-encoder. Independent GDAL/rasterio readback is part of the real-data check.
+**Terrain and slope only** calculates elevation, slope and confidence in
+one pass over the points. **Restoration metrics** reads the points twice and
+exports 18 products. Both modes offer a lossless **GeoTIFF format** choice
+for the selected product and the ZIP. The shared [GeoTIFF writer](raster-file-formats.md)
+keeps the projected cell grid. Confidence uses one byte per cell with zero
+reserved for NoData. The other rasters keep float32 values with NaN NoData.
+Only the ground elevation file retains the source vertical EPSG when known.
+The ZIP includes a run manifest with the inputs, methods, grid parameters,
+class totals, codes, colours and statistics for continuous rasters.
+
+**Open DEM in Terrain & watersheds** passes the ground grid to Whitebox in
+the same tab. Save other products before leaving. The receiving tool needs
+square cells up to 5 m and a grid of at least five rows and columns. If a
+watershed crosses a margin or a gap, check upstream coverage before using
+the reported area.
 
 Mean-height GeoJSON exports individual source-cell footprints transformed to
 WGS84. They are not dissolved height classes or full-footprint canopy means.
@@ -88,19 +102,20 @@ For another forestry tool:
   names and an injected laz-perf factory. Pure grids and accumulators have no
   DOM or network dependency.
 
-The shared LAS/LAZ header reader lives in `src/lib/lidar/lasHeader.ts`; existing
-road imports re-export it for compatibility. The new reader preserves first
-return and withheld flags, and sequentially visits all records. LAZ retains its
-compressed input in WASM and a single decoded record, not an 84-million-point
-JavaScript cloud. It still needs substantial desktop memory; this is not
-HTTP-range LAZ streaming.
+The shared LAS/LAZ header reader in `src/lib/lidar/lasHeader.ts` is also
+available to existing road imports. Terrain-only analysis streams LAS and
+chunked LAZ from local files. The full restoration reader visits each record
+in turn and retains first-return and withheld flags. For LAZ it keeps the
+compressed input and one decoded record in WASM. Plan for desktop memory
+when processing an entire sheet.
 
 ## Limits and budgets
 
 | Limit                                                                                                       | Enforcing code                                                                                      |
 | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 768 MiB total input, 150 million total source returns                                                       | `MAX_INPUT_BYTES`, `MAX_SOURCE_POINTS` in `model.ts`, checked by `run.ts`                           |
-| 4,194,304 cells per grid; 0.5–100 m cell sizes                                                              | `MAX_GRID_CELLS`, `makeGrid` in `model.ts`                                                          |
+| Restoration metrics, up to 768 MiB of inputs and 150 million source returns                                | `MAX_INPUT_BYTES`, `MAX_SOURCE_POINTS` in `model.ts`, checked by `run.ts`                           |
+| Terrain and slope only, up to 400 million returns and 12 million grid cells                                 | `runRestoration` in `run.ts` and `MAX_TERRAIN_CELLS` in `model.ts`                                   |
+| Restoration grids up to 4,194,304 cells each. All cell sizes from 0.5 to 100 m                             | `MAX_GRID_CELLS`, `makeGrid` in `model.ts`                                                          |
 | No silent resolution change                                                                                 | `makeGrid` throws when over budget                                                                  |
 | Metre UTM / BC Albers with explicit supported EPSG (NAD83(CSRS) UTM 7–16N, NAD83 and WGS 84 UTM, EPSG:3005) | `isMetricCrs` in `run.ts`                                                                           |
 | Identical horizontal/vertical CRS across files                                                              | `runRestoration` header preflight                                                                   |
@@ -138,18 +153,44 @@ python scripts/lidar/validate_browser_restoration.py \
   --source /path/to/source.laz --products /path/to/extracted-zip
 ```
 
-The opt-in real-data browser test uses the supplied BC tile:
-`bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz`, 550,572,701
+The opt-in real-data browser test uses LidarBC's 2024 tile 093G086 4.4.4,
+[`bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz`](https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/pointcloud/bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz), 550,572,701
 bytes, 84,608,005 returns, SHA-256
 `f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf`.
 The independent Python validator chunk-reads a single source, rebuilds the
 documented SCRIP ground model and metrics, and compares raster geometry,
-CRS, float32/NoData values and manifest counters. This validates the documented
+CRS, float32/NoData values, confidence codes when present and manifest
+counters. This validates the documented
 browser approximation; it is not an R/TIN or LAStools equivalence benchmark.
 
-The [recorded full-tile validation](lidar-restoration-validation.json) passed
+The [earlier full-tile validation](lidar-restoration-validation.json) passed
 all 17 products, six counters and every NoData mask. Sixteen products matched
 exactly; the largest difference in the additional coefficient of variation was
 1.46 × 10⁻¹¹. Chromium processed and exported the complete source in 258 seconds
 in the review environment; performance depends on the device. Sixty focused
 unit/regression tests and the desktop/mobile browser workflows also passed.
+
+### Ground confidence on 093G086444
+
+The [independent comparison](research/lidar-storage/restoration-classes.json)
+for the 18-product browser ZIP passed all seven counters. Every confidence
+code and NoData mask matched. The only numerical difference was in the
+coefficient of variation, at most 1.46 × 10⁻¹¹. A complete two-pass run and
+export took 249 seconds in Chromium on the four-CPU test machine. The
+validator computed the source hash from the original LAZ.
+
+The 1 m browser and [published grids](lidar-viewer.md) have identical cell
+origins and measured ground locations. The tables use different denominators.
+On 31 December 2026, comparing their GeoTIFFs cell by cell gave these counts.
+
+| Published support | Measured in browser | Interpolated in browser | Missing in browser |
+| --- | ---: | ---: | ---: |
+| Measured | 1,446,262 | 0 | 0 |
+| Interpolated | 0 | 791,195 | 42,423 |
+| Missing | 0 | 27 | 5,529 |
+| Outside observed footprint | 0 | 7,800 | 7,372 |
+
+The browser classifies all 2,300,608 cells in the rectangle. Local filling can
+extend ground a few cells beyond the observed footprint. Use the published
+mask for comparisons restricted to its 2,285,436 observed cells. Review any
+interpolated cell near a drainage divide or crossing before relying on it.

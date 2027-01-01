@@ -1,0 +1,23 @@
+{
+  "id": "district-of-tumbler-ridge",
+  "name": "District of Tumbler Ridge",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://tumblerridgedist.municipalwebsites.ca/ckfinder/connector?command=Proxy&lang=en&type=Files&currentFolder=%2F&hash=c245c263ce0eced480effe66bbede6b4d46c15ae&fileName=OCP%20and%20Appendices.pdf",
+  "sourceDate": "2023-01",
+  "retrieved": "2026-12-23",
+  "note": "First Nations Collaboration section of the Official Community Plan, Bylaw No. 707 (January 2023); recent council agendas print no acknowledgment.",
+  "statement": "Tumbler Ridge is located on Treaty 8 lands, the traditional territory of the Saulteau First Nations, West Moberly First Nations and the lands of the McLeod Lake Indian Band Treaty #8 Adhesion and Settlement Agreement.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From the Official Community Plan, not a formal acknowledgment.",
+  "acknowledges": ["Saulteau First Nations", "West Moberly First Nations", "McLeod Lake Indian Band"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 55.12624,
+      "longitude": -120.99804,
+      "acknowledges": ["Saulteau First Nations", "West Moberly First Nations", "McLeod Lake Indian Band"]
+    }
+  ]
+}

@@ -22,11 +22,16 @@
  * deciding where they disagree.
  */
 
-import type { FormReview } from './pdf/fs1252'
+import { parseReviewCase, type ReviewCase } from '@/lib/legal/review/reviewCase'
+import { parseRouteCardReview, type RouteCardReview } from '@/lib/forestry/routeCard/review'
+import type { DesignSource, FormReview } from './pdf/fs1252'
+import { runFigures } from './runFigures'
 import type { AlterationBreakdown, AnalysisResult, TargetPolygon } from './types'
 import { designDistanceScore, visibleProposalCentre } from './vqe'
 import { haversineMeters } from './visibility'
+import { parseReportEdits } from './viaReport/edits'
 import { assessmentMaskSampler } from './assessmentMasks'
+import { parseFieldChecklist, parseLayoutStage, type FieldChecklist, type LayoutStage } from './fieldChecklist'
 import {
   DEFAULT_VISUAL_QUALITY_THRESHOLDS,
   partialCutEquivalentPercent,
@@ -602,6 +607,74 @@ export function finalRating(input: {
 // ---------------------------------------------------------------------------
 // The reviewer's record, and the whole assessment
 
+/** Table 3's viewpoint significance on the MOF 2005 five-point scale, stored as printed (`significanceScore` reads it). */
+export const VIEWPOINT_SIGNIFICANCE = [
+  'Low (1)',
+  'Low to Moderate (2)',
+  'Moderate (3)',
+  'Moderate to High (4)',
+  'High (5)',
+] as const
+export type ViewpointSignificance = (typeof VIEWPOINT_SIGNIFICANCE)[number]
+
+/** One saved view's Table 3 entry (22, 23): facts the reviewer gives per viewpoint, not step 4 judgements. */
+export type ViewpointRecord = {
+  significance?: ViewpointSignificance
+  /** Why the viewpoint was chosen ("high boat traffic"). */
+  reason?: string
+  /** What viewing from it is like ("sustained focal and side views from watercraft"). */
+  experience?: string
+  /** How long the proposal stays in view ("sustained", "under 10 seconds"). */
+  duration?: string
+  /**
+   * Handbook 3.2.1's viewpoint type for this view. Step 4 and the reports read the assessment station's view's type,
+   * and fall back to the review's own `viewpointType` (recorded before types were kept per view).
+   */
+  type?: ViewpointTypeId
+  /** Whether the viewpoint is an established one (a district's or an inventory's) or added for this assessment. */
+  standing?: ViewpointStanding
+  /**
+   * A post-harvest check's comparison (30): the earlier assessment's viewpoint nearest this one, as that report names
+   * it, and whether it shows the same view. The reviewer's, read from the earlier report; never matched by PGMaps.
+   */
+  earlierViewpoint?: string
+  sameAsEarlier?: SameView
+}
+
+/** Whether a viewpoint is an established one or one added for this assessment (28, 29 Table 3). */
+export const VIEWPOINT_STANDINGS = { established: 'Established', supplemental: 'Supplemental' } as const
+export type ViewpointStanding = keyof typeof VIEWPOINT_STANDINGS
+
+/** Whether a viewpoint shows the same view as the earlier assessment's (30's baseline). */
+export const SAME_VIEW = {
+  yes: 'Yes, the same place and view',
+  partly: 'Partly: nearby, or a different direction',
+  no: 'No',
+} as const
+export type SameView = keyof typeof SAME_VIEW
+
+/** A key viewpoint the reviewer chose for the report: a saved view's name, and why. */
+export type KeyViewpointRecord = { view: string; reason?: string }
+
+/**
+ * What the reviewer says the landform they assessed is, against the visual landscape inventory (`assessmentScope.ts`):
+ * the whole unit, a face or sub-landform inside one, parts of several joined, or a landform the inventory does not hold.
+ */
+export const REVIEWED_EXTENTS = {
+  'whole-unit': 'The whole inventory unit',
+  'part-of-unit': 'Part of one inventory unit (a face or sub-landform)',
+  'several-units': 'Parts of several inventory units, joined',
+  'not-from-inventory': 'A landform not read from the inventory',
+} as const
+export type ReviewedExtent = keyof typeof REVIEWED_EXTENTS
+
+/**
+ * Where a sub-landform sits: the landform it is part of, and what divides it from the rest (a draw, a creek). And the
+ * reviewed scope (`assessmentScope.ts`): what the landform is against the inventory (`reviewedAs`) and the reviewer's
+ * own note on what was assessed (`scopeNote`). A record of review: never a run input.
+ */
+export type LandformRecord = { parent?: string; divider?: string; reviewedAs?: ReviewedExtent; scopeNote?: string }
+
 export type ViaReview = {
   ocular?: OcularInput
   design?: Partial<Record<DesignElementId, DesignRating | null>>
@@ -609,12 +682,147 @@ export type ViaReview = {
   retention?: RetentionLevel | null
   /** Aggregated retention was already netted out of the geometry (3.4.3.3), so it is not counted twice. */
   retentionNetted?: boolean
+  /**
+   * 3.2.1 for the assessment as a whole: what was recorded before each view kept its own type
+   * (`ViewpointRecord.type`), and the type of a road assessed with no view of interest stood at.
+   */
   viewpointType?: ViewpointTypeId | null
   /** 3.5.2 — landscape character, constraints, design strategies. */
   rationale?: string
+  /**
+   * The planning note's Visuals paragraph as the reviewer signed it. Drafted
+   * from the run (`visualsNarrative.ts`); once written here the reviewer's text
+   * is kept and the draft only offered beside it.
+   */
+  visualsNote?: string
+  /**
+   * The visual measures for the Site Plan and Logging Plan as the reviewer
+   * signed them, one per line. Drafted by `visualMeasures.ts`; kept once written.
+   */
+  visualMeasures?: string
+  /** Before or after field layout; absent reads as pre-layout (`layoutStageOf`, `fieldChecklist.ts`). */
+  layoutStage?: LayoutStage | null
+  /** What the layout crew found, answered back from the field brief (`fieldChecklist.ts`). */
+  fieldChecklist?: FieldChecklist
+  /** Table 3 per saved view, by the view's name (step 2's Saved views). */
+  viewpointRecords?: Record<string, ViewpointRecord>
+  /**
+   * Values of the VIA report the reviewer changed by hand in its draft (`viaReport/edits.ts`), by the value's key:
+   * its part and its place in the part. Printed as the reviewer's, in place of what the part filled.
+   */
+  reportEdits?: Record<string, string>
+  /**
+   * The key viewpoints the reviewer chose for the VIA report, overriding the run's (`chooseKeyViewpoints`): per block,
+   * by block name, and for the blocks as a group.
+   */
+  keyViewpoints?: { blocks?: Record<string, KeyViewpointRecord>; group?: KeyViewpointRecord | null }
+  /** Sub-landforms by landform name: what each is part of and where it is divided (step 1). */
+  landformRecords?: Record<string, LandformRecord>
+  /**
+   * Step 4 per group of views of interest, by the id of the view leading the group (`viewGroups.ts`): the ocular
+   * class, the design adjustments and the rationale made from that group's perspective. Assessing from a view reads
+   * and writes its group's record (`reviewAtStation`, `routeStep4Patch`); a road, or a place that is not a view of
+   * interest, keeps them at the top of the review, as before groups.
+   */
+  stations?: Record<string, StationJudgement>
+  /**
+   * The route card (`src/lib/forestry/routeCard/`): the preset, and per block what the reviewer entered for rows no
+   * public layer answers, their own Other Considerations paragraphs and the figures those ask for. A record of review.
+   */
+  routeCard?: RouteCardReview
+  /**
+   * The legal check of the visual quality objective (`legalCheck.ts`, scope `view`): the releases, the date and the
+   * reviewer's answers. The run's perspective figure reaches it as a measurement, never written here. A record of
+   * review: never a run input.
+   */
+  legal?: ReviewCase
 }
 
-export type DesignSuggestion = { rating: DesignRating; basis: string }
+/** The fields step 4 records: kept per group of views (`ViaReview.stations`) or, on a road, at the top. */
+export const STEP4_KEYS = ['ocular', 'design', 'roads', 'retention', 'retentionNetted', 'rationale'] as const
+export type StationJudgement = Pick<ViaReview, (typeof STEP4_KEYS)[number]>
+
+const isStep4Key = (key: string): key is (typeof STEP4_KEYS)[number] => (STEP4_KEYS as readonly string[]).includes(key)
+
+/**
+ * The review as step 4 reads it when assessing from a group of views: its own record's judgements in place of the
+ * top-level ones (none yet: nothing recorded). With no group, the review as it is.
+ */
+export function reviewAtStation(review: ViaReview | null | undefined, stationId: string | null): ViaReview {
+  if (!stationId) return review ?? {}
+  const rest = Object.fromEntries(Object.entries(review ?? {}).filter(([key]) => !isStep4Key(key))) as ViaReview
+  return { ...rest, ...(review?.stations?.[stationId] ?? {}) }
+}
+
+/** A patch from step 4, sent to the group's record when assessing from one; other fields go to the review as given. */
+export function routeStep4Patch(
+  review: ViaReview | null | undefined,
+  stationId: string | null,
+  patch: Partial<ViaReview>,
+): Partial<ViaReview> {
+  if (!stationId) return patch
+  const own = Object.fromEntries(Object.entries(patch).filter(([key]) => isStep4Key(key))) as StationJudgement
+  if (!Object.keys(own).length) return patch
+  const rest = Object.fromEntries(Object.entries(patch).filter(([key]) => !isStep4Key(key))) as Partial<ViaReview>
+  return {
+    ...rest,
+    stations: { ...review?.stations, [stationId]: { ...review?.stations?.[stationId], ...own } },
+  }
+}
+
+/** Whether a step 4 record holds anything the reviewer gave: a term, a rating, a level or the rationale. */
+export function hasStep4(judgement: StationJudgement | null | undefined): boolean {
+  if (!judgement) return false
+  return (
+    !!(judgement.ocular?.visibleness || judgement.ocular?.scale || judgement.ocular?.shape) ||
+    Object.values(judgement.design ?? {}).some((value) => value !== null && value !== undefined) ||
+    judgement.roads != null ||
+    !!judgement.retention ||
+    !!judgement.rationale?.trim()
+  )
+}
+
+/** The top-level step 4 fields, as recorded before groups (or on a road). */
+export function topLevelStep4(review: ViaReview | null | undefined): StationJudgement {
+  return Object.fromEntries(STEP4_KEYS.flatMap((key) => (review?.[key] !== undefined ? [[key, review[key]]] : [])))
+}
+
+/** Moves a group's step 4 record to the view that now leads it; null when there was none or the target has one. */
+export function movedStation(
+  review: ViaReview | null | undefined,
+  from: string,
+  to: string,
+): Partial<ViaReview> | null {
+  const record = review?.stations?.[from]
+  if (!record || from === to || review?.stations?.[to]) return null
+  const stations = { ...review!.stations }
+  delete stations[from]
+  stations[to] = record
+  return { stations }
+}
+
+/**
+ * A view's 3.2.1 type: its own record's, else, at the assessment station, the review's whole-assessment type (recorded
+ * before each view kept one, or for a road assessed with no view of interest stood at).
+ */
+export function viewpointTypeOf(
+  review: ViaReview | null | undefined,
+  viewName: string | null,
+  atAssessmentStation: boolean,
+): ViewpointTypeId | null {
+  const own = viewName ? review?.viewpointRecords?.[viewName]?.type : undefined
+  return own ?? (atAssessmentStation ? (review?.viewpointType ?? null) : null)
+}
+
+export type DesignSuggestion = {
+  rating: DesignRating
+  basis: string
+  /** The distance measured, for the distance element: to the centre of the visible proposal (FS1252 Table 2 row 4). */
+  distance?: { meters: number; band: string }
+}
+
+/** What the modelled distance is measured between, as the FS1252 appendix states it. */
+export const MODELLED_DISTANCE_MEASURED_TO = 'the centre of the visible proposal, from the assessment station'
 
 /**
  * The design elements a run can measure rather than judge. Distance is a
@@ -649,6 +857,7 @@ export function measuredDesignRatings(
       out.distance = {
         rating: score.score,
         basis: `${(distance / 1000).toFixed(1)} km to the visible proposal (${score.band})`,
+        distance: { meters: distance, band: score.band },
       }
   }
   const openings = result.targets.filter(
@@ -701,7 +910,7 @@ export function assessVia(input: {
   const review = input.review ?? {}
   const objective = visualQualityClass(input.objectiveId)
   const numericalReady = !!input.result?.quality?.numericalReady
-  const clearedPercent = numericalReady ? initialAlterationPercent(input.result?.perspectiveAlteration ?? null) : null
+  const clearedPercent = numericalReady ? initialAlterationPercent(runFigures(input.result).perspective) : null
   const blocks = input.blocks ?? []
   const partialCuts = partialCutEntries(blocks, input.result)
   const partialsMissing = partialCuts.some((cut) => cut.visible && cut.equivalentPercent === null)
@@ -784,6 +993,62 @@ export function assessVia(input: {
   }
 }
 
+/**
+ * A group's step 4 read on one of its captured views rather than on the run: X is the view's own sightline figure
+ * (`capturedSightline`: the run's perspective alteration at its station when it was captured, null when the
+ * run was provisional then or the save predates the readiness record) and the measured distance its own. What only a run gives is left to the reviewer: no number-size-spacing suggestion, no
+ * partial cut's Table 6 figure (a view that sees one gives no adjusted figure), and retention from the review alone.
+ */
+export function assessAtCapture(input: {
+  objectiveId: VisualQualityClassId
+  review: StationJudgement | null | undefined
+  xPercent: number | null
+  distanceMeters: number | null
+  /** The view sees a partial cut, whose Table 6 figure only the run adds to X. */
+  seesPartialCut?: boolean
+}): Pick<
+  ViaAssessment,
+  'ocular' | 'design' | 'designTotal' | 'roads' | 'retentionFactor' | 'y' | 'adjusted' | 'rating'
+> {
+  const review = input.review ?? {}
+  const ocular = ocularClass(review.ocular)
+  const distance = designDistanceScore(input.distanceMeters)
+  const design = Object.fromEntries(
+    DESIGN_ELEMENTS.map((element) => {
+      const suggestion: DesignSuggestion | null =
+        element.id === 'distance' && distance
+          ? {
+              rating: distance.score,
+              basis: `${((input.distanceMeters ?? 0) / 1000).toFixed(1)} km (${distance.band})`,
+            }
+          : null
+      return [element.id, { rating: review.design?.[element.id] ?? suggestion?.rating ?? null, measured: suggestion }]
+    }),
+  ) as ViaAssessment['design']
+  const ratings = DESIGN_ELEMENTS.map((element) => design[element.id].rating)
+  const designTotal = ratings.every((value) => value !== null)
+    ? ratings.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+    : null
+  const roads = review.roads ?? null
+  const retentionFactor =
+    review.retentionNetted === true
+      ? 0
+      : review.retention
+        ? (RETENTION_LEVELS.find((level) => level.id === review.retention)?.factor ?? null)
+        : null
+  const y =
+    designTotal !== null && roads !== null && retentionFactor !== null ? designTotal + roads + retentionFactor : null
+  const x = input.seesPartialCut ? null : input.xPercent
+  const adjustedValue = x !== null && y !== null ? adjustedPercent(x, y) : null
+  const adjusted =
+    adjustedValue !== null ? { percent: adjustedValue, classId: table2Class(adjustedValue)?.id ?? null } : null
+  const rating =
+    ocular && adjusted
+      ? finalRating({ objectiveId: input.objectiveId, ocular, adjustedPercent: adjusted.percent })
+      : null
+  return { ocular, design, designTotal, roads, retentionFactor, y, adjusted, rating }
+}
+
 // ---------------------------------------------------------------------------
 // Scene storage and the FS1252 hand-off
 
@@ -794,6 +1059,64 @@ const RETENTION_IDS = new Set(RETENTION_LEVELS.map((level) => level.id))
 
 function member<T extends string>(set: Set<T>, value: unknown): T | null {
   return typeof value === 'string' && set.has(value as T) ? (value as T) : null
+}
+
+const SIGNIFICANCE_SET = new Set<string>(VIEWPOINT_SIGNIFICANCE)
+const text = (value: unknown, max = 2000) =>
+  typeof value === 'string' && value.trim() ? value.slice(0, max) : undefined
+/** A record keyed by name, each entry parsed by `entry`; empty entries and names are dropped, at most 200 kept. */
+function namedRecords<T extends object>(
+  raw: unknown,
+  entry: (value: Record<string, unknown>) => T,
+): Record<string, T> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const out: Record<string, T> = {}
+  for (const [name, value] of Object.entries(raw as Record<string, unknown>).slice(0, 200)) {
+    if (!name.trim() || !value || typeof value !== 'object') continue
+    const parsed = entry(value as Record<string, unknown>)
+    if (Object.keys(parsed).length) out[name.slice(0, 200)] = parsed
+  }
+  return Object.keys(out).length ? out : undefined
+}
+const strip = <T extends object>(value: T) =>
+  Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T
+function parseViewpointRecord(value: Record<string, unknown>): ViewpointRecord {
+  return strip({
+    significance:
+      typeof value.significance === 'string' && SIGNIFICANCE_SET.has(value.significance)
+        ? (value.significance as ViewpointSignificance)
+        : undefined,
+    reason: text(value.reason),
+    experience: text(value.experience),
+    duration: text(value.duration, 200),
+    type:
+      typeof value.type === 'number' && [1, 2, 3, 4, 5].includes(value.type)
+        ? (value.type as ViewpointTypeId)
+        : undefined,
+    standing:
+      typeof value.standing === 'string' && value.standing in VIEWPOINT_STANDINGS
+        ? (value.standing as ViewpointStanding)
+        : undefined,
+    earlierViewpoint: text(value.earlierViewpoint, 200),
+    sameAsEarlier:
+      typeof value.sameAsEarlier === 'string' && value.sameAsEarlier in SAME_VIEW
+        ? (value.sameAsEarlier as SameView)
+        : undefined,
+  })
+}
+function parseKeyViewpoint(value: unknown): KeyViewpointRecord | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const view = text((value as Record<string, unknown>).view, 200)
+  return view ? strip({ view, reason: text((value as Record<string, unknown>).reason) }) : undefined
+}
+function parseKeyViewpoints(raw: unknown): ViaReview['keyViewpoints'] {
+  if (!raw || typeof raw !== 'object') return undefined
+  const value = raw as Record<string, unknown>
+  const blocks = namedRecords(value.blocks, (entry) => parseKeyViewpoint(entry) ?? {}) as
+    | Record<string, KeyViewpointRecord>
+    | undefined
+  const group = parseKeyViewpoint(value.group)
+  return blocks || group ? strip({ blocks, group }) : undefined
 }
 
 /** A review read back from storage or an imported scene; anything unrecognised is dropped. */
@@ -809,6 +1132,29 @@ export function parseViaReview(raw: unknown): ViaReview | undefined {
   }
   const roads = value.roads
   const viewpointType = value.viewpointType
+  const layoutStage = parseLayoutStage(value.layoutStage)
+  const fieldChecklist = parseFieldChecklist(value.fieldChecklist)
+  const viewpointRecords = namedRecords(value.viewpointRecords, parseViewpointRecord)
+  const keyViewpoints = parseKeyViewpoints(value.keyViewpoints)
+  const reportEdits = parseReportEdits(value.reportEdits)
+  const landformRecords = namedRecords(value.landformRecords, (entry) =>
+    strip<LandformRecord>({
+      parent: text(entry.parent, 200),
+      divider: text(entry.divider),
+      reviewedAs:
+        typeof entry.reviewedAs === 'string' && Object.prototype.hasOwnProperty.call(REVIEWED_EXTENTS, entry.reviewedAs)
+          ? (entry.reviewedAs as ReviewedExtent)
+          : undefined,
+      scopeNote: text(entry.scopeNote, 4000),
+    }),
+  )
+  // Each group's step 4 is read as a review's own would be, keeping only its step 4 fields.
+  const routeCard = parseRouteCardReview(value.routeCard)
+  const legal = parseReviewCase(value.legal)
+  const stations = namedRecords(value.stations, (entry) => {
+    const read = parseViaReview(entry)
+    return read ? topLevelStep4(read) : {}
+  })
   return {
     ocular: {
       visibleness: member(VISIBLENESS_IDS, ocularRaw.visibleness),
@@ -825,20 +1171,45 @@ export function parseViaReview(raw: unknown): ViaReview | undefined {
         ? (viewpointType as ViewpointTypeId)
         : null,
     rationale: typeof value.rationale === 'string' ? value.rationale.slice(0, 4000) : '',
+    visualsNote: typeof value.visualsNote === 'string' ? value.visualsNote.slice(0, 4000) : '',
+    ...(typeof value.visualMeasures === 'string' && value.visualMeasures
+      ? { visualMeasures: value.visualMeasures.slice(0, 4000) }
+      : {}),
+    // Only when recorded, so a review saved before them reads back unchanged.
+    ...(layoutStage ? { layoutStage } : {}),
+    ...(fieldChecklist ? { fieldChecklist } : {}),
+    ...(viewpointRecords ? { viewpointRecords } : {}),
+    ...(keyViewpoints ? { keyViewpoints } : {}),
+    ...(reportEdits ? { reportEdits } : {}),
+    ...(landformRecords ? { landformRecords } : {}),
+    ...(stations ? { stations } : {}),
+    ...(routeCard ? { routeCard } : {}),
+    ...(legal ? { legal } : {}),
   }
 }
 
 /**
  * The FS1252 (2008) form has five design rows — it predates number, size and
  * spacing — so that element stays on the VIA record and out of the PDF's rows.
+ * Each row says whose it is: the reviewer's step 4 entry, or the model's
+ * suggestion standing in for one (only distance is ever measured), and a
+ * modelled distance carries what it was measured to, so the form never marks a
+ * measurement as an observation.
  */
 export function fs1252ReviewFromVia(assessment: ViaAssessment, review: ViaReview | null | undefined): FormReview {
   const order: DesignElementId[] = ['force-lines', 'natural-character', 'edge-treatment', 'distance', 'position']
   const retention = review?.retention
     ? (RETENTION_LEVELS.find((level) => level.id === review.retention)?.factor ?? null)
     : null
+  const sourceOf = (id: DesignElementId): DesignSource | null =>
+    review?.design?.[id] != null ? 'reviewer' : assessment.design[id].rating !== null ? 'modelled' : null
+  const measured = assessment.design.distance.measured?.distance
   return {
     design: order.map((id) => assessment.design[id].rating),
+    designSource: order.map(sourceOf),
+    modelledDistance: measured
+      ? { km: measured.meters / 1000, band: measured.band, measuredTo: MODELLED_DISTANCE_MEASURED_TO }
+      : null,
     roads: assessment.roads,
     // FS1252 needs a Table 5 row even when netting makes it irrelevant.
     retention: review?.retentionNetted ? (retention ?? 0) : retention,

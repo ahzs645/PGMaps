@@ -16,16 +16,19 @@ function columns(features: GeoJSON.Feature[]) {
   return attributes
 }
 
-/** Count positions from ring lengths. The publication worker checks each coordinate on export. */
-function checkSize(features: GeoJSON.Feature[], points: boolean) {
+/** Count positions from part lengths. The publication worker checks each coordinate on export. */
+function checkSize(features: GeoJSON.Feature[], geometry: PublicationSource['geometry']) {
   if (!features.length) throw Error('No features match the current scene.')
   if (features.length > MAX_PRINT_FEATURES) throw Error('Too many features for print. Choose a smaller selection.')
   let count = 0
   for (const feature of features) {
     const g = feature?.geometry
-    if (points && g?.type === 'Point') count++
-    else if (points && g?.type === 'MultiPoint') count += g.coordinates.length
-    else if (!points && (g?.type === 'Polygon' || g?.type === 'MultiPolygon')) {
+    if (geometry === 'point' && g?.type === 'Point') count++
+    else if (geometry === 'point' && g?.type === 'MultiPoint') count += g.coordinates.length
+    else if (geometry === 'line' && g?.type === 'LineString') count += g.coordinates.length
+    else if (geometry === 'line' && g?.type === 'MultiLineString') {
+      for (const part of g.coordinates) count += part.length
+    } else if (geometry === 'fill' && (g?.type === 'Polygon' || g?.type === 'MultiPolygon')) {
       for (const polygon of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) {
         for (const ring of polygon) count += ring.length
       }
@@ -40,7 +43,7 @@ function color(value: string) {
 }
 
 function printStyle({ category, layer }: ResolvedLayer, features: GeoJSON.Feature[]): LayerStyle {
-  if (!category) return simpleStyle(color(layer.fillColor))
+  if (!category) return simpleStyle(color(layer.geometry === 'line' ? layer.lineColor : layer.fillColor))
   const { property, colors, fallback } = category
   const categories = Object.entries(colors).map(([value, hex]) => ({ value, color: color(hex) }))
   let otherColor = null
@@ -76,6 +79,8 @@ export function storyPublicationSources(
     if (!visible.has(layer.id) || (layer.format && layer.format !== 'geojson')) continue
     if (split && !split.leftLayerIds.includes(layer.id) && !split.rightLayerIds.includes(layer.id)) continue
     const state = data.get(storySourceKey(layer))
+    // The observation archive can replace a GeoJSON URL with a sampled tile layer.
+    if (state?.status === 'tiles') continue
     if (state?.status !== 'ready') {
       issues.push(`${label} is ${state?.status === 'error' ? 'unavailable' : 'loading'}.`)
       continue
@@ -90,8 +95,8 @@ export function storyPublicationSources(
         const values = new Set(highlight.values)
         features = features.filter((f) => values.has(f?.properties?.[highlight.property]))
       }
-      const points = layer.geometry === 'point'
-      checkSize(features, points)
+      const geometry = layer.geometry === 'point' || layer.geometry === 'line' ? layer.geometry : 'fill'
+      checkSize(features, geometry)
       const style = printStyle(resolved, features)
       const override = scene?.layerOverrides?.[layer.id]
       const opacity = override?.fillOpacity ?? layer.fillOpacity
@@ -99,7 +104,7 @@ export function storyPublicationSources(
       // Highlight strokes are temporary. Follow the authored scene boundary,
       // keeping a clear outline when the story itself displays only borders.
       let polygonOutline: PublicationSource['polygonOutline']
-      if (!points && opacity > 0) {
+      if (geometry === 'fill' && opacity > 0) {
         if (!resolved.lineOpacity || width === 0) polygonOutline = 'none'
         else if (width < 0.4) polygonOutline = 'fine'
       }
@@ -107,7 +112,7 @@ export function storyPublicationSources(
         'Print uses story colours with opaque symbols.',
         polygonOutline === 'none' ? 'Polygon outlines are off by default.' : '',
         polygonOutline === 'fine' ? 'Print defaults to fine polygon outlines.' : '',
-        !points && !opacity ? 'This boundary layer prints with filled polygons.' : '',
+        geometry === 'fill' && !opacity ? 'This boundary layer prints with filled polygons.' : '',
         highlight && !resolved.filter ? 'Dimmed features are included at full opacity.' : '',
         resolved.filter ? 'Only features matching the scene filter are included.' : '',
       ]
@@ -118,7 +123,7 @@ export function storyPublicationSources(
         name: label,
         credit: typeof layer.attribution === 'string' && layer.attribution.trim() ? layer.attribution : projectTitle,
         features,
-        geometry: points ? 'point' : 'fill',
+        geometry,
         polygonOutline,
         style,
         styleNote,

@@ -5,22 +5,18 @@
   "framing": "single_specific",
   "pattern": "located_on_ancestral_unceded",
   "sourceUrl": "https://qualicumbeach.com/recreation-culture/qualicum-first-nation/",
+  "retrieved": "2026-12-22",
   "note": "First Nation page acknowledges Coast Salish peoples and local relationship with Qualicum First Nation.",
-  "statement": "located on the ancestral and unceded territory of the Coast Salish peoples",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Coast Salish",
-    "Qualicum First Nation"
-  ],
+  "statement": "The Town of Qualicum Beach respectfully acknowledges that it is located on the ancestral and unceded territory of the Coast Salish peoples, home to the Qualicum First Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Coast Salish peoples", "Qualicum First Nation"],
+  "territoryOf": ["Coast Salish peoples"],
   "campuses": [
     {
       "name": "Town Hall",
-      "latitude": 49.3476,
-      "longitude": -124.4433,
-      "acknowledges": [
-        "Coast Salish",
-        "Qualicum First Nation"
-      ]
+      "latitude": 49.348,
+      "longitude": -124.4439,
+      "acknowledges": ["Coast Salish peoples", "Qualicum First Nation"]
     }
   ]
 }

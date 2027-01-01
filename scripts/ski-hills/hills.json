@@ -1,0 +1,98 @@
+{
+  "revelstoke": {
+    "package": "revelstoke",
+    "name": "Revelstoke Mountain Resort",
+    "place": "Revelstoke, BC",
+    "shading": 0.24,
+    "exaggeration": 1.5,
+    "terrainBand": {
+      "minElevation": 1900,
+      "maxElevation": 2350,
+      "label": "alpine, above about 1,900 m (approximate)"
+    },
+    "boundarySign": "not-patrolled",
+    "treesShown": "about one in six of them",
+    "nightSkiing": null,
+    "summer": {
+      "year": 2026,
+      "lifts": ["lift-revelation-gondola-lower", "lift-revelation-gondola-upper"],
+      "source": "https://www.revelstokemountainresort.com/whats-happening/events/summer-opening-day",
+      "read": "2026-12-28"
+    },
+    "sampleRun": "007",
+    "build": {
+      "box": [50.93, -118.2, 51.02, -118.05],
+      "slow": ["The Last Spike", "The Last Spike (Lower)", "Greenhorn", "Sally Alley", "Over Easy"],
+      "forest": {
+        "cover_margin": 3000,
+        "cover_cell": 9,
+        "tree_margin": 900,
+        "cell": 2
+      },
+      "reviewedGaps": {
+        "fromBase": [392716050, 392716051, 392716052, 392716055, 392716057, 1317062106],
+        "fromStartToBase": [392716057],
+        "fromSegmentEndToBase": [392716056, 392716057, 392716058, 1317062107]
+      }
+    }
+  },
+  "hart": {
+    "package": "hart-highlands",
+    "name": "Hart Ski Hill",
+    "place": "Prince George, BC",
+    "shading": 0.5,
+    "exaggeration": 2.5,
+    "terrainBand": {
+      "minElevation": 700,
+      "maxElevation": 775,
+      "label": "the whole hill, base to top"
+    },
+    "boundarySign": "plain",
+    "treesShown": null,
+    "nightSkiing": {
+      "hours": "weekdays to 9 pm from 4 January 2027",
+      "source": "https://www.hartskihill.com/hours.html",
+      "read": "2026-12-28"
+    },
+    "summer": null,
+    "sampleRun": "terrain-park",
+    "build": {
+      "box": [53.97, -122.8, 54.03, -122.64],
+      "forest": {
+        "cover_margin": 2000,
+        "cover_cell": 5,
+        "tree_margin": 900,
+        "cell": 1
+      }
+    }
+  },
+  "troll": {
+    "package": "troll",
+    "name": "Troll Resort",
+    "place": "Quesnel, BC",
+    "shading": 0.32,
+    "exaggeration": 1.7,
+    "terrainBand": {
+      "minElevation": 1000,
+      "maxElevation": 1550,
+      "label": "the whole hill, base to top"
+    },
+    "boundarySign": "plain",
+    "treesShown": "about two in five of them",
+    "nightSkiing": null,
+    "summer": null,
+    "sampleRun": "trolls-face",
+    "build": {
+      "forest": {
+        "cover_margin": 1400,
+        "cover_cell": 6,
+        "tree_margin": 800,
+        "cell": 2
+      },
+      "reviewedGaps": {
+        "fromBase": [372269268, 372269272, 372269273],
+        "liftTopToBase": [1362987462]
+      }
+    }
+  }
+}

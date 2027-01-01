@@ -1,6 +1,10 @@
+import type { ExportBrand } from '@/branding/model'
+import { brandHelvetica, configurePdfBrand } from '@/branding/pdf'
 import { escapeHtml } from '@/lib/escapeHtml'
 import type { FieldRecord, ToolsDocument, ToolRun } from './assessmentTools'
 import { MASK_LABELS } from './assessmentMasks'
+import { DIAGNOSTIC_LABEL, runFigures, withheldText } from './runFigures'
+import { runExistingBasis } from './existingBasis'
 
 export function evidenceGaps(d: ToolsDocument): string[] {
   const missing: string[] = []
@@ -34,15 +38,23 @@ export function evidenceGaps(d: ToolsDocument): string[] {
     missing.push('Some saved runs failed or have provisional numerical results.')
   return missing
 }
+/** The saved run's figures through the one readiness rule (`runFigures`): a provisional run's are labelled diagnostic. */
+function figureLine(s: ToolRun['summary']): string {
+  const figures = runFigures(s)
+  const pct = (value: number | null | undefined) => (value == null ? 'withheld' : `${value.toFixed(2)}%`)
+  if (figures.state === 'ready')
+    return `Scenario perspective cumulative: ${pct(figures.perspective?.cumulativePercent)}; planimetric cumulative: ${pct(figures.planimetric?.cumulativePercent)} (different measurement scales)`
+  return `${withheldText(figures)} ${DIAGNOSTIC_LABEL}: perspective cumulative ${pct(figures.diagnostic.perspective?.cumulativePercent)}; planimetric cumulative ${pct(figures.diagnostic.planimetric?.cumulativePercent)} (different measurement scales)`
+}
 export function runLines(r: ToolRun): string[] {
   const s = r.summary,
     v = s?.via
   return [
     `Viewpoint: ${r.scene.viewpoint.name}; assessment year: ${r.scene.assessmentYear}`,
     `Objective: ${v?.objective.label ?? 'not assessed'}; active landform: ${r.scene.activeLandformId ?? 'not selected'}`,
-    `Source coverage: terrain ${s?.quality?.terrain ?? 'unknown'}; vegetation ${s?.quality?.vegetation ?? 'unknown'}; existing disturbance ${s?.quality?.existingInventory ?? 'unknown'}; green-area basis ${s?.quality?.greenBasis ?? 'unknown'}`,
+    `Source coverage: terrain ${s?.quality?.terrain ?? 'unknown'}; vegetation ${s?.quality?.vegetation ?? 'unknown'}; existing disturbance ${runExistingBasis(s)?.label ?? 'unknown'}; green-area basis ${s?.quality?.greenBasis ?? 'unknown'}`,
     `Numerical readiness: ${s?.quality?.numericalReady ? 'scenario estimates available' : 'provisional / withheld'}`,
-    `${s?.quality?.numericalReady ? 'Scenario' : 'Provisional diagnostic'} perspective cumulative: ${s?.perspectiveAlteration?.cumulativePercent?.toFixed(2) ?? 'withheld'}%; planimetric cumulative: ${s?.planimetricAlteration?.cumulativePercent?.toFixed(2) ?? 'withheld'}% (different measurement scales)`,
+    figureLine(s),
     `Proposed block area: ${s?.blockAreaHa?.toFixed(2) ?? '?'} ha; visible block ground: ${s?.visibleHa?.toFixed(2) ?? '?'} ha (descriptive full block outlines, not the net alteration ledger)`,
     `Settings: eye ${r.scene.settings.observerHeightMeters} m; screening ${r.scene.settings.screeningEnabled ? 'enabled' : 'off'}; sampling budget ${r.scene.settings.sampleBudget}; green-up age assumption ${r.scene.settings.greenUpAgeYears} years`,
     `Measured X: ${v?.initialPercent == null ? 'withheld' : `${v.initialPercent.toFixed(2)}%`}; ocular class: ${v?.ocular?.classId ?? 'review required'}`,
@@ -77,11 +89,17 @@ export function buildEvidenceHtml(d: ToolsDocument): string {
       '',
     )}${d.fields.map((f) => `<section><h2>${e(f.name)} — ${e(f.kind)}</h2><p>Viewpoint: ${e(d.views.find((v) => v.id === f.viewId)?.name ?? 'not linked')} · recorded date: ${e(f.captured || 'not recorded')}</p><figure><div class="photo"><img src="${f.image}" alt="${e(f.name)}"><svg viewBox="0 0 ${f.width} ${f.height}" xmlns="http://www.w3.org/2000/svg">${f.annotations.map((a) => `<g><circle cx="${a.x * f.width}" cy="${a.y * f.height}" r="5" fill="#fbbf24"/><text x="${a.x * f.width + 8}" y="${a.y * f.height}" font-size="22" fill="white" stroke="black" stroke-width="0.6">${e(a.label)}</text></g>`).join('')}</svg></div><figcaption>${e(camera(f))}</figcaption></figure><p>${e(f.notes)}</p><p>Evidence copy resized for this package. Original: ${e(f.originalName)}. Preserve original high-resolution files.</p></section>`).join('')}<section><h2>Sources and methods</h2><p>BC Visual Impact Assessment Handbook (May 2022), sections 3–4 and Appendices 4, 7, 8. <a href="https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/visual-resource-mgmt/visual_impact_assessment_handbook.pdf">Handbook</a></p><p>Map/simulation attribution: AWS Open Data terrain (SRTM/CDEM), CARTO and OpenStreetMap contributors where those layers are shown. Imported data retain their recorded sources. No completed field visit, signature or authorization is inferred.</p></section></body></html>`
 }
-export async function exportEvidencePdf(d: ToolsDocument) {
+/** The evidence package as a PDF. */
+export async function evidencePdfBlob(
+  d: ToolsDocument,
+  /** The export brand: its faces on the package's text, with its PDF fonts on. */
+  brand?: ExportBrand,
+): Promise<Blob> {
   const { jsPDF } = await import('jspdf'),
     pdf = new jsPDF({ unit: 'mm', format: 'a4' }),
     margin = 16,
     width = 178
+  if (brand) brandHelvetica(pdf, configurePdfBrand(pdf, brand))
   let y = 20
   const ascii = (s: string) => s.normalize('NFKD').replace(/[^\x20-\x7E\n]/g, ' ')
   const line = (text: string, size = 10) => {
@@ -158,5 +176,5 @@ export async function exportEvidencePdf(d: ToolsDocument) {
     pdf.setTextColor(100)
     pdf.text(`Forestry VIA evidence record - page ${i} of ${pages}`, margin, 289)
   }
-  pdf.save('forestry-via-evidence.pdf')
+  return pdf.output('blob')
 }

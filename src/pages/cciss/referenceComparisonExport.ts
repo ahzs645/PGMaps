@@ -1,5 +1,7 @@
 import type { CurrentProvenance, CurrentSettings } from './currentAnalysis'
 import type { ReferenceComparison, ReferenceComparisonRow } from './referenceComparison'
+import { escapeHtml } from '@/lib/escapeHtml'
+import { csvPlain } from '@/lib/csv'
 
 export interface ReferenceComparisonReport {
   schema: 'cciss-shiny-reference-report-v1'
@@ -12,11 +14,6 @@ export interface ReferenceComparisonReport {
   comparison: ReferenceComparison
 }
 
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!,
-  )
 const number = (value: number) => Number(value.toPrecision(10)).toString()
 
 export function referenceValue(value: number | null, row: ReferenceComparisonRow): string {
@@ -35,11 +32,6 @@ export function referenceDelta(row: ReferenceComparisonRow): string {
 export const referenceComparisonJson = (report: ReferenceComparisonReport) => JSON.stringify(report, null, 2)
 
 export function referenceComparisonCsv(report: ReferenceComparisonReport): string {
-  const cell = (value: unknown) => {
-    if (value === null || value === undefined) return ''
-    const text = typeof value === 'string' && /^[\s]*[=+\-@\t\r]/.test(value) ? `'${value}` : String(value)
-    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
   return [
     [
       'Aligned site',
@@ -76,7 +68,7 @@ export function referenceComparisonCsv(report: ReferenceComparisonReport): strin
       false,
     ]),
   ]
-    .map((row) => row.map(cell).join(','))
+    .map((row) => row.map(csvPlain).join(','))
     .join('\r\n')
 }
 
