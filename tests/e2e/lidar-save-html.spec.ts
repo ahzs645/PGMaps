@@ -1,5 +1,7 @@
 import { pathToFileURL } from 'node:url'
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { writeGeoTiff } from '../../src/lib/geotiff/writeGeoTiff'
 import { restorationLas } from '../fixtures/restoration'
 
 test.use({
@@ -44,6 +46,29 @@ test('imported grids and a point cloud save as a web page that can be compared a
     await expect(status).toHaveText(`${name}: imported.`)
   }
   await input.setInputFiles({
+    name: 'ground-confidence.tif',
+    mimeType: 'image/tiff',
+    buffer: Buffer.from(
+      writeGeoTiff(
+        {
+          west: 511982,
+          north: 5971022,
+          width: 40,
+          height: 40,
+          epsg: 3157,
+          cellX: 1,
+          cellY: 1,
+          description: 'Terrain confidence. Ground classes',
+          unit: 'class',
+          nodata: 0,
+          values: Uint8Array.from({ length: 1600 }, (_, i) => 1 + (i % 3)),
+        },
+        { codec: 'deflate' },
+      ),
+    ),
+  })
+  await expect(status).toHaveText('ground-confidence.tif: imported.')
+  await input.setInputFiles({
     ...{ name: 'flat.las', mimeType: 'application/octet-stream' },
     buffer: Buffer.from(restorationLas()),
   })
@@ -51,7 +76,7 @@ test('imported grids and a point cloud save as a web page that can be compared a
 
   await page.getByTestId('map-status-save-html').first().click()
   const dialog = page.getByTestId('map-save-html')
-  await expect(dialog.getByRole('textbox', { name: /^Name of/ })).toHaveCount(3, { timeout: 30_000 })
+  await expect(dialog.getByRole('textbox', { name: /^Name of/ })).toHaveCount(4, { timeout: 30_000 })
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 60_000 }),
     dialog.getByRole('button', { name: 'Download' }).click(),
@@ -62,9 +87,15 @@ test('imported grids and a point cloud save as a web page that can be compared a
   const saved = await context.newPage()
   const errors: string[] = []
   saved.on('pageerror', (error) => errors.push(error.message))
-  await saved.goto(pathToFileURL(file).href)
-  await expect(saved.locator('.layer')).toHaveCount(3, { timeout: 30_000 })
+  // Managed browsers may disable file: navigation. Exercise the same downloaded document in memory there.
+  if (process.env.PGMAPS_E2E_HTML_IN_MEMORY === '1') {
+    info.annotations.push({ type: 'HTML viewer', description: 'Downloaded bytes loaded in memory' })
+    await saved.setContent(await readFile(file, 'utf8'))
+  } else await saved.goto(pathToFileURL(file).href)
+  await expect(saved.locator('.layer')).toHaveCount(4, { timeout: 30_000 })
   await expect(saved.locator('#figures')).toContainText('m²')
+  for (const label of ['Measured', 'Interpolated', 'Missing'])
+    await expect(saved.locator('#figures')).toContainText(label)
 
   await saved.getByRole('button', { name: 'Compare two layers' }).click()
   await saved.getByLabel('Layer on the first map').selectOption({ label: 'chm-1' })

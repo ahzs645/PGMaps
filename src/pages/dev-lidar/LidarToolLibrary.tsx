@@ -46,7 +46,7 @@ const LIDAR_ENTRIES: DevEntry[] = [
     title: 'LiDAR road restoration',
     description:
       'Build a DEM and slope in one pass, or add vegetation, structure and density metrics. Send the ground grid to Terrain & watersheds.',
-    detail: 'LAS/LAZ · GeoTIFF rasters · mean-height cells',
+    detail: 'LAS/LAZ · terrain confidence · GeoTIFF rasters · mean-height cells',
     href: RESTORATION_PATH,
     icon: Sprout,
     color: 'bg-emerald-700',

@@ -10,6 +10,7 @@ import { SaveAsButton } from '@/components/ui/save-as-button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { pendingTerrainFile, releaseTerrainFile } from '@/features/lidar-restoration/handoff'
+import { isTerrainHandoff } from '../workspaceTools'
 import { downloadBlob } from '@/lib/download'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { OUTLET_SEARCH_M, STREAM_THRESHOLDS_HA, TERRAIN_LAYERS, type TerrainLayer } from '@/lib/lidar/whiteboxTerrain'
@@ -162,9 +163,10 @@ function Results({ result, onOutlet }: { result: TerrainResult; onOutlet: (xy: C
 
 export default function TerrainWorkspace({ basemap }: { basemap: Basemap }) {
   const location = useLocation()
-  const [file, setFile] = useState<File | null>(() =>
-    new URLSearchParams(location.search).get('source') === 'restoration' ? pendingTerrainFile() : null,
-  )
+  const [file, setFile] = useState<File | null>(() => {
+    const source = new URLSearchParams(location.search).get('source')
+    return isTerrainHandoff(source) ? pendingTerrainFile() : null
+  })
   useEffect(() => {
     if (file) releaseTerrainFile(file)
   }, [file])

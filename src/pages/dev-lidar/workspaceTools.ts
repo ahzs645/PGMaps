@@ -3,6 +3,7 @@ import { COVERAGE_LINK_PARAMS } from '@/lib/lidar/coverageLink'
 import { ANALYSIS_MODES, type AnalysisMode } from './analysisWorkflows'
 
 export const LIDAR_BASE = '/dev/lidar/'
+export const isTerrainHandoff = (source: string | null) => source === 'restoration' || source === 'import'
 export type LidarToolId =
   | 'coverage'
   | 'canopy'
@@ -50,8 +51,8 @@ export const LIDAR_TOOLS: LidarTool[] = [
   {
     id: 'data',
     title: 'Import & data',
-    description: 'View your point clouds, processed grids and candidate layers in a saved project.',
-    outputs: 'LAS/LAZ · COPC/EPT · GeoTIFF · GeoJSON · project restore',
+    description: 'Inspect survey metadata and processing options. Save grids and vector layers as a project.',
+    outputs: 'LAS/LAZ · regional COPC indexes · EPT · GeoTIFF · GeoJSON · project restore',
     modes: [],
     defaultMode: null,
   },
@@ -158,7 +159,7 @@ export const LIDAR_TOOLS: LidarTool[] = [
     id: 'buildings',
     title: 'Buildings',
     description: 'Inspect roof candidates and reconstructed building models.',
-    outputs: 'Roof sections · LoD2.2 models · review exports',
+    outputs: 'Roof sections · LoD2.2 models · Blender GLB · 3D Tiles · review exports',
     modes: ['models'],
     defaultMode: 'models',
   },
@@ -204,7 +205,8 @@ export function resolveLidarRoute(pathname: string, search: string) {
     const stock = params.get('stock')
     if (stock === 'biomass' || stock === 'carbon') canonical += '&stock=' + stock
   }
-  if (tool?.id === 'terrain' && params.get('source') === 'restoration') canonical += '?source=restoration'
+  const source = params.get('source')
+  if (tool?.id === 'terrain' && isTerrainHandoff(source)) canonical += '?source=' + source
   if (tool?.id === 'inventory' && params.get('stems') === '1' && !canonical.includes('stock='))
     canonical += (canonical.includes('?') ? '&' : '?') + 'stems=1'
   if (tool?.id === 'forsite') {

@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
+import { copcRangePlugin } from '../scripts/lidar/copc-range-plugin'
 export default defineConfig({
   root: path.resolve(__dirname),
-  plugins: [react()],
+  plugins: [react(), copcRangePlugin()],
+  optimizeDeps: { exclude: ['maplibre-gl-lidar'] },
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(__dirname, '../src') },

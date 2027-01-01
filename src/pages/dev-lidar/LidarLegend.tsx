@@ -4,6 +4,7 @@ import { MESH_COLOURS, meshCss } from './buildingMesh'
 import { CLEARANCE_COLOUR, GAP_COLOURS, PLOT_P95_RAMP } from './workflowMapLayers'
 import { isSpeciesMode, SPECIES_COLOURS, speciesLegend } from './species'
 import type { LidarController } from './useLidarWorkspace'
+import { GROUND_CLASSES } from './types'
 
 /** The map's legend, floating in its bottom-right corner like every other map page's. */
 export function LidarLegend({ controller, className }: { controller: LidarController; className?: string }) {
@@ -35,6 +36,7 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
         ? legend.title
         : 'Processed surface hidden'
   const rows = workflowLegendRows(analysisOptions, workflowRows.length)
+  const ground = !rows && !forestLegend && !controller.regional && surfaceVisible && raster === 'confidence'
   const description =
     controller.regional && surfaceVisible
       ? controller.regional.resolution + ' m grid · experimental · click to inspect'
@@ -74,7 +76,11 @@ export function LidarLegend({ controller, className }: { controller: LidarContro
         </div>
       )}
       {rows}
-      {!rows && (surfaceVisible || forestLegend) && !categorical && (
+      {ground &&
+        GROUND_CLASSES.map((name, i) => (
+          <LegendItem key={name} label={name} color={legend.colors[i]} swatchShape="square" />
+        ))}
+      {!ground && !rows && (surfaceVisible || forestLegend) && !categorical && (
         <MapGradientLegendItem
           colors={forestLegend?.colors ?? legend.colors}
           ticks={

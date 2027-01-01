@@ -1,4 +1,6 @@
 import type { FeatureCollection } from 'geojson'
+import type { SurveyReview } from '../survey'
+import type { LasSlices } from '@/lib/lidar/lasInspect'
 // A session is only accepted while its saved project (base64 of every original file) fits LIMITS.project,
 // so anything that loads can also be saved and restored. 71 MiB of bytes is ~94.7 MiB of base64.
 export const LIMITS = {
@@ -36,6 +38,8 @@ export interface VectorLayer extends LayerBase {
 }
 export interface RasterLayer extends LayerBase {
   kind: 'raster'
+  /** Recognized from band metadata when reading the source, never from its name. */
+  lidarProduct?: 'confidence' | 'terrain' | 'height'
   width: number
   height: number
   nativeBounds: Bounds
@@ -53,7 +57,15 @@ export interface PointSource {
   kind: 'file' | 'copc' | 'ept'
   file?: File
   url?: string
+  /** Horizontal CRS read from the source header, including GeoKey-only LAS files. */
+  epsg?: number | null
   pointCount?: number
+  /** Bounded metadata about the source, never a histogram of the preview. */
+  survey?: SurveyReview
+  /** Session-only association for an indexed point source. */
+  regionalBlock?: string
+  /** The header and the viewer use the same range checks, with separate cancellation lifetimes. */
+  remoteSlices?: (signal: AbortSignal) => LasSlices
   /** Overviews and sampled detail lose pulse numbering. */
   thinned?: boolean
 }

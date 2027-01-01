@@ -1,6 +1,15 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { MapGradientLegendItem, SearchInput, SidebarSection, KeyValueRows } from '@/components/ui/map-panels'
+import {
+  LegendItem,
+  MapGradientLegendItem,
+  SearchInput,
+  SidebarSection,
+  KeyValueRows,
+} from '@/components/ui/map-panels'
+import { useNavigate } from 'react-router-dom'
+import { passTerrainFile } from '@/features/lidar-restoration/handoff'
+import { GROUND_CLASSES, GROUND_COLORS } from '@/lib/lidar/groundClasses'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { ResultRow } from '@/components/ui/result-list'
 import { TextButton } from '@/components/ui/text-button'
@@ -8,8 +17,30 @@ import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { RASTER_RAMP_CSS } from './raster'
 import { featureName } from './vector'
 import { useImportSessionStore } from './session'
-import type { ImportSession } from './types'
+import type { ImportSession, RasterLayer } from './types'
 import { DEFAULT_LOCALE } from '@/lib/format'
+
+function TerrainHandoff({ layer }: { layer: RasterLayer }) {
+  const navigate = useNavigate()
+  return (
+    <div className="mt-2 space-y-1">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          passTerrainFile(new File([layer.original], layer.name, { type: 'image/tiff' }))
+          navigate('/dev/lidar/terrain/?source=import')
+        }}
+      >
+        Open DEM in Terrain &amp; watersheds
+      </Button>
+      <p className="text-muted-foreground">
+        Save your project before leaving. Whitebox receives only this elevation file.
+      </p>
+    </div>
+  )
+}
+
 export function ImportSidebar({
   session,
   selected,
@@ -131,16 +162,24 @@ export function ImportSidebar({
                 Native range {layer.minimum.toPrecision(6)} – {layer.maximum.toPrecision(6)} ·{' '}
                 {layer.valid.toLocaleString(DEFAULT_LOCALE)} valid cells.
               </p>
-              <MapGradientLegendItem
-                className="my-1"
-                colors={RASTER_RAMP_CSS}
-                minLabel={layer.minimum.toPrecision(3)}
-                maxLabel={layer.maximum.toPrecision(3)}
-              />
+              {layer.lidarProduct === 'confidence' ? (
+                GROUND_CLASSES.map((name, i) => (
+                  <LegendItem key={name} label={name} color={GROUND_COLORS[i]} swatchShape="square" />
+                ))
+              ) : (
+                <MapGradientLegendItem
+                  className="my-1"
+                  colors={RASTER_RAMP_CSS}
+                  minLabel={layer.minimum.toPrecision(3)}
+                  maxLabel={layer.maximum.toPrecision(3)}
+                />
+              )}
               <p>
                 Display preview ≤1024 px. Map clicks read native cells. NoData is transparent. Values retain the file’s
                 units.
               </p>
+              {layer.lidarProduct === 'height' && <p>Canopy height above ground. Use bare earth for drainage.</p>}
+              {layer.lidarProduct === 'terrain' && !/\.gz$/i.test(layer.name) && <TerrainHandoff layer={layer} />}
             </div>
           )}
           <details className="mt-2 text-3xs">

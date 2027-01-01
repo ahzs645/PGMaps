@@ -173,6 +173,11 @@ afterEach(async () => {
 })
 const props = (): Props => ({
   session: emptySession(),
+  region: null,
+  fitRegion: 0,
+  onBlock: vi.fn(),
+  onBlockReady: vi.fn(),
+  onRegionVisible: vi.fn(),
   basemap: 'map',
   fit: 0,
   selected: '',

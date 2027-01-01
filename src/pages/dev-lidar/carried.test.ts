@@ -29,4 +29,14 @@ it('an imported raster goes along with its own cells and coordinates', async () 
   expect(grid.native).toEqual({ epsg: 3157, bounds: layer.nativeBounds })
   const { values, noData } = await grid.read({ left: 0, top: 0, width: 2, height: 2, every: 1 })
   expect([values[3], noData]).toEqual([603, -9999])
+  const confidence = importedGrid({ ...layer, lidarProduct: 'confidence', name: 'ground-confidence.tif' })
+  expect(confidence.quantity).toBeUndefined()
+  expect(confidence.style).toMatchObject({
+    kind: 'categories',
+    categories: [
+      { value: 1, label: 'Measured' },
+      { value: 2, label: 'Interpolated' },
+      { value: 3, label: 'Missing' },
+    ],
+  })
 })
