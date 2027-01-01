@@ -26,6 +26,7 @@ export const CHECKS = [
   { name: 'road designer boundary', run: 'npm run road-design:check-boundary' },
   { name: 'Trace boundary', run: 'npm run trace:check-boundary' },
   { name: 'desktop', run: 'node --experimental-strip-types --test "apps/desktop/src/**/*.test.ts"' },
+  { name: 'check scripts', run: 'node --test scripts/check-all/*.test.mjs scripts/check-changed/*.test.mjs' },
   { name: 'engine staging', run: 'node --test scripts/build-engines.test.mjs' },
   { name: 'transit routing', run: 'python3 vendor/bcdatamapper/datascrapers/transit/test-travel-time.py' },
   {

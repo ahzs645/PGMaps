@@ -188,6 +188,7 @@
     "ski:check": "node scripts/ski-hills/register.mjs --check && node scripts/ski-hills/check.mjs",
     "check:changed": "node scripts/check-changed.mjs",
     "check:all": "node scripts/check-all.mjs",
+    "check:merge": "node scripts/check-all.mjs --merge",
     "wasm:cable": "node scripts/build-cable-wasm.mjs",
     "native:cable": "node scripts/build-cable-native.mjs",
     "native:cable-parity": "tsx scripts/cable-native/parity.ts",

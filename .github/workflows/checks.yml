@@ -2,7 +2,8 @@ name: Checks
 
 # The repository-wide type check, lint and unit suite, on GitHub's machines. Nothing here runs for a
 # pull request or a push: `npm run check:all` runs the same commands on the machine that makes the
-# change, before it goes to main (AGENTS.md, **CI workflows**). Start this by hand for a second
+# change, and `npm run check:merge` the ones a change needs before it goes to main (AGENTS.md,
+# **CI workflows**). Start this by hand for a second
 # opinion, or where that command cannot run. Prince George's data is audited when `parcel_audit_only`
 # is ticked. Nothing here runs on a schedule either.
 on:

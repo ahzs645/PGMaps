@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * Everything a commit must pass before it goes to `main`, run on this machine. GitHub runs none of
- * this by itself (AGENTS.md, **CI workflows**).
+ * What a commit must pass before it goes to `main`, run on this machine. GitHub runs none of this by
+ * itself (AGENTS.md, **CI workflows**).
  *
- *   npm run check:all                       the current commit
+ *   npm run check:merge                     the current commit: what its change needs, or everything
+ *                                           when it changes what the whole site uses (check-all/scope.mjs)
+ *   npm run check:all                       the current commit, everything
  *   npm run check:all -- --only lint,types  some of its steps
  *   npm run check:all -- --dir <folder>     another place for the clean checkout
  *   VITEST_MAX_WORKERS=3 npm run check:all  fewer tests at once, on a busy machine
@@ -22,6 +24,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync }
 import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { mergeSteps } from './check-all/scope.mjs'
 import { PREPARE, stepsFor } from './check-all/steps.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -41,6 +44,8 @@ function stop(message) {
 
 const dir = path.resolve(option('--dir') ?? process.env.PGMAPS_CHECK_DIR ?? `${root}-checks`)
 const only = option('--only')?.split(',')
+const forMerge = process.argv.includes('--merge')
+if (forMerge && only) stop('--merge picks the steps itself; leave out --only')
 
 git(root, 'fetch', '--quiet', 'origin', 'main')
 const commit = git(root, 'rev-parse', 'HEAD')
@@ -84,6 +89,7 @@ async function waitForMemory(name, gb) {
 }
 
 const results = []
+const notRun = []
 async function runStep({ name, run, env, heavy }) {
   if (heavy) await waitForMemory(name, heavy)
   // As many Vitest workers as were asked for, or about 1.2 GB for each and never more than there are processors. Where
@@ -113,12 +119,14 @@ async function runStep({ name, run, env, heavy }) {
     })
     child.stdout.pipe(out, { end: false })
     child.stderr.pipe(out, { end: false })
-    child.on('close', (status) => {
-      out.end()
+    child.on('close', async (status) => {
+      await new Promise((written) => out.end(written))
       const passed = status === 0
       results.push({ name, passed })
       console.log(`  ${passed ? 'pass' : 'FAIL'}  ${name} (${Math.round((Date.now() - started) / 1000)} s)`)
       if (!passed) console.log(`        ${log}`)
+      // The changed-files check says what it could not run here, such as Field's own tests.
+      if (name === 'changed files') notRun.push(...(readFileSync(log, 'utf8').match(/^ {2}NOT RUN .*$/gm) ?? []))
       resolve(passed)
     })
   })
@@ -144,7 +152,11 @@ for (const step of setup) {
 }
 
 const changed = git(root, 'diff', '--name-only', `${main}...${commit}`).split('\n').filter(Boolean)
-const steps = stepsFor(changed).filter(({ name }) => !only || only.includes(name))
+const scope = forMerge ? mergeSteps(changed, main) : { steps: stepsFor(changed) }
+const steps = scope.steps.filter(({ name }) => !only || only.includes(name))
+if (scope.wide) console.log(`The full check: ${scope.wide}.`)
+else if (forMerge)
+  console.log(`The check for ${changed.length} changed file(s). Left out: ${scope.leftOut.join(', ')}.`)
 if (!steps.length) stop(`no step is called ${only.join(' or ')}`)
 const lane = async (queue) => {
   for (const step of queue) await runStep(step)
@@ -160,6 +172,7 @@ if (failed.length) {
   console.log(`\n${failed.length} failed: ${failed.map((result) => result.name).join(', ')}`)
   process.exit(1)
 }
+if (notRun.length) console.log(`\nRun by hand before the merge:\n${notRun.join('\n')}`)
 console.log(
   only
     ? `\nPassed: ${only.join(', ')}. The other steps did not run.`
