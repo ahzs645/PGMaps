@@ -10,6 +10,7 @@ import { useElementSize } from '@/hooks/useElementSize'
 import { pointInRing } from '@/lib/geo/pointInRing'
 import { surfaceCamera, type Vec3 } from '@/lib/photoMatching/surfaceProjection'
 import { cameraFromEye } from '../../campusPhoto'
+import { useGateThen } from '../../state/gates'
 import { ModelView, type RealisticModel } from '../../walk/ModelPicture'
 import { metres, placeOf } from '../../walk/outdoors'
 import type { ModelSettingsInUse } from '../../walk/useModelSettings'
@@ -48,6 +49,7 @@ export function PhotosInSpace({
   const host = useRef<HTMLDivElement>(null)
   const { width, height } = useElementSize(host, { box: 'content' })
   const inside = floorOf(photo.level) !== undefined
+  const gateOpen = useGateThen(view.settings.gate, photo.time)
   const [chosen, setHangs] = useState<number>()
   // In a room there is no space for large ones.
   const hangs = chosen ?? (inside ? HANGS.inside : HANGS.outside)
@@ -214,7 +216,9 @@ export function PhotosInSpace({
         onPointerCancel={() => (grab.current = undefined)}
         onPointerLeave={() => setOver(undefined)}
       >
-        {pose && picture && <ModelView {...{ picture, pose, indoors, light, hung: seen }} month={monthOf(photo)} />}
+        {pose && picture && (
+          <ModelView {...{ picture, pose, indoors, light, hung: seen, gateOpen }} month={monthOf(photo)} />
+        )}
       </div>
       <p role="status" className="truncate text-xs text-muted-foreground">
         {!camera

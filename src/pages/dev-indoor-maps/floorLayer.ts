@@ -3,6 +3,7 @@ import { exteriorWalls, terrainOffset, venueOf, type DisplayFloor } from './mapF
 import type { Outline } from './campus'
 import { behindBuildings } from './behindBuildings'
 import { floorMesh, type FloorProjection } from './floorMesh'
+import { gateMotion } from '@/lib/foldingGate/foldingGate'
 import type { Theatre } from './hallFrames'
 import type { FloorSurround } from './floorSurround'
 
@@ -106,6 +107,8 @@ export function floorReplaced(
 
 export interface FloorLayer extends CustomLayerInterface, FloorProjection {
   setTheatre: (theatre: Theatre) => void
+  /** Has the folding gates open or shut, on their way there or at once. */
+  setGates: (open: boolean, soon: boolean) => void
   setShown: (shown: boolean) => void
   /** How solid it is once it is there, from 0 to 1. `opacity` does not count it. */
   setStrength: (strength: number) => void
@@ -137,6 +140,7 @@ export function floorLayer(
   let map: MapGL | undefined
   const fade = floorFade()
   let theatre: Theatre = 'flat'
+  const gates = gateMotion()
   let strength = 1
   const focus = (map: MapGL) => {
     const { lng, lat } = map.getCenter()
@@ -161,7 +165,8 @@ export function floorLayer(
     },
     render(context, args) {
       const alpha = fade.opacity() * strength
-      if (!fade.settled()) map?.triggerRepaint()
+      const time = performance.now()
+      if (!fade.settled() || gates.moving(time)) map?.triggerRepaint()
       const projection = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
       if (!map || !alpha || !projection) return
       mesh.draw(
@@ -169,7 +174,7 @@ export function floorLayer(
         projection,
         terrainOffset(venue, map.getCenterElevation()),
         alpha,
-        theatre,
+        { theatre, gates: gates.now(time) },
         map.getPitch() > 0,
         standing?.(),
         scene.look?.halls && focus(map),
@@ -193,6 +198,10 @@ export function floorLayer(
     behind,
     setTheatre(next) {
       theatre = next
+      map?.triggerRepaint()
+    },
+    setGates(open, soon) {
+      gates.toward(open ? 1 : 0, performance.now(), soon)
       map?.triggerRepaint()
     },
     setShown(shown) {

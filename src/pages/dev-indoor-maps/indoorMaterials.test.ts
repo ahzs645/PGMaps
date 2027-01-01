@@ -42,7 +42,7 @@ describe('The inside in real materials', () => {
     const colours = Object.values(data.surfaces).flat()
     expect(new Set(colours).size).toBe(colours.length)
     for (const name of [...Object.keys(data.surfaces), ...data.roomFloors]) expect(palette).toHaveProperty(name)
-    // Rows are bytes for the graphics card, and row 0 is plain.
+    // Rows are bytes for the graphics card, and row 0 is plain. Each is a uniform, of which some phones have only 224.
     expect(indoorTable.length / 4).toBeLessThan(200)
     expect(indoorTable[0]).toBe(0)
   })

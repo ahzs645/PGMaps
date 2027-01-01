@@ -76,7 +76,8 @@ def clear(level, patch, hidden, faces, fixes):
         every = np.concatenate([faces, drawn])
         kept = np.ones(len(every), bool)
         kept[list(hidden)] = False
-        near = np.flatnonzero(kept & np.isin(every[:, 0, 3], (wp.WALL, wp.SIDE)) & (every[:, :, 1].min(axis=1) >= low)
+        colours = (wp.WALL, wp.SIDE, *(wp.shades(fix['tint']) if 'tint' in fix else ()))  # the room's own sides too
+        near = np.flatnonzero(kept & np.isin(every[:, 0, 3], colours) & (every[:, :, 1].min(axis=1) >= low)
                               & (every[:, :, 1].max(axis=1) <= high))
         lines = sh.linestrings(every[near][:, :, [0, 2]].astype(float))
         near = near[sh.intersects(lines, gone.buffer(20))]
@@ -87,7 +88,7 @@ def clear(level, patch, hidden, faces, fixes):
         rest = wp.less(wp.plan(every[tops]), gone)
         # Leave no slivers of it beside the rooms.
         rest = [p for p in wp.parts(rest) if not p.buffer(-15).is_empty]
-        sides = [(p.boundary.intersection(gone.buffer(3)), low, high) for p in rest]
+        sides = [(p.boundary.intersection(gone.buffer(3)), low, high, wp.SIDE) for p in rest]
         for i in near[~flat]:
             face = every[i].astype(float)
             ends = np.unique(face[:, [0, 2]], axis=0)
@@ -100,13 +101,13 @@ def clear(level, patch, hidden, faces, fixes):
             left = line.difference(gone.buffer(3))
             # Each upright is two triangles. Redraw what stays once, with the half that has two low corners.
             if (face[:, 1] == face[:, 1].min()).sum() == 2:
-                sides.append((left, int(face[:, 1].min()), int(face[:, 1].max())))
+                sides.append((left, int(face[:, 1].min()), int(face[:, 1].max()), wp.SIDE if face[0, 3] == wp.WALL else int(face[0, 3])))
         hidden.update(i for i in out if i < len(faces))
         dropped = {i - len(faces) for i in out if i >= len(faces)}
         patch.indices = [v for i in range(len(patch.indices) // 3) if i not in dropped for v in patch.indices[3 * i:3 * i + 3]]
         patch.cap(wp.union(rest), high, wp.WALL)
-        for line, foot, head in sides:
-            patch.side(sh.line_merge(line) if line.geom_type == 'MultiLineString' else line, foot, head, wp.SIDE)
+        for line, foot, head, colour in sides:
+            patch.side(sh.line_merge(line) if line.geom_type == 'MultiLineString' else line, foot, head, colour)
         if 'tint' in fix:
             patch.cap(gone, low + fix['raised'], fix['tint'])
         else:

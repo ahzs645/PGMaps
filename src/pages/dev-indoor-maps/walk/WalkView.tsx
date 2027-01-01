@@ -3,6 +3,7 @@
  * where one can, and the view's own picture does until then and everywhere else (`docs/engine-live-scenes.md`).
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAtom } from '@effect/atom-react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Dices, Images, MapPinned, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,10 +14,13 @@ import { CheckboxField } from '@/components/ui/form-field'
 import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { resolveLight, type ResolvedLight } from '@/lib/engines/conditions'
+import { gateMotion } from '@/lib/foldingGate/foldingGate'
 import { useRead } from '@/lib/state/web/hooks'
 import { buildingShapes } from '../campusSite'
+import { GateField } from '../GateChoice'
 import { server } from '../photos/photoServer'
 import { spotText } from '../photos/sight'
+import { gateAtom, useGateNow } from '../state/gates'
 import { floorOnMapAtom, floorOnMapIdle } from '../state/storeyPlan'
 import { campusSiteAtom } from '../state/web'
 import { useKeptSwitch } from '../useKeptSwitch'
@@ -24,6 +28,7 @@ import { floors, readSpot, spotAddress, type Spot } from './address'
 import { aimed, firstHit } from './aim'
 import { listen, STICK } from './controls'
 import { MiniMap } from './MiniMap'
+import { byGate, gateShows, gatesIn, withGates } from './gates'
 import { hasSeats, seatShows } from './seats'
 import {
   WALK_CONDITIONS,
@@ -155,6 +160,20 @@ export default function WalkView() {
   const [inside, setInsideOf] = useState<Storey>()
   const [theatre, setTheatre] = useState<Theatre>('seats')
   const seats = useRef(theatre)
+  const [gate, setGate] = useAtom(gateAtom)
+  const gateOpen = useGateNow()
+  const gates = useRef(gateMotion())
+  const [atGate, setAtGate] = useState(false)
+  /** Nobody has seen the gate yet, so it needs no time to be where it should. */
+  const gateSeen = useRef(false)
+  useEffect(() => {
+    const soon = !gateSeen.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    gates.current.toward(gateOpen ? 1 : 0, performance.now(), soon)
+  }, [gateOpen])
+  const turnGate = useRef<() => void>(undefined)
+  useEffect(() => {
+    turnGate.current = () => setGate(gateOpen ? 'shut' : 'open')
+  }, [gateOpen, setGate])
   /** Whether a click looks for photos, and so opens no table. */
   const seeking = useRef(false)
   const goOutside = useCallback(
@@ -174,7 +193,10 @@ export default function WalkView() {
   useEffect(() => {
     if (!going || !indoors || arrived.current === going) return
     arrived.current = going
-    const made = footing(indoors.parts, indoors.footholds)
+    const made = withGates(footing(indoors.parts, indoors.footholds), gatesIn(indoors.parts), () =>
+      gates.current.now(performance.now()),
+    )
+    gateSeen.current ||= gatesIn(indoors.parts).length > 0
     here.current = { rooms: indoors, feet: made, ways: indoors.ways }
     walker.current = setInside(going, made, walker.current?.bearing ?? 0)
     setInsideOf(indoors.floor)
@@ -280,7 +302,9 @@ export default function WalkView() {
       knob.current,
       () => lensOf(host),
       (across, up) => {
-        if (!seeking.current && own?.turnTable(across, up)) shown = ''
+        if (seeking.current || !own) return
+        if (own.atGate(across, up)) turnGate.current?.()
+        else if (own.turnTable(across, up)) shown = ''
       },
     )
     let frame = 0
@@ -301,10 +325,12 @@ export default function WalkView() {
       const heading = walker.current.bearing + (Math.atan2(asked.right, asked.ahead) * 180) / Math.PI
       enter.current?.(walks ? doorAhead(here.current.ways, walker.current.foot, heading) : undefined)
       const view = looking(walker.current)
-      const picture = [...view.eye, view.bearing, view.pitch, JSON.stringify(lit.current)].join()
+      const open = gates.current.now(time)
+      const picture = [...view.eye, view.bearing, view.pitch, open, JSON.stringify(lit.current)].join()
       if (picture === shown && time - shownAt < STILL) return
       shown = picture
       shownAt = time
+      own?.gates(open)
       for (const stage of stages.current) stage.draw(view)
     }
     frame = requestAnimationFrame(tick)
@@ -360,6 +386,7 @@ export default function WalkView() {
     const timer = window.setInterval(() => {
       if (!walker.current) return
       setBySeats(!!ownStage.current?.bySeats(looking(walker.current).eye))
+      setAtGate(byGate(gatesIn(here.current.rooms?.parts ?? []), walker.current.foot))
       const found = waysNear(here.current.ways, walker.current.foot)
       nearest.current = found[0]
       setNear((was) => (was.length === found.length && was.every((way, i) => way === found[i]) ? was : found))
@@ -393,7 +420,8 @@ export default function WalkView() {
     const at = { x: (event.clientX - left) / width, y: (event.clientY - top) / height }
     const view = looking(walker.current)
     const { rooms } = here.current
-    const there = (rooms ?? world).parts.filter(({ id }) => seatShows(id, theatre))
+    const open = gates.current.now(performance.now())
+    const there = (rooms ?? world).parts.filter(({ id }) => seatShows(id, theatre) && gateShows(id, open))
     const hit = firstHit(there, view.eye, aimed(view, at, width / height, lensOf(host)))
     if (!hit) return setMissed(true)
     const [lng, lat] = placeOf(hit.at[0], hit.at[2])
@@ -514,6 +542,7 @@ export default function WalkView() {
                 }}
               />
             )}
+            {inside && indoors && gatesIn(indoors.parts).length > 0 && <GateField value={gate} onChange={setGate} />}
             <ConditionsFields
               value={conditions}
               onChange={setConditions}
@@ -572,13 +601,16 @@ export default function WalkView() {
           )}
         </div>
       )}
-      {near.length > 0 && !opening && (
+      {(near.length > 0 || atGate) && !opening && (
         <div className="pointer-events-none absolute inset-x-3 bottom-40 flex flex-wrap justify-center gap-2 md:bottom-14 [&>*]:pointer-events-auto">
           {near.map((way) => (
             <Button key={way.label} onClick={() => take(way)}>
               {way.label}
             </Button>
           ))}
+          {atGate && (
+            <Button onClick={() => setGate(gateOpen ? 'shut' : 'open')}>{gateOpen ? 'Close' : 'Open'} the gate</Button>
+          )}
         </div>
       )}
       <div

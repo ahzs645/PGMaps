@@ -141,6 +141,7 @@ export function ModelView({
   month,
   light,
   theatre = MODEL_SETTINGS.theatre,
+  gateOpen = true,
   hung,
 }: {
   picture: ModelPicture
@@ -153,6 +154,8 @@ export function ModelView({
   light: ResolvedLight
   /** Whether the lecture theatre's seats show, and their tables open. */
   theatre?: Theatre
+  /** Whether the folding gates are open. */
+  gateOpen?: boolean
   /** Photos that hang in it. An engine does not have them. */
   hung?: readonly HungPhoto[]
 }) {
@@ -184,6 +187,7 @@ export function ModelView({
     const looking = { eye: [x, pose.altitudeMeters, z], bearing: pose.bearing, pitch: pose.pitch } as const
     stage.show(indoors)
     stage.theatre(theatre)
+    stage.gates(gateOpen ? 1 : 0)
     stage.season(month)
     stage.size(width, height, Math.min(window.devicePixelRatio, 2), camera.verticalFovDegrees)
     stage.draw({ ...looking, eye: [...looking.eye] })
@@ -192,6 +196,6 @@ export function ModelView({
     draw()
     const timer = window.setInterval(draw, STILL)
     return () => window.clearInterval(timer)
-  }, [picture, engineStage, pose, camera, indoors, month, light, theatre, width, height, hung, pictures])
+  }, [picture, engineStage, pose, camera, indoors, month, light, theatre, gateOpen, width, height, hung, pictures])
   return <div ref={host} className="pointer-events-none absolute" style={frameOver(frame, pose.roll)} />
 }

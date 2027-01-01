@@ -12379,7 +12379,7 @@
         {
           "what": "Polar bear",
           "shape": "figure",
-          "material": "pale-fur",
+          "material": "cream-wall",
           "floors": ["1"],
           "place": [10.05, 3.15, 0],
           "facing": [0.622, -0.783],
@@ -12735,8 +12735,14 @@
       "across": [-0.85594, -0.51707],
       "extent": [-0.1, 8.9, -1.4, 1.3],
       "middle": [4, 0, 2],
-      "floors": { "1": 0, "2": 0, "3": 0 },
-      "foot": { "3": 9.16 },
+      "floors": {
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "foot": {
+        "3": 9.16
+      },
       "swaps": [
         {
           "area": [-0.1, 8.9, -1.4, 1.3],
@@ -17156,7 +17162,10 @@
       "foot": {
         "3": 9.16
       },
-      "skirting": { "material": "dark-metal", "height": 0.1 },
+      "skirting": {
+        "material": "dark-metal",
+        "height": 0.1
+      },
       "parts": [
         {
           "what": "Dark carpet of the hallway",
@@ -17779,7 +17788,7 @@
         {
           "what": "Dark strip where the two carpets meet",
           "shape": "face",
-          "material": "carpet-strip",
+          "material": "light-slot",
           "floors": ["3"],
           "faces": [
             [
@@ -26649,11 +26658,19 @@
       "origin": [25.978, 83.46],
       "along": [0.9617, 0.2741],
       "across": [-0.2741, 0.9617],
-      "floors": { "1": 0 },
+      "floors": {
+        "1": 0
+      },
       "extent": [-6.9, 6.9, -4.2, 2.1],
       "middle": [0, 0, 1],
       "swaps": [
-        { "area": [-4, 4, -4.2, 2.1], "materials": { "stair-tread": "room-carpet", "stair-riser": "room-carpet" } }
+        {
+          "area": [-4, 4, -4.2, 2.1],
+          "materials": {
+            "stair-tread": "room-carpet",
+            "stair-riser": "room-carpet"
+          }
+        }
       ],
       "ownWalls": {
         "floors": ["1"],
@@ -27211,10 +27228,19 @@
       "origin": [25.276, 85.922],
       "along": [0.9617, 0.2741],
       "across": [-0.2741, 0.9617],
-      "floors": { "1": 0 },
+      "floors": {
+        "1": 0
+      },
       "extent": [-2.3, 2.3, -2.5, 0],
       "middle": [0, -3, 1],
-      "swaps": [{ "area": [-2.4, 2.4, -2.4, 0.1], "materials": { "theatre-step": "cedar-boards" } }],
+      "swaps": [
+        {
+          "area": [-2.4, 2.4, -2.4, 0.1],
+          "materials": {
+            "theatre-step": "cedar-boards"
+          }
+        }
+      ],
       "parts": [
         {
           "what": "Dark carpet on the front of the stage",
@@ -27242,7 +27268,10 @@
       "across": [-0.85594, -0.51707],
       "extent": [-0.1, 8.9, -1.4, 1.3],
       "middle": [3, -5, 1],
-      "floors": { "1": 0, "2": 0 },
+      "floors": {
+        "1": 0,
+        "2": 0
+      },
       "parts": [
         {
           "what": "White panels in the dark side of the stair",
@@ -27534,7 +27563,9 @@
       "across": [0.4977, -0.8673],
       "extent": [0, 3.6, -0.3, 2],
       "middle": [1.5, 3, 1],
-      "floors": { "1": 0 },
+      "floors": {
+        "1": 0
+      },
       "parts": [
         {
           "what": "Slate tiles in the floor before the lift",
@@ -27631,7 +27662,9 @@
       "across": [-0.9615, -0.2747],
       "extent": [0, 9.4, -0.2, 1.5],
       "middle": [4, 3, 1],
-      "floors": { "1": 0 },
+      "floors": {
+        "1": 0
+      },
       "parts": [
         {
           "what": "Blue-grey paint",
@@ -27741,6 +27774,58 @@
       ]
     },
     {
+      "id": "b7-bookshop-gate",
+      "name": "Folding gate of the bookshop, Building 07",
+      "origin": [0, 0],
+      "along": [1, 0],
+      "across": [0, 1],
+      "extent": [13.5, 18, 86.5, 93],
+      "middle": [15.5, 89.5, 1],
+      "floors": {
+        "1": 0
+      },
+      "parts": [
+        {
+          "what": "Folding gate across the corner of the shop",
+          "shape": "gate",
+          "material": "latch-steel",
+          "pane": "indoor-glass",
+          "clear": 0.16,
+          "gates": [
+            {
+              "track": [
+                [17.03, 87.39],
+                [16.7, 87.61],
+                [16.38, 87.81],
+                [16.06, 87.99],
+                [15.76, 88.17],
+                [15.46, 88.34],
+                [15.19, 88.53],
+                [14.97, 88.77],
+                [14.82, 89.06],
+                [14.71, 89.38],
+                [14.62, 89.72],
+                [14.51, 90.06],
+                [14.4, 90.4],
+                [14.28, 90.73],
+                [14.26, 90.86],
+                [13.79, 92.6]
+              ],
+              "shut": [0, 4.65],
+              "folded": [4.95, 6.3],
+              "foot": 0,
+              "height": 3.17,
+              "panels": 26,
+              "bars": [1.56],
+              "wide": [15]
+            }
+          ],
+          "source": "Its line, panels, posts and heights: eight photographs of 23 December 2026, with the gate shut; good to 0.1 m. On 22 December in opening hours it was away. That it folds into the gap of 0.28 by 1.87 m beside its end is read from the plan of the building.",
+          "sure": "high"
+        }
+      ]
+    },
+    {
       "id": "b7-lounge",
       "name": "Building 07 lounge and the hall to stair 07-236",
       "origin": [0, 0],
@@ -27757,8 +27842,41 @@
           [11.15, 86.1]
         ]
       },
-      "floors": { "1": 0 },
+      "floors": {
+        "1": 0
+      },
       "parts": [
+        {
+          "what": "Round concrete column at the corner of the bookshop",
+          "material": "hall-concrete",
+          "shape": "figure",
+          "place": [17.26, 87.21, 0],
+          "facing": [1, 0],
+          "sides": 16,
+          "limbs": [
+            [
+              [0, 0, 0, 0.49, 0.49],
+              [0, 0, 4.13, 0.49, 0.49]
+            ]
+          ],
+          "source": "The plan of the building. Photographs of 2016 and December 2026 show it round and of bare concrete.",
+          "sure": "high"
+        },
+        {
+          "what": "Slate under the bookshop's gate",
+          "shape": "face",
+          "material": "hall-slate",
+          "faces": [
+            [
+              [15.32, 87.21, 0.03],
+              [16.7, 87.55, 0.03],
+              [16.47, 88.6, 0.03],
+              [14.94, 88.5, 0.03]
+            ]
+          ],
+          "source": "Three photographs of December 2026, laid flat on the floor. Its edge inside the shop is a guess.",
+          "sure": "medium"
+        },
         {
           "what": "Round concrete column in the lounge",
           "material": "hall-concrete",
@@ -30954,7 +31072,9 @@
       "across": [-0.95988, 0.2804],
       "extent": [-5.1, 15.05, -7.4, 0.97],
       "middle": [5, -4.5, 30],
-      "floors": { "1": 0 },
+      "floors": {
+        "1": 0
+      },
       "clears": [[-5, 15, -7.3, 0.95, 0.1, 4.4]],
       "parts": [
         {
@@ -31409,7 +31529,9 @@
       "across": [-0.95988, 0.2804],
       "extent": [-5.1, 15.05, -7.4, 0.97],
       "middle": [5, -5, -30],
-      "floors": { "1": 0 },
+      "floors": {
+        "1": 0
+      },
       "parts": [
         {
           "what": "Concrete arch over each window",
@@ -33620,6 +33742,643 @@
           ],
           "source": "Thirty photographs of the room, 2025, solved together and laid on the building plan. Good to 0.05 m.",
           "sure": "high"
+        }
+      ]
+    },
+    {
+      "id": "room-05-123",
+      "name": "Room 05-123",
+      "origin": [36.701, -30.964],
+      "along": [0.2717, -0.9624],
+      "across": [0.9624, 0.2717],
+      "extent": [-3.1, 13.6, -0.1, 10.6],
+      "middle": [5, 3.5, 30],
+      "floors": {
+        "1": 0
+      },
+      "parts": [
+        {
+          "what": "Floor of orange-brown boards",
+          "shape": "face",
+          "material": "warm-planks",
+          "faces": [
+            [
+              [0.04, 0, 0.03],
+              [5.754, 0, 0.03],
+              [5.818, 0.233, 0.03],
+              [6.299, 0.097, 0.03],
+              [6.288, 0, 0.03],
+              [13.4, 0, 0.03],
+              [13.4, 7.086, 0.03],
+              [6.582, 7.086, 0.03],
+              [6.582, 9.45, 0.03],
+              [4.65, 9.45, 0.03],
+              [4.65, 7.55, 0.03],
+              [4.36, 7.218, 0.03],
+              [-1.08, 7.218, 0.03],
+              [-1.08, 10.5, 0.03],
+              [-2.91, 10.5, 0.03],
+              [-3.03, 5.5, 0.03],
+              [-3.02, 3.1, 0.03],
+              [-2.84, 1.4, 0.03],
+              [-2.3, 1.27, 0.03],
+              [-0.41, 1.36, 0.03],
+              [0.04, 1.37, 0.03]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. The outline is the building plan's; south of the doors to the hall it is taken to go on.",
+          "sure": "high"
+        },
+        {
+          "what": "Cream walls",
+          "shape": "face",
+          "material": "warm-cream-wall",
+          "paint": true,
+          "faces": [
+            [
+              [-0.03, 0.03, 0.03],
+              [5.77, 0.03, 0.03],
+              [5.77, 0.03, 0.61],
+              [-0.03, 0.03, 0.61]
+            ],
+            [
+              [6.22, -0.06, 0.03],
+              [13.4, -0.06, 0.03],
+              [13.4, -0.06, 0.61],
+              [6.22, -0.06, 0.61]
+            ],
+            [
+              [13.4, -0.06, 0.03],
+              [13.4, 5.92, 0.03],
+              [13.4, 5.92, 0.61],
+              [13.4, -0.06, 0.61]
+            ],
+            [
+              [13.4, 7.11, 0.03],
+              [6.61, 7.11, 0.03],
+              [6.61, 7.11, 0.61],
+              [13.4, 7.11, 0.61]
+            ],
+            [
+              [6.61, 7.11, 0.03],
+              [6.61, 7.23, 0.03],
+              [6.61, 7.23, 0.61],
+              [6.61, 7.11, 0.61]
+            ],
+            [
+              [6.59, 7.4, 0.03],
+              [6.59, 9.47, 0.03],
+              [6.59, 9.47, 0.61],
+              [6.59, 7.4, 0.61]
+            ],
+            [
+              [3.35, 7.24, 0.03],
+              [-1.09, 7.24, 0.03],
+              [-1.09, 7.24, 0.61],
+              [3.35, 7.24, 0.61]
+            ],
+            [
+              [-0.03, 1.38, 0.03],
+              [-0.03, 0.03, 0.03],
+              [-0.03, 0.03, 0.61],
+              [-0.03, 1.38, 0.61]
+            ],
+            [
+              [3.35, 7.24, 0.03],
+              [3.35, 7.36, 0.03],
+              [3.35, 7.36, 0.61],
+              [3.35, 7.24, 0.61]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "high"
+        },
+        {
+          "what": "West wall north of the pier, on the line of the plan",
+          "shape": "box",
+          "material": "warm-cream-wall",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "boxes": [[6.22, 13.4, -0.06, 0, 0, 3.19]],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. The simple drawing has it 0.06 m further back.",
+          "sure": "high"
+        },
+        {
+          "what": "Tan pier in the west wall",
+          "shape": "box",
+          "material": "light-fir",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "boxes": [[5.77, 6.28, -0.09, 0.15, 0, 3.19]],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. Its place is the building plan's.",
+          "sure": "high"
+        },
+        {
+          "what": "Round tan column by the door of 05-124",
+          "shape": "figure",
+          "material": "light-fir",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "place": [0, 0, 0],
+          "facing": [1, 0],
+          "sides": 16,
+          "limbs": [
+            [
+              [4.896, 7.272, 0, 0.62, 0.62],
+              [4.896, 7.272, 3.19, 0.62, 0.62]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. Its place and width are the building plan's.",
+          "sure": "high"
+        },
+        {
+          "what": "Wood strip along the walls",
+          "shape": "beam",
+          "material": "red-brown-door",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "size": [0.03, 0.09],
+          "lines": [
+            [
+              [0.0, 0.045, 2.56],
+              [5.76, 0.045, 2.56]
+            ],
+            [
+              [6.3, 0.015, 2.56],
+              [13.385, 0.015, 2.56]
+            ],
+            [
+              [13.385, 0.015, 2.56],
+              [13.385, 7.071000000000001, 2.56]
+            ],
+            [
+              [13.385, 7.071000000000001, 2.56],
+              [6.582, 7.071000000000001, 2.56]
+            ],
+            [
+              [6.567, 7.071000000000001, 2.56],
+              [6.567, 9.4, 2.56]
+            ],
+            [
+              [4.3, 7.203, 2.56],
+              [-1.08, 7.203, 2.56]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "high"
+        },
+        {
+          "what": "Wood rail along the walls",
+          "shape": "beam",
+          "material": "timber-rail",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "size": [0.04, 0.1],
+          "lines": [
+            [
+              [0.0, 0.05, 0.83],
+              [5.76, 0.05, 0.83]
+            ],
+            [
+              [6.3, 0.02, 0.83],
+              [13.38, 0.02, 0.83]
+            ],
+            [
+              [13.38, 0.02, 0.83],
+              [13.38, 5.85, 0.83]
+            ],
+            [
+              [13.38, 7.066000000000001, 0.83],
+              [6.582, 7.066000000000001, 0.83]
+            ],
+            [
+              [6.562, 7.066000000000001, 0.83],
+              [6.562, 9.4, 0.83]
+            ],
+            [
+              [3.35, 7.198, 0.83],
+              [-1.08, 7.198, 0.83]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. Its height is good to 0.05 m. People and tables hide parts of it.",
+          "sure": "medium"
+        },
+        {
+          "what": "Wood panels under the rail",
+          "shape": "face",
+          "material": "birch-panel",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "faces": [
+            [
+              [8.2, 7.074000000000001, 0.1],
+              [6.582, 7.074000000000001, 0.1],
+              [6.582, 7.074000000000001, 0.78],
+              [8.2, 7.074000000000001, 0.78]
+            ],
+            [
+              [6.57, 7.086, 0.1],
+              [6.57, 9.4, 0.1],
+              [6.57, 9.4, 0.78],
+              [6.57, 7.086, 0.78]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. Seen on the two walls by the column.",
+          "sure": "high"
+        },
+        {
+          "what": "White boards on the west wall",
+          "shape": "box",
+          "material": "projection-screen",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "boxes": [
+            [2.79, 4.62, 0, 0.03, 0.88, 2.13],
+            [6.49, 8.17, 0, 0.03, 0.88, 2.13],
+            [8.85, 10.6, 0, 0.03, 0.88, 2.13]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "high"
+        },
+        {
+          "what": "Projection screen, rolled down",
+          "shape": "face",
+          "material": "projection-screen",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "faces": [
+            [
+              [13.31, 2.03, 1.06],
+              [13.31, 5.07, 1.06],
+              [13.31, 5.07, 3.02],
+              [13.31, 2.03, 3.02]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "high"
+        },
+        {
+          "what": "Black edge of the screen",
+          "shape": "beam",
+          "material": "black-steel",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "size": [0.03, 0.05],
+          "lines": [
+            [
+              [13.31, 2.0, 1.035],
+              [13.31, 5.1, 1.035]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "high"
+        },
+        {
+          "what": "Case of the screen",
+          "shape": "beam",
+          "material": "white-wall",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "size": [0.12, 0.13],
+          "lines": [
+            [
+              [13.32, 1.88, 3.1],
+              [13.32, 5.19, 3.1]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "high"
+        },
+        {
+          "what": "Wood door beside the screen, shut",
+          "shape": "box",
+          "material": "light-fir",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "door": true,
+          "boxes": [[13.4, 13.450000000000001, 5.92, 6.83, 0, 2.17]],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "high"
+        },
+        {
+          "what": "Two dark picture frames on the east wall",
+          "shape": "box",
+          "material": "black-steel",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "boxes": [
+            [8.98, 9.82, 7.046, 7.086, 1.3, 2.19],
+            [7.71, 8.56, 7.046, 7.086, 1.3, 2.19]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "high"
+        },
+        {
+          "what": "What is in the two frames, drawn plain",
+          "shape": "face",
+          "material": "grey-blue-wall",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "faces": [
+            [
+              [9.78, 7.041, 1.34],
+              [9.02, 7.041, 1.34],
+              [9.02, 7.041, 2.15],
+              [9.78, 7.041, 2.15]
+            ],
+            [
+              [8.52, 7.041, 1.34],
+              [7.75, 7.041, 1.34],
+              [7.75, 7.041, 2.15],
+              [8.52, 7.041, 2.15]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. Its glass mirrors the room, so the pictures are not drawn.",
+          "sure": "high"
+        },
+        {
+          "what": "Carved wood panels above the strip, drawn plain",
+          "shape": "box",
+          "material": "door-wood",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "boxes": [
+            [2.18, 2.8400000000000003, 0, 0.03, 2.68, 3.12],
+            [3.4, 4.06, 0, 0.03, 2.68, 3.12],
+            [4.63, 5.29, 0, 0.03, 2.68, 3.12],
+            [7.05, 7.71, 0, 0.03, 2.68, 3.12],
+            [8.34, 9.0, 0, 0.03, 2.68, 3.12],
+            [9.6, 10.26, 0, 0.03, 2.68, 3.12],
+            [10.88, 11.540000000000001, 0, 0.03, 2.68, 3.12],
+            [12.15, 12.81, 0, 0.03, 2.68, 3.12],
+            [7.2, 7.86, 7.056, 7.086, 2.68, 3.12],
+            [8.45, 9.11, 7.056, 7.086, 2.68, 3.12],
+            [9.68, 10.34, 7.056, 7.086, 2.68, 3.12],
+            [10.93, 11.59, 7.056, 7.086, 2.68, 3.12],
+            [12.15, 12.81, 7.056, 7.086, 2.68, 3.12],
+            [2.08, 2.74, 7.188, 7.218, 2.68, 3.12],
+            [3.24, 3.9000000000000004, 7.188, 7.218, 2.68, 3.12],
+            [6.552, 6.582, 7.98, 8.64, 2.68, 3.12]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. They hang 1.23 m apart. What is carved on them is left to the photographs.",
+          "sure": "high"
+        }
+      ]
+    },
+    {
+      "id": "ceiling-room-05-123",
+      "name": "Room 05-123: ceiling",
+      "origin": [36.701, -30.964],
+      "along": [0.2717, -0.9624],
+      "across": [0.9624, 0.2717],
+      "extent": [-3.1, 13.6, -0.1, 10.6],
+      "middle": [5, 3.5, -30],
+      "floors": {
+        "1": 0
+      },
+      "parts": [
+        {
+          "what": "Ceiling of white tiles",
+          "shape": "face",
+          "material": "ceiling-tile",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "faces": [
+            [
+              [0.04, 0, 3.19],
+              [5.754, 0, 3.19],
+              [5.818, 0.233, 3.19],
+              [6.299, 0.097, 3.19],
+              [6.288, 0, 3.19],
+              [13.4, 0, 3.19],
+              [13.4, 7.086, 3.19],
+              [6.582, 7.086, 3.19],
+              [6.582, 9.45, 3.19],
+              [4.65, 9.45, 3.19],
+              [4.65, 7.55, 3.19],
+              [4.36, 7.218, 3.19],
+              [-1.08, 7.218, 3.19],
+              [-1.08, 10.5, 3.19],
+              [-2.91, 10.5, 3.19],
+              [-3.03, 5.5, 3.19],
+              [-3.02, 3.1, 3.19],
+              [-2.84, 1.4, 3.19],
+              [-2.3, 1.27, 3.19],
+              [-0.41, 1.36, 3.19],
+              [0.04, 1.37, 3.19]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. At 3.19 m, good to 0.03 m. South of the doors to the hall it is taken to go on.",
+          "sure": "high"
+        },
+        {
+          "what": "Long lamps in the ceiling",
+          "shape": "face",
+          "material": "white-steel",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "faces": [
+            [
+              [0.38359999999999966, 0.515, 3.184],
+              [0.9935999999999996, 0.515, 3.184],
+              [0.9935999999999996, 1.7349999999999999, 3.184],
+              [0.38359999999999966, 1.7349999999999999, 3.184]
+            ],
+            [
+              [0.38359999999999966, 2.9534000000000002, 3.184],
+              [0.9935999999999996, 2.9534000000000002, 3.184],
+              [0.9935999999999996, 4.1734, 3.184],
+              [0.38359999999999966, 4.1734, 3.184]
+            ],
+            [
+              [0.38359999999999966, 5.3918, 3.184],
+              [0.9935999999999996, 5.3918, 3.184],
+              [0.9935999999999996, 6.611800000000001, 3.184],
+              [0.38359999999999966, 6.611800000000001, 3.184]
+            ],
+            [
+              [2.8219999999999996, 0.515, 3.184],
+              [3.432, 0.515, 3.184],
+              [3.432, 1.7349999999999999, 3.184],
+              [2.8219999999999996, 1.7349999999999999, 3.184]
+            ],
+            [
+              [2.8219999999999996, 2.9534000000000002, 3.184],
+              [3.432, 2.9534000000000002, 3.184],
+              [3.432, 4.1734, 3.184],
+              [2.8219999999999996, 4.1734, 3.184]
+            ],
+            [
+              [2.8219999999999996, 5.3918, 3.184],
+              [3.432, 5.3918, 3.184],
+              [3.432, 6.611800000000001, 3.184],
+              [2.8219999999999996, 6.611800000000001, 3.184]
+            ],
+            [
+              [5.260400000000001, 0.515, 3.184],
+              [5.8704, 0.515, 3.184],
+              [5.8704, 1.7349999999999999, 3.184],
+              [5.260400000000001, 1.7349999999999999, 3.184]
+            ],
+            [
+              [5.260400000000001, 2.9534000000000002, 3.184],
+              [5.8704, 2.9534000000000002, 3.184],
+              [5.8704, 4.1734, 3.184],
+              [5.260400000000001, 4.1734, 3.184]
+            ],
+            [
+              [5.260400000000001, 5.3918, 3.184],
+              [5.8704, 5.3918, 3.184],
+              [5.8704, 6.611800000000001, 3.184],
+              [5.260400000000001, 6.611800000000001, 3.184]
+            ],
+            [
+              [7.6988, 0.515, 3.184],
+              [8.3088, 0.515, 3.184],
+              [8.3088, 1.7349999999999999, 3.184],
+              [7.6988, 1.7349999999999999, 3.184]
+            ],
+            [
+              [7.6988, 2.9534000000000002, 3.184],
+              [8.3088, 2.9534000000000002, 3.184],
+              [8.3088, 4.1734, 3.184],
+              [7.6988, 4.1734, 3.184]
+            ],
+            [
+              [7.6988, 5.3918, 3.184],
+              [8.3088, 5.3918, 3.184],
+              [8.3088, 6.611800000000001, 3.184],
+              [7.6988, 6.611800000000001, 3.184]
+            ],
+            [
+              [10.1372, 0.515, 3.184],
+              [10.7472, 0.515, 3.184],
+              [10.7472, 1.7349999999999999, 3.184],
+              [10.1372, 1.7349999999999999, 3.184]
+            ],
+            [
+              [10.1372, 2.9534000000000002, 3.184],
+              [10.7472, 2.9534000000000002, 3.184],
+              [10.7472, 4.1734, 3.184],
+              [10.1372, 4.1734, 3.184]
+            ],
+            [
+              [10.1372, 5.3918, 3.184],
+              [10.7472, 5.3918, 3.184],
+              [10.7472, 6.611800000000001, 3.184],
+              [10.1372, 6.611800000000001, 3.184]
+            ],
+            [
+              [12.575600000000001, 0.515, 3.184],
+              [13.1856, 0.515, 3.184],
+              [13.1856, 1.7349999999999999, 3.184],
+              [12.575600000000001, 1.7349999999999999, 3.184]
+            ],
+            [
+              [12.575600000000001, 2.9534000000000002, 3.184],
+              [13.1856, 2.9534000000000002, 3.184],
+              [13.1856, 4.1734, 3.184],
+              [12.575600000000001, 4.1734, 3.184]
+            ],
+            [
+              [12.575600000000001, 5.3918, 3.184],
+              [13.1856, 5.3918, 3.184],
+              [13.1856, 6.611800000000001, 3.184],
+              [12.575600000000001, 6.611800000000001, 3.184]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling. Three in a row and a row every fourth tile. One of the southern row is taken to be there.",
+          "sure": "high"
+        },
+        {
+          "what": "Air outlets in the ceiling",
+          "shape": "face",
+          "material": "grey-steel",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "faces": [
+            [
+              [9.020000000000001, 6.0, 3.184],
+              [9.58, 6.0, 3.184],
+              [9.58, 6.5600000000000005, 3.184],
+              [9.020000000000001, 6.5600000000000005, 3.184]
+            ],
+            [
+              [4.05, 1.1099999999999999, 3.184],
+              [4.61, 1.1099999999999999, 3.184],
+              [4.61, 1.67, 3.184],
+              [4.05, 1.67, 3.184]
+            ],
+            [
+              [11.520000000000001, 1.07, 3.184],
+              [12.08, 1.07, 3.184],
+              [12.08, 1.6300000000000001, 3.184],
+              [11.520000000000001, 1.6300000000000001, 3.184]
+            ],
+            [
+              [11.47, 5.37, 3.184],
+              [12.03, 5.37, 3.184],
+              [12.03, 5.930000000000001, 3.184],
+              [11.47, 5.930000000000001, 3.184]
+            ],
+            [
+              [7.22, 1.07, 3.184],
+              [7.78, 1.07, 3.184],
+              [7.78, 1.6300000000000001, 3.184],
+              [7.22, 1.6300000000000001, 3.184]
+            ],
+            [
+              [7.14, 5.37, 3.184],
+              [7.7, 5.37, 3.184],
+              [7.7, 5.930000000000001, 3.184],
+              [7.14, 5.930000000000001, 3.184]
+            ],
+            [
+              [1.6199999999999999, 1.1199999999999999, 3.184],
+              [2.1799999999999997, 1.1199999999999999, 3.184],
+              [2.1799999999999997, 1.68, 3.184],
+              [1.6199999999999999, 1.68, 3.184]
+            ],
+            [
+              [1.65, 5.37, 3.184],
+              [2.21, 5.37, 3.184],
+              [2.21, 5.930000000000001, 3.184],
+              [1.65, 5.930000000000001, 3.184]
+            ]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "medium"
+        },
+        {
+          "what": "Projector under the ceiling",
+          "shape": "box",
+          "material": "white-steel",
+          "floors": [],
+          "walk": ["1"],
+          "inward": [0, 0],
+          "boxes": [
+            [8.33, 8.69, 3.36, 3.76, 2.76, 2.92],
+            [8.49, 8.53, 3.54, 3.58, 2.92, 3.19]
+          ],
+          "source": "Three photographs of the room, January 2026, solved together on the walls of the building plan and the tiles of the ceiling.",
+          "sure": "medium"
         }
       ]
     }

@@ -166,6 +166,14 @@ class PlanWalls(unittest.TestCase):
             south = sh.LineString(np.reshape(fix['rings'][0], (-1, 2))[1:3]).buffer(60, cap_style='flat')
             self.assertGreater(wp.both(wp.plan(floor), south).area, .45 * south.area)
 
+    def test_the_rooms_behind_the_round_front_of_06_reach_it(self):
+        # Each of these places lay outside the older model's wall, in the gap before the glass.
+        faces = self.drawn('3')
+        plates = faces[(np.ptp(faces[:, :, 1], axis=1) < 5) & (faces[:, 0, 3] == 0xf7f7f5)]
+        floor = wp.union(list(sh.polygons(plates[:, :, [0, 2]].astype(float))))
+        fix = next(f for f in reversed(self.fixes) if f['kind'] == 'floor' and f['floor'] == '3' and f.get('tint') == 0xf7f7f5)
+        self.assertGreater(wp.both(floor, plan_fixes.shape(fix)).area, .99 * plan_fixes.shape(fix).area)
+
     def test_a_glazed_screen_replaces_the_wall_and_rail_on_its_line(self):
         screens = [f for f in self.fixes if f['kind'] == 'screen']
         # Round the tops of the two stairs beside the theatre, the two emergency doors of 07, and the folding screen of 06.

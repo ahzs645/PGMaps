@@ -3,6 +3,7 @@
  * the sun's shadows round the viewer. It is loaded on demand, as it brings three.js.
  */
 import * as THREE from 'three'
+import { gateFaces, type FoldingGate, type GatePart } from '@/lib/foldingGate/foldingGate'
 import type { LensShift } from '@/lib/photoMatching/photoPose'
 import type { ResolvedLight } from '@/lib/engines/conditions'
 import { GROUND_PERIOD } from '../groundTextures'
@@ -27,6 +28,21 @@ const TILE = 96
 
 /** Keeps what the graphics card has to be told to let go of. */
 type Keep = <T extends { dispose: () => void }>(one: T) => T
+
+/** The corners and normals of the posts or the panes of some gates, always as many in the same order. */
+function gateCorners(gates: readonly FoldingGate[], part: GatePart, open: number) {
+  const faces = gates.flatMap((gate) => gateFaces(gate, open)).filter((face) => face.part === part)
+  const positions = new Float32Array(18 * faces.length)
+  const normals = new Float32Array(18 * faces.length)
+  faces.forEach(({ corners, normal: [nx, nz, ny] }, i) =>
+    [0, 1, 2, 0, 2, 3].forEach((c, k) => {
+      const [x, z, up] = corners[c]
+      positions.set([x, up, z], 18 * i + 3 * k)
+      normals.set([nx, ny, nz], 18 * i + 3 * k)
+    }),
+  )
+  return { positions, normals }
+}
 
 /** Cells of a part's triangles, each with its own list of corners over the same numbers. */
 function* tiles({ positions, indices, ones }: Solid): Generator<Uint32Array> {
@@ -395,7 +411,32 @@ export function createWalkStage(
   let month: number | undefined
   /** The seats of a theatre and their tables, with the seat of each triangle that shows. */
   const seated: { mesh: THREE.Mesh; solid: Solid; ones: Uint16Array }[] = []
+  /** The folding gates of the rooms, which are drawn from their measures: their corners move. */
+  const folding: { mesh: THREE.Mesh; gates: readonly FoldingGate[]; part: GatePart }[] = []
+  let gatesOpen = 0
+  const addGates = ({ id, colours, clear }: Solid, gates: readonly FoldingGate[], group: THREE.Group, keep: Keep) => {
+    const part = clear ? 'pane' : 'frame'
+    const at = gateCorners(gates, part, gatesOpen)
+    const geometry = keep(new THREE.BufferGeometry())
+    geometry.setAttribute('position', new THREE.BufferAttribute(at.positions, 3))
+    geometry.setAttribute('normal', new THREE.BufferAttribute(at.normals, 3))
+    const paint = Uint8Array.from(at.positions, (_, i) => colours[i % 3])
+    geometry.setAttribute('paint', new THREE.BufferAttribute(paint, 3, true))
+    const material = keep(painted())
+    if (clear) Object.assign(material, { transparent: true, opacity: 1 - clear, depthWrite: false })
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.name = id
+    mesh.matrixAutoUpdate = false
+    // It is small, and its middle goes with it.
+    mesh.frustumCulled = false
+    mesh.castShadow = !clear
+    mesh.receiveShadow = true
+    if (!clear) hides.push({ mesh, group, ground: false })
+    folding.push({ mesh, gates, part })
+    group.add(mesh)
+  }
   const add = (solid: Solid, group: THREE.Group, keep: Keep) => {
+    if (solid.gates) return addGates(solid, solid.gates, group, keep)
     const { positions, normals, colours, surface, ground, clear } = solid
     const shared: Record<string, THREE.BufferAttribute> = {
       position: new THREE.BufferAttribute(positions, 3),
@@ -513,6 +554,7 @@ export function createWalkStage(
       rooms = next
       inside.clear()
       seated.length = 0
+      folding.length = 0
       yard.clear()
       hides.splice(0, hides.length, ...hides.filter(({ group }) => group === outside))
       for (const one of used) one.dispose()
@@ -549,6 +591,33 @@ export function createWalkStage(
       theatre = next
       turnedTables.clear()
       seat()
+    },
+    /** How far the folding gates of the rooms are open, from 0 to 1. */
+    gates(open: number) {
+      if (open === gatesOpen) return
+      gatesOpen = open
+      for (const { mesh, gates, part } of folding) {
+        const at = gateCorners(gates, part, open)
+        for (const [name, values] of [
+          ['position', at.positions],
+          ['normal', at.normals],
+        ] as const) {
+          const attribute = mesh.geometry.getAttribute(name) as THREE.BufferAttribute
+          attribute.array.set(values)
+          attribute.needsUpdate = true
+        }
+      }
+      if (folding.length) shadedAt = undefined
+    },
+    /** Whether a folding gate is at a place on the picture, -1 to 1 across and up. */
+    atGate(across: number, up: number) {
+      if (!folding.length) return false
+      const ray = new THREE.Raycaster()
+      ray.setFromCamera(new THREE.Vector2(across, up), lens)
+      const gates = folding.map(({ mesh }) => mesh)
+      const solid = hides.flatMap(({ mesh, group }) => (group === inside && mesh.visible ? [mesh] : []))
+      const [hit] = ray.intersectObjects([...new Set([...solid, ...gates])], false)
+      return !!hit && gates.includes(hit.object as THREE.Mesh)
     },
     /** Whether someone is among the seats of a theatre. */
     bySeats: ([x, y, z]: Looking['eye']) =>

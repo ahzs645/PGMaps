@@ -5,7 +5,7 @@
  * all of it from far away, straight from above or with the map's middle elsewhere. It rises as the map comes to it,
  * but for one with a `mapTop`, which is cut there from everywhere.
  */
-import { fromHall, hallFaces, raisedWalls, toHall, type Hall } from './hallFrames'
+import { fromHall, gatesOf, hallFaces, raisedWalls, toHall, type Hall } from './hallFrames'
 import { floorVertex, type FloorLook, type FloorView } from './floorMesh'
 import ground from './campus-ground.json'
 import type { Frame } from './mapFloors'
@@ -68,6 +68,23 @@ export interface HallLook {
   colour: (material: string, dark: boolean) => [number, number, number]
 }
 
+/** Glass last, over what is behind it. */
+const solidFirst = (faces: ReturnType<typeof hallFaces>) =>
+  faces.sort((a, b) => Number(a.cover < 1) - Number(b.cover < 1))
+
+/** Room for the corners of so many triangles, and how many of them are written. */
+function vertices(room: number) {
+  const bytes = new ArrayBuffer(room * STRIDE)
+  return {
+    bytes,
+    floats: new Float32Array(bytes),
+    signed: new Int8Array(bytes),
+    plain: new Uint8Array(bytes),
+    count: 0,
+  }
+}
+type Vertices = ReturnType<typeof vertices>
+
 /** Whether anything of a hall stands on the floor. `low` is the storey's own height in the hall's metres. */
 export const stands = (faces: ReturnType<typeof hallFaces>, low: number) =>
   faces.some(({ corners }) => corners.some(([, , h]) => h < low + STANDS))
@@ -100,17 +117,12 @@ export function* hallMeshSteps(
           faces.push({ ...face, material: part.material })
     // The walk through the rooms has the walls that it hangs from. What comes with a theatre's steps stands on those.
     if (!hall.shows && !stands(faces, footOf(hall) - ground.floor1 - shift)) continue
-    // Glass last, over what is behind it.
-    faces.sort((a, b) => Number(a.cover < 1) - Number(b.cover < 1))
+    solidFirst(faces)
     pieces.push({ hall, shift, faces })
   }
   const count = pieces.reduce((sum, { faces }) => sum + faces.reduce((n, f) => n + 3 * (f.corners.length - 2), 0), 0)
-  const bytes = new ArrayBuffer(count * STRIDE)
-  const floats = new Float32Array(bytes)
-  const signed = new Int8Array(bytes)
-  const plain = new Uint8Array(bytes)
+  const all = vertices(count)
   const extent: number[] = []
-  let write = 0
   const ranges: {
     hall: Hall
     start: number
@@ -120,19 +132,16 @@ export function* hallMeshSteps(
     top: number
     middle: number[]
   }[] = []
-  for (const { hall, shift, faces } of pieces) {
+  /** Writes the faces of a hall from where the list has come to. */
+  const writer = ({ hall, shift }: Pick<(typeof pieces)[number], 'hall' | 'shift'>) => {
     const put = ([t, u, h]: readonly number[]) => frame.put(...fromHall(hall, t, u), ground.floor1 + shift + h)
     const turn = (n: readonly number[]) => {
       const [x, z] = [n[0] * hall.along[0] + n[1] * hall.across[0], n[0] * hall.along[1] + n[1] * hall.across[1]]
       const at = frame.put(x, z, 0)
       return [(at[0] - zero[0]) / unit, (at[1] - zero[1]) / unit, n[2] ?? 0]
     }
-    const start = write
-    let glass = -1
-    let top = 0
-    for (const [i, face] of faces.entries()) {
-      if (i % 64 === 0) yield
-      if (face.cover < 1 && glass < 0) glass = write
+    const write = (to: Vertices, face: (typeof pieces)[number]['faces'][number]) => {
+      const { floats, signed, plain } = to
       const normal = turn(face.normal)
       const inward = turn(face.inward)
       const [side, along] = [face.normal[1], face.normal[0]]
@@ -141,12 +150,10 @@ export function* hallMeshSteps(
       const colour = look.colour(face.material, dark).map((c) => Math.min(255, Math.round(c * lit)))
       const row = look.row(face.material)
       const corners = face.corners.map(put)
-      for (const c of face.corners) top = Math.max(top, c[2])
-      for (const c of corners) extent.push(...c)
       for (let k = 1; k + 1 < corners.length; k++)
         for (const i of [0, k, k + 1]) {
-          floats.set([...corners[i], ...face.place[i]], write * 8)
-          const at = write * STRIDE + 20
+          floats.set([...corners[i], ...face.place[i]], to.count * 8)
+          const at = to.count * STRIDE + 20
           for (let c = 0; c < 3; c++) signed[at + c] = Math.round(127 * normal[c])
           plain[at + 3] = row
           signed[at + 4] = Math.round(127 * inward[0])
@@ -155,18 +162,44 @@ export function* hallMeshSteps(
           plain[at + 7] = Math.round(255 * face.cover)
           plain.set(colour, at + 8)
           signed[at + 11] = face.normal[2] > 0.99 ? FLOOR_ORDER : 0
-          write++
+          to.count++
         }
+      return corners
+    }
+    return { put, write }
+  }
+  for (const piece of pieces) {
+    const { hall, shift, faces } = piece
+    const { put, write } = writer(piece)
+    const start = all.count
+    let glass = -1
+    let top = 0
+    for (const [i, face] of faces.entries()) {
+      if (i % 64 === 0) yield
+      if (face.cover < 1 && glass < 0) glass = all.count
+      for (const c of face.corners) top = Math.max(top, c[2])
+      for (const c of write(all, face)) extent.push(...c)
     }
     const [t0, t1, u0, u1] = hall.extent
     ranges.push({
       hall,
       start,
-      glass: glass < 0 ? write : glass,
-      end: write,
+      glass: glass < 0 ? all.count : glass,
+      end: all.count,
       ...hallCuts(hall, footOf(hall), ground.floor1 + shift, top),
       middle: put([(t0 + t1) / 2, (u0 + u1) / 2, footOf(hall) - ground.floor1 - shift]),
     })
+  }
+
+  /** The halls whose folding gates move, and their corners with those so far open. */
+  const gated = pieces.flatMap((piece, k) =>
+    gatesOf(piece.hall, floor).length ? [{ piece, start: ranges[k].start, size: ranges[k].end - ranges[k].start }] : [],
+  )
+  const moved = ({ piece, size }: (typeof gated)[number], open: number) => {
+    const own = vertices(size)
+    const { write } = writer(piece)
+    for (const face of solidFirst(hallFaces(piece.hall, floor, open))) write(own, face)
+    return own.bytes
   }
 
   const vertex = floorVertex(
@@ -211,7 +244,9 @@ export function* hallMeshSteps(
       const buffer = gl.createBuffer()!
       gl.bindVertexArray(vao)
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-      gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STATIC_DRAW)
+      gl.bufferData(gl.ARRAY_BUFFER, all.bytes, gl.STATIC_DRAW)
+      // As `hallFaces` has them.
+      let open = 0
       for (const [name, size, type, normalized, offset] of [
         ['position', 3, gl.FLOAT, false, 0],
         ['place', 2, gl.FLOAT, false, 12],
@@ -237,7 +272,12 @@ export function* hallMeshSteps(
       gl.uniform3f(at('cut'), ...cut)
       gl.uniform4fv(at('looks'), look.table)
       return {
-        draw(gl, { matrix, depth, alpha, focus, theatre }: FloorView) {
+        draw(gl, { matrix, depth, alpha, focus, theatre, gates }: FloorView) {
+          if (gated.length && gates !== open) {
+            open = gates
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+            for (const one of gated) gl.bufferSubData(gl.ARRAY_BUFFER, one.start * STRIDE, moved(one, open))
+          }
           gl.useProgram(program)
           gl.bindVertexArray(vao)
           gl.uniformMatrix4fv(uniforms.matrix, false, matrix)

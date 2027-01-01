@@ -5,6 +5,7 @@
  * map or graphics card. `hallMesh.ts` draws the result.
  */
 import { pointInRing } from '@/lib/geo/pointInRing'
+import { gateFaces, type FoldingGate } from '@/lib/foldingGate/foldingGate'
 import { lockerFaces, type LockerBank } from '@/lib/lockers/lockers'
 import { rackFaces, type Rack } from '@/lib/shelving/shelving'
 import type { Stand } from '@/lib/standing'
@@ -75,6 +76,12 @@ export type HallPart = Common &
     | { shape: 'lockers'; banks: LockerBank[]; case: string; latch: string }
     /** Storage racks (docs/shelving.md), the same way. `material` is for posts and beams, `deck` for the shelves. */
     | { shape: 'racks'; racks: Rack[]; deck?: string }
+    /**
+     * Folding gates (docs/folding-gate.md), along and across for the plan and `foot` over Floor 1. `material` is for posts
+     * and rails, and `pane` for the panels, which `clear` is for. Their hall has nothing else: the map draws it anew as
+     * they move.
+     */
+    | { shape: 'gate'; gates: FoldingGate[]; pane: string }
   )
 export interface Hall {
   id: string
@@ -170,6 +177,8 @@ export interface Face {
   /** 1 for what is solid. */
   cover: number
   door?: boolean
+  /** Of a folding gate. */
+  gate?: boolean
 }
 
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -362,8 +371,15 @@ const onSeats = (face: Flat, seats: ReturnType<typeof seatsOf>, ends: boolean) =
 const acrossAndUp = ({ corners, normal: [x, y, z] }: Flat) =>
   corners.map(([t, u, h]): XY => (Math.abs(z) > 0.5 ? [t, u] : [Math.abs(x) > Math.abs(y) ? u : t, h]))
 
-/** Every face of a hall on one floor, in the hall's own metres. */
-export function hallFaces(hall: Hall, floor: string): Face[] {
+/** The folding gates of a hall on one floor, in the hall's own metres. */
+export const gatesOf = (hall: Hall, floor: string) =>
+  hall.parts.flatMap((part) => (part.shape === 'gate' && (part.floors?.includes(floor) ?? true) ? part.gates : []))
+
+/**
+ * Every face of a hall on one floor, in the hall's own metres. `open` is how far its folding gates are: 0 for shut and 1
+ * for folded away. The faces and their order stay the same.
+ */
+export function hallFaces(hall: Hall, floor: string, open = 0): Face[] {
   const out: Face[] = []
   const middle = hall.middle as Point
   const seats = seatsOf(hall)
@@ -376,13 +392,14 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
           const [a, b, toward] = [...one.line, one.toward].map(([t, u]) => move([t, u, 0]).slice(0, 2))
           return { ...one, line: [a, b], toward }
         }
-        const add = (faces: (Flat & { seat?: number })[], oneSided = false, own?: string) => {
+        const add = (faces: (Flat & { seat?: number })[], oneSided = false, own?: string, cover = part.clear ?? 1) => {
           for (const face of part.seat ? faces.flatMap((one) => onSeats(one, seats, part.seat === 'end')) : faces) {
             const upright: XY = oneSided && Math.abs(face.normal[2]) < 0.5 ? [face.normal[0], face.normal[1]] : [0, 0]
             // A floor to walk on in the middle of the hall never goes.
             const inward: XY = part.inward ? (part.inward as XY) : part.mirror ? [0, -side] : upright
-            const { material, clear: cover = 1, door } = part
-            out.push({ ...face, material: own ?? material, oneSided, inward, cover, ...(door && { door }) })
+            const { material, door } = part
+            const gate = part.shape === 'gate' && { gate: true }
+            out.push({ ...face, material: own ?? material, oneSided, inward, cover, ...(door && { door }), ...gate })
           }
         }
         switch (part.shape) {
@@ -449,6 +466,16 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
             for (const rack of part.racks)
               for (const { corners, normal, part: piece } of rackFaces(onPlan(rack)))
                 add([flat(corners, plus(corners[0], normal))], false, piece === 'deck' ? part.deck : undefined)
+            break
+          case 'gate':
+            for (const gate of part.gates) {
+              const track = gate.track.map(([t, u]) => move([t, u, 0]))
+              for (const { corners, normal, part: piece } of gateFaces({ ...gate, track }, open)) {
+                const face = flat(corners, plus(corners[0], normal))
+                if (piece === 'pane') add([face], false, part.pane)
+                else add([face], false, undefined, 1)
+              }
+            }
             break
           case 'floor':
             for (const [t0, t1, u0, u1] of part.areas) {
