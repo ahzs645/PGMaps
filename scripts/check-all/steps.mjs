@@ -13,7 +13,8 @@ export const PREPARE = [
 ]
 
 export const CHECKS = [
-  { name: 'types', run: 'npx tsc -b', heavy: 10, env: { NODE_OPTIONS: '--max-old-space-size=10240' } },
+  // `--incremental` keeps the result in the kept checkout: the next run checks again only what a change reaches.
+  { name: 'types', run: 'npx tsc -b --incremental', heavy: 10, env: { NODE_OPTIONS: '--max-old-space-size=10240' } },
   { name: 'core types', run: 'npm run typecheck:core' },
   { name: 'lint', run: 'npm run lint -- --max-warnings=0', heavy: 5 },
   { name: 'format', run: 'npm run format:check' },
@@ -26,6 +27,7 @@ export const CHECKS = [
   { name: 'road designer boundary', run: 'npm run road-design:check-boundary' },
   { name: 'Trace boundary', run: 'npm run trace:check-boundary' },
   { name: 'desktop', run: 'node --experimental-strip-types --test "apps/desktop/src/**/*.test.ts"' },
+  { name: 'check scripts', run: 'node --test scripts/check-all/*.test.mjs scripts/check-changed/*.test.mjs' },
   { name: 'engine staging', run: 'node --test scripts/build-engines.test.mjs' },
   { name: 'transit routing', run: 'python3 vendor/bcdatamapper/datascrapers/transit/test-travel-time.py' },
   {

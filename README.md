@@ -190,9 +190,11 @@ update the snapshot.
 
 Checks run on your machine, not on GitHub. While working, `npm run check:changed` runs
 the lint, format and tests a change touches. Before a change goes to `main`,
-`npm run check:all` checks the commit in a clean checkout beside this one: types, lint,
-formatting, the whole unit suite and the app build. Then push it to `main`; no pull request
-is needed. `deploy.yml` builds and publishes the site for each push to `main` and is the
+`npm run check:merge` checks the commit in a clean checkout beside this one: the types of the
+whole site, and the lint, format and tests the change touches. When the change reaches the
+whole site (dependencies, configuration, submodules, shared UI, or more than 150 source files)
+it runs everything, as `npm run check:all` always does: all lint, formatting and unit tests, and
+the app build. Then push it to `main`; no pull request is needed. `deploy.yml` builds and publishes the site for each push to `main` and is the
 only workflow a push starts. `checks.yml` runs the same checks on GitHub when started by hand.
 Feature suites with browser or R reference runs — forest drought, forestry roads,
 roads vs native R, forestry Castor, MMGIS, Nechako and viewshed — run only when
