@@ -147,7 +147,7 @@ describe('finding a mark', () => {
 
   it('keeps the signs for whoever asks for a sign', () => {
     const signs = marks.filter((mark) => mark.kind === 'sign')
-    expect(signs).toHaveLength(30)
+    expect(signs).toHaveLength(31)
     expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'sign')).toBe(false)
     expect(plainMarks(marks, signs[0].id, true)).toContain(signs[0])
     for (const query of ['sign', 'signs', 'signage'])
@@ -229,7 +229,10 @@ describe('finding a mark', () => {
     const sign = { id: 'a', kind: 'sign', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], shape: 'upright' }
     expect(markProblems(sign)).toEqual([])
     const indoors = { floor: '1', building: '07', at: [1, 2] }
-    for (const change of [{ shape: 'tall' }, { shape: 'toString' }, { kind: 'aed' }, indoors])
+    for (const change of [{ shape: 'Tall one' }, { shape: 'toString' }, { shape: 4 }, { kind: 'aed' }, indoors])
+      expect(markProblems({ ...sign, ...change }), JSON.stringify(change)).toHaveLength(1)
+    expect(markProblems({ ...sign, says: 'Agora' })).toEqual([])
+    for (const change of [{ says: ' ' }, { says: 3 }, { says: 'Agora', shape: undefined }])
       expect(markProblems({ ...sign, ...change }), JSON.stringify(change)).toHaveLength(1)
   })
   it('says which way a sign or a board outdoors faces, and nothing else does', () => {

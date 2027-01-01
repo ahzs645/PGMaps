@@ -1,7 +1,10 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
+import { roadSignArt } from './scripts/road-sign-art-plugin'
 
 export default defineConfig({
+  // As the site has it: each road sign's picture by itself.
+  plugins: [roadSignArt()],
   resolve: {
     alias: {
       'brandkit/consumer': path.resolve(__dirname, 'vendor/brandkit/src/engine/consumer.js'),
@@ -11,6 +14,7 @@ export default defineConfig({
       '@firstform/spinnerwheel': path.resolve(__dirname, 'vendor/spinnerwheel/packages/spinner-wheel/src/index.ts'),
       '@hart-ski-hill/ride': path.resolve(__dirname, 'vendor/hart-ski-hill/src/game/rideView.ts'),
       '@hart-ski-hill': path.resolve(__dirname, 'vendor/hart-ski-hill/src/index.ts'),
+      'signforge/bc': path.resolve(__dirname, 'vendor/signforge/src/embed/bc.js'),
       '@pgmaps/poster-studio': path.resolve(__dirname, 'packages/geo-toolkit/examples/toolkit-consumer/src/poster'),
       '@': path.resolve(__dirname, 'src'),
       '@pgmaps/geo-toolkit': path.resolve(__dirname, 'packages/geo-toolkit/src'),

@@ -324,7 +324,8 @@ describe('The halls of the campus', () => {
       for (const part of parts) {
         expect(part.source.length, part.what).toBeGreaterThan(10)
         expect(['high', 'medium', 'low']).toContain(part.sure)
-        expect(palette, part.what).toHaveProperty(part.material)
+        for (const name of part.shape === 'sign' ? Object.values(part.paints) : [part.material])
+          expect(palette, part.what).toHaveProperty(name)
       }
       for (const { materials } of swaps ?? [])
         for (const name of Object.entries(materials).flat()) expect(palette).toHaveProperty(name)

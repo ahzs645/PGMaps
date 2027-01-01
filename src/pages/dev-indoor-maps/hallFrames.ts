@@ -9,6 +9,7 @@ import { gateFaces, type FoldingGate } from '@/lib/foldingGate/foldingGate'
 import { lockerFaces, type LockerBank } from '@/lib/lockers/lockers'
 import { rackFaces, type Rack } from '@/lib/shelving/shelving'
 import type { Stand } from '@/lib/standing'
+import { signFaces, type SignPart } from './signs/signFaces'
 
 export type Point = [t: number, u: number, h: number]
 /** A lecture theatre as the flat floor of the plan, with its steps, with the seats on those, or with their writing tablets folded out. */
@@ -59,6 +60,8 @@ export type HallPart = Common &
     | { shape: 'wall'; line: number[][]; from: number; to: number }
     /** `paint` is the colour of the drawing's own wall there: the walk through the rooms has it up to the ceiling. */
     | { shape: 'face'; faces: number[][][]; paint?: boolean }
+    /** A design of `signs/`, which the Signs page edits. `paints` has a material for each of its colours. */
+    | ({ shape: 'sign' } & SignPart<string>)
     /** The floor's own covering, from and to along and across. */
     | { shape: 'floor'; areas: number[][]; height: number }
     /**
@@ -382,6 +385,8 @@ export const gatesOf = (hall: Hall, floor: string) =>
 export function hallFaces(hall: Hall, floor: string, open = 0): Face[] {
   const out: Face[] = []
   const middle = hall.middle as Point
+  const [[a, b], [c, d]] = [hall.along, hall.across]
+  const front = a * d - b * c > 0 ? -1 : 1
   const seats = seatsOf(hall)
   for (const part of hall.parts) {
     if ((part.floors && !part.floors.includes(floor)) || part.shape === 'raise') continue
@@ -441,6 +446,10 @@ export function hallFaces(hall: Hall, floor: string, open = 0): Face[] {
             break
           case 'face':
             for (const face of part.faces) add([flat(face.map(move), middle)], !part.clear)
+            break
+          case 'sign':
+            for (const { corners, paint } of signFaces(part, front))
+              add([flat(corners.map(move), middle)], false, paint)
             break
           case 'figure': {
             const [t, u, h] = part.place

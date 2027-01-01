@@ -16,6 +16,8 @@ import { appSiteAssociation } from './scripts/app-site-association-plugin'
 import { indoorDirectoryPlugin } from './scripts/indoor-directory-plugin'
 import { indoorLogosPlugin } from './scripts/indoor-logos-plugin'
 import { indoorMarksPlugin } from './scripts/indoor-marks-plugin'
+import { indoorSignsPlugin } from './scripts/indoor-signs-plugin'
+import { roadSignArt } from './scripts/road-sign-art-plugin'
 import { indoorPathsPlugin } from './scripts/indoor-paths-plugin'
 import { indoorPlanPlugin } from './scripts/indoor-plan-plugin'
 import { photoImmichPlugin } from './scripts/photo-immich-plugin'
@@ -272,6 +274,8 @@ export default defineConfig({
     indoorPathsPlugin(),
     libraryPlugin(),
     indoorMarksPlugin(),
+    indoorSignsPlugin(),
+    roadSignArt(),
     indoorLogosPlugin(),
     photoImmichPlugin(),
     indoorAccessPlugin(),
@@ -354,6 +358,8 @@ export default defineConfig({
         find: /^@hart-ski-hill\/ride$/,
         replacement: path.resolve(__dirname, 'vendor/hart-ski-hill/src/game/rideView.ts'),
       },
+      // British Columbia's road signs, for the campus signs (docs/indoor-maps.md, "The signs"). It has no package build.
+      { find: /^signforge\/bc$/, replacement: path.resolve(__dirname, 'vendor/signforge/src/embed/bc.js') },
       // The city poster page draws and exports with the toolkit's own studio (docs/city-poster.md).
       {
         find: /^@pgmaps\/poster-studio\/(.*)$/,
@@ -405,6 +411,7 @@ export default defineConfig({
       '!vendor/threejs-worldgen/**',
       '!vendor/smartimposter-webgpu/**',
       '!vendor/hart-ski-hill/**',
+      '!vendor/signforge/**',
     ],
     // Finds its WebAssembly with `new URL('./zstd.wasm', import.meta.url)`, which pre-bundling moves away
     // from the file; served as it is, the address holds in dev, and the build copies the file.

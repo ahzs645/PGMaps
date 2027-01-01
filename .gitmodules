@@ -47,3 +47,7 @@
 [submodule "vendor/graph-kit"]
 	path = vendor/graph-kit
 	url = https://github.com/ahzs645/graph-kit.git
+[submodule "vendor/signforge"]
+	path = vendor/signforge
+	url = https://github.com/ahzs645/signforge.git
+	shallow = true
