@@ -72,11 +72,10 @@ jobs:
         if: ${{ !cancelled() && inputs.legal_release }}
         run: npm run legal:thresholds -- --require-reviewed
       - run: node scripts/sync-bcdatamapper-data.mjs
-      # The whole-repository type check peaks near 4.8 GB; Node's default heap (about 4 GB here) is not
-      # enough. GitHub's runners for public repositories have 16 GB.
+      # The full project exceeds an 8 GiB heap. Match the local check on this 16 GiB runner.
       - run: npx tsc -b
         env:
-          NODE_OPTIONS: --max-old-space-size=8192
+          NODE_OPTIONS: --max-old-space-size=10240
       # The road designer imports no other page, so it can build and be exported on its own.
       - run: npm run road-design:check-boundary
       # Trace likewise (docs/trace.md#standalone-build-and-export).

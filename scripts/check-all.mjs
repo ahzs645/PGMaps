@@ -151,8 +151,8 @@ const lane = async (queue) => {
 }
 const heavy = steps.filter((step) => step.heavy)
 const light = steps.filter((step) => !step.heavy)
-// The type check alone peaks near 5 GB.
-if (availableGb() >= 10) await Promise.all([lane(heavy), lane(light)])
+// Leave room for the light checks alongside the type check's 10 GiB heap.
+if (availableGb() >= 12) await Promise.all([lane(heavy), lane(light)])
 else await lane([...light, ...heavy])
 
 const failed = results.filter((result) => !result.passed)
