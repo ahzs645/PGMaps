@@ -1745,7 +1745,8 @@ in street photos. The heights are in metres above Floor 1.
 - `05-deck-lawns`: the lawn and two grass mounds on the upper court. The mounds' outlines come from the survey; the model's deck is about 0.17 m lower than the survey's, so they are as high over the deck as measured.
 - `05-north-garden`: 94 paving stones, cobbles, a stone bench and a drain in the north court. Its beds and patio are `north-court-beds` and `north-court-patio` in `campus-roads.json`. The far sides of the beds are under trees in every photograph and are closed plainly.
 - `04-south-east-entrance`: landing, three risers, ramp, rails and planting bed at 04-S202. The drawing has no steps there, so `door-looks.json` has `up` (metres over the drawing's floor) for that door.
-- `07-lawn-beds`: three round beds on the lawn. `05-patio`: square concrete planters and a litter bin; its trees are in `campus-trees.json` only.
+- `07-lawn-beds`: three round beds on the lawn, 2.04 m across, placed and sized from the aerial photo and 0.28 m over the grass. Photos taken near them
+  show them up to 0.9 m to one side: the cameras follow the buildings, which are drawn north-east of the survey. `05-patio`: square concrete planters and a litter bin; its trees are in `campus-trees.json` only.
 - South tip of the glazed walk: an open timber lattice, finer in Real materials.
 - `07-north-stair`: 17 boulders on the steps and 45 on the walls beside them, each as wide and as high as in a photograph of the stair
   ([Rocks](rocks.md)). The blocks they lie on follow it too.
@@ -1806,7 +1807,7 @@ piers, which end under it. It was drawn with separate narrow windows, with four 
 the light well. The windows' ends are good to 0.3 m. Assumed: how many bars a window has, and the band's in the bays that no photograph
 shows from near by.
 
-**Building 09.** The north wing (`health-north`) has, on each floor, a narrow strip of windows over the windows, with
+**Building 09.** The upper corner windows of the north wing run right to the corner, as four photos show. The north wing (`health-north`) has, on each floor, a narrow strip of windows over the windows, with
 thin ledges between, and a plain band of boards between the floors. The foot is concrete, with timber slats on the east.
 The tile block on the north ends under the upper windows. The tall east window has bars and two thin shades.
 
@@ -1993,7 +1994,9 @@ Cameras were solved from corners of the building first, then the shape's own num
 - **Building 04, south-east entrance** (`04-south-east-entrance`): ramp, landing, beds, canopy, rails and lower windows as measured.
 - **Facilities Management**: the porch is open at its north end. The timber band on that side is assumed to be as on the south.
 - **Residence 1 (Neyoh)**: the entrance doors stand 1.25 m further back than before. The canopy's edges
-  are the survey's, to 0.1 m. An earlier check found them 0.3-0.45 m off, which was mostly the cameras: held to the surveyed planter, two photos
+  are the survey's, to 0.1 m, but for its south end: that stood 0.6 m too far out. The aerial photo shows the white cap as an outline 5.6 m long, and
+  four photos from two days give 5.2 to 5.8 m. The entrance hall beside it has four windows of three lights above and two below; its
+  upper wall is pale to the road and dark to the court. A small porch left of the hall, with a half gable, a post and a white railing, is not drawn. An earlier check found them 0.3-0.45 m off, which was mostly the cameras: held to the surveyed planter, two photos
   put them within 0.15 m. The canopy has a wooden recess in its ceiling; that a pane of glass closes it at the top is a guess from the raised light
   on the roof. The lower level's space between the two pairs of glass doors is modelled (Real materials) with its bench, notice board, heaters and pay
   station. Glass is solid paint on this map, so the outer doors are frames only there, and you see in.
@@ -2035,10 +2038,11 @@ Cameras were solved from corners of the building first, then the shape's own num
 radius for each tree, from the LiDAR survey, and whether it is a conifer where its shape tells. `treePieces.ts` draws a simple tree of that
 size. The list loads when it is asked for. The years before the survey have no trees, and a floor on show paints over them.
 
-There are 2,447 crowns from LidarBC tile 093G086 4.4.4, flown 13 July 2024 (open data of the Province of British Columbia). They are those within
+There are 2,442 crowns from LidarBC tile 093G086 4.4.4, flown 13 July 2024 (open data of the Province of British Columbia). They are those within
 48 m of a building, road, walk or lot, or 12 m of a path, and the outer row of the closed forest. Anything under 2.5 m is left out, and so
 are wires, posts and walls. Beside single trees counted in an aerial photo the list agreed (9 of 9 in the oval at the main entrance, 7 of 7
-along Lot A). In a dense clump one crown can be two trees. What a tree is comes from its crown's shape only: against its colour in the photo a
+along Lot A). In a dense clump one crown can be two trees. The other way round, the three trees in the round beds by the Agora
+had come out as eight; the aerial photo has one in each bed. What a tree is comes from its crown's shape only: against its colour in the photo a
 conifer was right about 2 times in 3, so nothing on the page names a kind.
 
 The map reads its ground from other tiles at each zoom, so every height shifts a little with each. A piece is drawn
@@ -2135,7 +2139,7 @@ idle, a height more than 3 m from the survey's under the closest light is not be
     children), `road-notice-15` and `-16` (courtesy parking, 20 minutes), `sign-kerb-plaza` (accessible parking). `road-notice-4`
     and `-5` could not be read for certain and are still white notice signs.
   - `office-hung` and `office-wall`: the two green OFFICE signs at Neyoh's lower entrance. The one on the wall was placed along the
-    wall from one photo, to about 0.3 m. `charging`: the blue sign under a crossing sign (`road-charging-1`). `sign-stand-plaza` is a dark
+    wall from one photo; two others put it within 0.1 m of that and make it 0.84 by 0.32 m. `charging`: the blue sign under a crossing sign (`road-charging-1`). `sign-stand-plaza` is a dark
     slanted board on the plaza; its text could not be read, so it is blank.
 - **Speed bumps** (`bumpPieces.ts`) are marks of the kind `speed-bump`, six on Campus Ring Road, from the lidar survey of 13 July
   2024 and street photos. All are drawn 1.5 m long and 4 cm high; measured heights are 2.4 to 4.3 cm. `faces` is the way along

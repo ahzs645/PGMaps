@@ -71,9 +71,9 @@
       "strength": 1.1
     },
     "pink-boards": {
-      "name": "Pinkish siding boards",
-      "light": "#cbae9d",
-      "dark": "#7a665c",
+      "name": "Tan siding boards",
+      "light": "#cdae8c",
+      "dark": "#7b6650",
       "pattern": "boards",
       "size": [3.6, 0.15],
       "strength": 0.6

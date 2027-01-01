@@ -27929,7 +27929,7 @@
           "what": "Round concrete column beside the stair",
           "material": "hall-concrete",
           "shape": "figure",
-          "place": [9.74, 91.93, 0],
+          "place": [9.93, 91.76, 0],
           "facing": [1, 0],
           "sides": 16,
           "limbs": [
@@ -27938,7 +27938,7 @@
               [0, 0, 3.65, 0.5, 0.5]
             ]
           ],
-          "source": "Five photographs; good to 0.05 m.",
+          "source": "Its foot in four photographs, which agree to 0.03 m.",
           "sure": "high"
         },
         {

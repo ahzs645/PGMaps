@@ -407,7 +407,7 @@ const shapes: Record<SignShape, Draw> = {
   },
   /** From the edge of a canopy's ceiling, and on a wall beside it. */
   'office-hung': (add, at) => office(add, at, 0.54, 2.27, 2.57),
-  'office-wall': (add, at) => office(add, at, 1, 2, 2.5),
+  'office-wall': (add, at) => office(add, at, 0.84, 2.09, 2.41),
   /** The campus rules, tied to a deck's railing. Its place is on the deck, half a metre behind the railing. */
   'rail-board'(add, at) {
     const board: typeof at = (ahead, right, up) => at(0.5 + ahead, right, up)

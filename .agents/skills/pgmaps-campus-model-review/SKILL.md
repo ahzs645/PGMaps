@@ -47,6 +47,14 @@ something that hid lines, or add true lines that a dark photo cannot show. Dusk 
 On the page: **Floor plan drawing → Differences** in the basemap menu, where the photo server has it. It is cut at one height, tells nothing of heights and
 materials, and is older than the photos: where good photos from two sides disagree with it, they win.
 
+**An aerial photo** is a witness that no camera here can bend. It settled the length of a canopy that the survey and the photos gave differently, and the place of beds and
+trees. Lay it on the drawing's metres (`drawnSpot` and `campusSpot`), hold a path or a roof edge against the model first, and take off what those are out by. It shows roofs, not walls.
+
+**What the pictures leave out.** `sheet` outdoors has no signs, lamps, trees or marks: look in `campus-marks.json` and the notes before you draw something that seems missing. Two OFFICE
+signs were drawn a second time that way. Ledges of the same colour as the wall do not show either; the edges beside the photo do.
+
+**`check` with `--nearby`** needs a dev server on port 5173 and the toolkit built for this commit (`npm run toolkit:build`). It gave 62 new outdoor photos a move of 0.5 m or less; 20 were worth writing.
+
 ## 3. Camera or model?
 
 Decide this before changing anything. It is the mistake that costs most.
@@ -111,6 +119,7 @@ and doors fool all of these: a camera one bay along fits almost as well. So do e
 - **The dev server reloads pages** when anybody edits a file. Use pictures without the page, or a server with `hmr: false`.
 - **Tests fail over 5 s on a busy computer.** Run that file alone before looking for a fault.
 - **`check` says the model did not open** when the first photo of the list has no floor: put a placed one first.
+- **Groups of `outside/*.json` have different frames.** Some count z the other way from the drawing. Hold one known corner with `pick` before you move anything.
 - **Large JSON**: replace a few lines in one read-and-write. Others may have changed the file since you read it.
 
 ## 7. Several agents at once
