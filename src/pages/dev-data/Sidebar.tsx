@@ -1,4 +1,5 @@
-import { Layers, Plus } from 'lucide-react'
+import { FileOutput, Layers, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { CATALOG_SOURCE } from './catalog'
 import { LayerDetail } from './LayerDetail'
@@ -23,6 +24,8 @@ export function DevDataSidebar({
   onOpenTable,
   onZoomToLayer,
   onAddData,
+  onPublication,
+  printReady,
 }: {
   className?: string
   state: WorkspaceState
@@ -36,6 +39,8 @@ export function DevDataSidebar({
   onOpenTable: (id: string) => void
   onZoomToLayer: (id: string) => void
   onAddData: () => void
+  printReady?: boolean
+  onPublication?: (id?: string) => void
 }) {
   const activeLayer = activeLayerId ? state.layers.find((layer) => layer.id === activeLayerId) : undefined
 
@@ -59,6 +64,18 @@ export function DevDataSidebar({
         </button>
       }
     >
+      <div className="border-b border-border px-3 py-2">
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full"
+          disabled={!onPublication || !printReady}
+          onClick={() => onPublication?.()}
+        >
+          <FileOutput className="size-4" />
+          Publication map
+        </Button>
+      </div>
       {activeLayer ? (
         <LayerDetail
           key={activeLayer.id}
@@ -80,6 +97,7 @@ export function DevDataSidebar({
             onOpenTable={onOpenTable}
             onZoomToLayer={onZoomToLayer}
             onAddData={onAddData}
+            onPublication={onPublication}
           />
           <SidebarSection className="border-b-0">
             <p className="text-xs leading-5 text-muted-foreground">

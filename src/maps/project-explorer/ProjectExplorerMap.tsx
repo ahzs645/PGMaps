@@ -19,6 +19,7 @@ export function ProjectExplorerMap({
   boundary,
   lines,
   timelineMode,
+  pauseTimeline,
   onExitTimeline,
 }: {
   config: ProjectMapExplorerWorkspaceDef
@@ -26,6 +27,7 @@ export function ProjectExplorerMap({
   boundary: AggregateBoundaryState
   lines: LineOverlayState
   timelineMode: boolean
+  pauseTimeline: boolean
   onExitTimeline: () => void
 }) {
   const { locationGeoJSON, selectedLocation, setSelectedLocationId } = data
@@ -143,7 +145,8 @@ export function ProjectExplorerMap({
           </div>
         </MapPopup>
       ) : null}
-      {timelineMode && timelineFeature?.type === 'timeline' ? (
+      {/* Stop playback while printing without resetting the adapter's active decade. */}
+      {timelineMode && !pauseTimeline && timelineFeature?.type === 'timeline' ? (
         <Timeline
           startDate={new Date(firstDecade, 0, 1)}
           endDate={new Date(lastDecade, 0, 1)}

@@ -22,6 +22,7 @@ import type { ClimateStatus } from './StoryClimateLayers'
 import { storySourceKey } from './storySources'
 import { useStorySources } from './useStorySources'
 import { StorySourceInfo } from './StorySourceInfo'
+import { storyPublicationSources } from './storyPublication'
 import { SceneCard } from './SceneCard'
 import { SidecarStory } from './layouts/SidecarStory'
 import { StoryComparison } from './StoryComparison'
@@ -754,6 +755,10 @@ function StoryMapRuntime({
     () => config.layers.map((layer) => resolveLayer(layer, layerLabels[layer.id] ?? layer.id, activeScene, accent)),
     [accent, activeScene, config.layers, layerLabels],
   )
+  const publication = useMemo(
+    () => storyPublicationSources(resolvedLayers, visibleLayerIds, activeScene, sources, project.title),
+    [resolvedLayers, visibleLayerIds, activeScene, sources, project.title],
+  )
   const climateLayers = useMemo(
     () =>
       resolvedLayers.filter(
@@ -1268,7 +1273,7 @@ function StoryMapRuntime({
   const mapChrome = (
     <>
       <span hidden data-field-scene={activeScene?.id} />
-      <StorySourceInfo project={project} source={source} />
+      <StorySourceInfo project={project} source={source} publication={publication} />
       {climateLayers.length > 0 && climateStatus && (
         <div
           data-testid="climate-status"

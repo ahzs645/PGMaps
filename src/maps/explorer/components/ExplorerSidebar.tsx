@@ -1,6 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { Download, NotebookPen } from 'lucide-react'
+import { Download, FileOutput, NotebookPen } from 'lucide-react'
+import type { PublicationSource } from '@/features/publication/model'
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
 import { ReportDates } from '@/components/map/ReportDates'
 import { AppSelect } from '@/components/ui/select'
 import {
@@ -57,6 +59,7 @@ interface ExplorerSidebarProps {
   dateRange: { from: string; to: string }
   onDateRangeChange: (range: { from: string; to: string }) => void
   onExport: (format: 'csv' | 'geojson') => void
+  publicationSources: PublicationSource[]
   showHeatmap: boolean
   onToggleHeatmap: () => void
 }
@@ -86,9 +89,12 @@ export function ExplorerSidebar({
   dateRange,
   onDateRangeChange,
   onExport,
+  publicationSources,
   showHeatmap,
   onToggleHeatmap,
 }: ExplorerSidebarProps) {
+  // Switching to Field notes unmounts the dataset sidebar and its WebMCP tools together.
+  const publication = usePublicationMaps(publicationSources)
   const datasetSet = useMemo(() => new Set(activeDatasetIds), [activeDatasetIds])
   const toolbarRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -240,6 +246,25 @@ export function ExplorerSidebar({
         }
         controls={
           <div className="flex flex-wrap gap-1">
+            <Button
+              type="button"
+              size="field"
+              touchSize="default"
+              variant="outline"
+              className="gap-1 px-1.5 [&_svg]:size-3.5"
+              title="Publication map"
+              aria-label="Publication map"
+              disabled={!publicationSources.length}
+              onClick={() =>
+                publication.open(
+                  selectedItem?.datasetId ??
+                    (showHeatmap ? publicationSources.find((s) => s.geometry === 'point')?.id : undefined),
+                )
+              }
+            >
+              <FileOutput />
+              Map
+            </Button>
             {(['csv', 'geojson'] as const).map((format) => {
               const label = format === 'csv' ? 'CSV' : 'GeoJSON'
               return (
@@ -338,6 +363,7 @@ export function ExplorerSidebar({
           )}
         </VirtualResultList>
       </ListState>
+      {publication.dialog}
     </MapSidebarShell>
   )
 }

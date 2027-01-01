@@ -561,7 +561,7 @@ const devEntries: DevEntry[] = [
       { label: 'Colour palettes', href: '/dev/color-palettes' },
       { label: 'Design lab', href: '/dev/design' },
       { label: 'Loading screen', href: '/dev/load' },
-      { label: 'Data table', href: '/dev/data' },
+      { label: 'Data table and publication maps', href: '/dev/data' },
       { label: 'Interaction lab', href: '/dev/interact' },
       { label: 'Sewage sites', href: '/dev/interact/sewage' },
     ],

@@ -2,6 +2,9 @@ import { useFieldCommands } from './components/useFieldCommands'
 import { ExplorerCommands } from '@/components/map/mini-apps/display'
 import { FieldNotesPanel } from './components/FieldNotesPanel'
 import { useEffect, useMemo, useState } from 'react'
+import type { PublicationSource } from '@/features/publication/model'
+import { inferAttributes } from '@/lib/featureAttributes'
+import { simpleStyle } from '@/lib/layerStyle'
 import { HeatmapMashupLayer } from '@/components/HeatmapMashupLayer'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -74,6 +77,25 @@ function ExplorerPage() {
     geometrySet,
   )
   const handleExport = useExplorerExport(filteredItems)
+  const publicationSources = useMemo<PublicationSource[]>(() => {
+    if (field) return []
+    const collections = [...pointCollections, ...lineCollections, ...polygonCollections]
+    return legendDatasets.map((dataset) => {
+      const features = collections.find((c) => c.datasetId === dataset.id)!.data.features
+      return {
+        id: dataset.id,
+        name: dataset.label,
+        credit: dataset.source,
+        geometry: dataset.geometryType === 'polygon' ? 'fill' : dataset.geometryType,
+        features,
+        style: simpleStyle(dataset.color),
+        attributes: inferAttributes(features, [
+          { key: 'populationDensity', label: 'People / km²' },
+          { key: 'areaKm2', label: 'Area (km²)' },
+        ]).filter((field) => !['itemId', 'datasetId', 'relevance'].includes(field.key)),
+      }
+    })
+  }, [field, pointCollections, lineCollections, polygonCollections, legendDatasets])
 
   // One table per dataset on the map: their items share no columns but name and relevance.
   const tableSources = useMemo(() => {
@@ -172,6 +194,7 @@ function ExplorerPage() {
               dateRange={dateRange}
               onDateRangeChange={setDateRange}
               onExport={handleExport}
+              publicationSources={publicationSources}
               showHeatmap={showHeatmap}
               onToggleHeatmap={() => setShowHeatmap((current) => !current)}
             />

@@ -4,13 +4,22 @@ import { createPortal } from 'react-dom'
 import { ToolbarInfoButton } from '@/components/ui/toolbar-info-button'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
 import { packageLinkHref } from '@/lib/dataUrl'
 import { downloadProjectPackage, type ProjectPackage } from '@/lib/projectPackages'
+import type { storyPublicationSources } from './storyPublication'
+
+interface Props {
+  project: ProjectPackage
+  source: ProjectPackage
+  publication: ReturnType<typeof storyPublicationSources>
+}
 
 /** Use the same slot beside search as other maps' dataset information. */
-export function StorySourceInfo({ project, source = project }: { project: ProjectPackage; source?: ProjectPackage }) {
+export function StorySourceInfo({ project, source, publication }: Props) {
   const fr = useStoryLanguage().locale.startsWith('fr')
   const [open, setOpen] = useState(false)
+  const { open: openPublication, dialog } = usePublicationMaps(publication.sources)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => {
     const findSlot = () => {
@@ -26,8 +35,8 @@ export function StorySourceInfo({ project, source = project }: { project: Projec
     observer.observe(document.body, { childList: true, subtree: true })
     return () => observer.disconnect()
   }, [])
-  if (!slot) return null
-  return createPortal(
+  if (!slot) return dialog
+  const info = createPortal(
     <PanelDialog
       open={open}
       onOpenChange={setOpen}
@@ -51,12 +60,40 @@ export function StorySourceInfo({ project, source = project }: { project: Projec
         },
       }}
       footer={
-        <Button variant="outline" className="w-full sm:w-auto" onClick={() => downloadProjectPackage(source)}>
-          {fr ? 'Télécharger le récit (JSON)' : 'Download story JSON'}
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={() => downloadProjectPackage(source)}>
+            {fr ? 'Télécharger le récit (JSON)' : 'Download story JSON'}
+          </Button>
+          {publication.sources.length > 0 && (
+            <Button
+              onClick={() => {
+                setOpen(false)
+                openPublication()
+              }}
+            >
+              {fr ? 'Carte pour publication' : 'Publication map'}
+            </Button>
+          )}
+        </div>
       }
     >
       <div className="space-y-4">
+        {(publication.sources.length > 0 || publication.issues.length > 0) && (
+          <div className="space-y-1 text-sm">
+            {publication.sources.length > 0 && (
+              <p>
+                {fr
+                  ? 'Imprimez les couches GeoJSON visibles dans toute leur étendue ou ouvrez-les dans QGIS. Les filtres du récit s’appliquent. Le fond de carte et les couches de tuiles sont exclus.'
+                  : 'Print visible GeoJSON layers at their full extent or open them in QGIS. Story filters apply. The basemap and tile layers are excluded.'}
+              </p>
+            )}
+            {publication.issues.map((issue, i) => (
+              <p key={i} className="text-xs text-muted-foreground">
+                {issue}
+              </p>
+            ))}
+          </div>
+        )}
         <p className="text-sm leading-6 text-muted-foreground">{project.sourceNote}</p>
         {project.details?.map((detail, index) => (
           <p key={index} className="text-sm leading-6 text-muted-foreground">
@@ -77,5 +114,11 @@ export function StorySourceInfo({ project, source = project }: { project: Projec
       </div>
     </PanelDialog>,
     slot,
+  )
+  return (
+    <>
+      {info}
+      {dialog}
+    </>
   )
 }

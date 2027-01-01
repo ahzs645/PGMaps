@@ -1,4 +1,4 @@
-import { Columns2, Eye, Layers, ListChecks, Paintbrush, Plus, Table2, Trash2, ZoomIn } from 'lucide-react'
+import { FileOutput, Columns2, Eye, Layers, ListChecks, Paintbrush, Plus, Table2, Trash2, ZoomIn } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { LayerListItem, LayerSwatch } from '@/components/ui/layer-list-item'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
@@ -44,6 +44,7 @@ export function LayerPanel({
   onOpenTable,
   onZoomToLayer,
   onAddData,
+  onPublication,
 }: {
   state: WorkspaceState
   getLayer: (id: string) => LoadedLayer
@@ -54,6 +55,7 @@ export function LayerPanel({
   onOpenTable: (id: string) => void
   onZoomToLayer: (id: string) => void
   onAddData: () => void
+  onPublication?: (id?: string) => void
 }) {
   const groups = orderedGroups(state)
   const swipe = swipePair(state)
@@ -149,6 +151,13 @@ export function LayerPanel({
                             label: tableLayerId === layer.id ? 'Showing in table' : 'Open table',
                             icon: <Table2 className="size-4" />,
                             onSelect: () => onOpenTable(layer.id),
+                          },
+                          {
+                            id: 'publication',
+                            label: 'Publication map',
+                            icon: <FileOutput className="size-4" />,
+                            disabled: loaded.status !== 'ready' || !onPublication,
+                            onSelect: () => onPublication?.(layer.id),
                           },
                           { type: 'separator', id: 'sep' },
                           {

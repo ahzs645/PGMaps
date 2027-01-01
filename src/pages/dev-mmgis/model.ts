@@ -1,5 +1,6 @@
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson'
 import area from '@turf/area'
+import type { LoadedLayer } from '../dev-data/layerData'
 import type { DataLayer, WorkspaceAction } from '../dev-data/model'
 import { workspaceReducer } from '../dev-data/model'
 import { layerFromUpload } from '../dev-data/layerFactory'
@@ -126,6 +127,26 @@ export function matchesSearch(feature: Feature, query: string): boolean {
     .toLocaleLowerCase()
   return terms.every((term) => text.includes(term))
 }
+/** Apply exactly the mission's visibility and time rules in both workbench and batch exports. */
+export function filterMissionLayer(
+  layer: MissionLayer,
+  time: Mission['time'],
+  data: LoadedLayer,
+  search?: string,
+): LoadedLayer {
+  const hidden = new Set(layer.hiddenFeatures)
+  return {
+    ...data,
+    collection: {
+      ...data.collection,
+      features: data.collection.features.filter(
+        (f) =>
+          !hidden.has(String(f.id)) && inTime(f, layer.timeProperty, time) && (!search || matchesSearch(f, search)),
+      ),
+    },
+  }
+}
+
 /** Expand collection geometry for rendering while retaining the original feature identity. */
 export function renderableCollection<P>(collection: FeatureCollection<Geometry, P>): FeatureCollection<Geometry, P> {
   const leaves = (geometry: Geometry): Geometry[] =>

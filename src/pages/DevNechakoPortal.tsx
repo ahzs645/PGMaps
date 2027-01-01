@@ -242,6 +242,7 @@ function DevNechakoPortalPage() {
           </div>
         ) : (
           <PortalLayers
+            mapVisible={!panel || panel === 'map-export'}
             workspace={workspace}
             setWorkspace={setWorkspace}
             onBounds={setBounds}

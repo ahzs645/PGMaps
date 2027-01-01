@@ -42,6 +42,8 @@ export interface ExplorerItem {
   name: string
   subtitle: string
   relevance: number
+  /** Source measures for export, separate from the search ranking and formatted details. */
+  measures?: Record<string, number | null>
   relevanceBreakdown: RelevanceBreakdown[]
   summary: string
   bounds: GeometryBounds
@@ -66,7 +68,7 @@ export interface ExplorerDatasetStat {
   maxRelevance: number
 }
 
-export interface ExplorerFeatureProperties {
+export interface ExplorerFeatureProperties extends Record<string, string | number | null> {
   itemId: string
   datasetId: ExplorerDatasetId
   name: string

@@ -33,7 +33,7 @@ const interfacePages: DevEntry[] = [
   {
     title: 'Data table',
     description:
-      'The map table docked under a map: a resizable pane, All/Visible, sortable and resizable columns and a virtualized grid over City of Prince George layers.',
+      'Import CSV or GIS layers, explore City data, and export publication maps with charts and editable QGIS projects.',
     href: '/dev/data',
     icon: Table2,
     color: 'bg-amber-600',

@@ -59,6 +59,10 @@ The web deployment is unchanged.
 
 [PGMaps Field](apps/mobile/README.md) uses Expo and React Native for live maps, offline areas, the personal library, field observations and road reviews. Its README describes device requirements, testing and the KML/KMZ workflow with the road designer.
 
+## Publication maps and research figures
+
+Open **Publication map** in City data, MMGIS, Explorer, the Nechako portal or supported story and research projects to turn filtered features into a print layout, a vector PDF or a portable QGIS project. The [publication guide](docs/publication-maps.md) covers the ten paper styles, analysis choices, templates, WebMCP tools and local commands. Try the [river example](docs/examples/publication/temperature.json) or [redraw published figures](docs/examples/publication/studies/README.md).
+
 ## Agent-native maps with WebMCP
 
 The project catalog and its interactive workspaces expose page-scoped

@@ -123,6 +123,7 @@ export function createExplorerMapDataBuilder() {
                   type: 'Feature',
                   geometry: item.geometry,
                   properties: {
+                    ...item.measures,
                     itemId: item.id,
                     datasetId: item.datasetId,
                     name: item.name,

@@ -17,6 +17,7 @@ export function WorkspacePanel({
   status,
   onExportLayer,
   onExportMap,
+  onPublication,
 }: {
   mission: Mission
   change: (m: Mission | ((m: Mission) => Mission)) => void
@@ -26,6 +27,7 @@ export function WorkspacePanel({
   status: string
   onExportLayer: (format: 'csv' | 'geojson') => void
   onExportMap: () => void
+  onPublication?: () => void
 }) {
   const file = useRef<HTMLInputElement>(null),
     [bookmark, setBookmark] = useState(''),
@@ -130,13 +132,17 @@ export function WorkspacePanel({
           >
             Export layer GeoJSON
           </Button>
+          <Button size="sm" variant="outline" disabled={!onPublication} onClick={onPublication}>
+            Publication map
+          </Button>
           <Button size="sm" variant="outline" onClick={onExportMap}>
             Export map image
           </Button>
         </div>
         <p className="mm-help">
           Layer exports use the open table’s layer, selected feature’s layer, or first visible layer, including active
-          filters. PNG captures the map canvas; HTML markers and panels are excluded.
+          filters. Publication maps use mission vector layers. Earth documents and raster overlays stay out of the
+          project. PNG captures the map canvas without HTML markers or panels.
         </p>
       </SidebarSection>
       <SidebarSection title="Share workspace">

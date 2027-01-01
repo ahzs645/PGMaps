@@ -376,6 +376,8 @@ export default defineConfig({
       'pdfjs-dist',
       'pdf-lib',
       'jsts/org/locationtech/jts/operation/relate/RelateOp.js',
+      'jsts/org/locationtech/jts/algorithm/InteriorPointLine.js',
+      'svg2pdf.js',
       // Loaded only on demand (`import()`), so the scan can miss them: found at first use instead, Vite re-bundles
       // every dependency and the open page fails its next dynamic import ("Outdated Optimize Dep", a 504).
       'html2canvas',

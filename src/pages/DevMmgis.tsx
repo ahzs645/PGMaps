@@ -1,3 +1,5 @@
+import { usePublicationMaps } from '@/features/publication/usePublicationMaps'
+import { workspaceSources } from '@/features/publication/workspace'
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type * as MapLibreGL from 'maplibre-gl'
@@ -5,6 +7,7 @@ import type { FeatureCollection, Geometry } from 'geojson'
 import {
   Clock3,
   Download,
+  FileOutput,
   Globe2,
   Layers3,
   Map as MapIcon,
@@ -67,9 +70,8 @@ import { TimeBar } from './dev-mmgis/TimeBar'
 import { useMission } from './dev-mmgis/useMission'
 import {
   drawingGeometry,
-  inTime,
+  filterMissionLayer,
   makeLayer,
-  matchesSearch,
   type Camera,
   type Coordinate,
   type Panel,
@@ -181,24 +183,13 @@ export default function DevMmgis() {
   const loaded = useMemo(
     () =>
       new globalThis.Map(
-        mission.layers.map((l) => {
-          const data = raw.get(l.id)!
-          return [
-            l.id,
-            {
-              ...data,
-              collection: {
-                ...data.collection,
-                features: data.collection.features.filter(
-                  (f) =>
-                    !l.hiddenFeatures?.includes(String(f.id)) &&
-                    inTime(f, l.timeProperty, mission.time) &&
-                    (!filter || matchesSearch(f, query)),
-                ),
-              },
-            },
-          ] as const
-        }),
+        mission.layers.map(
+          (layer) =>
+            [
+              layer.id,
+              filterMissionLayer(layer, mission.time, raw.get(layer.id)!, filter ? query : undefined),
+            ] as const,
+        ),
       ),
     [mission.layers, mission.time, raw, filter, query],
   )
@@ -217,6 +208,10 @@ export default function DevMmgis() {
         ).features.find((f) => f.properties[FEATURE_ID_KEY] === selected.id)
       : undefined
   const tableLayer = mission.layers.find((l) => l.id === table)
+  const sources = useMemo(() => workspaceSources(mission.layers, getLayer), [mission.layers, getLayer])
+  const publication = usePublicationMaps(sources)
+  const exportLayer = tableLayer ?? selectedLayer ?? mission.layers.find((l) => l.visible)
+  const openPublication = () => publication.open(exportLayer?.id)
   const visibleCount = mission.layers
     .filter((l) => l.visible)
     .reduce(
@@ -675,7 +670,7 @@ export default function DevMmgis() {
     }
   }
   const exportData = (format: 'csv' | 'geojson' = 'csv') => {
-    const layer = tableLayer ?? selectedLayer ?? mission.layers.find((l) => l.visible)
+    const layer = exportLayer
     if (!layer) return
     const data = filteredCollection(getLayer(layer.id).collection, layer, effectiveStyle(layer, getLayer(layer.id)))
     if (format === 'geojson') {
@@ -893,6 +888,7 @@ export default function DevMmgis() {
           onError={setError}
           status={status}
           onExportLayer={exportData}
+          onPublication={sources.length ? openPublication : undefined}
           onExportMap={() => void snapshot()}
         />
       )}
@@ -1156,6 +1152,16 @@ export default function DevMmgis() {
                     onSelect: () => change((m) => ({ ...m, time: { ...m.time, enabled: !m.time.enabled } })),
                   },
                   {
+                    id: 'publication',
+                    label: 'Print & QGIS',
+                    title: 'Create a publication map or editable QGIS project',
+                    icon: FileOutput,
+                    iconOrder: 1,
+                    menuOrder: 4,
+                    disabled: !sources.length,
+                    onSelect: openPublication,
+                  },
+                  {
                     id: 'png',
                     label: 'Export map PNG',
                     icon: Download,
@@ -1247,7 +1253,9 @@ export default function DevMmgis() {
                 },
               ]}
             />
-            {mission.time.enabled && <TimeBar mission={mission} change={(fn) => change(fn, false)} />}
+            {mission.time.enabled && !publication.dialog && (
+              <TimeBar mission={mission} change={(fn) => change(fn, false)} />
+            )}
             <footer className="mm-statusbar">
               <span>
                 <i className="mm-live-dot" />
@@ -1269,6 +1277,7 @@ export default function DevMmgis() {
           </div>
         </FileDropTarget>
       </MapSectionLayout>
+      {publication.dialog}
       <AddDataDialog
         open={library}
         onOpenChange={setLibrary}

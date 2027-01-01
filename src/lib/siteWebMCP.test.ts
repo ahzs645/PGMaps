@@ -8,6 +8,18 @@ describe('PGMaps experience discovery', () => {
     expect(MAP_EXPERIENCES.some((experience) => experience.id === 'food-safety')).toBe(true)
   })
 
+  it('finds all four publication workspaces and distinguishes the portal from the project catalog', () => {
+    for (const query of ['QGIS', 'publication', 'research figure']) {
+      expect(findMapExperiences(query).map((experience) => experience.path)).toEqual(
+        expect.arrayContaining(['/dev/data', '/explorer', '/dev/mmgis', '/dev/nechako/portal']),
+      )
+    }
+    expect(findMapExperiences('Nechako')).toContainEqual(
+      expect.objectContaining({ id: 'nechako-portal', path: '/dev/nechako/portal' }),
+    )
+    expect(findMapExperiences('MMGIS')).toContainEqual(expect.objectContaining({ id: 'mmgis', path: '/dev/mmgis' }))
+  })
+
   it('searches titles, descriptions, tags, and maturity stage', () => {
     expect(findMapExperiences('restaurants').map((experience) => experience.id)).toEqual(['food-safety'])
     expect(findMapExperiences('health').map((experience) => experience.id)).toEqual(

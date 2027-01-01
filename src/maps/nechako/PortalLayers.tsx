@@ -271,6 +271,7 @@ export function PortalLayers({
   onBounds,
   catalogueSource = 'live',
   layout = 'workbench',
+  mapVisible,
   projectsOpen = false,
   onProjectsClose,
   onOpenFiles,
@@ -287,6 +288,7 @@ export function PortalLayers({
   onBounds: (bounds: [number, number, number, number]) => void
   catalogueSource?: CatalogueSource
   layout?: 'workbench' | 'portal'
+  mapVisible: boolean
   projectsOpen?: boolean
   onProjectsClose?: () => void
   onOpenFiles?: () => void
@@ -1336,19 +1338,17 @@ export function PortalLayers({
       )}
     </>
   )
-  const exportDialog = (
-    <DialogShell
-      title="Export Map"
-      subtitle="Compose and download the current map as a PNG image."
+  const exportDialog = mapVisible && (
+    <PortalMapExport
+      map={mapRef}
+      workspace={workspace}
+      mapWarning={mapError}
       open={exportOpen || localExportOpen}
       onClose={() => {
         setLocalExportOpen(false)
         onExportClose?.()
       }}
-      size="xl"
-    >
-      {(exportOpen || localExportOpen) && <PortalMapExport map={mapRef} workspace={workspace} mapWarning={mapError} />}
-    </DialogShell>
+    />
   )
 
   if (layout === 'portal') {

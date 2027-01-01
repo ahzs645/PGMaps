@@ -1,6 +1,8 @@
+import { FileOutput } from 'lucide-react'
 import { useState } from 'react'
 
 import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
+import { Button } from '@/components/ui/button'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectPackages'
 
 import type { ResearchRecordsAdapterData } from './adapters/useResearchRecordsAdapter'
@@ -18,6 +20,7 @@ export function ProjectExplorerSidebar({
   title,
   onBack,
   backLabel,
+  onPublication,
   config,
   data,
   boundary,
@@ -28,6 +31,7 @@ export function ProjectExplorerSidebar({
   title: string
   onBack: () => void
   backLabel?: string
+  onPublication?: () => void
   config: ProjectMapExplorerWorkspaceDef
   data: ResearchRecordsAdapterData
   boundary: AggregateBoundaryState
@@ -63,11 +67,26 @@ export function ProjectExplorerSidebar({
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
+      {/* Leave room for the mobile sheet's collapse button above the right edge. */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b pl-2 pr-16 md:pr-2">
         <ProjectBackButton onBack={onBack} label={backLabel} className="shrink-0" />
         <div className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground" title={title}>
           {title}
         </div>
+        {config.data.adapter === 'research-records-v1' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-field"
+            touchSize="default"
+            aria-label="Publication map"
+            title={onPublication ? 'Publication map' : 'No mapped places match these filters'}
+            disabled={!onPublication}
+            onClick={onPublication}
+          >
+            <FileOutput aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
       {summaryFeature?.type === 'summary-stats' ? (

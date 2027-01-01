@@ -1,0 +1,9 @@
+{
+  "schema": "pgmaps-publication-v1",
+  "options": {
+    "design": "coordinates",
+    "title": "Simulated river stations in geographic coordinates",
+    "credit": "Synthetic observations · PGMaps example",
+    "dpi": 300
+  }
+}
