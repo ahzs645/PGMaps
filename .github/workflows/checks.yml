@@ -74,7 +74,7 @@ jobs:
         run: npm run legal:thresholds -- --require-reviewed
       - run: node scripts/sync-bcdatamapper-data.mjs
       # The full project exceeds an 8 GiB heap. Match the local check on this 16 GiB runner.
-      - run: npx tsc -b
+      - run: npx tsc -b --incremental
         env:
           NODE_OPTIONS: --max-old-space-size=10240
       # The road designer imports no other page, so it can build and be exported on its own.

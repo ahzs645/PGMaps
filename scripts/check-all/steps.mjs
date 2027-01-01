@@ -13,7 +13,8 @@ export const PREPARE = [
 ]
 
 export const CHECKS = [
-  { name: 'types', run: 'npx tsc -b', heavy: 10, env: { NODE_OPTIONS: '--max-old-space-size=10240' } },
+  // `--incremental` keeps the result in the kept checkout: the next run checks again only what a change reaches.
+  { name: 'types', run: 'npx tsc -b --incremental', heavy: 10, env: { NODE_OPTIONS: '--max-old-space-size=10240' } },
   { name: 'core types', run: 'npm run typecheck:core' },
   { name: 'lint', run: 'npm run lint -- --max-warnings=0', heavy: 5 },
   { name: 'format', run: 'npm run format:check' },
