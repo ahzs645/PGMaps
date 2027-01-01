@@ -1,5 +1,6 @@
 import { type BuildingSummary, type BuildingUseSummary } from '@pgmaps/geo-toolkit/planning'
 import { NumberField } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert, KeyValueRows } from '@/components/ui/map-panels'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -139,7 +140,7 @@ export function UseIndicators({ summary, grossM2PerHome, onGrossM2PerHome }: Use
       <div className="space-y-1 py-1.5">
         <div className="flex justify-between gap-2">
           <span className="break-words [overflow-wrap:anywhere]">
-            {group.use ?? 'Unspecified'} · {group.count}
+            {group.use ?? 'Unspecified'} · {number(group.count, 0)} {group.count === 1 ? 'building' : 'buildings'}
           </span>
           <span className="tabular-nums">{formatPercent(share)}</span>
         </div>
@@ -157,7 +158,13 @@ export function UseIndicators({ summary, grossM2PerHome, onGrossM2PerHome }: Use
   return (
     <>
       <div>
-        <p className="font-medium">Share of mapped footprints</p>
+        <div className="flex items-center gap-1 font-medium">
+          Footprint share by ground-floor use
+          <InfoTip label="How use counts work">
+            A mixed building counts once in each use found on its floors. Only the ground floor contributes to the
+            footprint share. Floor space includes every level assigned to that use.
+          </InfoTip>
+        </div>
         {summary.byUse.length > 50 ? (
           <VirtualResultList
             label="Use distribution"
@@ -173,8 +180,8 @@ export function UseIndicators({ summary, grossM2PerHome, onGrossM2PerHome }: Use
       </div>
       <KeyValueRows rows={[{ label: 'Floor area mix', value: number(summary.mix, 2) }]} />
       <p className="text-muted-foreground">
-        The mix score runs from 0 for one use to 1 for equal floor space across multiple uses. Only records with a use
-        and floor count enter the score.
+        A building can count in several uses. The mix score runs from 0 for one use to 1 for equal floor space across
+        uses. It includes only floors with a known use.
       </p>
       <ToggleRow
         label="Estimate housing capacity"
@@ -195,12 +202,12 @@ export function UseIndicators({ summary, grossM2PerHome, onGrossM2PerHome }: Use
           />
           {homes == null ? (
             <InlineAlert>
-              No floor space is marked Residential. Assign a use and floors in Site plan to try a housing scenario.
+              No usable residential floor area. In Site plan, assign Residential to a building or a range in Floor uses.
             </InlineAlert>
           ) : (
             <InlineAlert title={`${number(homes, 0)} potential homes`}>
-              Residential floor area divided by the assumed gross area per home, rounded down. This excludes mixed uses
-              and does not test zoning or layout.
+              Residential floor area divided by gross area per home, rounded down. Residential floors in mixed buildings
+              count. Floors labelled Mixed use or left unknown are excluded. Zoning and layout are unchecked.
             </InlineAlert>
           )}
         </>

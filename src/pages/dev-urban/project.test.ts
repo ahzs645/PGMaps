@@ -13,6 +13,7 @@ import {
   studioFeatures,
   type StudioProject,
 } from './project'
+import { applyStreetProfile } from './street/placements'
 import { presetProfile } from './street/profile'
 import { createStudy, inventoryNote } from './study'
 import { styledBuildings } from './style'
@@ -65,6 +66,86 @@ describe('Urban studio projects', () => {
     expect(loaded.scenario.baseline[0].floors).toBeNull()
     expect(loaded.scenario.baseline[0].groundM).toBe(0)
     expect(studioFeatures(createStudy(loaded.scenario), loaded.scenario, loaded.street, true).features).toHaveLength(2)
+  })
+  it('round-trips named boundaries, rejects ambiguous ones and keeps older projects unchanged', () => {
+    const areas = [
+      { name: 'Campus', site: scenario.site },
+      { name: 'West', site: rect(40, 42, -10) },
+    ]
+    const portable = exportProjectJson({ ...project, areas }, studioCodec)
+    expect(parseProjectJson(portable.content, studioCodec)).toEqual({ ...project, areas })
+    expect(() => parseProjectJson(JSON.stringify({ ...project, areas: [...areas, areas[0]] }), studioCodec)).toThrow()
+    const empty = exportProjectJson({ ...project, areas: [] }, studioCodec)
+    expect(parseProjectJson(empty.content, studioCodec)).toEqual(project)
+  })
+  it('keeps pinned bands independent of the editor, exporting each segment once', () => {
+    const fixed = { corridor: scenario.corridor!, profile: presetProfile('Water Street') }
+    const multiple = readScenario({ ...scenario, fixedStreets: [fixed] })
+    const exported = exportProjectJson({ ...project, scenario: multiple }, studioCodec)
+    const loaded = parseProjectJson(exported.content, studioCodec)
+    const next = { ...project.street, bands: project.street.bands.slice(0, 2) }
+    const { features } = streetFeatures(loaded.scenario, next)
+    expect(features).toHaveLength(fixed.profile.bands.length + 2)
+    expect(new Set(features.map((f) => f.properties?.id)).size).toBe(features.length)
+    expect(features[0].properties).toMatchObject({ segment: 1, name: 'Water Street' })
+    expect(features[features.length - 1].properties).toMatchObject({ segment: 2, name: project.street.name })
+    expect(streetFeatures({ ...multiple, corridor: null }, next).features).toEqual(features.slice(0, -2))
+    expect(() => readScenario({ ...scenario, fixedStreets: [...Array(21)].fill(fixed) })).toThrow(/20 streets/)
+    for (const bad of [
+      null,
+      { ...fixed, corridor: null },
+      { ...fixed, profile: { ...fixed.profile, bands: [] } },
+      { ...fixed, profile: {} },
+    ]) {
+      expect(() => readScenario({ ...multiple, fixedStreets: [bad] })).toThrow()
+    }
+  })
+  it('fits one or all profiles in a single edit and never partially applies an infeasible fit', () => {
+    const original = [26, 28].map((width, i) => ({
+      corridor: scenario.corridor!,
+      profile: { ...presetProfile('Way ' + i), width },
+    }))
+    const fitted = applyStreetProfile(original, project.street, 'all', true)!
+    expect(fitted.map((p) => p.profile.name)).toEqual(['Way 0', 'Way 1'])
+    fitted.forEach(({ profile }, i) =>
+      expect(profile.bands.reduce((sum, b) => sum + b.width, 0)).toBeCloseTo(original[i].profile.width),
+    )
+    const selected = applyStreetProfile(original, project.street, 1, false)!
+    expect(selected[0]).toBe(original[0])
+    expect(selected[1].profile.width).toBe(project.street.width)
+    const small = { ...original[1], profile: { ...original[1].profile, width: 1 } }
+    expect(applyStreetProfile([original[0], small], project.street, 'all', true)).toBeNull()
+    expect(original[0].profile.bands).toEqual(project.street.bands)
+  })
+  it('preserves whole-floor uses in projects, editable geographic exports and formula-safe tables', () => {
+    const ranges = [{ first: 1, last: 1, use: 'Commercial' }]
+    const mixed = { ...building, floors: 4, floorUses: ranges }
+    const parsed = readScenario({ ...scenario, baseline: [{ ...building, floors: 4 }], proposed: [mixed] })
+    const loaded = parseProjectJson(
+      exportProjectJson({ ...project, scenario: parsed }, studioCodec).content,
+      studioCodec,
+    )
+    expect(loaded.scenario.proposed[0].floorUses).toEqual(ranges)
+    const study = createStudy(parsed)
+    const data = studioFeatures(study, parsed, project.street, false)
+    const footprint = data.features.find((f) => f.properties?.studioLayer === 'building')
+    expect(footprint?.properties).toMatchObject({
+      change: 'edited',
+      groundUse: 'Commercial',
+      use: 'Residential',
+      floorUses: ranges,
+    })
+    const imported = footprintImport({ name: 'Mixed', collection: data, skipped: 0 }, 3.2)
+    expect(imported.scenario.proposed[0].floorUses).toEqual(ranges)
+    expect(inventoryCsv(study, parsed, false)).toContain('""first"":1')
+    const legend = styledBuildings(study, parsed, false, 'use').legend
+    expect(legend.type === 'categories' && legend.items.map((item) => item.label)).toEqual([
+      'Commercial',
+      'Residential',
+    ])
+    for (const floorUses of [null, '3', [null], [...ranges, ...ranges], [{ first: 1, last: 5, use: 'Mall' }]]) {
+      expect(() => readBuildings([{ ...mixed, floorUses }])).toThrow()
+    }
   })
   it('isolates names and preserves previous storage if a proposed save fails validation', () => {
     const records = new Map<string, string>()

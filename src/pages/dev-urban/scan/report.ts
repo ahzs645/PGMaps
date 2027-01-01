@@ -47,6 +47,15 @@ export function comparisonRows(a: BuildingSummary, b: BuildingSummary) {
   ]
 }
 
+export function densityRow(a: BuildingSummary, b: BuildingSummary, areaM2: number) {
+  return metric(
+    'Records per hectare',
+    'records/ha',
+    recordsPerHectare(a.count, areaM2),
+    recordsPerHectare(b.count, areaM2),
+  )
+}
+
 function groundRows({ existing, proposed }: GroundComparison) {
   const a = 'error' in existing ? null : existing
   const b = 'error' in proposed ? null : proposed
@@ -118,12 +127,7 @@ export function siteCsv({
     fixed('Floor height', 'm', study.floorHeightM, 'Assumption for missing floors when height is available.'),
     ...comparisonRows(a, b),
     ...groundRows(ground),
-    metric(
-      'Records per hectare',
-      'records/ha',
-      recordsPerHectare(a.count, study.areaM2),
-      recordsPerHectare(b.count, study.areaM2),
-    ),
+    densityRow(a, b, study.areaM2),
     metric('Reported floors', 'records', a.knownFloors, b.knownFloors),
     metric('Estimated floors', 'records', a.estimatedFloors, b.estimatedFloors),
     metric('Missing floors', 'records', a.missingFloors, b.missingFloors),
@@ -150,13 +154,20 @@ export function siteCsv({
     const y = after.get(key)
     const name = x?.use ?? y?.use ?? 'Unspecified'
     rows.push(
-      metric(`Footprint · ${name}`, 'm²', x?.footprintM2 ?? 0, y?.footprintM2 ?? 0),
+      metric(
+        `Buildings · ${name}`,
+        'records',
+        x?.count ?? 0,
+        y?.count ?? 0,
+        'Mixed buildings count once per use present.',
+      ),
+      metric(`Footprint · ${name}`, 'm²', x?.footprintM2 ?? 0, y?.footprintM2 ?? 0, 'Ground-floor use only.'),
       metric(
         `Floor area · ${name}`,
         'm²',
         area(x),
         area(y),
-        'Excludes missing floor counts.',
+        'Includes assigned levels and other floors with this building use. Excludes missing floor counts.',
         !x?.missingFloors && !y?.missingFloors,
       ),
     )
@@ -169,7 +180,7 @@ export function siteCsv({
         'homes',
         homeCapacity(a, grossM2PerHome),
         homeCapacity(b, grossM2PerHome),
-        'Illustrative whole homes in records marked Residential with usable floors. Excludes mixed and unknown uses.',
+        'Whole homes from Residential floor space, including assigned floors in mixed buildings. Excludes floors labelled Mixed use or unknown.',
       ),
     )
   }

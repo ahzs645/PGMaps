@@ -16,10 +16,12 @@ export function TerrainReadout({
   site,
   surface,
   upstreamAt,
+  analysisAt,
 }: {
   site: GeoJSON.Polygon
   surface: Surface
   upstreamAt?: (position: LngLat) => number | null
+  analysisAt?: (position: LngLat) => string
 }) {
   const { map, isLoaded } = useMap()
   const [cursor, setCursor] = useState<Cursor>()
@@ -53,6 +55,7 @@ export function TerrainReadout({
   const { x, y, lng, lat } = cursor
   const value = surface.source.elevationAt(lng, lat)
   const area = upstreamAt?.([lng, lat])
+  const offset = 42 + (upstreamAt ? 18 : 0) + (analysisAt ? 18 : 0)
   return (
     <>
       <MapMarkerDot
@@ -67,11 +70,12 @@ export function TerrainReadout({
         className="absolute z-10 -translate-x-1/2 whitespace-nowrap px-2 py-1 tabular-nums"
         style={{
           left: `clamp(5rem, ${x}px, calc(100% - 7.5rem))`,
-          top: `clamp(calc(var(--map-mobile-toolbar-height, 0px) + 4rem), ${y < 140 ? y + 18 : y - (upstreamAt ? 60 : 42)}px, calc(100% - var(--map-mobile-sheet-visible-height, 0px) - 4rem))`,
+          top: `clamp(calc(var(--map-mobile-toolbar-height, 0px) + 4rem), ${y < 140 ? y + 18 : y - offset}px, calc(100% - var(--map-mobile-sheet-visible-height, 0px) - 4rem))`,
         }}
       >
         {surface.kind === 'demo' ? 'Synthetic' : 'Elevation'} ·{' '}
         <strong>{formatMeasure(value, 'm', { fallback: 'No data' })}</strong>
+        {analysisAt && <div>{analysisAt([lng, lat])}</div>}
         {upstreamAt && <div>Upstream · {area ? flowArea(area) : 'No data'}</div>}
       </MapTooltipCard>
     </>

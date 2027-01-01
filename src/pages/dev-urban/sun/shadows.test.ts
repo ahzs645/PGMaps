@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pointInPolygon } from '@pgmaps/geo-toolkit/calculations'
-import { offsetPoint, siteRectangle, solarPosition } from '@pgmaps/geo-toolkit/planning'
+import { offsetPoint, siteRectangle, solarDay, solarPosition } from '@pgmaps/geo-toolkit/planning'
 import { loadRoofs, ROOF_BOUNDS } from '../data'
 import { boundsPolygon, createStudy } from '../study'
 import type { LngLat } from '../types'
+import { groundExposure } from './exposure'
 import { studyShade, type ShadeInput } from './shadows'
 
 const centre: LngLat = [-122.813, 53.893]
@@ -102,5 +103,22 @@ describe('projected ground shade', () => {
     expect(summer.shadedM2).toBeGreaterThan(0)
     expect(winter.shadedM2).toBeGreaterThan(summer.shadedM2!)
     expect(winter.shadedM2).toBeLessThan(winter.openM2)
+    const [west, south, east, north] = study.bounds
+    const observer = { lng: (west + east) / 2, lat: (south + north) / 2 }
+    const twoHoursOfSun = (date: string) => {
+      const day = solarDay(date, 'America/Vancouver', observer)!
+      const result = groundExposure({
+        site: study.site,
+        buildings: study.baseline,
+        floorHeightM: 3,
+        samples: day.samples,
+      })
+      const points = result.data.features
+      const passing = points.filter((p) => p.properties.sun_minutes >= 120).length
+      expect(result.supplied).toBe(64)
+      expect(passing).toBeGreaterThan(0)
+      return passing
+    }
+    expect(twoHoursOfSun('2026-06-21')).toBeGreaterThan(twoHoursOfSun('2026-12-21'))
   })
 })

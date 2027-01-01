@@ -1,4 +1,6 @@
+import { readLabel } from './label'
 import { intersectionAreaM2 } from './study'
+import { parseStreetProfile } from './street/parse'
 import { streetMax } from './street/profile'
 import {
   boundsCenter,
@@ -11,9 +13,10 @@ import {
   polygonInteriorsMayOverlap,
   polygonParts,
 } from '@pgmaps/geo-toolkit/calculations'
-import { localPoint, streetBandPolygons } from '@pgmaps/geo-toolkit/planning'
+import { localPoint, streetBandPolygons, validateFloorUses } from '@pgmaps/geo-toolkit/planning'
 import type { Corridor, LngLat, SiteBuilding, UrbanScenario } from './types'
 
+export const MAX_FIXED_STREETS = 20
 export const MAX_BUILDINGS = 1000
 export const MAX_VERTICES = 60000
 const MAX_RING_TOTAL = 2000
@@ -25,16 +28,7 @@ function assert(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message)
 }
 
-export function readLabel(value: unknown, what: string, length = 100) {
-  assert(
-    typeof value === 'string' &&
-      value.trim().length &&
-      value.length <= length &&
-      !Array.from(value).some((character) => character.charCodeAt(0) < 32),
-    `Use a ${what} between 1 and ${length} characters.`,
-  )
-  return value.trim()
-}
+export { readLabel }
 
 export function numeric(value: unknown, name: string, min: number, max: number, whole = false) {
   assert(
@@ -190,13 +184,19 @@ export function readBuildings(input: unknown, old?: SiteBuilding[]) {
     } else {
       geometry = readFootprint(b.geometry, budget)
     }
+    const floors = b.floors === null ? null : numeric(b.floors, 'floors', 1, 300, true)
+    const ranges = b.floorUses
+    assert(ranges === undefined || (Array.isArray(ranges) && ranges.length <= 300), 'Use up to 300 floor ranges.')
+    validateFloorUses(floors, ranges ?? [])
+    const floorUses = ranges?.map(({ first, last, use }) => ({ first, last, use: readLabel(use, 'floor use') }))
     return {
       id,
       name: readLabel(b.name, 'building name'),
       source: readLabel(b.source, 'source', 160),
       geometry,
       use: b.use === null ? null : readLabel(b.use, 'building use'),
-      floors: b.floors === null ? null : numeric(b.floors, 'floors', 1, 300, true),
+      floors,
+      ...(floorUses?.length ? { floorUses } : {}),
       heightM: b.heightM === null ? null : numeric(b.heightM, 'height (m)', 0.1, 1200),
       groundM: b.groundM == null ? null : numeric(b.groundM, 'ground elevation (m)', -12000, 10000),
       year: b.year == null ? null : numeric(b.year, 'year', 1, 9999, true),
@@ -210,12 +210,28 @@ export function readScenario(value: unknown, previous?: UrbanScenario): UrbanSce
   const scenario = value as UrbanScenario
   const site = previous && scenario.site === previous.site ? previous.site : readSite(scenario.site)
   const corridor = readCorridor(scenario.corridor, site)
+  const fixed = scenario.fixedStreets
+  assert(
+    fixed === undefined || (Array.isArray(fixed) && fixed.length <= MAX_FIXED_STREETS),
+    `Pin up to ${MAX_FIXED_STREETS} streets.`,
+  )
+  const fixedStreets =
+    previous && site === previous.site && fixed === previous.fixedStreets
+      ? fixed
+      : fixed?.map((placement) => {
+          const corridor = readCorridor(placement?.corridor, site)
+          assert(corridor, 'A pinned street needs a centreline.')
+          const profile = parseStreetProfile(placement.profile)
+          assert(profile.bands.length, 'A pinned street needs at least one zone.')
+          return { corridor, profile }
+        })
   const baseline = readBuildings(scenario.baseline, previous?.baseline)
   return {
     site,
     baseline,
     proposed: scenario.proposed === scenario.baseline ? baseline : readBuildings(scenario.proposed, previous?.proposed),
     corridor,
+    ...(fixedStreets?.length ? { fixedStreets } : {}),
     floorHeightM: numeric(scenario.floorHeightM, 'floor-to-floor height (m)', 2, 8),
   }
 }

@@ -1,13 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Download, ScanSearch } from 'lucide-react'
-import { summarizeBuildings, type BuildingSummary } from '@pgmaps/geo-toolkit/planning'
+import { summarizeBuildings } from '@pgmaps/geo-toolkit/planning'
 import { NumberField } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextButton } from '@/components/ui/text-button'
 import { downloadText } from '@/lib/download'
-import { formatNumber, formatPercent } from '@/lib/format'
 import { BuildingColourField } from '../BuildingColourField'
 import type { GroundComparison, GroundInput } from '../ground'
 import type { ColorMode, ContextData, SelectBuilding, Study, UrbanScenario } from '../types'
@@ -15,11 +14,17 @@ import { useStudyWorker } from '../useStudyWorker'
 import { createAccessLookup, scanContext } from './analysis'
 import { ComparePlans } from './ComparePlans'
 import { AccessIndicators, FormIndicators, GroundIndicators, UseIndicators } from './indicators'
+import { CompareAreas } from './CompareAreas'
+import type { ComparisonArea } from './areas'
+import { ComparisonRow, ComparisonTable } from './ComparisonTable'
 import { comparisonRows, siteCsv } from './report'
 
 interface ScanPanelProps {
   study: Study
   scenario?: UrbanScenario
+  areas?: ComparisonArea[]
+  onAreas?(areas: ComparisonArea[]): void
+  onSite?(site: GeoJSON.Polygon): void
   tools?: ReactNode
   context: ContextData | null
   unavailable: (keyof ContextData)[]
@@ -42,6 +47,9 @@ const createGroundWorker = () => new Worker(new URL('./ground.worker.ts', import
 export function ScanPanel({
   study,
   scenario,
+  areas,
+  onAreas,
+  onSite,
   tools,
   context,
   unavailable,
@@ -157,7 +165,14 @@ export function ScanPanel({
               onValueChange={onFloorHeight}
             />
           </div>
-          <Comparison existing={existing} proposed={proposed} baseline={baseline} />
+          <ComparisonTable label="Existing and proposed buildings" heading="Metric">
+            {comparisonRows(existing, proposed).map((metric) => (
+              <ComparisonRow key={metric.label} metric={metric} baseline={baseline}>
+                {metric.label}
+                {metric.unit === 'm²' ? ' (m²)' : ''}
+              </ComparisonRow>
+            ))}
+          </ComparisonTable>
           {scenario && <ComparePlans study={study} scenario={scenario} />}
           <p className="text-xs leading-4 text-muted-foreground">
             Each record counts once. Areas stop at the site edge and include overlaps. Floors use supplied counts or
@@ -171,6 +186,9 @@ export function ScanPanel({
           )}
         </div>
       </SidebarSection>
+      {scenario && areas && onAreas && onSite && (
+        <CompareAreas scenario={scenario} areas={areas} onAreas={onAreas} onSite={onSite} />
+      )}
       {tools}
       <SidebarSection title={baseline ? 'Existing indicators' : 'Proposed indicators'}>
         <div className="space-y-3 text-xs">
@@ -179,66 +197,5 @@ export function ScanPanel({
         </div>
       </SidebarSection>
     </>
-  )
-}
-
-function comparisonValue(label: string, value: number | null, change = false) {
-  if (value == null) return '—'
-  const signDisplay = change ? 'exceptZero' : 'auto'
-  if (label === 'Coverage')
-    return change
-      ? `${formatNumber(value * 100, { maximumFractionDigits: 2, signDisplay })} pp`
-      : formatPercent(value, { maximumFractionDigits: 2 })
-  return formatNumber(value, {
-    maximumFractionDigits: label === 'Floor area ratio' ? 4 : 0,
-    signDisplay,
-    notation: Math.abs(value) > 999_999 ? 'compact' : 'standard',
-  })
-}
-
-function Comparison({
-  existing,
-  proposed,
-  baseline,
-}: {
-  existing: BuildingSummary
-  proposed: BuildingSummary
-  baseline: boolean
-}) {
-  return (
-    <table
-      className="w-full table-fixed text-right text-xs tabular-nums [overflow-wrap:anywhere]"
-      aria-label="Existing and proposed buildings"
-    >
-      <thead className="text-muted-foreground">
-        <tr>
-          <th scope="col" className="w-[34%] pb-1 text-left font-medium">
-            Metric
-          </th>
-          <th scope="col" className="pb-1 font-medium">
-            Existing
-          </th>
-          <th scope="col" className="pb-1 font-medium">
-            Proposed
-          </th>
-          <th scope="col" className="pb-1 font-medium">
-            Change
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {comparisonRows(existing, proposed).map(({ label, unit, existing, proposed, change }) => (
-          <tr key={label} className="border-t border-border/70">
-            <th scope="row" className="py-1.5 text-left font-normal text-muted-foreground">
-              {label}
-              {unit === 'm²' ? ' (m²)' : ''}
-            </th>
-            <td className={baseline ? 'font-semibold' : undefined}>{comparisonValue(label, existing)}</td>
-            <td className={!baseline ? 'font-semibold' : undefined}>{comparisonValue(label, proposed)}</td>
-            <td>{comparisonValue(label, change, true)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }

@@ -14,6 +14,7 @@ import { TextButton } from '@/components/ui/text-button'
 import { formatMeasure, formatNumber } from '@/lib/format'
 import { BUILDING_USES, type SelectBuilding, type SiteBuilding, type StartDraw, type UrbanScenario } from '../types'
 import { BuildingSketch } from './BuildingSketch'
+import { FloorUses } from './FloorUses'
 import { designBuilding, drawPolygon, type BuildingRow } from './buildings'
 
 const changeTones = { added: 'success', edited: 'orange', removed: 'danger', unchanged: 'neutral' } as const
@@ -78,6 +79,17 @@ function BuildingFields({
   onSave: EditorProps['onSave']
 }) {
   const uses = useId()
+  const [blocked, setBlocked] = useState<SiteBuilding>()
+  const highest = building.floorUses?.[building.floorUses.length - 1]?.last ?? 0
+  const updateFloors = (value: number | null) => {
+    const floors = value === null ? null : Math.round(value)
+    if ((floors ?? 0) < highest) {
+      setBlocked(building)
+      return
+    }
+    setBlocked(undefined)
+    onSave({ ...building, floors })
+  }
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
@@ -97,6 +109,8 @@ function BuildingFields({
             <option key={use} value={use} />
           ))}
         </datalist>
+      </div>
+      <div className="grid grid-cols-3 items-end gap-2">
         <NullableNumberField
           label="Height"
           aria-label="Height"
@@ -117,12 +131,30 @@ function BuildingFields({
           updateOn="commit"
           value={building.floors}
           placeholder={building.heightM === null ? 'Unknown' : 'Estimate'}
-          onValueChange={(floors) => onSave({ ...building, floors: floors === null ? null : Math.round(floors) })}
+          onValueChange={updateFloors}
+        />
+        <NullableNumberField
+          label="Recorded year"
+          aria-label="Recorded year"
+          min={1}
+          max={9999}
+          updateOn="commit"
+          value={building.year ?? null}
+          placeholder="Unknown"
+          onValueChange={(year) => onSave({ ...building, year: year === null ? null : Math.round(year) })}
         />
       </div>
+      {blocked === building && (
+        <InlineAlert tone="warning">
+          Floor {highest} has an assigned use. Edit or clear the affected ranges in Floor uses before reducing or
+          clearing the count.
+        </InlineAlert>
+      )}
       <p className="text-xs text-muted-foreground">
-        Clear either value to estimate it at {formatMeasure(floorHeightM, 'm')} per floor. Clear both for unknown.
+        Clear height or floors to estimate from the other at {formatMeasure(floorHeightM, 'm')} per floor. Clear both
+        for unknown.
       </p>
+      <FloorUses building={building} list={uses} onSave={onSave} />
     </>
   )
 }
@@ -173,7 +205,8 @@ export function BuildingEditor({ scenario, row, baseline, onSelect, onSave, onPl
     >
       <div className="break-words text-xs text-muted-foreground">
         {building.source}
-        {building.year != null && ` · ${building.year}`} · {building.use || 'Unknown use'}
+        {building.year != null && ` · ${building.year}`} · {building.floorUses?.length ? 'Default use · ' : ''}
+        {building.use || 'Unknown use'}
         <div className="mt-1 font-medium tabular-nums text-foreground">
           {formatNumber(footprintM2)} m² in site · {building.heightM === null && height !== null && '≈'}
           {formatMeasure(height, 'm', { fallback: 'Height unknown' })} ·{' '}
@@ -182,6 +215,7 @@ export function BuildingEditor({ scenario, row, baseline, onSelect, onSave, onPl
         </div>
       </div>
       <BuildingSketch building={building} floorHeightM={floorHeightM} />
+      {baseline && <FloorUses building={building} />}
       {!baseline && (
         <>
           <BuildingFields building={building} floorHeightM={floorHeightM} onSave={onSave} />

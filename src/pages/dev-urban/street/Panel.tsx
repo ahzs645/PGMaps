@@ -221,7 +221,7 @@ function ZoneEditor({ profile, selected, select, edit }: StreetEditor) {
   )
 }
 
-export function StreetPanel({ editor, onMap }: { editor: StreetEditor; onMap?: () => void }) {
+export function StreetPanel({ editor, onMap, placed }: { editor: StreetEditor; onMap?: () => void; placed?: boolean }) {
   const { profile, selected, edit, undo, redo } = editor
   const { bands, name, width, length } = profile
   const { remaining, width: used } = layoutStreetBands(bands, width)
@@ -356,7 +356,7 @@ export function StreetPanel({ editor, onMap }: { editor: StreetEditor; onMap?: (
           {onMap && (
             <Button className="w-full" size="sm" variant="outline" onClick={onMap} disabled={!bands.length}>
               <MapPin />
-              Place on site
+              {placed ? 'Move street on site' : 'Place on site'}
             </Button>
           )}
         </div>

@@ -8,7 +8,8 @@ import { ProfilePanel } from './ProfilePanel'
 import { useSurface } from './SourcePanel'
 import { TerrainLayers } from './TerrainLayers'
 import { TerrainReadout } from './TerrainReadout'
-import { preview, terrainImageNote, type Mode } from './render'
+import { preview, terrainImageNote } from './render'
+import { INITIAL_POSITION, terrainLayer, type Mode } from './analysis'
 import { maskSite } from './sources'
 
 /** Keep expensive source reads, map layers and local controls scoped to this instance. */
@@ -26,6 +27,7 @@ export function useLandform({
   const { site, bounds } = study
   const { surface, sourceId, sourcePanel } = useSurface(active, bounds)
   const [mode, setMode] = useState<Mode>('elevation')
+  const [position, setPosition] = useState(INITIAL_POSITION)
   const [opacity, setOpacity] = useState(87)
   const [contours, setContours] = useState(true)
   const [interval, setInterval] = useState(10)
@@ -45,6 +47,10 @@ export function useLandform({
   }, [active, surface, bounds, site, light, interval, waterLevel])
   // Resolve small site holes even on a coarse source. The sampler caps long profiles at 1,200 stations.
   const available = result && 'display' in result ? result.display : undefined
+  const layer = useMemo(
+    () => (available && surface ? terrainLayer(available, surface, mode, position) : null),
+    [available, surface, mode, position],
+  )
   const drainage = useDrainage({ display: available, surface, site, siteKey, sourceId, onDraw })
   const previewStep = available?.resolutionM
   const profile = useMemo(() => {
@@ -54,7 +60,7 @@ export function useLandform({
   }, [previewStep, site, surface, transect, siteKey])
 
   if (!active) return { panel: null, layers: null, imageNote: '' }
-  if (!surface || !result || 'error' in result)
+  if (!surface || !result || 'error' in result || !layer)
     return {
       panel: (
         <>
@@ -71,7 +77,7 @@ export function useLandform({
     }
   const { display, insideCells } = result
   const station = profile ? Math.min(cursor, profile.points.length - 1) : 0
-  const surfaceNote = terrainImageNote(surface, display, { mode, opacity, contours, ...light, waterLevel })
+  const surfaceNote = terrainImageNote(surface, display, { mode: layer, opacity, contours, ...light, waterLevel })
   return {
     imageNote: [surfaceNote, !opacity && drainage.caption && surface.name, drainage.caption]
       .filter(Boolean)
@@ -83,8 +89,9 @@ export function useLandform({
           display={display}
           surface={surface}
           insideCells={insideCells}
-          mode={mode}
+          mode={layer}
           onMode={setMode}
+          onPosition={setPosition}
           opacity={opacity}
           onOpacity={setOpacity}
           contours={contours}
@@ -124,14 +131,21 @@ export function useLandform({
       <>
         <TerrainLayers
           display={display}
-          mode={mode}
+          mode={layer}
           opacity={opacity / 100}
           contours={contours}
           profile={profile}
           cursor={station}
         />
         {drainage.layers}
-        {!drawing && <TerrainReadout site={site} surface={surface} upstreamAt={drainage.upstreamAt} />}
+        {!drawing && (
+          <TerrainReadout
+            site={site}
+            surface={surface}
+            upstreamAt={drainage.upstreamAt}
+            analysisAt={typeof layer === 'string' ? undefined : layer.readAt}
+          />
+        )}
       </>
     ),
   }

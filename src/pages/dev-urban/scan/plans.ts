@@ -11,6 +11,7 @@ interface PlanRecord {
   change: BuildingChange
   color: string
   paths: string[]
+  year?: number | null
 }
 
 /** Use one local origin and scale for both drawings. Whole footprints remain in the
@@ -40,7 +41,7 @@ export function footprintPlans(study: Study, scenario: UrbanScenario) {
       .flatMap(({ geometry, properties }) => {
         if (!properties || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) return []
         const { id, name, change, color } = properties
-        return [{ id, name, change, color, paths: polygonParts(geometry).map(path) }]
+        return [{ id, name, change, color, year: properties.year, paths: polygonParts(geometry).map(path) }]
       })
       .sort((a, b) => Number(a.change !== 'unchanged') - Number(b.change !== 'unchanged'))
   const before = records(existing.data)

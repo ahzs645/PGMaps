@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Download, Sun } from 'lucide-react'
-import { dateTimeInZone, solarPosition } from '@pgmaps/geo-toolkit/planning'
+import { solarDay, type SolarSample } from '@pgmaps/geo-toolkit/planning'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { CollapsibleSection, InlineAlert, MapSwatch } from '@/components/ui/map-panels'
@@ -15,6 +15,8 @@ import { formatArea, formatLength, formatNumber, formatPercent } from '@/lib/for
 import { panelToggle } from '../panels'
 import type { Study } from '../types'
 import { useStudyWorker } from '../useStudyWorker'
+import { useGroundSun } from './GroundSun'
+import { clockTime, SunPath } from './SunPath'
 import { MIN_ELEVATION, type ShadeInput, type ShadeResult } from './shadows'
 
 const SHADE = COLOR_SCALES.blue[4]
@@ -54,9 +56,12 @@ function Metrics({ result, floorHeightM }: { result: ShadeResult; floorHeightM: 
 export function useSun({ study, active, baseline }: SunOptions) {
   const [enabled, setEnabled] = useState(false)
   const [mode, setMode] = useState<Mode>('time')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [open, setOpen] = useState(false)
   const [zone, setZone] = useState('America/Vancouver')
-  const [minutes, setMinutes] = useState(13 * 60)
+  const [date, setDate] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date()))
+  const [selection, setSelection] = useState<Pick<SolarSample, 'wallMinutes'> & { utcMs?: number }>({
+    wallMinutes: 13 * 60,
+  })
   const [azimuth, setAzimuth] = useState(225)
   const [altitude, setAltitude] = useState(35)
   const [failed, setFailed] = useState(false)
@@ -64,13 +69,24 @@ export function useSun({ study, active, baseline }: SunOptions) {
   const buildings = baseline ? study.baseline : study.proposed
   const scenario = baseline ? 'Baseline' : 'Proposal'
   const show = active && enabled
-  const time = new Date(minutes * 60000).toISOString().slice(11, 16)
+  const lng = (west + east) / 2
+  const lat = (south + north) / 2
+  const day = useMemo(
+    () => (show && mode === 'time' ? solarDay(date, zone, { lng, lat }) : null),
+    [show, mode, date, zone, lng, lat],
+  )
+  // Preserve the clock setting across dates, with absolute time to distinguish
+  // the two occurrences of a repeated autumn hour. Skip a missing spring hour.
+  const selected =
+    day?.samples.find((p) => p.utcMs === selection.utcMs && p.wallMinutes === selection.wallMinutes) ??
+    day?.samples.find((p) => p.wallMinutes >= selection.wallMinutes) ??
+    day?.samples[day.samples.length - 1]
+  const time = selected ? clockTime(selected.wallMinutes) : '—'
   const sun = useMemo(() => {
     if (!show) return null
-    if (mode === 'manual') return { azimuth, altitude }
-    const instant = dateTimeInZone(date, minutes, zone)
-    return instant ? solarPosition(instant, { lng: (west + east) / 2, lat: (south + north) / 2 }) : null
-  }, [show, mode, azimuth, altitude, date, minutes, zone, west, east, south, north])
+    return mode === 'manual' ? { azimuth, altitude } : selected
+  }, [show, mode, azimuth, altitude, selected])
+  const ground = useGroundSun({ study, day, baseline, date, zone })
   const input = useMemo(() => {
     if (!sun || sun.altitude < MIN_ELEVATION || !buildings.length) return null
     const { site, floorHeightM } = study
@@ -96,6 +112,7 @@ export function useSun({ study, active, baseline }: SunOptions) {
       sun_elevation_deg: sun.altitude,
       local_time: mode === 'time' ? `${date}T${time}` : null,
       zone: mode === 'time' ? zone : null,
+      utc_time: selected ? new Date(selected.utcMs).toISOString() : null,
       floor_height_m: study.floorHeightM,
       heights_supplied: result.supplied,
       heights_estimated: result.estimated,
@@ -116,6 +133,8 @@ export function useSun({ study, active, baseline }: SunOptions) {
       <CollapsibleSection
         icon={Sun}
         label="Sun and shade"
+        open={open}
+        onOpenChange={setOpen}
         toggleProps={{ ...panelToggle('sun'), 'aria-label': 'Sun and shade' }}
         summary={enabled ? `${scenario} · ${mode === 'time' ? time : 'Manual'}` : 'Building shadows'}
         summaryWhenCollapsedOnly
@@ -155,19 +174,19 @@ export function useSun({ study, active, baseline }: SunOptions) {
                     <option value="UTC">UTC</option>
                   </SelectField>
                 </div>
-                <NumericRangeField
-                  label="Time of day"
-                  min={0}
-                  max={1435}
-                  step={5}
-                  value={minutes}
-                  display={time}
-                  onChange={setMinutes}
-                />
-                {sun && (
-                  <p className="tabular-nums">
-                    Azimuth {sun.azimuth.toFixed(1)}° · Elevation {sun.altitude.toFixed(1)}°
-                  </p>
+                {open && day && selected && (
+                  <SunPath
+                    key={`${date}-${zone}-${scenario}`}
+                    day={day}
+                    selected={selected}
+                    date={date}
+                    zone={zone}
+                    lng={lng}
+                    lat={lat}
+                    loading={!!input && !reply}
+                    onDate={setDate}
+                    onSelect={setSelection}
+                  />
                 )}
               </>
             ) : (
@@ -218,6 +237,7 @@ export function useSun({ study, active, baseline }: SunOptions) {
                 Export shade GeoJSON
               </TextButton>
             )}
+            {ground.panel}
             {failed && <InlineAlert tone="error">Could not save the shade results.</InlineAlert>}
             <p className="text-muted-foreground">
               Azimuth runs clockwise from true north. Flat ground and constant heights for footprints intersecting the
@@ -228,18 +248,23 @@ export function useSun({ study, active, baseline }: SunOptions) {
         )}
       </CollapsibleSection>
     ),
-    layers: data && (
-      <MapFillLayer
-        data={data}
-        sourceKey="urban-shade"
-        layerOrder={25}
-        fillColor={SHADE}
-        fillOpacity={0.49}
-        lineColor={COLOR_SCALES.blue[1]}
-        lineWidth={0.7}
-        lineOpacity={0.6}
-        interactive={false}
-      />
+    layers: (
+      <>
+        {data && (
+          <MapFillLayer
+            data={data}
+            sourceKey="urban-shade"
+            layerOrder={25}
+            fillColor={SHADE}
+            fillOpacity={0.49}
+            lineColor={COLOR_SCALES.blue[1]}
+            lineWidth={0.7}
+            lineOpacity={0.6}
+            interactive={false}
+          />
+        )}
+        {ground.layers}
+      </>
     ),
   }
 }

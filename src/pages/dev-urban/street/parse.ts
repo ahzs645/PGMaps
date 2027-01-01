@@ -1,4 +1,4 @@
-import { readLabel } from '../validation'
+import { readLabel } from '../label'
 import {
   acceptsBlocks,
   bandMax,

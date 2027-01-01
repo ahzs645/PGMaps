@@ -1,13 +1,19 @@
+import type { StreetProfile } from './street/profile'
 import type { SiteBuilding, StudyBuilding } from '@pgmaps/geo-toolkit/planning'
 import type { BBox } from '@pgmaps/geo-toolkit/calculations'
 export type { SiteBuilding, StudyBuilding, BBox }
 export type LngLat = [number, number]
 export type Corridor = [LngLat, LngLat]
+export interface PlacedStreet {
+  corridor: Corridor
+  profile: StreetProfile
+}
 export interface UrbanScenario {
   site: GeoJSON.Polygon
   baseline: SiteBuilding[]
   proposed: SiteBuilding[]
   corridor: Corridor | null
+  fixedStreets?: PlacedStreet[]
   floorHeightM: number
 }
 export interface Study {

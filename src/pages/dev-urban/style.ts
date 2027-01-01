@@ -1,5 +1,5 @@
 import { createScaleLegend, resolvePaletteScale, type ResolvedScaleLegend } from '@pgmaps/geo-toolkit/scales'
-import { buildingFloorCount, buildingHeightM, type BuildingChange } from '@pgmaps/geo-toolkit/planning'
+import { groundUse, buildingFloorCount, buildingHeightM, type BuildingChange } from '@pgmaps/geo-toolkit/planning'
 import { mapStyle } from '../dev-flatten/mapStyle'
 import { CITIES } from '../dev-flatten/cities'
 import { initialLidarStyle } from '../dev-lidar/basemaps'
@@ -75,14 +75,23 @@ function palette(study: Study, mode: ColorMode): { legend: Legend; color: (row: 
     return { legend: { type: 'categories', title: 'Proposal changes', items }, color: (row) => CHANGES[row.change] }
   }
   if (mode === 'source' || mode === 'use') {
-    const keys = [...new Set(all.map((b) => b[mode]).filter((label): label is string => !!label))].sort()
+    const category = (b: Pick<StudyBuilding, 'floorUses' | 'use' | 'source'>) =>
+      mode === 'use' ? groundUse(b) : b.source
+    const keys = [...new Set(all.map(category).filter((label): label is string => !!label))].sort()
     const items = keys.slice(0, CATEGORIES.length).map((label, i) => ({ label, color: CATEGORIES[i] }))
     const colors = new Map(items.map((item) => [item.label, item.color]))
     if (keys.length > items.length) items.push({ label: 'Other', color: '#685947' })
-    if (all.some((b) => !b[mode])) items.push({ label: 'Unknown', color: UNKNOWN })
+    if (all.some((b) => !category(b))) items.push({ label: 'Unknown', color: UNKNOWN })
     return {
-      legend: { type: 'categories', title, items },
-      color: (b) => (b[mode] ? (colors.get(b[mode]) ?? '#685947') : UNKNOWN),
+      legend: {
+        type: 'categories',
+        title: mode === 'use' && all.some((b) => b.floorUses?.length) ? 'Ground use' : title,
+        items,
+      },
+      color: (b) => {
+        const label = category(b)
+        return label ? (colors.get(label) ?? '#685947') : UNKNOWN
+      },
     }
   }
   const value = (row: Measure) => numeric(mode, row, study.floorHeightM)

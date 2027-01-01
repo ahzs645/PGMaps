@@ -24,7 +24,9 @@ import { downloadText } from '@/lib/download'
 import { formatNumber, formatPercent } from '@/lib/format'
 import { panelToggle } from '../panels'
 import type { Surface } from './sources'
-import { contourGeoJson, MODES, terrainCsv, type Mode } from './render'
+import { contourGeoJson, terrainCsv } from './render'
+import { MODES, type Mode, type PositionSettings, type TerrainLayer } from './analysis'
+import { AnalysisLegend } from './AnalysisLegend'
 import { ReliefPreview } from './ReliefPreview'
 
 export const INITIAL_LIGHT = { sunAzimuth: 315, sunElevation: 45 }
@@ -33,8 +35,9 @@ type Props = {
   display: TerrainDisplay
   surface: Surface
   insideCells: number
-  mode: Mode
+  mode: TerrainLayer
   onMode: (mode: Mode) => void
+  onPosition: (position: PositionSettings) => void
   opacity: number
   onOpacity: (opacity: number) => void
   contours: boolean
@@ -50,7 +53,7 @@ type Props = {
 
 const metres = (n: number) => `${formatNumber(n, { maximumFractionDigits: 2 })} m`
 
-function TerrainLegend({ mode, display }: { mode: Mode; display: TerrainDisplay }) {
+function TerrainLegend({ mode, display }: { mode: Extract<TerrainLayer, string>; display: TerrainDisplay }) {
   const [min, max] = display.elevationRange
   switch (mode) {
     case 'elevation':
@@ -121,6 +124,7 @@ export function DisplayPanel({
   insideCells,
   mode,
   onMode,
+  onPosition,
   opacity,
   onOpacity,
   contours,
@@ -146,14 +150,19 @@ export function DisplayPanel({
         <SegmentedControl
           size="sm"
           label="Terrain view"
-          value={mode}
+          className="grid grid-cols-3"
+          value={typeof mode === 'string' ? mode : mode.kind}
           options={MODES}
           onChange={(next) => {
             if (next === 'hillshade') setLightingOpen(true)
             onMode(next)
           }}
         />
-        <TerrainLegend mode={mode} display={display} />
+        {typeof mode === 'string' ? (
+          <TerrainLegend mode={mode} display={display} />
+        ) : (
+          <AnalysisLegend layer={mode} coveredCells={display.coveredCells} onPosition={onPosition} />
+        )}
         <ReliefPreview mode={mode} surface={surface} display={display} />
         <NumericRangeField label="Terrain opacity" value={opacity} unit="%" onChange={onOpacity} />
         <div className="grid grid-cols-2 gap-2">
@@ -264,7 +273,7 @@ export function DisplayPanel({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => downloadText(terrainCsv(surface, display), `${surface.kind}-terrain.csv`, 'text/csv')}
+            onClick={() => downloadText(terrainCsv(surface, display, mode), `${surface.kind}-terrain.csv`, 'text/csv')}
           >
             Terrain grid CSV
           </Button>
@@ -280,6 +289,10 @@ export function DisplayPanel({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
+          {typeof mode !== 'string' &&
+            (mode.kind === 'position'
+              ? 'The grid CSV includes the radius, relief threshold, position index and class. '
+              : 'The grid CSV includes depth to spill and static storage per cell. ')}
           Hover or tap the site for a source elevation. Grid and contour exports use preview samples. Elevation stays
           blank outside the site and where source data is missing. The 3D model uses local metres at true vertical
           scale.

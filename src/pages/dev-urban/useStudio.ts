@@ -34,6 +34,7 @@ function unchanged(a: UrbanScenario, b: UrbanScenario) {
     a.floorHeightM === b.floorHeightM &&
     (a.site === b.site || JSON.stringify(a.site.coordinates) === JSON.stringify(b.site.coordinates)) &&
     (a.corridor === b.corridor || JSON.stringify(a.corridor) === JSON.stringify(b.corridor)) &&
+    (a.fixedStreets === b.fixedStreets || JSON.stringify(a.fixedStreets) === JSON.stringify(b.fixedStreets)) &&
     sameInventory(a.baseline, b.baseline) &&
     sameInventory(a.proposed, b.proposed)
   )
@@ -127,7 +128,7 @@ export function useStudio(needContext: boolean) {
       const buildings = key === 'empty' ? [] : await (key === 'campus' ? loadRoofs() : loadCivic())
       if (token !== request.current) return false
       const site = key === 'empty' ? scenario.site : boundsPolygon(key === 'campus' ? ROOF_BOUNDS : CIVIC_BOUNDS)
-      replace({ ...scenario, site, baseline: buildings, proposed: buildings, corridor: null })
+      replace({ ...scenario, site, baseline: buildings, proposed: buildings, corridor: null, fixedStreets: [] })
       return true
     } catch (reason) {
       if (token === request.current) setError(errorText(reason))

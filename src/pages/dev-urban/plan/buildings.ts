@@ -42,7 +42,7 @@ export function drawPolygon(points: LngLat[]) {
 export function designBuilding(
   scenario: UrbanScenario,
   geometry: SiteBuilding['geometry'],
-  attributes: Pick<SiteBuilding, 'floors' | 'heightM' | 'use'>,
+  attributes: Pick<SiteBuilding, 'floors' | 'heightM' | 'use' | 'floorUses'>,
   copyOf?: string,
 ): SiteBuilding {
   const names = new Set(scenario.proposed.map(({ name }) => name))
@@ -56,6 +56,7 @@ export function designBuilding(
     floors: attributes.floors,
     heightM: attributes.heightM,
     use: attributes.use,
+    ...(attributes.floorUses?.length ? { floorUses: attributes.floorUses.map((range) => ({ ...range })) } : {}),
     source: 'Design',
   }
 }

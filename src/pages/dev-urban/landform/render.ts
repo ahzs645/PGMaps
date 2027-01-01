@@ -10,22 +10,14 @@ import { formatMeasure } from '@/lib/format'
 import type { TerrainFace } from '../../dev-forestry-roads/TerrainGround'
 import type { Study } from '../types'
 import type { Surface } from './sources'
-
-export const MODES = [
-  { value: 'elevation', label: 'Elevation' },
-  { value: 'hillshade', label: 'Hillshade' },
-  { value: 'slope', label: 'Slope' },
-  { value: 'aspect', label: 'Aspect' },
-] as const
-
-export type Mode = (typeof MODES)[number]['value']
+import { MODES, storageMeasure, type TerrainLayer } from './analysis'
 
 /** Compact caption for the shared map PNG. Keep arbitrary upload metadata bounded. */
 export function terrainImageNote(
   surface: Surface,
   display: TerrainDisplay,
   options: {
-    mode: Mode
+    mode: TerrainLayer
     opacity: number
     contours: boolean
     sunAzimuth: number
@@ -39,8 +31,13 @@ export function terrainImageNote(
     return line.length <= 48 ? line : line.slice(0, 47) + '…'
   }
   const [min, max] = display.elevationRange
+  const { mode } = options
   const parts = [
-    MODES.find(({ value }) => value === options.mode)!.label,
+    typeof mode === 'string'
+      ? MODES.find(({ value }) => value === mode)!.label
+      : mode.kind === 'position'
+        ? `Ridges and hollows · ${mode.radiusM} m radius · ±${mode.thresholdM} m`
+        : `Static depression storage · ${storageMeasure(mode.volumeM3, 'm³')}`,
     compact(surface.name),
     surface.kind !== 'demo' && compact(surface.datum),
     `Ground ${formatMeasure(min)}–${formatMeasure(max, 'm')}`,
@@ -98,14 +95,36 @@ export function profileCsv(surface: Surface, profile: TerrainProfile) {
   ])
 }
 
-export function terrainCsv(surface: Surface, display: TerrainDisplay) {
+export function terrainCsv(surface: Surface, display: TerrainDisplay, mode: TerrainLayer = 'elevation') {
   const { values, dx, dy } = display.grid
+  const analysis = typeof mode === 'string' ? undefined : mode
+  const extra =
+    analysis?.kind === 'position'
+      ? ['Position radius (m)', 'Relief threshold (m)', 'Topographic position index (m)', 'Terrain position']
+      : analysis?.kind === 'storage'
+        ? ['Depth to spill (m)', 'Static depression storage per cell (m³)']
+        : []
   const rows: unknown[][] = [
-    [...columns, 'Preview width (m)', 'Preview height (m)', 'Longitude', 'Latitude', 'Elevation (m)'],
+    [...columns, 'Preview width (m)', 'Preview height (m)', 'Longitude', 'Latitude', 'Elevation (m)', ...extra],
   ]
   const fields = metadata(surface)
   for (let i = 0; i < values.length; i++) {
-    rows.push([...fields, dx, dy, ...centre(display, i), Number.isFinite(values[i]) ? values[i] : null])
+    const row: unknown[] = [...fields, dx, dy, ...centre(display, i), Number.isFinite(values[i]) ? values[i] : null]
+    if (analysis?.kind === 'position') {
+      const valid = Number.isFinite(analysis.offsets[i])
+      row.push(
+        analysis.radiusM,
+        analysis.thresholdM,
+        valid ? analysis.offsets[i] : null,
+        valid ? analysis.classes[i] : null,
+      )
+    }
+    if (analysis?.kind === 'storage') {
+      const depth = analysis.depthM[i]
+      if (Number.isFinite(depth)) row.push(depth, depth * dx * dy)
+      else row.push(null, null)
+    }
+    rows.push(row)
   }
   return csvRows(rows)
 }
@@ -130,9 +149,10 @@ export function contourGeoJson(surface: Surface, display: TerrainDisplay) {
  * and skip any face touching a missing cell, even inside a downsampled face.
  * The model's local origin is the south-west image corner and z is unscaled.
  */
-export function reliefFaces(display: TerrainDisplay, mode: Mode): TerrainFace[] {
+export function reliefFaces(display: TerrainDisplay, mode: TerrainLayer): TerrainFace[] {
   const { width, height, dx, dy, values } = display.grid
   const { pixels } = display
+  const texture = typeof mode === 'string' ? pixels[mode] : mode.pixels
   const faces: TerrainFace[] = []
   const step = Math.ceil(Math.max(width, height) / 72)
   const vertex = (col: number, row: number) => ({
@@ -150,7 +170,7 @@ export function reliefFaces(display: TerrainDisplay, mode: Mode): TerrainFace[] 
       if (!covered) continue
       const i = (Math.floor((row + south) / 2) * width + Math.floor((col + east) / 2)) * 4
       const wet = pixels.water?.[i + 3]
-      const rgba = wet && pixels.water ? pixels.water : pixels[mode]
+      const rgba = wet && pixels.water ? pixels.water : texture
       const shade =
         mode === 'hillshade' || wet || !pixels.hillshade[i + 3] ? 1 : 0.32 + (pixels.hillshade[i] / 255) * 0.82
       const channel = (offset: number) => Math.min(255, Math.round(rgba[i + 3] ? rgba[i + offset] * shade : 160))

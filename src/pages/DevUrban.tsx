@@ -15,6 +15,8 @@ import { useLandform } from './dev-urban/landform'
 import { panelTarget, type PanelKey } from './dev-urban/panels'
 import { PlanPanel } from './dev-urban/plan'
 import type { StudioProject } from './dev-urban/project'
+import { BuildingGrowth } from './dev-urban/scan/BuildingGrowth'
+import type { ComparisonArea } from './dev-urban/scan/areas'
 import { ScanPanel } from './dev-urban/scan'
 import { useServices } from './dev-urban/services'
 import { useSightlines } from './dev-urban/sightlines'
@@ -56,6 +58,7 @@ export default function DevUrban() {
   const [opacity, setOpacity] = useState(90)
   const [basemap, setBasemap] = useState<Basemap>('local')
   const [colorMode, setColorMode] = useState<ColorMode>('height')
+  const [areas, setAreas] = useState<ComparisonArea[]>([])
   const [name, setName] = useState('Site study')
   const [baseline, setBaseline] = useState(false)
   const [selection, setSelection] = useState<string | null>(null)
@@ -129,19 +132,43 @@ export default function DevUrban() {
     if (id) setSnap((prev) => ({ to: 'half', key: prev.key + 1 }))
   }
 
-  function placeStreet() {
-    changeView('plan')
-    setBaseline(false)
-    onDraw({ tool: 'corridor', onFinish: ([start, end]) => studio.replace({ ...scenario, corridor: [start, end] }) })
+  function changeSite(site: GeoJSON.Polygon) {
+    studio.replace({ ...scenario, site })
+    select(null)
   }
-  const street = useStreet(placeStreet)
+
+  function placeStreet(index?: number) {
+    changeView('plan', 'corridor')
+    setBaseline(false)
+    onDraw({
+      tool: 'corridor',
+      onFinish: ([start, end]) => {
+        if (index === undefined) studio.replace({ ...scenario, corridor: [start, end] })
+        else
+          studio.replace({
+            ...scenario,
+            fixedStreets: scenario.fixedStreets?.map((item, i) =>
+              i === index ? { ...item, corridor: [start, end] } : item,
+            ),
+          })
+      },
+    })
+  }
+  const street = useStreet(() => placeStreet(), !!scenario.corridor)
   const landform = useLandform({ study, active: view === 'landform', drawing: active, onDraw })
   const access = useAccess({ study, active: view === 'scan', onDraw, context, unavailable })
   const services = useServices({ study, active: view === 'scan', context, unavailable, onDraw, drawing: active })
   const constraints = useConstraints({ study, active: view === 'scan', baseline })
   const sightlines = useSightlines({ study, active: view === 'scan', baseline, onDraw })
   const sun = useSun({ study, active: view === 'plan' || view === 'scan', baseline })
-  const project: StudioProject = { format: 'urban-studio-v1', name, scenario, street: street.profile, colorMode }
+  const project: StudioProject = {
+    format: 'urban-studio-v1',
+    name,
+    scenario,
+    street: street.profile,
+    colorMode,
+    ...(areas.length ? { areas } : {}),
+  }
 
   function resetSelection() {
     cancel()
@@ -151,6 +178,7 @@ export default function DevUrban() {
   function loadProject(project: StudioProject) {
     studio.replace(project.scenario, true)
     street.restore(project.street)
+    setAreas(project.areas ?? [])
     setName(project.name)
     setColorMode(project.colorMode)
     resetSelection()
@@ -235,10 +263,7 @@ export default function DevUrban() {
                 const [w, s, e, n] = study.bounds
                 return center ? [center.lng, center.lat] : [(w + e) / 2, (s + n) / 2]
               }}
-              onSite={(site) => {
-                studio.replace({ ...scenario, site })
-                select(null)
-              }}
+              onSite={changeSite}
               onExample={async (preset) => {
                 if (await studio.example(preset)) resetSelection()
               }}
@@ -288,7 +313,12 @@ export default function DevUrban() {
                   street={street.profile}
                   onDraw={placeStreet}
                   onStreet={() => changeView('street')}
-                  onClear={() => studio.commit({ ...scenario, corridor: null })}
+                  onCommit={studio.commit}
+                  onFit={(geometry) => frameGeometry(mapRef.current, geometry, true)}
+                  onCopy={(profile) => {
+                    street.copy(profile)
+                    changeView('street')
+                  }}
                 />
                 {sun.panel}
               </>
@@ -307,11 +337,17 @@ export default function DevUrban() {
         )}
         {view === 'scan' && (
           <ScanPanel
+            areas={areas}
+            onAreas={setAreas}
+            onSite={(site) => {
+              if (studio.commit({ ...scenario, site })) select(null)
+            }}
             study={study}
             scenario={scenario}
             tools={
               <>
                 {sun.panel}
+                <BuildingGrowth study={study} scenario={scenario} baseline={baseline} />
                 {access.panel}
                 {services.panel}
                 {sightlines.panel}

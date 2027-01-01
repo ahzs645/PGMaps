@@ -1,15 +1,23 @@
 import { featureCollectionBounds, guessField, metersPerDegree } from '@pgmaps/geo-toolkit/calculations'
-import { buildingFloorCount, buildingHeightM, streetBandPolygons } from '@pgmaps/geo-toolkit/planning'
+import { buildingFloorCount, buildingHeightM, groundUse, streetBandPolygons } from '@pgmaps/geo-toolkit/planning'
 import { createProjectCodec, createProjectCollectionStore, type ProjectStoragePort } from '@pgmaps/geo-toolkit/projects'
 import { toCsv } from '@pgmaps/geo-toolkit/export'
 import { featureName } from '../dev-forestry/shapeImport'
 import type { ImportedCollection } from '@/lib/geoFileImport'
 import { boundsPolygon } from './study'
 import { buildingRows } from './plan/buildings'
+import { readComparisonAreas, type ComparisonArea } from './scan/areas'
 import { parseStreetProfile } from './street/parse'
 import { streetBands, type StreetProfile } from './street/profile'
 import { MAX_BUILDINGS, MAX_SIZE_M, numeric, readLabel, readScenario, readSite, readBuildings } from './validation'
-import { COLOR_MODES, type ColorMode, type SiteBuilding, type Study, type UrbanScenario } from './types'
+import {
+  COLOR_MODES,
+  type ColorMode,
+  type PlacedStreet,
+  type SiteBuilding,
+  type Study,
+  type UrbanScenario,
+} from './types'
 
 export interface StudioProject {
   format: 'urban-studio-v1'
@@ -17,12 +25,14 @@ export interface StudioProject {
   scenario: UrbanScenario
   street: StreetProfile
   colorMode: ColorMode
+  areas?: ComparisonArea[]
 }
 
 export const studioCodec = createProjectCodec<StudioProject>(
   (input) => {
     const item = input as Partial<StudioProject> | null
     if (item?.format !== 'urban-studio-v1') throw Error('Choose an Urban studio project JSON file.')
+    const areas = readComparisonAreas(item.areas)
     const colorMode = item.colorMode
     if (typeof colorMode !== 'string' || !Object.prototype.hasOwnProperty.call(COLOR_MODES, colorMode))
       throw Error('Unknown building colour mode.')
@@ -32,6 +42,7 @@ export const studioCodec = createProjectCodec<StudioProject>(
       scenario: readScenario(item.scenario),
       street: parseStreetProfile(item.street),
       colorMode,
+      ...(areas.length ? { areas } : {}),
     }
   },
   { id: (project) => project.name },
@@ -58,7 +69,9 @@ function buildingAttributes(props: Record<string, unknown>, record: number) {
     return numeric(value, `${keys[0]} on feature ${record}`, min, max, whole)
   }
   const use = attribute(['use', 'building:use', 'landuse'])
+  const floorUses = attribute(['floorUses'])
   return {
+    ...(floorUses === null ? {} : { floorUses: floorUses as SiteBuilding['floorUses'] }),
     heightM: dimension(['heightM', 'height_m', 'height', 'HEIGHT'], 0.1, 1200),
     floors: dimension(['floors', 'building:levels', 'storeys', 'levels'], 1, 300, true),
     groundM: dimension(['groundM'], -12000, 10000),
@@ -119,25 +132,34 @@ export function footprintImport({ name, collection, skipped }: ImportedCollectio
   return { scenario, skipped }
 }
 
+/** Fixed segments keep their profiles. The last, live segment follows the street editor. */
+export function planStreets(scenario: UrbanScenario, street: StreetProfile): PlacedStreet[] {
+  const fixed = scenario.fixedStreets ?? []
+  return scenario.corridor ? [...fixed, { corridor: scenario.corridor, profile: street }] : fixed
+}
+
 export function streetFeatures(
   scenario: UrbanScenario,
   street: StreetProfile,
 ): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
-  const bands = streetBands(street)
-  const shapes = scenario.corridor ? streetBandPolygons(...scenario.corridor, bands) : []
   return {
     type: 'FeatureCollection',
-    features: shapes.map((geometry, i) => ({
-      type: 'Feature',
-      geometry,
-      properties: {
-        ...bands[i],
-        studioLayer: 'street-band',
-        id: 'band-' + i,
-        name: street.name,
-        widthM: bands[i].width,
-      },
-    })),
+    features: planStreets(scenario, street).flatMap(({ corridor, profile }, index) => {
+      const bands = streetBands(profile)
+      return streetBandPolygons(...corridor, bands).map((geometry, i) => ({
+        type: 'Feature' as const,
+        geometry,
+        properties: {
+          ...bands[i],
+          studioLayer: 'street-band',
+          id: index ? 'street-' + (index + 1) + '-band-' + i : 'band-' + i,
+          segment: index + 1,
+          name: profile.name,
+          profile: profile.name,
+          widthM: bands[i].width,
+        },
+      }))
+    }),
   }
 }
 
@@ -153,6 +175,7 @@ export function buildingFeatures(study: Study, scenario: UrbanScenario, baseline
         studioLayer: 'building' as const,
         scenario: baseline ? 'Existing' : 'Proposed',
         change,
+        groundUse: groundUse(b),
         displayHeightM: buildingHeightM(b, study.floorHeightM),
         displayFloors: buildingFloorCount(b, study.floorHeightM),
         floorHeightM: study.floorHeightM,
@@ -186,6 +209,8 @@ export function inventoryCsv(study: Study, scenario: UrbanScenario, baseline: bo
       'source',
       'use',
       'year',
+      'groundUse',
+      { header: 'floorUses', value: (row) => row.floorUses && JSON.stringify(row.floorUses) },
       'footprintM2',
       'heightM',
       'floors',

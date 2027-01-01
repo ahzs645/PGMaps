@@ -17,11 +17,12 @@ const descriptions: Record<UrbanView, string> = {
 }
 
 const viewTerms: Record<UrbanView, string> = {
-  plan: 'footprints height section 3D LiDAR roofs',
+  plan: 'footprints height section 3D LiDAR roofs floor uses ranges mixed program year',
   scan: 'form use density floor area ratio FAR ground coverage trees parks CSV',
   street:
-    'cross section road profile lanes sidewalk cycle parking right of way axonometric perspective print scale PDF',
-  landform: 'terrain slope aspect surface relief water level LiDAR DEM GeoTIFF 3D',
+    'cross section road profile lanes sidewalk cycle parking right of way axonometric perspective print scale PDF DXF CAD',
+  landform:
+    'terrain slope aspect position ridge hollow TPI depression storage surface relief water level LiDAR DEM GeoTIFF 3D',
 }
 
 const groups = {
@@ -103,7 +104,7 @@ export function StudioTools({
     const targets =
       filtering && !exact
         ? panels.filter((panel) => {
-            const formats = panel.key === 'files' && value !== 'street' ? 'GeoJSON KML shapefile OBJ PNG' : ''
+            const formats = panel.key === 'files' && value !== 'street' ? 'GeoJSON KML shapefile OBJ PNG DXF CAD' : ''
             return matches([panel.label, panel.terms, formats].join(' '))
           })
         : []

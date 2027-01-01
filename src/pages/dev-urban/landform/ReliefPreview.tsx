@@ -8,7 +8,8 @@ import { TextButton } from '@/components/ui/text-button'
 import { downloadText } from '@/lib/download'
 import { TerrainGround, type TerrainFace } from '../../dev-forestry-roads/TerrainGround'
 import { previewCamera } from '../../dev-forestry-roads/previewCamera'
-import { reliefFaces, terrainObj, type Mode } from './render'
+import { reliefFaces, terrainObj } from './render'
+import type { TerrainLayer } from './analysis'
 import type { Surface } from './sources'
 
 const NO_OVERLAYS: TerrainFace[] = []
@@ -16,7 +17,15 @@ const INITIAL = { yaw: 32, pitch: 32, scale: 2 }
 type Camera = typeof INITIAL
 
 /** This camera affects the local relief inset only. The map always retains its own pose. */
-export function ReliefPreview({ display, mode, surface }: { display: TerrainDisplay; mode: Mode; surface: Surface }) {
+export function ReliefPreview({
+  display,
+  mode,
+  surface,
+}: {
+  display: TerrainDisplay
+  mode: TerrainLayer
+  surface: Surface
+}) {
   const [expanded, setExpanded] = useState(false)
   const [camera, setCamera] = useState(INITIAL)
   const [wireframe, setWireframe] = useState(false)

@@ -1,8 +1,7 @@
 import tesselate from '@turf/tesselate'
-import { boundsCenter, polygonParts } from '@pgmaps/geo-toolkit/calculations'
+import { polygonParts } from '@pgmaps/geo-toolkit/calculations'
 import { toWavefrontObj, type ObjObject, type ObjVertex } from '@pgmaps/geo-toolkit/export'
-import { localPoint } from '@pgmaps/geo-toolkit/planning'
-import { buildingFeatures, streetFeatures } from './project'
+import { siteGeometry } from './siteDrawing'
 import type { StreetProfile } from './street/profile'
 import type { Study, UrbanScenario } from './types'
 
@@ -131,29 +130,17 @@ function* faces(coordinates: Point[][], height: number): Generator<ObjVertex[]> 
 
 /** Flat massing shares the terrain preview's southwest origin and mid-latitude horizontal scale. */
 export function siteModel(study: Study, scenario: UrbanScenario, street: StreetProfile, baseline: boolean): string {
-  const centre = boundsCenter(study.site)!
-  const [west, south] = study.bounds
-  const [x0, y0] = localPoint(centre, [west, south])
-  const project = (ring: Point[]) =>
-    ring.map(([lng, lat]) => {
-      const [x, y] = localPoint(centre, [lng, lat])
-      return [x - x0, y - y0]
-    })
+  const { project, origin, buildings, credits, bands } = siteGeometry(study, scenario, street, baseline)
   const outline = (ring: Point[]) => project(ring).map((p) => vertex(p, 0))
   const objects: ObjObject[] = [{ name: 'Site_boundary', lines: study.site.coordinates.map(outline) }]
   const comments = [
     `PG Maps Urban studio · ${baseline ? 'Existing' : 'Proposed'} site model`,
     'Local metres. X east, Y north, Z up. Flat ground at Z = 0. Terrain and ground elevations omitted.',
-    `WGS84 origin (longitude, latitude): ${west}, ${south}`,
-    `Horizontal scale at latitude ${centre[1]} degrees. Neighbourhood approximation.`,
+    ...origin,
     'Whole intersecting footprints with flat roofs. Overlapping buildings remain separate.',
     'Unknown heights appear as outlines only. Building dimensions are for planning use.',
+    ...credits,
   ]
-  const buildings = buildingFeatures(study, scenario, baseline)
-  if (buildings.some(({ properties }) => properties.source.startsWith('PG Maps LiDAR')))
-    comments.push('Province of British Columbia · LiDAR. Roof candidates are unverified and may be building parts.')
-  if (buildings.some(({ properties }) => properties.source.startsWith('City of Prince George')))
-    comments.push('City of Prince George · Open Data. Civic facilities only.')
   buildings.forEach(({ geometry, properties: b }, index) => {
     // buildingFeatures uses the same buildingHeightM calculation as the map and inventory exports.
     const height = b.displayHeightM
@@ -172,14 +159,14 @@ export function siteModel(study: Study, scenario: UrbanScenario, street: StreetP
       })
     })
   })
-  if (!baseline && scenario.corridor) {
-    streetFeatures(scenario, street).features.forEach(({ geometry, properties }, i) => {
-      objects.push({
-        name: `Street_${i + 1}_${properties?.label}`,
-        comments: [`${street.name} · ${properties?.label} · ${properties?.widthM} m wide. Flat band at ground level.`],
-        faces: faces(geometry.coordinates.map(project), 0),
-      })
+  bands.forEach(({ geometry, properties }, i) => {
+    objects.push({
+      name: `Street_${i + 1}_${properties?.label}`,
+      comments: [
+        `${properties?.profile ?? street.name} · ${properties?.label} · ${properties?.widthM} m wide. Flat band at ground level.`,
+      ],
+      faces: faces(geometry.coordinates.map(project), 0),
     })
-  }
+  })
   return toWavefrontObj(objects, { comments })
 }

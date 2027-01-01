@@ -6,6 +6,19 @@ Open **Dev library → Urban studio** and use the [studio guide](urban-studio.md
 
 The offline review covered 987 site plan, 200 urban scan, 60 street design and 1,609 landform network entries. Requests establish what the browser sought. Guides, catalogues and controls describe intended features. Missing response bodies and the absence of a screen recording limit what can be confirmed about results and exports. No scripts ran or requests were replayed from the recordings.
 
+## Follow-up review
+
+| Reference evidence | Available in the studio | Remaining distinction |
+| --- | --- | --- |
+| Urban Scan entries 9 and 46 describe site reports and project comparison | [Named boundaries](urban-studio.md#compare-areas) compare existing and proposed measurements on one inventory | Cross-project snapshots, travel-time polygons and a separate context model |
+| Urban Scan entries 10, 26 and 51 describe age coverage and playback | [Recorded-year playback](urban-studio.md#building-timeline) with an area-weighted 60% threshold | Source dates require verification. Surviving inventory cannot reconstruct demolition |
+| Urban Scan program and sun guides | [Whole-floor uses](urban-studio.md#floor-uses-and-dates), [solar paths and ground sampling](urban-studio.md#sun-and-shade) | Subdivided floors, canopy and façade exposure, annual irradiation |
+| Street entry 47 describes profile application | [Pin segments and fit a profile to one or all](urban-studio.md#street-design) | Joined intersections, bends and automatic green infill |
+| Planimetric entry 9 and Street entries 42–45 list formats | [Site KML and layered site, street plan and section DXF](urban-studio.md#saving-and-exports) | The recordings contain no completed reference drawings for geometric comparison |
+| Urban Scan terrain and drainage guidance | [Relative position and static depression storage](urban-studio.md#landform) | The Landform recording alone does not establish hydrology results |
+
+Entry numbers start at 1 within each archive. The six-area and 20-pinned-street limits, grid sizes and local defaults are implementation choices. Private requests were never replayed.
+
 ## Site plan
 
 `/dev/urban?view=plan` · [Site plan controls](urban-studio.md#site-plan)
@@ -13,9 +26,9 @@ The offline review covered 987 site plan, 200 urban scan, 60 street design and 1
 - **Reference.** Requests covered project creation, site and context checks, building parts, streets, rail, paths, transit, trees, waterways, land use, facilities, boundaries, elevation and aerial imagery. A Sentinel-2 search filtered by date, extent and cloud cover below 15%.
 - **Catalogue only.** Plan, axonometric, floor and section views, indicator sheets, wind, renders and albums. Listed outputs include PNG, SVG, PDF, GeoJSON, KML, CSV, JSON, DXF, GLB, OBJ, Rhino, SketchUp, IFC and STL.
 - **Urban studio.** Search Prince George places, enter coordinates, size a rectangle or circle, draw a boundary or import polygons from GeoJSON, KML or a zipped shapefile. Inspect existing or proposed buildings in 2D and 3D alongside local context, a metric grid or online street and satellite tiles.
-- **Edits and files.** Draw, place, move, duplicate, rotate, redraw, remove or restore footprints. Set height, floors and use, inspect a movable section, place a [street profile](#street-design) and test [shade](#sun-and-shade). Save in the browser or exchange project JSON. Export building GeoJSON or CSV, a map PNG, a site model OBJ and a plan and section SVG.
+- **Edits and files.** Draw, place, move, duplicate, rotate, redraw, remove or restore footprints. Set height, year, floors and use by level, inspect a movable section, place a [street profile](#street-design) and test [shade](#sun-and-shade). Save in the browser or exchange project JSON. Export site KML and DXF, building GeoJSON or CSV, a map PNG, a site model OBJ and a plan and section SVG.
 - **Other PGMaps tools.** [Mission workbench][mission] offers snapping and linked plan and 3D scenes. [LiDAR buildings][roofs] has roof sections and experimental meshes.
-- **Remaining work.** Separate site and context boundaries, floor-specific uses, historical imagery, verified spectral indices, albums and building exports for CAD and BIM.
+- **Remaining work.** Independent site and context modelling, historical imagery, verified spectral indices, albums, floor plans and specialist 3D CAD and BIM exports.
 
 ## Urban scan
 
@@ -23,7 +36,7 @@ The offline review covered 987 site plan, 200 urban scan, 60 street design and 1
 
 **Reference.** The registry and guide describe detailed sites up to 20 km² and generalized cities up to 20 km across. They list source selection, raster inspection, WFS and ArcGIS overlays, pins, captions, polygon and travel-time comparisons, animation and exploded diagrams. They also list shared comments, project comparisons and result-specific CSV, GeoJSON, GeoTIFF, KMZ, DXF, GLB, PNG, SVG, PDF and video exports.
 
-**Urban studio.** Compare existing and proposed records on one site. Slide between aligned plans and export both to SVG. Form, Use and Access share the map selection, colours and inventory. Download a CSV with values, changes, units and methods. Separate city mode, multi-area comparisons, animation, shared comments and the exploded diagram editor remain outside the studio.
+**Urban studio.** Compare existing and proposed records on one site. Slide between aligned plans and export both to SVG. Form, Use and Access share the map selection, colours and inventory. Download a CSV with values, changes, units and methods. Compare named boundaries, play recorded years and inspect daily shade. Separate city mode, cross-project comparison, shared comments and the exploded diagram editor remain outside the studio.
 
 ### Building metrics
 
@@ -45,7 +58,7 @@ The network respects mapped mode and direction rules. The model allows a straigh
 
 ### Sun and shade
 
-Site plan and Urban scan project building shadows on flat ground at one instant. Choose a date and time in Vancouver or UTC, or supply sun angles. Each intersecting footprint with a supplied or estimated height casts a shadow using that constant height. The overlay excludes footprint interiors and counts overlapping shade once. Review shaded area, share of open ground and longest unclipped cast, or export the shade polygons to GeoJSON. Trees, terrain and buildings wholly outside the site are excluded.
+Site plan and Urban scan project building shadows on flat ground at one instant. Choose a date and time in Vancouver or UTC, or supply sun angles. Each intersecting footprint with a supplied or estimated height casts a shadow using that constant height. The overlay excludes footprint interiors and counts overlapping shade once. Review shaded area, share of open ground and longest unclipped cast, or export the shade polygons to GeoJSON. Trees, terrain and buildings wholly outside the site are excluded. Daily playback and a seasonal diagram show the solar path. Ground exposure samples open cell centres at ten-minute intervals with at least 5° elevation. Download per-point minutes and time-series counts.
 
 ### Sightlines and site constraints
 
@@ -60,21 +73,21 @@ Site plan and Urban scan project building shadows on flat ground at one instant.
 | # | Reference family | Urban studio | Other PGMaps tools | Remaining work |
 |---|---|---|---|---|
 | 1 | Building dimensions (C, P) | [Footprints, heights, floors](#building-metrics), source, tallest and largest records | [LiDAR buildings][roofs] shows roof candidates | Verify heights and group roof parts into buildings |
-| 2 | Age | Year colours and range. Civic years mark installation | [Assessment][assessment] gives known construction years | Verify dates and add growth playback. The reference requires 60% dated coverage |
+| 2 | Age | Year colours and [playback](urban-studio.md#building-timeline) at 60% dated footprint area. Civic years mark installation | [Assessment][assessment] gives known construction years | Verify construction dates and account for removed buildings |
 | 3 | Density (C, P) | Records per hectare, coverage, floor area and ratio | [Density Lab][density] compares regional metrics | Estimate dwellings, people and jobs over 100–1,000 m radii |
 | 4 | Blocks (C, P) | [Net ground coverage](#building-metrics) and area-weighted floors for one site | [Parks & Trails][parks] maps neighbourhood boundaries | Derive street blocks, open space and Spacematrix classes |
 | 5 | Street enclosure (P) | [Sections](#street-design) show example façades and widths | [LiDAR transects][sections] show measured sections | Sample facing heights relative to street width |
 | 6 | Visibility (P) | [Building sightline and section](#sightlines-and-site-constraints) | [Viewshed][viewshed] tests terrain visibility | Include terrain and canopy in urban sightlines and measure visible area and sky-view factor |
 | 7 | View targets (P) | [Pick observer and target heights](#sightlines-and-site-constraints) and compare scenarios | [Local DEM tools][dem] support observer and target heights | Test many targets toward water, greenery and landmarks |
 | 8 | Barriers | — | [Mission workbench][mission] supports drawn barriers | Verify fences, gates, crossings and public access |
-| 9 | Parcels | Metrics for one imported boundary | [ParcelMap][parcel] screens public-land candidates | Join footprints to a parcel inventory and compare parcels |
+| 9 | Parcels | Comparisons for up to six saved site polygons | [ParcelMap][parcel] screens public-land candidates | Join footprints to a parcel inventory and compare parcels |
 | 10 | Imagery | Online satellite basemap | [Mission workbench][mission] supports raster queries | Check dates, bands and masks. The guide mentions indices but controls were unverified |
 
 #### Land use and access
 
 | # | Reference family | Urban studio | Other PGMaps tools | Remaining work |
 |---|---|---|---|---|
-| 11 | Building program (C, P) | Footprint shares, floor area by use and normalized use diversity | [Assessment][assessment] shows property categories | Resolve mixed-use floors and link places |
+| 11 | Building program (C, P) | Ground-floor footprint shares, floor ranges by use and normalized use diversity | [Assessment][assessment] shows property categories | Subdivide individual floors and link places |
 | 12 | Destinations (C) | [Nearby services](#nearby-services) maps records, counts and nearest distances by category | [Index Lab][index] lists business and education sources | Check duplicates and measure density and diversity |
 | 13 | People and jobs (C, P) | Illustrative homes from residential floor area and assumed m² per home | [Census][census] provides population totals | Validate occupancy and employment estimates |
 | 14 | Location value (C, P) | — | [Assessment][assessment] gives assessed values and history | Establish market prices, rents and a city baseline for scoring |
@@ -98,14 +111,14 @@ Site plan and Urban scan project building shadows on flat ground at one instant.
 
 | # | Reference family | Urban studio | Other PGMaps tools | Remaining work |
 |---|---|---|---|---|
-| 25 | Sun (P) | [Ground shadows at one instant](#sun-and-shade) | [Sun planner][viewshed] checks the terrain skyline | Measure daylight hours and façade exposure. Show sun paths and playback |
+| 25 | Sun (P) | [Instant shadows, playback and daily ground sun](#sun-and-shade) | [Sun planner][viewshed] checks the terrain skyline | Include terrain, trees and façade exposure |
 | 26 | Wind (P) | — | [AQMap][air] displays wind vectors | Validate pedestrian wind ratios, comfort and flow by direction |
 | 27 | Sound (P) | — | [Parks & Trails][parks] provides traffic context | Model road and rail noise, shielding and façade levels by time |
-| 28 | Rain (P) | [Landform](#landform) shows a fixed water level | [Road design][road] estimates ponding | Model storms, drains, runoff, peak and residual depths |
+| 28 | Rain (P) | [Landform](#landform) shows a fixed water level and static depression storage | [Road design][road] estimates ponding | Model storms, drains, runoff, peak and residual depths |
 | 29 | Tree access (C) | Mapped tree counts, park area and building proximity to both | [Canopy][canopy] covers a sample tile | Validate visibility, canopy, park entrances and vegetation indices |
 | 30 | Heat (C) | — | [Heat & Shade][heat] offers proxies and scene metadata | Compare cloud-masked surface temperatures against nearby vegetation |
-| 31 | Terrain (C) | [Elevation, contours, slope, aspect and hillshade](#landform) | [Road design][road] previews terrain | Classify ridges and hollows |
-| 32 | Drainage | [Flow paths, outlets, basins and upstream catchments](urban-studio.md#drainage) | [Road design][road] routes flow within a grid | Extend catchments beyond the site and calculate wetness and depression storage |
+| 31 | Terrain (C) | [Elevation, contours, slope, aspect, hillshade, ridges and hollows](#landform) | [Road design][road] previews terrain | Check terrain classes against surveyed landforms |
+| 32 | Drainage | [Flow paths, outlets, basins, upstream catchments and depression storage](urban-studio.md#drainage) | [Road design][road] routes flow within a grid | Extend catchments beyond the site and calculate wetness and multi-direction flow |
 | 33 | Constraints (C) | [Flood and wildfire planning area overlap](#sightlines-and-site-constraints) and affected records | [Parks & Trails][parks] maps flood hazards and sensitive areas | Confirm current designations and add protection and heritage areas |
 | 34 | Rooftop solar (P) | — | [LiDAR buildings][roofs] provides candidate roof geometry | Verify usable area, irradiation, roof shading, system losses and consumption |
 
@@ -116,16 +129,16 @@ Site plan and Urban scan project building shadows on flat ground at one instant.
 - **Reference.** Controls cover street templates, automatic layout, cross sections, changes along a street, frontages, utilities, width and clearance checks, perspectives, print scales and applying profiles to several streets.
 - **Urban studio.** Start empty or use one of eight layouts. Set the right-of-way and length, edit 16 zone types, drag dividers, lock or fit widths, mirror, reorder, duplicate and undo. Set direction and surface level. Add parklets, trees, loading areas and benches along eligible zones. Set floors, setbacks and ground-floor use. Place water, storm, sewer, power and telecom lines with offset, depth and advisory checks.
 - **Views.** Plan and Section share a movable cut. Show typical objects or only those intersecting the cut. Choose a corner and a trimetric, isometric, dimetric or military projection in Axonometric. Eye level supports pedestrian, cyclist and driver views in compatible zones. Zoom and pan with the pointer or keyboard.
-- **Outputs.** Save the framed drawing as SVG or PNG, the surface model as OBJ or zone dimensions as CSV. Plan and Section offer physical print scales and browser PDF output. The [site plan](#site-plan) applies widths to one straight segment. Utilities and individual blocks stay in Street design.
+- **Outputs.** Save the framed drawing as SVG or PNG, the surface model as OBJ or zone dimensions as CSV. Plan and Section offer DXF, physical print scales and browser PDF output. The [site plan](#site-plan) fits profiles to individual or multiple pinned segments. Utilities and individual blocks stay in Street design.
 - **Other PGMaps tools.** [Road design][road] links plan, profile, section and 3D at a common station.
-- **Remaining work.** Check local accessibility, emergency access, tram and utility standards. The reference also lists multiple mapped streets, DXF and 3DM.
+- **Remaining work.** Check local accessibility, emergency access, tram and utility standards. 3DM and material bundles remain catalogue items.
 
 ## Landform
 
 `/dev/urban?view=landform` · [Landform controls](urban-studio.md#landform)
 
 - **Reference.** Controls describe site search, dimensions up to 10 km, build, save, share and export. Requests covered terrain, buildings, transportation, trees, current and historical imagery, satellite masks, water occurrence and hourly wind. One Canadian high-resolution terrain request failed. Simulation and fabrication results could not be verified.
-- **Urban studio.** Choose UNBC plot medians or LiDAR, interpolated street heights, regional terrain tiles, a local elevation GeoTIFF or a synthetic hillside. Inspect coverage, source spacing and elevation. Adjust contours and lighting, map slope and aspect, orbit a relief model or draw a two-point profile with ascent and descent.
+- **Urban studio.** Choose UNBC plot medians or LiDAR, interpolated street heights, regional terrain tiles, a local elevation GeoTIFF or a synthetic hillside. Inspect coverage, source spacing and elevation. Adjust contours and lighting, map slope, aspect, relative terrain position and depth to spill, orbit a relief model or draw a two-point profile with ascent and descent.
 - **Limits and files.** Missing elevations stay blank. The water preview counts covered cells at or below a level and ignores connectivity and flow. The separate Drainage tool routes flow and exports paths, outlets, basins and a selected catchment. Export grid or profile CSV, contour GeoJSON and an OBJ surface in local metres at true vertical scale.
 - **Other PGMaps tools.** [Local DEM tools][dem] read cropped elevation GeoTIFFs. [Mission workbench][mission] samples profiles. [Road design][road] links terrain to road geometry.
 - **Remaining work.** Historical imagery, wind and water modelling, fabrication layouts and specialist CAD exchange need separate data or validation.

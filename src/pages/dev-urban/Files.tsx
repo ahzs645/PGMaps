@@ -63,7 +63,7 @@ export function ProjectFiles({
     () => () => {
       revision.current++
     },
-    [name, scenario, street, project.colorMode, baseline, view, suspended, terrainNote],
+    [name, scenario, street, project.colorMode, project.areas, baseline, view, suspended, terrainNote],
   )
   function refresh(projects: StudioProject[]) {
     const names = projects.map((item) => item.name)
@@ -146,7 +146,7 @@ export function ProjectFiles({
     }
   }
 
-  async function saveFile(kind: 'map' | 'geojson' | 'project' | 'csv' | 'obj') {
+  async function saveFile(kind: 'map' | 'geojson' | 'project' | 'csv' | 'obj' | 'dxf' | 'kml') {
     setError('')
     setNote('')
     const pending = revision.current
@@ -171,6 +171,24 @@ export function ProjectFiles({
           `urban-${baseline ? 'existing' : 'proposed'}.obj`,
           'model/obj',
         )
+      }
+      if (kind === 'dxf' || kind === 'kml') {
+        setBusy(true)
+        const { siteDxf, siteKml } = await import('./siteDrawing')
+        checkCurrent()
+        if (kind === 'kml') {
+          downloadText(
+            siteKml(study, scenario, street, baseline),
+            'urban-site.kml',
+            'application/vnd.google-earth.kml+xml',
+          )
+        } else {
+          downloadText(
+            siteDxf(study, scenario, street, baseline),
+            `urban-${baseline ? 'existing' : 'proposed'}.dxf`,
+            'image/vnd.dxf',
+          )
+        }
       }
       if (kind === 'project') downloadProjectJson(exportProjectJson(project, studioCodec))
       if (kind === 'geojson')
@@ -301,20 +319,27 @@ export function ProjectFiles({
               />
             </FormField>
             <div className="border-t pt-2 text-muted-foreground">
-              Export the {baseline ? 'existing site' : 'proposal'}. GeoJSON keeps whole geometries and includes the area
-              inside the site. PNG captures the map canvas with credits and the visible building legend. It omits HTML
-              controls, markers and sidebar charts. OBJ uses local metres on a flat base. Buildings without a known
-              height or floor count appear as outlines.
+              Export the {baseline ? 'existing site' : 'proposal'}. GeoJSON and KML keep whole footprints and record the
+              area inside the site. {!baseline && 'Site drawings include pinned streets and the current placement. '}
+              DXF and OBJ use local metres from the southwest corner of the site bounds. DXF separates outlines by
+              layer. OBJ uses a flat base and outlines buildings with unknown heights and floor counts. PNG captures the
+              map with credits and the visible legend, omitting controls, markers and sidebar charts.
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Button size="sm" variant="outline" className="px-1" onClick={() => void saveFile('geojson')}>
                 Export GeoJSON
               </Button>
+              <Button size="sm" variant="outline" className="px-1" onClick={() => void saveFile('kml')}>
+                Export KML
+              </Button>
               <Button size="sm" variant="outline" className="px-1" onClick={() => void saveFile('csv')}>
                 Building CSV
               </Button>
-              <Button size="sm" variant="outline" className="col-span-2" onClick={() => void saveFile('map')}>
+              <Button size="sm" variant="outline" className="px-1" onClick={() => void saveFile('map')}>
                 Export map PNG
+              </Button>
+              <Button size="sm" variant="outline" className="col-span-2" onClick={() => void saveFile('dxf')}>
+                Export site plan DXF
               </Button>
               <Button size="sm" variant="outline" className="col-span-2" onClick={() => void saveFile('obj')}>
                 Export site model OBJ
@@ -323,8 +348,8 @@ export function ProjectFiles({
           </>
         )}
         <p className="leading-5 text-muted-foreground">
-          Project files include the site, building scenarios, floor height, colours and street profile. Map layers,
-          analysis settings and elevation files stay out of the project.
+          Project JSON saves the site, building scenarios, floor height, colours, named comparison areas, pinned streets
+          and current street profile. Map layers, analysis settings and elevation files stay out of the project.
         </p>
         {busy && <InlineAlert loading>Preparing file…</InlineAlert>}
         {error && <InlineAlert tone="error">{error}</InlineAlert>}

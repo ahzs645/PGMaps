@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { buildingFloorCount, buildingHeightM, footprintPlan, sectionSpans } from '@pgmaps/geo-toolkit/planning'
 import { captureChartSvg } from '@pgmaps/geo-toolkit/visualizations/react'
@@ -12,6 +12,7 @@ import type { SiteBuilding } from '../types'
 /** Two independently fitted views. The section cuts the full footprint, even where it extends beyond the study. */
 export function BuildingSketch({ building, floorHeightM }: { building: SiteBuilding; floorHeightM: number }) {
   const [percent, setPercent] = useState(50)
+  const sectionId = 'section-' + useId().replace(/[^a-z0-9_-]/gi, '')
   const diagram = useRef<HTMLDivElement>(null)
   const [error, setError] = useState('')
   const { polygons, width, depth, west, south } = useMemo(() => footprintPlan(building.geometry), [building.geometry])
@@ -36,6 +37,7 @@ export function BuildingSketch({ building, floorHeightM }: { building: SiteBuild
     floors === null
       ? 'Unknown floors'
       : `${building.floors === null ? '≈' : ''}${floors} ${floors === 1 ? 'floor' : 'floors'}`
+  const assigned = spans.length ? building.floorUses : undefined
   const sectionLabel = spans.length ? heightLabel : 'No intersection'
   const distance = `${formatMeasure(cut - south, 'm')} from south`
   const assumptions =
@@ -68,6 +70,7 @@ export function BuildingSketch({ building, floorHeightM }: { building: SiteBuild
           <title>{building.name}</title>
           <desc>
             {building.source} · {distance} · {assumptions}
+            {assigned?.map(({ first, last, use }) => ` Floors ${first}–${last} · ${use}.`).join('')}
           </desc>
           {polygons.map((polygon, i) => (
             <path
@@ -82,8 +85,34 @@ export function BuildingSketch({ building, floorHeightM }: { building: SiteBuild
           <path d={`M6 ${planY(cut)}H146`} className="stroke-foreground" strokeDasharray="4 2" strokeWidth="1.5" />
           <path d="M152 0V108" className="stroke-border" />
           <path d="M158 82H298" className="stroke-foreground" />
+          {assigned?.length ? (
+            <>
+              <defs>
+                <clipPath id={sectionId}>
+                  {spans.map(([a, b], i) => (
+                    <rect
+                      key={i}
+                      x={sectionX(a)}
+                      y={82 - sectionHeight}
+                      width={(b - a) * sectionScale}
+                      height={sectionHeight}
+                    />
+                  ))}
+                </clipPath>
+              </defs>
+              <g clipPath={`url(#${sectionId})`} fill="#f4a832" stroke="#bb7218" strokeWidth=".5">
+                {assigned.map(({ first, last, use }) => (
+                  <rect key={first} x={158} y={82 - last * spacing} width={140} height={(last - first + 1) * spacing}>
+                    <title>
+                      {use} · {first === last ? `floor ${first}` : `floors ${first}–${last}`}
+                    </title>
+                  </rect>
+                ))}
+              </g>
+            </>
+          ) : null}
           {spans.map(([a, b], i) => (
-            <g key={i} stroke="currentColor">
+            <g key={i} stroke="currentColor" pointerEvents="none">
               <rect
                 x={sectionX(a)}
                 y={82 - sectionHeight}
@@ -115,7 +144,10 @@ export function BuildingSketch({ building, floorHeightM }: { building: SiteBuild
         className="mt-1 space-y-0.5"
       />
       <figcaption className="mt-1 flex items-center gap-2 text-muted-foreground">
-        <span className="flex-1">{assumptions}</span>
+        <span className="flex-1">
+          {assumptions}
+          {assigned?.length ? ' Amber bands mark assigned floors.' : ''}
+        </span>
         <TextButton onClick={download} aria-label="Download plan and section SVG">
           <Download size={14} />
           SVG

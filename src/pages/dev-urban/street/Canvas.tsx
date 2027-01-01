@@ -11,6 +11,7 @@ import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { downloadBlob, downloadText } from '@/lib/download'
 import { cm, distance, isTrafficLane, zones } from './profile'
+import { streetDxf } from './drawing'
 import { streetModel, streetObj } from './model'
 import {
   axonometricStyles,
@@ -82,10 +83,14 @@ export function StreetCanvas({ editor }: { editor: StreetEditor }) {
   const noEye = view === 'perspective' && !eye
   const printable = view === 'section' || view === 'plan'
 
-  async function save(format: 'svg' | 'png' | 'obj' | 'csv') {
+  async function save(format: 'svg' | 'png' | 'obj' | 'csv' | 'dxf') {
     setError('')
     try {
       if (format === 'obj') return downloadText(streetObj(model), 'street.obj', 'model/obj')
+      if (format === 'dxf') {
+        if (printable) downloadText(streetDxf(profile, view, station), `street-${view}.dxf`, 'image/vnd.dxf')
+        return
+      }
       if (format === 'csv') {
         const rows = bands.map((b, i) => ({
           zone: i + 1,
@@ -186,6 +191,12 @@ export function StreetCanvas({ editor }: { editor: StreetEditor }) {
                         label: 'Print to scale',
                         disabled: !bands.length,
                         onSelect: () => setPrinting(true),
+                      },
+                      {
+                        id: 'dxf',
+                        label: `DXF ${view}`,
+                        disabled: !bands.length,
+                        onSelect: () => void save('dxf'),
                       },
                     ]
                   : []),

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { TerrainDisplay, TerrainProfile } from '@pgmaps/geo-toolkit/grids'
 import { MapCircleLayer, MapImageLayer, MapLineLayer } from '@/components/ui/map-layers'
-import type { Mode } from './render'
+import type { TerrainLayer } from './analysis'
 import { PROFILE_COLOR } from './ProfilePanel'
 
 export function TerrainLayers({
@@ -13,7 +13,7 @@ export function TerrainLayers({
   cursor,
 }: {
   display: TerrainDisplay
-  mode: Mode
+  mode: TerrainLayer
   opacity: number
   contours: boolean
   profile: TerrainProfile | null
@@ -54,7 +54,12 @@ export function TerrainLayers({
   const imageProps = { coordinates: display.coordinates, resampling: 'nearest' as const }
   return (
     <>
-      <MapImageLayer {...imageProps} layerOrder={1} url={display[mode]} opacity={opacity} />
+      <MapImageLayer
+        {...imageProps}
+        layerOrder={1}
+        url={typeof mode === 'string' ? display[mode] : mode.url}
+        opacity={opacity}
+      />
       {mode === 'elevation' && (
         <MapImageLayer {...imageProps} layerOrder={2} url={display.hillshade} opacity={opacity * 0.22} />
       )}

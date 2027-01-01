@@ -21,10 +21,19 @@ const note = 'Edited includes geometry and attribute changes. A moved record may
 const footprints = (count: number) => `${count} ${count === 1 ? 'footprint' : 'footprints'}`
 
 /** Both the swipe view and the vector download use these same paths, colours and masks. */
-function Drawing({ plans, existing }: { plans: FootprintPlans; existing: boolean }) {
+export function PlanDrawing({
+  plans,
+  existing,
+  records = existing ? plans.before : plans.after,
+  dated,
+}: {
+  plans: FootprintPlans
+  existing: boolean
+  records?: FootprintPlans['after']
+  dated?: boolean
+}) {
   const clip = 'site-' + useId().replace(/[^a-z0-9_-]/gi, '')
   const { site, width, height, bar } = plans
-  const records = existing ? plans.before : plans.after
   return (
     <g fontFamily="sans-serif" fill={ink}>
       <rect width={width} height={height} fill={paper} />
@@ -35,9 +44,9 @@ function Drawing({ plans, existing }: { plans: FootprintPlans; existing: boolean
       </defs>
       <path d={site} fill="white" fillRule="evenodd" />
       <g clipPath={`url(#${clip})`}>
-        {records.map(({ id, name, paths, color, change }) => (
+        {records.map(({ id, name, paths, color, change, year }) => (
           <g key={id} fill={color} stroke={ink} strokeWidth="1.2" strokeLinejoin="round" strokeOpacity=".65">
-            <title>{`${name} · ${change}`}</title>
+            <title>{`${name} · ${dated ? (year ?? 'Undated') : change}`}</title>
             {paths.map((d, index) => (
               <path key={index} d={d} fillRule="evenodd" />
             ))}
@@ -74,7 +83,7 @@ function Sheet({ plans, existing }: { plans: FootprintPlans; existing: boolean }
       style={{ backgroundColor: paper }}
       viewBox={`0 0 ${plans.width} ${plans.height}`}
     >
-      <Drawing plans={plans} existing={existing} />
+      <PlanDrawing plans={plans} existing={existing} />
     </svg>
   )
 }
@@ -102,7 +111,7 @@ export function PairedPlans({ plans }: { plans: FootprintPlans }) {
           <text y="-28" fontSize="34" fontWeight="600">
             {existing ? 'Existing' : 'Proposed'} · {footprints((existing ? plans.before : plans.after).length)}
           </text>
-          <Drawing plans={plans} existing={existing} />
+          <PlanDrawing plans={plans} existing={existing} />
         </g>
       ))}
       {legend.map(({ color, label, count }, index) => (

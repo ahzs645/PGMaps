@@ -57,10 +57,10 @@ responsive mode, so a narrow story embed stacks on a wide desktop page.
 | Public import | Shared work | PGMaps responsibilities |
 | --- | --- | --- |
 | `/calculations` | Drawing measurements, polygon intersections, common-latitude area, nearest features and field matching | File limits, topology policy and source validation. Interact, forestry, and AVAST retain their previous import paths. |
-| `/planning` | Local geometry, cached footprint clipping, sections, sightlines, scenario changes, in-site statistics, street allocation, solar position and shadow sweeps | Intersection engine, data sources, street templates, worker limits, wall-clock defaults and reporting. Viewshed reuses the time and sun functions. |
-| `/grids` | Terrain sampling, coverage, derivatives, contours, water threshold, elevation profiles, D8 routing and catchments | Raster and LiDAR readers, interpolation, previews and datum notes. Forestry road design shares the terrain display and drainage calculations with Landform. |
+| `/planning` | Local geometry, cached footprint clipping, sections, sightlines, scenario changes, in-site statistics, floor allocation, recorded-year cohorts, street allocation, solar paths and shadow sweeps | Intersection engine, data sources, street templates, worker limits, wall-clock defaults, daily exposure sampling, saved study boundaries, pinned streets and reporting. Viewshed reuses the time and sun functions. |
+| `/grids` | Terrain sampling, coverage, derivatives, contours, water threshold, elevation profiles, terrain position, static depression storage, D8 routing and catchments | Raster and LiDAR readers, interpolation, previews and datum notes. Forestry road design shares the terrain display and drainage calculations with Landform. |
 | `/map` | Interactive flat and extruded footprints, native labels, pointer handling, shared sources and layer order | Building colours, zoom, feature selection, light and dark map styles, local attribution and available data |
-| `/projects` and `/export` | Immutable history, validated project files, collection inspection, CSV, OBJ serialization and physical print sheets | The studio schema, local storage key, meshes and provenance |
+| `/projects` and `/export` | Immutable history, validated project files, collection inspection, CSV, KML, DXF and OBJ serialization and physical print sheets | The studio schema, local storage key, meshes and provenance |
 
 The host also shares one street graph with Flatten, municipal sources with existing PGMaps pages, GTFS parsing and destination categories with Score Builder, and terrain readers with forestry and road design. These host data paths stay outside the toolkit.
 

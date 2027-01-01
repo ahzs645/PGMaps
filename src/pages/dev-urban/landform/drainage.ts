@@ -16,12 +16,13 @@ import type { LngLat } from '../types'
 import type { Surface } from './sources'
 
 export function flowArea(m2: number) {
+  if (m2 === 0) return '0 m²'
   if (m2 < 0.01) return '<0.01 m²'
   return m2 < 10 ? formatMeasure(m2, 'm²', { maximumFractionDigits: 2 }) : formatArea(m2)
 }
 
 /** Preserve the preview's *two* ground spacings. Its north-west corner is (0, 0) locally. */
-export function routePreview(display: TerrainDisplay) {
+export function previewGrid(display: TerrainDisplay) {
   const { dx, dy, width, height, values } = display.grid
   const [[west, north], , [east, south]] = display.coordinates
   const grid: DrainageSurface = {
@@ -40,13 +41,17 @@ export function routePreview(display: TerrainDisplay) {
     ((lng - west) / (east - west)) * width * dx,
     ((lat - north) / (north - south)) * height * dy,
   ]
+  const indexAt = (coordinate: LngLat) => drainageCellIndexAt(grid, ...toGrid(coordinate))
+  return { grid, toLonLat, toGrid, indexAt }
+}
+
+export function routePreview(display: TerrainDisplay) {
+  const { grid, toLonLat, toGrid, indexAt } = previewGrid(display)
+  const { dx, dy } = display.grid
   const directions = flowDirections(fillDepressions(grid).filled)
   const area = flowAccumulation(directions, grid)
   const totalM2 = display.coveredCells * dx * dy
-  const upstreamAt = (coordinate: LngLat) => {
-    const index = drainageCellIndexAt(grid, ...toGrid(coordinate))
-    return area[index] || null
-  }
+  const upstreamAt = (coordinate: LngLat) => area[indexAt(coordinate)] || null
   return { grid, toLonLat, toGrid, directions, area, totalM2, upstreamAt }
 }
 export type PreviewFlow = ReturnType<typeof routePreview>

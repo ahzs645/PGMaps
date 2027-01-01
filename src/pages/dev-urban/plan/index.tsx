@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, Building2, Pentagon, PlusSquare, RotateCcw } from 'lucide-react'
-import { buildingFloorCount, siteRectangle, summarizeBuildings } from '@pgmaps/geo-toolkit/planning'
+import { buildingFloorCount, groundUse, siteRectangle, summarizeBuildings } from '@pgmaps/geo-toolkit/planning'
 import { Button } from '@/components/ui/button'
 import { NumberField, SelectField } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -151,9 +151,13 @@ export function PlanPanel({
     ({ building, change }) =>
       (!filter || filter === change) &&
       (!search ||
-        [building.name, building.use, building.source, building.id].some((value) =>
-          value?.toLowerCase().includes(search),
-        )),
+        [
+          building.name,
+          building.use,
+          building.source,
+          building.id,
+          ...(building.floorUses?.map((range) => range.use) ?? []),
+        ].some((value) => value?.toLowerCase().includes(search))),
   )
   useRevealBelowSticky(toolbar, detail, selected?.building.id)
 
@@ -298,7 +302,7 @@ export function PlanPanel({
               <ResultRow
                 selected={!removed && building.id === selectedId}
                 title={building.name}
-                subtitle={`${building.use || 'Unknown use'} · ${formatNumber(footprintM2)} m² · ${floors === null ? 'Floors unknown' : (building.floors === null ? '≈' : '') + floors + ' fl'}`}
+                subtitle={`${groundUse(building) || 'Unknown use'} · ${formatNumber(footprintM2)} m² · ${floors === null ? 'Floors unknown' : (building.floors === null ? '≈' : '') + floors + ' fl'}`}
                 trailing={
                   removed ? (
                     <span className="flex items-center gap-1 text-xs">
