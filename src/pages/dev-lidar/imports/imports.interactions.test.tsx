@@ -52,21 +52,26 @@ const button = (label: string) =>
   root()
     .findAllByType('button')
     .find((n) => n.children.join('') === label)!
-async function mount() {
+async function mount(onOpenExplorer?: () => void) {
   await act(async () => {
     renderer = create(
       <RegistryContext.Provider value={registry}>
-        <ImportWorkspace basemap="none" cloudBase="https://example.org/data/lidar/" />
+        <ImportWorkspace basemap="none" cloudBase="https://example.org/data/lidar/" onOpenExplorer={onOpenExplorer} />
       </RegistryContext.Provider>,
     )
   })
 }
 async function importFiles(files: File[], label = 'Import LiDAR or processed layers') {
-  await act(async () => {
-    root()
-      .findByProps({ 'aria-label': label })
-      .props.onChange({ target: { files, value: 'selected' } })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+  const input = () => root().findByProps({ 'aria-label': label })
+  act(() => {
+    input().props.onChange({ target: { files, value: 'selected' } })
+  })
+  expect(input().props.disabled).toBe(true)
+  // An invalid file has no registry update. Let React commit the local busy
+  // state between checks instead of waiting for it inside one pending act.
+  await vi.waitFor(async () => {
+    await act(async () => {})
+    expect(input().props.disabled).toBe(false)
   })
 }
 afterEach(async () => {
@@ -77,6 +82,29 @@ afterEach(async () => {
 })
 
 describe('import workspace interface', () => {
+  it('checks the active crop or overview before offering it to the explorer', async () => {
+    const open = vi.fn()
+    await mount(open)
+    const setView = async (pointCount: number, size: number, thinned: boolean) => {
+      const file = new File([], 'plot.las')
+      Object.defineProperty(file, 'size', { value: size })
+      await act(() => {
+        registry.set(importSessionAtom, {
+          ...getImportSession(),
+          point: { id: 'view', kind: 'file', file, name: file.name, epsg: 3157, pointCount, thinned },
+        })
+      })
+    }
+    await setView(2_000_001, 48 * 1024 ** 2, false)
+    expect(button('Open in 3D explorer')).toBeUndefined()
+    await setView(1_000_000, 65 * 1024 ** 2, false)
+    expect(button('Open in 3D explorer')).toBeUndefined()
+    await setView(2_000_000, 64 * 1024 ** 2, true)
+    expect(JSON.stringify(renderer.toJSON())).toContain('sample of the survey')
+    await act(() => button('Open in 3D explorer').props.onClick())
+    expect(open.mock.calls).toEqual([[]])
+  })
+
   it('imports, picks, searches, hides, changes opacity and restores a saved project', async () => {
     await mount()
     expect(mapProps().session.layers).toHaveLength(0)

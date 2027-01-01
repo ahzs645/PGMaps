@@ -46,6 +46,30 @@ export const SEMANTIC_NAMES = {
   sat: ['Non-tree', 'Tree'],
   forainet: ['Low vegetation', 'Ground', 'Stem points', 'Live branches', 'Branches (class 4)'],
 }
+
+/** Positions in an isolated crop change. Only original LAZ rows link the two runs. */
+export function neuralReturnGroups(sample: NeuralSample, sourceRow: number | null) {
+  if (sourceRow === null) return null
+  const index = sample.points.findIndex((p) => p[4] === sourceRow)
+  if (index < 0) return null
+  const group = (model: NeuralModel) => {
+    const { instance, semantic } = sample.models[model]
+    // Candidate 0 is valid in these snapshots. Never treat the -1 background as a tree.
+    const id = instance[index] < 0 ? null : instance[index]
+    const rows = new Set<number>()
+    if (id !== null) {
+      for (let i = 0; i < instance.length; i++) {
+        if (instance[i] === id) rows.add(sample.points[i][4])
+      }
+    }
+    return { id, rows, pointClass: SEMANTIC_NAMES[model][semantic[index]] }
+  }
+  const sat = group('sat')
+  const forainet = group('forainet')
+  const shared = [...sat.rows].filter((row) => forainet.rows.has(row)).length
+  return { sat, forainet, shared }
+}
+
 export function checkNeuralSnapshot(data: NeuralSnapshot, source?: string) {
   if (
     data.schema_version !== 1 ||
@@ -84,7 +108,9 @@ export function checkNeuralSnapshot(data: NeuralSnapshot, source?: string) {
       !s.points.length ||
       s.points.length > 6000 ||
       new Set(s.points.map((p) => p[4])).size !== s.points.length ||
-      s.points.some((p) => p.length !== 5 || p.some((n) => !Number.isFinite(n)))
+      s.points.some(
+        (p) => p.length !== 5 || p.some((n) => !Number.isFinite(n)) || !Number.isSafeInteger(p[4]) || p[4] < 0,
+      )
     )
       throw Error('Invalid original-point sample')
     for (const model of ['sat', 'forainet'] as const) {

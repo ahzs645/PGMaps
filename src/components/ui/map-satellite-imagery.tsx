@@ -6,7 +6,7 @@ import { MapLayersControl, useMap, type MapLayersBasemap, type MapLayersOverlay 
 import { MapRasterLayer } from '@/components/ui/map-layers'
 import { OverTheEdge } from '@/components/ui/over-the-edge'
 import { PLAIN_MAP_RASTER_TILES } from '@/lib/geo/basemapThumbnail'
-import type { BasemapWithTopo, ImageryBasemap } from './imagery-basemap'
+import { IMAGERY_CHOICES, type BasemapWithTopo, type ImageryBasemap } from './imagery-basemap'
 
 import { SATELLITE_TILES, SATELLITE_SOURCE, TOPO_SOURCE, TOPO_TILES } from '@/lib/geo/satellite'
 export { SATELLITE_TILES, SATELLITE_ATTRIBUTION, TOPO_TILES } from '@/lib/geo/satellite'
@@ -17,14 +17,12 @@ export type { BasemapWithTopo, ImageryBasemap } from './imagery-basemap'
  * Map and Satellite, for `MapBasemapControl`'s `choices`, shared so every page that offers
  * imagery names it the same. The page applies the choice by rendering `SatelliteImagery`.
  */
-export const IMAGERY_BASEMAPS: ReadonlyArray<{ value: ImageryBasemap; label: ReactNode; description?: string }> = [
-  { value: 'map', label: <BasemapThumbnailLabel label="Map" tiles={PLAIN_MAP_RASTER_TILES} /> },
-  {
-    value: 'satellite',
-    label: <BasemapThumbnailLabel label="Satellite" tiles={SATELLITE_TILES[0]} />,
-    description: 'Esri World Imagery',
-  },
-]
+export const IMAGERY_BASEMAPS: ReadonlyArray<{ value: ImageryBasemap; label: ReactNode; description?: string }> =
+  IMAGERY_CHOICES.map(({ value, name }) => ({
+    value,
+    label: <BasemapThumbnailLabel label={name} tiles={value === 'map' ? PLAIN_MAP_RASTER_TILES : SATELLITE_TILES[0]} />,
+    description: value === 'satellite' ? 'Esri World Imagery' : undefined,
+  }))
 
 /** Esri's topographic map, for a choice that offers it after Map and Satellite. The page renders `TopoImagery`. */
 export const TOPO_BASEMAP: { value: 'topo'; label: ReactNode; name: string; description?: string } = {

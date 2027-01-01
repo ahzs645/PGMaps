@@ -1,0 +1,139 @@
+/* Follow the actual space left by the resizable data panel. */
+.lidar-stage {
+  container: lidar-stage / size;
+}
+
+@container lidar-stage (max-height: 252px) {
+  .lidar-stage .lidar-commands {
+    gap: 4px;
+    padding: 6px;
+  }
+  .lidar-stage .lidar-commands [aria-label='Show grid'] {
+    display: none;
+  }
+  .lidar-stage .lidar-navigation,
+  .lidar-stage .lidar-zoom {
+    flex-direction: row;
+    gap: 3px;
+  }
+  .lidar-stage .lidar-legend {
+    bottom: 6px;
+    left: 6px;
+    max-height: calc(100% - 72px);
+    overflow: auto;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+}
+
+@container lidar-stage (max-height: 252px) and (max-width: 436px) {
+  .lidar-stage .lidar-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    justify-items: center;
+  }
+  .lidar-stage .lidar-zoom {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+  }
+  .lidar-stage .lidar-commands :is(button, select) {
+    height: 32px;
+  }
+  .lidar-stage .lidar-commands button {
+    width: 32px;
+  }
+  .lidar-stage .lidar-legend {
+    max-width: calc(100% - 98px);
+  }
+}
+/* Short scenes keep the cloud available. In portrait a second sheet scale
+   can double the legend height, so tuck that pair behind the same disclosure. */
+@container lidar-stage (max-height: 400px) {
+  .lidar-stage .lidar-legend {
+    --legend-toggle: flex;
+    --legend-collapsed: none;
+    --legend-inset: 3px;
+    --legend-expanded: 4px 9px 8px;
+    --legend-scroll: auto;
+  }
+}
+@container lidar-stage (max-width: 520px) {
+  .lidar-stage .lidar-legend[data-sheet='true'] {
+    --legend-toggle: flex;
+    --legend-collapsed: none;
+    --legend-inset: 3px;
+    --legend-expanded: 4px 9px 8px;
+    --legend-scroll: auto;
+  }
+}
+.lidar-stage .lidar-legend {
+  padding: var(--legend-inset, 8px 12px);
+  max-height: calc(100% - 65px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: var(--legend-scroll, none);
+}
+.lidar-stage .lidar-legend-toggle {
+  display: var(--legend-toggle, none);
+}
+.lidar-stage .lidar-legend[data-expanded='false'] .lidar-legend-content {
+  display: var(--legend-collapsed, block);
+}
+.lidar-stage .lidar-legend[data-expanded='true'] .lidar-legend-content {
+  padding: var(--legend-expanded, 0);
+}
+@container lidar-stage (max-height: 110px) {
+  .lidar-stage .lidar-legend {
+    display: none;
+  }
+}
+
+/* In landscape the two-row toolbar would consume much of the available height. */
+@media (min-width: 540px) and (max-height: 500px) {
+  .lidar-explorer > header {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 2px 6px;
+  }
+  .lidar-explorer .lidar-plot {
+    flex: 0 1 186px;
+    max-width: calc(100% - 452px);
+  }
+  .lidar-explorer .lidar-plot > svg {
+    display: none;
+  }
+  .lidar-explorer [aria-label='Forest plot'] {
+    min-width: 0;
+    width: 100%;
+  }
+  .lidar-explorer .lidar-views {
+    order: 0;
+    flex: 1 0 auto;
+    width: auto;
+  }
+  .lidar-explorer [aria-label='Visualization'] {
+    max-width: 356px;
+  }
+  .lidar-explorer [aria-label='Visualization'] button {
+    padding: 5px 6px;
+    min-width: 0;
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 34px;
+  }
+  .lidar-explorer [aria-label='Visualization'] svg,
+  .lidar-explorer [aria-label='More views'] svg,
+  .lidar-explorer .lidar-views .lidar-long-name {
+    display: none;
+  }
+  .lidar-explorer .lidar-views .lidar-compact-name {
+    display: inline;
+  }
+  .lidar-explorer .lidar-status {
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+  .lidar-explorer > footer {
+    padding-block: 1px;
+  }
+}

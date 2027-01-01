@@ -7,6 +7,8 @@ import { transectProfileAtom } from './state/web'
 import { DEFAULT_POINT_RAMP, type PointRampChoice } from './pointCloudRamp'
 import { useAtomSet } from '@effect/atom-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import type { LidarPreferences, LidarRouteMemory } from './LidarRoutes'
 import { useLidarSummary } from './useLidarSummary'
 import { type TransectControl } from './NativeTransect'
 import { REVIEW_WORKFLOWS, type ReviewWorkflow } from './reviewWorkflows'
@@ -39,14 +41,17 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   const navigation = useLidarNavigation()
   const tool = navigation.tool
   const isLibrary = !tool
-  const [remembered, setRemembered] = useState(() => new Map<string, WorkflowOptions>())
-  const [lastModes, setLastModes] = useState(() => new Map<LidarToolId, AnalysisMode>())
+  const memory = useOutletContext<LidarRouteMemory>()
+  const [remembered, setRemembered] = useState(() => memory?.read()?.remembered ?? new Map<string, WorkflowOptions>())
+  const [lastModes, setLastModes] = useState(() => memory?.read()?.lastModes ?? new Map<LidarToolId, AnalysisMode>())
   const [owner, setOwner] = useState<string | undefined>()
-  const [firstTreeFocus, setFirstTreeFocus] = useState(navigation.tool?.id === 'trees')
+  const [firstTreeFocus, setFirstTreeFocus] = useState(
+    () => navigation.tool?.id === 'trees' && !memory?.read()?.lastModes.has('trees'),
+  )
   const [treesRequested, setTreesRequested] = useState(false)
-  const usePublishedData = tool?.id !== 'occlusion'
+  const usePublishedData = !!tool && tool.id !== 'data' && tool.id !== 'explorer' && tool.id !== 'occlusion'
   const { summary, error, retrySummary } = useLidarSummary(analysisBase, usePublishedData)
-  const [raster, setNativeRaster] = useState<RasterKey>('height')
+  const [raster, setNativeRaster] = useState<RasterKey>(() => memory?.read()?.raster ?? 'height')
   const [regionalId, setRegionalId] = useState('')
   const [showTops, setShowTops] = useState(false)
   const setRaster = (key: RasterKey) => {
@@ -58,16 +63,15 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   const [cloud, setCloud] = useState(false)
   const [reference, setReference] = useState(false)
   const [minTreeHeight, setMinTreeHeight] = useState(5)
-  const [focus, setFocus] = useState<{ index: number; revision: number; center?: [number, number]; zoom?: number }>({
-    index: -1,
-    revision: 0,
-  })
+  const [focus, setFocus] = useState<LidarPreferences['focus']>(
+    () => memory?.read()?.focus ?? { index: -1, revision: 0 },
+  )
   const [sceneGround, setSceneGround] = useState<number | null>(null)
   const [color, setColor] = useState<ColorSchemeType>('elevation')
   const [pointRamp, setPointRamp] = useState<PointRampChoice>(DEFAULT_POINT_RAMP)
   const [tab, setTab] = useState<PanelTab>('layers')
   /** The desktop sidebar. On phones the controls live in the layout's bottom sheet instead. */
-  const [panelOpen, setPanelOpen] = useState(true)
+  const [panelOpen, setPanelOpen] = useState(() => memory?.read()?.panelOpen ?? true)
   /** Bumped to fold the phone sheet to its peek, so a choice shows on the map. */
   const [sheetCollapse, setSheetCollapse] = useState(0)
   const [toolsOpen, setToolsOpen] = useState(false)
@@ -76,7 +80,7 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   // render, which an atom cannot take (a write there would update other components mid-render).
   const [basemap, setBasemap] = useLidarBasemap()
   const [terrain3d, setTerrain3d] = useLidarTerrain3d()
-  const [labels, setLabels] = useState(true)
+  const [labels, setLabels] = useState(() => memory?.read()?.labels ?? true)
   const [hillshade, setHillshade] = useState(false)
   const [surfaceVisible, setSurfaceVisible] = useState(false)
   const [surfaceOpacity, setSurfaceOpacity] = useState(0.65)
@@ -84,10 +88,26 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   const [workflowsRequested, setWorkflowsRequested] = useState(false)
   const [meshVisible, setMeshVisible] = useState(true)
   const [pickedReturn, setPickedReturn] = useState<IsolatedPoint | null>(null)
-  const [transectControl, setTransectControl] = useState<TransectControl>({ active: false, width: 2, revision: 0 })
+  const [transectControl, setTransectControl] = useState<TransectControl>(() => ({
+    active: false,
+    width: memory?.read()?.transectWidth ?? 2,
+    revision: 0,
+  }))
   const setTransectProfile = useAtomSet(transectProfileAtom)
   const [benchmarkPreview, setBenchmarkPreview] = useState<BenchmarkPreview | null>(null)
-  const [treeView, setTreeView] = useState<'top' | '3d'>('top')
+  const [treeView, setTreeView] = useState<'top' | '3d'>(() => memory?.read()?.treeView ?? 'top')
+  useEffect(() => {
+    memory?.save({
+      remembered,
+      lastModes,
+      focus,
+      labels,
+      raster,
+      panelOpen,
+      treeView,
+      transectWidth: transectControl.width,
+    })
+  }, [memory, remembered, lastModes, focus, labels, raster, panelOpen, treeView, transectControl.width])
   const focusBenchmark = useCallback((centre: [number, number], ground: number) => {
     setSceneGround(ground)
     setCloud(false)

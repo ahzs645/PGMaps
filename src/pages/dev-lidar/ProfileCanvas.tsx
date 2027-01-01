@@ -188,17 +188,21 @@ export function ProfileCanvas({
     ctx.beginPath()
     ctx.rect(frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top)
     ctx.clip()
+    const dots = points.map((p) => ({
+      x: p.horizontal,
+      y: p.height,
+      color: colourOf(p),
+      size: p.key === picked ? 5 : undefined,
+    }))
+    // Keep the selected return above later, overlapping canopy points.
+    const marker = picked === null ? -1 : points.findIndex((p) => p.key === picked)
+    if (marker >= 0) dots.push(...dots.splice(marker, 1))
     drawLayers(ctx, frame, [
       {
         kind: 'dots',
         color: '#111',
         size: settings.pointSize,
-        points: points.map((p) => ({
-          x: p.horizontal,
-          y: p.height,
-          color: colourOf(p),
-          size: p.key === picked ? 5 : undefined,
-        })),
+        points: dots,
       },
       {
         kind: 'line',

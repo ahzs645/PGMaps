@@ -4,7 +4,7 @@ import type { InventoryData, InventoryTree } from './types'
 import { containsTree } from './geometry'
 import type { InventoryPolygon } from './geometry'
 import { assignedPoints, type CorePoints } from './pointIndex'
-import { readCore } from './pointCodec'
+import { loadCore } from './corePoints'
 export { assignedPoints, type CorePoints } from './pointIndex'
 const assets = import.meta.glob('./points/*.{grid,json}', { query: '?url', import: 'default', eager: true }) as Record<
   string,
@@ -33,12 +33,10 @@ export function useInventoryPoints(data: InventoryData, tree: InventoryTree | nu
       if (cache.size > 3) cache.clear()
       cache.set(
         url,
-        fetch(url, { signal: AbortSignal.timeout(45000) })
-          .then((response) => readCore(response, !grid))
-          .catch((e) => {
-            cache.delete(url)
-            throw e
-          }),
+        loadCore(url, !grid).catch((e) => {
+          cache.delete(url)
+          throw e
+        }),
       )
     }
     cache

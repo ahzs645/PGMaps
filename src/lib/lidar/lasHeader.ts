@@ -1,4 +1,5 @@
 /** Shared LAS/LAZ metadata reader. No point decoding, DOM or network access. */
+export const LAS_POINT_LENGTHS = [20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67] as const
 export interface PointCloudHeader {
   version: string
   /** Point data record format with the compression bits removed. */
@@ -165,12 +166,11 @@ export function readPointCloudHeader(data: Uint8Array | ArrayBuffer, { headerOnl
     epsg: null,
     verticalEpsg: null,
   }
-  const minimumLengths = [20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67]
   if (
     !Number.isSafeInteger(points) ||
     points < 0 ||
     header.pointFormat > 10 ||
-    header.pointLength < minimumLengths[header.pointFormat]
+    header.pointLength < LAS_POINT_LENGTHS[header.pointFormat]
   )
     throw Error('Unsupported LAS point format, count or record length.')
   Object.assign(header, recordsCrs(vlrs(bytes)))

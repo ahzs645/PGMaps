@@ -184,6 +184,16 @@ public/data/lidar/bc-093g086/
 # Reproducible LiDAR analysis and standalone Sites preview output.
 public/data/lidar-analysis/
 dist-lidar-preview/
+dist-lidar-local/
+# User-supplied local 3Dtrees example. Verify processed product terms before hosting.
+Forest-surveys.pgmaps
+Nazko.pgmaps
+Nazko-detail.pgmaps
+3dtrees.earth.har
+src/pages/dev-lidar/explorer/nazko.preview
+src/pages/dev-lidar/explorer/terrain.preview
+src/pages/dev-lidar/explorer/3792.preview
+src/pages/dev-lidar/explorer/3793.preview
 scripts/lidar/__pycache__/
 scripts/lidar/chm-compare/__pycache__/
 scripts/lidar/**/__pycache__/

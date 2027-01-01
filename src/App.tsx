@@ -35,6 +35,12 @@ const DevReports = lazy(() => import('@/pages/DevReports'))
 const TreeTurnoverReport = lazy(() => import('@/pages/dev-reports/tree-turnover/TreeTurnoverReport'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
+const LidarRouteSession = lazy(() =>
+  import('@/pages/dev-lidar/LidarRoutes').then((m) => ({ default: m.LidarRouteSession })),
+)
+const LidarEntryRoute = lazy(() =>
+  import('@/pages/dev-lidar/LidarRoutes').then((m) => ({ default: m.LidarEntryRoute })),
+)
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
 const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
 const DevLidarWalk = lazy(() => import('@/pages/DevLidarWalk'))
@@ -266,7 +272,11 @@ function Application() {
             <Route path="/dev/indoor-maps/stats" element={<DevIndoorStats />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/gov/air" element={<DevGovAir />} />
-            <Route path="/dev/lidar/*" element={<DevLidar />} />
+            <Route path="/dev/lidar" element={<LidarRouteSession />}>
+              <Route index element={<LidarEntryRoute />} />
+              <Route path="explorer" element={<LidarEntryRoute explorer />} />
+              <Route path="*" element={<DevLidar />} />
+            </Route>
             <Route path="/dev/lidar/change" element={<DevLidarChange />} />
             <Route path="/dev/lidar/walk" element={<DevLidarWalk />} />
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />

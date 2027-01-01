@@ -22,6 +22,7 @@ export type LidarToolId =
   | 'forsite'
   | 'data'
   | 'catalogue'
+  | 'explorer'
 export interface LidarTool {
   id: LidarToolId
   title: string
@@ -30,7 +31,16 @@ export interface LidarTool {
   modes: AnalysisMode[]
   defaultMode: AnalysisMode | null
 }
+export const EXPLORER_TOOL: LidarTool = {
+  id: 'explorer',
+  title: '3D explorer',
+  description: 'Start with a built-in Prince George plot. Orbit the canopy, inspect points and compare tree segments.',
+  outputs: 'Point attributes · voxels · surfaces · cross-sections',
+  modes: [],
+  defaultMode: null,
+}
 export const LIDAR_TOOLS: LidarTool[] = [
+  EXPLORER_TOOL,
   {
     id: 'coverage',
     title: 'BC coverage',

@@ -177,10 +177,10 @@ export function InventorySidebar({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={currentIndex < 0 || currentIndex >= navigation.length - 1}
+                disabled={currentIndex >= navigation.length - 1}
                 onClick={() => choose(navigation[currentIndex + 1].tree.properties.id)}
               >
-                Next
+                {currentIndex < 0 ? 'Select first' : 'Next'}
                 <ChevronRight aria-hidden="true" />
               </Button>
             </div>

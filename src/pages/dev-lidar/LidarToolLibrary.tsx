@@ -4,11 +4,12 @@ import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
-import { LIDAR_TOOL_ICONS } from './LidarToolLayout'
+import { LIDAR_TOOL_ICONS } from './LidarToolPicker'
 import { LIDAR_TOOLS, toolPath, type LidarToolId } from './workspaceTools'
 
 /** Each tool's tile colour: data and coverage slate, forest emerald, terrain cyan, buildings amber. */
 const TOOL_COLORS: Record<LidarToolId, string> = {
+  explorer: 'bg-teal-700',
   coverage: 'bg-slate-700',
   catalogue: 'bg-slate-700',
   data: 'bg-slate-700',
@@ -28,15 +29,23 @@ const TOOL_COLORS: Record<LidarToolId, string> = {
   transects: 'bg-cyan-700',
 }
 
+const explorerPath = toolPath('explorer')
+const explorerFiles = [
+  { label: 'Open local LAS / LAZ in the 3D explorer', href: explorerPath + '#file=1' },
+  { label: 'Open local Potree 2 in the 3D explorer', href: explorerPath + '#file=potree' },
+]
 const RESTORATION_PATH = '/dev/lidar/restoration'
 
 /** The LiDAR hub: every LiDAR page as a card, on the same frame as /dev and /dev/forestry. */
 const LIDAR_ENTRIES: DevEntry[] = [
   ...LIDAR_TOOLS.map((tool) => ({
-    subpages: tool.id === 'compare' ? surveyLinks : undefined,
+    subpages: tool.id === 'explorer' ? explorerFiles : tool.id === 'compare' ? surveyLinks : undefined,
     title: tool.title,
     description: tool.description,
-    detail: tool.outputs,
+    detail:
+      tool.id === 'explorer'
+        ? 'Files stay in this tab. For a .pgmaps survey, choose Open survey file… in the plot menu.'
+        : tool.outputs,
     href: toolPath(tool.id),
     icon: LIDAR_TOOL_ICONS[tool.id],
     color: TOOL_COLORS[tool.id],
@@ -69,7 +78,7 @@ export function LidarToolLibrary({ valid = true }: { valid?: boolean }) {
           eyebrowIcon={Layers3}
           eyebrowClassName="text-muted-foreground"
           title="LiDAR tools"
-          description="BC's LiDAR coverage, your own point clouds and the processed BC 093G086 tile: canopy, trees, volume, buildings and terrain. Open a local scan in Import & data or Canopy occlusion. Each tool explains its example and limits."
+          description="BC's LiDAR coverage, your own point clouds and the processed BC 093G086 tile: canopy, trees, volume, buildings and terrain. View local scans in the 3D explorer. Use Import & data for projects and point streams. Each tool explains its example and limits."
         />
         {!valid && (
           <div role="alert" className="-mt-4 mb-6">

@@ -7,6 +7,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { ResultRow } from '@/components/ui/result-list'
 import { TabBar } from '@/components/ui/tab-bar'
+import { NullableNumberField } from '@/components/ui/form-field'
+import { ComparisonMap } from '../comparisons/ComparisonMap'
+import { ComparisonProfile } from '../comparisons/ComparisonProfile'
+import type { TreeCrop } from '../treeIsolation'
+import { InventoryPoints } from './InventoryPoints'
 import { InventoryViews } from './InventoryWorkspace'
 import { downloadText } from '@/lib/download'
 import type { InventoryData } from './types'
@@ -75,6 +80,160 @@ const data: InventoryData = withStructure(
 const textOf = (node: ReactTestInstance | string): string =>
   typeof node === 'string' ? node : node.children.map(textOf).join('')
 describe('inventory workflow interactions', () => {
+  it('links original returns between 3D, the profile and keyboard controls, and resets for another candidate', () => {
+    const crop: TreeCrop = {
+      id: 'first',
+      centre: [-123, 53],
+      ground_m: 700,
+      source_sha256: data.source_sha256,
+      loaded_points: 2,
+      available_nodes: 1,
+      loaded_nodes: 1,
+      budget_limited: false,
+      withheld_filtered: false,
+      points: [-0.1, 2].map((height, index) => ({
+        lon: -123,
+        lat: 53,
+        z: 700 + height,
+        height,
+        index,
+        node: 'original-laz-row',
+        classification: -1,
+      })),
+    }
+    const inspector = (id: string) => (
+      <InventoryPoints crop={{ ...crop, id }} basemap="none" error="" neural retry={vi.fn()} />
+    )
+    let view: ReturnType<typeof create>
+    act(() => {
+      view = create(inspector('first'))
+    })
+    const map = () => view.root.findByType(ComparisonMap).props
+    const profile = () => view.root.findByType(ComparisonProfile).props
+    const click = (label: string) => act(() => view.root.findByProps({ 'aria-label': label }).props.onClick())
+    try {
+      expect(profile().minHeight).toBe(-1)
+      act(() => map().onPointPick(crop.points[1]))
+      expect(profile().picked).toBe(crop.points[1])
+      act(() => profile().onPick(crop.points[0]))
+      expect(map().picked).toBe(crop.points[0])
+      expect(view!.root.findByProps({ role: 'status' }).children.join('')).toContain('Row 0 · -0.10 m')
+      click('Next inventory return')
+      expect(map().picked).toBe(crop.points[1])
+      click('Previous inventory return')
+      expect(profile().picked).toBe(crop.points[0])
+      click('Clear picked inventory return')
+      expect(profile().picked).toBeNull()
+      click('Inspect first inventory return')
+      expect(map().picked).toBe(crop.points[0])
+      const section = () =>
+        act(() =>
+          view.root
+            .findAllByType('button')
+            .find((b) => textOf(b) === 'Cross-section')!
+            .props.onClick(),
+        )
+      section()
+      expect(profile().crop.points).toEqual([crop.points[1]])
+      expect(profile().picked).toBeNull()
+      click('Inspect first inventory return')
+      expect(map().picked).toBe(crop.points[1])
+      expect(view!.root.findByProps({ 'aria-label': 'Next inventory return' }).props.disabled).toBe(true)
+      section()
+      expect(profile().picked).toBe(crop.points[1])
+      act(() => view.update(inspector('second')))
+      expect(map().picked).toBeNull()
+      expect(profile().picked).toBeNull()
+    } finally {
+      act(() => view.unmount())
+    }
+  })
+  it('links the candidate table to map selection and keeps display ranges separate from analysis and exports', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+    let view: ReturnType<typeof create>
+    try {
+      act(() => {
+        view = create(
+          <MemoryRouter>
+            <InventoryViews data={data} basemap="none" />
+          </MemoryRouter>,
+        )
+      })
+      const root = () => view!.root
+      const map = () => root().findByProps({ 'data-map': 'Tree inventory crown map' })
+      const features = () =>
+        map().props['data-features'].features as { properties: { id: string; label: number; selected: boolean } }[]
+      const button = (label: string) =>
+        root()
+          .findAllByType('button')
+          .find((b) => b.props['aria-label'] === label || textOf(b) === label)!
+      const click = (label: string) => act(() => button(label).props.onClick())
+      const minimum = () => root().findByProps({ label: 'Minimum Height (m)' }).findByType('input')
+      act(() =>
+        root()
+          .findByProps({ 'aria-label': 'Inventory method' })
+          .props.onChange({ target: { value: 'sat' } }),
+      )
+      click('Candidates')
+      const summary = () => textOf(root().findByProps({ 'aria-label': 'Inventory summary' }))
+      const baseline = summary()
+      const rows = () =>
+        root().findByProps({ 'aria-label': 'Inventory candidates' }).findByType('tbody').findAllByType('tr')
+      const selected = () =>
+        features()
+          .filter((f) => f.properties.selected)
+          .map((f) => f.properties.label)
+      const id66 = features().find((f) => f.properties.label === 66)!.properties.id
+      expect(rows()).toHaveLength(162)
+      click('Sort by Height (m)')
+      click('Sort by Height (m)')
+      expect(root().findByProps({ 'aria-sort': 'descending' }).findByType('button').props['aria-label']).toBe(
+        'Sort by Height (m)',
+      )
+      expect(rows()[0].findByType('button').props['aria-label']).toBe('Inspect candidate 174 in core 1-19')
+      act(() => minimum().props.onChange({ target: { value: '20' } }))
+      expect(rows()).toHaveLength(124)
+      expect(features()).toHaveLength(162)
+      act(() =>
+        root()
+          .findByProps({ 'aria-label': 'Filter map by candidate range' })
+          .props.onChange({ target: { checked: true } }),
+      )
+      expect(features()).toHaveLength(124)
+      expect(summary()).toBe(baseline)
+      click('GeoJSON')
+      expect(JSON.parse(vi.mocked(downloadText).mock.calls.at(-1)![0]).features).toHaveLength(162)
+      click('Inspect candidate 0 in core 1-19')
+      expect(selected()).toEqual([0])
+      act(() => map().props['data-pick'](id66))
+      expect(button('Inspect candidate 66 in core 1-19').props['aria-pressed']).toBe(true)
+      click('Clear selection')
+      expect(selected()).toEqual([])
+      click('Select first')
+      expect(selected()).toHaveLength(1)
+      act(() => minimum().props.onChange({ target: { value: '99' } }))
+      expect(features()).toHaveLength(0)
+      expect(selected()).toEqual([])
+      click('Stand & size classes')
+      expect(features()).toHaveLength(162)
+      click('Candidates')
+      expect(features()).toHaveLength(0)
+      act(() =>
+        root()
+          .findAllByType(NullableNumberField)
+          .find((n) => n.props.label === 'Maximum Height (m)')!
+          .props.onValueChange(90),
+      )
+      expect(textOf(root())).toContain('Range paused')
+      expect(features()).toHaveLength(162)
+      click('Clear range')
+      expect(rows()).toHaveLength(162)
+      expect(minimum().props.value).toBe('')
+    } finally {
+      act(() => view!.unmount())
+      vi.unstubAllGlobals()
+    }
+  })
   it('switches executed methods, reviews candidates, imports a boundary and exports scoped stand/tree tables', async () => {
     const storage = new Map<string, string>()
     vi.stubGlobal('localStorage', {

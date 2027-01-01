@@ -1,0 +1,63 @@
+import { useEffect, type ReactNode } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
+import { ArrowLeft, FolderOpen } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import type { LidarRouteMemory } from './LidarRoutes'
+import { LidarToolLibrary } from './LidarToolLibrary'
+import { LidarToolPicker } from './LidarToolPicker'
+import { useLidarNavigation } from './useLidarNavigation'
+import { LIDAR_BASE, toolPath, type LidarToolId } from './workspaceTools'
+
+/** Library and explorer share navigation without starting the analysis map. */
+export default function LidarLanding({ children }: { children?: ReactNode }) {
+  const navigation = useLidarNavigation()
+  const { tool } = navigation
+  const memory = useOutletContext<LidarRouteMemory>()
+  const openTool = (id: LidarToolId) => {
+    const mode = memory?.read()?.lastModes.get(id)
+    if (mode) navigation.openMode(mode)
+    else navigation.openTool(id)
+  }
+  useDocumentTitle(`${tool?.title ?? 'Tools'} · LiDAR · PGMaps`)
+  const explorer = tool?.id === 'explorer'
+  useEffect(() => {
+    if (!explorer) return
+    const visibility = (hidden: boolean) =>
+      window.dispatchEvent(new CustomEvent('pgmaps:mobile-toolbar-visibility', { detail: { hidden } }))
+    visibility(true)
+    return () => {
+      visibility(false)
+    }
+  }, [explorer])
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
+      {explorer && (
+        <nav className="flex shrink-0 items-center gap-2 border-b p-2" aria-label="LiDAR tools">
+          <Button variant="ghost" size="icon-field" asChild>
+            <Link to={LIDAR_BASE} aria-label="All LiDAR tools" title="All LiDAR tools">
+              <ArrowLeft aria-hidden />
+            </Link>
+          </Button>
+          <div className="flex min-w-0 max-w-xs flex-1">
+            <LidarToolPicker toolId="explorer" openTool={openTool} />
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link to={toolPath('data')}>
+              <FolderOpen aria-hidden />
+              Import &amp; data
+            </Link>
+          </Button>
+        </nav>
+      )}
+      {children ??
+        (tool ? (
+          <p role="status" className="p-4 text-sm">
+            Opening {tool.title}…
+          </p>
+        ) : (
+          <LidarToolLibrary valid={navigation.valid} />
+        ))}
+    </div>
+  )
+}

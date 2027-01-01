@@ -10,8 +10,8 @@ export function useLidarNavigation() {
   const route = resolveLidarRoute(location.pathname, location.search)
   useEffect(() => {
     if (route.valid && location.pathname + location.search !== route.canonical)
-      navigate(route.canonical, { replace: true })
-  }, [location.pathname, location.search, route.canonical, route.valid, navigate])
+      navigate(route.canonical + location.hash, { replace: true })
+  }, [location.pathname, location.search, location.hash, route.canonical, route.valid, navigate])
   const openTool = (id?: LidarToolId) => navigate(toolPath(id))
   const openMode = (mode: AnalysisMode) => navigate(toolPath(toolForMode(mode)?.id, mode))
   return { ...route, openTool, openMode }

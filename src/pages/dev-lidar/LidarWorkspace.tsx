@@ -9,7 +9,8 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { NativeLidarMap } from './NativeLidarMap'
 import { NativeTransect } from './NativeTransect'
-import { ToolState } from '@/lib/state/web/ToolState'
+import { useNavigate } from 'react-router-dom'
+import { toolPath } from './workspaceTools'
 import { useWebMCPTools } from '@/lib/webmcp'
 import { publishedSurvey, surveyTools } from './survey'
 import { useTransectProfile } from './state/web'
@@ -50,19 +51,8 @@ function TransectPane(props: Omit<Parameters<typeof NativeTransect>[0], 'profile
   return <NativeTransect profile={useTransectProfile()} {...props} />
 }
 
-/**
- * The LiDAR workspace, in its own atom registry (`docs/state-atoms.md`, **Registries**): its state
- * starts afresh on each visit to `/dev/lidar` and goes, reads stopped, when the route is left.
- */
 export function LidarWorkspace(props: { analysisBase: string; cloudBase: string }) {
-  return (
-    <ToolState>
-      <LidarWorkspacePage {...props} />
-    </ToolState>
-  )
-}
-
-function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) {
+  const navigate = useNavigate()
   const controller = useLidarWorkspace(props)
   // The map's point-cloud control, for the toolbar's point cloud panel.
   const [pointControl, setPointControl] = useState<LidarControl | null>(null)
@@ -290,7 +280,11 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
           </InlineAlert>
         }
       >
-        <ImportWorkspace basemap={basemap} cloudBase={cloudBase} />
+        <ImportWorkspace
+          basemap={basemap}
+          cloudBase={cloudBase}
+          onOpenExplorer={() => navigate(toolPath('explorer') + '#file=1')}
+        />
       </Suspense>
     )
   else if (tool.id === 'coverage')

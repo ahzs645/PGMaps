@@ -55,6 +55,7 @@ const spaRoutes = [
     'compare',
     'volume',
     'inventory',
+    'explorer',
     'forsite',
     'data',
     'catalogue',

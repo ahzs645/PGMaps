@@ -2,9 +2,11 @@ import { RegistryContext } from '@effect/atom-react'
 import { useEffect } from 'react'
 import { testRegistry } from '@/lib/state/testing'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useLidarWorkspace } from './useLidarWorkspace'
+import LidarLanding from './LidarLanding'
+import { LidarRouteSession } from './LidarRoutes'
 import { emptyInspection } from './treeInspection'
 import type { AnalysisSummary, RasterKey } from './types'
 import type { TreeIsolation } from './treeIsolation'
@@ -14,6 +16,7 @@ const source = vi.hoisted(() => ({
   tree: null as TreeIsolation | null,
   mobile: false,
 }))
+vi.mock('@/components/ui/select', () => ({ AppSelect: () => null }))
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => source.mobile }))
 vi.mock('./useLidarSummary', () => ({
   useLidarSummary: () => ({ summary: source.summary, error: '', retrySummary: vi.fn() }),
@@ -143,6 +146,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => renderer?.unmount())
+  registry.dispose()
   renderer = undefined
   vi.unstubAllGlobals()
 })
@@ -245,4 +249,54 @@ it('keeps browser-history navigation, transect width, raster actions and mobile 
   // On phones a choice folds the bottom sheet so the result shows on the map.
   expect(current.sheetCollapse).toBeGreaterThan(0)
   expect(current.showPanel).toBe(true)
+})
+
+it('restores the selected analysis and camera after leaving the map workspace for the explorer', async () => {
+  vi.stubGlobal('window', { dispatchEvent: vi.fn() })
+  await act(async () => {
+    renderer = create(
+      <MemoryRouter
+        initialEntries={['/dev/lidar/canopy/?view=canopy-density']}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <Routes>
+          <Route path="/dev/lidar" element={<LidarRouteSession />}>
+            <Route
+              path="explorer"
+              element={
+                <LidarLanding>
+                  <div data-explorer />
+                </LidarLanding>
+              }
+            />
+            <Route path="*" element={<Harness />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+  })
+  const focus = { index: -1, revision: 11, center: [-122.6, 53.7] as [number, number], zoom: 17 }
+  await act(async () => {
+    current.setFocus(focus)
+    current.setBasemap('none')
+    current.setLabels(false)
+    current.setRaster('terrain')
+    current.setPanelOpen(false)
+    current.setTreeView('3d')
+    current.setTransectControl((state) => ({ ...state, width: 8 }))
+    current.setAnalysisOptions((state) => ({ ...state, threshold: 5, heatOpacity: 0.31 }))
+  })
+  await act(async () => current.openTool('explorer'))
+  expect(renderer!.root.findAllByType(Harness)).toHaveLength(0)
+  const select = renderer!.root.findByProps({ triggerAriaLabel: 'LiDAR tool' })
+  await act(async () => select.props.onValueChange('canopy'))
+  expect(path).toBe('/dev/lidar/canopy/?view=canopy-density')
+  expect(current.analysisOptions).toMatchObject({ mode: 'canopy-density', threshold: 5, heatOpacity: 0.31 })
+  expect(current.focus).toEqual(focus)
+  expect(current.treeView).toBe('3d')
+  expect(current.basemap).toBe('none')
+  expect(current.labels).toBe(false)
+  expect(current.raster).toBe('terrain')
+  expect(current.showPanel).toBe(false)
+  expect(current.transectControl.width).toBe(8)
 })

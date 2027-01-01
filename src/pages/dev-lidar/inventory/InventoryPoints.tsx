@@ -1,7 +1,8 @@
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useMemo, useState } from 'react'
 import { DEFAULT_PROFILE, inProfile, sliceOverlay, profileCoordinates } from '../treeInspection'
-import { Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react'
+import { useKeyedState } from '../useKeyedState'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -30,7 +31,7 @@ export function InventoryPoints({
     [width, setWidth] = useState(2),
     [offset, setOffset] = useState(0),
     [pointColour, setPointColour] = useState<'black' | 'height'>('black'),
-    [picked, setPicked] = useState<IsolatedPoint | null>(null)
+    [row, setRow] = useKeyedState<number | null>(crop?.id, () => null)
   const section = useMemo(() => {
     if (!crop || !slice) return null
     const settings = {
@@ -72,6 +73,12 @@ export function InventoryPoints({
         ),
       ) + 1
   const profile = section?.crop ?? crop
+  // Reviews can rebuild the crop. Retain identity by original source row and
+  // restrict return navigation to the same section as the profile and CSV.
+  const pickedIndex = row === null ? -1 : profile.points.findIndex((point) => point.index === row)
+  const picked = profile.points[pickedIndex] ?? null
+  const setPicked = (point: IsolatedPoint | null) => setRow(point?.index ?? null)
+  const minHeight = slice ? 0 : Math.floor(crop.points.reduce((lo, p) => Math.min(lo, p.height), 0))
   const save = () => {
     const columns = 'longitude,latitude,elevation_m,height_m,original_row'
     const header = slice ? columns + ',along_m,across_m,angle_deg,width_m,offset_m' : columns
@@ -98,7 +105,8 @@ export function InventoryPoints({
             {neural
               ? 'All assigned original core returns.'
               : 'Original core returns ≥2 m inside a 2D crown; vertically overlapping trees may be included.'}{' '}
-            Profiles start at ground level. Halo returns are not included.
+            Cross-sections start at ground level. The full profile includes returns below terrain. Halo returns are
+            excluded.
           </InfoTip>
         </h2>
         <span className="tabular-nums text-muted-foreground">
@@ -182,16 +190,55 @@ export function InventoryPoints({
           features={section?.overlay}
           centre={crop.centre}
           focusKey={crop.id + (slice ? '-section' : '')}
-          zoom={
-            slice
-              ? Math.min(21, 21 - Math.log2(radius / 2.5))
-              : Math.max(17.5, Math.min(21, 21 - Math.log2(Math.max(height, radius * 2, 8) / 8)))
-          }
+          zoom={slice ? Math.min(21, 21 - Math.log2(radius / 2.5)) : undefined}
           view={slice ? 'top' : '3d'}
           basemap={basemap}
           crop={crop}
+          picked={picked}
+          onPointPick={slice ? undefined : setPicked}
           pointColour={pointColour}
         />
+      </div>
+      <div className="flex shrink-0 items-center gap-1 border-t p-1 text-[11px]">
+        <Button
+          size="icon"
+          variant="ghost"
+          className="shrink-0"
+          aria-label="Previous inventory return"
+          disabled={pickedIndex <= 0}
+          onClick={() => setPicked(profile.points[pickedIndex - 1])}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
+        <span role="status" className="min-w-0 flex-1 text-center tabular-nums">
+          {picked
+            ? `Row ${picked.index} · ${picked.height.toFixed(2)} m above terrain`
+            : slice
+              ? profile.points.length
+                ? 'Pick a return in the profile'
+                : 'No returns in section'
+              : 'Pick a return in either view'}
+        </span>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="shrink-0"
+          aria-label={picked ? 'Next inventory return' : 'Inspect first inventory return'}
+          disabled={pickedIndex >= profile.points.length - 1}
+          onClick={() => setPicked(profile.points[pickedIndex + 1])}
+        >
+          <ChevronRight aria-hidden="true" />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="shrink-0"
+          aria-label="Clear picked inventory return"
+          disabled={!picked}
+          onClick={() => setPicked(null)}
+        >
+          <X aria-hidden="true" />
+        </Button>
       </div>
       <div className="min-h-[180px] flex-1 border-t">
         <ComparisonProfile
@@ -200,9 +247,9 @@ export function InventoryPoints({
           angle={angle}
           height={Math.ceil(height / 5) * 5}
           radius={radius}
-          minHeight={0}
+          minHeight={minHeight}
           colour={pointColour}
-          picked={picked && profile.points.includes(picked) ? picked : null}
+          picked={picked}
           onPick={setPicked}
         />
       </div>

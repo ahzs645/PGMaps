@@ -10,7 +10,8 @@ import { supportedInventory } from './experimental'
 import { SelectField } from '@/components/ui/form-field'
 import { InventorySidebar, InventorySidebarTabs } from './InventorySidebar'
 import { InventoryActions } from './InventoryActions'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useKeyedState } from '../useKeyedState'
 import type { FeatureCollection } from 'geojson'
 import { Boxes } from 'lucide-react'
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
@@ -29,6 +30,8 @@ import { useInventoryPoints } from './useInventoryPoints'
 import { number } from './InventoryDetail'
 import { InventoryLegend, INVENTORY_COLOUR_OPTIONS } from './InventoryLegend'
 import { InventoryPoints } from './InventoryPoints'
+import { InventoryCandidates } from './InventoryCandidates'
+import { DEFAULT_CANDIDATE_RANGE, filterCandidates } from './candidateTable'
 import { StandTable, MethodTable, ReturnTable } from './InventoryTables'
 import { inventoryTableSources } from './inventoryTable'
 import { containsTree, drawnPolygon, parseInventoryPolygon, type InventoryPolygon } from './geometry'
@@ -46,6 +49,7 @@ import { parseReviews, reviewManifest } from './reviews'
 const REVIEW_QUEUE: TreeReview['status'][] = ['unreviewed', 'split', 'merged', 'excluded', 'accepted']
 const TABLE_TABS = [
   { value: 'stand', label: 'Stand & size classes' },
+  { value: 'candidates', label: 'Candidates' },
   { value: 'stems', label: 'Stem checks' },
   { value: 'compare', label: 'Compare methods' },
   { value: 'returns', label: 'Return structure' },
@@ -153,10 +157,16 @@ export function InventoryViews({
   )
   // Keep the all-core counts in the comparison link, but start close enough
   // to see a disagreement. Normal inventory links retain the busiest core.
-  const [selected, setSelected] = useState(() =>
+  // An empty string follows the first eligible row. Null is a deliberate clear.
+  const [selected, setSelected] = useState<string | null>(() =>
     startStems ? ((rows.find(changed) ?? rows.find((r) => r.stem.delta !== null))?.tree.properties.id ?? '') : '',
   )
-  const [focus, setFocus] = useState(selected)
+  const [focus, setFocus] = useState(selected ?? '')
+  const [range, setRange] = useKeyedState(method, () => DEFAULT_CANDIDATE_RANGE)
+  const candidates = useMemo(() => filterCandidates(rows, range), [rows, range])
+  // Only the display, its map table and navigation follow a linked range.
+  // Inventory totals, method comparisons and inventory exports retain their full scope.
+  const mapRows = tableTab === 'candidates' && range.linked ? candidates.rows : rows
   const lookup = useMemo(() => {
     const query = search.trim()
     if (!query.includes(':')) return null
@@ -167,11 +177,11 @@ export function InventoryViews({
       return { p, reason: 'Hidden by the height or point filter' }
     return { p, reason: drawing ? 'Finish drawing before switching candidates' : '' }
   }, [data, search, rows, custom, rules, drawing])
+  const chosen = rows.find((r) => r.tree.properties.id === selected)
   const active =
-    rows.find((r) => r.tree.properties.id === selected) ??
-    (sideTab === 'stems' ? rows.find((r) => r.stem.delta !== null) : undefined) ??
-    rows[0] ??
-    null
+    selected === null || (chosen && !mapRows.includes(chosen))
+      ? null
+      : (chosen ?? (sideTab === 'stems' ? mapRows.find((r) => r.stem.delta !== null) : undefined) ?? mapRows[0] ?? null)
   const stems = useMemo(
     () =>
       rows.map((r) => ({
@@ -195,8 +205,8 @@ export function InventoryViews({
   const totals = useMemo(() => summarizeInventory(rows, processing, polygon, rules), [rows, processing, polygon, rules])
   const pair = stemPairs[colour]
   const maps = useMemo(
-    () => (pair?.maps ?? [colour]).map((key) => ({ key, features: inventoryMapFeatures(rows, key, activeId) })),
-    [activeId, rows, colour, pair],
+    () => (pair?.maps ?? [colour]).map((key) => ({ key, features: inventoryMapFeatures(mapRows, key, activeId) })),
+    [activeId, mapRows, colour, pair],
   )
   const pointView = showPoints && !pair
   const refs = useMemo<FeatureCollection>(
@@ -252,11 +262,14 @@ export function InventoryViews({
   const frameKey = pair ? [...bounds, target?.id, fit].join('/') : null
   const liveCamera = useMemo(() => (frameKey ? createComparisonLink() : undefined), [frameKey])
   const points = useInventoryPoints(data, pointView ? (active?.tree ?? null) : null)
-  const choose = (id: string) => {
-    setSelected(id)
-    if (sideTab !== 'stems') setSideTab('tree')
-    setPanel(true)
-  }
+  const choose = useCallback(
+    (id: string) => {
+      setSelected(id)
+      if (sideTab !== 'stems' || tableTab === 'candidates') setSideTab('tree')
+      if (!mobile || tableTab !== 'candidates') setPanel(true)
+    },
+    [mobile, sideTab, tableTab],
+  )
   const openStem = (id: string) => {
     setSideTab('stems')
     setPanel(true)
@@ -319,7 +332,7 @@ export function InventoryViews({
     }
   }
   const name = data.methods.find((m) => m.id === method)!.name
-  const tableSources = useMemo(() => inventoryTableSources(rows, name), [rows, name])
+  const tableSources = useMemo(() => inventoryTableSources(mapRows, name), [mapRows, name])
   const table = useMapTable({
     sources: tableSources,
     selectedRowId: active?.tree.properties.id ?? null,
@@ -460,7 +473,7 @@ export function InventoryViews({
               <InventorySidebar
                 data={processing}
                 sideTab={sideTab}
-                rows={rows}
+                rows={mapRows}
                 choose={choose}
                 related={related}
                 core={points.core}
@@ -551,7 +564,7 @@ export function InventoryViews({
             className={
               pair
                 ? 'grid min-h-0 min-w-0 flex-1 grid-rows-2 gap-px bg-border md:grid-cols-2 md:grid-rows-1'
-                : 'relative min-h-0 min-w-0 flex-1'
+                : 'relative min-h-0 min-w-0 flex-1 max-md:min-h-[220px]'
             }
           >
             {maps.map(({ key, features }, i) => (
@@ -588,19 +601,27 @@ export function InventoryViews({
             ))}
           </div>
           {pointView && (
-            <div className="h-[360px] w-full shrink-0 md:h-auto md:w-[38%] md:min-w-[240px] md:max-w-[420px]">
-              <InventoryPoints
-                crop={points.crop}
-                error={points.error}
-                retry={points.retry}
-                basemap={basemap}
-                neural={method === 'sat' || method === 'forainet' || method.startsWith('fora-')}
-              />
+            <div
+              className={`w-full shrink-0 md:w-[38%] md:min-w-[240px] md:max-w-[420px] ${active ? 'max-md:h-[510px]' : ''}`}
+            >
+              {active ? (
+                <InventoryPoints
+                  crop={points.crop}
+                  error={points.error}
+                  retry={points.retry}
+                  basemap={basemap}
+                  neural={method === 'sat' || method === 'forainet' || method.startsWith('fora-')}
+                />
+              ) : (
+                <p className="p-3 text-xs" role="status">
+                  Select a candidate to inspect its returns.
+                </p>
+              )}
             </div>
           )}
         </div>
         <section
-          className="flex h-[25dvh] min-h-[130px] max-h-[300px] shrink-0 flex-col overflow-hidden border-t"
+          className={`flex shrink-0 flex-col overflow-hidden border-t ${tableTab === 'candidates' ? 'h-[clamp(210px,32dvh,330px)]' : 'h-[25dvh] min-h-[130px] max-h-[300px]'}`}
           aria-label="Inventory summary tables"
         >
           <TabBar
@@ -625,6 +646,17 @@ export function InventoryViews({
           >
             {tableTab === 'stand' ? (
               <StandTable rows={rows} area={totals.covered_ha} />
+            ) : tableTab === 'candidates' ? (
+              <InventoryCandidates
+                rows={candidates.rows}
+                total={rows.length}
+                range={range}
+                invalid={candidates.invalid}
+                onRange={setRange}
+                active={active}
+                onSelect={choose}
+                onClear={() => setSelected(null)}
+              />
             ) : tableTab === 'stems' ? (
               <StemTable items={stems} selected={activeId} pick={openStem} />
             ) : tableTab === 'compare' ? (

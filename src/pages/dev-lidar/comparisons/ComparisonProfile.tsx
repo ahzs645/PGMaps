@@ -23,6 +23,8 @@ export function ComparisonProfile({
   minHeight?: number
   colour?: 'height' | 'segment' | 'black'
 }) {
+  // Matched samples include near-ground returns below the interpolated terrain.
+  const belowGround = Math.max(0, -(minHeight ?? DEFAULT_PROFILE.minHeight))
   return (
     <ProfileCanvas
       crop={crop}
@@ -30,6 +32,7 @@ export function ComparisonProfile({
       settings={{
         ...DEFAULT_PROFILE,
         angle,
+        panY: belowGround,
         colour: colour ?? (Object.keys(assignments).length ? 'segment' : 'height'),
         minHeight: minHeight ?? DEFAULT_PROFILE.minHeight,
         maxHeight: Math.max(DEFAULT_PROFILE.maxHeight, height),
@@ -43,7 +46,7 @@ export function ComparisonProfile({
       onSelection={() => {}}
       onSeed={() => {}}
       onView={() => {}}
-      sharedHeight={height}
+      sharedHeight={height + belowGround}
       sharedRadius={radius}
     />
   )

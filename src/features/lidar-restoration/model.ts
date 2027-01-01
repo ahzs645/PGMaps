@@ -1,4 +1,5 @@
 /** SCRIP-inspired restoration metrics. Pure, bounded grids; every accepted return is counted. */
+import type { ReturnPoint } from '@/lib/lidar/pointReader'
 import type { PemStructureRasters } from './pemStructure'
 import { DEFAULT_LOCALE } from '@/lib/format'
 export const MAX_GRID_CELLS = 4_194_304
@@ -49,14 +50,7 @@ export const DEFAULT_OPTIONS: RestorationOptions = {
   meanCellM: 10,
   structureCellM: 5,
 }
-export interface ReturnPoint {
-  x: number
-  y: number
-  z: number
-  classification: number
-  first: boolean
-  withheld: boolean
-}
+export type { ReturnPoint } from '@/lib/lidar/pointReader'
 export const PRODUCTS = {
   terrain: {
     label: 'Ground elevation',

@@ -15,6 +15,7 @@ import {
 } from './summary'
 import { parseReviews, reviewManifest } from './reviews'
 import { DEFAULT_RULES, type InventoryData } from './types'
+import { DEFAULT_CANDIDATE_RANGE, filterCandidates, sortCandidates } from './candidateTable'
 const data: InventoryData = JSON.parse(readFileSync(new URL('./inventory.generated.json', import.meta.url), 'utf8'))
 const wgs = (x: number, y: number) => proj4(METRIC_CRS, 'EPSG:4326', [x, y]) as [number, number]
 describe('inventory equations and geometry', () => {
@@ -59,6 +60,27 @@ describe('inventory equations and geometry', () => {
   })
 })
 describe('actual inventory snapshot', () => {
+  it('uses inclusive candidate ranges and sorts missing measurements last without mutating analytical rows', () => {
+    const area = data.support.features.find((f) => f.properties?.id === '1-19')!
+    const rows = inventoryRows(data, 'sat', DEFAULT_RULES, {}, area)
+    expect(rows).toHaveLength(162)
+    expect(filterCandidates(rows, { ...DEFAULT_CANDIDATE_RANGE, minimum: 20 }).rows).toHaveLength(124)
+    const exact = filterCandidates(rows, { ...DEFAULT_CANDIDATE_RANGE, minimum: 20.02, maximum: 20.02 })
+    expect(exact.rows.some((r) => r.tree.properties.label === 0)).toBe(true)
+    expect(exact.rows.every((r) => r.tree.properties.height_m === 20.02)).toBe(true)
+    const sample: typeof rows = [
+      { ...rows[0], total: null, merchant: null },
+      { ...rows[1], total: 1, merchant: 0.8 },
+      { ...rows[2], total: 0, merchant: 0 },
+    ]
+    const volume = { ...DEFAULT_CANDIDATE_RANGE, metric: 'volume' as const }
+    expect(filterCandidates(sample, volume).rows).toEqual(sample)
+    expect(filterCandidates(sample, { ...volume, maximum: 0 }).rows).toEqual([sample[2]])
+    expect(filterCandidates(sample, { ...volume, minimum: 1, maximum: 0 })).toEqual({ invalid: true, rows: sample })
+    expect(sortCandidates(sample, 'volume', false).map((r) => r.total)).toEqual([0, 1, null])
+    expect(sortCandidates(sample, 'volume', true).map((r) => r.total)).toEqual([1, 0, null])
+    expect(sample.map((r) => r.total)).toEqual([null, 1, 0])
+  })
   it('contains executed method outputs, correct supported area and aligned unthinned point assets', async () => {
     expect(() => checkInventoryData(data, data.source_sha256)).not.toThrow()
     expect(data.foresttools.version).toBe('1.0.4')
@@ -72,12 +94,13 @@ describe('actual inventory snapshot', () => {
     expect(new Set(core.points.map((p: number[]) => p[4])).size).toBe(core.points.length)
     for (const method of ['sat', 'forainet', 'fora-fixed', 'fora-variable']) {
       const column = { sat: 5, forainet: 6, 'fora-fixed': 9, 'fora-variable': 10 }[method]!
+      // Count every original return once per method instead of rescanning the core for each tree.
+      const counts = new Map<number, number>()
+      for (const point of core.points) counts.set(point[column], (counts.get(point[column]) ?? 0) + 1)
       for (const f of data.crowns.features.filter(
         (f) => f.properties.chunk === '1-19' && f.properties.method === method,
       )) {
-        expect(core.points.filter((p: number[]) => p[column] === f.properties.label)).toHaveLength(
-          f.properties.point_count!,
-        )
+        expect(counts.get(f.properties.label) ?? 0).toBe(f.properties.point_count)
       }
     }
   })

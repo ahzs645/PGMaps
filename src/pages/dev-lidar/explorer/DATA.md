@@ -1,0 +1,68 @@
+# Opening LiDAR surveys locally
+
+Start at `/dev/lidar/explorer/` in PGMaps. The ordinary app opens BC core 1-19 and offers all seven registered inventory cores. Use the plot selector to open LAS, LAZ, [Potree 2](../../../../docs/research/lidar-potree-converter.md) or an optional review file. No account is required. Files stay in the browser tab. The map options labelled online request tiles only after you choose a provider for a registered public plot.
+
+A private review build with local products starts at [Revelstoke 3792](https://3dtrees.earth/datasets/3792). Select **Compare dates** in the collection card to see both flights, or choose **More views** for the other workspaces. Use **Voxels → Source · 0.5 m** to inspect the published count grid independently of the current selection. At Nazko, choose **Tiles** and a square. **Attach survey for more detail…** opens that square using the review file. If the file is already attached, select **Open detailed sample**. The tile includes the preview returns in that area. Adding their counts together would double-count them.
+
+## Explore the survey
+
+- **Find a visualization…** searches the views, available point fields, surface products and tile measurements for the selected plot. Try **GPS**, **canopy gaps**, **predicted species** or **voxel profiles**. Only the paired Revelstoke surveys have date comparisons. The count in the finder includes different measurements of the same view.
+- **Canopy perspective** opens the three forest overviews with depth shading and height colours. The camera menu switches between Canopy and the fitted orthographic views. **Style** → **Display settings** also lets you switch projection without changing the angle. The camera uses a 60° vertical field of view at 1×. Point and sheet picks use the displayed projection. Cube and surface views stay orthographic. Saved, versioned view codes keep their original projection.
+- **Browse plots** opens the catalogue. Filter by full source count or acquisition date and select a row. Choose **Preview 3D** for a rotatable sample capped at 40,000 points. Hold Ctrl or Command while scrolling to zoom that preview. **Open Points** opens the full available overview.
+- **Raster** opens the available terrain, surface and canopy grids as pickable sheets. Use **About survey products** to check what each value represents. Select the active point colour again to restore the points. The layer stack is under **Raster layers**.
+- **Points** lets you select an individual return, inspect the original ID and fields, select a model and isolate a segment. Return from isolation to recover your previous camera, field and filters. ForestMamba’s **Dim low scores** draws assigned returns at or below 0.6 in grey while viewing tree segments. A mixed-score segment can have both grey and coloured returns. This is a display aid, independent of the tree screening procedure.
+- **Finer detail** is available on the Nazko overview after attaching `Forest-surveys.pgmaps` and on [eligible local Potree overviews](../../../../docs/research/lidar-potree-converter.md). Pick a return, then choose **Inspect finer detail** or **Attach survey for finer detail…**. Choose a 10 m or 5 m square. Adjust style, switch between points, voxels, surface and a profile, or download the selected detail as CSV. **Overview** returns to the previous view. The crop is centred on the return at full height. West and south edges are included, east and north edges are excluded. At plot edges the square can extend beyond measured data. Neither the Revelstoke roots nor the BC cores contain an additional finer level.
+- **Loaded returns** and **Surface** use all matching rows before any point drawing limit. **Source voxels** uses the published counts. Each occupied voxel can appear as a cube or one coloured centre. White or RGB sample dots mark loaded return locations in the visible cells. The overlay never changes counts. A return can fall outside the product grid or lack a valid height band.
+- **Scene layers** places a measured sheet under points. To inspect the sheet alone, hide the points and click a cell. An optional north-up RGB or RGBA GeoTIFF needs the same projected CRS and an overlapping extent. Supply the capture date when known. The preview uses averaged pixels, so inspect the original file for full radiometric detail. Only the 3D image export can include this local imagery.
+- **Share view** saves the main display, cross-section, native raster stack, source voxel settings or active date product. Choose **Open a view code** on the corresponding plot to restore it. Files, local image paths, imported rasters and date comparison selections stay local. Before changing plots, save any view codes and export any local edits you need. Switching between panels on the same plot remembers raster layers, voxel selections and comparison settings in memory.
+- **Keyboard and touch**. Focus the 3D scene. Arrow keys orbit, Shift and arrows pan, + and − zoom, Home resets the camera and N faces north. Use 1–6 for axis views, D for distance and T for a section. Enter selects the centre. Escape first clears the active pick or ruler. On touch screens drag to orbit and use two fingers to pan and zoom.
+- **Scanner & occlusion** and **Branch models** start with labelled examples and accept local products. Neither example is a measurement of a displayed study plot.
+
+## What each number means
+
+| Source                       | Horizontal frame | Survey returns | Overview | Structural grid | Native occupied cubes |
+| ---------------------------- | ---------------- | -------------: | -------: | --------------- | --------------------: |
+| Revelstoke 3792, 6 Apr 2024  | EPSG 26911       |     24,348,492 |  162,146 | 4 × 4           |               538,823 |
+| Revelstoke 3793, 10 May 2025 | EPSG 26911       |     36,579,544 |   84,865 | 4 × 4           |               284,843 |
+| Nazko 3794, 5 Oct 2024       | EPSG 3005        |     20,327,256 |  199,717 | 5 × 5           |               233,002 |
+
+- The three overviews contain 446,728 measured returns. The paired overviews use the complete root of each displayed octree. Nazko uses levels 0–1. The independently compressed detail tiles cover levels 0–3 with 3,242,039 unique points. Level 4 has gaps in the supplied capture.
+- All three retain 27 numeric columns, including original return ID, normalized Z, local XY, 8-bit RGB, LAS fields, model assignments and display groups. The [column and conversion guide](../../../../docs/research/lidar-potree-converter.md) identifies the transformations and missing sentinels. Storage is distinct from the 27 **measurements per structural tile**.
+- The native DTM at 1 m is a residual on ground-normalized data. The DSM and CHM are 0.5 m grids. None supplies an absolute height datum. Raster missing cells, missing bands and unobserved voxels stay distinct from measured zeros. The [reference matrix](../../../../docs/research/lidar-3dtrees-reference.md) records transforms, accounting and coverage. Filtering the sampled returns leaves the published products unchanged.
+- The model tree counts describe algorithmic screening. Segment IDs and colours can change between products. Species IDs are experimental. Grid correspondence between the flights does not verify flight registration or establish a causal effect of thinning.
+- The seven Prince George cores under [inventory/points](../inventory/points) retain their original run and 607,489 returns in EPSG 3157. Elevations use CGVD2013. Local files use their declared coordinate interpretation. The [branch](structure/README.md) and [scanner](acquisition/README.md) tools have labelled examples and accept separate local inputs.
+
+## Private review files
+
+The ordinary app and the ordinary LiDAR build exclude the review products. The private HTML builder takes only the four named local assets. These assets, the source request capture, external products and build output stay outside source control. Do not place the capture or a folder of raw source responses under the application.
+
+`Forest-surveys.pgmaps` contains a 512-byte directory followed by 29 independent gzip members. The first two hold Nazko and its terrain raster. The next 25 hold detail tiles in increasing tile ID, then the two Revelstoke products follow. A Nazko-only package contains 27 members. The reader validates size bounds, member count, and uncompressed SHA-256 fingerprints in [reviewHashes.ts](reviewHashes.ts). It validates a detail member on demand. This is a fixed review format, not a general-purpose point file interchange format.
+
+### Rebuild Nazko from the supplied archive
+
+From the PGMaps root, with NumPy, Python Brotli and GDAL 3.8+ bindings installed, use a private, empty working directory. Set `HAR` to the path of the original capture and `WORK` to the working directory. These scripts operate offline. Each checks the captured source and selects only allowlisted responses.
+
+```sh
+umask 077
+python3 scripts/lidar/prepare_nazko_preview.py --source "$HAR" --output "$WORK/nazko.json.gz"
+python3 scripts/lidar/prepare_nazko_terrain.py --source "$HAR" --output "$WORK/terrain.gz"
+python3 scripts/lidar/prepare_nazko_detail.py --source "$HAR" --detail-dir "$WORK/detail"
+python3 scripts/lidar/pack_nazko_survey.py --overview "$WORK/nazko.json.gz" --terrain "$WORK/terrain.gz" --detail-dir "$WORK/detail" --output "$WORK/Nazko.pgmaps"
+```
+
+Open the last file in the plot selector. The intermediate `detail/Nazko-detail.pgmaps` is a stream of members without an application directory. Archive-only processing provides the Nazko points, tile metrics and terrain. It cannot reconstruct later product measurements or the two Revelstoke surveys.
+
+### Assemble the additional numeric products
+
+Use `prepare_review_products.py` only with the corresponding decoded, verified local inputs. The repository contains their fingerprints and no downloaded responses. Under `$INPUTS`, place `terrain.gz` and directories `3792`, `3793` and `3794`. Each directory needs `points.gz`, `grids.json` and `voxels.json`. The two Revelstoke directories also need `fm.json` and `sat.json` for the 16-row tables, assigned by model name. The grid object contains `rasters` keyed by `dtm`, `dsm`, `chm`. Nazko takes `dtm` from the separate terrain member. The voxel object contains the source summary and sorted, alternating flat cell indices and counts. The script preserves the recorded point decimals. It rejects changed products before writing.
+
+```sh
+python3 scripts/lidar/prepare_review_products.py --inputs "$INPUTS" --output "$WORK/ready"
+python3 scripts/lidar/pack_nazko_survey.py --overview "$WORK/ready/nazko.preview" --terrain "$WORK/ready/terrain.preview" --detail-dir "$WORK/detail" --pair-dir "$WORK/ready" --output "$WORK/Forest-surveys.pgmaps"
+```
+
+For a standalone field review, copy `nazko.preview`, `terrain.preview`, `3792.preview` and `3793.preview` from that output to this directory and run `npm run lidar:explorer:build` from the PGMaps root. It writes `dist-lidar-local/PGMaps-LiDAR.html`. Without the optional files the standalone build includes the seven existing cores. Use a WebGL 2 browser with gzip streams and Web Crypto. If local HTML navigation is restricted by the browser, the normal PGMaps explorer can open the same review file.
+
+## Attribution and use
+
+Liam Irwin, [UAV Laser Scanning, managed forest before and after commercial thinning](https://doi.org/10.5281/zenodo.16413783), and Liam A.K. Irwin, [Nazko beetle-disturbed natural forest](https://doi.org/10.5281/zenodo.16413742), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 3Dtrees supplied the processed displays, predictions, native grids, occupied counts and tile metrics. PGMaps sampled and transformed the data for local review. Consult the [processing terms](https://3dtrees.earth/legal/terms) before redistribution. Commercial use of the processing results requires provider approval. See the [dataset walkthrough](../../../../docs/research/lidar-dataset-entry.md) for source dates and limitations.

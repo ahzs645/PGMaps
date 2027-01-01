@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useAtom, useAtomSet } from '@effect/atom-react'
 import { Atom } from 'effect/reactivity'
 import { useOwnedRun } from '@/lib/state/web/hooks'
@@ -28,10 +28,19 @@ import { readLargeLaz, thinRecords, type LargeLazProgress } from '@/lib/lidar/la
 import type { MapView } from './coordinates'
 import { fileLayer, restoreProject, exportProject } from './files'
 import { useImportSession, useImportSessionStore } from './session'
-import { errorText, type PointSource } from './types'
-import { CRS_OPTION_GROUPS } from '@/lib/geo/projectedCrs'
+import { LIMITS, errorText, type PointSource } from './types'
+import { CRS_OPTION_GROUPS, isMetricCrs } from '@/lib/geo/projectedCrs'
 import { DEFAULT_LOCALE } from '@/lib/format'
-export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; cloudBase: string }) {
+
+export function ImportWorkspace({
+  basemap,
+  cloudBase,
+  onOpenExplorer,
+}: {
+  basemap: Basemap
+  cloudBase: string
+  onOpenExplorer?: () => void
+}) {
   const frame = useLidarFrame()
   const setOcclusion = useAtomSet(occlusionInputAtom)
   const session = useImportSession(),
@@ -39,6 +48,14 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
     epoch = useRef(0),
     pending = useRef<AbortController | null>(null)
   const plot = importedPlot(session.point)
+  const handoffHint = useId()
+  const localPoint = session.point?.kind === 'file' ? session.point : undefined
+  const localFile = localPoint?.file
+  // A chunked import can leave a generated overview or crop as the active file.
+  // Only that file is passed through the session. The original stays with this tool.
+  const tooLarge =
+    !!localFile && (localFile.size > LIMITS.plainBytes || (localPoint?.pointCount ?? 0) > LIMITS.plainPoints)
+
   // Cancelling aborts the work itself (reads, checksums, gzip, GeoTIFF decoding, project layers),
   // not just its result; the epoch still discards anything that completes after a cancel.
   const stopPending = () => {
@@ -387,6 +404,7 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
                 Import files
                 <input
                   aria-label="Import LiDAR or processed layers"
+                  aria-describedby={onOpenExplorer && !localFile ? handoffHint : undefined}
                   type="file"
                   className="sr-only"
                   multiple
@@ -420,6 +438,34 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
                 />
               </label>
             </div>
+            {onOpenExplorer && (
+              <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                {!localFile ? (
+                  <p id={handoffHint}>
+                    For Potree 2 or a <strong>.pgmaps</strong> survey, choose <strong>3D explorer</strong> in the tool
+                    menu.
+                  </p>
+                ) : !localPoint?.epsg || !isMetricCrs(localPoint.epsg) ? (
+                  <p>
+                    To use the 3D explorer, choose a file with a metre-based BC Albers or UTM code embedded in the
+                    header.
+                  </p>
+                ) : tooLarge ? (
+                  <p>The 3D explorer accepts up to 2 million points and 64 MiB. Load a smaller area to continue.</p>
+                ) : (
+                  <>
+                    <Button size="sm" onClick={() => onOpenExplorer()} aria-describedby={handoffHint} disabled={busy}>
+                      Open in 3D explorer
+                    </Button>
+                    <p id={handoffHint}>
+                      Choose <strong>From Import &amp; data</strong> in the explorer to reuse this file and check its
+                      vertical reference.
+                      {localPoint.thinned && ' This file contains a sample of the survey.'}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
             <label className="mt-3 block text-xs font-medium">
               Layer CRS
               <StyledSelect

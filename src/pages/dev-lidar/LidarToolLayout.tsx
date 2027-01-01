@@ -1,25 +1,6 @@
-import { useState, type CSSProperties, type ElementType, type ReactNode, type Ref } from 'react'
+import { useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowLeft,
-  Building2,
-  Cylinder,
-  GitCompareArrows,
-  Columns2,
-  FolderCog,
-  Grid3x3,
-  Layers3,
-  Library,
-  Leaf,
-  ListTree,
-  Mountain,
-  Spline,
-  TreeDeciduous,
-  TreePine,
-  Trees,
-  Upload,
-  Boxes,
-} from 'lucide-react'
+import { ArrowLeft, Layers3 } from 'lucide-react'
 import type { MapTableController } from '@/components/map/useMapTable'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { MOBILE_COLLAPSED_VISIBLE_HEIGHT } from '@pgmaps/geo-toolkit/workspace/sheet-math'
@@ -27,43 +8,19 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { MapSidebarShell } from '@/components/ui/map-panels'
 import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
-import { AppSelect } from '@/components/ui/select'
+import { LIDAR_TOOL_ICONS, LidarToolPicker } from './LidarToolPicker'
 import { useLidarFrame, type LidarFrame } from './lidarFrame'
 import { LIDAR_BASE, LIDAR_TOOLS, type LidarToolId } from './workspaceTools'
 
 export { LidarFrameProvider, type LidarFrame } from './lidarFrame'
 
-export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
-  coverage: Grid3x3,
-  data: Upload,
-  catalogue: Library,
-  inventory: ListTree,
-  forsite: Layers3,
-  volume: Cylinder,
-  compare: GitCompareArrows,
-  canopy: TreeDeciduous,
-  maps: Columns2,
-  tiles: FolderCog,
-  occlusion: Boxes,
-  terrain: Mountain,
-  trees: TreePine,
-  forestry: Trees,
-  species: Leaf,
-  buildings: Building2,
-  transects: Spline,
-}
+export { LIDAR_TOOL_ICONS } from './LidarToolPicker'
 
 /** Switches tool. The basemap is chosen in the map's Layers (`LidarLayersControl`), as on the app's other maps. */
 function LidarToolSwitcher({ frame }: { frame: LidarFrame }) {
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
-      <AppSelect
-        className="min-w-0 flex-1"
-        triggerAriaLabel="LiDAR tool"
-        value={frame.toolId}
-        onValueChange={(value) => frame.openTool(value as LidarToolId)}
-        options={LIDAR_TOOLS.map((tool) => ({ value: tool.id, label: tool.title }))}
-      />
+      <LidarToolPicker toolId={frame.toolId} openTool={frame.openTool} />
     </div>
   )
 }

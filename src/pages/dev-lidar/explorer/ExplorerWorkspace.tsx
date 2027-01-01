@@ -1,0 +1,941 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Camera, ChartNoAxesCombined, Download, Info, Share2, LoaderCircle, Trees } from 'lucide-react'
+import type { PointSceneHandle } from '@pgmaps/geo-toolkit/visualizations/react'
+import { Button } from '@/components/ui/button'
+import { TabBar } from '@/components/ui/tab-bar'
+import { ActionMenu } from '@/components/ui/action-menu'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { PanelDialog } from '@/components/ui/dialog-shell'
+import { StyledSelect } from '@/components/ui/form-field'
+import { FullscreenButton, useElementFullscreen } from '@/components/ui/fullscreen-panel'
+import { DatasetFrame, type DatasetMode } from './overview/frame/DatasetFrame'
+import { DatasetOverview } from './overview/DatasetOverview'
+import { QuickToolbar } from './overview/toolbar/QuickToolbar'
+import { isRevelstoke, REVELSTOKE, SOURCE, LICENSE } from './overview/related/surveys'
+import { ExtraView, ViewSwitcher, readPanel, supportsPanel, type ExplorerView } from './ExplorerViews'
+import type { LocalSurvey } from './surveyFile'
+import { useSurveyAttachment } from './useSurveyAttachment'
+import { downloadBlob } from '@/lib/download'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { NAZKO, type Cloud } from './cloud'
+import { SELECT } from './DisplayControls'
+import { SceneCanvas } from './SceneCanvas'
+import { sceneCsv } from './sceneExport'
+import { OrthophotoDialog } from './overlays/OrthophotoDialog'
+import { ViewFinder } from './ViewFinder'
+import { comparisonProduct, type ViewChoice } from './viewChoices'
+import { ScenePanel } from './ScenePanel'
+import { DEFAULT_PLOT, PLOTS, usePlot } from './usePlot'
+import { CANOPY, CANOPY_STYLE, num, plotId, tileStyle } from './viewState'
+import { useScene } from './useScene'
+
+import { plotSessions, type SavedPanel } from './panelSession'
+import { focusSource } from './local/focus/source'
+
+const SharePanel = lazy(() => import('./overview/share/SharePanel').then((m) => ({ default: m.SharePanel })))
+const DownloadPanel = lazy(() =>
+  import('./overview/download/DownloadPanel').then((m) => ({ default: m.DownloadPanel })),
+)
+const TileWorkbench = lazy(() => import('./TileWorkbench').then((m) => ({ default: m.TileWorkbench })))
+const FocusDialog = lazy(() => import('./local/focus/FocusDialog').then((m) => ({ default: m.FocusDialog })))
+const OpenLocalPlot = lazy(() => import('./local/OpenLocalPlot').then((m) => ({ default: m.OpenLocalPlot })))
+
+interface PlotChooser {
+  plots: readonly string[]
+  select: (id: string) => void
+  attach: () => void
+  detach?: () => void
+  plotRef?: (node: HTMLButtonElement | null) => void
+}
+function PlotSelect({ id, select, plots, attach, plotRef }: Omit<PlotChooser, 'detach'> & { id: string }) {
+  return (
+    <StyledSelect
+      triggerRef={plotRef}
+      aria-label="Forest plot"
+      className={SELECT + ' w-full max-w-[186px] font-semibold sm:min-w-[165px]'}
+      value={id}
+      onChange={(e) => (e.target.value === 'open' ? attach() : select(e.target.value))}
+    >
+      {plots.map((plot) => (
+        <option key={plot} value={plot}>
+          {isRevelstoke(plot)
+            ? 'Revelstoke · ' + (plot === '3792' ? 'Pre' : 'Post')
+            : plot === NAZKO
+              ? 'Nazko forest'
+              : plot === 'local'
+                ? 'Local point cloud'
+                : 'BC core ' + plot}
+        </option>
+      ))}
+      <option value="file">Open LAS or LAZ…</option>
+      <option value="potree">Open Potree 2…</option>
+      <option value="open">Open survey file…</option>
+    </StyledSelect>
+  )
+}
+
+function AboutPlot({ cloud, onClose }: { cloud: Cloud; onClose: () => void }) {
+  const notices = typeof document !== 'undefined' && document.getElementById('lidar-software-notices')?.textContent
+  return (
+    <PanelDialog
+      title={cloud.label}
+      subtitle="LiDAR explorer · Data and controls"
+      size="md"
+      onOpenEffect={() => undefined}
+      onClose={onClose}
+      bodyClassName="space-y-4 text-sm leading-relaxed"
+    >
+      {cloud.local ? (
+        <>
+          <p>
+            <strong>{num(cloud.ids.length)} displayed returns</strong> of {num(cloud.sourceCount)} in this local file.{' '}
+            {cloud.local.potree
+              ? cloud.local.potreeDepth
+                ? 'Potree 2 · Levels 0–' + cloud.local.potreeDepth
+                : 'Potree 2 · Root sample'
+              : num(cloud.local.withheld) + ' were marked withheld. LAS format ' + cloud.local.format}{' '}
+            · {cloud.crs ? 'EPSG:' + cloud.crs : 'Local metric frame'}.
+          </p>
+          <p>
+            {cloud.local.normalized
+              ? 'You identified Z as normalized height in metres.'
+              : 'Source elevation is retained. The vertical coordinate for bins and sections starts at the lowest non-withheld Z of ' +
+                num(cloud.local.originZ, 4) +
+                ' m. This includes ground slope.'}
+          </p>
+          <p>
+            {cloud.local.segments
+              ? 'Segment IDs come from the selected file attribute.'
+              : 'No tree model is assigned to this file.'}{' '}
+            {cloud.local.rgbBits ? 'The recorded colour range was interpreted as ' + cloud.local.rgbBits + ' bit.' : ''}{' '}
+            {cloud.local.potree
+              ? cloud.local.potreeDepth
+                ? 'Complete octree levels through ' +
+                  cloud.local.potreeDepth +
+                  ' are shown, excluding withheld returns.'
+                : 'Only the root level is shown.'
+              : 'A repeatable sample is used above 250,000 eligible returns.'}
+          </p>
+          <p className="break-all text-xs text-muted-foreground">
+            {cloud.local.potree ? 'Loaded data and coordinate interpretation fingerprint' : 'Source SHA-256'} ·{' '}
+            {cloud.source}
+          </p>
+        </>
+      ) : isRevelstoke(cloud.id) ? (
+        <>
+          <p>
+            <strong>
+              {REVELSTOKE[cloud.id].stage} · {REVELSTOKE[cloud.id].date}
+            </strong>{' '}
+            · Revelstoke Community Forest, BC. Showing {num(cloud.ids.length)} returns from the public viewer’s coarsest
+            level of {num(cloud.sourceCount)}. XY uses NAD83 / UTM zone 11N. Z is normalized height in metres.
+          </p>
+          <p>
+            These flights use different sampling fractions and intensity scales. The matching frames are for visual
+            comparison. The samples alone cannot establish tree loss or the effect of thinning. Tree IDs are specific to
+            each model and survey.
+          </p>
+          <p>
+            The acquisition dates use UTC point times. The catalogue lists 8 May for the later flight, while the points
+            place it on 10 May 2025.
+          </p>
+          <p>
+            <a className="underline" href={SOURCE} target="_blank" rel="noreferrer">
+              Liam Irwin · Original survey
+            </a>{' '}
+            ·{' '}
+            <a className="underline" href={LICENSE} target="_blank" rel="noreferrer">
+              CC BY 4.0
+            </a>{' '}
+            ·{' '}
+            <a className="underline" href={REVELSTOKE[cloud.id].url} target="_blank" rel="noreferrer">
+              3Dtrees dataset {cloud.id}
+            </a>
+            . Preview converted to local XY and 8-bit RGB, retaining numeric model predictions.
+          </p>
+        </>
+      ) : cloud.tiles ? (
+        <>
+          <p>
+            {cloud.detailTile ? (
+              <>
+                <strong>
+                  Tile {cloud.detailTile} · {num(cloud.ids.length)} sampled returns.
+                </strong>{' '}
+                The detailed view retains four complete resolution levels in a single 20 × 20 m square. The whole-plot
+                overview uses{' '}
+              </>
+            ) : null}
+            <strong>199,717 unique returns</strong> from the two coarsest complete levels of a 20,327,256-point UAV scan
+            of a beetle-disturbed forest near Nazko, British Columbia. The sample spans the full 100 × 100 m plot.
+            Coarse levels favour spatial coverage and change point densities.
+          </p>
+          <p>
+            The source Z is already normalized. Distance uses this height and BC Albers XY in metres. Ground slope is
+            removed and small negative heights are retained. The source reports horizontal accuracy under 10 m.
+          </p>
+          <p>
+            The 27 tile metrics come from the full processing run. Forestry volume here means occupied voxel space. The
+            points and model groups represent a display sample. Numeric species IDs are experimental predictions with no
+            verified local interpretation.
+          </p>
+          <p>
+            Source — Liam A.K. Irwin,{' '}
+            <a href="https://doi.org/10.5281/zenodo.16413742" className="underline" rel="noreferrer" target="_blank">
+              Nazko beetle-disturbed natural forest, 5 October 2024
+            </a>{' '}
+            ·{' '}
+            <a
+              className="underline"
+              rel="noreferrer"
+              target="_blank"
+              href="https://creativecommons.org/licenses/by/4.0/"
+            >
+              CC BY 4.0
+            </a>
+            .{' '}
+            <a href="https://3dtrees.earth/map?dataset=3794" target="_blank" rel="noreferrer" className="underline">
+              3Dtrees dataset 3794
+            </a>{' '}
+            supplied processed attributes and tile metrics. This local preview uses local XY, 8-bit RGB and a reduced
+            point set.
+          </p>
+        </>
+      ) : (
+        <>
+          <p>
+            <strong>{num(cloud.ids.length)} original returns</strong> from a 50 × 50 m analysis core in the PGMaps BC
+            093G086 inventory. Local XY uses NAD83(CSRS) / UTM 10N. Height is normalized to terrain. Source elevation
+            remains in CGVD2013 metres. Small negative residuals are retained.
+          </p>
+          <p>
+            Each model has its own candidate labels. The same number across two models or plots can identify different
+            groups. A return can have a class but no segment. Crown membership and predicted class require verification.
+          </p>
+          <p className="break-all text-xs text-muted-foreground">Source SHA-256 · {cloud.source}</p>
+        </>
+      )}
+      <p>
+        <strong>Surface and voxels</strong> use matching returns before the draw limit. Voxel heights use half-open
+        bands from 0 m and exclude negative heights. Surface cells use all filtered heights. Empty cells stay blank. Use
+        the Tiles view, where available, for independently computed plot metrics.
+      </p>
+      <p>
+        <strong>Camera</strong> · Canopy uses a 60° perspective at 1×. The six axis views, voxels and surface grids use
+        orthographic projection. The ruler always measures the difference between 3D return coordinates.
+      </p>
+      <p>
+        <strong>Navigation</strong> · Drag to orbit, Shift + drag to pan and scroll to zoom. On a phone, pinch or pan
+        with two fingers. Focus the scene and use arrow keys, Shift + arrows, + or −, Home or 1–6. N faces north. T
+        toggles a section. D measures two returns. Click to inspect a return or press Enter to inspect the centre.
+        Escape clears the pick.
+      </p>
+      {notices && (
+        <details className="border-t pt-3">
+          <summary className="cursor-pointer font-medium">Software licenses</summary>
+          <pre
+            className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-xs"
+            tabIndex={0}
+            aria-label="Software licenses"
+          >
+            {notices}
+          </pre>
+        </details>
+      )}
+    </PanelDialog>
+  )
+}
+
+interface ExploreProps extends PlotChooser {
+  standalone: boolean
+  cloud: Cloud
+  initialHash: string
+  survey?: LocalSurvey
+  navigate: (hash: string) => void
+  attachDetail: (ready: () => void) => void
+}
+function Explore({
+  cloud,
+  initialHash,
+  select,
+  plots,
+  survey,
+  navigate,
+  attach,
+  attachDetail,
+  detach,
+  plotRef,
+  standalone,
+}: ExploreProps) {
+  const [extra, setExtra] = useState(() => {
+    const candidate = readPanel(initialHash)
+    return candidate && supportsPanel(candidate, cloud, plots) ? candidate : null
+  })
+  const mobile = useIsMobile()
+  const shortLandscape = useMediaQuery('(min-width: 540px) and (max-height: 500px)')
+  // A side-by-side viewer needs 268 px of controls, a 12 px divider, 320 px of scene and 8 px of padding.
+  const hasSplitWidth = useMediaQuery('(min-width: 608px)')
+  const narrowLandscape = shortLandscape && !hasSplitWidth
+  const [phonePanel, setPhonePanel] = useState<DatasetMode>(null)
+  const [desktopPanel, setDesktopPanel] = useState<DatasetMode>('details')
+  const panel = mobile ? phonePanel : desktopPanel
+  const changePanel = mobile ? setPhonePanel : setDesktopPanel
+  const onStyles = () => changePanel('style')
+  const [downloads, setDownloads] = useState(false)
+  const [sessions] = useState(() => plotSessions(initialHash))
+  const [sharing, setSharing] = useState<{ panel?: SavedPanel; code?: string } | null>(null)
+  const [refining, setRefining] = useState<number | null>(null)
+  const focus = useMemo(() => focusSource(cloud, survey), [cloud, survey])
+  const [finding, setFinding] = useState<string | null>(() => {
+    const params = new URLSearchParams(initialHash.slice(1, 2001))
+    return params.get('find') === '1' ? (params.get('q') ?? '').slice(0, 120) : null
+  })
+  const [comparison, setComparison] = useState(() => ({ product: comparisonProduct(initialHash), request: 0 }))
+  const c = useScene(cloud, initialHash, () => {
+    if (mobile) setPhonePanel(null)
+  })
+  const separate = extra === 'acquisition' || extra === 'structure'
+  const canExport = extra === null || extra === 'section'
+  const savedPanel = extra === 'counts' || extra === 'rasters' || extra === 'dates' ? extra : null
+  const startShare = () => {
+    if (!savedPanel) return setSharing({})
+    // Snapshot after the focused panel commits its most recent controls.
+    const fallback = savedPanel === 'dates' ? '&product=' + comparison.product : ''
+    setSharing({ panel: savedPanel, code: sessions[savedPanel].code ?? fallback })
+  }
+  const open = (view: ExplorerView) => {
+    setNotice('')
+    if (mobile) setPhonePanel(null)
+    setDownloads(false)
+    const primary = view === 'points' || view === 'surface' || view === 'voxels' || view === 'tiles'
+    if (cloud.detailTile && (view === 'tiles' || (!primary && view !== 'section' && view !== 'boundaries'))) {
+      const retained = new URLSearchParams(c.share().slice(1))
+      for (const key of [
+        'detail',
+        'return',
+        'fit',
+        'clip',
+        'axis',
+        'width',
+        'center',
+        'segment',
+        'mask',
+        'h',
+        'hidden',
+        'assigned',
+        'scale',
+        'zoom',
+        'dx',
+        'dy',
+      ])
+        retained.delete(key)
+      retained.set('tile', String(cloud.detailTile))
+      if (primary) retained.set('view', 'tiles')
+      else retained.set('panel', view)
+      navigate('#' + retained.toString())
+      return
+    }
+    if (primary) {
+      setExtra(null)
+      c.updateMode(view)
+      return
+    }
+    if (!supportsPanel(view, cloud, plots)) return
+    c.updateMode('points')
+    c.setRuler(null)
+    if (view === 'section' && !c.s.filters.section) c.changeSection('y')
+    setExtra(view)
+  }
+  const choose = (entry: ViewChoice) => {
+    setFinding(null)
+    const product = entry.product
+    if (product) setComparison((prev) => ({ product, request: prev.request + 1 }))
+    if (cloud.detailTile && entry.metric) {
+      navigate(
+        '#plot=nazko&view=tiles&tile=' + cloud.detailTile + '&metric=' + entry.metric + '&compare=' + c.s.compare,
+      )
+      return
+    }
+    open(entry.view)
+    if (entry.preset === 'canopy') {
+      c.goToAttribute('height')
+      c.patch({ ...CANOPY_STYLE, hidePoints: false, light: false, snow: false, reverse: false, size: 0, scale: null })
+      c.setCamera(CANOPY)
+      return
+    }
+    if (entry.photo) {
+      c.setPhotoOpen(true)
+      return
+    }
+    if (entry.attribute) c.goToAttribute(entry.attribute, entry.model)
+    if (entry.field) c.patch({ surface: entry.field, minimum: 1, scale: null, flat: false })
+    if (entry.metric) c.patch({ metric: entry.metric, tileRange: null })
+    if (entry.sheet) {
+      if (c.camera.elevation <= 0) c.setCamera({ ...c.camera, elevation: 28 })
+      c.patch({ sheet: entry.sheet, hidePoints: false })
+    }
+    if (entry.view === 'points' && !entry.attribute && !entry.sheet) c.patch({ hidePoints: false })
+  }
+  const [info, setInfo] = useState(false)
+  const [notice, setNotice] = useState('')
+  const scene = useRef<PointSceneHandle>(null)
+  const { ref, fullscreen, toggle } = useElementFullscreen<HTMLElement>()
+  const { s } = c
+  const isTiles = !extra && s.mode === 'tiles'
+  const needsSurvey = cloud.id === NAZKO && !cloud.detailTile && !focus
+  const openTile = (tile: number) =>
+    navigate(
+      '#' +
+        new URLSearchParams({
+          plot: 'nazko',
+          detail: String(tile),
+          tile: String(tile),
+          fit: '1',
+          model: tileStyle(s).model,
+          color: tileStyle(s).attribute,
+          metric: s.metric,
+          compare: s.compare,
+          ...(s.tileRange ? { tileRange: s.tileRange.join(',') } : {}),
+        }).toString(),
+    )
+  const canCapture = !extra && !isTiles && (narrowLandscape ? !panel : !mobile || panel !== 'details')
+  const download = async (type: 'image' | 'csv') => {
+    setNotice('')
+    try {
+      if (type === 'image') {
+        if (!scene.current) throw Error('No 3D scene is available')
+        downloadBlob(await scene.current.capture(), cloud.id + '-' + s.mode + '.png')
+      } else downloadBlob(sceneCsv(c), cloud.id + '-' + s.mode + '.csv')
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Download failed')
+    }
+  }
+  const link = () => {
+    const url = new URL(window.location.href)
+    url.hash = c.share() + (extra ? '&panel=' + extra : '')
+    return url.href
+  }
+  return (
+    <main
+      ref={ref}
+      data-fullscreen={fullscreen || undefined}
+      aria-label="LiDAR scene explorer"
+      className={
+        'lidar-explorer flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background text-foreground accent-teal-600 ' +
+        (fullscreen ? 'fixed inset-0 z-[100] h-dvh' : 'relative')
+      }
+    >
+      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-2 py-1.5 sm:px-3">
+        <div className="lidar-plot flex min-w-0 flex-1 items-center gap-2 lg:flex-none">
+          <Trees className="hidden size-5 shrink-0 text-teal-700 dark:text-teal-300 sm:block" />
+          <h1 className="sr-only">LiDAR explorer</h1>
+          <PlotSelect id={cloud.id} select={select} plots={plots} attach={attach} plotRef={plotRef} />
+          {!separate && (
+            <span className="hidden whitespace-nowrap border-l pl-3 text-[11px] leading-4 text-muted-foreground xl:block">
+              <strong className="block text-xs font-medium text-foreground">{num(cloud.ids.length)} returns</strong>
+              {cloud.local
+                ? 'Local file · ' + num(cloud.sourceCount) + ' source'
+                : cloud.detailTile
+                  ? 'Tile ' + cloud.detailTile + ' · Detail sample'
+                  : cloud.tiles || isRevelstoke(cloud.id)
+                    ? 'Sample of ' + num(cloud.sourceCount)
+                    : 'Full core · 0.25 ha'}
+            </span>
+          )}
+        </div>
+        <ViewSwitcher
+          c={c}
+          panel={extra}
+          plots={plots}
+          open={open}
+          attach={attach}
+          detach={detach}
+          onFind={() => setFinding('')}
+          openFile={() => select('file')}
+          openPotree={() => select('potree')}
+          closeFile={() => select('clear-file')}
+        />
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 lg:ml-0">
+          {!separate && (
+            <Button
+              size="icon-field"
+              variant="ghost"
+              title="Data and controls"
+              aria-label="Data and controls"
+              onClick={() => setInfo(true)}
+            >
+              <Info />
+            </Button>
+          )}
+          {(canExport || savedPanel) && (
+            <Button variant="ghost" size="icon-field" aria-label="Share view" title="Share view" onClick={startShare}>
+              <Share2 />
+            </Button>
+          )}
+          {canExport && !isTiles && (
+            <ActionMenu
+              label="Export scene"
+              trigger={<Download className="size-4" />}
+              triggerClassName="flex size-8 items-center justify-center rounded-md hover:bg-muted"
+              items={[
+                canCapture && {
+                  id: 'png',
+                  label: 'Scene image · PNG',
+                  icon: <Camera className="size-4" />,
+                  onSelect: () => void download('image'),
+                },
+                {
+                  id: 'csv',
+                  label: s.mode === 'points' ? 'Filtered returns · CSV' : 'Displayed cells · CSV',
+                  icon: <Download className="size-4" />,
+                  onSelect: () => void download('csv'),
+                },
+              ]}
+            />
+          )}
+          <FullscreenButton title="LiDAR explorer" compact fullscreen={fullscreen} onClick={toggle} />
+        </div>
+      </header>
+      {notice && (
+        <div role="status" className="flex items-center gap-2 border-b bg-teal-50 px-3 py-1 text-xs text-teal-900">
+          <span className="min-w-0 flex-1 truncate select-all">{notice}</span>
+          <button className="px-2 py-1 font-semibold" onClick={() => setNotice('')}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {cloud.detailTile && (
+        <div className="flex items-center justify-between gap-2 border-b bg-teal-50 px-3 py-1.5 text-xs text-teal-900">
+          <span>
+            Tile {cloud.detailTile} · {num(cloud.ids.length)} returns · 20 × 20 m sample
+          </span>
+          <button className="shrink-0 font-semibold underline underline-offset-2" onClick={() => open('tiles')}>
+            All tiles
+          </button>
+        </div>
+      )}
+      {cloud.voxels && (extra === 'counts' || (!extra && s.mode === 'voxels')) && (
+        <div className="flex shrink-0 items-center justify-center gap-4 border-b bg-card px-2 py-1">
+          <TabBar<'voxels' | 'counts'>
+            label="Voxel data"
+            options={[
+              { value: 'voxels', label: 'Loaded returns' },
+              { value: 'counts', label: 'Source · 0.5 m' },
+            ]}
+            value={extra === 'counts' ? 'counts' : 'voxels'}
+            activeClassName="bg-teal-700 text-white dark:bg-teal-700 dark:text-white"
+            onChange={open}
+          />
+          <span className="hidden text-xs text-muted-foreground sm:inline">
+            {extra === 'counts'
+              ? num(cloud.voxels.ids.length) + ' occupied cubes · full survey'
+              : num(c.selection.rows.length) + ' matching returns · display sample'}
+          </span>
+        </div>
+      )}
+      {c.boundary && canExport && !isTiles && (
+        <div className="flex items-center justify-between gap-2 border-b bg-teal-50 px-3 py-1.5 text-xs text-teal-900">
+          <span>Local boundary applied · {num(c.selection.rows.length)} matching returns</span>
+          <button className="shrink-0 font-semibold underline underline-offset-2" onClick={() => open('boundaries')}>
+            Edit boundary
+          </button>
+        </div>
+      )}
+      {extra ? (
+        <ExtraView
+          sessions={sessions}
+          request={comparison.request}
+          c={c}
+          panel={extra}
+          open={open}
+          plots={plots}
+          select={select}
+          survey={survey}
+          product={comparison.product}
+        />
+      ) : isTiles ? (
+        <Suspense
+          fallback={
+            <p role="status" className="m-auto text-sm">
+              Loading tile controls…
+            </p>
+          }
+        >
+          <TileWorkbench
+            c={c}
+            detail={cloud.id === NAZKO && survey?.tiles ? openTile : undefined}
+            attach={() => attachDetail(() => openTile(s.tile))}
+          />
+        </Suspense>
+      ) : (
+        <DatasetFrame
+          mobile={mobile && !shortLandscape}
+          narrowLandscape={narrowLandscape}
+          mode={panel}
+          onMode={changePanel}
+          details={
+            <DatasetOverview
+              c={c}
+              select={select}
+              plots={plots}
+              open={open}
+              onStyles={onStyles}
+              onDownload={() => setDownloads(true)}
+            />
+          }
+          stylePanel={<ScenePanel key={s.mode} c={c} onSection={() => open('section')} />}
+          toolbar={<QuickToolbar c={c} open={open} onStyles={onStyles} />}
+        >
+          <SceneCanvas
+            c={c}
+            scene={scene}
+            needsSurvey={needsSurvey}
+            onRefine={focus ? setRefining : needsSurvey ? (index) => attachDetail(() => setRefining(index)) : undefined}
+            panel={panel === 'style'}
+            onPanel={() => changePanel(panel === 'style' ? null : 'style')}
+          />
+        </DatasetFrame>
+      )}
+      {!separate && extra !== 'catalog' && (
+        <footer className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/40 px-3 py-1 text-[10px] text-muted-foreground">
+          <span className="min-w-0 truncate">
+            {cloud.local ? (
+              <>
+                {cloud.label} · Local file · {num(cloud.ids.length)} of {num(cloud.sourceCount)} returns
+              </>
+            ) : isRevelstoke(cloud.id) ? (
+              <>
+                <a className="underline underline-offset-2" href={SOURCE} rel="noreferrer" target="_blank">
+                  Liam Irwin · CC BY 4.0
+                </a>{' '}
+                · 3Dtrees {extra === 'dates' ? '3792 / 3793' : cloud.id} ·{' '}
+                {isTiles
+                  ? 'Full-run tiles'
+                  : extra === 'dates'
+                    ? 'Survey comparison'
+                    : extra === 'rasters'
+                      ? 'Raster layers'
+                      : extra === 'counts'
+                        ? 'Full-run voxels'
+                        : 'Root sample'}
+              </>
+            ) : cloud.tiles ? (
+              <>
+                <a
+                  className="underline underline-offset-2"
+                  href="https://doi.org/10.5281/zenodo.16413742"
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Liam A.K. Irwin · CC BY 4.0
+                </a>{' '}
+                · 3Dtrees 3794 ·{' '}
+                {isTiles
+                  ? 'Full-run tiles'
+                  : extra === 'counts'
+                    ? 'Full-run voxels'
+                    : extra === 'rasters'
+                      ? 'Raster layers'
+                      : 'Display sample'}
+              </>
+            ) : (
+              'LiDAR BC 093G086 · Original inventory core'
+            )}
+          </span>
+          <span className="hidden shrink-0 sm:inline">
+            {cloud.crs ? 'EPSG:' + cloud.crs : 'Local XY'} ·{' '}
+            {cloud.local && !cloud.local.normalized
+              ? 'Z above minimum · ' + num(cloud.local.originZ, 3) + ' m'
+              : isTiles
+                ? '20 m cells'
+                : extra === 'counts'
+                  ? '0.5 m cubes above terrain'
+                  : extra === 'rasters'
+                    ? cloud.rasters?.dsm || cloud.rasters?.chm
+                      ? '0.5 m and 1 m grids'
+                      : '1 m grids · Separate vertical references'
+                    : 'Normalized height'}
+          </span>
+        </footer>
+      )}
+      {refining !== null && focus && (
+        <Suspense
+          fallback={
+            <div role="status" className="p-2 text-xs">
+              Loading detail controls…
+            </div>
+          }
+        >
+          <FocusDialog index={refining} source={focus} parent={c} close={() => setRefining(null)} />
+        </Suspense>
+      )}
+      {c.photoOpen && <OrthophotoDialog c={c} />}
+      {finding !== null && (
+        <ViewFinder initial={finding} cloud={cloud} plots={plots} choose={choose} onClose={() => setFinding(null)} />
+      )}
+      {sharing && (
+        <Suspense
+          fallback={
+            <div role="status" className="p-2 text-xs">
+              Preparing view code…
+            </div>
+          }
+        >
+          <SharePanel
+            saved={sharing.panel ? { name: sharing.panel, code: sharing.code ?? '' } : undefined}
+            c={c}
+            link={link}
+            onClose={() => setSharing(null)}
+            onNavigate={navigate}
+            canEmbed={!standalone && PLOTS.includes(cloud.id)}
+          />
+        </Suspense>
+      )}
+      {downloads && (
+        <Suspense
+          fallback={
+            <div role="status" className="p-2 text-xs">
+              Opening downloads…
+            </div>
+          }
+        >
+          <DownloadPanel
+            c={c}
+            open={open}
+            download={(type) => void download(type)}
+            onClose={() => setDownloads(false)}
+            canCapture={canCapture}
+          />
+        </Suspense>
+      )}
+      {info && <AboutPlot cloud={cloud} onClose={() => setInfo(false)} />}
+    </main>
+  )
+}
+
+export function ExplorerWorkspace({
+  example,
+  standalone = false,
+}: { example?: LocalSurvey; standalone?: boolean } = {}) {
+  const [revision, setRevision] = useState(0)
+  const [fileCloud, setFileCloud] = useState<Cloud>()
+  const [openFile, setOpenFile] = useState<{ format: 'las' | 'potree'; deferPlot?: boolean } | null>(() => {
+    const value = new URLSearchParams(window.location.hash.slice(1, 2001)).get('file')
+    return value === '1' || value === 'potree' ? { format: value === '1' ? 'las' : 'potree', deferPlot: true } : null
+  })
+  const { attached, survey, input, checking, message, setMessage, attach, attachDetail, load, cancel, close } =
+    useSurveyAttachment(example)
+  const plots = [
+    ...(fileCloud ? ['local'] : []),
+    ...(survey?.pair ? ['3792', '3793'] : []),
+    ...(survey ? [NAZKO] : []),
+    ...PLOTS,
+  ]
+  const fallback = survey?.pair ? '3792' : survey ? NAZKO : DEFAULT_PLOT
+  const [hash, setHash] = useState(() => window.location.hash)
+  // A direct file link has no trigger. Opening a new cloud replaces the old
+  // trigger too. Wait for the new plot or recovery action and respect any
+  // focus the user has already moved elsewhere while the worker was reading.
+  const needsFileFocus = useRef(false)
+  const focusAfterFile = useCallback((node: HTMLElement | null) => {
+    if (!node || !needsFileFocus.current) return
+    needsFileFocus.current = false
+    requestAnimationFrame(() => {
+      if (node.isConnected && document.activeElement === document.body) node.focus({ preventScroll: true })
+    })
+  }, [])
+  const closeFilePicker = () => {
+    if (openFile?.deferPlot) {
+      needsFileFocus.current = true
+      // Consume the one-time picker action while keeping any shared plot and view.
+      const url = new URL(window.location.href)
+      const params = new URLSearchParams(url.hash.slice(1, 2001))
+      params.delete('file')
+      url.hash = params.toString()
+      if (url.protocol.startsWith('http')) window.history.replaceState(window.history.state, '', url)
+      setHash(url.hash)
+    }
+    setOpenFile(null)
+  }
+  useEffect(() => {
+    const onHash = () => {
+      cancel()
+      setHash(window.location.hash)
+      setMessage('')
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [cancel, setMessage])
+  const navigate = (value: string) => {
+    // A local view change must not leave an old selection in the address bar.
+    if (window.location.hash && window.location.protocol.startsWith('http')) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+    setHash(value)
+    setRevision((v) => v + 1)
+    setMessage('')
+  }
+  const id = plotId(hash) ?? fallback
+  const select = (next: string) => {
+    if (next === 'file') return setOpenFile({ format: 'las' })
+    if (next === 'potree') return setOpenFile({ format: 'potree' })
+    if (next === 'clear-file') {
+      setFileCloud(undefined)
+      navigate('#plot=' + fallback)
+      return
+    }
+    navigate('#plot=' + encodeURIComponent(next))
+  }
+  const tile = Number(new URLSearchParams(hash.slice(1, 2001)).get('detail'))
+  const detail = id === NAZKO && Number.isInteger(tile) && tile > 0 && tile <= 25 ? tile : undefined
+  const missing = !plots.includes(id) || (!!detail && !survey?.tiles)
+  const requiresSurvey = id === NAZKO || isRevelstoke(id)
+  const { cloud: plot, error, retry } = usePlot(missing || openFile?.deferPlot ? '' : id, survey, detail)
+  const cloud = id === 'local' ? fileCloud : plot
+  const detach = attached
+    ? () => {
+        close()
+        select(DEFAULT_PLOT)
+      }
+    : undefined
+  const loadFile = (file: File) =>
+    load(file, (next) => {
+      if (!missing || (id !== NAZKO && (!isRevelstoke(id) || !next.pair))) select(next.pair ? '3792' : NAZKO)
+    })
+  return (
+    <>
+      <input
+        type="file"
+        accept=".pgmaps"
+        ref={input}
+        hidden
+        aria-label="Local PGMaps survey"
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0]
+          e.currentTarget.value = ''
+          if (file) void loadFile(file)
+        }}
+      />
+      {openFile && (
+        <Suspense
+          fallback={
+            <div role="status" className="p-1 text-center text-xs">
+              Loading file controls…
+            </div>
+          }
+        >
+          <OpenLocalPlot
+            initialFormat={openFile.format}
+            onClose={closeFilePicker}
+            onOpen={(value) => {
+              needsFileFocus.current = true
+              setFileCloud(value)
+              setOpenFile(null)
+              select('local')
+            }}
+          />
+        </Suspense>
+      )}
+      {message && (
+        <div
+          role="alert"
+          className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2 text-xs text-destructive"
+        >
+          {message}
+          <button onClick={() => setMessage('')}>Dismiss</button>
+        </div>
+      )}
+      {checking && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) cancel()
+          }}
+        >
+          <DialogContent elevated showClose={false} className="max-w-sm">
+            <DialogTitle>Checking the local survey…</DialogTitle>
+            <DialogDescription role="status" className="flex items-center gap-2">
+              <LoaderCircle aria-hidden className="size-4 animate-spin text-teal-700" />
+              {checking}
+            </DialogDescription>
+            <Button variant="outline" size="sm" className="justify-self-end" onClick={cancel}>
+              Cancel
+            </Button>
+          </DialogContent>
+        </Dialog>
+      )}
+      {openFile?.deferPlot ? null : missing ? (
+        <div role="alert" className="m-auto max-w-md space-y-4 p-6 text-sm">
+          <p>
+            {requiresSurvey
+              ? 'This view needs the local survey file (.pgmaps). Its data stays in this browser.'
+              : 'This plot is unavailable in this build.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {requiresSurvey && (
+              <Button ref={focusAfterFile} onClick={attach}>
+                Open survey file…
+              </Button>
+            )}
+            <Button
+              ref={requiresSurvey ? undefined : focusAfterFile}
+              variant="outline"
+              onClick={() => select(fallback)}
+            >
+              Open an available plot
+            </Button>
+          </div>
+        </div>
+      ) : !cloud ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-5 text-sm" role="status">
+          {error ? (
+            <ChartNoAxesCombined className="size-7" />
+          ) : (
+            <LoaderCircle className="size-7 animate-spin text-teal-700" />
+          )}
+          <p>
+            {error ||
+              'Reading ' +
+                (detail
+                  ? 'Nazko tile ' + detail
+                  : id === NAZKO
+                    ? 'the Nazko sample'
+                    : isRevelstoke(id)
+                      ? 'Revelstoke ' + id
+                      : 'core ' + id) +
+                '…'}
+          </p>
+          {error && (
+            <>
+              <Button ref={focusAfterFile} onClick={retry}>
+                Retry
+              </Button>
+              {detail && (
+                <Button variant="outline" onClick={() => select(NAZKO)}>
+                  Return to plot
+                </Button>
+              )}
+              <PlotSelect id={id} select={select} plots={plots} attach={attach} />
+            </>
+          )}
+        </div>
+      ) : (
+        <Explore
+          key={id + hash + cloud.source + revision}
+          standalone={standalone}
+          cloud={cloud}
+          initialHash={hash}
+          select={select}
+          plots={plots}
+          navigate={navigate}
+          attachDetail={attachDetail}
+          survey={survey}
+          attach={attach}
+          detach={detach}
+          plotRef={focusAfterFile}
+        />
+      )}
+    </>
+  )
+}

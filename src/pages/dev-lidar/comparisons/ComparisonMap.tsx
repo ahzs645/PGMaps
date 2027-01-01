@@ -4,7 +4,9 @@ import { type GeoJSONSource, type ImageSource } from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
 import { LABEL_ANCHOR, type Basemap } from '../basemaps'
 import { treePointLayer } from '../treePointLayer'
-import type { TreeCrop } from '../treeIsolation'
+import { pointKey } from '../treeInspection'
+import type { IsolatedPoint, TreeCrop } from '../treeIsolation'
+import { fitComparisonPoints, pickComparisonPoint, projectComparisonPoint } from './pointView'
 import { EMPTY_FEATURES } from './data'
 import { LidarMap, type LidarPane } from '../LidarMap'
 import { Notification } from '@/components/ui/notification'
@@ -63,6 +65,8 @@ interface Props {
   view: 'top' | '3d'
   basemap: Basemap
   crop?: TreeCrop | null
+  picked?: IsolatedPoint | null
+  onPointPick?: (point: IsolatedPoint) => void
   assignments?: Record<string, string>
   features?: FeatureCollection
   references?: FeatureCollection
@@ -81,6 +85,8 @@ interface Props {
 export function ComparisonMap(props: Props) {
   const map = useRef<maplibregl.Map | null>(null),
     latest = useRef(props),
+    pointProjection = useRef<Float64Array | null>(null),
+    pointRing = useRef<HTMLSpanElement>(null),
     autoFrame = useRef<ComparisonCamera | null>(null),
     fitted = useRef(false),
     applying = useRef(false)
@@ -88,6 +94,7 @@ export function ComparisonMap(props: Props) {
     [error, setError] = useState(''),
     // Counts style loads: a theme or basemap change drops the layers, and the effects add their state again.
     [styleRevision, setStyleRevision] = useState(0)
+  const pickable = !!props.onPointPick
   useLayoutEffect(() => {
     latest.current = props
   }, [props])
@@ -203,7 +210,20 @@ export function ComparisonMap(props: Props) {
       })
       setReady(true)
     })
-    instance.on('click', (event) => latest.current.onMapClick?.([event.lngLat.lng, event.lngLat.lat], instance))
+    instance.on('click', (event) => {
+      const { crop, drawing, onPointPick, onMapClick, pointSize } = latest.current
+      if (onPointPick && crop && !drawing && pointProjection.current) {
+        const point = pickComparisonPoint(
+          crop,
+          pointProjection.current,
+          instance.getCanvas(),
+          event.point,
+          pointSize ?? 2,
+        )
+        if (point) onPointPick(point)
+      }
+      onMapClick?.([event.lngLat.lng, event.lngLat.lat], instance)
+    })
     instance.on('moveend', () => {
       if (applying.current || !fitted.current) return
       const p = latest.current
@@ -218,8 +238,8 @@ export function ComparisonMap(props: Props) {
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
-    m.getCanvas().style.cursor = props.drawing ? 'crosshair' : ''
-  }, [ready, props.drawing])
+    m.getCanvas().style.cursor = props.drawing || pickable ? 'crosshair' : ''
+  }, [ready, props.drawing, pickable])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -230,16 +250,43 @@ export function ComparisonMap(props: Props) {
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
+    pointProjection.current = null
     if (m.getLayer('analysis-tree-points')) m.removeLayer('analysis-tree-points')
-    if (props.crop)
-      m.addLayer(
-        treePointLayer(props.crop, {
-          colour: props.pointColour ?? (props.assignments ? 'segment' : 'height'),
-          assignments: props.assignments,
-          pointSize: props.pointSize ?? 2,
-        }),
-      )
-  }, [ready, styleRevision, props.crop, props.assignments, props.pointSize, props.pointColour])
+    if (!props.crop) return
+    const layer = treePointLayer(props.crop, {
+      colour: props.pointColour ?? (props.assignments ? 'segment' : 'height'),
+      assignments: props.assignments,
+      pointSize: props.pointSize ?? 2,
+      picked: props.picked ? pointKey(props.picked) : null,
+    })
+    if (pickable) {
+      const render = layer.render
+      const projection = new Float64Array(16)
+      const marker =
+        props.picked &&
+        maplibregl.MercatorCoordinate.fromLngLat(
+          [props.picked.lon, props.picked.lat],
+          props.picked.z - props.crop.ground_m,
+        )
+      layer.render = (gl, args) => {
+        render(gl, args)
+        const matrix = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
+        if (!matrix) return
+        projection.set(matrix)
+        pointProjection.current = projection
+        // Keep an outline over the selected return even when nearer branches obscure it.
+        if (marker && pointRing.current) {
+          const point = projectComparisonPoint(projection, marker.x, marker.y, marker.z)
+          pointRing.current.hidden = !point
+          if (point) {
+            pointRing.current.style.left = `${point.x * 100}%`
+            pointRing.current.style.top = `${point.y * 100}%`
+          }
+        }
+      }
+    }
+    m.addLayer(layer)
+  }, [ready, styleRevision, props.crop, props.assignments, props.pointSize, props.pointColour, props.picked, pickable])
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
@@ -269,7 +316,7 @@ export function ComparisonMap(props: Props) {
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
-    const { centre, zoom } = latest.current
+    const { centre, zoom, crop, onPointPick } = latest.current
     const fit = () => {
       const pitch = latest.current.view === '3d' ? 50 : 0
       applying.current = true
@@ -283,6 +330,8 @@ export function ComparisonMap(props: Props) {
             bearing: 0,
             duration: 0,
           })
+        } else if (pitch && onPointPick && crop?.points.length) {
+          m.jumpTo(fitComparisonPoints(crop, m.getCanvas(), m.getVerticalFieldOfView()))
         } else m.jumpTo({ center: centre, zoom: zoom ?? 19, pitch, bearing: 0 })
       } finally {
         applying.current = false
@@ -384,6 +433,7 @@ export function ComparisonMap(props: Props) {
                     colour: props.pointColour ?? (props.assignments ? 'segment' : 'height'),
                     assignments: props.assignments,
                     pointSize: props.pointSize ?? 2,
+                    picked: props.picked ? pointKey(props.picked) : null,
                   }),
                 ]
               : [],
@@ -391,6 +441,14 @@ export function ComparisonMap(props: Props) {
         />
         {props.children}
       </LidarMap>
+      {pickable && props.picked && (
+        <span
+          ref={pointRing}
+          aria-hidden
+          hidden
+          className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-rose-600 ring-1 ring-white"
+        />
+      )}
       {error && (
         <Notification
           tone="error"

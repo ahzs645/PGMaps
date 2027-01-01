@@ -3,20 +3,34 @@ import { act, create } from 'react-test-renderer'
 import { describe, expect, it, vi } from 'vitest'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { NeuralViews } from './NeuralComparison'
-import { checkNeuralSnapshot, neuralAssignments, neuralCrop, neuralCoverage, type NeuralSnapshot } from './neuralData'
+import {
+  checkNeuralSnapshot,
+  neuralAssignments,
+  neuralCrop,
+  neuralCoverage,
+  neuralReturnGroups,
+  type NeuralSnapshot,
+} from './neuralData'
+import type { IsolatedPoint, TreeCrop } from '../treeIsolation'
 import { provideWindowTimers } from '@/lib/testing/windowTimers'
 
-// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+// Radix Select clears a timer through window when it unmounts.
 provideWindowTimers()
+vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
 vi.mock('./ComparisonMap', () => ({
   ComparisonMap: (p: {
-    crop?: { id: string }
+    crop?: TreeCrop
+    picked?: IsolatedPoint | null
+    onPointPick?: (point: IsolatedPoint) => void
     features?: { features: unknown[] }
     assignments: Record<string, string>
   }) => (
     <div
       data-map="neural"
       data-crop={p.crop?.id}
+      data-points={p.crop?.points}
+      data-picked={p.picked?.index}
+      data-pick={p.onPointPick}
       data-features={p.features?.features.length}
       data-labels={p.assignments}
     />
@@ -24,8 +38,19 @@ vi.mock('./ComparisonMap', () => ({
   sameCamera: () => true,
 }))
 vi.mock('./ComparisonProfile', () => ({
-  ComparisonProfile: (p: { angle: number; crop: { id: string } }) => (
-    <div data-profile={p.crop.id} data-angle={p.angle} />
+  ComparisonProfile: (p: {
+    angle: number
+    crop: TreeCrop
+    picked: IsolatedPoint | null
+    onPick: (point: IsolatedPoint) => void
+  }) => (
+    <div
+      data-profile={p.crop.id}
+      data-angle={p.angle}
+      data-points={p.crop.points}
+      data-picked={p.picked?.index}
+      data-pick={p.onPick}
+    />
   ),
 }))
 const snapshot: NeuralSnapshot = JSON.parse(readFileSync(new URL('./neural.generated.json', import.meta.url), 'utf8'))
@@ -58,8 +83,84 @@ describe('matched preliminary neural results', () => {
     expect(() => checkNeuralSnapshot({ ...snapshot, whole_tile_complete: true })).toThrow(/execution scope/)
     expect(() => checkNeuralSnapshot({ ...snapshot, samples: [] })).toThrow(/samples/)
     const broken = structuredClone(snapshot)
+    broken.samples[0].points[0][4] = 4.5
+    expect(() => checkNeuralSnapshot(broken)).toThrow(/sample/)
+    broken.samples[0].points[0][4] = snapshot.samples[0].points[0][4]
     broken.samples[0].models.sat.instance.pop()
     expect(() => checkNeuralSnapshot(broken)).toThrow(/labels/)
+  })
+  it('uses source rows across models, including candidate zero and unassigned points', () => {
+    const sample = snapshot.samples.find((s) => s.id === '7-25')!
+    const groups = neuralReturnGroups(sample, 19878702)!
+    expect(groups.sat).toMatchObject({ id: 14, pointClass: 'Tree' })
+    expect(groups.forainet).toMatchObject({ id: 0, pointClass: 'Live branches' })
+    expect(groups.sat.rows.size).toBe(13)
+    expect(groups.forainet.rows.size).toBe(10)
+    expect(groups.shared).toBe(9)
+    expect(groups.forainet.rows.has(19878702)).toBe(true)
+    expect(neuralReturnGroups(sample, null)).toBeNull()
+    expect(neuralReturnGroups(sample, 544)).toBeNull()
+    const background = neuralReturnGroups(sample, 4737247)!
+    expect(background.sat.id).toBeNull()
+    expect(background.forainet.rows.size).toBe(0)
+    expect(background.shared).toBe(0)
+  })
+  it('isolates an identical sample in both 3D and profile views and resets on chunk changes', async () => {
+    let renderer: ReturnType<typeof create>
+    await act(async () => {
+      renderer = create(<NeuralViews data={snapshot} basemap="none" initialView="3d" />)
+    })
+    const root = renderer!.root
+    const selectChunk = (id: string) =>
+      act(async () =>
+        root.findByProps({ 'aria-label': 'Neural point sample' }).props.onChange({ target: { value: id } }),
+      )
+    const button = (label: string) => root.findAllByType('button').find((b) => b.children.join('') === label)!
+    const click = (label: string) => act(async () => button(label).props.onClick())
+    const panes = () => root.findAll((n) => !!n.props['data-points'])
+    const selected = () => panes().map((n) => n.props['data-picked'])
+    const rows = () => panes().map((n) => n.props['data-points'].map((p: IsolatedPoint) => p.index))
+    const pickFrom = (pane: number, index: number) =>
+      act(async () => {
+        const props = panes()[pane].props
+        props['data-pick'](props['data-points'].find((p: IsolatedPoint) => p.index === index))
+      })
+    await selectChunk('7-25')
+    await pickFrom(1, 19878702)
+    expect(selected()).toEqual([19878702, 19878702])
+    await click('Isolate B')
+    const sample = snapshot.samples.find((s) => s.id === '7-25')!
+    const expected = sample.points.filter((_, i) => sample.models.forainet.instance[i] === 0).map((p) => p[4])
+    expect(rows()).toEqual([expected, expected])
+    await click('Point classes')
+    await click('Side profiles')
+    expect(rows()).toEqual([expected, expected])
+    expect(selected()).toEqual([19878702, 19878702])
+    await pickFrom(0, 19879575)
+    await click('Isolate A')
+    expect(rows()[0]).toHaveLength(13)
+    expect(rows()[0]).toEqual(rows()[1])
+    await click('3D samples')
+    expect(selected()).toEqual([19879575, 19879575])
+    await click('Show all')
+    await pickFrom(0, 4737247)
+    expect(button('Isolate A').props.disabled).toBe(true)
+    expect(button('Isolate B').props.disabled).toBe(true)
+    await click('Clear selection')
+    await click('Inspect a return')
+    expect(selected()).toEqual([4737434, 4737434])
+    await act(async () => root.findByProps({ 'aria-label': 'Next sampled return' }).props.onClick())
+    expect(selected()).toEqual([4737453, 4737453])
+    expect(button('Isolate A').props.disabled).toBe(true)
+    expect(button('Isolate B').props.disabled).toBe(false)
+    await click('Isolate B')
+    expect(rows()[0]).toHaveLength(81)
+    expect(rows()[0]).toEqual(rows()[1])
+    await selectChunk('0-28')
+    expect(selected()).toEqual([undefined, undefined])
+    expect(rows()[0]).toHaveLength(660)
+    expect(rows()[0]).toEqual(rows()[1])
+    await act(async () => renderer!.unmount())
   })
   it('switches coverage, matched 3D points, semantic colours and rotated side profiles', async () => {
     let renderer: ReturnType<typeof create>
