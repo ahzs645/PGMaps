@@ -4312,7 +4312,9 @@ map, the walk, the buildings and the halls all draw from it:
 road sign** on a road sign's own page, open its catalogue of British Columbia's signs. `signs/roadSigns.ts` turns the one that is taken into shapes at its real
 size, and `from` keeps its number.
 
-- Only `state/roadSigns.ts` loads the catalogue, and only when somebody opens it: its index is large, and the drawings are about 39 MB in many small files.
+- Only `state/roadSigns.ts` loads the catalogue, and only when somebody opens it: its index is 1 MB. Each picture then comes by itself, when it is shown.
+  SignForge has them in files of a whole section, up to 7 MB; `scripts/road-sign-art-plugin.ts` makes a file of each sign, in the build, the dev server and the
+  tests, and leaves out the old manuals. `signs/roadSignArt.test.ts` draws every sign of the catalogue that way: run it after taking a newer SignForge.
 - SignForge's code is MIT. The designs of the signs belong to the Province: see `vendor/signforge/NOTICE.md` before using them for anything else.
 - To take a newer one: `git -C vendor/signforge fetch && git -C vendor/signforge checkout <commit>`, then `npx vitest run src/pages/dev-indoor-maps/signs` and a look at
   the picker. Designs that were taken before stay as they are. Changes to the catalogue itself belong in that repository.

@@ -1,7 +1,10 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
+import { roadSignArt } from './scripts/road-sign-art-plugin'
 
 export default defineConfig({
+  // As the site has it: each road sign's picture by itself.
+  plugins: [roadSignArt()],
   resolve: {
     alias: {
       'brandkit/consumer': path.resolve(__dirname, 'vendor/brandkit/src/engine/consumer.js'),

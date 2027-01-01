@@ -27,6 +27,7 @@
     "scripts/edited-list-plugin.ts",
     "scripts/indoor-marks-plugin.ts",
     "scripts/indoor-signs-plugin.ts",
+    "scripts/road-sign-art-plugin.ts",
     "scripts/indoor-paths-plugin.ts",
     "scripts/indoor-access-plugin.ts",
     "scripts/indoor-logos-plugin.ts",
