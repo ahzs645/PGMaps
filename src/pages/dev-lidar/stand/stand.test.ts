@@ -116,10 +116,9 @@ describe('3D explorer plots on the stand map', () => {
   })
 })
 
+const BASE = ['canopy-heatmap-height', 'workflow-gaps', 'workflow-plots', 'workflow-forest', 'workflow-tree-tops']
 function fakeMap() {
-  const layers: LayerSpecification[] = ['canopy-heatmap-height', 'workflow-gaps', 'workflow-plots', 'labels'].map(
-    (id) => ({ id, type: 'background' }),
-  )
+  const layers: LayerSpecification[] = BASE.map((id) => ({ id, type: 'background' }))
   const sources: Record<string, SourceSpecification> = {}
   let added = 0
   return {
@@ -157,35 +156,39 @@ function fakeMap() {
 describe('drawing the kept layers', () => {
   const features: WorkflowFeature[] = []
   const layer = (mode: AnalysisMode): StandLayer => ({ mode, options: pinnedOptions(mode), features, heatmaps: null })
-  it('puts them under the open view’s layers, redraws only what changed and takes the rest away', () => {
+  it('puts colour maps under the open view’s layers and marks over them, redraws only what changed and takes the rest away', () => {
     const map = fakeMap()
-    applyStandLayers(map as never, [layer('gaps'), layer('trees')])
+    const kept = [layer('gaps'), layer('texture'), layer('trees')]
+    applyStandLayers(map as never, kept)
     expect(map.ids()).toEqual([
       'canopy-heatmap-height',
       'workflow-gaps',
+      'stand-texture',
+      'stand-texture-lines',
+      'workflow-plots',
+      'workflow-forest',
       'stand-gaps',
       'stand-trees',
       'stand-trees-lines',
-      'workflow-plots',
-      'labels',
+      'workflow-tree-tops',
     ])
-    applyStandLayers(map as never, [layer('gaps'), layer('trees')])
-    expect(map.added()).toBe(2)
-    applyStandLayers(map as never, [{ ...layer('trees'), features: [] }])
+    applyStandLayers(map as never, kept)
     expect(map.added()).toBe(3)
+    applyStandLayers(map as never, [{ ...layer('trees'), features: [] }])
+    expect(map.added()).toBe(4)
     expect(map.ids()).not.toContain('stand-gaps')
     applyStandLayers(map as never, [])
-    expect(map.ids()).toHaveLength(4)
+    expect(map.ids()).toEqual(BASE)
   })
   it('waits for a heatmap’s picture', () => {
     const map = fakeMap()
     applyStandLayers(map as never, [layer('canopy-height')])
-    expect(map.ids()).toHaveLength(4)
+    expect(map.ids()).toEqual(BASE)
   })
   it('adds the plots once and then only shows or hides them', () => {
     const map = fakeMap()
     applyStandPlots(map as never, false)
-    expect(map.ids()).toHaveLength(4)
+    expect(map.ids()).toEqual(BASE)
     applyStandPlots(map as never, true)
     applyStandPlots(map as never, false)
     expect(map.added()).toBe(1)

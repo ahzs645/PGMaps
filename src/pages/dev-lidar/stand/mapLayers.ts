@@ -1,6 +1,6 @@
 /**
  * What the stand map draws besides the open view: the analyses kept on from its Layers list, and the 3D explorer's
- * plots. They sit under the open view's own layers and under the basemap's labels.
+ * plots. What covers the stand sits under the open view's own layers, what marks places in it over them.
  */
 import type { LayerSpecification, Map } from 'maplibre-gl'
 import type { AnalysisMode, WorkflowFeature, WorkflowOptions } from '../analysisWorkflows'
@@ -65,6 +65,9 @@ export function standLayerSpecs({ mode, options }: Pick<StandLayer, 'mode' | 'op
   ]
 }
 
+/** Small shapes and lines: under a map that colours every stand they would not show. */
+const MARKS: readonly AnalysisMode[] = ['gaps', 'trees', 'clearance']
+
 /** What each source was last given, so a change elsewhere on the map leaves the drawn layers alone. */
 const drawn = new WeakMap<object, StandLayer>()
 
@@ -95,8 +98,11 @@ export function applyStandLayers(map: StandMap, layers: readonly StandLayer[]) {
         coordinates: coordinates as [[number, number], [number, number], [number, number], [number, number]],
       })
     } else map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: layer.features } })
-    // A heatmap covers everything, so it goes under the view's own heatmap; the rest above both, clear of it.
-    const anchors = isHeatmapMode(layer.mode) ? ['canopy-heatmap-height', 'workflow-gaps'] : ['workflow-plots']
+    const anchors = isHeatmapMode(layer.mode)
+      ? ['canopy-heatmap-height', 'workflow-gaps']
+      : MARKS.includes(layer.mode)
+        ? ['workflow-tree-tops']
+        : ['workflow-plots']
     const anchor = anchors.find((name) => map.getLayer(name))
     for (const spec of standLayerSpecs(layer)) map.addLayer(spec, anchor)
     const source = map.getSource(id)
