@@ -187,6 +187,8 @@ Nothing is sent to the photo library.
   speed: photos are matched two at a time. Without such a card it casts rays, as before.
 - **A photo with GPS needs none of this to be on the map.** It goes to its GPS place as soon as it is added. Matching makes that place finer and gives the direction.
 - `photos.json` in the folder may say more of each photo: `[{ "file", "id", "spot": { "lng", "lat" }, "error", "inside", "floor" }]`.
+  For a photo without GPS, name the building you see: `spot` in its middle and `error` its size in metres. 115 of 211 photos
+  that had no place then found something to look at, and 27 of those held.
 - **Which answers are taken** (`sure` in `rows.mjs`): a score of 60, or enough points on both photos and model that agree, and no more than 60 m from the
   phone's place. A camera behind a wall, under the ground or on its side is refused. Look through the pictures all the same: 16 of the first 119 taken were wrong.
 - **What to look at first** is in a note's `doubts` (`doubtsOf`): it was found on another floor than was noted, photos of a second floor fit nearly as well,

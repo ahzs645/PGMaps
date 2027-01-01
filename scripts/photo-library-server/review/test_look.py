@@ -1,4 +1,4 @@
-"""uv run --with numpy --with pillow python -m unittest discover -s scripts/photo-library-server/review"""
+"""uv run --with numpy --with pillow --with scipy --with opencv-python-headless python -m unittest discover -s scripts/photo-library-server/review"""
 
 import unittest
 

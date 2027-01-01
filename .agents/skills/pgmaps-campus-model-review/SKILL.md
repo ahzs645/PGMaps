@@ -25,18 +25,19 @@ first there, and keep the first as **before**.
 
 ## 2. Pick the way to compare
 
-| Question                                         | Use                                                                                    | Mind                                                                                                                                                  |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What differs here?                               | `look.py $F sheet out.jpg id …`: photo, photo with edges, model                        | About 1 s a photo. No glass, seats, light or textures: one colour a material, so `pick` before you call one wrong. Outdoors no ground, trees or lamps |
-| Did my edit help?                                | the same with `--before <first folder>`                                                | Look at photos from other sides as well, not only the one you worked from                                                                             |
-| Does a new camera fit?                           | `model.mjs $F --cameras moves.json`, then `look.py $F sheet … --cameras $F/moved.json` | `moves.json` as `photo-corrections move` takes it                                                                                                     |
-| How does it look from where nobody took a photo? | `look.py $F view out.jpg x,h,z:x,h,z`                                                  | Finds stray frames and holes behind windows                                                                                                           |
-| What is that thing in the model?                 | `look.py $F pick id u,v`                                                               | Gives part, material and place                                                                                                                        |
-| Where is it, how high, how wide?                 | `point`, `at` and `wall`; read u and v off `grid`                                      | `point` with three photos from different sides. A miss of 1 to 5 cm is good; over 15 cm is another thing or a wrong camera                            |
-| Which photos show this spot?                     | `look.py $F where x,height,z`                                                          | It does not know of walls between                                                                                                                     |
-| What does a floor or a wall look like as a plan? | `flat`, from a few photos at once                                                      | A sharp mean says the cameras agree; a smeared one says that they do not                                                                              |
-| Where should I look at all?                      | `npm run photo-corrections -- check` (`docs/indoor-maps.md`)                           | A list of places to look, not of faults. Many are snow, chairs or glass                                                                               |
-| How does it look with light, glass, or outdoors? | the page, **Beside the model**, or `check` with ids                                    | Slow, needs a browser and a dev server. Outdoors `sheet` is enough for shapes                                                                         |
+| Question                                         | Use                                                                                    | Mind                                                                                                                                                                                                              |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What differs here?                               | `look.py $F sheet out.jpg id …`: photo, photo with edges, model                        | About 1 s a photo. No glass, seats, light or textures: one colour a material, so `pick` before you call one wrong. Outdoors no ground, trees or lamps, but the Sport Centre and the Forestry Laboratory are there |
+| Did my edit help?                                | the same with `--before <first folder>`                                                | Look at photos from other sides as well, not only the one you worked from                                                                                                                                         |
+| Does a new camera fit?                           | `model.mjs $F --cameras moves.json`, then `look.py $F sheet … --cameras $F/moved.json` | `moves.json` as `photo-corrections move` takes it                                                                                                                                                                 |
+| How does it look from where nobody took a photo? | `look.py $F view out.jpg x,h,z:x,h,z`                                                  | Finds stray frames and holes behind windows                                                                                                                                                                       |
+| What is that thing in the model?                 | `look.py $F pick id u,v`                                                               | Gives part, material and place                                                                                                                                                                                    |
+| Where is it, how high, how wide?                 | `point`, `at` and `wall`; read u and v off `grid`                                      | `point` with three photos from different sides. A miss of 1 to 5 cm is good; over 15 cm is another thing or a wrong camera                                                                                        |
+| Where was this taken, from far off or the air?   | `place.py`: `look`, `fit`, `snap`                                                      | See section 5. It says how sure the distance is, and whether the lens bends or the picture is mirrored                                                                                                            |
+| Which photos show this spot?                     | `look.py $F where x,height,z`                                                          | It does not know of walls between                                                                                                                                                                                 |
+| What does a floor or a wall look like as a plan? | `flat`, from a few photos at once                                                      | A sharp mean says the cameras agree; a smeared one says that they do not                                                                                                                                          |
+| Where should I look at all?                      | `npm run photo-corrections -- check` (`docs/indoor-maps.md`)                           | A list of places to look, not of faults. Many are snow, chairs or glass                                                                                                                                           |
+| How does it look with light, glass, or outdoors? | the page, **Beside the model**, or `check` with ids                                    | Slow, needs a browser and a dev server. Outdoors `sheet` is enough for shapes                                                                                                                                     |
 
 **The share of lines on an edge** (`views.json`) compares a photo with itself, before and after. It does not rank photos or floors: the
 middle photo has about 45 % outdoors and 26 to 33 % indoors, where plain walls show few edges. Indoors the walls' lines
@@ -94,6 +95,47 @@ Before drawing a part, see what draws the wrong thing now: `pick` names it. Stra
 | The correction of the photo next to it                       | Nowhere                                                                                                                 | It leaves 1.0° against 1.1° for doing nothing                                                          |
 | One move for a whole run that was solved together            | A hall on level 3: five photos, each solved alone from the corners of two door frames, gave the same move within 0.15 m | When only one photo of the run was solved                                                              |
 | A whole room solved together, then laid on the plan          | A room with 31 marks in 12 photos: to 0.1 to 0.3 m                                                                      | Only weak marks: 0.9 to 1.5 m off. One blank wall: nothing to tie to                                   |
+
+### A photo that nothing places: from far off, from the air, or beside photos that are placed
+
+`place.py` in the same folder solves one photo from points that you pair with the model. In January 2027 it placed six views from the air and from across the valley that
+the matcher had given up on, to 2 to 5 pixels of 1,600. Look up what was tried before you write arithmetic of your own.
+
+```sh
+node scripts/photo-library-server/review/model.mjs $F --floor outdoors --no-pictures --full <id,…>   # the model, and these photos in full
+P="uv run scripts/photo-library-server/review/place.py"
+$P $F look <id> x,h,z:x,h,z --lens 40         # photo over model, from a first guess, both with a grid. Read the picture it names
+$P $F fit <id> u,v:u,v …                      # photo:model, six pairs at least, better ten to eighteen
+$P $F look <id> --solved --part u,v,u,v       # the same part of both, larger: find the next pairs
+$P $F fit <id> --more u,v:u,v …               # adds them to the first ones
+$P $F snap <id>                               # onto the lines of the photo. Look at <id>-snap.jpg
+$P $F near <id> <id,id,…> --floor 3           # instead: from photos beside it that are placed well
+node scripts/photo-library-server/review/model.mjs $F --solved    # solved-moves.json for `photo-corrections move`; write each `text`
+```
+
+1. **Name the buildings first**, by what stands beside what. Then guess the eye from which walls you see and which roof hides which.
+2. **Pair roof and wall corners**, over the whole width, and as near and as far as there are. Not the foot of a wall: the model's go 2 m into the ground. Not trees, snow edges or the ends of shadows.
+3. **Zoom and distance trade off.** A long lens from far away and a short one from nearby look nearly the same. Only depth tells them apart, so a near building is worth more than
+   ten more corners of the far ones: in one aerial, seven corners of the Northern Sport Centre moved the eye 140 m and brought the doubt from about 150 m to 31. `fit` prints what other lenses would give. When two fit about as well,
+   the distance is not known: say so in the `text`, in metres.
+4. **Bending of the lens** is measured by every `fit`, at the corners of the picture. So far it never stood clear of its own doubt (most, from the air: 4 % ± 2), so it is left
+   out. The record holds the shift of a lens and not its bending: with a bent one (action cameras, stitched panoramas) hold the middle of the picture and expect the edges
+   to miss.
+5. **A mirrored picture** fits nowhere until it is turned over. `fit` says so. Such a photo is not placed: tell the person.
+6. **`snap` only after a good `fit`.** Lines alone pull a camera onto trees and rows of windows; the pairs hold it.
+7. **The level of a hall that repeats itself** is the easiest thing to get wrong. Four photos of an atrium, one of them `good`, agreed with each other and all stood 1.4 m too high. Work out where an eye can
+   be first: the floor plus 1.0 to 2.1 m. Put one right by hand, and the others follow with `near`: 752 of 788 shared points agreed.
+8. **No building in the picture** (a city at night, trees, sky): there is nothing to solve. Ask for a dot where it was taken.
+
+For many at once, **tell the matcher what you can see**: `spot` in the middle of the building, `error` its size in metres, and `inside` and `floor` in `photos.json`
+(`docs/photo-library-server.md`). That gave about 115 of 211 photos something to look at, where earlier runs without it had found nothing for most of them. A look at each left 27 of them. What was wrong with the others:
+
+- a camera facing the other way in a hall that looks the same from both ends;
+- a neighbour that was itself in the wrong place (see 7: put that right first);
+- a grey picture of the model: the camera stands just behind a wall or pier. It may still be right to 2 or 3 m. Draw it with the first metres cut away before you give it up;
+- a phone's GPS dot 90 or 170 m off. Work out what the buildings would look like from the dot: there they were 50 to 60 pixels out, so the dot was wrong.
+
+### When to believe it
 
 Believe an answer only when two independent starts or groups of photos end in the same place, the eye is 1.0 to 2.1 m over the floor (or you can name the window, roof or older ground), it is not in or behind
 a wall, a person could have walked there from the photo before, no other place fits nearly as well, **and you looked at it**. Long rows of equal windows

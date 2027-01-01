@@ -139,7 +139,11 @@ def draw(camera, model, width, height):
     x, y, z = seen[..., 0], seen[..., 1], seen[..., 2]
     # A triangle that lies past one edge of the picture with all its corners is not in it.
     out = [x * fx < -cx * z, x * fx > (1 - cx) * z, y * fy < -cy * z, y * fy > (1 - cy) * z, z < NEAR]
-    keep = np.nonzero(~glass & (z.min(1) < facts.get('far', FAR)) & ~np.any([side.all(1) for side in out], axis=0))[0]
+    far = facts.get('far', FAR)
+    # From the air, or from across the valley, the whole campus is farther off than that.
+    if far == FAR_OUT and z.size and (nearest := float(np.linalg.norm(seen.mean(1), axis=1).min())) > 100:
+        far = nearest + 2000
+    keep = np.nonzero(~glass & (z.min(1) < far) & ~np.any([side.all(1) for side in out], axis=0))[0]
     which = np.full((height, width), -1)
     depth = np.full((height, width), np.inf)
     for t in keep:

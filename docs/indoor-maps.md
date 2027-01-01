@@ -5664,6 +5664,8 @@ How the walk was compared with some 600 indoor photos in December 2026, and brou
 
 1. **Place the photos.** One at a time on the page, or a whole walk
    [on the cluster](photo-library-server.md#matching-many-photos-at-once-on-the-cluster).
+   A view from far off or from the air, which neither finds, goes through `scripts/photo-library-server/review/place.py`: points paired by hand give the place and the zoom
+   together, and how sure the distance is ([the skill](../.agents/skills/pgmaps-campus-model-review/SKILL.md), section 5).
 2. **Compare.** Let [the check](#check-many-photos-at-once) say where to look. Open a _good_ or _checked_ photo **Beside the model**, and note what differs. Look for the same thing in several photos: one
    photo that differs may have a wrong camera, and several that agree show a fault in the model.
 3. **Put it on the to-do list**, one thing for each fault, with its photos and what was measured
