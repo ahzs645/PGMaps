@@ -165,7 +165,7 @@ describe('the outside of the buildings', () => {
           ...('roof' in part && part.roof ? [part.roof] : []),
           ...('bars' in part && typeof part.bars === 'object' ? [part.bars] : []),
         ]
-        for (const { look, material } of own) {
+        for (const { look, material } of part.shape === 'sign' ? Object.values(part.paints) : own) {
           expect(plainLooks, `${id}: ${part.what}`).toHaveProperty(look)
           expect(materials, `${id}: ${part.what}`).toHaveProperty(material)
         }

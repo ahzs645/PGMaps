@@ -40,6 +40,9 @@
       ],
       "@hart-ski-hill/ride": [
         "./vendor/hart-ski-hill/src/game/rideView.ts"
+      ],
+      "signforge/bc": [
+        "./vendor/signforge/src/embed/bc.d.ts"
       ]
     }
   },

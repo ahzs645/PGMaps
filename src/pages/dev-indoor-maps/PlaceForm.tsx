@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, MapPin, Move, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, MapPin, Move, Signpost, Undo2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import {
@@ -36,7 +37,6 @@ import {
   isPaint,
   isSignShape,
   onFloor,
-  signShapes,
   wayFaced,
   waysToFace,
   type CampusMark,
@@ -47,6 +47,8 @@ import { copyMark, editMark, moveMark, removeMark, revertMark, type MarkSpot } f
 import { nudged, roomNear, roomsOn, spotAcross, spotOn } from './markPlace'
 import { CAMPUS_ZONE } from './openHours'
 import { changeText, floorOptions, kindNames, type PlaceShared } from './PlaceParts'
+import { hasLetters } from './signs/signLetters'
+import { designOf, outdoorDesigns } from './signs/signDesigns'
 import { placeToolAtom } from './state/placeTool'
 import { useDark } from './useDark'
 import type { XY } from './walking'
@@ -321,12 +323,34 @@ export default function PlaceForm({
               onChange={(e) => set({ shape: isSignShape(e.target.value) ? e.target.value : undefined })}
             >
               <option value="">Not shown</option>
-              {Object.entries(signShapes).map(([shape, label]) => (
-                <option key={shape} value={shape}>
-                  {label}
+              {outdoorDesigns.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
                 </option>
               ))}
             </SelectField>
+            {mark.shape && (
+              <Link
+                to={`/dev/indoor-maps?view=signs&sign=${mark.shape}`}
+                className="inline-flex items-center gap-1.5 text-xs text-primary underline-offset-4 hover:underline"
+              >
+                <Signpost className="size-3.5" /> See or change this sign’s drawing
+              </Link>
+            )}
+            {designOf(mark.shape ?? '')?.items.some(({ type }) => type === 'said') && (
+              <FormField
+                label="Words on the sign"
+                hint="A line here is a line on the sign. Only what can be read on the sign itself."
+                error={hasLetters(mark.says ?? '') ? undefined : 'One of these letters cannot be drawn.'}
+              >
+                <textarea
+                  rows={3}
+                  className={FORM_INPUT_CLASS}
+                  value={mark.says ?? ''}
+                  onChange={(e) => set({ says: e.target.value || undefined }, 'says')}
+                />
+              </FormField>
+            )}
             {mark.shape && mark.faces === undefined && (
               <p className="text-xs leading-5 text-muted-foreground">Choose which way it faces, and it shows in 3D.</p>
             )}

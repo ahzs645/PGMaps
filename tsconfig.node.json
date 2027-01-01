@@ -23,7 +23,9 @@
     "scripts/lidar/copc-range-plugin.ts",
     "scripts/app-site-association-plugin.ts",
     "scripts/indoor-directory-plugin.ts",
+    "scripts/edited-list-plugin.ts",
     "scripts/indoor-marks-plugin.ts",
+    "scripts/indoor-signs-plugin.ts",
     "scripts/indoor-paths-plugin.ts",
     "scripts/indoor-access-plugin.ts",
     "scripts/indoor-logos-plugin.ts",
@@ -53,6 +55,7 @@
     "src/types/shpjs.d.ts",
     "src/maps/aqmap/lib/smokeLayers.ts",
     "src/lib/geo/pointInRing.ts",
+    "vendor/signforge/src/road/plain.ts",
     "src/lib/parseCsv.ts"
   ]
 }

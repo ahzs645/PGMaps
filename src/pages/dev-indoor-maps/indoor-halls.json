@@ -1782,13 +1782,25 @@
           "inward": [0, 1],
           "faces": [
             [
-              [-8.09, -5.42, 2.42],
-              [-7.47, -4.82, 2.42],
-              [-7.47, -4.82, 2.85],
-              [-8.09, -5.42, 2.85]
+              [-8.055, -5.418, 2.395],
+              [-7.4, -4.795, 2.395],
+              [-7.4, -4.795, 2.85],
+              [-8.055, -5.418, 2.85]
             ]
           ],
-          "source": "Eight campus photographs of the Winter Garden from both floors, December 2026. Its words are left off.",
+          "source": "Photographs of December 2026, measured again on 1 January 2027: two agree to 0.02 m.",
+          "sure": "high"
+        },
+        {
+          "what": "Words of the Global Lounge board",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "global-lounge",
+          "spot": [-7.7345, -5.1, 2.395],
+          "right": [0.655, 0.623],
+          "paints": { "#33363b": "black-steel", "#eef0ee": "white-steel" },
+          "inward": [0, 1],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: the words are read from them.",
           "sure": "high"
         },
         {
@@ -1796,9 +1808,33 @@
           "shape": "box",
           "material": "black-steel",
           "inward": [0, 0],
-          "boxes": [[-13.2, -12.1, 0.28, 0.32, 2.45, 2.97]],
-          "source": "Eight campus photographs of the Winter Garden from both floors, December 2026. Good to about 0.2 m. Its words are left off.",
+          "boxes": [[-13.28, -12.09, 0.335, 0.37, 2.385, 2.965]],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: two agree to 0.03 m.",
           "sure": "medium"
+        },
+        {
+          "what": "Words of the sign at the east end, from the south",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "winter-garden-west",
+          "spot": [-12.685, 0.373, 2.385],
+          "right": [1, 0],
+          "paints": { "#33363b": "black-steel", "#eef0ee": "white-steel" },
+          "inward": [0, 0],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: the words are read from them.",
+          "sure": "high"
+        },
+        {
+          "what": "Words of the sign at the east end, from the north",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "winter-garden-east",
+          "spot": [-12.685, 0.332, 2.385],
+          "right": [-1, 0],
+          "paints": { "#33363b": "black-steel", "#eef0ee": "white-steel" },
+          "inward": [0, 0],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: the words are read from them.",
+          "sure": "high"
         },
         {
           "what": "Rods of the sign at the east end",
@@ -1808,12 +1844,12 @@
           "size": [0.015, 0.015],
           "lines": [
             [
-              [-13, 0.3, 2.97],
-              [-13, 0.3, 3.65]
+              [-13.1, 0.35, 2.965],
+              [-13.1, 0.35, 3.65]
             ],
             [
-              [-12.3, 0.3, 2.97],
-              [-12.3, 0.3, 3.65]
+              [-12.3, 0.35, 2.965],
+              [-12.3, 0.35, 3.65]
             ]
           ],
           "source": "Eight campus photographs of the Winter Garden from both floors, December 2026. Judged by eye.",
@@ -1900,8 +1936,19 @@
             [-1.05, 7.45]
           ],
           "from": 0,
-          "to": 1.4,
-          "source": "Campus photographs of the Winter Garden, December 2026, laid on the building plan. Two photographs of the cafe agree to about 0.4 m. Its words are left off.",
+          "to": 1.25,
+          "source": "Campus photographs of the Winter Garden, December 2026, laid on the building plan. Two photographs of the cafe agree to about 0.4 m.",
+          "sure": "medium"
+        },
+        {
+          "what": "Name of the cafe on its front",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "coffeehouse",
+          "spot": [0.461, 6.867, 0.37],
+          "right": [-2.25, 0.85],
+          "paints": { "#33363b": "black-steel" },
+          "source": "Photographs of December 2026, measured again on 1 January 2027: one photograph on the front’s own plane.",
           "sure": "medium"
         },
         {
@@ -1989,13 +2036,25 @@
           "inward": [0, -1],
           "faces": [
             [
-              [-1.42, 4.77, 2.6],
-              [-2.02, 5.35, 2.6],
-              [-2.02, 5.35, 3.04],
-              [-1.42, 4.77, 3.04]
+              [-1.391, 4.742, 2.48],
+              [-1.898, 5.232, 2.48],
+              [-1.898, 5.232, 2.92],
+              [-1.391, 4.742, 2.92]
             ]
           ],
-          "source": "Campus photographs of the Winter Garden, December 2026, laid on the building plan. Its words are left off.",
+          "source": "Photographs of December 2026, measured again on 1 January 2027: one photograph on the edge’s own plane.",
+          "sure": "medium"
+        },
+        {
+          "what": "Front of the board on the north gallery",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "gallery-board",
+          "spot": [-1.6475, 4.984, 2.48],
+          "right": [-0.507, 0.49],
+          "paints": { "#33363b": "black-steel", "#eef0ee": "white-steel", "#6d2836": "maroon-steel" },
+          "inward": [0, -1],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: one photograph on the edge’s own plane.",
           "sure": "medium"
         }
       ]
@@ -15987,12 +16046,24 @@
           "size": [0.04, 0.3],
           "lines": [
             [
-              [25.138, 0.489, 2.45],
-              [25.136, 1.129, 2.45]
+              [25.138, 0.489, 2.555],
+              [25.136, 0.93, 2.555]
             ]
           ],
-          "source": "Campus photographs along the hallway, laid on the building plan: the places are the plan's, the heights good to about 0.1 m. Its words are left off.",
+          "source": "Photographs of December 2026, measured again on 1 January 2027: two agree to 0.03 m on the plan’s place along the hall.",
           "sure": "medium"
+        },
+        {
+          "what": "Words of the sign by the Cashier",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "cashier",
+          "spot": [25.114, 0.787, 2.405],
+          "right": [0, 1],
+          "paints": { "#33363b": "black-steel", "#eef0ee": "white-steel" },
+          "inward": [0, 1],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: the words are read from them.",
+          "sure": "high"
         },
         {
           "what": "Round concrete columns, 1",
@@ -16377,9 +16448,20 @@
           "what": "Black board with the ways, on the end wall",
           "shape": "box",
           "material": "black-steel",
-          "boxes": [[38.58, 38.64, 2.9, 4.14, 2.56, 3.24]],
-          "source": "Campus photographs of December 2026 from the hallway, on the lines of the floor drawing. Two photographs agree to 0.1 m. Its words are left off.",
+          "boxes": [[38.58, 38.64, 2.93, 4.155, 2.58, 3.22]],
+          "source": "Campus photographs of December 2026 from the hallway, on the lines of the floor drawing. Two photographs agree to 0.1 m.",
           "sure": "high"
+        },
+        {
+          "what": "Words of the board with the ways",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "court-ways",
+          "spot": [38.576, 3.5425, 2.58],
+          "right": [0, 1],
+          "paints": { "#33363b": "black-steel", "#eef0ee": "white-steel" },
+          "source": "Photographs of December 2026, measured again on 1 January 2027: the large words are read from one 18 m away.",
+          "sure": "medium"
         },
         {
           "what": "Floor at the foot of the windows, where the drawing has walls",
@@ -17959,19 +18041,31 @@
           "sure": "medium"
         },
         {
-          "what": "Board for the theatre's name, left blank",
+          "what": "Board with the theatre’s name",
           "shape": "beam",
           "material": "plywood-ceiling",
           "floors": ["2"],
-          "size": [0.03, 0.34],
+          "size": [0.03, 0.31],
           "lines": [
             [
-              [3.12, -4.33, 6.86],
-              [1.947, -3.19, 6.86]
+              [3.05, -4.26, 6.655],
+              [1.975, -3.217, 6.655]
             ]
           ],
-          "source": "Campus photographs of the entrance for the look and the heights; the building plan for the places.",
+          "source": "Photographs of December 2026, measured again on 1 January 2027: two photographs on the wall’s own plane.",
           "sure": "medium"
+        },
+        {
+          "what": "Name of the Canfor Theatre",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "canfor-theatre",
+          "spot": [2.5241, -3.727, 6.5],
+          "right": [1.173, -1.14],
+          "paints": { "#33363b": "black-steel", "#c79a5f": "plywood-ceiling" },
+          "floors": ["2"],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: the words are read from them.",
+          "sure": "high"
         },
         {
           "what": "Birch panels beside the theatre doors",
@@ -19130,6 +19224,84 @@
             [13.706, 13.774, -3.13, -2.87, 11.895, 12.035],
             [21.966, 22.034, -1.0, -0.74, 11.895, 12.035]
           ],
+          "floors": [],
+          "walk": ["3"],
+          "source": "Photographs of the stair and the hallways round it, 31 December 2026",
+          "sure": "medium"
+        },
+        {
+          "what": "Exit",
+          "shape": "sign",
+          "material": "red-rail",
+          "design": "exit",
+          "spot": [-6.637, -3.4, 11.895],
+          "right": [0, 1],
+          "paints": { "#b03c38": "red-rail", "#eef0ee": "white-steel" },
+          "floors": [],
+          "walk": ["3"],
+          "source": "Photographs of the stair and the hallways round it, 31 December 2026",
+          "sure": "medium"
+        },
+        {
+          "what": "Exit",
+          "shape": "sign",
+          "material": "red-rail",
+          "design": "exit",
+          "spot": [-6.563, -3.4, 11.895],
+          "right": [0, -1],
+          "paints": { "#b03c38": "red-rail", "#eef0ee": "white-steel" },
+          "floors": [],
+          "walk": ["3"],
+          "source": "Photographs of the stair and the hallways round it, 31 December 2026",
+          "sure": "medium"
+        },
+        {
+          "what": "Exit",
+          "shape": "sign",
+          "material": "red-rail",
+          "design": "exit",
+          "spot": [13.703, -3, 11.895],
+          "right": [0, 1],
+          "paints": { "#b03c38": "red-rail", "#eef0ee": "white-steel" },
+          "floors": [],
+          "walk": ["3"],
+          "source": "Photographs of the stair and the hallways round it, 31 December 2026",
+          "sure": "medium"
+        },
+        {
+          "what": "Exit",
+          "shape": "sign",
+          "material": "red-rail",
+          "design": "exit",
+          "spot": [13.777, -3, 11.895],
+          "right": [0, -1],
+          "paints": { "#b03c38": "red-rail", "#eef0ee": "white-steel" },
+          "floors": [],
+          "walk": ["3"],
+          "source": "Photographs of the stair and the hallways round it, 31 December 2026",
+          "sure": "medium"
+        },
+        {
+          "what": "Exit",
+          "shape": "sign",
+          "material": "red-rail",
+          "design": "exit",
+          "spot": [21.963, -0.87, 11.895],
+          "right": [0, 1],
+          "paints": { "#b03c38": "red-rail", "#eef0ee": "white-steel" },
+          "floors": [],
+          "walk": ["3"],
+          "source": "Photographs of the stair and the hallways round it, 31 December 2026",
+          "sure": "medium"
+        },
+        {
+          "what": "Exit",
+          "shape": "sign",
+          "material": "red-rail",
+          "design": "exit",
+          "spot": [22.037, -0.87, 11.895],
+          "right": [0, -1],
+          "paints": { "#b03c38": "red-rail", "#eef0ee": "white-steel" },
           "floors": [],
           "walk": ["3"],
           "source": "Photographs of the stair and the hallways round it, 31 December 2026",
@@ -22026,7 +22198,7 @@
           "sure": "high"
         },
         {
-          "what": "Blank fields of the wood signs over the fronts",
+          "what": "Fields of the wood signs over the fronts",
           "shape": "box",
           "material": "light-fir",
           "inward": [0, -1],
@@ -22034,8 +22206,32 @@
             [-6.7, -2.95, 4.24, 4.3, 3.14, 3.72],
             [2.4, 6.6, 4.24, 4.3, 3.14, 3.72]
           ],
-          "source": "Campus photos 044, 104, 142 and 162, whose cameras were solved together against the floor drawing; heights to about 5 cm. The letters are not drawn.",
+          "source": "Campus photos 044, 104, 142 and 162, whose cameras were solved together against the floor drawing; heights to about 5 cm.",
           "sure": "medium"
+        },
+        {
+          "what": "Student Success Services",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "student-success",
+          "spot": [-4.825, 4.237, 3.14],
+          "right": [-1, 0],
+          "paints": { "#33363b": "black-steel" },
+          "inward": [0, -1],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: the words are read from one 12 m away.",
+          "sure": "medium"
+        },
+        {
+          "what": "Name on the next front",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "street-front",
+          "spot": [4.5, 4.237, 3.14],
+          "right": [-1, 0],
+          "paints": { "#33363b": "black-steel" },
+          "inward": [0, -1],
+          "source": "Photographs of December 2026, measured again on 1 January 2027: only its last word can be read.",
+          "sure": "low"
         },
         {
           "what": "Lamps beside the east columns: white glass discs",
@@ -27591,11 +27787,14 @@
           "sure": "high"
         },
         {
-          "what": "Name over the directory",
-          "shape": "box",
+          "what": "Heading of the directory",
+          "shape": "sign",
           "material": "white-steel",
-          "boxes": [[2.5, 2.93, 0.05, 0.055, 1.96, 2.0]],
-          "source": "Photographs of the hall by the stair, December 2026. ",
+          "design": "directory",
+          "spot": [2.715, 0.053, 1.96],
+          "right": [-1, 0],
+          "paints": { "#eef0ee": "white-steel", "#b03c38": "red-rail" },
+          "source": "Photographs of the hall by the stair, December 2026.",
           "sure": "medium"
         },
         {
@@ -27967,14 +28166,14 @@
           "what": "Hanging sign of the student centre",
           "shape": "beam",
           "material": "black-steel",
-          "size": [0.04, 0.43],
+          "size": [0.03, 0.605],
           "lines": [
             [
-              [11.865, 90.71, 2.735],
-              [10.36, 91.18, 2.735]
+              [11.855, 91.015, 2.6975],
+              [10.95, 90.84, 2.6975]
             ]
           ],
-          "source": "Photographs of the hall by the stair, December 2026. Four of them agree to 0.03 m.",
+          "source": "Photographs of December 2026, measured again on 1 January 2027: three agree to 0.02 m.",
           "sure": "high"
         },
         {
@@ -27984,42 +28183,27 @@
           "size": [0.015, 0.015],
           "lines": [
             [
-              [11.55, 90.81, 2.95],
-              [11.55, 90.81, 3.2]
+              [11.68, 90.981, 3],
+              [11.68, 90.981, 3.2]
             ],
             [
-              [10.67, 91.08, 2.95],
-              [10.67, 91.08, 3.2]
+              [11.12, 90.873, 3],
+              [11.12, 90.873, 3.2]
             ]
           ],
           "source": "Photographs of the hall by the stair, December 2026. ",
           "sure": "medium"
         },
         {
-          "what": "Words on the hanging sign",
-          "shape": "beam",
-          "material": "white-steel",
-          "size": [0.046, 0.03],
-          "lines": [
-            [
-              [11.75, 90.746, 2.87],
-              [10.6, 91.105, 2.87]
-            ],
-            [
-              [11.75, 90.746, 2.79],
-              [11.0, 90.98, 2.79]
-            ],
-            [
-              [11.75, 90.746, 2.7],
-              [10.9, 91.011, 2.7]
-            ],
-            [
-              [11.75, 90.746, 2.62],
-              [10.75, 91.058, 2.62]
-            ]
-          ],
-          "source": "Photographs of the hall by the stair, December 2026. Lines in place of the words.",
-          "sure": "low"
+          "what": "Words of the hanging sign",
+          "shape": "sign",
+          "material": "black-steel",
+          "design": "student-centre",
+          "spot": [11.4055, 90.91, 2.395],
+          "right": [-0.905, -0.175],
+          "paints": { "#33363b": "black-steel", "#eef0ee": "white-steel" },
+          "source": "Photographs of December 2026, measured again on 1 January 2027: the words are read from them.",
+          "sure": "high"
         },
         {
           "what": "Two fields of slate before the theatre door, with bare floor between them",
@@ -28089,18 +28273,15 @@
           "sure": "high"
         },
         {
-          "what": "Name of the theatre over its door, as one strip",
-          "shape": "beam",
-          "material": "grey-steel",
-          "size": [0.02, 0.06],
-          "lines": [
-            [
-              [7.86, 89.94, 2.6],
-              [8.21, 91.19, 2.63]
-            ]
-          ],
-          "source": "Two photographs agree to 0.05 m.",
-          "sure": "medium"
+          "what": "Name of the theatre over its door",
+          "shape": "sign",
+          "material": "latch-steel",
+          "design": "weldwood-theatre",
+          "spot": [8.035, 90.565, 2.537],
+          "right": [-0.35, -1.25],
+          "paints": { "#b9bcb9": "latch-steel", "#6f716c": "grey-steel" },
+          "source": "Photographs of December 2026, measured again on 1 January 2027: two agree to 0.02 m.",
+          "sure": "high"
         },
         {
           "what": "Band of slate before the shutter",

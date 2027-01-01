@@ -6,8 +6,9 @@
  */
 import type { CampusMark, PhonePaint } from './campusMarks'
 import { BURIED } from './courtyard'
-import { written } from './signLetters'
-import { block, patch, type Face } from './signPieces'
+import { block, patch, triangles, type Face } from './signPieces'
+import { trianglesOf } from './signs/signArt'
+import { written } from './signs/signLetters'
 import { bar, GLOBE, keptColour, placed, slab, turned, type Piece, type RGB, type Vector, type XY } from './solids'
 import type { StandingThing } from './standing'
 
@@ -68,16 +69,11 @@ const sideOf =
     ][turn]()
   }
 
-/** Words in strokes, `wide` metres of them round the middle. */
+/** Words, `wide` metres of them round the middle. */
 function words(add: Piece, on: (right: number, up: number) => Vector, text: string, size: number, wide: number) {
-  const drawn = written(text, size, size * 0.2)
+  const drawn = written(text, size)
   const stretch = wide / drawn.wide
-  for (const strip of drawn.strips)
-    slab(
-      add,
-      strip.map(([right, up]) => on((right - drawn.wide / 2) * stretch, up)),
-      INK,
-    )
+  triangles(add, (right, up) => on((right - drawn.wide / 2) * stretch, up), trianglesOf(drawn.patches), INK)
 }
 
 /** The post on its foot. Both looks have it. */
@@ -198,14 +194,10 @@ function real(add: Piece, at: Place, hood: Place, paint: PhonePaint, booth: numb
   for (const side of [-1, 1]) {
     // The word reads downward: its left end is at the top.
     const on = (along: number, over: number, out: number) => inner(side * (box[0] + out), 1.238 - along, 0.09 + over)
-    const text = written('EMERGENCY', 0.022, 0.004)
+    const text = written('EMERGENCY', 0.022)
     const stretch = 0.17 / text.wide
-    for (const strip of text.strips)
-      slab(
-        add,
-        strip.map(([r, up]) => on((r - text.wide / 2) * stretch, side * (0.011 - up), 0.008)),
-        PANEL,
-      )
+    const put = (r: number, up: number) => on((r - text.wide / 2) * stretch, side * (0.011 - up), 0.008)
+    triangles(add, put, trianglesOf(text.patches), PANEL)
     slab(add, [on(-0.1, -0.02, 0.004), on(0.1, -0.02, 0.004), on(0.1, 0.02, 0.004), on(-0.1, 0.02, 0.004)], INK)
   }
   bar(add, inner(-box[0], box[2], reach / 2), inner(box[0], box[2], reach / 2), reach, box[2] - box[1], PANEL)

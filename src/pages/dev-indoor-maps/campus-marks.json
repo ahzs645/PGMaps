@@ -242,7 +242,7 @@
       "at": [-122.8126357, 53.8927702],
       "note": "At the library's south-east corner.",
       "faces": 113,
-      "shape": "upright",
+      "shape": "upright-map",
       "source": "Street photos, July 2024"
     },
     {
@@ -1369,6 +1369,18 @@
       "source": "Photographs and lidar, 2024"
     },
     {
+      "id": "sign-library",
+      "kind": "sign",
+      "name": "Library Building sign",
+      "floor": "outdoors",
+      "at": [-122.8125495, 53.8929462],
+      "note": "Green, on a concrete foot, beside the library.",
+      "faces": 88,
+      "shape": "slim",
+      "says": "LIBRARY BUILDING",
+      "source": "Three photographs, December 2026, which agree within half a metre"
+    },
+    {
       "id": "sign-campus-rules-agora",
       "kind": "sign",
       "name": "Campus rules sign, Agora",
@@ -1770,7 +1782,7 @@
       "at": [-122.8121382, 53.8921381],
       "faces": 175,
       "bothSides": true,
-      "shape": "crossing",
+      "shape": "crossing-right",
       "source": "Street photos, July 2024"
     },
     {
@@ -1812,7 +1824,7 @@
       "floor": "outdoors",
       "at": [-122.8120293, 53.8939109],
       "faces": 205,
-      "shape": "crossing",
+      "shape": "crossing-right",
       "source": "Street photos, July 2024"
     },
     {
@@ -1833,7 +1845,7 @@
       "floor": "outdoors",
       "at": [-122.813056, 53.8948706],
       "faces": 145,
-      "shape": "crossing",
+      "shape": "crossing-right",
       "source": "Street photos, July 2024"
     },
     {
@@ -1843,7 +1855,7 @@
       "floor": "outdoors",
       "at": [-122.8154304, 53.8932026],
       "faces": 30,
-      "shape": "crossing",
+      "shape": "crossing-right",
       "source": "Street photos, July 2024"
     },
     {
@@ -1863,7 +1875,7 @@
       "floor": "outdoors",
       "at": [-122.8158116, 53.8920195],
       "faces": 20,
-      "shape": "crossing",
+      "shape": "crossing-right",
       "source": "Street photos, July 2024"
     },
     {
@@ -1873,7 +1885,7 @@
       "floor": "outdoors",
       "at": [-122.8170153, 53.8909145],
       "faces": 206,
-      "shape": "crossing",
+      "shape": "crossing-right",
       "source": "Street photos, July 2024"
     },
     {
@@ -1884,7 +1896,7 @@
       "at": [-122.8118119, 53.8915102],
       "note": "On the lamp post.",
       "faces": 195,
-      "shape": "crossing",
+      "shape": "crossing-right",
       "source": "Street photos, July 2024"
     },
     {
@@ -1896,7 +1908,7 @@
       "note": "On the lamp post.",
       "faces": 200,
       "bothSides": true,
-      "shape": "crossing",
+      "shape": "crossing-right",
       "source": "Street photos, July 2024"
     },
     {
@@ -2025,7 +2037,7 @@
       "at": [-122.8125229, 53.892337],
       "note": "No bicycling, skateboarding, snowboarding or rollerblading on campus. Dogs must be on a leash and with their owner at all times, and must not be left alone.",
       "faces": 50,
-      "shape": "directions",
+      "shape": "rules-board",
       "source": "Photographs and street photos, July 2024"
     },
     {
@@ -2061,12 +2073,13 @@
     {
       "id": "road-notice-1",
       "kind": "road-sign",
-      "name": "White notice sign, plaza by the bus loop",
+      "name": "Drop-off sign, plaza by the bus loop",
       "floor": "outdoors",
       "at": [-122.8125449, 53.8924436],
+      "note": "Drop-off and pick-up area: drivers must stay in their vehicle. Under it, no idling and no stopping.",
       "faces": 45,
-      "shape": "words",
-      "source": "Street photos, July 2024"
+      "shape": "drop-off",
+      "source": "Street photos, July 2024, and photographs, 2025 and 2026"
     },
     {
       "id": "road-notice-2",
@@ -2076,7 +2089,7 @@
       "at": [-122.8115874, 53.8932933],
       "note": "For Northern Medical Program physicians only.",
       "faces": 78,
-      "shape": "words",
+      "shape": "physicians",
       "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
@@ -2087,7 +2100,7 @@
       "at": [-122.8116005, 53.8933149],
       "note": "For parents with small children. A valid permit or ticket stub is required.",
       "faces": 78,
-      "shape": "words",
+      "shape": "parents",
       "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
@@ -2193,7 +2206,7 @@
       "at": [-122.8135789, 53.8957472],
       "note": "PayByPhone, location 3883. On the lamp post.",
       "faces": 225,
-      "shape": "words",
+      "shape": "pay-by-phone",
       "source": "Photos, December 2026"
     },
     {
@@ -2204,7 +2217,7 @@
       "at": [-122.81417, 53.89602],
       "note": "Yard waste only, and no parking.",
       "faces": 150,
-      "shape": "no-parking-words",
+      "shape": "yard-waste",
       "source": "Photos, December 2026"
     },
     {
@@ -2298,13 +2311,13 @@
     {
       "id": "road-no-parking-11",
       "kind": "road-sign",
-      "name": "No parking sign, Neyoh",
+      "name": "Fire lane sign, Neyoh",
       "floor": "outdoors",
       "at": [-122.8168377, 53.8916499],
-      "note": "On the lamp post.",
+      "note": "No parking and no stopping. On the lamp post.",
       "faces": 120,
-      "shape": "no-parking-words",
-      "source": "Street photos, July 2024"
+      "shape": "fire-lane",
+      "source": "Street photos, July 2024, and a photograph, December 2026"
     },
     {
       "id": "road-notice-6",
@@ -2413,7 +2426,7 @@
       "at": [-122.8125049, 53.8929742],
       "note": "20 minutes at most. On the lamp post.",
       "faces": 88,
-      "shape": "words",
+      "shape": "courtesy",
       "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
@@ -2424,7 +2437,7 @@
       "at": [-122.8125896, 53.8928024],
       "note": "20 minutes at most. On the lamp post.",
       "faces": 93,
-      "shape": "words",
+      "shape": "courtesy",
       "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
