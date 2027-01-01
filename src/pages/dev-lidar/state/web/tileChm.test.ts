@@ -13,6 +13,7 @@ import {
   tileChmStatesAtom,
   tileChmWorkerAtom,
   type TileChmRunAsk,
+  type TileState,
 } from './tileChm'
 
 const disposers: (() => void)[] = []
@@ -121,28 +122,53 @@ describe('the tile canopy run', () => {
         folder.files.map((f) => tile(f.name)),
       ),
       matchEdges: true,
+      rustHeights: true,
     }
     const raw = new Int32Array([11, 22, 33])
     const ground = { xy: new Float64Array([100, 200]), z: new Float64Array([10]) }
     const jobs: TileChmJob[] = []
     const { registry } = setup((job) => {
       jobs.push(job)
-      if (job.type === 'chm') return chmReply(job)
-      return { id: job.id, type: 'ground', ground, ownGround: job.file.name === 'a.laz' ? [raw] : undefined }
+      if (job.type === 'chm') {
+        const passes = job.ownGround ? 1 : 2
+        return {
+          ...chmReply(job),
+          stats: { decompression: { batchCalls: passes, batchPoints: passes * 10, pointCalls: 0 } },
+        }
+      }
+      return {
+        id: job.id,
+        type: 'ground',
+        ground,
+        ownGround: job.file.name === 'a.laz' ? [raw] : undefined,
+        decompression: { batchCalls: 0, batchPoints: 0, pointCalls: 10 },
+      }
     })
     registry.set(tileChmRunAtom, request)
     await settled(registry, tileChmRunAtom)
     expect(jobs.map((j) => j.type)).toEqual(['ground', 'ground', 'chm', 'chm'])
     expect(jobs[0]).toMatchObject({ cacheBytes: 120 })
+    expect(jobs[0]).not.toHaveProperty('rustHeights')
+    expect(jobs[2]).toMatchObject({ rustHeights: true })
     expect(jobs[2]).toMatchObject({ ownGround: [new Int32Array([11, 22, 33])], extraGround: [ground] })
     expect(jobs[3]).toMatchObject({ ownGround: undefined, extraGround: [ground] })
     expect(raw.byteLength).toBe(0)
     const states = registry.get(tileChmStatesAtom)
     expect(states['a.laz']).toMatchObject({
-      record: { stats: { reads: { passes: 2, cache: 'reused', cachedPoints: 1, cachedBytes: 12 } } },
+      record: {
+        stats: {
+          reads: { passes: 2, cache: 'reused', cachedPoints: 1, cachedBytes: 12 },
+          decompression: { batchCalls: 1, batchPoints: 10, pointCalls: 10 },
+        },
+      },
     })
     expect(states['b.laz']).toMatchObject({
-      record: { stats: { reads: { passes: 3, cache: 'overflow', cachedPoints: 0 } } },
+      record: {
+        stats: {
+          reads: { passes: 3, cache: 'overflow', cachedPoints: 0 },
+          decompression: { batchCalls: 2, batchPoints: 20, pointCalls: 10 },
+        },
+      },
     })
     // If both models were interrupted, both lenders can skip the saved edge pass.
     registry.set(tileChmRunAtom, { ...request })
@@ -151,8 +177,36 @@ describe('the tile canopy run', () => {
     expect(jobs[4]).toMatchObject({ type: 'chm', ownGround: undefined, extraGround: [ground] })
     expect(jobs[5]).toMatchObject({ type: 'chm', ownGround: undefined, extraGround: [ground] })
     expect(registry.get(tileChmStatesAtom)['b.laz']).toMatchObject({
-      record: { stats: { reads: { passes: 2, cache: 'saved-edges', edgeMs: 0 } } },
+      record: {
+        stats: {
+          reads: { passes: 2, cache: 'saved-edges', edgeMs: 0 },
+          decompression: { batchCalls: 2, batchPoints: 20, pointCalls: 0 },
+        },
+      },
     })
+  })
+
+  it('keeps a completed lender on Stop or failure while restoring a missing edge', async () => {
+    let stopped: TileState | undefined
+    const { registry, workers } = setup((job) => {
+      if (job.type === 'chm') return chmReply(job)
+      stopped = settleStopped(registry.get(tileChmStatesAtom))['a.laz']
+      return { id: job.id, type: 'error', message: 'Could not read edge' }
+    })
+    const folder = memoryFolder(['a.laz', 'b.laz'])
+    const tiles = [tile('a.laz'), tile('b.laz')]
+    registry.set(tileChmRunAtom, ask(folder, [tiles[0]]))
+    await settled(registry, tileChmRunAtom)
+    const made = registry.get(tileChmStatesAtom)['a.laz']
+    if (made?.status !== 'done') throw Error('Expected a completed model')
+    const lender = { ...made, resumed: true }
+    registry.set(tileChmRunAtom, { ...ask(folder, tiles), matchEdges: true, states: { 'a.laz': lender } })
+    await settled(registry, tileChmRunAtom)
+    expect(stopped).toEqual(lender)
+    const states = registry.get(tileChmStatesAtom)
+    expect(states['a.laz']).toEqual(lender)
+    expect(states['b.laz']).toMatchObject({ status: 'failed', message: expect.stringContaining('a.laz') })
+    expect(workers.made.flatMap((w) => w.jobs)).toEqual(['chm', 'ground'])
   })
 
   it('retries a failed tile without remaking completed models', async () => {

@@ -11,7 +11,7 @@
  *
  * No DOM and no network.
  */
-import type { ChunkedFile, NativeBox } from './largeLaz'
+import { supportsLazBatch, type ChunkedFile, type NativeBox } from './largeLaz'
 import { readPointCloudHeader } from './lasHeader'
 import { inspectLas } from './lasInspect'
 import { CHM_MAX_HEIGHT_M, CHM_NEIGHBOUR_BUFFER_M, type ChmGrid, type GroundPoints, type TileChmStats } from './tileChm'
@@ -30,6 +30,8 @@ export interface FolderTile {
   box: NativeBox
   epsg: number | null
   points: number
+  /** The LASzip VLR allows selective chunk decoding. A worker can still fall back. */
+  batchLaz?: boolean
   /** LidarBC's map tile, year and UTM zone, read from the name where it follows LidarBC's pattern. */
   lidarBc: LidarBcName | null
 }
@@ -62,6 +64,7 @@ export async function readFolderTile(file: ChunkedFile & { lastModified: number 
     box: [header.min[0], header.min[1], header.max[0], header.max[1]],
     epsg: inspected.epsg,
     points: inspected.points,
+    batchLaz: supportsLazBatch({ header, metadata }),
     lidarBc: parseLidarBcName(file.name),
   }
 }

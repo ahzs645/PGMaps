@@ -54,6 +54,9 @@ async function layerState(page: Page) {
         const rect = map.getCanvas().getBoundingClientRect()
         const style = map.getStyle()
         const order = style.layers.map((layer) => layer.id)
+        const raster = map.getSource('restoration-raster')
+        const state = window as Window & { restorationSource?: unknown }
+        if (raster) state.restorationSource ??= raster
         const imagery = style.layers.find(
           (layer) =>
             'source' in layer &&
@@ -66,6 +69,7 @@ async function layerState(page: Page) {
             ((source as { tiles?: string[] }).tiles ?? []).some((url) => url.includes('openstreetmap.org')),
           ),
           imageryUnderRaster: imagery ? order.indexOf(imagery) < order.indexOf('restoration-raster') : null,
+          sameRaster: !!raster && raster === state.restorationSource,
           layer: Boolean(map.getLayer('restoration-raster')),
           loaded: map.isSourceLoaded('restoration-raster'),
           pixel: xy ? { x: Math.floor(rect.x + xy.x), y: Math.floor(rect.y + xy.y) } : null,
@@ -89,10 +93,12 @@ test('real LAZ worker, raster map, GIS export, result invalidation and both libr
   await expect.poll(() => layerState(page)).toMatchObject({ layer: true, loaded: true, osm: false })
   // The same Map / Satellite choice as the other forestry maps; imagery stays under the results.
   await page.getByRole('button', { name: 'Basemap' }).click()
-  await page.getByRole('radio', { name: /Satellite/ }).check()
-  await expect.poll(async () => (await layerState(page))?.imageryUnderRaster).toBe(true)
-  await page.getByRole('radio', { name: /Map/ }).check()
-  await expect.poll(async () => (await layerState(page))?.imageryUnderRaster).toBe(null)
+  for (let pass = 0; pass < 2; pass++) {
+    await page.getByRole('radio', { name: /Satellite/ }).check()
+    await expect.poll(() => layerState(page)).toMatchObject({ imageryUnderRaster: true, sameRaster: true })
+    await page.getByRole('radio', { name: /Map/ }).check()
+    await expect.poll(() => layerState(page)).toMatchObject({ imageryUnderRaster: null, sameRaster: true })
+  }
   await page.keyboard.press('Escape')
   await expect(page.getByRole('group', { name: 'Basemap' })).toHaveCount(0)
   await choose(page.getByLabel('Restoration layer'), 'understory')
@@ -108,8 +114,15 @@ test('real LAZ worker, raster map, GIS export, result invalidation and both libr
   const selected = await layerState(page)
   await page.mouse.click(selected!.pixel!.x, selected!.pixel!.y)
   await expect(page.getByText(/20\.000 % · cell/)).toBeVisible()
-  await choose(page.getByLabel('Restoration layer'), 'meanHeight')
+  await expect(page.getByText(/at least five rows and columns/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open DEM in Terrain & watersheds' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Map ground classes' }).click()
+  await expect(page.getByRole('group', { name: 'Ground cells', exact: true })).toContainText('16 cells')
   await expect(page.getByText(/20\.000 % · cell/)).toHaveCount(0)
+  await page.mouse.click(selected!.pixel!.x, selected!.pixel!.y)
+  await expect(page.getByText(/Measured ground · cell/)).toBeVisible()
+  await choose(page.getByLabel('Restoration layer'), 'meanHeight')
+  await expect(page.getByText(/Measured ground · cell/)).toHaveCount(0)
   await choose(page.getByLabel('Restoration layer'), 'understory')
   const downloadEvent = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Selected GeoTIFF' }).click()
@@ -150,10 +163,19 @@ test('one ground pass offers only terrain products and hands the elevation file 
   await prepare(page, '/dev/lidar/restoration/')
   await choose(page.getByRole('combobox', { name: 'Analysis' }), 'terrain')
   await expect(page.getByLabel('Density / strata cell')).toHaveCount(0)
+  await page.getByLabel('Ground / slope cell').fill('0.5')
+  await page.getByLabel('Ground / slope cell').press('Tab')
   await page.getByLabel('LAS / LAZ tiles', { exact: true }).setInputFiles('tests/fixtures/restoration-synthetic.laz')
+  const decoder = page.waitForResponse((response) => /laz_batch[^/]*\.wasm$/.test(response.url()) && response.ok())
   await page.getByRole('button', { name: 'Build terrain and slope' }).click()
+  await decoder
   await expect(page.getByTestId('returns-read')).toHaveText('80')
-  await choose(page.getByLabel('Restoration layer'), 'slope')
+  await choose(page.getByLabel('Restoration layer'), 'confidence')
+  const cells = page.getByRole('group', { name: 'Ground cells', exact: true })
+  for (const label of ['Measured', 'Interpolated', 'Missing']) await expect(cells).toContainText(label)
+  const saved = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Selected GeoTIFF' }).click()
+  expect((await saved).suggestedFilename()).toBe('confidence.tif')
   await page.getByRole('button', { name: 'Open DEM in Terrain & watersheds' }).click()
   await expect(page).toHaveURL(/\/dev\/lidar\/terrain\/?\?source=restoration/)
   await expect(page.getByRole('button', { name: 'Run Whitebox' })).toBeEnabled({ timeout: 60_000 })

@@ -119,6 +119,11 @@ export function LidarSidebar({ controller }: { controller: LidarController }) {
             model={model}
             meshVisible={meshVisible}
             onMeshVisible={setMeshVisible}
+            onRoofPreview={() => {
+              setCloud(false)
+              setSurfaceVisible(false)
+              closeOnMobile()
+            }}
             onMode={startAnalysis}
             onOptions={(patch) => setAnalysisOptions((previous) => ({ ...previous, ...patch }))}
             onSelect={selectWorkflow}

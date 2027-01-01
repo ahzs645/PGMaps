@@ -3,6 +3,13 @@ import { FileDropField } from '@/components/ui/file-drop-field'
 import type { PickedFile } from '@/components/ui/picked-files'
 import { StepSection } from '@/components/ui/step-section'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { GroundCoverageRows } from '@/components/dev/GroundCoverageRows'
+import { RasterFormatField, useRasterFormatChoice } from '@/components/ui/raster-format-field'
+import { groundCoverage } from '@pgmaps/geo-toolkit/point-clouds/survey'
+import { GROUND_COLORS } from '@/lib/lidar/groundClasses'
+import { terrainGridIssue } from '@/lib/lidar/terrainGrid'
+import { formatFor } from '@/lib/geotiff/tiffFormats'
+import { loadTiffCodecs } from '@/lib/geotiffCodecs'
 import { useEffect, useRef, useState } from 'react'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { Link, useNavigate } from 'react-router-dom'
@@ -40,6 +47,7 @@ export default function DevLidarRestoration() {
   const [terrainOnly, setTerrainOnly] = useState(false)
   const navigate = useNavigate()
   const [product, setProduct] = useState<Product>('vegetation')
+  const [formatId, chooseFormat] = useRasterFormatChoice('lidar-restoration', 'values')
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -80,16 +88,22 @@ export default function DevLidarRestoration() {
     setError('')
     setExporting(true)
     try {
+      // Keep the same lossless format for the selected file and the multi-product archive.
+      const format = formatFor('values', formatId)
+      const codecs = kind === 'tif' || kind === 'zip' ? await loadTiffCodecs(format) : undefined
       if (kind === 'whitebox') {
         passTerrainFile(new File([rasterGeoTiff(result, 'terrain')], 'terrain.tif', { type: 'image/tiff' }))
         navigate('/dev/lidar/terrain/?source=restoration')
       } else if (kind === 'zip')
         downloadBlob(
-          await restorationZip(result),
+          await restorationZip(result, format, codecs),
           result.mode === 'terrain' ? 'pgmaps-terrain.zip' : 'pgmaps-restoration.zip',
         )
       else if (kind === 'tif')
-        downloadBlob(new Blob([rasterGeoTiff(result, product)], { type: 'image/tiff' }), `${product}.tif`)
+        downloadBlob(
+          new Blob([rasterGeoTiff(result, product, format, codecs)], { type: 'image/tiff' }),
+          `${product}.tif`,
+        )
       else if (kind === 'polygons' && result.mode === 'restoration')
         downloadText(JSON.stringify(meanHeightPolygons(result)), 'mean-height-cells.geojson', 'application/geo+json')
       else
@@ -113,6 +127,14 @@ export default function DevLidarRestoration() {
   }
   const busy = Boolean(progress)
   const terrain = result?.rasters.terrain
+  const terrainIssue = terrain && terrainGridIssue(terrain.width, terrain.height, terrain.cellM)
+  const coverage =
+    result &&
+    groundCoverage({
+      measured: result.counts.observed,
+      interpolated: result.counts.filled,
+      footprint: result.rasters.terrain.values.length,
+    })
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
@@ -297,13 +319,7 @@ export default function DevLidarRestoration() {
               </div>
               <div>Excluded noise / withheld: {result.counts.excluded.toLocaleString(DEFAULT_LOCALE)}</div>
               <div>Ground returns: {result.counts.ground.toLocaleString(DEFAULT_LOCALE)}</div>
-              {result.mode === 'terrain' ? (
-                <div>
-                  Grid cells with measured ground{' '}
-                  {((100 * result.counts.observed) / result.rasters.terrain.values.length).toFixed(2)}% ·{' '}
-                  {result.counts.filled.toLocaleString(DEFAULT_LOCALE)} filled
-                </div>
-              ) : (
+              {result.mode === 'restoration' && (
                 <div>
                   Terrain support: {((100 * result.counts.normalized) / (result.counts.accepted || 1)).toFixed(2)}% of
                   accepted returns
@@ -313,12 +329,22 @@ export default function DevLidarRestoration() {
                 EPSG:{result.epsg} · vertical: {result.verticalEpsg ? `EPSG:${result.verticalEpsg}` : 'not declared'}
               </div>
             </dl>
-            {result.mode === 'terrain' &&
-              result.counts.observed + result.counts.filled < result.rasters.terrain.values.length && (
-                <InlineAlert tone="warning">
-                  Ground coverage has gaps. Check the margins and upstream area before drawing a watershed.
-                </InlineAlert>
-              )}
+            {coverage && (
+              <div className="my-3 space-y-2" role="group" aria-label="Ground cells">
+                <p className="text-xs font-medium">Ground cells · full grid including margins</p>
+                <GroundCoverageRows coverage={coverage} colors={GROUND_COLORS} />
+                {product !== 'confidence' && (
+                  <Button size="sm" variant="outline" onClick={() => setProduct('confidence')}>
+                    Map ground classes
+                  </Button>
+                )}
+              </div>
+            )}
+            {result.mode === 'terrain' && coverage?.missing.cells ? (
+              <InlineAlert tone="warning">
+                Ground coverage has gaps. Check the margins and upstream area before drawing a watershed.
+              </InlineAlert>
+            ) : null}
             {result.mode === 'restoration' && result.counts.normalized < result.counts.accepted && (
               <div className="mt-3">
                 <InlineAlert tone="warning">
@@ -336,7 +362,7 @@ export default function DevLidarRestoration() {
             contentClassName="px-3 pb-3"
           >
             {terrain &&
-              (terrain.cellM <= 5 ? (
+              (!terrainIssue ? (
                 <div className="mb-3">
                   <Button variant="outline" disabled={exporting} onClick={() => void exportResult('whitebox')}>
                     Open DEM in Terrain &amp; watersheds
@@ -348,10 +374,15 @@ export default function DevLidarRestoration() {
                   </p>
                 </div>
               ) : (
-                <p className="mb-3 text-xs text-muted-foreground">
-                  For Whitebox drainage, choose ground cells of 5 m or finer.
-                </p>
+                <p className="mb-3 text-xs text-muted-foreground">{terrainIssue}</p>
               ))}
+            <RasterFormatField
+              className="mb-3"
+              label="GeoTIFF format"
+              kind="values"
+              value={formatId}
+              onChange={chooseFormat}
+            />
             <ResponsiveToolbar
               label="GIS exports"
               moreLabel="More GIS exports"

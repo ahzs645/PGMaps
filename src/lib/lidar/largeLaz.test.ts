@@ -84,6 +84,38 @@ describe('large LAS/LAZ reading', () => {
     expect((await select(file, p, { kind: 'area', box: [x1 + 10, y0, x1 + 20, y1], limit: 10 })).count).toBe(0)
   })
 
+  it('includes both centimetre-grid edges after subtracting a large LAS offset', async () => {
+    const points = [
+      [51232013, 7102145],
+      [51232013, 7102147],
+      [51232013, 7102144],
+      [51232013, 7102148],
+      [51232012, 7102146],
+      [51232014, 7102146],
+    ]
+    const input = new Uint8Array(points.length * 20)
+    const view = new DataView(input.buffer)
+    points.forEach(([x, y], i) => {
+      view.setInt32(20 * i, x, true)
+      view.setInt32(20 * i + 4, y, true)
+    })
+    const result = await decodeBatch(
+      null,
+      {
+        selection: { kind: 'area', box: [512320.125, 5971021.45, 512320.135, 5971021.47], limit: 10 },
+        compressed: false,
+        format: 0,
+        length: 20,
+        scale: [0.01, 0.01, 0.01],
+        offset: [0, 5900000, 0],
+        chunks: [{ start: 0, firstPoint: 0, points: points.length, bytes: input.byteLength }],
+      },
+      async () => input,
+    )
+    expect(result.count).toBe(2)
+    expect(result.records).toEqual(input.slice(0, 40))
+  })
+
   it('writes an uncompressed LAS with the CRS, counts and extent of what it kept', async () => {
     const file = fixture()
     const p = await plan(file)
@@ -140,8 +172,12 @@ describe('large LAS/LAZ reading', () => {
       const detail = await select(file, p, { kind: 'area', box: [cx - 50, cy - 50, cx + 50, cy + 50], limit: 3e6 })
       expect(detail.count).toBeGreaterThan(0)
       const out = readPointCloudHeader(writeLas(p, detail.records, detail.count))
-      expect(out.min[0]).toBeGreaterThanOrEqual(cx - 50)
-      expect(out.max[1]).toBeLessThanOrEqual(cy + 50)
+      // An inclusive edge can differ by a floating-point rounding step when decoded from LAS integers.
+      for (const [axis, center] of [cx, cy].entries()) {
+        const rounding = 2 * Number.EPSILON * Math.max(Math.abs(center) + 50, Math.abs(p.header.offset[axis]))
+        expect(out.min[axis]).toBeGreaterThanOrEqual(center - 50 - rounding)
+        expect(out.max[axis]).toBeLessThanOrEqual(center + 50 + rounding)
+      }
     },
     600_000,
   )

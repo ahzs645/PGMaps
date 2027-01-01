@@ -88,6 +88,19 @@ function StatusLine({ state }: { state: TileState | undefined }) {
     <span className="text-muted-foreground">
       {state.resumed ? 'Made earlier' : `Model ${seconds(record.seconds)}`}
       {!state.resumed && record.stats.reads && ` · ${record.stats.reads.passes} reads`}
+      {!state.resumed &&
+        record.stats.decompression &&
+        record.stats.decompression.batchCalls > 0 &&
+        (record.stats.decompression.pointCalls ? ' · mixed LAZ' : ' · batched LAZ')}
+      {!state.resumed &&
+        record.stats.normalization &&
+        (record.stats.normalization.engine === 'rust-wasm'
+          ? ' · Rust heights'
+          : record.stats.normalization.engine === 'mixed'
+            ? ' · Rust + JS heights'
+            : record.stats.normalization.reason
+              ? ' · JS fallback'
+              : ' · JS heights')}
       {record.maxHeightM != null && ` · tallest ${record.maxHeightM.toFixed(1)} m`}
     </span>
   )
@@ -151,7 +164,8 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
             triangle under it, heights above {CHM_MAX_HEIGHT_M} m are dropped, and each 1 m cell takes its highest
             return, with 0 for anything below the ground. On the Albreda tile (28 million returns) 99.75% of cells equal
             lidR’s to the millimetre; the rest lie near the edge of the survey, where lidR’s 200 m chunks triangulate
-            differently. The file is read in chunks and never loaded whole.
+            differently. The file is read in chunks and never loaded whole. Standard format 6 LAZ tiles use batched
+            decoding automatically when available. The Rust switch controls height calculations separately.
           </InfoTip>
         }
       >
@@ -253,6 +267,19 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
               for areas of interest.
             </p>
             <RasterFormatField kind="height" value={run.formatId} onChange={run.setFormatId} />
+            <ToggleRow
+              active={run.rustHeights}
+              disabled={run.running || run.scanning}
+              onClick={() => run.setRustHeights(!run.rustHeights)}
+              label="Use Rust for canopy heights"
+              description="Experimental · JavaScript fallback"
+            />
+            {run.rustHeights && (
+              <p className="text-xs text-muted-foreground">
+                WebAssembly processes heights in batches. Allow up to 448 MiB extra per active tile during setup. Larger
+                ground models use JavaScript. Finished tiles stay unchanged.
+              </p>
+            )}
             <div className="flex items-center justify-between gap-2 text-xs">
               <span>
                 Tiles at once

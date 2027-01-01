@@ -1,6 +1,7 @@
 import type { GeoTIFFImage } from 'geotiff'
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { TERRAIN_NODATA } from '@/lib/lidar/whiteboxTerrain'
+import { rasterNoData, terrainGridIssue } from '@/lib/lidar/terrainGrid'
 import { windowCorners } from '@/lib/rasterSources/window'
 import { MAX_CATCHMENT_CELLS } from '@/lib/watershed/catchments'
 import { cellIndexAt, type Coordinate, type SurfaceGrid } from '@/lib/watershed/surfaceGrid'
@@ -16,8 +17,13 @@ export async function readTerrain(image: GeoTIFFImage, crop: boolean, outlet: Co
   if (!isMetricCrs(epsg) || keys.GTModelTypeGeoKey === 2)
     throw Error('Use a projected DEM in BC Albers or UTM with a supported EPSG code.')
   const metadata = image.getGDALMetadata(0)
-  if (image.getSamplesPerPixel() !== 1 || /canopy height|\bCHM\b|\bDSM\b/i.test(metadata?.DESCRIPTION ?? ''))
-    throw Error('Choose one bare-earth elevation band. Canopy or surface heights cannot represent drainage.')
+  if (
+    image.getSamplesPerPixel() !== 1 ||
+    /canopy height|\bCHM\b|\bDSM\b|ground support|terrain confidence/i.test(metadata?.DESCRIPTION ?? '')
+  )
+    throw Error(
+      'Choose one bare-earth elevation band. Canopy, surface and confidence layers cannot represent drainage.',
+    )
   if (
     (metadata?.UNITTYPE && !/^(m|metres?|meters?)$/i.test(metadata.UNITTYPE)) ||
     (keys.VerticalUnitsGeoKey && keys.VerticalUnitsGeoKey !== 9001) ||
@@ -29,7 +35,6 @@ export async function readTerrain(image: GeoTIFFImage, crop: boolean, outlet: Co
   if (
     !Number.isFinite(left) ||
     !Number.isFinite(top) ||
-    !(cellM > 0 && cellM <= 5) ||
     cellM !== -dy ||
     image.getFileDirectory().ModelTransformation ||
     keys.GTRasterTypeGeoKey === 2
@@ -43,7 +48,8 @@ export async function readTerrain(image: GeoTIFFImage, crop: boolean, outlet: Co
     throw Error(
       'This grid exceeds 4,194,304 cells or 8,192 on one side. Enable the cropped window or use a smaller DEM.',
     )
-  if (Math.min(width, height) < 5) throw Error('Terrain derivatives need at least five rows and columns.')
+  const issue = terrainGridIssue(width, height, cellM)
+  if (issue) throw Error(issue)
   const start = (centre: number, size: number, held: number) =>
     Math.max(0, Math.min(size - held, Math.floor(centre - held / 2)))
   const col = start(outlet ? (outlet[0] - left) / cellM : sourceWidth / 2, sourceWidth, width)
@@ -53,7 +59,7 @@ export async function readTerrain(image: GeoTIFFImage, crop: boolean, outlet: Co
   const corners = windowCorners({ epsg, width, height, corner: [west, north], cell: [cellM, -cellM] })
   if (!corners.every(([lon, lat]) => Math.abs(lon) <= 180 && Math.abs(lat) < 85.05))
     throw Error('The DEM corners are outside the map. Check its EPSG code and bounds.')
-  const nodata = image.getGDALNoData()
+  const nodata = rasterNoData(image.getGDALNoData(), image.getSampleFormat(0), image.getBitsPerSample(0))
   const scale = Number(metadata?.SCALE ?? 1),
     offset = Number(metadata?.OFFSET ?? 0)
   if (!Number.isFinite(scale) || scale === 0 || !Number.isFinite(offset))

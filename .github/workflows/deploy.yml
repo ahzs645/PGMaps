@@ -157,7 +157,7 @@ jobs:
           path: |
             dist/data/lidar-analysis/bc-093g086
             .lidar-work/analysis-grids.npz
-          key: pgmaps-lidar-analysis-v2-${{ hashFiles('scripts/lidar/run.py', 'scripts/lidar/process.py', 'scripts/lidar/geolibre_tools.py', 'scripts/lidar/reference_tools.py', 'scripts/lidar/publish.py', 'scripts/lidar/requirements.txt', 'scripts/lidar-environment.yml') }}
+          key: pgmaps-lidar-analysis-v2-${{ hashFiles('scripts/lidar/run.py', 'scripts/lidar/process.py', 'scripts/lidar/geolibre_tools.py', 'scripts/lidar/reference_tools.py', 'scripts/lidar/publish.py', 'scripts/lidar/ground_confidence.py', 'scripts/lidar/requirements.txt', 'scripts/lidar-environment.yml') }}
 
       - name: Install LiDAR analysis tools
         id: lidar-env

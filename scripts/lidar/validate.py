@@ -19,6 +19,17 @@ assert (
 assert sum(summary["classification_counts"].values()) == summary["source_points"]
 assert 0 < summary["supported_area_ha"] <= summary["observed_area_ha"]
 assert 0 <= summary["elevated_first_return_cover_percent"] <= 100
+assert summary["observed_cells"] == sum(
+    summary[k]
+    for k in (
+        "ground_observed_cells",
+        "ground_interpolated_cells",
+        "ground_missing_cells",
+    )
+)
+assert summary["rasters"]["confidence"]["file"] == "confidence.png"
+assert {"confidence.png", "ground-confidence.tif"} <= hashes.keys()
+assert any(d["file"] == "ground-confidence.tif" for d in summary["downloads"])
 for name, item in hashes.items():
     path = root / name
     assert path.stat().st_size == item["bytes"], name

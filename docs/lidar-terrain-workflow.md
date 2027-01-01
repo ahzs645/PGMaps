@@ -114,34 +114,134 @@ outlet drained 11.8943 ha and touched both a gap and the window edge. Treat it
 as an exploratory result. The [fixed outlet tests](lidar-terrain.md) compare the
 same coordinate on two provincial DEM extents and on the LiDAR-derived ground.
 
+## Batched LAZ decompression
+
+The [chunk decoder](../scripts/lidar/laz-batch/README.md) runs automatically
+in the browser for standard POINT14 v3 tiles. It reads only the fields needed
+for canopy and terrain. The following runs used fresh Chromium 154 sessions,
+the same four 093G097 files, four workers, a 20 m ground buffer and 1 m
+LERC + DEFLATE tiles. The first two rows isolate the decoder change with
+Rust height normalization on. The third row uses the new default settings.
+
+| Decoder and heights | Page clock | Longest edge read | Longest height pass | Peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| laz-perf and Rust heights | 3 min 50 s | 96.7 s | 123.0 s | 2,680 |
+| Batched LAZ and Rust heights | 2 min 7 s | 46.8 s | 70.1 s | 2,649 |
+| Batched LAZ and JavaScript heights | 2 min 16 s | 43.1 s | 81.1 s | 2,411 |
+
+The decoder change saved **103 seconds (44.8%)** on this run.
+The four workers ran concurrently. The page clock includes both passes,
+triangulation and GeoTIFF writing. Timings exclude the download and folder
+selection. Peak memory is sampled proportional set size across Chromium
+processes at roughly one-second intervals. Individual runs on shared hardware
+can vary. The height pass still includes decoding and updating the grid.
+
+| Tile | Returns | laz-perf calls | Batch calls | Edge before → after | Heights before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SW | 68,075,239 | 136,150,478 | 2,724 | 84.3 → 41.7 s | 108.4 → 62.3 s |
+| SE | 76,086,791 | 152,173,582 | 3,044 | 92.3 → 44.9 s | 121.8 → 68.7 s |
+| NW | 73,847,616 | 147,695,232 | 2,954 | 90.4 → 44.3 s | 113.8 → 63.2 s |
+| NE | 79,391,313 | 158,782,626 | 3,176 | 96.7 → 46.8 s | 123.0 → 70.1 s |
+
+Two passes over 297,400,959 returns took 11,898 chunk calls in place of
+594,801,918 per-point decoder calls. Neither batched run needed fallback.
+All four GeoTIFFs and both VRTs matched byte for byte across all three
+runs. The grid, counts, masks and neighbour inputs agreed. The maximum
+mosaic retained 9,101,960 filled cells and the same 5,557 overlapping cells.
+
+These timings motivated lowering the optimistic estimate for eligible files.
+The old estimate started at 2 min 58 s. The updated lower estimate is about
+1 min 48 s for this folder. The upper estimate still allows slower machines,
+competing work and fallback to complete-record decompression.
+
 ## Rust and WebAssembly height normalization
 
-The [reproducible prototype](../scripts/lidar/height-bench/README.md) timed one
-million queries in file order per clip in Chromium. Both implementations used
-the same ground triangulation and LAS rounding. Each time is the median of six
-warm trials alternating which implementation went first. The inclusive column
-includes batch copies and JavaScript fallback for exceptional queries.
+On the [canopy tile page](lidar-tile-chm.md#optional-rust-height-calculation),
+**Use Rust for canopy heights** runs a Rust triangle walk in the existing
+worker. JavaScript remains the default. Both paths build the same ground mesh,
+read each of these files twice and use the existing edge extrapolator and
+raster writer. Changing the switch preserves finished tiles.
+
+### Complete neighbouring tiles
+
+These Chromium 154 runs used the four full files, settings and machine
+above. The rows are in run order. Each used a new browser with no previous
+canopy outputs. Builds and other processing jobs ran separately. The
+cold estimate was 2 min 58 s to 21 min 42 s for every run. The estimator
+does not assume a Rust speedup.
+
+| Run | Page clock | Longest edge read | Longest height pass | Peak MiB | Steady MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Released JavaScript (21826bf9d) | 4 min 7 s | 90.9 s | 143.4 s | 2,424 | 2,360 |
+| Rust, waiting for garbage collection | 3 min 49 s | 94.5 s | 123.9 s | 3,639 | 2,383 |
+| JavaScript control, switch off | 3 min 57 s | 88.7 s | 137.2 s | 2,461 | 2,345 |
+| Rust, releasing old mesh buffers | 3 min 41 s | 89.1 s | 121.1 s | 2,702 | 2,341 |
+
+The final run saved **16 s (6.8%)** against the JavaScript control.
+The four height passes each finished 13.5–18.4 s sooner. The extra 241 MiB
+of peak memory and the limited hardware sample favour keeping Rust opt-in.
+These are individual measurements on a shared machine. The edge stage is
+unchanged and shows some timing variation on its own. Use the same files on
+the intended hardware before planning a large batch.
+
+Memory is Linux proportional set size across all Chromium processes, sampled
+about once per second. Shorter peaks can be missed. Steady memory is the
+median from 12 seconds after all workers reached heights until 19 seconds
+before the shortest height pass would end. The final worker releases the
+old arrays after a successful copy on browsers with `ArrayBuffer.transfer`.
+This reduced the observed peak by 937 MiB versus waiting for garbage collection.
+Allow up to 448 MiB extra per active tile during setup even on those browsers.
+
+| Tile | JS height pass | Rust height pass | Rust loop within pass | Mesh setup | WASM MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SW | 125.92 s | 109.92 s | 27.43 s | 1111 ms | 404.5 |
+| SE | 137.17 s | 118.78 s | 24.26 s | 980 ms | 332.1 |
+| NW | 127.89 s | 113.66 s | 23.54 s | 944 ms | 296.6 |
+| NE | 134.68 s | 121.14 s | 20.09 s | 1145 ms | 272.9 |
+
+Rust computed 296,283,962 of 296,497,697 eligible point heights.
+JavaScript handled the remaining 213,735, including extrapolation and
+the rest of a batch after an unusually long triangle walk. The pass also
+decodes LAZ, filters points and updates the raster. The four workers overlap.
+Rust interpolation accounted for 20–27 s of each 110–121 s height pass
+using laz-perf. This led to the [separate decoder comparison](#batched-laz-decompression).
+
+The four GeoTIFFs and two VRTs matched byte for byte across all runs.
+Reading both mosaics back showed identical heights and NoData masks. The
+maximum VRT had 9,101,960 filled cells and chose the higher source at all
+5,557 overlaps. The same 1,326 overlaps still differed by more than
+2 m between source tiles. Sampling the new mosaics at the 9,094 and
+9,083 saved treetop positions from the two inventory checks reproduced
+every recorded height exactly. These inventories overlap. The comparison
+checks consistency with the previous outputs. It does not test field accuracy.
+
+### Smaller areas
+
+A separate Chromium test ran four neighbouring clips with 22,162,473 returns
+and the basemap disabled. With the machine free, the time from clicking Make
+to all tiles finishing was 29.1 s for JavaScript and 32.8 s with Rust. With
+repository checks running concurrently, the times were 36.2 s and 40.1 s,
+respectively. The workload during those concurrent checks varied. All four
+clip rasters and both VRTs matched across the runs. Time a representative
+sample before using Rust for a folder of small files.
+
+### Isolated height queries
+
+The [benchmark scripts](../scripts/lidar/height-bench/README.md) also time
+one million queries per clip in Chromium. Times are medians of six warm trials
+alternating which engine goes first. Inclusive time covers copies and JavaScript
+fallback. Decoding, triangulation, raster updates and setup are separate.
 
 | Clip | JavaScript | WASM loop | WASM inclusive | Speed ratio | Fallback queries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| SW | 294.4 ms | 159.4 ms | 181.0 ms | 1.63× | 408 |
-| SE | 300.1 ms | 187.8 ms | 199.4 ms | 1.51× | 109 |
-| NW | 253.0 ms | 155.2 ms | 166.3 ms | 1.52× | 522 |
-| NE | 418.9 ms | 210.0 ms | 234.5 ms | 1.79× | 232 |
+| SW | 219.7 ms | 125.2 ms | 133.3 ms | 1.65× | 408 |
+| SE | 216.2 ms | 130.3 ms | 137.6 ms | 1.57× | 109 |
+| NW | 189.0 ms | 112.9 ms | 122.1 ms | 1.55× | 522 |
+| NE | 221.8 ms | 138.2 ms | 146.8 ms | 1.51× | 232 |
 
-All four million heights matched exactly. The sum of medians fell from
-1,266.3 ms to 781.2 ms (1.62×, 38.3% less time). Extra WASM linear memory
-was 34–47 MiB per clip. Initializing the module took 64–162 ms per clip and
-copying the triangulation took another 37–189 ms. These are separate one-time
-costs. The test excludes decoding, building the triangulation, merging neighbour
-ground, raster updates and writing files. The 150–174 s height passes above
-also include decoding, so applying the benchmark ratio to those times would
-overstate the likely benefit.
-
-The app retains its JavaScript implementation. Next, benchmark a bounded
-batch inside the actual worker, reuse the WASM instance across batches, measure
-peak memory at four workers, and compare complete rasters and seams before
-making it the default. Keep the JavaScript path for low-memory devices.
+All four million heights matched exactly. The sum of the clip medians
+fell from 846.6 ms to 539.8 ms (1.57×). The complete tile measurements
+above include the rest of the work needed to deliver the GeoTIFFs.
 
 ## Other implementations and next steps
 

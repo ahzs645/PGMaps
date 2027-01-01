@@ -20,6 +20,7 @@
     "scripts/water-temp-dev-data.ts",
     "scripts/offline-precache-plugin.ts",
     "scripts/source-revisions-plugin.ts",
+    "scripts/lidar/copc-range-plugin.ts",
     "scripts/app-site-association-plugin.ts",
     "scripts/indoor-directory-plugin.ts",
     "scripts/indoor-marks-plugin.ts",

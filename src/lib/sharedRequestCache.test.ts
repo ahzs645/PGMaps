@@ -12,6 +12,23 @@ const deferred = <T>() => {
 }
 
 describe('SharedRequestCache', () => {
+  it('rejects an already cancelled request without a DOM or an underlying read', async () => {
+    const cache = new SharedRequestCache<string>()
+    const controller = new AbortController()
+    controller.abort()
+    const load = vi.fn(async () => 'unused')
+    vi.stubGlobal('DOMException', undefined)
+    try {
+      await expect(cache.load('cancelled', load, controller.signal)).rejects.toMatchObject({
+        name: 'AbortError',
+        message: 'Aborted',
+      })
+      expect(load).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('shares one request between callers and keeps the value for the next', async () => {
     const cache = new SharedRequestCache<string>({ maxEntries: 4 })
     const read = deferred<string>()

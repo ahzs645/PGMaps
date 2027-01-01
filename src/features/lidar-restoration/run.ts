@@ -1,8 +1,8 @@
 import type { LazPerf } from 'laz-perf'
 import { readPointCloudHeader, type PointCloudHeader } from '@/lib/lidar/lasHeader'
 import { openPointReader } from './reader'
-import { planLargeLaz } from '@/lib/lidar/largeLaz'
-import { eachPoint } from '@/lib/lidar/tileChm'
+import { planLargeLaz, type LargeLazPlan } from '@/lib/lidar/largeLaz'
+import { eachPoint, type PointDecoder } from '@/lib/lidar/tileChm'
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { pemStructureAccumulator } from './pemStructure'
 import {
@@ -49,7 +49,10 @@ export function boundsOverlapShare(
 }
 export { isMetricCrs }
 
-type LazFactory = () => Promise<LazPerf>
+interface LazFactory {
+  (): Promise<LazPerf>
+  (plan: LargeLazPlan): Promise<PointDecoder>
+}
 type Reporter = (p: Progress) => void
 
 export function runRestoration(
@@ -166,7 +169,7 @@ export async function runRestoration(
         const p: ReturnPoint = { x: 0, y: 0, z: 0, classification: 0, first: false, withheld: false }
         let last = 0
         await eachPoint(
-          h.compressed ? await createLaz() : null,
+          h.compressed ? await createLaz(plan) : null,
           plan,
           async ({ start, bytes }) => {
             if (bytes > 64 * 1024 * 1024) throw Error('A point chunk exceeds 64 MiB. Rechunk the file in GIS.')
@@ -213,7 +216,7 @@ export async function runRestoration(
   )
   const read = performance.now()
   onProgress?.({ stage: 'terrain', file: '', done: scanned, total })
-  const { terrain, filled, observed, ground: groundCount } = ground.finish()
+  const { terrain, confidence, filled, observed, ground: groundCount } = ground.finish()
   const slope = slopeRaster(terrain)
   const gridded = performance.now()
   const times = { ground: read - start, terrain: gridded - read }
@@ -223,7 +226,7 @@ export async function runRestoration(
       mode: 'terrain',
       options: products.options,
       counts: { read: points, accepted: points - excluded, excluded, ground: groundCount, filled, observed },
-      rasters: { terrain, slope },
+      rasters: { terrain, slope, confidence },
       timingsMs: { ...times, total: gridded - start },
     }
   const metrics = metricsAccumulator(terrain, products.density, products.mean)
@@ -232,13 +235,13 @@ export async function runRestoration(
     const height = metrics.add(point)
     if (accepted(point)) structure.add(point.x, point.y, height, point.classification, point.first)
   })
-  const rasters = { terrain, slope, ...metrics.finish(), ...structure.finish() }
+  const rasters = { terrain, slope, confidence, ...metrics.finish(), ...structure.finish() }
   const end = performance.now()
   return {
     ...details,
     mode: 'restoration',
     options: products.options,
-    counts: { ...metrics.counts, filled },
+    counts: { ...metrics.counts, filled, observed },
     rasters,
     timingsMs: { ...times, metrics: end - gridded, total: end - start },
   }

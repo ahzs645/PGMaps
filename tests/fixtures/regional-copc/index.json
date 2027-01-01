@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "block_size": 500,
+  "source_sha256": "748b19b76b7bb66d010724fa1ec36e8f8aa2ca92ce69732d14957650168118f8",
+  "points": 512,
+  "files": [
+    {
+      "schema_version": 1,
+      "source": "synthetic.las",
+      "source_sha256": "748b19b76b7bb66d010724fa1ec36e8f8aa2ca92ce69732d14957650168118f8",
+      "source_points": 512,
+      "file": "synthetic-512000-5971500.copc.laz",
+      "sha256": "08ba1af6ecdea97702ce48cf27290fa601dd20d499a49b656b4cc4544a5f773d",
+      "bytes": 4555,
+      "points": 272,
+      "writer": "pdal",
+      "crs": "COMPOUNDCRS[\"Synthetic survey\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "horizontal_epsg": 3157,
+      "vertical_epsg": 6647,
+      "classification_counts": {
+        "1": 181,
+        "2": 91
+      },
+      "minimum": [512160.0, 5971600.0, 700.0],
+      "maximum": [512480.0, 5971825.0, 715.75],
+      "selection_xy": [512000, 5971500, 512500, 5972000],
+      "identity": ["source_sha256", "original_row"],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "synthetic.las",
+      "source_sha256": "748b19b76b7bb66d010724fa1ec36e8f8aa2ca92ce69732d14957650168118f8",
+      "source_points": 512,
+      "file": "synthetic-512500-5971500.copc.laz",
+      "sha256": "e6b04a0ba7bb1285355e2ce611f60a9a706b33450619079af068ac84f30c246f",
+      "bytes": 4307,
+      "points": 240,
+      "writer": "pdal",
+      "crs": "COMPOUNDCRS[\"Synthetic survey\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "horizontal_epsg": 3157,
+      "vertical_epsg": 6647,
+      "classification_counts": {
+        "1": 160,
+        "2": 80
+      },
+      "minimum": [512500.0, 5971600.0, 700.0],
+      "maximum": [512780.0, 5971825.0, 715.75],
+      "selection_xy": [512500, 5971500, 513000, 5972000],
+      "identity": ["source_sha256", "original_row"],
+      "row_base": 0
+    }
+  ]
+}

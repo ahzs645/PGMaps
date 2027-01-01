@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { createLazPerf } from 'laz-perf'
 import { inspectLas } from './lasInspect'
 import { planLargeLaz, type LargeLazPlan } from './largeLaz'
-import { chmLayout, classFields, GroundSurface, groundNear, tileChm } from './tileChm'
+import { chmLayout, classFields, GroundSurface, groundNear, tileChm, type HeightFactory } from './tileChm'
+import { heightFactory, loadHeightFactory } from './heightWasm'
 
 type Pt = { x: number; y: number; z: number; cls: number; withheld?: boolean }
 
@@ -61,6 +62,115 @@ function sloped(): Pt[] {
     for (let y = 2000; y <= 2010; y += 2) pts.push({ x, y, z: ground(x, y), cls: 2 })
   return pts
 }
+
+const kernel = new WebAssembly.Module(readFileSync('src/lib/lidar/canopy_height.wasm'))
+const rust = heightFactory(kernel)
+
+describe('canopy height batches', () => {
+  const source = () =>
+    plainPlan(
+      [
+        ...sloped(),
+        { x: 1000, y: 2000, z: 294.01, cls: 9 },
+        { x: 1002, y: 2003, z: 999, cls: 7 },
+        { x: 1002, y: 2003, z: 999, cls: 2, withheld: true },
+        ...Array.from({ length: 34000 }, (_, i) => {
+          const x = 1000 + ((i * 31) % 1001) / 100
+          const y = 2000 + ((i * 71) % 1001) / 100
+          return { x, y, z: ground(x, y) + (i % 85) - 2, cls: 5 }
+        }),
+        { x: 1012, y: 2006, z: 319, cls: 5 },
+        { x: 1100, y: 2006, z: 315, cls: 5 },
+      ],
+      33000,
+    )
+
+  async function compare(factory: HeightFactory) {
+    const input = { module: null, ...source(), now: () => 0 }
+    const reference = await tileChm(input)
+    const result = await tileChm({ ...input, heightFactory: factory })
+    const { normalization, ...stats } = result.stats
+    expect({ ...stats, normalization: reference.stats.normalization }).toEqual(reference.stats)
+    expect(new Uint8Array(result.grid.values.buffer)).toEqual(new Uint8Array(reference.grid.values.buffer))
+    return normalization!
+  }
+
+  it('preserves masks, rounding, duplicate ground, both extrapolators, partial batches and flags', async () => {
+    const stats = await compare(rust)
+    expect(stats).toMatchObject({ engine: 'rust-wasm', batches: 4, wasmPoints: 34037 })
+    expect(stats.wasmBytes).toBeGreaterThan(0)
+  })
+
+  it('only releases old mesh storage after the replacement is ready for both engines', () => {
+    const xy = Float64Array.of(0, 0, 2, 0, 0, 2)
+    const z = Float64Array.of(100, 101, 100)
+    const surface = new GroundSurface({ xy, z, n: 3 }, 0, 0)
+    const buffers = [xy.buffer, z.buffer, surface.triangles.buffer, surface.halfedges.buffer]
+    expect(surface.prepareBatch(heightFactory(kernel, 1))).toBe('memory-limit')
+    expect(buffers.every((buffer) => buffer.byteLength > 0)).toBe(true)
+    expect(surface.heightAt(1, 0.5)).toBe(100.5)
+    expect(typeof surface.prepareBatch(rust)).toBe('object')
+    if ('transfer' in ArrayBuffer.prototype) expect(buffers.map((buffer) => buffer.byteLength)).toEqual([0, 0, 0, 0])
+    expect(surface.heightAt(1, 0.5)).toBe(100.5)
+    expect(Number.isFinite(surface.heightAt(5, 5))).toBe(true)
+  })
+
+  it('rounds both signs of half units like the LAS writer, including negative zero', () => {
+    const surface = new GroundSurface(
+      { xy: Float64Array.of(0, 0, 2, 0, 0, 2), z: Float64Array.of(100, 101, 100), n: 3 },
+      516000,
+      5980000,
+    )
+    const batch = surface.prepareBatch(rust)
+    if (typeof batch === 'string') throw Error(batch)
+    const z = [98, 99, 100, 101, 102]
+    for (const [i, value] of z.entries()) batch.xyz.set([516001, 5980000.5, value], 3 * i)
+    expect(surface.normalizeBatch(batch, 1, z.length)).toBe(z.length)
+    for (const [i, value] of z.entries()) expect(batch.heights[i]).toBe(Math.round(value - 100.5))
+  })
+
+  it('finishes a short batch in JS from the returned triangle and resumes Rust on the next chunk', async () => {
+    const stats = await compare((mesh) => {
+      const batch = rust(mesh)
+      if (typeof batch === 'string') throw Error(batch)
+      const run = batch.normalize
+      batch.normalize = (scale, x, y, count, last, flip) => run(scale, x, y, count - 1, last, flip)
+      return batch
+    })
+    expect(stats).toMatchObject({ batches: 4, wasmPoints: 34034 })
+    expect(stats.reason).toBeUndefined()
+  })
+
+  it('replays a trapped batch exactly once and continues the rest of the file in JavaScript', async () => {
+    let calls = 0
+    const stats = await compare((mesh) => {
+      const batch = rust(mesh)
+      if (typeof batch === 'string') throw Error(batch)
+      const run = batch.normalize
+      batch.normalize = (...args) => {
+        const done = run(...args)
+        if (++calls === 2) {
+          batch.heights.fill(77)
+          throw new WebAssembly.RuntimeError('Synthetic trap')
+        }
+        return done
+      }
+      return batch
+    })
+    expect(calls).toBe(2)
+    expect(stats).toMatchObject({ engine: 'mixed', reason: 'runtime-failed', wasmPoints: 16384 })
+  })
+
+  it('keeps the JavaScript surface on memory limits and invalid or missing modules', async () => {
+    expect(await compare(heightFactory(kernel, 1))).toMatchObject({ engine: 'javascript', reason: 'memory-limit' })
+    const empty = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))
+    expect(await compare(heightFactory(empty))).toMatchObject({ reason: 'setup-failed', wasmPoints: 0 })
+    expect(await compare(await loadHeightFactory('data:application/wasm,invalid'))).toMatchObject({
+      engine: 'javascript',
+      reason: 'unavailable',
+    })
+  })
+})
 
 describe('tileChm', () => {
   it('reads class and withheld from both record layouts', () => {
@@ -205,5 +315,8 @@ describe('tileChm', () => {
     expect(reads).toBe(plan.chunks.length * 2)
     expect(cached.stats).toEqual(stats)
     expect(new Uint8Array(cached.grid.values.buffer)).toEqual(new Uint8Array(grid.values.buffer))
+    const accelerated = await tileChm({ module, plan, read, ownGround, heightFactory: rust, now: () => 0 })
+    expect(accelerated.stats.normalization?.engine).toBe('rust-wasm')
+    expect(new Uint8Array(accelerated.grid.values.buffer)).toEqual(new Uint8Array(grid.values.buffer))
   })
 })

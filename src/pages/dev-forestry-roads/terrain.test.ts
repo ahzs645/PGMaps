@@ -229,7 +229,7 @@ describe('road GeoTIFF sampling', () => {
       sourceUrl: new URL('dtm-1m.tif', LIDAR_BASE).href,
     }
     const source = await loadTerrainMetadata(metadata)
-    expect(fetchRaster).toHaveBeenCalledExactlyOnceWith(metadata.sourceUrl)
+    expect(fetchRaster).toHaveBeenCalledExactlyOnceWith(metadata.sourceUrl, { signal: expect.any(AbortSignal) })
     expect(source.elevationAt(...coordinate(512500.5, 5971999.5))).toBeCloseTo(100, 6)
     expect(source.elevationAt(...coordinate(512501.75, 5971998.25))).toBeCloseTo(106.25, 6)
     expect(terrainFromMetadata(metadata)).toBe(source)

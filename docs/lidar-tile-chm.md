@@ -24,8 +24,8 @@ FAIB's canopy height model as lidR runs it (`scripts/lidar/chm-compare/chm_lidr.
    The grid is the file's extent on whole metres; a return on a cell's edge goes to the cell east of
    it and south of it, as lidR places it.
 
-The file is decoded twice, chunk by chunk through laz-perf's `ChunkDecoder`, and never held whole: the
-first pass keeps ground returns, the second makes heights and keeps one value a cell. Change
+The browser decodes one chunk at a time. The first pass keeps ground returns.
+The second makes heights and keeps one value per cell. Change
 `CHM_METHOD` (`tileChmFolder.ts`) when the result changes, so finished tiles are made again.
 
 ### Checked against lidR
@@ -69,6 +69,8 @@ the whole tile; most of the rest lie on lidR's chunk lines.
   `<tile>_chm1m_preview.png` (the map's picture) and one `chm1m_<crs>_<year>.vrt` a survey.
 - **Resume.** The record is written last. A tile whose record names the same method, file size and
   date, and neighbours, and whose GeoTIFF is there, is not made again.
+  If a finished tile needs to supply missing ground to a neighbour, stopping that scan or
+  failing to read its points leaves the finished model available for the next attempt.
 - **The mosaic.** Tiles' grids sit on whole metres in one CRS, so the VRT places each at a whole-cell
   offset. A cell on the line between two tiles is filled from one tile's returns, not both.
 
@@ -135,6 +137,10 @@ The range is a planning aid for compressed LAZ. Processor, ground density, other
 and saved edges can all change it. Download, optional coverage, and subsequent inventory
 are separate. During modelling the remaining time uses observed progress on this machine.
 The elapsed clock includes the edge pass. Each tile’s own model time starts after that pass.
+The lower estimate for standard POINT14 v3 tiles allows 0.35 s per million returns
+for edges and 1.5 s for a full model, before applying the ground reuse discount.
+The original rates of 0.7 s and 2.3 s apply to other tiles. The upper estimate
+keeps the allowance for the full decoder and competition for CPU time.
 For tiles eligible for reuse the lower estimate removes one third of the model time.
 The upper estimate allows for a repeat scan. The ground cache gets 96 MiB per selected
 worker, up to 384 MiB total and 96 MiB per file. The earliest pending models have priority.
@@ -146,6 +152,47 @@ triangulation and height times in milliseconds, even from a read-only folder. Th
 counts and edge time. Metadata reads are separate. A new joined tile usually takes
 two decodes with reuse or three on overflow or when its budget is exhausted. With
 saved edges or no neighbours the regular two-pass method runs.
+
+## Automatic LAZ decompression
+
+Standard LAS 1.4 format 6 LAZ files with a single POINT14 v3 item use
+[batched decompression](../scripts/lidar/laz-batch/README.md) automatically.
+The worker reads the coordinates, classification and flags needed for the
+model in one call per chunk. Other point formats, extra dimensions, oversized
+chunks and unavailable modules use the existing laz-perf reader. The model
+and the way adjacent tiles share ground are unchanged.
+
+The finished tile shows **batched LAZ** when every compressed chunk used
+the new reader and **mixed LAZ** if both readers ran. The timing download
+includes `stats.decompression.batchCalls`, `batchPoints` and `pointCalls`.
+Each new model includes its own fresh edge read. A return read twice counts twice.
+The original record of a finished tile stays unchanged if it later lends ground.
+The [four-tile comparison](lidar-terrain-workflow.md#batched-laz-decompression)
+includes both height engines.
+
+## Optional Rust height calculation
+
+In **Canopy from your tiles**, switch on **Use Rust for canopy heights** before
+starting a run. This applies to new tiles. The ground model, height limits, LAS
+rounding, edge extrapolation and output format stay the same. Existing results
+remain current. To compare engines, use **Read a folder only** in a fresh tab
+for each run so both process the same inputs from scratch.
+
+JavaScript is the default. The experimental option loads a small Rust WebAssembly
+module in each worker and copies the ground mesh once. Allow up to 448 MiB extra
+per active tile during setup. Reduce **Tiles at once** if memory is tight. Larger
+meshes, unavailable modules and failed allocations use JavaScript. If the module
+stops during a run, the worker recalculates the pending batch in JavaScript and
+continues with the same ground surface.
+
+The finished tile shows which engine ran. **Download tile timings and details**
+includes `stats.normalization` on new records. `engine` identifies `javascript`,
+`rust-wasm` or `mixed` and `reason` explains a fallback when present. `wasmPoints`
+counts heights computed by Rust. Outside the triangulation the worker always
+uses the existing JavaScript extrapolator. `wasmBytes` measures the module's
+linear memory, `batches` counts calls and `kernelMs` totals their elapsed time.
+Both `setupMs` and `kernelMs` are already part of `timingsMs.heights`. Compare
+the full page clock for the time saved across parallel workers.
 
 ## Speed
 
@@ -257,7 +304,9 @@ centres to a ground return was 12.47 m. Another 101 cells had a height only in C
 Check sparse ground, edge extrapolation and masks before substituting the Rust engine.
 
 The [browser terrain and timing checks](lidar-terrain-workflow.md) cover reuse on the
-same survey, one-pass terrain, Whitebox drainage and an isolated Rust/WASM experiment.
+same survey, one-pass terrain, Whitebox drainage and the optional Rust worker.
+This worker shares the browser's ground surface. The separate native processor above
+builds its own surface.
 The [height benchmark](../scripts/lidar/height-bench/README.md) compares point heights
 before rasterization.
 

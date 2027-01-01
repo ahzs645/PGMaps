@@ -194,6 +194,8 @@ describe('bounded LiDAR loading', () => {
     expect(control.loadPointCloudStreaming).toHaveBeenCalledWith(file, {
       pointBudget: POINT_BUDGET,
       maxConcurrentRequests: 3,
+      horizontalProjection: expect.any(Function),
+      getRange: expect.any(Function),
     })
     expect(control.loadPointCloudEptStreaming).toHaveBeenCalledWith(
       'https://example.org/ept.json',
@@ -202,5 +204,20 @@ describe('bounded LiDAR loading', () => {
     const plain = las()
     await loadPointSource(control, { id: 'c', name: plain.name, kind: 'file', file: plain })
     expect(control.loadPointCloud).toHaveBeenCalledWith(plain)
+  })
+  it('keeps the embedded horizontal projection local to each ordinary LAS load', async () => {
+    const control = { loadPointCloud: vi.fn(), loadPointCloudStreaming: vi.fn(), loadPointCloudEptStreaming: vi.fn() }
+    const file = las()
+    const source = { id: 'plain', name: file.name, kind: 'file' as const, file }
+    await Promise.all([3157, 3005, 3857, 99999, null].map((epsg) => loadPointSource(control, { ...source, epsg })))
+    expect(control.loadPointCloud.mock.calls).toEqual([
+      [file, { loadingMode: 'full', projection: definition('EPSG:3157') }],
+      [file, { loadingMode: 'full', projection: definition('EPSG:3005') }],
+      [file, { loadingMode: 'full', projection: definition('EPSG:3857') }],
+      [file],
+      [file],
+    ])
+    expect(control.loadPointCloudStreaming).not.toHaveBeenCalled()
+    expect(control.loadPointCloudEptStreaming).not.toHaveBeenCalled()
   })
 })
