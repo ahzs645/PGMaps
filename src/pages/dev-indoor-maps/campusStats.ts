@@ -455,11 +455,25 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
   }
 
   const read = (row: StatPlaceRow): Place => {
-    const [key, number, name, building, storey, x, z] = row
-    return {
-      row,
-      place: { key, number: number || undefined, name, building, storey: storeys[storey], at: [x / 1000, z / 1000] },
+    const [key, number, name, building, storey, x, z, entries] = row
+    const place: StatPlace = {
+      key,
+      number: number || undefined,
+      name,
+      building,
+      storey: storeys[storey],
+      at: [x / 1000, z / 1000],
     }
+    // prepare-stats.mjs draws the route 100 mm above the floor. A passage may end on another level.
+    const height = node.height[entries[0]]
+    if (
+      !row[8] &&
+      Number.isFinite(height) &&
+      entries.every((n) => node.storey[n] === storey && node.height[n] === height)
+    ) {
+      place.entryHeight = (height - 100) / 1000
+    }
+    return { row, place }
   }
   const roomList = data.rooms.map(read)
   const otherList = data.others.map(read)
@@ -723,6 +737,15 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
     return last.reached
   }
 
+  // A field search starts at the target. Measure between its actual endpoints: the room's
+  // chosen stop and, for a way out, the outer end of the passage. Map labels can be many
+  // metres away from those points. Keep the winning start to avoid a search per room.
+  function straightMetres(start: Start, arrival: Arrival) {
+    const [x, z] = start.parts[0]?.points[0] ?? at(start.node)
+    const [u, v] = arrival.after.at(-1)?.points.at(-1) ?? at(arrival.node)
+    return Math.hypot(x - u, z - v) / 1000
+  }
+
   const fields = new Map<string, readonly RoomStat[]>()
   function field(kind: StatTarget, profile: StatProfile) {
     const key = kind + '/' + profile
@@ -730,8 +753,11 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
     if (kept) return kept
     // One search from each target, since the closest is the quickest of the shortest walks. They are
     // the same both ways.
-    const best = roomList.map((): { target: Place; arrival: Arrival; unconfirmed: boolean } | undefined => undefined)
+    type Match = { target: Place; arrival: Arrival; start: Start; unconfirmed: boolean }
+    const best = roomList.map((): Match | undefined => undefined)
+    const second = kind === 'washroom' || kind === 'exit' ? best.slice() : undefined
     for (const unconfirmed of [false, true]) {
+      // As in nearest(), a fallback search only runs for a room with no first choice.
       const left = roomList.flatMap((room, i) => (best[i] ? [] : [{ room, i }]))
       for (const target of left.length ? targetLists[kind] : []) {
         if (!usable(target, profile)) continue
@@ -745,7 +771,13 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
         const tree = search(all, profile, unconfirmed)
         for (const { room, i } of left) {
           const arrival = arrive(tree, room, profile)
-          if (arrival && sooner(arrival, best[i]?.arrival)) best[i] = { target, arrival, unconfirmed }
+          if (!arrival) continue
+          // A target is visited once per pass. Keep the two quickest in the same order as the map.
+          const first = sooner(arrival, best[i]?.arrival)
+          const slot = first ? best : second
+          if (!slot || (!first && !sooner(arrival, slot[i]?.arrival))) continue
+          if (first && second) second[i] = best[i]
+          slot[i] = { target, arrival, start: all[tree.start[arrival.node]], unconfirmed }
         }
       }
     }
@@ -753,6 +785,7 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
       const found = best[i]
       if (!found) return { room: room.place }
       const { length, seconds, floors, lifts } = found.arrival
+      const other = second?.[i]
       return {
         room: room.place,
         metres: Math.round(length) / 1000,
@@ -760,6 +793,20 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
         floors,
         lifts,
         nearest: found.target.place,
+        ...(other && {
+          next: {
+            place: other.target.place,
+            metres: Math.round(other.arrival.length) / 1000,
+            seconds: other.arrival.seconds,
+            floors: other.arrival.floors,
+            lifts: other.arrival.lifts,
+            ...(other.unconfirmed && doubtful && { unconfirmedLift: true }),
+          },
+        }),
+        ...(floors === 0 &&
+          room.place.storey === found.target.place.storey && {
+            straightMetres: straightMetres(found.start, found.arrival),
+          }),
         ...(found.unconfirmed && doubtful && { unconfirmedLift: true }),
         ...(kind === 'exit' && {
           needsLift: needsLift([...leave(room), ...climb(leave(room), profile)], found.target, profile),
@@ -786,9 +833,18 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
     })
   }
 
+  const plans = new Map<Storey, XY[][]>()
   return {
     rooms,
     others: otherList.map((r) => r.place),
+    levelLinks(storey) {
+      const kept = plans.get(storey)
+      if (kept) return kept
+      const links = hallways[storeys.indexOf(storey)] ?? []
+      const lines = links.map((e) => polyline(e).map(([x, z]): XY => [x / 1000, z / 1000]))
+      plans.set(storey, lines)
+      return lines
+    },
     targets: (kind) => targetLists[kind].map((t) => t.place),
     nearest(point, kind, profile, most = 3) {
       const reached = originOf(point, profile)

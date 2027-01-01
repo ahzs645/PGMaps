@@ -1,12 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import type { CampusMapData } from './campusJourney'
-import { readRoute, routeParams } from './routeLink'
+import { readStatsLink, statsMapUrl } from './campusStatsLink'
+import { readPlace, readRoute, routeParams } from './routeLink'
 import { campus as network, room } from './visitorNetwork.testing'
 
 const [from, to] = [room('07-231'), room('03-3030')]
 const campus = { ...network, floors: [], directory: { get: (id: string) => [from, to].find((p) => p.key === id) } }
 const read = (search: string) => readRoute(campus as unknown as CampusMapData, search)
 const trip = { from, to, profile: 'walk' as const, via: false, excluded: new Set<string>() }
+
+describe('links from the campus figures', () => {
+  const map = { ...network, floors: [from.floor], modelRooms: [] }
+  it.each([
+    { key: from.key, storey: from.floor },
+    { key: '14-310', storey: '14-3' as const },
+  ])('opens walking distances without also opening the room card for $key', (start) => {
+    const walk = { from: start, profile: 'nosteps', nearest: 'washroom' } as const
+    const url = new URL(statsMapUrl(walk), 'https://example.test')
+    expect(readStatsLink(url.searchParams)).toMatchObject(walk)
+    expect(readPlace(map, url.search)).toBeUndefined()
+    const ordinary = new URLSearchParams({ room: start.key, floor: start.storey })
+    expect(readPlace(map, ordinary.toString())).toHaveProperty('room')
+  })
+})
 
 describe('the time in a link to a trip', () => {
   it('goes out and comes back, and is left out when there is none', () => {

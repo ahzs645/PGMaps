@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, expect, it, vi } from 'vitest'
+import { PopoverContent } from '@/components/ui/popover'
 
 vi.mock('./FigureDialog', () => ({ FigureDialog: () => <p>dialog</p> }))
 vi.mock('@/components/ui/popover', () => ({
@@ -13,7 +14,7 @@ afterEach(() => vi.useRealTimers())
 const build = () => {
   throw Error('Built before it was asked for')
 }
-const target = { closest: () => null }
+const target = { closest: () => null, matches: () => false }
 const mount = (disabled = false) => {
   let view!: ReactTestRenderer
   act(() => {
@@ -42,11 +43,26 @@ const click = (extra = {}) => ({
 it('opens the figure from a right-click and builds nothing before that', () => {
   const { view, host, items } = mount()
   expect(items()).toHaveLength(0)
-  const event = click()
+  const mark = { ...target, focus: vi.fn() }
+  const event = click({ target: mark })
   act(() => host().props.onContextMenu(event))
   expect(event.preventDefault).toHaveBeenCalled()
   act(() => items()[0].props.onClick())
+  expect(mark.focus).not.toHaveBeenCalled()
   expect(items()).toHaveLength(0)
+  expect(JSON.stringify(view.toJSON())).toContain('dialog')
+})
+
+it('returns keyboard focus to the chart on Escape and when handing off to the report dialog', () => {
+  const { host, view, items } = mount()
+  const mark = { ...target, matches: (selector: string) => selector === ':focus-visible', focus: vi.fn() }
+  const open = () => act(() => host().props.onContextMenu(click({ target: mark })))
+  open()
+  act(() => view.root.findByType(PopoverContent).props.onEscapeKeyDown())
+  expect(mark.focus).toHaveBeenCalledOnce()
+  open()
+  act(() => items()[0].props.onClick())
+  expect(mark.focus).toHaveBeenCalledTimes(2)
   expect(JSON.stringify(view.toJSON())).toContain('dialog')
 })
 

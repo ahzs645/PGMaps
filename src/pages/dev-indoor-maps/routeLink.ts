@@ -137,6 +137,8 @@ export function readPlace(
   search: string,
 ): { room: OfficePlace } | { from: Destination } | undefined {
   const params = new URLSearchParams(search)
+  // In a walking figure's link, readStatsLink owns the room. Opening its place card would close the walk.
+  if (params.get('view') === 'stats') return
   if (params.getAll('floor').length > 1 || params.getAll('from').length + params.getAll('room').length !== 1) return
   const room = params.get('room')
   const level = params.get('floor')

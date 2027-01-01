@@ -42,6 +42,43 @@ async function showsInside(page: Page, storey: string) {
   await expect(cityMap(page)).toHaveAttribute('data-covered', 'true', { timeout: 60000 })
 }
 
+test('campus diagrams keep the chosen walk and diagram through a reload', async ({ page }) => {
+  await page.goto('/dev/indoor-maps/stats')
+  const diagrams = page.getByRole('region', { name: 'Campus diagrams' })
+  const panel = diagrams.getByRole('tabpanel')
+  await expect(panel).toContainText('370 of 942 rooms')
+  const clock = panel.getByRole('slider')
+  await clock.press('PageUp')
+  await clock.press('Enter')
+  await expect(panel).toContainText('859 of 942 rooms')
+  await page.getByRole('button', { name: 'Way out', exact: true }).click()
+  await page.getByRole('button', { name: 'Avoids stairs', exact: true }).click()
+  const destinations = diagrams.getByRole('tab', { name: 'Shared destinations' })
+  await destinations.click()
+  await expect(panel).toContainText('449 of 873 rooms')
+  await destinations.press('ArrowDown')
+  await expect(panel).toContainText('81 of 873')
+  await page.reload()
+  await expect(panel).toHaveAccessibleName('Between buildings')
+  await expect(panel).toContainText('81 of 873')
+  const link = new URL((await panel.getByRole('link').getAttribute('href'))!, page.url())
+  expect(Object.fromEntries(link.searchParams)).toMatchObject({ view: 'stats', nearest: 'exit', steps: 'no' })
+})
+
+test('a phone can switch diagrams and follow the chosen walk without losing the starting room', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/dev/indoor-maps/stats')
+  const diagrams = page.getByRole('region', { name: 'Campus diagrams' })
+  await diagrams.getByRole('button', { name: 'Previous diagram' }).click()
+  await expect(diagrams.getByRole('tabpanel')).toHaveAccessibleName('Path directions')
+  await choose(diagrams.getByRole('combobox', { name: 'Campus diagrams' }), 'stairs')
+  await expect(diagrams).toContainText('35 of 876')
+  await diagrams.getByRole('link', { name: /Avoids stairs.*14-310/ }).click()
+  await expect(page.getByRole('list', { name: 'Closest from here' })).toContainText('169 m', { timeout: 30000 })
+  await expect(page.getByRole('button', { name: 'Clear starting point' })).toBeVisible()
+  await expect(cityMap(page)).toHaveAttribute('data-storey', '14-3', { timeout: 25000 })
+})
+
 test('04-313 can be found and selected on the map without creating a route endpoint', async ({ page }) => {
   await page.goto('/dev/indoor-maps?view=plan')
   await page.getByRole('textbox', { name: 'Find a place' }).fill('04-313')

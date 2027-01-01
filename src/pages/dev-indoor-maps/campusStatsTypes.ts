@@ -29,6 +29,8 @@ export interface StatPlace extends StatPoint {
   name: string
   /** Two digits, such as 08. */
   building: string
+  /** Metres above the floor drawing's zero, when all the entry stops agree. */
+  entryHeight?: number
   /** Stairs only: whether the directions climb or descend here. Most of the main building's are closed to them. */
   inDirections?: boolean
 }
@@ -57,8 +59,12 @@ export interface Nearest extends StatWalk {
 export interface RoomStat extends Partial<Pick<Nearest, 'floors' | 'lifts' | 'unconfirmedLift' | 'needsLift'>> {
   room: StatPlace
   metres?: number
+  /** Plan distance between this walk's actual endpoints, only for walks that stay on one storey. */
+  straightMetres?: number
   seconds?: number
   nearest?: StatPlace
+  /** Second listed washroom or way out, when the map offers another under the same routing rules. */
+  next?: Omit<Nearest, 'line' | 'needsLift'>
 }
 
 export interface GroupStat {
@@ -85,6 +91,8 @@ export interface CampusStats {
   rooms: readonly StatPlace[]
   /** Storage, plant and equipment spaces. They answer `nearest` and are left out of every figure. */
   others: readonly StatPlace[]
+  /** Same-floor level links, including approaches to rooms. Each line runs once in plan metres. */
+  levelLinks?(storey: Storey): readonly (readonly XY[])[]
   targets(kind: StatTarget): readonly StatPlace[]
   /**
    * The walk from any point on a floor to the closest targets, each a different place and none the one
