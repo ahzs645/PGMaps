@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Crosshair, ScanLine, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { StyledSelect } from '@/components/ui/form-field'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { attributeLabel, availableAttributes, continuous, resolveRamp, valueText, type Attribute } from '../attributes'
-import { ACTION, ScaleBar, SELECT } from '../DisplayControls'
+import { continuous, resolveRamp, valueText } from '../attributes'
+import { ACTION, ScaleBar } from '../DisplayControls'
 import { LOW_SCORE, NO_FILTERS, selectRows } from '../sceneData'
 import type { SceneController } from '../useScene'
 import { num } from '../viewState'
@@ -261,6 +260,20 @@ export function SectionView({ c, onOpen3D }: { c: SceneController; onOpen3D?: ()
               />
             </div>
           </div>
+          {!onOpen3D && (
+            <Button
+              variant="outline"
+              size="field"
+              touchSize="default"
+              className={ACTION + ' w-full'}
+              onClick={() => {
+                c.patch({ projection: 'orthographic' })
+                c.setCamera({ azimuth: band.axis === 'x' ? 90 : 0, elevation: 0, zoom: 1, panX: 0, panY: 0 })
+              }}
+            >
+              View from the side
+            </Button>
+          )}
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Drag the band to move it or a white grip to resize.
             <span className="hidden [@container(min-width:620px)]:inline">
@@ -279,20 +292,7 @@ export function SectionView({ c, onOpen3D }: { c: SceneController; onOpen3D?: ()
                 {label} {num(offset + low, 2)}–{metres(offset + high)}
               </p>
             </div>
-            <StyledSelect
-              className={SELECT + ' max-w-[56%] max-sm:!text-xs'}
-              aria-label="Section colour"
-              value={channel.key}
-              onChange={(e) => c.attribute(e.target.value as Attribute)}
-            >
-              {availableAttributes(cloud, model).map((key) => (
-                <option key={key} value={key}>
-                  {!cloud.crs && (key === 'east' || key === 'north')
-                    ? axisLabel(key === 'east' ? 'x' : 'y')
-                    : attributeLabel(cloud, key)}
-                </option>
-              ))}
-            </StyledSelect>
+            <span className="text-[11px] text-muted-foreground">{channel.label}</span>
           </div>
           <OtherFilters c={c} band={band} />
           <div className="relative flex min-h-[max(270px,35dvh)] shrink-0 flex-col bg-[#0b1821] pt-1 text-slate-100 [@container(min-width:620px)]:min-h-[268px] [@container(min-width:620px)]:flex-1">

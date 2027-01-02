@@ -173,7 +173,7 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
   const hull = useMemo(() => (s.hull ? sampleHull(cloud) : undefined), [s.hull, cloud])
   const flatLayer = useMemo(
     () =>
-      s.mode !== 'tiles' && s.sheet
+      s.sheet
         ? buildBackdrop(cloud, s.sheet, {
             metric: s.metric,
             compare: s.compare,
@@ -182,7 +182,7 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
             photo,
           })
         : null,
-    [s.mode, cloud, s.sheet, s.metric, s.compare, s.ramp, s.reverse, photo],
+    [cloud, s.sheet, s.metric, s.compare, s.ramp, s.reverse, photo],
   )
   // Never place an opaque reference sheet between the camera and the scene.
   const backdrop = camera.elevation > 0 ? flatLayer : null
@@ -290,7 +290,8 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     setRuler(null)
     patch({
       mode: 'points',
-      also: [],
+      // Colouring returns that are already in the scene leaves the layers beside them alone.
+      also: pointsShown ? others(shownKinds, 'points') : [],
       attribute: next,
       hidePoints: false,
       model: target.id,

@@ -7,13 +7,13 @@ export interface PanelSession {
   local?: unknown
 }
 
-export type SavedPanel = 'counts' | 'rasters' | 'dates'
+export type SavedPanel = 'rasters' | 'dates'
 export type PlotSessions = Record<SavedPanel, PanelSession>
 
 export function plotSessions(hash: string): PlotSessions {
   const panel = new URLSearchParams(hash.slice(1, 2001)).get('panel')
   const start = (name: SavedPanel) => ({ initialHash: panel === name ? hash : '' })
-  return { counts: start('counts'), rasters: start('rasters'), dates: start('dates') }
+  return { rasters: start('rasters'), dates: start('dates') }
 }
 
 /** Persist a committed panel snapshot for later visits. Only the separately

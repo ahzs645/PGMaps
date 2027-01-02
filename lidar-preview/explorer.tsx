@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { GraphKitCharts } from '@/components/GraphKitCharts'
 import { initializeInterfaceTheme } from '@/lib/interfaceTheme'
 import { installOverlayScrollbars } from '@/lib/overlayScrollbars/install'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { ThemeProvider } from '@/lib/theme/ThemeProvider'
 import { ExplorerWorkspace } from '../src/pages/dev-lidar/explorer/ExplorerWorkspace'
 import '@pgmaps/geo-toolkit/styles.css'
@@ -37,7 +38,9 @@ const pair = pre && post ? { '3792': pre, '3793': post } : undefined
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider storageKey="lidar-explorer-theme" defaultTheme="light">
     <GraphKitCharts>
-      <ExplorerWorkspace standalone example={overview ? { overview, terrain, pair } : undefined} />
+      <ToolState>
+        <ExplorerWorkspace standalone example={overview ? { overview, terrain, pair } : undefined} />
+      </ToolState>
     </GraphKitCharts>
   </ThemeProvider>,
 )

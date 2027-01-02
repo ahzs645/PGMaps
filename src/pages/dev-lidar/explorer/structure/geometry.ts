@@ -1,32 +1,18 @@
-import type { SceneGeometry, PointSceneProps } from '@pgmaps/geo-toolkit/visualizations/react'
+import type { SceneGeometry } from '@pgmaps/geo-toolkit/visualizations/react'
+import { joinLines, pickOutline } from '../sceneAssembly'
+import type { Bounds } from '../sceneData'
 import { cross, difference, faceNormal, type Cylinder, type Mode, type Tree, type XYZ } from './model'
 
-type Bounds = PointSceneProps['bounds']
 type Primitives = SceneGeometry & { pickIndices: Int32Array }
 export type Part = { tree: Tree; index: number }
 export type Selection = { tree: Tree; index: number | null }
 export const TINT = { normal: [110, 219, 209], active: [255, 190, 87], detail: [255, 97, 105] } as const
+export const SWATCH = '#6edbd1'
 
 const unit = (p: XYZ): XYZ => {
   const d = Math.hypot(...p)
   return [p[0] / d, p[1] / d, p[2] / d]
 }
-export const centroid = (a: XYZ, b: XYZ, c?: XYZ): XYZ => [
-  (a[0] + b[0] + (c?.[0] ?? 0)) / (c ? 3 : 2),
-  (a[1] + b[1] + (c?.[1] ?? 0)) / (c ? 3 : 2),
-  (a[2] + b[2] + (c?.[2] ?? 0)) / (c ? 3 : 2),
-]
-export function partCentre(selection: Part, mode: Mode): XYZ {
-  const { tree, index } = selection
-  if (mode === 'mesh') {
-    const { faces, vertices } = tree.mesh!
-    const [a, b, c] = faces[index]
-    return centroid(vertices[a], vertices[b], vertices[c])
-  }
-  const c = tree.cylinders[index]
-  return centroid(c.start, c.end)
-}
-
 /** Form rings in the plane perpendicular to the measured axis, including vertical stems. */
 export function rings(c: Cylinder, sides: number, endRadius = c.radius) {
   const axis = unit(difference(c.end, c.start))
@@ -46,31 +32,25 @@ function buffers(n: number, vertices: number): Primitives {
   return { positions: new Float32Array(size), colors: new Uint8Array(size), pickIndices: new Int32Array(n) }
 }
 
-function framing(rows: Tree[], mode: Mode) {
-  const box: Bounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
-  function include(p: XYZ, r = 0) {
-    for (let k = 0; k < 3; k++) {
-      box[k] = Math.min(box[k], p[k] - r)
-      box[k + 3] = Math.max(box[k + 3], p[k] + r)
+const emptyBox = (): Bounds => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+function include(box: Bounds, p: XYZ, r = 0) {
+  for (let k = 0; k < 3; k++) {
+    box[k] = Math.min(box[k], p[k] - r)
+    box[k + 3] = Math.max(box[k + 3], p[k] + r)
+  }
+}
+
+/** Every cylinder and mesh vertex in file coordinates, so the placement is the same in every mode. */
+export function treeBox(trees: readonly Tree[]): Bounds {
+  const box = emptyBox()
+  for (const tree of trees) {
+    for (const v of tree.mesh?.vertices ?? []) include(box, v)
+    for (const c of tree.cylinders) {
+      include(box, c.start, c.radius)
+      include(box, c.end, c.radius)
     }
   }
-  for (const tree of rows) {
-    if (mode === 'mesh') for (const v of tree.mesh!.vertices) include(v)
-    else
-      for (const c of tree.cylinders) {
-        include(c.start, c.radius)
-        include(c.end, c.radius)
-      }
-  }
-  // Rebase before rounding to Float32. Large projected coordinates otherwise hide slender branches.
-  const origin: XYZ = [(box[0] + box[3]) / 2, (box[1] + box[4]) / 2, box[2]]
-  const span = Math.max(box[3] - box[0], box[4] - box[1], box[5] - box[2], 0.0001)
-  const base = 10 ** Math.floor(Math.log10(span / 10))
-  const step = base * [1, 2, 5, 10].find((n) => n * base >= span / 10)!
-  const x = Math.max(step * 2, Math.ceil((box[3] - box[0]) / 2 / step) * step)
-  const y = Math.max(step * 2, Math.ceil((box[4] - box[1]) / 2 / step) * step)
-  const bounds: Bounds = [-x, -y, 0, x, y, box[5] - box[2]]
-  return { origin, bounds, step }
+  return box
 }
 
 // Fixed directional lighting preserves shape cues through rotations. Indexed meshes may be double sided.
@@ -79,32 +59,35 @@ const shade = (normal: XYZ, absolute = false) => {
   return absolute ? 0.5 + 0.5 * Math.abs(dot) : 0.66 + 0.34 * dot
 }
 
-/** One pick ID per cylinder or mesh face. The optional point marker owns zero, the grid owns no ID. */
-export function structureGeometry(rows: Tree[], mode: Mode, grid: boolean, selection: Selection | null) {
-  if (!rows.length) return null
-  const { origin, bounds, step } = framing(rows, mode)
+/** A box round the picked part, so it can be found among the returns. Slender parts get a box of 30 cm. */
+function outline({ tree, index }: Part, mode: Mode, shift: XYZ) {
+  const box = emptyBox()
+  if (mode === 'mesh') for (const v of tree.mesh!.faces[index]) include(box, tree.mesh!.vertices[v])
+  else {
+    const c = tree.cylinders[index]
+    include(box, c.start, c.radius)
+    include(box, c.end, c.radius)
+  }
+  const centre = (k: number) => (box[k] + box[k + 3]) / 2 + shift[k]
+  const half = (k: number) => Math.max(0.15, (box[k + 3] - box[k]) / 2 + 0.03)
+  return pickOutline([centre(0), centre(1), centre(2)], [half(0), half(1), half(2)])
+}
+
+/** One pick number per cylinder or mesh face, in the order of `parts`. `shift` moves file coordinates onto the plot. */
+export function structureGeometry(rows: readonly Tree[], mode: Mode, shift: XYZ, selection: Selection | null) {
   const count = rows.reduce((n, t) => n + (mode === 'mesh' ? t.mesh!.faces.length : t.cylinders.length), 0)
+  if (!count) return null
   const sides = count > 3000 ? 8 : 12
   const triangles = buffers(mode === 'mesh' ? count : mode === 'axes' ? 0 : count * 4 * sides, 3)
-  const nx = Math.round(bounds[3] / step),
-    ny = Math.round(bounds[4] / step)
-  const lines = buffers((grid ? 2 * (nx + ny + 1) : 0) + (mode === 'axes' ? count : 0), 2)
+  const axes = buffers(mode === 'axes' ? count : 0, 2)
   let line = 0,
     tri = 0
-  if (grid) {
-    const guide = (x: number, y: number, x2: number, y2: number) => {
-      lines.positions.set([x, y, 0, x2, y2, 0], 6 * line)
-      lines.colors.set([35, 60, 73, 35, 60, 73], 6 * line)
-      lines.pickIndices[line++] = -1
-    }
-    for (let i = -nx; i <= nx; i++) guide(i * step, bounds[1], i * step, bounds[4])
-    for (let i = -ny; i <= ny; i++) guide(bounds[0], i * step, bounds[3], i * step)
-  }
   const parts: Part[] = []
   let tint: readonly number[] = TINT.normal
+  // Shift before rounding to Float32. Large projected coordinates otherwise hide slender branches.
   const vertex = (data: Primitives, offset: number, p: XYZ, light: number) => {
     for (let k = 0; k < 3; k++) {
-      data.positions[offset + k] = p[k] - origin[k]
+      data.positions[offset + k] = p[k] + shift[k]
       data.colors[offset + k] = Math.min(255, Math.round(tint[k] * light))
     }
   }
@@ -112,7 +95,7 @@ export function structureGeometry(rows: Tree[], mode: Mode, grid: boolean, selec
     vertex(triangles, 9 * tri, a, la)
     vertex(triangles, 9 * tri + 3, b, lb)
     vertex(triangles, 9 * tri + 6, c, lc)
-    triangles.pickIndices[tri++] = parts.length
+    triangles.pickIndices[tri++] = parts.length - 1
   }
   for (const tree of rows) {
     const partsInTree = mode === 'mesh' ? tree.mesh!.faces.length : tree.cylinders.length
@@ -127,9 +110,9 @@ export function structureGeometry(rows: Tree[], mode: Mode, grid: boolean, selec
       } else {
         const c = tree.cylinders[index]
         if (mode === 'axes') {
-          vertex(lines, line * 6, c.start, 1)
-          vertex(lines, line * 6 + 3, c.end, 1)
-          lines.pickIndices[line++] = parts.length
+          vertex(axes, line * 6, c.start, 1)
+          vertex(axes, line * 6 + 3, c.end, 1)
+          axes.pickIndices[line++] = parts.length - 1
         } else {
           const { start, end, axis, radial } = rings(c, sides)
           const lights = radial.map((n) => shade(n))
@@ -145,17 +128,11 @@ export function structureGeometry(rows: Tree[], mode: Mode, grid: boolean, selec
       }
     }
   }
-  const marker =
-    selection && selection.index !== null
-      ? difference(partCentre({ tree: selection.tree, index: selection.index }, mode), origin)
-      : null
+  const marked = selection && selection.index !== null && rows.includes(selection.tree)
+  const box = marked ? outline({ tree: selection.tree, index: selection.index! }, mode, shift) : undefined
   return {
-    bounds,
-    triangles,
-    lines,
-    step,
     parts,
-    positions: new Float32Array(marker ?? []),
-    colors: new Uint8Array(marker ? TINT.detail : []),
+    triangles: mode === 'axes' ? undefined : triangles,
+    lines: mode === 'axes' || box ? joinLines(axes, box) : undefined,
   }
 }

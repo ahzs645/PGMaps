@@ -4,6 +4,8 @@ import { Eye, X } from 'lucide-react'
 import { resolveContinuousScale } from '@pgmaps/geo-toolkit/scales'
 import type { PointSceneHandle, SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
 import { Button } from '@/components/ui/button'
+import { MAP_CHROME_SURFACE } from '@/components/ui/map-overlay'
+import { cn } from '@/lib/utils'
 import { TextButton } from '@/components/ui/text-button'
 import type { Cloud } from '../cloud'
 import { ScaleBar } from '../DisplayControls'
@@ -106,14 +108,17 @@ export function SheetInspection({
       <SheetMarker scene={scene} camera={camera} cell={cell} />
       <section
         aria-label="Sheet inspection"
-        className="absolute bottom-3 left-3 z-[3] max-h-[calc(100%-76px)] w-[272px] max-w-[calc(100%-24px)] space-y-1.5 overflow-auto overscroll-contain rounded-lg border border-white/15 bg-[#0b1925]/95 px-3 py-2 text-xs tabular-nums text-white shadow-lg sm:bottom-5 sm:left-5"
+        className={cn(
+          MAP_CHROME_SURFACE.panel,
+          'absolute bottom-2 mb-[var(--scene-credits,0px)] left-2 z-[3] max-h-[calc(100%-76px)] w-[272px] max-w-[calc(100%-24px)] space-y-1.5 overflow-auto overscroll-contain px-3 py-2 text-xs tabular-nums text-foreground',
+        )}
       >
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-semibold">{layer.label}</h3>
           <Button
             variant="ghost"
             size="icon-xs"
-            className="shrink-0 hover:bg-white/10 hover:text-white"
+            className="shrink-0"
             aria-label="Dismiss sheet inspection"
             onClick={dismiss}
           >
@@ -131,14 +136,14 @@ export function SheetInspection({
         {cell.rgb && (
           <p className="flex items-center gap-2 font-medium">
             <span
-              className="size-4 rounded-sm ring-1 ring-white/60"
+              className="size-4 rounded-sm ring-1 ring-border"
               style={{ background: 'rgb(' + cell.rgb.join(',') + ')' }}
             />
             RGB {cell.rgb.join(', ')}
             {cell.returnId !== undefined && <span>· Return {num(cell.returnId)}</span>}
           </p>
         )}
-        <div className="space-y-0.5 text-[11px] text-slate-200">
+        <div className="space-y-0.5 text-[11px] text-muted-foreground">
           <p>
             {cell.location} · {num(cell.stepX, 6)} × {num(cell.stepY, 6)} m
           </p>
@@ -146,10 +151,10 @@ export function SheetInspection({
           <p>
             {cloud.crs ? 'East' : 'X'} {num(x, 5)} m · {cloud.crs ? 'North' : 'Y'} {num(y, 5)} m
           </p>
-          {layer.caption && <p className="text-slate-300">{layer.caption}</p>}
+          {layer.caption && <p>{layer.caption}</p>}
         </div>
         <TextButton
-          className="inline-flex items-center gap-1 rounded-sm py-1 text-teal-200 hover:bg-white/10"
+          className="inline-flex items-center gap-1 rounded-sm py-1 text-foreground hover:bg-accent"
           onClick={showPoints}
         >
           <Eye className="size-3.5" />

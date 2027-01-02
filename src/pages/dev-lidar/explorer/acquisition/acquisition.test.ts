@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { cellCenter, FORMAT, parseAcquisition, type Acquisition } from './acquisition'
 import { acquisitionExample } from './example'
-import { acquisitionScene, initialOptions, pathLength } from './scene'
+import {
+  acquisitionBox,
+  firstOcclusion,
+  MAX_FACES,
+  occlusionGeometry,
+  occlusionItems,
+  openFaces,
+  pathLength,
+  SCANNER,
+  scannerGeometry,
+  scannerItems,
+  type OcclusionOptions,
+} from './scene'
 
 const header = { format: FORMAT, source: 'survey', title: 'Survey', frame: 'UTM, east north up in metres' }
 const station = { id: 'A', quality: 'measured', xyz: [500000, 5970000, 713.5], time: 0 }
@@ -22,7 +34,14 @@ const cells = [
 const occlusion = { origin: [500000, 5970000, 712], size: 0.125, cells }
 const all = { ...header, stations: [station], paths: [route], occlusion }
 const data = parseAcquisition(all)
-const options = initialOptions(data)
+const grid = data.occlusion!
+/** Moves the fixture's projected coordinates to a plot's local metres. */
+const SHIFT: [number, number, number] = [-500000, -5970000, -712]
+const ALL: OcclusionOptions = { colour: 'state', hidden: [], range: null }
+const draw = (d: Acquisition, options = SCANNER, shift = SHIFT) => {
+  const items = scannerItems(d, options)
+  return { items, geometry: scannerGeometry(items, shift, 50) }
+}
 
 describe('scanner acquisition JSON', () => {
   it('keeps the downloadable teaching scene explicitly synthetic on import', () => {
@@ -30,20 +49,21 @@ describe('scanner acquisition JSON', () => {
     expect(demo.source).toBe('synthetic')
     const roundtrip = parseAcquisition(JSON.parse(JSON.stringify(demo)))
     expect(roundtrip).toEqual(demo)
-    const scene = acquisitionScene(roundtrip, initialOptions(roundtrip))
-    expect(Object.values(scene.totals).every((n) => n > 0)).toBe(true)
-    expect(scene.geometry.colors).toHaveLength(scene.count * 3)
-    expect(scene.geometry.positions.every(Number.isFinite)).toBe(true)
-    expect(scene.geometry.lines.positions.length % 6).toBe(0)
-    expect(scene.geometry.lines.colors).toHaveLength(scene.geometry.lines.positions.length)
+    const { totals } = occlusionItems(roundtrip.occlusion!, ALL)
+    expect(Object.values(totals).every((n) => n > 0)).toBe(true)
+    const { geometry } = draw(roundtrip, SCANNER, [0, 0, 0])
+    for (const part of [geometry.points!, geometry.lines!, geometry.triangles!]) {
+      expect(part.positions.every(Number.isFinite)).toBe(true)
+      expect(part.colors).toHaveLength(part.positions.length)
+    }
+    expect(geometry.lines!.positions.length % 6).toBe(0)
   })
-  it('accepts independent registered products without inventing missing data', () => {
+  it('accepts each product alone without inventing the others', () => {
     for (const product of [{ stations: [station] }, { paths: [route] }, { occlusion }]) {
       const d = parseAcquisition({ ...header, ...product })
-      const s = acquisitionScene(d, initialOptions(d))
-      expect(s.count).toBe('stations' in product ? 1 : 'paths' in product ? 2 : 4)
-      expect(s.geometry.bounds.every(Number.isFinite)).toBe(true)
-      expect(s.geometry.voxelSize).toBe('occlusion' in product ? 0.125 : undefined)
+      expect(acquisitionBox(d).every(Number.isFinite)).toBe(true)
+      expect(scannerItems(d, SCANNER).count).toBe('stations' in product ? 1 : 'paths' in product ? 2 : 0)
+      expect(!!d.occlusion).toBe('occlusion' in product)
     }
     expect(data.stations[0].time).toBe(0)
     expect(data.paths[0].quality).toBe('estimated')
@@ -80,67 +100,68 @@ describe('scanner acquisition JSON', () => {
     expect(() => parse({ cells: [{ ...cells[0], fraction: 1.01 }] })).toThrow(/fraction/)
   })
 })
-describe('registered scene geometry', () => {
-  it('places signed cell indices at true metric centres and preserves sub-metre spacing at large northings', () => {
-    const scene = acquisitionScene(data, options)
-    expect(cellCenter(data.occlusion!, [-1, 1, 0])).toEqual([499999.9375, 5970000.1875, 712.0625])
-    expect(scene.geometry.positions[0] - scene.geometry.positions[3]).toBe(0.125)
-    expect(scene.geometry.positions[4] - scene.geometry.positions[10]).toBe(0.125)
-    expect(scene.geometry.voxelSize).toBe(0.125)
-    expect(scene.cells[3].fraction).toBeNull()
-    expect(scene.cells[1].fraction).toBe(0)
+describe('occlusion voxels', () => {
+  const shown = (options: Partial<OcclusionOptions>) => occlusionItems(grid, { ...ALL, ...options })
+  it('places signed cell indices at their metric centres and keeps sub-metre spacing at large northings', () => {
+    expect(cellCenter(grid, [-1, 1, 0])).toEqual([499999.9375, 5970000.1875, 712.0625])
+    const { geometry, solid, faces } = occlusionGeometry(grid, grid.cells, 'state', SHIFT)
+    expect(solid).toBe(true)
+    // Four cubes with three faces shared between them.
+    expect(faces).toBe(4 * 6 - 2 * 3)
+    expect(geometry.triangles!.pickIndices).toHaveLength(faces! * 2)
+    expect(new Set(geometry.triangles!.pickIndices)).toEqual(new Set([0, 1, 2, 3]))
+    const x = geometry.triangles!.positions.filter((_, i) => i % 3 === 0)
+    expect([x.reduce((a, b) => Math.min(a, b)), x.reduce((a, b) => Math.max(a, b))]).toEqual([-0.125, 0.25])
   })
-  it('keeps the file totals and extent stable across visibility filters and missing fractions', () => {
-    const base = acquisitionScene(data, options)
-    const filtered = acquisitionScene(data, { ...options, range: [0, 0.1], hidden: ['empty'] })
+  it('starts with the space the scanner could not see, unless the file has none', () => {
+    expect(firstOcclusion(data).hidden).toEqual(['hit', 'empty'])
+    expect(firstOcclusion({ ...data, occlusion: { ...grid, cells: grid.cells.slice(0, 2) } }).hidden).toEqual([])
+  })
+  it('keeps the file totals across filters and never counts a missing fraction as zero', () => {
+    const filtered = shown({ range: [0, 0.1], hidden: ['empty'] })
     expect(filtered.cells.map((c) => c.state)).toEqual(['hit'])
-    expect(filtered.geometry.bounds).toEqual(base.geometry.bounds)
     expect(filtered.totals).toEqual({ hit: 1, empty: 1, occluded: 1, unobserved: 1 })
-    const onlyMissing = acquisitionScene(data, { ...options, hidden: ['empty', 'occluded', 'hit'] })
-    expect(onlyMissing.cells[0].state).toBe('unobserved')
-    const none = acquisitionScene(data, { ...options, range: [0.2, 0.8] })
-    expect(none.geometry.positions).toHaveLength(0)
-    expect(none.geometry.colors).toHaveLength(0)
-    const coloured = acquisitionScene(data, { ...options, colour: 'fraction' })
-    expect(coloured.geometry.colors).not.toEqual(base.geometry.colors)
-    expect(coloured.cells).toEqual(base.cells)
+    expect(shown({ hidden: ['empty', 'occluded', 'hit'] }).cells[0].fraction).toBeNull()
+    expect(shown({ range: [0, 1] }).cells).toHaveLength(3)
+    expect(shown({ range: [0.2, 0.8] }).cells).toHaveLength(0)
+    const byClass = occlusionGeometry(grid, grid.cells, 'state', SHIFT).geometry.triangles!
+    const byFraction = occlusionGeometry(grid, grid.cells, 'fraction', SHIFT).geometry.triangles!
+    expect(byFraction.colors).not.toEqual(byClass.colors)
+    expect(byFraction.pickIndices).toEqual(byClass.pickIndices)
   })
-  it('keeps selectable trajectory samples before stations and preserves registration when layers hide', () => {
-    const config = { ...options, mode: 'scans' as const }
-    const scene = acquisitionScene(data, config)
-    expect(scene.count).toBe(3)
-    expect(scene.domain).toEqual([50, 57])
-    expect(scene.geometry.positions[0]).toBe(scene.geometry.positions[6])
-    expect(scene.geometry.positions[2] - scene.geometry.positions[8]).toBe(0.5)
-    const noPath = acquisitionScene(data, { ...config, showPath: false })
-    expect(noPath.geometry.positions).toEqual(scene.geometry.positions.slice(6))
-    const noStations = acquisitionScene(data, { ...config, showStations: false })
-    expect(noStations.geometry.positions).toEqual(scene.geometry.positions.slice(0, 6))
-    const noOverlays = acquisitionScene(data, { ...config, showPath: false, showStations: false, grid: false })
-    expect(noOverlays.count).toBe(0)
-    expect(noOverlays.geometry.lines.positions).toHaveLength(0)
+  it('draws dots instead of cubes when the open faces are too many or the indices too far apart', () => {
+    const cell = (index: [number, number, number]) => ({ ...grid.cells[0], index })
+    const apart = Array.from({ length: MAX_FACES / 6 + 1 }, (_, i) => cell([2 * (i % 300), 2 * Math.floor(i / 300), 0]))
+    expect(openFaces(apart)).toBe(MAX_FACES + 6)
+    const { geometry, solid } = occlusionGeometry(grid, apart, 'state', SHIFT)
+    expect(solid).toBe(false)
+    expect(geometry.triangles).toBeUndefined()
+    expect(geometry.points!.pickIndices).toHaveLength(apart.length)
+    const wide = [cell([0, 0, 0]), cell([1e8, 1e8, 1e8])]
+    expect(openFaces(wide)).toBeNull()
+    expect(occlusionGeometry(grid, wide, 'state', SHIFT).solid).toBe(false)
   })
-  it('changes active path without joining gaps between trajectories', () => {
-    const survey: Acquisition = {
-      ...data,
-      paths: [
-        ...data.paths,
-        {
-          ...data.paths[0],
-          id: 'other',
-          samples: [
-            [0, 0, 0, 101],
-            [0, 0, 5, 102],
-          ],
-        },
-      ],
-    }
-    const next = acquisitionScene(survey, { ...options, mode: 'scans', pathIndex: 1, showStations: false, grid: false })
-    expect(next.domain).toEqual([101, 102])
-    expect(next.geometry.lines.positions).toHaveLength(6)
-    expect(next.geometry.lines.positions[5] - next.geometry.lines.positions[2]).toBe(5)
+})
+describe('scanner path', () => {
+  it('numbers samples before stations and keeps positions when either is hidden', () => {
+    const { items, geometry } = draw(data)
+    expect(items.count).toBe(3)
+    expect(items.domain).toEqual([50, 57])
+    expect([...geometry.points!.positions]).toEqual([0, 0, 2, 3, 4, 2])
+    expect([...geometry.lines!.pickIndices!]).toEqual([0])
+    expect(new Set(geometry.triangles!.pickIndices)).toEqual(new Set([2]))
+    // The top of the tripod is the station.
+    const z = geometry.triangles!.positions.filter((_, i) => i % 3 === 2)
+    expect(z.reduce((a, b) => Math.max(a, b))).toBe(1.5)
+    const noPath = draw(data, { ...SCANNER, showPath: false })
+    expect(noPath.geometry.points).toBeUndefined()
+    expect(noPath.geometry.triangles!.positions).toEqual(geometry.triangles!.positions)
+    expect(new Set(noPath.geometry.triangles!.pickIndices)).toEqual(new Set([0]))
+    const noStations = draw(data, { ...SCANNER, showStations: false })
+    expect(noStations.geometry.points!.positions).toEqual(geometry.points!.positions)
+    expect(noStations.geometry.triangles).toBeUndefined()
   })
-  it('uses original times across separately positioned paths and never joins their endpoints', () => {
+  it('uses the file times of separate paths and never joins their endpoints', () => {
     const survey = parseAcquisition({
       ...all,
       paths: [
@@ -164,38 +185,26 @@ describe('registered scene geometry', () => {
         },
       ],
     })
-    const config = {
-      ...options,
-      mode: 'scans' as const,
-      pathIndex: 2,
-      extraPaths: [0],
-      showStations: false,
-      grid: false,
-    }
-    const s = acquisitionScene(survey, config)
-    expect(s.domain).toEqual([-85, 82])
-    expect(s.tracks.map((t) => [t.index, t.offset])).toEqual([
+    const options = { ...SCANNER, showStations: false, paths: [0, 2], active: 2 }
+    const { items, geometry } = draw(survey, options)
+    const { positions, colors } = geometry.points!
+    expect(items.domain).toEqual([-85, 82])
+    expect(items.tracks.map((t) => [t.index, t.offset])).toEqual([
       [0, 0],
       [2, 2],
     ])
-    expect(s.count).toBe(5)
-    expect(s.geometry.lines.positions).toHaveLength(3 * 6)
-    expect(s.geometry.positions[7] - s.geometry.positions[1]).toBe(1)
-    expect(s.geometry.colors.slice(0, 3)).toEqual(s.geometry.colors.slice(9, 12))
-    expect(s.geometry.colors.slice(0, 3)).not.toEqual(s.geometry.colors.slice(6, 9))
-    expect(s.trackAt(1)?.path.id).toBe('B')
-    expect(s.trackAt(2)?.path.id).toBe('Return')
-    expect(s.trackAt(5)).toBeUndefined()
-    const one = acquisitionScene(survey, { ...config, extraPaths: [] })
+    expect(items.count).toBe(5)
+    expect([...geometry.lines!.pickIndices!]).toEqual([0, 2, 3])
+    expect(positions[7] - positions[1]).toBe(1)
+    // Samples at the same file time share a colour whichever path they are on.
+    expect(colors.slice(0, 3)).toEqual(colors.slice(9, 12))
+    expect(colors.slice(0, 3)).not.toEqual(colors.slice(6, 9))
+    expect(items.trackAt(1)?.path.id).toBe('B')
+    expect(items.trackAt(2)?.path.id).toBe('Return')
+    expect(items.trackAt(5)).toBeUndefined()
+    const one = scannerItems(survey, { ...options, paths: [2] })
     expect(one.domain).toEqual([-85, 82])
     expect(one.trackAt(0)?.path.id).toBe('Return')
-    const later = acquisitionScene(survey, { ...config, extraPaths: [], pathIndex: 0 })
-    expect(later.domain).toEqual([50, 57])
-    const grid = acquisitionScene(survey, { ...config, mode: 'occlusion' })
-    expect(grid.trackAt(0)).toBeUndefined()
-    expect(grid.geometry.lines.positions).toHaveLength(s.geometry.lines.positions.length)
-    expect(grid.geometry.lines.colors).toEqual(s.geometry.lines.colors)
-    expect(grid.count).toBe(cells.length)
   })
   it('retains subsecond differences at a large clock origin and exposes no trajectory time range for fixed stations', () => {
     const epoch = 1_700_000_000
@@ -219,12 +228,13 @@ describe('registered scene geometry', () => {
         },
       ],
     })
-    const s = acquisitionScene(timed, { ...initialOptions(timed), extraPaths: [1] })
-    expect(s.domain).toEqual([epoch, epoch + 1])
-    expect(s.geometry.colors.slice(3, 6)).toEqual(s.geometry.colors.slice(6, 9))
-    expect(s.geometry.colors.slice(3, 6)).not.toEqual(s.geometry.colors.slice(0, 3))
+    const { items, geometry } = draw(timed, { ...SCANNER, paths: [0, 1] }, [0, 0, 0])
+    const { colors } = geometry.points!
+    expect(items.domain).toEqual([epoch, epoch + 1])
+    expect(colors.slice(3, 6)).toEqual(colors.slice(6, 9))
+    expect(colors.slice(3, 6)).not.toEqual(colors.slice(0, 3))
     const fixed = parseAcquisition({ ...header, stations: [{ ...station, time: undefined }] })
-    const noSeries = acquisitionScene(fixed, initialOptions(fixed))
+    const noSeries = scannerItems(fixed, SCANNER)
     expect(noSeries.domain).toBeNull()
     expect(noSeries.timeline).toBeNull()
     expect(noSeries.trackAt(0)).toBeUndefined()

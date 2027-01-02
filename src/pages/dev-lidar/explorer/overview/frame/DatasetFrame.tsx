@@ -1,11 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
-import { Info, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, X } from 'lucide-react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
+import { Info, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ResizableSplit, type ResizablePane } from '@/components/ui/resizable-split'
 import { TabBar } from '@/components/ui/tab-bar'
 
-export type DatasetPanel = 'details' | 'style'
-export type DatasetMode = DatasetPanel | null
+export type DatasetMode = 'details' | null
 
 export interface DatasetFrameProps {
   mobile: boolean
@@ -13,15 +12,10 @@ export interface DatasetFrameProps {
   mode: DatasetMode
   onMode: (mode: DatasetMode) => void
   details: ReactNode
-  stylePanel: ReactNode
   toolbar?: ReactNode
   children: ReactNode
 }
 
-const desktopTabs = [
-  { value: 'details', label: 'Details', icon: Info },
-  { value: 'style', label: 'Style', icon: SlidersHorizontal },
-] as const
 const phoneTabs = [
   { value: 'viewer', label: 'Viewer' },
   { value: 'details', label: 'Details' },
@@ -59,28 +53,14 @@ function usePanelScroll(mobile: boolean, visible: boolean) {
 }
 
 /** One keyed pane per slot keeps the scene and form drafts across breakpoints. */
-export function DatasetFrame({
-  mobile,
-  narrowLandscape,
-  mode,
-  onMode,
-  details,
-  stylePanel,
-  toolbar,
-  children,
-}: DatasetFrameProps) {
+export function DatasetFrame({ mobile, narrowLandscape, mode, onMode, details, toolbar, children }: DatasetFrameProps) {
   const id = useId()
   const frame = useRef<HTMLDivElement>(null)
-  const last = useRef<DatasetPanel>('details')
   // ResizableSplit reads defaults on a layout change. Wait for that layout's
   // measurement so a narrow phone width never seeds desktop pane proportions.
   const [measurement, setMeasurement] = useState({ mobile, width: 0 })
   const width = measurement.mobile === mobile ? measurement.width : 0
   const detailsScroll = usePanelScroll(mobile, mode === 'details')
-  const styleScroll = usePanelScroll(mobile, mode === 'style')
-  useEffect(() => {
-    if (!mobile && mode) last.current = mode
-  }, [mobile, mode])
   useLayoutEffect(() => {
     if (!frame.current) return
     const observer = new ResizeObserver(([entry]) =>
@@ -90,24 +70,23 @@ export function DatasetFrame({
     return () => observer.disconnect()
   }, [mobile])
 
-  // A scene command can also open Style. Give keyboard focus a visible target
-  // when the full-width panel takes the place of that command.
+  // The full-width panel takes the place of the button that opened it. Give keyboard focus a visible target.
   useLayoutEffect(() => {
     if (narrowLandscape && mode)
-      frame.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true })
+      frame.current?.querySelector<HTMLElement>('[data-close-panel]')?.focus({ preventScroll: true })
   }, [narrowLandscape, mode])
 
   const reveal = (next: DatasetMode) => {
     onMode(next)
     if (narrowLandscape && next) return
     requestAnimationFrame(() => {
-      const selector = !mobile && !next ? '[data-open-panel]' : '[role="tab"][aria-selected="true"]'
+      const selector = mobile ? '[role="tab"][aria-selected="true"]' : next ? '[data-close-panel]' : '[data-open-panel]'
       frame.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
     })
   }
   const sidebar: ResizablePane = {
     id: id + '-sidebar',
-    label: mobile ? 'style' : 'dataset panel',
+    label: 'dataset panel',
     hidden: mode === null,
     className: mobile
       ? 'min-h-[min(144px,39%)] overflow-hidden'
@@ -131,21 +110,16 @@ export function DatasetFrame({
       >
         {!mobile ? (
           <div className="flex shrink-0 items-center gap-1.5 border-b p-2">
-            <TabBar<DatasetPanel>
-              label="Dataset panel"
-              idPrefix={id}
-              options={desktopTabs}
-              value={mode ?? 'details'}
-              onChange={onMode}
-              className="flex-1"
-              activeClassName="text-teal-800 dark:text-teal-200"
-              stretch
-            />
+            <h2 className="flex flex-1 items-center gap-2 pl-2 text-xs font-semibold">
+              <Info className="size-4 text-muted-foreground" aria-hidden />
+              Details
+            </h2>
             <Button
               variant="ghost"
               size="icon-field"
               touchSize="default"
               className="shrink-0 text-muted-foreground"
+              data-close-panel=""
               aria-label="Hide dataset panel"
               title="Hide dataset panel"
               onClick={() => reveal(null)}
@@ -153,39 +127,18 @@ export function DatasetFrame({
               {narrowLandscape ? <X /> : <PanelLeftClose />}
             </Button>
           </div>
-        ) : mode === 'style' ? (
-          <div className="flex shrink-0 items-center justify-between border-b px-3 text-xs font-semibold">
-            <h2 className="flex items-center gap-2">
-              <SlidersHorizontal className="size-4" />
-              Style
-            </h2>
-            <Button variant="ghost" size="icon" aria-label="Close style" onClick={() => reveal(null)}>
-              <X />
-            </Button>
-          </div>
         ) : null}
         <div
           {...detailsScroll}
           id={id + '-panel-details'}
-          role="tabpanel"
-          aria-labelledby={id + '-tab-details'}
+          role={mobile ? 'tabpanel' : 'region'}
+          aria-label={mobile ? undefined : 'Details'}
+          aria-labelledby={mobile ? id + '-tab-details' : undefined}
           hidden={mode !== 'details'}
           className={scroll}
           tabIndex={0}
         >
           <PanelContent visible={mode === 'details'}>{details}</PanelContent>
-        </div>
-        <div
-          {...styleScroll}
-          id={id + '-panel-style'}
-          role={mobile ? 'region' : 'tabpanel'}
-          aria-label={mobile ? 'Style' : undefined}
-          aria-labelledby={mobile ? undefined : id + '-tab-style'}
-          hidden={mode !== 'style'}
-          className={scroll}
-          tabIndex={0}
-        >
-          <PanelContent visible={mode === 'style'}>{stylePanel}</PanelContent>
         </div>
       </aside>
     ),
@@ -216,7 +169,7 @@ export function DatasetFrame({
                 size="icon-field"
                 variant="outline"
                 touchSize="default"
-                onClick={() => reveal(last.current)}
+                onClick={() => reveal('details')}
               >
                 <PanelLeftOpen />
               </Button>
@@ -248,7 +201,7 @@ export function DatasetFrame({
       <ResizableSplit
         direction={mobile ? 'column' : 'row'}
         splitQuery="(min-width: 0px)"
-        storageKey={width ? (mobile ? 'lidar:style-height' : 'lidar:panel-width') : undefined}
+        storageKey={width && !mobile ? 'lidar:panel-width' : undefined}
         panes={mobile ? [viewer, sidebar] : [sidebar, viewer]}
         className="min-h-0 flex-1 [&>[role=separator]>span]:bg-slate-300 [&>[role=separator]:focus-visible>span]:bg-teal-600 [&>[role=separator]:hover>span]:bg-teal-600"
       />

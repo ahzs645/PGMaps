@@ -4,7 +4,7 @@ import { geographic } from '../../imports/coordinates'
 import type { InventoryData } from '../../inventory/types'
 import { toMetric } from '@/lib/lidar/sourceGrids'
 import { NAZKO, NAZKO_COUNT, NAZKO_SOURCE, type Cloud } from '../cloud'
-import { revelstokeSite, centre as siteCentre, lonLat, siteOf, type Site } from '../overview/location/site'
+import { revelstokeSite, centre as siteCentre, lonLat, publicPlot, siteOf, type Site } from '../overview/location/site'
 import { isRevelstoke, REVELSTOKE } from '../overview/related/surveys'
 
 export const SURVEYS = {
@@ -26,8 +26,12 @@ export const SURVEYS = {
   },
 } as const
 export type Survey = keyof typeof SURVEYS
+export const CRS_NAMES = {
+  3157: 'NAD83(CSRS) / UTM zone 10N',
+  3005: 'NAD83 / BC Albers',
+  26911: 'NAD83 / UTM zone 11N',
+} as const
 export type XY = [number, number]
-export type Bounds = [number, number, number, number]
 export type PlotOrder = 'distance' | 'name' | 'count' | 'date'
 export interface PlotRanges {
   from?: string
@@ -49,15 +53,19 @@ export interface CatalogPlot {
   companion?: boolean
 }
 
-// Southwest corner of the optional public 100 m grid, EPSG:3005. Only used when the asset is present.
-const nazkoOrigin: XY = [1163610.5119417312, 886088.8889310315]
+/** Published surveys whose points come from a file the user attaches. They stay listed without it. */
+export const FILE_PLOTS: readonly string[] = [NAZKO, '3792', '3793']
+
+// Southwest corner of the public 100 m grid, EPSG:3005.
+export const nazkoOrigin: XY = [1163610.5119417312, 886088.8889310315]
 const coreMethods = ['sat', 'forainet', 'fora-fixed', 'fora-variable']
 const names = new Intl.Collator('en-CA', { numeric: true })
 
-/** Only the explorer's bundled assets can be opened. Inventory records add metadata, never plots. */
+/** One row per requested ID. Inventory records add metadata, never plots. */
 export function catalogPlots(ids: readonly string[], cloud: Cloud, inventory: InventoryData | null): CatalogPlot[] {
   const rows = ids.map((id): CatalogPlot => {
-    const current = cloud.id === id
+    // A file the user opened never lends its counts or its position to a published record.
+    const current = cloud.id === id && publicPlot(cloud)
     if (isRevelstoke(id)) {
       const site = current ? siteOf(cloud) : revelstokeSite(id)
       const [x, y] = site.bounds
@@ -120,7 +128,7 @@ export function catalogPlots(ids: readonly string[], cloud: Cloud, inventory: In
       distance: null,
     }
   })
-  const from = rows.find((p) => p.id === cloud.id)?.centre
+  const from = publicPlot(cloud) ? rows.find((p) => p.id === cloud.id)?.centre : null
   for (const p of rows) if (from && p.centre && !p.companion) p.distance = distanceKm(from, p.centre) * 1000
   return rows
 }
@@ -176,19 +184,6 @@ export function sortPlots(plots: CatalogPlot[], order: PlotOrder) {
     if (order === 'date') delta = SURVEYS[b.survey].date.localeCompare(SURVEYS[a.survey].date)
     return delta || names.compare(a.label, b.label)
   })
-}
-
-/** Include partial intersections. Coordinates in separate survey grids must never be compared. */
-export function inView(plot: CatalogPlot, survey: Survey, bounds: Bounds | null) {
-  if (plot.survey !== survey || !plot.origin) return false
-  if (!bounds) return true
-  if (plot.site) {
-    const [w, s, e, n] = plot.site.bounds
-    return w <= bounds[2] && e >= bounds[0] && s <= bounds[3] && n >= bounds[1]
-  }
-  const [x, y] = plot.origin
-  const size = SURVEYS[survey].size
-  return x <= bounds[2] && x + size >= bounds[0] && y <= bounds[3] && y + size >= bounds[1]
 }
 
 export interface MapCell {

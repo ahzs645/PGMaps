@@ -43,13 +43,13 @@ Liam Irwin’s [Zenodo citation](https://doi.org/10.5281/zenodo.16413783) covers
 
 ## Direct paths into PGMaps
 
-PGMaps opens fresh Revelstoke and Nazko overviews with its [Canopy preset](../../src/pages/dev-lidar/explorer/viewState.ts). The camera sits 17° above horizontal with a nominal 60° vertical field of view. Viridis colours show height and eye-dome lighting adds depth. Older view codes, BC cores and local files default to orthographic projection. Use **Style → Display settings** to switch projection in Points.
+PGMaps opens fresh Revelstoke and Nazko overviews with its [Canopy preset](../../src/pages/dev-lidar/explorer/viewState.ts). The camera sits 17° above horizontal with a nominal 60° vertical field of view. Viridis colours show height and eye-dome lighting adds depth. Older view codes, BC cores and local files default to orthographic projection. Use **Settings** to switch projection.
 
 On a phone, **Viewer** opens first. Tap **Details** for the record. On desktop, drag the divider to change the panel width. The survey examples below require the corresponding local data.
 
 | Desired entry                                         | Fragment after `/dev/lidar/explorer/`                                                  |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Browse plots and preview a survey                     | `#plot=3792&panel=catalog`                                                             |
+| Find plots and preview a survey                       | `#plot=3792&panel=catalog`                                                             |
 | Search the measurements available on 3792             | `#plot=3792&find=1`                                                                    |
 | Inspect a pre-thinning return in perspective          | `#plot=3792&preset=canopy&return=10695058`                                             |
 | Inspect the canopy grid from above                    | `#plot=3792&sheet=chm&noPoints=1&az=0&el=90&noGrid=1`                                  |
@@ -65,8 +65,8 @@ On a phone, **Viewer** opens first. Tap **Details** for the record. On desktop, 
 
 ## From the opening view
 
-1. **Browse plots** opens the [local catalogue](../../src/pages/dev-lidar/explorer/catalog/README.md). Select **Preview 3D** to orbit and pick from up to 40,000 sampled returns. Choose **Height** or **Trees** when model assignments exist. **Open Points** loads the plot overview.
+1. **Find plots** opens the [plot map](../../src/pages/dev-lidar/explorer/catalog/README.md) over the scene, with a list and a 3D preview of the selected plot.
 2. [Details](../../src/pages/dev-lidar/explorer/overview/DatasetOverview.tsx) links the citation, [processing steps](../../src/pages/dev-lidar/explorer/methods/README.md), [field distributions](../../src/pages/dev-lidar/explorer/overview/fields/README.md) and [Data & export](../../src/pages/dev-lidar/explorer/overview/download/DownloadPanel.tsx). Processing follows one return through saved predictions.
-3. **Raster** opens measured terrain, surface and canopy grids, **Source voxels** and **Tile metrics**. [About survey products](../../src/pages/dev-lidar/explorer/overview/toolbar/ProductGuide.tsx) explains each available measurement. Pick a sheet cell for its value, dimensions and centre. Gaps stay empty. **Show points** restores the overlay. **Raster layers** stacks multiple grids.
+3. **Raster** turns measured terrain, surface and canopy grids, **Source voxels** and **Tile metrics** on beside the points. [About survey products](../../src/pages/dev-lidar/explorer/overview/toolbar/ProductGuide.tsx) explains each available measurement. Pick a sheet cell for its value, dimensions and centre. Gaps stay empty. Several grids stack under the points, and each is styled in its row of **Layers**.
 4. [Compare dates](../../src/pages/dev-lidar/explorer/overview/related/README.md) links the two flights by camera, structural square, voxel height band or grid cell. Matching grid coordinates cannot verify physical alignment or tree identity.
-5. [Scanner & occlusion](../../src/pages/dev-lidar/explorer/acquisition/README.md) opens a separate synthetic example. **Visible paths → All paths** shows both passes. Local files can supply multiple trajectories with a shared time scale. Neither Revelstoke flight supplied the path or pulse data needed to make this a measured comparison.
+5. [Scanner path and occlusion](../../src/pages/dev-lidar/explorer/acquisition/README.md) are layers of the scene with a synthetic example. **Visible paths → All paths** shows both passes. Local files can supply multiple trajectories with a shared time scale. Neither Revelstoke flight supplied the path or pulse data needed to make this a measured comparison.

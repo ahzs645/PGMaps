@@ -64,7 +64,10 @@ export function TreeTable({
   ranges,
   onSelect,
   onFilter,
+  compact = false,
 }: {
+  /** For the narrow row of the Layers panel: the height and the measurement being filtered only. */
+  compact?: boolean
   trees: Tree[]
   rows: Tree[]
   selected: Tree | null
@@ -79,6 +82,9 @@ export function TreeTable({
     () => (Object.keys(fields) as Field[]).filter((k) => trees.some((t) => t.values[k] !== null)),
     [trees],
   )
+  const columns = compact
+    ? metrics.filter((k) => k === 'height' || k === (field === 'height' ? 'volume' : field))
+    : metrics
   const sorted = useMemo(() => orderTrees(rows, sort), [rows, sort])
   const [page, setPage] = useKeyedState(
     useMemo(() => ({ sorted, selected }), [sorted, selected]),
@@ -105,7 +111,7 @@ export function TreeTable({
   }
   const active = Object.keys(ranges) as Field[]
   return (
-    <section aria-label="Tree table" className="space-y-2 border-b p-3 text-xs">
+    <section aria-label="Tree table" className="space-y-2 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h3 className="font-semibold">
           Trees{' '}
@@ -118,9 +124,9 @@ export function TreeTable({
           Filter 3D view
         </label>
       </div>
-      <div className="grid grid-cols-[1.65fr_1fr_1fr_auto] items-center gap-1">
+      <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-1">
         <StyledSelect
-          className={SELECT + ' w-full px-1.5 touch:min-h-10'}
+          className={SELECT + ' col-span-full w-full px-1.5 touch:min-h-10'}
           aria-label="Tree range field"
           value={field}
           onChange={(e) => setField(e.target.value as Field)}
@@ -169,17 +175,22 @@ export function TreeTable({
           )}
         </div>
       )}
-      <p className="text-[11px] text-muted-foreground">
-        Inclusive limits use unrounded values. {linked ? '' : 'Ranges apply to the table only.'}
-      </p>
+      {(!compact || !linked) && (
+        <p className="text-[11px] text-muted-foreground">
+          Inclusive limits use unrounded values. {linked ? '' : 'Ranges apply to the table only.'}
+        </p>
+      )}
       {!rows.length ? (
         <p className="rounded-md bg-muted p-3">No trees match the ranges. Missing values are excluded.</p>
       ) : (
-        <div ref={scroll} className="relative max-h-[32dvh] min-h-16 overflow-auto rounded border">
+        <div
+          ref={scroll}
+          className={'relative min-h-16 overflow-auto rounded border ' + (compact ? 'max-h-48' : 'max-h-[48dvh]')}
+        >
           <EngineeringTable aria-label="Tree model measurements">
             <thead className="sticky top-0 z-10 bg-muted">
               <tr>
-                {(['id', ...metrics] as const).map((k) => {
+                {(['id', ...columns] as const).map((k) => {
                   const title = k === 'id' ? 'Tree' : fields[k]
                   const current = sort.field === k
                   const Icon = !current ? ArrowUpDown : sort.descending ? ArrowDown : ArrowUp
@@ -227,7 +238,7 @@ export function TreeTable({
                       </span>
                     </Button>
                   </td>
-                  {metrics.map((k) => {
+                  {columns.map((k) => {
                     const value = tree.values[k]
                     return (
                       <td key={k} title={value === null ? 'Unavailable' : String(value)}>

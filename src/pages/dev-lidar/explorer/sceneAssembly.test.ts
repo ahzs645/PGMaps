@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { gridGeometry } from './sceneData'
-import { assembleLayers, columnTriangles, joinLines, joinTriangles, layerAt, shiftBy } from './sceneAssembly'
+import {
+  assembleLayers,
+  columnTriangles,
+  cubeTriangles,
+  joinLines,
+  joinPoints,
+  joinTriangles,
+  layerAt,
+  numberFrom,
+  shiftBy,
+} from './sceneAssembly'
 
 type Grid = ReturnType<typeof gridGeometry>
 const colors = (n: number) => new Uint8Array(3 * n).fill(200)
@@ -98,4 +108,45 @@ it('moves and joins meshes without changing the originals or making guides picka
   const line = { positions: new Float32Array(6), colors: new Uint8Array(6) }
   expect(joinLines(line, undefined)).toBe(line)
   expect(joinLines(line, line).positions).toHaveLength(12)
+})
+
+describe('layers from outside the returns', () => {
+  const cubes = Float32Array.of(0.5, 0.5, 0.5, 1.5, 0.5, 0.5)
+  it('leaves out the faces between two cubes and keeps one pick per cube', () => {
+    const mesh = cubeTriangles(cubes, colors(2), 1)
+    expect(mesh.positions.length / 9).toBe(2 * 10)
+    expect([...new Set(mesh.pickIndices)]).toEqual([0, 1])
+    expect(Math.max(...mesh.positions.filter((_, i) => i % 3 === 0))).toBe(2)
+  })
+  it('keeps every face of cubes drawn smaller than their cell', () => {
+    expect(cubeTriangles(cubes, colors(2), 1, 0.5).positions.length / 9).toBe(2 * 12)
+  })
+  it('shows the faces between cubes that are lifted apart, but not within a column', () => {
+    const column = Float32Array.of(...cubes, 0.5, 0.5, 1.5)
+    const level = cubeTriangles(column, colors(3), 1, 1, Float32Array.of(2, 2, 2))
+    expect(level.positions.length / 9).toBe(2 * 14)
+    const step = cubeTriangles(column, colors(3), 1, 1, Float32Array.of(0, 0.5, 0))
+    expect(step.positions.length / 9).toBe(2 * 16)
+    const heights = step.positions.filter((_, i) => i % 3 === 2)
+    expect([Math.min(...heights), Math.max(...heights)]).toEqual([0, 2])
+    expect(heights).toContain(1.5)
+  })
+  it('handles cubes too far apart for a grid of cells', () => {
+    const far = Float32Array.of(...cubes, 4000.5, 4000.5, 4000.5)
+    expect(cubeTriangles(far, colors(3), 1).positions.length / 9).toBe(2 * 16)
+  })
+  it('moves picks into a block without touching the unpickable ones', () => {
+    const line = { positions: new Float32Array(12), colors: colors(4), pickIndices: Int32Array.of(-1, 3) }
+    const moved = numberFrom(line, 100)
+    expect([...moved.pickIndices!]).toEqual([-1, 103])
+    expect(moved.positions).toBe(line.positions)
+    expect([...joinLines({ positions: new Float32Array(6), colors: colors(2) }, moved).pickIndices!]).toEqual([
+      -1, -1, 103,
+    ])
+  })
+  it('joins points and marks the ones without numbers', () => {
+    const a = { positions: new Float32Array(3), colors: colors(1) }
+    const b = { positions: new Float32Array(3), colors: colors(1), pickIndices: Int32Array.of(5) }
+    expect([...joinPoints(a, undefined, b)!.pickIndices!]).toEqual([-1, 5])
+  })
 })

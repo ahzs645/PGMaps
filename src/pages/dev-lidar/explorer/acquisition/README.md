@@ -1,8 +1,21 @@
-# Scanner positions and occlusion products
+# Scanner path and occlusion voxels layers
 
-Open **Scanner & occlusion** in the LiDAR explorer, download **Example JSON**, then use **Import JSON** to open a registered dataset. Files stay in the current view and are never uploaded. Switching out of this view discards the import. A rejected import leaves the previous scene intact.
+Open **Layers → Scanner path** or **Layers → Occlusion voxels** in the LiDAR explorer, or use a link with `with=scanner,occlusion`. One collection file feeds both. Each has its own row and eye, and either row can open, replace or close the file. `useAcquisition.tsx` holds the file and the state of both. The parser, geometry and settings are a separate chunk that loads with the first file.
 
-The default scene is an invented teaching example. Its positions, times, quality labels and pulse counts are synthetic. The explorer plots have no supplied scanner or occlusion product. This view reads supplied coordinates and pulse summaries independently of the plotted returns.
+No plot here ships a scanner path or a visibility grid, so the layers start empty and offer **Open file…** and **Show synthetic example**. A link or a row's eye opens those two choices and never draws the example by itself. A local file stays in the tab. It is not uploaded or stored in a link, and choosing another plot closes it. A rejected file leaves the open one in place.
+
+The example's positions, times, quality labels and pulse counts are invented. Both rows, the scene legend and the inspection card label it. **File options → Download example** saves it.
+
+## Position on the plot
+
+`frame` is free text, so the layers compare the file's numbers with the plot's. This is never a check of the alignment, and the row says so.
+
+- Coordinates that fall on the plot, or within 1 km of it when the plot has a coordinate system, are read in that system. On a plot without a coordinate system the file must overlap it.
+- Any other file is drawn in the middle of the plot. The row and the scene legend say that this is not its real position.
+- **Change position** offers the other readings that leave the file near the plot, such as metres from the plot's corner.
+- Heights are read as given or as elevations, whichever lands nearer to the plot's heights. On plots with heights above ground, elevations are lowered by one ground height, the one nearest the middle of the file. Slope is not removed. The lowest point can also be set on the ground.
+- The synthetic example always stands on the ground in the middle of the plot.
+- **Zoom to it** frames the whole file. **Hide points** uncovers what stands under the crowns.
 
 ## File format
 
@@ -41,7 +54,7 @@ Use a UTF-8 JSON object of up to 32 MiB. This small mixed example can be importe
 }
 ```
 
-The fields `format`, `source`, `title` and `frame` are required. Use `survey` for survey products and `synthetic` for simulations. All nonempty text fields are limited to 180 characters. Describe the shared coordinate system, axes and vertical reference in `frame`. Supply east, north, up positions in metres. PGMaps draws the coordinates as registered and performs no coordinate transformation or alignment check.
+The fields `format`, `source`, `title` and `frame` are required. Use `survey` for survey products and `synthetic` for simulations. All nonempty text fields are limited to 180 characters. Describe the shared coordinate system, axes and vertical reference in `frame`. Supply east, north, up positions in metres. PGMaps shifts the coordinates onto the plot as described above. It does no reprojection or alignment check.
 
 Include at least one of the three products. Omit unavailable products. Use finite JSON numbers throughout. Absolute coordinates, cell centres and indices must be at most 100,000,000. Absolute times in seconds must be within JavaScript’s safe integer range. Fractional seconds are allowed.
 
@@ -63,12 +76,26 @@ Each cell requires `hits`, `misses` and `blocked` as unsigned 32-bit integers. T
 
 The optional `fraction` is the product's reported blocked fraction in [0, 1]. Leave it absent or `null` when unavailable, including all unobserved cells. PGMaps preserves supplied values and never computes a missing fraction. Narrowing the inclusive range hides unknown values. Class totals describe the full imported grid. The scene footer counts visible records.
 
-## Inspection
+## Scanner path
 
-Use **Occlusion** to pick a cube and see its voxel index, centre, pulse counts and reported fraction. Switch to **Scanners** to select a station or time sample. The tip of a gold tripod marks the station, and the legs and reference grid are visual aids. **Inspect first**, the previous and next buttons and the numbered item field provide keyboard access to every visible record.
+The first path opens by default. In a file with several trajectories, expand **Visible paths** and enable individual paths or choose **All paths**. The example has a mobile pass and a return pass. **Active only** keeps one.
 
-The first path opens by default. In a file with multiple trajectories, expand **Visible paths** and enable individual paths or choose **All paths**. The synthetic example has a mobile pass and a return pass. Choose **Active only** to focus on one. These choices also control the lines over the occlusion grid.
+The time scale spans the earliest and latest sample across the displayed paths. Equal timestamps receive equal colours. PGMaps uses the supplied seconds without aligning clock origins, so confirm a common time reference before comparing passes. Fixed stations do not set this range. With stations alone there is no time scale.
 
-The time scale spans the earliest and latest sample across the displayed paths. Equal timestamps receive equal colours. PGMaps uses the supplied seconds without aligning clock origins, so confirm a common time reference before comparing passes. Fixed stations do not set this range. With stations alone there is no trajectory scale.
+The top of a gold tripod marks a station. Its size and legs are symbolic. Pick a sample to locate its time on the colour scale and see the position within its own path. The playback buttons, duration and 3D length follow the active path. Playback advances one sample at a fixed rate and stops at the end of that path. Folding the row stops it.
 
-Pick a sample to locate its time on the colour scale and see the position within its own path. The playback buttons, duration and 3D length follow the active path. Playback advances one sample at a fixed rate and stops at the end of that path. The interval between samples in the file can vary.
+## Occlusion voxels
+
+Hit and empty voxels cover the returns, so a file that also has occluded or unobserved voxels opens with just those two. Colour by class or by the reported blocked fraction. Narrowing the fraction range hides unknown values. Class totals describe the whole file.
+
+Voxels are drawn as cubes without the faces between neighbours. Up to 300,000 open faces, or 600,000 triangles, are drawn this way. Beyond that each voxel becomes a dot at its centre, and the row says so. For the largest file, 200,000 voxels:
+
+| Arrangement                                | Triangles as cubes | Drawn as |
+| ------------------------------------------ | ------------------ | -------- |
+| Solid block                                | 41,172             | Cubes    |
+| Random half of the cells in a block        | 1,231,180 (60 MB)  | Dots     |
+| No two voxels side by side, the worst case | 2,400,000 (118 MB) | Dots     |
+
+Indices too far apart to number, such as both ends of the coordinate range, are also drawn as dots.
+
+**Inspect first**, the previous and next buttons and the numbered field in the inspection card give keyboard access to every visible record of either layer. Picking a return or another layer closes the card.

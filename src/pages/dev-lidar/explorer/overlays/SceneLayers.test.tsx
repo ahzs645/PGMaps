@@ -28,7 +28,7 @@ function render(cloud: Cloud, hash: string) {
     const c = useScene(cloud, hash)
     return (
       <>
-        <LayersPanel c={c} onStyles={() => {}} onClose={() => {}} closeButton={null} />
+        <LayersPanel c={c} onClose={() => {}} closeButton={null} />
         <SheetLegend c={c} />
       </>
     )

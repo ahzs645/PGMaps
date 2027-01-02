@@ -94,26 +94,13 @@ function Collection({ cloud, plots, select, open }: Props) {
 }
 
 export function RelatedSurveys(props: Props) {
-  const { cloud, plots, select, open } = props
+  const { cloud, plots, select } = props
   if (isRevelstoke(cloud.id) || cloud.id === NAZKO) return <Collection {...props} />
   if (cloud.local || cloud.crs !== 3157) return null
   const nearby = nearestCores(cloud.id, plots)
   if (!nearby.length) return null
   return (
-    <Section
-      title="Nearby inventory cores"
-      action={
-        <Button
-          variant="link"
-          size="sm"
-          touchSize="default"
-          className="h-auto px-0 py-1 text-xs"
-          onClick={() => open('catalog')}
-        >
-          Plot catalogue
-        </Button>
-      }
-    >
+    <Section title="Nearby inventory cores">
       <p className="leading-relaxed text-muted-foreground">
         Prince George · LiDAR BC 093G086 · 13 Jul 2024.{' '}
         {nearby.length > 3 ? 'Showing the nearest 3 of ' + nearby.length + ' other cores. ' : ''}

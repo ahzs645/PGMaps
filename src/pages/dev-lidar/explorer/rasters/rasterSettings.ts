@@ -1,6 +1,8 @@
+import { numericDomain } from '@pgmaps/geo-toolkit/scales'
 import type { SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
 import { RAMPS, type Range } from '../attributes'
 import type { Cloud } from '../cloud'
+import { sourcePageView } from '../columns/sourceSettings'
 import { displayTileValue, TILE_METRICS, tileValue, type TileMetric } from '../tileMetrics'
 import type { TileMode } from '../viewState'
 import type { ReturnStyle } from './OverlayControls'
@@ -16,6 +18,8 @@ interface Preferences {
   active: string
   styles: Map<string, Style>
   metric?: { key: TileMetric; mode: TileMode }
+  /** The selected tile, numbered from 1 in the south-west. */
+  tile?: number
   canopy?: string
   settings: StackSettings
   points: ReturnStyle
@@ -47,7 +51,8 @@ function canopyModels(cloud: Cloud) {
   )
 }
 
-function nativeIds(cloud: Cloud) {
+/** The plot's own sheets, known before anything is gridded. */
+export function nativeIds(cloud: Cloud) {
   const ids = new Set<string>()
   if (cloud.rasters?.chm) ids.add('chm-source')
   if (cloud.rasters?.dsm || cloud.elevation || cloud.id === 'nazko') ids.add('dsm')
@@ -188,6 +193,10 @@ export function readRasterSettings(cloud: Cloud, hash: string): Preferences {
         out.metric = { key: metric.key, mode }
         break
       }
+      case 'rsTile':
+        if (!ids.has('tiles') || !/^[1-9]\d?$/.test(raw) || +raw > cloud.tiles!.length) return fallback
+        out.tile = +raw
+        break
       case 'rsStyle':
         for (const entry of raw.split('|')) {
           const [id, palette, reverse, mask, ...bounds] = entry.split(',')
@@ -227,7 +236,7 @@ export function readRasterSettings(cloud: Cloud, hash: string): Preferences {
 }
 
 function encode(cloud: Cloud, prefs: Preferences) {
-  const { order, active, settings, styles, points, canopy, metric, camera } = prefs
+  const { order, active, settings, styles, points, canopy, metric, tile, camera } = prefs
   const p = new URLSearchParams()
   if (order.length) p.set('rsLayers', order.map(({ id, visible }) => (visible ? '' : '-') + id).join(','))
   if (active) p.set('rsActive', active)
@@ -239,6 +248,7 @@ function encode(cloud: Cloud, prefs: Preferences) {
     p.set('rsPoints', [+points.visible, points.colour, points.size].join(','))
   if (canopy) p.set('rsCanopy', canopy)
   if (metric) p.set('rsMetric', [metric.key, metric.mode].join(','))
+  if (tile) p.set('rsTile', String(tile))
   if (styles.size)
     p.set(
       'rsStyle',
@@ -265,6 +275,7 @@ export interface RasterState {
   settings: StackSettings
   points: ReturnStyle
   camera: SceneCamera
+  tile?: number | null
 }
 
 export function nativeCode(cloud: Cloud, initial: Sheet[], state: RasterState) {
@@ -275,6 +286,7 @@ export function nativeCode(cloud: Cloud, initial: Sheet[], state: RasterState) {
     settings: state.settings,
     points: state.points,
     camera: state.camera,
+    tile: state.tile ?? undefined,
   }
   if (native.some((s, i) => s.id !== initial[i]?.id || s.visible !== initial[i]?.visible))
     prefs.order = native.map(({ id, visible }) => ({ id, visible }))
@@ -299,7 +311,7 @@ export function restoreLayers(
   prefs: Preferences,
   metricProduct: (key: TileMetric, mode: TileMode) => Product,
 ): RasterState {
-  const { order, styles, metric, canopy, active, settings, points, camera } = prefs
+  const { order, styles, metric, canopy, active, settings, points, camera, tile } = prefs
   const arranged = order.flatMap((entry) => {
     const sheet = initial.find((s) => s.id === entry.id)
     return sheet ? [{ ...sheet, visible: entry.visible }] : []
@@ -318,12 +330,54 @@ export function restoreLayers(
     if (range && (!sheet.domain || range[0] < sheet.domain[0] || range[1] > sheet.domain[1])) return sheet
     return { ...sheet, ...style }
   })
-  return { sheets, active: sheets.some((s) => s.id === active) ? active : sheets[0].id, settings, points, camera }
+  return {
+    sheets,
+    active: sheets.some((s) => s.id === active) ? active : sheets[0].id,
+    settings,
+    points,
+    camera,
+    tile,
+  }
 }
 
-/** Raster links once kept a camera of their own. Open them from where they were shared. */
+/** A former `view=tiles` link as the raster link that shows the same tiles, or null for any other link. */
+export function tilesFromLink(cloud: Cloud, hash: string): string | null {
+  const p = new URLSearchParams(hash.slice(1, 2001))
+  const { tiles } = cloud
+  if (p.get('view') !== 'tiles' || p.has('panel') || !tiles?.length || cloud.local || cloud.detailTile) return null
+  if (p.has('plot') && p.get('plot') !== cloud.id) return null
+  const info = TILE_METRICS.find((m) => m.key === p.get('metric')) ?? TILE_METRICS.find((m) => m.key === 'n_trees')!
+  const mode = (['sat', 'delta'] as const).find((mode) => info.modelDependent && mode === p.get('compare')) ?? 'fm'
+  const values = tiles.map((tile) => displayTileValue(info.key, tileValue(tile, info.key, mode)))
+  const full = numericDomain(values)
+  const asked = p.get('tileRange')?.split(',') ?? []
+  const wanted: Range | null =
+    full && asked.length === 2 && asked.every((v) => v.trim() && Number.isFinite(+v)) ? [+asked[0], +asked[1]] : null
+  const mask = !!wanted && wanted[0] <= wanted[1] && wanted[0] >= full![0] && wanted[1] <= full![1]
+  let range = mask ? wanted : numericDomain(values, [0.05, 0.95])
+  if (!mask && range && mode === 'delta') {
+    // Differences had a scale with zero in the middle.
+    const span = Math.max(-range[0], range[1])
+    range = [-span, span]
+  }
+  const tile = Number(p.get('tile'))
+  const prefs: Preferences = {
+    ...defaults(cloud),
+    order: [...nativeIds(cloud)].map((id) => ({ id, visible: id === 'tiles' })),
+    active: 'tiles',
+    metric: { key: info.key, mode },
+    // These were the tiles the page opened with.
+    tile: Number.isInteger(tile) && tile >= 1 && tile <= tiles.length ? tile : tiles.length === 16 ? 6 : 13,
+    styles: new Map([['tiles', { ramp: mode === 'delta' ? 'Spectral' : 'Viridis', reverse: false, mask, range }]]),
+  }
+  return '#plot=' + cloud.id + '&panel=rasters' + encode(cloud, prefs)
+}
+
+/** Raster and voxel links once kept a camera of their own. Open them from where they were shared. */
 export function linkedCamera(cloud: Cloud, hash: string): SceneCamera | null {
   const params = new URLSearchParams(hash.slice(1, 2001))
+  const voxels = sourcePageView(cloud, hash)
+  if (voxels) return voxels.camera
   if (params.get('panel') !== 'rasters' || !params.has('rsView')) return null
   const { camera } = readRasterSettings(cloud, hash)
   return camera === HOME ? null : camera

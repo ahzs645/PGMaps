@@ -1,4 +1,5 @@
 import type { SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
+import { sourcePageView } from './columns/sourceSettings'
 import { availableAttributes, channelFor, continuous, RAMPS, type Attribute, type Ramp, type Range } from './attributes'
 import { hasBackdrop, type BackdropKey } from './overlays/backdrop'
 import type { Cloud } from './cloud'
@@ -33,9 +34,18 @@ export const VIEWS = {
   Left: { ...HOME, azimuth: 90, elevation: 0 },
   Right: { ...HOME, azimuth: -90, elevation: 0 },
 }
+/** A map is never seen from below. */
+export const MAP_VIEWS = {
+  Orbit: VIEWS.Orbit,
+  Top: VIEWS.Top,
+  Front: VIEWS.Front,
+  Back: VIEWS.Back,
+  Left: VIEWS.Left,
+  Right: VIEWS.Right,
+}
 export type TileMode = 'fm' | 'sat' | 'delta'
 export interface ViewState {
-  /** The layer whose style, legend and exports are active. 'tiles' opens the tile map instead of a scene. */
+  /** The layer whose style, legend and exports are active. */
   mode: SceneMode
   /** Other layers drawn in the same scene, in LAYER_KINDS order. */
   also: LayerKind[]
@@ -113,24 +123,21 @@ export function readView(cloud: Cloud, hash: string) {
     return a.every(Number.isFinite) && a[0] <= a[1] ? [a[0], a[1]] : null
   }
   const model = cloud.models.find((m) => m.id === p.get('model')) ?? cloud.models[0]
-  const attribute = choice('color', availableAttributes(cloud, model), 'height')
+  const page = sourcePageView(cloud, hash)
+  const attribute = page?.colour ?? choice('color', availableAttributes(cloud, model), 'height')
   const metric = choice(
     'metric',
     TILE_METRICS.map((m) => m.key),
     'n_trees',
   )
   const compare = choice<TileMode>('compare', ['fm', 'sat', 'delta'], 'fm')
-  // Raster sheets join any scene. Every other panel works with the returns.
+  // Raster sheets and a section join any scene. The views that replaced the scene worked with the returns.
   const panel = p.get('panel')
   const mode =
-    panel !== null && panel !== 'rasters'
+    panel !== null && !['rasters', 'section', 'boundaries'].includes(panel)
       ? 'points'
-      : choice<SceneMode>(
-          'view',
-          cloud.tiles ? ['points', 'voxels', 'surface', 'tiles'] : ['points', 'voxels', 'surface'],
-          'points',
-        )
-  const listed = mode === 'tiles' ? [] : (p.get('also')?.split(',') ?? [])
+      : choice<SceneMode>('view', ['points', 'voxels', 'surface'], 'points')
+  const listed = p.get('also')?.split(',') ?? []
   const also = LAYER_KINDS.filter((kind) => kind !== mode && listed.includes(kind))
   const surface = choice(
     'surface',
@@ -233,8 +240,11 @@ export function readView(cloud: Cloud, hash: string) {
     hull: flag('hull'),
     sheet,
     // A raster link names the returns only when they were drawn with its sheets.
-    hidePoints:
-      panel === 'rasters' ? !/^1,/.test(p.get('rsPoints') ?? '') : (!!sheet || !p.get('sheet')) && flag('noPoints'),
+    hidePoints: page
+      ? page.hidePoints
+      : panel === 'rasters'
+        ? !/^1,/.test(p.get('rsPoints') ?? '')
+        : (!!sheet || !p.get('sheet')) && flag('noPoints'),
     grid: startCanopy && !p.has('noGrid') ? CANOPY_STYLE.grid : !flag('noGrid'),
     shape: choice('shape', ['circle', 'square'] as const, startCanopy ? CANOPY_STYLE.shape : 'circle'),
     size: number('size', 0, 8, 0),

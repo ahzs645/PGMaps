@@ -395,7 +395,7 @@ export function ImportMap(props: Props) {
               info.name +
                 ' · ' +
                 info.pointCount.toLocaleString(DEFAULT_LOCALE) +
-                ' points · extra fields: ' +
+                ' points · other fields: ' +
                 (fields.join(', ') || 'none reported'),
             )
           }

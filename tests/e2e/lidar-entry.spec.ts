@@ -107,12 +107,11 @@ test('cancelling Potree keeps the linked plot and view and returns focus to the 
   await expect(plot(page)).toBeFocused()
   const camera = page.getByLabel('Camera view', { exact: true })
   await expectSelected(camera, 'Top')
-  const more = button(page, 'More views')
+  const more = button(page, 'Open a file')
   await more.press('Enter')
-  await expect(page.getByRole('menuitem', { name: /Find a visualization/ })).toBeFocused()
-  await page.keyboard.press('End')
-  await page.keyboard.press('ArrowUp')
-  await expect(page.getByRole('menuitem', { name: /Open Potree 2/ })).toBeFocused()
+  await expect(page.getByRole('menuitem', { name: /LAS or LAZ/ })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: /Potree 2/ })).toBeFocused()
   await page.keyboard.press('Enter')
   await checkPicker(page, 'Potree 2')
   await page.keyboard.press('Escape')
@@ -126,6 +125,9 @@ test('a keyboard-only local open skips example downloads and returns focus to th
   page,
   baseURL,
 }) => {
+  // Playwright intercepts file choosers only after its first listener is registered in the browser.
+  // Registering it together with the key press can lose the event.
+  page.on('filechooser', () => undefined)
   const requests = await enter(page, new URL(path + '#file=1', baseURL))
   await checkPicker(page, 'LAS / LAZ')
   for (const name of ['LAS / LAZ', 'Potree 2', 'Choose or drop a LAS or LAZ file']) {
@@ -151,16 +153,12 @@ test('a keyboard-only local open skips example downloads and returns focus to th
   await expect(plot(page)).toBeFocused()
   await expect(stage(page)).toBeVisible()
   await expect(page).toHaveURL(path)
-  // Adding the local plot makes this a searchable menu. Its input unmounts
-  // when the picker opens, so Cancel must return focus to the plot trigger.
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('combobox', { name: 'Search Forest plot' })).toBeFocused()
-  await page.keyboard.type('potree')
-  await expect(page.getByRole('option', { name: /Open Potree 2/ })).toBeVisible()
-  await page.keyboard.press('Enter')
+  const more = button(page, 'Open a file')
+  await more.press('Enter')
+  await page.getByRole('menuitem', { name: /Potree 2/ }).press('Enter')
   await checkPicker(page, 'Potree 2')
   await button(page, 'Cancel').press('Enter')
-  await expect(plot(page)).toBeFocused()
+  await expect(more).toBeFocused()
   await expectSelected(plot(page), 'local')
   expect(requests).toEqual({ cores: [], unexpected: [] })
 })

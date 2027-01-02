@@ -1,12 +1,11 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { act, create } from 'react-test-renderer'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu'
 import type { Cloud } from '../../cloud'
-import { hydrateSourceVoxels } from '../../columns/sourceGrid'
-import type { ExplorerView } from '../../ExplorerViews'
+import { useSceneExtras, type SceneExtras } from '../../extras/useSceneExtras'
 import type { SurveyRasters } from '../../rasters/products'
-import { TILE_METRICS, type PlotTile } from '../../tileMetrics'
+import { useRasterStack, type RasterStack } from '../../rasters/useRasterStack'
 import { ProductGuide } from './ProductGuide'
 import { useScene, type SceneController } from '../../useScene'
 import { QuickToolbar } from './QuickToolbar'
@@ -65,14 +64,14 @@ const survey: Cloud = {
 }
 
 function render(data: Cloud, hash = '') {
-  const open = vi.fn()
+  const onRow = vi.fn()
+  const onTool = vi.fn()
   function Host() {
     const c = useScene(data, hash)
-    function changeView(view: ExplorerView) {
-      open(view)
-      if (view === 'surface' || view === 'points') c.updateMode(view)
-    }
-    return <QuickToolbar c={c} open={changeView} onStyles={vi.fn()} />
+    const extras = useSceneExtras(data, hash)
+    const [wanted, setWanted] = useState(false)
+    const rasters = useRasterStack(data, '', wanted)
+    return <QuickToolbar c={c} grids={{ rasters, extras, onRow, onOpen: () => setWanted(true) }} onTool={onTool} />
   }
   let renderer!: ReturnType<typeof create>
   act(() => {
@@ -82,61 +81,68 @@ function render(data: Cloud, hash = '') {
     act(() => renderer.unmount())
   })
   const { root } = renderer
-  const items = (name: string): ActionMenuItem[] =>
-    root.findAllByType(ActionMenu).find((m) => m.props.label === name)?.props.items ?? []
+  const find = (name: string) => root.findAllByType(ActionMenu).find((m) => m.props.label === name)
+  const items = (name: string): ActionMenuItem[] => find(name)?.props.items ?? []
   const menu = (name: string) => items(name).flatMap((item) => ('onSelect' in item ? [item.label] : []))
-  const choose = (name: string, label: string) => {
+  const entry = (name: string, label: string) => {
     const item = items(name).find((item) => 'label' in item && item.label === label)
     if (!item || !('onSelect' in item)) throw Error('Missing menu option ' + label)
-    act(item.onSelect)
+    return item
   }
+  const choose = (name: string, label: string) => act(entry(name, label).onSelect)
+  const openRasters = () => act(() => find('Raster')!.props.onOpenChange(true))
   const controller = () => root.findByType(QuickToolbar).props.c as SceneController
-  return { menu, open, choose, controller, state: () => controller().s, root }
+  const grids = () => root.findByType(QuickToolbar).props.grids as { rasters: RasterStack; extras: SceneExtras }
+  return { menu, entry, onRow, onTool, choose, openRasters, controller, grids, state: () => controller().s, root }
 }
 
-it('opens the three measured grids directly from a filtered surface and restores an above-ground angle', () => {
-  const { menu, choose, controller, state, open } = render(survey, '#view=surface&el=-90&h=1,2')
-  expect(menu('Raster').slice(0, 5)).toEqual([
-    'Terrain model · 1 m',
-    'Surface model · 0.5 m',
-    'Canopy height · 0.5 m',
-    'About survey products',
-    'Raster layers',
-  ])
+it('turns each survey grid on and off beside the returns and opens its settings in Layers', () => {
+  const { menu, entry, choose, openRasters, controller, grids, onRow } = render(survey, '#el=-90&h=1,2')
+  // Nothing is gridded until the menu asks for it.
+  expect(grids().rasters.ready).toBe(false)
+  openRasters()
+  expect(menu('Raster')).toEqual(
+    expect.arrayContaining([
+      'CHM · source canopy',
+      'DSM · source surface',
+      'DTM · ground residual',
+      'Voxels',
+      'Surface',
+    ]),
+  )
   const filtered = controller().selection
-  expect(filtered.rows).toHaveLength(1)
-  for (const [label, key] of [
-    ['Terrain model · 1 m', 'dtm'],
-    ['Surface model · 0.5 m', 'dsm'],
-    ['Canopy height · 0.5 m', 'chm'],
-  ]) {
-    choose('Raster', label)
-    expect(open).toHaveBeenLastCalledWith('points')
-    expect(state()).toMatchObject({ mode: 'points', sheet: key, hidePoints: true })
-    expect(controller().camera.elevation).toBeGreaterThan(0)
-    expect(controller().backdrop?.valid).toBe(1)
-    expect(controller().selection).toBe(filtered)
-  }
-  choose('Raster', 'Raster layers')
-  expect(open).toHaveBeenLastCalledWith('rasters')
+  choose('Raster', 'DTM · ground residual')
+  choose('Raster', 'CHM · source canopy')
+  expect(onRow).toHaveBeenLastCalledWith('rasters')
+  expect(entry('Raster', 'DTM · ground residual')).toMatchObject({ checked: true })
+  expect(entry('Raster', 'DSM · source surface')).toMatchObject({ checked: false })
+  expect(controller().camera.elevation).toBeGreaterThan(0)
+  expect(controller().pointsShown).toBe(true)
+  expect(controller().selection).toBe(filtered)
+  onRow.mockClear()
+  choose('Raster', 'DTM · ground residual')
+  expect(
+    grids()
+      .rasters.sheets.filter((sheet) => sheet.visible)
+      .map((sheet) => sheet.id),
+  ).toEqual(['chm-source'])
+  expect(onRow).not.toHaveBeenCalled()
 })
 
-it('keeps invalid, mismatched and unmeasured products out of the toolbar and guide', () => {
-  const empty = grid(1)
-  empty.values[0] = -9999
-  const { menu } = render({
-    ...survey,
-    rasters: { dtm: empty, dsm: { ...grid(0.5), west: 0.5 }, chm: { ...grid(0.5), dataset: 3793 } },
-  })
-  expect(menu('Raster')).toEqual(['Raster layers', 'Flat height map', 'Height relief', 'Return count'])
+it('adds the grids of the filtered returns as layers', () => {
+  const { choose, controller, onRow } = render(cloud)
+  choose('Raster', 'Voxels')
+  expect(controller().shownKinds).toEqual(['points', 'voxels'])
+  expect(onRow).toHaveBeenLastCalledWith('voxels')
+  choose('Raster', 'Voxels')
+  expect(controller().shownKinds).toEqual(['points'])
 })
 
-it('explains the source measurements and opens the exact grid from the guide', () => {
-  const { choose, controller, root } = render(survey)
-  act(() => controller().setRuler([0]))
+it('explains the source measurements and turns on the exact grid from the guide', () => {
+  const { choose, openRasters, grids, root } = render(survey)
+  openRasters()
   choose('Raster', 'About survey products')
   const info = root.findByType(ProductGuide)
-  expect(info.findAllByType('button')).toHaveLength(4)
   const descriptions = info
     .findAllByType('button')
     .slice(0, 3)
@@ -149,68 +155,25 @@ it('explains the source measurements and opens the exact grid from the guide', (
   expect(descriptions[2]).toContain('159 × 159 cells')
   act(() => info.findByProps({ 'aria-label': 'Open Canopy height · 0.5 m' }).props.onClick())
   expect(root.findAllByType(ProductGuide)).toHaveLength(0)
-  expect(controller().s).toMatchObject({ sheet: 'chm', hidePoints: true })
+  expect(grids().rasters.sheets.find((sheet) => sheet.id === 'chm-source')?.visible).toBe(true)
+})
+
+it('offers tools and keeps the ruler on returns that are in the scene', () => {
+  const { menu, choose, controller, onTool } = render(survey, '#sheet=rgb&noPoints=1')
+  expect(menu('Tools')).toEqual(['Cross-section', 'Measure distance', 'Plot boundaries'])
+  choose('Tools', 'Cross-section')
+  expect(onTool).toHaveBeenLastCalledWith('section')
+  choose('Tools', 'Measure distance')
+  expect(controller().ruler).toEqual([])
+  expect(controller().pointsShown).toBe(true)
+  choose('Tools', 'Measure distance')
   expect(controller().ruler).toBeNull()
 })
 
-it('links the measured voxel and tile products to their full workspaces, separate from filtered grids', () => {
-  const voxels = hydrateSourceVoxels(
-    {
-      metric: 'point_count',
-      voxel_size_m: [0.5, 0.5, 0.5],
-      grid: { width: 159, height: 159, transform: [0, 0.5, 0, 80, 0, -0.5] },
-      band_count: 9,
-      height_reference: 'metres above DTM',
-      domain_cells: { valid: 159 * 159, excluded: 0, invalid_dtm: 0 },
-      point_accounting: { read: 2, nonfinite: 0, excluded_domain: 0, invalid_dtm: 0, negative_height: 0, included: 2 },
-      occupied_voxels: 2,
-      nodata: 4294967295,
-      validity_mask: {},
-      noise_mask_applied_to_counts: false,
-    },
-    [0, 1, 5, 1],
-  )
-  const tiles = Array.from({ length: 16 }, (_, i) => {
-    const fm = {
-      ...Object.fromEntries(TILE_METRICS.map(({ key }) => [key, null])),
-      tile_id: i + 1,
-      tile_xmin: (i % 4) * 20,
-      tile_ymin: Math.floor(i / 4) * 20,
-      edge_tile: ![5, 6, 9, 10].includes(i),
-    } as PlotTile
-    return { fm, sat: fm }
-  })
-  const { menu, choose, open, root } = render({ ...survey, voxels, tiles })
-  expect(menu('Raster').slice(3, 5)).toEqual(['Source voxels', 'Tile metrics'])
-  choose('Raster', 'Source voxels')
-  expect(open).toHaveBeenLastCalledWith('counts')
-  choose('Raster', 'About survey products')
-  const info = root.findByType(ProductGuide)
-  expect(info.props.actions[3].detail).toContain('2 occupied cubes with 0.5 m sides')
-  expect(info.props.actions[4].detail).toContain('16 squares of 20 m')
-  act(() => info.findByProps({ 'aria-label': 'Open Tile metrics' }).props.onClick())
-  expect(open).toHaveBeenLastCalledWith('tiles')
-})
-
-it.each([
-  ['height', 'Height above ground'],
-  ['rgb', 'True colour (RGB)'],
-])('restores an active %s control while keeping its sheet', (key, title) => {
-  const { root, state, choose, menu } = render(survey, '#color=' + key + '&h=1,2')
-  choose('Raster', 'Terrain model · 1 m')
-  const button = () => root.findAllByType('button').find((b) => b.props.title === title)!
-  expect(button().props['aria-pressed']).toBe(false)
-  expect(menu('Palette · ' + state().ramp)).toContain('Reverse colours')
-  expect(menu('Palette · ' + state().ramp)).not.toContain('Adjust colour range')
-  act(() => button().props.onClick())
-  expect(button().props['aria-pressed']).toBe(true)
-  expect(state()).toMatchObject({ attribute: key, hidePoints: false, sheet: 'dtm', filters: { height: [1, 2] } })
-})
-
-it('restores the active attribute in both compact and desktop menus without clearing its colour or filter limits', () => {
-  const { state, choose } = render(survey, '#color=intensity&scale=10,32&mask=6,39')
+it('restores a hidden attribute in both compact and desktop menus without clearing its colour or filter limits', () => {
+  const { state, choose, controller } = render(survey, '#color=intensity&scale=10,32&mask=6,39')
   for (const label of ['Point attributes', 'Show points by colour']) {
-    choose('Raster', 'Canopy height · 0.5 m')
+    act(() => controller().toggleLayer('points'))
     choose(label, 'Intensity')
     expect(state()).toMatchObject({
       attribute: 'intensity',
@@ -233,12 +196,11 @@ it('switches to the model owning the selected field and only compares the first 
   choose('Segments by model', 'Third · segments')
   choose('Segments by model', 'Assignment status')
   expect(state()).toMatchObject({ model: 'first', attribute: 'agreement' })
-  expect(menu('Raster')).toContain('Raster layers')
-  expect(menu('Raster')).not.toContain('Tile metrics')
+  expect(menu('Raster')).not.toContain('Source voxels · 0.5 m')
 })
 
-it('keeps a local absolute-Z file on its own fields and derives grids from it', () => {
-  const { menu, choose, state, open } = render({
+it('keeps a local absolute-Z file on its own fields and grids', () => {
+  const { menu } = render({
     ...cloud,
     id: 'local',
     models: [{ id: 'source', label: 'Input', instance: Int32Array.of(-1, -1) }],
@@ -247,12 +209,5 @@ it('keeps a local absolute-Z file on its own fields and derives grids from it', 
   })
   expect(menu('Segments by model')).toHaveLength(0)
   expect(menu('Species')).toHaveLength(0)
-  expect(menu('Raster')).toEqual(['Flat elevation map', 'Elevation relief', 'Return count'])
-  choose('Raster', 'Flat elevation map')
-  expect(open).toHaveBeenCalledWith('surface')
-  expect(state()).toMatchObject({ mode: 'surface', surface: 'elevation', flat: true })
-  choose('Surface field · Maximum elevation', 'Relief')
-  expect(state().flat).toBe(false)
-  choose('Surface field · Maximum elevation', 'Return count')
-  expect(menu('Surface field · Return count')).not.toContain('Relief')
+  expect(menu('Raster')).toEqual(['Voxels', 'Surface'])
 })
