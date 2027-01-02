@@ -202,6 +202,19 @@ Rules for a run:
 
 ## What was measured
 
+### Resource road radio, 1 January 2027
+
+On the new `/dev/forestry/road-radio` page, the planning label layer stayed present
+across all 212 sampled frames in the initial implementation and all 204 after the
+filter, notebook and label changes. Drag, zoom in and zoom out made no further
+catalogue requests in either run. These are sparse dots. An empty area
+between dots is expected, and the result says nothing about radio reception.
+
+Use `--setup scripts/map-loading/setups/road-radio.mjs --center -122.68,54 --zoom 6 --host /src/pages/dev-road-radio/catalogue`
+on the frozen dev server. The software Chromium run used the neutral fallback style
+when the external basemap was unavailable. The local harness allowed a longer initial
+navigation for a cold server. Use these results for layer presence and requests only.
+
 ### Drone forecast, 31 December 2026
 
 On `/dev/drone`, switching from Street to Satellite used to remove the street tiles

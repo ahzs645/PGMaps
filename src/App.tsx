@@ -123,6 +123,7 @@ const DevSkiHills = lazy(() => import('@/pages/DevSkiHills'))
 const DevMichaelSimulator = lazy(() => import('@/pages/DevMichaelSimulator'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
+const DevRoadRadio = lazy(() => import('@/pages/DevRoadRadio'))
 const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
 const DevCambio = lazy(() => import('@/pages/DevCambio'))
 const DevVoyage = lazy(() => import('@/pages/DevVoyage'))
@@ -312,6 +313,7 @@ function Application() {
                 <Route path="/dev/forestry/standards-unit-builder" element={<DevCutblocks initial="units" />} />
               </Route>
               <Route path="/dev/forestry/timber-sales" element={<DevTimberSales />} />
+              <Route path="/dev/forestry/road-radio" element={<DevRoadRadio />} />
               <Route path="/dev/forestry/bcts-sales" element={<DevBctsSales />} />
               <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />
               <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />

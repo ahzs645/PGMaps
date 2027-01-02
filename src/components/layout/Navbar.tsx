@@ -151,6 +151,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/forestry/streams': 'Stream evidence',
   '/dev/forestry/road-design': 'Road design',
   '/dev/forestry/timber-sales': 'BC Timber Sales',
+  '/dev/forestry/road-radio': 'Resource road radio',
   '/dev/forestry/bcts-sales': 'BCTS sales schedule',
   '/dev/forestry/roads': 'Road design',
   '/dev/aqmap': 'AQ Map',
