@@ -86,5 +86,12 @@ export function columns(root: Root, data: Uint8Array, count: number) {
       return value
     }
   }
-  return { xyz, rgb, reader }
+  /** A field the explorer has no name for. An unusual value is missing, not a damaged file. */
+  function values(field: Field, rows: Uint32Array) {
+    return Float64Array.from(rows, (row) => {
+      const value = scalar(view, field, field.at * multiplier + row * field.stride) * field.scale + field.offset
+      return Number.isFinite(value) ? value : NaN
+    })
+  }
+  return { xyz, rgb, reader, values }
 }

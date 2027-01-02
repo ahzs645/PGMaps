@@ -1,6 +1,7 @@
 import proj4 from 'proj4'
 import { projectionDefinition } from '@/lib/geo/projectedCrs'
 import type { CorePoints } from '../inventory/corePoints'
+import type { ReturnFields } from '../inventory/returnFields'
 import type { InventoryData } from '../inventory/types'
 import { SEMANTIC_NAMES } from '../comparisons/neuralData'
 import { REVELSTOKE, type SurveyId } from './overview/related/surveys'
@@ -20,6 +21,10 @@ export interface Segmentation {
   score?: Float32Array
   /** Display groups are independent of segment IDs. Group zero is background. */
   colorId?: Uint16Array
+}
+export interface ExtraField {
+  name: string
+  values: Float64Array
 }
 export type Coordinates = [number, number, number]
 export interface Cloud {
@@ -47,7 +52,6 @@ export interface Cloud {
     potreeRgbDivisor?: 1 | 256 | 257
     rawScanAngle?: boolean
     rgbBits?: 8 | 16
-    derivedName?: string
   }
   gpsTime?: Float64Array
   userData?: Uint8Array
@@ -55,7 +59,10 @@ export interface Cloud {
   pointSource?: Uint16Array
   scanAngle?: Float32Array
   infrared?: Uint16Array
-  extra?: Float64Array
+  /** Other numbers a file keeps for each return, by the file's own names. */
+  extras?: ExtraField[]
+  /** Scan angles of a built-in plot are in degrees. A file says so itself (`local.rawScanAngle`). */
+  scanDegrees?: boolean
   size: number
   sourceCount: number
   source: string
@@ -347,6 +354,7 @@ export function inventoryCloud(
   core: CorePoints,
   data: Pick<InventoryData, 'source_sha256' | 'run_id' | 'support'>,
   chunk: string,
+  recorded?: ReturnFields,
 ): Cloud {
   const cell = data.support.features.find((f) => f.properties?.id === chunk)
   if (
@@ -400,6 +408,7 @@ export function inventoryCloud(
     origin,
     positions,
     elevation: Float64Array.from(core.points, (p) => p[2]),
+    ...(recorded && { ...recorded, scanDegrees: true }),
     models,
   }
 }

@@ -10,6 +10,11 @@ const urls = import.meta.glob<string>('../inventory/points/*.{grid,json}', {
   import: 'default',
   eager: true,
 })
+const fieldUrls = import.meta.glob<string>('../inventory/points/*.returns', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
 // Use the source filename for the encoding. Portable builds replace the URL with inline data.
 const assets = new Map<string, { url: string; legacy: boolean }>()
 for (const [path, url] of Object.entries(urls)) {
@@ -26,6 +31,7 @@ export function usePlot(id: string, survey?: LocalSurvey, tile?: number) {
   const [result, setResult] = useState<{ asset: string; tile?: number; data: PlotResponse } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const core = assets.get(id)
+  const fields = core && fieldUrls['../inventory/points/' + id + '.returns']
   const asset = id === NAZKO ? survey?.overview : isRevelstoke(id) ? survey?.pair?.[id] : core?.url
   const blob = tile && id === NAZKO ? survey?.tiles?.[tile - 1] : undefined
   useEffect(() => {
@@ -44,6 +50,7 @@ export function usePlot(id: string, survey?: LocalSurvey, tile?: number) {
       worker.postMessage({
         id,
         asset: new URL(asset, document.baseURI).href,
+        fields: fields && new URL(fields, document.baseURI).href,
         legacy: core?.legacy,
         detail: tile && blob ? { tile, blob } : undefined,
       } satisfies PlotRequest)
@@ -54,7 +61,7 @@ export function usePlot(id: string, survey?: LocalSurvey, tile?: number) {
       disposed = true
       worker?.terminate()
     }
-  }, [id, asset, core, tile, blob, attempt])
+  }, [id, asset, core, fields, tile, blob, attempt])
   const data = result?.asset === asset && result?.tile === tile ? result?.data : null
   return {
     cloud: data && 'cloud' in data ? data.cloud : null,

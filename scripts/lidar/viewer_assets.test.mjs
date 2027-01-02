@@ -24,6 +24,14 @@ test('the standalone PGI1 block carries the exact gzip bytes outside executable 
   assert.equal(gunzipSync(bytes).toString('ascii', 0, 4), 'PGI1')
 })
 
+test('the recorded fields of a core keep their bytes too, beside the core they belong to', async () => {
+  const blocks = new Map()
+  const file = path.join(root, pages, 'inventory/points/0-28.returns')
+  const script = await portablePlots(root, blocks).load(file + '?url')
+  const [, encoded] = usedBlocks(blocks, script)[0].match(/>data:application\/octet-stream;base64,([^<]+)</)
+  assert.equal(gunzipSync(Buffer.from(encoded, 'base64')).toString('ascii', 0, 4), 'PGR1')
+})
+
 test('the inventory keeps its requested regional grids and drops the unused glob entries', async () => {
   const blocks = new Map()
   const plugin = portablePlots(root, blocks)

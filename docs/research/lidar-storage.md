@@ -166,6 +166,7 @@ npx playwright test tests/e2e/lidar-workflows.spec.ts --workers=1
 python -m unittest discover -s scripts/lidar -p test_ground_confidence.py
 python -m unittest discover -s scripts/lidar -p test_rs_to_tif.py
 python -m unittest discover -s scripts/lidar -p test_inventory_storage.py
+python -m unittest discover -s scripts/lidar -p test_inventory_returns.py
 python -m unittest discover -s scripts/lidar -p test_full_pointgroup.py
 python -m unittest discover -s scripts/lidar -p test_cuda_workers.py
 ```

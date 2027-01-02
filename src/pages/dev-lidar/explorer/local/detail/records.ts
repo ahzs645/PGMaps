@@ -1,7 +1,8 @@
 /** LAS point records as they lie in memory, and the explorer's columns made from any selection of them. */
 import type { ReturnPoint } from '@/lib/lidar/pointReader'
-import { gridCoordinate, type Cloud } from '../../cloud'
+import { gridCoordinate, type Cloud, type Segmentation } from '../../cloud'
 import { readExtra, type ExtraDimension } from '../dimensions'
+import type { ModelFields } from '../modelFields'
 
 export const LOCAL_PLOT = 'local'
 export const LOCAL_DRAW_LIMIT = 250000
@@ -11,8 +12,6 @@ export interface LocalSource {
   name: string
   epsg: number
   normalized: boolean
-  segment?: ExtraDimension
-  extra?: ExtraDimension
 }
 
 export interface RecordFormat {
@@ -20,9 +19,11 @@ export interface RecordFormat {
   pointLength: number
   scale: readonly number[]
   offset: readonly number[]
-  segment?: ExtraDimension
-  noTree?: number
-  extra?: ExtraDimension
+  models: readonly ModelFields<ExtraDimension>[]
+  /** Every other number the file keeps for a return. */
+  extras: readonly ExtraDimension[]
+  /** The ID of returns that belong to no tree. Negative IDs never name one. */
+  groundId: 0 | -1
 }
 
 /** What every part of one file shares, so that colours and filters made for its overview hold for the rest. */
@@ -70,19 +71,59 @@ export type Columns = Pick<
   | 'pointSource'
   | 'scanAngle'
   | 'infrared'
-  | 'extra'
-> & { instance: Int32Array<ArrayBuffer> }
+  | 'extras'
+  | 'models'
+>
+
+/** One model's columns, filled row by row. Missing values are those of the built-in surveys. */
+function modelColumns(fields: ModelFields<ExtraDimension>, groundId: 0 | -1, capacity: number) {
+  const { id, label, classes, instance: ids, semantic, score, species, probability, colorId } = fields
+  const instance = new Int32Array(capacity).fill(-1)
+  const filled: [
+    key: 'semantic' | 'score' | 'species' | 'probability' | 'colorId',
+    values: Uint8Array | Uint16Array | Float32Array,
+    from: ExtraDimension,
+  ][] = []
+  if (semantic) filled.push(['semantic', new Uint8Array(capacity), semantic])
+  if (species) filled.push(['species', new Uint8Array(capacity), species])
+  if (probability) filled.push(['probability', new Float32Array(capacity), probability])
+  if (score) filled.push(['score', new Float32Array(capacity), score])
+  if (colorId) filled.push(['colorId', new Uint16Array(capacity), colorId])
+  return {
+    put(i: number, view: DataView, at: number) {
+      instance[i] = segmentId(readExtra(view, at, ids), groundId, ids.name)
+      for (const [key, values, from] of filled) {
+        const value = readExtra(view, at, from)
+        if (values instanceof Float32Array) values[i] = value >= 0 ? value : NaN
+        else {
+          // A species or class without a number is 255, and a colour group is 0.
+          const missing = values instanceof Uint8Array ? 255 : 0
+          if (value > (missing || 65535)) throw Error('Unexpected value in the field ' + from.name + ' (' + key + ').')
+          values[i] = value >= 0 ? value : missing
+        }
+      }
+    },
+    finish: (n: number): Segmentation => ({
+      id,
+      label,
+      ...(semantic && classes && { classes }),
+      instance: instance.subarray(0, n),
+      ...Object.fromEntries(filled.map(([key, values]) => [key, values.subarray(0, n)])),
+    }),
+  }
+}
 
 /** Columns filled row by row in any order. The frame is known only after the last row, so it comes at the end. */
 export function recordColumns(record: RecordFormat, capacity: number) {
-  const { format, segment, noTree, extra } = record
+  const { format, groundId } = record
   const { modern, rgb, gps, infrared: nir } = recordOffsets(format)
   const xyz = new Float64Array(3 * capacity),
     ids = new Uint32Array(capacity)
   const colour = rgb ? new Uint16Array(capacity * 3) : undefined
   const infrared = nir ? new Uint16Array(capacity) : undefined
   const gpsTime = gps ? new Float64Array(capacity) : undefined
-  const extraValues = extra ? new Float64Array(capacity) : undefined
+  const extras = record.extras.map((from) => ({ from, values: new Float64Array(capacity) }))
+  const models = record.models.map((fields) => modelColumns(fields, groundId, capacity))
   const classification = new Uint8Array(capacity),
     intensity = new Uint16Array(capacity),
     userData = new Uint8Array(capacity),
@@ -91,7 +132,6 @@ export function recordColumns(record: RecordFormat, capacity: number) {
     scanAngle = new Float32Array(capacity),
     returnNumber = new Uint8Array(capacity),
     numberOfReturns = new Uint8Array(capacity)
-  const instance = new Int32Array(capacity).fill(-1)
   return {
     put(i: number, id: number, p: Pick<ReturnPoint, 'x' | 'y' | 'z' | 'classification'>, view: DataView, at: number) {
       ids[i] = id
@@ -111,8 +151,8 @@ export function recordColumns(record: RecordFormat, capacity: number) {
       scanAngle[i] = modern ? view.getInt16(at + 18, true) * 0.006 : view.getInt8(at + 16)
       if (gpsTime) gpsTime[i] = view.getFloat64(at + gps, true)
       if (infrared) infrared[i] = view.getUint16(at + nir, true)
-      if (extraValues && extra) extraValues[i] = readExtra(view, at, extra)
-      if (segment) instance[i] = segmentId(readExtra(view, at, segment), noTree)
+      for (const { from, values } of extras) values[i] = readExtra(view, at, from)
+      for (const model of models) model.put(i, view, at)
     },
     finish(n: number, { origin, originZ, normalized, rgbDivisor }: Frame): Columns {
       const positions = new Float32Array(n * 3)
@@ -142,8 +182,12 @@ export function recordColumns(record: RecordFormat, capacity: number) {
         pointSource: pointSource.subarray(0, n),
         scanAngle: scanAngle.subarray(0, n),
         infrared: infrared?.subarray(0, n),
-        extra: extraValues?.subarray(0, n),
-        instance: instance.subarray(0, n),
+        extras: extras.length
+          ? extras.map(({ from, values }) => ({ name: from.name, values: values.subarray(0, n) }))
+          : undefined,
+        models: models.length
+          ? models.map((model) => model.finish(n))
+          : [{ id: 'source', label: 'Source', instance: new Int32Array(n).fill(-1) }],
       }
     },
   }
@@ -157,10 +201,11 @@ export function plotSize(width: number, depth: number, minZ: number, maxZ: numbe
   return size
 }
 
-export function segmentId(id: number, noTree?: number) {
-  if (!Number.isFinite(id) || id === noTree) return -1
-  if (!Number.isInteger(id) || id < 0 || id > 0x7fffffff)
-    throw Error('Segment IDs must be non-negative 32-bit integers or your chosen unassigned value.')
+export function segmentId(id: number, groundId: 0 | -1, field: string) {
+  // A 32-bit field filled with ones is how unsigned numbers say "none".
+  if (!Number.isFinite(id) || id < 0 || id === groundId || id === 0xffffffff) return -1
+  if (!Number.isInteger(id) || id > 0x7fffffff)
+    throw Error('Tree IDs must be whole numbers below 2,147,483,648. Open the file without the field ' + field + '.')
   return id
 }
 
@@ -198,7 +243,4 @@ export function selectRecords(
 }
 
 /** Columns in the place of the overview's own. Everything that describes the file stays as it is. */
-export function pieceOf(overview: Cloud, { instance, ...columns }: Columns): Cloud {
-  const [model] = overview.models
-  return { ...overview, ...columns, models: [{ id: model.id, label: model.label, instance }] }
-}
+export const pieceOf = (overview: Cloud, columns: Columns): Cloud => ({ ...overview, ...columns })

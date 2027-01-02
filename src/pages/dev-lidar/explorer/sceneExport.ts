@@ -1,4 +1,5 @@
 import { csvRows } from '@pgmaps/geo-toolkit/export'
+import { scanInDegrees } from './attributes'
 import { isRevelstoke } from './overview/related/surveys'
 import type { SceneController } from './useScene'
 
@@ -37,13 +38,13 @@ export function sceneCsv({ cloud, selection, grid, geometry, model, s, values }:
         'species_probability',
         'segment_score',
         'gps_time_s',
-        !cloud.local || cloud.local.rawScanAngle ? 'scan_angle_raw' : 'scan_angle_deg',
+        scanInDegrees(cloud) ? 'scan_angle_deg' : 'scan_angle_raw',
         'near_infrared',
         'point_source_id',
         'user_data',
         'classification_flags',
         'display_group',
-        'extra_numeric',
+        ...(cloud.extras?.map(({ name }) => 'extra_' + name) ?? []),
       ]
   const rounded = (v: number) => +v.toFixed(5)
   const finite = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? v : null)
@@ -129,7 +130,7 @@ export function sceneCsv({ cloud, selection, grid, geometry, model, s, values }:
           cloud.userData?.[i],
           cloud.classificationFlags?.[i],
           model.colorId?.[i],
-          finite(cloud.extra?.[i]),
+          ...(cloud.extras?.map(({ values }) => finite(values[i])) ?? []),
         ]
     rows.push([
       ...lead,

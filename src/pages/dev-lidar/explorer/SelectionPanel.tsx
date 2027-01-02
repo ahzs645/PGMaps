@@ -3,7 +3,7 @@ import { Crosshair, ScanSearch, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { VoxelColumn } from './columns/VoxelColumn'
-import { valueText } from './attributes'
+import { scanInDegrees, valueText } from './attributes'
 import { pointAt, type Cloud } from './cloud'
 import { ACTION } from './DisplayControls'
 import { returnColumn } from './returnColumn'
@@ -162,19 +162,18 @@ export function SelectionPanel({
                   {cloud.scanAngle && (
                     <p>
                       Scan angle {num(cloud.scanAngle[i], 3)}
-                      {cloud.local && !cloud.local.rawScanAngle ? '°' : ' (raw)'}
+                      {scanInDegrees(cloud) ? '°' : ' (raw)'}
                     </p>
                   )}
                   {cloud.userData && <p>User data {cloud.userData[i]}</p>}
                   {model.colorId && <p>Display group {model.colorId[i] || 'unassigned'}</p>}
                   {cloud.gpsTime && Number.isFinite(cloud.gpsTime[i]) && <p>GPS time {num(cloud.gpsTime[i], 6)} s</p>}
                   {cloud.infrared && <p>Near infrared {cloud.infrared[i]}</p>}
-                  {cloud.extra && (
-                    <p>
-                      {cloud.local?.derivedName} ·{' '}
-                      {Number.isFinite(cloud.extra[i]) ? num(cloud.extra[i], 6) : 'Unavailable'}
+                  {cloud.extras?.map(({ name, values }, k) => (
+                    <p key={k}>
+                      {name} · {Number.isFinite(values[i]) ? num(values[i], 6) : 'Unavailable'}
                     </p>
-                  )}
+                  ))}
                   {model.species && (
                     <p>
                       Predicted ID{' '}

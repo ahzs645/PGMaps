@@ -187,7 +187,7 @@ export function surveyDetails(cloud: Cloud): SurveyDetails {
     scan: 'Airborne LiDAR',
     date: '13 Jul 2024',
     intro: 'A 50 × 50 m inventory core from LiDAR BC tile 093G086. The core covers a quarter hectare.',
-    more: 'The original tile contains 84,608,005 returns. Counts here refer to the selected core. Returns retain their source row and CGVD2013 elevation.',
+    more: 'The original tile contains 84,608,005 returns. Counts here refer to the selected core. Returns retain their source row, CGVD2013 elevation, and recorded intensity, class, scan angle, flight line and GPS time. The tile has no colour, and the models gave no confidence scores.',
     sourceLabel: 'Source core',
     sourceCount: cloud.sourceCount,
     source: {

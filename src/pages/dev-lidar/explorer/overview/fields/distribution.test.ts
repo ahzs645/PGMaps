@@ -94,7 +94,7 @@ describe('point attribute distributions', () => {
       userData: new Uint8Array(4),
       pointSource: new Uint16Array([0, 4, 0, 2]),
       rgb: new Uint8Array([0, 10, 11, 0, 12, 14, 0, 10, 15, 0, 12, 0]),
-      extra: new Float64Array(4).fill(NaN),
+      extras: [{ name: 'Density', values: new Float64Array(4).fill(NaN) }],
     })
     const fields = new Map(standard.map((f) => [f.key, f]))
     expect(fields.get('gps')!.distributions[0].domain).toEqual([396501209.25, 396501209.5])
@@ -104,7 +104,7 @@ describe('point attribute distributions', () => {
     expect(fields.get('userData')!.constant).toBe(true)
     expect(fields.get('userData')!.missing).toBe(0)
     expect(fields.get('sourceId')!.distributions[0].distinct).toBe(3)
-    expect(fields.get('extra')).toMatchObject({ valid: 0, missing: 4, constant: false })
+    expect(fields.get('extra:0')).toMatchObject({ valid: 0, missing: 4, constant: false })
     expect(fields.get('rgb')!.distributions.map((d) => d.domain)).toEqual([
       [0, 0],
       [10, 12],

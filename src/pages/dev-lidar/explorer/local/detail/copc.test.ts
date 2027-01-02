@@ -43,7 +43,15 @@ function layered() {
 }
 async function open(file: File, limit: number) {
   const { records, full, epsg } = await describeFile(file)
-  const record = { format: full.pointFormat, pointLength: full.pointLength, scale: full.scale, offset: full.offset }
+  const record = {
+    format: full.pointFormat,
+    pointLength: full.pointLength,
+    scale: full.scale,
+    offset: full.offset,
+    models: [],
+    extras: [],
+    groundId: 0,
+  } as const
   return openCopc(file, records, record, { name: file.name, epsg, normalized: false }, await createLazPerf(), limit)
 }
 

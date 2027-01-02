@@ -38,7 +38,8 @@ export type Attribute =
   | 'userData'
   | 'flags'
   | 'colorId'
-  | 'extra'
+  /** One of the other fields of a file, by its place in `cloud.extras`. */
+  | `extra:${number}`
 export const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   height: 'Height above ground',
   east: 'Local easting',
@@ -62,13 +63,15 @@ export const ATTRIBUTE_LABELS: Record<Attribute, string> = {
   userData: 'User data',
   flags: 'Classification flags',
   colorId: 'Display colour groups',
-  extra: 'Extra attribute',
 }
+export const extraField = (cloud: Cloud, key: Attribute) =>
+  key.startsWith('extra:') ? cloud.extras?.[Number(key.slice(6))] : undefined
+/** Scan angles whose unit is known. */
+export const scanInDegrees = (cloud: Cloud) => (cloud.local ? !cloud.local.rawScanAngle : !!cloud.scanDegrees)
 export function attributeLabel(cloud: Cloud, key: Attribute) {
   if (key === 'height' && cloud.local && !cloud.local.normalized) return 'Z above minimum'
-  if (key === 'scan' && (!cloud.local || cloud.local.rawScanAngle)) return 'Scan angle (raw)'
-  if (key === 'extra' && cloud.local?.derivedName) return cloud.local.derivedName
-  return ATTRIBUTE_LABELS[key]
+  if (key === 'scan' && !scanInDegrees(cloud)) return 'Scan angle (raw)'
+  return extraField(cloud, key)?.name ?? ATTRIBUTE_LABELS[key]
 }
 
 export type Channel = {
@@ -105,7 +108,7 @@ const DISTINCT = [
 ]
 export const MISSING = '#94a3b8'
 export function categoricalColor(id: number) {
-  if (id < 0) return MISSING
+  if (!(id >= 0)) return MISSING
   return DISTINCT[(id * 7 + Math.floor(id / 20) * 3) % DISTINCT.length]
 }
 
@@ -167,7 +170,6 @@ function segmentColors(cloud: Cloud, model: Segmentation) {
 export function availableAttributes(cloud: Cloud, model: Segmentation): Attribute[] {
   const keys: Attribute[] = ['height']
   if (model.id !== 'source' || cloud.local?.segments) keys.push('instance')
-  if (cloud.extra) keys.push('extra')
   if (cloud.gpsTime) keys.push('gps')
   if (cloud.scanAngle) keys.push('scan')
   if (cloud.infrared) keys.push('nearIR')
@@ -186,6 +188,7 @@ export function availableAttributes(cloud: Cloud, model: Segmentation): Attribut
   if (cloud.returnNumber) keys.push('return')
   if (cloud.numberOfReturns) keys.push('returns')
   if (cloud.elevation) keys.push('elevation')
+  cloud.extras?.forEach((_, i) => keys.push(`extra:${i}`))
   return [...keys, 'east', 'north']
 }
 
@@ -220,6 +223,18 @@ function namesForField(key: Attribute, cloud: Cloud, model: Segmentation) {
   }
 }
 
+/** A field with a handful of whole numbers holds labels, and two labels close in number are not alike. */
+function fewCodes(values: ArrayLike<number>) {
+  const found = new Set<number>()
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i]
+    if (Number.isNaN(v) || found.has(v)) continue
+    if (!Number.isInteger(v) || found.size === 20) return null
+    found.add(v)
+  }
+  return found.size ? found : null
+}
+
 export function channelFor(cloud: Cloud, model: Segmentation, key: Attribute): Channel {
   const n = cloud.ids.length
   const coord = (k: number) =>
@@ -236,8 +251,6 @@ export function channelFor(cloud: Cloud, model: Segmentation, key: Attribute): C
         return coord(0)
       case 'north':
         return coord(1)
-      case 'extra':
-        return cloud.extra
       case 'gps':
         return cloud.gpsTime
       case 'scan':
@@ -277,28 +290,33 @@ export function channelFor(cloud: Cloud, model: Segmentation, key: Attribute): C
           cloud.models[0].instance,
           (v, i) => Number(v >= 0) + 2 * Number(cloud.models[1].instance[i] >= 0),
         )
+      default:
+        return extraField(cloud, key)?.values
     }
   }
   const values = vals()
   if (!values || (key === 'rgb' && !cloud.rgb)) throw Error('This attribute is unavailable for the selected plot')
   const names = namesForField(key, cloud, model)
+  const codes = key.startsWith('extra:') && fewCodes(values)
   const categories =
-    names || key === 'species' || key === 'flags' || (key === 'colorId' && new Set(values).size <= 64)
-      ? Array.from(new Set(values))
+    names || codes || key === 'species' || key === 'flags' || (key === 'colorId' && new Set(values).size <= 64)
+      ? Array.from(codes || new Set(values))
           .sort((a, b) => a - b)
           .map((id, i) => ({
             id,
             name:
               names?.[id] ??
-              (id < 0
-                ? 'Unknown'
-                : key === 'colorId' && id === 0
-                  ? 'Unassigned'
-                  : key === 'flags'
-                    ? 'Flags ' + id
-                    : 'ID ' + id),
+              (codes
+                ? 'Value ' + id
+                : id < 0 || (id === 255 && key === 'semantic')
+                  ? 'Unknown'
+                  : key === 'colorId' && id === 0
+                    ? 'Unassigned'
+                    : key === 'flags'
+                      ? 'Flags ' + id
+                      : 'ID ' + id),
             color:
-              id < 0 || (id === 0 && key === 'colorId')
+              (id < 0 && !codes) || (id === 0 && key === 'colorId') || (id === 255 && key === 'semantic')
                 ? MISSING
                 : key === 'species'
                   ? SPECIES_COLORS[id % SPECIES_COLORS.length]
@@ -324,7 +342,7 @@ export function channelFor(cloud: Cloud, model: Segmentation, key: Attribute): C
       ? 'm'
       : key === 'gps'
         ? 's'
-        : key === 'scan' && cloud.local && !cloud.local.rawScanAngle
+        : key === 'scan' && scanInDegrees(cloud)
           ? '°'
           : '',
     values,

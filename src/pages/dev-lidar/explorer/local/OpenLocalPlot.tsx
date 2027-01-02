@@ -16,6 +16,7 @@ import type { Cloud } from '../cloud'
 import { workerDetail } from './detail/client'
 import type { OpenReply } from './detail/serve'
 import { registerDetail } from './detail/source'
+import { FileFields } from './FileFields'
 import { describeFile, LOCAL_DRAW_LIMIT, type FileOptions } from './localCloud'
 import LocalWorker from './local.worker?worker&inline'
 import wasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
@@ -168,23 +169,6 @@ export function OpenLocalPlot({
       stop(error instanceof Error ? error.message : 'The decoder could not start.')
     }
   }
-  const field = (name: 'segment' | 'extra', label: string) => (
-    <label className="flex min-w-0 flex-col gap-1">
-      {label}
-      <StyledSelect
-        className={SELECT}
-        value={options[name] ?? ''}
-        onChange={(e) => setOptions({ ...options, [name]: e.target.value === '' ? undefined : Number(e.target.value) })}
-      >
-        <option value="">None</option>
-        {selected?.details.fields.map((f) => (
-          <option value={f.offset} key={f.offset}>
-            {f.name}
-          </option>
-        ))}
-      </StyledSelect>
-    </label>
-  )
   return (
     <PanelDialog
       title="Open a point cloud"
@@ -410,28 +394,7 @@ export function OpenLocalPlot({
                   : 'Relative Z starts at the lowest non-withheld return. Source elevations remain available. No ground model is assumed.'}
               </p>
               {selected.details.fields.length > 0 && (
-                <>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    {field('extra', 'Extra colour attribute')}
-                    {field('segment', 'Tree ID field')}
-                  </div>
-                  {options.segment !== undefined && (
-                    <label className="flex items-center justify-between gap-2 text-xs">
-                      Unassigned ID
-                      <StyledSelect
-                        className={SELECT}
-                        value={options.noTree ?? ''}
-                        onChange={(e) =>
-                          setOptions({ ...options, noTree: e.target.value === '' ? undefined : Number(e.target.value) })
-                        }
-                      >
-                        <option value="">Use all valid IDs</option>
-                        <option value="0">0</option>
-                        <option value="-1">−1</option>
-                      </StyledSelect>
-                    </label>
-                  )}
-                </>
+                <FileFields fields={selected.details.fields} options={options} onChange={setOptions} />
               )}
               <p className="text-xs text-muted-foreground">
                 Withheld points are excluded. Above {num(LOCAL_DRAW_LIMIT)} returns the plot opens with{' '}
