@@ -1,6 +1,6 @@
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { sha256Hex } from '@/lib/sha256'
-import { gridCoordinate, type Cloud, type Segmentation } from '../../cloud'
+import { NO_TREES, gridCoordinate, type Cloud, type Segmentation } from '../../cloud'
 import type { Opened } from '../detail/serve'
 import type { Bounds } from '../../sceneData'
 import type { ModelFields } from '../modelFields'
@@ -179,7 +179,7 @@ function buildCloud(
   const { models: groups, others } = fieldPlan(root.fields)
   const models = groups.map(model)
   const segments = models.length > 0
-  if (!segments) models.push({ id: 'source', label: 'Source', instance: new Int32Array(n).fill(-1) })
+  if (!segments) models.push({ id: NO_TREES, label: 'Source', instance: new Int32Array(n).fill(-1) })
 
   const divisor = colours ? (overview?.local?.potreeRgbDivisor ?? colourDivisor(rgbMask, focus)) : 1
   const scanAngle =

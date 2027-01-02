@@ -46,7 +46,8 @@ import type { BackdropKey } from './overlays/backdrop'
 import { metricPatch } from './rasters/OverlayControls'
 import type { TileActions } from './rasters/TileDetails'
 import type { TileMetric } from './tileMetrics'
-import { DEFAULT_PLOT, PLOTS, usePlot } from './usePlot'
+import { SEARCH, searchCode } from './split/found'
+import { DEFAULT_PLOT, isSquare, PLOTS, usePlot } from './usePlot'
 import { CANOPY, CANOPY_STYLE, num, plotId, tileStyle } from './viewState'
 import { useSceneExtras } from './extras/useSceneExtras'
 import { drawMarks, sceneMarks } from './tools/marks'
@@ -89,7 +90,7 @@ function PlotSelect({ id, select, plots, plotRef }: Omit<PlotChooser, 'attach' |
               ? 'Nazko forest'
               : plot === 'local'
                 ? 'Local point cloud'
-                : 'BC core ' + plot}
+                : (isSquare(plot) ? 'BC square ' : 'BC core ') + plot}
         </option>
       ))}
     </StyledSelect>
@@ -225,6 +226,19 @@ function AboutPlot({ cloud, onClose }: { cloud: Cloud; onClose: () => void }) {
             </a>{' '}
             supplied processed attributes and tile metrics. This local preview uses local XY, 8-bit RGB and a reduced
             point set.
+          </p>
+        </>
+      ) : isSquare(cloud.id) ? (
+        <>
+          <p>
+            <strong>{num(cloud.ids.length)} returns</strong> in a 50 × 50 m square of LiDAR BC tile 093G086, read from
+            the point cloud that PGMaps publishes of it. Every return of the square is here. Local XY uses NAD83(CSRS) /
+            UTM 10N. Source elevation remains in CGVD2013 metres.
+          </p>
+          <p>
+            Heights are above ground that this browser fits to the returns marked as ground in the survey. No tree model
+            was run here. Trees under “Found here” are an estimate made in this browser from the returns alone. Trees on
+            the edge are cut off.
           </p>
         </>
       ) : (
@@ -584,7 +598,7 @@ function Explore({
                 ? 'Tile ' + cloud.detailTile + ' · Detail sample'
                 : cloud.tiles || isRevelstoke(cloud.id)
                   ? 'Sample of ' + num(cloud.sourceCount)
-                  : 'Full core · 0.25 ha'}
+                  : (isSquare(cloud.id) ? 'Every return' : 'Full core') + ' · 0.25 ha'}
           </span>
         </div>
         <ViewSwitcher
@@ -771,7 +785,7 @@ function Explore({
               · 3Dtrees 3794 · {!extra && rasters.visible ? 'Raster layers' : 'Display sample'}
             </>
           ) : (
-            'LiDAR BC 093G086 · Original inventory core'
+            'LiDAR BC 093G086 · ' + (isSquare(cloud.id) ? 'Published survey' : 'Original inventory core')
           )}
         </span>
         <span className="hidden shrink-0 sm:inline">
@@ -815,7 +829,7 @@ function Explore({
             link={link}
             onClose={() => setSharing(null)}
             onNavigate={navigate}
-            canEmbed={!standalone && PLOTS.includes(cloud.id)}
+            canEmbed={!standalone && (PLOTS.includes(cloud.id) || isSquare(cloud.id))}
           />
         </Suspense>
       )}
@@ -871,7 +885,10 @@ export function ExplorerWorkspace({
   })
   const { attached, survey, input, checking, message, setMessage, attach, attachDetail, load, cancel, close } =
     useSurveyAttachment(example)
+  const [hash, setHash] = useState(() => window.location.hash)
+  const asked = plotId(hash)
   const plots = [
+    ...(asked && isSquare(asked) ? [asked] : []),
     ...(fileCloud ? ['local'] : []),
     ...(survey?.pair ? ['3792', '3793'] : []),
     ...(survey ? [NAZKO] : []),
@@ -880,7 +897,6 @@ export function ExplorerWorkspace({
   // The worker that reads the rest of an opened file holds all of it. Stop it with its plot.
   useEffect(() => () => void (fileCloud && releaseDetail(fileCloud)), [fileCloud])
   const fallback = survey?.pair ? '3792' : survey ? NAZKO : DEFAULT_PLOT
-  const [hash, setHash] = useState(() => window.location.hash)
   // A direct file link has no trigger. Opening a new cloud replaces the old
   // trigger too. Wait for the new plot or recovery action and respect any
   // focus the user has already moved elsewhere while the worker was reading.
@@ -923,7 +939,7 @@ export function ExplorerWorkspace({
     setRevision((v) => v + 1)
     setMessage('')
   }
-  const id = plotId(hash) ?? fallback
+  const id = asked ?? fallback
   const select = (next: string) => {
     if (next === 'file') return setOpenFile({ format: 'las' })
     if (next === 'potree') return setOpenFile({ format: 'potree' })
@@ -932,13 +948,14 @@ export function ExplorerWorkspace({
       navigate('#plot=' + fallback)
       return
     }
-    navigate('#plot=' + encodeURIComponent(next))
+    // No model was run on a square, so its trees are looked for here.
+    navigate('#plot=' + encodeURIComponent(next) + (isSquare(next) ? searchCode(SEARCH) : ''))
   }
   const tile = Number(new URLSearchParams(hash.slice(1, 2001)).get('detail'))
   const detail = id === NAZKO && Number.isInteger(tile) && tile > 0 && tile <= 25 ? tile : undefined
   const missing = !plots.includes(id) || (!!detail && !survey?.tiles)
   const requiresSurvey = id === NAZKO || isRevelstoke(id)
-  const { cloud: plot, error, retry } = usePlot(missing || openFile?.deferPlot ? '' : id, survey, detail)
+  const { cloud: plot, error, retry, progress } = usePlot(missing || openFile?.deferPlot ? '' : id, survey, detail)
   const cloud = id === 'local' ? fileCloud : plot
   const detach = attached
     ? () => {
@@ -1055,8 +1072,10 @@ export function ExplorerWorkspace({
                     ? 'the Nazko sample'
                     : isRevelstoke(id)
                       ? 'Revelstoke ' + id
-                      : 'core ' + id) +
-                '…'}
+                      : isSquare(id)
+                        ? 'square ' + id + ' from the published survey'
+                        : 'core ' + id) +
+                (progress === undefined ? '…' : ' · ' + Math.round(100 * progress) + '%')}
           </p>
           {error && (
             <>

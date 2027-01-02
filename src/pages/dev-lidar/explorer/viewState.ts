@@ -2,7 +2,7 @@ import type { SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
 import { sourcePageView } from './columns/sourceSettings'
 import { availableAttributes, channelFor, continuous, RAMPS, type Attribute, type Ramp, type Range } from './attributes'
 import { hasBackdrop, type BackdropKey } from './overlays/backdrop'
-import type { Cloud } from './cloud'
+import { hasTrees, type Cloud } from './cloud'
 import {
   instanceScores,
   LAYER_KINDS,
@@ -219,7 +219,7 @@ export function readView(cloud: Cloud, hash: string) {
           ? height
           : null,
       field: bounded('mask'),
-      assigned: flag('assigned') && (!cloud.local || cloud.local.segments),
+      assigned: flag('assigned') && hasTrees(cloud),
       hidden: channel?.categories?.filter((c) => hidden.has(c.id)).map((c) => c.id) ?? [],
       segment: segment >= 0 && model.instance.includes(segment) ? segment : null,
       tile: cloud.tiles && flag('clip') ? tile : null,

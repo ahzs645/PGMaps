@@ -6,6 +6,8 @@ import { toMetric } from '@/lib/lidar/sourceGrids'
 import { NAZKO, NAZKO_COUNT, NAZKO_SOURCE, type Cloud } from '../cloud'
 import { revelstokeSite, centre as siteCentre, lonLat, publicPlot, siteOf, type Site } from '../overview/location/site'
 import { isRevelstoke, REVELSTOKE } from '../overview/related/surveys'
+import { squareOrigin } from '../squares/squares'
+import { isSquare } from '../usePlot'
 
 export const SURVEYS = {
   pg: { name: 'Prince George', date: '2024-07-13', crs: 3157, size: 50, source: 'LiDAR BC 093G086' },
@@ -93,7 +95,9 @@ export function catalogPlots(ids: readonly string[], cloud: Cloud, inventory: In
         ? nazkoOrigin
         : corner
           ? (toMetric(corner[0], corner[1]).map(Math.round) as XY)
-          : null
+          : isSquare(id)
+            ? squareOrigin(id)
+            : null
     const { size, crs } = SURVEYS[survey]
     const centre = origin ? (geographic([origin[0] + size / 2, origin[1] + size / 2], 'EPSG:' + crs) as XY) : null
     // The catalogue opens the overview, even when the current view is a detailed 20 m crop.
@@ -106,7 +110,7 @@ export function catalogPlots(ids: readonly string[], cloud: Cloud, inventory: In
       apices.push([x - origin[0], y - origin[1], p.height_m])
     }
     const models = current
-      ? cloud.models.map((model) => model.id)
+      ? cloud.models.map((model) => model.id).filter((key) => key in MODEL_NAMES)
       : id === NAZKO
         ? ['fm', 'sat']
         : feature
@@ -117,7 +121,7 @@ export function catalogPlots(ids: readonly string[], cloud: Cloud, inventory: In
           : []
     return {
       id,
-      label: id === NAZKO ? 'Nazko forest' : 'BC core ' + id,
+      label: id === NAZKO ? 'Nazko forest' : (isSquare(id) ? 'BC square ' : 'BC core ') + id,
       survey,
       origin,
       centre,

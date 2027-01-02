@@ -82,7 +82,7 @@ function scopeText({ source, loaded }: SourceManifest) {
       (loaded.sample ? 'PGMaps drew a repeatable sample from eligible returns.' : 'All eligible returns are loaded.')
     )
   if (source.kind === 'inventory')
-    return 'Counts cover this 50 × 50 m inventory core. The regional source tile extends beyond it.'
+    return 'Counts cover this 50 × 50 m plot. The regional source tile extends beyond it.'
   if (loaded.detailTile)
     return 'The point sample covers only tile ' + loaded.detailTile + '. The tile table covers the full plot.'
   if (loaded.sample) return 'Loaded points are a sample. Counts and densities depend on which returns were retained.'

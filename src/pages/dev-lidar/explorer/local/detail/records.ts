@@ -1,6 +1,6 @@
 /** LAS point records as they lie in memory, and the explorer's columns made from any selection of them. */
 import type { ReturnPoint } from '@/lib/lidar/pointReader'
-import { gridCoordinate, type Cloud, type Segmentation } from '../../cloud'
+import { NO_TREES, gridCoordinate, type Cloud, type Segmentation } from '../../cloud'
 import { readExtra, type ExtraDimension } from '../dimensions'
 import type { ModelFields } from '../modelFields'
 
@@ -187,7 +187,7 @@ export function recordColumns(record: RecordFormat, capacity: number) {
           : undefined,
         models: models.length
           ? models.map((model) => model.finish(n))
-          : [{ id: 'source', label: 'Source', instance: new Int32Array(n).fill(-1) }],
+          : [{ id: NO_TREES, label: 'Source', instance: new Int32Array(n).fill(-1) }],
       }
     },
   }

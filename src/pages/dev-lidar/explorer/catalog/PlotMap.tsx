@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ErrorEvent, MapSourceDataEvent } from 'maplibre-gl'
+import type { FeatureCollection, Polygon } from 'geojson'
 import { Maximize } from 'lucide-react'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapControlButton } from '@/components/ui/map-control-button'
@@ -18,6 +19,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { cn } from '@/lib/utils'
 import type { InventoryData } from '../../inventory/types'
 import { SURVEYS, type MapCell } from './catalogData'
+import { squareAt, tileEdge } from '../squares/squares'
 import {
   canopyGrid,
   footprints,
@@ -60,6 +62,14 @@ const OUTLINE = ['case', ['boolean', ['feature-state', 'hot'], false], 4, 2]
 // Room for the markers' labels, which are wider than the plots.
 const OPENING = { top: 90, right: 110, bottom: 70, left: 90 }
 const PLAIN = basemapStyles('none')
+let tile: FeatureCollection<Polygon> | undefined
+const surveyTile = () =>
+  (tile ??= {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', properties: { id: '093G086' }, geometry: { type: 'Polygon', coordinates: [tileEdge()] } },
+    ],
+  })
 const standId = (stand: Stand) => stand.id
 const standAt = (stand: Stand) => stand.anchor
 
@@ -333,6 +343,21 @@ export function PlotMap(props: Props) {
       }
     >
       <SatelliteImagery visible={basemap === 'satellite'} />
+      {/* Anywhere in the survey tile opens as a square. The plots lie on top and are picked first. */}
+      <MapFillLayer
+        data={surveyTile()}
+        layerOrder={0}
+        pickPriority={-2}
+        fillColor="#14b8a6"
+        fillOpacity={0.06}
+        lineColor={basemap === 'satellite' ? '#5eead4' : '#0f766e'}
+        lineWidth={1}
+        lineOpacity={0.7}
+        onFeatureClick={(_, { lngLat }) => {
+          const id = lngLat && squareAt(...lngLat)
+          if (id) onSelect(id)
+        }}
+      />
       {canopy && (
         <MapFillLayer
           data={canopy}

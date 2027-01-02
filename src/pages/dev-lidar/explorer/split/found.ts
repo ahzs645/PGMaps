@@ -1,4 +1,4 @@
-import type { Cloud } from '../cloud'
+import { hasTrees, type Cloud } from '../cloud'
 import { labelReturns, LOWEST, type Split } from './trees'
 
 /** No field of a file can have this ID (`local/modelFields.ts`). */
@@ -16,9 +16,9 @@ export function withTrees(cloud: Cloud, split: Split | null): Cloud {
   const { local, models } = cloud
   const next: Cloud = {
     ...cloud,
-    // A file without trees has a stand-in with nothing assigned.
+    // A cloud without trees has a stand-in with nothing assigned.
     models: [
-      ...(local && !local.segments ? [] : models),
+      ...(hasTrees(cloud) ? models : []),
       { id: FOUND, label: FOUND_LABEL, instance: labelReturns(split, cloud.positions) },
     ],
     ...(local && { local: { ...local, segments: true } }),

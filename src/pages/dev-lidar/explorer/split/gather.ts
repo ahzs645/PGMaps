@@ -29,8 +29,12 @@ export async function gather(
   const take = ({ positions, classification }: Cloud) => {
     const rows = new Uint32Array(positions.length / 3)
     let n = 0
-    for (let i = 0; i < rows.length; i++)
+    for (let i = 0; i < rows.length; i++) {
+      const own = classification?.[i]
+      // Marked as noise by the survey: birds, or an error far under the ground.
+      if (own === 7 || own === 18) continue
       if (!spot || Math.hypot(positions[3 * i] - spot.x, positions[3 * i + 1] - spot.y) <= reach) rows[n++] = i
+    }
     pieces.push({ positions, classes: classification, rows, n })
     total += n
   }

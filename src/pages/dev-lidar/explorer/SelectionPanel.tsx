@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { VoxelColumn } from './columns/VoxelColumn'
 import { scanInDegrees, valueText } from './attributes'
-import { pointAt, type Cloud } from './cloud'
+import { hasTrees, pointAt, type Cloud } from './cloud'
 import { ACTION } from './DisplayControls'
 import { returnColumn } from './returnColumn'
 import { StackValues } from './rasters/StackReading'
@@ -77,7 +77,7 @@ export function SelectionPanel({
     if (!['height', 'elevation', 'instance', 'semantic'].includes(channel.key))
       rows.push([channel.label, valueText(channel, i, cloud)])
     if (cloud.tileIds) rows.push(['Tile', String(cloud.tileIds[i])])
-    for (const m of cloud.local && !cloud.local.segments ? [] : cloud.models) {
+    for (const m of hasTrees(cloud) ? cloud.models : []) {
       const v = m.instance[i]
       const cls = m.semantic && m.classes?.[m.semantic[i]]
       rows.push([m.label, (v < 0 ? 'Unassigned' : '#' + v) + (cls ? ' · ' + cls : '')])
@@ -206,7 +206,7 @@ export function SelectionPanel({
             <ScanSearch /> {needsSurvey ? 'Attach survey for finer detail…' : 'Inspect finer detail'}
           </Button>
         )}
-        {i !== null && (!cloud.local || cloud.local.segments) && (
+        {i !== null && hasTrees(cloud) && (
           <Button
             touchSize="default"
             className={ACTION + ' w-full'}

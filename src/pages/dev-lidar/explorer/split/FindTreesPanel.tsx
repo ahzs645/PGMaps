@@ -58,7 +58,7 @@ export function FindTreesPanel({
       title="Find trees"
       icon={Trees}
       aria-label="Find trees"
-      help="Splits the returns into separate trees in this browser, from their positions alone. It is an estimate and rougher than a trained model: crowns that touch can come out as one tree, and a wide crown as several. Raise the crown width for broad trees and lower it for narrow ones. Returns under 1 m above the ground stay out. The trees are one more model under Segments, and work with its colours, filters and exports."
+      help="Splits the returns into separate trees in this browser, from their positions alone. It is an estimate and rougher than a trained model: crowns that touch can come out as one tree, and a wide crown as several. Raise the crown width for broad trees and lower it for narrow ones. Buildings and poles are split like trees. Returns under 1 m above the ground stay out. The trees are one more model under Segments, and work with its colours, filters and exports."
       helpLabel="About finding trees"
       onClose={onClose}
       closeLabel="Close find trees"

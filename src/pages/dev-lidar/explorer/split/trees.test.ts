@@ -127,7 +127,7 @@ it('reads the returns of the file that reach the circle, coarsest first', async 
     count: 3,
     async load(n) {
       loaded.push(n)
-      return plot(Float32Array.of(12, 12, n + 1, 90, 90, 5), { classification: Uint8Array.of(n, 9) })
+      return plot(Float32Array.of(12, 12, n + 1, 90, 90, 5, 11, 11, 44), { classification: Uint8Array.of(n, 9, 7) })
     },
     release: () => undefined,
   }

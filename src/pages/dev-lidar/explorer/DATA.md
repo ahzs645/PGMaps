@@ -10,6 +10,7 @@ A private review build with local products starts at [Revelstoke 3792](https://3
 - **Canopy perspective** opens the three forest overviews with depth shading and height colours. The camera menu switches between Canopy and the fitted orthographic views. **Settings** also lets you switch projection without changing the angle. The camera uses a 60° vertical field of view at 1×. Point and sheet picks use the displayed projection. Cube and surface views stay orthographic. Saved, versioned view codes keep their original projection.
 - **Find plots** opens a map of the plots over the scene, with a list and a 3D preview of the selected plot. See the [catalogue guide](catalog/README.md).
 - **Raster** turns every kind of grid on or off beside the points: terrain, surface and canopy sheets, tile metrics, source voxels, and the voxels and surface made from the filtered returns. Turning one on opens its settings in **Layers**. Use **About survey products** to check what each value represents.
+- **Any place in the Prince George survey**: open **Find plots** and click inside the outline. That 50 × 50 m square is read from the published survey, and its trees are found in the browser. [More](catalog/README.md#any-square-of-the-survey).
 - **Tools** holds measuring, the clip box, finding trees, the cross-section, plot boundaries, and notes with their tour. The first three and the notes open a card over the scene, one at a time, as on the other maps. The **Measure** button is also beside the scene. **Settings** holds what applies to the whole scene: point shape and size, filling gaps, draw limit, projection, eye-dome lighting and background.
 - **Measure** takes the returns you click: a distance along any number of them, an area, a height with its slope, or an angle at the second of three. Distances are in 3D with the horizontal part beside them. An area is given as seen from above and on the flat surface nearest the points. On a height-normalized plot the slope of the ground is left out. Measurements last until the card closes and appear in an exported image.
 - **Clip box** keeps the returns inside a box, or all the others. Drag its six handles or use the card. It is a filter: counts, voxels, surfaces, sections, exports and links use it, and it stays when the card closes. Reference sheets, native rasters and tree models are not cut.
@@ -52,7 +53,7 @@ It was compared with the two trained models on the seven BC cores (607,489 retur
 | Found here with ForAINet       | 0.35           | 0.52                 |
 | SegmentAnyTree with ForAINet   | 0.45           | 0.55                 |
 
-Two trees are the same when they share more than half of their combined returns. The crown width was chosen on these cores, which favours it here. Other forests can need another setting. Broadleaves and dense young stands are untested.
+Two trees are the same when they share more than half of their combined returns. The crown width was chosen on these cores, which favours it here. Other forests can need another setting. Broadleaves and dense young stands are untested. Buildings and poles are split like trees, which matters in the squares on the university campus.
 
 The ground taken from the lowest returns was within 0.09–0.20 m (root mean square) of the survey's own terrain heights.
 

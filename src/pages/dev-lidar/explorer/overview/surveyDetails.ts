@@ -1,6 +1,7 @@
 import { FOUND } from '../split/found'
 import { NAZKO, type Cloud } from '../cloud'
 import { num } from '../viewState'
+import { isSquare } from '../usePlot'
 import { isRevelstoke, LICENSE, REVELSTOKE, SOURCE, type SurveyId } from './related/surveys'
 
 type Fact = { label: string; value: string }
@@ -185,6 +186,32 @@ export function surveyDetails(cloud: Cloud): SurveyDetails {
       processingSteps: false,
     }
   }
+  const core = coreDetails(cloud)
+  if (!isSquare(cloud.id)) return core
+  return {
+    ...core,
+    identifier: 'BC square ' + cloud.id,
+    intro: 'A 50 × 50 m square of LiDAR BC tile 093G086, read from the point cloud PGMaps publishes of it.',
+    more: 'The tile contains 84,608,005 returns. Counts here refer to this square. Returns keep their CGVD2013 elevation, and recorded intensity, class, scan angle, flight line and GPS time. The tile has no colour.',
+    sourceLabel: 'This square',
+    source: core.source && {
+      ...core.source,
+      citation: core.source.citation.replace('PGMaps inventory core', 'PGMaps square'),
+    },
+    acquisition: [
+      { label: 'Location', value: 'British Columbia, Canada' },
+      { label: 'Area', value: '0.25 ha · 50 × 50 m' },
+      { label: 'Source tile', value: '093G086' },
+      { label: 'Format', value: 'Entwine point tiles · LAZ' },
+      { label: 'Vertical datum', value: 'CGVD2013' },
+    ],
+    processing:
+      'Heights are above ground that this browser fits to the returns marked as ground. No tree model was run here. Trees under “Found here” are split in this browser from the returns alone.',
+    processingSteps: false,
+  }
+}
+
+function coreDetails(cloud: Cloud): SurveyDetails {
   return {
     title: 'Prince George',
     identifier: 'BC core ' + cloud.id,

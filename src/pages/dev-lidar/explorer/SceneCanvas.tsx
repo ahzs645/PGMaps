@@ -1,3 +1,4 @@
+import { isSquare } from './usePlot'
 import './scene.css'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
@@ -757,7 +758,13 @@ export function SceneCanvas({
             {detail.count > 0 && ' + ' + num(detail.count) + ' for this view'}
             {detail.loading && ' · reading more…'}
             {detail.failed > 0 && ' · ' + num(detail.failed) + ' pieces could not be read'}
-            {cloud.local ? ' · file' : cloud.sourceCount > cloud.ids.length ? ' · sample' : ' · core'}
+            {cloud.local
+              ? ' · file'
+              : cloud.sourceCount > cloud.ids.length
+                ? ' · sample'
+                : isSquare(cloud.id)
+                  ? ' · square'
+                  : ' · core'}
           </span>
         </span>
         <span className="hidden min-w-0 shrink-[3] truncate lg:inline">

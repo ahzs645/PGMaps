@@ -33,7 +33,7 @@ function sourceRequirement(cloud: Cloud) {
     return 'To restore, open the same LAS or LAZ with the same import settings. A code cannot identify a local file.'
   if (cloud.id === NAZKO || isRevelstoke(cloud.id))
     return 'To restore, open this survey in PGMaps. Attach the matching .pgmaps file if needed.'
-  return 'To restore, select this inventory core in the same PGMaps explorer.'
+  return 'To restore, select this plot in the same PGMaps explorer.'
 }
 
 function Scope({ c, section }: Pick<Props, 'c'> & { section: boolean }) {
@@ -250,8 +250,8 @@ export function SharePanel({ c, link, canEmbed, onClose, onNavigate, saved, laye
           <p className="text-muted-foreground">
             {view.url
               ? saved
-                ? 'Anyone with the link can open this inventory core.'
-                : 'Anyone with this link can open the inventory core with your camera, colours, filters and selected return.'
+                ? 'Anyone with the link can open this plot.'
+                : 'Anyone with this link can open the plot with your camera, colours, filters and selected return.'
               : sourceRequirement(cloud) +
                 ' Choose Share view, then Open a view code.' +
                 (saved

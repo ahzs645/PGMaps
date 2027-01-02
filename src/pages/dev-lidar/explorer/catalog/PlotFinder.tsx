@@ -12,6 +12,7 @@ import { NAZKO, type Cloud } from '../cloud'
 import { sampledSurface } from '../overview/location/site'
 import { isRevelstoke } from '../overview/related/surveys'
 import type { LocalSurvey } from '../surveyFile'
+import { isSquare } from '../usePlot'
 import {
   canopyCells,
   catalogPlots,
@@ -66,7 +67,9 @@ function useCanopy(source?: string) {
 function Finder({ cloud, survey, plots: ids, select, onClose, attach }: PlotFinderProps) {
   const local = !!cloud.local || cloud.id === 'local'
   const phone = useIsMobile()
-  const { data, error, retry } = useInventoryData(/^\d+-\d+$/.test(cloud.id) && !local ? cloud.source : undefined)
+  const { data, error, retry } = useInventoryData(
+    /^\d+-\d+$/.test(cloud.id) && !local && !isSquare(cloud.id) ? cloud.source : undefined,
+  )
   const cells = useCanopy(data?.source_sha256)
   const plots = useMemo(
     () => catalogPlots([...new Set([...ids.filter((id) => id !== 'local'), ...FILE_PLOTS])], cloud, data),
@@ -115,8 +118,20 @@ function Finder({ cloud, survey, plots: ids, select, onClose, attach }: PlotFind
       .toLowerCase()
       .split(/\s+/)
       .every((word) => localText.includes(word))
-  const selected = matches.find((p) => p.id === selection?.id)
-  const needsFile = useCallback((id: string) => !ids.includes(id), [ids])
+  // A square of the survey tile is not in the list. It gets its card and its outline while it is selected.
+  const picked = selection && isSquare(selection.id) ? selection.id : null
+  const square = useMemo(() => (picked ? catalogPlots([picked], cloud, null)[0] : undefined), [picked, cloud])
+  const drawn = useMemo(
+    () => (square && !places.some(({ id }) => id === square.id) ? [...places, ...plotPlaces([square])] : places),
+    [square, places],
+  )
+  const marked = useMemo(
+    () =>
+      square ? [...shown.filter(({ id }) => id !== square.id), ...drawn.filter(({ id }) => id === square.id)] : shown,
+    [square, drawn, shown],
+  )
+  const selected = matches.find((p) => p.id === selection?.id) ?? square
+  const needsFile = useCallback((id: string) => !ids.includes(id) && !isSquare(id), [ids])
   const choose = useCallback((id: string) => {
     setSelection({ id })
     setView('map')
@@ -130,7 +145,8 @@ function Finder({ cloud, survey, plots: ids, select, onClose, attach }: PlotFind
         <div className="min-w-0 flex-1">
           <DialogTitle className="text-sm font-semibold">Find plots</DialogTitle>
           <DialogDescription className="truncate text-[11px] text-muted-foreground max-md:sr-only">
-            Choose a marker or a row for a 3D preview, then open the plot in the scene.
+            Choose a marker or a row for a 3D preview. Click anywhere else in the outlined survey to open 50 × 50 m
+            there.
           </DialogDescription>
         </div>
         <SegmentedControl
@@ -180,8 +196,8 @@ function Finder({ cloud, survey, plots: ids, select, onClose, attach }: PlotFind
         </aside>
         <div className="relative min-w-0 flex-1 overflow-hidden" {...inertProps(phone && onList)}>
           <PlotMap
-            places={places}
-            shown={shown}
+            places={drawn}
+            shown={marked}
             currentId={local ? '' : cloud.id}
             selection={selected ? selection : null}
             hover={hover}

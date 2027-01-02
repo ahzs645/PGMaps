@@ -1,6 +1,6 @@
 import { supportsOrthophoto } from './overview/location/orthophoto'
 import { attributeLabel, availableAttributes, type Attribute } from './attributes'
-import type { Cloud } from './cloud'
+import { NO_TREES, type Cloud } from './cloud'
 import type { ExplorerView } from './ExplorerViews'
 import { hasBackdrop, type BackdropKey } from './overlays/backdrop'
 import { hasDates, isRevelstoke } from './overview/related/surveys'
@@ -156,7 +156,7 @@ export function viewChoices(cloud: Cloud, plots: readonly string[]): ViewChoice[
     for (const attribute of availableAttributes(cloud, model)) {
       const dependent = modelFields.has(attribute)
       if (index > 0 && !dependent) continue
-      const group = dependent && model.id !== 'source' ? 'Prediction layers' : 'Point attributes'
+      const group = dependent && model.id !== NO_TREES ? 'Prediction layers' : 'Point attributes'
       const description = dependent ? model.label : pointHelp(cloud, attribute)
       entries.push({
         group,

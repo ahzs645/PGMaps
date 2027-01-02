@@ -119,6 +119,11 @@ export const NAZKO_COUNT = 199717
 export const NAZKO_SOURCE = 20327256
 const NAZKO_SURVEY = { id: NAZKO, label: 'Nazko forest', crs: 3005, source: '10.5281/zenodo.16413742' }
 
+/** A cloud without trees has one model all the same, with this ID and nothing assigned. */
+export const NO_TREES = 'source'
+export const hasTrees = ({ local, models }: Pick<Cloud, 'local' | 'models'>) =>
+  local ? local.segments : models[0]?.id !== NO_TREES
+
 export const pointAt = (cloud: Cloud, i: number): Coordinates => [
   cloud.positions[i * 3],
   cloud.positions[i * 3 + 1],

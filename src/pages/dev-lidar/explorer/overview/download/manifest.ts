@@ -6,6 +6,7 @@ import { plotFrame, surveyProducts } from '../../rasters/products'
 import { TILE_METRICS, TILE_SIZE_M, tileSide } from '../../tileMetrics'
 import type { SceneController } from '../../useScene'
 import { isRevelstoke } from '../related/surveys'
+import { isSquare } from '../../usePlot'
 import { surveyDetails } from '../surveyDetails'
 
 export const NAZKO_SOURCE_PAGE = 'https://doi.org/10.5281/zenodo.16413742'
@@ -36,7 +37,7 @@ function sourceRecord(cloud: Cloud) {
   if (/^\d{1,3}-\d{1,3}$/.test(cloud.id))
     return {
       kind: 'inventory',
-      title: 'LiDAR BC 093G086 · Core ' + cloud.id,
+      title: 'LiDAR BC 093G086 · ' + (isSquare(cloud.id) ? 'Square ' : 'Core ') + cloud.id,
       date,
       returns,
       author: source?.author,

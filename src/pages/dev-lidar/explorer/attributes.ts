@@ -1,5 +1,5 @@
 import { numericDomain, resolveContinuousScale, spatialCategorySlots } from '@pgmaps/geo-toolkit/scales'
-import type { Cloud, Segmentation } from './cloud'
+import { NO_TREES, type Cloud, type Segmentation } from './cloud'
 
 export const RAMPS = {
   Forest: ['#405ac0', '#169dd0', '#23c7ab', '#96da69', '#f9e364', '#ff8e4b'],
@@ -169,7 +169,7 @@ function segmentColors(cloud: Cloud, model: Segmentation) {
 
 export function availableAttributes(cloud: Cloud, model: Segmentation): Attribute[] {
   const keys: Attribute[] = ['height']
-  if (model.id !== 'source' || cloud.local?.segments) keys.push('instance')
+  if (model.id !== NO_TREES || cloud.local?.segments) keys.push('instance')
   if (cloud.gpsTime) keys.push('gps')
   if (cloud.scanAngle) keys.push('scan')
   if (cloud.infrared) keys.push('nearIR')
