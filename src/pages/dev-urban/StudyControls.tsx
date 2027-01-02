@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { MapPin, Route } from 'lucide-react'
-import { distanceKm } from '@pgmaps/geo-toolkit/calculations'
+import { boundsCenter, distanceKm } from '@pgmaps/geo-toolkit/calculations'
 import { layoutStreetBands, streetBandPolygons } from '@pgmaps/geo-toolkit/planning'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
-import { TextButton } from '@/components/ui/text-button'
+import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { formatArea, formatLength, formatMeasure } from '@/lib/format'
+import { diagramForPoint } from '../dev-corridor/shell/handoff'
 import { panelToggle } from './panels'
 import { SitePanel } from './site'
 import { MAX_FIXED_STREETS } from './validation'
 import { applyStreetProfile } from './street/placements'
 import type { StreetProfile } from './street/profile'
+import type { StudioExample } from './useStudio'
 import type { LngLat, StartDraw, Study, UrbanScenario } from './types'
 
 interface AreaProps {
@@ -21,8 +23,14 @@ interface AreaProps {
   onDraw: StartDraw
   onFit: () => void
   onMapCenter: () => LngLat
-  onExample: (preset: 'campus' | 'civic' | 'empty') => void
+  onExample: (preset: StudioExample) => void
 }
+/** The circle round the study boundary, for a page that works by centre and radius. */
+export function siteDiagramLink({ site, bounds: [west, south, east, north] }: Study) {
+  const radius = (distanceKm([west, south], [east, north]) * 1000) / 2
+  return diagramForPoint(boundsCenter(site)!, 'Urban studio site', radius)
+}
+
 export function StudyArea({ onExample, ...site }: AreaProps) {
   return (
     <CollapsibleSection
@@ -34,11 +42,21 @@ export function StudyArea({ onExample, ...site }: AreaProps) {
       contentClassName="space-y-3 px-3 pb-3"
     >
       <SitePanel {...site} />
+      <div className="space-y-1 border-t pt-3">
+        <ExternalLink href={siteDiagramLink(site.study)}>Open in Site diagram</ExternalLink>
+        <p className="text-xs leading-5 text-muted-foreground">
+          Opens this area on the City’s buildings, with sun paths, wind and presentation boards. Your own buildings and
+          streets stay in this project.
+        </p>
+      </div>
       <div className="space-y-2 border-t pt-3">
         <h3 className="text-xs font-medium">Start a new inventory</h3>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           <Button size="sm" variant="outline" className="px-1" onClick={() => onExample('campus')}>
             UNBC roofs
+          </Button>
+          <Button size="sm" variant="outline" className="px-1" onClick={() => onExample('downtown')}>
+            Downtown
           </Button>
           <Button size="sm" variant="outline" className="px-1" onClick={() => onExample('civic')}>
             Civic sites

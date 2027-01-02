@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { corridorFile } from '../dev-corridor/testing/corridorFile'
 
 /** Use the pinned snapshots in tests even when the deployed app fetches them from a separate host. */
 export function readStudioAsset(url: string) {
@@ -8,6 +9,8 @@ export function readStudioAsset(url: string) {
   }
   const snapshot = pathname.match(/\/data\/(citypg|transit)\/(.+)$/)
   if (snapshot) return readFile(`vendor/bcdatamapper/datascrapers/${snapshot[1]}/output/${snapshot[2]}`)
+  const corridor = pathname.match(/\/data\/corridor\/(.+)$/)
+  if (corridor) return readFile(corridorFile(corridor[1]))
   return readFile(`public${pathname}`)
 }
 

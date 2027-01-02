@@ -3,7 +3,7 @@ import { toDxf, toKml, type DxfEntity } from '@pgmaps/geo-toolkit/export'
 import { localPoint } from '@pgmaps/geo-toolkit/planning'
 import { buildingFeatures, planStreets, streetFeatures, studioFeatures } from './project'
 import type { StreetProfile } from './street/profile'
-import type { Study, UrbanScenario } from './types'
+import { CITY_OUTLINE, type Study, type UrbanScenario } from './types'
 
 /** Keep the same geographic features and source fields as the GeoJSON export. */
 export function siteKml(study: Study, scenario: UrbanScenario, street: StreetProfile, baseline: boolean): string {
@@ -35,8 +35,12 @@ export function siteGeometry(study: Study, scenario: UrbanScenario, street: Stre
   const credits: string[] = []
   if (buildings.some(({ properties }) => properties.source.startsWith('PG Maps LiDAR')))
     credits.push('Province of British Columbia · LiDAR. Roof candidates are unverified and may be building parts.')
-  if (buildings.some(({ properties }) => properties.source.startsWith('City of Prince George')))
-    credits.push('City of Prince George · Open Data. Civic facilities only.')
+  const city = buildings.filter(({ properties }) => properties.source.startsWith('City of Prince George'))
+  if (city.length)
+    credits.push(
+      'City of Prince George · Open Data.' +
+        (city.every(({ properties }) => properties.source === CITY_OUTLINE) ? '' : ' Civic facilities only.'),
+    )
   const bands = baseline ? [] : streetFeatures(scenario, street).features
   return { project, origin, buildings, credits, bands }
 }

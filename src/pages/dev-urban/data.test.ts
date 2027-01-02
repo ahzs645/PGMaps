@@ -3,11 +3,11 @@ import { geometryBounds, polygonAreaMeters } from '@pgmaps/geo-toolkit/calculati
 import { summarizeBuildings } from '@pgmaps/geo-toolkit/planning'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadModel } from '../dev-flatten/routing'
-import { CIVIC_BOUNDS, loadCivic, loadContext, loadRoofs, ROOF_BOUNDS } from './data'
+import { CIVIC_BOUNDS, loadCivic, loadContext, loadDowntown, loadRoofs, ROOF_BOUNDS } from './data'
 import { scanContext } from './scan/analysis'
 import { boundsPolygon, createStudy } from './study'
 import type { BBox, SiteBuilding } from './types'
-import { readScenario } from './validation'
+import { MAX_BUILDINGS, readScenario } from './validation'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -60,6 +60,26 @@ describe('urban study examples', () => {
       floors: null,
       source: 'City of Prince George · civic facility',
     })
+  })
+
+  it('gives the downtown buildings the heights Live city and Site diagram use', async () => {
+    vi.stubGlobal('fetch', fetchStudioAsset)
+    const buildings = await loadDowntown()
+    expect(new Set(buildings.map(({ id }) => id)).size).toBe(buildings.length)
+    expect(buildings.length).toBeLessThan(MAX_BUILDINGS)
+    // The sheet can carry assessment years in a private copy. They never reach a project that is exported.
+    expect(buildings.every((building) => !('year' in building))).toBe(true)
+    const { baseline, summary } = studyExample(buildings, CIVIC_BOUNDS)
+    expect(summary.count).toBeGreaterThan(70)
+    expect(summary.heightCount).toBeGreaterThanOrEqual(summary.count - 1)
+    expect(summary.far).toBeGreaterThan(0)
+    expect(baseline.find(({ name }) => name.startsWith('Two Rivers Art Gallery'))).toMatchObject({
+      heightM: 17.25,
+      floors: null,
+      use: 'Cultural',
+      source: 'City of Prince George · building outline',
+    })
+    expect(buildings.some(({ use }) => use === 'General')).toBe(false)
   })
 
   it('can add street geometry after a routing-only visit without reloading the PG graph', async () => {

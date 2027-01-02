@@ -40,6 +40,9 @@ export interface ContextData {
 export type ColorMode = 'change' | 'height' | 'floors' | 'use' | 'area' | 'year' | 'source'
 export type SelectBuilding = (id: string | null, focus?: boolean) => void
 
+/** The source on each record of the Downtown inventory. Saved projects keep it. */
+export const CITY_OUTLINE = 'City of Prince George · building outline'
+
 export const BUILDING_USES = ['Residential', 'Commercial', 'Mixed use', 'Civic', 'Industrial', 'Education'] as const
 
 export const COLOR_MODES: Record<ColorMode, string> = {

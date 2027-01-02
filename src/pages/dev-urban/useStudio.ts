@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { buildingChange, createFootprintClipper } from '@pgmaps/geo-toolkit/planning'
 import { commitEdit, editHistory, redoEdit, undoEdit } from '@pgmaps/geo-toolkit/projects'
-import { CIVIC_BOUNDS, ROOF_BOUNDS, loadCivic, loadContext, loadRoofs } from './data'
+import { CIVIC_BOUNDS, ROOF_BOUNDS, loadCivic, loadContext, loadDowntown, loadRoofs } from './data'
 import { boundsPolygon, createStudy, intersectionAreaM2 } from './study'
 import { readScenario } from './validation'
 import type { ContextData, SiteBuilding, UrbanScenario } from './types'
@@ -43,6 +43,9 @@ function unchanged(a: UrbanScenario, b: UrbanScenario) {
 function errorText(reason: unknown) {
   return reason instanceof Error ? reason.message : 'The study could not be updated.'
 }
+
+const inventories = { campus: loadRoofs, downtown: loadDowntown, civic: loadCivic }
+export type StudioExample = keyof typeof inventories | 'empty'
 
 export function useStudio(needContext: boolean) {
   const [snapshot] = useState(studioSnapshots)
@@ -119,13 +122,13 @@ export function useStudio(needContext: boolean) {
     }
   }, [snapshot])
 
-  async function example(key: 'campus' | 'civic' | 'empty') {
+  async function example(key: StudioExample) {
     const token = Symbol()
     request.current = token
     setLoading(true)
     setError('')
     try {
-      const buildings = key === 'empty' ? [] : await (key === 'campus' ? loadRoofs() : loadCivic())
+      const buildings = key === 'empty' ? [] : await inventories[key]()
       if (token !== request.current) return false
       const site = key === 'empty' ? scenario.site : boundsPolygon(key === 'campus' ? ROOF_BOUNDS : CIVIC_BOUNDS)
       replace({ ...scenario, site, baseline: buildings, proposed: buildings, corridor: null, fixedStreets: [] })
