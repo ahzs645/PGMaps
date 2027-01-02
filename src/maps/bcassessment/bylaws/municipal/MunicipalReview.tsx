@@ -10,7 +10,7 @@ import { heritageEvidence } from '../heritageEvidence'
 import type { ParcelScreen } from '../screen'
 import { ZONING_EXHIBITS } from '../zoningExhibits'
 import { ZONING_AMENDMENTS } from '../zoningHistory'
-import url from './catalogue.json?url'
+import { loadCatalogue } from './catalogue'
 import contracts from './contracts.json'
 import { evaluate, type Review } from './engine'
 import {
@@ -23,14 +23,12 @@ import {
   projectSchema,
   questions,
   vancouverDay,
-  verifyCatalogue,
   work,
   type Catalogue,
   type Project,
   type Site,
 } from './model'
 import { housingForm, usesFor } from './zoning'
-import { sha256Hex } from '@/lib/sha256'
 
 interface Props {
   pid: string | null
@@ -51,14 +49,7 @@ export function MunicipalReview({ screen, pid, address }: Props) {
     if (status === 'loading' || catalogue) return
     setStatus('loading')
     try {
-      const response = await fetch(url)
-      if (!response.ok) throw Error('Unavailable')
-      const bytes = await response.arrayBuffer()
-      if (globalThis.crypto?.subtle) {
-        const digest = await sha256Hex(bytes)
-        if (digest !== observation.catalogue) throw Error('Changed source')
-      }
-      setCatalogue(verifyCatalogue(JSON.parse(new TextDecoder().decode(bytes))))
+      setCatalogue(await loadCatalogue())
       setStatus('idle')
     } catch {
       setStatus('failed')

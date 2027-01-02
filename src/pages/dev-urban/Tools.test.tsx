@@ -90,7 +90,7 @@ it('matches phrases, aliases and accents across visible groups', () => {
 })
 
 it('clears empty results and restores all choices when reopening after a switch', () => {
-  search('zoning')
+  search('submarine')
   expect(panel.root.findAllByType('nav')).toHaveLength(0)
   expect(panel.root.findByProps({ role: 'status' }).children[0]).toMatch(/No tools match/)
   act(() => panel.root.findByProps({ 'aria-label': 'Clear search' }).props.onClick())

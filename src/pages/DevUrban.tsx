@@ -33,6 +33,7 @@ import { StudioTools } from './dev-urban/Tools'
 import type { ColorMode, SelectBuilding, StartDraw } from './dev-urban/types'
 import { useDraft } from './dev-urban/useDraft'
 import { useStudio } from './dev-urban/useStudio'
+import { useZoning } from './dev-urban/zoning'
 import { urbanViews, type UrbanView } from './dev-urban/views'
 
 const shortLabel = { plan: 'Plan', scan: 'Scan', street: 'Street', landform: 'Landform' }
@@ -170,6 +171,7 @@ function UrbanStudio() {
   const access = useAccess({ study, active: view === 'scan', onDraw, context, unavailable })
   const services = useServices({ study, active: view === 'scan', context, unavailable, onDraw, drawing: active })
   const constraints = useConstraints({ study, active: view === 'scan', baseline })
+  const zoning = { panel: useZoning({ study, active: view === 'scan', baseline }) }
   const sightlines = useSightlines({ study, active: view === 'scan', baseline, onDraw })
   const sun = useSun({ study, active: view === 'plan' || view === 'scan', baseline })
   const project: StudioProject = {
@@ -375,6 +377,7 @@ function UrbanStudio() {
                 {services.panel}
                 {sightlines.panel}
                 {constraints.panel}
+                {zoning.panel}
               </>
             }
             context={context}
