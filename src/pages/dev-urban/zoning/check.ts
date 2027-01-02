@@ -96,7 +96,8 @@ export function checkZoning(input: ZoningInput) {
     (finding): LimitRow => ({
       id: finding.id,
       label: finding.title.split(' · ').at(-1)!,
-      detail: finding.detail,
+      // The badge already says what is not measured.
+      detail: finding.detail.replace(/^Enter measurement · m/, 'M'),
       outcome: outcomes[settled(finding)] ?? 'check',
       clause: '§ ' + finding.clause,
       href: `${source}#page=${finding.page}`,

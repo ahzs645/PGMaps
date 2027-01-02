@@ -3,7 +3,7 @@
  * and 2100) in the names the engines and reports use. The geometric centre of the disc, without refraction. Every sun
  * in PGMaps comes from that one calculation, so two renderers or a report and a map agree. Pure; no DOM or network.
  */
-import { sunPosition as skyPosition } from '@pgmaps/geo-toolkit/calculations'
+import { sunPosition as skyPosition } from '@pgmaps/geo-toolkit/calculations/astronomy'
 
 export type SunPosition = {
   /** Degrees above the horizon (negative below it). */

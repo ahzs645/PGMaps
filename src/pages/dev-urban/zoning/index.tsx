@@ -6,12 +6,13 @@ import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { downloadText } from '@/lib/download'
 import { formatArea, formatMeasure, formatPercent } from '@/lib/format'
-import { citySheet, type CitySheet } from '@/lib/pgCity'
+import type { CitySheet } from '@/lib/pgCity'
+import { citySheet } from '@/lib/pgCitySheet'
 import type { Catalogue } from '@/maps/bcassessment/bylaws/municipal/model'
 import { panelToggle } from '../panels'
 import type { Study } from '../types'
 import type { LimitRow, Outcome, ZoningResult } from './check'
-import { zonePortions } from './measure'
+import { builtZone, zonePortions } from './measure'
 
 type Rules = typeof import('./check')
 interface Loaded {
@@ -141,7 +142,9 @@ export function useZoning({ study, active, baseline }: { study: Study; active: b
 
   const ready = data && data !== 'failed' ? data : null
   const portions = useMemo(() => (show && ready?.sheet ? zonePortions(ready.sheet, study) : []), [show, ready, study])
-  const code = chosen ?? portions[0]?.code ?? null
+  const buildings = baseline ? study.baseline : study.proposed
+  const built = useMemo(() => builtZone(portions, buildings), [portions, buildings])
+  const code = chosen ?? built
   const portion = portions.find((item) => item.code === code) ?? null
   const result = useMemo(() => {
     if (!show || !ready || !code) return null

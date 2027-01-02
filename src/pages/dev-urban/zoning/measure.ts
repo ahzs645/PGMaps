@@ -34,6 +34,22 @@ export function zonePortions({ zones, origin }: Pick<CitySheet, 'zones' | 'origi
     .sort((a, b) => b.areaM2 - a.areaM2)
 }
 
+/** The zone holding the most building footprint, which is the one worth checking; the largest when nothing is built. */
+export function builtZone(portions: readonly Portion[], buildings: readonly StudyBuilding[]): string | null {
+  let best = portions[0]?.code ?? null
+  let most = 0
+  for (const { code, parts } of portions) {
+    let built = 0
+    for (const { geometry, footprintM2 } of buildings)
+      if (footprintM2 > 0) for (const part of parts) built += intersectionAreaM2(geometry, part)
+    if (built > most) {
+      most = built
+      best = code
+    }
+  }
+  return best
+}
+
 const round = (value: number) => Math.round(value * 100) / 100
 
 /** What the drawn buildings say about a zone's limits. `partial` lists the figures some buildings have no data for. */

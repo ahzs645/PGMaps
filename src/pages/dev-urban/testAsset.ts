@@ -1,17 +1,31 @@
 import { readFile } from 'node:fs/promises'
-import { corridorFile } from '../dev-corridor/testing/corridorFile'
 
-/** Use the pinned snapshots in tests even when the deployed app fetches them from a separate host. */
+const SCRAPERS = 'vendor/bcdatamapper/datascrapers'
+/** Where the pinned scrapers keep what the site serves below `/data`. */
+const SNAPSHOTS: [served: string, pinned: string][] = [
+  ['citypg/', 'citypg/output/'],
+  ['corridor/', 'corridor/output/'],
+  ['transit/', 'transit/output/'],
+  ['healthyplan-pg/', 'healthyplan-pg/output/'],
+  ['boundaries/', 'bc/boundaries/output/'],
+  ['heat-shade/', 'citypg/source/heat-shade/'],
+]
+
+/**
+ * The pinned snapshot behind a `/data` address, on this site or on a data host, or null when no scraper owns it.
+ * Unit and browser tests read these, so neither needs the data sync or the network.
+ */
+export function snapshotPath(url: string) {
+  const path = new URL(url, 'https://localhost/').pathname.split('/data/')[1]
+  const match = path && SNAPSHOTS.find(([served]) => path.startsWith(served))
+  return match ? `${SCRAPERS}/${match[1]}${path.slice(match[0].length)}` : null
+}
+
 export function readStudioAsset(url: string) {
   const { pathname } = new URL(url, 'https://localhost/')
-  if (pathname.endsWith('/buildings.generated.city.jsonl')) {
+  if (pathname.endsWith('/buildings.generated.city.jsonl'))
     return readFile('src/pages/dev-lidar/buildings.generated.city.jsonl')
-  }
-  const snapshot = pathname.match(/\/data\/(citypg|transit)\/(.+)$/)
-  if (snapshot) return readFile(`vendor/bcdatamapper/datascrapers/${snapshot[1]}/output/${snapshot[2]}`)
-  const corridor = pathname.match(/\/data\/corridor\/(.+)$/)
-  if (corridor) return readFile(corridorFile(corridor[1]))
-  return readFile(`public${pathname}`)
+  return readFile(snapshotPath(url) ?? `public${pathname}`)
 }
 
 export async function fetchStudioAsset(url: string) {

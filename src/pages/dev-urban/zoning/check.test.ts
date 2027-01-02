@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, expect, it } from 'vitest'
-import { siteRectangle } from '@pgmaps/geo-toolkit/planning'
+import { offsetPoint, siteRectangle } from '@pgmaps/geo-toolkit/planning'
 import { decodeFindingsReport } from '@ahzs645/legalkit/rules'
 import { toGeo, type CitySheet } from '@/lib/pgCity'
 import type { Catalogue } from '@/maps/bcassessment/bylaws/municipal/model'
 import { createStudy } from '../study'
 import type { SiteBuilding } from '../types'
 import { checkZoning } from './check'
-import { zonePortions } from './measure'
+import { builtZone, zonePortions } from './measure'
 
 const origin: [number, number] = [-122.746, 53.916]
 const centre: [number, number] = [-122.746, 53.916]
@@ -121,4 +121,17 @@ it('splits the study area by zone and measures each part on its own', () => {
     const part = check([block('a', 20, 15)], { code: portion.code, portion, zones: 2 })
     expect(part.numbers.coverage).toBeCloseTo(25, 0)
   }
+})
+
+it('starts on the zone that holds the buildings, not the larger one beside it', () => {
+  const part = (code: string, x: number, width: number) => ({
+    code,
+    areaM2: width * 40,
+    parts: [siteRectangle(offsetPoint(centre, x, 0), width, 40)],
+  })
+  const portions = [part('P1', -8, 24), part('C1', 12, 16)]
+  const east = { ...block('a', 8, 9), geometry: siteRectangle(offsetPoint(centre, 12, 0), 8, 10) }
+  expect(builtZone(portions, study(east).proposed)).toBe('C1')
+  expect(builtZone(portions, [])).toBe('P1')
+  expect(builtZone([], study(east).proposed)).toBeNull()
 })

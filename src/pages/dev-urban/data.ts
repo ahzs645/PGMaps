@@ -1,6 +1,7 @@
 import proj4 from 'proj4'
 import { fetchJson } from '@/lib/fetchJson'
-import { citySheet, outlinesIn } from '@/lib/pgCity'
+import { outlinesIn } from '@/lib/pgCity'
+import { citySheet } from '@/lib/pgCitySheet'
 import { projectionDefinition } from '@/lib/geo/projectedCrs'
 import cityJsonUrl from '../dev-lidar/buildings.generated.city.jsonl?url'
 import { CITY_OUTLINE, type BBox, type ContextData, type SiteBuilding } from './types'

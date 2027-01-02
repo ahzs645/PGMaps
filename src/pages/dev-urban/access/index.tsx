@@ -199,10 +199,6 @@ function Results({ result, onFit }: { result: AccessResult; onFit: () => void })
         site. Assumes straight gaps are walkable at {m.walking_kmh} km/h. Excludes grades, traffic, turn restrictions
         and delays. Destination records come from HealthyPlan PG, BC education data and the City of Prince George.
       </p>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        <ExternalLink href="/dev/access">City access by block</ExternalLink>
-        <ExternalLink href="/dev/sidewalks">Sidewalk gaps</ExternalLink>
-      </div>
     </>
   )
 }
@@ -330,6 +326,10 @@ export function useAccess({ study, active, onDraw, context, unavailable }: Acces
             George.
           </p>
         )}
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <ExternalLink href="/dev/access">City access by block</ExternalLink>
+          <ExternalLink href="/dev/sidewalks">Sidewalk gaps</ExternalLink>
+        </div>
       </CollapsibleSection>
     ),
     layers: result && <AccessLayers result={result} fit={fit} />,

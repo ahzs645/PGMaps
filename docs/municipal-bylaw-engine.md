@@ -2,6 +2,8 @@
 
 Select a property in [BC Assessment](/bc-assessment). Open **Bylaws and overlays** and expand **Project and bylaw review**. This is an advisory screen for a defined proposal. The City decides permits, variances, legal interpretations and applications. A green light cannot be inferred from any combination of findings.
 
+[Urban studio's zoning check](urban-studio.md#zoning-check) measures a drawn proposal against the same catalogue (`municipal/catalogue.ts`) and writes the same kind of findings report.
+
 1. The form opens on the latest observed snapshot. The register and tracked documents matched on **December 11, 12 and 13, 2026**. If today differs, the screen labels the snapshot and offers **Check today**. Unsupported dates provide amendment leads and a read-only findings report. They cannot export a replayable review. The City labels its [7850 consolidation](https://www.princegeorge.ca/sites/default/files/2026-12/BL7850_CONSOLIDATED_2026-11-30.pdf) November 30. A download date does not prove that every later amendment is included.
 2. Select activities and a defined use. Screen one building or proposed lot at a time. Save each scenario before switching structures. A principal building and a detached secondary dwelling can have different setback and floor-area rules.
 3. Enter verified facts and measurements. Leave missing facts blank. A GIS area, mapped utility line, historical heritage match or prior permit by itself cannot confirm a legal site dimension, connection, designation or exemption.

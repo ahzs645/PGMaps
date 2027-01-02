@@ -1,0 +1,52 @@
+name: Verify Urban studio
+
+on:
+  # Heavy feature suite: runs only when started by hand (Actions -> Run workflow,
+  # choosing the branch).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: urban-studio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 packages/geo-toolkit vendor/brandkit vendor/json-url vendor/document-kit vendor/graph-kit vendor/legalkit vendor/bcdatamapper vendor/spinnerwheel vendor/hart-ski-hill vendor/signforge && git -C packages/geo-toolkit submodule update --init --depth 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run toolkit:build
+      - run: npm --prefix vendor/json-url run build
+      - run: node scripts/ensure-document-kit.mjs
+      - run: npm run legalkit:prepare
+      - name: Check application types
+        run: npx tsc -b
+      - name: Check studio source
+        run: npx eslint src/pages/DevUrban.tsx src/pages/dev-urban src/lib/pgCity.ts src/lib/pgCitySheet.ts src/lib/walking.ts src/lib/undoKeys.ts tests/e2e/urban-studio.spec.ts
+      # The unit and browser tests read the pinned scraper snapshots in vendor/bcdatamapper
+      # (src/pages/dev-urban/testAsset.ts), so neither needs the data sync.
+      - name: Check studio calculations
+        run: npx vitest run src/pages/dev-urban src/lib/pgCity.test.ts src/lib/gis src/lib/model3d
+      - name: Build browser and worker bundles
+        run: npx vite build
+      - run: npx playwright install --with-deps chromium
+      - name: Check studio interactions
+        run: |
+          npx vite preview --host 127.0.0.1 --port 42173 --strictPort > urban-vite.log 2>&1 &
+          PGMAPS_E2E_BASE_URL=http://127.0.0.1:42173 npx playwright test tests/e2e/urban-studio.spec.ts --workers=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: urban-studio-browser-results
+          path: |
+            test-results
+            playwright-report
+            urban-vite.log

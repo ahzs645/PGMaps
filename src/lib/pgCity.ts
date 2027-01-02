@@ -1,11 +1,4 @@
-import { withBase } from './dataUrl'
-import { fetchJson } from './fetchJson'
-
-/**
- * The City's building and zoning sheet for the 8 km square round downtown. Live city, Site diagram
- * and Urban studio read this one file, so a building has one outline and one height in all three.
- */
-export const CITY_SHEET = withBase('/data/corridor/city-8km/downtown.json')
+/** The City sheet's shape and its local metres. `pgCitySheet.ts` downloads it. Pure; no DOM or network. */
 
 /** Metres east and south of the sheet's origin. */
 type XY = [east: number, south: number]
@@ -34,17 +27,6 @@ export interface CitySheet {
     ground: number | null
   }[]
   zones: { code: string; rings: XY[][] }[]
-}
-
-let sheet: Promise<CitySheet> | undefined
-
-/** One download for a visit. A failed one is forgotten, so the next call tries again. */
-export function citySheet() {
-  sheet ??= fetchJson<CitySheet>(CITY_SHEET).catch((reason) => {
-    sheet = undefined
-    throw reason
-  })
-  return sheet
 }
 
 /** Outlines of the sheet whose box meets `bounds` (west, south, east, north), in longitude and latitude. */

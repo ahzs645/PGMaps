@@ -1,6 +1,6 @@
 # Urban studio
 
-Open **Dev library → Urban studio** at `/dev/urban`. The four tabs work on one site. On a phone, pull up the bottom sheet for tools and lower it to see the map. The grid button in the header opens **Urban tools**, where **Find a tool** searches the four studio views and 20 existing PGMaps workspaces. The other workspaces open in separate tabs so the studio keeps your edits.
+Open **Dev library → Urban studio** at `/dev/urban`. The four tabs work on one site. On a phone, pull up the bottom sheet for tools and lower it to see the map. The grid button in the header opens **Urban tools**, where **Find a tool** searches the four studio views and the PGMaps pages for city work. Its list comes from the Dev library's own entries (`src/pages/dev-library/entries.ts`), and a search also finds the library's other pages. The other workspaces open in separate tabs so the studio keeps your edits.
 
 | View | Direct route | Try this |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Open **Dev library → Urban studio** at `/dev/urban`. The four tabs work on one
 | Street design | `/dev/urban?view=street` | Fit a cross-section to a right-of-way and put it on the site. |
 | Landform | `/dev/urban?view=landform` | Inspect slopes, orbit the relief, trace a catchment and draw an elevation profile. |
 
-The address selects a view or opens a tool. Save the project before reloading or leaving the studio. The [reference inventory](urban-studio-reference.md) distinguishes the four recorded applications, the 34 analysis families described in Urban Scan and the capabilities available in PGMaps.
+The address selects a view or opens a tool. Unsaved work is kept in this browser as you edit, and the next visit offers to restore it. The [reference inventory](urban-studio-reference.md) distinguishes the four recorded applications, the 34 analysis families described in Urban Scan and the capabilities available in PGMaps.
 
 ### Go straight to a tool
 
@@ -23,7 +23,7 @@ Copy a link such as `/dev/urban?tool=drainage` or `/dev/urban?view=scan&tool=sun
 | All map views | `study`, `layers` |
 | Site plan | `corridor` |
 | Site plan and Urban scan | `sun` |
-| Urban scan | `areas`, `growth`, `travel`, `services`, `sightlines`, `constraints` |
+| Urban scan | `areas`, `growth`, `travel`, `services`, `sightlines`, `constraints`, `zoning` |
 | Street design | `utilities`, `width` |
 | Landform | `lighting`, `drainage` |
 
@@ -31,7 +31,7 @@ Copy a link such as `/dev/urban?tool=drainage` or `/dev/urban?view=scan&tool=sun
 
 1. Open **Site plan**. The university sample starts with 64 intersecting roof candidates. Choose **3D** to see their estimated heights and **2D** to return to a north-up plan.
 2. In **Proposed**, choose **Place block** and click inside the dashed boundary. The default block measures 24 × 16 m and has four floors. Set the height or change the floors in the selected record. Press Enter or leave the field to commit.
-3. Switch between **Existing** and **Proposed**. Try colouring by **Change**. The original inventory stays available while you edit the proposal. **Undo** and **Redo** track site edits, including a change of sample.
+3. Switch between **Existing** and **Proposed**. Try colouring by **Change**. The original inventory stays available while you edit the proposal. **Undo** and **Redo** track site edits, including a change of sample. Ctrl+Z and Ctrl+Shift+Z (⌘ on a Mac) do the same.
 4. Open **Urban scan**. A complete block inside the site adds 384 m² of footprint and 1,536 m² of floor space. Net ground coverage changes by less if the block overlaps another footprint. Choose **Compare plans** to slide between footprints or save a pair of plans at the same scale. Download **Site CSV** to inspect assumptions and unrounded results.
 5. Open **Project files**. Save in this browser or export project JSON to reopen the plan and street elsewhere. A project save under an existing name replaces that copy.
 
@@ -39,11 +39,12 @@ Copy a link such as `/dev/urban?tool=drainage` or `/dev/urban?view=scan&tool=sun
 
 **Study area** supports a drawn rectangle, circle or polygon, numeric dimensions and bearing, a local Prince George place search, a map centre or typed coordinates, and a single imported polygon. Choose two points for a rectangle or circle. A polygon needs at least three corners. When drawing, click or tap, or pan using the keyboard and press Enter to add the map centre. Use Backspace to undo a point and Escape to cancel. A rejected draft stays available for correction.
 
-Changing the boundary remeasures the original and proposed inventories. Features outside it remain in the project. **UNBC roofs**, **Civic sites** and **Blank site** replace both inventories and clear the street location. Blank keeps your boundary.
+Changing the boundary remeasures the original and proposed inventories. Features outside it remain in the project. **UNBC roofs**, **Downtown**, **Civic sites** and **Blank site** replace both inventories and clear the street location. Blank keeps your boundary. **Open in Site diagram** opens the same area in the [Site diagram](corridor-site-diagram.md) on the City's buildings. Your own buildings and streets stay in the studio.
 
 | Inventory | Source and coverage | Interpretation |
 | --- | --- | --- |
 | UNBC roofs | 178 input patches from the [LiDAR explorer](lidar-viewer.md) CityJSON snapshot. The initial site contains 64. | These unverified roof candidates can be parts of one building. Only source patches count. The fitted child models describe the same roofs. |
+| Downtown | City of Prince George building outlines with measured heights, from the city sheet Site diagram and the 3D city use (`src/lib/pgCitySheet.ts`). 73 stand round the initial boundary, 72 with heights. | Outlines carry no use, floors or dates, so floors are estimated from height. |
 | Civic sites | 62 City of Prince George facilities, with 11 intersecting the initial downtown boundary. | The year describes asset installation. Heights and floors start unknown. Other buildings are absent. |
 | Imported | Local GeoJSON, KML or zipped shapefile. Use **Project files → Import building footprints**. | One record per polygon or multipolygon, including holes. The file establishes a new site and both inventories. Other geometries and non-building studio layers are skipped. |
 
@@ -117,6 +118,12 @@ Open **Site constraints**, choose **Flood hazard** or **Wildfire**, then turn on
 
 The City’s 2025 Official Community Plan supplies the [flood hazard](https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/51) and [wildfire development](https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/48) areas. The local BC municipal boundary is simplified at 3 m. About 51.38% of the civic study area intersects the flood layer, including parts of 10 of 11 civic records. Outside the municipality, coverage is unknown. Zero overlap applies only to the assessed area and selected snapshot. These screens cannot establish current risk, safety or permit requirements. Check with the City.
 
+### Zoning check
+
+Open **Zoning check** (`?tool=zoning`) to compare the displayed inventory with the limits of the City's Zoning Bylaw 7850: height, storeys, coverage, floor area ratio, floor area and, once you enter a number of **Homes**, density. The City sheet says which zones the study area lies in. The check starts on the zone holding the most building footprint and measures only the part of the site in that zone. Choose another zone to test a what-if. Each row links to its clause.
+
+The rules are the reviewed catalogue that [BC Assessment's bylaw review](municipal-bylaw-engine.md) uses, and **Findings report** saves the result for the contract review page. A building without a height leaves the height limit unmeasured. The study area stands in for the lot, streets included, so draw it round one property before relying on coverage or density. The sheet covers 8 km around downtown. The campus lies outside it, where a zone has to be chosen by hand. This is not an approval.
+
 ### Sun and shade
 
 In Site plan or Urban scan, choose **Show building shadows**. Set a date and time in Vancouver or UTC, or supply manual sun angles. The calculation uses the site’s bounding-box centre and a minimum solar elevation of 5°. It projects the walls of intersecting buildings onto a horizontal plane, removes occupied ground, clips to the site and counts overlapping shade once.
@@ -140,7 +147,7 @@ For a measured drawing, open the export menu in **Plan** or **Section** and choo
 
 ## Landform
 
-The campus starts with interpolated medians from 50 m LiDAR plots in CGVD2013. Elsewhere the automatic example is a labelled synthetic hillside. Choose another source to study real terrain. Other choices include street elevations, AWS Terrarium regional terrain, the UNBC 1 m LiDAR product and a local elevation GeoTIFF with a supplied vertical reference. The regional loader requests at most 36 tiles. Gaps remain blank.
+A site inside the UNBC 1 m LiDAR tile, such as the campus, starts on it. If the tile cannot be read the studio says so and uses interpolated medians from 50 m LiDAR plots in CGVD2013, which are also the start for a site that only partly overlaps the campus. Elsewhere the automatic example is a labelled synthetic hillside, and **Drainage** warns that its flow paths are not real. Choose another source to study real terrain. Other choices include street elevations, AWS Terrarium regional terrain, the UNBC 1 m LiDAR product and a local elevation GeoTIFF with a supplied vertical reference. The regional loader requests at most 36 tiles. Gaps remain blank.
 
 Choose Elevation, Slope, Aspect, Hillshade, Position or Storage. Inspect a location with the pointer or a tap. Adjust light direction, elevation, contour interval and opacity. The water level only counts covered cells at or below that elevation. It does not simulate flow, connectivity or a flood. Drag the 3D relief to orbit or use its controls. Vertical exaggeration affects the preview only. **Draw profile** samples a line across the site. Missing stations break the line, ascent and descent.
 
@@ -170,7 +177,7 @@ Priority-Flood fills depressions before the D8 model chooses the steepest of eig
 | Analysis exports | Comparison CSV and GeoJSON, recorded-year CSV, ground sun points and time CSV. Site CSV and GeoJSON for shade, sightlines, site constraints, nearby records and travel access describe their inputs and limitations. |
 | Terrain exports | Grid and profile CSV, contours and drainage as GeoJSON and a local OBJ surface at true vertical scale. |
 
-Save locally by name or keep a portable project JSON. Map pose, basemaps, analysis switches, open panels, history and imported elevation files are session settings. Keep source elevation files separately. Browser storage is limited and specific to this browser and origin. If an individual save is unreadable, you can open the remaining valid copies and export them to JSON. Storage stays read-only to protect the originals. The studio has no account or shared server project.
+Save locally by name or keep a portable project JSON. Map pose, basemaps, analysis switches, open panels, history and imported elevation files are session settings. Keep source elevation files separately. Browser storage is limited and specific to this browser and origin. Saves and recovery copies are kept in IndexedDB (`pgmaps-urban-studio-v1`), so a large inventory fits. Each tab keeps its own recovery copy, removed once its work is saved, discarded or undone. If an individual save is unreadable, the others still open. The studio has no account or shared server project.
 
 ## Verification
 
@@ -183,4 +190,4 @@ npx vitest run src/pages/dev-urban
 npx playwright test tests/e2e/urban-studio.spec.ts --workers=1
 ```
 
-The browser tests block external services, exercise the Dev library and direct routes, inspect rendered map features, verify edits and downloads and test the phone sheet. See [GeoToolkit’s API](../packages/geo-toolkit/API.md#site-planning) for the reusable calculations.
+The **Verify Urban studio** workflow (`urban-studio.yml`) runs the same checks on a branch when started by hand. Unit and browser tests read the pinned City snapshots in `vendor/bcdatamapper`, so they need no data sync. The browser tests block external services, exercise the Dev library and direct routes, inspect rendered map features, verify edits and downloads and test the phone sheet. See [GeoToolkit’s API](../packages/geo-toolkit/API.md#site-planning) for the reusable calculations.

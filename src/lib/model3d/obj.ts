@@ -13,7 +13,7 @@
  *
  * No DOM or network access.
  */
-import { toObjMaterials, toWavefrontObj, type ObjMaterial, type ObjObject } from '@pgmaps/geo-toolkit/export'
+import { toObjMaterials, toWavefrontObj, type ObjMaterial, type ObjObject } from '@pgmaps/geo-toolkit/export/obj'
 import {
   checkPart,
   drawableParts,

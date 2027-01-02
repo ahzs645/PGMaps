@@ -35,7 +35,7 @@ it('downloads the sheet once and tries again after a failure', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(new Response('no', { status: 503 }))
   fetch.mockImplementation(async () => Response.json({ asOf: '2026-12-31', origin, buildings: [], zones: [] }))
   vi.stubGlobal('fetch', fetch)
-  const { citySheet } = await import('./pgCity')
+  const { citySheet } = await import('./pgCitySheet')
   await expect(citySheet()).rejects.toThrow()
   const [a, b] = await Promise.all([citySheet(), citySheet()])
   expect(a).toBe(b)
