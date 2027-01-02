@@ -5,10 +5,10 @@ import { sampleElevationProfile } from '@pgmaps/geo-toolkit/grids'
 import { loadTestModel } from '../../dev-flatten/testModel'
 import { roadProjection } from '../../dev-forestry-roads/terrain'
 import { contourGeoJson, preview, profileCsv, reliefFaces, terrainCsv, terrainImageNote, terrainObj } from './render'
-import { exampleSurface, fileSurface, maskSite, regionalRequest } from './sources'
+import { LIDAR_BOUNDS, defaultSource, exampleSurface, fileSurface, maskSite, regionalRequest } from './sources'
 import { interpolatePlots, streetSurface } from './interpolation'
-import { drainageGeoJson, flowNetwork, routePreview, traceCatchment } from './drainage'
-import { ROOF_BOUNDS } from '../data'
+import { coarseFlowNote, drainageGeoJson, flowNetwork, routePreview, traceCatchment } from './drainage'
+import { CIVIC_BOUNDS, ROOF_BOUNDS } from '../data'
 import type { BBox } from '../types'
 
 const bounds: BBox = [0, 0, 0.01, 0.01]
@@ -154,6 +154,20 @@ describe('Site terrain', () => {
     expect(bounded).not.toMatch(/\n|contours/)
   })
 
+  it('starts on the 1 m tile only where it covers the whole site', () => {
+    expect(defaultSource(ROOF_BOUNDS)).toBe('lidar')
+    const [w, s, e, n] = LIDAR_BOUNDS
+    expect(defaultSource([w, s, e, n])).toBe('lidar')
+    expect(defaultSource([w, s, e, n + 0.0001])).toBe('plots')
+    expect(defaultSource([e - 0.001, s, e + 0.001, n])).toBe('demo')
+    expect(defaultSource(CIVIC_BOUNDS)).toBe('demo')
+  })
+  it('warns where flow is traced on finer cells than the ground was measured on', () => {
+    expect(coarseFlowNote({ kind: 'plots', spacing: 50 }, 3.9)).toContain('every 50 m')
+    expect(coarseFlowNote({ kind: 'demo', spacing: null }, 3.9)).toContain('synthetic')
+    expect(coarseFlowNote({ kind: 'lidar', spacing: 1 }, 3.9)).toBe('')
+    expect(coarseFlowNote({ kind: 'geotiff', spacing: 5 }, 3.9)).toBe('')
+  })
   it('bounds the regional request and drops zoom for large extents', () => {
     const local = regionalRequest([-122.75, 53.91, -122.74, 53.92])
     const large = regionalRequest([-122.9, 53.8, -122.6, 53.97])

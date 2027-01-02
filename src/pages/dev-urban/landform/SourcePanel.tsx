@@ -4,8 +4,15 @@ import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-f
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import type { BBox } from '../types'
-import { ROOF_BOUNDS } from '../data'
-import { exampleSurface, loadSurface, SOURCE_LABELS, type SourceKind, type Surface } from './sources'
+import {
+  defaultSource,
+  exampleSurface,
+  loadSurface,
+  onPlots,
+  SOURCE_LABELS,
+  type SourceKind,
+  type Surface,
+} from './sources'
 
 type FileRequest = { file: File; datum: string }
 type SourceResult = { request: object; surface?: Surface; progress?: string; error?: string }
@@ -13,8 +20,12 @@ type SourceResult = { request: object; surface?: Surface; progress?: string; err
 /** Async results belong to the exact source and extent that requested them. */
 export function useSurface(active: boolean, [w, s, e, n]: BBox) {
   const [selectedKind, setKind] = useState<SourceKind>()
-  const onCampus = w < ROOF_BOUNDS[2] && s < ROOF_BOUNDS[3] && e > ROOF_BOUNDS[0] && n > ROOF_BOUNDS[1]
-  const kind = selectedKind ?? (onCampus ? 'plots' : 'demo')
+  // The automatic source only: one a person chose keeps its own error, with no other put in its place.
+  const [lidarFailure, setLidarFailure] = useState('')
+  const preferred = defaultSource([w, s, e, n])
+  const replaced = !selectedKind && preferred === 'lidar' && !!lidarFailure
+  const kind = selectedKind ?? (replaced ? 'plots' : preferred)
+  const canReplace = !selectedKind && kind === 'lidar' && onPlots([w, s, e, n])
   const [upload, setUpload] = useState<FileRequest | null>(null)
   const [retry, setRetry] = useState(0)
   const [state, setState] = useState<SourceResult>()
@@ -39,17 +50,20 @@ export function useSurface(active: boolean, [w, s, e, n]: BBox) {
         if (!signal.aborted) setState({ request, surface })
       },
       (error) => {
-        if (!signal.aborted)
-          setState({ request, error: error instanceof Error ? error.message : 'Unable to read terrain.' })
+        if (signal.aborted) return
+        const message = error instanceof Error ? error.message : 'Unable to read terrain.'
+        if (canReplace) setLidarFailure(message)
+        else setState({ request, error: message })
       },
     )
     return () => controller.abort()
-  }, [request, active, ready, needsFile])
+  }, [request, active, ready, needsFile, canReplace])
 
   const surface = kind === 'demo' ? demo : result?.surface
   const loading = !surface && !needsFile && !result?.error
   const choose = (kind: SourceKind) => {
     setKind(kind)
+    setLidarFailure('')
     setUpload(null)
     setState(undefined)
   }
@@ -73,6 +87,12 @@ export function useSurface(active: boolean, [w, s, e, n]: BBox) {
           ))}
         </SelectField>
         {kind === 'geotiff' && <RasterInput defaultDatum={upload?.datum} onFile={setUpload} />}
+        {replaced && (
+          <InlineAlert tone="warning">
+            The 1 m LiDAR could not be read, so this is the 50 m plot surface. {lidarFailure}{' '}
+            <TextButton onClick={() => setLidarFailure('')}>Retry</TextButton>
+          </InlineAlert>
+        )}
         {surface?.warning && (
           <InlineAlert tone={kind === 'regional' ? 'warning' : 'info'}>{surface.warning}</InlineAlert>
         )}

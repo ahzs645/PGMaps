@@ -3,6 +3,7 @@ import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
 import { demResolutionMeters, demTileRange, MIN_DEM_ZOOM, DEFAULT_DEM_ZOOM } from '@/lib/forestry/terrain/terrain'
 import { pointInPolygon } from '@pgmaps/geo-toolkit/calculations'
 import { DEMO_BOUNDS, demoTerrain, loadRaster, loadLidarTerrain } from '../../dev-forestry-roads/terrain'
+import { ROOF_BOUNDS } from '../data'
 import type { BBox } from '../types'
 
 export const SOURCE_LABELS = {
@@ -13,6 +14,9 @@ export const SOURCE_LABELS = {
   lidar: 'UNBC LiDAR · 1 m',
   geotiff: 'Local GeoTIFF',
 } as const
+/** Inside every corner of the published 1 m tile (`bounds_wgs84` in its `summary.json`), 99.8% supported. */
+export const LIDAR_BOUNDS: BBox = [-122.825, 53.8875, -122.8, 53.9]
+
 export type SourceKind = keyof typeof SOURCE_LABELS
 export type Surface = {
   kind: SourceKind
@@ -23,6 +27,16 @@ export type Surface = {
   spacing: number | null
   warning?: string
 }
+
+/** The finest terrain published for a site: 1 m LiDAR only where it covers the site whole. */
+export function defaultSource([w, s, e, n]: BBox): SourceKind {
+  const [left, bottom, right, top] = LIDAR_BOUNDS
+  if (w >= left && s >= bottom && e <= right && n <= top) return 'lidar'
+  return onPlots([w, s, e, n]) ? 'plots' : 'demo'
+}
+/** Some of the 50 m LiDAR plots fall in the site. */
+export const onPlots = ([w, s, e, n]: BBox) =>
+  w < ROOF_BOUNDS[2] && s < ROOF_BOUNDS[3] && e > ROOF_BOUNDS[0] && n > ROOF_BOUNDS[1]
 
 export function maskSite(source: ElevationSource, site: GeoJSON.Polygon): ElevationSource {
   return {

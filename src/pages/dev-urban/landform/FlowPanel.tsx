@@ -15,6 +15,7 @@ import type { LngLat, StartDraw } from '../types'
 import type { Surface } from './sources'
 import {
   drainageGeoJson,
+  coarseFlowNote,
   flowArea,
   flowNetwork,
   routePreview,
@@ -144,6 +145,8 @@ export function useDrainage({ display, surface, sourceId, siteKey, site, onDraw 
   const network = result?.network ?? null
   const selected = result?.selected ?? null
 
+  const coarse = surface && display ? coarseFlowNote(surface, display.resolutionM) : ''
+
   const trace = () =>
     onDraw({
       tool: 'place',
@@ -169,6 +172,7 @@ export function useDrainage({ display, surface, sourceId, siteKey, site, onDraw 
             After filling depressions, flow follows the steepest of eight slopes. Cells with no lower neighbour become
             outlets. Flat ground gives uncertain paths. Site edges and gaps can truncate upstream areas.
           </p>
+          {coarse && <InlineAlert tone="warning">{coarse}</InlineAlert>}
           <SelectField
             label="Minimum contributing area"
             aria-label="Minimum contributing area"
