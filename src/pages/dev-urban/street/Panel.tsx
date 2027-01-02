@@ -31,7 +31,8 @@ import {
   type ZoneKind,
 } from './profile'
 
-function ZoneOptions({ withBlocks = false }: { withBlocks?: boolean }) {
+/** Called, never rendered as a component: a styled select reads only the `<option>` elements it is given. */
+function zoneOptions(withBlocks = false) {
   return (Object.keys(zones) as ZoneKind[]).map((kind) => (
     <option key={kind} value={kind} disabled={withBlocks && !acceptsBlocks(kind)}>
       {zones[kind].label}
@@ -142,7 +143,7 @@ function ZoneEditor({ profile, selected, select, edit }: StreetEditor) {
                   })
                 }}
               >
-                <ZoneOptions withBlocks={!!band.blocks.length} />
+                {zoneOptions(!!band.blocks.length)}
               </SelectField>
               {!!band.blocks.length && (
                 <p className="text-xs text-muted-foreground">Remove the blocks to enable continuous zone types.</p>
@@ -202,7 +203,7 @@ function ZoneEditor({ profile, selected, select, edit }: StreetEditor) {
               fieldClassName="flex-1"
               onChange={(e) => setNewKind(e.target.value as ZoneKind)}
             >
-              <ZoneOptions />
+              {zoneOptions()}
             </SelectField>
             <Button size="sm" variant="outline" disabled={atLimit} onClick={() => insert(makeZone(newKind))}>
               <Plus />

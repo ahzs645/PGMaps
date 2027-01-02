@@ -95,6 +95,12 @@ describe('AQMap station archive', () => {
     await act(async () => change(0, 'PA'))
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([MANIFEST, DIRECTORY])
     expect(content()).toContain('18 Oct 2025')
+    const sites = () =>
+      tree.root
+        .findAllByType('select')[1]
+        .findAllByType('option')
+        .map((option) => option.children.join(''))
+    expect(sites()).toEqual(['Choose a site · 2', 'Archived sensor · 123', 'Test sensor · 124'])
     expect(map.addSource.mock.calls[0][1].data.features).toHaveLength(2)
     expect(map.addLayer.mock.calls[0][1]).toEqual(BC_STATIONS)
     const click = map.on.mock.calls.find(([event]) => event === 'click')![1]

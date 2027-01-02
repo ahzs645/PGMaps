@@ -162,6 +162,26 @@ const rules = {
     }),
   ),
 
+  'select-option-elements': rule(
+    'A styled select reads the `<option>` and `<optgroup>` elements it is given and never renders a component, so `<MyOptions />` inside one leaves the list empty. Call a function that returns the options, or pass `options`. See docs/shared-ui.md, Dropdowns.',
+    (context) => ({
+      JSXOpeningElement(node) {
+        const name = node.name.type === 'JSXIdentifier' ? node.name.name : null
+        if (!name || !/^[A-Z]/.test(name) || name === 'Fragment') return
+        // Climb out of conditions and lists to the element that would read this one as a child.
+        for (let at = node.parent.parent; at; at = at.parent) {
+          if (at.type === 'JSXAttribute' || /Function(Declaration|Expression)$/.test(at.type)) {
+            if (at.type === 'JSXAttribute' || at.parent?.type !== 'CallExpression') return
+          }
+          if (at.type !== 'JSXElement') continue
+          const parent = propertyName(at.openingElement.name)
+          if (parent === 'SelectField' || parent === 'StyledSelect') context.report({ node, messageId: 'use' })
+          if (parent !== 'Fragment' && parent !== 'optgroup') return
+        }
+      },
+    }),
+  ),
+
   'maplibre-namespace-import': rule(
     "MapLibre 6 has no default export: `import * as maplibregl from 'maplibre-gl'` (a test mock exports names, not `default`). See AGENTS.md, MapLibre 6.",
     (context) => ({
@@ -376,6 +396,7 @@ export const SCOPES = {
     files: ['src/**/*.tsx'],
     ignores: ['src/components/ui/styled-select.tsx', ...TESTS],
   },
+  'select-option-elements': { files: ['src/**/*.tsx'], ignores: [] },
   'maplibre-namespace-import': { files: [SRC], ignores: [] },
   'no-mapbox-overlay': { files: [SRC], ignores: [] },
   'no-empty-glyphs': { files: [SRC], ignores: [] },

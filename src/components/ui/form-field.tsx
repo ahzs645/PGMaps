@@ -261,7 +261,8 @@ export type SelectFieldProps = Omit<StyledSelectProps, 'contentClassName'> &
     fieldClassName?: string
     /** Classes for the dropdown's menu (`contentClassName` styles the label, as on `FormField`). */
     menuClassName?: string
-    children: ReactNode
+    /** `<option>` and `<optgroup>` elements, or pass `options`. A component here is never read. */
+    children?: ReactNode
   }
 
 /** A labelled dropdown: `FormField` around the shared `StyledSelect`. */
