@@ -9,6 +9,8 @@ from bench import finish, inputs, plots, save, score_cloud
 
 pretrained = ["IMHF3G", "TYZJ4E", "SCATR", "SCFI", "FF3D"]
 external = pretrained + ["plusFI", "pair", "hybrid"]
+# Added after the evidence package was frozen. Name these on the command line to score them.
+added = ["SAT2"]
 
 
 def labels(k, keys):
@@ -35,7 +37,7 @@ def run(plots, keys):
         )
         score_cloud(k, p, y, lab, trees, rows)
         for key in keys:
-            if key not in pretrained:
+            if key not in pretrained + added:
                 continue
             saved = np.load(k + "-" + key + ".npz")
             times.append(

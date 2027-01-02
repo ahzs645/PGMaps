@@ -2,6 +2,8 @@
 
 ## Decision for a planning pilot
 
+**Update, January 2027:** add SegmentAnyTreeV2 to the ranker. It beat FIV2 and FF3D on these plots and on 18 plots from outside BC. See [SegmentAnyTreeV2 added](#segmentanytreev2-added-january-2027). The rest of this page describes the earlier, frozen comparison.
+
 Use the PGMaps ranker with SCATR-ITS FOR-InstanceV2 (FIV2) proposals as the first research option. Keep ForestFormer3D (FF3D) as a second view when a forester needs to review adjacent trees. Show the competing IDs side by side. The winning combination on average can still miss the smaller tree that prompted the review.
 
 These are exploratory CPU experiments on four northern BC sites. They cannot establish timber volume accuracy, FAIB compliance or performance on regional airborne LiDAR. The two stronger external model families include non-commercial code. Resolve licensing before operational use.
@@ -25,6 +27,32 @@ The two-model addition gives 11 more matches and 65 fewer unmatched candidates t
 **A caution about the pooled score.** After excluding EN22063_10, the plot used while developing the earlier fine search, the original ranker matched 250 of 449 trees and the two-model addition matched 252. Unmatched candidates fell from 173 to 112. The main benefit on those plots was fewer extra IDs. Across four sites, the two-model addition improved F1 at three. At EN22065 it dropped from 58.4% to 49.8%. Count error and the number of missed trees still matter. There are too few sites to establish a general ranking.
 
 Timings sum the per-plot elapsed seconds recorded during local CPU execution. They include loading prepared coordinates, alignment checks, network passes, postprocessing and point transfer. They exclude initial imports, model construction, raw LAZ preparation, baseline proposal generation, ranking, evaluation and file export. Combined times add component measurements. Transformer runs used up to three CPU math threads and TreeLearn used one plus two threads for verticality. The shared host also ran other tasks. This is a comparison of tested settings, without an end-to-end cost estimate or any paid GPU jobs.
+
+## SegmentAnyTreeV2 added, January 2027
+
+`run_satv2.py` runs [3DTrees' copy of SegmentAnyTreeV2](https://github.com/3dTrees-earth/SegmentAnyTreeV2/tree/48f417500948f51852500465d5ba405fad4635fe) with its released v3 weights. Two ranker variants use it: `VARIANT=plusSAT` (FIV2 and SegmentAnyTreeV2) and `VARIANT=satOnly` (SegmentAnyTreeV2 without FIV2).
+
+These rankers use **four of the eight** PGMaps candidates (`v6Path`, `v10Path`, `s11n6`, `s14n6`). The Whitebox, grid and SAM candidates are in the evidence archives, which were not available for this run. Compare the rows with each other, not with the 64.99% in the table above.
+
+| Proposal sources | BC: predicted | BC: matched / 504 | BC: F1 | North: predicted | North: matched / 507 | North: F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PGMaps + FIV2 | 412 | 285 | 62.23% | 479 | 354 | 71.81% |
+| PGMaps + FIV2 + FF3D | 413 | 286 | 62.38% | 465 | 353 | 72.63% |
+| PGMaps + FIV2 + SegmentAnyTreeV2 (`plusSAT`) | 434 | 338 | 72.07% | 475 | 386 | 78.62% |
+| PGMaps + SegmentAnyTreeV2 (`satOnly`) | 453 | 338 | 70.64% | 479 | 388 | 78.70% |
+| PGMaps + FIV2 + FF3D + SegmentAnyTreeV2 | 440 | 340 | 72.03% | 477 | 387 | 78.66% |
+| SegmentAnyTreeV2 alone | 441 | 337 | 71.32% | 476 | 385 | 78.33% |
+| FIV2 alone | 274 | 219 | 56.30% | 281 | 208 | 52.79% |
+| FF3D alone | 277 | 206 | 52.75% | 266 | 208 | 53.82% |
+
+- **BC** is the 13 plots above, with the ranker fitted on the other sites. **North** is 18 plots in Yukon, the Northwest Territories and Alaska (`borfit-north.csv`), with the ranker fitted on the BC plots only. One plot per site was drawn at random before any model ran, from sites with a listed tree height of at least 6 m. Two of the 20 drawn plots were left out: one has no ground returns and one has no tree that meets the scoring minimum.
+- Against PGMaps + FIV2 + FF3D, `plusSAT` gained 9.7 points in BC (95% range over plots 4.9 to 15.8) and 6.0 in the north (3.6 to 9.2).
+- Nearly all of the gain is SegmentAnyTreeV2 itself. The ranker adds 0.8 points to it in BC and 0.3 in the north. Both are within plot-to-plot noise, and so is the difference between `plusSAT` and `satOnly`. FF3D adds nothing once SegmentAnyTreeV2 is in.
+- SegmentAnyTreeV2 is MIT, so `satOnly` needs no non-commercial model code. FIV2 and FF3D do.
+- BorFIT is not in the [paper's list of training sources](https://arxiv.org/html/2606.08206v1). That list includes six unpublished boreal scenes.
+- Windows are 8 m apart. Upstream uses 3 m, which needs four times as many windows and was only tried on the smallest plot. The 13 BC plots took about an hour of CPU in total, run several at a time. The seed is fixed per plot and separate runs of one plot matched exactly. Running another plot first changed 5 of 9,757 points on EN22065_1. A different seed changed about 40% of the labels on the smallest plot, EN22071_1.
+- The table comes from the test scripts that preceded `run_satv2.py`, with the same weights and spacing but other seeds. `hybrid.py` itself, given those masks and empty inputs for the four missing candidates, scored 71.95% (`plusSAT`) and 70.80% (`satOnly`) in BC. A full run with all eight candidates has not been done.
+- These are dense drone scans. They say nothing about regional airborne LiDAR.
 
 ## What the forester should check
 

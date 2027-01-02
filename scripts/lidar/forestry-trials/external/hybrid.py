@@ -11,7 +11,14 @@ from sklearn.ensemble import ExtraTreesRegressor
 from score import pretrained
 
 variant = os.getenv("VARIANT", "hybrid")
-extra = {"hybrid": pretrained, "pair": ["SCFI", "FF3D"], "plusFI": ["SCFI"]}[variant]
+extra = {
+    "hybrid": pretrained,
+    "pair": ["SCFI", "FF3D"],
+    "plusFI": ["SCFI"],
+    "plusSAT": ["SCFI", "SAT2"],
+    # Needs no non-commercial model code: SegmentAnyTreeV2 is MIT.
+    "satOnly": ["SAT2"],
+}[variant]
 
 
 def masks(k, lab):

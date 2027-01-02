@@ -63,3 +63,19 @@ python "$ext/verify_external.py"
 ```
 
 For the sensitivity analysis, repeat FIV2 with OMP_NUM_THREADS and MKL_NUM_THREADS set to 1 in a separate copy of the inference directory. Keep the same plot order. Refit plusFI and pair there, holding FF3D fixed, then run score.py SCFI plusFI pair. Record repeated masks apart from the main run. Do not mix files while the ranker is building its features.
+
+## Add SegmentAnyTreeV2
+
+Run this after New inference, in the same directory and with the same variables. It leaves the frozen comparison unchanged. Scoring writes external-*.csv, so score in a copy if you want to keep the earlier tables.
+
+```sh
+python -m pip install torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install timm==1.1.0 addict==2.4.0 einops==0.8.2 numba==0.68.1 SharedArray==3.2.4 yapf==0.43.0 psutil wandb
+python "$ext/fetch.py" SegmentAnyTreeV2 SAT2
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python "$ext/run_satv2.py"
+for v in plusSAT satOnly; do VARIANT=$v python "$ext/hybrid.py"; done
+python "$ext/score.py" SCFI SAT2 plusFI plusSAT satOnly
+```
+
+Set STEP=3 before run_satv2.py for upstream's window spacing. To prepare the northern plots, run borfit_reference.py with --manifest borfit-north.csv.

@@ -14,6 +14,10 @@ PROJECTS = {
         "SmartForest-no/ForestFormer3D",
         "6a75c3735e4a4108d02ee944a8b93177f2360a4f",
     ),
+    "SegmentAnyTreeV2": (
+        "3dTrees-earth/SegmentAnyTreeV2",
+        "48f417500948f51852500465d5ba405fad4635fe",
+    ),
 }
 tree = "https://data.goettingen-research-online.de/api/access/datafile/:persistentId?persistentId=doi:10.25625/VPMPID/"
 drive = "https://drive.usercontent.google.com/download?id={}&export=download&confirm=t"
@@ -45,6 +49,12 @@ WEIGHTS = {
     "forest": (
         "https://zenodo.org/records/16742708/files/clean_forestformer.zip?download=1",
         "916ad481d2136a840f08a0aea983ece78866e8b659eb7e3b1027aefa21396ce0",
+    ),
+    "SAT2": (
+        "https://media.githubusercontent.com/media/3dTrees-earth/SegmentAnyTreeV2/"
+        + PROJECTS["SegmentAnyTreeV2"][1]
+        + "/weights/segmentanytreev2_forinstance_v3.pth",
+        "045e1ee817257f04592ee6857da6d1860ff9bb5e640b8b8f91c3184f2b1e7fb0",
     ),
 }
 
@@ -91,6 +101,8 @@ def fetch(key):
 
 
 if __name__ == "__main__":
-    for key in sys.argv[1:] or [*PROJECTS, *WEIGHTS]:
+    # SegmentAnyTreeV2 was added later. Name SegmentAnyTreeV2 and SAT2 to fetch it.
+    frozen = [k for k in [*PROJECTS, *WEIGHTS] if k not in ("SegmentAnyTreeV2", "SAT2")]
+    for key in sys.argv[1:] or frozen:
         print(key, flush=True)
         fetch(key)
