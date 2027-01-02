@@ -3,6 +3,7 @@ import { distanceKm } from '@pgmaps/geo-toolkit/calculations'
 import type { Model } from '../../dev-flatten/routing'
 import { loadTestModel } from '../../dev-flatten/testModel'
 import type { ContextData, LngLat } from '../types'
+import { WALK_KMH } from '@/lib/walking'
 import { loadNetwork, reachableLinks, travelAccess } from './network'
 
 describe('outbound street selection', () => {
@@ -41,11 +42,11 @@ describe('Prince George travel access', () => {
   it('reuses the local graph and includes the walk from the origin in the travel budget', async () => {
     const { calculate } = await loadNetwork()
     const { metadata, points, connector, streets } = calculate(campus, 'walk', 10)
-    expect(metadata).toMatchObject({ node_count: 80, link_count: 96, nearby_stop_count: null, speed_kmh: 4.8 })
+    expect(metadata).toMatchObject({ node_count: 71, link_count: 83, nearby_stop_count: null, speed_kmh: WALK_KMH })
     const entry = points.features.find(({ properties }) => properties?.kind === 'entry')!
     const [x, y] = entry.geometry.coordinates
     expect(connector.features[0].geometry.coordinates).toEqual([campus, [x, y]])
-    const walk = (distanceKm(campus, [x, y]) * 1000) / 80
+    const walk = (distanceKm(campus, [x, y]) * 1000) / 75
     expect(entry.properties?.arrival_min).toBeCloseTo(walk)
     expect(streets.features.every(({ properties }) => properties!.finish_min <= 10)).toBe(true)
     expect(new Set(streets.features.map(({ properties }) => properties?.edge)).size).toBe(metadata.link_count)
@@ -60,12 +61,12 @@ describe('Prince George travel access', () => {
       use_class_multiplier: false,
       stress: false,
     })
-    expect(reached.properties?.arrival_min).toBeCloseTo(walk + route!.cost / 80)
+    expect(reached.properties?.arrival_min).toBeCloseTo(walk + route!.cost / 75)
   })
 
   it('honours bike permissions, direction and the selected time even when the site is small', () => {
     const { metadata, streets, points } = travelAccess(model, campus, 'bike', 10)
-    expect(metadata).toMatchObject({ node_count: 418, link_count: 505, speed_kmh: 15 })
+    expect(metadata).toMatchObject({ node_count: 416, link_count: 503, speed_kmh: 15 })
     const coordinates = new Map(
       points.features.map(({ properties, geometry }) => [properties?.node, geometry.coordinates]),
     )

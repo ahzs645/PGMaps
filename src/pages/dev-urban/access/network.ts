@@ -1,4 +1,5 @@
 import { distanceKm } from '@pgmaps/geo-toolkit/calculations'
+import { WALK_KMH } from '@/lib/walking'
 import type { Graph, TravelMode } from '../../dev-flatten/engine.js'
 import { arcCoordinates, isCityCoordinate, loadModel, snapPoint, type Model } from '../../dev-flatten/routing'
 import {
@@ -11,7 +12,7 @@ import {
 } from '../services/model'
 import type { ContextData, LngLat } from '../types'
 
-const SPEED_KMH = { walk: 4.8, bike: 15 }
+const SPEED_KMH = { walk: WALK_KMH, bike: 15 }
 const WALK_M_PER_MIN = (SPEED_KMH.walk * 1000) / 60
 const ORIGIN_LIMIT_M = 150
 const STOP_LIMIT_M = 50
