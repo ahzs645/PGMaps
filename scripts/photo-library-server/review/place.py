@@ -10,6 +10,7 @@ matcher does not find.
 
   look id x,h,z:x,h,z [--lens 50]   the photo over the model as it would look from a first guess, each with a grid. --solved: from the last answer.
                                     --part u,v,u,v shows that part only, larger: of both with --solved
+                                    --keep takes the guess as the answer, for a photo in which nothing can be paired: a guess, and told as one
   fit id u,v:u,v …                  each pair is a point in the photo and the same point in the model's picture of the last `look`. --more: besides
                                     the pairs it was solved from, so look again from the answer and add the next ones
   near id id,id,…                   from photos beside it whose places are right (solved here, or as `model.mjs` read them; fetch them with --full too)
@@ -318,6 +319,7 @@ def main(words):
     order.add_argument('rest', nargs='*')
     order.add_argument('--lens', type=float, default=50, help='degrees across')
     order.add_argument('--solved', action='store_true')
+    order.add_argument('--keep', action='store_true', help='`look`: take the guess as the answer, where nothing can be paired')
     order.add_argument('--more', action='store_true', help='`fit`: keep the pairs of the last answer as well')
     order.add_argument('--part', type=pair, default=(0, 0, 1, 1))
     order.add_argument('--floor', default='outdoors')
@@ -353,6 +355,8 @@ def main(words):
         c = camera(pose, aspect, turn)
         which, depth, faces = draw(c, model, WIDE, round(WIDE / aspect))
         np.savez_compressed(kept, M=c.M, K=c.K, depth=depth.astype('float32'))
+        if asked.keep:
+            keep(pose, turn, guess=True)
         box = around(which)
         part = asked.part
         if asked.solved:
@@ -387,7 +391,7 @@ def main(words):
         shares, places = np.array(shares), np.array(places)
         told = judge(shares, places, aspect, (c.eye, c.M[:, :3]))
         tell(told, asked.rest)
-        keep(told['pose'], c.M[:, :3], shares=shares.tolist(), places=places.tolist(), miss=float(np.median(told['miss'])), mirrored=told['mirrored'])
+        keep(told['pose'], c.M[:, :3], shares=shares.tolist(), places=places.tolist(), miss=float(np.median(told['miss'])), mirrored=told['mirrored'], guess=False)
     elif asked.what == 'near':
         others = []
         for name in asked.rest[0].split(','):

@@ -110,6 +110,7 @@ $P $F look <id> --solved --part u,v,u,v       # the same part of both, larger: f
 $P $F fit <id> --more u,v:u,v …               # adds them to the first ones
 $P $F snap <id>                               # onto the lines of the photo. Look at <id>-snap.jpg
 $P $F near <id> <id,id,…> --floor 3           # instead: from photos beside it that are placed well
+$P $F look <id> x,h,z:x,h,z --lens 40 --keep  # instead: this guess is the answer, where there are too few pairs to solve
 node scripts/photo-library-server/review/model.mjs $F --solved    # solved-moves.json for `photo-corrections move`; write each `text`
 ```
 
@@ -126,6 +127,11 @@ node scripts/photo-library-server/review/model.mjs $F --solved    # solved-moves
 7. **The level of a hall that repeats itself** is the easiest thing to get wrong. Four photos of an atrium, one of them `good`, agreed with each other and all stood 1.4 m too high. Work out where an eye can
    be first: the floor plus 1.0 to 2.1 m. Put one right by hand, and the others follow with `near`: 752 of 788 shared points agreed.
 8. **No building in the picture** (a city at night, trees, sky): there is nothing to solve. Ask for a dot where it was taken.
+9. **Inside the Northern Sport Centre** use `--floor 14-1,14-2,14-3` (its floors are 2.0, 6.0 and 10.0 m over Floor 1). The lines of the courts in the model are 1 to 3 m off in the gym: `fit`
+   on them alone put the eye 13 m up. Hold the height of the eye, and count baskets, doors and balconies to tell the ends apart.
+
+Four kinds of answer, and say which one it is: **solved** (`fit`, `snap` or `near`), **set by eye** (`--keep`, with how far out it may be), **only the area** (`spot`), or **cannot be
+placed** with why. Each goes through `photo-corrections move`.
 
 For many at once, **tell the matcher what you can see**: `spot` in the middle of the building, `error` its size in metres, and `inside` and `floor` in `photos.json`
 (`docs/photo-library-server.md`). That gave about 115 of 211 photos something to look at, where earlier runs without it had found nothing for most of them. A look at each left 27 of them. What was wrong with the others:

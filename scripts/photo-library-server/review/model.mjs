@@ -10,7 +10,8 @@
  *   pictures/      the photos, 480 pixels, as the server keeps them. Not with `--no-pictures`: link the folder of another run there
  *
  * `outdoors` is the closed buildings with what `outside/` adds. Its parts are named after what `outside/` calls them,
- * the residences and the power plant too. The ground, trees and lamps are not in it.
+ * the residences and the power plant too. The ground, trees and lamps are not in it. `14-1`, `14-2` and `14-3` are the
+ * levels of the Northern Sport Centre, and `11-1` and `11-2` those of the lab, in the same metres.
  *
  * With `--cameras <file>`, a file as `photo-corrections move` takes, it writes only `moved.json` into that folder: those photos as they
  * would stand after the move, for `look.py … --cameras <folder>/moved.json`.
@@ -215,14 +216,12 @@ async function inFull(starts, photos) {
   }
 }
 
-async function model(floor, load, frames, zero) {
-  const [areas, toolkit, materials, closedBuildings, walking, indoors, { palette }] = await Promise.all(
-    ['roomAreas.ts', '/packages/geo-toolkit/src/indoor/index.ts', 'buildingMaterials.ts', 'closedBuildings.ts', 'walking.ts', 'walk/indoors.ts', 'indoorPalette.ts'].map(load), // prettier-ignore
-  )
+/** The floors of the main buildings as the page loads them. */
+function mainFloors(areas, toolkit) {
   const tiles = unzipSync(new Uint8Array(readFileSync(path.join(REPOSITORY, 'scripts/indoor-maps/visitor.zip'))), {
     filter: ({ name }) => /^assets\/[1-4B]-.*\.bin$/.test(name),
   })
-  const drawings = Object.fromEntries(
+  return Object.fromEntries(
     ['B', '1', '2', '3', '4'].map((name) => {
       const tile = tiles[Object.keys(tiles).find((entry) => entry.startsWith(`assets/${name}-`))]
       const details = areas.readDetails(
@@ -232,10 +231,23 @@ async function model(floor, load, frames, zero) {
       return [name, { ...toolkit.decodeOpenIndoorDrawing(gunzipSync(tile)), details }]
     }),
   )
-  const doors = closedBuildings.floorDoors(
-    walking.createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json')),
-  )
-  const closed = closedBuildings.closedFaces(doors, materials)
+}
+/** The levels of the Northern Sport Centre (14-1 to 14-3) and the Forestry Laboratory (11-1, 11-2). */
+function facilityLevels({ readFacilityFloors }) {
+  const { buildings } = readFacilityFloors(json('facility-cells.json'))
+  return Object.fromEntries(buildings.flatMap(({ floors: all }) => all.map((level) => [level.id, level])))
+}
+
+async function model(floor, load, frames, zero) {
+  const [areas, toolkit, materials, closedBuildings, walking, indoors, visitorFloors, { palette }, { venueOf }] =
+    await Promise.all(
+      ['roomAreas.ts', '/packages/geo-toolkit/src/indoor/index.ts', 'buildingMaterials.ts', 'closedBuildings.ts', 'walking.ts', 'walk/indoors.ts', 'visitorFloors.ts', 'indoorPalette.ts', 'mapFloors.ts'].map(load), // prettier-ignore
+    )
+  const network = walking.createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json'))
+  const doors = closedBuildings.floorDoors(network)
+  const venue = venueOf(floor)
+  const drawings = venue === 'main' ? mainFloors(areas, toolkit) : facilityLevels(visitorFloors)
+  const closed = closedBuildings.closedFaces(doors, materials, venue)
   const parts = indoors.indoorParts({
     ...{ floor, drawings, closed, doors: JSON.parse(doors), inner: json('room-windows.json') },
   })

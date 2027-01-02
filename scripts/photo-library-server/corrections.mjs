@@ -16,7 +16,9 @@
  * `--camera` is a file with a camera, and with a `level` where the photo has none or a wrong one.
  *
  * `move` puts many photos that nobody asked about where an agent found them: `[{ id, camera, level?, text, how }]`, with the words
- * that go in each one's talk. A photo that a person checked, asked about or changed is left as it is.
+ * that go in each one's talk. A photo that a person checked, asked about or changed is left as it is. One with no place can have
+ * `spot: { lng, lat }` in place of the camera, where only the area is known, or `cannotPlace: true`, where `text` says why it
+ * shows nothing to place it by. The page lists those under **No place → Cannot be placed**.
  *
  * `check` holds the lines of the model against every placed photo, or those that are named, and writes nothing to the server
  * (`checkViews.mjs`). With `--cameras`, a file as `move` takes, it holds only those photos, as they would stand after the move.
@@ -185,12 +187,14 @@ async function main() {
         const photo = find(id)
         next.push(placedByAgent(photo, move, now))
         before.push(photo)
-        console.log(`${id.slice(0, 8)} ${photo.camera ? moveWords(photo.camera, next.at(-1).camera) : 'had no place'}`)
+        const { camera, spot } = next.at(-1)
+        const gets = camera ? 'gets a place' : spot ? 'gets an area' : 'cannot be placed'
+        console.log(`${id.slice(0, 8)} ${photo.camera ? moveWords(photo.camera, camera) : gets}`)
       } catch (error) {
         console.log(`${id.slice(0, 8)} left as it is: ${error.message}`)
       }
     if (!next.length) return console.log('There is nothing to move.')
-    if (!values.go) return console.log(`Nothing is written yet. Add --go to move ${next.length}.`)
+    if (!values.go) return console.log(`Nothing is written yet. Add --go to write ${next.length}.`)
     await mkdir(BACKUPS, { recursive: true })
     const copy = path.join(BACKUPS, `moved-${next.length}-${now.replace(/\W/g, '')}.json`)
     await writeFile(copy, JSON.stringify(before, null, 2))
@@ -207,7 +211,7 @@ async function main() {
       (await (await ask('records')).json()).photos.map((photo) => [photo.id, JSON.stringify(photo)]),
     )
     const same = next.filter((photo) => after.get(photo.id) === JSON.stringify(photo)).length
-    console.log(`${same} of ${next.length} moved. A person changed ${kept} meanwhile. As they were: ${copy}`)
+    console.log(`${same} of ${next.length} written. A person changed ${kept} meanwhile. As they were: ${copy}`)
     if (same + kept < next.length) throw Error('The server has something else than was sent.')
     return
   }

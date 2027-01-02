@@ -5238,7 +5238,7 @@ versions can be compared.
 | `pose.shiftX`, `pose.shiftY`                                    | how far the lens looks right of and below the picture's middle, as shares of its width; only a photo that was cropped or straightened has them                                                                |
 | `spot`                                                          | `lng` and `lat` only, where no more than the area is known                                                                                                                                                    |
 | `cannotPlace`                                                   | `true` when somebody looked and it does not show where on campus it was taken. A place that it is given later counts                                                                                          |
-| `check`, `how`                                                  | `checked`, `good` or `rough`, and how it was found                                                                                                                                                            |
+| `check`, `how`                                                  | `checked`, `good` or `rough`, and how it was found; for one with `cannotPlace`, why it has no place                                                                                                           |
 | `points`                                                        | what was paired with the model, so a match can be done again                                                                                                                                                  |
 | `pano`                                                          | `true` for a photo of all round, 360 by 180 degrees. `bearing` is then the middle of the picture                                                                                                              |
 | `time`                                                          | the exact time, with seconds and the zone the camera wrote: `2026-12-26T17:22:00.432-07:00`                                                                                                                   |
@@ -5401,7 +5401,8 @@ that changes the model of the campus only says so in a comment: there is no pict
 photo, the photos around it, and `marked.png`, the photo beside the model with the notes numbered on both. `answer <id> --text "…"`
 says what was done in the photo's talk, as **Changed, please look**; `--note 2` says it under that note, and `--state open` asks
 something back. `list` tells what waits for a person. It can carry a new camera, but not for a place that a person checked, and it cannot
-close a correction: only a person does that. `move <cameras.json>` puts many photos nobody asked about where an agent found them, each with how it stood before. The steps are in the skill `.agents/skills/pgmaps-campus-photo-corrections/SKILL.md`.
+close a correction: only a person does that. `move <cameras.json>` puts many photos nobody asked about where an agent found them, each with how it stood before. For a photo with no place it also takes an area (`spot`), or
+`cannotPlace` with why in `text`. The steps are in the skill `.agents/skills/pgmaps-campus-photo-corrections/SKILL.md`.
 
 ### On the map
 
@@ -5468,7 +5469,8 @@ again. The matching page shows the photo or the campus from above, one at a time
 ### Place photos by hand
 
 Some photos show too little for the matcher: a plain corridor, trees, the night sky, people. Someone who knows the campus can still say
-where they were taken. The tab **No place** lists them with their pictures (`photos/UnplacedList.tsx`, `list=unplaced` in the address).
+where they were taken. The tab **No place** lists them with their pictures (`photos/UnplacedList.tsx`, `list=unplaced` in the address). **Show → Cannot be placed** there (`list=cannot`), and the list
+of that name in the workplace (`desk=cannot`), have the photos that were said to show nothing to place them by, each with why (`how`), for somebody who knows one after all.
 Choose one, or **Go through them all**, and the page asks about them one after another: from 768 px in the
 [photo workplace](#the-photo-workplace), and on a phone in the sheet over the map (`photos/PlaceByHand.tsx`). Both have one form
 (`photos/PlaceForm.tsx`) and one set of answers (`photos/usePlacing.ts`, with what is decided in `photos/handPlacing.ts`). Meanwhile the other photos, the walks and the to-do pins are off the map, because their dots cover the ground
@@ -5478,8 +5480,8 @@ that is to be clicked and show a card as the pointer passes. **Other photos on t
    outdoors beside a building, and _indoors, floor not known_ inside one. A floor picked from the list stays as it was picked.
 2. **Looks**, if that is known: one of eight directions, then the white dot for the exact one. Left at _not known_, the photo keeps a `spot`
    and no camera, so nothing is made up. With a direction it gets a _rough_ camera at a standing person's height.
-3. **Save and next**, or Enter in the empty search box. **Skip** (**Next** in the workplace) leaves it for another time. **Cannot be placed** takes it off the list (`cannotPlace`). Such a photo is found
-   under _Cannot be placed_ in the filters, and **Place by hand** in its own panel still works.
+3. **Save and next**, or Enter in the empty search box. **Skip** (**Next** in the workplace) leaves it for another time. **Cannot be placed** takes it off the list (`cannotPlace`). Such a photo is under
+   _Cannot be placed_, in the list and in the filters. **It can be placed** there puts it back, and giving it a place does so too.
 4. **Compare with photos nearby**, if wanted, once some are placed. The matcher then looks only among the matched photos within 60 m of what
    the person said and on the same side of the walls, so places that look alike elsewhere do not mislead it. A match gives a _rough_
    camera; the others stay where the person put them.
@@ -5495,7 +5497,7 @@ for, the map, a table of the photos and the form, as panels under a ribbon. The 
 from another. The panels can be resized, hidden or made full screen, and **View** has arrangements to choose from. It is a step tool on the
 [shared interfaces](workspace-interfaces.md), arranged by `public/photo-desk-layouts.json`.
 
-- **Lists:** no place yet, only an area known, changed (please look), needs correction, with a place, placed now, and all photos
+- **Lists:** no place yet, only an area known, cannot be placed (with why), changed (please look), needs correction, with a place, placed now, and all photos
   (`desk/deskList.ts`). A photo opens on the list that has it.
 - **Beside the model** (`&beside=pane`) puts the 3D model in the photo's panel (`desk/BesidePane.tsx`, with `BesideModel.tsx` as on the
   photo map), and stays on from photo to photo. The model stands where the answer has the photo, before that is saved: press **Edit place**, then drag the dot,

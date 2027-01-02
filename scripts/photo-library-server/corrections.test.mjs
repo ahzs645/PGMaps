@@ -82,6 +82,35 @@ describe('the corrections an agent works through', () => {
     expect(() => placedByAgent({ ...beside, check: 'checked' }, { camera: to, text: 'x' }, 'now')).toThrow(/checked/)
   })
 
+  it('gives a photo with no place an area, or says why it has none', () => {
+    const page = {
+      state: 'open',
+      about: 'camera',
+      asked: 'x',
+      text: 'A new photo whose camera was not found by itself.',
+    }
+    const lost = { id: 'c', name: 'c.jpg', fix: page }
+    const spot = { lng: -122.8138, lat: 53.8925 }
+    const about = placedByAgent(lost, { spot, level: '2', text: 'In one of two halls' }, 'now')
+    expect(about).toMatchObject({
+      spot,
+      level: '2',
+      fix: { state: 'look', comments: [{ text: 'In one of two halls' }] },
+    })
+    expect(placedByAgent(about, { camera, text: 'x' }, 'later')).not.toHaveProperty('spot')
+    // Why is in the record, and what the page asked by itself is settled.
+    const none = placedByAgent(lost, { cannotPlace: true, text: 'Only a flower ' }, 'now')
+    expect(none).toMatchObject({ cannotPlace: true, how: 'Only a flower', fix: { state: 'done' } })
+    expect(placedByAgent({ id: 'd', name: 'd.jpg' }, { cannotPlace: true, text: 'x' }, 'now')).not.toHaveProperty('fix')
+    expect(placedByAgent(none, { camera, text: 'x' }, 'now')).not.toHaveProperty('cannotPlace')
+    const asked = { ...lost, fix: { ...page, comments: [{ id: 'p', by: 'person', text: 'It is the gym', at: 'y' }] } }
+    expect(() => placedByAgent(asked, { cannotPlace: true, text: 'x' }, 'now')).toThrow(/Use answer/)
+    expect(() => placedByAgent(beside, { cannotPlace: true, text: 'x' }, 'now')).toThrow(/has a place/)
+    expect(() => placedByAgent(about, { spot, text: 'x' }, 'now')).toThrow(/has a place/)
+    expect(() => placedByAgent(lost, { spot: { lng: 1 }, text: 'x' }, 'now')).toThrow(/both numbers/)
+    expect(() => placedByAgent(lost, { text: 'x' }, 'now')).toThrow(/Give a camera/)
+  })
+
   it('writes no photo into the repository', () => {
     expect(inRepository('docs/x')).toBe(true)
     expect(inRepository('.')).toBe(true)

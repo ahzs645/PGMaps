@@ -92,29 +92,61 @@ function withCamera(
   delete next.points
   // Somebody could not tell where it was taken once, and now it is known.
   delete next.cannotPlace
-  const level = camera.level === undefined ? photo.level : levels.find((one) => one === camera.level)
-  if (camera.level !== undefined && !level) throw Error(`A level is one of ${levels.join(', ')}.`)
-  return { ...next, camera: to, check: 'rough', ...(level && { level }) }
+  delete next.spot
+  return { ...next, camera: to, check: 'rough', ...levelOf(camera.level, photo) }
+}
+function levelOf(said: unknown, photo: LibraryPhoto): Pick<LibraryPhoto, 'level'> {
+  const level = said === undefined ? photo.level : levels.find((one) => one === said)
+  if (said !== undefined && !level) throw Error(`A level is one of ${levels.join(', ')}.`)
+  return level ? { level } : {}
 }
 
-type Move = { camera?: Record<string, unknown>; level?: string; text?: string; how?: string; name?: string }
+type Move = {
+  camera?: Record<string, unknown>
+  /** Only about where it was taken is known. */
+  spot?: { lng?: unknown; lat?: unknown }
+  /** It does not show where on campus it was taken. `text` says why. */
+  cannotPlace?: boolean
+  level?: string
+  text?: string
+  how?: string
+  name?: string
+}
+/** Nothing was asked but what the page itself asks of each new photo that it could not place. */
+const askedByPage = ({ fix }: LibraryPhoto) =>
+  !fix?.notes?.length && !!fix && talkOf(fix).every(({ by }) => by === 'page')
 /**
- * The record of a photo that an agent found a better camera for without being asked. It opens a talk for a person to look
- * at. One that waits for a correction is left alone: that has an answer of its own.
+ * The record of a photo that an agent found a better camera for without being asked, or an area for one that had no
+ * place. It opens a talk for a person to look at. One that waits for a correction a person asked for is left alone: that
+ * has an answer of its own. One that cannot be placed keeps why in `how`, as the page's own button leaves it.
  */
 export function placedByAgent(
   photo: LibraryPhoto,
-  { camera, level, text, how, name }: Move,
+  { camera, spot, cannotPlace, level, text, how, name }: Move,
   now: string,
 ): LibraryPhoto {
   if (!text?.trim()) throw Error('Say how it was found, as text.')
-  if (!camera) throw Error('It has no camera.')
-  if (photo.fix?.state === 'open') throw Error('A person asked for a correction of this photo. Use answer.')
+  if ([camera, spot, cannotPlace].filter(Boolean).length !== 1) throw Error('Give a camera, a spot or cannotPlace.')
+  if (photo.fix?.state === 'open' && !askedByPage(photo))
+    throw Error('A person asked for a correction of this photo. Use answer.')
+  if (!camera && (photo.camera || photo.spot)) throw Error('It has a place already.')
+  if (cannotPlace) {
+    const settled = photo.fix?.state === 'open' && { fix: { ...photo.fix, state: 'done' as const } }
+    return { ...photo, ...settled, cannotPlace: true, how: text.trim(), changed: now }
+  }
   const said = { id: crypto.randomUUID(), by: 'agent' as const, text, ...(name && { name }) }
-  const next = withCamera(photo, { ...camera, ...(level && { level }) }, (more) => ({
+  const withSaid = (more?: Pick<FixComment, 'moved'>): LibraryPhoto => ({
     ...photo,
     fix: { ...saidIn(photo.fix, { ...said, ...more }, now)!, about: 'camera', state: 'look' },
     changed: now,
-  }))
-  return { ...next, how: how?.trim() || 'Placed by an AI agent' }
+  })
+  if (camera)
+    return {
+      ...withCamera(photo, { ...camera, ...(level && { level }) }, withSaid),
+      how: how?.trim() || 'Placed by an AI agent',
+    }
+  const [lng, lat] = [Number(spot!.lng), Number(spot!.lat)]
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) throw Error('A spot has lng and lat, both numbers.')
+  const { cannotPlace: _, ...next } = withSaid()
+  return { ...next, spot: { lng, lat }, ...levelOf(level, photo), how: how?.trim() || 'About here, by an AI agent' }
 }

@@ -160,7 +160,10 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
   /** The corrections an agent had a hand in. */
   const onWork = params.get('list') === 'agent'
   const onFixes = onWork || params.get('list') === 'fixes'
-  const onUnplaced = params.get('list') === 'unplaced'
+  /** Those that were said to have no place, each with why. */
+  const onHopeless = params.get('list') === 'cannot'
+  const onUnplaced = onHopeless || params.get('list') === 'unplaced'
+  const hopeless = useMemo(() => photos.filter((photo) => stateOf(photo) === 'cannot'), [photos])
   const beside = !!chosen && params.has('beside') && (params.get('beside') === 'window' ? 'window' : 'pane')
   /** The way out of the surface that was clicked, which the address does not have. */
   const [clicked, setClicked] = useState<AskedSpot>()
@@ -194,8 +197,17 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
     [photos, fixesShown],
   )
   const listed = useMemo(
-    () => (onFixes ? toFix : onUnplaced ? queue : here ? shown.filter(({ id }) => here.includes(id)) : shown),
-    [shown, here, onFixes, toFix, onUnplaced, queue],
+    () =>
+      onFixes
+        ? toFix
+        : onHopeless
+          ? hopeless
+          : onUnplaced
+            ? queue
+            : here
+              ? shown.filter(({ id }) => here.includes(id))
+              : shown,
+    [shown, here, onFixes, toFix, onUnplaced, queue, onHopeless, hopeless],
   )
   const correction = useCorrection(chosen, library.change)
   const tick = useChecked(library.change, correction)
@@ -609,13 +621,16 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
       {onUnplaced && !!photos.length && (
         <UnplacedList
           photos={queue}
+          cannot={hopeless}
+          shown={onHopeless ? 'cannot' : 'unplaced'}
           areas={areas}
           withAreas={withAreas}
           urls={urls}
           last={last}
           busy={busy}
+          onShown={(list) => open({ list })}
           onAreas={setWithAreas}
-          onChoose={placeFromList}
+          onChoose={onHopeless && !onDesk ? (id) => open({ photo: id }) : placeFromList}
         />
       )}
       {!onList && !onFixes && !onUnplaced && !!photos.length && (
@@ -915,7 +930,15 @@ export function PhotoLibrary({ library, photos, ground, adding, placing, search,
                   looking={looking}
                   placed={among.filter(({ photo }) => photo !== chosen).length}
                   trying={trying}
-                  backTo={spot ? 'Photos of this spot' : here ? 'Photos from here' : 'All photos'}
+                  backTo={
+                    spot
+                      ? 'Photos of this spot'
+                      : here
+                        ? 'Photos from here'
+                        : onUnplaced
+                          ? 'Photos with no place'
+                          : 'All photos'
+                  }
                   onBack={() => (spot ? setAbout(false) : choose())}
                   onChange={(patch) => library.change(chosen.id, patch)}
                   onChecked={() => tick(chosen)}

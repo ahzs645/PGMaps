@@ -83,7 +83,9 @@ export function usePlacing(
       // Said of one that had an area, the area was wrong.
       change(photo.id, {
         cannotPlace,
-        ...(cannotPlace && { spot: undefined, how: undefined, ...settledFix(photo) }),
+        // `how` may say why it could not be.
+        how: undefined,
+        ...(cannotPlace && { spot: undefined, ...settledFix(photo) }),
       })
       if (cannotPlace) forget(photo.id)
       return !!cannotPlace

@@ -31,8 +31,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 NEAR = 0.05
-# Metres: how far the model is drawn, indoors and out.
-FAR, FAR_OUT = 45, 250
+# Metres: how far the model is drawn, indoors, in the halls of the Sport Centre and out.
+FAR, FAR_HALL, FAR_OUT = 45, 140, 250
 
 
 class Camera:
@@ -113,7 +113,7 @@ class Folder:
         at = np.fromfile(self.folder / f'floor-{floor}.f32', '<f4').reshape(-1, 3, 3).astype(float)
         tint = np.fromfile(self.folder / f'floor-{floor}.rgb', '<f4').reshape(-1, 3)
         facts = json.loads((self.folder / f'floor-{floor}.json').read_text())
-        return at, tint, np.array(facts['part']), np.array(facts['material']), {**facts, 'far': FAR_OUT if floor == 'outdoors' else FAR}
+        return at, tint, np.array(facts['part']), np.array(facts['material']), {**facts, 'far': FAR_OUT if floor == 'outdoors' else FAR_HALL if floor.startswith('14') else FAR}
 
 
 def cut(corners):

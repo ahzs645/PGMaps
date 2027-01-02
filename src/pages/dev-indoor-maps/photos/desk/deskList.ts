@@ -7,6 +7,7 @@ import { stateOf, type LibraryPhoto } from '../library'
 export const deskLists = {
   unplaced: 'No place yet',
   area: 'Only an area known',
+  cannot: 'Cannot be placed',
   look: 'Changed, please look',
   open: 'Needs correction',
   agent: 'What the agent did',
@@ -24,12 +25,13 @@ export const readDeskList = (text: string | null): DeskList => deskListNames.fin
 export function listOf(photo?: LibraryPhoto): DeskList {
   const state = photo && stateOf(photo)
   if (!state || state === 'none') return 'unplaced'
-  return state === 'area' ? 'area' : state === 'cannot' ? 'all' : 'have'
+  return state === 'area' || state === 'cannot' ? state : 'have'
 }
 
 /** What the map of a list is for at first: to place its photos, or to look at all that have a place. */
 export type MapUse = 'view' | 'place'
-export const mapUseOf = (list: DeskList): MapUse => (list === 'unplaced' || list === 'area' ? 'place' : 'view')
+export const mapUseOf = (list: DeskList): MapUse =>
+  list === 'unplaced' || list === 'area' || list === 'cannot' ? 'place' : 'view'
 
 /**
  * The photos on a map that shows one floor: those of that floor, and those indoors whose floor is not known. From
@@ -49,7 +51,7 @@ export function photosOn(list: DeskList, photos: readonly LibraryPhoto[], placed
   if (list === 'look' || list === 'open') return photosToFix(photos, list)
   if (list === 'agent') return workedOn(photos)
   if (list === 'have') return photos.filter(({ camera }) => !!camera)
-  return photos.filter((photo) => stateOf(photo) === (list === 'area' ? 'area' : 'none'))
+  return photos.filter((photo) => stateOf(photo) === (list === 'unplaced' ? 'none' : list))
 }
 
 /**
@@ -65,7 +67,7 @@ export function staying(
 ) {
   const still = new Set(now.map(({ id }) => id))
   if (list === 'all' || list === 'placed' || photos.every(({ id }) => still.has(id) || !seen.has(id))) return now
-  if (list === 'unplaced' || list === 'area' || list === 'have')
+  if (list === 'unplaced' || list === 'area' || list === 'cannot' || list === 'have')
     return photos.filter(({ id }) => still.has(id) || seen.has(id))
   const byId = new Map(photos.map((photo) => [photo.id, photo]))
   return [...new Set([...seen, ...still])].flatMap((id) => byId.get(id) ?? [])

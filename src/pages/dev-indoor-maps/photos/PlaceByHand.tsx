@@ -10,7 +10,8 @@ import { SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import type { HandDraft, NamedPlace } from './handPlacing'
-import { states, stateOf, type LibraryPhoto } from './library'
+import type { LibraryPhoto } from './library'
+import { NoPlaceReason } from './NoPlaceReason'
 import { joinLink, serverAt } from './photoServer'
 import { PlaceForm } from './PlaceForm'
 import type { Answer } from './usePlacing'
@@ -109,10 +110,8 @@ export function PlaceByHand({
                 Its picture is not kept here. Add the photo file to see it.
               </p>
             )}
-            <p className="text-xs text-muted-foreground">
-              {[photo.name, photo.taken].filter(Boolean).join(' · ')}
-              {stateOf(photo) === 'cannot' && ` · ${states.cannot}`}
-            </p>
+            <p className="text-xs text-muted-foreground">{[photo.name, photo.taken].filter(Boolean).join(' · ')}</p>
+            <NoPlaceReason photo={photo} />
           </>
         ) : (
           <p className="text-sm">Every photo has a place, or was said to have none.</p>

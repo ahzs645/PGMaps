@@ -29,6 +29,7 @@ describe('the lists of the photo workplace', () => {
   it('takes each photo that waits for something', () => {
     expect(on('unplaced')).toEqual(['none', 'wrong'])
     expect(on('area')).toEqual(['area'])
+    expect(on('cannot')).toEqual(['cannot'])
     expect(on('open')).toEqual(['wrong'])
     expect(on('look')).toEqual(['moved'])
     expect(on('have')).toEqual(['moved'])
@@ -36,7 +37,7 @@ describe('the lists of the photo workplace', () => {
     expect(on('placed', [photos[3]])).toEqual(['moved'])
   })
   it('opens on the list that has the photo, and on the first when the address is not understood', () => {
-    expect(photos.map(listOf)).toEqual(['unplaced', 'unplaced', 'area', 'have', 'all'])
+    expect(photos.map(listOf)).toEqual(['unplaced', 'unplaced', 'area', 'have', 'cannot'])
     expect(listOf()).toBe('unplaced')
     expect(readDeskList('look')).toBe('look')
     expect(readDeskList('nonsense')).toBe('unplaced')
@@ -50,7 +51,7 @@ describe('the lists of the photo workplace', () => {
     expect(nextAt([], 'a')).toBeUndefined()
   })
   it('places on the lists that wait for a place, and looks on the others', () => {
-    expect(deskListNames.filter((name) => mapUseOf(name) === 'place')).toEqual(['unplaced', 'area'])
+    expect(deskListNames.filter((name) => mapUseOf(name) === 'place')).toEqual(['unplaced', 'area', 'cannot'])
   })
   it('keeps a photo that was answered at its place until the list is left', () => {
     const [none, wrong, area] = photos
