@@ -172,7 +172,8 @@ it('reports denied storage without claiming a successful save', () => {
 
 it('does not attribute, link or save private files', () => {
   const getItem = vi.fn()
-  vi.stubGlobal('localStorage', { getItem })
+  const setItem = vi.fn()
+  vi.stubGlobal('localStorage', { getItem, setItem })
   const { button } = render({
     ...cloud,
     id: 'local',
@@ -186,7 +187,9 @@ it('does not attribute, link or save private files', () => {
   expect(button('Save dataset on this device')).toBeUndefined()
   expect(button('Explore processing steps')).toBeUndefined()
   expect(view.root.findAllByProps({ title: 'Structural metrics' })).toHaveLength(0)
-  expect(getItem).not.toHaveBeenCalled()
+  // The name of the style picked last says nothing about a file.
+  expect(getItem.mock.calls.flat().filter((key) => key !== 'pgmaps-lidar-explorer-look')).toEqual([])
+  expect(setItem).not.toHaveBeenCalled()
   expect(view.root.findByType('h2').children).toEqual(['private.laz'])
   expect(view.root.findAllByType('p').some((p) => p.children.join('').includes('Withheld returns are excluded'))).toBe(
     true,

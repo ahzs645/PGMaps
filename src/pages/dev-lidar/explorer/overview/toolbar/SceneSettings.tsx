@@ -7,6 +7,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { SELECT } from '../../DisplayControls'
 import { detailSource } from '../../local/detail/source'
+import { LookPicker } from './LookPicker'
 import type { SceneController } from '../../useScene'
 import { num } from '../../viewState'
 
@@ -28,6 +29,7 @@ export function SceneSettings({ c, className }: { c: SceneController; className:
         aria-label="Scene settings"
         className="max-h-[min(70dvh,520px)] w-[292px] space-y-3 overflow-y-auto overscroll-contain text-xs"
       >
+        <LookPicker c={c} />
         <SegmentedControl
           label="Point shape"
           value={s.shape}
@@ -39,7 +41,7 @@ export function SceneSettings({ c, className }: { c: SceneController; className:
           ]}
         />
         <NumericRangeField
-          label="Point size"
+          label={s.fill ? 'Smallest point' : 'Point size'}
           min={0}
           max={8}
           step={0.25}
@@ -47,16 +49,32 @@ export function SceneSettings({ c, className }: { c: SceneController; className:
           value={s.size}
           onChange={(size) => patch({ size })}
         />
-        <ToggleRow
-          tone="teal"
-          active={s.fill}
-          onClick={() => patch({ fill: !s.fill })}
+        <SegmentedControl
           label="Fill gaps between points"
+          value={s.fill || 'off'}
+          onChange={(fill) => patch({ fill: fill !== 'off' && fill })}
+          size="sm"
+          options={[
+            { value: 'off', label: 'No fill' },
+            { value: 'flat', label: 'Flat' },
+            { value: 'round', label: 'Round' },
+          ]}
         />
         {s.fill && (
-          <p className="text-[11px] text-muted-foreground">
-            Points grow until they meet, so crowns look solid up close. Gaps in the cloud can be hidden.
-          </p>
+          <>
+            <NumericRangeField
+              label="Fill size"
+              min={0.25}
+              max={4}
+              step={0.25}
+              display={s.growth + '×'}
+              value={s.growth}
+              onChange={(growth) => patch({ growth })}
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Points grow until they meet, so crowns look solid at any zoom. Gaps in the cloud can be hidden.
+            </p>
+          </>
         )}
         <label className="flex items-center justify-between gap-2">
           Draw limit
@@ -88,8 +106,20 @@ export function SceneSettings({ c, className }: { c: SceneController; className:
         )}
         <ToggleRow tone="teal" active={s.edl} onClick={() => patch({ edl: !s.edl })} label="Eye-dome lighting" />
         {s.edl && (
+          <SegmentedControl
+            label="Edges"
+            value={s.outline ? 'outline' : 'soft'}
+            onChange={(edges) => patch({ outline: edges === 'outline' })}
+            size="sm"
+            options={[
+              { value: 'soft', label: 'Soft shading' },
+              { value: 'outline', label: 'Dark outlines' },
+            ]}
+          />
+        )}
+        {s.edl && (
           <NumericRangeField
-            label="Edge shading"
+            label="Edge strength"
             min={0.25}
             max={4}
             step={0.25}

@@ -65,6 +65,8 @@ export interface ViewState {
   surface: SurfaceField
   flat: boolean
   edl: boolean
+  /** Dark lines round what stands in front, in place of soft shading. */
+  outline: boolean
   strength: number
   light: boolean
   snow: boolean
@@ -74,8 +76,10 @@ export interface ViewState {
   grid: boolean
   shape: 'circle' | 'square'
   size: number
-  /** Points grow until they meet, so sparse crowns look solid up close. */
-  fill: boolean
+  /** Points grow until they meet, as flat tiles or as balls, so sparse crowns look solid. */
+  fill: false | 'flat' | 'round'
+  /** Times the size at which they meet. */
+  growth: number
   budget: number
   metric: TileMetric
   compare: TileMode
@@ -236,6 +240,7 @@ export function readView(cloud: Cloud, hash: string) {
     fit: !!cloud.detailTile || flag('fit'),
     edl: startCanopy && !p.has('edl') ? CANOPY_STYLE.edl : flag('edl'),
     strength: number('edlStrength', 0.25, 4, startCanopy ? CANOPY_STYLE.strength : 1),
+    outline: p.get('edges') === 'outline',
     cell: [0.5, 1, 2, 5].find((v) => v === Number(p.get('cell'))) ?? 1,
     minimum: Math.floor(number('min', 1, 100000, 1)),
     flat: flag('flat'),
@@ -252,7 +257,9 @@ export function readView(cloud: Cloud, hash: string) {
     grid: startCanopy && !p.has('noGrid') ? CANOPY_STYLE.grid : !flag('noGrid'),
     shape: choice('shape', ['circle', 'square'] as const, startCanopy ? CANOPY_STYLE.shape : 'circle'),
     size: number('size', 0, 8, 0),
-    fill: flag('fill'),
+    // Links made before there were flat tiles say 1.
+    fill: p.get('fill') === 'flat' ? 'flat' : flag('fill') && 'round',
+    growth: number('grow', 0.25, 4, 1),
     budget: [25000, 50000, 100000].find((v) => v === Number(p.get('limit'))) ?? 750000,
   }
   const camera: SceneCamera = {
@@ -316,11 +323,13 @@ export function viewHash(cloud: Cloud, s: ViewState, camera: SceneCamera, picked
   }
   set('edl', s.edl)
   if (s.edl) set('edlStrength', s.strength)
+  if (s.edl && s.outline) set('edges', 'outline')
   set('detail', cloud.detailTile)
   set('noGrid', !s.grid)
   set('shape', s.shape)
   set('size', s.size)
-  set('fill', s.fill)
+  set('fill', s.fill === 'round' || s.fill)
+  if (s.fill && s.growth !== 1) set('grow', s.growth)
   if (s.budget < 750000) set('limit', s.budget)
   if (picked !== null) set('return', cloud.ids[picked])
   set('az', +camera.azimuth.toFixed(2))

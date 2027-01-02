@@ -32,6 +32,7 @@ import {
 } from './sceneData'
 import { assembleLayers, layerAt, pickOutline } from './sceneAssembly'
 import { linkedCamera } from './rasters/rasterSettings'
+import { keptLook } from './looks'
 import { HOME, pointMode, tileStyle, readView, viewHash, type ViewState } from './viewState'
 
 type Selection = ReturnType<typeof selectRows>
@@ -76,7 +77,7 @@ function useGridLayer(cloud: Cloud, selection: Selection, s: ViewState, kind: 'v
 
 export function useScene(opened: Cloud, hash: string, onAttribute?: () => void) {
   const [initial] = useState(() => readView(opened, hash))
-  const [s, setState] = useState(initial.state)
+  const [s, setState] = useState<ViewState>(() => ({ ...initial.state, ...keptLook(hash) }))
   const [photo, setPhoto] = useState<Orthophoto | null>(null)
   const [photoOpen, setPhotoOpen] = useState(false)
   const [boundary, setBoundary] = useState<Uint8Array | null>(null)

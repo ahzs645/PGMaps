@@ -499,7 +499,17 @@ function Explore({
     open(entry.view)
     if (entry.preset === 'canopy') {
       c.goToAttribute('height')
-      c.patch({ ...CANOPY_STYLE, hidePoints: false, light: false, snow: false, reverse: false, size: 0, scale: null })
+      c.patch({
+        ...CANOPY_STYLE,
+        hidePoints: false,
+        light: false,
+        snow: false,
+        reverse: false,
+        size: 0,
+        fill: false,
+        outline: false,
+        scale: null,
+      })
       c.setCamera(CANOPY)
       return
     }
