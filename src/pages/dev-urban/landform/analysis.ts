@@ -25,6 +25,8 @@ export const MODES = [
 export type Mode = (typeof MODES)[number]['value']
 export const INITIAL_POSITION = { radiusM: 100, thresholdM: 0.5 }
 export type PositionSettings = typeof INITIAL_POSITION
+/** The largest gap bridged when averaging, as a share of the search circle: about 300 m² at a 100 m radius. */
+const GAP_SHARE = 0.01
 export const POSITIONS = {
   ridge: { label: 'Ridge', color: '#b35818' },
   neutral: { label: 'Near mean', color: '#f5f1df' },
@@ -52,7 +54,9 @@ function positionLayer(
   const { grid, indexAt } = previewGrid(display)
   const minRadius = Math.max(display.grid.dx, display.grid.dy, surface.spacing ?? 0)
   const offsets =
-    radiusM >= minRadius ? terrainPositionIndex(grid, radiusM) : new Float64Array(grid.values.length).fill(NaN)
+    radiusM >= minRadius
+      ? terrainPositionIndex(grid, radiusM, { maxGapShare: GAP_SHARE })
+      : new Float64Array(grid.values.length).fill(NaN)
   const pixels = new Uint8ClampedArray(offsets.length * 4)
   const counts = { ridge: 0, neutral: 0, hollow: 0 }
   const classes: TerrainPosition[] = []

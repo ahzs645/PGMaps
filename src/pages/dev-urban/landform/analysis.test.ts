@@ -57,6 +57,16 @@ describe('Landform analysis rasters', () => {
     expect(reliefFaces(display, mode).some((face) => face.fill === 'rgb(160 160 160)')).toBe(true)
   })
 
+  it('keeps the results round a small gap in the source and gives the gap itself none', () => {
+    const { display, encode } = fixture()
+    const gap = 15 * 32 + 16
+    display.grid.values[gap] = NaN
+    const mode = terrainLayer(display, surface, 'position', INITIAL_POSITION, encode)
+    if (typeof mode === 'string' || mode.kind !== 'position') throw Error('Expected position')
+    expect(mode.counts).toEqual({ ridge: 1, neutral: 193, hollow: 1 })
+    expect(mode.classes[gap]).toBe('no-data')
+  })
+
   it('changes class without changing the index and withholds results below the source spacing', () => {
     const { display, encode } = fixture()
     const at = (radiusM: number, thresholdM: number) => {

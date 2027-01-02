@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { Box, Crosshair, LocateFixed, Map as MapIcon, Pencil, X } from 'lucide-react'
 import { geometryBounds } from '@pgmaps/geo-toolkit/calculations'
@@ -20,6 +20,7 @@ import { streetFeatures } from './project'
 import type { StreetProfile } from './street/profile'
 import type { ColorMode, ContextData, SelectBuilding, SiteBuilding, Study, UrbanScenario } from './types'
 
+const CityTrees = lazy(() => import('./CityTrees'))
 const SATELLITE_LAYER = 'urban-satellite'
 const credits = {
   compact: true,
@@ -29,6 +30,7 @@ const credits = {
     'Province of British Columbia · LiDAR',
   ],
 }
+const NONE: SiteBuilding[] = []
 const dimensions = [
   { value: 'flat', label: '2D', icon: MapIcon },
   { value: 'pitched', label: '3D', icon: Box },
@@ -159,6 +161,9 @@ export function StudioMap({
   )
   const corridor = useMemo(() => streetFeatures(scenario, street), [scenario, street])
   const grid = useMemo(() => (show.grid ? metricGrid(study.bounds) : undefined), [show.grid, study.bounds])
+  // The landform colours lie on flat ground, which standing trees would hide.
+  const standingTrees = pitched && show.trees && !terrain
+  const shownBuildings = show.buildings ? (baseline ? study.baseline : study.proposed) : NONE
   const height = selected && buildingHeightM(selected, study.floorHeightM)
   const local = basemap === 'local' || fallback
   const dimension = (value: 'pitched' | 'flat') => {
@@ -195,7 +200,14 @@ export function StudioMap({
         />
       )}
       <Camera site={study.site} focus={focus} selected={selected} />
-      <ContextLayers data={context} show={show} dark={resolvedTheme === 'dark'} terrain={terrain} local={local} />
+      <ContextLayers
+        data={context}
+        show={show}
+        dark={resolvedTheme === 'dark'}
+        terrain={terrain}
+        local={local}
+        standingTrees={standingTrees}
+      />
       <SiteOutline site={study.site} grid={grid} />
       {!baseline && corridor.features.length > 0 && (
         <MapFillLayer
@@ -219,6 +231,11 @@ export function StudioMap({
           opacity={(opacity / 100) * (terrain && !pitched ? 0.32 : 1)}
           onClick={(id) => onSelect(id)}
         />
+      )}
+      {standingTrees && context && (
+        <Suspense fallback={null}>
+          <CityTrees trees={context.trees} buildings={shownBuildings} />
+        </Suspense>
       )}
       <MapScaleBar maxWidth={80} />
       {drawing ? (

@@ -7,6 +7,7 @@ import { downloadStudioImage } from './exportImage'
 import type { StudioProject } from './project'
 import { presetProfile } from './street/profile'
 import { createStudy } from './study'
+import { CITY_TREES_LAYER } from './style'
 
 vi.mock('@/lib/download', () => ({ downloadBlob: vi.fn() }))
 vi.mock('@/lib/mapImageCapture', () => ({ captureMapImage: vi.fn() }))
@@ -36,7 +37,7 @@ const project: StudioProject = {
 }
 const study = createStudy(project.scenario)
 
-function fixture({ width = 900, pitch = 0, visible = true, encode = true } = {}) {
+function fixture({ width = 900, pitch = 0, visible = true, encode = true, trees = false } = {}) {
   const source = { width: 2 * width, height: 800 } as HTMLCanvasElement
   const png = new Blob(['image'], { type: 'image/png' })
   const attribution = '© Local provider · ' + 'Site'.repeat(25)
@@ -52,6 +53,7 @@ function fixture({ width = 900, pitch = 0, visible = true, encode = true } = {})
   })
   const map = {
     getCenter: () => ({ lng: -122.75, lat: 53.91 }),
+    getLayer: (id: string) => (trees && id === CITY_TREES_LAYER ? { id } : undefined),
     queryRenderedFeatures: () => (visible ? [{ layer: { type: pitch ? 'fill-extrusion' : 'fill' } }] : []),
   } as unknown as MapRef
   const ctx = {
@@ -124,6 +126,15 @@ describe('Urban studio map PNG', () => {
     await downloadStudioImage(f.map, project, study, false, 'plan')
     expect(f.text()).not.toMatch(/Buildings|at centre/)
     expect(f.text()).toContain('Pitch 65°')
+  })
+
+  it('says that standing City trees are illustrative, only while they are drawn', async () => {
+    const shown = fixture({ pitch: 54, trees: true })
+    await downloadStudioImage(shown.map, project, study, false, 'plan')
+    expect(shown.text()).toContain('City trees are illustrative.')
+    const flat = fixture()
+    await downloadStudioImage(flat.map, project, study, false, 'plan')
+    expect(flat.text()).not.toContain('illustrative')
   })
 
   it('distinguishes civic inventory dates from construction dates and preserves unknown heights', async () => {

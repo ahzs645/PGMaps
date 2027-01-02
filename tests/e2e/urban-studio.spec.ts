@@ -529,6 +529,25 @@ test('Downtown brings City heights, a zoning check with a findings report, and t
   expect(JSON.stringify(JSON.parse(report.text))).toContain('RS1')
 })
 
+test('City trees stand in the 3D map and are dots in 2D and over the landform', async ({ page }) => {
+  await page.goto('/dev/urban?view=plan')
+  await expand(page, 'Study area')
+  await button(page, 'Downtown').click()
+  const canvas = page.locator('canvas.maplibregl-canvas')
+  await expect(canvas).not.toHaveAttribute('data-city-trees')
+  await button(page, '3D').click()
+  // The City lists about 5,400. The ones inside a Downtown footprint are left out.
+  await expect(canvas).toHaveAttribute('data-city-trees', /^5\d{3}$/, { timeout: 30_000 })
+  await expand(page, 'Map layers')
+  await expect(page.getByText('Most heights are estimated from trunk diameter.')).toBeVisible()
+  await button(page, 'City trees').click()
+  await expect(canvas).not.toHaveAttribute('data-city-trees')
+  await button(page, 'City trees').click()
+  await expect(canvas).toHaveAttribute('data-city-trees', /^5\d{3}$/)
+  await tab(page, 'landform').click()
+  await expect(canvas).not.toHaveAttribute('data-city-trees')
+})
+
 test('Civic sites loads flood areas on demand and reports unknown coverage outside the city', async ({ page }) => {
   const flood = '/data/citypg/ocp_2025_flood_hazard.geojson'
   let requested = false

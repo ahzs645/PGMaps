@@ -101,7 +101,7 @@ export function AnalysisLegend({
           </div>
           <p className="text-muted-foreground">
             {formatPercent(valid / coveredCells)} of sampled cells have a full neighbourhood. Shares exclude edges and
-            gaps.
+            gaps. Small gaps are bridged from the ground around them.
           </p>
         </>
       ) : (

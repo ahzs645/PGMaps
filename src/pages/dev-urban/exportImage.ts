@@ -5,7 +5,7 @@ import { formatArea } from '@/lib/format'
 import { captureMapImage, type CapturedMapImage } from '@/lib/mapImageCapture'
 import type { StudioProject } from './project'
 import { inventoryNote } from './study'
-import { buildingLegendValue, styledBuildings } from './style'
+import { buildingLegendValue, CITY_TREES_LAYER, styledBuildings } from './style'
 import type { Study } from './types'
 import { urbanViews, type UrbanView } from './views'
 
@@ -141,6 +141,8 @@ export async function downloadStudioImage(
     if (buildings.some(({ heightM, floors }) => (heightM === null) !== (floors === null)))
       paragraph(`Height and floor estimates use ${study.floorHeightM} m per floor.`)
   }
+  if (map.getLayer(CITY_TREES_LAYER))
+    paragraph('City trees are illustrative. Most heights are estimated from trunk diameter.')
   if (view === 'landform')
     paragraph(terrainNote?.trim() || 'Terrain may be synthetic. Check the source, units and legend in Urban studio.')
   paragraph(

@@ -83,6 +83,11 @@ export function Display({
           )
         })}
       </div>
+      {value.trees && !disabled('trees') && (
+        <p className="text-xs text-muted-foreground">
+          In 3D, City trees are drawn by type. Most heights are estimated from trunk diameter.
+        </p>
+      )}
       <NumericRangeField
         label="Building opacity"
         value={opacity}

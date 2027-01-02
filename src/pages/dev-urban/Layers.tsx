@@ -76,8 +76,10 @@ interface ContextProps {
   dark: boolean
   terrain: boolean
   local: boolean
+  /** The trees are standing in the 3D map, so their dots are left out. */
+  standingTrees: boolean
 }
-export function ContextLayers({ data, show, dark, terrain, local }: ContextProps) {
+export function ContextLayers({ data, show, dark, terrain, local, standingTrees }: ContextProps) {
   const { map, isLoaded } = useMap()
   if (!data) return null
   const inkOpacity = terrain ? 0.38 : local ? 0.98 : 0.64
@@ -147,7 +149,7 @@ export function ContextLayers({ data, show, dark, terrain, local }: ContextProps
           dashArray={dashed}
         />
       )}
-      {show.trees && (
+      {show.trees && !standingTrees && (
         <MapCircleLayer
           interactive={false}
           data={data.trees}

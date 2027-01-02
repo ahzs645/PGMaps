@@ -13,6 +13,8 @@ export const baseStyles = {
   streets: MAP_STYLES,
   imagery: local,
 }
+/** The City's trees in the 3D map (`CityTrees.tsx`). */
+export const CITY_TREES_LAYER = 'studio-city-trees'
 export type Basemap = keyof typeof baseStyles
 
 export const defaultLayers = {
