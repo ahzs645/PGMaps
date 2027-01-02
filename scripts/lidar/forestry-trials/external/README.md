@@ -2,7 +2,7 @@
 
 ## Decision for a planning pilot
 
-**Update, January 2027:** add SegmentAnyTreeV2 to the ranker. It beat FIV2 and FF3D on these plots and on 18 plots from outside BC. See [SegmentAnyTreeV2 added](#segmentanytreev2-added-january-2027). The rest of this page describes the earlier, frozen comparison.
+**Update, January 2027:** add SegmentAnyTreeV2 to the ranker. With all eight PGMaps candidates and FIV2 it scored 73.09% here, up from 64.99%. It also beat FIV2 and FF3D on 18 plots from outside BC. See [SegmentAnyTreeV2 added](#segmentanytreev2-added-january-2027). The rest of this page describes the earlier, frozen comparison.
 
 Use the PGMaps ranker with SCATR-ITS FOR-InstanceV2 (FIV2) proposals as the first research option. Keep ForestFormer3D (FF3D) as a second view when a forester needs to review adjacent trees. Show the competing IDs side by side. The winning combination on average can still miss the smaller tree that prompted the review.
 
@@ -32,7 +32,27 @@ Timings sum the per-plot elapsed seconds recorded during local CPU execution. Th
 
 `run_satv2.py` runs [3DTrees' copy of SegmentAnyTreeV2](https://github.com/3dTrees-earth/SegmentAnyTreeV2/tree/48f417500948f51852500465d5ba405fad4635fe) with its released v3 weights. Two ranker variants use it: `VARIANT=plusSAT` (FIV2 and SegmentAnyTreeV2) and `VARIANT=satOnly` (SegmentAnyTreeV2 without FIV2).
 
-These rankers use **four of the eight** PGMaps candidates (`v6Path`, `v10Path`, `s11n6`, `s14n6`). The Whitebox, grid and SAM candidates are in the evidence archives, which were not available for this run. Compare the rows with each other, not with the 64.99% in the table above.
+### BC, all eight PGMaps candidates
+
+Same 13 plots, same frozen FIV2 and FF3D masks and same saved candidates as the first table. Rerunning `plusFI` and `pair` in this setup reproduced every saved point label, so these rows compare directly with the 64.99% above.
+
+| Proposal sources | Predicted IDs | Matched / 504 | F1 | IoU ≥90% | Clean pairs / 2,503 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PGMaps + FIV2 + SegmentAnyTreeV2 (`plusSAT`) | 451 | 349 | 73.09% | 173 | 352 |
+| PGMaps + FIV2 + FF3D + ForestMamba 300 + SegmentAnyTreeV2 | 436 | 338 | 71.91% | 161 | 279 |
+| SegmentAnyTreeV2 alone | 441 | 337 | 71.32% | 162 | 311 |
+| PGMaps + SegmentAnyTreeV2 (`satOnly`) | 452 | 340 | 71.13% | 155 | 257 |
+| PGMaps + FIV2 + FF3D (`pair`) | 413 | 298 | 64.99% | 134 | 200 |
+| PGMaps + FIV2 (`plusFI`) | 414 | 296 | 64.49% | 127 | 171 |
+
+- `plusSAT` is 8.1 points above `pair` (95% range over plots 4.7 to 12.5). It gains 62 trees and loses 11, and it is higher at all four sites.
+- It is 1.8 points above SegmentAnyTreeV2 alone (−0.9 to 4.2) and 2.0 above `satOnly` (−0.2 to 3.7). Neither lead is settled by 13 plots.
+- The later lower-crown archive in the private crown benchmark scores 72.05% (330 of 412) under the same matching rules. `plusSAT` is 1.0 point above it (−2.6 to 3.6), which is a tie. They find different trees: `plusSAT` gains 42 and loses 23. The archive's masks were not available here, so mixing the two is untested.
+- Adding FF3D and ForestMamba on top lowered the score by 1.2 points (−2.6 to 0.7).
+
+### BC and the north, four of the eight candidates
+
+No saved Whitebox, grid or SAM candidates exist for the northern plots, so this table uses only `v6Path`, `v10Path`, `s11n6` and `s14n6` in both regions. Compare its rows with each other, not with the tables above.
 
 | Proposal sources | BC: predicted | BC: matched / 504 | BC: F1 | North: predicted | North: matched / 507 | North: F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -46,12 +66,12 @@ These rankers use **four of the eight** PGMaps candidates (`v6Path`, `v10Path`, 
 | FF3D alone | 277 | 206 | 52.75% | 266 | 208 | 53.82% |
 
 - **BC** is the 13 plots above, with the ranker fitted on the other sites. **North** is 18 plots in Yukon, the Northwest Territories and Alaska (`borfit-north.csv`), with the ranker fitted on the BC plots only. One plot per site was drawn at random before any model ran, from sites with a listed tree height of at least 6 m. Two of the 20 drawn plots were left out: one has no ground returns and one has no tree that meets the scoring minimum.
-- Against PGMaps + FIV2 + FF3D, `plusSAT` gained 9.7 points in BC (95% range over plots 4.9 to 15.8) and 6.0 in the north (3.6 to 9.2).
-- Nearly all of the gain is SegmentAnyTreeV2 itself. The ranker adds 0.8 points to it in BC and 0.3 in the north. Both are within plot-to-plot noise, and so is the difference between `plusSAT` and `satOnly`. FF3D adds nothing once SegmentAnyTreeV2 is in.
+- Against PGMaps + FIV2 + FF3D with the same four candidates, `plusSAT` gained 9.7 points in BC (95% range over plots 4.9 to 15.8) and 6.0 in the north (3.6 to 9.2).
+- Most of the gain is SegmentAnyTreeV2 itself. With four candidates the ranker adds 0.8 points to it in BC and 0.3 in the north. Both are within plot-to-plot noise, and so is the difference between `plusSAT` and `satOnly`. FF3D adds nothing once SegmentAnyTreeV2 is in.
 - SegmentAnyTreeV2 is MIT, so `satOnly` needs no non-commercial model code. FIV2 and FF3D do.
 - BorFIT is not in the [paper's list of training sources](https://arxiv.org/html/2606.08206v1). That list includes six unpublished boreal scenes.
 - Windows are 8 m apart. Upstream uses 3 m, which needs four times as many windows and was only tried on the smallest plot. The 13 BC plots took about an hour of CPU in total, run several at a time. The seed is fixed per plot and separate runs of one plot matched exactly. Running another plot first changed 5 of 9,757 points on EN22065_1. A different seed changed about 40% of the labels on the smallest plot, EN22071_1.
-- The table comes from the test scripts that preceded `run_satv2.py`, with the same weights and spacing but other seeds. `hybrid.py` itself, given those masks and empty inputs for the four missing candidates, scored 71.95% (`plusSAT`) and 70.80% (`satOnly`) in BC. A full run with all eight candidates has not been done.
+- The four-candidate table comes from the test scripts that preceded `run_satv2.py`, with the same weights and spacing but other seeds. `hybrid.py` itself, given those masks and empty inputs for the four missing candidates, scored 71.95% (`plusSAT`) and 70.80% (`satOnly`) in BC. The eight-candidate table comes from `hybrid.py` and `score.py` unchanged, except the row with all four models, which used a scratch copy with one extra variant.
 - These are dense drone scans. They say nothing about regional airborne LiDAR.
 
 ## What the forester should check

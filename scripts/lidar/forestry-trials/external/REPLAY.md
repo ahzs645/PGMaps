@@ -78,4 +78,6 @@ for v in plusSAT satOnly; do VARIANT=$v python "$ext/hybrid.py"; done
 python "$ext/score.py" SCFI SAT2 plusFI plusSAT satOnly
 ```
 
+On the saved archives with the frozen SCFI masks this gives 73.09% for plusSAT and 71.13% for satOnly. Masks from a new inference run will score somewhat differently.
+
 Set STEP=3 before run_satv2.py for upstream's window spacing. To prepare the northern plots, run borfit_reference.py with --manifest borfit-north.csv.
