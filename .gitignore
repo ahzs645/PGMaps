@@ -58,6 +58,7 @@ test-results
 tmp/
 
 # Generated from bcdatamapper data sync for local app use.
+public/data/road-radio/
 public/data/acknowledgement/
 public/data/ascent/
 public/data/ascent-sites.json

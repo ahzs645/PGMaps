@@ -172,6 +172,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/drillholes',
   },
   {
+    id: 'road-radio',
+    label: 'Road radio planning geometry',
+    detail: 'Imported road and zone candidates for the road radio atlas.',
+    role: 'work',
+    note: 'Reopen your local GeoJSON pack to restore these layers. Field notes are stored separately.',
+    databases: [{ name: 'pgmaps-road-radio-v1' }],
+    href: '/dev/forestry/road-radio',
+  },
+  {
     id: 'deep-wells',
     label: 'Deep oil and gas wells',
     detail: 'Formation tops read from the regulator’s file you opened in the BC drillhole explorer.',
