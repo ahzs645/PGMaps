@@ -299,8 +299,8 @@ describe('Scene legend during inspection', () => {
     const { root } = render('#color=flags&return=100&hidden=0&ghost=1')
     expect(read(root.findByProps({ 'aria-current': true }))).toContain('Flags 0 (hidden)')
     const cloud = fixture()
-    cloud.extra = Float64Array.from([NaN, 2, 4, 5, 6, 7, 8, 9, 10, 11])
-    expect(render('#color=extra&return=100', cloud).root.findAllByType(ScaleBar)).toHaveLength(0)
+    cloud.extras = [{ name: 'Density', values: Float64Array.from([NaN, 2.5, 4, 5, 6, 7, 8, 9, 10, 11]) }]
+    expect(render('#color=extra:0&return=100', cloud).root.findAllByType(ScaleBar)).toHaveLength(0)
   })
 })
 

@@ -2,6 +2,7 @@ import { escapeHtml } from '@/lib/escapeHtml'
 import { sourceCode } from '../../columns/sourceSettings'
 import { extraCode } from '../../extras/extraCode'
 import { rasterCode, tilesFromLink } from '../../rasters/rasterSettings'
+import { readSearch, searchCode } from '../../split/found'
 import { isRevelstoke } from '../related/surveys'
 import { comparisonProduct } from '../../viewChoices'
 import type { Cloud } from '../../cloud'
@@ -32,6 +33,8 @@ export function validateViewCode(cloud: Cloud, input: string): Validation {
   // explicit restore, reject each dropped or changed parameter instead of showing a different scene.
   const { state, camera, picked } = readView(cloud, code)
   let hash = viewHash(cloud, state, camera, picked)
+  const search = readSearch(cloud, code)
+  if (search) hash += searchCode(search)
   const panel = params.get('panel')
   // Survey comparison has scenes of its own, without the layers of this one.
   if (panel !== 'dates') hash += extraCode(cloud, code)

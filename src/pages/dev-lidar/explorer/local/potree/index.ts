@@ -1,11 +1,13 @@
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { sha256Hex } from '@/lib/sha256'
-import { gridCoordinate, type Cloud, type Segmentation } from '../../cloud'
+import { NO_TREES, gridCoordinate, type Cloud, type Segmentation } from '../../cloud'
 import type { Opened } from '../detail/serve'
 import type { Bounds } from '../../sceneData'
+import type { ModelFields } from '../modelFields'
 import { decompressNode } from './brotli'
 import { columns } from './columns'
 import { checkNode, deeperNodes } from './deeper'
+import { fieldPlan, type KeyedField } from './fields'
 import { focusBox } from './focus'
 import { readRoot, type Root, type PotreeFiles, type PotreeFocus, type PotreeOptions } from './header'
 import { pointLevels, type LevelPlan } from './levels'
@@ -53,7 +55,7 @@ function buildCloud(
   const { points, name } = root.description
   const count = plan.selected.points
   const { focus } = plan
-  const { xyz, rgb, reader } = columns(root, data, count)
+  const { xyz, rgb, reader, values } = columns(root, data, count)
   const original = reader('originalpointindex', 0, 0xffffffff)
   const flags = reader('classificationflags', 0, 255)
   const rows = new Uint32Array(count)
@@ -147,15 +149,13 @@ function buildCloud(
     positions[3 * i + 2] = gridCoordinate(z[i] - originZ)
   }
 
-  function model(id: 'fm' | 'sat'): Segmentation | undefined {
-    const readId = reader('predinstance' + id, -Infinity, 0x7fffffff)
-    if (!readId) return
+  function model({ id, label, classes, ...from }: ModelFields<KeyedField>): Segmentation {
+    const readId = reader(from.instance.key, -Infinity, 0x7fffffff)!
     const instance = new Int32Array(n)
-    const fm = id === 'fm'
-    const species = channel('speciesid' + id, Uint8Array, 255)
-    const probability = channel('speciesprob' + id, Float32Array, 1, -1)
+    const species = from.species && channel(from.species.key, Uint8Array, 255)
+    const probability = from.probability && channel(from.probability.key, Float32Array, 1, -1)
     // Preserve FM scores slightly above one as stored. These are not species probabilities.
-    const score = channel('predscore' + id, Float32Array, 1.01, -1)
+    const score = from.score && channel(from.score.key, Float32Array, 1.01, -1)
     for (let i = 0; i < n; i++) {
       // Normalize negative sentinels before casting wide signed IDs to Int32.
       const value = readId(rows[i])
@@ -166,19 +166,20 @@ function buildCloud(
     }
     return {
       id,
-      label: fm ? 'ForestMamba' : 'SegmentAnyTree',
+      label,
       instance,
-      semantic: channel('predsemantic' + id, Uint8Array, 255),
-      classes: fm ? ['Ground', 'Wood', 'Leaf'] : ['Non-vegetation', 'Vegetation'],
+      semantic: from.semantic && channel(from.semantic.key, Uint8Array, 255),
+      classes: from.semantic && classes,
       species,
       probability,
       score,
-      colorId: channel('coloringid' + id, Uint16Array, 65535),
+      colorId: from.colorId && channel(from.colorId.key, Uint16Array, 65535),
     }
   }
-  const models = [model('fm'), model('sat')].filter((value): value is Segmentation => !!value)
+  const { models: groups, others } = fieldPlan(root.fields)
+  const models = groups.map(model)
   const segments = models.length > 0
-  if (!segments) models.push({ id: 'source', label: 'Source', instance: new Int32Array(n).fill(-1) })
+  if (!segments) models.push({ id: NO_TREES, label: 'Source', instance: new Int32Array(n).fill(-1) })
 
   const divisor = colours ? (overview?.local?.potreeRgbDivisor ?? colourDivisor(rgbMask, focus)) : 1
   const scanAngle =
@@ -221,6 +222,7 @@ function buildCloud(
     gpsTime: channel('gpstime', Float64Array, Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER),
     userData: channel('userdata', Uint8Array, 255),
     pointSource: channel('pointsourceid', Uint16Array, 65535),
+    extras: others.length ? others.map((f) => ({ name: f.name, values: values(f, rows.subarray(0, n)) })) : undefined,
     infrared: channel('nir', Uint16Array, 65535) ?? channel('infrared', Uint16Array, 65535),
   }
 }

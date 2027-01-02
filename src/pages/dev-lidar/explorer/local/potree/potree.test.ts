@@ -202,15 +202,40 @@ describe('local Potree 2 root reader', () => {
     await expect(describePotree(ambiguous)).rejects.toThrow(/Duplicate/)
   })
 
-  it('uses bare PredInstance only with the converter’s matching SAT display group', async () => {
+  it('keeps the fields and models it has no name for', async () => {
+    const raw = new DataView(new ArrayBuffer(25))
+    raw.setInt32(12, 9, true)
+    raw.setFloat32(16, -2.5, true)
+    raw.setInt32(20, 61, true)
+    raw.setUint8(24, 3)
+    const fields = [
+      position,
+      field('PredInstance_TreeX', 'int32', 4),
+      field('Curvature', 'float', 4),
+      field('treeID', 'int32', 4),
+      field('plot part', 'uint8', 1),
+    ]
+    const cloud = await decodePotree(fixture(raw.buffer, fields), normalized)
+    expect(cloud.models.map(({ id, label, instance }) => [id, label, instance[0]])).toEqual([
+      ['treex', 'TreeX', 9],
+      ['id-treeid', 'treeID', 61],
+    ])
+    expect(cloud.extras).toEqual([
+      { name: 'Curvature', values: new Float64Array([-2.5]) },
+      { name: 'plot part', values: new Float64Array([3]) },
+    ])
+  })
+
+  it('takes a bare PredInstance as SAT only with the converter’s matching display group', async () => {
     const raw = new DataView(new ArrayBuffer(22))
     raw.setInt32(12, 83, true)
     raw.setUint16(16, 5, true)
     raw.setInt32(18, 42, true)
     const fields = [position, field('PredInstance', 'int32', 4)]
     const bare = fixture(raw.buffer.slice(0, 16), fields)
-    expect((await describePotree(bare)).hasInstances).toBe(false)
-    expect((await decodePotree(bare, normalized)).local?.segments).toBe(false)
+    // Without the group its IDs are shown, but under the name of the field and no model's.
+    expect((await describePotree(bare)).hasInstances).toBe(true)
+    expect((await decodePotree(bare, normalized)).models).toMatchObject([{ id: 'file', label: 'PredInstance' }])
     fields.push(field('coloring_id_sat', 'uint16', 2))
     const paired = fixture(raw.buffer.slice(0, 18), fields)
     expect((await describePotree(paired)).hasInstances).toBe(true)

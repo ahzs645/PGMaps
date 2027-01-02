@@ -42,7 +42,7 @@ export function portablePlots(root, blocks) {
       const regional = /^regional\/data\/[\w-]+\.grid$/.test(asset)
       const index = previews.get(asset)
       if (index === undefined && asset.endsWith('.preview')) throw Error('Unrecognized survey preview.')
-      const core = /^inventory\/points\/\d+-\d+\.(grid|json)$/.exec(asset)?.[1]
+      const core = /^inventory\/points\/\d+-\d+\.(grid|json|returns)$/.exec(asset)?.[1]
       if (
         !core &&
         !regional &&
@@ -54,9 +54,12 @@ export function portablePlots(root, blocks) {
 
       const source = await readFile(file)
       const bytes = index === undefined ? source : await reviewBytes(source, index)
-      // PGI1 keeps its original gzip stream and binary MIME type, while
+      // PGI1 and the recorded fields keep their gzip stream and binary MIME type, while
       // legacy JSON already contains base64 and only needs its envelope escaped.
-      const type = core === 'grid' || regional || index !== undefined ? 'application/octet-stream' : 'application/json'
+      const type =
+        core === 'grid' || core === 'returns' || regional || index !== undefined
+          ? 'application/octet-stream'
+          : 'application/json'
       const url =
         core === 'json'
           ? 'data:application/json,' + encodeURI(bytes.toString('utf8')).replaceAll('#', '%23').replaceAll('?', '%3F')

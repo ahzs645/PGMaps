@@ -10,6 +10,7 @@ import { ACTION } from '../DisplayControls'
 import { coordinateText, type Surface } from '../overview/location/site'
 import { isRevelstoke, REVELSTOKE } from '../overview/related/surveys'
 import type { LocalSurvey } from '../surveyFile'
+import { isSquare } from '../usePlot'
 import { CRS_NAMES, MODEL_NAMES, SURVEYS, type CatalogPlot, type MapCell } from './catalogData'
 import { PlotThumbnail } from './PlotThumbnail'
 
@@ -105,7 +106,7 @@ export function PlotCard({
               className={ACTION + ' bg-teal-700 text-white hover:bg-teal-800'}
               onClick={onOpen}
             >
-              Open plot <ArrowUpRight />
+              {isSquare(plot.id) ? 'Open square' : 'Open plot'} <ArrowUpRight />
             </Button>
           ) : (
             attach && (
@@ -117,7 +118,12 @@ export function PlotCard({
         </>
       }
     >
-      {available ? (
+      {isSquare(plot.id) && !current ? (
+        <InlineAlert title="No tree model here">
+          Opening this square reads 2–12 MB of the published survey. The explorer then splits it into trees in your
+          browser, which is rougher than a trained model.
+        </InlineAlert>
+      ) : available ? (
         <ErrorBoundary key={plot.id} fallback={<p role="alert">The 3D preview could not load.</p>}>
           <Suspense
             fallback={
@@ -140,7 +146,7 @@ export function PlotCard({
         rows={[
           { label: 'Survey', value: survey.source },
           { label: 'Date', value: formatDate(survey.date, { timeZone: 'UTC' }) },
-          { label: 'Returns', value: returns(plot) },
+          (plot.sourceCount !== null || !isSquare(plot.id)) && { label: 'Returns', value: returns(plot) },
           { label: 'Size', value: (plot.site ? 'Approx. ' : '') + survey.size + ' × ' + survey.size + ' m' },
           { label: 'CRS', value: CRS_NAMES[survey.crs] + ' · EPSG:' + survey.crs },
           canopy !== null && {

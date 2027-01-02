@@ -3,7 +3,8 @@ import { createLazPerf } from 'laz-perf'
 import { describe, expect, it, vi } from 'vitest'
 import { restorationLas } from '../../../../../tests/fixtures/restoration'
 import { LAS_POINT_LENGTHS } from '@/lib/lidar/lasHeader'
-import { decodeLocal, describeFile, LOCAL_DRAW_LIMIT } from './localCloud'
+import { availableAttributes, channelFor } from '../attributes'
+import { decodeLocal, describeFile, LOCAL_DRAW_LIMIT, openLocal } from './localCloud'
 
 const noLaz = async (): Promise<never> => {
   throw Error('Plain LAS must not start the LAZ decoder')
@@ -171,17 +172,18 @@ describe('local LAS and LAZ explorer clouds', () => {
       { name: 'Tree ID', type: 6, offset: 37, scale: 1, shift: 0, noData: -999 },
       { name: 'Density', type: 3, offset: 41, scale: 0.25, shift: -2, noData: 65535 },
     ])
-    const options = { ...absolute, segment: 37, extra: 41 }
-    const cloud = await decodeLocal(source, options, noLaz)
-    expect(cloud.local).toMatchObject({ derivedName: 'Density', segments: true })
+    const cloud = await decodeLocal(source, { ...absolute, groundId: -1 }, noLaz)
+    expect(cloud.local).toMatchObject({ segments: true })
     expect(cloud.models[0].label).toBe('Tree ID')
     expect([...cloud.models[0].instance]).toEqual([0, 37, -1, 18])
-    expect([...(cloud.extra ?? [])]).toEqual([0, 1, NaN, -1.75])
-    const unassigned = await decodeLocal(source, { ...options, noTree: 0 }, noLaz)
+    expect(cloud.extras).toEqual([{ name: 'Density', values: new Float64Array([0, 1, NaN, -1.75]) }])
+    const unassigned = await decodeLocal(source, absolute, noLaz)
     expect([...unassigned.models[0].instance]).toEqual([-1, 37, -1, 18])
     expect(unassigned.source).toBe(cloud.source)
-    await expect(decodeLocal(source, { ...absolute, extra: 33 }, noLaz)).rejects.toThrow(/Choose attributes/)
-    await expect(decodeLocal(source, { ...absolute, segment: 42 }, noLaz)).rejects.toThrow(/Choose attributes/)
+    const without = await decodeLocal(source, { ...absolute, segments: [] }, noLaz)
+    expect(without.local?.segments).toBe(false)
+    expect(without.extras?.map(({ name }) => name)).toEqual(['Tree ID', 'Density'])
+    await expect(decodeLocal(source, { ...absolute, segments: [42] }, noLaz)).rejects.toThrow(/Choose attributes/)
   })
 
   it.each([-9999, -999.9])(
@@ -193,8 +195,8 @@ describe('local LAS and LAZ explorer clouds', () => {
       view.setFloat64(d + 112, 0.5, true)
       view.setFloat32(at(1) + 30, missing, true)
       view.setFloat32(at(2) + 30, 1.5, true)
-      const cloud = await decodeLocal(file(), { ...absolute, extra: 30 }, noLaz)
-      expect([...cloud.extra!]).toEqual([0, NaN, 0.75])
+      const cloud = await decodeLocal(file(), absolute, noLaz)
+      expect([...cloud.extras![0].values]).toEqual([0, NaN, 0.75])
     },
   )
 
@@ -207,12 +209,102 @@ describe('local LAS and LAZ explorer clouds', () => {
     view.setFloat64(at(0) + 38, NaN, true)
     view.setFloat64(at(1) + 38, Infinity, true)
     view.setFloat64(at(2) + 38, 0.5, true)
-    const cloud = await decodeLocal(file(), { ...absolute, segment: 30, extra: 38 }, noLaz)
+    const cloud = await decodeLocal(file(), { ...absolute, groundId: -1 }, noLaz)
     expect([...cloud.models[0].instance]).toEqual([-1, 123, 0])
-    expect([...(cloud.extra ?? [])]).toEqual([NaN, NaN, 0.5])
-    await expect(decodeLocal(file(), { ...absolute, segment: 38 }, noLaz)).rejects.toThrow(/Segment IDs/)
+    expect([...cloud.extras![0].values]).toEqual([NaN, NaN, 0.5])
+    await expect(decodeLocal(file(), { ...absolute, segments: [38] }, noLaz)).rejects.toThrow(
+      /without the field Floating/,
+    )
     view.setBigUint64(at(1) + 30, 0x80000000n, true)
-    await expect(decodeLocal(file(), { ...absolute, segment: 30 }, noLaz)).rejects.toThrow(/Segment IDs/)
+    await expect(decodeLocal(file(), absolute, noLaz)).rejects.toThrow(/without the field Segment/)
+  })
+
+  it('opens both models of a 3DTrees file with their parts, scores and species, and every other field', async () => {
+    const fields = [
+      ['PredInstance_SAT', 5, 4],
+      ['PredSemantic_SAT', 1, 1],
+      ['PredInstance_FoMa', 6, 4],
+      ['PredSemantic_FoMa', 1, 1],
+      ['PredScore_FoMa', 9, 4],
+      ['species_id_FM', 1, 1],
+      ['species_prob_FM', 9, 4],
+      ['coloring_id_fm', 3, 2],
+      ['treeID', 6, 4],
+      ['linearity', 9, 4],
+      ['plot_part', 1, 1],
+    ] as const
+    const total = fields.reduce((sum, [, , width]) => sum + width, 0)
+    // More returns than the overview draws, so that the rest is read as pieces.
+    const { view, at, descriptor, file } = fixture(6, fields.length, total, 250300)
+    const rows = [
+      [7, 1, 3, 2, 0.875, 11, 0.5, 4, 21, 0.25, 2],
+      [0, 0, -1, 0, -1, 255, -1, 0, -2147483648, NaN, 1],
+      [0xffffffff, 1, 4, 1, 1.0009765625, 2, 0.75, 9, 0, -3, 2],
+    ]
+    fields.forEach(([name, type], i) => descriptor(i, name, type))
+    for (let i = 0; i < 250300; i++) {
+      let to = at(i) + LAS_POINT_LENGTHS[6]
+      for (const [k, [, type, width]] of fields.entries()) {
+        const value = rows[i % 3][k]
+        if (type === 1) view.setUint8(to, value)
+        else if (type === 3) view.setUint16(to, value, true)
+        else if (type === 5) view.setUint32(to, value, true)
+        else if (type === 6) view.setInt32(to, value, true)
+        else view.setFloat32(to, value, true)
+        to += width
+      }
+    }
+    const { cloud, detail } = await openLocal(file(), absolute, noLaz)
+    const [piece] = await Promise.all(
+      detail!.nodes.slice(0, 1).map((_, i) => detail!.read(i, new AbortController().signal)),
+    )
+    for (const part of [cloud, piece]) {
+      const at = [0, 1, 2].map((kind) => part.ids.findIndex((id) => id % 3 === kind))
+      const pick = (values?: ArrayLike<number>) => at.map((i) => values![i])
+      const [fm, sat, own] = part.models
+      expect(part.models.map(({ id, label }) => [id, label])).toEqual([
+        ['fm', 'ForestMamba'],
+        ['sat', 'SegmentAnyTree'],
+        ['id-treeid', 'treeID'],
+      ])
+      expect(pick(fm.instance)).toEqual([3, -1, 4])
+      expect(pick(fm.semantic)).toEqual([2, 0, 1])
+      expect(fm.classes).toEqual(['Ground', 'Wood', 'Leaf'])
+      expect(pick(fm.score)).toEqual([0.875, NaN, 1.0009765625])
+      expect(pick(fm.species)).toEqual([11, 255, 2])
+      expect(pick(fm.probability)).toEqual([0.5, NaN, 0.75])
+      expect(pick(fm.colorId)).toEqual([4, 0, 9])
+      expect(pick(sat.instance)).toEqual([7, -1, -1])
+      expect(pick(sat.semantic)).toEqual([1, 0, 1])
+      expect(sat.score).toBeUndefined()
+      expect(pick(own.instance)).toEqual([21, -1, -1])
+      expect(part.extras!.map(({ name }) => name)).toEqual(['linearity', 'plot_part'])
+      expect(pick(part.extras![0].values)).toEqual([0.25, NaN, -3])
+      expect(pick(part.extras![1].values)).toEqual([2, 1, 2])
+    }
+    expect(availableAttributes(cloud, cloud.models[0])).toEqual(
+      expect.arrayContaining([
+        'instance',
+        'semantic',
+        'score',
+        'species',
+        'probability',
+        'colorId',
+        'extra:0',
+        'extra:1',
+      ]),
+    )
+    // A handful of whole numbers reads as labels. Measurements keep a scale.
+    expect(channelFor(cloud, cloud.models[0], 'extra:1').categories?.map(({ name }) => name)).toEqual([
+      'Value 1',
+      'Value 2',
+    ])
+    expect(channelFor(cloud, cloud.models[0], 'extra:0')).toMatchObject({ label: 'linearity', categories: undefined })
+    // Leaving a model out keeps its numbers.
+    const only = (await describeFile(file())).fields.find(({ name }) => name === 'PredInstance_SAT')!
+    const less = await decodeLocal(file(), { ...absolute, segments: [only.offset] }, noLaz)
+    expect(less.models.map(({ id }) => id)).toEqual(['sat'])
+    expect(less.extras!.map(({ name }) => name)).toContain('PredScore_FoMa')
   })
 
   it('does not expose or read invalid Extra Bytes declarations', async () => {
@@ -224,7 +316,7 @@ describe('local LAS and LAZ explorer clouds', () => {
     descriptor(0, 'Short', 3)
     view.setUint16(vlr + 20, 191, true)
     expect((await describeFile(file())).fields).toEqual([])
-    await expect(decodeLocal(file(), { ...absolute, extra: 30 }, noLaz)).rejects.toThrow(/Choose attributes/)
+    await expect(decodeLocal(file(), { ...absolute, segments: [30] }, noLaz)).rejects.toThrow(/Choose attributes/)
   })
 
   it('rejects missing or non-metric CRS and oversized ordinary files before reading points', async () => {

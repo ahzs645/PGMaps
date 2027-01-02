@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { expect, it, vi } from 'vitest'
+import { decodeReturnFields } from '../inventory/returnFields'
 import { readCore } from '../inventory/pointCodec'
 import type { PlotRequest, PlotResponse } from './load.worker'
 import { PLOTS } from './usePlot'
@@ -26,6 +27,36 @@ it('opens a PGI1 core once, checks identity and retains legacy inline JSON suppo
     expect(fetchCore).toHaveBeenCalledTimes(1)
     expect(fetchCore).toHaveBeenCalledWith(asset, expect.any(Object))
     expect(worker.postMessage.mock.calls[0][0]).toMatchObject({ cloud: { id: '0-28', sourceCount: 660 } })
+    // The recorded fields come with the core and never with another one.
+    const recorded = new Uint8Array(readFileSync(new URL('../inventory/points/0-28.returns', import.meta.url)))
+    fetchCore.mockResolvedValueOnce(new Response(packed)).mockResolvedValueOnce(new Response(recorded))
+    await worker.onmessage({ data: { id: '0-28', asset, fields: '/assets/0-28.returns' } })
+    const answer = worker.postMessage.mock.calls.pop()![0]
+    if (!('cloud' in answer)) throw Error(answer.error)
+    const { cloud } = answer
+    expect(cloud.scanDegrees).toBe(true)
+    for (const key of [
+      'intensity',
+      'returnNumber',
+      'numberOfReturns',
+      'classification',
+      'scanAngle',
+      'pointSource',
+      'gpsTime',
+    ] as const)
+      expect(cloud[key]).toHaveLength(660)
+    expect(cloud.returnNumber!.every((v, i) => v >= 1 && v <= cloud.numberOfReturns![i])).toBe(true)
+    // The survey was flown on 13 July 2024, in adjusted standard GPS time.
+    expect(
+      cloud.gpsTime!.every((t) => Math.abs(t + 1e9 + 315964800 - 18 - Date.UTC(2024, 6, 13, 18) / 1000) < 43200),
+    ).toBe(true)
+    expect([...new Set(cloud.pointSource)].every((id) => [10005, 10006, 20005, 20006].includes(id))).toBe(true)
+    const own = await readCore(new Response(packed), false)
+    const body = await new Response(
+      new Blob([recorded]).stream().pipeThrough(new DecompressionStream('gzip')),
+    ).arrayBuffer()
+    expect(() => decodeReturnFields(body, { ...own, chunk: '1-19' })).toThrow(/Invalid recorded/)
+    expect(() => decodeReturnFields(body.slice(0, -1), own)).toThrow(/Invalid recorded/)
     await worker.onmessage({ data: { id: '1-19', asset } })
     expect(worker.postMessage.mock.calls[1][0]).toMatchObject({ error: expect.stringMatching(/mismatch/) })
     const core = await readCore(new Response(packed), false)

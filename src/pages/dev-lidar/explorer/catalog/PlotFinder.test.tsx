@@ -173,3 +173,17 @@ it('keeps an opened file off the map, even one that reuses a published ID and gr
   expect(JSON.stringify(second.map().places)).toBe(published)
   expect(second.map().currentId).toBe('')
 })
+
+it('opens any other square of the survey from the map, without listing it or reading it first', async () => {
+  const { map, card, rows, button, select, settle } = await render()
+  await settle(() => map().onSelect('20-10'))
+  expect(text(card())).toContain('BC square 20-10')
+  expect(text(card())).toContain('No tree model here')
+  expect(text(card())).not.toContain('Not available')
+  expect(rows()).toHaveLength(10)
+  expect(map().shown.find(({ id }) => id === '20-10')).toMatchObject({ short: '20-10' })
+  expect(map().selection).toEqual({ id: '20-10' })
+  expect(preview).not.toHaveBeenCalled()
+  act(() => button('Open square')!.props.onClick())
+  expect(select).toHaveBeenCalledExactlyOnceWith('20-10')
+})

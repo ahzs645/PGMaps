@@ -1,3 +1,4 @@
+import { hasTrees } from './cloud'
 import { useId, useMemo } from 'react'
 import { Eye, EyeOff, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -277,7 +278,7 @@ export function FilterSettings({ c, onSection }: { c: SceneController; onSection
       {!isPoints && (f.hidden.length > 0 || f.assigned || f.field) && (
         <p className={note}>Point-view filters still apply. Use Clear all to include every return.</p>
       )}
-      {(!cloud.local || cloud.local.segments) && (
+      {hasTrees(cloud) && (
         <>
           {cloud.models.length > 1 && (
             <label className="block space-y-1">

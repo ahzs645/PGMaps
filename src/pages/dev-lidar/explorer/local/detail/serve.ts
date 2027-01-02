@@ -20,7 +20,7 @@ export type DetailReply = { request: number; cloud: Cloud } | { request: number;
 
 export function cloudBuffers(cloud: Cloud) {
   const buffers = new Set<ArrayBuffer>()
-  for (const part of [cloud, ...cloud.models])
+  for (const part of [cloud, ...cloud.models, ...(cloud.extras ?? [])])
     for (const value of Object.values(part))
       if (ArrayBuffer.isView(value) && value.buffer instanceof ArrayBuffer) buffers.add(value.buffer)
   return [...buffers]

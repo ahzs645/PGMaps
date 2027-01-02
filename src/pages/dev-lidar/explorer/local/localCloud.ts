@@ -6,6 +6,7 @@ import { inspectLas } from '@/lib/lidar/lasInspect'
 import { sha256Hex } from '@/lib/sha256'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { extraDimensions, readExtra } from './dimensions'
+import { groupFields } from './modelFields'
 import { openCopc } from './detail/copc'
 import {
   colourDepth,
@@ -31,10 +32,10 @@ export const LOCAL_FILE_POINTS = 10_000_000
 export const LOCAL_FILE_BYTES = 512 * 1024 * 1024
 export interface FileOptions {
   normalized: boolean
-  /** Optional scalar Extra Bytes field offsets, verified against the local file. */
-  segment?: number
-  noTree?: number
-  extra?: number
+  /** Offsets of the fields that hold tree IDs, verified against the file. Left out, its own names decide. */
+  segments?: number[]
+  /** The ID of returns outside every tree: 0 and negative numbers, unless 0 is a tree of its own. */
+  groundId?: 0 | -1
 }
 
 /** GeoKeys and WKT can both survive a conversion. Do not silently use the
@@ -104,13 +105,16 @@ export async function decodeLocal(file: File, options: FileOptions, createLaz: (
 export async function openLocal(file: File, options: FileOptions, createLaz: () => Promise<LazPerf>): Promise<Opened> {
   const details = await describeFile(file)
   const { epsg, fields, version, copc } = details
-  const segment = fields.find((d) => d.offset === options.segment),
-    extra = fields.find((d) => d.offset === options.extra)
-  if ((options.segment !== undefined && !segment) || (options.extra !== undefined && !extra))
-    throw Error('Choose attributes from this point file.')
-  const source: LocalSource = { name: file.name, epsg, normalized: options.normalized, segment, extra }
+  const chosen = options.segments?.map((offset) => {
+    const field = fields.find((d) => d.offset === offset)
+    if (!field) throw Error('Choose attributes from this point file.')
+    return field
+  })
+  const { models, others: extras } = groupFields(fields, chosen)
+  const groundId = options.groundId ?? 0
+  const source: LocalSource = { name: file.name, epsg, normalized: options.normalized }
   const { pointFormat: format, pointLength, scale, offset, points } = details.full
-  const record: RecordFormat = { format, pointLength, scale, offset, segment, noTree: options.noTree, extra }
+  const record: RecordFormat = { format, pointLength, scale, offset, models, extras, groundId }
   if (copc) {
     checkProjection(await extendedProjections(file, details.records), epsg)
     return openCopc(file, details.records, record, source, await createLaz())
@@ -168,7 +172,8 @@ export async function openLocal(file: File, options: FileOptions, createLaz: () 
         seed ^= seed << 5
         i = Math.floor(((seed >>> 0) * kept) / 4294967296)
         if (i >= capacity) {
-          if (segment) segmentId(readExtra(view, at, segment), options.noTree)
+          // A wrong field should fail here, not when its part of the file loads on zoom.
+          for (const { instance } of models) segmentId(readExtra(view, at, instance), groundId, instance.name)
           rest[left++] = row
           return
         }
@@ -188,7 +193,6 @@ export async function openLocal(file: File, options: FileOptions, createLaz: () 
       normalized: options.normalized,
       rgbDivisor: colour?.divisor ?? 1,
     }
-    const { instance, ...attributes } = columns.finish(n, frame)
     const cloud: Cloud = {
       id: LOCAL_PLOT,
       label: file.name,
@@ -198,16 +202,14 @@ export async function openLocal(file: File, options: FileOptions, createLaz: () 
       source: hash,
       sourceCount: points,
       heightRange: [minZ - originZ, maxZ - originZ],
-      ...attributes,
-      models: [{ id: 'source', label: segment?.name ?? 'Source', instance }],
+      ...columns.finish(n, frame),
       local: {
         normalized: options.normalized,
         originZ,
         format,
         withheld: points - kept,
-        segments: !!segment,
+        segments: models.length > 0,
         rgbBits: colour?.bits,
-        derivedName: extra?.name,
       },
     }
     if (!store || !left) return { cloud }

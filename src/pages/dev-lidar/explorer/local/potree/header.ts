@@ -1,4 +1,6 @@
 import { CRS_OPTION_GROUPS, epsgCode, isMetricCrs, projectedCrsDefinition } from '@/lib/geo/projectedCrs'
+import { fieldKey } from '../modelFields'
+import { fieldPlan } from './fields'
 import { RECORD_BYTES, NODE_POINTS, NODE_BYTES, pointLevels } from './levels'
 
 export interface PotreeFiles {
@@ -131,13 +133,8 @@ function fieldsFor(raw: unknown, packed: boolean, count: number) {
       size !== width * numElements
     )
       throw Error('Invalid Potree attribute type or byte width.')
-    const key = name
-      .trim()
-      .toLowerCase()
-      .replace(/[\s_-]+/g, '')
-      // 3Dtrees' converter accepts PredInstance_FoMa as well as PredInstance_FM.
-      // Canonicalise recognized model fields only. Ambiguous duplicate aliases fail below.
-      .replace(/^(predinstance|predsemantic|predscore|speciesid|speciesprob|coloringid)foma$/, '$1fm')
+    // Ambiguous duplicate aliases fail below.
+    const key = fieldKey(name)
     if (!key || fields.has(key)) throw Error('Duplicate or missing Potree attribute name.')
     if (key === 'position' && (numElements !== 3 || type !== 'int32'))
       throw Error('Potree positions must be three signed 32-bit integers.')
@@ -252,7 +249,7 @@ export async function readRoot(files: PotreeFiles) {
   const description = {
     points,
     rootCount,
-    hasInstances: fields.has('predinstancesat') || fields.has('predinstancefm'),
+    hasInstances: fieldPlan(fields).models.length > 0,
     encoding,
     epsg: epsgs.length ? epsgs[0] : null,
     attributes: Array.from(fields.values(), (f) => f.name),

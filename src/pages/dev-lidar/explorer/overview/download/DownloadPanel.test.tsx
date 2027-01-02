@@ -134,9 +134,8 @@ describe('LiDAR data and exports', () => {
       withheld: 2,
       segments: false,
       originZ: 923.14159,
-      derivedName: 'private extra',
     }
-    cloud.extra = new Float64Array(4)
+    cloud.extras = [{ name: 'private extra', values: new Float64Array(4) }]
     cloud.models = [{ id: 'source', label: 'private label', instance: new Int32Array(4).fill(-1) }]
     cloud.sourceCount = 6
     const ui = render(cloud)

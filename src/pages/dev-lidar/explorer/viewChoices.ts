@@ -1,6 +1,6 @@
 import { supportsOrthophoto } from './overview/location/orthophoto'
 import { attributeLabel, availableAttributes, type Attribute } from './attributes'
-import type { Cloud } from './cloud'
+import { NO_TREES, type Cloud } from './cloud'
 import type { ExplorerView } from './ExplorerViews'
 import { hasBackdrop, type BackdropKey } from './overlays/backdrop'
 import { hasDates, isRevelstoke } from './overview/related/surveys'
@@ -63,7 +63,6 @@ const fieldHelp: Partial<Record<Attribute, string>> = {
   sourceId: 'Separate returns by their recorded point source.',
   userData: 'Inspect the user data field in the source file.',
   flags: 'Check the classification flags of each return.',
-  extra: 'Inspect the selected numeric field from the file.',
 }
 
 function pointHelp(cloud: Cloud, attribute: Attribute) {
@@ -78,6 +77,7 @@ function pointHelp(cloud: Cloud, attribute: Attribute) {
   if (data?.length && !data.some((value) => value !== data[0])) return 'Constant in this sample · ' + data[0]
   if (attribute === 'height' && cloud.local && !cloud.local.normalized)
     return 'Height relative to the lowest loaded source elevation.'
+  if (attribute.startsWith('extra:')) return 'A field of this file, as recorded.'
   return fieldHelp[attribute] ?? 'Colour the loaded points.'
 }
 const modelAttributes: Partial<Record<Attribute, string>> = {
@@ -156,10 +156,7 @@ export function viewChoices(cloud: Cloud, plots: readonly string[]): ViewChoice[
     for (const attribute of availableAttributes(cloud, model)) {
       const dependent = modelFields.has(attribute)
       if (index > 0 && !dependent) continue
-      const group =
-        dependent && model.id !== 'source' && (!cloud.local || cloud.local.potree)
-          ? 'Prediction layers'
-          : 'Point attributes'
+      const group = dependent && model.id !== NO_TREES ? 'Prediction layers' : 'Point attributes'
       const description = dependent ? model.label : pointHelp(cloud, attribute)
       entries.push({
         group,

@@ -1,9 +1,12 @@
+import { scanInDegrees } from '../../attributes'
+import { FOUND } from '../../split/found'
 import { NAZKO, type Cloud } from '../../cloud'
 import { MODEL_NAMES } from '../../catalog/catalogData'
 import { plotFrame, surveyProducts } from '../../rasters/products'
 import { TILE_METRICS, TILE_SIZE_M, tileSide } from '../../tileMetrics'
 import type { SceneController } from '../../useScene'
 import { isRevelstoke } from '../related/surveys'
+import { isSquare } from '../../usePlot'
 import { surveyDetails } from '../surveyDetails'
 
 export const NAZKO_SOURCE_PAGE = 'https://doi.org/10.5281/zenodo.16413742'
@@ -34,7 +37,7 @@ function sourceRecord(cloud: Cloud) {
   if (/^\d{1,3}-\d{1,3}$/.test(cloud.id))
     return {
       kind: 'inventory',
-      title: 'LiDAR BC 093G086 · Core ' + cloud.id,
+      title: 'LiDAR BC 093G086 · ' + (isSquare(cloud.id) ? 'Square ' : 'Core ') + cloud.id,
       date,
       returns,
       author: source?.author,
@@ -44,8 +47,9 @@ function sourceRecord(cloud: Cloud) {
 }
 
 function modelName(cloud: Cloud, id: string) {
-  if (cloud.local && !cloud.local.potree) return cloud.local.segments ? 'File segment IDs' : null
-  return Object.prototype.hasOwnProperty.call(MODEL_NAMES, id) ? MODEL_NAMES[id] : null
+  if (id === FOUND) return 'Found in the browser'
+  if (Object.prototype.hasOwnProperty.call(MODEL_NAMES, id)) return MODEL_NAMES[id]
+  return cloud.local?.segments ? 'File segment IDs' : null
 }
 
 // Report the observed fields for the selected model, independently of the active colour.
@@ -59,11 +63,13 @@ function pointFields({ cloud, model }: Pick<SceneController, 'cloud' | 'model'>)
   if (cloud.returnNumber) fields.push('Return number')
   if (cloud.numberOfReturns) fields.push('Returns per pulse')
   if (cloud.gpsTime) fields.push('GPS time')
-  if (cloud.scanAngle) fields.push(!cloud.local || cloud.local.rawScanAngle ? 'Raw scan angle' : 'Scan angle (°)')
+  if (cloud.scanAngle) fields.push(scanInDegrees(cloud) ? 'Scan angle (°)' : 'Raw scan angle')
   if (cloud.infrared) fields.push('Near infrared')
   if (cloud.pointSource) fields.push('Point source')
   if (cloud.userData) fields.push('LAS user data')
-  if (cloud.extra) fields.push('Extra numeric field')
+  // Their names are the user's own, so only the count is kept.
+  if (cloud.extras)
+    fields.push(cloud.extras.length === 1 ? 'Extra numeric field' : cloud.extras.length + ' extra numeric fields')
   if (modelName(cloud, model.id)) fields.push('Segment ID')
   if (model.semantic) fields.push('Predicted class')
   if (model.species) fields.push('Species ID')

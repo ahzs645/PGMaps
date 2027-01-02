@@ -8,6 +8,8 @@ import type { Orthophoto } from './overview/location/orthophoto'
 import { buildBackdrop } from './overlays/backdrop'
 import { pointAt, type Cloud, type Coordinates } from './cloud'
 import type { DetailPick } from './detail/tiles'
+import { FOUND } from './split/found'
+import { useFindTrees } from './split/useFindTrees'
 import { startBox } from './tools/clip'
 import { sceneStats, type SceneStats } from './tools/measure'
 import {
@@ -34,7 +36,7 @@ import { HOME, pointMode, tileStyle, readView, viewHash, type ViewState } from '
 
 type Selection = ReturnType<typeof selectRows>
 /** A tool whose card floats over the scene, as on the maps. One is open at a time. */
-export type SceneCard = 'measure' | 'clip' | 'notes'
+export type SceneCard = 'measure' | 'clip' | 'trees' | 'notes'
 /** Cells of one grid layer. Only the layer being styled uses the chosen colour range and minimum count. */
 function useGridLayer(cloud: Cloud, selection: Selection, s: ViewState, kind: 'voxels' | 'surface', alone: boolean) {
   const styled = s.mode === kind
@@ -72,13 +74,13 @@ function useGridLayer(cloud: Cloud, selection: Selection, s: ViewState, kind: 'v
   return { grid, values, domain, cells }
 }
 
-export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
-  const [initial] = useState(() => readView(cloud, hash))
+export function useScene(opened: Cloud, hash: string, onAttribute?: () => void) {
+  const [initial] = useState(() => readView(opened, hash))
   const [s, setState] = useState(initial.state)
   const [photo, setPhoto] = useState<Orthophoto | null>(null)
   const [photoOpen, setPhotoOpen] = useState(false)
   const [boundary, setBoundary] = useState<Uint8Array | null>(null)
-  const [camera, setCamera] = useState<SceneCamera>(() => linkedCamera(cloud, hash) ?? initial.camera)
+  const [camera, setCamera] = useState<SceneCamera>(() => linkedCamera(opened, hash) ?? initial.camera)
   const [picked, setPickedRow] = useState<number | null>(initial.picked)
   const [nearPick, setNear] = useState<DetailPick | null>(null)
   const [bucket, setBucket] = useState<{ grid: ReturnType<typeof selectedGrid>; index: number } | null>(null)
@@ -97,6 +99,25 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
   }, [])
   // Styles of layers that stay in the scene while another one is being styled.
   const [looks, setLooks] = useState<Partial<Record<SceneMode, Pick<ViewState, 'scale' | 'minimum'>>>>({})
+  /** Colour the trees that were found, or go back to a model that is still there. */
+  const trees = useFindTrees(opened, hash, (found) => {
+    setSourceView(null)
+    setNear(null)
+    setState((old) => {
+      if (!found && old.model !== FOUND) return old
+      const [first] = opened.models
+      const keep = found || availableAttributes(opened, first).includes(old.attribute)
+      return {
+        ...old,
+        model: found ? FOUND : first.id,
+        attribute: found ? 'instance' : keep ? old.attribute : 'height',
+        dimLowScores: false,
+        scale: null,
+        filters: { ...old.filters, segment: null, field: null, hidden: [] },
+      }
+    })
+  })
+  const { cloud } = trees
   const patch = useCallback(
     (changes: Partial<ViewState>) =>
       setState((old) => {
@@ -112,7 +133,7 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     [cloud],
   )
   const filter = (changes: Partial<Filters>) => patch({ filters: { ...s.filters, ...changes } })
-  const model = cloud.models.find((m) => m.id === s.model)!
+  const model = cloud.models.find((m) => m.id === s.model) ?? cloud.models[0]
   const height = useMemo(() => channelFor(cloud, cloud.models[0], 'height'), [cloud])
   const channel = useMemo(
     () => (s.attribute === 'height' ? height : channelFor(cloud, model, s.attribute)),
@@ -435,6 +456,9 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
   }
   return {
     cloud,
+    /** The plot as it was opened, without trees that were found here. Files and workers are bound to it. */
+    opened,
+    trees,
     s,
     patch,
     channel,
@@ -522,7 +546,19 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     showTile,
     resetFilters,
     changeSection,
-    share: () => viewHash(cloud, s, camera, picked),
+    // Trees that were found here travel as the search that found them: another browser opens the plot without them.
+    share: () => {
+      if (s.model !== FOUND) return viewHash(cloud, s, camera, picked)
+      const [first] = opened.models
+      const shared: ViewState = {
+        ...s,
+        model: first.id,
+        attribute: availableAttributes(opened, first).includes(s.attribute) ? s.attribute : 'height',
+        scale: null,
+        filters: { ...s.filters, segment: null, field: null, hidden: [] },
+      }
+      return viewHash(opened, shared, camera, picked) + (s.attribute === 'instance' ? trees.code : '')
+    },
   }
 }
 export type SceneController = ReturnType<typeof useScene>

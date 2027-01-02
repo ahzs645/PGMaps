@@ -4,6 +4,12 @@
 
 Ten plots are listed: seven LiDAR BC 093G086 inventory cores, the Nazko plot and the two Revelstoke flights. The cores open from files on this site. Nazko and Revelstoke need the PGMaps survey file (.pgmaps). Without it they stay on the map and in the list, marked **Needs a local file to open**.
 
+## Any square of the survey
+
+The outline on the map is LiDAR BC tile 093G086. A click in it that is not on a plot selects the 50 × 50 m square there. Squares continue the grid of the seven cores, so `20-10` is the 21st from the west and the 11th from the south, and `#plot=20-10` opens it. **Open square** reads 2–12 MB (usually about 5) of the [published point cloud](../../../DevLidar.tsx), the one that the LiDAR map draws. Nothing is read before that. No tree model was run there, so the explorer [finds the trees itself](../DATA.md#trees-found-in-the-browser). Squares are not in the list, except the open one. They need a connection, also in a saved copy of the explorer.
+
+On two of the cores, 13-21 and 11-11, the square read this way had 99.97% and 99.99% of the core's returns, 2–3 mm apart on average. Its heights differ from the core's by 0.06–0.09 m (root mean square), because the ground is fitted in the browser. Return numbers above 7 and fractions of a degree in the scan angle are not in the published cloud. A return's ID is its place in that cloud, not its row in the original file.
+
 ## Map and privacy
 
 - The map is the site's own MapLibre map. Opening the finder requests its online basemap, Map or Satellite, for the area on screen. The view starts on all published plots in British Columbia.

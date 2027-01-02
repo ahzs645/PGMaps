@@ -1,5 +1,6 @@
 import { verifiedBytes } from './surveyFile'
 import { loadCore } from '../inventory/corePoints'
+import { loadReturnFields } from '../inventory/returnFields'
 import type { InventoryData } from '../inventory/types'
 import { isRevelstoke } from './overview/related/surveys'
 import { inventoryCloud, nazkoCloud, revelstokeCloud, NAZKO, type Cloud } from './cloud'
@@ -26,11 +27,13 @@ export interface PlotRequest {
   asset: string
   /** Legacy BC point cores wrap gzipped rows in a JSON envelope. */
   legacy?: boolean
+  /** What the scanner recorded for the core's returns. */
+  fields?: string
   detail?: { tile: number; blob: Blob }
 }
 export type PlotResponse = { cloud: Cloud } | { error: string }
 
-async function read({ id, asset, legacy, detail }: PlotRequest): Promise<Cloud> {
+async function read({ id, asset, legacy, fields, detail }: PlotRequest): Promise<Cloud> {
   if (id === NAZKO || isRevelstoke(id)) {
     const response = await fetch(asset, { signal: AbortSignal.timeout(45000) })
     if (!response.ok || !response.body) throw Error('Plot preview unavailable (' + response.status + ')')
@@ -43,7 +46,8 @@ async function read({ id, asset, legacy, detail }: PlotRequest): Promise<Cloud> 
     if (data.schema !== 'nazko-tile-v2' || data.tile !== detail.tile) throw Error('Incorrect tile identity')
     return nazkoCloud({ ...data, schema: 'nazko-preview-v2', tiles: overview.tiles }, detail.tile)
   }
-  return inventoryCloud(await loadCore(asset, legacy), inventory, id)
+  const core = await loadCore(asset, legacy)
+  return inventoryCloud(core, inventory, id, fields ? await loadReturnFields(fields, core) : undefined)
 }
 
 // The app owns the URL allowlist. No URL, credentials or file paths ever come from shared scene state.

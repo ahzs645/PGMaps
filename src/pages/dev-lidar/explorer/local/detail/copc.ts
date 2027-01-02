@@ -120,7 +120,7 @@ export async function openCopc(
   file: File,
   header: Uint8Array<ArrayBuffer>,
   record: RecordFormat,
-  { name: label, epsg, normalized, segment, extra }: LocalSource,
+  { name: label, epsg, normalized }: LocalSource,
   laz: LazPerf,
   limit = LOCAL_DRAW_LIMIT,
 ): Promise<Opened> {
@@ -198,14 +198,7 @@ export async function openCopc(
       joined.set(bytes.subarray(at, at + record.pointLength), n * record.pointLength)
       ids[n++] = node.first + row
     }
-  const { instance, ...columns } = selectRecords(
-    record,
-    new DataView(joined.buffer),
-    rowsTo(total),
-    frame,
-    0,
-    (row) => ids[row],
-  )
+  const columns = selectRecords(record, new DataView(joined.buffer), rowsTo(total), frame, 0, (row) => ids[row])
 
   // The whole file is never read, so its identity is that of its header and its index.
   const digests = await Promise.all([header.slice().buffer, ...read].map((buffer) => sha256Hex(buffer)))
@@ -219,16 +212,14 @@ export async function openCopc(
     sourceCount: points,
     heightRange: [low - originZ, high - originZ],
     ...columns,
-    models: [{ id: 'source', label: segment?.name ?? 'Source', instance }],
     local: {
       copc: true,
       normalized,
       originZ,
       format: record.format,
       withheld: dropped,
-      segments: !!segment,
+      segments: record.models.length > 0,
       rgbBits: colour?.bits,
-      derivedName: extra?.name,
     },
   }
 

@@ -160,7 +160,14 @@ it('explains the source measurements and turns on the exact grid from the guide'
 
 it('offers tools with one card at a time, and brings the returns back to measure them', () => {
   const { menu, choose, controller, onTool } = render(survey, '#sheet=rgb&noPoints=1')
-  expect(menu('Tools')).toEqual(['Measure', 'Clip box', 'Cross-section', 'Plot boundaries', 'Notes and tour'])
+  expect(menu('Tools')).toEqual([
+    'Measure',
+    'Clip box',
+    'Find trees',
+    'Cross-section',
+    'Plot boundaries',
+    'Notes and tour',
+  ])
   choose('Tools', 'Cross-section')
   expect(onTool).toHaveBeenLastCalledWith('section')
   choose('Tools', 'Measure')

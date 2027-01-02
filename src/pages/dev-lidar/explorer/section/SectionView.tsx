@@ -1,3 +1,4 @@
+import { hasTrees } from '../cloud'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Crosshair, ScanLine, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -106,7 +107,7 @@ function Inspection({ c, band, onPick }: { c: SceneController; band: Band; onPic
   const cross = xyz[k + (band.axis === 'x' ? 0 : 1)]
   const outside = Math.abs(cross - band.center) > band.width / 2
   const details = []
-  if (!cloud.local || cloud.local.segments) {
+  if (hasTrees(cloud)) {
     const instance = model.instance[picked]
     details.push(model.label + (instance < 0 ? ' · Unassigned' : ' #' + instance))
   }

@@ -6,7 +6,7 @@ import { geographic } from '../../../imports/coordinates'
 import { NAZKO, type Cloud } from '../../cloud'
 import { surfaceValues } from '../../sceneData'
 import { TILE_SIZE_M, tileSide } from '../../tileMetrics'
-import { PLOTS } from '../../usePlot'
+import { isSquare, PLOTS } from '../../usePlot'
 import { isRevelstoke, type SurveyId } from '../related/surveys'
 
 export type Point = [number, number]
@@ -25,7 +25,7 @@ export function publicPlot(cloud: Cloud) {
   if (cloud.local) return false
   if (isRevelstoke(cloud.id)) return cloud.crs === 26911
   if (cloud.id === NAZKO) return cloud.crs === 3005
-  return cloud.crs === 3157 && PLOTS.includes(cloud.id)
+  return cloud.crs === 3157 && (PLOTS.includes(cloud.id) || isSquare(cloud.id))
 }
 
 export function hasTerrain(cloud: Cloud) {
@@ -69,7 +69,7 @@ export function siteOf(cloud: Cloud): Site {
     : {
         bounds: [x, y, x + cloud.size, y + cloud.size],
         crs,
-        title: cloud.id === NAZKO ? 'Plot grid' : 'Inventory footprint',
+        title: cloud.id === NAZKO ? 'Plot grid' : isSquare(cloud.id) ? 'Survey square' : 'Inventory footprint',
       }
   if (cloud.id === NAZKO) site.detail = cloud.detailTile
   if (cloud.tiles?.length && (cloud.id === NAZKO || isRevelstoke(cloud.id))) {
