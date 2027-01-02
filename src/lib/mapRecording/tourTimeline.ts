@@ -35,8 +35,9 @@ export type TourPose = {
   fieldOfViewDegrees?: number
 }
 
-export type TourStop = {
-  pose: TourPose
+/** `P` is the camera a stop holds: a map's unless a page flies one of its own (the LiDAR explorer's scene). */
+export type TourStop<P = TourPose> = {
+  pose: P
   /** How long the camera stands still on this pose, ms. The first stop's hold opens the video; the last's closes it. */
   holdMs: number
   /** How long the move from this stop to the next takes, ms; 0 cuts straight to it. Unused on the last stop. */
@@ -45,13 +46,13 @@ export type TourStop = {
   label?: string
 }
 
-export type Tour = { name?: string; stops: readonly TourStop[] }
+export type Tour<P = TourPose> = { name?: string; stops: readonly TourStop<P>[] }
 
 /** Anything that gives a pose for an elapsed time: a tour, a drive, or a sequence of them. */
-export type PoseTimeline = {
+export type PoseTimeline<P = TourPose> = {
   readonly durationMs: number
   /** The pose at `timeMs` after the start; held at the first pose before 0 and the last after the end. */
-  poseAt(timeMs: number): TourPose
+  poseAt(timeMs: number): P
 }
 
 /** Bounds every control and the file parser hold a tour to. */
@@ -141,7 +142,7 @@ export function interpolatePose(a: TourPose, b: TourPose, t: number): TourPose {
 }
 
 /** Every stop's hold plus the transitions out of every stop but the last, ms. */
-export function tourDurationMs(tour: Tour): number {
+export function tourDurationMs(tour: Tour<unknown>): number {
   const { stops } = tour
   let total = 0
   stops.forEach((stop, index) => {
@@ -160,7 +161,7 @@ export type TourPhase = {
 }
 
 /** Which stop and phase an elapsed time falls in; null for a tour with no stops. */
-export function tourPhaseAt(tour: Tour, timeMs: number): TourPhase | null {
+export function tourPhaseAt(tour: Tour<unknown>, timeMs: number): TourPhase | null {
   const { stops } = tour
   if (!stops.length) return null
   if (!(timeMs > 0)) return { stopIndex: 0, phase: 'hold', progress: 0 }
@@ -179,19 +180,30 @@ export function tourPhaseAt(tour: Tour, timeMs: number): TourPhase | null {
 }
 
 /** The pose at an elapsed time: a hold is the stop's pose exactly, a transition eased. Null for an empty tour. */
-export function tourPoseAt(tour: Tour, timeMs: number): TourPose | null {
+export function tourPoseAt(tour: Tour, timeMs: number): TourPose | null
+export function tourPoseAt<P>(tour: Tour<P>, timeMs: number, mix: (a: P, b: P, t: number) => P): P | null
+export function tourPoseAt<P>(
+  tour: Tour<P>,
+  timeMs: number,
+  mix = interpolatePose as unknown as (a: P, b: P, t: number) => P,
+): P | null {
   const phase = tourPhaseAt(tour, timeMs)
   if (!phase) return null
   const from = tour.stops[phase.stopIndex].pose
   if (phase.phase === 'hold') return { ...from }
-  return interpolatePose(from, tour.stops[phase.stopIndex + 1].pose, easeInOut(phase.progress))
+  return mix(from, tour.stops[phase.stopIndex + 1].pose, easeInOut(phase.progress))
 }
 
-/** A tour as a timeline. Throws for a tour with no stops. */
-export function tourTimeline(tour: Tour): PoseTimeline {
+/** A tour as a timeline. Throws for a tour with no stops. Give `mix` for a camera that is not a map's. */
+export function tourTimeline(tour: Tour): PoseTimeline
+export function tourTimeline<P>(tour: Tour<P>, mix: (a: P, b: P, t: number) => P): PoseTimeline<P>
+export function tourTimeline<P>(
+  tour: Tour<P>,
+  mix = interpolatePose as unknown as (a: P, b: P, t: number) => P,
+): PoseTimeline<P> {
   if (!tour.stops.length) throw new Error('A tour needs at least one stop.')
   const durationMs = tourDurationMs(tour)
-  return { durationMs, poseAt: (timeMs) => tourPoseAt(tour, timeMs)! }
+  return { durationMs, poseAt: (timeMs) => tourPoseAt(tour, timeMs, mix)! }
 }
 
 /** Timelines played one after another, e.g. a fly-in, a drive along the road, a fly-out. */

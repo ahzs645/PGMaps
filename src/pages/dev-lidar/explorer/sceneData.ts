@@ -4,6 +4,7 @@ import { numericDomain } from '@pgmaps/geo-toolkit/scales'
 import type { SceneGeometry } from '@pgmaps/geo-toolkit/visualizations/react'
 import { resolveRamp, type Attribute, type Channel, type Ramp, type Range } from './attributes'
 import type { Cloud, Coordinates, Segmentation } from './cloud'
+import { openSides, type ClipBox } from './tools/clip'
 
 export type SceneMode = 'points' | 'voxels' | 'surface'
 /** Everything one scene can show together. Raster sheets and reference images sit below these. */
@@ -38,6 +39,8 @@ export interface Filters {
   segment: number | null
   section: { axis: 'x' | 'y'; center: number; width: number } | null
   tile: number | null
+  /** Keep what is inside a box, or outside it. */
+  box: ClipBox | null
 }
 export const NO_FILTERS: Filters = {
   height: null,
@@ -47,6 +50,7 @@ export const NO_FILTERS: Filters = {
   segment: null,
   section: null,
   tile: null,
+  box: null,
 }
 export interface Selection {
   rows: Uint32Array
@@ -60,7 +64,7 @@ export function selectRows(
   filter: Filters,
   boundary?: Uint8Array | null,
 ): Selection {
-  const { height, field, assigned, hidden, section, segment, tile } = filter
+  const { height, field, assigned, hidden, section, segment, tile, box } = filter
   const n = cloud.ids.length,
     mask = new Uint8Array(n),
     indices = new Uint32Array(n)
@@ -81,6 +85,8 @@ export function selectRows(
   const vMin = field ? limit(field[0]) : -Infinity
   const vMax = field ? limit(field[1]) : Infinity
   const skip = new Set(hidden)
+  const clip = box && openSides(cloud, box)
+  const inside = box?.keep === 'inside'
   const values = field || hidden.length ? channel.values : null
   for (let i = 0; i < n; i++) {
     const x = p[i * 3],
@@ -95,6 +101,17 @@ export function selectRows(
     if (tile !== null && cloud.tileIds?.[i] !== tile) continue
     if (hidden.length && skip.has(v)) continue
     if (section && Math.abs((section.axis === 'x' ? x : y) - section.center) > section.width / 2) continue
+    if (
+      clip &&
+      inside !==
+        (x >= clip.low[0] &&
+          x <= clip.high[0] &&
+          y >= clip.low[1] &&
+          y <= clip.high[1] &&
+          z >= clip.low[2] &&
+          z <= clip.high[2])
+    )
+      continue
     mask[i] = 1
     indices[count++] = i
     xMin = Math.min(xMin, x)
@@ -271,12 +288,6 @@ export function gridGeometry(
   }
 }
 
-export function metricDistance(a: Coordinates, b: Coordinates) {
-  const horizontal = Math.hypot(b[0] - a[0], b[1] - a[1])
-  const vertical = b[2] - a[2]
-  return { horizontal, vertical, distance: Math.hypot(horizontal, vertical) }
-}
-
 /** XY outline of loaded returns. This is a measured sample envelope, not a legal boundary. */
 export function sampleHull(cloud: Cloud) {
   const xy = cloud.xy
@@ -287,12 +298,11 @@ export function sampleHull(cloud: Cloud) {
   return hull && hull.length >= 3 ? hull : undefined
 }
 
-/** Location outlines, swath guides and measurements use exactly the same camera as the returns. */
+/** Location outlines, swath guides and the clip box use exactly the same camera as the returns. */
 export function guides(
   size: number,
   grid: boolean,
-  selection: Pick<Filters, 'tile' | 'section'>,
-  line: Coordinates[],
+  selection: Pick<Filters, 'tile' | 'section'> & Partial<Pick<Filters, 'box'>>,
   z = 0,
   light = false,
   tileOrigin?: [number, number],
@@ -333,16 +343,16 @@ export function guides(
         b = hull[(i + 1) % hull.length]
       edge([a[0], a[1], z], [b[0], b[1], z], light ? [22, 68, 147] : [73, 232, 226])
     }
-  if (line.length === 2) {
-    const [a, b] = line
-    edge(a, b, [255, 201, 79])
-    edge(a, [b[0], b[1], a[2]], [75, 224, 200])
-    edge(b, [b[0], b[1], a[2]], [75, 224, 200])
-  }
-  for (const p of line) {
-    const r = size / 130
-    edge([p[0] - r, p[1], p[2]], [p[0] + r, p[1], p[2]], [255, 255, 255])
-    edge([p[0], p[1] - r, p[2]], [p[0], p[1] + r, p[2]], [255, 255, 255])
+  if (selection.box) {
+    const ends = [selection.box.low, selection.box.high]
+    const color = light ? [15, 118, 110] : [94, 234, 212]
+    for (let axis = 0; axis < 3; axis++)
+      for (let corner = 0; corner < 4; corner++) {
+        const a = [0, 1, 2].map((i) => ends[i === axis ? 0 : i === (axis + 1) % 3 ? corner & 1 : corner >> 1][i])
+        const b = [...a]
+        b[axis] = ends[1][axis]
+        edge(a as Coordinates, b as Coordinates, color)
+      }
   }
   return { positions: new Float32Array(positions), colors: new Uint8Array(colors) }
 }

@@ -9,6 +9,9 @@
  * - Undo takes the last point back (reopening a finished shape) and Redo returns it; a new point
  *   clears what Redo would return.
  *
+ * A 3D scene draws with the same rules on `[x, y, z]` points in metres, and adds two shapes that end by
+ * themselves: a height between two points and an angle at the second of three (`SceneSketchShape`).
+ *
  * DOM-free: `map-sketch.tsx` is the map side.
  */
 import area from '@turf/area'
@@ -23,25 +26,31 @@ import { formatNumber, formatSquareKm } from '@/lib/format'
 
 export type LngLat = [number, number]
 export type SketchShape = 'polygon' | 'line' | 'circle'
+/** What can be drawn through a cloud of points, where each has its own height. */
+export type SceneSketchShape = 'line' | 'polygon' | 'height' | 'angle'
 export type SketchMode = 'idle' | 'drawing' | 'complete'
+type AnyShape = SketchShape | SceneSketchShape
 
-export interface SketchState {
+/** The measure tools' orange, as on `/dev/interact`. */
+export const SKETCH_COLOR = '#ea580c'
+
+export interface SketchState<P extends number[] = LngLat, S extends AnyShape = SketchShape> {
   mode: SketchMode
-  shape: SketchShape
-  points: LngLat[]
+  shape: S
+  points: P[]
   /** Points Undo took back, most recent first. */
-  redo: LngLat[]
+  redo: P[]
 }
 
-export type SketchAction =
-  | { type: 'start'; shape: SketchShape; points?: LngLat[] }
-  | { type: 'add'; point: LngLat }
+export type SketchAction<P extends number[] = LngLat, S extends AnyShape = SketchShape> =
+  | { type: 'start'; shape: S; points?: P[] }
+  | { type: 'add'; point: P }
   | { type: 'finish' }
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'clear' }
   /** Moves a circle's edge, on a phone's drag handle; it finishes the circle. */
-  | { type: 'radius'; point: LngLat }
+  | { type: 'radius'; point: P }
 
 /** A click this close to the first vertex, in screen pixels, closes the polygon. */
 export const CLOSE_SNAP_PX = 18
@@ -53,31 +62,37 @@ const EMPTY = <G extends GeoJSON.Geometry>(): GeoJSON.FeatureCollection<G> => ({
   features: [],
 })
 
-export function minimumSketchPoints(shape: SketchShape): number {
-  return shape === 'polygon' ? 3 : 2
+/** Shapes that are finished by their last point, and how many they take. */
+const EXACT: Partial<Record<AnyShape, number>> = { circle: 2, height: 2, angle: 3 }
+
+export function minimumSketchPoints(shape: AnyShape): number {
+  return EXACT[shape] ?? (shape === 'polygon' ? 3 : 2)
 }
 
-export function canFinishSketch(shape: SketchShape, points: readonly LngLat[]): boolean {
+export function canFinishSketch(shape: AnyShape, points: readonly unknown[]): boolean {
   return points.length >= minimumSketchPoints(shape)
 }
 
-export function appendSketchPoint(points: LngLat[], point: LngLat): LngLat[] {
+export function appendSketchPoint<P extends number[]>(points: P[], point: P): P[] {
   const last = points.at(-1)
-  if (last && last[0] === point[0] && last[1] === point[1]) return points
+  if (last && last.every((value, i) => value === point[i])) return points
   return [...points, point]
 }
 
 /** Omitting the index undoes the last placement. */
-export function removeSketchVertex(points: LngLat[], vertex = points.length - 1): LngLat[] {
+export function removeSketchVertex<P extends number[]>(points: P[], vertex = points.length - 1): P[] {
   return points.filter((_, i) => i !== vertex)
 }
 
-export function sketchReducer(state: SketchState, action: SketchAction): SketchState {
+export function sketchReducer<P extends number[], S extends AnyShape>(
+  state: SketchState<P, S>,
+  action: SketchAction<P, S>,
+): SketchState<P, S> {
   switch (action.type) {
     case 'start':
       return { mode: 'drawing', shape: action.shape, points: action.points ?? [], redo: [] }
     case 'clear':
-      return IDLE_SKETCH
+      return { ...state, mode: 'idle', points: [], redo: [] }
     case 'add': {
       if (state.shape === 'circle') {
         if (state.mode === 'idle') return state
@@ -86,7 +101,8 @@ export function sketchReducer(state: SketchState, action: SketchAction): SketchS
       }
       if (state.mode !== 'drawing') return state
       const points = appendSketchPoint(state.points, action.point)
-      return points === state.points ? state : { ...state, points, redo: [] }
+      if (points === state.points) return state
+      return { ...state, mode: points.length === EXACT[state.shape] ? 'complete' : 'drawing', points, redo: [] }
     }
     case 'radius':
       if (state.shape !== 'circle' || state.points.length === 0) return state
@@ -109,7 +125,7 @@ export function sketchReducer(state: SketchState, action: SketchAction): SketchS
       const [restored, ...redo] = state.redo
       const points = [...state.points, restored]
       // A circle with its edge back is finished again.
-      return { ...state, mode: state.shape === 'circle' && points.length >= 2 ? 'complete' : 'drawing', points, redo }
+      return { ...state, mode: points.length === EXACT[state.shape] ? 'complete' : 'drawing', points, redo }
     }
   }
 }

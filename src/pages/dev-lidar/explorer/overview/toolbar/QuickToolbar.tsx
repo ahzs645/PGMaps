@@ -1,4 +1,4 @@
-import { Palette, Ruler, ScanLine, Spline, Wrench } from 'lucide-react'
+import { Box, MapPin, Palette, Ruler, ScanLine, Spline, Wrench } from 'lucide-react'
 import type { ActionMenuItem } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -6,9 +6,8 @@ import { attributeLabel } from '../../attributes'
 import type { SceneTool } from '../../ExplorerViews'
 import type { LayerFocus } from '../../extras/rowFocus'
 import type { SceneExtras } from '../../extras/useSceneExtras'
-import { toggleRuler } from '../../layerActions'
 import type { RasterStack } from '../../rasters/useRasterStack'
-import type { SceneController } from '../../useScene'
+import type { SceneCard, SceneController } from '../../useScene'
 import { heading, pointChoices, showColour } from './choices'
 import { control, Menu, tone } from './Menu'
 import { RasterMenu } from './RasterMenu'
@@ -84,7 +83,17 @@ function ToolsMenu({
   tool?: SceneTool | null
   onTool?: (t: SceneTool) => void
 }) {
+  const card = (id: SceneCard, label: string, Icon: typeof Ruler, shortcut?: string): ActionMenuItem => ({
+    id,
+    label,
+    icon: <Icon className="size-4" />,
+    shortcut,
+    checked: c.card === id,
+    onSelect: () => c.openCard(c.card === id ? null : id),
+  })
   const items: ActionMenuItem[] = [
+    card('measure', 'Measure', Ruler, 'D'),
+    card('clip', 'Clip box', Box, 'B'),
     ...(onTool
       ? [
           {
@@ -97,14 +106,6 @@ function ToolsMenu({
           },
         ]
       : []),
-    {
-      id: 'distance',
-      label: 'Measure distance',
-      icon: <Ruler className="size-4" />,
-      shortcut: 'D',
-      checked: !!c.ruler,
-      onSelect: () => toggleRuler(c),
-    },
     ...(onTool && c.cloud.crs
       ? [
           {
@@ -116,9 +117,11 @@ function ToolsMenu({
           },
         ]
       : []),
+    // Notes belong to the whole plot. A close-up has none.
+    ...(onTool ? [card('notes', 'Notes and tour', MapPin)] : []),
   ]
   return (
-    <Menu end label="Tools" items={items} active={!!tool || !!c.ruler}>
+    <Menu end label="Tools" items={items} active={!!tool || !!c.card}>
       <Wrench className="size-4" aria-hidden />
       <span className="hidden [@container(min-width:30rem)]:inline">Tools</span>
     </Menu>

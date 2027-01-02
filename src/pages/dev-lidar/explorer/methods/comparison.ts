@@ -226,7 +226,7 @@ export function plotFrame(cloud: Cloud) {
   const x = tile ? tile.tile_xmin - cloud.origin[0] : 0
   const y = tile ? tile.tile_ymin - cloud.origin[1] : 0
   const side = tile ? TILE_SIZE_M : cloud.size
-  const lines = guides(side, true, NO_FILTERS, [])
+  const lines = guides(side, true, NO_FILTERS)
   if (tile)
     for (let i = 0; i < lines.positions.length; i += 3) {
       lines.positions[i] += x

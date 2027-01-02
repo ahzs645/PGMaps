@@ -10,6 +10,7 @@ import { num } from '../viewState'
 import { BoundaryPlot } from './BoundaryPlot'
 import { boundaryGeoJSON, MAX_BYTES, readBoundaryGeoJSON } from './geojson'
 import {
+  boundaryEdits,
   boundaryFrame,
   evaluateBoundaries,
   inset,
@@ -28,18 +29,6 @@ interface Props {
   onApply: (mask: Uint8Array | null) => void
 }
 
-// The controller owns the mask across view changes. Releasing it also releases the private edit history.
-const edits = new WeakMap<
-  Uint8Array,
-  {
-    ids: Uint32Array
-    outlines: Outline[]
-    history: Outline[][]
-    count: number
-    area: number
-  }
->()
-
 export function BoundaryView(props: Props) {
   const frame = useMemo(() => boundaryFrame(props.cloud), [props.cloud])
   return <BoundaryEditor key={frame.id + frame.source} {...props} cloud={frame} />
@@ -48,7 +37,7 @@ export function BoundaryView(props: Props) {
 function BoundaryEditor({ cloud, mask: external, onApply }: Props) {
   const [local, setLocal] = useState<Uint8Array | null>(null)
   const mask = external === undefined ? local : external
-  const saved = mask && edits.get(mask)
+  const saved = mask && boundaryEdits.get(mask)
   const audit = saved?.ids === cloud.ids ? saved : null
   const outlines = audit?.outlines ?? []
   const [cleared, setCleared] = useState<Outline[][]>([])
@@ -87,7 +76,7 @@ function BoundaryEditor({ cloud, mask: external, onApply }: Props) {
       if (next.length) {
         const result = evaluateBoundaries(cloud, next)
         value = result.mask
-        edits.set(value, { ids: cloud.ids, outlines: next, history, count: result.count, area: result.area })
+        boundaryEdits.set(value, { ids: cloud.ids, outlines: next, history, count: result.count, area: result.area })
       }
       cancel()
       setCleared(value ? [] : history)

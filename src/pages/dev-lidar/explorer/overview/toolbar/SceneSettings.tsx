@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { SELECT } from '../../DisplayControls'
+import { detailSource } from '../../local/detail/source'
 import type { SceneController } from '../../useScene'
 import { num } from '../../viewState'
 
@@ -46,6 +47,17 @@ export function SceneSettings({ c, className }: { c: SceneController; className:
           value={s.size}
           onChange={(size) => patch({ size })}
         />
+        <ToggleRow
+          tone="teal"
+          active={s.fill}
+          onClick={() => patch({ fill: !s.fill })}
+          label="Fill gaps between points"
+        />
+        {s.fill && (
+          <p className="text-[11px] text-muted-foreground">
+            Points grow until they meet, so crowns look solid up close. Gaps in the cloud can be hidden.
+          </p>
+        )}
         <label className="flex items-center justify-between gap-2">
           Draw limit
           <StyledSelect
@@ -56,7 +68,7 @@ export function SceneSettings({ c, className }: { c: SceneController; className:
           >
             {[25000, 50000, 100000, 750000].map((n) => (
               <option key={n} value={n}>
-                {n === 750000 ? 'All loaded' : num(n)}
+                {n < 750000 ? num(n) : detailSource(c.cloud) ? 'As you zoom in' : 'All loaded'}
               </option>
             ))}
           </StyledSelect>

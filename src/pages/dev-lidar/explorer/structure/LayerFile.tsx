@@ -292,7 +292,6 @@ export function PickedCard({
 export function takeCard(c: SceneController, extras: SceneExtras) {
   extras.pick(null)
   c.clearPick()
-  c.setRuler(null)
 }
 
 /** Frame part of a layer. The fixed views are orthographic, so a perspective camera gives way as it does there. */

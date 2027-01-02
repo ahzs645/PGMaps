@@ -13,6 +13,7 @@ import {
   type SceneMode,
   type SurfaceField,
 } from './sceneData'
+import { boxCode, readBox } from './tools/clip'
 import { displayTileValue, tileValue, TILE_METRICS, type TileMetric } from './tileMetrics'
 
 export const HOME: SceneCamera = { azimuth: -30, elevation: 28, panX: 0, panY: 0, zoom: 1 }
@@ -73,6 +74,8 @@ export interface ViewState {
   grid: boolean
   shape: 'circle' | 'square'
   size: number
+  /** Points grow until they meet, so sparse crowns look solid up close. */
+  fill: boolean
   budget: number
   metric: TileMetric
   compare: TileMode
@@ -227,6 +230,7 @@ export function readView(cloud: Cloud, hash: string) {
             center: number('center', 0, cloud.size, cloud.size / 2),
           }
         : null,
+      box: readBox(cloud, p.get('box')),
     },
     ghost: flag('ghost'),
     fit: !!cloud.detailTile || flag('fit'),
@@ -248,6 +252,7 @@ export function readView(cloud: Cloud, hash: string) {
     grid: startCanopy && !p.has('noGrid') ? CANOPY_STYLE.grid : !flag('noGrid'),
     shape: choice('shape', ['circle', 'square'] as const, startCanopy ? CANOPY_STYLE.shape : 'circle'),
     size: number('size', 0, 8, 0),
+    fill: flag('fill'),
     budget: [25000, 50000, 100000].find((v) => v === Number(p.get('limit'))) ?? 750000,
   }
   const camera: SceneCamera = {
@@ -294,6 +299,7 @@ export function viewHash(cloud: Cloud, s: ViewState, camera: SceneCamera, picked
     set('width', f.section.width)
     set('center', f.section.center)
   }
+  if (f.box) set('box', boxCode(f.box))
   set('ghost', s.ghost)
   set('fit', s.fit)
   set('cell', s.cell)
@@ -314,6 +320,7 @@ export function viewHash(cloud: Cloud, s: ViewState, camera: SceneCamera, picked
   set('noGrid', !s.grid)
   set('shape', s.shape)
   set('size', s.size)
+  set('fill', s.fill)
   if (s.budget < 750000) set('limit', s.budget)
   if (picked !== null) set('return', cloud.ids[picked])
   set('az', +camera.azimuth.toFixed(2))

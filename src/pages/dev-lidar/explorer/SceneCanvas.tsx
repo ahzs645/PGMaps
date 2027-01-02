@@ -8,6 +8,10 @@ import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/form-field'
 import { MAP_CHROME_SURFACE } from '@/components/ui/map-overlay'
 import { PictureScaleBar, type PictureScale } from '@/components/ui/map-scale-bar'
+import { MeasurePanel } from '@/components/ui/map-measure'
+import { useElementSize } from '@/hooks/useElementSize'
+import { cn } from '@/lib/utils'
+import { CLOSE_SNAP_PX } from '@/lib/geo/mapSketch'
 import { continuous, resolveRamp, valueText, type Range } from './attributes'
 import { ScaleBar } from './DisplayControls'
 import { SheetInspection, sheetNotice, useSheetInspection } from './overlays/SheetInspection'
@@ -22,12 +26,24 @@ import type { RasterStack } from './rasters/useRasterStack'
 import { SceneControls } from './SceneControls'
 import { Snowfall } from './Snowfall'
 import { SelectionPanel } from './SelectionPanel'
-import { SURFACES, metricDistance } from './sceneData'
+import { useDetail } from './detail/useDetail'
+import { SURFACES } from './sceneData'
+import { pointAt } from './cloud'
+import { ClipHandles } from './tools/ClipHandles'
+import { ClipPanel } from './tools/ClipPanel'
+import { sceneMarks } from './tools/marks'
+import { measureNotice, sceneMeasure } from './tools/measure'
+import { NotesPanel } from './tools/NotesPanel'
+import { Followers } from './tools/placement'
+import { SceneMarks } from './tools/SceneMarks'
+import type { Notes } from './tools/useNotes'
 import type { SceneController } from './useScene'
 import { CANOPY, HOME, MAP_VIEWS, VIEWS, num } from './viewState'
 
 // MapLibre is fetched once the basemap is switched on. The scene itself does not need it.
 const SceneMap = lazy(() => import('./basemap/SceneMap'))
+/** CSS pixels. Under this a whole card would leave little of the scene to click on. */
+const SHORT_STAGE = 460
 
 const MapNotice = ({ children }: { children: string }) => (
   <p
@@ -65,21 +81,10 @@ function FlatScale({
 }
 
 function selectionNotice(c: SceneController) {
-  const { s, picked, cloud, selectedCell, ruler, channel, grid } = c
-  if (ruler) {
-    if (ruler.length === 0) return 'Measure distance. Select a start point.'
-    if (ruler.length === 1) return 'Start at return ' + num(cloud.ids[ruler[0]]) + '. Select an end point.'
-    const span = metricDistance(c.endpoints[0], c.endpoints[1])
-    return (
-      'Distance ' +
-      num(span.distance, 3) +
-      ' metres. Horizontal ' +
-      num(span.horizontal, 3) +
-      ' metres. Vertical ' +
-      num(span.vertical, 3) +
-      ' metres.'
-    )
-  }
+  const { s, near, selectedCell, grid } = c
+  const picked = near?.row ?? c.picked,
+    cloud = near?.cloud ?? c.cloud,
+    channel = near?.channel ?? c.channel
   if (s.mode === 'points' && picked !== null) {
     return 'Return ' + num(cloud.ids[picked]) + '. ' + channel.label + ' ' + valueText(channel, picked, cloud) + '.'
   }
@@ -155,8 +160,9 @@ function SceneLegend({
     return channel.domain
   }, [channel, gridDomain, inspecting, points])
   // Picks are already mapped from the render buffer to a source row or occupied grid cell.
-  const index = points ? c.picked : c.selectedCell
-  const picked = inspecting && index !== null ? (points ? channel.values[index] : c.values?.[index]) : undefined
+  const index = points ? (c.near?.row ?? c.picked) : c.selectedCell
+  const values = points ? (c.near?.channel ?? channel).values : c.values
+  const picked = inspecting && index !== null ? values?.[index] : undefined
   const numeric = !points || continuous(channel)
   const categories = points ? channel.categories : undefined
   const visible = categories?.filter((cat) => !s.filters.hidden.includes(cat.id)) ?? []
@@ -328,10 +334,13 @@ export function SceneCanvas({
   rasters,
   tileActions,
   extras,
+  notes,
   layersOpen = false,
   onLayers,
 }: {
   c: SceneController
+  /** Notes belong to a whole plot. Absent in a close-up. */
+  notes?: Notes
   /** Layers that do not come from the returns. Absent in a close-up. */
   extras?: SceneExtras
   /** Raster sheets drawn below everything else. */
@@ -346,7 +355,16 @@ export function SceneCanvas({
   onRefine?: (index: number) => void
   needsSurvey?: boolean
 }) {
-  const { s, geometry, cloud, camera, setCamera, selection, ruler } = c
+  const { s, geometry, cloud, camera, selection, measure, card } = c
+  const setCamera = notes?.steer ?? c.setCamera
+  const [followers] = useState(() => new Set<() => void>())
+  const ownStage = useRef<HTMLDivElement>(null)
+  const stage = notes?.stage ?? ownStage
+  const { height: stageHeight } = useElementSize(stage)
+  /** A phone. Cards take less of the scene, and scroll when they still do not fit. */
+  const short = stageHeight > 0 && stageHeight < SHORT_STAGE
+  const detail = useDetail(c, scene, extras?.basemap.place)
+  const kind = useMemo(() => sceneMeasure(cloud), [cloud])
   const { primary, overlay, triangles, layers } = c.layers
   const onlyPoints = s.mode === 'points' && !s.also.length
   // A map has its own perspective, and is never seen from below.
@@ -399,16 +417,55 @@ export function SceneCanvas({
     return [x0, y0, placed.lower, x1, y1, layers.length ? high : stackTop]
   }, [placed, c.bounds, layers.length, stackTop])
   const bounds = extras ? extras.fit(plotBounds) : plotBounds
+  const marks = useMemo(() => sceneMarks({ state: measure.state }, notes?.stops), [measure.state, notes?.stops])
+  const names = useMemo(() => new Map(notes?.stops.map((stop) => [stop.id, stop.title])), [notes?.stops])
+  const openNote = (id: string) => {
+    c.openCard('notes')
+    notes?.show(id)
+  }
   // On a map the lowest sheet lies on the ground, which would hide the sheets below the returns.
   const lowest = placed?.lower ?? (c.backdrop?.lower ?? 0) + c.sheetLift
   if (!geometry) return null
   const filtered = selection.rows.length !== cloud.ids.length
   const isPoints = s.mode === 'points'
   const hidden = !layers.length
-  const active = hidden ? false : isPoints ? c.picked !== null || !!ruler : c.selectedCell !== null
-  const card = active || inspection.cell ? null : extras?.inspection
-  const reading = !card && !!stacked && !!rasters?.centre && !active && !inspection.cell
+  const active = hidden ? false : isPoints ? c.picked !== null || !!c.near : c.selectedCell !== null
+  const layerCard = active || inspection.cell ? null : extras?.inspection
+  const reading = !layerCard && !!stacked && !!rasters?.centre && !active && !inspection.cell
+  const drawing = card === 'measure' && measure.state.mode === 'drawing'
+  const noting = card === 'notes' && !!notes?.adding
+  /** A tool is waiting for a place in the scene. Nothing else answers a click meanwhile. */
+  const waiting = drawing || noting
+  const place3D = (index: number) => {
+    const piece = detail.at(index)
+    const at = piece ? pointAt(piece.cloud, piece.row) : c.returnAt(index)
+    if (!at) return
+    if (noting) return notes?.insert(at)
+    const [first] = measure.state.points
+    if (measure.state.shape === 'polygon' && measure.canFinish) {
+      const a = scene.current?.project(first, true),
+        b = scene.current?.project(at, true)
+      if (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) <= CLOSE_SNAP_PX) return measure.finish()
+    }
+    measure.add(at)
+  }
+  const closeCard = () => {
+    notes?.close()
+    c.openCard(null)
+  }
   const pick = (index: number | null) => {
+    if (waiting) {
+      if (index !== null) place3D(index)
+      return
+    }
+    const piece = detail.at(index)
+    if (piece) {
+      extras?.pick(null)
+      rasters?.setCentre(null)
+      inspection.pick(null)
+      c.pickNear(piece)
+      return
+    }
     if (extras?.pick(index)) {
       c.clearPick()
       rasters?.setCentre(null)
@@ -424,7 +481,7 @@ export function SceneCanvas({
     if (hidden) inspection.pick(index)
     else c.pick(index)
   }
-  const drawing = {
+  const picture = {
     ...(primary ?? empty),
     overlayPoints: points,
     triangles: mesh,
@@ -432,6 +489,8 @@ export function SceneCanvas({
     lines,
     label: cloud.label + ' · ' + (c.shownKinds.join(', ') || sheet?.label || (stacked ? 'raster layers' : 'no layers')),
     shape: s.shape,
+    fillGaps: s.fill,
+    tiles: detail.tiles,
     pointSize: s.size || undefined,
     eyeDomeLighting: s.edl,
     edlStrength: s.strength,
@@ -448,7 +507,8 @@ export function SceneCanvas({
         className="lidar-stage relative min-h-0 flex-1 overflow-hidden bg-[#0b1821]"
         // A map names its sources along the bottom edge. What lies on it stays above them.
         style={live ? ({ '--scene-credits': '2rem' } as CSSProperties) : undefined}
-        data-inspecting={active || reading || !!card || !!inspection.cell || undefined}
+        ref={stage}
+        data-inspecting={active || reading || !!card || !!layerCard || !!inspection.cell || undefined}
         onKeyDownCapture={(e) => {
           if (
             perspective &&
@@ -463,27 +523,28 @@ export function SceneCanvas({
             setCamera(CANOPY)
             return
           }
-          // PointScene consumes Escape to clear a pick. A running measurement also needs to exit.
-          if (
-            e.target instanceof HTMLCanvasElement &&
-            e.key === 'Escape' &&
-            ruler &&
-            !e.altKey &&
-            !e.metaKey &&
-            !e.ctrlKey
-          ) {
-            e.preventDefault()
-            e.stopPropagation()
-            c.setPicked(null)
-            c.setRuler(null)
-          }
+          if (!card || e.altKey || e.metaKey || e.ctrlKey) return
+          const onCanvas = e.target instanceof HTMLCanvasElement
+          // The scene takes Escape to clear a pick and Enter to pick what is in the middle. A tool in hand comes first.
+          if (e.key === 'Escape' && (onCanvas || (e.target as Element).closest('[data-scene-card]'))) {
+            if (noting) notes?.setAdding(false)
+            else closeCard()
+          } else if (onCanvas && drawing && e.key === 'Backspace') measure.undo()
+          else if (onCanvas && drawing && e.key === 'Enter' && e.shiftKey) measure.finish()
+          else return
+          e.preventDefault()
+          e.stopPropagation()
+        }}
+        onDoubleClick={(e) => {
+          if (drawing && measure.canFinish && e.target instanceof HTMLCanvasElement) measure.finish()
         }}
         onKeyDown={(e) => {
           if (e.target instanceof HTMLCanvasElement && !e.altKey && !e.ctrlKey && !e.metaKey) {
             const view = /^[1-6]$/.test(e.key) && (Object.keys(VIEWS) as (keyof typeof VIEWS)[])[Number(e.key)]
             if (view && view in views) preset(view)
             if (e.key.toLowerCase() === 'n') setCamera({ ...camera, azimuth: 0 })
-            if (e.key.toLowerCase() === 'd' && isPoints && !hidden) c.setRuler(ruler ? null : [])
+            if (e.key.toLowerCase() === 'd') c.openCard(card === 'measure' ? null : 'measure')
+            if (e.key.toLowerCase() === 'b') c.openCard(card === 'clip' ? null : 'clip')
             if (e.key.toLowerCase() === 't') {
               if (onSection) onSection()
               else c.changeSection(s.filters.section ? null : 'y')
@@ -492,15 +553,23 @@ export function SceneCanvas({
         }}
       >
         <span role="status" aria-atomic="true" className="sr-only" aria-label="Scene selection">
-          {sheet && inspection.cell ? sheetNotice(sheet, inspection.cell) : active ? selectionNotice(c) : ''}
+          {card === 'measure'
+            ? measureNotice(cloud, measure)
+            : sheet && inspection.cell
+              ? sheetNotice(sheet, inspection.cell)
+              : active
+                ? selectionNotice(c)
+                : ''}
         </span>
         {live ? (
           <Suspense fallback={<MapNotice>Opening the map…</MapNotice>}>
-            <SceneMap {...drawing} basemap={live} lift={-lowest} ref={scene} />
+            <Followers value={followers}>
+              <SceneMap {...picture} basemap={live} drawing={waiting} lift={-lowest} ref={scene} />
+            </Followers>
           </Suspense>
         ) : (
           <PointScene
-            {...drawing}
+            {...picture}
             ref={scene}
             background={s.snow ? '#183347' : s.light ? '#edf2f5' : perspective ? '#02090e' : '#0b1821'}
             backgroundTop={perspective && !s.light && !s.snow ? '#24596a' : undefined}
@@ -512,8 +581,20 @@ export function SceneCanvas({
           <StackLabels scene={scene} camera={camera} rasters={rasters} shift={placed.shift} />
         )}
         {s.snow && <Snowfall />}
-        <div className="lidar-commands pointer-events-none absolute left-0 right-14 top-0 z-[2] flex items-start gap-2 p-2">
-          <div className="flex min-w-0 flex-col items-start gap-2">
+        <Followers value={followers}>
+          {(measure.state.points.length > 0 || !!notes?.stops.length) && (
+            <SceneMarks
+              scene={scene}
+              marks={marks}
+              active={notes?.active}
+              names={names}
+              onNote={waiting || !notes ? undefined : openNote}
+            />
+          )}
+          {card === 'clip' && s.filters.box && <ClipHandles c={c} box={s.filters.box} scene={scene} />}
+        </Followers>
+        <div className="lidar-commands pointer-events-none absolute bottom-0 left-0 right-14 top-0 z-[2] flex items-start gap-2 p-2">
+          <div className="flex max-h-full min-w-0 flex-col items-start gap-2 [&>*]:shrink-0">
             <div className={'pointer-events-auto flex items-center ' + MAP_CHROME_SURFACE.control}>
               <StyledSelect
                 className="h-8 w-[92px] cursor-pointer border-0 bg-transparent pl-2.5 text-xs touch:h-10"
@@ -569,6 +650,23 @@ export function SceneCanvas({
                 )}
               </div>
             )}
+            {card && (
+              <div
+                data-scene-card
+                className={cn(
+                  'lidar-card pointer-events-auto w-72 max-w-full',
+                  short && 'min-h-0 !shrink overflow-y-auto overscroll-contain rounded-lg',
+                )}
+              >
+                {card === 'measure' ? (
+                  <MeasurePanel sketch={measure} kind={kind} onClose={closeCard} compact={short} />
+                ) : card === 'clip' ? (
+                  <ClipPanel c={c} at={c.pickedAt} onClose={closeCard} compact={short} />
+                ) : (
+                  notes && <NotesPanel notes={notes} plot={cloud.id} onClose={closeCard} />
+                )}
+              </div>
+            )}
           </div>
         </div>
         <SceneControls
@@ -577,6 +675,8 @@ export function SceneCanvas({
           onNorth={() => setCamera({ ...camera, azimuth: 0 })}
           onZoom={zoom}
           onReset={() => setCamera(perspective ? CANOPY : HOME)}
+          measuring={card === 'measure'}
+          onMeasure={() => c.openCard(card === 'measure' ? null : 'measure')}
           layersOpen={layersOpen}
           onLayers={onLayers}
         />
@@ -614,15 +714,15 @@ export function SceneCanvas({
           />
         ) : reading ? (
           <StackReading rasters={rasters} tileActions={tileActions} onClose={() => rasters.setCentre(null)} />
-        ) : card ? (
-          card
+        ) : layerCard ? (
+          layerCard
         ) : active ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-[var(--scene-credits,0px)] top-0 z-10 flex flex-col">
             {/* In narrow scenes reserve a strip for the legend below the inspection panel. */}
             <div className="relative min-h-0 flex-1 [@container(min-width:640px)]:static [&>section]:pointer-events-auto">
               <SelectionPanel c={c} rasters={stacked ?? undefined} needsSurvey={needsSurvey} onRefine={onRefine} />
             </div>
-            {!ruler && <SceneLegend c={c} inspecting />}
+            <SceneLegend c={c} inspecting />
           </div>
         ) : (
           (layers.length > 0 || c.backdrop || s.hull || extras?.shown.some((extra) => extra.legend)) && (
@@ -633,7 +733,8 @@ export function SceneCanvas({
       <div className="lidar-status flex shrink-0 items-center justify-between gap-3 border-t bg-background px-3 py-1.5 text-[11px] tabular-nums text-muted-foreground">
         <span className="flex min-w-0 items-center gap-2">
           <Box className="size-3.5 shrink-0" />
-          <span>
+          {/* One line, or the scene would change height while returns are read. */}
+          <span className="truncate">
             {hidden
               ? [
                   ...(c.backdrop || !stacked ? ['Points hidden'] : [sheets(stacked)]),
@@ -644,10 +745,13 @@ export function SceneCanvas({
                   .concat(stacked ? sheets(stacked) : [])
                   .concat(extras?.shown.flatMap((extra) => extra.summary ?? []) ?? [])
                   .join(' + ')}
+            {detail.count > 0 && ' + ' + num(detail.count) + ' for this view'}
+            {detail.loading && ' · reading more…'}
+            {detail.failed > 0 && ' · ' + num(detail.failed) + ' pieces could not be read'}
             {cloud.local ? ' · file' : cloud.sourceCount > cloud.ids.length ? ' · sample' : ' · core'}
           </span>
         </span>
-        <span className="hidden lg:inline">
+        <span className="hidden min-w-0 shrink-[3] truncate lg:inline">
           {live
             ? 'Drag to pan · Right-drag to turn and tilt · Click to inspect'
             : 'Drag to orbit · Shift + drag to pan · Click to inspect'}

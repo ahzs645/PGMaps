@@ -214,9 +214,10 @@ export function FocusDialog({ parent, source, index, close }: FocusProps) {
           }
         }}
         onEscapeKeyDown={(e) => {
-          // Let the scene clear a pick or ruler on the first Escape, then close normally.
+          // Let the scene close a tool or clear a pick on the first Escape, then close normally.
           const active = document.activeElement
-          if (active instanceof HTMLCanvasElement && active.closest('[data-inspecting="true"]')) e.preventDefault()
+          const inScene = active instanceof HTMLCanvasElement && active.closest('[data-inspecting="true"]')
+          if (inScene || active?.closest('[data-scene-card]')) e.preventDefault()
         }}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b p-2">

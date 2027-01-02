@@ -49,6 +49,9 @@ import type { TileMetric } from './tileMetrics'
 import { DEFAULT_PLOT, PLOTS, usePlot } from './usePlot'
 import { CANOPY, CANOPY_STYLE, num, plotId, tileStyle } from './viewState'
 import { useSceneExtras } from './extras/useSceneExtras'
+import { drawMarks, sceneMarks } from './tools/marks'
+import { useNotes } from './tools/useNotes'
+import { detailSource, releaseDetail } from './local/detail/source'
 import { useScene } from './useScene'
 
 import { plotSessions, type SavedPanel } from './panelSession'
@@ -133,7 +136,11 @@ function AboutPlot({ cloud, onClose }: { cloud: Cloud; onClose: () => void }) {
                   cloud.local.potreeDepth +
                   ' are shown, excluding withheld returns.'
                 : 'Only the root level is shown.'
-              : 'A repeatable sample is used above 250,000 eligible returns.'}
+              : cloud.local.copc
+                ? 'The coarsest levels of the file are shown.'
+                : 'A repeatable sample is used above 250,000 eligible returns.'}
+            {detailSource(cloud) &&
+              ' The other returns are read as you zoom in and drawn with these. Counts, filters, voxels, surfaces and exports use only the displayed returns above.'}
           </p>
           <p className="break-all text-xs text-muted-foreground">
             {cloud.local.potree ? 'Loaded data and coordinate interpretation fingerprint' : 'Source SHA-256'} ·{' '}
@@ -241,13 +248,18 @@ function AboutPlot({ cloud, onClose }: { cloud: Cloud; onClose: () => void }) {
       </p>
       <p>
         <strong>Camera</strong> · Canopy uses a 60° perspective at 1×. The six axis views, voxels and surface grids use
-        orthographic projection. The ruler always measures the difference between 3D return coordinates.
+        orthographic projection. Measurements always use the 3D coordinates of the returns you click.
       </p>
       <p>
         <strong>Navigation</strong> · Drag to orbit, Shift + drag to pan and scroll to zoom. On a phone, pinch or pan
         with two fingers. Focus the scene and use arrow keys, Shift + arrows, + or −, Home or 1–6. N faces north. T
-        opens the cross-section. D measures two returns. Click to inspect a return or press Enter to inspect the centre.
-        Escape clears the pick.
+        opens the cross-section. D measures and B opens the clip box. Click to inspect a return or press Enter to
+        inspect the centre. Escape closes a tool, then clears the pick.
+      </p>
+      <p>
+        <strong>Tools</strong> · Measure a distance along several returns, an area, a height or an angle. The clip box
+        keeps the returns inside or outside it, in every count and export. Notes are pinned to returns, and the tour
+        plays through them. They stay in this browser unless you save them to a file.
       </p>
       {notices && (
         <details className="border-t pt-3">
@@ -353,6 +365,7 @@ function Explore({
   const c = useScene(cloud, initialHash, () => {
     if (mobile) setPhonePanel(null)
   })
+  const notes = useNotes(c)
   const extras = useSceneExtras(cloud, initialHash)
   const [rastersWanted, setRastersWanted] = useState(false)
   const rasters = useRasterStack(
@@ -403,6 +416,7 @@ function Explore({
         'fit',
         'clip',
         'axis',
+        'box',
         'width',
         'center',
         'segment',
@@ -435,8 +449,9 @@ function Explore({
     }
     if (!supportsPanel(view, cloud, plots)) return
     if (view === 'catalog') return setFindingPlots(true)
-    c.setRuler(null)
     if (isSeparate(view)) {
+      notes.close()
+      c.openCard(null)
       setExtra(view)
       return
     }
@@ -524,8 +539,14 @@ function Explore({
       if (type === 'image') {
         if (!scene.current) throw Error('No 3D scene is available')
         const picture = await scene.current.capture()
+        const marked = await drawMarks(
+          picture,
+          sceneMarks(c.measure, notes.stops),
+          (at) => scene.current?.project(at, true) ?? null,
+          notes.stage.current?.clientWidth ?? 1,
+        )
         const { source } = extras
-        downloadBlob(source.visible ? await source.annotate(picture) : picture, cloud.id + '-' + s.mode + '.png')
+        downloadBlob(source.visible ? await source.annotate(marked) : marked, cloud.id + '-' + s.mode + '.png')
       } else downloadBlob(sceneCsv(c), cloud.id + '-' + s.mode + '.csv')
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'Download failed')
@@ -707,6 +728,7 @@ function Explore({
             <SceneCanvas
               c={c}
               scene={scene}
+              notes={notes}
               rasters={rasters}
               extras={extras}
               tileActions={tileActions}
@@ -854,6 +876,8 @@ export function ExplorerWorkspace({
     ...(survey ? [NAZKO] : []),
     ...PLOTS,
   ]
+  // The worker that reads the rest of an opened file holds all of it. Stop it with its plot.
+  useEffect(() => () => void (fileCloud && releaseDetail(fileCloud)), [fileCloud])
   const fallback = survey?.pair ? '3792' : survey ? NAZKO : DEFAULT_PLOT
   const [hash, setHash] = useState(() => window.location.hash)
   // A direct file link has no trigger. Opening a new cloud replaces the old

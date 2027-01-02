@@ -108,7 +108,12 @@ export function viewChoices(cloud: Cloud, plots: readonly string[]): ViewChoice[
   const entries: ViewChoice[] = []
   const panel = (view: ExplorerView, label: string, description: string, keywords = '') =>
     entries.push({ group: 'Explore', view, label, description, keywords })
-  panel('points', '3D point cloud', 'Orbit, measure distances and inspect individual returns.', 'distance ruler')
+  panel(
+    'points',
+    '3D point cloud',
+    'Orbit, measure and inspect individual returns.',
+    'distance area height angle ruler',
+  )
   entries.push({
     group: 'Explore',
     view: 'points',

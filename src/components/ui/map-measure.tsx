@@ -12,9 +12,10 @@ import { Circle, Pentagon, Redo2, Ruler, Spline, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { MapToolPanel } from '@/components/ui/map-tool-panel'
 import { MapToolToggle } from '@/components/ui/map-tool-toggle'
-import { ReadoutGrid } from '@/components/ui/readout-grid'
+import { ReadoutGrid, type ReadoutItem } from '@/components/ui/readout-grid'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import type { MapSketchController } from '@/components/ui/map-sketch'
+import type { SketchController } from '@/components/ui/use-sketch'
 import { formatSketchArea, formatSketchDistance, type SketchShape, type SketchStats } from '@/lib/geo/mapSketch'
 
 export const MEASURE_SHAPES: ReadonlyArray<{ value: SketchShape; label: string; icon: typeof Ruler }> = [
@@ -55,7 +56,7 @@ export function measureReadout(shape: SketchShape, stats: SketchStats | null) {
  * finishes. ⌘/Ctrl+Z stays the page's own undo. `accepts` filters keys a field or dialog keeps.
  */
 export function useMeasureKeys(
-  sketch: MapSketchController,
+  sketch: Pick<MapSketchController, 'undo' | 'finish' | 'canFinish'>,
   { active, onClose, accepts }: { active: boolean; onClose: () => void; accepts?: (event: KeyboardEvent) => boolean },
 ) {
   const latest = useRef({ sketch, onClose, accepts })
@@ -81,19 +82,46 @@ export function useMeasureKeys(
   }, [active])
 }
 
+/** How a measure card reads a kind of sketch: its shapes, the next click and the values. */
+export interface MeasureKind<S extends string, Stats> {
+  /** Leave the icons out of four or more, which would not fit beside their labels. */
+  shapes: ReadonlyArray<{ value: S; label: string; icon?: typeof Ruler }>
+  hint: (shape: S, drawing: boolean, points: number) => string
+  readout: (shape: S, stats: Stats | null) => ReadoutItem[]
+  /** Narrowest column of the values, for longer names or numbers. */
+  columnWidth?: string
+  help: string
+  /** The button that ends a drawing, for a shape that does not end by itself. */
+  finish: (shape: S) => string
+}
+
+const ON_MAP: MeasureKind<SketchShape, SketchStats> = {
+  shapes: MEASURE_SHAPES,
+  hint: measureHint,
+  readout: measureReadout,
+  help: "Measures along the ground's map projection, great-circle, without terrain. A polygon's area is its plan area. The measurement is not saved.",
+  finish: (shape) => (shape === 'polygon' ? 'Close polygon' : shape === 'circle' ? 'Set circle' : 'Finish line'),
+}
+
+type PanelProps = { onClose: () => void; className?: string; compact?: boolean }
+
+/** `MeasurePanel` for a sketch on a map. */
+export function MapMeasurePanel(props: PanelProps & { sketch: MapSketchController }) {
+  return <MeasurePanel kind={ON_MAP} {...props} />
+}
+
 /**
  * The measure tool's card: the shape, what to click, the values and Undo / Redo / Finish. Picking
- * another shape starts again. Closing it clears the measurement.
+ * another shape starts again. Closing it clears the measurement. Everything that depends on what is measured is in `kind`,
+ * so a 3D scene has the same card with its own shapes and values.
  */
-export function MapMeasurePanel({
+export function MeasurePanel<P extends number[], S extends 'line' | 'polygon' | 'circle' | 'height' | 'angle', Stats>({
   sketch,
+  kind,
   onClose,
   className,
-}: {
-  sketch: MapSketchController
-  onClose: () => void
-  className?: string
-}) {
+  compact,
+}: PanelProps & { sketch: SketchController<P, S, Stats>; kind: MeasureKind<S, Stats> }) {
   const { state, stats } = sketch
   const drawing = state.mode === 'drawing'
   return (
@@ -102,12 +130,13 @@ export function MapMeasurePanel({
       icon={Ruler}
       aria-label="Measure"
       data-testid="map-measure-panel"
-      help="Measures along the ground's map projection, great-circle, without terrain. A polygon's area is its plan area. The measurement is not saved."
+      help={kind.help}
       helpLabel="About measuring"
       onClose={onClose}
       closeLabel="Close measure"
-      hint={measureHint(state.shape, drawing, state.points.length)}
+      hint={kind.hint(state.shape, drawing, state.points.length)}
       className={className}
+      compact={compact}
       actions={
         <>
           <Button
@@ -133,7 +162,7 @@ export function MapMeasurePanel({
           </Button>
           {drawing ? (
             <Button size="xs" disabled={!sketch.canFinish} onClick={sketch.finish}>
-              {state.shape === 'polygon' ? 'Close polygon' : state.shape === 'circle' ? 'Set circle' : 'Finish line'}
+              {kind.finish(state.shape)}
             </Button>
           ) : (
             <Button size="xs" variant="outline" onClick={() => sketch.start(state.shape)}>
@@ -147,15 +176,15 @@ export function MapMeasurePanel({
         label="Measure"
         size="sm"
         value={state.shape}
-        options={MEASURE_SHAPES}
+        options={kind.shapes}
         onChange={(shape) => sketch.start(shape)}
       />
       {/* The points are numbered on the map, so the card keeps its width for the values. */}
       <ReadoutGrid
         data-testid="map-measure-readout"
-        minColumnWidth="6.5rem"
+        minColumnWidth={kind.columnWidth ?? '6.5rem'}
         className="text-xs"
-        items={measureReadout(state.shape, stats)}
+        items={kind.readout(state.shape, stats)}
       />
     </MapToolPanel>
   )

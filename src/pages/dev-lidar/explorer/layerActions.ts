@@ -52,10 +52,3 @@ export function referenceSheets(c: SceneController, rasters?: RasterStack): MapL
     }),
   )
 }
-
-/** Start or stop measuring between two returns. Only returns can be measured, so they come back into the scene. */
-export function toggleRuler(c: SceneController) {
-  if (c.ruler) return c.setRuler(null)
-  c.showPoints()
-  c.setRuler([])
-}

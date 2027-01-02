@@ -158,16 +158,23 @@ it('explains the source measurements and turns on the exact grid from the guide'
   expect(grids().rasters.sheets.find((sheet) => sheet.id === 'chm-source')?.visible).toBe(true)
 })
 
-it('offers tools and keeps the ruler on returns that are in the scene', () => {
+it('offers tools with one card at a time, and brings the returns back to measure them', () => {
   const { menu, choose, controller, onTool } = render(survey, '#sheet=rgb&noPoints=1')
-  expect(menu('Tools')).toEqual(['Cross-section', 'Measure distance', 'Plot boundaries'])
+  expect(menu('Tools')).toEqual(['Measure', 'Clip box', 'Cross-section', 'Plot boundaries', 'Notes and tour'])
   choose('Tools', 'Cross-section')
   expect(onTool).toHaveBeenLastCalledWith('section')
-  choose('Tools', 'Measure distance')
-  expect(controller().ruler).toEqual([])
+  choose('Tools', 'Measure')
+  expect(controller().card).toBe('measure')
+  expect(controller().measure.state).toMatchObject({ mode: 'drawing', shape: 'line', points: [] })
   expect(controller().pointsShown).toBe(true)
-  choose('Tools', 'Measure distance')
-  expect(controller().ruler).toBeNull()
+  choose('Tools', 'Clip box')
+  expect(controller().card).toBe('clip')
+  expect(controller().measure.state.mode).toBe('idle')
+  expect(controller().s.filters.box).toMatchObject({ keep: 'inside' })
+  choose('Tools', 'Clip box')
+  expect(controller().card).toBeNull()
+  // The box is a filter. It stays when its card is put away.
+  expect(controller().s.filters.box).not.toBeNull()
 })
 
 it('restores a hidden attribute in both compact and desktop menus without clearing its colour or filter limits', () => {

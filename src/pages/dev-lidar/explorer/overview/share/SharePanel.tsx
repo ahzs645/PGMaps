@@ -260,7 +260,8 @@ export function SharePanel({ c, link, canEmbed, onClose, onNavigate, saved, laye
             {saved && ' ' + coverage[saved.name]}
             {c.s.sheet === 'orthophoto' &&
               ' The local orthophoto stays on this device. The restored view shows the points. Attach the image again in Layers.'}
-            {(c.ruler || c.selectedCell !== null) && ' Ruler marks and highlighted grid cells stay in this session.'}
+            {(c.card === 'measure' || c.selectedCell !== null) &&
+              ' Measurements and highlighted grid cells stay in this session.'}
           </p>
           <ShareText
             title={view.url ? 'View link' : 'Portable view code'}

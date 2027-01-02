@@ -142,6 +142,18 @@ function prepare({ vertices }: Outline) {
   }
 }
 
+/** What a mask was made from, to go on editing it and to apply it to returns that load later. */
+export interface BoundaryEdit {
+  ids: Uint32Array
+  outlines: Outline[]
+  history: Outline[][]
+  count: number
+  area: number
+}
+// The controller owns the mask across view changes. Releasing it also releases the private edit history.
+export const boundaryEdits = new WeakMap<Uint8Array, BoundaryEdit>()
+export const boundaryOutlines = (mask: Uint8Array) => boundaryEdits.get(mask)?.outlines ?? null
+
 export function evaluateBoundaries(cloud: Pick<Cloud, 'size' | 'positions' | 'ids'>, outlines: Outline[]) {
   if (outlines.length > MAX_OUTLINES || outlines.reduce((n, s) => n + s.vertices.length, 0) > MAX_VERTICES)
     throw Error('Use at most 32 outlines and 512 vertices in total.')

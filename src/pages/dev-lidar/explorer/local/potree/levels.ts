@@ -21,7 +21,7 @@ export interface PointNode extends Bounds {
   end: number
 }
 
-function octant(parent: Bounds, index: number): Bounds {
+export function octant(parent: Bounds, index: number): Bounds {
   const min: Bounds['min'] = [...parent.min]
   const max: Bounds['max'] = [...parent.max]
   for (let axis = 0; axis < 3; axis++) {

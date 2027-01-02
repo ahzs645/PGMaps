@@ -1,25 +1,47 @@
-import { useMemo, type KeyboardEvent, type Ref } from 'react'
+import { use, useEffect, useMemo, type KeyboardEvent, type Ref } from 'react'
 import { EYE_LEVEL_SKY } from '@pgmaps/geo-toolkit/eye-level/react'
 import { MapPointScene, type MapPointSceneProps } from '@pgmaps/geo-toolkit/map/map-layers'
 import type { PointSceneHandle } from '@pgmaps/geo-toolkit/visualizations/react'
-import { Map, MapScaleBar } from '@/components/ui/map'
+import { Map, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapRasterLayer, MapTerrain } from '@/components/ui/map-layers'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { WAYBACK_MAX_TILE_ZOOM } from '@/lib/wayback'
+import { Followers } from '../tools/placement'
 import type { Basemap } from './useBasemap'
 
 const ESSENTIALS = { statusBar: false, cameraKeys: false, saveHtml: false }
 /** As low as MapLibre's camera goes. Under that the far tiles cost more than they show. */
 const MAX_PITCH = 80
 
+/** Moves what lies over the scene with each frame of the map, and gives a double-click to a tool that draws. */
+function FollowMap({ drawing }: { drawing: boolean }) {
+  const { map } = useMap()
+  const followers = use(Followers)
+  useEffect(() => {
+    if (!map) return
+    const follow = () => followers.forEach((place) => place())
+    map.on('render', follow)
+    return () => void map.off('render', follow)
+  }, [map, followers])
+  useEffect(() => {
+    if (!map || !drawing) return
+    map.doubleClickZoom.disable()
+    return () => map.doubleClickZoom.enable()
+  }, [map, drawing])
+  return null
+}
+
 /** The scene on a live map, in the place of its own canvas. Only loaded once the basemap is switched on. */
 export default function SceneMap({
   basemap,
+  drawing,
   label,
   ref,
   ...scene
 }: Omit<MapPointSceneProps, 'toLngLat' | 'aboveGround' | 'onError' | 'layerOrder' | 'ref'> & {
   basemap: Basemap
+  /** A tool is taking points. */
+  drawing: boolean
   label: string
   ref: Ref<PointSceneHandle>
 }) {
@@ -72,6 +94,7 @@ export default function SceneMap({
           layerOrder={10}
           onError={(message) => message && fail(message)}
         />
+        <FollowMap drawing={drawing} />
         <MapScaleBar position="bottom-right" hideAbovePitch={70} />
       </Map>
     </div>

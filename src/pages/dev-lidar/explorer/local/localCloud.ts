@@ -1,14 +1,34 @@
 import type { LazPerf } from 'laz-perf'
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { openPointReader } from '@/lib/lidar/pointReader'
-import { pointCloudRecords, readPointCloudHeader, recordsCrs } from '@/lib/lidar/lasHeader'
-import { checkLasBudget, inspectLas } from '../../imports/las'
+import { pointCloudRecords, readPointCloudHeader, recordsCrs, type Vlr } from '@/lib/lidar/lasHeader'
+import { inspectLas } from '@/lib/lidar/lasInspect'
 import { sha256Hex } from '@/lib/sha256'
+import { DEFAULT_LOCALE } from '@/lib/format'
 import { extraDimensions, readExtra } from './dimensions'
+import { openCopc } from './detail/copc'
+import {
+  colourDepth,
+  LOCAL_DRAW_LIMIT,
+  LOCAL_PLOT,
+  pieceOf,
+  plotSize,
+  recordColumns,
+  recordOffsets,
+  segmentId,
+  selectRecords,
+  type Frame,
+  type LocalSource,
+  type RecordFormat,
+} from './detail/records'
+import { pointTree, shuffle } from './detail/tree'
+import type { DetailReader, Opened } from './detail/serve'
 import { gridCoordinate, type Cloud } from '../cloud'
 
-export const LOCAL_PLOT = 'local'
-export const LOCAL_DRAW_LIMIT = 250000
+export { LOCAL_DRAW_LIMIT, LOCAL_PLOT }
+/** An ordinary file has no index, so all of it is read and kept in memory. COPC has one and is read piece by piece. */
+export const LOCAL_FILE_POINTS = 10_000_000
+export const LOCAL_FILE_BYTES = 512 * 1024 * 1024
 export interface FileOptions {
   normalized: boolean
   /** Optional scalar Extra Bytes field offsets, verified against the local file. */
@@ -19,8 +39,8 @@ export interface FileOptions {
 
 /** GeoKeys and WKT can both survive a conversion. Do not silently use the
  * first horizontal CRS if a second one places the plot in a different zone. */
-function checkProjection(records: Uint8Array | ArrayBuffer, epsg: number) {
-  for (const record of pointCloudRecords(records)) {
+function checkProjection(records: Vlr[], epsg: number) {
+  for (const record of records) {
     if (record.user !== 'LASF_Projection') continue
     const code = recordsCrs([record]).epsg
     if (code && code !== epsg)
@@ -28,57 +48,97 @@ function checkProjection(records: Uint8Array | ArrayBuffer, epsg: number) {
   }
 }
 
+/** The CRS records after the points, without reading the points between. */
+async function extendedProjections(file: File, records: Uint8Array): Promise<Vlr[]> {
+  const header = new DataView(records.buffer, records.byteOffset, records.byteLength)
+  const found: Vlr[] = []
+  let at = Number(header.getBigUint64(235, true))
+  for (let left = Math.min(header.getUint32(243, true), 64); left > 0 && at + 60 <= file.size; left--) {
+    const head = new DataView(await file.slice(at, at + 60).arrayBuffer())
+    const size = Number(head.getBigUint64(20, true))
+    const user = new TextDecoder().decode(new Uint8Array(head.buffer, 2, 16)).replace(/\0.*$/s, '')
+    if (user === 'LASF_Projection' && size <= 1024 * 1024)
+      found.push({
+        user,
+        record: head.getUint16(18, true),
+        data: new Uint8Array(await file.slice(at + 60, at + 60 + size).arrayBuffer()),
+      })
+    at += 60 + size
+  }
+  return found
+}
+
+/** `bytes` is the size of the records once they are out of their compression. */
+function checkBudget(points: number, bytes: number, fileBytes: number) {
+  if (points > LOCAL_FILE_POINTS || Math.max(bytes, fileBytes) > LOCAL_FILE_BYTES)
+    throw Error(
+      points.toLocaleString(DEFAULT_LOCALE) +
+        ' returns. An ordinary LAS or LAZ file is read whole here, up to 10 million returns and 512 MiB once decompressed. Convert it to COPC (.copc.laz), which opens at any size.',
+    )
+}
+
 export async function describeFile(file: File) {
   const header = await inspectLas(file)
-  if (header.copc) throw Error('For a COPC cloud, choose Import & data to stream the source.')
-  checkLasBudget(header, file.size)
+  if (!header.hasCRS)
+    throw Error('This file has no embedded CRS. Assign the correct one with PDAL, then open it again.')
   if (!header.epsg || !isMetricCrs(header.epsg))
     throw Error('Choose a LAS or LAZ file with an embedded metre-based BC Albers or UTM coordinate system.')
   const prefix = new DataView(await file.slice(0, 227).arrayBuffer())
   const records = new Uint8Array(await file.slice(0, prefix.getUint32(96, true)).arrayBuffer())
   const full = readPointCloudHeader(records, { headerOnly: true })
-  checkProjection(records, header.epsg)
+  checkProjection(pointCloudRecords(records), header.epsg)
   if (!full.scale.every((x) => x > 0 && Number.isFinite(x)) || !full.offset.every(Number.isFinite))
     throw Error('Invalid LAS coordinate scale or offset.')
-  return { ...header, epsg: header.epsg, fields: extraDimensions(records, full) }
+  if (!header.copc) checkBudget(full.points, full.points * full.pointLength, file.size)
+  return { ...header, epsg: header.epsg, fields: extraDimensions(records, full), records, full }
 }
 
-/** Use the restoration reader in a worker. Nothing is uploaded and no model is run on imported data. */
 export async function decodeLocal(file: File, options: FileOptions, createLaz: () => Promise<LazPerf>): Promise<Cloud> {
-  const { epsg, fields, version } = await describeFile(file)
+  return (await openLocal(file, options, createLaz)).cloud
+}
+
+/**
+ * Use the restoration reader in a worker. Nothing is uploaded and no model is run on imported data. Above the draw limit
+ * the overview is a sample, and the returns it left out can be read by where they are.
+ */
+export async function openLocal(file: File, options: FileOptions, createLaz: () => Promise<LazPerf>): Promise<Opened> {
+  const details = await describeFile(file)
+  const { epsg, fields, version, copc } = details
   const segment = fields.find((d) => d.offset === options.segment),
     extra = fields.find((d) => d.offset === options.extra)
   if ((options.segment !== undefined && !segment) || (options.extra !== undefined && !extra))
     throw Error('Choose attributes from this point file.')
+  const source: LocalSource = { name: file.name, epsg, normalized: options.normalized, segment, extra }
+  const { pointFormat: format, pointLength, scale, offset, points } = details.full
+  const record: RecordFormat = { format, pointLength, scale, offset, segment, noTree: options.noTree, extra }
+  if (copc) {
+    checkProjection(await extendedProjections(file, details.records), epsg)
+    return openCopc(file, details.records, record, source, await createLaz())
+  }
   const bytes = await file.arrayBuffer()
   // LAS 1.4 can append WKT in an extended VLR after the point records.
-  if (version === '1.4' && new DataView(bytes).getUint32(243, true)) checkProjection(bytes, epsg)
+  if (version === '1.4' && new DataView(bytes).getUint32(243, true)) checkProjection(pointCloudRecords(bytes), epsg)
   const hash = await sha256Hex(bytes)
   const reader = await openPointReader(new Uint8Array(bytes), createLaz)
   try {
-    const { points, pointFormat: format } = reader.header
-    const modern = format >= 6
-    const rgbOffset =
-      format === 2 ? 20 : format === 3 || format === 5 ? 28 : format === 7 || format === 8 || format === 10 ? 30 : 0
-    const gpsOffset = modern ? 22 : format !== 0 && format !== 2 ? 20 : 0
+    const offsets = recordOffsets(format)
     const capacity = Math.min(points, LOCAL_DRAW_LIMIT)
-    const xyz = new Float64Array(3 * capacity),
-      ids = new Uint32Array(capacity)
-    const colour = rgbOffset ? new Uint16Array(capacity * 3) : undefined
-    const infrared = format === 8 || format === 10 ? new Uint16Array(capacity) : undefined
-    const gpsTime = gpsOffset ? new Float64Array(capacity) : undefined
-    const extraValues = extra ? new Float64Array(capacity) : undefined
-    const classification = new Uint8Array(capacity),
-      intensity = new Uint16Array(capacity)
-    const userData = new Uint8Array(capacity)
-    const classificationFlags = new Uint8Array(capacity)
-    const pointSource = new Uint16Array(capacity),
-      scanAngle = new Float32Array(capacity)
-    const returnNumber = new Uint8Array(capacity),
-      numberOfReturns = new Uint8Array(capacity)
-    const instance = new Int32Array(capacity).fill(-1)
+    const columns = recordColumns(record, capacity)
+    const sampled = points > capacity
+    /** Source rows in the overview's slots, and all others that are not withheld. */
+    const slots = new Uint32Array(sampled ? capacity : 0)
+    const rest = new Uint32Array(points - capacity)
+    // An uncompressed file is its own store. Records that were compressed are kept as they come out.
+    const store =
+      sampled && reader.header.compressed
+        ? new Uint8Array(points * pointLength)
+        : sampled
+          ? new Uint8Array(bytes)
+          : null
+    const storeStart = reader.header.compressed ? 0 : reader.header.pointOffset
     let rgbMask = 0,
       kept = 0,
+      left = 0,
       seed = 19870123
     let west = Infinity,
       east = -Infinity,
@@ -96,103 +156,90 @@ export async function decodeLocal(file: File, options: FileOptions, createLaz: (
       north = Math.max(north, p.y)
       minZ = Math.min(minZ, p.z)
       maxZ = Math.max(maxZ, p.z)
+      if (store && reader.header.compressed)
+        store.set(new Uint8Array(view.buffer, view.byteOffset + at, pointLength), row * pointLength)
+      // Infer colour depth over all non-withheld rows, even those discarded
+      // by the reservoir. A zero low byte throughout indicates RGB × 256.
+      if (offsets.rgb) for (let k = 0; k < 3; k++) rgbMask |= view.getUint16(at + offsets.rgb + 2 * k, true)
       let i = kept++
       if (i >= capacity) {
         seed ^= seed << 13
         seed ^= seed >>> 17
         seed ^= seed << 5
         i = Math.floor(((seed >>> 0) * kept) / 4294967296)
-      }
-      // Infer colour depth over all non-withheld rows, even those discarded
-      // by the reservoir. A zero low byte throughout indicates RGB × 256.
-      if (colour)
-        for (let k = 0; k < 3; k++) {
-          const value = view.getUint16(at + rgbOffset + 2 * k, true)
-          rgbMask |= value
-          if (i < capacity) colour[3 * i + k] = value
+        if (i >= capacity) {
+          if (segment) segmentId(readExtra(view, at, segment), options.noTree)
+          rest[left++] = row
+          return
         }
-      if (i >= capacity) return
-      ids[i] = row
-      xyz[3 * i] = p.x
-      xyz[3 * i + 1] = p.y
-      xyz[3 * i + 2] = p.z
-      classification[i] = p.classification
-      const flags = view.getUint8(at + 15)
-      classificationFlags[i] = modern ? flags & 15 : flags >>> 5
-      intensity[i] = view.getUint16(at + 12, true)
-      const pulse = view.getUint8(at + 14)
-      returnNumber[i] = pulse & (modern ? 15 : 7)
-      numberOfReturns[i] = modern ? pulse >> 4 : (pulse >> 3) & 7
-      userData[i] = view.getUint8(at + 17)
-      pointSource[i] = view.getUint16(at + (modern ? 20 : 18), true)
-      scanAngle[i] = modern ? view.getInt16(at + 18, true) * 0.006 : view.getInt8(at + 16)
-      if (gpsTime) gpsTime[i] = view.getFloat64(at + gpsOffset, true)
-      if (infrared) infrared[i] = view.getUint16(at + 36, true)
-      if (extraValues && extra) extraValues[i] = readExtra(view, at, extra)
-      if (segment) {
-        const id = readExtra(view, at, segment)
-        if (Number.isFinite(id) && id !== options.noTree && (!Number.isInteger(id) || id < 0 || id > 0x7fffffff))
-          throw Error('Segment IDs must be non-negative 32-bit integers or your chosen unassigned value.')
-        instance[i] = Number.isFinite(id) && id !== options.noTree ? id : -1
+        rest[left++] = slots[i]
       }
+      if (sampled) slots[i] = row
+      columns.put(i, row, p, view, at)
     })
     const n = Math.min(kept, capacity)
     if (!n) throw Error('All points in this file are withheld.')
-    const size = Math.max(1, Math.ceil(Math.max(east - west, north - south)))
-    if (size > 100000 || Math.max(Math.abs(minZ), Math.abs(maxZ)) > 100000)
-      throw Error('Check source units or use a smaller metre-based crop.')
+    const size = plotSize(east - west, north - south, minZ, maxZ)
     const originZ = options.normalized ? 0 : minZ
-    const positions = new Float32Array(n * 3)
-    const xy = new Float64Array(n * 2)
-    const elevation = options.normalized ? undefined : new Float64Array(n)
-    for (let i = 0; i < n; i++) {
-      xy[2 * i] = xyz[3 * i] - west
-      xy[2 * i + 1] = xyz[3 * i + 1] - south
-      positions[3 * i] = gridCoordinate(xy[i * 2])
-      positions[3 * i + 1] = gridCoordinate(xy[2 * i + 1])
-      positions[3 * i + 2] = gridCoordinate(xyz[3 * i + 2] - originZ)
-      if (elevation) elevation[i] = xyz[3 * i + 2]
+    const colour = offsets.rgb ? colourDepth(rgbMask) : undefined
+    const frame: Frame = {
+      origin: [west, south],
+      originZ,
+      normalized: options.normalized,
+      rgbDivisor: colour?.divisor ?? 1,
     }
-    const rgbBits = colour ? (rgbMask > 255 ? 16 : 8) : undefined
-    const divisor = rgbBits === 16 ? (rgbMask & 255 ? 257 : 256) : 1
-    const rgb = colour ? Uint8Array.from(colour.subarray(0, 3 * n), (v) => Math.round(v / divisor)) : undefined
-    return {
+    const { instance, ...attributes } = columns.finish(n, frame)
+    const cloud: Cloud = {
       id: LOCAL_PLOT,
       label: file.name,
-      origin: [west, south],
+      origin: frame.origin,
       size,
       crs: epsg,
       source: hash,
       sourceCount: points,
-      ids: ids.subarray(0, n),
-      positions,
-      xy,
       heightRange: [minZ - originZ, maxZ - originZ],
-      elevation,
-      rgb,
-      intensity: intensity.subarray(0, n),
-      classification: classification.subarray(0, n),
-      returnNumber: returnNumber.subarray(0, n),
-      numberOfReturns: numberOfReturns.subarray(0, n),
-      gpsTime: gpsTime?.subarray(0, n),
-      userData: userData.subarray(0, n),
-      classificationFlags: classificationFlags.subarray(0, n),
-      pointSource: pointSource.subarray(0, n),
-      scanAngle: scanAngle.subarray(0, n),
-      infrared: infrared?.subarray(0, n),
-      extra: extraValues?.subarray(0, n),
-      models: [{ id: 'source', label: segment?.name ?? 'Source', instance: instance.subarray(0, n) }],
+      ...attributes,
+      models: [{ id: 'source', label: segment?.name ?? 'Source', instance }],
       local: {
         normalized: options.normalized,
         originZ,
         format,
         withheld: points - kept,
         segments: !!segment,
-        rgbBits,
+        rgbBits: colour?.bits,
         derivedName: extra?.name,
       },
     }
+    if (!store || !left) return { cloud }
+    return { cloud, detail: storedDetail(cloud, record, frame, store, storeStart, rest.subarray(0, left)) }
   } finally {
     reader.dispose()
+  }
+}
+
+/** A point record takes half the memory of the explorer's columns, so nodes become columns only when they are read. */
+function storedDetail(
+  cloud: Cloud,
+  record: RecordFormat,
+  frame: Frame,
+  store: Uint8Array,
+  start: number,
+  rows: Uint32Array,
+): DetailReader {
+  const view = new DataView(store.buffer, store.byteOffset, store.byteLength)
+  const { pointLength, scale, offset } = record
+  const zero = [...frame.origin, frame.originZ]
+  const nodes = pointTree(shuffle(rows), (row, into) => {
+    const at = start + row * pointLength
+    for (let axis = 0; axis < 3; axis++)
+      into[axis] = gridCoordinate(view.getInt32(at + 4 * axis, true) * scale[axis] + offset[axis] - zero[axis])
+  })
+  return {
+    nodes: nodes.map(({ box, count, depth, parent }) => ({ box, count, depth, parent })),
+    count: rows.length,
+    read: (index) => {
+      const { start: first, count } = nodes[index]
+      return pieceOf(cloud, selectRecords(record, view, rows.subarray(first, first + count), frame, start))
+    },
   }
 }

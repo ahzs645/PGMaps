@@ -15,95 +15,32 @@
  * arrow keys move the map under a cross at its centre, Enter or Space adds the point under the cross,
  * Backspace takes the last one back and Shift + Enter finishes. Escape stays the page's cancel.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type * as MapLibreGL from 'maplibre-gl'
 import { MapMarker, MarkerContent, useMap } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import {
-  IDLE_SKETCH,
+  SKETCH_COLOR,
   canFinishSketch,
   nearFirstVertex,
   sketchFeatures,
-  sketchReducer,
   sketchStats,
   type LngLat,
   type SketchMode,
   type SketchShape,
-  type SketchState,
   type SketchStats,
 } from '@/lib/geo/mapSketch'
+import { useSketch, type SketchController } from '@/components/ui/use-sketch'
 import { cn } from '@/lib/utils'
 
-/** The measure tool's orange, as on `/dev/interact`. */
-export const SKETCH_COLOR = '#ea580c'
+export { SKETCH_COLOR }
 
-export interface MapSketchController {
-  state: SketchState
-  cursor: LngLat | null
-  stats: SketchStats | null
-  canFinish: boolean
-  canUndo: boolean
-  canRedo: boolean
-  setCursor: (point: LngLat | null) => void
-  start: (shape: SketchShape, points?: LngLat[]) => void
-  add: (point: LngLat) => void
-  finish: () => void
-  undo: () => void
-  redo: () => void
-  clear: () => void
-  /** Moves a circle's edge and finishes it (a phone's drag handle). */
-  setRadius: (point: LngLat) => void
-}
+export type MapSketchController = SketchController<LngLat, SketchShape, SketchStats>
 
-/**
- * A sketch's state and actions, for a page that keeps no draft of its own. Pass `initialShape` for a
- * tool that opens already drawing.
- */
+/** A map sketch's state (`useSketch`), measured on the ground. Pass `initialShape` for a tool that opens already drawing. */
 export function useMapSketch(initialShape?: SketchShape): MapSketchController {
-  const [state, dispatch] = useReducer(sketchReducer, initialShape, (shape) =>
-    shape ? sketchReducer(IDLE_SKETCH, { type: 'start', shape }) : IDLE_SKETCH,
-  )
-  const [cursor, setCursor] = useState<LngLat | null>(null)
-  const stats = useMemo(
-    () => sketchStats(state.shape, state.points, state.mode === 'complete', state.mode === 'drawing' ? cursor : null),
-    [cursor, state],
-  )
-  const start = useCallback((shape: SketchShape, points?: LngLat[]) => {
-    setCursor(null)
-    dispatch({ type: 'start', shape, points })
-  }, [])
-  const add = useCallback((point: LngLat) => dispatch({ type: 'add', point }), [])
-  const finish = useCallback(() => {
-    setCursor(null)
-    dispatch({ type: 'finish' })
-  }, [])
-  const undo = useCallback(() => dispatch({ type: 'undo' }), [])
-  const redo = useCallback(() => dispatch({ type: 'redo' }), [])
-  const clear = useCallback(() => {
-    setCursor(null)
-    dispatch({ type: 'clear' })
-  }, [])
-  const setRadius = useCallback((point: LngLat) => {
-    setCursor(null)
-    dispatch({ type: 'radius', point })
-  }, [])
-  return {
-    state,
-    cursor,
-    stats,
-    canFinish: state.mode === 'drawing' && canFinishSketch(state.shape, state.points),
-    canUndo: state.points.length > 0,
-    canRedo: state.redo.length > 0 && state.mode === 'drawing',
-    setCursor,
-    start,
-    add,
-    finish,
-    undo,
-    redo,
-    clear,
-    setRadius,
-  }
+  return useSketch<LngLat, SketchShape, SketchStats>(sketchStats, 'polygon', initialShape)
 }
 
 export interface MapSketchLayersProps {

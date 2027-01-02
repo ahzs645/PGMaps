@@ -13,7 +13,9 @@ import { useImportSession } from '../../imports/session'
 import { num } from '../viewState'
 import { SELECT } from '../DisplayControls'
 import type { Cloud } from '../cloud'
-import type { PlotResponse } from '../load.worker'
+import { workerDetail } from './detail/client'
+import type { OpenReply } from './detail/serve'
+import { registerDetail } from './detail/source'
 import { describeFile, LOCAL_DRAW_LIMIT, type FileOptions } from './localCloud'
 import LocalWorker from './local.worker?worker&inline'
 import wasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
@@ -90,6 +92,13 @@ export function OpenLocalPlot({
       const details = await describePotree(files)
       if (epoch !== reading.current) return
       setProjection(details.epsg ? 'EPSG:' + details.epsg : '')
+      // The finest whole levels that stay as light as an ordinary plot. The rest loads on zoom.
+      setDepth(
+        Math.max(
+          0,
+          details.levels.findLastIndex(({ points }) => points <= LOCAL_DRAW_LIMIT),
+        ),
+      )
       setPotree({ files, details })
     } catch (error) {
       if (epoch === reading.current)
@@ -133,9 +142,15 @@ export function OpenLocalPlot({
       job.current = worker
       worker.onerror = () => stop('The decoder could not start. Try a smaller valid file.')
       worker.onmessageerror = () => stop('The decoded points could not be received. Try a smaller file.')
-      worker.onmessage = ({ data }: MessageEvent<PlotResponse>) => {
+      worker.onmessage = ({ data }: MessageEvent<OpenReply>) => {
         if ('error' in data) return stop(data.error)
-        if (!stop('')) return
+        if (epoch !== reading.current) return
+        if (data.detail) {
+          // This worker holds the rest of the returns, so it now belongs to the plot and ends with it.
+          job.current = null
+          registerDetail(data.cloud, workerDetail(worker, data.detail))
+        }
+        stop('')
         if (settings && potree?.details.levels[depth].hasChildren) registerPotree(data.cloud, potree.files, settings)
         onOpen(data.cloud)
       }
@@ -199,8 +214,8 @@ export function OpenLocalPlot({
       {folder ? (
         <>
           <p>
-            Choose three files from one Potree 2 folder. The root preview supports up to 250,000 returns and 32 MiB
-            before and after decompression. Larger octrees stay on disk.
+            Choose three files from one Potree 2 folder, of any size. The plot opens with its top levels, and the other
+            returns load from your disk as you zoom in.
           </p>
           <FileDropTarget
             onFiles={(files) => void inspectPotree(files)}
@@ -249,7 +264,7 @@ export function OpenLocalPlot({
               {potree.details.levels.length > 1 && (
                 <div className="space-y-1">
                   <label className="block space-y-1">
-                    Preview depth
+                    Overview depth
                     <StyledSelect
                       className={SELECT + ' w-full'}
                       value={depth}
@@ -263,8 +278,8 @@ export function OpenLocalPlot({
                     </StyledSelect>
                   </label>
                   <p className="text-xs text-muted-foreground">
-                    Complete levels from the first hierarchy chunk cover the full plot. The combined limit is 750,000
-                    returns and 64 MiB before and after decompression.
+                    Counts, grids and profiles use the overview. It can hold 750,000 returns and 64 MiB. Deeper levels
+                    load as you zoom in.
                   </p>
                 </div>
               )}
@@ -338,8 +353,8 @@ export function OpenLocalPlot({
       ) : (
         <>
           <p>
-            Use a BC Albers or UTM file with XYZ in metres. Ordinary files can contain up to 2 million returns and 64
-            MiB. For COPC or EPT streaming, use Import &amp; data.
+            Use a BC Albers or UTM file with XYZ in metres. LAS and LAZ files can hold up to 10 million returns and 512
+            MiB once decompressed. COPC files (.copc.laz) open at any size. For EPT, use Import &amp; data.
           </p>
           <FileDropTarget onFiles={(files) => void inspect(files[0])} disabled={busy} label="Drop a LAS or LAZ file">
             <input
@@ -378,6 +393,7 @@ export function OpenLocalPlot({
               <div className="rounded-md bg-muted p-3">
                 <strong className="block break-words">{selected.file.name}</strong>
                 {num(selected.details.points)} returns · EPSG:{selected.details.epsg} · Format {selected.details.format}
+                {selected.details.copc && ' · COPC'}
               </div>
               <SegmentedControl
                 label="Vertical reference"
@@ -418,8 +434,9 @@ export function OpenLocalPlot({
                 </>
               )}
               <p className="text-xs text-muted-foreground">
-                Withheld points are excluded. Above {num(LOCAL_DRAW_LIMIT)} eligible returns the explorer keeps a
-                repeatable sample. Grids and profiles use that sample. File contents stay on this device.
+                Withheld points are excluded. Above {num(LOCAL_DRAW_LIMIT)} returns the plot opens with{' '}
+                {selected.details.copc ? 'the top levels of the file' : 'a repeatable sample'}, and the rest loads as
+                you zoom in. Counts, grids and profiles use what it opens with. File contents stay on this device.
               </p>
             </fieldset>
           )}

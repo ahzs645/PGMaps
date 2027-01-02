@@ -219,7 +219,8 @@ export function GridSettings({ c }: { c: SceneController }) {
 /** What the filters leave out, in a few words. Null when every return is included. */
 export function filterSummary(c: SceneController) {
   const f = c.s.filters
-  const on = f.height || f.section || f.hidden.length || f.assigned || f.field || f.segment !== null || f.tile !== null
+  const on =
+    f.height || f.section || f.hidden.length || f.assigned || f.field || f.segment !== null || f.tile !== null || f.box
   return on || c.boundary ? num(c.selection.rows.length) + ' match' : null
 }
 

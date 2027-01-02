@@ -90,7 +90,7 @@ export function sourceManifest(c: Context) {
       : []
   const eligible = source.returns - (local?.withheld ?? 0)
   const cells = grid && geometry
-  const { height, field, hidden, assigned, segment, section, tile } = s.filters
+  const { height, field, hidden, assigned, segment, section, box, tile } = s.filters
   return {
     schema: 'pgmaps-lidar-manifest-v1',
     source: {
@@ -158,6 +158,7 @@ export function sourceManifest(c: Context) {
         assigned,
         segment: segment !== null,
         section: !!section,
+        clipBox: !!box,
         tile: tile !== null,
         boundary: !!c.boundary,
       },

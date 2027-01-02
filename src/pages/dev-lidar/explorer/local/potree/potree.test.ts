@@ -5,7 +5,7 @@ import { channelFor, pointColors } from '../../attributes'
 import type { PlotResponse } from '../../load.worker'
 import { NO_FILTERS, pointGeometry, selectRows } from '../../sceneData'
 import { sceneCsv } from '../../sceneExport'
-import { decodePotree, describePotree, potreeFiles, type PotreeFocus } from './index'
+import { decodePotree, describePotree, openPotree, potreeFiles, type PotreeFocus } from './index'
 
 function field(name: string, type: string, elementSize: number, numElements = 1) {
   return { name, type, elementSize, numElements, size: elementSize * numElements }
@@ -823,6 +823,65 @@ describe('local Potree focus', () => {
       expect(read.mock.calls.some(([offset]) => offset === starts[2])).toBe(false)
     }
   })
+
+  it.each([true, false])(
+    'reads every node below the overview, through a proxy chunk too (source IDs: %s)',
+    async (indexed) => {
+      const { headers, octree, starts, sizes, files } = levelsFixture(true, indexed)
+      const signal = new AbortController().signal
+      const first = files()
+      // Move the last node behind its parent's proxy record: the parent and its child become a chunk of their own.
+      const split = new Uint8Array(110)
+      split.set(new Uint8Array(headers.buffer, 0, 66))
+      split.set(new Uint8Array(headers.buffer, 22, 22), 66)
+      split.set(new Uint8Array(headers.buffer, 66, 22), 88)
+      const view = new DataView(split.buffer)
+      view.setUint8(22, 2)
+      view.setBigUint64(28, 66n, true)
+      view.setBigUint64(36, 44n, true)
+      const metadata = JSON.parse(await first.metadata.text())
+      metadata.hierarchy.firstChunkSize = 66
+      const chunked = {
+        metadata: new File([JSON.stringify(metadata)], 'metadata.json'),
+        hierarchy: new File([split], 'hierarchy.bin'),
+        octree: first.octree,
+      }
+      for (const input of [first, chunked]) {
+        const all = await decodePotree(first, { normalized: false, depth: 2 })
+        const { cloud, detail } = await openPotree(input, { normalized: false, depth: 0 })
+        expect(detail).toMatchObject({
+          count: 4,
+          nodes: [
+            { count: 1, depth: 0, parent: -1 },
+            { count: 2, depth: 0, parent: -1 },
+            { count: 1, depth: 1, parent: 0 },
+          ],
+        })
+        const ids = [...cloud.ids]
+        for (const [index, { box }] of detail!.nodes.entries()) {
+          const part = await detail!.read(index, signal)
+          ids.push(...part.ids)
+          for (const key of ['origin', 'size', 'crs', 'source', 'heightRange', 'local'] as const)
+            expect(part[key]).toEqual(cloud[key])
+          expect(part.models.map(({ id }) => id)).toEqual(cloud.models.map(({ id }) => id))
+          for (let i = 0; i < part.positions.length; i++) {
+            expect(part.positions[i]).toBeGreaterThanOrEqual(box[i % 3])
+            expect(part.positions[i]).toBeLessThanOrEqual(box[(i % 3) + 3])
+          }
+        }
+        expect(ids.sort((a, b) => a - b)).toEqual([...all.ids].sort((a, b) => a - b))
+      }
+      // A blank node fails alone, and a focused square has nothing below it.
+      octree.fill(0, starts[1], starts[1] + sizes[1])
+      const { detail } = await openPotree(files(), { normalized: false, depth: 0 })
+      await expect(detail!.read(0, signal)).rejects.toThrow()
+      expect((await detail!.read(1, signal)).ids).toHaveLength(1)
+      headers.setBigUint64(44 + 6, 2n ** 60n, true)
+      const damaged = (await openPotree(files(), { normalized: false, depth: 0 })).detail!
+      await expect(damaged.read(1, signal)).rejects.toThrow(/Damaged/)
+      expect((await damaged.read(2, signal)).ids).toHaveLength(1)
+    },
+  )
 
   it('transfers a focused cloud from the worker without retaining files or request data', async () => {
     const worker = {

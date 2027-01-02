@@ -5,6 +5,7 @@ import { provideWindowTimers } from '@/lib/testing/windowTimers'
 import { StyledSelect } from '@/components/ui/form-field'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { OpenLocalPlot } from './OpenLocalPlot'
+import { detailSource, releaseDetail } from './detail/source'
 
 provideWindowTimers()
 
@@ -179,4 +180,23 @@ it('recovers from a failed transfer and keeps no file handles for a leaf root', 
   act(() => retry.onmessage({ data: { cloud: {} } }))
   expect(mock.open).toHaveBeenCalledOnce()
   expect(mock.register).not.toHaveBeenCalled()
+})
+
+it('hands a worker that holds more returns to the plot, from the finest light levels', async () => {
+  mock.inspect.mockResolvedValueOnce({
+    ...details,
+    levels: [3, 200000, 700000].map((points, depth) => ({ points, depth, hasChildren: true })),
+  })
+  await choose(files())
+  const worker = start()
+  expect(worker.postMessage.mock.calls[0][0].options.depth).toBe(1)
+  const cloud = { id: 'local' } as never
+  const nodes = [{ box: [0, 0, 0, 1, 1, 1], count: 9, depth: 0, parent: -1 }]
+  mock.open.mockImplementation((opened) => expect(detailSource(opened)).toMatchObject({ nodes, count: 9 }))
+  act(() => worker.onmessage({ data: { cloud, detail: { nodes, count: 9 } } }))
+  expect(mock.open).toHaveBeenCalledExactlyOnceWith(cloud)
+  act(() => ui.unmount())
+  expect(worker.terminate).not.toHaveBeenCalled()
+  releaseDetail(cloud)
+  expect(worker.terminate).toHaveBeenCalledOnce()
 })

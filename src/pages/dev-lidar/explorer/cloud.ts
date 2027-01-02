@@ -34,6 +34,8 @@ export interface Cloud {
     segments: boolean
     withheld: number
     format: number
+    /** Read from a COPC file: the displayed returns are its coarsest levels, not an even sample. */
+    copc?: boolean
     potree?: boolean
     /** Deepest complete local level, zero for the root. */
     potreeDepth?: number

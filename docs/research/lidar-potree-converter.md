@@ -31,9 +31,15 @@ Expect `metadata.json`, `hierarchy.bin` and `octree.bin` together in `output/plo
 
 Open the plot selector at `/dev/lidar/explorer/`. Use XYZ in metres on a plot up to 100 km across. [Supported projections](../../src/lib/geo/projectedCrs.ts) include BC Albers and selected NAD83, NAD83(CSRS) and WGS84 UTM zones. Files stay in the tab.
 
-1. **Open LAS or LAZ…** requires a projected EPSG code in GeoKeys or WKT. The [reader](../../src/pages/dev-lidar/explorer/local/localCloud.ts) rejects conflicting codes, including extended WKT records. Ordinary files are limited to 64 MiB and 2 million returns. Above 250,000 eligible returns, analyses use a repeatable reservoir sample. For COPC use **Import & data**.
+1. **Open LAS or LAZ…** requires a projected EPSG code in GeoKeys or WKT. The [reader](../../src/pages/dev-lidar/explorer/local/localCloud.ts) rejects conflicting codes, including extended WKT records. Ordinary files are read whole, up to 10 million returns and 512 MiB once decompressed. COPC files (`.copc.laz`) have an index and open at any size up to about 4 billion returns. Above 250,000 eligible returns, analyses use an overview: a repeatable reservoir sample, or for COPC the coarsest complete levels.
 2. **Open Potree 2…** takes `metadata.json`, `hierarchy.bin` and `octree.bin` together. PGMaps recognizes supported EPSG codes, projected WKT authorities and matching PROJ definitions. Conflicting or unsupported tags stop import. The wrapper omits the [native projection option](https://github.com/potree/PotreeConverter/blob/2.1.1/Converter/src/main.cpp#L24-L36). For untagged files select the survey CRS or confirm **Local X and Y in metres · no map**.
 3. Check **Vertical reference**, then **Open in 3D**. LAS defaults to source elevation. Potree requires a choice. Normalized heights above ground pass through unchanged, including negatives. For elevation, PGMaps keeps source Z and displays the difference from the lowest eligible return in the LAS file or selected Potree levels. Neither mode subtracts terrain.
+
+### Detail that loads as you zoom
+
+An opened file with more returns than its overview is drawn in more detail where you look. A worker keeps the file (ordinary LAS and LAZ) or reads slices of it (COPC and Potree). The explorer asks for the pieces that are large enough on the screen, nearest first, until 1.5 million returns are drawn, or 600,000 on a touch screen. The draw limit in **Settings** lowers that. Pieces out of view stay in memory for a while, up to twice that number.
+
+The extra returns follow the overview's filters, clip box, boundaries and colours, and can be picked and measured. The status line counts them separately. Statistics, grids, sections and exports describe the overview only, so they do not change as you move. Everything stays in the tab. The code is in [local/detail](../../src/pages/dev-lidar/explorer/local/detail/source.ts) (files) and [detail](../../src/pages/dev-lidar/explorer/detail/useDetail.ts) (the view).
 
 ### Check a return against the original
 

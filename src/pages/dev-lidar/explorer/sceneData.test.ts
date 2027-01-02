@@ -7,7 +7,6 @@ import { availableAttributes, channelFor, pointColors, valueText } from './attri
 import { gridCoordinate, inventoryCloud, type Cloud } from './cloud'
 import {
   gridGeometry,
-  metricDistance,
   NO_FILTERS,
   pointGeometry,
   selectedGrid,
@@ -149,7 +148,6 @@ describe('One selection drives all visualizations', () => {
     })
     expect([...flat.indices]).toEqual([0])
     expect(flat.columnHeights![0]).toBeCloseTo(0.05)
-    expect(metricDistance([0, 0, 8], [3, 4, -4])).toEqual({ horizontal: 5, vertical: -12, distance: 13 })
   })
   it('keeps signed half-metre and integer bins when preparing floats for the GPU', () => {
     for (const edge of [-10, -1, -0.5, 0, 0.5, 1, 3, 40.5, 79, 100, 100000]) {

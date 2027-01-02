@@ -1,6 +1,6 @@
 import { createRef, type ReactElement } from 'react'
 import { act, create, type ReactTestInstance } from 'react-test-renderer'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { provideWindowTimers } from '@/lib/testing/windowTimers'
 import { PointScene, type PointSceneHandle, type PointSceneProps } from '@pgmaps/geo-toolkit/visualizations/react'
 import type { Cloud } from './cloud'
@@ -8,9 +8,15 @@ import { ScaleBar } from './DisplayControls'
 import { SceneCanvas } from './SceneCanvas'
 import { useScene, type SceneController } from './useScene'
 import { CANOPY, CANOPY_STYLE, HOME, readView } from './viewState'
+import type { Coordinates } from './cloud'
+import { useNotes } from './tools/useNotes'
 import { validateViewCode } from './overview/share/shareView'
 
 provideWindowTimers()
+Object.assign(globalThis, { cancelAnimationFrame: () => undefined })
+Object.assign(window, {
+  matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
+})
 
 vi.mock('@pgmaps/geo-toolkit/visualizations/react', async () => ({
   PointScene: (await import('react')).forwardRef(() => null),
@@ -285,5 +291,72 @@ describe('Scene legend during inspection', () => {
     const cloud = fixture()
     cloud.extra = Float64Array.from([NaN, 2, 4, 5, 6, 7, 8, 9, 10, 11])
     expect(render('#color=extra&return=100', cloud).root.findAllByType(ScaleBar)).toHaveLength(0)
+  })
+})
+
+describe('Tools that take places in the scene', () => {
+  beforeEach(() => {
+    vi.stubGlobal('HTMLCanvasElement', class {})
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    return () => void vi.unstubAllGlobals()
+  })
+  const place = (root: ReactTestInstance) => root.findByType(PointScene).props as PointSceneProps
+  const press = (root: ReactTestInstance, key: string, more = {}) => {
+    const canvas = Object.create(HTMLCanvasElement.prototype) as HTMLCanvasElement
+    const section = root.find((el) => typeof el.type === 'string' && !!el.props.onKeyDownCapture)
+    const event = { key, target: canvas, preventDefault: vi.fn(), stopPropagation: vi.fn(), ...more }
+    act(() => section.props.onKeyDownCapture(event))
+    return event
+  }
+
+  it('measures between returns without picking any, and hands the keys back when it closes', () => {
+    const { root, controller } = render('')
+    act(() => controller().openCard('measure'))
+    act(() => place(root).onPick!(0))
+    act(() => place(root).onPick!(null))
+    act(() => place(root).onPick!(9))
+    expect(controller().measure.state.points).toEqual([
+      [0, 0, 0],
+      [3, 3, 9],
+    ])
+    expect(controller().picked).toBeNull()
+    expect(controller().measure.stats?.rise).toBe(9)
+    press(root, 'Backspace')
+    expect(controller().measure.state.points).toHaveLength(1)
+    act(() => place(root).onPick!(5))
+    expect(press(root, 'Enter', { shiftKey: true }).stopPropagation).toHaveBeenCalled()
+    expect(controller().measure.state.mode).toBe('complete')
+    // Finished. A click picks a return again and the measurement stays.
+    act(() => place(root).onPick!(2))
+    expect(controller().picked).toBe(2)
+    expect(controller().measure.state.points).toHaveLength(2)
+    press(root, 'Escape')
+    expect(controller()).toMatchObject({ card: null, measure: { state: { points: [] } } })
+    expect(press(root, 'Escape').preventDefault).not.toHaveBeenCalled()
+  })
+
+  it('pins a note to the clicked return', () => {
+    const scene = createRef<PointSceneHandle>()
+    const cloud = fixture()
+    function Example() {
+      const c = useScene(cloud, '')
+      return <SceneCanvas c={c} scene={scene} notes={useNotes(c)} />
+    }
+    const { root } = mount(<Example />)
+    const canvas = () => root.findByType(SceneCanvas).props as Parameters<typeof SceneCanvas>[0]
+    act(() => canvas().c.openCard('notes'))
+    act(() => canvas().notes!.setAdding(true))
+    act(() => place(root).onPick!(9))
+    expect(canvas().notes!.stops).toMatchObject([{ at: [3, 3, 9] as Coordinates }])
+    expect(canvas().notes!.adding).toBe(false)
+    expect(canvas().c.picked).toBeNull()
   })
 })

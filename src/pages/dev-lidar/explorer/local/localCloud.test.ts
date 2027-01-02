@@ -227,20 +227,15 @@ describe('local LAS and LAZ explorer clouds', () => {
     await expect(decodeLocal(file(), { ...absolute, extra: 30 }, noLaz)).rejects.toThrow(/Choose attributes/)
   })
 
-  it('rejects missing or non-metric CRS, COPC and oversized ordinary files before reading points', async () => {
-    const { bytes, view, file } = fixture()
+  it('rejects missing or non-metric CRS and oversized ordinary files before reading points', async () => {
+    const { view, file } = fixture()
     view.setUint32(100, 0, true)
     await expect(describeFile(file())).rejects.toThrow(/embedded CRS/)
     await expect(describeFile(asFile(restorationLas({ epsg: 4326 })))).rejects.toThrow(/metre-based/)
-    bytes.fill(0, 377, 393)
-    bytes.set(new TextEncoder().encode('copc'), 377)
-    view.setUint16(393, 1, true)
-    view.setUint32(100, 1, true)
-    await expect(describeFile(file())).rejects.toThrow(/COPC cloud/)
     const large = asFile(restorationLas())
-    Object.defineProperty(large, 'size', { value: 64 * 1024 * 1024 + 1 })
+    Object.defineProperty(large, 'size', { value: 512 * 1024 * 1024 + 1 })
     const read = vi.spyOn(large, 'arrayBuffer')
-    await expect(decodeLocal(large, absolute, noLaz)).rejects.toThrow(/64 MiB/)
+    await expect(decodeLocal(large, absolute, noLaz)).rejects.toThrow(/COPC/)
     expect(read).not.toHaveBeenCalled()
   })
 

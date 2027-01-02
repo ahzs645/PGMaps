@@ -1,5 +1,6 @@
 import { Layers, Minus, Plus, RotateCcw } from 'lucide-react'
 import type { SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
+import { MapMeasureControl } from '@/components/ui/map-measure'
 import { MapControlGroup, MapControlItem, MapControlStack } from '@/components/ui/map-control-button'
 
 /** The map's compass, turned by the scene's own camera. A side view along the north axis shows the letter instead. */
@@ -36,6 +37,8 @@ export function SceneControls({
   onNorth,
   onZoom,
   onReset,
+  measuring,
+  onMeasure,
   layersOpen,
   onLayers,
 }: {
@@ -45,6 +48,8 @@ export function SceneControls({
   onNorth: () => void
   onZoom: (factor: number) => void
   onReset: () => void
+  measuring: boolean
+  onMeasure: () => void
   layersOpen: boolean
   onLayers?: () => void
 }) {
@@ -78,6 +83,7 @@ export function SceneControls({
           </MapControlItem>
         </MapControlGroup>
       )}
+      <MapMeasureControl active={measuring} onToggle={onMeasure} title="Measure distance, area, height or angle" />
     </MapControlStack>
   )
 }

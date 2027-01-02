@@ -1,8 +1,11 @@
 import { isMetricCrs } from '@/lib/geo/projectedCrs'
 import { sha256Hex } from '@/lib/sha256'
 import { gridCoordinate, type Cloud, type Segmentation } from '../../cloud'
+import type { Opened } from '../detail/serve'
+import type { Bounds } from '../../sceneData'
 import { decompressNode } from './brotli'
 import { columns } from './columns'
+import { checkNode, deeperNodes } from './deeper'
 import { focusBox } from './focus'
 import { readRoot, type Root, type PotreeFiles, type PotreeFocus, type PotreeOptions } from './header'
 import { pointLevels, type LevelPlan } from './levels'
@@ -45,6 +48,7 @@ function buildCloud(
   normalized: boolean,
   groundId: 0 | -1,
   source: string,
+  overview?: Cloud,
 ): Cloud {
   const { points, name } = root.description
   const count = plan.selected.points
@@ -71,7 +75,7 @@ function buildCloud(
   }
   if (focus && (!n || rows[n - 1] < focus.overviewRows))
     throw Error('No additional visible Potree returns in this square. Try another return.')
-  if (!n) throw Error('All points at the selected Potree levels are withheld.')
+  if (!n && !overview) throw Error('All points at the selected Potree levels are withheld.')
 
   function channel<T extends Channel>(key: string, ArrayType: new (size: number) => T, max: number, min = 0) {
     if (!root.fields.has(key)) return
@@ -129,10 +133,11 @@ function buildCloud(
   }
 
   if (focus && !foundPick) throw Error('The selected return was not found in this Potree overview.')
-  const origin: [number, number] = focus ? [focus.west, focus.south] : [Math.floor(west), Math.floor(south)]
-  const size = focus?.width ?? Math.max(1, Math.ceil(Math.max(east - origin[0], north - origin[1])))
+  const origin: [number, number] =
+    overview?.origin ?? (focus ? [focus.west, focus.south] : [Math.floor(west), Math.floor(south)])
+  const size = overview?.size ?? focus?.width ?? Math.max(1, Math.ceil(Math.max(east - origin[0], north - origin[1])))
   if (size > 100000) throw Error('Use a metre-based Potree crop up to 100 km.')
-  const originZ = normalized ? 0 : (focus?.originZ ?? minZ)
+  const originZ = normalized ? 0 : (overview?.local?.originZ ?? focus?.originZ ?? minZ)
   const positions = new Float32Array(3 * n)
   for (let i = 0; i < n; i++) {
     xy[2 * i] -= origin[0]
@@ -175,7 +180,7 @@ function buildCloud(
   const segments = models.length > 0
   if (!segments) models.push({ id: 'source', label: 'Source', instance: new Int32Array(n).fill(-1) })
 
-  const divisor = colours ? colourDivisor(rgbMask, focus) : 1
+  const divisor = colours ? (overview?.local?.potreeRgbDivisor ?? colourDivisor(rgbMask, focus)) : 1
   const scanAngle =
     channel('scanangle', Float32Array, 32767, -32768) ?? channel('scananglerank', Float32Array, 127, -128)
   return {
@@ -186,7 +191,7 @@ function buildCloud(
     size,
     source,
     sourceCount: points,
-    local: {
+    local: overview?.local ?? {
       normalized,
       originZ,
       format: -1,
@@ -203,7 +208,7 @@ function buildCloud(
     ids,
     positions,
     xy,
-    heightRange: [minZ - originZ, maxZ - originZ],
+    heightRange: overview?.heightRange ?? [minZ - originZ, maxZ - originZ],
     elevation: normalized ? undefined : z,
     rgb: colours && Uint8Array.from(colours, (v) => Math.min(255, Math.round(v / divisor))),
     models,
@@ -220,18 +225,27 @@ function buildCloud(
   }
 }
 
+const digestsOf = async (root: Root, plan: LevelPlan) => [
+  await sha256Hex(root.metaBytes),
+  await sha256Hex(root.header),
+  ...(plan.records.byteLength ? [await sha256Hex(plan.records)] : []),
+]
+
 /** Preserve breadth-first row order. DEFAULT stores point records, while each
  * Brotli node stores its own complete columns before the next node begins. */
-async function readLevels(files: PotreeFiles, root: Root, plan: LevelPlan) {
+async function readNodes(
+  files: PotreeFiles,
+  root: Root,
+  plan: Pick<LevelPlan, 'nodes' | 'selected'>,
+  digests?: string[],
+) {
   const { nodes, selected } = plan
   const stride = root.decodedBytes / root.description.rootCount
   const data = new Uint8Array(selected.decodedBytes)
-  const digests = [await sha256Hex(root.metaBytes), await sha256Hex(root.header)]
-  if (plan.records.byteLength) digests.push(await sha256Hex(plan.records))
   for (const node of nodes) {
     const payload = await files.octree.slice(node.start, node.start + node.bytes).arrayBuffer()
     if (payload.byteLength !== node.bytes) throw Error('Truncated Potree node.')
-    digests.push(await sha256Hex(payload))
+    digests?.push(await sha256Hex(payload))
     const input = new Uint8Array(payload)
     const first = node.end - node.count
     if (root.packed) {
@@ -253,17 +267,23 @@ async function readLevels(files: PotreeFiles, root: Root, plan: LevelPlan) {
       data.set(input, first * stride)
     }
   }
-  return { data, digests }
+  return data
 }
 
 export async function decodePotree(files: PotreeFiles, options: PotreeOptions): Promise<Cloud> {
+  return (await openPotree(files, options)).cloud
+}
+
+/** The chosen levels, and every node below them to read when the camera comes near. A focused square has no more. */
+export async function openPotree(files: PotreeFiles, options: PotreeOptions): Promise<Opened> {
   const root = await readRoot(files)
   const crs = coordinateSystem(root, options)
   const { groundId = 0 } = options
   if (groundId !== 0 && groundId !== -1) throw Error('Choose zero or −1 for the Potree ground ID.')
   const focus = focusBox(root, options)
   const plan = await pointLevels(files, root, options.depth ?? 0, focus)
-  const { data, digests } = await readLevels(files, root, plan)
+  const digests = await digestsOf(root, plan)
+  const data = await readNodes(files, root, plan, digests)
   // Keep the default identity stable. A different interpretation of ID zero
   // changes the set of assigned returns, even if the source bytes are identical.
   if (root.description.hasInstances && groundId === -1) digests.push('ground=-1')
@@ -282,5 +302,34 @@ export async function decodePotree(files: PotreeFiles, options: PotreeOptions): 
       ]),
     )
   const identity = await sha256Hex(new TextEncoder().encode([...digests, crs, options.normalized].join(':')).buffer)
-  return buildCloud(root, plan, data, crs, options.normalized, groundId, identity)
+  const cloud = buildCloud(root, plan, data, crs, options.normalized, groundId, identity)
+  if (focus) return { cloud }
+  const deeper = await deeperNodes(files, root, plan.selected.depth)
+  if (!deeper.length) return { cloud }
+  const zero = [...cloud.origin, cloud.local!.originZ]
+  return {
+    cloud,
+    detail: {
+      nodes: deeper.map(({ min, max, count, depth, parent }) => ({
+        box: [...min.map((v, axis) => v - zero[axis]), ...max.map((v, axis) => v - zero[axis])] as Bounds,
+        count,
+        depth,
+        parent,
+      })),
+      count: deeper.reduce((sum, node) => sum + node.count, 0),
+      async read(index, signal) {
+        const node = deeper[index]
+        checkNode(files, root, node)
+        const selected = {
+          ...plan.selected,
+          points: node.count,
+          decodedBytes: (node.count * root.decodedBytes) / root.description.rootCount,
+        }
+        const single = { ...plan, nodes: [node], selected }
+        const payload = await readNodes(files, root, single)
+        signal.throwIfAborted()
+        return buildCloud(root, single, payload, crs, options.normalized, groundId, identity, cloud)
+      },
+    },
+  }
 }

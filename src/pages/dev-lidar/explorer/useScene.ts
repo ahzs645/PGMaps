@@ -1,10 +1,15 @@
 import { useMemo, useState, useCallback } from 'react'
 import { numericDomain } from '@pgmaps/geo-toolkit/scales'
 import type { SceneCamera } from '@pgmaps/geo-toolkit/visualizations/react'
+import { useSketch } from '@/components/ui/use-sketch'
+import type { SceneSketchShape } from '@/lib/geo/mapSketch'
 import { availableAttributes, channelFor, pointColors, type Attribute } from './attributes'
 import type { Orthophoto } from './overview/location/orthophoto'
 import { buildBackdrop } from './overlays/backdrop'
-import { pointAt, type Cloud } from './cloud'
+import { pointAt, type Cloud, type Coordinates } from './cloud'
+import type { DetailPick } from './detail/tiles'
+import { startBox } from './tools/clip'
+import { sceneStats, type SceneStats } from './tools/measure'
 import {
   colorPoints,
   dimmedColors,
@@ -28,6 +33,8 @@ import { linkedCamera } from './rasters/rasterSettings'
 import { HOME, pointMode, tileStyle, readView, viewHash, type ViewState } from './viewState'
 
 type Selection = ReturnType<typeof selectRows>
+/** A tool whose card floats over the scene, as on the maps. One is open at a time. */
+export type SceneCard = 'measure' | 'clip' | 'notes'
 /** Cells of one grid layer. Only the layer being styled uses the chosen colour range and minimum count. */
 function useGridLayer(cloud: Cloud, selection: Selection, s: ViewState, kind: 'voxels' | 'surface', alone: boolean) {
   const styled = s.mode === kind
@@ -72,10 +79,22 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
   const [photoOpen, setPhotoOpen] = useState(false)
   const [boundary, setBoundary] = useState<Uint8Array | null>(null)
   const [camera, setCamera] = useState<SceneCamera>(() => linkedCamera(cloud, hash) ?? initial.camera)
-  const [picked, setPicked] = useState<number | null>(initial.picked)
+  const [picked, setPickedRow] = useState<number | null>(initial.picked)
+  const [nearPick, setNear] = useState<DetailPick | null>(null)
   const [bucket, setBucket] = useState<{ grid: ReturnType<typeof selectedGrid>; index: number } | null>(null)
-  const [sourceView, setSourceView] = useState<{ state: ViewState; camera: SceneCamera; picked: number } | null>(null)
-  const [ruler, setRuler] = useState<number[] | null>(null)
+  const [sourceView, setSourceView] = useState<{
+    state: ViewState
+    camera: SceneCamera
+    picked: number | null
+    near: DetailPick | null
+  } | null>(null)
+  const [card, setCard] = useState<SceneCard | null>(null)
+  const measure = useSketch<Coordinates, SceneSketchShape, SceneStats>(sceneStats, 'line')
+  /** Pick a return of the overview, or nothing. */
+  const setPicked = useCallback((row: number | null) => {
+    setPickedRow(row)
+    setNear(null)
+  }, [])
   // Styles of layers that stay in the scene while another one is being styled.
   const [looks, setLooks] = useState<Partial<Record<SceneMode, Pick<ViewState, 'scale' | 'minimum'>>>>({})
   const patch = useCallback(
@@ -102,7 +121,7 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
   // Changing colour does not affect row membership unless a field or category
   // filter depends on that colour channel. Likewise, only assignment and segment
   // filters read the model directly. Avoid invalidating grids and point buffers.
-  const { height: range, field, assigned, section, segment, tile } = s.filters
+  const { height: range, field, assigned, section, segment, tile, box: clip } = s.filters
   const hidden = s.filters.hidden.length ? s.filters.hidden : null
   const filterChannel = field || hidden ? channel : height
   const filterModel = assigned || segment !== null ? model : cloud.models[0]
@@ -112,12 +131,13 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
         cloud,
         filterChannel,
         filterModel,
-        { height: range, field, assigned, section, segment, tile, hidden: hidden ?? [] },
+        { height: range, field, assigned, section, segment, tile, hidden: hidden ?? [], box: clip },
         boundary,
       ),
-    [cloud, filterChannel, filterModel, range, field, assigned, section, segment, tile, hidden, boundary],
+    [cloud, filterChannel, filterModel, range, field, assigned, section, segment, tile, hidden, clip, boundary],
   )
   const isPoints = s.mode === 'points'
+  const near = isPoints ? nearPick : null
   const hasPoints = isPoints || s.also.includes('points')
   // The colour range belongs to the styled layer. Beside another layer, returns keep the range of their filter.
   const pointScale = isPoints ? s.scale : field
@@ -160,6 +180,7 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
   const displayIndex = useMemo(() => (active !== null && drawn ? drawn.indexOf(active) : -1), [active, drawn])
   const first = assembled.layers.length > 0 && assembled.layers[0].kind === s.mode
   const highlight = useMemo(() => {
+    if (near) return pickOutline(pointAt(near.cloud, near.row), [0.25, 0.25, 0.25])
     if (first || active === null || displayIndex < 0) return undefined
     if (isPoints) return pickOutline(pointAt(cloud, active), [0.25, 0.25, 0.25])
     if (!cells) return undefined
@@ -168,8 +189,7 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     const [x, y, z] = cells.positions.subarray(k, k + 3)
     const tall = (cells.columnHeights?.[displayIndex] ?? s.cell) / 2
     return pickOutline([x, y, z + tall], [half, half, 0.02])
-  }, [first, active, displayIndex, isPoints, cloud, cells, s.cell])
-  const endpoints = useMemo(() => ruler?.map((i) => pointAt(cloud, i)) ?? [], [cloud, ruler])
+  }, [near, first, active, displayIndex, isPoints, cloud, cells, s.cell])
   const hull = useMemo(() => (s.hull ? sampleHull(cloud) : undefined), [s.hull, cloud])
   const flatLayer = useMemo(
     () =>
@@ -198,8 +218,16 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     const tileOrigin: [number, number] | undefined = cell
       ? [cell.tile_xmin - cloud.origin[0], cell.tile_ymin - cloud.origin[1]]
       : undefined
-    return guides(cloud.size, s.grid, { section, tile }, endpoints, base, s.light, tileOrigin, hull)
-  }, [cloud, s.grid, section, tile, endpoints, base, s.light, hull])
+    return guides(
+      cloud.size,
+      s.grid,
+      { section, tile, box: shown.length ? clip : null },
+      base,
+      s.light,
+      tileOrigin,
+      hull,
+    )
+  }, [cloud, s.grid, section, tile, clip, shown, base, s.light, hull])
   const bounds = useMemo<Bounds>(() => {
     const box = selection.bounds
     const grids = shown.length > 0
@@ -230,12 +258,27 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
   function updateMode(mode: SceneMode) {
     if (mode === s.mode && !s.also.length) return
     setBucket(null)
-    setRuler(null)
+    if (mode !== 'points') stopMeasuring()
     patch({ also: [], ...(mode === s.mode ? {} : styleFor(mode)) })
   }
   function styleFor(mode: SceneMode, keep = false): Partial<ViewState> {
     const last = keep ? looks[mode] : undefined
     return last ? { mode, ...last } : { mode, scale: mode === 'points' ? s.filters.field : null, minimum: 1 }
+  }
+  /** Open one tool's card, or close the one that is open. Only returns can be measured, so they come back. */
+  function openCard(next: SceneCard | null) {
+    if (next === card) return
+    measure.clear()
+    setCard(next)
+    if (next) showPoints()
+    if (next === 'measure') measure.start(measure.state.shape)
+    if (next === 'clip' && !clip) {
+      const at = near ? pointAt(near.cloud, near.row) : picked !== null ? pointAt(cloud, picked) : null
+      filter({ box: startBox(cloud, at) })
+    }
+  }
+  const stopMeasuring = () => {
+    if (card === 'measure') openCard(null)
   }
   /** The layers drawn now, without the returns hidden above a sheet. */
   const shownKinds: LayerKind[] = LAYER_KINDS.filter((kind) =>
@@ -250,13 +293,12 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
   function hideAll() {
     setBucket(null)
     setPicked(null)
-    setRuler(null)
+    if (card !== 'clip') openCard(null)
     patch({ ...(isPoints ? {} : styleFor('points')), also: [], hidePoints: true, sheet: null })
   }
   /** Make one of the shown layers the styled one. The others stay in the scene. */
   function styleLayer(kind: LayerKind) {
     if (kind === s.mode) return
-    setRuler(null)
     setLooks({ ...looks, [s.mode]: { scale: s.scale, minimum: s.minimum } })
     patch({ ...styleFor(kind, true), also: others([...shownKinds, kind], kind), hidePoints: false })
   }
@@ -268,7 +310,7 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
       else patch({ also: others([...shownKinds, kind], s.mode), hidePoints: false })
       return
     }
-    setRuler(null)
+    if (kind === 'points') stopMeasuring()
     const rest = shownKinds.filter((k) => k !== kind)
     if (kind !== s.mode) patch({ also: others(rest, s.mode) })
     else if (rest.length) patch({ ...styleFor(rest[0], true), also: others(rest, rest[0]) })
@@ -287,7 +329,6 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     const id = picked === null ? -1 : target.instance[picked]
     const segment = target === model ? s.filters.segment : s.filters.segment !== null && id >= 0 ? id : null
     setBucket(null)
-    setRuler(null)
     patch({
       mode: 'points',
       // Colouring returns that are already in the scene leaves the layers beside them alone.
@@ -314,13 +355,14 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
       filters: { ...s.filters, segment, field: null, hidden: [] },
     })
   }
+  const segmentOf = ({ cloud: piece, row }: DetailPick) =>
+    piece.models.find((m) => m.id === s.model)?.instance[row] ?? -1
   /** Selecting an item also makes its layer the styled one, so the toolbar and legend describe what was picked. */
   function pick(index: number | null) {
     const hit = index === null ? null : layerAt(assembled.layers, index)
     if (!hit) {
       setPicked(null)
       setBucket(null)
-      if (ruler) setRuler([])
       return
     }
     styleLayer(hit.kind)
@@ -331,15 +373,14 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     }
     setBucket(null)
     setPicked(hit.item)
-    if (ruler) setRuler(ruler.length === 2 ? [hit.item] : [...ruler, hit.item])
     if (cloud.tileIds && s.filters.tile === null) patch({ tile: cloud.tileIds[hit.item] })
   }
-  function isolate(index: number) {
-    const id = model.instance[index]
-    if (id < 0 || !selection.visible[index]) return
-    if (s.filters.segment === null) setSourceView({ state: s, camera, picked: index })
-    setPicked(index)
-    setRuler(null)
+  /** Show only the segment of the picked return. */
+  function isolate(index = picked) {
+    const id = index === null ? near && segmentOf(near) : selection.visible[index] ? model.instance[index] : null
+    if (id === null || id < 0) return
+    if (s.filters.segment === null) setSourceView({ state: s, camera, picked: index, near })
+    if (index !== picked) setPicked(index)
     patch({
       mode: 'points',
       also: [],
@@ -357,8 +398,8 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     const restored = sourceView.state
     setState(restored.sheet === 'orthophoto' && !photo ? { ...restored, sheet: null, hidePoints: false } : restored)
     setCamera(sourceView.camera)
-    setPicked(sourceView.picked)
-    setRuler(null)
+    setPickedRow(sourceView.picked)
+    setNear(sourceView.near)
     setBucket(null)
     setSourceView(null)
   }
@@ -366,7 +407,7 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     setSourceView(null)
     setBoundary(null)
     setPicked(null)
-    setRuler(null)
+    stopMeasuring()
     patch({
       ...tileStyle(s),
       mode: 'points',
@@ -385,7 +426,6 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     setBoundary(null)
     patch({ filters: NO_FILTERS, fit: !!cloud.detailTile, minimum: 1, ghost: false })
     setCamera(HOME)
-    setRuler(null)
     setBucket(null)
   }
   function changeSection(axis: 'x' | 'y' | null) {
@@ -456,15 +496,30 @@ export function useScene(cloud: Cloud, hash: string, onAttribute?: () => void) {
     setBoundary,
     camera,
     setCamera,
-    ruler,
-    setRuler,
-    endpoints,
+    /** A return of a piece that loaded for the view, when that is what was picked. */
+    near,
+    pickNear: (pick: DetailPick) => {
+      setPickedRow(null)
+      setBucket(null)
+      styleLayer('points')
+      setNear(pick)
+    },
+    /** The picked return's place, whichever piece it is in. */
+    pickedAt: near ? pointAt(near.cloud, near.row) : isPoints && picked !== null ? pointAt(cloud, picked) : null,
+    card,
+    openCard,
+    measure,
     updateMode,
     attribute,
     changeModel,
     goToAttribute,
     pick,
-    /** Drop a pick without ending a measurement, when something outside these layers is selected. */
+    /** Where a pick is, for a tool that only needs the place. Null for a cell. */
+    returnAt: (index: number) => {
+      const hit = layerAt(assembled.layers, index)
+      return hit?.kind === 'points' ? pointAt(cloud, hit.item) : null
+    },
+    /** Drop a pick, when something outside these layers is selected. */
     clearPick: () => {
       setPicked(null)
       setBucket(null)
