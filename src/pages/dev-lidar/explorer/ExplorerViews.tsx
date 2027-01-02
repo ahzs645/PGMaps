@@ -81,7 +81,8 @@ export type SceneTool = 'section' | 'boundaries'
 /** Only these take the place of the scene: each draws scenes of its own side by side. */
 export type SeparateView = 'dates' | 'methods'
 export const isTool = (panel: ExplorerView | null): panel is SceneTool => panel === 'section' || panel === 'boundaries'
-export const isSeparate = (panel: ExplorerView | null): panel is SeparateView => panel === 'dates' || panel === 'methods'
+export const isSeparate = (panel: ExplorerView | null): panel is SeparateView =>
+  panel === 'dates' || panel === 'methods'
 export function supportsPanel(view: Panel, cloud: Cloud, plots: readonly string[]) {
   if (view === 'counts') return !!cloud.voxels
   if (view === 'dates') return isRevelstoke(cloud.id) && hasDates(plots)
