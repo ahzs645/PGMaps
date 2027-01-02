@@ -1,4 +1,4 @@
-import { INDOOR_LIVE_PATH, INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_CLASSES_PATH, INDOOR_LIVE_PATH, INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
@@ -28,6 +28,7 @@ const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ defa
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
 const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) => ({ default: m.BcAssessmentSection })))
 const DevIndoorMaps = lazy(() => import('@/pages/DevIndoorMaps'))
+const DevIndoorClasses = lazy(() => import('@/pages/DevIndoorClasses'))
 const DevIndoorLive = lazy(() => import('@/pages/DevIndoorLive'))
 const DevIndoorStats = lazy(() => import('@/pages/DevIndoorStats'))
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
@@ -269,6 +270,7 @@ function Application() {
             <Route path="/dev/reports" element={<DevReports />} />
             <Route path="/dev/reports/tree-turnover" element={<TreeTurnoverReport />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
+            <Route path={INDOOR_CLASSES_PATH} element={<DevIndoorClasses />} />
             <Route path={INDOOR_LIVE_PATH} element={<DevIndoorLive />} />
             <Route path="/dev/indoor-maps/stats" element={<DevIndoorStats />} />
             <Route path="/dev/gov" element={<DevGov />} />

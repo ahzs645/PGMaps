@@ -25,6 +25,19 @@ describe('the lockers of Floor 1 in the first-person view', () => {
       expect(Math.hypot(b[0] - a[0], b[1] - a[1]) / lockersAcross(bank), range).toBeGreaterThan(0.24)
     }
   })
+  it('are teal in the Library, as its photograph shows, and orange by the theatres, as on the map', () => {
+    const tints = (building: string) => {
+      const faces = collector('main', 0, false)
+      const near = lockersOn('1').filter((bank) => bank.building === building)
+      addLockers(faces, '1', (x, z) =>
+        near.some(({ line: [a, b] }) => Math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - z) < 0.01) ? 0 : NaN,
+      )
+      return [...faces.parts({})[0].colours].slice(0, 3)
+    }
+    const [[red, green], [other, less]] = [tints('05'), tints('07')]
+    expect(green).toBeGreaterThan(red)
+    expect(other).toBeGreaterThan(less)
+  })
   it('stand on the slab, 1.83 m high, and not where there is none', () => {
     const faces = collector('main', 0, false)
     addLockers(faces, '1', (x) => (x > 40 ? NaN : 2))

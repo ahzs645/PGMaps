@@ -1,5 +1,5 @@
 /** A host selects a front door and a set of exact PGMaps routes. Never selected by the URL. */
-import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_CLASSES_PATH, INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 
 export interface StandaloneSite {
   title: string
@@ -23,13 +23,14 @@ const campusPhotos: StandaloneSite = {
 const campus: StandaloneSite = {
   title: 'UNBC Campus Map',
   home: INDOOR_PATH,
-  routes: [INDOOR_LIVE_PATH, INDOOR_STATS_PATH],
+  routes: [INDOOR_CLASSES_PATH, INDOOR_LIVE_PATH, INDOOR_STATS_PATH],
   menu: [
     { label: 'Campus map', to: INDOOR_PATH },
     { label: 'Campus photos', to: photos },
     { label: 'Match a photo', to: INDOOR_PATH + '?view=photo' },
     { label: 'Walk around campus', to: INDOOR_PATH + '?view=walk' },
     { label: 'Building plans', to: INDOOR_PATH + '?view=buildings' },
+    { label: 'Class schedule', to: INDOOR_CLASSES_PATH },
     { label: 'Walking distances', to: INDOOR_STATS_PATH },
     { label: 'Live buildings (simulated)', to: INDOOR_LIVE_PATH },
   ],

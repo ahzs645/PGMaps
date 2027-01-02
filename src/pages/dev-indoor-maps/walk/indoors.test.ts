@@ -225,6 +225,18 @@ describe('a floor for someone who stands on it', () => {
   })
 })
 
+describe('a room with walls and nothing over them', () => {
+  it('ends them level where its list says, and not the wall of the building behind it', () => {
+    // The coffee shop in Building 10 stands 1.04 m over Floor 1 with its back to a wall, and its front is 2.45 m high.
+    const inside = spot(2.5, -162.4)
+    const walls = (up: number, to: readonly [number, number]) =>
+      across(parts, up, [...inside], [...to]).includes('walls')
+    const [front, back] = [spot(5.3, -161.8), spot(-0.8, -163.3)]
+    expect([1.2, 3.3, 3.7, 4.6].map((up) => walls(up, front))).toEqual([true, true, false, false])
+    expect([1.2, 3.3, 3.7, 4.6].map((up) => walls(up, back))).toEqual([true, true, true, true])
+  })
+})
+
 describe('the way out of a floor', () => {
   const built = { '1': parts, '2': indoorParts({ floor: '2', drawings, closed, doors, inner }) }
   const feet = { '1': stand, '2': footing(solids(built['2'])) }

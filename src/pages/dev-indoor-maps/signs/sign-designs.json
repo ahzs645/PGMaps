@@ -1377,6 +1377,15 @@
       ]
     },
     {
+      "id": "library-name",
+      "name": "Geoffrey R. Weller Library",
+      "group": "indoors",
+      "note": "Raised letters on the white band of the library's hall.",
+      "items": [
+        {"type":"text","text":"Geoffrey R. Weller Library","x":0,"y":0,"size":0.2,"fill":"#b98a52","align":"middle","most":1.9}
+      ]
+    },
+    {
       "id": "street-front",
       "name": "Front on the student street",
       "group": "indoors",

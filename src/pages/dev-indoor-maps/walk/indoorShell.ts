@@ -172,6 +172,19 @@ export function byPlace<W extends Window>(windows: readonly W[]) {
   }
 }
 
+/**
+ * A pane as a wall measures along itself. Both count from the middle of the campus, where the twentieth of a degree that two
+ * faces of one window differ by is over 10 cm.
+ */
+function seenAlong(pane: Window, [tx, tz]: readonly number[]): Window {
+  const at = (s: number) => (s * pane.way[0] - pane.off * pane.way[1]) * tx + (s * pane.way[1] + pane.off * pane.way[0]) * tz // prettier-ignore
+  const [a, b] = [at(pane.from), at(pane.to)]
+  return { ...pane, from: Math.min(a, b), to: Math.max(a, b) }
+}
+/** Whether a board has a whole pane in it. They are measured one by one, and differ by a few centimetres. */
+const holds = (board: Face, pane: Window, by = 0.05) =>
+  pane.from > board.from - by && pane.to < board.to + by && pane.low > board.low - by && pane.high < board.high + by
+
 /** Takes the windows that `low` to `high` touches out of the walls they are drawn on, or that are `proud` of them. */
 export function openWalls(faces: readonly Face[], low: number, high: number, proud = PROUD) {
   const panes = faces.filter(
@@ -183,11 +196,15 @@ export function openWalls(faces: readonly Face[], low: number, high: number, pro
     once.set([pane.way![0], pane.off, pane.from, pane.to, pane.low, pane.high].map((v) => v.toFixed(2)).join(), pane)
   const holes = byPlace([...once.values()].map((pane) => ({ ...pane, way: pane.way! })))
   return faces.map((wall) => {
+    if (!wall.way || isGlass(wall.material) || wall.high < low || wall.low > high) return [wall.shape]
+    // A small window has a board behind its pane too. That one holds all of the pane, which a bar never does.
     const bar = isBar(wall.material) && !isSheet(wall)
-    if (!wall.way || isGlass(wall.material) || bar || wall.high < low || wall.low > high) return [wall.shape]
+    if (bar && Math.min(wall.to - wall.from, wall.high - wall.low) < 0.2) return [wall.shape]
     const { way } = wall
     let rest = [wall.shape]
-    for (const hole of holes(wall.shape)) {
+    for (const pane of holes(wall.shape)) {
+      const hole = seenAlong(pane, way)
+      if (bar && !holds(wall, hole)) continue
       if (
         hole.to < wall.from + 0.02 ||
         hole.from > wall.to - 0.02 ||
