@@ -1,4 +1,5 @@
-import { INDOOR_LIVE_PATH } from './dev-indoor-maps/path'
+import { INDOOR_CLASSES_PATH, INDOOR_LIVE_PATH } from './dev-indoor-maps/path'
+import { ClassroomLink } from './dev-indoor-maps/classes/ClassroomLink'
 import { lowerHall } from './dev-indoor-maps/lowerFloors'
 import {
   pathOptions,
@@ -60,6 +61,7 @@ import {
   Bike,
   Bus,
   CalendarCheck,
+  CalendarDays,
   Camera,
   Car,
   ChartColumn,
@@ -481,6 +483,9 @@ function PlaceInput({
         share={
           <>
             {(location || indoors(place)) && <RoomExtras number={location ? place.number : place.name} />}
+            {onLocate && (location || indoors(place)) && (
+              <ClassroomLink number={location ? place.number : place.name} />
+            )}
             {onLocate && <SharePlace place={place} start={location ? wayIn(place) : place} />}
           </>
         }
@@ -2458,6 +2463,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         </Button>
         <Button size="sm" variant="outline" onClick={() => measure()}>
           <ChartColumn /> Walking distances
+        </Button>
+        <Button size="sm" variant="outline" asChild>
+          <Link to={INDOOR_CLASSES_PATH}>
+            <CalendarDays /> Class schedule
+          </Link>
         </Button>
         <Button size="sm" variant="outline" onClick={openStudyRooms}>
           <CalendarCheck /> Library study rooms

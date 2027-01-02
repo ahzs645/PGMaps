@@ -5,13 +5,18 @@ export function useMinute(active: boolean): Date {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     if (!active) return
-    // A closed panel can be reopened long after the last tick.
-    const tick = () => setNow(new Date())
-    const first = setTimeout(tick, 0)
-    const timer = setInterval(tick, 60_000)
+    // Class changes and doors follow wall-clock minutes, even after a background tab wakes up.
+    let timer: ReturnType<typeof setTimeout>
+    const tick = () => {
+      clearTimeout(timer)
+      setNow(new Date())
+      timer = setTimeout(tick, 60_000 - (Date.now() % 60_000))
+    }
+    timer = setTimeout(tick, 0)
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', tick)
     return () => {
-      clearTimeout(first)
-      clearInterval(timer)
+      clearTimeout(timer)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', tick)
     }
   }, [active])
   return now

@@ -4249,6 +4249,34 @@ Logos belong to their organizations and are outside this repository's licence. T
 only identify the group beside them. Remove one if its owner asks: delete its files,
 its lines in `sources.json` and `sizes.json`, and its `logo` in `organizations.json`.
 
+## UNBC class schedule
+
+**Class schedule** under Explore opens `/dev/indoor-maps/classes`. A reviewed classroom card
+links to the same page with `?room=08-457`, for example. The separate live building demonstration
+simulates events. Only the class schedule reads published timetables.
+
+- **Now & next** follows Prince George time to the minute. A class ends at its stated end minute.
+  `?room=08-457&date=2027-01-08&time=14:45` checks a specific date. This includes any term
+  whose timed meetings overlap that date. Listings without enough time information stay in Semester.
+  Update the 2026–27 closures in `classes/classTimes.ts` from [UNBC dates](https://www.unbc.ca/calendar/undergraduate/semester-dates)
+  as new calendars appear. A single dated meeting and an explicit exam take precedence.
+- **Semester** shows one regular semester, including historical courses. `?term=202701&room=08-457`
+  shows all its class meetings in that room. A day or block in **Week at a glance** filters
+  meeting patterns, counting a recurring meeting once in each block it overlaps. Exams have a
+  separate filter because they can be in different rooms. A blank result cannot establish vacancy.
+- Every destination uses today's public visitor. When reviewing a new room, check its campus, Banner
+  building code, unique number, floor and teaching use in the current directory before adding the
+  number and floor to `classes/classrooms.json`. A room can be on a different floor than its first
+  digit suggests. `classes/schedule.test.ts` checks every link against the packaged public directory.
+  No schedule files are read on the map itself.
+
+The [BC Data Mapper importer](https://github.com/ahzs645/bcdatamapper/tree/main/datascrapers/bc/unbc-schedule)
+owns the [term index](https://projects.ahmadjalil.com/bcdatamapper/data/unbc-schedule/index.json),
+compressed snapshots and optional subject descriptions. Run `npm run unbc:sync` and `npm run unbc:check`
+there, publish its change and follow [data hosts](data-hosts.md) to pin the tested version here.
+The schedule checks the digest of each decompressed term or subject. A missing semester or failed
+download must stay distinct from a room with no matching classes.
+
 ## Library study rooms
 
 **Library study rooms** under Explore (`?view=study`) lists the UNBC Library's bookable rooms by when they
