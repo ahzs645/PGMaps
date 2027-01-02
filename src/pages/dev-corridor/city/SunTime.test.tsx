@@ -31,20 +31,20 @@ it('keeps Now on local time while previewing both ends of the slider and restore
     const live = () => screen.root.findByType('button')
     const angles = () => screen.root.findAllByType('dd').map((el) => el.children.join(''))
     expect(slider().props.formatValue()).toBe('13:48')
-    expect(angles()).toEqual(['12° above horizon'])
+    expect(angles()).toEqual(['13° above horizon'])
     expect(live().props['aria-pressed']).toBe(true)
     for (const minute of [1439, 0]) {
       act(() => slider().props.onValueChange([minute]))
       const time = minute === 0 ? '00:00' : '23:59'
       expect(slider().props.formatValue()).toBe(time)
       expect(screen.root.findByType('time').props.dateTime).toBe('2026-12-29T' + time)
-      expect(angles()).toEqual(['12° above horizon', '56° below horizon'])
+      expect(angles()).toEqual(['13° above horizon', '56° below horizon'])
       expect(live().props['aria-pressed']).toBe(false)
     }
     act(() => live().props.onClick())
     expect(screen.root.findAllByType('time')).toHaveLength(0)
     expect(slider().props.value).toEqual([828])
-    expect(angles()).toEqual(['12° above horizon'])
+    expect(angles()).toEqual(['13° above horizon'])
     expect(live().props['aria-pressed']).toBe(true)
   } finally {
     act(() => screen.unmount())

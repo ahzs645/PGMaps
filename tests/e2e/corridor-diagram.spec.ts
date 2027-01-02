@@ -218,7 +218,7 @@ test.describe('Corridor · Site diagram', () => {
     await button(page, 'Export').click()
     await choose(page, 'Export format', 'DXF')
     const cad = (await download(page, 'Download DXF')).toString()
-    expect(cad.match(/POLYLINE\r\n8\r\nstream\r\n/g)).toHaveLength(3)
+    expect(cad.match(/\r\n8\r\nSTREAM\r\n100\r\nAcDb3dPolyline\r\n/g)).toHaveLength(3)
   })
 
   test('quick actions distinguish a right click from an orbit and support keyboard editing', async ({ page }) => {
