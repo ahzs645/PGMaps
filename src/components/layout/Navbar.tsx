@@ -114,6 +114,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/load': 'Map Loader',
   '/dev/view': 'Map viewer',
   '/dev/mmgis': 'Mission workbench',
+  '/dev/urban': 'Urban studio',
   '/dev/access': 'City access',
   '/dev/bike-parking': 'Bike parking',
   '/dev/visits': 'Visits',

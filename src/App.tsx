@@ -62,6 +62,7 @@ const DevGeoreference = lazy(() => import('@/pages/DevGeoreference'))
 const DevData = lazy(() => import('@/pages/DevData'))
 const DevCorridor = lazy(() => import('@/pages/DevCorridor'))
 const DevMmgis = lazy(() => import('@/pages/DevMmgis'))
+const DevUrban = lazy(() => import('@/pages/DevUrban'))
 const DevInteract = lazy(() => import('@/pages/DevInteract'))
 const DevInteractSewage = lazy(() => import('@/pages/DevInteractSewage'))
 const BlockPlanning = lazy(() => import('@/pages/BlockPlanningWorkspace'))
@@ -299,6 +300,7 @@ function Application() {
             <Route path="/dev/corridor" element={<DevCorridor />} />
             <Route path="/dev/site-diagram" element={<DevCorridor entry="diagram" />} />
             <Route path="/dev/mmgis" element={<DevMmgis />} />
+            <Route path="/dev/urban" element={<DevUrban />} />
             <Route path="/dev/interact" element={<DevInteract />} />
             <Route path="/dev/interact/sewage" element={<DevInteractSewage />} />
             <Route element={<WorkspaceMode />}>

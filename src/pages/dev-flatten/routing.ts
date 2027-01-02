@@ -30,13 +30,60 @@ export type Model = {
   streets: GeoJSON.FeatureCollection<GeoJSON.LineString>
 }
 
-const models = new Map<CityId, Promise<Model>>()
+/** Walk an arc in travel order and join at the exact routing nodes. This also
+ * restores sub-metre links whose encoded polyline rounds to a single point. */
+export function arcCoordinates(
+  { graph, geometry }: Pick<Model, 'graph' | 'geometry'>,
+  arc: number,
+): [number, number][] {
+  const from = graph.arcTail(arc)
+  const to = graph.head[arc]
+  const points = graph.geometry([arc], geometry)
+  const line: [number, number][] = [[graph.nodeLon(from), graph.nodeLat(from)]]
+  for (let i = 1; i < points.length - 1; i++) line.push([points[i][1], points[i][0]])
+  line.push([graph.nodeLon(to), graph.nodeLat(to)])
+  return line
+}
+
+function streetCollection(model: Model): Model['streets'] {
+  const { geometry, graph } = model
+  // PG's edge endpoints are more coarsely quantized than its graph nodes.
+  // Keep the original paths for edges without routing arcs and for SF, where
+  // the routing graph can represent a substantially simplified geometry.
+  const forward = model.city.id === 'pg' ? new Int32Array(geometry.nEdges).fill(-1) : null
+  if (forward) {
+    for (let arc = 0; arc < graph.m; arc++) {
+      if (!(graph.arcFlags[arc] & 4)) forward[graph.arcEdge[arc]] = arc
+    }
+  }
+  const features: GeoJSON.Feature<GeoJSON.LineString>[] = []
+  for (let edge = 0; edge < geometry.nEdges; edge++) {
+    const arc = forward?.[edge] ?? -1
+    const coordinates = arc >= 0 ? arcCoordinates(model, arc) : []
+    if (arc < 0) {
+      const points = geometry.edgeCoords(edge)
+      for (let k = 0; k < points.length; k += 2) coordinates.push([points[k], points[k + 1]])
+    }
+    if (coordinates.length > 1)
+      features.push({
+        type: 'Feature',
+        properties: { id: edge, name: geometry.name[edge] ? geometry.names[geometry.name[edge] - 1] : '' },
+        geometry: { type: 'LineString', coordinates },
+      })
+  }
+  return { type: 'FeatureCollection', features }
+}
+
+// A routing-only request can precede a map layer in the same session. Keep one
+// graph per city and only materialize its GeoJSON the first time it is needed.
+type CachedModels = { routing: Model; withStreets?: Model }
+const models = new Map<CityId, Promise<CachedModels>>()
 export function loadModel(buildStreets = true, city: CityId = 'sf'): Promise<Model> {
   let modelPromise = models.get(city)
   if (!modelPromise) {
     const config = CITIES[city],
       DATA = config.data
-    modelPromise = (async (): Promise<Model> => {
+    modelPromise = (async (): Promise<CachedModels> => {
       const bytes = await loadBundle({
         bundle_url: assetBase(city) + DATA.bundle_url.split('/').pop(),
         bundle_bytes: DATA.bundle_bytes,
@@ -52,26 +99,20 @@ export function loadModel(buildStreets = true, city: CityId = 'sf'): Promise<Mod
       }
       const grid = new Grid(lon, lat, 0.004)
       const index = new Index(graph, geometry, bundle, DATA)
-      const features: GeoJSON.Feature<GeoJSON.LineString>[] = []
-      for (let edge = 0; buildStreets && edge < geometry.nEdges; edge++) {
-        const points = geometry.edgeCoords(edge),
-          coordinates: [number, number][] = []
-        for (let k = 0; k < points.length; k += 2) coordinates.push([points[k], points[k + 1]])
-        if (coordinates.length > 1)
-          features.push({
-            type: 'Feature',
-            properties: { id: edge, name: geometry.name[edge] ? geometry.names[geometry.name[edge] - 1] : '' },
-            geometry: { type: 'LineString', coordinates },
-          })
+      return {
+        routing: { city: config, graph, geometry, grid, index, streets: { type: 'FeatureCollection', features: [] } },
       }
-      return { city: config, graph, geometry, grid, index, streets: { type: 'FeatureCollection', features } }
     })().catch((error: unknown) => {
       models.delete(city)
       throw error
     })
     models.set(city, modelPromise)
   }
-  return modelPromise
+  return modelPromise.then((cached) => {
+    if (!buildStreets) return cached.routing
+    cached.withStreets ??= { ...cached.routing, streets: streetCollection(cached.routing) }
+    return cached.withStreets
+  })
 }
 
 export function snapPoint(model: Model, place: Place, mode: TravelMode): Point {

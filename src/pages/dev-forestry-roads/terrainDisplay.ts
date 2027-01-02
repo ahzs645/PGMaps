@@ -3,6 +3,7 @@
  * The image/contour grid is a preview; it never replaces the native source used
  * for stationing and quantities. Every picture retains transparent no-data.
  */
+import { aspectInto, elevationInto, slopeInto } from '@pgmaps/geo-toolkit/grids/terrainPalette'
 import { PointCache } from './pointCache'
 import type { Coordinate, TerrainMetadata, TerrainSource } from './types'
 import { terrainCoverShare } from './tinGround'
@@ -29,46 +30,17 @@ export interface TerrainDisplay {
   elevationRange: [number, number]
 }
 
-export const TERRAIN_SLOPE_STOPS = [
-  { value: 0, color: '#edf4d2' },
-  { value: 15, color: '#93b88d' },
-  { value: 25, color: '#e2c375' },
-  { value: 35, color: '#d38245' },
-  { value: 45, color: '#a8483c' },
-  { value: 60, color: '#69373e' },
-] as const
-
-/** Cyclic compass colors: 0° and 360° share north's color. */
-export const TERRAIN_ASPECT_STOPS = [
-  { value: 0, label: 'N', color: '#dc2626' },
-  { value: 45, label: 'NE', color: '#f97316' },
-  { value: 90, label: 'E', color: '#eab308' },
-  { value: 135, label: 'SE', color: '#84cc16' },
-  { value: 180, label: 'S', color: '#16a34a' },
-  { value: 225, label: 'SW', color: '#06b6d4' },
-  { value: 270, label: 'W', color: '#2563eb' },
-  { value: 315, label: 'NW', color: '#a855f7' },
-  { value: 360, label: 'N', color: '#dc2626' },
-] as const
-export const TERRAIN_ASPECT_FLAT_COLOR = '#cbd5e1'
-
-export type TerrainAspect = { state: 'aspect'; degrees: number } | { state: 'flat' | 'no-data'; degrees: null }
-
-/**
- * dz/deast and dz/dnorth use the same metric gradient convention as hillshade.
- * Aspect points downhill, opposite that gradient, clockwise from north.
- * The tiny flat threshold suppresses numerical noise, not a slope-class rule.
- */
-export function terrainAspectFromGradient(eastGradient: number, northGradient: number): TerrainAspect {
-  if (!Number.isFinite(eastGradient) || !Number.isFinite(northGradient)) return { state: 'no-data', degrees: null }
-  const degrees = aspectDegrees(eastGradient, northGradient)
-  return Number.isNaN(degrees) ? { state: 'flat', degrees: null } : { state: 'aspect', degrees }
-}
-/** {@link terrainAspectFromGradient}'s bearing for a finite gradient, NaN where it is flat. */
-function aspectDegrees(eastGradient: number, northGradient: number): number {
-  if (Math.hypot(eastGradient, northGradient) <= 1e-10) return NaN
-  return ((Math.atan2(-eastGradient, -northGradient) * 180) / Math.PI + 360) % 360
-}
+export {
+  TERRAIN_ASPECT_FLAT_COLOR,
+  TERRAIN_ASPECT_STOPS,
+  TERRAIN_ELEVATION_COLORS,
+  TERRAIN_SLOPE_STOPS,
+  terrainAspectFromGradient,
+  type TerrainAspect,
+  terrainSlopeColor,
+  terrainElevationColor,
+  type Color,
+} from '@pgmaps/geo-toolkit/grids/terrainPalette'
 
 /**
  * The height's change a metre along one axis at a pixel of height `value`, from its neighbours
@@ -107,67 +79,7 @@ const MAX_CONTOUR_SEGMENTS = 60_000
 const CORNER_COL = [0, 1, 1, 0] as const
 const CORNER_ROW = [0, 0, 1, 1] as const
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
-export type Color = [number, number, number]
-const rgb = (hex: string): Color => [
-  Number.parseInt(hex.slice(1, 3), 16),
-  Number.parseInt(hex.slice(3, 5), 16),
-  Number.parseInt(hex.slice(5, 7), 16),
-]
-const slopeColors = TERRAIN_SLOPE_STOPS.map((stop) => ({ value: stop.value, rgb: rgb(stop.color) }))
-const aspectColors = TERRAIN_ASPECT_STOPS.map((stop) => ({ value: stop.value, rgb: rgb(stop.color) }))
-const flatAspectColor = rgb(TERRAIN_ASPECT_FLAT_COLOR)
-export const TERRAIN_ELEVATION_COLORS = ['#dce7c6', '#a7bea0', '#698d79', '#baa77c', '#d5cbb2', '#f0eee9'] as const
-const elevationColors: Color[] = TERRAIN_ELEVATION_COLORS.map(rgb)
 
-type ColorTarget = { [channel: number]: number }
-/**
- * Writes the colour `t` of the way from `a` to `b` at `target[offset…offset + 2]`. Pixels are
- * written in place, never through an array a pixel: two a pixel a layer were half the build.
- */
-function mixInto(target: ColorTarget, offset: number, a: Color, b: Color, t: number) {
-  target[offset] = Math.round(a[0] + (b[0] - a[0]) * t)
-  target[offset + 1] = Math.round(a[1] + (b[1] - a[1]) * t)
-  target[offset + 2] = Math.round(a[2] + (b[2] - a[2]) * t)
-}
-function copyInto(target: ColorTarget, offset: number, color: Color) {
-  target[offset] = color[0]
-  target[offset + 1] = color[1]
-  target[offset + 2] = color[2]
-}
-function slopeInto(target: ColorTarget, offset: number, degrees: number) {
-  let upper = -1
-  for (let i = 0; i < slopeColors.length; i++)
-    if (slopeColors[i].value >= degrees) {
-      upper = i
-      break
-    }
-  if (upper <= 0) return copyInto(target, offset, slopeColors[upper === 0 ? 0 : slopeColors.length - 1].rgb)
-  const a = slopeColors[upper - 1],
-    b = slopeColors[upper]
-  mixInto(target, offset, a.rgb, b.rgb, (degrees - a.value) / (b.value - a.value))
-}
-function elevationInto(target: ColorTarget, offset: number, value: number, min: number, max: number) {
-  const position = clamp((value - min) / Math.max(0.01, max - min), 0, 1) * (elevationColors.length - 1)
-  const index = Math.min(elevationColors.length - 2, Math.floor(position))
-  mixInto(target, offset, elevationColors[index], elevationColors[index + 1], position - index)
-}
-function aspectInto(target: ColorTarget, offset: number, degrees: number) {
-  const index = Math.min(aspectColors.length - 2, Math.floor(degrees / 45))
-  const a = aspectColors[index],
-    b = aspectColors[index + 1]
-  mixInto(target, offset, a.rgb, b.rgb, (degrees - a.value) / (b.value - a.value))
-}
-/** The plan's slope ramp, for other views that colour the same ground. */
-export const terrainSlopeColor = (degrees: number): Color => {
-  const color: Color = [0, 0, 0]
-  slopeInto(color, 0, degrees)
-  return color
-}
-export const terrainElevationColor = (value: number, min: number, max: number): Color => {
-  const color: Color = [0, 0, 0]
-  elevationInto(color, 0, value, min, max)
-  return color
-}
 function encodePng(pixels: Uint8ClampedArray, width: number, height: number): string {
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -368,11 +280,8 @@ export function buildTerrainDisplay(
         )
         if (!Number.isFinite(zx) || !Number.isFinite(zy)) continue
         if (layer === 'slope') slopeInto(pixels, offset, (Math.atan(Math.hypot(zx, zy)) * 180) / Math.PI)
-        else if (layer === 'aspect') {
-          const degrees = aspectDegrees(zx, zy)
-          if (Number.isNaN(degrees)) copyInto(pixels, offset, flatAspectColor)
-          else aspectInto(pixels, offset, degrees)
-        } else {
+        else if (layer === 'aspect') aspectInto(pixels, offset, zx, zy)
+        else {
           const normal = Math.hypot(zx, zy, 1)
           // Sun from north-west at 45 degrees; local x is east and y is north.
           const light = clamp((-zx * -0.5 - zy * 0.5 + Math.SQRT1_2) / normal, 0, 1)

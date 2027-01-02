@@ -12,6 +12,12 @@
  * DOM-free: `map-sketch.tsx` is the map side.
  */
 import area from '@turf/area'
+import {
+  circleCoordinates,
+  circleMeasurementStats,
+  closeRing as closeMeasurementRing,
+  lineLengthKm,
+} from '@pgmaps/geo-toolkit/calculations/measurement'
 import { distanceKm } from '@/lib/geo'
 import { formatNumber, formatSquareKm } from '@/lib/format'
 
@@ -109,11 +115,7 @@ export function sketchReducer(state: SketchState, action: SketchAction): SketchS
 }
 
 export function closeRing(points: readonly LngLat[]): LngLat[] {
-  if (points.length === 0) return []
-  const first = points[0]
-  const last = points[points.length - 1]
-  if (first[0] === last[0] && first[1] === last[1]) return [...points]
-  return [...points, first]
+  return closeMeasurementRing([...points])
 }
 
 /** The drawn ring as a GeoJSON polygon, or null below three distinct points. */
@@ -123,12 +125,7 @@ export function sketchPolygon(points: readonly LngLat[]): GeoJSON.Polygon | null
   return { type: 'Polygon', coordinates: [ring] }
 }
 
-export function lineLengthKm(coordinates: readonly LngLat[]): number {
-  let total = 0
-  for (let index = 1; index < coordinates.length; index += 1)
-    total += distanceKm(coordinates[index - 1], coordinates[index])
-  return total
-}
+export { lineLengthKm }
 
 export interface SketchStats {
   /** A line's length, a polygon's perimeter (open while drawing) or a circle's circumference, in km. */
@@ -152,9 +149,8 @@ export function sketchStats(
   if (shape === 'circle') {
     const center = points[0] ?? null
     const edge = points[1] ?? cursor
-    if (!center || !edge) return null
-    const radius = distanceKm(center, edge)
-    return { radius, length: 2 * Math.PI * radius, area: Math.PI * (radius * 1000) ** 2 }
+    const stats = circleMeasurementStats(center, edge)
+    return stats && { radius: stats.radius, length: stats.perimeter, area: stats.area }
   }
   if (points.length < 2) return null
   if (shape === 'line') return { length: lineLengthKm(points), area: 0 }
@@ -223,36 +219,12 @@ export function formatSketchArea(squareMeters: number): string {
   return `${formatNumber(squareMeters / 10_000, { maximumFractionDigits: 1 })} ha`
 }
 
-const EARTH_RADIUS_KM = 6371.0088
-
 function collection<G extends GeoJSON.Geometry>(geometry: G): GeoJSON.FeatureCollection<G> {
   return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry }] }
 }
 
 function circleCollection(center: LngLat | null, edge: LngLat | null): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
   if (!center || !edge) return EMPTY()
-  const radiusKm = distanceKm(center, edge)
-  if (radiusKm === 0) return EMPTY()
-  return collection({ type: 'Polygon', coordinates: [circleRing(center, radiusKm)] })
-}
-
-function circleRing(center: LngLat, radiusKm: number, steps = 96): LngLat[] {
-  const [lng, lat] = center
-  const centerLat = (lat * Math.PI) / 180
-  const centerLng = (lng * Math.PI) / 180
-  const angular = radiusKm / EARTH_RADIUS_KM
-  const points = Array.from({ length: steps }, (_, index): LngLat => {
-    const bearing = (index / steps) * Math.PI * 2
-    const pointLat = Math.asin(
-      Math.sin(centerLat) * Math.cos(angular) + Math.cos(centerLat) * Math.sin(angular) * Math.cos(bearing),
-    )
-    const pointLng =
-      centerLng +
-      Math.atan2(
-        Math.sin(bearing) * Math.sin(angular) * Math.cos(centerLat),
-        Math.cos(angular) - Math.sin(centerLat) * Math.sin(pointLat),
-      )
-    return [(((pointLng * 180) / Math.PI + 540) % 360) - 180, (pointLat * 180) / Math.PI]
-  })
-  return closeRing(points)
+  const ring = circleCoordinates(center, distanceKm(center, edge))
+  return ring.length ? collection({ type: 'Polygon', coordinates: [ring] }) : EMPTY()
 }

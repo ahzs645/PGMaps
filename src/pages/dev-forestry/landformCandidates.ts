@@ -1,28 +1,8 @@
+import { distanceToPolygon } from '@pgmaps/geo-toolkit/calculations/nearest'
 import type { BcSensitivityUnit } from './bcVisualInventory'
 import { metersPerDegree, pointInPolygon, polygonBounds, type GeoPoint, type PolygonGeometry } from './visibility'
 
-/** Distance to the actual polygon edges, not its centroid or bounding box.
- * Local equirectangular metres are appropriate for ranking nearby BC units. */
-export function distanceToPolygon(point: GeoPoint, geometry: PolygonGeometry): number {
-  if (pointInPolygon(geometry, point.lng, point.lat)) return 0
-  const scale = metersPerDegree(point.lat)
-  let distance = Infinity
-  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
-  for (const rings of polygons)
-    for (const ring of rings)
-      for (let i = 1; i < ring.length; i++) {
-        const ax = (ring[i - 1][0] - point.lng) * scale.lng,
-          ay = (ring[i - 1][1] - point.lat) * scale.lat
-        const bx = (ring[i][0] - point.lng) * scale.lng,
-          by = (ring[i][1] - point.lat) * scale.lat
-        const dx = bx - ax,
-          dy = by - ay,
-          length2 = dx * dx + dy * dy
-        const t = length2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length2)) : 0
-        distance = Math.min(distance, Math.hypot(ax + t * dx, ay + t * dy))
-      }
-  return distance
-}
+export { distanceToPolygon }
 
 export function nearestLandformCandidates(units: BcSensitivityUnit[], point: GeoPoint, maxDistanceMeters = 25000) {
   return units
